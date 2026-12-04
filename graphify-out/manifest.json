@@ -1540,8 +1540,8 @@
     "semantic_hash": ""
   },
   "client/src/components/legal-opinion/LegalOpinionHome.tsx": {
-    "mtime": 1796407444.2243338,
-    "ast_hash": "161d4905d66d49dab7991cbb0f15c7de",
+    "mtime": 1796408643.8451579,
+    "ast_hash": "fc3f3e437f842e53f1dc7e9d74284179",
     "semantic_hash": ""
   },
   "client/src/components/legal-opinion/LegalOpinionViewer.tsx": {
@@ -8740,8 +8740,8 @@
     "semantic_hash": ""
   },
   "server/routers/copilotRouter.ts": {
-    "mtime": 1796407444.688236,
-    "ast_hash": "622678d66a73c60845182185e05e67ab",
+    "mtime": 1796408643.8451579,
+    "ast_hash": "d1f08e67392a4d408f9e4ab9bf27de65",
     "semantic_hash": ""
   },
   "server/routers/departmentOperationRouter.ts": {
@@ -8860,8 +8860,8 @@
     "semantic_hash": ""
   },
   "server/routers/legalOpinionWorkspaceRouter.ts": {
-    "mtime": 1796407444.688236,
-    "ast_hash": "f3e9b4c2824f49655eedaeea388e3960",
+    "mtime": 1796408643.8471558,
+    "ast_hash": "c36cfc98577ebf11ae8a808f0ff3e959",
     "semantic_hash": ""
   },
   "server/routers/legalOpinionsRouter.ts": {
@@ -16070,8 +16070,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/p11-int001-items-without-price-research-mysql-smoke.test.ts": {
-    "mtime": 1796408573.0785484,
-    "ast_hash": "9d84c9f965ea10cbade37f90b1791ab8",
+    "mtime": 1796408643.8451579,
+    "ast_hash": "dd7f37a6e10ac604224f9914c79e1250",
     "semantic_hash": ""
   },
   "server/__tests__/unit/p11-contract-item-intelligence.test.ts": {
@@ -16112,6 +16112,11 @@
   "docs/audits/PROMPT11_PROCESSO_LICITATORIO_EVOLUTION.md": {
     "mtime": 1796408572.8585486,
     "ast_hash": "db1b7a6b967a0cff66563acf448e5faf",
+    "semantic_hash": ""
+  },
+  "docs/audits/PROMPT12_COGNITIVE_EVIDENCE_INTEGRITY.md": {
+    "mtime": 1796408643.8728168,
+    "ast_hash": "5855245b07d602ff41c20cc3a60e486c",
     "semantic_hash": ""
   }
 }

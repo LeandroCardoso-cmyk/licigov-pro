@@ -1,4 +1,5 @@
 import React from "react";
+import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { ArrowLeft, Inbox } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import InstitutionalInbox from "./InstitutionalInbox";
@@ -40,7 +41,10 @@ export default function LegalOpinionHome() {
   // `httpBatchLink` global, habilitar junto agruparia as duas na MESMA requisição HTTP e a
   // resposta operacional ficaria refém do LLM. Adiar a habilitação força uma 2ª requisição,
   // fora do batch inicial — sem tocar no transporte global.
-  const reasoningEnabled = reasoningQueryEnabled({ workspaceSelected: enabled, contextLoaded: Boolean(ctx) });
+  // PROMPT 11.2 (RBAC) — o Reasoning aciona a IA (piso operator no servidor): só é solicitado por quem pode acioná-lo.
+  const { hasRole, isLoading: roleLoading } = useOrgRole();
+  const canReason = !roleLoading && hasRole("operator");
+  const reasoningEnabled = canReason && reasoningQueryEnabled({ workspaceSelected: enabled, contextLoaded: Boolean(ctx) });
   const {
     data: reasoning, isFetching: reasoningFetching, isError: reasoningIsError, refetch: refetchReasoning,
   } = trpc.legalOpinionWorkspace.loadReasoning.useQuery(

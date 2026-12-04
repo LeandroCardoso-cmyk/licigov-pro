@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createHash } from "crypto";
-import { router, tenantProcedure } from "../_core/trpc";
+import { router, tenantProcedure, orgRoleProcedure } from "../_core/trpc";
 import {
   createInstitutionalCopilot,
   ALL_COPILOT_TYPES,
@@ -40,7 +40,9 @@ function workflowIdFor(correlationId: string, orgId: number): string {
 }
 
 export const copilotRouter = router({
-  createSession: tenantProcedure
+  // PROMPT 11.2 (RBAC, mesma classe do aiAssistant/drafting): criar/executar/comparar/encerrar sessão de copiloto aciona o
+  // provedor de IA ou grava estado — piso operator; leituras seguem tenantProcedure (viewer consulta).
+  createSession: orgRoleProcedure("operator")
     .input(z.object({
       query: z.string().min(1),
       copilotType: z.enum(COPILOT_TYPES).optional(),
@@ -63,7 +65,7 @@ export const copilotRouter = router({
       return { session, copilot };
     }),
 
-  executeCopilot: tenantProcedure
+  executeCopilot: orgRoleProcedure("operator")
     .input(z.object({
       sessionId: z.string().min(1),
     }))
@@ -126,7 +128,7 @@ export const copilotRouter = router({
       return { trace, recommendations };
     }),
 
-  compareRecommendations: tenantProcedure
+  compareRecommendations: orgRoleProcedure("operator")
     .input(z.object({
       query: z.string().min(1),
       copilotTypes: z.array(z.enum(COPILOT_TYPES)).min(2).max(4).optional(),
@@ -211,7 +213,7 @@ export const copilotRouter = router({
       return { recommendations: recs };
     }),
 
-  closeSession: tenantProcedure
+  closeSession: orgRoleProcedure("operator")
     .input(z.object({ sessionId: z.string().min(1) }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;

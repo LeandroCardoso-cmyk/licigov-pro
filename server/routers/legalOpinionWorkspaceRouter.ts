@@ -113,7 +113,9 @@ export const legalOpinionWorkspaceRouter = router({
    * (Cognitive Kernel → RAG/LLM). Consulta SEPARADA do conteúdo operacional: o
    * round-trip de IA nunca bloqueia a abertura do workspace. Sempre revisável.
    */
-  loadReasoning: tenantProcedure
+  // PROMPT 11.2 (RBAC) — o Reasoning chama o provedor de IA real (custo/cota do órgão): piso operator, como as demais
+  // operações cognitivas. A abertura do workspace (loadContext) continua disponível a quem pode ler.
+  loadReasoning: orgRoleProcedure("operator")
     .input(z.object({ workspaceId: z.string().min(1) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
