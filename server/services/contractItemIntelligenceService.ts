@@ -22,7 +22,7 @@ import { TRPCError } from "@trpc/server";
 import { intelligentItemsTable } from "../../drizzle/schema";
 import { getDb } from "../db/connection";
 import { toDbDatetime } from "../db/institutionalConsultations";
-import { listProcurementItems, listItemSourceLinks, insertSourceLinkIfAbsent } from "../db/procurementItems";
+import { listProcurementItems, listProcurementLots, listItemSourceLinks, insertSourceLinkIfAbsent } from "../db/procurementItems";
 import { getIntelligentItem, recordProcessEvent } from "../db/procurement";
 import { intelligentItemLogicalKey } from "../domain/priceQuoteConsolidation";
 import {
@@ -51,7 +51,7 @@ export interface ContractItemsSyncResult {
 export interface ContractItemsSyncState {
   /** Itens da contratação ativos sem Item Inteligente vinculado (aguardando preparação para análise). */
   readonly pendingContractItems: number;
-  /** Mapa Item Inteligente → Item da contratação (ativo), com ordem oficial e quantidade prevista quando conhecida. */
+  /** Mapa Item Inteligente → Item da contratação, com a POSIÇÃO OFICIAL (1-based, lote → ordinal) do item ativo. */
   readonly links: ReadonlyMap<string, { procurementItemId: string; ordinal: number; lotId: string | null; status: string }>;
   /** Itens Inteligentes DERIVADOS cujo Item da contratação foi retirado (ocultados da análise; decisão preservada). */
   readonly withdrawnDerived: ReadonlySet<string>;
@@ -62,8 +62,18 @@ export interface ContractItemsSyncState {
  * itens ainda aguardam preparação. Usado pela listagem para ordenar pela ordem oficial e orientar o estado vazio.
  */
 export async function readContractItemsSyncState(organizationId: number, processId: string): Promise<ContractItemsSyncState> {
-  const [items, links] = await Promise.all([listProcurementItems(organizationId, processId), listItemSourceLinks(organizationId, processId)]);
-  const byId = new Map(items.map((i) => [i.id, i]));
+  const [items, links, lots] = await Promise.all([
+    listProcurementItems(organizationId, processId), listItemSourceLinks(organizationId, processId), listProcurementLots(organizationId, processId),
+  ]);
+  // PROMPT 11 / DOC-008 — posição OFICIAL (mesma do contexto canônico/DFD): lotes ativos por ordinal → sem lote → ordinal → id.
+  const lotOrder = new Map(lots.filter((l) => l.status === "active").sort((a, b) => a.ordinal - b.ordinal).map((l, i) => [l.id, i]));
+  const official = items.filter((i) => i.status === "active").sort((a, b) => {
+    const la = a.lotId !== null && lotOrder.has(a.lotId) ? lotOrder.get(a.lotId)! : Number.MAX_SAFE_INTEGER;
+    const lb = b.lotId !== null && lotOrder.has(b.lotId) ? lotOrder.get(b.lotId)! : Number.MAX_SAFE_INTEGER;
+    return la - lb || a.ordinal - b.ordinal || (a.id < b.id ? -1 : 1);
+  });
+  const position = new Map(official.map((it, i) => [it.id, i + 1]));
+  const byId = new Map(items.map((i) => [i.id, { ...i, ordinal: position.get(i.id) ?? i.ordinal }]));
   const map = new Map<string, { procurementItemId: string; ordinal: number; lotId: string | null; status: string }>();
   const linkedItems = new Set<string>();
   for (const l of links) {

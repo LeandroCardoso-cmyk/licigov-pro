@@ -22,7 +22,7 @@ export function draftContentHash(content: string): string {
 }
 
 /**
- * DFD — Documento de Formalização da Demanda (art. 12, §1º da Lei 14.133/2021).
+ * DFD — Documento de Formalização da Demanda (Lei 14.133/2021, art. 12, VII, e art. 18).
  *
  * "Criar DFD do zero": produz um RASCUNHO ESTRUTURADO e editável (não é uma
  * finalização automática). O servidor estrutura as seções obrigatórias a partir
@@ -34,7 +34,7 @@ export function buildDFDDraft(object: string): string {
   const obj = object.trim() || "[descrever o objeto]";
   return [
     "# DFD — Documento de Formalização da Demanda",
-    "_Art. 12, §1º da Lei 14.133/2021 — rascunho estruturado (revisar e editar antes de prosseguir)._",
+    "_Lei nº 14.133/2021, art. 12, VII, e art. 18 — observar o regulamento do órgão/ente sobre o plano de contratações anual, quando houver._",
     "",
     "## 1. Identificação da demanda",
     `Objeto: ${obj}`,

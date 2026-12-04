@@ -4,7 +4,7 @@ import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import {
-  groupItems, originLabel, formatQty, plannedQuantityLabel, provenanceLines, sourceQuantityLabel, adoptableQuantities,
+  groupItems, officialItemNumbers, originLabel, formatQty, plannedQuantityLabel, provenanceLines, sourceQuantityLabel, adoptableQuantities,
   quantityInputError, brl, priceBlockedText, candidateEvidenceText, CANDIDATE_STATUS_LABELS, sourceQuantityKindLabel,
   adoptableSourceValue, sourceQuantityDiffText, adoptReplaceConfirmText, sourceChoiceKey, bulkAdoptChanges, itemFormHydration, ITEM_FORM_EMPTY,
   type ItemView, type LotView, type AdoptableRow,
@@ -73,6 +73,7 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
   // Sem papel de autoria, toda a área fica travada (mesmo efeito visual do bloqueio de governança) e as ações somem.
   const locked = data.governance.locked || !canAuthor;
   const groups = groupItems(items, lots);
+  const numbers = officialItemNumbers(groups);
   const adoptable = adoptableQuantities(items);
 
   return (
@@ -163,7 +164,7 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
             ) : (
               <ol className="divide-y divide-border">
                 {g.items.map((it) => (
-                  <ItemRow key={it.id} processId={processId} item={it} number={items.indexOf(it) + 1} lots={lots} locked={locked} onDone={invalidate} onError={onError} />
+                  <ItemRow key={it.id} processId={processId} item={it} number={numbers.get(it.id) ?? items.indexOf(it) + 1} lots={lots} locked={locked} onDone={invalidate} onError={onError} />
                 ))}
               </ol>
             )}

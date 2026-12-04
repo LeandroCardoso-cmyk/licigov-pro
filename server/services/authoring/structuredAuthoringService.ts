@@ -19,6 +19,7 @@
  */
 
 import type { BudgetAllocationBlock } from "../../domain/institutionalTemplates/budgetAllocation";
+import { substantiveDraftingInstructions } from "../../domain/authoring/substantiveDraftingPolicy";
 import { createHash } from "crypto";
 import { authoritativeAmounts, flagUnverifiedAmounts, serverEstimateProse, ESTIMATE_SECTION_KEY, type EstimateAuthorityInput } from "../../domain/aiNumericAuthority";
 import type { OfficialCorpusBuildResult } from "../officialCorpus/officialCorpusBuilder";
@@ -235,11 +236,13 @@ function sanitizeProse(prose: string, rejected: readonly { raw: string }[]): str
 function renderMarkdown(doc: StructuredAuthoring): string {
   const heading = doc.kind === "tr" ? "Termo de Referência" : doc.kind === "edital" ? "Edital de Licitação" : "Estudo Técnico Preliminar";
   const lines: string[] = [`# ${heading} — ${doc.object}`, ""];
-  for (const s of doc.sections) {
+  for (const [idx, s] of doc.sections.entries()) {
     // Omissão justificada é conteúdo jurídico (o leitor precisa saber que o elemento não se aplica); "fundamentada/pendente" é grounding.
     const omission = s.contentMode === "provided" ? null
       : s.contentMode === "not_applicable_with_justification" ? "não aplicável (justificada)" : "não contemplada (justificada)";
-    lines.push(`## ${s.title}`, `_${s.legalAnchorLabel}${omission ? ` · ${omission}` : ""}_`, "");
+    // PROMPT 11 / DOC — Edital com numeração HIERÁRQUICA das seções (1., 2., …), como instrumento convocatório; ETP/TR mantêm títulos.
+    const title = doc.kind === "edital" ? `${idx + 1}. ${s.title}` : s.title;
+    lines.push(`## ${title}`, `_${s.legalAnchorLabel}${omission ? ` · ${omission}` : ""}_`, "");
     lines.push(s.contentMode === "provided" ? s.prose : `**Justificativa:** ${s.omissionJustification}`, "");
     if (s.legalReferences.length > 0) {
       lines.push("**Base legal:**");
@@ -273,7 +276,9 @@ function authoringQuery(
     `'[REVISAR: decisão/análise necessária — <qual>]'.`;
   const params = kind === "tr" ? confirmedParams ?? null : null;
   const budgetLines = kind === "tr" && budget ? budgetAllocationPrompt(budget) : [];
-  if (!sourceContext && !params) return budgetLines.length ? [base, ...budgetLines].join("\n") : base;
+  // PROMPT 11 / Frente C — política única de redação substantiva (norma × fato × padrão × recomendação × decisão pendente).
+  const policy = substantiveDraftingInstructions(kind);
+  if (!sourceContext && !params) return [base, ...policy, ...budgetLines].join("\n");
   // P0 piloto — o CONTEXTO do processo entra na cognição. Números NÃO são da IA (bloco autoritativo do servidor).
   const lines = [base, ""];
   if (sourceContext) {
@@ -292,6 +297,7 @@ function authoringQuery(
   }
   if (params) lines.push(...confirmedParamsPrompt(params));
   lines.push(...budgetLines);
+  lines.push(...policy);
   return lines.join("\n");
 }
 
@@ -608,10 +614,13 @@ function editalAuthoringQuery(input: EditalAuthoringInput): string {
     "",
     "Elabore, em JSON estruturado, a prosa de CADA seção canônica do Edital (NÃO invente seções): " + canon + ".",
     "Reaproveite o CONTEXTO institucional abaixo (DFD, ETP, TR, itens e parâmetros). NÃO reintroduza o que já",
-    "consta. Onde o contexto NÃO fornecer a informação, escreva explicitamente '[REVISAR: <o que falta>]' —",
-    "JAMAIS invente dados institucionais, prazos, valores, exigências de habilitação ou dispositivos legais.",
+    "consta. Onde um FATO ou DECISÃO do processo faltar, escreva explicitamente '[REVISAR: <o que falta>]' —",
+    "JAMAIS invente dados institucionais, prazos não legais, valores, exigências de habilitação técnica ou dispositivos legais.",
+    "Regras e prazos fixados pela própria Lei NÃO são lacunas: redija-os por extenso.",
     "NÃO redija quantidades, preços nem valores estimados: o sistema insere o quadro autoritativo de itens e valores.",
     "Cite apenas dispositivos legais REAIS e vigentes; declare as referências jurídicas de forma estruturada.",
+    "",
+    ...substantiveDraftingInstructions("edital"),
     "",
     "=== CONTEXTO DO PROCESSO (reaproveitado) ===",
     input.sourceContext.promptContext,
@@ -694,10 +703,12 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
     const cite = validateCitedLegalReferences(index, rawProse);
     rejectedAll.push(...cite.rejected);
     const prose = isProvided ? sanitizeProse(rawProse, cite.rejected).trim() : "";
-    const grounded = isProvided && hasEvidence && cite.rejected.length === 0;
     const refs = new Map<string, AuthoredLegalReference>();
     for (const r of cite.valid) refs.set(r.locatorId, r);
     if (fill) for (const r of validateProviderRef(index, fill)) refs.set(r.locatorId, r);
+    // PROMPT 11 / GOV-003/004 — seção do Edital só é "fundamentada" com ao menos uma referência normativa VALIDADA no corpus (antes
+    // bastava existir qualquer evidência recuperada no documento: "Fundamentado" genérico com seções sem referência alguma).
+    const grounded = isProvided && hasEvidence && cite.rejected.length === 0 && refs.size > 0;
     for (const l of fill?.limitations ?? []) limitations.push(`${section.title}: ${l}`);
     return {
       key: section.key, title: section.title, legalAnchorLabel: section.legalAnchorLabel,
@@ -709,11 +720,17 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
 
   // 6) Estado de fundamentação por evidência (honesto): sem evidência → ungrounded; com evidência e sem
   // citação rejeitada → grounded; com evidência mas alguma citação removida → partially_grounded.
-  const groundingState: GroundingState = !hasEvidence ? "ungrounded" : rejectedAll.length === 0 ? "grounded" : "partially_grounded";
+  const providedSections = sections.filter((s) => s.contentMode === "provided");
+  const ungroundedSections = providedSections.filter((s) => !s.grounded);
+  const groundingState: GroundingState = !hasEvidence ? "ungrounded"
+    : rejectedAll.length === 0 && ungroundedSections.length === 0 ? "grounded" : "partially_grounded";
   const evidenceComplete = hasEvidence && rejectedAll.length === 0;
+  if (hasEvidence && rejectedAll.length === 0 && ungroundedSections.length > 0) {
+    limitations.unshift(`Fundamentação parcial: ${ungroundedSections.length} seção(ões) sem referência normativa validada (${ungroundedSections.slice(0, 6).map((s) => s.title).join("; ")}${ungroundedSections.length > 6 ? "; …" : ""}).`);
+  }
 
   if (groundingState === "ungrounded") limitations.unshift("Nenhuma evidência normativa vigente foi recuperada — o Edital exige elaboração/validação pelo servidor.");
-  else if (groundingState === "partially_grounded") limitations.unshift("Fundamentação parcial: uma ou mais citações não puderam ser verificadas e foram removidas.");
+  else if (groundingState === "partially_grounded" && rejectedAll.length > 0) limitations.unshift("Fundamentação parcial: uma ou mais citações não puderam ser verificadas e foram removidas.");
   if (input.sourceContext.missing.length > 0) {
     limitations.push(`Informações ausentes no processo (marcadas para revisão): ${missingSourcesText(input.sourceContext.missing)}.`);
   }

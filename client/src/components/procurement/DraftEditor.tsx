@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
-import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { shouldRotateSaveKeyOnError } from "./saveKeyPolicy";

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { assessExecutionRegimeValue } from "@shared/editalParameterSemantics";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -289,6 +290,8 @@ export default function EditalWorkspace({
       rotateEditalKey();
       if (processId) {
         utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "edital" });
+        // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+        utils.procurementProcess.officialSummary.invalidate({ processId, kind: "edital" });
         utils.procurementProcess.editalSourceState.invalidate();
         utils.procurementProcess.editalTemplateReviewState.invalidate({ processId });
         utils.procurementProcess.editalTemplatePreflight.invalidate();
@@ -466,11 +469,14 @@ export default function EditalWorkspace({
               maxLength={100}
               value={textValues.executionRegime}
               onChange={(e) => setProposedText((t) => ({ ...t, executionRegime: e.target.value }))}
-              placeholder="Definido pela Administração, quando aplicável"
+              placeholder="Obras/serviços: ex. empreitada por preço unitário (art. 46)"
               className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
             />
-            {!textValues.executionRegime.trim() && (
-              <span className="mt-1 text-xs text-amber-600 dark:text-amber-400">Não definido — requer revisão ([REVISAR] na minuta).</span>
+            {/* PROMPT 11 / GOV-006 — regime de execução (art. 46) ≠ forma de adjudicação; em fornecimento de bens não se aplica. */}
+            {assessExecutionRegimeValue(textValues.executionRegime).kind === "adjudication_value" ? (
+              <span className="mt-1 text-xs text-amber-700 dark:text-amber-300" role="note">{(assessExecutionRegimeValue(textValues.executionRegime) as { message: string }).message}</span>
+            ) : !textValues.executionRegime.trim() && (
+              <span className="mt-1 text-xs text-muted-foreground">Não definido. Aplica-se a obras e serviços (art. 46); em fornecimento de bens, deixe em branco. Forma de adjudicação (por item/lote/global) não é regime de execução.</span>
             )}
           </label>
         </div>
@@ -592,7 +598,7 @@ export default function EditalWorkspace({
           </div>
 
           {/* P0 — explicabilidade mínima: estado de fundamentação (RAG governado). */}
-          <GroundingNotice grounding={draft.grounding ?? null} />
+          <GroundingNotice grounding={draft.grounding ?? null} content={draft.content} />
 
           {/* P0 — alerta de desatualização: fontes-base mudaram após a geração (NÃO regenera sozinho). */}
           {sourceState.data?.state === "source_changed" && (

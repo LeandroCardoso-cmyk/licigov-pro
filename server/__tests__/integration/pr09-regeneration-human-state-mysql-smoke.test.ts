@@ -400,7 +400,7 @@ describe.skipIf(!DB)("PR-09 — regerar sem perder edição humana + parâmetros
       correlationId: "pr09-ed", idempotencyKey: `ed2-${pid}`, actorUserId: A, invoke: invokeFor("edital"),
     });
     expect(lastPrompt).toContain("Critério de julgamento: Menor preço");
-    expect(lastPrompt).toContain("Regime de contratação/execução: Empreitada por preço global");
+    expect(lastPrompt).toContain("Regime de execução (art. 46): Empreitada por preço global");
     expect(lastPrompt).not.toContain("[REVISAR: definir critério de julgamento");
     expect(lastPrompt).not.toContain("[REVISAR: definir regime de execução");
     const [off] = await conn.execute<mysql.RowDataPacket[]>(
@@ -435,7 +435,8 @@ describe.skipIf(!DB)("PR-09 — regerar sem perder edição humana + parâmetros
       correlationId: "pr09-ed", idempotencyKey: `ed1-${pid}`, actorUserId: A, invoke: invokeFor("edital"),
     });
     expect(lastPrompt).toContain("[REVISAR: definir critério de julgamento");
-    expect(lastPrompt).toContain("[REVISAR: definir regime de execução");
+    // PROMPT 11 / GOV-006 — sem regime: orientação (art. 46 só para obras/serviços), nunca valor inventado.
+    expect(lastPrompt).toContain("Regime de execução (art. 46): não definido — aplica-se a obras e serviços");
     const row = (await getGeneratedDocumentByKind(pid, ORG, "edital"))!;
     expect({ m: row.modality, jc: row.judgmentCriterion, er: row.executionRegime }).toEqual({ m: "pregao", jc: null, er: null });
   }, 180_000);

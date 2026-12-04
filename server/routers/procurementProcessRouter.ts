@@ -467,7 +467,7 @@ export const procurementProcessRouter = router({
     }),
 
   /**
-   * "Criar DFD do zero": estrutura um rascunho editável do DFD (art. 12, §1º) e
+   * "Criar DFD do zero": estrutura um rascunho editável do DFD (Lei 14.133/2021, art. 12, VII, e art. 18) e
    * persiste como documento canônico (kind "dfd", rascunho). Idempotente.
    */
   generateDFD: orgRoleProcedure("operator")

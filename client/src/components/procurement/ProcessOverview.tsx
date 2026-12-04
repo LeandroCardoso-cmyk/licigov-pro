@@ -5,6 +5,8 @@ import {
   actorLabel, DOCUMENT_KIND_LABELS, draftSituationLabel, formatDateTimeBR, latestOfficialSummary, overviewModalityText,
   officialVersionLabel, processStatusLabel, stageLabel,
 } from "../../lib/processDocumentStatus";
+import { formatCentsBRL } from "@/lib/money";
+import { DOC_SITUATION_LABELS, DOCUMENT_SEQUENCE, SEQUENCE_LABELS, operationalSummary } from "./processOverviewView";
 
 /**
  * ProcessOverview — REAL (wired to tRPC).
@@ -44,6 +46,9 @@ export default function ProcessOverview({
   );
   // Escopo do Edital já escolhido (fato próprio, só leitura) — evita "Modalidade: —" quando o processo não a registra.
   const scopeQuery = trpc.procurementProcess.editalScopeSelection.useQuery({ processId }, { enabled: !!processId });
+  // PROMPT 11 / Frente F — situação OPERACIONAL a partir das MESMAS fontes da elaboração (contexto canônico e Itens Inteligentes).
+  const ctxQuery = trpc.procurementProcess.canonicalContext.useQuery({ processId }, { enabled: !!processId, retry: false });
+  const itemsQuery = trpc.procurementProcess.listItems.useQuery({ processId }, { enabled: !!processId, retry: false });
 
   // Exportação DOCX/PDF via o núcleo comum (documentExportService) — abre a URL
   // assinada retornada. Reutilizável por outros módulos pelo mesmo padrão.
@@ -86,6 +91,21 @@ export default function ProcessOverview({
   for (const it of items) {
     counts[it.status] = (counts[it.status] ?? 0) + 1;
   }
+  const canon = ctxQuery.data?.context ?? null;
+  const summary = operationalSummary({
+    documents,
+    emittedKinds: new Set(Object.keys(officialVersions).filter((k) => (officialVersions as Record<string, number>)[k] > 0)),
+    items: (itemsQuery.data?.items ?? []).map((i) => ({ status: i.status, suggestedCATMAT: i.suggestedCATMAT, quoteCount: i.quoteCount })),
+    price: canon ? {
+      estimatedTotalCents: canon.priceContext.estimatedTotalCents, complete: canon.priceContext.complete,
+      itemsMissingPlannedQuantity: canon.priceContext.itemsMissingPlannedQuantity, itemsMissingReferencePrice: canon.priceContext.itemsMissingReferencePrice,
+      partialTotalCents: canon.items.reduce((sum, i) => sum + (i.estimatedTotalCents ?? 0), 0), itemCount: canon.items.length,
+    } : null,
+  });
+  const orderedDocuments = [...documents].sort((a, b) => {
+    const ia = DOCUMENT_SEQUENCE.indexOf(a.kind as never), ib = DOCUMENT_SEQUENCE.indexOf(b.kind as never);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
   const recentTimeline = [...timeline]
     .sort((a, b) => b.order - a.order)
     .slice(0, 5);
@@ -131,6 +151,47 @@ export default function ProcessOverview({
         </div>
       </div>
 
+      {/* PROMPT 11 / Frente F — situação operacional (não substitui a etapa administrativa registrada) */}
+      <div className="rounded-xl border border-border bg-card p-5" data-testid="operational-summary">
+        <h2 className="mb-1 font-semibold text-foreground">Situação operacional</h2>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Progresso da elaboração: {summary.draftedCount} de 4 minutas elaboradas · {summary.emittedCount} emitida(s). A etapa registrada acima é o marco administrativo formal.
+        </p>
+        <ol className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+          {summary.docs.map((d, i) => (
+            <li key={d.kind} className="flex items-center gap-2">
+              <span className={`rounded-md px-2 py-1 ${d.situation === "emitido" ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" : d.situation === "minuta" ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300" : "bg-muted text-muted-foreground"}`}>
+                {SEQUENCE_LABELS[d.kind]}: {DOC_SITUATION_LABELS[d.situation]}
+              </span>
+              {i < summary.docs.length - 1 && <span aria-hidden className="text-muted-foreground">→</span>}
+            </li>
+          ))}
+        </ol>
+        <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-muted-foreground">Valor estimado</dt>
+            <dd className="text-foreground" data-testid="overview-estimate">
+              {summary.estimate.kind === "valido" ? formatCentsBRL(summary.estimate.totalCents)
+                : summary.estimate.kind === "parcial" ? `Parcial: ${formatCentsBRL(summary.estimate.partialCents)} (${summary.estimate.pricedItems} de ${summary.estimate.itemCount} itens)`
+                  : <span className="text-muted-foreground">Indisponível — {summary.estimate.reason}</span>}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Itens aprovados operacionalmente</dt>
+            <dd className="text-foreground">{summary.itemsApproved} de {summary.itemsTotal}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Classificação CATMAT/CATSER pendente</dt>
+            <dd className="text-foreground">{summary.catalogPending} item(ns)</dd>
+          </div>
+        </dl>
+        {summary.nextAction && (
+          <p className="mt-3 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-sm text-blue-800 dark:text-blue-300" data-testid="overview-next-action">
+            <strong>Próxima ação recomendada:</strong> {summary.nextAction}
+          </p>
+        )}
+      </div>
+
       {/* Contagem de itens por status */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {ITEM_STATUS_META.map((m) => (
@@ -162,7 +223,7 @@ export default function ProcessOverview({
           <p className="text-sm text-muted-foreground">Nenhum documento ainda.</p>
         ) : (
           <ul className="divide-y divide-border">
-            {documents.map((d) => {
+            {orderedDocuments.map((d) => {
               const exportable = EXPORTABLE_KINDS.has(d.kind);
               const busy = (fmt: "docx" | "pdf") =>
                 exportDoc.isPending &&

@@ -347,6 +347,12 @@ export interface InstitutionalMeta {
   signature?: SignatureMeta;
   /** Pós-M8 — avisos de APRESENTAÇÃO do arquivo (ex.: valores demonstrativos), no cabeçalho; fora do conteúdo do documento. */
   notices?: string[];
+  /**
+   * PROMPT 11 / DOC-001 — rodapé institucional configurado pelo órgão (Configurações de documentos → `footerText`). Linha própria
+   * no rodapé de TODAS as páginas, acima da identificação/paginação. Versão emitida: valor do SNAPSHOT da identidade congelado na
+   * emissão (replay-safe); minuta: identidade vigente. Ausente/vazio ⇒ rodapé como antes.
+   */
+  institutionalFooter?: string;
 }
 
 export interface InstitutionalModel {
@@ -378,13 +384,24 @@ function runsFromText(text: string): InlineRun[] {
  * PURO e testável — os renderers apenas o consomem.
  */
 export function buildInstitutionalModel(content: string, meta: InstitutionalMeta): InstitutionalModel {
-  const tokens = Lexer.lex(content ?? "") as any[];
+  // PROMPT 11 — texto em NFC: acentos decompostos (NFD, vindos de colagem/importação/IA) não existem na codificação da fonte
+  // padrão do PDF e saíam sem acento. Só a forma de codificação muda; o texto (e o hash do documento persistido) não.
+  const tokens = Lexer.lex((content ?? "").normalize("NFC")) as any[];
   const blocks: DocBlock[] = [];
+  const seenNotices = new Set<string>();
+  let firstHeadingSeen = false;
   for (const token of tokens) {
     switch (token.type) {
-      case "heading":
-        blocks.push({ kind: "heading", level: Math.min(Math.max(token.depth, 1), 4) as HeadingDepth, runs: tokensToRuns(token.tokens) });
+      case "heading": {
+        const runs = tokensToRuns(token.tokens);
+        // PROMPT 11 / DOC — título repetido: o cabeçalho do arquivo já traz o título do documento; o 1º título de nível 1 do
+        // conteúdo que repete esse título (ex.: "# DFD — Documento de Formalização da Demanda") não é reimpresso.
+        const isFirst = !firstHeadingSeen;
+        firstHeadingSeen = true;
+        if (isFirst && token.depth === 1 && blocks.length <= 1 && isRedundantDocumentTitle(runs.map((r) => r.text).join(""), meta.documentTitle, meta.object)) break;
+        blocks.push({ kind: "heading", level: Math.min(Math.max(token.depth, 1), 4) as HeadingDepth, runs });
         break;
+      }
       case "paragraph":
         blocks.push({ kind: "paragraph", runs: tokensToRuns(token.tokens) });
         break;
@@ -398,7 +415,12 @@ export function buildInstitutionalModel(content: string, meta: InstitutionalMeta
       case "blockquote": {
         // blockquote agrupa blocos internos → concatena em um bloco de aviso.
         const inner = flattenInline(token.tokens ?? []);
-        blocks.push({ kind: "notice", runs: tokensToRuns(inner) });
+        const runs = tokensToRuns(inner);
+        // PROMPT 11 / DOC — a MESMA advertência repetida (ex.: aviso de revisão por linha/seção) aparece uma vez por documento.
+        const key = runs.map((r) => r.text).join("").replace(/\s+/g, " ").trim().toLowerCase();
+        if (key && seenNotices.has(key)) break;
+        seenNotices.add(key);
+        blocks.push({ kind: "notice", runs });
         break;
       }
       case "hr":
@@ -430,6 +452,17 @@ export function buildInstitutionalModel(content: string, meta: InstitutionalMeta
     blocks.push(...signatureBlocks(meta.signature));
   }
   return { meta, blocks: markClosingBlocks(blocks) };
+}
+
+/** Título do conteúdo que apenas repete o título do documento (comparação sem acentos/caixa; um contém o outro). */
+export function isRedundantDocumentTitle(headingText: string, documentTitle: string, object?: string): boolean {
+  const n = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const h = n(headingText);
+  const d = n(documentTitle);
+  if (!h || !d) return false;
+  // Só é repetição quando o título do conteúdo NÃO acrescenta informação ao cabeçalho: igual ao título do documento, prefixo dele, ou
+  // "título — objeto" (o objeto já está no cabeçalho). Título com dado próprio (ex.: "Termo Aditivo nº 3 …") é preservado.
+  return h === d || d.startsWith(`${h} `) || (!!object && h === n(`${documentTitle} ${object}`));
 }
 
 /** Parágrafo "curto" de encerramento (≤ 2 linhas, sem quebra interna): local/data, nome — cargo, legenda do signatário. */
@@ -540,6 +573,13 @@ function footerText(meta: InstitutionalMeta): string {
     meta.isDraft ? `${clip(meta.draftNoticeLabel ?? "RASCUNHO", 20)} — não é versão oficial` : null].filter(Boolean).join(" · ");
 }
 
+/** Linha do rodapé institucional (uma linha, espaços colapsados, limitada) — `null` quando o órgão não configurou. */
+export function institutionalFooterLine(meta: InstitutionalMeta): string | null {
+  const t = (meta.institutionalFooter ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  return t.length > 160 ? `${t.slice(0, 159).trimEnd()}…` : t;
+}
+
 /** Renderiza o modelo institucional para DOCX. */
 export async function renderInstitutionalDOCX(model: InstitutionalModel): Promise<Buffer> {
   const { meta } = model;
@@ -623,10 +663,14 @@ export async function renderInstitutionalDOCX(model: InstitutionalModel): Promis
     }
   }
 
-  const footer = new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [
-    new TextRun({ text: `${footerText(meta)} · `, size: 16 }),
-    new TextRun({ children: ["Página ", PageNumber.CURRENT, " de ", PageNumber.TOTAL_PAGES], size: 16 }),
-  ] })] });
+  const institutional = institutionalFooterLine(meta);
+  const footer = new Footer({ children: [
+    ...(institutional ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: institutional, size: 16 })] })] : []),
+    new Paragraph({ alignment: AlignmentType.CENTER, children: [
+      new TextRun({ text: `${footerText(meta)} · `, size: 16 }),
+      new TextRun({ children: ["Página ", PageNumber.CURRENT, " de ", PageNumber.TOTAL_PAGES], size: 16 }),
+    ] }),
+  ] });
   const doc = new Document({
     styles: DOCX_INSTITUTIONAL_STYLES,
     // F3 — mesma área útil do PDF (A4, margens de 56 pt): a largura das tabelas é calculada uma vez para os dois formatos.
@@ -798,6 +842,7 @@ export async function renderInstitutionalPDF(model: InstitutionalModel): Promise
     // (nunca dispara página nova).
     const range = doc.bufferedPageRange();
     const label = footerText(meta);
+    const institutional = institutionalFooterLine(meta);
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
       const bottom = doc.page.margins.bottom;
@@ -805,6 +850,11 @@ export async function renderInstitutionalPDF(model: InstitutionalModel): Promise
       // Duas caixas de UMA linha (height + ellipsis): o texto nunca quebra/transborda (com `width`, o PDFKit quebraria linhas e,
       // com páginas bufferizadas, criaria página nova); o número de página fica numa caixa própria e nunca é cortado.
       const y = doc.page.height - 36;
+      // PROMPT 11 / DOC-001 — rodapé institucional do órgão (uma linha, acima da identificação/paginação; nunca quebra).
+      if (institutional) {
+        doc.fontSize(8).font("Helvetica").fillColor("#555555")
+          .text(institutional, 56, y - 11, { width: pageWidth, height: 10, ellipsis: true, lineBreak: false, align: "center" });
+      }
       doc.fontSize(8).font("Helvetica").fillColor("#555555")
         .text(label, 56, y, { width: pageWidth - 90, height: 10, ellipsis: true, lineBreak: false })
         .text(`Página ${i - range.start + 1} de ${range.count}`, 56 + pageWidth - 85, y, { width: 85, height: 10, align: "right", lineBreak: false });

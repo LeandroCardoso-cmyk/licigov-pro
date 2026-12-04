@@ -148,6 +148,6 @@ describe("homologação visual M8 — lacunas fora do texto", () => {
   it("prompt v3 proíbe marcadores no texto e hipóteses administrativas não informadas", () => {
     const prompt = buildJustificationPrompt(justificationFacts(ctx));
     expect(prompt).toContain("sem marcadores no texto");
-    expect(prompt).toMatch(/Não presuma motivação, problemas atuais/);
+    expect(prompt).toMatch(/Não presuma motivação ESPECÍFICA, problemas atuais/);
   });
 });

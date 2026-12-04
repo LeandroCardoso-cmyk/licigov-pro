@@ -14,11 +14,15 @@ const st = vi.hoisted(() => ({ load: null as unknown, scope: null as unknown }))
 vi.mock("@/lib/trpc", () => ({ trpc: { procurementProcess: {
   loadProcess: { useQuery: () => ({ data: st.load, isLoading: false }) },
   editalScopeSelection: { useQuery: () => ({ data: st.scope, isLoading: false }) },
+  canonicalContext: { useQuery: () => ({ data: undefined, isLoading: false }) },
+  listItems: { useQuery: () => ({ data: undefined, isLoading: false }) },
   exportDocument: { useMutation: () => ({ mutate: () => {}, isPending: false, variables: undefined }) },
 } } }));
 vi.mock("../../lib/trpc", () => ({ trpc: { procurementProcess: {
   loadProcess: { useQuery: () => ({ data: st.load, isLoading: false }) },
   editalScopeSelection: { useQuery: () => ({ data: st.scope, isLoading: false }) },
+  canonicalContext: { useQuery: () => ({ data: undefined, isLoading: false }) },
+  listItems: { useQuery: () => ({ data: undefined, isLoading: false }) },
   exportDocument: { useMutation: () => ({ mutate: () => {}, isPending: false, variables: undefined }) },
 } } }));
 vi.mock("sonner", () => ({ toast: { success: () => {}, error: () => {} } }));

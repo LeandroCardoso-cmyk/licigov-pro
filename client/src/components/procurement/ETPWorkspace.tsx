@@ -62,6 +62,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
   const followUp = useGenerationFollowUp(reviewable.data?.draft, () => {
     rotateEtpKey();
     if (processId) utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "etp" });
+    if (processId) utils.procurementProcess.officialSummary.invalidate({ processId, kind: "etp" });
   });
   followInterval.current = followUp.refetchInterval;
   useEffect(() => { if (followUp.following) void reviewable.refetch(); }, [followUp.following]);
@@ -77,6 +78,8 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
       rotateEtpKey();
       if (processId) {
         utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "etp" });
+        // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+        utils.procurementProcess.officialSummary.invalidate({ processId, kind: "etp" });
         utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "etp" });
       }
     },

@@ -63,6 +63,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   const followUp = useGenerationFollowUp(reviewable.data?.draft, () => {
     rotateTrKey();
     if (processId) utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" });
+    if (processId) utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" });
   });
   followInterval.current = followUp.refetchInterval;
   useEffect(() => { if (followUp.following) void reviewable.refetch(); }, [followUp.following]);
@@ -78,6 +79,8 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       rotateTrKey();
       if (processId) {
         utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" });
+        // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+        utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" });
         utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" });
       }
     },

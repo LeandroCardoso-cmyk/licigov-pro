@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { router, orgRoleProcedure } from "../_core/trpc";
-import { runDocumentDrafting, getDraftHistory, replayDrafting } from "../services/documentDraftingEngine";
+import { runDocumentDrafting } from "../services/documentDraftingEngine";
 import { generateClauseRecommendations } from "../services/clauseRecommendationService";
 import { runStructuredGeneration } from "../services/structuredGenerationService";
-import { getReasoningHistory } from "../services/legalReasoningEngine";
 
 export const draftingRouter = router({
   generateDraft: orgRoleProcedure("operator")

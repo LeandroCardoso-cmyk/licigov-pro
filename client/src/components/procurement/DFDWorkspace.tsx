@@ -167,7 +167,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           <h1 className="text-xl font-semibold text-foreground">
             DFD — Documento de Formalização da Demanda
           </h1>
-          <p className="text-sm text-muted-foreground">Art. 12, § 1º da Lei 14.133/2021</p>
+          <p className="text-sm text-muted-foreground">Lei nº 14.133/2021, art. 12, VII, e art. 18</p>
         </div>
         <span
           className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
