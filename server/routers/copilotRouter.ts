@@ -15,7 +15,6 @@ import {
   type CopilotType,
 } from "../domain/institutionalCopilot";
 import { createCopilotSession, advanceSession } from "../domain/copilotSession";
-import { verifyReplay } from "../domain/copilotDecisionTrace";
 import { selectCopilot, rankCopilots } from "../services/copilotOrchestratorService";
 import { runCopilotReasoning } from "../services/copilotReasoningService";
 import { defaultPolicyFor, enforceRecommendationPolicy } from "../services/copilotPolicyService";
@@ -75,7 +74,7 @@ export const copilotRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Sessão não encontrada nesta organização." });
       }
 
-      const { context, recommendation, trace, groundingOnly } = await runCopilotReasoning({
+      const { context, recommendation, trace, groundingOnly, execution } = await runCopilotReasoning({
         organizationId: orgId,
         copilotType: session.copilotType,
         sessionId: session.id,
@@ -113,6 +112,8 @@ export const copilotRouter = router({
         status: nextStatus,
         groundingOnly,
         contextEvidenceCount: context.evidences.length,
+        // Prompt 12 (GOV-019) — status REAL da execução da IA (a tela não apresenta fallback como análise).
+        aiExecutionStatus: execution.status,
       };
     }),
 

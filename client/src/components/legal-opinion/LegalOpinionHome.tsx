@@ -131,7 +131,7 @@ export default function LegalOpinionHome() {
                   risks={reasoning?.risks ?? []}
                   recommendations={reasoning?.recommendations ?? []}
                   snapshots={ctx?.snapshots ?? []}
-                  confidence={reasoning?.confidence ?? 0}
+                  analysis={reasoning?.analysis ?? null}
                   reasoningState={reasoningState}
                   onRetryReasoning={() => { void refetchReasoning(); }}
                 />

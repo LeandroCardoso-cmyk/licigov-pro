@@ -1,10 +1,12 @@
 import React from "react";
+import { CopilotAnalysisBadge, CopilotAnalysisNote } from "../copilots/CopilotAnalysisBadge";
+import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 
 /**
  * CopilotPanel — PRESENTATIONAL.
  *
  * Exibe a recomendação dos copilotos (Jurídico, Contratos, Agente de Contratação)
- * com reasoning, explainability, provenance e confidence. Toda recomendação é
+ * com reasoning, explainability, provenance e o estado veraz da análise (Prompt 12 — sem percentual sintético). Toda recomendação é
  * SUPERVISIONADA — os copilotos nunca decidem.
  *
  * SEM-060 — "Aceitar"/"Rejeitar" só existem quando o chamador fornece o handler REAL; sem handler a recomendação é
@@ -15,7 +17,7 @@ export interface CopilotRecommendation {
   reasoning: string;
   explainability: string;
   provenance: string;
-  confidence: number;
+  analysis: CopilotAnalysisSummary;
 }
 
 export interface CopilotPanelProps {
@@ -31,9 +33,7 @@ export default function CopilotPanel({ recommendation = null, onAccept, onReject
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-indigo-900 dark:text-indigo-200">Copilotos (supervisionados)</h3>
         {recommendation && (
-          <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-200 dark:ring-indigo-800">
-            confiança {Math.round(recommendation.confidence * 100)}%
-          </span>
+          <CopilotAnalysisBadge analysis={recommendation.analysis} />
         )}
       </div>
 
@@ -44,6 +44,7 @@ export default function CopilotPanel({ recommendation = null, onAccept, onReject
           <p className="text-foreground"><strong>Reasoning:</strong> {recommendation.reasoning}</p>
           <p className="text-muted-foreground"><strong>Explainability:</strong> {recommendation.explainability}</p>
           <p className="text-muted-foreground"><strong>Provenance:</strong> {recommendation.provenance}</p>
+          <CopilotAnalysisNote analysis={recommendation.analysis} />
           {(onAccept || onReject) && (
             <div className="flex gap-2 pt-1">
               {onAccept && <button type="button" onClick={onAccept} className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700">Aceitar (revisar)</button>}

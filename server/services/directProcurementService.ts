@@ -36,10 +36,16 @@ import {
   lockDirectWorkspaceForImport, findDirectPriceImport, insertDirectPriceImportTx, listDirectPriceImports, listDirectPriceImportItems,
 } from "../db/directPriceImport";
 import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./idempotencyService";
+import { type DirectProcurementWorkspace } from "../domain/directProcurementWorkspace";
+import type { CopilotType } from "../domain/institutionalCopilot";
 import {
-  DIRECT_DOMAIN_COPILOTS,
-  type DirectProcurementWorkspace,
-} from "../domain/directProcurementWorkspace";
+  JUSTIFICATION_RESPONSE_SCHEMA, JustificationSuggestionContractError, parseJustificationSuggestionOutput,
+  justificationRetrievalQuery, justificationTaskInstructions, flagUndeclaredFacts, removeRejectedReferences,
+  type JustificationProcessFacts,
+} from "../domain/directProcurementJustificationSuggestion";
+import { getAuthoringLegalIndex } from "./authoring/authoringCorpus";
+import { validateCitedLegalReferences } from "./authoring/legalReferenceValidationService";
+import { deriveCopilotAnalysisState, type CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 import {
   createContractJustification, createPriceJustification,
   createGeneratedPublication, baseRequiredDocuments, createRequiredDocument,
@@ -48,7 +54,7 @@ import {
 import {
   getDirectProcurementWorkspace, upsertContractJustification, upsertPriceJustification,
   insertGeneratedPublication, insertRequiredDocument, listRequiredDocuments, getDirectProcedure,
-  getContractJustification, getPriceJustification, listLinkedContractsForDirect,
+  getContractJustification, getPriceJustification, listLinkedContractsForDirect, listProposalCollections,
   getRequiredDocument, updateRequiredDocumentStatus, recordRequiredDocumentAttachment, type RequiredDocumentRow,
 } from "../db/directProcurement";
 import { createHash } from "crypto";
@@ -66,9 +72,18 @@ export interface Recommendation {
   readonly reasoning: string;
   readonly explainability: string;
   readonly provenance: string;
-  readonly confidence: number;
+  /** GOV-018/019 — estado veraz da análise + cobertura de evidências (sem percentual sintético de "confiança"). */
+  readonly analysis: CopilotAnalysisSummary;
+  /** Citações normativas REAIS recuperadas do corpus oficial. */
+  readonly sources: readonly string[];
+  /** Fatos que a IA indicou como necessários e não informados no processo. */
+  readonly pendingFacts: readonly string[];
   readonly rejectable: true;
 }
+
+/** Prompt 12 (IA-026) — uma execução cognitiva estruturada para a sugestão de justificativa. */
+const JUSTIFICATION_COPILOTS: CopilotType[] = ["agente_contratacao"];
+const JUSTIFICATION_MAX_OUTPUT_TOKENS = 4096;
 
 async function requireWorkspace(id: string, orgId: number): Promise<DirectProcurementWorkspace> {
   const ws = await getDirectProcurementWorkspace(id, orgId);
@@ -232,6 +247,15 @@ export interface ContractJustificationSuggestion {
  * R5 / PR-11 (SEM-021) — os copilotos produzem SÓ uma SUGESTÃO: nada é persistido como justificativa e nenhum
  * documento oficial é gerado aqui (antes: upsert sobre a justificativa existente + documento oficial com autor
  * "multi_copilot", sem aceite). A timeline registra apenas que uma sugestão foi gerada (sem conteúdo).
+ *
+ * Prompt 12 (GOV-017..020, IA-024..026) — a sugestão é a RESPOSTA EFETIVA da IA, estruturada e validada:
+ *  - contexto = fatos DECLARADOS do processo + base normativa REAL (corpus oficial) + conhecimento institucional do
+ *    próprio órgão (KG); nenhuma evidência fictícia;
+ *  - UMA execução cognitiva (copiloto Agente de Contratação, structured output) em vez de três execuções livres cujas
+ *    respostas eram descartadas — o Jurídico é coberto pela base normativa recuperada e pela validação das citações;
+ *  - output fora do contrato, falha ou indisponibilidade da IA ⇒ `suggestion: null` e estado explícito (nada vai ao
+ *    formulário); citações inexistentes no corpus são removidas; nº de processo/valor não declarado ⇒ [REVISAR];
+ *  - sem percentual de "confiança": o estado da análise e a cobertura de evidências são informados como são.
  */
 export async function generateContractJustification(params: {
   workspaceId: string;
@@ -240,40 +264,104 @@ export async function generateContractJustification(params: {
   /** R9 / SEM-076 — quem pediu a sugestão (ator da timeline). */
   actorUserId?: number;
   invoke?: (prompt: string) => Promise<string>;
-}): Promise<{ suggestion: ContractJustificationSuggestion; justification: Awaited<ReturnType<typeof getContractJustification>>; recommendation: Recommendation }> {
+}): Promise<{ suggestion: ContractJustificationSuggestion | null; justification: Awaited<ReturnType<typeof getContractJustification>>; recommendation: Recommendation }> {
   const ws = await requireWorkspace(params.workspaceId, params.organizationId);
   assertKernelAccess(DOMAIN, "institutional_rag");
   assertKernelAccess(DOMAIN, "copilot_infrastructure");
 
+  // IA-025 — dados contextuais JÁ disponíveis do processo (declarados/registrados), sempre do próprio tenant.
+  const [price, proposals] = await Promise.all([
+    getPriceJustification(ws.id, params.organizationId),
+    listProposalCollections(ws.id, params.organizationId),
+  ]);
+  const facts: JustificationProcessFacts = {
+    processNumber: ws.processNumber, object: ws.object, procurementType: ws.procurementType,
+    procedureType: ws.procedureType, legalBasis: ws.legalBasis ?? "",
+    referenceValue: price && price.referenceValue > 0 ? price.referenceValue : null,
+    referenceValueOrigin: price ? (price.source === "pesquisa" ? "pesquisa de preços registrada" : "valor declarado pelo servidor") : null,
+    proposalCount: proposals.length,
+  };
+
   const orchestration = await orchestrateMultiCopilot({
     organizationId: params.organizationId,
-    request: `Elaborar justificativa de contratação direta (${ws.procurementType}) para "${ws.object}", com fundamento ${ws.legalBasis || "a definir"} (Lei 14.133/2021).`,
-    copilotTypes: DIRECT_DOMAIN_COPILOTS,
+    request: justificationRetrievalQuery(facts),
+    instructions: justificationTaskInstructions(facts),
+    copilotTypes: JUSTIFICATION_COPILOTS,
     correlationId: params.correlationId,
     invoke: params.invoke,
+    responseSchema: JUSTIFICATION_RESPONSE_SCHEMA,
+    maxOutputTokens: JUSTIFICATION_MAX_OUTPUT_TOKENS,
+    actorUserId: params.actorUserId,
   });
 
-  // Sugestão apenas com o que os copilotos produziram — nenhum texto padrão é inventado como se fosse análise.
-  const suggestion: ContractJustificationSuggestion = {
-    need: orchestration.consolidated.summary,
-    publicInterest: "",
-    motivation: orchestration.consolidated.suggestions.join(" "),
-    legalFoundation: orchestration.consolidated.legalBasis.join("; "),
-    benefits: orchestration.consolidated.suggestions.slice(0, 2).join(" "),
-    alternatives: "",
-  };
+  const analysis = orchestration.consolidated.analysis;
+  const run = orchestration.perCopilot[0];
+  let suggestion: ContractJustificationSuggestion | null = null;
+  let pendingFacts: string[] = [];
+  let rationale = "";
+  let contractIssue: string | null = null;
+  let removedReferences = 0;
+  let flaggedFacts = 0;
+  if (run && run.execution.status === "completed") {
+    try {
+      const out = parseJustificationSuggestionOutput(run.execution.responseText);
+      const index = getAuthoringLegalIndex();
+      const clean = (text: string): string => {
+        // Valida POR SENTENÇA: o validador do corpus reconhece uma referência por trecho; num parágrafo com várias
+        // citações, as seguintes escapariam da conferência.
+        const rejected = text.split(/(?<=;)\s+|(?<=[\p{L}\d)\]]\.)\s+(?=\p{Lu})/u).flatMap((sentence) => validateCitedLegalReferences(index, sentence).rejected);
+        removedReferences += rejected.length;
+        const flagged = flagUndeclaredFacts(removeRejectedReferences(text, rejected), facts);
+        flaggedFacts += flagged.flagged;
+        return flagged.text.trim();
+      };
+      suggestion = {
+        need: clean(out.need), publicInterest: clean(out.publicInterest), motivation: clean(out.motivation),
+        legalFoundation: clean(out.legalFoundation), benefits: clean(out.benefits), alternatives: clean(out.alternatives),
+      };
+      pendingFacts = out.pendingFacts.map((p) => p.trim()).filter(Boolean);
+      rationale = clean(out.rationale);
+    } catch (err) {
+      // Fail-closed: resposta fora do contrato NUNCA vira sugestão no formulário.
+      contractIssue = err instanceof JustificationSuggestionContractError ? "formato" : "processamento";
+      console.warn(`[direct-justification] resposta da IA rejeitada tenant=${params.organizationId} correlationId=${params.correlationId} motivo=${contractIssue}`);
+    }
+  }
+
+  const sources = [...new Set(orchestration.consolidated.legalBasis)].slice(0, 6);
+  const reasoning = suggestion
+    ? (rationale || "Sugestão estruturada pela IA a partir dos dados declarados do processo e da base normativa recuperada.")
+    : contractIssue
+      ? "A IA respondeu fora do formato esperado; a resposta foi descartada e nenhuma sugestão foi produzida. Tente novamente ou redija a justificativa."
+      : "A análise da IA não foi concluída (falha ou indisponibilidade); nenhuma sugestão foi produzida. Redija a justificativa ou tente novamente.";
+  const explainability = [
+    sources.length > 0 ? `Base normativa recuperada: ${sources.join("; ")}.` : "Nenhum trecho normativo recuperado.",
+    analysis.evidence.institutional > 0 ? `${analysis.evidence.institutional} evidência(s) do conhecimento institucional do órgão.` : "Nenhuma evidência institucional do órgão foi encontrada (sem histórico recuperado).",
+    removedReferences > 0 ? `${removedReferences} citação(ões) não localizada(s) no corpus oficial foram removidas.` : "",
+    flaggedFacts > 0 ? `${flaggedFacts} número(s)/valor(es) não declarados no processo foram marcados [REVISAR].` : "",
+  ].filter(Boolean).join(" ");
+  const effectiveAnalysis: CopilotAnalysisSummary = contractIssue
+    ? { ...analysis, state: deriveCopilotAnalysisState({ requested: analysis.copilotsRequested, completed: 0, evidence: analysis.evidence }), copilotsCompleted: 0, copilotsFailed: analysis.copilotsRequested }
+    : analysis;
+
   await recordProcessEvent({
     organizationId: params.organizationId, processId: ws.id, eventType: "recommendation",
-    actor: timelineActor(params.actorUserId), summary: "Sugestão de justificativa gerada pelos copilotos (não aceita; nada foi registrado).", refId: ws.id, correlationId: params.correlationId,
+    actor: timelineActor(params.actorUserId),
+    summary: suggestion
+      ? "Sugestão de justificativa gerada pela IA (não aceita; nada foi registrado)."
+      : "Sugestão de justificativa solicitada, sem análise concluída da IA (nada foi registrado).",
+    refId: ws.id, correlationId: params.correlationId,
   });
   return {
     suggestion,
     justification: await getContractJustification(ws.id, params.organizationId),
     recommendation: {
-      reasoning: orchestration.consolidated.summary,
-      explainability: orchestration.consolidated.suggestions.join(" · "),
-      provenance: `copilotos:${orchestration.selectedCopilots.join(",")}`,
-      confidence: orchestration.consolidated.confidence,
+      reasoning,
+      explainability,
+      provenance: `copilotos:${orchestration.selectedCopilots.join(",")} · fontes: ${sources.length > 0 ? "corpus normativo oficial" : "nenhuma"}${analysis.evidence.institutional > 0 ? " + conhecimento institucional do órgão" : ""}`,
+      analysis: effectiveAnalysis,
+      sources,
+      pendingFacts,
       rejectable: true,
     },
   };

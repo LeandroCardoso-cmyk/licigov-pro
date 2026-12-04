@@ -1,14 +1,16 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
 import { buildSavePatch, hydrationKey, useHydratedForm } from "../../lib/formHydration";
+import { CopilotAnalysisBadge, CopilotAnalysisNote } from "../copilots/CopilotAnalysisBadge";
 
 /**
  * ContractJustificationWorkspace — REAL (tRPC).
  *
  * R5 / PR-11 (SEM-021) — a IA SUGERE, a pessoa DECIDE:
  *  - o formulário hidrata a justificativa já registrada (nunca abre em branco sobre um registro existente);
- *  - "Gerar sugestão com copilotos" só devolve uma SUGESTÃO (com reasoning/explainability/provenance/confiança);
- *    nada é gravado nem vira documento oficial;
+ *  - "Gerar sugestão com copilotos" só devolve uma SUGESTÃO (com reasoning/explainability/provenance e o ESTADO
+ *    veraz da análise — Prompt 12: sem percentual sintético de "confiança"); nada é gravado nem vira documento oficial;
+ *  - sem análise concluída da IA (falha/indisponibilidade/formato inválido) NÃO há sugestão para copiar ao formulário;
  *  - a pessoa pode copiar a sugestão para o formulário, editar e então REGISTRAR com aceite explícito — só aí a
  *    justificativa é persistida e o documento oficial é gerado, com o autor humano;
  *  - campos centrais em branco nunca sobrescrevem o registro (o servidor também recusa).
@@ -53,19 +55,28 @@ export default function ContractJustificationWorkspace({ workspaceId }: Contract
       </div>
       {generate.isError && <p className="text-xs text-red-600 dark:text-red-400">{generate.error.message}</p>}
 
-      {rec && suggestion && (
+      {rec && (
         <div className="space-y-2 rounded-md border border-indigo-100 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/40 p-3 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-indigo-900 dark:text-indigo-200">Sugestão dos copilotos (não registrada)</span>
-            <span className="rounded-full bg-card px-2 py-0.5 text-[11px] text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-200 dark:ring-indigo-800">confiança {Math.round(rec.confidence * 100)}%</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-indigo-900 dark:text-indigo-200">{suggestion ? "Sugestão dos copilotos (não registrada)" : "Sem sugestão da IA"}</span>
+            <CopilotAnalysisBadge analysis={rec.analysis} />
           </div>
           <p className="text-foreground"><strong>Reasoning:</strong> {rec.reasoning}</p>
           <p className="text-muted-foreground"><strong>Explainability:</strong> {rec.explainability}</p>
           <p className="text-muted-foreground"><strong>Provenance:</strong> {rec.provenance}</p>
-          <button type="button" onClick={() => { for (const [k] of FIELDS) if (suggestion[k]) form.setField(k, suggestion[k]); setBasedOnSuggestion(true); }}
-            className="rounded-md border border-indigo-300 dark:border-indigo-700 px-2 py-1 text-[11px] font-medium text-indigo-800 dark:text-indigo-200">
-            Usar sugestão no formulário (para revisar)
-          </button>
+          {rec.pendingFacts.length > 0 && (
+            <div className="text-muted-foreground">
+              <strong>Informações pendentes (a IA não presumiu):</strong>
+              <ul className="ml-4 list-disc">{rec.pendingFacts.map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </div>
+          )}
+          <CopilotAnalysisNote analysis={rec.analysis} />
+          {suggestion && (
+            <button type="button" onClick={() => { for (const [k] of FIELDS) if (suggestion[k]) form.setField(k, suggestion[k]); setBasedOnSuggestion(true); }}
+              className="rounded-md border border-indigo-300 dark:border-indigo-700 px-2 py-1 text-[11px] font-medium text-indigo-800 dark:text-indigo-200">
+              Usar sugestão no formulário (para revisar)
+            </button>
+          )}
         </div>
       )}
 

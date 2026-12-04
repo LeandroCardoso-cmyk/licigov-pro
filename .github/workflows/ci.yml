@@ -413,6 +413,12 @@ jobs:
       - name: Smoke — V1 Functional Closure (Parecer/Direta/Contrato estrito)
         run: pnpm exec vitest run server/__tests__/integration/v1-functional-closure-mysql-smoke.test.ts
 
+      # Prompt 12 (GOV-017) — integridade cognitiva: o conhecimento institucional (Knowledge Graph) recuperado
+      # é só do próprio órgão e o contexto enviado à IA da Contratação Direta não leva dado de outro órgão nem
+      # processo fictício; a sugestão não é persistida sem aceite humano.
+      - name: Smoke — integridade cognitiva e isolamento do conhecimento institucional (Prompt 12)
+        run: pnpm exec vitest run server/__tests__/integration/prompt12-cognitive-integrity-mysql-smoke.test.ts
+
       # B1 (2ª passagem V1) — Institutional Request Engine em MODO ESTRITO: fluxo real Contratação
       # Direta → Solicitar Parecer Jurídico. Prova round-trip createdAt/updatedAt, assignment, timeline,
       # response, signedAt, notificação/referência documental, updateStatus e isolamento multi-tenant,

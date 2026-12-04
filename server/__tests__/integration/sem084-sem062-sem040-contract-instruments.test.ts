@@ -28,7 +28,7 @@ const cw = vi.hoisted(() => ({
   insertApostille: vi.fn(async (a: unknown) => a),
   cas: vi.fn(),
   insertDoc: vi.fn(async (d: unknown) => d),
-  orchestrate: vi.fn(async () => ({ consolidated: { suggestions: ["s"], legalBasis: ["Lei 14.133/2021"], confidence: 0.5, summary: "r" }, selectedCopilots: ["contratos"] })),
+  orchestrate: vi.fn(async () => ({ consolidated: { suggestions: ["s"], legalBasis: ["Lei 14.133/2021"], summary: "r", analysis: { state: "completed", copilotsRequested: 1, copilotsCompleted: 1, copilotsFailed: 0, evidence: { normative: 1, institutional: 0 } } }, selectedCopilots: ["contratos"] })),
   generateOfficial: vi.fn(async () => ({ id: "off-1" })),
   recordEvent: vi.fn(async () => undefined),
   transaction: vi.fn(),

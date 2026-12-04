@@ -15,6 +15,7 @@ import { assertKernelAccess } from "./kernelAccessService";
 import { serviceLogger } from "./observabilityService";
 import { generateOfficialDocument } from "./documentEngineService";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
+import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 import { requestInstitutionalReview, readLegalOpinionForConsumer, type LegalOpinionReadResult } from "./institutionalRequestService";
 import { listProcessTimeline, recordProcessEvent } from "../db/procurement";
 import { registerExpiration, rescheduleExpiration, releaseRecordExpiration, linkRecordToContract } from "./operationRecordService";
@@ -155,7 +156,8 @@ export interface Recommendation {
   readonly reasoning: string;
   readonly explainability: string;
   readonly provenance: string;
-  readonly confidence: number;
+  /** GOV-018/019 — estado veraz da análise dos copilotos + cobertura de evidências (sem percentual sintético). */
+  readonly analysis: CopilotAnalysisSummary;
   readonly rejectable: true;
 }
 
@@ -523,7 +525,8 @@ export async function generateContractDocument(params: {
       legalBasis: orchestration.consolidated.legalBasis,
       copilots: orchestration.selectedCopilots,
       appliedRecommendations: orchestration.consolidated.suggestions,
-      confidence: orchestration.consolidated.confidence,
+      analysisState: orchestration.consolidated.analysis.state,
+      evidenceCoverage: orchestration.consolidated.analysis.evidence,
       reasoning: orchestration.consolidated.summary,
       explainability: orchestration.consolidated.suggestions.join(" · "),
       provenance: `document_engine+copilotos:${orchestration.selectedCopilots.join(",")}`,
@@ -544,7 +547,7 @@ export async function generateContractDocument(params: {
     // compartilhada por contrato, sem backfill) continuam legíveis — `lineageScope` as distingue nos leitores.
     instrumentId: instrument?.data.id,
     metadata: {
-      copilots: orchestration.selectedCopilots, legalBasis: orchestration.consolidated.legalBasis, confidence: orchestration.consolidated.confidence,
+      copilots: orchestration.selectedCopilots, legalBasis: orchestration.consolidated.legalBasis, analysisState: orchestration.consolidated.analysis.state,
       ...(instrument ? {
         instrumentId: instrument.data.id, instrumentKind: instrument.kind, sequence: instrument.data.sequence,
         lineageScope: "instrument", contractNumber: ws.contractNumber,
@@ -562,7 +565,7 @@ export async function generateContractDocument(params: {
       reasoning: orchestration.consolidated.summary,
       explainability: orchestration.consolidated.suggestions.join(" · "),
       provenance: `copilotos:${orchestration.selectedCopilots.join(",")}`,
-      confidence: orchestration.consolidated.confidence,
+      analysis: orchestration.consolidated.analysis,
       rejectable: true,
     },
   };

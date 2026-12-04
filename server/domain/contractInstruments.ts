@@ -193,7 +193,15 @@ export interface MinutaMetadata {
   readonly legalBasis: readonly string[];
   readonly copilots: readonly string[];
   readonly appliedRecommendations: readonly string[];
-  readonly confidence: number;
+  /**
+   * Prompt 12 (GOV-018) — estado da análise dos copilotos na geração (`@shared/copilotAnalysis`). `null` em minutas
+   * antigas, que traziam um percentual de "confiança" sintético (campo legado `confidence`, mantido só para leitura do
+   * histórico — não é exibido nem gravado em novas minutas).
+   */
+  readonly analysisState: string | null;
+  readonly evidenceCoverage?: { readonly normative: number; readonly institutional: number };
+  /** @deprecated legado (pré-Prompt 12): média de relevâncias sobre evidências fixas — não é confiança. */
+  readonly confidence?: number;
   readonly reasoning: string;
   readonly explainability: string;
   readonly provenance: string;
@@ -207,7 +215,8 @@ export function createMinutaMetadata(params: Partial<MinutaMetadata>): MinutaMet
     legalBasis: params.legalBasis ?? [],
     copilots: params.copilots ?? [],
     appliedRecommendations: params.appliedRecommendations ?? [],
-    confidence: params.confidence ?? 0,
+    analysisState: params.analysisState ?? null,
+    ...(params.evidenceCoverage ? { evidenceCoverage: params.evidenceCoverage } : {}),
     reasoning: params.reasoning ?? "",
     explainability: params.explainability ?? "",
     provenance: params.provenance ?? "",

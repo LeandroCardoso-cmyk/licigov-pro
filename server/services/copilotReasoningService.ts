@@ -23,6 +23,7 @@ import {
 import type { CopilotRecommendation } from "../domain/copilotRecommendation";
 import { buildCopilotContext, renderContextBlock, type CopilotContext } from "./copilotContextEngineService";
 import { buildRecommendation } from "./copilotRecommendationService";
+import type { ContextPackage } from "../domain/institutionalIntegration/contextPackage";
 
 export interface ReasoningInput {
   organizationId: number;
@@ -33,6 +34,31 @@ export interface ReasoningInput {
   correlationId: string;
   /** Ponto de injeção do pipeline oficial (default: AIExecutionEngine). Facilita replay/testes. */
   invoke?: (prompt: string) => Promise<string>;
+  /** IA-025 — ContextPackage institucional resolvido pelo Orchestrator; repassado ao engine (antes era descartado). */
+  contextPackage?: ContextPackage;
+  /** IA-025 — instruções/fatos da tarefa (vão ao engine com a consulta; não entram na recuperação). */
+  instructions?: string;
+  /** IA-024 — structured output: JSON Schema que o provider deve conformar (o chamador revalida com Zod). */
+  responseSchema?: { name: string; schema: Record<string, unknown> };
+  /** Teto de tokens de saída desta execução (custo/latência). */
+  maxOutputTokens?: number;
+  /** Ator humano que solicitou (proveniência da execução cognitiva); ausente ⇒ "system". */
+  actorUserId?: number;
+}
+
+/**
+ * GOV-019 — resultado VERAZ da execução cognitiva do copiloto (antes a falha era engolida e o fallback determinístico
+ * era apresentado como análise). `completed` só quando o provider devolveu conteúdo; `failed` = erro/indisponibilidade
+ * (o código é técnico e vai para a proveniência, nunca para a tela); `empty` = provider respondeu sem conteúdo.
+ */
+export interface CopilotExecutionOutcome {
+  readonly status: "completed" | "failed" | "empty";
+  /** Texto efetivamente produzido pelo provider ("" quando não houve análise). */
+  readonly responseText: string;
+  readonly errorCode: string | null;
+  readonly executionId: string | null;
+  readonly provider: string | null;
+  readonly model: string | null;
 }
 
 export interface ReasoningResult {
@@ -40,6 +66,7 @@ export interface ReasoningResult {
   readonly recommendation: CopilotRecommendation;
   readonly trace: CopilotDecisionTrace;
   readonly groundingOnly: boolean;
+  readonly execution: CopilotExecutionOutcome;
 }
 
 /**
@@ -100,34 +127,54 @@ export async function runCopilotReasoning(input: ReasoningInput): Promise<Reason
   });
 
   // Reasoning: o copiloto prepara o contexto aterrado; o Engine faz a cognição.
-  const prompt = buildGroundedPrompt(copilotType, context);
+  const prompt = input.instructions
+    ? `${buildGroundedPrompt(copilotType, context)}\n\n${input.instructions}`
+    : buildGroundedPrompt(copilotType, context);
+  const cognitiveQuery = input.instructions ? `${query}\n\n${input.instructions}` : query;
   let reasoningText = "";
+  let errorCode: string | null = null;
+  let executionId: string | null = null;
+  let provider: string | null = null;
+  let model: string | null = null;
   try {
     if (input.invoke) {
       // Ponto de injeção (testes/legado allowlist): usa o prompt aterrado diretamente.
       reasoningText = await input.invoke(prompt);
     } else {
-      // Ativação cognitiva (RC-4.1): default roteia pelo AIExecutionEngine.
-      // O copiloto entrega contexto/grounding/documentos/legislação; o Prompt Builder
-      // tipado do Engine monta o prompt final e o Provider Adapter usa o Mock Provider.
+      // Ativação cognitiva (RC-4.1): default roteia pelo AIExecutionEngine (única porta cognitiva).
       const exec = await executeCognitiveTask({
         task: COPILOT_TASK[copilotType],
         tenantId: organizationId,
-        userId: "system",
+        userId: input.actorUserId !== undefined ? String(input.actorUserId) : "system",
         correlationId,
-        query,
+        query: cognitiveQuery,
         groundingBlock: renderContextBlock(context),
         documentRefs: context.evidences.map(e => e.id),
-        lawRefs: context.legalRefs.map(r => `${r.lawRef} art. ${r.article}`),
+        lawRefs: context.legalRefs.map(r => r.citation),
+        contextPackage: input.contextPackage,
+        responseSchema: input.responseSchema,
+        maxOutputTokens: input.maxOutputTokens,
       });
-      reasoningText = exec.response.content;
+      reasoningText = exec.response.content ?? "";
+      executionId = exec.context.id;
+      provider = exec.context.outcome.provider;
+      model = exec.context.outcome.model;
     }
-  } catch {
+  } catch (err) {
+    // GOV-019 — a falha é REGISTRADA e propagada como estado (nunca convertida em "análise" silenciosa). A falha do
+    // provider já é persistida pelo engine (recordCognitiveFailure); aqui só o código, sem conteúdo/PII.
     reasoningText = "";
+    errorCode = (err as { name?: string })?.name || "AI_EXECUTION_ERROR";
+    console.warn(`[copilot-reasoning] execução cognitiva falhou copilot=${copilotType} tenant=${organizationId} correlationId=${correlationId} code=${errorCode}`);
   }
+  const execution: CopilotExecutionOutcome = {
+    status: errorCode ? "failed" : reasoningText.trim().length > 0 ? "completed" : "empty",
+    responseText: errorCode ? "" : reasoningText,
+    errorCode, executionId, provider, model,
+  };
   const groundingOnly = reasoningText.trim().length === 0;
   trace = appendTraceStep(trace, {
-    type: "reasoning", summary: groundingOnly ? "Modo grounding-only (sem provider)." : "Reasoning via provider.",
+    type: "reasoning", summary: execution.status === "failed" ? `Execução da IA falhou (${execution.errorCode}); sem análise.` : groundingOnly ? "Provider sem conteúdo; sem análise." : "Reasoning via provider.",
     inputRef: context.id, outputRef: groundingOnly ? "grounding_only" : "provider", evidenceCount: context.evidences.length,
   });
 
@@ -145,5 +192,5 @@ export async function runCopilotReasoning(input: ReasoningInput): Promise<Reason
     inputRef: recommendation.id, outputRef: trace.id, evidenceCount: 0,
   });
 
-  return { context, recommendation, trace, groundingOnly };
+  return { context, recommendation, trace, groundingOnly, execution };
 }
