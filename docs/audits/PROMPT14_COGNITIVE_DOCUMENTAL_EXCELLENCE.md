@@ -173,6 +173,11 @@ núcleo paralelo para a Direta.
 
 Nenhuma. Todas as mudanças usam colunas e ledgers existentes.
 
+**Dependência (correção da CI):** o gate "Auditoria de Dependências" falhou no PR por um advisory publicado em
+04/12/2026 (`GHSA-w3gc-668g-rf8f`, cross-spawn `<7.1.1`, injeção de comando no Windows; transitivo via
+`archiver → glob → foreground-child`). Corrigido pela **dependência** (override existente `7.1.0 → 7.1.1`, primeira
+versão corrigida), **sem** ampliar `security/audit-baseline.json`. `scripts/audit-gate.mjs` local: 14/14, OK.
+
 ## 16. Segurança, tenant, RBAC e governança
 
 - `listItems`: `resolveProcurementContext` com `organizationId` do contexto; falha ⇒ null + `log.warn` (sem vazamento).
