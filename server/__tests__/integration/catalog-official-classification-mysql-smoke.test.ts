@@ -681,4 +681,41 @@ describe.skipIf(!DB)("CATMAT/CATSER oficial — fluxo único dos Itens Inteligen
     await api.itemIntelligence.buscarClassificacaoOficial({ itemId, catalogType: "catmat" });
     expect((await rows<{ d: string }>("SELECT decision d FROM item_catmat_matches WHERE id = ?", [`lb${RUN}`.slice(0, 20)]))[0].d).toBe("sugerido");
   }, 120_000);
+  it("PROMPT 11 / INT-008: termo comum (\"Papel A4\") sem resultado na busca textual ⇒ índice CATMAT sincronizado + verificação por código; sem índice ⇒ orientação, nada inventado", async () => {
+    const api = await caller(U.operator);
+    // Item cadastrado à mão (sem Pesquisa de Preços) — a classificação funciona sobre o Item Inteligente derivado.
+    const { process } = await api.procurementProcess.createProcess({ processNumber: `CAT-p11-${RUN}`, object: "Aquisição de papel", startOption: "criar_dfd" });
+    await api.procurementItems.createManual({ processId: process.id, description: "Papel A4", unit: "Resma", plannedQuantity: "10", idempotencyKey: `p11-cat-${RUN}` });
+    const [{ id: itemId }] = (await api.procurementProcess.listItems({ processId: process.id })).items;
+    const PAPEL = { codigoItem: 889001, descricaoItem: "PAPEL A4, MATERIAL CELULOSE VEGETAL, GRAMATURA 75 G/M2, COR BRANCA, FORMATO 210 X 297 MM", statusItem: true };
+    const fetchPapel = () => {
+      __clearOfficialCatalogCacheForTests();
+      __setOfficialCatalogFetchForTests(async (url) => {
+        const q = new URL(url).searchParams;
+        // A busca textual oficial só casa a descrição COMPLETA: "Papel A4" ⇒ 0 linhas (comportamento real documentado).
+        const body = q.get("codigoItem") === "889001" ? { resultado: [PAPEL], totalRegistros: 1 } : { resultado: [], totalRegistros: 0 };
+        return { ok: true, status: 200, json: async () => body };
+      });
+    };
+    fetchPapel();
+    resetRateLimit?.("catmat");
+    // Sem nenhum candidato verificável: resposta ok vazia (UI orienta "Verificar código"); nenhuma sugestão gravada.
+    const before = await api.itemIntelligence.buscarClassificacaoOficial({ itemId, catalogType: "catmat", term: "Papel A4" });
+    expect(before.status === "ok" && before.candidates).toEqual([]);
+    // Índice CATMAT publicado (cópia versionada do catálogo público): a palavra-chave encontra o candidato, que é
+    // VERIFICADO por código na fonte antes de virar alternativa — e nada é decidido automaticamente.
+    await recordCatalogIndexSnapshot({
+      catalogType: "catmat", entries: [{ catalogType: "catmat", code: "889001", description: PAPEL.descricaoItem, active: true, group: null }],
+      checksum: `ck-p11-${RUN}`, retrievedAt: new Date().toISOString(), sourceUrl: "https://dadosabertos.compras.gov.br/teste",
+      pages: 1, total: 1, complete: true, pageSize: 10, correlationId: `cat-smoke-p11-${RUN}`,
+    });
+    __clearCatalogIndexCacheForTests();
+    fetchPapel();
+    const after = await api.itemIntelligence.buscarClassificacaoOficial({ itemId, catalogType: "catmat", term: "Papel A4" });
+    expect(after).toMatchObject({ status: "ok", method: "indice-sincronizado", catalogType: "catmat" });
+    expect(after.status === "ok" && after.candidates.map((c) => c.catmatCode)).toEqual(["889001"]);
+    expect(await n("SELECT COUNT(*) n FROM catmat_decisions WHERE organizationId = ? AND itemId = ?", [ORG, itemId])).toBe(0);
+    await conn.query("DELETE FROM catalog_entries WHERE organization_id = 0 AND catalog_type = 'catmat' AND code = '889001'").catch(() => {});
+    __clearCatalogIndexCacheForTests();
+  }, 120_000);
 });

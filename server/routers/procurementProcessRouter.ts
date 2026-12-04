@@ -33,6 +33,10 @@ import { getTemplateCompositionPorts, templateCompositionPortsConfigured } from 
 import { generateEditalRouted, listEditalTrCandidates, recoverComposedEditalContext, resolveEditalTemplate, type BridgeDeps } from "../services/institutionalTemplates/editalBridgeService";
 import { applyGovernedItemTransition } from "../services/itemIntelligenceService";
 import {
+  readContractItemsSyncState, syncContractItemsToIntelligence, proposeItemDescriptionImprovement,
+} from "../services/contractItemIntelligenceService";
+import { analyzeItemSpecification } from "../domain/contractItemIntelligence";
+import {
   importManualPriceResearch, applyItemSourceUpdate, previewItemSourceUpdate, resolveItemIdentity,
 } from "../services/itemMaterializationService";
 import { findPriceOutliers } from "@shared/itemApprovalGate";
@@ -62,6 +66,7 @@ import {
   listIntelligentItems,
   recordProcessEvent, listProcessTimeline, listGeneratedDocuments,
   getGeneratedDocumentByKind, getLatestDraftEdit,
+  getIntelligentItem,
 } from "../db/procurement";
 import {
   classifyDraftHumanState, persistedEditalParameters, officialRegenerationBlock, EDITAL_TEXT_PARAMETER_MAX,
@@ -680,16 +685,39 @@ export const procurementProcessRouter = router({
     .input(z.object({ processId: z.string().min(1) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      const items = await listIntelligentItems(input.processId, orgId);
+      const [rawItems, sync] = await Promise.all([
+        listIntelligentItems(input.processId, orgId),
+        // PROMPT 11 / INT-001 — vínculo com os Itens da contratação (ordem oficial; pendentes de preparação). Falha de
+        // leitura não esconde os itens: só perde a ordenação/orientação (degradável, registrado).
+        readContractItemsSyncState(orgId, input.processId).catch((err: unknown) => {
+          log.warn("contract_items_sync_state_unavailable", { correlationId: ctx.correlationId, organizationId: orgId, error: err instanceof Error ? err.message : String(err) });
+          return null;
+        }),
+      ]);
+      // Derivado de Item da contratação RETIRADO sai da análise (a decisão/linhagem permanece no banco).
+      const items = rawItems
+        .filter((it) => !sync?.withdrawnDerived.has(it.id))
+        .map((it) => {
+          const l = sync?.links.get(it.id) ?? null;
+          return { it, link: l && l.status === "active" ? l : null };
+        })
+        // Ordem oficial dos Itens da contratação (ordinal); itens só da Pesquisa ao final, por descrição (estável).
+        .sort((a, b) => (a.link ? a.link.ordinal : Number.MAX_SAFE_INTEGER) - (b.link ? b.link.ordinal : Number.MAX_SAFE_INTEGER)
+          || (a.it.description ?? "").localeCompare(b.it.description ?? "", "pt-BR") || (a.it.id < b.it.id ? -1 : 1));
       // R9 / SEM-054 — cotações fora da curva (mesma regra de detectPriceOutlier), em CENTAVOS: os
       // fornecedores persistidos guardam o valor em REAIS e são convertidos explicitamente aqui.
       return {
-        items: items.map((it) => ({
+        pendingContractItems: sync?.pendingContractItems ?? 0,
+        items: items.map(({ it, link }) => ({
           ...it,
+          procurementItemId: link?.procurementItemId ?? null,
+          contractOrdinal: link?.ordinal ?? null,
           priceOutliers: findPriceOutliers(it.suppliers.map((s) => ({ name: s.name, valueCents: reaisToCents(s.value) }))),
           // M8-PRICE-IMPORT-001: item que não parece bem/serviço (metadado, aviso, rótulo, sem cotação com preço) — típico do leitor
           // antigo ("uma linha = um item"). Só SINALIZA: a limpeza é decisão humana explícita (rejeitar), nunca exclusão automática.
-          suspectedFragment: !isCatalogItemCandidate({ description: it.description ?? "", pricedQuotes: it.suppliers.filter((s) => s.value > 0).length }),
+          // Sem cotação ainda (item preparado a partir dos Itens da contratação) NÃO é fragmento: é item sem preço.
+          suspectedFragment: link === null && !isCatalogItemCandidate({ description: it.description ?? "", pricedQuotes: it.suppliers.filter((s) => s.value > 0).length }),
+          specification: analyzeItemSpecification({ description: it.description ?? "", unit: it.unit }),
         })),
         total: items.length,
       };
@@ -734,6 +762,38 @@ export const procurementProcessRouter = router({
         targetItemId: input.targetItemId, actorUserId: ctx.user!.id, reason: input.reason, correlationId: ctx.correlationId,
       });
       return { created: r.created.length, updated: r.updated.length, sourceChanged: r.sourceChanged.length, reviewRequired: r.reviewRequired.length };
+    }),
+
+  /**
+   * PROMPT 11 / INT-001 — prepara para análise técnica os Itens da contratação ainda sem Item Inteligente (sem exigir
+   * Pesquisa de Preços). Idempotente (ids determinísticos); papel mínimo operator; tenant do contexto.
+   */
+  prepareItemsForAnalysis: orgRoleProcedure("operator")
+    .input(z.object({ processId: z.string().min(1).max(20) }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireProcess(input.processId, orgId);
+      const r = await syncContractItemsToIntelligence({ organizationId: orgId, processId: input.processId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId });
+      return { created: r.created.length, refreshed: r.refreshed.length, linkedToExisting: r.linkedToExisting, activeContractItems: r.activeContractItems };
+    }),
+
+  /**
+   * PROMPT 11 / INT-001 — proposta de descrição aprimorada (IA supervisionada). Nada é gravado: a aplicação é a edição
+   * governada do Item da contratação (`procurementItems.updateItem`, CAS por revisão) após comparação humana.
+   */
+  proposeItemDescription: orgRoleProcedure("operator")
+    .input(z.object({ itemId: z.string().min(1).max(20) }))
+    .mutation(async ({ input, ctx }) => proposeItemDescriptionImprovement({
+      organizationId: ctx.organizationId!, itemId: input.itemId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId,
+    })),
+
+  /** Análise técnica determinística da especificação (leitura; funciona sem preço). */
+  getItemSpecificationAnalysis: tenantProcedure
+    .input(z.object({ itemId: z.string().min(1).max(20) }))
+    .query(async ({ input, ctx }) => {
+      const item = await getIntelligentItem(input.itemId, ctx.organizationId!);
+      if (!item) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
+      return analyzeItemSpecification({ description: item.description, unit: item.unit });
     }),
 
   approveItem: orgRoleProcedure("operator")

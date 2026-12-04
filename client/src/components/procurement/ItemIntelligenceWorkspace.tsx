@@ -5,6 +5,8 @@ import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import CatmatThresholdConfig from "./CatmatThresholdConfig";
 import ItemSourceUpdateConfirm from "./ItemSourceUpdateConfirm";
 import { ITEM_STATUS_LABELS, approveAction, outlierSummary, quoteCountText } from "./itemSourceUpdateView";
+import { COMPLETENESS_CLASSES, COMPLETENESS_LABELS, emptyStateMessage, noPriceText } from "./itemIntelligenceView";
+import { useOrgRole } from "@/_core/hooks/useOrgRole";
 
 /**
  * ItemIntelligenceWorkspace — REAL (wired to tRPC). *** NÚCLEO DO DOMÍNIO ***
@@ -47,6 +49,20 @@ export default function ItemIntelligenceWorkspace({
   const rejectItem = trpc.procurementProcess.rejectItem.useMutation({
     onSuccess: invalidate,
   });
+  // PROMPT 11 / Frente E — ações de decisão só para quem pode decidir (o backend continua exigindo operator).
+  const { hasRole, isLoading: roleLoading } = useOrgRole();
+  const canOperate = !roleLoading && hasRole("operator");
+  // PROMPT 11 / INT-001 — Itens da contratação sem análise são preparados AUTOMATICAMENTE (operador+), sem exigir
+  // Pesquisa de Preços. Uma tentativa por processo/quantidade pendente; idempotente no servidor.
+  const prepare = trpc.procurementProcess.prepareItemsForAnalysis.useMutation({ onSettled: invalidate });
+  const pending = data?.pendingContractItems ?? 0;
+  const attempted = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const key = `${processId}:${pending}`;
+    if (!processId || !canOperate || pending <= 0 || prepare.isPending || attempted.current === key) return;
+    attempted.current = key;
+    prepare.mutate({ processId });
+  }, [processId, canOperate, pending, prepare]);
   // Hardening P0 — fonte alterada após decisão: aplicar as cotações novas é uma ação HUMANA explícita
   // (item decidido volta a "Em análise"); nunca acontece em silêncio.
   // R9 / SEM-052 — e nunca num clique: o botão só ABRE a confirmação (comparativo atual × proposto +
@@ -66,8 +82,9 @@ export default function ItemIntelligenceWorkspace({
         </span>
       </div>
       <p className="mb-6 text-sm text-muted-foreground">
-        Revise as cotações e aprove ou rejeite cada item. A classificação CATMAT/CATSER é uma
-        sugestão: abra o item para confirmá-la. Aprovar o item não confirma automaticamente o catálogo.
+        Analise a especificação técnica de cada item da contratação — com ou sem pesquisa de preços — e, quando houver
+        cotações, revise-as. A classificação CATMAT/CATSER é uma sugestão: abra o item para pesquisar e confirmá-la.
+        Aprovar o item não confirma automaticamente o catálogo.
       </p>
 
       {(approveItem.error || rejectItem.error) && (
@@ -77,6 +94,13 @@ export default function ItemIntelligenceWorkspace({
       )}
 
       {processId && <CatmatThresholdConfig />}
+
+      {prepare.error && (
+        <p role="alert" className="mb-4 rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
+          {domainErrorMessage(prepare.error.message, "Não foi possível preparar os itens da contratação para análise.")}
+          {" "}<button type="button" className="underline" onClick={() => { attempted.current = null; prepare.reset(); }}>Tentar novamente</button>
+        </p>
+      )}
 
       {!processId ? (
         <div className="rounded-xl border border-dashed border-input bg-card p-8 text-center text-muted-foreground">
@@ -105,20 +129,21 @@ export default function ItemIntelligenceWorkspace({
           )}
           {items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-input bg-card p-8 text-center text-muted-foreground">
-          Nenhum item inteligente. Importe uma pesquisa de preços primeiro.
+          {emptyStateMessage({ pendingContractItems: pending, canOperate, preparing: prepare.isPending })}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
           <table className="min-w-full divide-y divide-border text-sm">
             <thead className="bg-muted">
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="px-4 py-3">Nº</th>
                 <th className="px-4 py-3">Descrição</th>
                 <th className="px-4 py-3">Qtd.</th>
                 <th className="px-4 py-3">Un.</th>
                 <th className="px-4 py-3">Preço médio</th>
                 <th className="px-4 py-3" title="Classificação só é oficial após a decisão registrada no item (Inteligência do Item).">CATMAT/CATSER</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Ações</th>
+                {canOperate && <th className="px-4 py-3 text-right">Ações</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -130,6 +155,7 @@ export default function ItemIntelligenceWorkspace({
                 return (
                   <React.Fragment key={it.id}>
                     <tr className="hover:bg-muted">
+                      <td className="px-4 py-3 text-muted-foreground" title={it.contractOrdinal ? "Ordem nos Itens da contratação" : "Item só da Pesquisa de Preços"}>{it.contractOrdinal ?? "—"}</td>
                       <td className="px-4 py-3">
                         <button
                           type="button"
@@ -138,6 +164,18 @@ export default function ItemIntelligenceWorkspace({
                         >
                           {it.description}
                         </button>
+                        {it.specification && (
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <span data-testid="spec-completeness" className={`rounded-full px-2 py-0.5 text-xs font-medium ${COMPLETENESS_CLASSES[it.specification.completeness]}`}>
+                              {COMPLETENESS_LABELS[it.specification.completeness]}
+                            </span>
+                            {it.specification.findings.length > 0 && (
+                              <span className="text-xs text-muted-foreground" title={it.specification.findings.map((f) => `${f.message} ${f.suggestion}`).join("\n")}>
+                                {it.specification.findings.length} ponto(s) de atenção — abra o item
+                              </span>
+                            )}
+                          </div>
+                        )}
                         {it.suspectedFragment && it.status !== "rejeitado" && (
                           <p className="mt-1 text-xs text-amber-700 dark:text-amber-300" data-testid="suspected-fragment">
                             Não parece um item da contratação (texto administrativo ou sem cotação com preço) — confira; se for resíduo de importação, rejeite.
@@ -148,8 +186,12 @@ export default function ItemIntelligenceWorkspace({
                       <td className="px-4 py-3 text-foreground">{it.unit}</td>
                       <td className="px-4 py-3 text-foreground">
                         {/* R9 / SEM-054 — média em CENTAVOS (servidor) = preço que vira a referência canônica ao aprovar. */}
-                        <span className="font-mono">{formatCentsBRL(it.averagePriceCents)}</span>
-                        {(it.fictitiousQuoteCount ?? 0) > 0 ? (
+                        {noPriceText(it.quoteCount) ? (
+                          <span data-testid="no-price" className="text-xs text-muted-foreground">{noPriceText(it.quoteCount)}</span>
+                        ) : (
+                          <span className="font-mono">{formatCentsBRL(it.averagePriceCents)}</span>
+                        )}
+                        {noPriceText(it.quoteCount) ? null : (it.fictitiousQuoteCount ?? 0) > 0 ? (
                           <div data-testid="fictitious-price" className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
                             Valor demonstrativo (fonte fictícia) — não é referência oficial
                           </div>
@@ -189,9 +231,9 @@ export default function ItemIntelligenceWorkspace({
                             Identidade a revisar
                           </span>
                         )}
-                        <div className="mt-1 text-xs text-muted-foreground">{quoteCountText(it.quoteCount, it.fictitiousQuoteCount)}</div>
+                        {(it.quoteCount ?? 0) > 0 && <div className="mt-1 text-xs text-muted-foreground">{quoteCountText(it.quoteCount, it.fictitiousQuoteCount)}</div>}
                       </td>
-                      <td className="px-4 py-3">
+                      {canOperate && <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
                           {it.sourceState === "source_changed" && (
                             <button
@@ -227,11 +269,11 @@ export default function ItemIntelligenceWorkspace({
                             Aprovação bloqueada: {approve.block.reason}
                           </p>
                         )}
-                      </td>
+                      </td>}
                     </tr>
                     {confirming && (
                       <tr id={`source-update-${it.id}`}>
-                        <td colSpan={7} className="px-4 pb-4">
+                        <td colSpan={canOperate ? 8 : 7} className="px-4 pb-4">
                           <ItemSourceUpdateConfirm itemId={it.id} onClose={() => setConfirmingId(null)} onApplied={invalidate} />
                         </td>
                       </tr>

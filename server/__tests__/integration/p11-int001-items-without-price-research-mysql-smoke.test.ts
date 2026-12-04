@@ -1,0 +1,198 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/**
+ * PROMPT 11 / INT-001 — Itens Inteligentes SEM Pesquisa de Preços, contra MySQL REAL (router real, tenant sintético).
+ *
+ *  1. Itens da contratação cadastrados à mão ⇒ Itens Inteligentes derivados (mesma quantidade de itens, mesma ORDEM),
+ *     com análise técnica da especificação e SEM preço (nunca R$ 0,00 como estimativa);
+ *  2. preparação idempotente e concorrente (sem duplicar), e a aprovação operacional sem cotações não cria preço;
+ *  3. Pesquisa de Preços POSTERIOR: cotações entram no MESMO Item Inteligente (sem duplicidade), o preço flui ao Item
+ *     da contratação após a decisão humana, e o candidato da Pesquisa aparece como JÁ VINCULADO (não "novo");
+ *  4. RBAC (viewer lê, não prepara/propõe/aprova) e isolamento entre tenants.
+ *
+ * Só roda com DATABASE_URL (MySQL descartável). Nenhum dado real: organizações sintéticas 99xxxx.
+ */
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import mysql from "mysql2/promise";
+import { runMigrations } from "../../bootstrap";
+import { resolveProcurementContext } from "../../services/canonicalContextService";
+
+const DB = process.env.DATABASE_URL;
+const STRICT = "STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO";
+const ORG = 991611;
+const ORG_B = 991612;
+
+let conn: mysql.Connection;
+let owner = 0, operator = 0, viewer = 0, ownerB = 0;
+let pid = "";
+
+async function caller(userId: number) {
+  const { appRouter } = await import("../../routers");
+  return appRouter.createCaller({
+    user: { id: userId, role: "user" }, req: { headers: {} }, res: {}, correlationId: `p11-int001-${Math.random().toString(36).slice(2, 10)}`,
+  } as unknown as Parameters<typeof appRouter.createCaller>[0]);
+}
+
+async function insertUser(tag: string): Promise<number> {
+  const [r] = await conn.execute<mysql.ResultSetHeader>("INSERT INTO users (openId, name, email) VALUES (?, ?, ?)",
+    [`p11-int001-${tag}-${Date.now()}`, `Usuário sintético ${tag}`, `p11-int001-${tag}-${Date.now()}@teste.local`]);
+  return r.insertId;
+}
+
+async function count(sql: string, params: unknown[]): Promise<number> {
+  const [rows] = await conn.execute<mysql.RowDataPacket[]>(sql, params as any[]);
+  return Number((rows[0] as any).n);
+}
+
+async function cleanup() {
+  for (const org of [ORG, ORG_B]) {
+    for (const [t, col] of [
+      ["procurement_item_events", "organization_id"], ["procurement_item_source_links", "organization_id"], ["procurement_items", "organization_id"],
+      ["procurement_lots", "organization_id"], ["procurement_context_facts", "organization_id"], ["process_timeline", "organization_id"],
+      ["intelligent_item_identity_aliases", "organization_id"], ["intelligent_items", "organization_id"], ["price_research_items", "organization_id"],
+      ["price_research", "organization_id"], ["procurement_processes", "organization_id"], ["idempotency_keys", "organizationId"],
+      ["organization_members", "organizationId"],
+    ] as const) {
+      await conn.execute(`DELETE FROM ${t} WHERE ${col} = ?`, [org]).catch(() => {});
+    }
+  }
+}
+
+const ITEMS = [
+  { d: "Papel A4 75 g/m², branco, resma com 500 folhas", u: "Resma", q: "40" },
+  { d: "Caneta esferográfica azul", u: "UN", q: "120" },
+  { d: "Grampeador", u: "UN", q: "10" },
+];
+
+describe.skipIf(!DB)("PROMPT 11 / INT-001 — Itens Inteligentes sem Pesquisa de Preços (MySQL estrito)", () => {
+  beforeAll(async () => {
+    conn = await mysql.createConnection(DB!);
+    await runMigrations(conn);
+    await conn.query(`SET SESSION sql_mode = '${STRICT}'`);
+    await cleanup();
+    for (const [id, nome] of [[ORG, "Prefeitura Sintética P11"], [ORG_B, "Prefeitura Sintética P11 B"]] as const) {
+      await conn.execute("INSERT INTO organizations (id, nome, slug, ativo) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE nome = VALUES(nome)", [id, nome, `p11-${id}`]);
+    }
+    owner = await insertUser("owner");
+    operator = await insertUser("operator");
+    viewer = await insertUser("viewer");
+    ownerB = await insertUser("ownerb");
+    for (const [org, u, role] of [[ORG, owner, "owner"], [ORG, operator, "operator"], [ORG, viewer, "viewer"], [ORG_B, ownerB, "owner"]] as const) {
+      await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, ?, 1)", [org, u, role]);
+    }
+    const { process } = await (await caller(owner)).procurementProcess.createProcess({
+      processNumber: `P11-${Date.now()}`, object: "Aquisição de materiais de expediente", startOption: "criar_dfd",
+    });
+    pid = process.id;
+  }, 300_000);
+
+  afterAll(async () => {
+    if (!conn) return;
+    await cleanup().catch(() => {});
+    await conn.execute("DELETE FROM users WHERE id IN (?, ?, ?, ?)", [owner, operator, viewer, ownerB]).catch(() => {});
+    await conn.execute("DELETE FROM organizations WHERE id IN (?, ?)", [ORG, ORG_B]).catch(() => {});
+    await conn.end();
+  });
+
+  it("1) itens cadastrados à mão viram Itens Inteligentes na MESMA ordem, com análise técnica e sem preço", async () => {
+    const api = await caller(operator);
+    for (const [i, it] of ITEMS.entries()) {
+      await api.procurementItems.createManual({ processId: pid, description: it.d, unit: it.u, plannedQuantity: it.q, idempotencyKey: `p11-manual-${i}` });
+    }
+    const list = await api.procurementProcess.listItems({ processId: pid });
+    expect(list.pendingContractItems).toBe(0);
+    expect(list.items.map((x) => x.description)).toEqual(ITEMS.map((x) => x.d));
+    expect(list.items.map((x) => x.contractOrdinal)).toEqual([1, 2, 3]);
+    for (const x of list.items) {
+      expect(x.procurementItemId).toMatch(/^[0-9a-f]{24}$/);
+      expect(x.quoteCount).toBe(0);
+      expect(x.suspectedFragment).toBe(false);
+      expect(x.specification.nature).toBe("recomendacao_tecnica");
+    }
+    // A análise funciona sem preço: "Grampeador" sozinho é insuficiente; o papel completo, adequado.
+    expect(list.items[0].specification.completeness).toBe("adequada");
+    expect(list.items[2].specification.completeness).toBe("insuficiente");
+    // Nenhum preço fabricado: contexto canônico sem referência e estimativa INDISPONÍVEL (null), nunca 0.
+    const ctx = await resolveProcurementContext({ organizationId: ORG, processId: pid });
+    expect(ctx.items.every((i) => i.priceContext.unitReferencePriceCents === null)).toBe(true);
+    expect(ctx.priceContext.estimatedTotalCents).toBeNull();
+    expect(ctx.priceContext.itemsMissingReferencePrice).toBe(3);
+  }, 120_000);
+
+  it("2) preparação idempotente e concorrente: nenhum Item Inteligente duplicado", async () => {
+    const api = await caller(operator);
+    const before = await count("SELECT COUNT(*) AS n FROM intelligent_items WHERE organization_id = ? AND process_id = ?", [ORG, pid]);
+    expect(before).toBe(3);
+    const [a, b] = await Promise.all([api.procurementProcess.prepareItemsForAnalysis({ processId: pid }), api.procurementProcess.prepareItemsForAnalysis({ processId: pid })]);
+    expect(a.created + b.created).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM intelligent_items WHERE organization_id = ? AND process_id = ?", [ORG, pid])).toBe(3);
+    // Um vínculo de evidência por item (sem duplicar).
+    expect(await count("SELECT COUNT(*) AS n FROM procurement_item_source_links WHERE organization_id = ? AND process_id = ? AND source_type = 'price_research'", [ORG, pid])).toBe(3);
+  }, 60_000);
+
+  it("3) aprovação operacional sem cotações não cria preço de referência", async () => {
+    const api = await caller(operator);
+    const list = await api.procurementProcess.listItems({ processId: pid });
+    await api.procurementProcess.approveItem({ itemId: list.items[2].id });
+    const ctx = await resolveProcurementContext({ organizationId: ORG, processId: pid });
+    expect(ctx.items[2].priceContext.unitReferencePriceCents).toBeNull();
+    expect(ctx.priceContext.estimatedTotalCents).toBeNull();
+  }, 60_000);
+
+  it("4) RBAC e tenant: viewer lê e não decide; outro tenant não enxerga nem prepara", async () => {
+    const v = await caller(viewer);
+    const list = await v.procurementProcess.listItems({ processId: pid });
+    expect(list.items).toHaveLength(3);
+    await expect(v.procurementProcess.prepareItemsForAnalysis({ processId: pid })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(v.procurementProcess.proposeItemDescription({ itemId: list.items[1].id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(v.procurementProcess.approveItem({ itemId: list.items[1].id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await v.procurementProcess.getItemSpecificationAnalysis({ itemId: list.items[1].id })).category).toBe("Caneta/marcador");
+    const b = await caller(ownerB);
+    expect((await b.procurementProcess.listItems({ processId: pid })).items).toHaveLength(0);
+    await expect(b.procurementProcess.prepareItemsForAnalysis({ processId: pid })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(b.procurementProcess.getItemSpecificationAnalysis({ itemId: list.items[1].id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  }, 60_000);
+
+  it("5) Pesquisa POSTERIOR: cotações entram no MESMO item (sem duplicidade) e o preço flui após a decisão humana", async () => {
+    const api = await caller(operator);
+    const before = await api.procurementProcess.listItems({ processId: pid });
+    const caneta = before.items[1];
+    await api.procurementProcess.importPriceResearch({ processId: pid, source: "colar", text: [
+      "Item 1 — Caneta esferográfica azul", "Quantidade: 120", "Unidade: UN", "",
+      "Cotação 1 — Alfa Papelaria Ltda — R$ 2,00 — 05/10/2026",
+      "Cotação 2 — Beta Comércio de Materiais — R$ 2,20 — 06/10/2026",
+      "Cotação 3 — Gama Suprimentos — R$ 2,40 — 06/10/2026",
+    ].join("\n") });
+    const after = await api.procurementProcess.listItems({ processId: pid });
+    expect(after.items).toHaveLength(3);
+    expect(await count("SELECT COUNT(*) AS n FROM intelligent_items WHERE organization_id = ? AND process_id = ?", [ORG, pid])).toBe(3);
+    const same = after.items.find((x) => x.id === caneta.id)!;
+    expect(same.quoteCount).toBe(3);
+    expect(same.contractOrdinal).toBe(2);
+    // Antes da decisão humana, nenhum preço de referência.
+    let ctx = await resolveProcurementContext({ organizationId: ORG, processId: pid });
+    expect(ctx.items[1].priceContext.unitReferencePriceCents).toBeNull();
+    await api.procurementProcess.approveItem({ itemId: caneta.id });
+    ctx = await resolveProcurementContext({ organizationId: ORG, processId: pid });
+    expect(ctx.items[1].priceContext.unitReferencePriceCents).toBe(220);
+    // O candidato da Pesquisa é o MESMO Item da contratação (vinculado) — nunca "novo" (duplicidade).
+    const cand = await api.procurementItems.candidates({ processId: pid, source: "price_research" });
+    const c = cand.candidates.find((x: any) => x.sourceId === caneta.id);
+    expect(c?.match.status).toBe("linked");
+    expect(c?.match.canonicalItemId).toBe(caneta.procurementItemId);
+  }, 120_000);
+
+  it("6) item retirado sai da análise; descrição editada é refletida enquanto não há cotação nem decisão", async () => {
+    const api = await caller(operator);
+    const w = await api.procurementItems.workspace({ processId: pid });
+    const papel = w.items.find((i: any) => i.description.startsWith("Papel A4"))!;
+    await api.procurementItems.updateItem({ processId: pid, itemId: papel.id, expectedRevision: papel.revision, description: "Papel A4 75 g/m², branco, alcalino, resma com 500 folhas", idempotencyKey: "p11-upd-papel" });
+    let list = await api.procurementProcess.listItems({ processId: pid });
+    expect(list.items[0].description).toBe("Papel A4 75 g/m², branco, alcalino, resma com 500 folhas");
+    const w2 = await api.procurementItems.workspace({ processId: pid });
+    const graf = w2.items.find((i: any) => i.description === "Grampeador")!;
+    await api.procurementItems.withdrawItem({ processId: pid, itemId: graf.id, expectedRevision: graf.revision, reason: "Demanda retirada (teste sintético)", idempotencyKey: "p11-wd-graf" });
+    list = await api.procurementProcess.listItems({ processId: pid });
+    expect(list.items.map((x) => x.description)).not.toContain("Grampeador");
+    expect(list.items).toHaveLength(2);
+  }, 60_000);
+});

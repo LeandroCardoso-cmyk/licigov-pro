@@ -37,6 +37,7 @@ import {
 import { factValueHash, itemPath, normalizeText, type CanonicalField, type PriceBlockedReason, type ProcurementCanonicalContext } from "../domain/canonicalProcurementContext";
 import { buildDFDPrefill, parseDFD, linkDFDRows, readMarkers } from "../domain/dfdPrefill";
 import { sumCents } from "../domain/money";
+import { intelligentItemIdForProcurementItem } from "../domain/contractItemIntelligence";
 
 const log = serviceLogger("ProcurementItemsService");
 const ITEMS_AREA_SOURCE = "items-area";
@@ -263,6 +264,13 @@ async function priceResearchEvidence(org: number, pid: string, executor?: Procur
   return { items, researches, summary: summarizePriceResearchEligibility(items, researches), sessionsPending: prov.sessionsAwaitingPromotion };
 }
 
+/** Vínculo price_research do Item Inteligente derivado do próprio item, ainda sem nenhuma cotação de pesquisa. */
+function isPendingDerivedLink(org: number, pid: string, l: { itemId: string; sourceType: string; sourceId: string }, intelligent: readonly IntelligentItemSource[] | null): boolean {
+  if (l.sourceType !== "price_research" || l.sourceId !== intelligentItemIdForProcurementItem(org, pid, l.itemId)) return false;
+  const ii = intelligent?.find((i) => i.id === l.sourceId);
+  return !ii || (ii.evidenceResearchIds ?? []).length === 0;
+}
+
 export async function getProcurementItemsWorkspace(a: Omit<Actor, "actorUserId">): Promise<ItemsWorkspace> {
   const t0 = Date.now();
   const actor = { ...a, actorUserId: 0 };
@@ -291,7 +299,9 @@ export async function getProcurementItemsWorkspace(a: Omit<Actor, "actorUserId">
           mode: version ? version.split(":")[1] ?? null : pq?.source ? "dfd" : null,
           actorUserId: pq?.actorUserId ?? null, updatedAt: pq?.updatedAt ?? null,
         },
-        sources: links.filter((l) => l.itemId === it.id).map((l) => {
+        // PROMPT 11 / INT-001 — o vínculo do Item Inteligente DERIVADO (análise técnica sem Pesquisa) só é fonte quando
+        // passa a ter cotações; antes disso não é evidência e não aparece como "Pesquisa de Preços".
+        sources: links.filter((l) => l.itemId === it.id && !isPendingDerivedLink(a.organizationId, a.processId, l, research?.items ?? null)).map((l) => {
           const k = sourceKey(l.itemId, l.sourceType, l.sourceId);
           return {
             sourceType: l.sourceType, sourceId: l.sourceId, sourceQuantity: l.sourceQuantity, sourceLotCode: l.sourceLotCode,
