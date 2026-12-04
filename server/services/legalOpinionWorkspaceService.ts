@@ -18,6 +18,7 @@ import { runWithIdempotency } from "./idempotencyService";
 import { computeLineageId } from "../domain/officialDocument";
 import { listVersions, getOfficialDocument } from "../db/officialDocuments";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
+import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 import { resumeReceiveRequest, respondRequest } from "./institutionalRequestService";
 import { getMembership } from "./tenantService";
 import { getUserById } from "../db/users";
@@ -252,7 +253,8 @@ export interface LegalOpinionReasoningBundle {
   readonly explainability: string;
   readonly risks: readonly string[];
   readonly recommendations: readonly string[];
-  readonly confidence: number;
+  /** GOV-018/019 — estado veraz da análise do Copiloto Jurídico + cobertura de evidências (sem percentual). */
+  readonly analysis: CopilotAnalysisSummary;
 }
 
 /**
@@ -344,7 +346,7 @@ export async function loadWorkspaceReasoning(params: {
     explainability: orchestration.consolidated.suggestions.join(" · "),
     risks: orchestration.consolidated.legalBasis.slice(0, 3),
     recommendations: orchestration.consolidated.suggestions,
-    confidence: orchestration.consolidated.confidence ?? 0.7,
+    analysis: orchestration.consolidated.analysis,
   };
 }
 

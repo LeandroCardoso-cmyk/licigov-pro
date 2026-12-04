@@ -356,7 +356,7 @@ describe("Sprint 4.9 — Institutional Cognitive Copilots", () => {
       const ctx = await buildCopilotContext({ organizationId: ORG_ID, copilotType: "juridico", query: "licitação", correlationId: CORR });
       const block = renderContextBlock(ctx);
       expect(block).toContain("Contexto institucional");
-      expect(block).toContain("Base legal");
+      expect(block).toContain("Base normativa oficial");
     });
   });
 

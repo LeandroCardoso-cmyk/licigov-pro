@@ -13,7 +13,18 @@ import { DOC_KIND_LABELS, formatDate } from "./labels";
 
 export interface MinutaMetadataView {
   template: string; templateVersion: string; legalBasis: readonly string[];
-  copilots: readonly string[]; confidence: number; provenance: string;
+  copilots: readonly string[]; analysisState?: string | null; provenance: string;
+}
+
+/** Prompt 12 (GOV-018) — estado da análise registrado na minuta (minutas antigas: não registrado; nunca "confiança %"). */
+function analysisStateText(state?: string | null): string {
+  switch (state) {
+    case "completed": return "análise da IA concluída";
+    case "partial": return "análise parcial da IA";
+    case "evidence_only": return "sem análise da IA (só evidências)";
+    case "failed": return "sem análise da IA";
+    default: return "estado da análise não registrado";
+  }
 }
 
 export interface DocumentsWorkspaceProps {
@@ -59,7 +70,7 @@ export default function DocumentsWorkspace({ contractId, documents = [] }: Docum
               </div>
               {d.metadata && (
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  Auditável · template {d.metadata.template} v{d.metadata.templateVersion} · confiança {Math.round(d.metadata.confidence * 100)}% · {d.metadata.provenance}
+                  Auditável · template {d.metadata.template} v{d.metadata.templateVersion} · {analysisStateText(d.metadata.analysisState)} · {d.metadata.provenance}
                 </p>
               )}
             </li>

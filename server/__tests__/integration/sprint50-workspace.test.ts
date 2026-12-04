@@ -291,7 +291,22 @@ describe("Sprint 5.0 — Cognitive Procurement Workspace", () => {
       expect(result.selectedCopilots.length).toBeGreaterThanOrEqual(2);
       expect(result.perCopilot.length).toBe(result.selectedCopilots.length);
       expect(result.consolidated.requiresHumanReview).toBe(true);
-      expect(result.consolidated.participatingCopilots.length).toBeGreaterThanOrEqual(2);
+      // Prompt 12 (GOV-019) — provider sem conteúdo ⇒ nenhum copiloto "participou" com análise; estado explícito.
+      expect(result.consolidated.participatingCopilots).toEqual([]);
+      expect(result.consolidated.analysis.copilotsCompleted).toBe(0);
+      expect(["evidence_only", "failed"]).toContain(result.consolidated.analysis.state);
+    });
+
+    it("Prompt 12 — copilotos com resposta da IA contam como participantes e a síntese usa a resposta efetiva", async () => {
+      const result = await orchestrateMultiCopilot({
+        organizationId: ORG_ID,
+        request: "elaborar termo de referência com fundamentação jurídica e pesquisa de preços",
+        correlationId: CORR,
+        invoke: async () => "Análise efetiva do copiloto.",
+      });
+      expect(result.consolidated.participatingCopilots.length).toBe(result.selectedCopilots.length);
+      expect(result.consolidated.analysis.state).toBe("completed");
+      expect(result.consolidated.summary).toContain("Análise efetiva do copiloto.");
     });
 
     it("orchestrateMultiCopilot respeita copilotos explícitos", async () => {
@@ -306,7 +321,7 @@ describe("Sprint 5.0 — Cognitive Procurement Workspace", () => {
       const a = await orchestrateMultiCopilot({ organizationId: ORG_ID, request: "pregão", copilotTypes: ["pregoeiro", "juridico"], correlationId: CORR, invoke: async () => "" });
       const b = await orchestrateMultiCopilot({ organizationId: ORG_ID, request: "pregão", copilotTypes: ["pregoeiro", "juridico"], correlationId: CORR, invoke: async () => "" });
       expect(a.perCopilot.map(p => p.copilotType)).toEqual(b.perCopilot.map(p => p.copilotType));
-      expect(a.consolidated.confidence).toBe(b.consolidated.confidence);
+      expect(a.consolidated.analysis).toEqual(b.consolidated.analysis);
     });
 
     it("consolidação une base legal e sugestões dos copilotos", async () => {

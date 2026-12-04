@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { trpc } from "../../lib/trpc";
+import { CopilotAnalysisBadge, CopilotAnalysisNote } from "../copilots/CopilotAnalysisBadge";
 
 interface WorkspaceCopilotPanelProps {
   workspaceId?: string;
@@ -82,19 +83,10 @@ export default function WorkspaceCopilotPanel({
             </h3>
             <p className="text-sm text-gray-700">{consolidated.summary}</p>
 
-            <div className="mt-3">
-              <div className="mb-1 flex items-center justify-between text-xs text-gray-500">
-                <span>Confiança</span>
-                <span>{Math.round(consolidated.confidence * 100)}%</span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
-                <div
-                  className="h-full rounded-full bg-blue-500"
-                  style={{
-                    width: `${Math.min(100, Math.max(0, consolidated.confidence * 100))}%`,
-                  }}
-                />
-              </div>
+            {/* Prompt 12 (GOV-018/019) — estado veraz da análise, no lugar do antigo "Confiança %". */}
+            <div className="mt-3 space-y-1">
+              <CopilotAnalysisBadge analysis={consolidated.analysis} />
+              <CopilotAnalysisNote analysis={consolidated.analysis} />
             </div>
 
             {consolidated.suggestions.length > 0 && (

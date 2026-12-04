@@ -53,6 +53,18 @@ function tryBuildStructuredFromSchema(schema: Record<string, unknown> | undefine
       avisos: ["Rascunho gerado pelo provider de teste (mock) — não representa redação real."],
     });
   }
+  // Prompt 12 — contrato da SUGESTÃO de justificativa da Contratação Direta (campos do formulário + rationale +
+  // pendingFacts). Texto NEUTRO e rotulado como mock: nenhum fato, número, valor ou referência é inventado.
+  if (props?.need && props?.legalFoundation && props?.pendingFacts && props?.rationale) {
+    const tag = sha256(seed).slice(0, 12).replace(/\d/g, (d) => "ghijklmnop"[Number(d)]);
+    const field = (label: string) => `Texto de teste do provider mock para ${label} (${tag}); não representa redação real.`;
+    return JSON.stringify({
+      need: field("necessidade"), publicInterest: field("interesse público"), motivation: field("motivação"),
+      legalFoundation: field("fundamento"), benefits: field("benefícios"), alternatives: field("alternativas"),
+      rationale: "Rascunho gerado pelo provider de teste (mock) — não representa análise real.",
+      pendingFacts: ["Provider de teste (mock): nenhuma análise real foi produzida."],
+    });
+  }
   const sections = props?.sections as { items?: { properties?: { key?: { enum?: unknown } } } } | undefined;
   const enumKeys = sections?.items?.properties?.key?.enum;
   if (!Array.isArray(enumKeys) || enumKeys.length === 0) return null;

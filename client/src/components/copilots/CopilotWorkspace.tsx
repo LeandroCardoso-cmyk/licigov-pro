@@ -14,6 +14,8 @@ const STATUS_BADGE: Record<string, string> = {
 interface WorkspaceResult {
   summary: string;
   confidence: number;
+  aiExecutionStatus: "completed" | "failed" | "empty";
+  evidenceCount: number;
   status: string;
   reviewNotice: string;
   requiresHumanReview: boolean;
@@ -39,6 +41,8 @@ export default function CopilotWorkspace() {
       setResult({
         summary: executed.recommendation.summary,
         confidence: executed.recommendation.confidence,
+        aiExecutionStatus: executed.aiExecutionStatus,
+        evidenceCount: executed.contextEvidenceCount,
         status: executed.status,
         reviewNotice: executed.recommendation.reviewNotice,
         requiresHumanReview: executed.recommendation.requiresHumanReview,
@@ -99,12 +103,19 @@ export default function CopilotWorkspace() {
             </span>
           </div>
 
+          {/* Prompt 12 (GOV-019) — sem análise da IA, o texto é só a descrição das evidências (nunca "análise"). */}
+          {result.aiExecutionStatus !== "completed" && (
+            <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+              A análise da IA não foi concluída ({result.aiExecutionStatus === "failed" ? "falha ou indisponibilidade" : "resposta vazia"}). O texto abaixo apenas descreve as evidências recuperadas.
+            </p>
+          )}
           <p className="text-sm text-gray-700">{result.summary}</p>
 
+          {/* Prompt 12 (GOV-018) — relevância textual média das evidências REAIS; não é confiança nem conformidade jurídica. */}
           <div>
             <p className="mb-1 flex justify-between text-xs font-medium text-gray-500">
-              <span>Confiança</span>
-              <span>{pct}%</span>
+              <span>Relevância média das {result.evidenceCount} evidência(s) recuperada(s)</span>
+              <span>{result.evidenceCount > 0 ? `${pct}%` : "sem evidências"}</span>
             </p>
             <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
               <div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />

@@ -28,7 +28,7 @@ const orchestrateSpy = vi.fn(async (params: { organizationId: number; correlatio
     summary: `reasoning para tenant ${params.organizationId} / corr ${params.correlationId}`,
     suggestions: ["Rever art. 72 da Lei 14.133/2021."],
     legalBasis: ["Lei 14.133/2021, art. 72"],
-    confidence: 0.8,
+    analysis: { state: "completed", copilotsRequested: 1, copilotsCompleted: 1, copilotsFailed: 0, evidence: { normative: 1, institutional: 0 } },
   },
   conflicts: [],
   contextPackage: {},
@@ -77,7 +77,9 @@ describe("V1 · Parecer — Reasoning desacoplado da abertura do workspace", () 
     expect(ports).toContain("copilot_infrastructure");
     expect(ports).toContain("explainability");
     expect(typeof r.reasoning.summary).toBe("string");
-    expect(r.confidence).toBeGreaterThan(0);
+    // Prompt 12 (GOV-018) — estado veraz da análise, sem percentual sintético.
+    expect(r.analysis.state).toBe("completed");
+    expect(r).not.toHaveProperty("confidence");
   });
 
   it("isolamento multi-tenant: o organizationId do chamador é propagado à orquestração", async () => {

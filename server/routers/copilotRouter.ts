@@ -8,14 +8,13 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createHash } from "crypto";
-import { router, tenantProcedure } from "../_core/trpc";
+import { router, tenantProcedure, orgRoleProcedure } from "../_core/trpc";
 import {
   createInstitutionalCopilot,
   ALL_COPILOT_TYPES,
   type CopilotType,
 } from "../domain/institutionalCopilot";
 import { createCopilotSession, advanceSession } from "../domain/copilotSession";
-import { verifyReplay } from "../domain/copilotDecisionTrace";
 import { selectCopilot, rankCopilots } from "../services/copilotOrchestratorService";
 import { runCopilotReasoning } from "../services/copilotReasoningService";
 import { defaultPolicyFor, enforceRecommendationPolicy } from "../services/copilotPolicyService";
@@ -41,7 +40,9 @@ function workflowIdFor(correlationId: string, orgId: number): string {
 }
 
 export const copilotRouter = router({
-  createSession: tenantProcedure
+  // PROMPT 11.2 (RBAC, mesma classe do aiAssistant/drafting): criar/executar/comparar/encerrar sessão de copiloto aciona o
+  // provedor de IA ou grava estado — piso operator; leituras seguem tenantProcedure (viewer consulta).
+  createSession: orgRoleProcedure("operator")
     .input(z.object({
       query: z.string().min(1),
       copilotType: z.enum(COPILOT_TYPES).optional(),
@@ -64,7 +65,7 @@ export const copilotRouter = router({
       return { session, copilot };
     }),
 
-  executeCopilot: tenantProcedure
+  executeCopilot: orgRoleProcedure("operator")
     .input(z.object({
       sessionId: z.string().min(1),
     }))
@@ -75,7 +76,7 @@ export const copilotRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Sessão não encontrada nesta organização." });
       }
 
-      const { context, recommendation, trace, groundingOnly } = await runCopilotReasoning({
+      const { context, recommendation, trace, groundingOnly, execution } = await runCopilotReasoning({
         organizationId: orgId,
         copilotType: session.copilotType,
         sessionId: session.id,
@@ -113,6 +114,8 @@ export const copilotRouter = router({
         status: nextStatus,
         groundingOnly,
         contextEvidenceCount: context.evidences.length,
+        // Prompt 12 (GOV-019) — status REAL da execução da IA (a tela não apresenta fallback como análise).
+        aiExecutionStatus: execution.status,
       };
     }),
 
@@ -125,7 +128,7 @@ export const copilotRouter = router({
       return { trace, recommendations };
     }),
 
-  compareRecommendations: tenantProcedure
+  compareRecommendations: orgRoleProcedure("operator")
     .input(z.object({
       query: z.string().min(1),
       copilotTypes: z.array(z.enum(COPILOT_TYPES)).min(2).max(4).optional(),
@@ -210,7 +213,7 @@ export const copilotRouter = router({
       return { recommendations: recs };
     }),
 
-  closeSession: tenantProcedure
+  closeSession: orgRoleProcedure("operator")
     .input(z.object({ sessionId: z.string().min(1) }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;

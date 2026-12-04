@@ -70,7 +70,7 @@ const cw = vi.hoisted(() => ({
   insertContractApostille: vi.fn(async (a: unknown) => a),
   compareAndSetContractWorkspaceStatus: vi.fn(),
   insertContractWsDocument: vi.fn(async (d: unknown) => d),
-  orchestrateMultiCopilot: vi.fn(async () => ({ consolidated: { suggestions: ["s"], legalBasis: ["Lei 14.133/2021"], confidence: 0.5, summary: "r" }, selectedCopilots: ["contratos"] })),
+  orchestrateMultiCopilot: vi.fn(async () => ({ consolidated: { suggestions: ["s"], legalBasis: ["Lei 14.133/2021"], summary: "r", analysis: { state: "completed", copilotsRequested: 1, copilotsCompleted: 1, copilotsFailed: 0, evidence: { normative: 1, institutional: 0 } } }, selectedCopilots: ["contratos"] })),
   generateOfficialDocument: vi.fn(async () => ({ id: "off-1" })),
   transaction: vi.fn(),
 }));

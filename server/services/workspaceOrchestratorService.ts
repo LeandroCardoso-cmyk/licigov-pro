@@ -18,24 +18,37 @@ import { aggregateRiskLevel, type RecommendationRisk } from "../domain/copilotRe
 import { resolveInstitutionalContextPackage } from "./institutionalIntegration/institutionalKnowledgeIntegration";
 import type { ContextPackage } from "../domain/institutionalIntegration/contextPackage";
 import type { OfficialCorpusBuildResult } from "./officialCorpus/officialCorpusBuilder";
+import type { CopilotExecutionOutcome } from "./copilotReasoningService";
+import { deriveCopilotAnalysisState, type CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 
 export interface PerCopilotResult {
   readonly copilotType: CopilotType;
+  /** Texto da análise da IA quando concluída; caso contrário, descrição do que foi recuperado (nunca "análise"). */
   readonly summary: string;
-  readonly confidence: number;
+  /** GOV-018 — relevância textual média das evidências REAIS do copiloto (não é confiança). */
+  readonly evidenceRelevance: number;
   readonly riskLevel: "nenhum" | "baixo" | "medio" | "alto" | "critico";
   readonly suggestions: readonly string[];
   readonly legalBasis: readonly string[];
   readonly risks: readonly RecommendationRisk[];
   readonly groundingOnly: boolean;
+  /** GOV-019 — status real da execução cognitiva deste copiloto. */
+  readonly execution: CopilotExecutionOutcome;
 }
 
 export interface ConsolidatedRecommendation {
+  /**
+   * IA-024 — síntese a partir das RESPOSTAS EFETIVAS da IA (por copiloto). Sem nenhuma análise concluída, declara a
+   * indisponibilidade em vez de uma frase genérica que parece resultado.
+   */
   readonly summary: string;
+  /** Apontamentos para as evidências REAIS recuperadas ("Considere: …"); vazio sem evidência. */
   readonly suggestions: readonly string[];
   readonly risks: readonly RecommendationRisk[];
   readonly legalBasis: readonly string[];
-  readonly confidence: number;
+  /** GOV-018/019 — estado veraz da análise + cobertura de evidências reais (substitui a "confiança" sintética). */
+  readonly analysis: CopilotAnalysisSummary;
+  /** Copilotos cuja análise da IA foi CONCLUÍDA (não apenas solicitados). */
   readonly participatingCopilots: readonly CopilotType[];
   readonly requiresHumanReview: boolean;
 }
@@ -76,11 +89,25 @@ export async function orchestrateMultiCopilot(params: {
   invoke?: (prompt: string) => Promise<string>;
   /** RC-5.0 — quando presente, o Orchestrator resolve o ContextPackage institucional (Resolver → Retrieval). */
   institutional?: InstitutionalOrchestrationInput;
+  /**
+   * IA-025 — instruções da tarefa + fatos do processo, enviadas ao engine junto da consulta. Separadas de `request`
+   * (que é a consulta de RECUPERAÇÃO) para não poluir a busca lexical com o texto das instruções.
+   */
+  instructions?: string;
+  /** IA-024 — structured output repassado a cada copiloto (o chamador revalida a resposta). */
+  responseSchema?: { name: string; schema: Record<string, unknown> };
+  maxOutputTokens?: number;
+  /** Ator humano solicitante (proveniência da execução cognitiva). */
+  actorUserId?: number;
 }): Promise<MultiCopilotResult> {
   const { organizationId: orgId, request, correlationId } = params;
 
   // RC-5.0 — passo institucional do Orchestrator: solicita o ContextPackage ANTES da execução.
   // O Corpus é acessado SOMENTE pela Integration Layer (nunca pelos copilotos/engine).
+  // Isolamento: o ContextPackage enviado ao prompt é SEMPRE do próprio órgão solicitante (fail-closed).
+  if (params.institutional && params.institutional.tenantId !== orgId) {
+    throw new Error("ContextPackage de outro órgão recusado: institutional.tenantId difere de organizationId");
+  }
   const contextPackage: ContextPackage | undefined = params.institutional
     ? resolveInstitutionalContextPackage(params.institutional.corpus, {
         tenantId: params.institutional.tenantId, businessDomain: params.institutional.businessDomain,
@@ -105,6 +132,12 @@ export async function orchestrateMultiCopilot(params: {
         query: request,
         correlationId,
         invoke: params.invoke,
+        // IA-025 — o ContextPackage resolvido é efetivamente CONSUMIDO pelo engine (antes era calculado e descartado).
+        contextPackage,
+        instructions: params.instructions,
+        responseSchema: params.responseSchema,
+        maxOutputTokens: params.maxOutputTokens,
+        actorUserId: params.actorUserId,
       }).then(r => ({ copilotType, r })),
     ),
   );
@@ -114,13 +147,16 @@ export async function orchestrateMultiCopilot(params: {
 
   const perCopilot: PerCopilotResult[] = runs.map(({ copilotType, r }) => ({
     copilotType,
-    summary: r.recommendation.summary,
-    confidence: r.recommendation.confidence,
+    summary: r.execution.status === "completed"
+      ? r.recommendation.summary
+      : `Sem análise da IA para ${copilotType} (${r.execution.status === "failed" ? "execução falhou" : "resposta vazia"}); ${r.context.evidences.length} evidência(s) recuperada(s).`,
+    evidenceRelevance: r.recommendation.confidence,
     riskLevel: aggregateRiskLevel(r.recommendation),
     suggestions: r.recommendation.suggestions,
     legalBasis: r.recommendation.legalBasis,
     risks: r.recommendation.risks,
     groundingOnly: r.groundingOnly,
+    execution: r.execution,
   }));
 
   // 3) Resolução de conflitos: divergência de nível de risco entre copilotos
@@ -141,17 +177,36 @@ export async function orchestrateMultiCopilot(params: {
   const allSuggestions = uniq(perCopilot.flatMap(p => [...p.suggestions]));
   const allLegal = uniq(perCopilot.flatMap(p => [...p.legalBasis]));
   const allRisks = perCopilot.flatMap(p => [...p.risks]);
-  const avgConfidence = perCopilot.length > 0
-    ? perCopilot.reduce((a, p) => a + p.confidence, 0) / perCopilot.length
-    : 0;
+  // GOV-018/019 — estado veraz: copilotos concluídos × falhos + cobertura de evidências REAIS (união por id).
+  const completed = perCopilot.filter(p => p.execution.status === "completed");
+  const failed = perCopilot.filter(p => p.execution.status !== "completed");
+  const seenEvidence = new Map<string, string>();
+  for (const { r } of runs) for (const e of r.context.evidences) seenEvidence.set(e.id, e.evidenceClass);
+  const classes = [...seenEvidence.values()];
+  const coverage = {
+    normative: classes.filter(c => c === "norma_oficial").length,
+    institutional: classes.filter(c => c === "conhecimento_institucional").length,
+  };
+  const analysis: CopilotAnalysisSummary = {
+    state: deriveCopilotAnalysisState({ requested: perCopilot.length, completed: completed.length, evidence: coverage }),
+    copilotsRequested: perCopilot.length,
+    copilotsCompleted: completed.length,
+    copilotsFailed: failed.length,
+    evidence: coverage,
+  };
+
+  // IA-024 — síntese a partir das respostas EFETIVAS (uma por copiloto concluído); sem nenhuma, declara a ausência.
+  const summary = completed.length > 0
+    ? completed.map(p => (completed.length > 1 ? `[${p.copilotType}] ${p.summary.trim()}` : p.summary.trim())).join("\n\n")
+    : `Nenhuma análise da IA foi concluída (${failed.length} copiloto(s) sem resposta). Exibindo somente as evidências recuperadas, para revisão.`;
 
   const consolidated: ConsolidatedRecommendation = {
-    summary: `Recomendação consolidada de ${perCopilot.length} copiloto(s): ${selected.join(", ")}.`,
+    summary,
     suggestions: allSuggestions.slice(0, 8),
     risks: allRisks,
     legalBasis: allLegal,
-    confidence: Math.max(0, Math.min(1, avgConfidence)),
-    participatingCopilots: selected,
+    analysis,
+    participatingCopilots: completed.map(p => p.copilotType),
     requiresHumanReview: true,
   };
 

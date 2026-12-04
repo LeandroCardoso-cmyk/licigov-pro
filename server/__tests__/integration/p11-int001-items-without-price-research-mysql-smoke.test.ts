@@ -195,11 +195,17 @@ describe.skipIf(!DB)("PROMPT 11 / INT-001 — Itens Inteligentes sem Pesquisa de
     expect(list.items.map((x) => x.description)).not.toContain("Grampeador");
     expect(list.items).toHaveLength(2);
   }, 60_000);
-  it("7) Frente E — IA legada (aiAssistant/drafting) recusa Visualizador antes de qualquer chamada ao provedor", async () => {
+  it("7) Frente E — IA legada (aiAssistant/drafting/copilot/Reasoning do parecer) recusa Visualizador antes de qualquer chamada ao provedor", async () => {
     const v = await caller(viewer);
     await expect(v.aiAssistant.suggestModality({ processId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(v.aiAssistant.improveText({ processId: 1, docType: "tr", textSnippet: "texto sintético de teste com mais de vinte caracteres" })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(v.drafting.generateDraft({ sessionId: "s", documentType: "tr", variableValues: {} })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // PROMPT 11.2 — mesma classe: copiloto e Reasoning do parecer acionam o provedor de IA / gravam estado.
+    await expect(v.copilot.createSession({ query: "consulta sintética" } as never)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(v.copilot.executeCopilot({ sessionId: "s" } as never)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(v.copilot.compareRecommendations({ query: "consulta sintética" } as never)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(v.copilot.closeSession({ sessionId: "s" } as never)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(v.legalOpinionWorkspace.loadReasoning({ workspaceId: "w" })).rejects.toMatchObject({ code: "FORBIDDEN" });
   }, 60_000);
   it("8) auditoria P1 — edições repetidas da descrição: UM vínculo por item; descrição com [definir] recusada no servidor", async () => {
     const api = await caller(operator);

@@ -134,13 +134,14 @@ describe("FASE 5 — Business Domain: Contratos", () => {
 
     // AJUSTE 3 — metadados institucionais auditáveis da minuta
     it("minuta registra metadados institucionais auditáveis", () => {
-      const meta = createMinutaMetadata({ template: "contrato_aditivo", legalBasis: ["art. 124"], copilots: ["juridico"], confidence: 0.8, reasoning: "r", provenance: "p" });
+      const meta = createMinutaMetadata({ template: "contrato_aditivo", legalBasis: ["art. 124"], copilots: ["juridico"], analysisState: "completed", reasoning: "r", provenance: "p" });
       const d = createContractGeneratedDocument({ organizationId: ORG_ID, contractId: "c1", kind: "aditivo", title: "T", content: "c", metadata: meta, correlationId: CORR });
       expect(d.metadata.template).toBe("contrato_aditivo");
       expect(d.metadata.legalBasis).toContain("art. 124");
       expect(d.metadata.copilots).toContain("juridico");
       expect(d.metadata.templateVersion).toBe("1.0");
-      expect(d.metadata.confidence).toBe(0.8);
+      expect(d.metadata.analysisState).toBe("completed");
+      expect(d.metadata).not.toHaveProperty("confidence");
     });
 
     // AJUSTE 4 — origem da solicitação do aditivo

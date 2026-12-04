@@ -15,6 +15,7 @@ import { assertKernelAccess } from "./kernelAccessService";
 import { serviceLogger } from "./observabilityService";
 import { generateOfficialDocument } from "./documentEngineService";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
+import { copilotAnalysisLabel, type CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 import { requestInstitutionalReview, readLegalOpinionForConsumer, type LegalOpinionReadResult } from "./institutionalRequestService";
 import { listProcessTimeline, recordProcessEvent } from "../db/procurement";
 import { registerExpiration, rescheduleExpiration, releaseRecordExpiration, linkRecordToContract } from "./operationRecordService";
@@ -155,7 +156,8 @@ export interface Recommendation {
   readonly reasoning: string;
   readonly explainability: string;
   readonly provenance: string;
-  readonly confidence: number;
+  /** GOV-018/019 — estado veraz da análise dos copilotos + cobertura de evidências (sem percentual sintético). */
+  readonly analysis: CopilotAnalysisSummary;
   readonly rejectable: true;
 }
 
@@ -482,6 +484,7 @@ export async function generateContractDocument(params: {
     invoke: params.invoke,
   });
 
+  const aiCompleted = orchestration.consolidated.analysis.state === "completed" || orchestration.consolidated.analysis.state === "partial";
   const contractHeader = { contractNumber: ws.contractNumber, contractor: ws.contractor ?? "", object: ws.object ?? "", term: ws.term ?? "" };
   // Alterações ANTERIORES do mesmo contrato (histórico declarado ou do sistema) entram no termo — nada é inventado.
   const priorAddenda: PriorAddendumLine[] = instrument?.kind === "aditivo"
@@ -496,13 +499,16 @@ export async function generateContractDocument(params: {
         `# ${titleForKind(params.kind)} — ${ws.contractNumber}`,
         `Contratado: ${ws.contractor || "—"} · Objeto: ${ws.object || "—"} · Vigência: ${ws.term || "—"}`,
         "",
-        "## Cláusulas",
-        ...orchestration.consolidated.suggestions.map((s, i) => `CLÁUSULA ${i + 1}. ${s}`),
+        // GOV-020 — os itens recuperados são EVIDÊNCIA para a redação, não cláusulas redigidas pela IA.
+        "## Pontos de referência para a redação das cláusulas (evidência recuperada — redigir e revisar)",
+        ...orchestration.consolidated.suggestions.map((s) => `- ${s}`),
         "",
         "## Fundamentação",
         ...orchestration.consolidated.legalBasis.map(l => `- ${l}`),
         "",
-        "> Minuta gerada com apoio dos copilotos. Revisão obrigatória — nunca automática.",
+        aiCompleted
+          ? `> Estrutura com as evidências recuperadas; a análise dos copilotos (${copilotAnalysisLabel(orchestration.consolidated.analysis)}) acompanha a minuta. Revisão obrigatória — nunca automática.`
+          : `> ${copilotAnalysisLabel(orchestration.consolidated.analysis)}: somente a estrutura e as evidências recuperadas, sem análise da IA. Revisão obrigatória — nunca automática.`,
       ].join("\n");
   const author = params.actorUserId ? String(params.actorUserId) : "sistema";
   // R9 / SEM-040 — o termo de um instrumento carrega o número do PRÓPRIO instrumento no título (cada instrumento é uma
@@ -523,7 +529,8 @@ export async function generateContractDocument(params: {
       legalBasis: orchestration.consolidated.legalBasis,
       copilots: orchestration.selectedCopilots,
       appliedRecommendations: orchestration.consolidated.suggestions,
-      confidence: orchestration.consolidated.confidence,
+      analysisState: orchestration.consolidated.analysis.state,
+      evidenceCoverage: orchestration.consolidated.analysis.evidence,
       reasoning: orchestration.consolidated.summary,
       explainability: orchestration.consolidated.suggestions.join(" · "),
       provenance: `document_engine+copilotos:${orchestration.selectedCopilots.join(",")}`,
@@ -544,7 +551,7 @@ export async function generateContractDocument(params: {
     // compartilhada por contrato, sem backfill) continuam legíveis — `lineageScope` as distingue nos leitores.
     instrumentId: instrument?.data.id,
     metadata: {
-      copilots: orchestration.selectedCopilots, legalBasis: orchestration.consolidated.legalBasis, confidence: orchestration.consolidated.confidence,
+      copilots: orchestration.selectedCopilots, legalBasis: orchestration.consolidated.legalBasis, analysisState: orchestration.consolidated.analysis.state,
       ...(instrument ? {
         instrumentId: instrument.data.id, instrumentKind: instrument.kind, sequence: instrument.data.sequence,
         lineageScope: "instrument", contractNumber: ws.contractNumber,
@@ -553,7 +560,7 @@ export async function generateContractDocument(params: {
       ...(instrument?.kind === "aditivo" ? { addendumLimitPolicy: legalPolicyMarker("SEM-084_CANONICAL_ADDENDUM_LIMITS") } : {}),
     },
   });
-  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "recommendation", actor: timelineActor(params.actorUserId), summary: `Minuta de ${params.kind} gerada por IA (rascunho revisável).`, refId: doc.id, correlationId: params.correlationId });
+  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "recommendation", actor: timelineActor(params.actorUserId), summary: aiCompleted ? `Minuta de ${params.kind} gerada com apoio da IA (rascunho revisável).` : `Minuta de ${params.kind} gerada sem análise concluída da IA (estrutura e evidências; rascunho revisável).`, refId: doc.id, correlationId: params.correlationId });
 
   return {
     document,
@@ -562,7 +569,7 @@ export async function generateContractDocument(params: {
       reasoning: orchestration.consolidated.summary,
       explainability: orchestration.consolidated.suggestions.join(" · "),
       provenance: `copilotos:${orchestration.selectedCopilots.join(",")}`,
-      confidence: orchestration.consolidated.confidence,
+      analysis: orchestration.consolidated.analysis,
       rejectable: true,
     },
   };
