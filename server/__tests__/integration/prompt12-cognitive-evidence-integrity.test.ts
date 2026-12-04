@@ -61,7 +61,7 @@ import { orchestrateMultiCopilot } from "../../services/workspaceOrchestratorSer
 import { generateContractJustification } from "../../services/directProcurementService";
 import { getAuthoringCorpus, __setAuthoringCorpusForTests } from "../../services/authoring/authoringCorpus";
 import { buildOfficialKnowledgeCorpus } from "../../services/officialCorpus/officialCorpusBuilder";
-import { flagUndeclaredFacts, parseJustificationSuggestionOutput, JustificationSuggestionContractError, type JustificationProcessFacts } from "../../domain/directProcurementJustificationSuggestion";
+import { flagUndeclaredFacts, removeRejectedReferences, canonicalizeCitationsForValidation, parseJustificationSuggestionOutput, JustificationSuggestionContractError, type JustificationProcessFacts } from "../../domain/directProcurementJustificationSuggestion";
 import { deriveCopilotAnalysisState, copilotAnalysisLabel } from "@shared/copilotAnalysis";
 
 const ORG_A = 960903; // tenant sintético A (cenário da homologação: contratação direta 002/2026)
@@ -217,6 +217,13 @@ describe("GOV-018 / GOV-019 / IA-024 / IA-025 — orquestração veraz", () => {
     expect(call.groundingBlock).not.toContain("INSTRUÇÃO-XYZ");
     expect(call.tenantId).toBe(ORG_A);
   });
+  it("ContextPackage de OUTRO órgão é recusado antes de qualquer IA (fail-closed)", async () => {
+    await expect(orchestrateMultiCopilot({
+      organizationId: ORG_A, request: "x", copilotTypes: ["agente_contratacao"], correlationId: CORR,
+      institutional: { corpus: getAuthoringCorpus(), tenantId: ORG_A + 1, taskType: "justificativa" },
+    })).rejects.toThrow(/outro órgão/);
+    expect(engine.exec).not.toHaveBeenCalled();
+  });
 });
 
 describe("Contratação Direta — sugestão de justificativa (GOV-020, IA-024, IA-026)", () => {
@@ -268,6 +275,18 @@ describe("Contratação Direta — sugestão de justificativa (GOV-020, IA-024, 
     expect(r.recommendation.analysis.state).toBe("completed");
     expect(r.recommendation.sources.some((x) => /Art\. 75/.test(x))).toBe(true);
     expect(r.recommendation.explainability).toContain("Nenhuma evidência institucional do órgão");
+  });
+
+  it("citação correta em forma variada é mantida; falsa em forma variada é removida (P1 auditoria)", async () => {
+    engine.exec.mockResolvedValue(execOk(JSON.stringify({ ...VALID,
+      legalFoundation: "Art. 75, inciso II, da Lei nº 14.133, de 1º de abril de 2021. Também o art. 72 da Lei 14.133. E o art. 999 da Lei Federal nº 14.133/2021, que trata do tema.",
+    })));
+    const r = await generateContractJustification({ workspaceId: WS_A.id, organizationId: ORG_A, correlationId: CORR });
+    const f = r.suggestion!.legalFoundation;
+    expect(f).toContain("Art. 75, inciso II, da Lei nº 14.133, de 1º de abril de 2021.");
+    expect(f).toContain("art. 72 da Lei 14.133.");
+    expect(f).not.toContain("art. 999");
+    expect(f).toContain("E o [referência não verificada removida] da Lei Federal nº 14.133/2021, que trata do tema.");
   });
 
   it("aceite humano preservado: gerar NUNCA persiste justificativa nem gera documento oficial", async () => {
@@ -326,9 +345,31 @@ describe("Guardas determinísticas e contrato compartilhado", () => {
     expect(out.text).toContain("R$ 9,99 [REVISAR");
   });
   it("parse governado: aceita cerca ```json, rejeita campos ausentes/extras", () => {
-    const ok = { need: "a", publicInterest: "", motivation: "", legalFoundation: "", benefits: "", alternatives: "", rationale: "", pendingFacts: [] };
+    const ok = { need: "a", publicInterest: "", motivation: "m", legalFoundation: "f", benefits: "", alternatives: "", rationale: "", pendingFacts: [] };
     expect(parseJustificationSuggestionOutput("```json\n" + JSON.stringify(ok) + "\n```").need).toBe("a");
     expect(() => parseJustificationSuggestionOutput(JSON.stringify({ need: "a" }))).toThrow(JustificationSuggestionContractError);
+    // Resposta com os campos essenciais vazios não vira "sugestão" (botão de usar não preencheria nada).
+    expect(() => parseJustificationSuggestionOutput(JSON.stringify({ ...ok, motivation: " ", legalFoundation: "" }))).toThrow(JustificationSuggestionContractError);
+  });
+  it("MONEY_RE: valor sem separador de milhar é tratado inteiro", () => {
+    const facts: JustificationProcessFacts = { processNumber: "002/2026", object: "x", procurementType: "dispensa", procedureType: "", legalBasis: "", referenceValue: 10000, referenceValueOrigin: null, proposalCount: 0 };
+    expect(flagUndeclaredFacts("Estimado em R$ 10000,00 no total.", facts).text).toBe("Estimado em R$ 10000,00 no total.");
+    expect(flagUndeclaredFacts("Estimado em R$ 20000,00.", facts).text).toBe("Estimado em R$ 20000,00 [REVISAR: valor não consta do processo].");
+  });
+  it("remoção de citação rejeitada apaga só o localizador, nunca o texto em volta", () => {
+    const t = "Conforme a Lei nº 14.133/2021, art. 999, a contratação atende ao interesse público e deve ser formalizada pelo setor competente.";
+    const out = removeRejectedReferences(t, [{ raw: "Lei nº 14.133/2021, art. 999, a contratação atende ao interesse público e deve ser forma" }]);
+    expect(out).toBe("Conforme a Lei nº 14.133/2021, [referência não verificada removida], a contratação atende ao interesse público e deve ser formalizada pelo setor competente.");
+    expect(removeRejectedReferences("art. 9999 e art. 99, § 2º, inciso IV da Lei", [{ raw: "art. 99" }])).toBe("art. 9999 e [referência não verificada removida] da Lei");
+  });
+  it("forma canônica para conferência: Lei Federal, data por extenso e número sem ano", () => {
+    const ids = ["lei-14133-2021", "lc-123-2006"];
+    expect(canonicalizeCitationsForValidation("art. 75 da Lei Federal nº 14.133/2021", ids)).toBe("art. 75 da Lei nº 14.133/2021");
+    expect(canonicalizeCitationsForValidation("art. 75, II, da Lei nº 14.133, de 1º de abril de 2021", ids)).toBe("art. 75, II, da Lei nº 14.133/2021");
+    expect(canonicalizeCitationsForValidation("art. 72 da Lei 14.133.", ids)).toBe("art. 72 da Lei 14.133/2021.");
+    expect(canonicalizeCitationsForValidation("art. 3º da Lei Complementar nº 123", ids)).toBe("art. 3º da Lei Complementar nº 123/2006");
+    expect(canonicalizeCitationsForValidation("art. 5 da Lei nº 8.888", ids)).toBe("art. 5 da Lei nº 8.888"); // sem resolução inequívoca
+    expect(canonicalizeCitationsForValidation("Lei nº 14.133/2021", ids)).toBe("Lei nº 14.133/2021");
   });
   it("deriveCopilotAnalysisState", () => {
     const ev0 = { normative: 0, institutional: 0 };

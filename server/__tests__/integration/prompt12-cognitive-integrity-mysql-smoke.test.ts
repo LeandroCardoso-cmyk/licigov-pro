@@ -75,7 +75,7 @@ describe.skipIf(!DB)("Prompt 12 — isolamento do conhecimento institucional e i
       workspaceId: ws.id, organizationId: ORG_A, correlationId: CORR, actorUserId: 41,
       invoke: async (prompt) => {
         prompts.push(prompt);
-        return JSON.stringify({ need: "Necessidade [REVISAR: quantidades]", publicInterest: "", motivation: "", legalFoundation: "art. 75 da Lei nº 14.133/2021", benefits: "", alternatives: "", rationale: "r", pendingFacts: ["quantidades"] });
+        return JSON.stringify({ need: "Necessidade [REVISAR: quantidades]", publicInterest: "", motivation: "Motivação [REVISAR: estoque]", legalFoundation: "art. 75 da Lei nº 14.133/2021", benefits: "", alternatives: "", rationale: "r", pendingFacts: ["quantidades"] });
       },
     });
     expect(prompts).toHaveLength(1);

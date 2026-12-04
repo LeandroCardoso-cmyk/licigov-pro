@@ -104,6 +104,10 @@ export async function orchestrateMultiCopilot(params: {
 
   // RC-5.0 — passo institucional do Orchestrator: solicita o ContextPackage ANTES da execução.
   // O Corpus é acessado SOMENTE pela Integration Layer (nunca pelos copilotos/engine).
+  // Isolamento: o ContextPackage enviado ao prompt é SEMPRE do próprio órgão solicitante (fail-closed).
+  if (params.institutional && params.institutional.tenantId !== orgId) {
+    throw new Error("ContextPackage de outro órgão recusado: institutional.tenantId difere de organizationId");
+  }
   const contextPackage: ContextPackage | undefined = params.institutional
     ? resolveInstitutionalContextPackage(params.institutional.corpus, {
         tenantId: params.institutional.tenantId, businessDomain: params.institutional.businessDomain,

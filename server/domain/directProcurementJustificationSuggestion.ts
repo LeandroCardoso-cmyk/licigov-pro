@@ -27,7 +27,9 @@ export const JustificationSuggestionOutputSchema = z.object({
   alternatives: z.string().max(FIELD_MAX),
   rationale: z.string().max(2000),
   pendingFacts: z.array(z.string().max(500)).max(30),
-}).strict();
+}).strict().refine((o) => [o.need, o.motivation, o.legalFoundation].every((v) => v.trim().length > 0), {
+  message: "need, motivation e legalFoundation não podem vir vazios",
+});
 export type JustificationSuggestionOutput = z.infer<typeof JustificationSuggestionOutputSchema>;
 
 /** JSON Schema repassado ao provider (structured output). O servidor revalida com Zod. */
@@ -125,7 +127,8 @@ export function justificationTaskInstructions(f: JustificationProcessFacts): str
 }
 
 const PROCESS_NUMBER_RE = /\b(?:\d{1,5}\/\d{4}|\d{4}\/\d{1,5})\b/g;
-const MONEY_RE = /R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?|R\$\s?\d+(?:,\d{2})?/g;
+// Valor completo ("R$ 1.234,56" | "R$ 10000,00"): o lookahead impede casar só o prefixo de um número maior.
+const MONEY_RE = /R\$\s?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?(?![\d.,]*\d)/g;
 
 /**
  * GOV-017 — guarda determinística: números de processo e valores em R$ que NÃO constam dos fatos declarados recebem
@@ -134,7 +137,7 @@ const MONEY_RE = /R\$\s?\d{1,3}(?:\.\d{3})*(?:,\d{2})?|R\$\s?\d+(?:,\d{2})?/g;
 export function flagUndeclaredFacts(text: string, f: JustificationProcessFacts): { text: string; flagged: number } {
   let flagged = 0;
   const declaredNumbers = new Set<string>([...(f.processNumber.match(PROCESS_NUMBER_RE) ?? []), f.processNumber.trim()]);
-  const declaredMoney = f.referenceValue !== null && f.referenceValue > 0 ? formatReais(f.referenceValue).replace(/\s/g, "") : null;
+  const declaredCents = f.referenceValue !== null && f.referenceValue > 0 ? Math.round(f.referenceValue * 100) : null;
   let out = text.replace(PROCESS_NUMBER_RE, (m, offset: number, whole: string) => {
     // Normas (ex.: "14.133/2021", "LC nº 123/2006", "Acórdão 1.234/2020") e datas não são números de processo.
     const prev = whole[offset - 1] ?? "";
@@ -147,16 +150,47 @@ export function flagUndeclaredFacts(text: string, f: JustificationProcessFacts):
     return `${m} [REVISAR: número não consta do processo]`;
   });
   out = out.replace(MONEY_RE, (m) => {
-    if (declaredMoney && m.replace(/\s/g, "") === declaredMoney) return m;
+    // Comparação NUMÉRICA (aceita "R$ 10.000,00" e "R$ 10000,00" para o mesmo valor declarado).
+    const cents = Math.round(Number(m.replace(/R\$\s?/, "").replace(/\./g, "").replace(",", ".")) * 100);
+    if (declaredCents !== null && cents === declaredCents) return m;
     flagged++;
     return `${m} [REVISAR: valor não consta do processo]`;
   });
   return { text: out, flagged };
 }
 
-/** Remove do texto as citações normativas rejeitadas pela validação contra o corpus (não permanecem na sugestão). */
+/**
+ * Forma canônica de uma sentença usada SOMENTE para conferir citações contra o corpus (o texto exibido não muda):
+ * "Lei Federal nº X" → "Lei nº X"; "Lei nº 14.133, de 1º de abril de 2021" → "Lei nº 14.133/2021"; e "Lei nº 14.133"
+ * sem ano → ano do único diploma com esse número no corpus (`diplomaIds`). Sem resolução inequívoca, fica como está.
+ */
+export function canonicalizeCitationsForValidation(sentence: string, diplomaIds: Iterable<string>): string {
+  const ids = [...diplomaIds];
+  let out = sentence.replace(/\b(lei(?:\s+complementar)?)\s+federal\b/gi, "$1");
+  out = out.replace(/\b(lei(?:\s+complementar)?|decreto)(\s+n?[º°.]?\s*)([\d.]+\d)(?!\s*\/|[\d.]*\d)(?:,\s*de\s+[^,;]{0,25}?\s+de\s+(\d{4}))?/gi,
+    (m, kind: string, sep: string, num: string, year: string | undefined) => {
+      if (year) return `${kind}${sep}${num}/${year}`;
+      const prefix = `${/complementar/i.test(kind) ? "lc" : kind.toLowerCase().startsWith("lei") ? "lei" : "decreto"}-${num.replace(/\./g, "")}-`;
+      const hits = ids.filter((id) => id.startsWith(prefix));
+      return hits.length === 1 ? `${kind}${sep}${num}/${hits[0].slice(prefix.length)}` : m;
+    });
+  return out;
+}
+
+/**
+ * Remove do texto SOMENTE o localizador (artigo + §/inciso/alínea) das citações rejeitadas pela conferência do corpus.
+ * O resto da frase é preservado; o diploma citado permanece visível para a revisão humana.
+ */
 export function removeRejectedReferences(text: string, rejected: readonly { raw: string }[]): string {
   let out = text;
-  for (const r of rejected) if (r.raw && out.includes(r.raw)) out = out.split(r.raw).join("[referência não verificada removida]");
+  const articles = new Set<string>();
+  for (const r of rejected) {
+    const m = r.raw.match(/(?:art\.?|artigo)\s*(\d+(?:-[A-Za-z])?)/i);
+    if (m) articles.add(m[1]);
+  }
+  for (const art of articles) {
+    const re = new RegExp(`\\b(?:art\\.?|artigo)\\s*${art.replace(/-/g, "\\-")}(?![\\d-])(?:\\s?[º°])?(?:\\s*,?\\s*(?:§\\s*\\d+\\s*[º°]?|par[áa]grafo\\s+[úu]nico|inciso\\s+[IVXLCDM]+\\b|al[íi]nea\\s+["“']?[a-z]["”']?))*`, "gi");
+    out = out.replace(re, "[referência não verificada removida]");
+  }
   return out;
 }

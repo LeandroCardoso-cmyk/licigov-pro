@@ -40,7 +40,7 @@ import { type DirectProcurementWorkspace } from "../domain/directProcurementWork
 import type { CopilotType } from "../domain/institutionalCopilot";
 import {
   JUSTIFICATION_RESPONSE_SCHEMA, JustificationSuggestionContractError, parseJustificationSuggestionOutput,
-  justificationRetrievalQuery, justificationTaskInstructions, flagUndeclaredFacts, removeRejectedReferences,
+  justificationRetrievalQuery, justificationTaskInstructions, flagUndeclaredFacts, removeRejectedReferences, canonicalizeCitationsForValidation,
   type JustificationProcessFacts,
 } from "../domain/directProcurementJustificationSuggestion";
 import { getAuthoringLegalIndex } from "./authoring/authoringCorpus";
@@ -309,7 +309,10 @@ export async function generateContractJustification(params: {
       const clean = (text: string): string => {
         // Valida POR SENTENÇA: o validador do corpus reconhece uma referência por trecho; num parágrafo com várias
         // citações, as seguintes escapariam da conferência.
-        const rejected = text.split(/(?<=;)\s+|(?<=[\p{L}\d)\]]\.)\s+(?=\p{Lu})/u).flatMap((sentence) => validateCitedLegalReferences(index, sentence).rejected);
+        // A sentença é conferida na forma canônica ("Lei Federal", "de 1º de abril de 2021", número sem ano) para que
+        // uma citação correta não seja removida nem uma falsa escape por variação de escrita.
+        const rejected = text.split(/(?<=;)\s+|(?<=[\p{L}\d)\]]\.)\s+(?=\p{Lu})/u)
+          .flatMap((sentence) => validateCitedLegalReferences(index, canonicalizeCitationsForValidation(sentence, index.diplomas.keys())).rejected);
         removedReferences += rejected.length;
         const flagged = flagUndeclaredFacts(removeRejectedReferences(text, rejected), facts);
         flaggedFacts += flagged.flagged;
