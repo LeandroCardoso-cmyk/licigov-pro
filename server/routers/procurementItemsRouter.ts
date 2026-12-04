@@ -102,6 +102,10 @@ export const procurementItemsRouter = router({
     .input(z.object({ processId: z.string().min(1), itemId: ID, expectedRevision: REV, description: TEXT.optional(), unit: z.string().trim().max(30).optional(), reason: z.string().trim().max(500).nullable().optional(), idempotencyKey: KEY }))
     .mutation(async ({ input, ctx }) => {
       await requireProcess(input.processId, ctx.organizationId!);
+      // PROMPT 11 (auditoria) — campo "a definir" de proposta (IA ou não) nunca vira especificação do item: recusa no servidor.
+      if (input.description && /\[(?:definir|informar)\b[^\]]*\]/i.test(input.description)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A descrição contém campos a definir ([definir: …]). Complete-os antes de salvar; nada foi gravado." });
+      }
       const { result } = await updateProcurementItem({ ...actor(ctx, input.processId), ...input });
       // PROMPT 11 / INT-001 — item novo/alterado entra na análise técnica sem depender da Pesquisa (best-effort).
       await syncContractItemsBestEffort(actor(ctx, input.processId));

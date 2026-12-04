@@ -182,7 +182,7 @@ export default function ItemIntelligenceWorkspace({
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-foreground">{it.quantity}</td>
+                      <td className="px-4 py-3 text-foreground">{it.quantity > 0 ? it.quantity : "—"}</td>
                       <td className="px-4 py-3 text-foreground">{it.unit}</td>
                       <td className="px-4 py-3 text-foreground">
                         {/* R9 / SEM-054 — média em CENTAVOS (servidor) = preço que vira a referência canônica ao aprovar. */}

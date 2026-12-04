@@ -696,7 +696,9 @@ export const procurementProcessRouter = router({
       ]);
       // Derivado de Item da contratação RETIRADO sai da análise (a decisão/linhagem permanece no banco).
       const items = rawItems
-        .filter((it) => !sync?.withdrawnDerived.has(it.id))
+        // Derivado de item retirado, ou substituído pela evidência da Pesquisa (sem decisão própria), sai da análise.
+        .filter((it) => !sync?.withdrawnDerived.has(it.id)
+          && !(sync?.supersededDerived.has(it.id) && it.quoteCount === 0 && (it.status === "pendente" || it.status === "em_analise") && !it.suggestedCATMAT))
         .map((it) => {
           const l = sync?.links.get(it.id) ?? null;
           return { it, link: l && l.status === "active" ? l : null };

@@ -19,14 +19,14 @@
 import { createHash } from "crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { intelligentItemsTable } from "../../drizzle/schema";
+import { catmatDecisionsTable, intelligentItemsTable } from "../../drizzle/schema";
 import { getDb } from "../db/connection";
 import { toDbDatetime } from "../db/institutionalConsultations";
 import { listProcurementItems, listProcurementLots, listItemSourceLinks, insertSourceLinkIfAbsent } from "../db/procurementItems";
 import { getIntelligentItem, recordProcessEvent } from "../db/procurement";
 import { intelligentItemLogicalKey } from "../domain/priceQuoteConsolidation";
 import {
-  intelligentItemIdForProcurementItem, analyzeItemSpecification, specificationSuggestions, reviewImprovedDescription,
+  intelligentItemIdForProcurementItem, isEmptyDerivedIntelligentItem, analyzeItemSpecification, specificationSuggestions, reviewImprovedDescription,
   type ItemSpecificationAnalysis,
 } from "../domain/contractItemIntelligence";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
@@ -55,6 +55,8 @@ export interface ContractItemsSyncState {
   readonly links: ReadonlyMap<string, { procurementItemId: string; ordinal: number; lotId: string | null; status: string }>;
   /** Itens Inteligentes DERIVADOS cujo Item da contratação foi retirado (ocultados da análise; decisão preservada). */
   readonly withdrawnDerived: ReadonlySet<string>;
+  /** Derivados cujo Item da contratação já tem Item Inteligente da Pesquisa vinculado (evidência real substitui a análise sem preço). */
+  readonly supersededDerived: ReadonlySet<string>;
 }
 
 /**
@@ -76,19 +78,24 @@ export async function readContractItemsSyncState(organizationId: number, process
   const byId = new Map(items.map((i) => [i.id, { ...i, ordinal: position.get(i.id) ?? i.ordinal }]));
   const map = new Map<string, { procurementItemId: string; ordinal: number; lotId: string | null; status: string }>();
   const linkedItems = new Set<string>();
+  const researchLinked = new Set<string>();
   for (const l of links) {
     if (l.sourceType !== "price_research") continue;
     const it = byId.get(l.itemId);
     if (!it) continue;
     linkedItems.add(it.id);
+    if (l.sourceId !== intelligentItemIdForProcurementItem(organizationId, processId, it.id)) researchLinked.add(it.id);
     if (!map.has(l.sourceId) || it.status === "active") map.set(l.sourceId, { procurementItemId: it.id, ordinal: it.ordinal, lotId: it.lotId, status: it.status });
   }
+  // Auditoria P1 — Item da contratação que JÁ tem Item Inteligente da Pesquisa vinculado: o derivado (análise técnica sem preço) foi
+  // substituído pela evidência real; sai da listagem (nada é apagado; o chamador ainda o oculta só se não houver decisão própria).
+  const supersededDerived = new Set<string>([...researchLinked].map((pi) => intelligentItemIdForProcurementItem(organizationId, processId, pi)));
   const withdrawnDerived = new Set<string>();
   for (const it of items) {
     if (it.status !== "active") withdrawnDerived.add(intelligentItemIdForProcurementItem(organizationId, processId, it.id));
   }
   const pendingContractItems = items.filter((i) => i.status === "active" && !linkedItems.has(i.id)).length;
-  return { pendingContractItems, links: map, withdrawnDerived };
+  return { pendingContractItems, links: map, withdrawnDerived, supersededDerived };
 }
 
 /**
@@ -115,6 +122,11 @@ export async function syncContractItemsToIntelligence(p: {
       .where(and(eq(intelligentItemsTable.organizationId, org), eq(intelligentItemsTable.processId, pid), inArray(intelligentItemsTable.id, derivedIds)))
       .for("update");
     const existingById = new Map(existing.map((r) => [r.id, r]));
+    // Auditoria P1 — item com classificação já DECIDIDA (ledger) nunca tem a descrição reescrita em silêncio.
+    const decidedCatalog = new Set(derivedIds.length === 0 ? [] : (await tx.select({ itemId: catmatDecisionsTable.itemId }).from(catmatDecisionsTable)
+      .where(and(eq(catmatDecisionsTable.organizationId, org), inArray(catmatDecisionsTable.itemId, derivedIds)))).map((r) => r.itemId));
+    // Vínculo do derivado já existente para o item (um ÚNICO vínculo por item — nunca um novo a cada edição de descrição).
+    const derivedLinked = new Set(links.filter((l) => l.sourceType === "price_research" && l.sourceId === intelligentItemIdForProcurementItem(org, pid, l.itemId)).map((l) => l.itemId));
     const created: string[] = [];
     const refreshed: string[] = [];
     let linkedToExisting = 0;
@@ -136,8 +148,8 @@ export async function syncContractItemsToIntelligence(p: {
         }).onDuplicateKeyUpdate({ set: { id: sql`${intelligentItemsTable.id}` } });
         created.push(id);
       } else {
-        const noQuotes = !row.suppliers || row.suppliers === "[]";
-        const undecided = row.status === "pendente" || row.status === "em_analise";
+        const noQuotes = isEmptyDerivedIntelligentItem(row);
+        const undecided = (row.status === "pendente" || row.status === "em_analise") && !row.suggestedCatmat && !decidedCatalog.has(id);
         if (noQuotes && undecided && (row.description !== it.description || row.unit !== it.unit)) {
           const analysis = analyzeItemSpecification({ description: it.description, unit: it.unit });
           await tx.update(intelligentItemsTable).set({
@@ -147,8 +159,10 @@ export async function syncContractItemsToIntelligence(p: {
           refreshed.push(id);
         }
       }
-      const desc = row && !(row.suppliers && row.suppliers !== "[]") ? it.description : (row?.description ?? it.description);
-      const unit = row && !(row.suppliers && row.suppliers !== "[]") ? it.unit : (row?.unit ?? it.unit);
+      if (derivedLinked.has(it.id)) continue;
+      // Chave da fonte = descrição/unidade do Item Inteligente como ficou (o casamento posterior também usa o sourceId estável).
+      const desc = row && !refreshed.includes(id) ? (row.description ?? it.description) : it.description;
+      const unit = row && !refreshed.includes(id) ? row.unit : it.unit;
       await insertSourceLinkIfAbsent(tx, org, pid, {
         itemId: it.id, sourceType: "price_research", sourceId: id, sourceItemKey: derivedSourceItemKey(desc, unit),
         sourceDigest: h(JSON.stringify([desc, unit, null]), 32), sourceQuantity: null,
@@ -199,14 +213,19 @@ export async function proposeItemDescriptionImprovement(p: {
 }): Promise<DescriptionImprovementProposal> {
   const item = await getIntelligentItem(p.itemId, p.organizationId);
   if (!item) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
-  const analysis = analyzeItemSpecification({ description: item.description, unit: item.unit });
   const state = await readContractItemsSyncState(p.organizationId, item.processId);
   const link = state.links.get(item.id) ?? null;
+  // Auditoria P1 — a proposta parte do texto que SERÁ substituído: a descrição vigente do Item da contratação vinculado.
+  const contractItem = link && link.status === "active"
+    ? (await listProcurementItems(p.organizationId, item.processId)).find((x) => x.id === link.procurementItemId) ?? null : null;
+  const baseDescription = contractItem?.description ?? item.description;
+  const baseUnit = contractItem?.unit ?? item.unit;
+  const analysis = analyzeItemSpecification({ description: baseDescription, unit: baseUnit });
   const findings = analysis.findings.map((f) => `- ${f.message} Sugestão: ${f.suggestion}`).join("\n") || "- Nenhuma lacuna evidente.";
   const query = `Você é especialista em especificação técnica de itens para contratações públicas (Lei nº 14.133/2021, art. 40, § 1º, e art. 41).
 
-DESCRIÇÃO ATUAL DO ITEM: ${item.description}
-UNIDADE DE FORNECIMENTO: ${item.unit}
+DESCRIÇÃO ATUAL DO ITEM: ${baseDescription}
+UNIDADE DE FORNECIMENTO: ${baseUnit}
 CATEGORIA RECONHECIDA: ${analysis.category ?? "não identificada"}
 LACUNAS IDENTIFICADAS PELA ANÁLISE TÉCNICA:
 ${findings}
@@ -224,7 +243,7 @@ Responda SOMENTE com a descrição reescrita, sem comentários.`;
   const proposed = (exec.response.content ?? "").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, PROPOSAL_MAX);
   if (!proposed) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível gerar a proposta agora. Tente novamente." });
   return {
-    itemId: item.id, procurementItemId: link?.procurementItemId ?? null, original: item.description, proposed,
-    alerts: reviewImprovedDescription(item.description, proposed), analysis, nature: "proposta_ia",
+    itemId: item.id, procurementItemId: contractItem?.id ?? null, original: baseDescription, proposed,
+    alerts: reviewImprovedDescription(baseDescription, proposed), analysis, nature: "proposta_ia",
   };
 }

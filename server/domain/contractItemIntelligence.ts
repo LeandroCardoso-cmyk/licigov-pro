@@ -22,6 +22,16 @@ export function intelligentItemIdForProcurementItem(organizationId: number, proc
   return createHash("sha256").update(`iitem:contract-item:v1:${organizationId}:${processId}:${procurementItemId}`).digest("hex").slice(0, 20);
 }
 
+/**
+ * Item Inteligente DERIVADO ainda sem nenhuma evidência de preço (nasceu do Item da contratação; nenhuma cotação, nenhuma pesquisa).
+ * Não conta como "item da pesquisa pendente" e não bloqueia a materialização da Pesquisa (auditoria P1/P2 do PROMPT 11).
+ */
+export function isEmptyDerivedIntelligentItem(row: { sourceResearchId?: string | null; suppliers?: string | readonly unknown[] | null }): boolean {
+  const s = row.suppliers;
+  const empty = s === null || s === undefined || (typeof s === "string" ? s.trim() === "" || s.trim() === "[]" : s.length === 0);
+  return (row.sourceResearchId ?? "") === "" && empty;
+}
+
 export type SpecFindingKind = "missing_attribute" | "vague_term" | "possible_restriction" | "unit" | "too_short";
 export type SpecFindingSeverity = "alta" | "media" | "baixa";
 

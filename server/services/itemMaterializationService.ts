@@ -52,7 +52,7 @@ import {
 } from "../domain/priceResearch";
 import { parsePriceResearchText, PriceResearchAmbiguousError } from "../domain/priceResearchParser";
 import { LOW_QUOTE_COUNT_RISK_TEXT } from "../domain/quoteProvenance";
-import { analyzeItemSpecification, specificationSuggestions } from "../domain/contractItemIntelligence";
+import { analyzeItemSpecification, isEmptyDerivedIntelligentItem, specificationSuggestions } from "../domain/contractItemIntelligence";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { serviceLogger } from "./observabilityService";
 import { assertKernelAccess } from "./kernelAccessService";
@@ -229,6 +229,12 @@ async function resolveIdentity(tx: ProcurementExecutor, org: number, processId: 
   const taken = new Set([...aliased.map((a) => a.itemId), ...(dry?.aliased ?? [])]);
   const candidates = sameDesc.filter((r) => !taken.has(r.id));
   if (candidates.length === 0) return { kind: "create" };
+  // PROMPT 11 (auditoria P1) — candidatos que são só Itens Inteligentes DERIVADOS sem cotação (análise técnica dos Itens da contratação)
+  // nunca travam a Pesquisa: sem reconciliação única e compatível, o item da Pesquisa é criado como antes do PROMPT 11 (ex.: o mesmo
+  // material em dois lotes — cota principal × reservada). A ambiguidade fail-closed continua valendo para itens com evidência.
+  if (candidates.every((c) => isEmptyDerivedIntelligentItem(c)) && !(candidates.length === 1 && legacyCompatible(candidates[0], g))) {
+    return { kind: "create" };
+  }
   if (candidates.length === 1 && legacyCompatible(candidates[0], g)) {
     if (dry) { dry.aliased.add(candidates[0].id); return { kind: "row", row: candidates[0], reconciled: true }; }
     const winner = await insertAlias(tx, {

@@ -1815,8 +1815,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/ItemIntelligenceWorkspace.tsx": {
-    "mtime": 1796388822.394833,
-    "ast_hash": "3de4291809f8aeb2dfd61fc71df01446",
+    "mtime": 1796391182.114991,
+    "ast_hash": "b22d4af2e81a0c77be8f0e2f51925070",
     "semantic_hash": ""
   },
   "client/src/components/procurement/NovoProcessoWizard.tsx": {
@@ -8930,13 +8930,13 @@
     "semantic_hash": ""
   },
   "server/routers/procurementItemsRouter.ts": {
-    "mtime": 1796388747.2322814,
-    "ast_hash": "db7930722671b726879e1e066fa96423",
+    "mtime": 1796391147.9602878,
+    "ast_hash": "3bafe5aa6ee6563fa127d2fa4cdf92bd",
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1796389724.2702203,
-    "ast_hash": "4e032c72bbd7cbc8eada40310d168a8d",
+    "mtime": 1796391147.9594944,
+    "ast_hash": "b644e23bb99791a2c93a9b15c39af7d2",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -9240,8 +9240,8 @@
     "semantic_hash": ""
   },
   "server/services/authoring/authoringContext.ts": {
-    "mtime": 1796388207.7392886,
-    "ast_hash": "6e73003a20e2e1e8013e541cef59e5fa",
+    "mtime": 1796391114.8240867,
+    "ast_hash": "f30e96dc6132c4ab60478adabfe78d12",
     "semantic_hash": ""
   },
   "server/services/authoring/authoringCorpus.ts": {
@@ -9905,8 +9905,8 @@
     "semantic_hash": ""
   },
   "server/services/itemMaterializationService.ts": {
-    "mtime": 1796388709.2280567,
-    "ast_hash": "1b3b95184be2342d52991f7c10bd6342",
+    "mtime": 1796391114.8305848,
+    "ast_hash": "02e5f409e0cfadcbaaa8d054cb1a6207",
     "semantic_hash": ""
   },
   "server/services/jurisprudenceCorrelationService.ts": {
@@ -16010,18 +16010,18 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/p11-int001-items-without-price-research-mysql-smoke.test.ts": {
-    "mtime": 1796389291.8478246,
-    "ast_hash": "91fe24b15e5f286956fad869ac1a9b06",
+    "mtime": 1796391224.943711,
+    "ast_hash": "9d84c9f965ea10cbade37f90b1791ab8",
     "semantic_hash": ""
   },
   "server/domain/contractItemIntelligence.ts": {
-    "mtime": 1796388630.1848545,
-    "ast_hash": "256e111a3b4dcdb52ef9dcba12d0e417",
+    "mtime": 1796391114.823261,
+    "ast_hash": "f01c648a1a344ae038e13bb104199569",
     "semantic_hash": ""
   },
   "server/services/contractItemIntelligenceService.ts": {
-    "mtime": 1796389698.9604335,
-    "ast_hash": "2d2f4be2d7fa47a672a7d59893199dfb",
+    "mtime": 1796391147.9586723,
+    "ast_hash": "94304817559e34d9b23226fc83442290",
     "semantic_hash": ""
   },
   "docs/handoffs/PROMPT09_CONTRACT_INTEGRITY_HANDOFF.md": {

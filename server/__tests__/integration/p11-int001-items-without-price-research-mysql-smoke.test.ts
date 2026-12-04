@@ -201,4 +201,43 @@ describe.skipIf(!DB)("PROMPT 11 / INT-001 — Itens Inteligentes sem Pesquisa de
     await expect(v.aiAssistant.improveText({ processId: 1, docType: "tr", textSnippet: "texto sintético de teste com mais de vinte caracteres" })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(v.drafting.generateDraft({ sessionId: "s", documentType: "tr", variableValues: {} })).rejects.toMatchObject({ code: "FORBIDDEN" });
   }, 60_000);
+  it("8) auditoria P1 — edições repetidas da descrição: UM vínculo por item; descrição com [definir] recusada no servidor", async () => {
+    const api = await caller(operator);
+    let w = await api.procurementItems.workspace({ processId: pid });
+    let papel = w.items.find((i: any) => i.description.startsWith("Papel A4"))!;
+    for (const [n, d] of ["Papel A4 75 g/m², branco, alcalino, resma 500 folhas", "Papel A4 75 g/m², branco, resma 500 folhas (v3)"].entries()) {
+      await api.procurementItems.updateItem({ processId: pid, itemId: papel.id, expectedRevision: papel.revision, description: d, idempotencyKey: `p11-upd-rep-${n}` });
+      w = await api.procurementItems.workspace({ processId: pid });
+      papel = w.items.find((i: any) => i.id === papel.id)!;
+    }
+    expect(await count("SELECT COUNT(*) AS n FROM procurement_item_source_links WHERE organization_id = ? AND process_id = ? AND item_id = ? AND source_type = 'price_research'", [ORG, pid, papel.id])).toBe(1);
+    await expect(api.procurementItems.updateItem({ processId: pid, itemId: papel.id, expectedRevision: papel.revision, description: "Papel A4, [definir: gramatura]", idempotencyKey: "p11-upd-def" }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+  }, 60_000);
+
+  it("9) auditoria P1 — mesmo material em dois itens (ex.: dois lotes) NÃO trava a Pesquisa (cria o item da Pesquisa, sem review_required)", async () => {
+    const api = await caller(operator);
+    const { process } = await api.procurementProcess.createProcess({ processNumber: `P11-L-${Date.now()}`, object: "Aquisição com cota reservada", startOption: "criar_dfd" });
+    for (const k of [0, 1]) await api.procurementItems.createManual({ processId: process.id, description: "Detergente neutro 500 ml", unit: "UN", plannedQuantity: "10", idempotencyKey: `p11-lot-${k}-${process.id}` });
+    await api.procurementProcess.importPriceResearch({ processId: process.id, source: "colar", text: [
+      "Item 1 — Detergente neutro 500 ml", "Quantidade: 20", "Unidade: UN", "",
+      "Cotação 1 — Alfa Limpeza Ltda — R$ 3,00 — 05/10/2026",
+      "Cotação 2 — Beta Higiene — R$ 3,20 — 06/10/2026",
+    ].join("\n") });
+    expect(await count("SELECT COUNT(*) AS n FROM intelligent_items WHERE organization_id = ? AND process_id = ? AND source_state = 'review_required'", [ORG, process.id])).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM intelligent_items WHERE organization_id = ? AND process_id = ? AND suppliers <> '[]'", [ORG, process.id])).toBe(1);
+  }, 120_000);
+
+  it("10) auditoria P1 — proposta de descrição parte da descrição VIGENTE do Item da contratação (provedor de teste)", async () => {
+    const api = await caller(operator);
+    const list = await api.procurementProcess.listItems({ processId: pid });
+    const papel = list.items.find((x) => x.description.startsWith("Papel A4"))!;
+    const w = await api.procurementItems.workspace({ processId: pid });
+    const contract = w.items.find((i: any) => i.id === papel.procurementItemId)!;
+    // Provedor de TESTE (MockAIProvider autorizado na suíte): valida o MECANISMO, não a qualidade da redação.
+    const r = await api.procurementProcess.proposeItemDescription({ itemId: papel.id });
+    expect(r.original).toBe(contract.description);
+    expect(r.procurementItemId).toBe(contract.id);
+    expect(r.nature).toBe("proposta_ia");
+  }, 60_000);
 });
