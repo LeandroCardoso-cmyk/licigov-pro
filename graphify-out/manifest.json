@@ -1790,23 +1790,23 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDWorkspace.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "fe99436911f96a80015e3843c689552e",
+    "mtime": 1796389344.395037,
+    "ast_hash": "e541006e61887a1ebff315205131d5dc",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DraftEditor.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "7e8d26b1d96ac566787f29daca282dc8",
+    "mtime": 1796389374.5661533,
+    "ast_hash": "118d5812e012fa43249dad91b37bebd1",
     "semantic_hash": ""
   },
   "client/src/components/procurement/ETPWorkspace.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "b005a9fac45e042fdde482a90154ce06",
+    "mtime": 1796389374.5652897,
+    "ast_hash": "34f8f337fa5e63b24018cd5a067e1b87",
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalWorkspace.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "b23dbc9236e57c67f3ad5880e1fc59d7",
+    "mtime": 1796389465.0183985,
+    "ast_hash": "387428643a4b766d40984551430720ed",
     "semantic_hash": ""
   },
   "client/src/components/procurement/GroundingNotice.tsx": {
@@ -1825,13 +1825,13 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/OfficialPromotionSection.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "12b05b39c480b1ad68e3eb22b459f42b",
+    "mtime": 1796389374.5666301,
+    "ast_hash": "9f7f5ccd14508ce99227bd9014f9ce96",
     "semantic_hash": ""
   },
   "client/src/components/procurement/PesquisaPrecosWorkspace.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "854db019a05c9c4e08d768d92e696c41",
+    "mtime": 1796389374.566847,
+    "ast_hash": "cf2366fb6613a83243f75ed5c7360235",
     "semantic_hash": ""
   },
   "client/src/components/procurement/PesquisaPrecosWorkspace.ux.test.ts": {
@@ -1845,8 +1845,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/ProcessoLicitatorioHome.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "ee41fccdd37dd1e756edd12e2a3d66da",
+    "mtime": 1796389471.696187,
+    "ast_hash": "00c6933d5ea0bdc956f387198b781edd",
     "semantic_hash": ""
   },
   "client/src/components/procurement/ProcurementItemPanel.tsx": {
@@ -1860,13 +1860,13 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/ProcurementItemsWorkspace.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "4562cfb45c8fadd4ac903a1d91a25221",
+    "mtime": 1796389433.3645225,
+    "ast_hash": "42c871534b13e1a4faf59edd439b31c8",
     "semantic_hash": ""
   },
   "client/src/components/procurement/TRWorkspace.tsx": {
-    "mtime": 1796388207.2778447,
-    "ast_hash": "e4f4bb73a5ae0af2712a2e412261c081",
+    "mtime": 1796389403.0187309,
+    "ast_hash": "cf4d92c6b378a602cea4b71bdb5c9528",
     "semantic_hash": ""
   },
   "client/src/components/procurement/TimelinePanel.tsx": {
@@ -3205,8 +3205,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/ProcessoLicitatorio.tsx": {
-    "mtime": 1796388207.288853,
-    "ast_hash": "baa89c242feb8b9debbeee2d8f065925",
+    "mtime": 1796389474.7057476,
+    "ast_hash": "85d847bcccc9fd8fc68e0db69e108da2",
     "semantic_hash": ""
   },
   "client/src/pages/PublicationLogs.tsx": {
@@ -3325,8 +3325,8 @@
     "semantic_hash": ""
   },
   "client/src/utils/orgPermissions.ts": {
-    "mtime": 1796388207.2915535,
-    "ast_hash": "ff686e3eb494490e51e3d175502916d5",
+    "mtime": 1796389322.052879,
+    "ast_hash": "4dca93f4f5fe68de2636e180c4b11998",
     "semantic_hash": ""
   },
   "client/src/utils/orgRoleLabels.test.ts": {
@@ -6145,8 +6145,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/rc-sec-pr-a-tenant-freeze.test.ts": {
-    "mtime": 1796388207.6888394,
-    "ast_hash": "948fb631825ec51eaa1a4729153ecb52",
+    "mtime": 1796389279.8618371,
+    "ast_hash": "b1a6d22de3b254fb3ec056cdb0d6f006",
     "semantic_hash": ""
   },
   "server/__tests__/integration/rc1-frontend-navigation.test.ts": {
@@ -8645,8 +8645,8 @@
     "semantic_hash": ""
   },
   "server/routers/aiAssistantRouter.ts": {
-    "mtime": 1796388207.7345486,
-    "ast_hash": "913e64365e65a661c68bebbec4f53b7b",
+    "mtime": 1796389260.548822,
+    "ast_hash": "b92442d0c2dc800cbb8ebae706e2f4e8",
     "semantic_hash": ""
   },
   "server/routers/aiUsageRouter.ts": {
@@ -8795,8 +8795,8 @@
     "semantic_hash": ""
   },
   "server/routers/draftingRouter.ts": {
-    "mtime": 1796388207.7345486,
-    "ast_hash": "6acb82100fcc2a8dc4025bb0b55c1f94",
+    "mtime": 1796389264.6021116,
+    "ast_hash": "e6a8f4c287a8d35d4fb7b95134014cfa",
     "semantic_hash": ""
   },
   "server/routers/editalParametersRouter.ts": {
@@ -16010,8 +16010,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/p11-int001-items-without-price-research-mysql-smoke.test.ts": {
-    "mtime": 1796388974.4128668,
-    "ast_hash": "091ae77fa7350076afa372cb8d2f680a",
+    "mtime": 1796389291.8478246,
+    "ast_hash": "91fe24b15e5f286956fad869ac1a9b06",
     "semantic_hash": ""
   },
   "server/domain/contractItemIntelligence.ts": {
@@ -16027,6 +16027,26 @@
   "docs/handoffs/PROMPT09_CONTRACT_INTEGRITY_HANDOFF.md": {
     "mtime": 1796388207.5573938,
     "ast_hash": "12579ce02b6409a81cf9a3276e05a692",
+    "semantic_hash": ""
+  },
+  "client/src/_core/hooks/useProcessPermissions.ts": {
+    "mtime": 1796389322.0563855,
+    "ast_hash": "e668120e4b5021b87da744cfa8ac5a3d",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/ReadOnlyNotice.tsx": {
+    "mtime": 1796389322.057757,
+    "ast_hash": "b0f4457e2db8437a8b4d8107ad05eace",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/p11-item-intelligence-view.test.ts": {
+    "mtime": 1796389503.8328857,
+    "ast_hash": "a6bee4ba2ccf09d40824540c0c22410d",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/p11-contract-item-intelligence.test.ts": {
+    "mtime": 1796389520.7208862,
+    "ast_hash": "8c25044f517f1b3ef286ddc1d9e04004",
     "semantic_hash": ""
   }
 }

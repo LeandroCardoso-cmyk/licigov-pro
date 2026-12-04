@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import OfficialPromotionSection from "./OfficialPromotionSection";
@@ -351,7 +352,9 @@ export default function EditalWorkspace({
         forma, plataforma e pendências [REVISAR]. A decisão e a revisão são humanas.
       </p>
 
-      <div className="mt-5 space-y-4 rounded-xl border border-border bg-card p-5">
+      {!roleLoading && !canRecordScope && <ReadOnlyNotice className="mt-4" />}
+      {/* PROMPT 11 / Frente E — Visualizador: parâmetros visíveis, não editáveis; geração oculta (backend exige operator). */}
+      <fieldset disabled={!canRecordScope} className="mt-5 min-w-0 space-y-4 rounded-xl border border-border bg-card p-5">
         <label className="flex flex-col text-sm">
           <span className="mb-1 font-medium text-foreground">Objeto</span>
           <input
@@ -549,10 +552,10 @@ export default function EditalWorkspace({
           <EditalPreflightCard preflight={preflight} loading={preflightQuery.isFetching} hasTrPin={!!trPin} onRecheck={() => { void preflightQuery.refetch(); }} />
         )}
         {/* CTA: com pendências, o protagonismo é "Resolver pendências"; a geração existe, desabilitada, com o motivo visível. */}
-        <EditalGenerateCta
+        {canRecordScope && <EditalGenerateCta
           cta={cta} bound={bound} pending={generateNotice.isPending} reason={generateBlockedReason} onGenerate={() => handleGenerate()}
           disabled={!processId || !object.trim() || !paramsComplete || generateNotice.isPending || followUp.following || !bridgeGate.allowed || !genReady.ready || !!regenerationBlock}
-        />
+        />}
         {!processId && (
           <p className="text-xs text-amber-600 dark:text-amber-400">
             Selecione um processo para gerar o edital.
@@ -566,7 +569,7 @@ export default function EditalWorkspace({
             {domainErrorMessage(generateNotice.error.message, "Falha ao gerar o edital.")}
           </p>
         )}
-      </div>
+      </fieldset>
 
       {draft && (
         <div className="mt-6">

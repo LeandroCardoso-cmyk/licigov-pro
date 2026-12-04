@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { shouldRotateSaveKeyOnError } from "./saveKeyPolicy";
@@ -29,6 +31,8 @@ export type DraftEditorProps = {
 
 export default function DraftEditor({ processId, kind, content, contentHash, onDirtyChange }: DraftEditorProps) {
   const utils = trpc.useUtils();
+  // PROMPT 11 / Frente E — Visualizador só visualiza (o backend recusa saveReviewableDraft abaixo de operator).
+  const { canAuthor } = useProcessPermissions();
   const { key: saveKey, rotate: rotateSaveKey } = useIdempotencyKey();
   const [text, setText] = useState(content);
   const [conflict, setConflict] = useState(false);
@@ -77,7 +81,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-sm font-medium text-foreground">Conteúdo</span>
         <div role="tablist" aria-label="Modo do conteúdo" className="inline-flex rounded-lg border border-border p-0.5 text-xs">
-          {([["view", "Visualizar"], ["edit", "Editar texto"]] as const).map(([m, label]) => (
+          {(canAuthor ? [["view", "Visualizar"], ["edit", "Editar texto"]] as const : [["view", "Visualizar"]] as const).map(([m, label]) => (
             <button
               key={m}
               type="button"
@@ -91,7 +95,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
           ))}
         </div>
       </div>
-      {mode === "view" ? (
+      {mode === "view" || !canAuthor ? (
         <div className="max-h-[36rem] overflow-auto rounded-lg border border-border bg-background p-4">
           <DocumentMarkdownView content={text} ariaLabel="Visualização do rascunho" />
         </div>
@@ -111,7 +115,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
           />
         </label>
       )}
-      <div className="mt-3 flex items-center gap-3">
+      {canAuthor && <div className="mt-3 flex items-center gap-3">
         <button
           type="button"
           onClick={() => save.mutate({ processId, kind, content: text, expectedContentHash: contentHash, idempotencyKey: saveKey })}
@@ -126,7 +130,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
         {save.isError && save.error?.data?.code !== "CONFLICT" && (
           <span className="text-sm text-destructive">{save.error?.message || "Falha ao salvar as alterações."}</span>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
