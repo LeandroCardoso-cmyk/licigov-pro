@@ -423,6 +423,12 @@ jobs:
       - name: Smoke — integridade cognitiva e isolamento do conhecimento institucional (Prompt 12)
         run: pnpm exec vitest run server/__tests__/integration/prompt12-cognitive-integrity-mysql-smoke.test.ts
 
+      # Prompt 13 — Contratação Direta evoluída: parecer idempotente e exigido para publicar, autorização vinculada à
+      # decisão, condução sem eventos duplicados, checklist contextual aditivo por hipótese legal, razão da escolha do
+      # contratado (CPF/CNPJ, versões, RBAC, tenant), preço por documento com evidência real e suspensão de preço histórico.
+      - name: Smoke — Contratação Direta evoluída (Prompt 13)
+        run: pnpm exec vitest run server/__tests__/integration/p13-direct-procurement-evolution-mysql-smoke.test.ts
+
       # B1 (2ª passagem V1) — Institutional Request Engine em MODO ESTRITO: fluxo real Contratação
       # Direta → Solicitar Parecer Jurídico. Prova round-trip createdAt/updatedAt, assignment, timeline,
       # response, signedAt, notificação/referência documental, updateStatus e isolamento multi-tenant,

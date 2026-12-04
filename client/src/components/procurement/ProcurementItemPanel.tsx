@@ -12,6 +12,7 @@ import { ITEM_STATUS_LABELS, approveAction, outlierSummary, quoteCountText } fro
 import ItemSpecificationBlock from "./ItemSpecificationBlock";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { confirmGate, currentDecisionText, isPastSuggestion, SUGGESTION_STATE_LABEL, type CurrentCatmatDecisionUI } from "./catmatConfirmGate";
+import { RECOMMENDATION_LABELS } from "@/lib/recommendationLabels";
 
 /**
  * ProcurementItemPanel — REAL (wired to tRPC).
@@ -691,10 +692,10 @@ export default function ProcurementItemPanel({
                     </div>
                     <p className="text-foreground">{r.summary}</p>
                     <p className="mt-1 text-muted-foreground">
-                      <strong>Reasoning:</strong> {r.reasoning}
+                      <strong>{RECOMMENDATION_LABELS.reasoning}:</strong> {r.reasoning}
                     </p>
                     <p className="mt-0.5 text-muted-foreground">
-                      <strong>Explainability:</strong> {r.explainability}
+                      <strong>{RECOMMENDATION_LABELS.explainability}:</strong> {r.explainability}
                     </p>
                     <p className="mt-0.5 text-muted-foreground">
                       <strong>Proveniência:</strong> {r.provenance}

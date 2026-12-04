@@ -274,6 +274,10 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
     await conn.execute(
       "UPDATE required_documents SET status = 'validado', content_hash = REPEAT('a', 64), document_reference = CONCAT('contratacao_direta/', workspace_id, '/1-doc.pdf') WHERE workspace_id = ? AND organization_id = ?",
       [wsId, ORG_A]);
+    // PROMPT 13 / Frente F — a publicação passou a exigir o parecer GOVERNADO quando o fluxo o exige (default da dispensa).
+    // Estes cenários tratam de status/extrato, não do parecer: a dispensa do parecer é registrada pelo gestor (decisão
+    // de configuração auditada). O gate do parecer é coberto em p13-direct-procurement-evolution-mysql-smoke.
+    await (await caller(manager, ORG_A)).directProcurement.configureFlags({ workspaceId: wsId, requiresLegalOpinion: false });
   }
   let rk = 0;
   const ratify = async (wsId: string, decision: "ratificado" | "nao_ratificado", expectedRevision: number) =>

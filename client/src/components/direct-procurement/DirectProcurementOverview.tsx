@@ -51,7 +51,7 @@ export default function DirectProcurementOverview({ onOpen }: DirectProcurementO
               <thead>
                 <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2 font-medium">Processo</th>
-                  <th className="px-4 py-2 font-medium">Modalidade</th>
+                  <th className="px-4 py-2 font-medium">Tipo</th>
                   <th className="px-4 py-2 font-medium">Procedimento</th>
                   <th className="px-4 py-2 font-medium">Etapa</th>
                   <th className="px-4 py-2 font-medium">Situação</th>

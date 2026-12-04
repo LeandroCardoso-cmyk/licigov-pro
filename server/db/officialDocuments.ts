@@ -162,6 +162,19 @@ export async function getLatestEmittedByOrigin(tenantId: number, businessDomain:
   return rows.length ? rowToDoc(rows[0]) : null;
 }
 
+/** Última versão (qualquer status) de um tipo para uma origem (tenant-scoped). */
+export async function getLatestByOrigin(tenantId: number, businessDomain: string, origin: string, documentType: string): Promise<OfficialDocument | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(officialDocumentsTable)
+    .where(and(
+      eq(officialDocumentsTable.tenantId, tenantId), eq(officialDocumentsTable.businessDomain, businessDomain),
+      eq(officialDocumentsTable.origin, origin), eq(officialDocumentsTable.documentType, documentType),
+    ))
+    .orderBy(desc(officialDocumentsTable.version)).limit(1);
+  return rows.length ? rowToDoc(rows[0]) : null;
+}
+
 /** Todas as versões EMITIDAS de um tipo para uma origem (tenant-scoped), da mais nova para a mais antiga. */
 export async function listEmittedByOrigin(tenantId: number, businessDomain: string, origin: string, documentType: string): Promise<OfficialDocument[]> {
   const db = await getDb();

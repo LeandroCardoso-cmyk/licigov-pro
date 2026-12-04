@@ -722,6 +722,9 @@ export async function recordProcessEvent(params: {
     id, organizationId: params.organizationId, processId: params.processId, eventOrder: order,
     eventType: params.eventType, actor: params.actor, summary: params.summary, refId: params.refId ?? "",
     correlationId: params.correlationId,
+    // PROMPT 13 — instante gravado EXPLICITAMENTE em UTC (antes dependia do fuso da sessão MySQL via DEFAULT), coerente com a
+    // leitura (`fromDb` acrescenta "Z") e com a linha do tempo dos demais domínios.
+    createdAt: toDbDatetime(new Date().toISOString()) ?? undefined,
   };
   if (params.idempotencyKey) {
     await db.insert(processTimelineTable).values(row).onDuplicateKeyUpdate({ set: { id: sql`id` } });

@@ -15,7 +15,7 @@ export const REQUIRED_OFFICIAL_FORMATS: readonly OfficialFormat[] = ["docx", "pd
 /** Documentos oficiais produzidos por cada Business Domain. */
 export const DOMAIN_OFFICIAL_DOCUMENTS: Record<string, readonly string[]> = {
   processo_licitatorio: ["dfd", "etp", "tr", "edital"],
-  contratacao_direta: ["justificativa_contratacao", "justificativa_preco", "aviso", "ratificacao", "extrato_contrato"],
+  contratacao_direta: ["justificativa_contratacao", "justificativa_preco", "razao_escolha", "aviso", "ratificacao", "extrato_contrato"],
   parecer_juridico: ["parecer"],
   contratos: ["contrato", "aditivo", "apostilamento", "rescisao"],
 };

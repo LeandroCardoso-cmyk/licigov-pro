@@ -364,6 +364,48 @@ export async function validateGovernedValue(params: {
 }
 
 /**
+ * RH-01 / GOV-053 / GOV-055 / IA-048 — PARÂMETRO NORMATIVO de valor (limite legal) resolvido de forma DETERMINÍSTICA no
+ * conjunto de referência governado (mesmo mecanismo de `validateGovernedValue`), na DATA de referência informada:
+ * fonte oficial (ato que fixou/atualizou o valor), dispositivo, vigência e versão do conjunto. Fail-closed SEM valor
+ * inventado: conjunto ausente/não aprovado, data fora da vigência coberta (ex.: exercício anterior ao conjunto vigente),
+ * locator fora da cobertura ou override ausente ⇒ `indisponivel` com o motivo. Nunca há limite hardcoded aqui.
+ * Parâmetro normativo ≠ valor factual da contratação (declarado/importado/calculado/comprovado).
+ */
+export type NormativeLimit =
+  | {
+      readonly status: "verificado"; readonly canonicalLocator: string; readonly display: string; readonly asOfDate: string;
+      readonly valueCents: number; readonly effectiveFrom: string; readonly effectiveTo: string | null;
+      readonly sourceIdentifier: string; readonly sourceUrl: string; readonly referenceSetVersion: number;
+    }
+  | { readonly status: "sem_limite"; readonly canonicalLocator: string; readonly display: string; readonly asOfDate: string; readonly referenceSetVersion: number }
+  | { readonly status: "indisponivel"; readonly canonicalLocator: string; readonly asOfDate: string; readonly reasonCode: string; readonly reason: string };
+
+export async function resolveNormativeLimit(canonicalLocator: string, asOfDate: string): Promise<NormativeLimit> {
+  try {
+    const r = await db.resolveGovernedReference(canonicalLocator, asOfDate);
+    if (r.valueCents == null) {
+      return { status: "sem_limite", canonicalLocator, display: r.entry.canonicalDisplay, asOfDate, referenceSetVersion: r.referenceSetVersion };
+    }
+    const o = r.override ?? null;
+    if (!o || !o.sourceIdentifier || !o.sourceUrl) {
+      return { status: "indisponivel", canonicalLocator, asOfDate, reasonCode: "LEGAL_REFERENCE_SOURCE_UNVERIFIED", reason: "o valor governado não tem fonte oficial registrada" };
+    }
+    return {
+      status: "verificado", canonicalLocator, display: r.entry.canonicalDisplay, asOfDate, valueCents: r.valueCents,
+      effectiveFrom: o.effectiveFrom, effectiveTo: o.effectiveTo ?? null, sourceIdentifier: o.sourceIdentifier, sourceUrl: o.sourceUrl,
+      referenceSetVersion: r.referenceSetVersion,
+    };
+  } catch (e) {
+    const code = (e as { code?: string }).code ?? "LEGAL_REFERENCE_UNAVAILABLE";
+    const reason = code === "LEGAL_REFERENCE_VERSION_GAP"
+      ? `não há conjunto de referência verificado vigente em ${asOfDate}`
+      : code === "LEGAL_REFERENCE_SET_MISSING" ? "não há conjunto de referência aprovado e ativo neste ambiente"
+      : "o conjunto de referência vigente não pôde ser conferido";
+    return { status: "indisponivel", canonicalLocator, asOfDate, reasonCode: code, reason };
+  }
+}
+
+/**
  * @legacy — Validação de valor com limites HARDCODED (Art. 75, I nominal de 2021).
  * Preservada APENAS para o consumidor legado `directContracts.assistant.validateValue`.
  * O fluxo governado (A3-RD1) NÃO usa esta função — o limite vigente é resolvido do value override

@@ -113,6 +113,11 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
   attachRequiredDocument: (c) => c.attachRequiredDocument({ workspaceId: WS, documentId: "doc-rbac-1", fileName: "certidao.pdf", fileBase64: Buffer.from("%PDF-1.4").toString("base64"), mimeType: "application/pdf" }),
   requestLegalOpinion: (c) => c.requestLegalOpinion({ workspaceId: WS }),
   getLegalOpinion: (c) => c.getLegalOpinion({ requestId: "req-1" }),
+  getLegalBasisGuidance: (c) => c.getLegalBasisGuidance({ workspaceId: WS }),
+  recordContractorChoice: (c) => c.recordContractorChoice({ workspaceId: WS, contractorName: "Fornecedor", reason: "Razão da escolha do contratado para o teste de RBAC." }),
+  getContractorChoice: (c) => c.getContractorChoice({ workspaceId: WS }),
+  getRequiredDocumentDownload: (c) => c.getRequiredDocumentDownload({ workspaceId: WS, documentId: "doc-rbac-1" }),
+  getLegalOpinionTracking: (c) => c.getLegalOpinionTracking({ workspaceId: WS }),
   ratify: (c) => c.ratify({
     workspaceId: WS, decision: "ratificado", decidedByName: "Autoridade", decidedByRole: "Secretário(a)", decidedAt: "2026-09-30",
     basisReference: "Despacho 1/2026", justification: "Justificativa de teste RBAC.", expectedRevision: 0, idempotencyKey: "rbac-contract-rat-01",

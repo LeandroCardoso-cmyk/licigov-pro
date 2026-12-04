@@ -10,11 +10,17 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { createHash } from "crypto";
 import { getDb } from "./connection";
-import { toDbDatetime } from "./institutionalConsultations";
+import { toDbDatetime, fromDbDatetime } from "./institutionalConsultations";
 
 // STRICT_TRANS_TABLES: colunas DATETIME(3) exigem 'YYYY-MM-DD HH:MM:SS.sss' (nunca ISO 'T…Z'). Converte
 // ISO→DATETIME antes de gravar (mesmo padrão de db/procurement, db/officialDocuments, db/directProcurement).
 const toDb = (iso: string): string => toDbDatetime(iso) ?? iso;
+/**
+ * PROMPT 13 — leitura em ISO UTC (com "Z"), como os demais domínios: os valores são GRAVADOS em UTC (`toDb`), mas eram
+ * devolvidos crus ("AAAA-MM-DD HH:MM:SS") e o navegador os interpretava como hora LOCAL (−3 h na apresentação frente à
+ * linha do tempo da Contratação Direta). Só a leitura muda; nenhum timestamp gravado é alterado.
+ */
+const fromDb = (v: string): string => fromDbDatetime(v) ?? v;
 import {
   legalOpinionWorkspacesTable,
   legalOpinionDraftsTable,
@@ -96,7 +102,7 @@ export async function listLegalOpinionWorkspaces(
   const mapped = rows.map(r => ({
     id: r.id, requestId: r.requestId, sourceDomain: r.sourceDomain, requestType: r.requestType,
     currentStage: r.currentStage, status: r.status, priority: r.priority, assignedLawyer: r.assignedLawyer ?? null,
-    createdAt: r.createdAt, updatedAt: r.updatedAt,
+    createdAt: fromDb(r.createdAt), updatedAt: fromDb(r.updatedAt),
   }));
   if (opts.activeOnly) return mapped.filter(r => r.currentStage !== "RETURNED" && r.currentStage !== "ARCHIVED");
   return mapped;
@@ -109,7 +115,7 @@ function rowToWorkspace(r: typeof legalOpinionWorkspacesTable.$inferSelect): Leg
     currentStage: r.currentStage as LegalOpinionStage, status: r.status as LegalOpinionWorkspaceStatus,
     assignedLawyer: r.assignedLawyer ?? null, responsibleSector: r.responsibleSector,
     priority: r.priority as LegalOpinionPriority, correlationId: r.correlationId,
-    createdAt: r.createdAt, updatedAt: r.updatedAt,
+    createdAt: fromDb(r.createdAt), updatedAt: fromDb(r.updatedAt),
   };
 }
 
@@ -239,7 +245,7 @@ function rowToDraft(r: typeof legalOpinionDraftsTable.$inferSelect): LegalOpinio
     attachments: parseArr(r.attachments), status: r.status as LegalOpinionDraftStatus, version: r.version,
     signed: r.signed === 1, signatureMethod: (r.signatureMethod as SignatureMethod | null) ?? null,
     signedBy: r.signedBy ?? null, signedAt: r.signedAt ?? null, author: r.author,
-    correlationId: r.correlationId, createdAt: r.createdAt, updatedAt: r.updatedAt,
+    correlationId: r.correlationId, createdAt: fromDb(r.createdAt), updatedAt: fromDb(r.updatedAt),
   };
 }
 
@@ -269,7 +275,7 @@ export async function listLegalOpinionVersions(draftId: string, orgId: number): 
   const rows = await db.select().from(legalOpinionVersionsTable)
     .where(and(eq(legalOpinionVersionsTable.draftId, draftId), eq(legalOpinionVersionsTable.organizationId, orgId)))
     .orderBy(asc(legalOpinionVersionsTable.version));
-  return rows.map(r => ({ id: r.id, version: r.version, contentHash: r.contentHash, author: r.author, createdAt: r.createdAt }));
+  return rows.map(r => ({ id: r.id, version: r.version, contentHash: r.contentHash, author: r.author, createdAt: fromDb(r.createdAt) }));
 }
 
 // ─── Templates ────────────────────────────────────────────────────────────────
@@ -316,7 +322,7 @@ export async function listLegalOpinionHistory(workspaceId: string, orgId: number
   const rows = await db.select().from(legalOpinionHistoryTable)
     .where(and(eq(legalOpinionHistoryTable.workspaceId, workspaceId), eq(legalOpinionHistoryTable.organizationId, orgId)))
     .orderBy(asc(legalOpinionHistoryTable.eventOrder));
-  return rows.map(r => ({ id: r.id, order: r.eventOrder, eventType: r.eventType, actor: r.actor, summary: r.summary ?? "", refId: r.refId, createdAt: r.createdAt }));
+  return rows.map(r => ({ id: r.id, order: r.eventOrder, eventType: r.eventType, actor: r.actor, summary: r.summary ?? "", refId: r.refId, createdAt: fromDb(r.createdAt) }));
 }
 
 // ─── Lawyer assignments ─────────────────────────────────────────────────────────

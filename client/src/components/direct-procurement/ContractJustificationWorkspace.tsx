@@ -2,6 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import { buildSavePatch, hydrationKey, useHydratedForm } from "../../lib/formHydration";
 import { CopilotAnalysisBadge, CopilotAnalysisNote } from "../copilots/CopilotAnalysisBadge";
+import { RECOMMENDATION_LABELS } from "@/lib/recommendationLabels";
 
 /**
  * ContractJustificationWorkspace — REAL (tRPC).
@@ -18,6 +19,7 @@ import { CopilotAnalysisBadge, CopilotAnalysisNote } from "../copilots/CopilotAn
 
 export interface ContractJustificationWorkspaceProps {
   workspaceId: string;
+  readOnly?: boolean;
 }
 
 const FIELDS = [
@@ -27,7 +29,7 @@ const FIELDS = [
 type FieldKey = (typeof FIELDS)[number][0];
 const EMPTY: Record<FieldKey, string> = { need: "", publicInterest: "", motivation: "", legalFoundation: "", benefits: "", alternatives: "" };
 
-export default function ContractJustificationWorkspace({ workspaceId }: ContractJustificationWorkspaceProps) {
+export default function ContractJustificationWorkspace({ workspaceId, readOnly = false }: ContractJustificationWorkspaceProps) {
   const utils = trpc.useUtils();
   const persisted = trpc.directProcurement.getJustifications.useQuery({ workspaceId });
   const current = persisted.data?.contract ?? null;
@@ -48,10 +50,10 @@ export default function ContractJustificationWorkspace({ workspaceId }: Contract
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">Justificativa da Contratação</h3>
-        <button type="button" onClick={() => generate.mutate({ workspaceId })} disabled={generate.isPending}
+        {!readOnly && <button type="button" onClick={() => generate.mutate({ workspaceId })} disabled={generate.isPending}
           className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {generate.isPending ? "Gerando…" : "Gerar sugestão com copilotos"}
-        </button>
+        </button>}
       </div>
       {generate.isError && <p className="text-xs text-red-600 dark:text-red-400">{generate.error.message}</p>}
 
@@ -61,9 +63,9 @@ export default function ContractJustificationWorkspace({ workspaceId }: Contract
             <span className="font-semibold text-indigo-900 dark:text-indigo-200">{suggestion ? "Sugestão dos copilotos (não registrada)" : "Sem sugestão da IA"}</span>
             <CopilotAnalysisBadge analysis={rec.analysis} />
           </div>
-          <p className="text-foreground"><strong>Reasoning:</strong> {rec.reasoning}</p>
-          <p className="text-muted-foreground"><strong>Explainability:</strong> {rec.explainability}</p>
-          <p className="text-muted-foreground"><strong>Provenance:</strong> {rec.provenance}</p>
+          <p className="text-foreground"><strong>{RECOMMENDATION_LABELS.reasoning}:</strong> {rec.reasoning}</p>
+          <p className="text-muted-foreground"><strong>{RECOMMENDATION_LABELS.explainability}:</strong> {rec.explainability}</p>
+          <p className="text-muted-foreground"><strong>{RECOMMENDATION_LABELS.provenance}:</strong> {rec.provenance}</p>
           {rec.pendingFacts.length > 0 && (
             <div className="text-muted-foreground">
               <strong>Informações pendentes (a IA não presumiu):</strong>
@@ -82,10 +84,11 @@ export default function ContractJustificationWorkspace({ workspaceId }: Contract
 
       {FIELDS.map(([k, label]) => (
         <label key={k} className="block text-xs font-medium text-foreground">{label}
-          <textarea value={form.values[k] ?? ""} onChange={(e) => form.setField(k, e.target.value)} rows={2}
+          <textarea value={form.values[k] ?? ""} onChange={(e) => form.setField(k, e.target.value)} rows={2} readOnly={readOnly}
             className="mt-1 w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
         </label>
       ))}
+      {!readOnly && <>
       <label className="flex items-start gap-2 text-xs text-foreground">
         <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-0.5" />
         Revisei o conteúdo e confirmo que esta é a justificativa institucional (a sugestão da IA não é registrada sem este aceite).
@@ -98,6 +101,7 @@ export default function ContractJustificationWorkspace({ workspaceId }: Contract
         {!form.ready ? "Carregando…" : accept.isPending ? "Registrando…" : current ? "Registrar nova versão da justificativa" : "Registrar justificativa"}
       </button>
       {!centralFilled && <p className="text-[11px] text-muted-foreground">Necessidade, motivação e fundamento precisam de ao menos 10 caracteres.</p>}
+      </>}
     </div>
   );
 }

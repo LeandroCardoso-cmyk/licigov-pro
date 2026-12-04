@@ -11,10 +11,18 @@
  */
 
 import { TRPCError } from "@trpc/server";
+import { findHypothesis, hypothesesFor, planChecklistSync, type DirectLegalHypothesis } from "../domain/directLegalBasisCatalog";
+import { resolveNormativeLimit, type NormativeLimit } from "./legalFrameworkAssistant";
 import { getCurrentDecision } from "../db/institutionalDecisions";
+import { listLegalOpinionRequestsForOrigin } from "../db/institutionalRequests";
+import {
+  ACTIVE_REQUEST_STATUSES, AUTHORIZATION_CHECKLIST_ITEM, DIRECT_LEGAL_OPINION_LABELS, directLegalOpinionState, type DirectLegalOpinionState,
+} from "../domain/directLegalOpinionTracking";
 import type { InstitutionalDecision } from "../domain/institutionalDecision";
 import { assertKernelAccess } from "./kernelAccessService";
 import { generateOfficialDocument } from "./documentEngineService";
+import { getLatestByOrigin } from "../db/officialDocuments";
+import { formatCNPJ, validateCNPJ } from "./cnpjValidator";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
 import { requestInstitutionalReview, readLegalOpinionForConsumer, type LegalOpinionReadResult } from "./institutionalRequestService";
 import { FICTITIOUS_QUOTE_MARKER, type PriceResearchSource } from "../domain/priceResearch";
@@ -41,32 +49,33 @@ import type { CopilotType } from "../domain/institutionalCopilot";
 import {
   JUSTIFICATION_RESPONSE_SCHEMA, JustificationSuggestionContractError, parseJustificationSuggestionOutput,
   justificationRetrievalQuery, justificationTaskInstructions, flagUndeclaredFacts, removeRejectedReferences, canonicalizeCitationsForValidation,
-  type JustificationProcessFacts,
+  formatReais, type JustificationProcessFacts,
 } from "../domain/directProcurementJustificationSuggestion";
 import { getAuthoringLegalIndex } from "./authoring/authoringCorpus";
 import { validateCitedLegalReferences } from "./authoring/legalReferenceValidationService";
 import { deriveCopilotAnalysisState, type CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 import {
   createContractJustification, createPriceJustification,
-  createGeneratedPublication, baseRequiredDocuments, createRequiredDocument,
+  createGeneratedPublication, createRequiredDocument,
   type PublicationKind,
 } from "../domain/directProcurementJustifications";
 import {
   getDirectProcurementWorkspace, upsertContractJustification, upsertPriceJustification,
   insertGeneratedPublication, insertRequiredDocument, listRequiredDocuments, getDirectProcedure,
   getContractJustification, getPriceJustification, listLinkedContractsForDirect, listProposalCollections,
-  getRequiredDocument, updateRequiredDocumentStatus, recordRequiredDocumentAttachment, type RequiredDocumentRow,
+  getRequiredDocument, updateRequiredDocumentStatus, updateRequiredDocumentRequired, recordRequiredDocumentAttachment, type RequiredDocumentRow,
 } from "../db/directProcurement";
 import { createHash } from "crypto";
-import { discardEvidenceFile, storeEvidenceFile } from "./evidenceStorageService";
+import { discardEvidenceFile, evidenceDownloadUrl, storeEvidenceFile } from "./evidenceStorageService";
 import { isAllowedTaskAttachmentMime, sanitizeAttachmentFileName, validateTaskAttachment } from "../domain/taskAttachmentPolicy";
 import {
-  REQUIRED_DOCUMENT_MESSAGES, planRequiredDocumentStatusChange, requiredDocumentStorageKey, checklistPublicationGate,
+  REQUIRED_DOCUMENT_MESSAGES, planRequiredDocumentStatusChange, requiredDocumentStorageKey, checklistPublicationGate, isServerIssuedReference,
   CHECKLIST_NOT_CONFIGURED,
   type RequiredDocumentStatus,
 } from "../domain/requiredDocumentEvidence";
 
 const DOMAIN = "contratacao_direta" as const;
+const COPILOT_LABEL: Record<string, string> = { juridico: "jurídico", planejamento: "planejamento", tr_intelligence: "termo de referência", pesquisa_precos: "pesquisa de preços", contratos: "contratos" };
 
 export interface Recommendation {
   readonly reasoning: string;
@@ -87,7 +96,8 @@ const JUSTIFICATION_MAX_OUTPUT_TOKENS = 4096;
 
 async function requireWorkspace(id: string, orgId: number): Promise<DirectProcurementWorkspace> {
   const ws = await getDirectProcurementWorkspace(id, orgId);
-  if (!ws) throw new Error("Processo de contratação direta não encontrado.");
+  // PROMPT 13 — NOT_FOUND (antes Error genérico ⇒ INTERNAL_SERVER_ERROR em leituras de outro órgão).
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Processo de contratação direta não encontrado nesta organização." });
   return ws;
 }
 
@@ -257,6 +267,45 @@ export interface ContractJustificationSuggestion {
  *    formulário); citações inexistentes no corpus são removidas; nº de processo/valor não declarado ⇒ [REVISAR];
  *  - sem percentual de "confiança": o estado da análise e a cobertura de evidências são informados como são.
  */
+/**
+ * RH-01 (GOV-053/054/055, IA-044/045/048) — contexto adicional da sugestão: parâmetro normativo do fundamento (resolvido
+ * no conjunto governado na data de hoje), itens/quantitativos e pesquisa registrados (com a natureza das cotações) e
+ * propostas declaradas. Só dados do próprio processo/tenant; nada é inventado quando ausente.
+ */
+async function justificationContextFacts(
+  ws: DirectProcurementWorkspace, organizationId: number, lineage: PriceLineage | null,
+  proposals: Awaited<ReturnType<typeof listProposalCollections>>,
+): Promise<Pick<JustificationProcessFacts, "normativeParameters" | "items" | "priceResearch" | "proposals">> {
+  const hypothesis = findHypothesis(ws.procurementType, ws.legalBasis);
+  const normativeParameters = hypothesis?.canonicalLocator
+    ? [await resolveNormativeLimit(hypothesis.canonicalLocator, todayIso())].map((l) => ({
+        status: l.status, text: describeNormativeLimit(l), valueCents: l.status === "verificado" ? l.valueCents : null,
+      }))
+    : [];
+  const { verified } = await loadGovernedPriceResearches(ws.id, organizationId).catch(() => ({ verified: [] as GovernedPriceResearch[] }));
+  const research = (lineage?.kind === "pesquisa" ? verified.find((r) => r.researchId === lineage.researchId) : undefined)
+    ?? (verified.length === 1 ? verified[0] : undefined);
+  let priceResearch: JustificationProcessFacts["priceResearch"] = null;
+  let items: JustificationProcessFacts["items"] = [];
+  if (research) {
+    if (research.summary.ok) {
+      const sm = research.summary.summary;
+      items = sm.items.map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit }));
+      priceResearch = {
+        nature: sm.demonstrativeQuoteCount > 0 ? "demonstrativa" : "oficial", quoteCount: sm.quoteCount, itemCount: sm.itemCount,
+        totals: sm.demonstrativeQuoteCount > 0 || sm.quoteCount > 0 ? { ...sm.values } : null,
+        detail: sm.excludedFictitiousQuoteCount > 0 ? `${sm.excludedFictitiousQuoteCount} cotação(ões) fictícia(s) excluída(s) do cálculo` : "",
+      };
+    } else {
+      priceResearch = { nature: "sem_valor_oficial", quoteCount: research.quoteCount, itemCount: 0, totals: null, detail: research.summary.detail };
+    }
+  }
+  return {
+    normativeParameters, items, priceResearch,
+    proposals: proposals.map((p) => ({ supplierName: p.supplierName, value: Number(p.proposalValue) > 0 ? Number(p.proposalValue) : null })),
+  };
+}
+
 export async function generateContractJustification(params: {
   workspaceId: string;
   organizationId: number;
@@ -274,12 +323,16 @@ export async function generateContractJustification(params: {
     getPriceJustification(ws.id, params.organizationId),
     listProposalCollections(ws.id, params.organizationId),
   ]);
+  // PROMPT 13 / 15.5 — o valor histórico só chega à IA se AINDA for válido (linhagem reavaliada com a proveniência atual).
+  const priceReuse = await evaluatePriceReferenceForReuse(ws.id, params.organizationId, price);
   const facts: JustificationProcessFacts = {
     processNumber: ws.processNumber, object: ws.object, procurementType: ws.procurementType,
     procedureType: ws.procedureType, legalBasis: ws.legalBasis ?? "",
-    referenceValue: price && price.referenceValue > 0 ? price.referenceValue : null,
-    referenceValueOrigin: price ? (price.source === "pesquisa" ? "pesquisa de preços registrada" : "valor declarado pelo servidor") : null,
+    referenceValue: priceReuse.value,
+    referenceValueOrigin: priceReuse.status === "vigente" ? "pesquisa de preços registrada (revalidada)" : priceReuse.status === "declarada" ? priceReuse.origin : null,
     proposalCount: proposals.length,
+    referenceValueSuspendedReason: priceReuse.status === "suspensa" ? `${priceReuse.reason}` : null,
+    ...(await justificationContextFacts(ws, params.organizationId, price?.lineage ?? null, proposals)),
   };
 
   const orchestration = await orchestrateMultiCopilot({
@@ -338,10 +391,11 @@ export async function generateContractJustification(params: {
       ? "A IA respondeu fora do formato esperado; a resposta foi descartada e nenhuma sugestão foi produzida. Tente novamente ou redija a justificativa."
       : "A análise da IA não foi concluída (falha ou indisponibilidade); nenhuma sugestão foi produzida. Redija a justificativa ou tente novamente.";
   const explainability = [
-    sources.length > 0 ? `Base normativa recuperada: ${sources.join("; ")}.` : "Nenhum trecho normativo recuperado.",
+    sources.length > 0 ? `Fontes oficiais recuperadas: ${sources.join("; ")}.` : "Nenhum trecho de fonte oficial recuperado.",
     analysis.evidence.institutional > 0 ? `${analysis.evidence.institutional} evidência(s) do conhecimento institucional do órgão.` : "Nenhuma evidência institucional do órgão foi encontrada (sem histórico recuperado).",
     removedReferences > 0 ? `${removedReferences} citação(ões) não localizada(s) no corpus oficial foram removidas.` : "",
-    flaggedFacts > 0 ? `${flaggedFacts} número(s)/valor(es) não declarados no processo foram marcados [REVISAR].` : "",
+    flaggedFacts > 0 ? `${flaggedFacts} número(s)/valor(es) não declarados no processo ou divergentes do parâmetro legal verificado foram marcados [REVISAR].` : "",
+    ...(facts.normativeParameters ?? []).map((n) => `Parâmetro legal de valor: ${n.text}.`),
   ].filter(Boolean).join(" ");
   const effectiveAnalysis: CopilotAnalysisSummary = contractIssue
     ? { ...analysis, state: deriveCopilotAnalysisState({ requested: analysis.copilotsRequested, completed: 0, evidence: analysis.evidence }), copilotsCompleted: 0, copilotsFailed: analysis.copilotsRequested }
@@ -361,7 +415,8 @@ export async function generateContractJustification(params: {
     recommendation: {
       reasoning,
       explainability,
-      provenance: `copilotos:${orchestration.selectedCopilots.join(",")} · fontes: ${sources.length > 0 ? "corpus normativo oficial" : "nenhuma"}${analysis.evidence.institutional > 0 ? " + conhecimento institucional do órgão" : ""}`,
+      // RH-01 / UX-188 — origem em linguagem administrativa (antes "copilotos:juridico,… · fontes: …").
+      provenance: `Dados registrados neste processo${sources.length > 0 ? ", trechos do acervo normativo oficial" : ""}${analysis.evidence.institutional > 0 ? " e conhecimento institucional do próprio órgão" : ""}; parâmetros legais de valor do conjunto de referência governado. Assistentes consultados: ${orchestration.selectedCopilots.map((c) => COPILOT_LABEL[c] ?? c).join(", ")}.`,
       analysis: effectiveAnalysis,
       sources,
       pendingFacts,
@@ -469,22 +524,77 @@ export async function listPriceResearchesForJustification(workspaceId: string, o
  * mudaria por exclusão de cotação fictícia — ex.: justificativa legada anterior à política), a publicação é recusada e a
  * justificativa precisa ser registrada de novo. Justificativa declarada/sem linhagem de pesquisa não é afetada.
  */
-export async function assertPriceLineageStillEligible(workspaceId: string, organizationId: number, refs: readonly string[]): Promise<void> {
-  const { lineage } = splitLineage(refs);
-  if (!lineage || lineage.kind !== "pesquisa") return;
+/**
+ * PROMPT 13 / 15.5 — situação ATUAL da referência de preço registrada, para qualquer REAPROVEITAMENTO (IA, minutas, publicação).
+ * Fonte única: a pesquisa da LINHAGEM é recalculada com a proveniência atual das cotações (fictícias excluídas). O registro
+ * histórico NUNCA é alterado; só se decide se ele ainda pode ser usado como preço VIGENTE.
+ *  - `vigente`: linhagem de pesquisa íntegra e valor ainda sustentado;
+ *  - `declarada`: valor declarado pelo servidor (manual/documento) — natureza declarada, não verificada pelo sistema;
+ *  - `suspensa`: valor histórico que deixou de se sustentar (pesquisa só fictícia, valor alterado pela exclusão de fictícias,
+ *    ou pesquisa de origem não localizada/íntegra) — não reaproveitar como preço vigente;
+ *  - `indisponivel`: não há referência registrada (nunca R$ 0,00).
+ */
+export type PriceReferenceReuse =
+  | { readonly status: "vigente"; readonly value: number; readonly origin: "pesquisa" }
+  | { readonly status: "declarada"; readonly value: number; readonly origin: string }
+  | { readonly status: "suspensa"; readonly value: null; readonly historicalValue: number; readonly reason: string; readonly code: "FICTITIOUS" | "VALUE_CHANGED" | "SOURCE_MISSING" }
+  | { readonly status: "indisponivel"; readonly value: null; readonly reason: string };
+
+export async function evaluatePriceReferenceForReuse(
+  workspaceId: string, organizationId: number,
+  price: { referenceValue: number; source: string; documentReferences?: readonly string[] | null; lineage?: PriceLineage | null } | null | undefined,
+): Promise<PriceReferenceReuse> {
+  if (!price || !(Number(price.referenceValue) > 0)) return { status: "indisponivel", value: null, reason: "Nenhuma justificativa de preço registrada." };
+  // A leitura do banco (`getPriceJustification`) já separa a linhagem do token reservado; referências cruas ainda o contêm.
+  const lineage = price.lineage ?? splitLineage(price.documentReferences ?? []).lineage;
+  if (!lineage || lineage.kind !== "pesquisa") {
+    // Auditoria P13 — valor declarado com base em DOCUMENTO do checklist: se o arquivo foi substituído depois (hash atual ≠
+    // hash registrado), o documento que sustentava o valor não é mais o mesmo ⇒ suspenso até nova justificativa.
+    const evidence = (price.documentReferences ?? []).filter((r) => r.startsWith(PRICE_EVIDENCE_PREFIX))
+      .map((r) => r.slice(PRICE_EVIDENCE_PREFIX.length).split(":")).filter((x) => x.length === 2);
+    if (evidence.length > 0) {
+      const checklist = await listRequiredDocuments(workspaceId, organizationId);
+      const changed = evidence.filter(([id, hash]) => checklist.find((d) => d.id === id)?.contentHash !== hash);
+      if (changed.length > 0) {
+        return { status: "suspensa", value: null, historicalValue: Number(price.referenceValue), code: "SOURCE_MISSING", reason: "o documento que fundamentava o valor declarado foi substituído ou removido do checklist depois da justificativa." };
+      }
+    }
+    const origin = price.source === "documento" ? "valor declarado com base em documento anexado"
+      : price.source === "pesquisa" ? "valor registrado sem linhagem verificável (registro anterior à rastreabilidade)" : "valor declarado pelo servidor";
+    return { status: "declarada", value: Number(price.referenceValue), origin };
+  }
   const { verified } = await loadGovernedPriceResearches(workspaceId, organizationId);
   const research = verified.find((r) => r.researchId === lineage.researchId);
-  if (!research) return; // integridade/ausência já tratadas no registro; nada a recalcular aqui
+  const historicalValue = Number(price.referenceValue);
+  if (!research) {
+    return { status: "suspensa", value: null, historicalValue, code: "SOURCE_MISSING", reason: "a pesquisa de preços que fundamentava o valor não foi localizada ou não passou na verificação de integridade." };
+  }
   if (!research.summary.ok) {
     if (research.summary.code === PRICE_RESEARCH_FICTITIOUS) {
-      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Publicação bloqueada: a pesquisa que fundamenta a Justificativa de Preço não sustenta valor oficial (${research.summary.detail}). Registre novamente a justificativa de preço; nada foi publicado (${PRICE_RESEARCH_FICTITIOUS}).` });
+      return { status: "suspensa", value: null, historicalValue, code: "FICTITIOUS", reason: `a pesquisa que fundamentava o valor não sustenta valor oficial (${research.summary.detail}).` };
     }
-    return;
+    return { status: "suspensa", value: null, historicalValue, code: "SOURCE_MISSING", reason: `a pesquisa de origem está inconsistente (${research.summary.detail}).` };
   }
   const current = research.summary.summary.values[lineage.method];
   if (!proposalMatchesServerValue(current, lineage.computedValue)) {
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Publicação bloqueada: o valor da Justificativa de Preço (R$ ${lineage.computedValue.toFixed(2)}) não corresponde mais à pesquisa com a proveniência atual das cotações (R$ ${current.toFixed(2)}; cotações fictícias são excluídas). Registre novamente a justificativa de preço; nada foi publicado (${PRICE_RESEARCH_FICTITIOUS}).` });
+    return { status: "suspensa", value: null, historicalValue, code: "VALUE_CHANGED", reason: `o valor registrado (R$ ${lineage.computedValue.toFixed(2)}) não corresponde mais à pesquisa com a proveniência atual das cotações (R$ ${current.toFixed(2)}; cotações fictícias são excluídas).` };
   }
+  return { status: "vigente", value: historicalValue, origin: "pesquisa" };
+}
+
+/**
+ * M8 (política de 20/10/2026) — a Ratificação reaproveita o valor da Justificativa de Preço registrada. Antes de publicar,
+ * a pesquisa da LINHAGEM é recalculada com a proveniência ATUAL: se o valor não se sustenta (só fictícias, ou o valor
+ * mudaria por exclusão de cotação fictícia — ex.: justificativa legada anterior à política), a publicação é recusada e a
+ * justificativa precisa ser registrada de novo. Justificativa declarada/sem linhagem de pesquisa não é afetada.
+ * PROMPT 13 — mesma avaliação de `evaluatePriceReferenceForReuse` (fonte única); comportamento da publicação preservado.
+ */
+export async function assertPriceLineageStillEligible(workspaceId: string, organizationId: number, refs: readonly string[]): Promise<void> {
+  const { lineage } = splitLineage(refs);
+  if (!lineage || lineage.kind !== "pesquisa") return;
+  const r = await evaluatePriceReferenceForReuse(workspaceId, organizationId, { referenceValue: lineage.computedValue, source: "pesquisa", documentReferences: refs });
+  if (r.status !== "suspensa" || r.code === "SOURCE_MISSING") return; // integridade/ausência já tratadas no registro
+  throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Publicação bloqueada: ${r.reason.charAt(0).toUpperCase()}${r.reason.slice(1)} Registre novamente a justificativa de preço; nada foi publicado (${PRICE_RESEARCH_FICTITIOUS}).` });
 }
 
 const refuse = (code: "BAD_REQUEST" | "PRECONDITION_FAILED" | "NOT_FOUND", message: string, token: string): never => {
@@ -502,6 +612,9 @@ const refuse = (code: "BAD_REQUEST" | "PRECONDITION_FAILED" | "NOT_FOUND", messa
  *   - nenhuma "confiança"/"Baseado na Pesquisa…" fixa: só fatos verificáveis. Sem IA neste caminho.
  * Toda recusa ocorre ANTES de qualquer escrita; escrita = justificativa + documento oficial + evento (ator humano).
  */
+export const PRICE_EVIDENCE_REQUIRED = "PRICE_EVIDENCE_REQUIRED";
+const PRICE_EVIDENCE_PREFIX = "evidencia-checklist:";
+
 export async function generatePriceJustification(params: {
   workspaceId: string;
   organizationId: number;
@@ -531,11 +644,28 @@ export async function generatePriceJustification(params: {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Confirme explicitamente que esta é a justificativa de preço institucional antes de registrá-la; nada foi gravado (${HUMAN_ACCEPTANCE_REQUIRED}).` });
   }
   // A linhagem só é emitida pelo servidor: o cliente não pode forjar o token reservado nas referências documentais.
-  if ((params.documentReferences ?? []).some(isLineageToken)) {
+  if ((params.documentReferences ?? []).some((r) => isLineageToken(r) || r.startsWith(PRICE_EVIDENCE_PREFIX))) {
     return refuse("BAD_REQUEST", "Referência documental inválida (prefixo reservado ao sistema).", PRICE_LINEAGE_NOT_ALLOWED);
   }
   if (params.source !== "pesquisa" && (params.researchId || params.method)) {
     return refuse("BAD_REQUEST", "Pesquisa e método só se aplicam à justificativa baseada em pesquisa de preços.", PRICE_LINEAGE_NOT_ALLOWED);
+  }
+
+  // PROMPT 13 / Frente C — fonte "documento": o valor DECLARADO tem de apontar evidência REAL anexada ao checklist deste processo
+  // (antes era idêntica à "manual"). As referências são ids de itens do checklist; persistidas com o hash do arquivo (lineage).
+  let documentRefs = params.documentReferences ?? [];
+  let evidenceLines: string[] = [];
+  if (params.source === "documento") {
+    if (documentRefs.length === 0) {
+      return refuse("BAD_REQUEST", "Selecione ao menos um documento anexado no checklist que fundamente o valor (ex.: proposta, nota fiscal, contrato anterior).", PRICE_EVIDENCE_REQUIRED);
+    }
+    const checklist = await listRequiredDocuments(ws.id, params.organizationId);
+    const picked = [...new Set(documentRefs)].map((id) => checklist.find((d) => d.id === id));
+    if (picked.some((d) => !d || !d.contentHash || !isServerIssuedReference(d.documentReference, ws.id))) {
+      return refuse("BAD_REQUEST", "Referência documental inválida: use somente documentos com arquivo anexado ao checklist deste processo.", PRICE_EVIDENCE_REQUIRED);
+    }
+    documentRefs = picked.map((d) => `${PRICE_EVIDENCE_PREFIX}${d!.id}:${d!.contentHash}`);
+    evidenceLines = picked.map((d) => `- ${d!.name}: ${d!.fileName ?? "arquivo"} (sha256 ${d!.contentHash.slice(0, 12)}…)`);
   }
 
   let lineage: PriceLineage;
@@ -585,7 +715,7 @@ export async function generatePriceJustification(params: {
   const draft = createPriceJustification({
     organizationId: params.organizationId, workspaceId: ws.id, source: params.source,
     justification: params.justification, referenceValue, researchId,
-    documentReferences: [encodeLineage(lineage), ...(params.documentReferences ?? [])], correlationId: params.correlationId,
+    documentReferences: [encodeLineage(lineage), ...documentRefs], correlationId: params.correlationId,
   });
   const priceJustification = await upsertPriceJustification(draft);
 
@@ -597,7 +727,7 @@ export async function generatePriceJustification(params: {
   await generateOfficialDocument({
     organizationId: params.organizationId, businessDomain: DOMAIN, documentType: "justificativa_preco",
     origin: ws.id, title: `Justificativa de Preço — ${ws.processNumber}`,
-    content: `# Justificativa de Preço\nProcesso: ${ws.processNumber} · Objeto: ${ws.object}\nFonte: ${sourceLabel}\nValor de referência: R$ ${draft.referenceValue.toFixed(2)}\n\n## Origem do valor\n${describeLineage(lineage)}\n\n## Fundamentação\n${draft.justification || "—"}\n\n> Documento gerado a partir dos dados persistidos. Revisão obrigatória pelo servidor competente.`,
+    content: `# Justificativa de Preço\nProcesso: ${ws.processNumber} · Objeto: ${ws.object}\nFonte: ${sourceLabel}\nValor de referência: R$ ${draft.referenceValue.toFixed(2)}\n\n## Origem do valor\n${describeLineage(lineage)}${evidenceLines.length ? `\n\n## Documentos de referência\n${evidenceLines.join("\n")}` : ""}\n\n## Fundamentação\n${draft.justification || "—"}\n\n> Documento gerado a partir dos dados persistidos. Revisão obrigatória pelo servidor competente.`,
     author: params.actorUserId ? String(params.actorUserId) : "sistema", correlationId: params.correlationId,
     metadata: {
       source: draft.source, referenceValue: draft.referenceValue, researchId: researchId || null, acceptedBy: params.actorUserId ?? null,
@@ -621,17 +751,91 @@ export async function seedRequiredDocuments(params: {
   workspaceId: string;
   organizationId: number;
   correlationId: string;
+  actorUserId?: number;
 }): Promise<RequiredDocumentRow[]> {
   const ws = await requireWorkspace(params.workspaceId, params.organizationId);
-  const existing = await listRequiredDocuments(ws.id, params.organizationId);
-  if (existing.length > 0) return existing;
-  const names = baseRequiredDocuments(ws.procurementType);
-  let index = 0;
-  for (const name of names) {
-    const doc = createRequiredDocument({ organizationId: params.organizationId, workspaceId: ws.id, name, index: index++, correlationId: params.correlationId });
-    await insertRequiredDocument(doc);
+  return syncContextualChecklist(ws, params.organizationId, params.correlationId, params.actorUserId ?? null);
+}
+
+/**
+ * PROMPT 13 / Frente E — checklist CONTEXTUAL (art. 72 + requisitos da hipótese legal: ex. art. 74, III, f ⇒ notória
+ * especialização, profissionais, inviabilidade de competição, conteúdo programático…). Sincronização ADITIVA e idempotente:
+ * só acrescenta itens ausentes (ids determinísticos por nome); nunca remove, renomeia nem altera itens existentes, anexos ou
+ * validações (processos em andamento preservados). Sem hipótese reconhecida ⇒ checklist base do tipo.
+ */
+export async function syncContextualChecklist(
+  ws: { id: string; procurementType: "dispensa" | "inexigibilidade"; legalBasis?: string | null }, organizationId: number, correlationId: string, actorUserId: number | null,
+): Promise<RequiredDocumentRow[]> {
+  const existing = await listRequiredDocuments(ws.id, organizationId);
+  const plan = planChecklistSync(existing, ws.procurementType, ws.legalBasis ?? "");
+  if (!plan.add.length && !plan.makeOptional.length && !plan.makeRequired.length) return existing;
+  let index = existing.length;
+  for (const name of plan.add) {
+    await insertRequiredDocument(createRequiredDocument({ organizationId, workspaceId: ws.id, name, index: index++, correlationId }));
   }
-  return listRequiredDocuments(ws.id, params.organizationId);
+  const byName = new Map(existing.map((d) => [d.name, d]));
+  for (const name of plan.makeOptional) await updateRequiredDocumentRequired(byName.get(name)!.id, ws.id, organizationId, false);
+  for (const name of plan.makeRequired) await updateRequiredDocumentRequired(byName.get(name)!.id, ws.id, organizationId, true);
+  if (existing.length > 0) {
+    const parts = [
+      plan.add.length ? `${plan.add.length} requisito(s) acrescentado(s) (${plan.add.join("; ")})` : "",
+      plan.makeOptional.length ? `${plan.makeOptional.length} requisito(s) que não se aplicam a este fundamento passaram a opcionais, preservados com eventual anexo (${plan.makeOptional.join("; ")})` : "",
+      plan.makeRequired.length ? `${plan.makeRequired.length} requisito(s) voltaram a ser exigidos (${plan.makeRequired.join("; ")})` : "",
+    ].filter(Boolean);
+    await recordProcessEvent({
+      organizationId, processId: ws.id, eventType: "change", actor: actorUserId ? String(actorUserId) : "sistema",
+      summary: `Checklist atualizado para o fundamento ${ws.legalBasis || "informado"}: ${parts.join("; ")}.`,
+      refId: ws.id, correlationId,
+    });
+  }
+  return listRequiredDocuments(ws.id, organizationId);
+}
+
+/**
+ * PROMPT 13 / Frente B — orientação do enquadramento: hipóteses do tipo, a hipótese reconhecida no fundamento persistido,
+ * alertas e, para dispensa por valor, conferência informativa com o LIMITE GOVERNADO vigente (conjunto de referência). Nunca
+ * declara que os requisitos foram atendidos; limite indisponível ⇒ informado como tal (nunca valor hardcoded).
+ */
+export async function getLegalBasisGuidance(workspaceId: string, organizationId: number, asOfDate: string = todayIso()): Promise<{
+  hypotheses: DirectLegalHypothesis[]; selected: DirectLegalHypothesis | null;
+  /** RH-01 — parâmetro normativo (limite) resolvido no conjunto governado na data de referência; null sem limite aplicável. */
+  normativeLimit: NormativeLimit | null;
+  limitCheck: { status: "dentro" | "acima" | "sem_limite" | "indisponivel" | "sem_valor"; message: string } | null;
+}> {
+  const ws = await requireWorkspace(workspaceId, organizationId);
+  const selected = findHypothesis(ws.procurementType, ws.legalBasis);
+  let limitCheck: { status: "dentro" | "acima" | "sem_limite" | "indisponivel" | "sem_valor"; message: string } | null = null;
+  let normativeLimit: NormativeLimit | null = null;
+  if (selected?.canonicalLocator) {
+    normativeLimit = await resolveNormativeLimit(selected.canonicalLocator, asOfDate);
+    const reuse = await evaluatePriceReferenceForReuse(ws.id, organizationId, await getPriceJustification(ws.id, organizationId));
+    limitCheck = compareWithNormativeLimit(normativeLimit, reuse.value);
+  }
+  return { hypotheses: hypothesesFor(ws.procurementType), selected, normativeLimit, limitCheck };
+}
+
+const todayIso = (): string => new Date().toISOString().slice(0, 10);
+
+/** Texto do parâmetro normativo verificado: valor, dispositivo, ato de origem, vigência e data de referência. */
+export function describeNormativeLimit(l: NormativeLimit): string {
+  if (l.status === "verificado") {
+    return `${formatReais(l.valueCents / 100)} — limite de ${l.display} vigente em ${formatIsoDate(l.asOfDate)} (${l.sourceIdentifier}; vigência desde ${formatIsoDate(l.effectiveFrom)}${l.effectiveTo ? ` até ${formatIsoDate(l.effectiveTo)}` : ""})`;
+  }
+  if (l.status === "sem_limite") return `${l.display}: sem limite de valor aplicável`;
+  return `limite legal vigente em ${formatIsoDate(l.asOfDate)} NÃO VERIFICADO (${l.reason})`;
+}
+const formatIsoDate = (d: string): string => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
+
+/** Conferência INFORMATIVA de um valor FACTUAL (referência registrada) contra o parâmetro NORMATIVO verificado. */
+export function compareWithNormativeLimit(l: NormativeLimit, value: number | null): { status: "dentro" | "acima" | "sem_limite" | "indisponivel" | "sem_valor"; message: string } {
+  if (l.status === "indisponivel") return { status: "indisponivel", message: `Limite legal não verificado: ${l.reason}. Confira o valor atualizado (art. 182) na fonte oficial antes de enquadrar — o sistema não presume um valor.` };
+  if (l.status === "sem_limite") return { status: "sem_limite", message: `${l.display}: sem limite de valor aplicável.` };
+  const limitText = describeNormativeLimit(l);
+  if (value === null) return { status: "sem_valor", message: `Parâmetro normativo: ${limitText}. Sem valor de referência válido registrado: a conferência será feita após a justificativa de preço.` };
+  const cents = Math.round(value * 100);
+  return cents > l.valueCents
+    ? { status: "acima", message: `Valor de referência registrado (${formatReais(value)}) acima do limite: ${limitText}.` }
+    : { status: "dentro", message: `Valor de referência registrado (${formatReais(value)}) dentro do limite: ${limitText}.` };
 }
 
 /**
@@ -645,6 +849,15 @@ export async function setRequiredDocumentStatus(params: {
   const ws = await requireWorkspace(params.workspaceId, params.organizationId);
   const doc = await getRequiredDocument(params.documentId, ws.id, params.organizationId);
   if (!doc) throw new TRPCError({ code: "NOT_FOUND", message: "Documento do checklist não encontrado neste processo." });
+  // PROMPT 13 / Frente J — o item "Autorização da autoridade competente" só é VALIDADO com a decisão da autoridade registrada
+  // ("ratificado", manager+ com membership real): anexar a evidência do ato é operacional; validá-lo não pode ser um clique
+  // de operador sem ato registrado.
+  if (params.status === "validado" && doc.name === AUTHORIZATION_CHECKLIST_ITEM) {
+    const decision = await getCurrentDecision(null, params.organizationId, "direct_procurement.ratification", ws.id);
+    if (!decision || decision.outcome !== "ratificado") {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `A autorização só pode ser validada depois do registro da decisão da autoridade competente (Autorização/Ratificação) com resultado "ratificado". Nada foi alterado (${AUTHORIZATION_DECISION_REQUIRED}).` });
+    }
+  }
   const plan = planRequiredDocumentStatusChange(doc, ws.id, params.status);
   if (!plan.ok) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${REQUIRED_DOCUMENT_MESSAGES[plan.code]} (${plan.code})` });
@@ -685,15 +898,33 @@ export async function attachRequiredDocument(params: {
     await discardEvidenceFile(stored.key);
     throw e;
   }
+  // PROMPT 13 — substituição preserva o objeto anterior no storage e deixa na timeline o hash/arquivo substituído (histórico).
+  const replaced = doc.contentHash ? ` — substitui ${doc.fileName ?? "anexo anterior"} (sha256 ${doc.contentHash.slice(0, 12)}…, preservado)` : "";
   await recordProcessEvent({
     organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: String(params.actorUserId),
-    summary: `Documento obrigatório "${doc.name}" anexado (sha256 ${contentHash.slice(0, 12)}…, ${params.content.length} bytes).`, refId: doc.id, correlationId: params.correlationId,
+    summary: `Documento obrigatório "${doc.name}" anexado: ${sanitizeAttachmentFileName(params.fileName)} (sha256 ${contentHash.slice(0, 12)}…, ${params.content.length} bytes)${replaced}.`, refId: doc.id, correlationId: params.correlationId,
   });
   const document = await getRequiredDocument(doc.id, ws.id, params.organizationId);
   return { document: document!, contentHash };
 }
 
+/** PROMPT 13 — download do anexo REAL do checklist: tenant/workspace verificados; só chave emitida pelo servidor. */
+export async function getRequiredDocumentDownload(params: { workspaceId: string; organizationId: number; documentId: string }): Promise<{ url: string; fileName: string; contentHash: string }> {
+  const ws = await requireWorkspace(params.workspaceId, params.organizationId);
+  const doc = await getRequiredDocument(params.documentId, ws.id, params.organizationId);
+  if (!doc) throw new TRPCError({ code: "NOT_FOUND", message: "Documento do checklist não encontrado neste processo." });
+  if (!doc.contentHash || !isServerIssuedReference(doc.documentReference, ws.id)) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Este item não tem arquivo anexado." });
+  }
+  const fileName = doc.fileName ?? "documento";
+  const { url } = await evidenceDownloadUrl(doc.documentReference, fileName);
+  return { url, fileName, contentHash: doc.contentHash };
+}
+
 // ─── Parecer Jurídico (REUTILIZA o Institutional Request Engine) ──────────────
+
+export const DIRECT_LEGAL_OPINION_REQUIRED = "DIRECT_LEGAL_OPINION_REQUIRED";
+export const AUTHORIZATION_DECISION_REQUIRED = "AUTHORIZATION_DECISION_REQUIRED";
 
 /**
  * Solicita o parecer jurídico ao Business Domain Parecer Jurídico via Institutional
@@ -705,8 +936,36 @@ export async function requestLegalOpinion(params: {
   requestedBy: number;
   documents?: Array<{ documentId: string; title?: string; version?: number }>;
   correlationId: string;
-}): Promise<{ requestId: string }> {
+  /** PROMPT 13 — finalidade/observações do encaminhamento (texto do solicitante). */
+  purpose?: string;
+}): Promise<{ requestId: string; replayed: boolean }> {
   const ws = await requireWorkspace(params.workspaceId, params.organizationId);
+  // PROMPT 13 / Frente F — IDEMPOTÊNCIA: com solicitação ATIVA no Parecer Jurídico, um novo clique devolve a mesma solicitação
+  // (antes cada clique criava outra, pois a identidade derivava do correlationId da chamada).
+  const existing = await listLegalOpinionRequestsForOrigin(params.organizationId, "contratacao_direta", ws.id);
+  const active = existing.find((r) => ACTIVE_REQUEST_STATUSES.has(r.status));
+  if (active) return { requestId: active.id, replayed: true };
+
+  // Contexto da contratação por REFERÊNCIA e com a natureza de cada informação (declarado ≠ verificado; demonstrativo ≠ oficial).
+  const [docs, price] = await Promise.all([listRequiredDocuments(ws.id, params.organizationId), getPriceJustification(ws.id, params.organizationId)]);
+  const priceReuse = await evaluatePriceReferenceForReuse(ws.id, params.organizationId, price);
+  // Auditoria P13 — só evidência REAL (chave do servidor + hash) vai como referência; contagem só dos itens EXIGIDOS.
+  const evidenceDocs = docs.filter((d) => d.status !== "pendente" && !!d.contentHash && isServerIssuedReference(d.documentReference, ws.id));
+  const requiredDocs = docs.filter((d) => d.required);
+  const pending = requiredDocs.filter((d) => d.status !== "validado").map((d) => d.name);
+  const priceLine = priceReuse.status === "vigente" ? `Valor de referência: R$ ${priceReuse.value.toFixed(2)} (pesquisa de preços registrada e revalidada).`
+    : priceReuse.status === "declarada" ? `Valor de referência: R$ ${priceReuse.value.toFixed(2)} (${priceReuse.origin}; não verificado pelo sistema).`
+      : priceReuse.status === "suspensa" ? `Valor de referência SUSPENSO: ${priceReuse.reason}`
+        : "Valor de referência: não registrado.";
+  const description = [
+    `Análise jurídica da ${ws.procurementType} referente a "${ws.object}".`,
+    `Fundamento legal preliminar (indicado pelo setor, a confirmar): ${ws.legalBasis || "não indicado"}.`,
+    priceLine,
+    `Checklist: ${requiredDocs.length - pending.length}/${requiredDocs.length} documento(s) exigido(s) validado(s)${pending.length ? `; pendentes: ${pending.join("; ")}` : ""}.`,
+    params.purpose?.trim() ? `Finalidade/observações do solicitante: ${params.purpose.trim().slice(0, 2000)}` : "",
+  ].filter(Boolean).join("\n");
+  const documents = params.documents ?? evidenceDocs.map((d) => ({ documentId: d.id, title: `${d.name} — ${d.fileName ?? "arquivo"} (sha256 ${d.contentHash.slice(0, 12)}…; ${d.status === "validado" ? "validado" : "anexado, não validado"})` }));
+
   const result = await requestInstitutionalReview({
     organizationId: params.organizationId,
     sourceDomain: "contratacao_direta",
@@ -714,18 +973,59 @@ export async function requestLegalOpinion(params: {
     requestType: "LEGAL_OPINION_INITIAL",
     referenceProcessId: ws.id,
     title: `Parecer jurídico — Contratação Direta ${ws.processNumber}`,
-    description: `Análise jurídica da ${ws.procurementType} referente a "${ws.object}".`,
+    description,
     priority: "alta",
     requestedBy: params.requestedBy,
-    documents: params.documents,
-    correlationId: params.correlationId,
+    documents,
+    // Auditoria P13 — identidade DETERMINÍSTICA por ciclo de solicitação (n-ésima deste processo): dois cliques simultâneos
+    // convergem para a MESMA solicitação (o id deriva desta chave), em vez de duas linhas.
+    correlationId: `direct-legal-cycle:${ws.id}:${existing.length + 1}`.slice(0, 64),
   });
   await recordProcessEvent({
     organizationId: params.organizationId, processId: ws.id, eventType: "change",
     actor: String(params.requestedBy), summary: "Parecer jurídico solicitado ao domínio Parecer Jurídico.", refId: result.request.id, correlationId: params.correlationId,
+    idempotencyKey: `direct-legal-request:${result.request.id}`,
   });
-  return { requestId: result.request.id };
+  return { requestId: result.request.id, replayed: false };
 }
+
+/**
+ * PROMPT 13 / Frente F — acompanhamento REAL do parecer no processo de origem (fonte única: solicitação institucional +
+ * proveniência do parecer). Sem acesso à área reservada do parecerista; o solicitante não precisa assumir o trabalho.
+ */
+export async function getDirectLegalOpinionTracking(workspaceId: string, organizationId: number): Promise<{
+  state: DirectLegalOpinionState; label: string; requestId: string | null; requestStatus: string | null;
+  requestedAt: string | null; updatedAt: string | null; totalRequests: number; canRequest: boolean;
+  /** Conclusão do parecer governado (favorável, desfavorável, com ressalvas…) — informativa; a decisão é da autoridade. */
+  conclusion: string | null;
+  opinion: LegalOpinionReadResult | null;
+}> {
+  const ws = await requireWorkspace(workspaceId, organizationId);
+  const requests = await listLegalOpinionRequestsForOrigin(organizationId, "contratacao_direta", ws.id);
+  const latest = requests[0] ?? null;
+  // Auditoria P13 — um parecer GOVERNADO de qualquer solicitação deste processo continua valendo (uma solicitação nova não o
+  // "apaga"); sem parecer governado, a situação é a da solicitação mais recente.
+  let opinion: LegalOpinionReadResult | null = null;
+  let source = latest;
+  for (const r of requests) {
+    const o = await readLegalOpinionForConsumer(r.id, organizationId, "contratacao_direta");
+    if (r === latest) opinion = o;
+    if (o.legalOpinion.status === "GOVERNED_LEGAL_OPINION") { opinion = o; source = r; break; }
+  }
+  const governed = opinion?.legalOpinion.status === "GOVERNED_LEGAL_OPINION";
+  const state = directLegalOpinionState(source?.status ?? null, governed);
+  const conclusion = governed ? (opinion?.response?.responseStatus ?? null) : null;
+  return {
+    state, label: DIRECT_LEGAL_OPINION_LABELS[state] + (conclusion ? ` — conclusão: ${LEGAL_CONCLUSION_LABELS[conclusion] ?? conclusion}` : ""),
+    requestId: source?.id ?? null, requestStatus: source?.status ?? null,
+    requestedAt: source?.createdAt ?? null, updatedAt: source?.updatedAt ?? null, totalRequests: requests.length,
+    canRequest: !governed && (!latest || !ACTIVE_REQUEST_STATUSES.has(latest.status)), conclusion, opinion,
+  };
+}
+
+const LEGAL_CONCLUSION_LABELS: Record<string, string> = {
+  favoravel: "favorável", desfavoravel: "desfavorável", com_ressalvas: "favorável com ressalvas", informativo: "informativo", concluido: "concluído",
+};
 
 /**
  * Disponibiliza automaticamente o parecer retornado (sem upload/download): lê a
@@ -792,7 +1092,12 @@ export async function generatePublications(params: {
 
   // NEW-029 — FAIL-CLOSED: o checklist configurado de documentos obrigatórios precisa estar VALIDADO (com evidência
   // real) antes de publicar. O `pending` do workspace deixou de ser só informativo.
-  const checklist = checklistPublicationGate(await listRequiredDocuments(ws.id, params.organizationId), ws.id);
+  // Auditoria P13 (LICIGOV-FAST) — "Razão da escolha do contratado" é atendida pelo documento registrado (razao_escolha) no
+  // motor documental: não exige um segundo upload da mesma informação.
+  const contractorChoice = await getLatestByOrigin(params.organizationId, DOMAIN, ws.id, "razao_escolha");
+  const gateDocs = (await listRequiredDocuments(ws.id, params.organizationId))
+    .filter((d) => !(contractorChoice && d.name === CONTRACTOR_CHOICE_CHECKLIST_ITEM));
+  const checklist = checklistPublicationGate(gateDocs, ws.id);
   if (!checklist.ok) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
@@ -800,6 +1105,19 @@ export async function generatePublications(params: {
         ? `Publicação bloqueada: o checklist de documentos obrigatórios ainda não foi configurado para este processo (${CHECKLIST_NOT_CONFIGURED}).`
         : `Publicação bloqueada: documentos obrigatórios sem validação — ${checklist.pending.join("; ")} (${checklist.code}).`,
     });
+  }
+
+  // PROMPT 13 / Frente J — com parecer jurídico EXIGIDO no fluxo (`requiresLegalOpinion`), a publicação exige parecer GOVERNADO
+  // (assinado e devolvido pelo procurador designado) para esta contratação. Antes a flag só pulava a etapa e a publicação
+  // seguia sem parecer. Dispensar a análise é decisão explícita e auditada (configureFlags, manager+), nunca presunção.
+  if (ws.flags.requiresLegalOpinion) {
+    const tracking = await getDirectLegalOpinionTracking(ws.id, params.organizationId);
+    if (tracking.state !== "parecer_disponivel") {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `Publicação bloqueada: o fluxo exige parecer jurídico e ainda não há parecer assinado e devolvido para esta contratação (situação: ${tracking.label}). Nada foi publicado (${DIRECT_LEGAL_OPINION_REQUIRED}).`,
+      });
+    }
   }
 
   // R9 / SEM-064 — extrato só de contrato REGISTRADO (decidido ANTES de qualquer escrita).
@@ -931,4 +1249,105 @@ function titleForKind(kind: PublicationKind): string {
     case "instrucoes": return "Instruções aos Interessados";
     case "cronograma": return "Cronograma";
   }
+}
+
+// ─── Razão da escolha do contratado (art. 72, VI) ─────────────────────────────
+
+export const CONTRACTOR_CHOICE_INVALID = "CONTRACTOR_CHOICE_INVALID";
+export const CONTRACTOR_CHOICE_CHECKLIST_ITEM = "Razão da escolha do contratado (art. 72, VI)";
+const MIN_CHOICE_REASON_CHARS = 30;
+
+export interface ContractorChoice {
+  readonly documentId: string;
+  readonly version: number;
+  readonly contractorName: string;
+  readonly contractorDocument: string | null;
+  readonly selectedProposalId: string | null;
+  readonly reason: string;
+  readonly recordedBy: string;
+  readonly recordedAt: string;
+}
+
+/** Valida CPF (11) ou CNPJ (14) pelos dígitos verificadores; vazio ⇒ null (não informado). */
+export function normalizeContractorDocument(raw: string | null | undefined): { ok: true; value: string | null } | { ok: false; error: string } {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  if (!digits) return { ok: true, value: null };
+  if (digits.length === 14) {
+    const r = validateCNPJ(digits);
+    return r.isValid ? { ok: true, value: formatCNPJ(digits) } : { ok: false, error: r.error ?? "CNPJ inválido." };
+  }
+  if (digits.length === 11) {
+    if (/^(\d)\1{10}$/.test(digits)) return { ok: false, error: "CPF inválido." };
+    const dv = (len: number) => {
+      let sum = 0;
+      for (let i = 0; i < len; i++) sum += Number(digits[i]) * (len + 1 - i);
+      const r = (sum * 10) % 11;
+      return r === 10 ? 0 : r;
+    };
+    if (dv(9) !== Number(digits[9]) || dv(10) !== Number(digits[10])) return { ok: false, error: "CPF inválido." };
+    return { ok: true, value: `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}` };
+  }
+  return { ok: false, error: "Informe um CNPJ (14 dígitos) ou CPF (11 dígitos)." };
+}
+
+/**
+ * PROMPT 13 / Frente D — registra a RAZÃO DA ESCOLHA do contratado (art. 72, VI), na dispensa e na inexigibilidade.
+ * Gera nova VERSÃO do documento `razao_escolha` no motor documental (não emitido; a decisão continua sendo da autoridade
+ * na ratificação). Na dispensa com propostas, a escolha deve apontar uma proposta registrada do próprio processo.
+ */
+export async function recordContractorChoice(params: {
+  workspaceId: string; organizationId: number; actorUserId: number; correlationId: string;
+  selectedProposalId?: string | null; contractorName?: string | null; contractorDocument?: string | null; reason: string;
+}): Promise<{ choice: ContractorChoice }> {
+  const ws = await requireWorkspace(params.workspaceId, params.organizationId);
+  const reason = params.reason.trim();
+  if (reason.length < MIN_CHOICE_REASON_CHARS) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Descreva a razão da escolha (mín. ${MIN_CHOICE_REASON_CHARS} caracteres); nada foi gravado (${CONTRACTOR_CHOICE_INVALID}).` });
+  }
+  let name = (params.contractorName ?? "").trim();
+  let docRaw = params.contractorDocument ?? null;
+  let selectedProposalId: string | null = null;
+  if (params.selectedProposalId) {
+    const proposals = await listProposalCollections(ws.id, params.organizationId);
+    const p = proposals.find((x) => x.id === params.selectedProposalId);
+    if (!p) throw new TRPCError({ code: "NOT_FOUND", message: `Proposta não encontrada neste processo (${CONTRACTOR_CHOICE_INVALID}).` });
+    // Auditoria P13 — com proposta escolhida, o contratado É o fornecedor da proposta (nunca nome/documento divergentes).
+    selectedProposalId = p.id;
+    name = p.supplierName;
+    docRaw = p.supplierDocument || null;
+  }
+  if (name.length < 2) throw new TRPCError({ code: "BAD_REQUEST", message: `Identifique o futuro contratado (nome ou proposta registrada) (${CONTRACTOR_CHOICE_INVALID}).` });
+  const doc = normalizeContractorDocument(docRaw);
+  if (!doc.ok) throw new TRPCError({ code: "BAD_REQUEST", message: `${doc.error} (${CONTRACTOR_CHOICE_INVALID})` });
+  const typeLabel = ws.procurementType === "inexigibilidade" ? "Inexigibilidade" : "Dispensa";
+  const official = await generateOfficialDocument({
+    organizationId: params.organizationId, businessDomain: DOMAIN, documentType: "razao_escolha",
+    origin: ws.id, title: `Razão da Escolha do Contratado — ${ws.processNumber}`,
+    content: `# Razão da Escolha do Contratado\n\n**Processo:** ${ws.processNumber} (${typeLabel})\n\n**Futuro contratado:** ${name}${doc.value ? ` — ${doc.value}` : ""}\n\n## Razão da escolha (art. 72, VI, da Lei nº 14.133/2021)\n${reason}`,
+    author: String(params.actorUserId), correlationId: params.correlationId,
+    metadata: { recordedBy: params.actorUserId, contractorName: name, contractorDocument: doc.value, selectedProposalId, reason },
+  });
+  await recordProcessEvent({
+    // Instrução, não ato decisório (a decisão é da autoridade na ratificação).
+    organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: String(params.actorUserId),
+    summary: `Razão da escolha do contratado registrada: ${name} (versão ${official.version}).`, refId: official.id, correlationId: params.correlationId,
+  });
+  return { choice: toContractorChoice(official) };
+}
+
+function toContractorChoice(d: { id: string; version: number; content: string; metadata: Record<string, unknown>; author: string; createdAt: string }): ContractorChoice {
+  const m = d.metadata ?? {};
+  const reason = typeof m.reason === "string" ? m.reason : (d.content.split(/## Razão da escolha[^\n]*\n/)[1]?.trim() ?? "");
+  return {
+    documentId: d.id, version: d.version, contractorName: String(m.contractorName ?? ""),
+    contractorDocument: (m.contractorDocument as string | null) ?? null, selectedProposalId: (m.selectedProposalId as string | null) ?? null,
+    reason, recordedBy: d.author, recordedAt: d.createdAt,
+  };
+}
+
+/** Última versão registrada da razão da escolha (ou null). */
+export async function getContractorChoice(workspaceId: string, organizationId: number): Promise<ContractorChoice | null> {
+  const ws = await requireWorkspace(workspaceId, organizationId);
+  const latest = await getLatestByOrigin(organizationId, DOMAIN, ws.id, "razao_escolha");
+  return latest ? toContractorChoice(latest) : null;
 }
