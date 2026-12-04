@@ -221,9 +221,10 @@ describe.skipIf(!DB)("P0 PILOTO — hardening (MySQL real)", () => {
     expect(r4.result.updated).toEqual([]);
     await expect(applyItemSourceUpdate({ organizationId: ORG2, itemId: it.id, actorUserId: U1, correlationId: "x" })).rejects.toMatchObject({ code: "NOT_FOUND" });
     const applied = await applyItemSourceUpdate({ organizationId: ORG, itemId: it.id, actorUserId: U1, correlationId: "ap" });
-    expect(applied).toMatchObject({ status: "em_analise", averageCents: 30000, quoteCount: 1 });
+    // PROMPT 14 / E.2 — nova base de PREÇO não revoga a aprovação TÉCNICA: o item segue aprovado, com a fonte atualizada.
+    expect(applied).toMatchObject({ status: "aprovado", averageCents: 30000, quoteCount: 1 });
     [it] = await listIntelligentItems(pid, ORG);
-    expect([it.status, it.sourceState, it.averagePriceCents]).toEqual(["em_analise", "current", 30000]);
+    expect([it.status, it.sourceState, it.averagePriceCents]).toEqual(["aprovado", "current", 30000]);
   }, 60_000);
 
   it("5–6 · GOLDEN C) legado APROVADO e REJEITADO reconciliam com v2: sem duplicar, decisão/CATMAT/lineage preservados, fonte nova sinalizada", async () => {

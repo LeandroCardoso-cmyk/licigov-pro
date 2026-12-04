@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  NOT_BOUND_MESSAGE, bridgeAllowsGeneration, scopeLabel, trPinOf, type TemplateResolutionView, type TrCandidateView,
+  LEGACY_GENERATOR_MESSAGE, MODEL_NOT_ENABLED_HINT, NOT_BOUND_MESSAGE, PARAMETERS_INCOMPLETE_HINT, bridgeAllowsGeneration, scopeLabel, trPinOf, type TemplateResolutionView, type TrCandidateView,
 } from "@/lib/editalTemplateBridge";
 
 let Card: typeof import("./EditalTemplateBridgeCard").default;
@@ -54,10 +54,18 @@ describe("EditalTemplateBridgeCard", () => {
     expect(html).not.toContain("TR_OFICIAL_EXATO_NECESSARIO —");
     expect(html).toContain("Emita o TR oficial deste processo antes.");
   });
-  it("NOT_BOUND: mensagem de fluxo governado atual; FEATURE_OFF/parâmetros incompletos: nada", () => {
-    expect(h({ resolution: { status: "NOT_BOUND", reason: "NO_BINDING" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toContain(NOT_BOUND_MESSAGE);
-    expect(h({ resolution: { status: "FEATURE_OFF" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toBe("");
-    expect(h({ resolution: { status: "NOT_BOUND", reason: "PARAMETERS_INCOMPLETE" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toBe("");
+  it("P14 — fallback NÃO silencioso: FEATURE_OFF e NOT_BOUND anunciam o gerador resumido (14 seções)", () => {
+    const nb = h({ resolution: { status: "NOT_BOUND", reason: "NO_BINDING" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined });
+    expect(nb).toContain(NOT_BOUND_MESSAGE);
+    expect(nb).toContain(LEGACY_GENERATOR_MESSAGE);
+    const off = h({ resolution: { status: "FEATURE_OFF" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined });
+    expect(off).toContain(LEGACY_GENERATOR_MESSAGE);
+    expect(off).toContain(MODEL_NOT_ENABLED_HINT);
+    expect(off).toContain('data-testid="edital-legacy-generator-notice"');
+    const inc = h({ resolution: { status: "NOT_BOUND", reason: "PARAMETERS_INCOMPLETE" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined });
+    expect(inc).toContain(LEGACY_GENERATOR_MESSAGE);
+    expect(inc).toContain(PARAMETERS_INCOMPLETE_HINT);
+    expect(h({ resolution: undefined, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toBe("");
   });
   it("CONFLICT/INVALID: alerta de bloqueio", () => {
     expect(h({ resolution: { status: "CONFLICT", bindingIds: ["a"] }, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toContain("Conflito de vínculos");

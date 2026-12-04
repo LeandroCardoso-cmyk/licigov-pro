@@ -408,7 +408,7 @@ async function executeCognitiveCore(input: CognitiveTaskInput): Promise<Cognitiv
   // anexados à resposta). O engine continua sem acessar o Corpus — apenas consome o pacote pronto.
   const prompt = getPromptBuilder(input.task).build({
     query: input.query, groundingBlock: input.groundingBlock, documentRefs: input.documentRefs, lawRefs: input.lawRefs,
-    contextPackage: input.contextPackage,
+    contextPackage: input.contextPackage, hasResponseSchema: Boolean(input.responseSchema),
   });
   push("prompt", "applied", `Prompt montado via builder tipado (${prompt.sections.length} seção(ões)).`);
 

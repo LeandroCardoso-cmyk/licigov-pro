@@ -12,6 +12,7 @@ import { ITEM_STATUS_LABELS, approveAction, outlierSummary, quoteCountText } fro
 import ItemSpecificationBlock from "./ItemSpecificationBlock";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { confirmGate, currentDecisionText, isPastSuggestion, SUGGESTION_STATE_LABEL, type CurrentCatmatDecisionUI } from "./catmatConfirmGate";
+import { quantityDisplay } from "./itemIntelligenceView";
 import { RECOMMENDATION_LABELS } from "@/lib/recommendationLabels";
 
 /**
@@ -84,6 +85,9 @@ export default function ProcurementItemPanel({
     { procurementProcessId: itemProcessId, limit: 50, offset: 0 },
     { enabled: !!itemProcessId, retry: false },
   );
+  // PROMPT 14 / INT-019 — quantidade PREVISTA (Itens da contratação) pela mesma lista da tela (cache compartilhado).
+  const listForQty = trpc.procurementProcess.listItems.useQuery({ processId: itemProcessId }, { enabled: !!itemProcessId, refetchOnWindowFocus: false });
+  const qtyRow = listForQty.data?.items.find((x) => x.id === itemId) ?? null;
   const originByResearch = sessionByResearchId((historyQuery.data?.sessions ?? []) as SessionHistoryView[]);
 
   const invalidate = () => {
@@ -253,7 +257,7 @@ export default function ProcurementItemPanel({
   const referenceBlocked = governance?.referenceBlockedReason === "FICTITIOUS_SOURCE";
 
   return (
-    <aside className="flex h-full w-full max-w-md flex-col border-l border-border bg-card">
+    <aside className="flex h-full w-full flex-col border-l border-border bg-card">
       <header className="flex items-center justify-between border-b border-border px-5 py-4">
         <h2 id={ITEM_PANEL_TITLE_ID} className="font-semibold text-foreground">Inteligência do Item</h2>
         {onClose && (
@@ -296,7 +300,7 @@ export default function ProcurementItemPanel({
               </span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              {item.quantity > 0 ? `${item.quantity} ` : ""}{item.unit} · {item.suppliers.length === 0 ? "sem cotações (análise financeira indisponível)" : `média ${brl(item.averagePrice)}`}
+              {qtyRow ? `${quantityDisplay(qtyRow).text} ` : ""}{item.unit} · {item.suppliers.length === 0 ? "sem cotações (análise financeira indisponível)" : `média ${brl(item.averagePrice)}`}
             </p>
             {!canOperate && !roleLoading && (
               <p data-testid="read-only-notice" className="mt-2 rounded border border-border bg-muted px-2 py-1 text-xs text-muted-foreground">

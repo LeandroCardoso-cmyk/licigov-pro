@@ -55,19 +55,36 @@ export default function IngestionSessionHistory({ processId }: { processId: stri
   const [offset, setOffset] = useState(0);
   const q = trpc.ingestion.listSessionHistory.useQuery({ procurementProcessId: processId, limit: PAGE, offset }, { enabled: !!processId });
   const sessions = (q.data?.sessions ?? []) as SessionHistoryView[];
+  // PROMPT 14 / INT-029 — importações por TEXTO (colar) não criam sessão de arquivo: são registradas como evento do
+  // processo ("Pesquisa importada (colar): …"). Reutiliza ESSE registro (mesma trilha do processo; sem trilha paralela).
+  const proc = trpc.procurementProcess.loadProcess.useQuery({ processId }, { enabled: !!processId, refetchOnWindowFocus: false });
+  const textImports = (proc.data?.timeline ?? []).filter((e) => e.summary.startsWith("Pesquisa importada"));
   if (!processId) return null;
   return (
     <section aria-label="Histórico de importações" className="rounded-xl border border-border bg-card p-5">
       <h2 className="font-semibold text-foreground">Histórico de importações</h2>
       <p className="mt-1 text-xs text-muted-foreground">
-        Arquivos importados para a pesquisa deste processo, com quem enviou, aprovou e promoveu. Somente leitura.
+        Arquivos importados para a pesquisa deste processo, com quem enviou, aprovou e promoveu; e importações por texto
+        registradas no histórico do processo. Somente leitura.
       </p>
+      {textImports.length > 0 && (
+        <div className="mt-2" data-testid="text-import-history">
+          <h3 className="text-xs font-semibold text-foreground">Importações por texto ({textImports.length})</h3>
+          <ul className="mt-1 space-y-1">
+            {textImports.map((e) => (
+              <li key={e.id} className="rounded-lg border border-border px-3 py-2 text-xs text-foreground">
+                <span className="text-muted-foreground">{new Date(e.createdAt).toLocaleString("pt-BR")}{e.actorName ? ` · ${e.actorName}` : ""} — </span>{e.summary}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {q.isLoading ? (
         <p className="mt-3 text-xs text-muted-foreground">Carregando…</p>
       ) : q.error ? (
         <p role="alert" className="mt-3 text-xs text-destructive">Não foi possível carregar o histórico de importações.</p>
       ) : sessions.length === 0 ? (
-        <p className="mt-3 text-xs text-muted-foreground">{offset > 0 ? "Sem mais importações." : "Nenhuma importação registrada para este processo."}</p>
+        <p className="mt-3 text-xs text-muted-foreground">{offset > 0 ? "Sem mais importações de arquivo." : textImports.length > 0 ? "Nenhuma importação de arquivo para este processo." : "Nenhuma importação registrada para este processo."}</p>
       ) : (
         <div className="mt-2"><IngestionSessionHistoryList sessions={sessions} /></div>
       )}

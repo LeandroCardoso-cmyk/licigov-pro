@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { assessExecutionRegimeValue } from "@shared/editalParameterSemantics";
+import { assessExecutionRegimeValue, executionRegimeState, judgmentCriterionOptions, isJudgmentCriterionIncompatible } from "@shared/editalParameterSemantics";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -35,11 +35,18 @@ import { DraftReviewNotice } from "./DraftReviewNotice";
 
 const SOURCE_LABELS: Record<string, string> = {
   tr: "Termo de Referência (TR)", etp: "Estudo Técnico Preliminar (ETP)",
-  dfd: "Documento de Formalização da Demanda (DFD)", itens: "Itens aprovados",
+  dfd: "Documento de Formalização da Demanda (DFD)", itens: "Itens da contratação",
   criterio_julgamento: "Critério de julgamento", regime_contratacao: "Regime de contratação",
   objeto: "Objeto",
 };
 const labelSource = (k: string) => SOURCE_LABELS[k] ?? k;
+
+/** PROMPT 14 — orientação do regime de execução coerente com a pendência (nunca "deixe em branco" e depois cobrar). */
+function executionRegimeHint(state: ReturnType<typeof executionRegimeState>): string {
+  if (state === "not_applicable") return "Não se aplica: o objeto é fornecimento de bens (art. 46 trata de obras e serviços). Nenhuma pendência é criada. Forma de adjudicação (por item/lote/global) não é regime de execução.";
+  if (state === "pending") return "Aplicável e pendente: o objeto envolve serviço/obra — defina o regime de execução (art. 46). A minuta indica [REVISAR] até a definição.";
+  return "Aplicabilidade a confirmar: o objeto não deixa claro se é fornecimento de bens (não se aplica) ou serviço/obra (art. 46). Forma de adjudicação não é regime de execução.";
+}
 
 /**
  * EditalWorkspace — REAL (wired to tRPC).
@@ -197,7 +204,7 @@ export default function EditalWorkspace({
   }, [scopeKey, scopeQuery.isSuccess, canRecordScope, recordScope.isPending, failedScopeKey]);
   const textValues = resolveEditalTextValues(proposedText, persisted);
   const textProposal = editalTextProposal(proposedText, persisted);
-  const textPending = editalTextPendingReview(persisted);
+  const textPending = editalTextPendingReview(persisted, processObject || object);
   // Troca = sobrescrever fato decidido (núcleo diferente OU critério/regime definido trocado). Definir pela 1ª
   // vez um critério/regime ainda não definido NÃO é troca (sem confirmação de parâmetros).
   const paramsChanged = editalParamsDiffer(effective, persisted) || editalTextOverwrites(proposedText, persisted);
@@ -348,7 +355,7 @@ export default function EditalWorkspace({
   };
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
       <h1 className="text-xl font-semibold text-foreground">Edital</h1>
       <p className="text-sm text-muted-foreground">
         Prepare uma minuta com base no TR e nas demais fontes do processo. Confira modalidade,
@@ -450,14 +457,20 @@ export default function EditalWorkspace({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="flex flex-col text-sm">
             <span className="mb-1 font-medium text-foreground">Critério de julgamento</span>
-            <input
-              type="text"
-              maxLength={100}
+            {/* PROMPT 14 — opções CONTROLADAS e compatíveis com a modalidade (art. 33); nenhuma pré-selecionada. Valor legado
+                fora da lista é preservado como opção (nunca apagado em silêncio). */}
+            <select
               value={textValues.judgmentCriterion}
               onChange={(e) => setProposedText((t) => ({ ...t, judgmentCriterion: e.target.value }))}
-              placeholder="Definido pela Administração (art. 33)"
+              data-testid="judgment-criterion"
               className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
-            />
+            >
+              <option value="">Selecione (definido pela Administração — art. 33)</option>
+              {judgmentCriterionOptions(modality, textValues.judgmentCriterion).map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            {isJudgmentCriterionIncompatible(modality, textValues.judgmentCriterion) && (
+              <span className="mt-1 text-xs text-amber-700 dark:text-amber-300" role="note">Critério incompatível com a modalidade escolhida (art. 6º e art. 33) — revise.</span>
+            )}
             {!textValues.judgmentCriterion.trim() && (
               <span className="mt-1 text-xs text-amber-600 dark:text-amber-400">Não definido — requer revisão ([REVISAR] na minuta).</span>
             )}
@@ -476,7 +489,7 @@ export default function EditalWorkspace({
             {assessExecutionRegimeValue(textValues.executionRegime).kind === "adjudication_value" ? (
               <span className="mt-1 text-xs text-amber-700 dark:text-amber-300" role="note">{(assessExecutionRegimeValue(textValues.executionRegime) as { message: string }).message}</span>
             ) : !textValues.executionRegime.trim() && (
-              <span className="mt-1 text-xs text-muted-foreground">Não definido. Aplica-se a obras e serviços (art. 46); em fornecimento de bens, deixe em branco. Forma de adjudicação (por item/lote/global) não é regime de execução.</span>
+              <span className="mt-1 text-xs text-muted-foreground" data-testid="execution-regime-state">{executionRegimeHint(executionRegimeState({ value: null, object: processObject || object }))}</span>
             )}
           </label>
         </div>

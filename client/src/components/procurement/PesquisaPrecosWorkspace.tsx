@@ -53,7 +53,15 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
   // M8-PRICE-IMPORT-001: conferir a extração (sem gravar) ANTES de importar — itens, cotações, linhas ignoradas e pendências.
   const [checkedText, setCheckedText] = useState<string | null>(null);
   const preview = trpc.procurementProcess.previewPriceResearch.useMutation();
-  const importResearch = trpc.procurementProcess.importPriceResearch.useMutation();
+  const utils = trpc.useUtils();
+  // PROMPT 14 / INT-029 — após importar, as telas que leem a mesma trilha (histórico, itens, eventos) são atualizadas.
+  const importResearch = trpc.procurementProcess.importPriceResearch.useMutation({
+    onSuccess: () => {
+      void utils.procurementProcess.loadProcess.invalidate({ processId });
+      void utils.procurementProcess.listItems.invalidate({ processId });
+      void utils.ingestion.listSessionHistory.invalidate();
+    },
+  });
   const items = importResearch.data?.intelligentItems ?? [];
   const p = preview.data;
   const previewCurrent = checkedText !== null && checkedText === text.trim() && !!p;
@@ -239,7 +247,7 @@ export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems 
   const { canAuthor, readOnly } = useProcessPermissions();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl space-y-5 p-6">
       <div>
         <h1 className="text-xl font-semibold text-foreground">Pesquisa de Preços</h1>
         <p className="text-sm text-muted-foreground">

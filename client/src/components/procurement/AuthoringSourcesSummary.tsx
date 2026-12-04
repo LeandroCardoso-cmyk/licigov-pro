@@ -8,7 +8,7 @@
  */
 import { CheckCircle2, CircleDashed, AlertTriangle } from "lucide-react";
 import { trpc } from "../../lib/trpc";
-import { estimateRowView, quoteRowView, sourceChangedNoticeText } from "./authoringSourcesView";
+import { estimateRowView, itemsRowView, quoteRowView, sourceChangedNoticeText } from "./authoringSourcesView";
 import type { RegenerationBlock } from "./regenerationGuard";
 
 export type AuthoringSourcesSummaryProps = {
@@ -46,20 +46,16 @@ export default function AuthoringSourcesSummary({ processId, kind, object, regen
         {kind === "tr" && (
           <Row ok={s.etp.present} label="ETP" detail={s.etp.present ? originLabel(s.etp.origin) : "ausente — será sinalizado para revisão"} />
         )}
-        <Row
-          ok={s.approvedItems > 0}
-          label={`${s.approvedItems} Item(ns) Inteligente(s) aprovado(s)`}
-          detail={s.pendingItems > 0 ? `${s.pendingItems} ainda pendente(s) de aprovação (não entram)` : undefined}
-        />
+        <Row {...itemsRowView(s)} />
         <Row {...quoteRowView(s)} />
-        {s.approvedItems > 0 && (
+        {(s.documentItems ?? s.approvedItems) > 0 && (
           <Row
             ok={s.pendingClassifications === 0}
             label={`Classificação CATMAT/CATSER: ${s.confirmedClassifications} confirmada(s)`}
             detail={s.pendingClassifications > 0 ? `${s.pendingClassifications} a revisar (sugestão não é decisão)` : undefined}
           />
         )}
-        {kind === "tr" && s.approvedItems > 0 && (
+        {kind === "tr" && (s.documentItems ?? s.approvedItems) > 0 && (
           <Row {...estimateRowView(s)} />
         )}
       </ul>

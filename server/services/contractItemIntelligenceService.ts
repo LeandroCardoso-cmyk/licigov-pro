@@ -31,6 +31,7 @@ import {
 } from "../domain/contractItemIntelligence";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { executeCognitiveTask } from "./aiExecutionEngine";
+import { ITEM_DESCRIPTION_RESPONSE_SCHEMA, interpretItemDescriptionOutput } from "../domain/itemDescriptionProposalContract";
 import { serviceLogger } from "./observabilityService";
 
 const log = serviceLogger("ContractItemIntelligenceService");
@@ -197,12 +198,19 @@ export interface DescriptionImprovementProposal {
   readonly original: string;
   readonly proposed: string;
   readonly alerts: readonly string[];
+  /** Atributos que a Administração ainda precisa definir (contrato da IA; nunca viram fato). */
+  readonly pending: readonly string[];
+  /** Proveniência: execução cognitiva (AIExecutionEngine) e versão do contrato de saída. */
+  readonly executionId: string;
+  readonly contractVersion: string;
   readonly analysis: ItemSpecificationAnalysis;
   /** Natureza: proposta da IA — só vira fato quando a pessoa aplica (edição governada do Item da contratação). */
   readonly nature: "proposta_ia";
 }
 
-const PROPOSAL_MAX = 1200;
+/** Orçamento de saída da proposta (um parágrafo + pendências) e da ÚNICA nova tentativa após corte por limite. */
+const PROPOSAL_OUTPUT_TOKENS = 1536;
+const PROPOSAL_RETRY_OUTPUT_TOKENS = 3072;
 
 /**
  * Proposta de descrição aprimorada (IA supervisionada, via Cognitive Kernel). NADA é gravado: a tela compara original ×
@@ -235,15 +243,32 @@ Regras obrigatórias:
 1. Preserve todas as características já informadas. Não indique marca nem modelo; não use termos subjetivos ("boa qualidade", "primeira linha").
 2. NÃO invente medidas, quantidades, prazos ou valores que não estejam na descrição atual. Onde um atributo essencial faltar, escreva o marcador [definir: nome do atributo] (pode indicar o valor usual entre parênteses como sugestão, ex.: "[definir: gramatura (usual 75 g/m²)]").
 3. Requisitos proporcionais ao objeto — sem excesso que restrinja a competição.
-Responda SOMENTE com a descrição reescrita, sem comentários.`;
-  const exec = await executeCognitiveTask({
-    task: "DOCUMENT_IMPROVEMENT", tenantId: p.organizationId, userId: String(p.actorUserId), correlationId: p.correlationId,
-    businessDomain: "processo_licitatorio", query, responseType: "text", maxOutputTokens: 512, processId: item.processId,
+Responda com o JSON do schema: "descricao" (a descrição reescrita, completa, terminada em ponto final) e "pendencias" (atributos a definir pela Administração).`;
+  // PROMPT 14 (Frente D) — contrato estruturado + integridade ANTES da apresentação. Orçamento compatível com UM
+  // parágrafo (o teto de 512 tokens cortava a resposta); no máximo UMA nova tentativa, e só quando o provider cortou
+  // por limite de tokens (custo limitado). Resposta inválida NUNCA vira proposta: a descrição original é preservada.
+  // Auditoria P14 (P1) — cada tentativa tem correlationId PRÓPRIO: o id da execução deriva de tenant+correlationId+replayHash,
+  // e reutilizá-lo fazia a proveniência da 2ª tentativa ser descartada (o ledger guardava só a resposta truncada).
+  const run = (maxOutputTokens: number, attempt: number) => executeCognitiveTask({
+    task: "DOCUMENT_IMPROVEMENT", tenantId: p.organizationId, userId: String(p.actorUserId),
+    correlationId: attempt === 1 ? p.correlationId : `${p.correlationId}:retry${attempt - 1}`,
+    businessDomain: "processo_licitatorio", query, responseType: "text", maxOutputTokens, processId: item.processId,
+    responseSchema: ITEM_DESCRIPTION_RESPONSE_SCHEMA as unknown as { name: string; schema: Record<string, unknown> },
   });
-  const proposed = (exec.response.content ?? "").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, PROPOSAL_MAX);
-  if (!proposed) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível gerar a proposta agora. Tente novamente." });
+  let exec = await run(PROPOSAL_OUTPUT_TOKENS, 1);
+  let attempts = 1;
+  if (exec.context.outcome.finishReason === "max_tokens") { exec = await run(PROPOSAL_RETRY_OUTPUT_TOKENS, 2); attempts = 2; }
+  const out = interpretItemDescriptionOutput({
+    raw: exec.response.content, finishReason: exec.context.outcome.finishReason, originalDescription: baseDescription,
+  });
+  if (!out.ok) {
+    log.warn("item_description_proposal_rejected", { reason: out.reason, attempts, correlationId: p.correlationId, contractVersion: out.contractVersion });
+    throw new TRPCError({ code: "UNPROCESSABLE_CONTENT", message: out.message, cause: { reason: out.reason } });
+  }
+  const proposed = out.description;
   return {
     itemId: item.id, procurementItemId: contractItem?.id ?? null, original: baseDescription, proposed,
+    pending: out.pending, executionId: exec.context.id, contractVersion: out.contractVersion,
     alerts: reviewImprovedDescription(baseDescription, proposed), analysis, nature: "proposta_ia",
   };
 }

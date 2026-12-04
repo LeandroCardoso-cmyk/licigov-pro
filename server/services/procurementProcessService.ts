@@ -9,6 +9,7 @@
 
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
+import { isJudgmentCriterionIncompatible } from "@shared/editalParameterSemantics";
 import { assertKernelAccess } from "./kernelAccessService";
 import { generateOfficialDocument } from "./documentEngineService";
 import { generateStructuredAuthoring, generateEditalAuthoring, type TrConfirmedParams } from "./authoring/structuredAuthoringService";
@@ -1280,6 +1281,18 @@ export async function generateNotice(params: {
     throw new TRPCError({ code: resolution.code, message: resolution.message });
   }
   const { modality, form, platform, judgmentCriterion, executionRegime } = resolution.params;
+  // PROMPT 14 / Frente G — critério de julgamento controlado por modalidade também no SERVIDOR (a UI apenas orienta):
+  // critério conhecido e incompatível com a modalidade (ex.: "maior lance" em pregão) ⇒ recusa antes de qualquer efeito.
+  if (isJudgmentCriterionIncompatible(modality, judgmentCriterion)) {
+    log.warn("edital_generation_refused_judgment_criterion", {
+      organizationId: params.organizationId, processId: params.processId, correlationId: params.correlationId,
+      actorUserId: params.actorUserId, modality, judgmentCriterion,
+    });
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `O critério de julgamento "${judgmentCriterion}" não é compatível com a modalidade "${modality}". Escolha um critério admitido para a modalidade (Lei nº 14.133/2021, art. 6º, XLI, e arts. 33 a 39).`,
+    });
+  }
   const legalJustification = form === "presencial" ? defaultPresencialJustification(modality) : "";
 
   // Validação de parâmetros (modalidade/forma/plataforma/justificativa) ANTES de qualquer efeito/cognição.
@@ -1488,7 +1501,7 @@ export async function getAuthoringSourceState(params: {
   usedSources: string[]; missing: string[];
   summary: {
     dfd: { present: boolean; origin: string | null }; etp: { present: boolean; origin: string | null };
-    approvedItems: number; pendingItems: number; quoteCount: number;
+    approvedItems: number; documentItems: number; itemsMode: "canonical" | "legacy"; pendingItems: number; quoteCount: number;
     pricedItems: number; unpricedItems: number; confirmedClassifications: number; pendingClassifications: number;
     estimatedGlobalTotalCents: number;
     /** M8 — das `quoteCount`, quantas são de fonte FICTÍCIA (importadas, mas não constituem pesquisa de preços oficial). */
@@ -1510,7 +1523,11 @@ export async function getAuthoringSourceState(params: {
   const summary = {
     dfd: { present: ctx.sourceVersions.dfd.present, origin: ctx.sourceVersions.dfd.origin },
     etp: { present: ctx.sourceVersions.etp.present, origin: ctx.sourceVersions.etp.origin },
-    approvedItems: ctx.estimate.itemCount, pendingItems: ctx.pendingItemCount, quoteCount: ctx.estimate.quoteCount,
+    // PROMPT 14 / INT-036..037 — "aprovados" = Itens Inteligentes com decisão humana de aprovação; os Itens que entram no
+    // documento (modo canônico: todos os Itens da contratação, aprovados ou não) são contados à parte.
+    approvedItems: ctx.approvedIntelligentItemCount ?? ctx.estimate.itemCount, documentItems: ctx.estimate.itemCount,
+    itemsMode: ctx.canonical ? ("canonical" as const) : ("legacy" as const),
+    pendingItems: ctx.pendingItemCount, quoteCount: ctx.estimate.quoteCount,
     pricedItems: ctx.estimate.pricedItemCount, unpricedItems: ctx.estimate.unpricedItemCount,
     confirmedClassifications: ctx.estimate.confirmedClassificationCount,
     pendingClassifications: ctx.estimate.pendingClassificationCount,

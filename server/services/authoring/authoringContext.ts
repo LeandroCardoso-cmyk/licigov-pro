@@ -126,6 +126,11 @@ export interface DocumentAuthoringContext {
   readonly authoritativeBlock: string | null;
   readonly estimate: AuthoritativeItemsEstimate;
   readonly pendingItemCount: number;
+  /**
+   * PROMPT 14 / INT-036..037 — nº de Itens Inteligentes efetivamente APROVADOS (decisão humana). No modo canônico
+   * `estimate.itemCount` conta os Itens da contratação (aprovados ou não) — nunca usar como "aprovados".
+   */
+  readonly approvedIntelligentItemCount?: number;
   /** "canonical_planned" = quantidade PREVISTA dos Itens da contratação; "legacy" = quantidade da cotação (processos sem Itens Canônicos). */
   readonly quantitySource: "canonical_planned" | "legacy";
   readonly canonical: CanonicalItemsState | null;
@@ -470,13 +475,14 @@ export async function resolveDocumentAuthoringContext(params: {
   const { approvedItems, pendingItemCount } = loaded;
   // Modo canônico (ETP e TR) pelo gate determinístico compartilhado; sem Itens Canônicos ⇒ legado inalterado.
   const projected = await resolveCanonicalDocumentItems(params, approvedItems);
-  return buildDocumentAuthoringContext({
+  const built = buildDocumentAuthoringContext({
     organizationId: params.organizationId, processId: params.processId, kind: params.kind,
     object: params.object, processObject: process?.object ?? null, processNumber: process?.processNumber ?? null,
     dfd: toUpstream(dfd), etp: toUpstream(etp), approvedItems: projected?.items ?? approvedItems,
     pendingItemCount,
     canonical: projected?.state,
   });
+  return { ...built, approvedIntelligentItemCount: approvedItems.length }; // `approvedItems` = só os APROVADOS (loadApprovedContextItems)
 }
 
 /** Digest gravado no documento (marcador `srcdigest:`), ou null. */

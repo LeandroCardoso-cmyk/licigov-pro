@@ -119,7 +119,8 @@ describe.skipIf(!DB)("R9 / SEM-052 + SEM-054 — confirmação de cotações e p
     // A2 — prévia pelo router.
     const p1 = await c.procurementProcess.previewItemSourceUpdate({ itemId: it.id });
     expect(p1).toMatchObject({
-      itemId: it.id, status: "aprovado", revokesDecision: "aprovado", statusAfter: "em_analise",
+      // PROMPT 14 / INT-030 — alteração só de preços: aprovação técnica preservada; a confirmação é a decisão financeira.
+      itemId: it.id, status: "aprovado", revokesDecision: null, preservesTechnicalDecision: true, statusAfter: "aprovado",
       current: { quoteCount: 1, averageCents: 10000 }, proposed: { quoteCount: 1, averageCents: 30000 }, averageDeltaCents: 20000,
     });
     expect(p1.changed).toEqual([expect.objectContaining({ beforeCents: 10000, afterCents: 30000 })]);
@@ -138,22 +139,24 @@ describe.skipIf(!DB)("R9 / SEM-052 + SEM-054 — confirmação de cotações e p
     expect(p2.proposed.averageCents).toBe(35000);
     expect(p2.expectedStateToken).not.toBe(p1.expectedStateToken);
     const applied = await c.procurementProcess.applyItemSourceUpdate({ itemId: it.id, expectedStateToken: p2.expectedStateToken });
-    expect(applied).toMatchObject({ status: "em_analise", averageCents: 35000, quoteCount: 1, replayed: false });
-    expect(await row(it.id)).toMatchObject({ status: "em_analise", approvedBy: null, averagePrice: "350.00", sourceState: "current", hasPending: false });
+    expect(applied).toMatchObject({ status: "aprovado", averageCents: 35000, quoteCount: 1, replayed: false });
+    // Autoria da aprovação técnica preservada; a confirmação financeira fica no evento (autor = quem confirmou).
+    expect(await row(it.id)).toMatchObject({ status: "aprovado", approvedBy: operator, averagePrice: "350.00", sourceState: "current", hasPending: false });
     const applyEvents = async () => (await listProcessTimeline(pid, ORG)).filter((e) => e.summary.startsWith("Cotações atualizadas aplicadas"));
     const ev = await applyEvents();
     expect(ev).toHaveLength(1);
-    expect(ev[0].summary).toContain("R$ 100,00→R$ 350,00");
-    expect(ev[0].summary).toContain("revogada");
+    expect(ev[0].summary).toContain("média anterior R$ 100,00; média proposta R$ 350,00");
+    expect(ev[0].summary).toContain("aprovação técnica preservada");
+    expect(ev[0].summary).not.toMatch(/válida/);
 
     // Replay da MESMA confirmação: idempotente, sem novo efeito nem evento.
     const replay = await c.procurementProcess.applyItemSourceUpdate({ itemId: it.id, expectedStateToken: p2.expectedStateToken });
-    expect(replay).toMatchObject({ status: "em_analise", averageCents: 35000, replayed: true });
+    expect(replay).toMatchObject({ status: "aprovado", averageCents: 35000, replayed: true });
     expect(await applyEvents()).toHaveLength(1);
     // Confirmação antiga (outro alvo) não é replay: não há mais atualização pendente.
     expect((await err(c.procurementProcess.applyItemSourceUpdate({ itemId: it.id, expectedStateToken: p1.expectedStateToken })))?.code).toBe("PRECONDITION_FAILED");
 
-    // Fonte vigente de novo ⇒ aprovação humana sobre os números NOVOS passa.
+    // Fonte vigente de novo ⇒ o item continua aprovado (replay de aprovar converge, sem novo efeito).
     await c.procurementProcess.approveItem({ itemId: it.id });
     expect(await row(it.id)).toMatchObject({ status: "aprovado", approvedBy: operator, averagePrice: "350.00" });
   }, 120_000);

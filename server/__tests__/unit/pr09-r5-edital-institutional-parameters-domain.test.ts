@@ -123,9 +123,13 @@ describe("C — contexto do Edital consome os valores persistidos", () => {
 
     const unset = buildEditalSourceContext({ ...base, criterioJulgamento: null, regimeContratacao: null });
     expect(unset.promptContext).toContain("[REVISAR: definir critério de julgamento");
-    // PROMPT 11 / GOV-006 — regime vazio: orientação (não lacuna para fornecimento de bens), sem valor inventado.
-    expect(unset.promptContext).toContain("Regime de execução (art. 46): não definido — aplica-se a obras e serviços");
-    expect(unset.missing).toEqual(expect.arrayContaining(["criterio_julgamento"]));
+    // PROMPT 14 / Frente G — objeto "Obra": regime vazio é DECISÃO PENDENTE ([REVISAR] + missing), sem valor inventado.
+    expect(unset.promptContext).toContain("Regime de execução (art. 46): [REVISAR: decisão necessária");
+    expect(unset.missing).toEqual(expect.arrayContaining(["criterio_julgamento", "regime_execucao"]));
+    // Fornecimento de bens: regime "não se aplica" — nunca pendência.
+    const goods = buildEditalSourceContext({ ...base, object: "Aquisição de notebooks", processObject: "Aquisição de notebooks", criterioJulgamento: null, regimeContratacao: null });
+    expect(goods.promptContext).toContain("Regime de execução (art. 46): não se aplica");
+    expect(goods.missing).not.toContain("regime_execucao");
     // Definir o fato institucional muda o digest (a minuta anterior fica "source_changed", nunca silenciosa).
     expect(set.sourcesDigest).not.toBe(unset.sourcesDigest);
   });

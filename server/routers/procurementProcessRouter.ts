@@ -685,7 +685,7 @@ export const procurementProcessRouter = router({
     .input(z.object({ processId: z.string().min(1) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      const [rawItems, sync] = await Promise.all([
+      const [rawItems, sync, canonical] = await Promise.all([
         listIntelligentItems(input.processId, orgId),
         // PROMPT 11 / INT-001 — vínculo com os Itens da contratação (ordem oficial; pendentes de preparação). Falha de
         // leitura não esconde os itens: só perde a ordenação/orientação (degradável, registrado).
@@ -693,7 +693,20 @@ export const procurementProcessRouter = router({
           log.warn("contract_items_sync_state_unavailable", { correlationId: ctx.correlationId, organizationId: orgId, error: err instanceof Error ? err.message : String(err) });
           return null;
         }),
+        // PROMPT 14 / INT-019 — fonte AUTORITATIVA da quantidade PREVISTA: o ledger do Contexto Canônico
+        // (`items.<id>.plannedQuantity`), o mesmo que alimenta Itens da contratação e documentos. Degradável.
+        resolveProcurementContext({ organizationId: orgId, processId: input.processId, correlationId: ctx.correlationId }).catch((err: unknown) => {
+          log.warn("planned_quantity_context_unavailable", { correlationId: ctx.correlationId, organizationId: orgId, error: err instanceof Error ? err.message : String(err) });
+          return null;
+        }),
       ]);
+      const plannedOf = (procurementItemId: string | null): { plannedQuantity: number | null; plannedQuantityStatus: string | null } => {
+        if (!procurementItemId || !canonical) return { plannedQuantity: null, plannedQuantityStatus: null };
+        const f = canonical.items.find((i) => i.key === procurementItemId)?.plannedQuantity ?? null;
+        // Conflito não escolhe valor (nenhuma afirmação vence em silêncio); só número confirmado é exibido.
+        const v = f && f.status !== "conflict" && typeof f.value === "number" ? f.value : null;
+        return { plannedQuantity: v, plannedQuantityStatus: f?.status ?? null };
+      };
       // Derivado de Item da contratação RETIRADO sai da análise (a decisão/linhagem permanece no banco).
       const items = rawItems
         // Derivado de item retirado, ou substituído pela evidência da Pesquisa (sem decisão própria), sai da análise.
@@ -714,6 +727,8 @@ export const procurementProcessRouter = router({
           ...it,
           procurementItemId: link?.procurementItemId ?? null,
           contractOrdinal: link?.ordinal ?? null,
+          // INT-019 — quantidade PREVISTA (Itens da contratação). `quantity` (cotada/da Pesquisa) NÃO a substitui.
+          ...plannedOf(link?.procurementItemId ?? null),
           priceOutliers: findPriceOutliers(it.suppliers.map((s) => ({ name: s.name, valueCents: reaisToCents(s.value) }))),
           // M8-PRICE-IMPORT-001: item que não parece bem/serviço (metadado, aviso, rótulo, sem cotação com preço) — típico do leitor
           // antigo ("uma linha = um item"). Só SINALIZA: a limpeza é decisão humana explícita (rejeitar), nunca exclusão automática.

@@ -57,7 +57,7 @@ const BY_KIND: Readonly<Record<SubstantiveKind, readonly string[]>> = {
     "- sanções e condições contratuais aplicáveis (arts. 155-156), quando pertinentes ao TR.",
   ],
   edital: [
-    "Profundidade esperada do Edital (art. 25):",
+    "Profundidade esperada do Edital (cada matéria com o seu dispositivo específico — ver 'Fundamentação por seção'):",
     "- participação: quem pode e quem não pode participar (art. 14), consórcios conforme decisão, tratamento ME/EPP (LC 123/2006, arts. 42 a 49) com as regras legais por extenso (empate ficto, regularização fiscal tardia);",
     "- propostas: forma, conteúdo, validade mínima e prazo de apresentação conforme a modalidade (art. 55) — prazos legais por extenso;",
     "- disputa: modo de disputa (art. 56) conforme parâmetro; lances, intervalo e encerramento quando definidos;",

@@ -373,6 +373,15 @@ describe.skipIf(!DB)("PR-09 — regerar sem perder edição humana + parâmetros
       processId: pid, object: "Reforma da escola", modality: "concorrencia", form: "presencial",
       judgmentCriterion: "x".repeat(101), idempotencyKey: `edx-${pid}`,
     })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    // PROMPT 14 / Frente G — critério incompatível com a modalidade é recusado NO SERVIDOR, sem efeito e sem IA.
+    const beforeJc = await effects(ORG, pid);
+    aiEngineCalls = 0;
+    await expect(generateNotice({
+      organizationId: ORG, processId: pid, object: "Reforma da escola", modality: "concorrencia", form: "presencial",
+      judgmentCriterion: "Maior lance", correlationId: "pr09-edjc", idempotencyKey: `edjc-${pid}`, actorUserId: A, invoke: invokeFor("edital"),
+    })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("não é compatível com a modalidade") });
+    expect(aiEngineCalls).toBe(0);
+    expect(await effects(ORG, pid)).toEqual(beforeJc);
 
     await generateNotice({
       organizationId: ORG, processId: pid, object: "Reforma da escola", modality: "concorrencia", form: "presencial",
@@ -436,7 +445,8 @@ describe.skipIf(!DB)("PR-09 — regerar sem perder edição humana + parâmetros
     });
     expect(lastPrompt).toContain("[REVISAR: definir critério de julgamento");
     // PROMPT 11 / GOV-006 — sem regime: orientação (art. 46 só para obras/serviços), nunca valor inventado.
-    expect(lastPrompt).toContain("Regime de execução (art. 46): não definido — aplica-se a obras e serviços");
+    // PROMPT 14 / Frente G — "Compra de uniformes" é fornecimento de bens: regime "não se aplica" (nunca pendência inventada).
+    expect(lastPrompt).toContain("Regime de execução (art. 46): não se aplica — o objeto é fornecimento de bens");
     const row = (await getGeneratedDocumentByKind(pid, ORG, "edital"))!;
     expect({ m: row.modality, jc: row.judgmentCriterion, er: row.executionRegime }).toEqual({ m: "pregao", jc: null, er: null });
   }, 180_000);

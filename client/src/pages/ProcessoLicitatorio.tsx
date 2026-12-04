@@ -416,7 +416,7 @@ export function ItemDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={ITEM_PANEL_TITLE_ID}
-        className="relative z-10 flex h-full w-full max-w-md flex-col overflow-y-auto bg-card shadow-xl focus:outline-none"
+        className="relative z-10 flex h-full w-full max-w-full sm:max-w-xl lg:max-w-3xl flex-col overflow-y-auto bg-card shadow-xl focus:outline-none"
       >
         <ProcurementItemPanel itemId={itemId} onClose={onClose} />
       </div>

@@ -1,6 +1,6 @@
 import type { TemplateResolutionView, TrCandidateView } from "@/lib/editalTemplateBridge";
 import { TR_SELECTION_ANCHOR } from "@/lib/editalReadiness";
-import { NOT_BOUND_MESSAGE, TR_REQUIRED_MESSAGE, scopeLabel, shortHash } from "@/lib/editalTemplateBridge";
+import { LEGACY_GENERATOR_MESSAGE, MODEL_NOT_ENABLED_HINT, NOT_BOUND_MESSAGE, PARAMETERS_INCOMPLETE_HINT, TR_REQUIRED_MESSAGE, scopeLabel, shortHash } from "@/lib/editalTemplateBridge";
 
 export interface EditalTemplateBridgeCardProps {
   resolution: TemplateResolutionView | undefined;
@@ -15,10 +15,18 @@ export interface EditalTemplateBridgeCardProps {
  * confirmação humana do TR oficial EXATO (versão + hash vêm do servidor). Presentacional: não decide nada.
  */
 export default function EditalTemplateBridgeCard({ resolution, candidates, selectedTrId, onSelectTr, candidatesLoading = false }: EditalTemplateBridgeCardProps) {
-  if (!resolution || resolution.status === "FEATURE_OFF") return null;
-  if (resolution.status === "NOT_BOUND") {
-    if (resolution.reason !== "NO_BINDING") return null; // parâmetros incompletos / sem slug institucional: nada a anunciar
-    return <p role="status" className="text-xs text-muted-foreground">{NOT_BOUND_MESSAGE}</p>;
+  if (!resolution) return null;
+  if (resolution.status === "FEATURE_OFF" || resolution.status === "NOT_BOUND") {
+    // P14 — fallback explícito: o servidor público sabe que a minuta sairá do gerador resumido (não do modelo completo).
+    const hint = resolution.status === "FEATURE_OFF" ? MODEL_NOT_ENABLED_HINT
+      : resolution.reason === "NO_BINDING" ? NOT_BOUND_MESSAGE
+      : resolution.reason === "PARAMETERS_INCOMPLETE" ? PARAMETERS_INCOMPLETE_HINT : null;
+    return (
+      <div role="status" data-testid="edital-legacy-generator-notice" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-foreground">
+        <p className="font-medium">{LEGACY_GENERATOR_MESSAGE}</p>
+        {hint && <p className="mt-1 text-muted-foreground">{hint}</p>}
+      </div>
+    );
   }
   if (resolution.status === "CONFLICT" || resolution.status === "INVALID") {
     return (

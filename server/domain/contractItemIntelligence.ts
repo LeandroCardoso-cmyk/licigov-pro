@@ -52,6 +52,11 @@ export interface ItemSpecificationAnalysis {
   readonly findings: readonly SpecFinding[];
   /** Requisitos proporcionais SUGERIDOS (recomendação técnica a confirmar — nunca fato do processo). */
   readonly suggestedRequirements: readonly string[];
+  /**
+   * PROMPT 14 (Frente D) — atributos da categoria JÁ PRESENTES na descrição (informados pela Administração). Separados
+   * dos sugeridos/pendentes (`findings` "missing_attribute") e dos potencialmente restritivos ("possible_restriction").
+   */
+  readonly presentAttributes?: readonly string[];
   /** Natureza da informação (categoria 4 da separação normativa): recomendação técnica. */
   readonly nature: "recomendacao_tecnica";
 }
@@ -78,6 +83,17 @@ const DIM = /\d+(?:[.,]\d+)?\s*(?:x|por)\s*\d+(?:[.,]\d+)?\s*(?:mm|cm|m)?\b|\b\d
 
 /** Regras por categoria — atributos que tornam a descrição objetivamente julgável (art. 40, § 1º, e art. 41, Lei 14.133). */
 const CATEGORY_RULES: readonly CategoryRule[] = [
+  {
+    category: "Serviço comum",
+    match: /\bservicos?\b|\bprestacao\b|\bcapacitacao\b|\btreinamento\b|\bcurso\b|\bmanutencao\b|\bconsultoria\b|\bassessoria\b|\blocacao\b/,
+    attributes: [
+      { label: "escopo/atividades", present: [/\bcompreendendo\b|\bincluindo\b|\babrangendo\b|\batividades\b|\bescopo\b|\bconteudo programatico\b|\bmodulos?\b/], suggestion: "Descrever o escopo: atividades/entregas que compõem o serviço (e o conteúdo programático, em capacitação)." },
+      { label: "local/forma de execução", present: [/\blocal\b|\bpresencial\b|\bremot|\bon-?line\b|\bnas dependencias\b|\bsede\b/], suggestion: "Informar o local e a forma de execução (presencial, remota, nas dependências do órgão)." },
+      { label: "prazo/carga horária/periodicidade", present: [/\bhoras?\b|\bdias?\b|\bmeses\b|\bmensal\b|\bsemanal\b|\bprazo\b|\bvigencia\b|\bcarga horaria\b/], suggestion: "Informar prazo, carga horária ou periodicidade da execução." },
+      { label: "critério de medição/aceite", present: [/\bmedicao\b|\baceite\b|\brelatorio\b|\bcertificado\b|\bnivel de servico\b|\bsla\b|\bresultado\b/], suggestion: "Informar como a execução será medida e aceita (ex.: relatório, certificado, nível de serviço)." },
+    ],
+    extra: ["Exigências de qualificação do executor devem ser proporcionais ao objeto (art. 67, Lei 14.133/2021) e registradas no TR, não na descrição do item."],
+  },
   {
     category: "Papel para impressão",
     match: /\bpapel\b(?!\s+(?:higienico|toalha|kraft|contact|camurca|crepom|celofane|seda|cartao))/,
@@ -143,11 +159,20 @@ const CATEGORY_RULES: readonly CategoryRule[] = [
   },
   {
     category: "Produto de limpeza/higiene",
-    match: /\bdetergente\b|\bdesinfetante\b|\bsabao\b|\bsabonete\b|\balcool\b|\bagua sanitaria\b|\bpapel higienico\b|\bpapel toalha\b|\blimpador\b/,
+    match: /\bdetergente\b|\bdesinfetante\b|\bsabao\b|\bsabonete\b|\balcool\b|\bagua sanitaria\b|\bpapel higienico\b|\bpapel toalha\b|\blimpador\b|\bcera\b|\blustra[- ]moveis\b|\bsaco (?:de|para) lixo\b|\bsacos? de lixo\b|\bhipoclorito\b|\bmultiuso\b/,
     attributes: [
       { label: "volume/peso/embalagem", present: [/\d+\s*(?:ml|l|litros?|g|kg|metros|m)\b|\bfardo\b|\bpacote\b|\bgalao\b/], suggestion: "Informar volume/peso por embalagem (ex.: frasco de 500 ml; fardo com 64 rolos de 30 m)." },
       { label: "composição/concentração/regularidade sanitária", present: [/\banvisa\b|\bnotificad|\bregistr|\bconcentra|\b\d+\s*%|\bfolha dupla\b|\bneutro\b/], suggestion: "Informar composição/concentração e exigir produto regularizado na ANVISA, quando aplicável." },
     ],
+  },
+  {
+    category: "Utensílio de limpeza",
+    match: /\bvassoura\b|\brodo\b|\bpano de chao\b|\bflanela\b|\besponja\b|\bbalde\b|\bluva\b|\bpa de lixo\b|\blixeira\b|\bescova\b/,
+    attributes: [
+      { label: "material", present: [/\bplastic|\bnylon\b|\bpolipropileno\b|\balgodao\b|\bborracha\b|\blatex\b|\bnitrilica\b|\bmadeira\b|\baco\b|\bfibra\b/], suggestion: "Informar o material (ex.: cerdas de nylon, cabo de madeira/plástico; luva de látex/nitrílica)." },
+      { label: "dimensões/capacidade/tamanho", present: [DIM, /\d+\s*(?:l|litros?|ml)\b|\btamanho\s*(?:p|m|g|gg)\b|\b(?:p|m|g|gg)\b\s*$/], suggestion: "Informar dimensões, capacidade ou tamanho (ex.: balde de 10 L; luva tamanho M)." },
+    ],
+    usualUnits: ["UN", "PAR", "PCT", "CX"],
   },
   {
     category: "Gênero alimentício",
@@ -158,14 +183,62 @@ const CATEGORY_RULES: readonly CategoryRule[] = [
     ],
     extra: ["Exigir prazo de validade mínimo na entrega (ex.: 2/3 do prazo total) — recomendação a confirmar."],
   },
+  // PROMPT 14 (Frente D) — granularidade por PRODUTO. A antiga categoria única "Equipamento de informática" pedia
+  // processador/memória/armazenamento/tela para um MOUSE. Cada subcategoria agora traz só os atributos que tornam
+  // AQUELE produto objetivamente julgável; os valores são sempre sugestões "a confirmar" (nunca fato da Administração).
   {
-    category: "Equipamento de informática",
-    match: /\bcomputador\b|\bnotebook\b|\bmonitor\b|\bimpressora\b|\bmultifuncional\b|\bteclado\b|\bmouse\b|\bnobreak\b|\bestabilizador\b/,
+    category: "Computador/notebook",
+    match: /\bcomputador\b|\bnotebook\b|\blaptop\b|\bdesktop\b|\bestacao de trabalho\b|\bcomputador portatil\b|\ball[- ]in[- ]one\b/,
     attributes: [
-      { label: "desempenho mínimo", present: [/\bghz\b|\bgb\b|\btb\b|\bssd\b|\bpolegadas\b|\bppm\b|\bva\b|\bdpi\b|\bnucleos\b/], suggestion: "Informar requisitos mínimos de desempenho (processador, memória, armazenamento, tela, velocidade) — sem indicar marca." },
-      { label: "garantia/assistência", present: [/\bgarantia\b|\bassistencia\b/], suggestion: "Informar prazo de garantia e condições de assistência técnica." },
+      { label: "processador (desempenho mínimo)", present: [/\bghz\b|\bnucleos\b|\bcores?\b|\bthreads?\b|\bprocessador\b[^,.;]*\d|\bpassmark\b|\bbenchmark\b/], suggestion: "Informar o desempenho mínimo do processador por índice de referência (ex.: pontuação mínima em benchmark público) — sem indicar fabricante." },
+      { label: "memória RAM", present: [/\d+\s*gb\b[^,.;]*\b(?:ram|memoria|ddr\d?)\b|\b(?:ram|memoria)\b[^,.;]*\d+\s*gb\b/], suggestion: "Informar a memória RAM mínima (ex.: [definir: memória (usual 8 GB ou 16 GB)])." },
+      { label: "armazenamento", present: [/\bssd\b|\bhd\b|\bnvme\b|\b\d+\s*(?:gb|tb)\b[^,.;]*\b(?:armazenamento|disco)\b|\barmazenamento\b[^,.;]*\d/], suggestion: "Informar tipo e capacidade mínima de armazenamento (ex.: SSD [definir: capacidade (usual 256 GB)])." },
+      { label: "tela (notebook)", present: [/\bpolegadas\b|\d+(?:[.,]\d+)?\s*(?:"|pol)\b|\btela\b[^,.;]*\d|\bdesktop\b|\bcomputador\b(?![^,.;]*\bportatil\b)/], suggestion: "Informar tamanho e resolução mínimos da tela (ex.: [definir: tela (usual 14\" Full HD)])." },
+      { label: "sistema operacional/licenciamento", present: [/\bsistema operacional\b|\bwindows\b|\blinux\b|\blicenca\b|\bsem sistema\b/], suggestion: "Informar se acompanha sistema operacional licenciado (e qual exigência funcional) ou se o fornecimento é sem SO." },
+      { label: "garantia/assistência", present: [/\bgarantia\b|\bassistencia\b/], suggestion: "Informar prazo de garantia e condições de assistência técnica (on-site ou balcão)." },
     ],
+    usualUnits: ["UN"],
     extra: ["Especificar por desempenho, não por marca/modelo; marca só como referência com \"ou equivalente\" e justificativa (art. 41, I)."],
+  },
+  {
+    category: "Monitor de vídeo",
+    match: /\bmonitor\b/,
+    attributes: [
+      { label: "tamanho da tela", present: [/\bpolegadas\b|\d+(?:[.,]\d+)?\s*(?:"|pol)\b/], suggestion: "Informar o tamanho da tela (ex.: [definir: tamanho (usual 23,8\" a 24\")])." },
+      { label: "resolução", present: [/\bfull ?hd\b|\bfhd\b|\b\d{3,4}\s*x\s*\d{3,4}\b|\b4k\b|\bqhd\b|\bresolucao\b/], suggestion: "Informar a resolução mínima (ex.: Full HD 1920 x 1080)." },
+      { label: "conexões de vídeo", present: [/\bhdmi\b|\bdisplayport\b|\bvga\b|\bdvi\b|\busb-?c\b/], suggestion: "Informar as entradas de vídeo compatíveis com os computadores do órgão (ex.: HDMI e/ou DisplayPort)." },
+      { label: "garantia", present: [/\bgarantia\b/], suggestion: "Informar o prazo de garantia." },
+    ],
+    usualUnits: ["UN"],
+  },
+  {
+    category: "Impressora/multifuncional",
+    match: /\bimpressora\b|\bmultifuncional\b|\bscanner\b/,
+    attributes: [
+      { label: "tecnologia de impressão", present: [/\blaser\b|\bjato de tinta\b|\btanque\b|\bled\b|\bmonocromatic|\bcolorid/], suggestion: "Informar a tecnologia e se é monocromática ou colorida." },
+      { label: "velocidade", present: [/\bppm\b|\bpaginas por minuto\b/], suggestion: "Informar a velocidade mínima (páginas por minuto)." },
+      { label: "conectividade/funções", present: [/\busb\b|\brede\b|\bethernet\b|\bwi-?fi\b|\bduplex\b|\bdigitaliza/], suggestion: "Informar conectividade (USB/rede/Wi-Fi) e funções (duplex, digitalização)." },
+    ],
+    usualUnits: ["UN"],
+  },
+  {
+    category: "Periférico (mouse/teclado)",
+    match: /\bmouse\b|\bteclado\b|\bmousepad\b|\bwebcam\b|\bheadset\b|\bfone de ouvido\b/,
+    attributes: [
+      { label: "conexão", present: [/\busb\b|\bsem fio\b|\bwireless\b|\bbluetooth\b|\bps\/?2\b|\bcom fio\b/], suggestion: "Informar o tipo de conexão (ex.: USB com fio, ou sem fio)." },
+      { label: "sensor/layout", present: [/\boptico\b|\blaser\b|\bdpi\b|\babnt2?\b|\blayout\b|\bteclas\b/], suggestion: "Informar o tipo de sensor e a resolução (mouse: óptico, [definir: resolução (usual 1000 dpi)]) ou o layout (teclado: ABNT2)." },
+      { label: "ergonomia/compatibilidade", present: [/\bambidestr|\bergonom|\bcompativel\b|\bplug and play\b|\bbotoes\b|\bscroll\b/], suggestion: "Informar características de uso (ex.: ambidestro, botão de rolagem, plug and play)." },
+    ],
+    usualUnits: ["UN"],
+  },
+  {
+    category: "Nobreak/estabilizador",
+    match: /\bnobreak\b|\bno-break\b|\bestabilizador\b/,
+    attributes: [
+      { label: "potência", present: [/\bva\b|\bwatts?\b|\b\d+\s*w\b/], suggestion: "Informar a potência mínima (VA/W) compatível com os equipamentos atendidos." },
+      { label: "tensão/tomadas", present: [/\bbivolt\b|\b(?:110|115|127|220)\s*v\b|\btomadas?\b/], suggestion: "Informar tensão de entrada/saída e número de tomadas (padrão NBR 14136)." },
+    ],
+    usualUnits: ["UN"],
   },
   {
     category: "Mobiliário",
@@ -236,9 +309,10 @@ export function analyzeItemSpecification(p: { description: string; unit?: string
 
   const rule = CATEGORY_RULES.find((r) => r.match.test(norm)) ?? null;
   let missing = 0;
+  const presentAttributes: string[] = [];
   if (rule) {
     for (const a of rule.attributes) {
-      if (a.present.some((re) => re.test(norm))) continue;
+      if (a.present.some((re) => re.test(norm))) { presentAttributes.push(a.label); continue; }
       missing++;
       findings.push({ kind: "missing_attribute", severity: "media", message: `Atributo não informado: ${a.label}.`, suggestion: a.suggestion });
       suggested.push(a.suggestion);
@@ -279,7 +353,7 @@ export function analyzeItemSpecification(p: { description: string; unit?: string
 
   const severe = findings.some((f) => f.severity === "alta");
   const completeness: SpecCompleteness = severe || missing >= 2 ? "insuficiente" : findings.length > 0 ? "incompleta" : "adequada";
-  return { category: rule?.category ?? null, completeness, findings, suggestedRequirements: [...new Set(suggested)], nature: "recomendacao_tecnica" };
+  return { category: rule?.category ?? null, completeness, findings, suggestedRequirements: [...new Set(suggested)], presentAttributes, nature: "recomendacao_tecnica" };
 }
 
 /** Especificações sugeridas (lista textual persistida em `intelligent_items.specifications`) a partir da análise. */
