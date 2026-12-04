@@ -29,6 +29,8 @@ const mutation = vi.hoisted(() => () => ({ mutate: () => {}, isPending: false, i
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+      // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.
+      organizations: { getCurrent: { useQuery: () => ({ data: { role: "owner", org: { nome: "Órgão sintético" } }, isLoading: false }) } },
     // M8 — histórico somente leitura das importações (painel do item e Pesquisa de Preços).
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: [], hasMore: false }, isLoading: false, error: null }) } },
     useUtils: () => ({
@@ -38,6 +40,7 @@ vi.mock("@/lib/trpc", () => ({
     procurementProcess: {
       listItems: { useQuery: () => st.items },
       approveItem: { useMutation: mutation },
+      prepareItemsForAnalysis: { useMutation: mutation },
       rejectItem: { useMutation: mutation },
       previewItemSourceUpdate: { useQuery: () => { st.previewCalls += 1; return st.preview; } },
       applyItemSourceUpdate: { useMutation: (opts: typeof st.applyOpts) => { st.applyOpts = opts; return st.apply; } },
@@ -53,6 +56,8 @@ vi.mock("@/lib/trpc", () => ({
   },
 }));
 vi.mock("@/components/procurement/CatmatThresholdConfig", () => ({ default: () => null }));
+// PROMPT 11 — bloco de especificação técnica tem testes próprios (regras puras); aqui o foco é o gate de aprovação.
+vi.mock("@/components/procurement/ItemSpecificationBlock", () => ({ default: () => null }));
 
 (globalThis as { React?: typeof React }).React = React;
 

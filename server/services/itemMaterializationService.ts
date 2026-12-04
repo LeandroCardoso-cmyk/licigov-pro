@@ -52,7 +52,7 @@ import {
 } from "../domain/priceResearch";
 import { parsePriceResearchText, PriceResearchAmbiguousError } from "../domain/priceResearchParser";
 import { LOW_QUOTE_COUNT_RISK_TEXT } from "../domain/quoteProvenance";
-import { suggestSpecifications } from "./itemIntelligenceService";
+import { analyzeItemSpecification, isEmptyDerivedIntelligentItem, specificationSuggestions } from "../domain/contractItemIntelligence";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { serviceLogger } from "./observabilityService";
 import { assertKernelAccess } from "./kernelAccessService";
@@ -229,6 +229,12 @@ async function resolveIdentity(tx: ProcurementExecutor, org: number, processId: 
   const taken = new Set([...aliased.map((a) => a.itemId), ...(dry?.aliased ?? [])]);
   const candidates = sameDesc.filter((r) => !taken.has(r.id));
   if (candidates.length === 0) return { kind: "create" };
+  // PROMPT 11 (auditoria P1) — candidatos que são só Itens Inteligentes DERIVADOS sem cotação (análise técnica dos Itens da contratação)
+  // nunca travam a Pesquisa: sem reconciliação única e compatível, o item da Pesquisa é criado como antes do PROMPT 11 (ex.: o mesmo
+  // material em dois lotes — cota principal × reservada). A ambiguidade fail-closed continua valendo para itens com evidência.
+  if (candidates.every((c) => isEmptyDerivedIntelligentItem(c)) && !(candidates.length === 1 && legacyCompatible(candidates[0], g))) {
+    return { kind: "create" };
+  }
   if (candidates.length === 1 && legacyCompatible(candidates[0], g)) {
     if (dry) { dry.aliased.add(candidates[0].id); return { kind: "row", row: candidates[0], reconciled: true }; }
     const winner = await insertAlias(tx, {
@@ -559,6 +565,9 @@ export async function enrichMaterializedItems(params: {
       // preços à latência do catálogo). A classificação fica pendente até "Buscar classificação" no catálogo oficial e a
       // decisão humana. Sugestões, códigos e decisões já registrados não são tocados (nem limpos).
       const values = suppliers.map((s) => s.value).filter((v) => v > 0);
+      // PROMPT 11 / INT-001 — sem cotações a análise financeira simplesmente não se aplica (nada de risco de "poucas
+      // cotações" para um item ainda sem pesquisa); a análise TÉCNICA da especificação vale com ou sem preço.
+      const hasQuotes = suppliers.length > 0;
       const risks = [];
       const outlier = detectPriceOutlier(values);
       if (outlier.outlier) {
@@ -568,7 +577,7 @@ export async function enrichMaterializedItems(params: {
           explanation: "Verifique a fonte da cotação divergente antes de usar a média.", correlationId: params.correlationId,
         }));
       }
-      if (values.length < 3) {
+      if (hasQuotes && values.length < 3) {
         risks.push(createItemRisk({
           itemId: it.id, organizationId: params.organizationId, type: "baixa_competitividade", severity: "medio",
           description: LOW_QUOTE_COUNT_RISK_TEXT,
@@ -578,7 +587,7 @@ export async function enrichMaterializedItems(params: {
       for (const risk of risks) await insertItemRisk(risk);
 
       await db.update(intelligentItemsTable).set({
-        specifications: JSON.stringify(suggestSpecifications(description)),
+        specifications: JSON.stringify(specificationSuggestions(analyzeItemSpecification({ description, unit: it.unit }))),
         risks: JSON.stringify(risks.map((x) => x.description)),
         enrichmentStatus: "done", enrichmentErrorCode: null,
       }).where(and(eq(intelligentItemsTable.id, it.id), eq(intelligentItemsTable.organizationId, params.organizationId)));

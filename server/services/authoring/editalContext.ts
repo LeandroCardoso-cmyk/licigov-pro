@@ -17,6 +17,7 @@
  */
 
 import { createHash } from "crypto";
+import { assessExecutionRegimeValue } from "@shared/editalParameterSemantics";
 import { getProcess, listIntelligentItems } from "../../db/procurement";
 import { fictitiousPriceBlocker } from "../priceGovernanceService";
 import { authorityLabel, authorityMarker, resolveAuthoritativeUpstream, type AuthoritativeUpstream, type UpstreamAuthority } from "./upstreamAuthority";
@@ -187,11 +188,16 @@ export function buildEditalSourceContext(input: EditalSourceInputs): EditalSourc
     lines.push("- Critério de julgamento: [REVISAR: definir critério de julgamento conforme o objeto e a Lei 14.133/2021]");
     missing.push("criterio_julgamento");
   }
-  if (input.regimeContratacao && input.regimeContratacao.trim()) {
-    lines.push(`- Regime de contratação/execução: ${input.regimeContratacao.trim()}`);
+  // PROMPT 11 / GOV-006 — regime de execução (art. 46) ≠ forma de adjudicação. "Por item/lote/global" digitado no campo de regime é
+  // apresentado à IA como o que é (forma de adjudicação/disputa); regime vazio NÃO é lacuna para fornecimento de bens.
+  const regime = assessExecutionRegimeValue(input.regimeContratacao);
+  if (regime.kind === "ok") {
+    lines.push(`- Regime de execução (art. 46): ${input.regimeContratacao!.trim()}`);
+  } else if (regime.kind === "adjudication_value") {
+    lines.push(`- Forma de adjudicação/disputa informada: ${input.regimeContratacao!.trim()} (registrada no campo de regime — NÃO é regime de execução)`);
+    lines.push("- Regime de execução (art. 46): não definido — aplica-se a obras e serviços; em fornecimento de bens não se aplica. Não escreva \"regime de execução por item\".");
   } else {
-    lines.push("- Regime de contratação/execução: [REVISAR: definir regime de execução aplicável]");
-    missing.push("regime_contratacao");
+    lines.push("- Regime de execução (art. 46): não definido — aplica-se a obras e serviços; em fornecimento de bens não se aplica (se o objeto for serviço, '[REVISAR: decisão necessária — regime de execução]').");
   }
   lines.push("");
 

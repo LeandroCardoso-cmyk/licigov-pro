@@ -124,7 +124,8 @@ describe("procurementProcess — Criar DFD do zero (PR B)", () => {
 describe("buildDFDDraft (domínio)", () => {
   it("estrutura as seções do art. 12 §1º e injeta o objeto", () => {
     const draft = buildDFDDraft("Aquisição de mobiliário");
-    expect(draft).toContain("Art. 12, §1º");
+    expect(draft).toContain("art. 12, VII, e art. 18");
+    expect(draft).not.toContain("§1º");
     expect(draft).toContain("Justificativa da necessidade");
     expect(draft).toContain("Quantitativo estimado");
     expect(draft).toContain("Aquisição de mobiliário");

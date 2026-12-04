@@ -1,4 +1,6 @@
 import BudgetDisclosureCard from "./BudgetDisclosureCard";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { useState } from "react";
 import { trpc } from "../../lib/trpc";
 import { useIngestionCapabilities } from "@/hooks/ingestion/useIngestionCapabilities";
@@ -233,6 +235,8 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
 
 export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems }: PesquisaPrecosWorkspaceProps) {
   const { enabled, isLoading, error, isFetching, refetch } = useIngestionCapabilities();
+  // PROMPT 11 / Frente E — importar/conferir pesquisa exige operator; o Visualizador vê o estado e os itens.
+  const { canAuthor, readOnly } = useProcessPermissions();
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-6">
@@ -246,7 +250,12 @@ export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems 
 
       {processId && <BudgetDisclosureCard processId={processId} />}
 
-      {isLoading ? (
+      {readOnly ? (
+        <div className="space-y-3">
+          <ReadOnlyNotice />
+          {onReviewItems && <button type="button" onClick={onReviewItems} className="rounded-lg border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted">Ver Itens Inteligentes</button>}
+        </div>
+      ) : !canAuthor ? null : isLoading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner className="size-4" /> Carregando…
         </div>

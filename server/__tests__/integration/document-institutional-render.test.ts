@@ -76,7 +76,8 @@ describe("PR #188 · buildInstitutionalModel (sem artefatos Markdown)", () => {
 
   it("interpreta headings sem '#' literal", () => {
     const heads = model.blocks.filter((b) => b.kind === "heading");
-    expect(heads.length).toBeGreaterThanOrEqual(2);
+    // PROMPT 11 — o "# DFD — Documento de Formalização da Demanda" igual ao título do cabeçalho não é reimpresso.
+    expect(heads.length).toBeGreaterThanOrEqual(1);
     for (const h of heads) expect(allText(h.kind === "heading" ? h.runs : [])).not.toContain("#");
   });
 

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -38,6 +40,7 @@ export type ETPWorkspaceProps = {
 
 export default function ETPWorkspace({ processId = "", startWithImport = false, onDirtyChange }: ETPWorkspaceProps) {
   const [object, setObject] = useState("");
+  const { canAuthor, readOnly } = useProcessPermissions();
   const utils = trpc.useUtils();
   const processQuery = trpc.procurementProcess.loadProcess.useQuery({ processId }, { enabled: !!processId });
   const processObject = processQuery.data?.process?.object ?? "";
@@ -59,6 +62,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
   const followUp = useGenerationFollowUp(reviewable.data?.draft, () => {
     rotateEtpKey();
     if (processId) utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "etp" });
+    if (processId) utils.procurementProcess.officialSummary.invalidate({ processId, kind: "etp" });
   });
   followInterval.current = followUp.refetchInterval;
   useEffect(() => { if (followUp.following) void reviewable.refetch(); }, [followUp.following]);
@@ -74,6 +78,8 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
       rotateEtpKey();
       if (processId) {
         utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "etp" });
+        // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+        utils.procurementProcess.officialSummary.invalidate({ processId, kind: "etp" });
         utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "etp" });
       }
     },
@@ -123,14 +129,15 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
             className="rounded-lg border border-input px-3 py-2 focus-visible:ring-2 focus-visible:ring-ring focus:outline-none"
           />
         </label>
-        <button
+        {readOnly && <ReadOnlyNotice className="mt-3" />}
+        {canAuthor && <button
           type="button"
           onClick={() => handleGenerate()}
           disabled={!processId || !object.trim() || generateETP.isPending || followUp.following || !!regenerationBlock}
           className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
         >
           {generateETP.isPending || followUp.following ? "Gerando..." : "Gerar ETP com base no processo"}
-        </button>
+        </button>}
         {!processId && (
           <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
             Selecione um processo para gerar o ETP.

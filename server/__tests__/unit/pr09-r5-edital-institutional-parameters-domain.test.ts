@@ -115,7 +115,7 @@ describe("C — contexto do Edital consome os valores persistidos", () => {
     const { buildEditalSourceContext } = await import("../../services/authoring/editalContext");
     const set = buildEditalSourceContext({ ...base, criterioJulgamento: "Menor preço", regimeContratacao: "Empreitada por preço global" });
     expect(set.promptContext).toContain("- Critério de julgamento: Menor preço");
-    expect(set.promptContext).toContain("- Regime de contratação/execução: Empreitada por preço global");
+    expect(set.promptContext).toContain("- Regime de execução (art. 46): Empreitada por preço global");
     expect(set.promptContext).not.toContain("[REVISAR: definir critério de julgamento");
     expect(set.promptContext).not.toContain("[REVISAR: definir regime de execução");
     expect(set.missing).not.toContain("criterio_julgamento");
@@ -123,8 +123,9 @@ describe("C — contexto do Edital consome os valores persistidos", () => {
 
     const unset = buildEditalSourceContext({ ...base, criterioJulgamento: null, regimeContratacao: null });
     expect(unset.promptContext).toContain("[REVISAR: definir critério de julgamento");
-    expect(unset.promptContext).toContain("[REVISAR: definir regime de execução");
-    expect(unset.missing).toEqual(expect.arrayContaining(["criterio_julgamento", "regime_contratacao"]));
+    // PROMPT 11 / GOV-006 — regime vazio: orientação (não lacuna para fornecimento de bens), sem valor inventado.
+    expect(unset.promptContext).toContain("Regime de execução (art. 46): não definido — aplica-se a obras e serviços");
+    expect(unset.missing).toEqual(expect.arrayContaining(["criterio_julgamento"]));
     // Definir o fato institucional muda o digest (a minuta anterior fica "source_changed", nunca silenciosa).
     expect(set.sourcesDigest).not.toBe(unset.sourcesDigest);
   });

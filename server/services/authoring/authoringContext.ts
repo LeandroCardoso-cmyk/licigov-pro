@@ -21,6 +21,7 @@
  * MESMA projeção (`canonicalDocumentItems`): quantidade = PREVISTA, nunca a da cotação.
  */
 import { getProcess, listIntelligentItems } from "../../db/procurement";
+import { isEmptyDerivedIntelligentItem } from "../../domain/contractItemIntelligence";
 import { getLatestCatmatDecisionsForItems } from "../../db/catmatGovernance";
 import {
   AUTHORITATIVE_ITEMS_CONTRACT_VERSION, computeItemEstimates, renderAuthoritativeItemsBlock, formatQuantityOrReview, quoteCountText,
@@ -447,7 +448,9 @@ export async function loadApprovedContextItems(params: {
       valueCents: Number(s.value) > 0 ? reaisToCents(s.value) : null,
     })),
   }));
-  return { approvedItems, pendingItemCount: items.filter((i) => i.status !== "aprovado" && i.status !== "rejeitado").length };
+  // PROMPT 11 (auditoria) — Item Inteligente derivado sem cotação (análise técnica sem Pesquisa) não é "item da pesquisa pendente":
+  // não entra na contagem (nem, portanto, no digest das fontes — rascunhos anteriores não viram "fonte alterada" por isso).
+  return { approvedItems, pendingItemCount: items.filter((i) => i.status !== "aprovado" && i.status !== "rejeitado" && !isEmptyDerivedIntelligentItem(i)).length };
 }
 
 /**

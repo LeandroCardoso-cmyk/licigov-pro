@@ -1,6 +1,6 @@
 /**
  * DFD assistido — projeção do Contexto Canônico sobre o MESMO DFD de sempre (mesmas seções e rótulos do
- * art. 12, §1º; mesmo textarea). O DFD continua um documento markdown editável; esta camada:
+ * art. 12, VII; mesmo textarea). O DFD continua um documento markdown editável; esta camada:
  *   - PRÉ-PREENCHE deterministicamente os fatos já conhecidos (sem IA para fatos);
  *   - registra a ORIGEM de cada campo em marcadores de linhagem (`generated_documents.sources`, primitive
  *     existente — zero schema novo para o documento);
@@ -192,7 +192,7 @@ export function renderDFDContent(prefill: DFDPrefill, justification?: string | n
   const prazo = v("prioridade.prazo");
   return [
     "# DFD — Documento de Formalização da Demanda",
-    "_Art. 12, §1º da Lei 14.133/2021 — rascunho estruturado (revisar e editar antes de prosseguir)._",
+    "_Lei nº 14.133/2021, art. 12, VII, e art. 18 — observar o regulamento do órgão/ente sobre o plano de contratações anual, quando houver._",
     "",
     "## 1. Identificação da demanda",
     `Objeto: ${obj}`,
@@ -207,6 +207,9 @@ export function renderDFDContent(prefill: DFDPrefill, justification?: string | n
     "",
     "## 4. Quantitativo estimado e unidade",
     ...(prefill.items.length ? itemsTable(prefill.items, prefill.hasLots) : [`Quantidade estimada: ${P} · Unidade: ${P}`]),
+    // PROMPT 11 / DOC-008 — linha em branco: colada à tabela, a GFM a lia como mais uma LINHA da tabela (no DOCX/PDF a memória de
+    // cálculo aparecia dentro do quadro de itens).
+    "",
     `Memória de cálculo/critério da estimativa: ${P}`,
     "",
     "## 5. Previsão da contratação no planejamento",

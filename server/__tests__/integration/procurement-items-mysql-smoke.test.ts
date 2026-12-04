@@ -178,7 +178,10 @@ describe.skipIf(!DB)("Itens da contratação — fluxo integrado (MySQL estrito)
     expect(w.stats.itemCount).toBe(6);
     expect(byDesc(w, "Rodo de alumínio 60 cm")).toMatchObject({ origin: "manual", plannedQuantity: { value: 12 } });
     expect(byDesc(w, "Rodo de alumínio 60 cm").provenance.manual.reason).toMatch(/não identificado/);
-    expect(await count("SELECT COUNT(*) n FROM intelligent_items WHERE organization_id = ? AND process_id = ?", [ORG, pid])).toBe(5);
+    // PROMPT 11 / INT-001 — o item manual ganha um Item Inteligente DERIVADO (análise técnica sem Pesquisa), SEM cotação:
+    // a Pesquisa continua com 5 itens com preço e nenhuma cotação/staging é criada.
+    expect(await count("SELECT COUNT(*) n FROM intelligent_items WHERE organization_id = ? AND process_id = ?", [ORG, pid])).toBe(6);
+    expect(await count("SELECT COUNT(*) n FROM intelligent_items WHERE organization_id = ? AND process_id = ? AND suppliers <> '[]'", [ORG, pid])).toBe(5);
     expect(await count("SELECT COUNT(*) n FROM import_staging_items WHERE organization_id = ?", [ORG]).catch(() => 0)).toBe(stagingBefore);
   }, 60_000);
 

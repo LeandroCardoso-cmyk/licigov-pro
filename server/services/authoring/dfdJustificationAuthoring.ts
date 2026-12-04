@@ -57,14 +57,15 @@ export function justificationFacts(ctx: ProcurementCanonicalContext): DFDJustifi
 export function buildJustificationPrompt(facts: DFDJustificationFacts): string {
   const lines = [
     "Tarefa: redigir o RASCUNHO da seção \"Justificativa da necessidade da contratação\" de um DFD",
-    "(Documento de Formalização da Demanda, art. 12, §1º, e art. 18, I, da Lei 14.133/2021).",
+    "(Documento de Formalização da Demanda — Lei 14.133/2021, art. 12, VII, e art. 18, I; observar o regulamento do próprio órgão/ente sobre o plano de contratações anual, quando houver — não presumir regulamento federal).",
     "",
     "Regras obrigatórias:",
     "- Use SOMENTE os fatos abaixo. Não invente fatos, quantidades, prazos, valores, orçamento, fundamento legal específico ou decisão administrativa.",
     "- Não escreva números de quantidade, valores monetários ou datas. As quantidades e valores já constam em outras seções do DFD.",
     "- Onde faltar informação necessária, NÃO a suponha: registre-a em \"lacunas\" e escreva os parágrafos só com o que os fatos sustentam (sem marcadores no texto).",
-    "- Não presuma motivação, problemas atuais (ex.: equipamentos obsoletos, falhas, demanda reprimida), impactos ou benefícios que não constem dos fatos; se a motivação específica não estiver nos fatos, ela é uma lacuna.",
-    "- Texto corrido em português formal, 2 a 4 parágrafos, sem títulos, sem listas e sem markdown.",
+    "- Não presuma motivação ESPECÍFICA, problemas atuais (ex.: equipamentos obsoletos, falhas, demanda reprimida), consumo, estoque ou histórico que não constem dos fatos; se a motivação específica não estiver nos fatos, ela é uma lacuna.",
+    "- DESENVOLVA, porém, o que é conhecimento técnico legítimo e não depende de fato do órgão: a finalidade e a utilidade administrativa típica de cada grupo de itens; a relação entre o objeto e a continuidade das atividades do setor demandante; a importância do planejamento, da padronização e da quantificação fundamentada; e o interesse público envolvido. Redija esse conteúdo em linguagem condicional ou geral (\"destinam-se, em regra, a…\", \"a ausência desses itens tende a…\"), nunca como fato do órgão.",
+    "- Texto corrido em português formal (com acentuação correta), 3 a 5 parágrafos, sem títulos, sem listas e sem markdown.",
     "- Este texto é um RASCUNHO que será revisado e aprovado por um servidor público.",
     "",
     "Formato da resposta (obrigatório): um objeto JSON com exatamente três campos:",

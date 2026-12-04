@@ -52,6 +52,18 @@ export function groupItems(items: readonly ItemView[], lots: readonly LotView[])
   return groups;
 }
 
+/**
+ * PROMPT 11 / DOC-008 — numeração OFICIAL dos itens = a mesma do DFD/ETP/TR/Edital (contexto canônico): lotes por ordinal, depois
+ * itens sem lote; dentro de cada grupo, a ordem do item. Antes a tela numerava pela ordem de cadastro e, com lotes, o "Item 003"
+ * da tela não era o item 3 do documento.
+ */
+export function officialItemNumbers(groups: readonly ItemGroup[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let n = 0;
+  for (const g of groups) for (const it of g.items) out.set(it.id, ++n);
+  return out;
+}
+
 const SOURCE_LABELS: Record<string, string> = {
   price_research: "Pesquisa de Preços",
   dfd: "DFD",
