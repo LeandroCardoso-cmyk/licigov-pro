@@ -78,7 +78,7 @@ const YES_NO = (yes: string, no: string): RecommendationOption[] => [
 const RULES: Record<RecommendableStep, Rule> = {
   dfd: {
     title: "Documento de Formalização da Demanda (DFD)",
-    legalBasis: ["Lei 14.133/2021, art. 12, §1º"],
+    legalBasis: ["Lei 14.133/2021, art. 12, VII", "Lei 14.133/2021, art. 18"],
     reasoning: () => "O DFD formaliza a demanda e dá origem ao planejamento da contratação, aumentando a rastreabilidade e a segurança jurídica.",
     recommended: () => true,
     confidence: () => 0.8,

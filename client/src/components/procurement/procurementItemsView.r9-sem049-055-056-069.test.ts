@@ -26,6 +26,8 @@ vi.mock("../../lib/trpc", () => {
   const m = new Proxy({}, { get: () => ({ useMutation: mutation }) });
   return {
     trpc: {
+      // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.
+      organizations: { getCurrent: { useQuery: () => ({ data: { role: "owner", org: { nome: "Órgão sintético" } }, isLoading: false }) } },
       useUtils: () => utils,
       procurementItems: new Proxy({}, {
         get: (_t, k) => k === "workspace" ? { useQuery: () => ({ data: state.ws, isLoading: false, isError: false, refetch: () => {} }) }

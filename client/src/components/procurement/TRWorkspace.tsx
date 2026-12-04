@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
@@ -37,6 +39,7 @@ export type TRWorkspaceProps = {
 };
 
 export default function TRWorkspace({ processId = "", startWithImport = false, onDirtyChange }: TRWorkspaceProps) {
+  const { canAuthor, readOnly } = useProcessPermissions();
   const [object, setObject] = useState("");
   const utils = trpc.useUtils();
   // Objeto pré-preenchido com o do processo (sem reentrada de dado já existente).
@@ -60,6 +63,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   const followUp = useGenerationFollowUp(reviewable.data?.draft, () => {
     rotateTrKey();
     if (processId) utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" });
+    if (processId) utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" });
   });
   followInterval.current = followUp.refetchInterval;
   useEffect(() => { if (followUp.following) void reviewable.refetch(); }, [followUp.following]);
@@ -75,6 +79,8 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       rotateTrKey();
       if (processId) {
         utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" });
+        // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+        utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" });
         utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" });
       }
     },
@@ -120,14 +126,15 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
             className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
           />
         </label>
-        <button
+        {readOnly && <ReadOnlyNotice className="mt-3" />}
+        {canAuthor && <button
           type="button"
           onClick={() => handleGenerate()}
           disabled={!processId || !object.trim() || generateTR.isPending || followUp.following || !!regenerationBlock}
           className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
         >
           {generateTR.isPending || followUp.following ? "Gerando..." : "Gerar TR com base no processo"}
-        </button>
+        </button>}
         {!processId && (
           <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
             Selecione um processo para gerar o TR.

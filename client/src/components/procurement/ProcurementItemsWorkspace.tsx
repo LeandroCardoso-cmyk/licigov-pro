@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import {
-  groupItems, originLabel, formatQty, plannedQuantityLabel, provenanceLines, sourceQuantityLabel, adoptableQuantities,
+  groupItems, officialItemNumbers, originLabel, formatQty, plannedQuantityLabel, provenanceLines, sourceQuantityLabel, adoptableQuantities,
   quantityInputError, brl, priceBlockedText, candidateEvidenceText, CANDIDATE_STATUS_LABELS, sourceQuantityKindLabel,
   adoptableSourceValue, sourceQuantityDiffText, adoptReplaceConfirmText, sourceChoiceKey, bulkAdoptChanges, itemFormHydration, ITEM_FORM_EMPTY,
   type ItemView, type LotView, type AdoptableRow,
@@ -29,6 +31,8 @@ export type ProcurementItemsWorkspaceProps = { processId?: string };
 
 export default function ProcurementItemsWorkspace({ processId = "" }: ProcurementItemsWorkspaceProps) {
   const utils = trpc.useUtils();
+  // PROMPT 11 / Frente E — Visualizador: lista em somente leitura (o backend recusa toda escrita abaixo de operator).
+  const { readOnly, canAuthor } = useProcessPermissions();
   const { data, isLoading, isError, refetch } = trpc.procurementItems.workspace.useQuery({ processId }, { enabled: !!processId });
   const [preparing, setPreparing] = useState<null | "price_research" | "dfd">(null);
   const [showManual, setShowManual] = useState(false);
@@ -66,8 +70,10 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
 
   const items = data.items as ItemView[];
   const lots = data.lots as LotView[];
-  const locked = data.governance.locked;
+  // Sem papel de autoria, toda a área fica travada (mesmo efeito visual do bloqueio de governança) e as ações somem.
+  const locked = data.governance.locked || !canAuthor;
   const groups = groupItems(items, lots);
+  const numbers = officialItemNumbers(groups);
   const adoptable = adoptableQuantities(items);
 
   return (
@@ -97,7 +103,8 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {readOnly && <ReadOnlyNotice />}
+      {canAuthor && <div className="flex flex-wrap gap-2">
         {data.sources.priceResearchItems > 0 && (
           <button type="button" className={BTN_PRIMARY} disabled={locked} onClick={() => { setPreparing("price_research"); setError(null); }}>
             Preparar a partir da pesquisa
@@ -113,7 +120,7 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
         {adoptable.length > 0 && (
           <button type="button" className={BTN} disabled={locked} onClick={() => setShowBulk((v) => !v)}>Usar quantidades do documento</button>
         )}
-      </div>
+      </div>}
 
       {data.sources.priceResearchItems > 0 && items.length === 0 && !preparing && (
         <p className="text-sm text-muted-foreground">
@@ -157,7 +164,7 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
             ) : (
               <ol className="divide-y divide-border">
                 {g.items.map((it) => (
-                  <ItemRow key={it.id} processId={processId} item={it} number={items.indexOf(it) + 1} lots={lots} locked={locked} onDone={invalidate} onError={onError} />
+                  <ItemRow key={it.id} processId={processId} item={it} number={numbers.get(it.id) ?? items.indexOf(it) + 1} lots={lots} locked={locked} onDone={invalidate} onError={onError} />
                 ))}
               </ol>
             )}
@@ -200,6 +207,7 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
   const qtyError = quantityInputError(qty);
   const qtyChanged = form.ready && qty.trim() !== server.qty;
   const base = { processId, itemId: item.id, expectedRevision: item.revision };
+  const readOnlyRow = !useProcessPermissions().canAuthor;
 
   return (
     <li className="space-y-2 px-4 py-3" data-item={item.id}>
@@ -218,7 +226,7 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
           )}
           {!editing && <p className="text-sm text-muted-foreground">Unidade: {item.unit}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-1">
+        {!readOnlyRow && <div className="flex flex-wrap items-center gap-1">
           {editing ? (
             <>
               <button type="button" className={BTN_SM} disabled={busy || !form.ready || !desc.trim() || !unit.trim()}
@@ -234,7 +242,7 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
             const reason = window.prompt("Motivo da retirada do item (o histórico é preservado):");
             if (reason && reason.trim()) withdraw.mutate({ ...base, reason, idempotencyKey: newKey() });
           }}>Retirar</button>
-        </div>
+        </div>}
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -328,13 +336,14 @@ function LotHeader({ processId, group, lots, locked, onDone, onError }: {
   const updateLot = trpc.procurementItems.updateLot.useMutation(opts);
   const archiveLot = trpc.procurementItems.archiveLot.useMutation(opts);
   const busy = moveLot.isPending || updateLot.isPending || archiveLot.isPending;
+  const canAuthorLot = useProcessPermissions().canAuthor;
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
       <div>
         <h2 className="text-sm font-semibold text-foreground">{group.title}</h2>
         {lot?.description && <p className="text-xs text-muted-foreground">{lot.description}</p>}
       </div>
-      {lot && (
+      {lot && canAuthorLot && (
         <div className="flex flex-wrap gap-1">
           <button type="button" className={BTN_SM} aria-label="Mover lote para cima" disabled={locked || busy || lots[0]?.id === lot.id}
             onClick={() => moveLot.mutate({ processId, lotId: lot.id, expectedRevision: lot.revision, direction: "up", idempotencyKey: newKey() })}>↑</button>

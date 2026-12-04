@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import OfficialDocumentPanel from "../documents/OfficialDocumentPanel";
@@ -121,7 +122,10 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
   // R9 / SEM-057 — os MESMOS bloqueios semânticos do backend, visíveis antes do clique; edição não salva bloqueia.
   const blockers = s?.blockers ?? [];
   const diff = s?.diffFromLatest ?? null;
-  const canEmit = hasReview && !promote.isPending && blockers.length === 0 && !hasUnsavedEdits;
+  // PROMPT 11 / Frente E — emissão oficial exige manager+ (o serviço ainda exige membership real): sem o papel, a ação
+  // não é oferecida; o estado/histórico de emissões continua visível.
+  const { canEmit: roleCanEmit, loading: roleLoading } = useProcessPermissions();
+  const canEmit = roleCanEmit && hasReview && !promote.isPending && blockers.length === 0 && !hasUnsavedEdits;
 
   // "Emitir documento oficial": entra em confirmação PINANDO a identidade do snapshot revisado agora.
   const startConfirm = () => {
@@ -258,7 +262,10 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
           </p>
         )}
 
-        <div className="mt-4 flex items-center gap-3">
+        {!roleLoading && !roleCanEmit && (
+          <p className="mt-4 text-xs text-muted-foreground" data-testid="emission-role-notice">A emissão oficial é feita por gestor ou administrador do órgão.</p>
+        )}
+        {roleCanEmit && <div className="mt-4 flex items-center gap-3">
           {!confirming ? (
             <button
               type="button"
@@ -289,7 +296,7 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
               </button>
             </div>
           )}
-        </div>
+        </div>}
         {pendingNotice && (
           <p role="status" className="mt-2 text-sm text-amber-700 dark:text-amber-300" data-testid="promotion-pending-notice">
             {pendingNotice === "busy"

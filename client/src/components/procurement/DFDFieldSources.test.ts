@@ -23,6 +23,8 @@ vi.mock("../../lib/trpc", () => {
   const utils = new Proxy({}, { get: () => new Proxy({}, { get: () => ({ invalidate: () => {} }) }) });
   return {
     trpc: {
+      // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.
+      organizations: { getCurrent: { useQuery: () => ({ data: { role: "owner", org: { nome: "Órgão sintético" } }, isLoading: false }) } },
       useUtils: () => utils,
       procurementProcess: {
         loadDFD: { useQuery: () => ({ data: { document: state.doc }, isLoading: false }) },
@@ -190,7 +192,7 @@ describe("DFDWorkspace — regressão de UI (mesma página, mesmo fluxo)", () =>
   it("sem DFD: mesma entrada ('Criar DFD do zero' + importação), sem elementos novos", () => {
     const html = renderToStaticMarkup(createElement(DFDWorkspace, { processId: "p1" }));
     expect(html).toContain("DFD — Documento de Formalização da Demanda");
-    expect(html).toContain("Art. 12, § 1º da Lei 14.133/2021");
+    expect(html).toContain("Lei nº 14.133/2021, art. 12, VII, e art. 18");
     expect(html).toContain("Criar DFD do zero");
     expect(html).toContain("Registrar origem de um DFD existente (sem importar o conteúdo)");
     expect(html).not.toContain("Origem das informações");

@@ -1,4 +1,5 @@
 import React from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import { trpc } from "../../lib/trpc";
 import { latestOfficialSummary, processStatusLabel, stageLabel } from "../../lib/processDocumentStatus";
 
@@ -33,6 +34,8 @@ export default function ProcessoLicitatorioHome({
   onCreateProcess,
   onOpenProcess,
 }: ProcessoLicitatorioHomeProps) {
+  // PROMPT 11 / Frente E — criar processo exige operator (createProcess é orgRoleProcedure("operator")).
+  const { canAuthor } = useProcessPermissions();
   const { data, isLoading, isFetching, error, refetch } = trpc.procurementProcess.listProcesses.useQuery({
     limit: 50,
   });
@@ -49,6 +52,7 @@ export default function ProcessoLicitatorioHome({
             Comece no ponto em que o processo está; você revisa e decide.
           </p>
         </div>
+        {canAuthor && (
         <button
           type="button"
           onClick={onCreateProcess}
@@ -56,6 +60,7 @@ export default function ProcessoLicitatorioHome({
         >
           + Novo Processo
         </button>
+        )}
       </div>
 
       {isLoading ? (
@@ -90,13 +95,13 @@ export default function ProcessoLicitatorioHome({
           {!data || data.processes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
           <p className="text-muted-foreground">Nenhum processo cadastrado ainda.</p>
-          <button
+          {canAuthor && <button
             type="button"
             onClick={onCreateProcess}
             className="mt-3 text-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Criar o primeiro processo
-          </button>
+          </button>}
         </div>
       ) : (
         <>

@@ -260,7 +260,7 @@ function withContextMarkers(sources: readonly string[], ctx: ProcurementCanonica
 }
 
 /**
- * "Criar DFD do zero": estrutura um RASCUNHO editável do DFD (art. 12, §1º) e persiste como documento
+ * "Criar DFD do zero": estrutura um RASCUNHO editável do DFD (Lei 14.133/2021, art. 12, VII, e art. 18) e persiste como documento
  * canônico (kind "dfd", status "rascunho"). Contexto Canônico: o MESMO template é PRÉ-PREENCHIDO
  * deterministicamente com o que o processo já sabe (unidade, responsável, itens e quantidades previstas,
  * planejamento, estimativa derivada) — sem IA para fatos; a origem de cada campo fica nos marcadores

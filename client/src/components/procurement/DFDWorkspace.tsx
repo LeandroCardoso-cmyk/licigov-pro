@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIngestionCapabilities } from "@/hooks/ingestion/useIngestionCapabilities";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -47,6 +49,8 @@ export type DFDWorkspaceProps = {
 
 export default function DFDWorkspace({ processId = "", startWithImport = false, onDirtyChange }: DFDWorkspaceProps) {
   const utils = trpc.useUtils();
+  // PROMPT 11 / Frente E — Visualizador: somente leitura (o backend recusa toda escrita abaixo de operator).
+  const { canAuthor, readOnly } = useProcessPermissions();
   const { enabled: ingestionEnabled } = useIngestionCapabilities();
   const { key: dfdKey, rotate: rotateDfdKey } = useIdempotencyKey();
   const { key: saveKey, rotate: rotateSaveKey } = useIdempotencyKey();
@@ -163,7 +167,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           <h1 className="text-xl font-semibold text-foreground">
             DFD — Documento de Formalização da Demanda
           </h1>
-          <p className="text-sm text-muted-foreground">Art. 12, § 1º da Lei 14.133/2021</p>
+          <p className="text-sm text-muted-foreground">Lei nº 14.133/2021, art. 12, VII, e art. 18</p>
         </div>
         <span
           className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
@@ -179,13 +183,18 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           <div className="h-24 rounded-xl bg-muted" />
           <div className="h-40 rounded-xl bg-muted" />
         </div>
+      ) : !doc && !canAuthor ? (
+        <div className="space-y-3">
+          {readOnly && <ReadOnlyNotice />}
+          <div className="rounded-xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">O DFD deste processo ainda não foi elaborado.</div>
+        </div>
       ) : !doc ? (
         <div className="space-y-4">
           {/* Criar do zero */}
           <div className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-1 font-medium text-foreground">Criar DFD do zero</h2>
             <p className="mb-3 text-sm text-muted-foreground">
-              O sistema estrutura um rascunho editável com as seções do art. 12, §1º.
+              O sistema estrutura um rascunho editável com as seções do DFD (Lei nº 14.133/2021, art. 12, VII, e art. 18, I).
               Você revisa e complementa antes de salvar.
             </p>
             <button
@@ -253,8 +262,9 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
         </div>
       ) : (
         <div className="space-y-3">
+          {readOnly && <ReadOnlyNotice />}
           {/* Rascunho já existe: importar outro DFD exige substituição explícita (confirmação + motivo). */}
-          {ingestionEnabled && processId && (
+          {canAuthor && ingestionEnabled && processId && (
             <DocumentImportPanel kind="dfd" processId={processId} onPromoted={() => { loadedFor.current = null; invalidate(); }} />
           )}
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
@@ -267,11 +277,12 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              readOnly={!canAuthor}
               rows={18}
               className="rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
-          {assistFields.length > 0 && (
+          {canAuthor && assistFields.length > 0 && (
             <DFDFieldSources fields={assistFields} dirty={dirty} busyKey={reconcilingKey} onAction={onFieldAction} />
           )}
           {assist?.available && (assist.unlinkedItemRows ?? 0) > 0 && (
@@ -288,7 +299,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
               O rascunho mudou desde o carregamento. O conteúdo foi recarregado — revise novamente antes de salvar.
             </div>
           )}
-          <div className="flex items-center gap-3">
+          {canAuthor && <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => processId && doc && saveDFD.mutate({ processId, content: draft, expectedContentHash: doc.contentHash, idempotencyKey: saveKey })}
@@ -316,7 +327,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
                 {domainErrorMessage(saveDFD.error?.message, "Falha ao salvar o rascunho.")}
               </span>
             )}
-          </div>
+          </div>}
           {suggestion && !isSuggestionObsolete(suggestion, doc.contentHash) && (
             <DFDJustificationSuggestionPanel
               key={suggestion.explanation.executionId}
