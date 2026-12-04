@@ -14,11 +14,11 @@ export interface NewDirectProcurementWizardProps {
 }
 
 const START_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "criar_dfd", label: "Criar DFD" },
-  { value: "importar_dfd", label: "Importar DFD" },
-  { value: "importar_pdf", label: "Importar PDF" },
-  { value: "importar_memorando", label: "Importar Memorando" },
-  { value: "importar_oficio", label: "Importar Ofício" },
+  { value: "criar_dfd", label: "A partir de DFD a elaborar" },
+  { value: "importar_dfd", label: "A partir de DFD existente" },
+  { value: "importar_pdf", label: "A partir de documento (PDF)" },
+  { value: "importar_memorando", label: "A partir de memorando" },
+  { value: "importar_oficio", label: "A partir de ofício" },
   { value: "sem_dfd", label: "Iniciar sem DFD" },
 ];
 
@@ -48,7 +48,10 @@ export default function NewDirectProcurementWizard({ onCreated }: NewDirectProcu
 
       {step === 1 && (
         <div className="space-y-3">
-          <p className="text-sm font-medium text-foreground">Como deseja iniciar?</p>
+          <p className="text-sm font-medium text-foreground">Qual é a origem da demanda?</p>
+          {/* PROMPT 13 / Frente A — honestidade: a escolha REGISTRA a origem; o documento de origem é anexado depois no checklist
+              (a importação/leitura automática de DFD/PDF ainda depende da infraestrutura do Processo Licitatório). */}
+          <p className="text-xs text-muted-foreground">A opção registra a origem do processo. O documento de origem é anexado depois na Documentação Obrigatória — nada é importado ou lido automaticamente nesta etapa.</p>
           <div className="grid grid-cols-2 gap-2">
             {START_OPTIONS.map((o) => (
               <button key={o.value} type="button" onClick={() => setStartOption(o.value)}
@@ -63,7 +66,7 @@ export default function NewDirectProcurementWizard({ onCreated }: NewDirectProcu
 
       {step === 2 && (
         <div className="space-y-3">
-          <p className="text-sm font-medium text-foreground">Modalidade</p>
+          <p className="text-sm font-medium text-foreground">Tipo de contratação</p>
           <div className="grid grid-cols-2 gap-2">
             {(["dispensa", "inexigibilidade"] as const).map((t) => (
               <button key={t} type="button" onClick={() => setProcurementType(t)}

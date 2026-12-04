@@ -28,6 +28,7 @@ import { toDbDatetime, fromDbDatetime } from "./institutionalConsultations";
 import { recordProcessEvent, isDuplicateKeyError } from "./procurement";
 import { ProcessAlreadyExistsError } from "../domain/processCreateContract";
 import { splitLineage, type PriceLineage } from "../domain/directPriceReference";
+import { requiredDocumentFileName } from "../domain/requiredDocumentEvidence";
 
 function parseArr<T>(raw: string | null): T[] {
   if (!raw) return [];
@@ -356,6 +357,8 @@ export interface RequiredDocumentRow {
   id: string; name: string; required: boolean; status: string; documentReference: string;
   /** R7 / PR-16 — evidência real (0314). */
   contentHash: string; sizeBytes: number; mimeType: string;
+  /** PROMPT 13 — nome do arquivo anexado (derivado da chave do servidor; null sem anexo real). */
+  fileName: string | null;
   attachedBy: number | null; attachedAt: string | null; validatedBy: number | null; validatedAt: string | null;
 }
 
@@ -363,6 +366,7 @@ function toRequiredDocumentRow(r: typeof requiredDocumentsTable.$inferSelect): R
   return {
     id: r.id, name: r.name, required: r.required === 1, status: r.status, documentReference: r.documentReference,
     contentHash: r.contentHash, sizeBytes: r.sizeBytes, mimeType: r.mimeType,
+    fileName: r.contentHash ? requiredDocumentFileName(r.documentReference) : null,
     attachedBy: r.attachedBy ?? null, attachedAt: r.attachedAt ?? null, validatedBy: r.validatedBy ?? null, validatedAt: r.validatedAt ?? null,
   };
 }
@@ -392,6 +396,15 @@ export async function updateRequiredDocumentStatus(id: string, workspaceId: stri
   if (!db) return false;
   await db.update(requiredDocumentsTable)
     .set(status === "validado" ? { status, validatedBy: actorUserId, validatedAt: toDb(new Date().toISOString()) } : { status, validatedBy: null, validatedAt: null })
+    .where(and(eq(requiredDocumentsTable.id, id), eq(requiredDocumentsTable.workspaceId, workspaceId), eq(requiredDocumentsTable.organizationId, orgId)));
+  return true;
+}
+
+/** Auditoria P13 — exigência do item do checklist (opcional ⇔ não bloqueia a publicação). Tenant/workspace-scoped. */
+export async function updateRequiredDocumentRequired(id: string, workspaceId: string, orgId: number, required: boolean): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  await db.update(requiredDocumentsTable).set({ required: required ? 1 : 0 })
     .where(and(eq(requiredDocumentsTable.id, id), eq(requiredDocumentsTable.workspaceId, workspaceId), eq(requiredDocumentsTable.organizationId, orgId)));
   return true;
 }

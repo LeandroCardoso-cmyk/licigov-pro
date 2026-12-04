@@ -15,6 +15,8 @@ import { trpc } from "../../lib/trpc";
 
 export interface RatificationWorkspaceProps {
   workspaceId: string;
+  /** PROMPT 13 / Frente G — registro da decisão só para manager+ (o backend exige ainda membership real). */
+  canDecide?: boolean;
   onRatified?: () => void;
 }
 
@@ -23,7 +25,7 @@ const newKey = () =>
 
 const OUTCOME_LABEL: Record<string, string> = { ratificado: "Ratificado", nao_ratificado: "Não ratificado" };
 
-export default function RatificationWorkspace({ workspaceId, onRatified }: RatificationWorkspaceProps) {
+export default function RatificationWorkspace({ workspaceId, canDecide = true, onRatified }: RatificationWorkspaceProps) {
   const utils = trpc.useUtils();
   const state = trpc.directProcurement.getRatificationDecision.useQuery({ workspaceId });
   const [decision, setDecision] = React.useState<"ratificado" | "nao_ratificado" | null>(null);
@@ -60,7 +62,7 @@ export default function RatificationWorkspace({ workspaceId, onRatified }: Ratif
         });
       }}
       className="space-y-3 rounded-lg border border-border bg-card p-4">
-      <h3 className="text-sm font-semibold text-foreground">Ratificação</h3>
+      <h3 className="text-sm font-semibold text-foreground">Autorização / Ratificação</h3>
 
       {current ? (
         <div className="rounded-md border border-border bg-muted/40 p-2 text-xs text-foreground">
@@ -76,6 +78,9 @@ export default function RatificationWorkspace({ workspaceId, onRatified }: Ratif
         <p className="text-xs text-muted-foreground">Nenhuma decisão registrada.</p>
       )}
 
+      {!canDecide ? (
+        <p className="text-xs text-muted-foreground" data-testid="ratification-restricted">O registro da decisão da autoridade é feito por gestores do órgão (perfil gestor ou superior, com vínculo ativo).</p>
+      ) : (<>
       <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs font-medium" role="radiogroup" aria-label="Resultado da decisão">
         <button type="button" role="radio" aria-checked={decision === "ratificado"} onClick={() => setDecision("ratificado")} className={`rounded-md px-3 py-1 transition ${decision === "ratificado" ? "bg-card text-green-700 dark:text-green-300 shadow-sm" : "text-muted-foreground"}`}>Ratificar</button>
         <button type="button" role="radio" aria-checked={decision === "nao_ratificado"} onClick={() => setDecision("nao_ratificado")} className={`rounded-md px-3 py-1 transition ${decision === "nao_ratificado" ? "bg-card text-red-700 dark:text-red-300 shadow-sm" : "text-muted-foreground"}`}>Não ratificar</button>
@@ -105,6 +110,7 @@ export default function RatificationWorkspace({ workspaceId, onRatified }: Ratif
       <button type="submit" disabled={!canSubmit} className="w-full rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
         {ratify.isPending ? "Registrando…" : current ? `Registrar nova decisão (substitui a revisão ${current.revision})` : "Registrar decisão"}
       </button>
+      </>)}
     </form>
   );
 }

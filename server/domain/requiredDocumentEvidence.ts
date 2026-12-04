@@ -17,6 +17,12 @@ export function requiredDocumentStorageKey(workspaceId: string, safeFileName: st
   return `${REQUIRED_DOCUMENT_KEY_PREFIX}/${workspaceId}/${now}-${safeFileName}`;
 }
 
+/** PROMPT 13 — nome do arquivo apresentado ao usuário, derivado da chave emitida pelo servidor (`…/{ts}-{arquivo}`). */
+export function requiredDocumentFileName(reference: string): string | null {
+  const m = /\/\d+-([^/]+)$/.exec(reference ?? "");
+  return m ? m[1] : null;
+}
+
 /** A referência foi emitida pelo servidor para ESTE workspace (nunca `s3://anexo` nem chave de outro workspace). */
 export function isServerIssuedReference(reference: string, workspaceId: string): boolean {
   const prefix = `${REQUIRED_DOCUMENT_KEY_PREFIX}/${workspaceId}/`;

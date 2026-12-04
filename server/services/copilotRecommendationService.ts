@@ -8,6 +8,7 @@
  */
 
 import type { CopilotType } from "../domain/institutionalCopilot";
+import { citationWithNature } from "../domain/officialCorpus/legalSourceNature";
 import {
   createCopilotRecommendation,
   type CopilotRecommendation,
@@ -54,7 +55,8 @@ export function buildRecommendation(params: {
 
   // Fundamentação legal a partir das referências do contexto.
   // Referências REAIS do corpus oficial (citação completa: diploma — dispositivo).
-  const legalBasis = [...new Set(context.legalRefs.map(ref => ref.citation))];
+  // PROMPT 13 / 15.4 — a base citada carrega a natureza da fonte quando não é norma (ex.: "[orientação técnica/manual — não vinculante]").
+  const legalBasis = [...new Set(context.legalRefs.map(ref => citationWithNature(ref.citation, ref.bindingLevel)))];
 
   // Riscos: base do domínio + sinal de baixa fundamentação.
   const risks: RecommendationRisk[] = [DOMAIN_BASE_RISK[copilotType]];

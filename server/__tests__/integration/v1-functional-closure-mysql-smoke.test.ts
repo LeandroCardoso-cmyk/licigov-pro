@@ -260,6 +260,9 @@ describe.skipIf(!DB)("V1 — Functional Closure (MySQL estrito)", () => {
     const ws = createDirectProcurementWorkspace({
       organizationId: org, processNumber, object: "Aquisição direta de teste",
       procurementType: "dispensa", startOption: "sem_dfd", responsibleUser: USER, correlationId: "v1-closure",
+      // PROMPT 13 / Frente F — publicar com o parecer exigido requer parecer GOVERNADO; estes cenários (ratificação/checklist)
+      // partem de parecer dispensado pelo fluxo. O gate do parecer é coberto em p13-direct-procurement-evolution-mysql-smoke.
+      flags: { requiresLegalOpinion: false },
     });
     await insertDirectProcurementWorkspace(ws);
     return ws;

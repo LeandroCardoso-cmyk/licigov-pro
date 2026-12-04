@@ -11,8 +11,13 @@ import RequiredDocumentsWorkspace from "./RequiredDocumentsWorkspace";
 import RatificationWorkspace from "./RatificationWorkspace";
 import PublicationWorkspace from "./PublicationWorkspace";
 import TimelinePanel from "./TimelinePanel";
+import ConductionWorkspace from "./ConductionWorkspace";
+import LegalOpinionPanel from "./LegalOpinionPanel";
+import ContractorChoiceWorkspace from "./ContractorChoiceWorkspace";
+import ReadOnlyNotice from "@/components/procurement/ReadOnlyNotice";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import { Section } from "@/components/ui/Section";
-import { stageLabel, STAGE_CLASSES, STATUS_LABELS, STATUS_CLASSES, statusBasisNote, PLATFORM_LABELS, RECEIPT_LABELS, PROCUREMENT_TYPE_LABELS } from "./labels";
+import { stageLabel, STAGE_CLASSES, STATUS_LABELS, STATUS_CLASSES, statusBasisNote, PROCUREMENT_TYPE_LABELS } from "./labels";
 
 /**
  * DirectProcurementHome — REAL (tRPC).
@@ -28,17 +33,12 @@ type View = "list" | "new";
 export default function DirectProcurementHome() {
   const [view, setView] = React.useState<View>("list");
   const [workspaceId, setWorkspaceId] = React.useState("");
-  const utils = trpc.useUtils();
 
   const enabled = workspaceId.trim().length > 0;
   const { data, isLoading } = trpc.directProcurement.loadProcess.useQuery({ workspaceId }, { enabled });
 
-  const configureProcedure = trpc.directProcurement.configureProcedure.useMutation({
-    onSuccess: () => void utils.directProcurement.loadProcess.invalidate({ workspaceId }),
-  });
-  const requestOpinion = trpc.directProcurement.requestLegalOpinion.useMutation({
-    onSuccess: () => void utils.directProcurement.loadProcess.invalidate({ workspaceId }),
-  });
+  // PROMPT 13 / Frente G — mesmas regras de papel do backend: viewer só consulta; decisões institucionais exigem manager+.
+  const { canAuthor, canEmit, readOnly } = useProcessPermissions();
 
   const ws = data?.workspace;
 
@@ -53,10 +53,10 @@ export default function DirectProcurementHome() {
           <p className="text-xs font-medium text-muted-foreground">Dispensa e Inexigibilidade — workspace próprio, fluxo adaptativo.</p>
           <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs font-medium">
             <button type="button" onClick={() => setView("list")} className={`rounded-md px-3 py-1 transition ${view === "list" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Processos</button>
-            <button type="button" onClick={() => setView("new")} className={`rounded-md px-3 py-1 transition ${view === "new" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Novo</button>
+            {canAuthor && <button type="button" onClick={() => setView("new")} className={`rounded-md px-3 py-1 transition ${view === "new" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Novo</button>}
           </div>
         </div>
-        {view === "new" ? <NewDirectProcurementWizard onCreated={open} /> : <DirectProcurementOverview onOpen={setWorkspaceId} />}
+        {view === "new" && canAuthor ? <NewDirectProcurementWizard onCreated={open} /> : <DirectProcurementOverview onOpen={setWorkspaceId} />}
       </div>
     );
   }
@@ -78,10 +78,11 @@ export default function DirectProcurementHome() {
         <div className="h-40 animate-pulse rounded-lg bg-muted" />
       ) : (
         <>
+          {readOnly && <ReadOnlyNotice />}
           <div className="rounded-lg border border-border bg-card px-4 py-3">
             <h2 className="text-sm font-semibold text-foreground">{ws.processNumber} — {PROCUREMENT_TYPE_LABELS[ws.procurementType] ?? ws.procurementType}</h2>
             <p className="text-xs text-muted-foreground">{ws.object}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Fundamento: {ws.legalBasis || "a definir"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Fundamento legal (preliminar): {ws.legalBasis || "a definir"}</p>
             {statusBasisNote(data?.statusBasis) && <p className="mt-1 text-xs text-muted-foreground">{statusBasisNote(data?.statusBasis)}</p>}
           </div>
 
@@ -89,58 +90,32 @@ export default function DirectProcurementHome() {
               "vários formulários independentes" sem alterar componentes/mutações. */}
           <Section title="Fundamentação" description="Base legal, necessidade e justificativas.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <LegalBasisWorkspace workspaceId={ws.id} procurementType={ws.procurementType as "dispensa" | "inexigibilidade"} currentBasis={ws.legalBasis} />
+              <LegalBasisWorkspace key={ws.legalBasis ?? ""} workspaceId={ws.id} procurementType={ws.procurementType as "dispensa" | "inexigibilidade"} currentBasis={ws.legalBasis} readOnly={!canAuthor} />
               <NeedCharacterizationWorkspace workspaceId={ws.id} />
-              <ContractJustificationWorkspace workspaceId={ws.id} />
-              <PriceJustificationWorkspace workspaceId={ws.id} />
+              <ContractJustificationWorkspace workspaceId={ws.id} readOnly={!canAuthor} />
+              <PriceJustificationWorkspace workspaceId={ws.id} readOnly={!canAuthor} evidenceDocuments={(data?.requiredDocuments ?? []).filter((d) => /^[0-9a-f]{64}$/.test(d.contentHash ?? ""))} />
             </div>
           </Section>
 
-          <Section title="Condução e propostas" description="Forma de condução e, quando aplicável, recebimento das propostas.">
+          <Section title="Condução, propostas e escolha do contratado" description="Forma de condução, propostas recebidas (quando aplicável) e razão da escolha do contratado.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              {/* Procedimento (Forma de Condução) */}
-              <div className="space-y-2 rounded-lg border border-border bg-card p-4">
-                <h3 className="text-sm font-semibold text-foreground">Forma de Condução</h3>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => configureProcedure.mutate({ workspaceId: ws.id, procedureType: "eletronico", platform: "compras_gov" })}
-                    className="flex-1 rounded-md border border-border px-3 py-2 text-xs font-medium text-foreground hover:border-indigo-300">Eletrônico</button>
-                  <button type="button" onClick={() => configureProcedure.mutate({ workspaceId: ws.id, procedureType: "presencial", receiptMethod: "protocolo" })}
-                    className="flex-1 rounded-md border border-border px-3 py-2 text-xs font-medium text-foreground hover:border-indigo-300">Presencial</button>
-                </div>
-                {configureProcedure.isError && <p className="text-xs text-red-600 dark:text-red-400">{configureProcedure.error.message}</p>}
-                {data?.procedure && (
-                  <p className="text-xs text-muted-foreground">
-                    Atual: {data.procedure.procedureType}
-                    {data.procedure.platform ? ` · ${PLATFORM_LABELS[data.procedure.platform] ?? data.procedure.platform}` : ""}
-                    {data.procedure.receiptMethod ? ` · ${RECEIPT_LABELS[data.procedure.receiptMethod] ?? data.procedure.receiptMethod}` : ""}
-                  </p>
-                )}
-              </div>
-              {ws.flags.requiresProposalCollection && <ProposalCollectionWorkspace workspaceId={ws.id} proposals={data?.proposals ?? []} />}
+              <ConductionWorkspace key={data?.procedure ? `${data.procedure.procedureType}-${data.procedure.platform ?? ""}-${data.procedure.receiptMethod ?? ""}` : "none"} workspaceId={ws.id} procedure={data?.procedure ?? null} readOnly={!canAuthor} />
+              {ws.flags.requiresProposalCollection && <ProposalCollectionWorkspace workspaceId={ws.id} proposals={data?.proposals ?? []} readOnly={!canAuthor} />}
+              <ContractorChoiceWorkspace workspaceId={ws.id} procurementType={ws.procurementType as "dispensa" | "inexigibilidade"} proposals={data?.proposals ?? []} readOnly={!canAuthor} />
             </div>
           </Section>
 
           <Section title="Parecer e documentação" description="Parecer jurídico (solicitado ao setor jurídico) e documentos obrigatórios.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              {/* Parecer Jurídico via Institutional Request Engine */}
-              <div className="space-y-2 rounded-lg border border-border bg-card p-4">
-                <h3 className="text-sm font-semibold text-foreground">Parecer Jurídico</h3>
-                <p className="text-xs text-muted-foreground">Enviado ao setor jurídico (Parecer Jurídico) — uma única solicitação, sem duplicação.</p>
-                <button type="button" onClick={() => requestOpinion.mutate({ workspaceId: ws.id })} disabled={requestOpinion.isPending}
-                  className="w-full rounded-md bg-yellow-500 px-4 py-2 text-sm font-medium text-white hover:bg-yellow-600 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
-                  {requestOpinion.isPending ? "Solicitando…" : "Solicitar parecer jurídico"}
-                </button>
-                {requestOpinion.isError && <p className="text-xs text-red-600 dark:text-red-400">{requestOpinion.error.message}</p>}
-                {requestOpinion.data && <p className="text-xs text-green-700 dark:text-green-300">Solicitação {requestOpinion.data.requestId.slice(0, 8)}… enviada. Aguardando retorno automático.</p>}
-              </div>
-              <RequiredDocumentsWorkspace workspaceId={ws.id} documents={data?.requiredDocuments ?? []} />
+              <LegalOpinionPanel workspaceId={ws.id} requiresLegalOpinion={ws.flags.requiresLegalOpinion} readOnly={!canAuthor} />
+              <RequiredDocumentsWorkspace workspaceId={ws.id} documents={data?.requiredDocuments ?? []} readOnly={!canAuthor} />
             </div>
           </Section>
 
           <Section title="Encerramento" description="Ratificação e publicação do ato.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <RatificationWorkspace workspaceId={ws.id} />
-              <PublicationWorkspace workspaceId={ws.id} publications={data?.publications ?? []} />
+              <RatificationWorkspace workspaceId={ws.id} canDecide={canEmit} />
+              <PublicationWorkspace workspaceId={ws.id} publications={data?.publications ?? []} canPublish={canEmit} />
             </div>
           </Section>
 

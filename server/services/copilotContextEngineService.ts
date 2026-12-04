@@ -7,6 +7,7 @@
  */
 
 import { createHash } from "crypto";
+import { LEGAL_SOURCE_NATURE_ORDER, legalSourceNatureHeading, type LegalSourceNature } from "../domain/officialCorpus/legalSourceNature";
 import type { CopilotType } from "../domain/institutionalCopilot";
 import { retrieveAll, weightedMerge, type RetrievedChunk, type LegalRef, type EvidenceClass } from "./institutionalRetrievalService";
 import type { CopilotEvidenceCoverage } from "@shared/copilotAnalysis";
@@ -21,6 +22,8 @@ export interface CopilotEvidence {
   readonly kind: string;
   /** GOV-017 — norma oficial (corpus) × conhecimento institucional do próprio órgão (KG). */
   readonly evidenceClass: EvidenceClass;
+  /** PROMPT 13 / 15.4 — natureza da fonte oficial (apresentação e prompt nunca tratam orientação como norma). */
+  readonly sourceNature?: LegalSourceNature;
 }
 
 export interface CopilotContext {
@@ -72,6 +75,7 @@ export async function buildCopilotContext(params: {
     relevance: chunk.similarity,
     kind: chunk.chunkType,
     evidenceClass: chunk.evidenceClass,
+    ...(chunk.sourceNature ? { sourceNature: chunk.sourceNature } : {}),
   }));
 
   const id = createHash("sha256")
@@ -110,11 +114,19 @@ export function renderContextBlock(context: CopilotContext): string {
   lines.push(`Consulta: ${context.query}`);
   const normative = context.evidences.filter(e => e.evidenceClass === "norma_oficial");
   const institutional = context.evidences.filter(e => e.evidenceClass === "conhecimento_institucional");
-  lines.push("\n## Base normativa oficial recuperada (trechos verbatim do corpus)");
+  lines.push("\n## Fontes oficiais recuperadas (trechos verbatim do corpus)");
   if (normative.length === 0) {
-    lines.push("- Nenhum trecho normativo recuperado. Não cite dispositivos que não constem deste contexto sem sinalizá-los para conferência.");
+    lines.push("- Nenhum trecho de fonte oficial recuperado. Não cite dispositivos que não constem deste contexto sem sinalizá-los para conferência.");
   } else {
-    for (const ev of normative) lines.push(`- [${ev.source}] ${ev.content}`);
+    // PROMPT 13 / 15.4 — agrupadas pela NATUREZA: só legislação/regulamentação é norma; prejulgado, orientação e manual
+    // são fontes de apoio (não vinculantes como lei) — o provider não pode apresentá-los como norma obrigatória.
+    for (const nature of LEGAL_SOURCE_NATURE_ORDER) {
+      const group = normative.filter((e) => (e.sourceNature ?? "referencia") === nature);
+      if (group.length === 0) continue;
+      lines.push(`### ${legalSourceNatureHeading(nature)}`);
+      for (const ev of group) lines.push(`- [${ev.source}] ${ev.content}`);
+    }
+    lines.push("Use prejulgados, orientações e manuais apenas como apoio interpretativo, identificando o emissor; nunca como norma obrigatória nem fora da jurisdição do órgão emissor.");
   }
   lines.push("\n## Conhecimento institucional do órgão");
   if (institutional.length === 0) {

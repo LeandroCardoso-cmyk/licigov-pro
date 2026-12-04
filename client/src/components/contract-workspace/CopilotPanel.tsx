@@ -1,6 +1,7 @@
 import React from "react";
 import { CopilotAnalysisBadge, CopilotAnalysisNote } from "../copilots/CopilotAnalysisBadge";
 import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
+import { RECOMMENDATION_LABELS } from "@/lib/recommendationLabels";
 
 /**
  * CopilotPanel — PRESENTATIONAL.
@@ -41,9 +42,9 @@ export default function CopilotPanel({ recommendation = null, onAccept, onReject
         <p className="text-xs text-muted-foreground">{busy ? "Consultando copilotos…" : "Nenhuma recomendação gerada ainda. Os copilotos nunca decidem — apenas sugerem."}</p>
       ) : (
         <div className="space-y-2 text-xs">
-          <p className="text-foreground"><strong>Reasoning:</strong> {recommendation.reasoning}</p>
-          <p className="text-muted-foreground"><strong>Explainability:</strong> {recommendation.explainability}</p>
-          <p className="text-muted-foreground"><strong>Provenance:</strong> {recommendation.provenance}</p>
+          <p className="text-foreground"><strong>{RECOMMENDATION_LABELS.reasoning}:</strong> {recommendation.reasoning}</p>
+          <p className="text-muted-foreground"><strong>{RECOMMENDATION_LABELS.explainability}:</strong> {recommendation.explainability}</p>
+          <p className="text-muted-foreground"><strong>{RECOMMENDATION_LABELS.provenance}:</strong> {recommendation.provenance}</p>
           <CopilotAnalysisNote analysis={recommendation.analysis} />
           {(onAccept || onReject) && (
             <div className="flex gap-2 pt-1">

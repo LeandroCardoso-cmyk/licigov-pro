@@ -312,7 +312,7 @@ describe.skipIf(!DB)("Jornada integrada — legado, contratos, aditivos, monitor
     const { workspace } = await op.directProcurement.createProcess({ processNumber: `DP-${RUN}`, object: "Aquisição de material de limpeza (sintético)", procurementType: "dispensa", startOption: "sem_dfd" });
     const wsId = workspace.id;
     await op.directProcurement.selectLegalBasis({ workspaceId: wsId, legalBasis: "Art. 75, II, da Lei 14.133/2021" });
-    await op.directProcurement.registerProposal({ workspaceId: wsId, supplierName: "Fornecedor Direto Sintético", supplierDocument: "00.000.000/0001-00", proposalValue: 8000 });
+    await op.directProcurement.registerProposal({ workspaceId: wsId, supplierName: "Fornecedor Direto Sintético", supplierDocument: "11.222.333/0001-81" /* CNPJ sintético com DV válido (PROMPT 13 valida DV) */, proposalValue: 8000 });
     // Sem etapas artificiais: não exige DFD/ETP/TR; a necessidade é registrada na justificativa (aceite humano).
     expect((await err(op.directProcurement.characterizeNeed({ workspaceId: wsId, description: "x" })))?.code).toBe("NOT_IMPLEMENTED");
     const sug = await op.directProcurement.generateJustification({ workspaceId: wsId });

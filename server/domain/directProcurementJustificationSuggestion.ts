@@ -85,7 +85,47 @@ export interface JustificationProcessFacts {
   readonly referenceValue: number | null;
   readonly referenceValueOrigin: string | null;
   readonly proposalCount: number;
+  /**
+   * PROMPT 13 / 15.5 — referência HISTÓRICA que deixou de ser válida (ex.: a pesquisa da linhagem passou a conter cotação
+   * fictícia ou o valor não se sustenta mais). Presente ⇒ `referenceValue` é null e o prompt declara a suspensão: o valor
+   * histórico nunca é reaproveitado como preço vigente.
+   */
+  readonly referenceValueSuspendedReason?: string | null;
+  /**
+   * RH-01 / GOV-053–055 — PARÂMETROS NORMATIVOS resolvidos no conjunto de referência governado (fonte oficial, vigência,
+   * data de referência). São DISTINTOS dos fatos da contratação: limite legal não é valor do processo. `verificado` traz o
+   * valor; `indisponivel` declara a insuficiência (a IA nunca supre o valor de memória).
+   */
+  readonly normativeParameters?: readonly NormativeParameterFact[];
+  /** RH-01 / IA-044 — itens e quantitativos JÁ registrados no processo (importados com a pesquisa de preços). */
+  readonly items?: readonly { readonly description: string; readonly quantity: number; readonly unit: string }[];
+  /** RH-01 / IA-045 — pesquisa de preços registrada, com a NATUREZA das cotações (oficial × demonstrativa × sem valor oficial). */
+  readonly priceResearch?: PriceResearchFact | null;
+  /** RH-01 — propostas registradas (valores DECLARADOS pelos fornecedores; não são preço de referência). */
+  readonly proposals?: readonly { readonly supplierName: string; readonly value: number | null }[];
 }
+
+export interface NormativeParameterFact {
+  readonly status: "verificado" | "sem_limite" | "indisponivel";
+  /** Descrição completa (valor, dispositivo, ato, vigência e data de referência) ou o motivo da insuficiência. */
+  readonly text: string;
+  readonly valueCents: number | null;
+}
+
+export interface PriceResearchFact {
+  readonly nature: "oficial" | "demonstrativa" | "sem_valor_oficial";
+  readonly quoteCount: number;
+  readonly itemCount: number;
+  /** Totais calculados pelo sistema (R$); null quando a pesquisa não sustenta valor. */
+  readonly totals: { readonly media: number; readonly mediana: number; readonly menor_preco: number } | null;
+  readonly detail: string;
+}
+
+const RESEARCH_NATURE_LABEL: Record<PriceResearchFact["nature"], string> = {
+  oficial: "pesquisa com cotações registradas (valor de referência calculável)",
+  demonstrativa: "pesquisa DEMONSTRATIVA — cotações fictícias de ambiente sintético; NÃO constitui pesquisa de preços oficial nem fundamenta preço",
+  sem_valor_oficial: "pesquisa SEM valor oficial (cotações fictícias excluídas ou inconsistência) — não fundamenta preço",
+};
 
 const TYPE_LABEL: Record<string, string> = { dispensa: "dispensa de licitação", inexigibilidade: "inexigibilidade de licitação" };
 const PROCEDURE_LABEL: Record<string, string> = { eletronico: "eletrônico", presencial: "presencial", indefinido: "não definido" };
@@ -108,26 +148,40 @@ export function justificationTaskInstructions(f: JustificationProcessFacts): str
     `- Forma do procedimento: ${PROCEDURE_LABEL[f.procedureType] ?? f.procedureType}`,
     `- Objeto: ${f.object}`,
     `- Fundamento legal informado pelo servidor: ${f.legalBasis.trim() || "NÃO INFORMADO"}`,
-    `- Valor de referência registrado: ${f.referenceValue !== null && f.referenceValue > 0 ? `${formatReais(f.referenceValue)}${f.referenceValueOrigin ? ` (${f.referenceValueOrigin})` : ""}` : "NÃO REGISTRADO"}`,
-    `- Propostas registradas no processo: ${f.proposalCount}`,
+    `- Valor de referência registrado: ${f.referenceValue !== null && f.referenceValue > 0 ? `${formatReais(f.referenceValue)}${f.referenceValueOrigin ? ` (${f.referenceValueOrigin})` : ""}` : f.referenceValueSuspendedReason ? `SUSPENSO — ${f.referenceValueSuspendedReason} NÃO use valor histórico como preço vigente; registre a necessidade de nova justificativa de preço como pendência.` : "NÃO REGISTRADO"}`,
+    `- Propostas registradas no processo: ${f.proposalCount}${f.proposals && f.proposals.length ? ` — ${f.proposals.map((p) => `${p.supplierName}${p.value !== null && p.value > 0 ? ` (${formatReais(p.value)}, valor declarado na proposta)` : ""}`).join("; ")}` : ""}`,
+    ...(f.items && f.items.length
+      ? [`- Itens e quantitativos registrados (${f.items.length}): ${f.items.slice(0, 25).map((i) => `${i.description} — ${i.quantity} ${i.unit}`).join("; ")}${f.items.length > 25 ? "; …" : ""}`]
+      : ["- Itens e quantitativos: NÃO REGISTRADOS no processo"]),
+    ...(f.priceResearch
+      ? [`- Pesquisa de preços registrada: ${RESEARCH_NATURE_LABEL[f.priceResearch.nature]}; ${f.priceResearch.quoteCount} cotação(ões) em ${f.priceResearch.itemCount} item(ns)${f.priceResearch.totals ? `; totais calculados pelo sistema — média ${formatReais(f.priceResearch.totals.media)}, mediana ${formatReais(f.priceResearch.totals.mediana)}, menor preço ${formatReais(f.priceResearch.totals.menor_preco)}` : ""}${f.priceResearch.detail ? ` (${f.priceResearch.detail})` : ""}`]
+      : ["- Pesquisa de preços: NÃO REGISTRADA no processo"]),
   ];
+  const normative = (f.normativeParameters ?? []).map((n) => `- ${n.text}${n.status === "verificado" ? " [parâmetro normativo VERIFICADO]" : ""}`);
   return [
     "TAREFA: redigir uma SUGESTÃO de justificativa da contratação direta, para revisão e eventual aceite por servidor competente. Não é decisão, ratificação nem parecer.",
     "FATOS DECLARADOS DO PROCESSO (únicos fatos administrativos disponíveis):",
     ...facts,
+    "PARÂMETROS NORMATIVOS (resolvidos no conjunto de referência governado — NÃO são fatos da contratação):",
+    ...(normative.length ? normative : ["- Nenhum parâmetro normativo de valor aplicável ao fundamento informado."]),
     "REGRAS:",
-    "1. Preencha need, publicInterest, motivation, legalFoundation, benefits e alternatives com texto específico ao objeto e ao tipo de contratação acima.",
-    "2. Use SOMENTE os fatos declarados e os trechos normativos do contexto. NÃO invente processos anteriores, números, valores, datas, quantidades, fornecedores, documentos ou históricos do órgão.",
+    "1. Preencha need, publicInterest, motivation, legalFoundation, benefits e alternatives com texto específico ao objeto, aos itens e quantitativos e ao tipo de contratação acima.",
+    "2. Use SOMENTE os fatos declarados, os parâmetros normativos listados e os trechos normativos do contexto. NÃO invente processos anteriores, números, valores, datas, quantidades, fornecedores, documentos ou históricos do órgão.",
     "3. Quando um fato necessário não estiver informado, escreva [REVISAR: o que falta] no ponto do texto e liste o item em pendingFacts.",
     "4. legalFoundation: cite apenas dispositivos que constem dos trechos normativos do contexto, com o diploma (ex.: \"art. 75, II, da Lei nº 14.133/2021\"). Se o fundamento informado não puder ser conferido no contexto, sinalize [REVISAR].",
-    "5. Não afirme aprovação, ratificação, parecer jurídico, disponibilidade orçamentária ou escolha de fornecedor.",
-    "6. rationale: 1 a 3 frases explicando como a sugestão foi construída e o que depende de conferência.",
+    "5. LIMITES LEGAIS DE VALOR: use EXCLUSIVAMENTE o parâmetro normativo VERIFICADO listado acima, com o ato e a vigência indicados; NUNCA use valor de memória, de redação original da lei ou de exercício anterior. Parâmetro verificado não é fato faltante: não o marque com [REVISAR]. Se o parâmetro estiver NÃO VERIFICADO, não cite valor: escreva [REVISAR: limite legal vigente não verificado no conjunto de referência].",
+    "6. Distinga a natureza dos valores: limite legal (parâmetro normativo) ≠ valor de referência registrado ≠ valores declarados nas propostas ≠ totais de pesquisa demonstrativa. Pesquisa demonstrativa ou sem valor oficial NÃO fundamenta preço: mencione-a apenas com essa ressalva.",
+    "7. benefits: apenas benefícios que decorram dos fatos declarados (objeto, itens, quantitativos). NÃO presuma situações não informadas (ex.: falta ou reposição de estoque, urgência, consumo histórico, descontinuidade de serviço); se forem relevantes, marque [REVISAR: confirmar …].",
+    "8. alternatives: analise alternativas CONCRETAS pertinentes ao tipo de contratação e aos fatos (ex.: licitação na modalidade cabível, uso de ata de registro de preços vigente do próprio órgão ou de outro, parcelamento por itens, comparação das propostas registradas), indicando para cada uma o fato que a sustenta ou o que falta conferir ([REVISAR]). Não escreva análise genérica.",
+    "9. Não afirme aprovação, ratificação, parecer jurídico, disponibilidade orçamentária ou escolha de fornecedor.",
+    "10. rationale: 1 a 3 frases explicando como a sugestão foi construída e o que depende de conferência.",
     "Responda SOMENTE com o JSON do schema.",
   ].join("\n");
 }
 
 const PROCESS_NUMBER_RE = /\b(?:\d{1,5}\/\d{4}|\d{4}\/\d{1,5})\b/g;
 // Valor completo ("R$ 1.234,56" | "R$ 10000,00"): o lookahead impede casar só o prefixo de um número maior.
+const LEGAL_LIMIT_CONTEXT_RE = /\blimite|\bteto\b|art(?:igo)?\.?\s*75\b|art\.?\s*182\b|decreto\s+n/i;
 const MONEY_RE = /R\$\s?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?(?![\d.,]*\d)/g;
 
 /**
@@ -137,7 +191,15 @@ const MONEY_RE = /R\$\s?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?(?![\d.,]*\d)/g;
 export function flagUndeclaredFacts(text: string, f: JustificationProcessFacts): { text: string; flagged: number } {
   let flagged = 0;
   const declaredNumbers = new Set<string>([...(f.processNumber.match(PROCESS_NUMBER_RE) ?? []), f.processNumber.trim()]);
-  const declaredCents = f.referenceValue !== null && f.referenceValue > 0 ? Math.round(f.referenceValue * 100) : null;
+  // RH-01 / GOV-054 — valores FACTUAIS conhecidos (referência registrada, propostas, totais da pesquisa) e parâmetros
+  // NORMATIVOS verificados são separados: limite legal citado corretamente não é "valor que não consta do processo".
+  const factualCents = new Set<number>();
+  const addCents = (v: number | null | undefined) => { if (v !== null && v !== undefined && v > 0) factualCents.add(Math.round(v * 100)); };
+  addCents(f.referenceValue);
+  for (const p of f.proposals ?? []) addCents(p.value);
+  if (f.priceResearch?.totals) { addCents(f.priceResearch.totals.media); addCents(f.priceResearch.totals.mediana); addCents(f.priceResearch.totals.menor_preco); }
+  const normativeCents = new Set((f.normativeParameters ?? []).filter((n) => n.status === "verificado" && n.valueCents !== null).map((n) => n.valueCents as number));
+  const normativeVerified = normativeCents.size > 0;
   let out = text.replace(PROCESS_NUMBER_RE, (m, offset: number, whole: string) => {
     // Normas (ex.: "14.133/2021", "LC nº 123/2006", "Acórdão 1.234/2020") e datas não são números de processo.
     const prev = whole[offset - 1] ?? "";
@@ -149,11 +211,15 @@ export function flagUndeclaredFacts(text: string, f: JustificationProcessFacts):
     flagged++;
     return `${m} [REVISAR: número não consta do processo]`;
   });
-  out = out.replace(MONEY_RE, (m) => {
+  out = out.replace(MONEY_RE, (m, offset: number, whole: string) => {
     // Comparação NUMÉRICA (aceita "R$ 10.000,00" e "R$ 10000,00" para o mesmo valor declarado).
     const cents = Math.round(Number(m.replace(/R\$\s?/, "").replace(/\./g, "").replace(",", ".")) * 100);
-    if (declaredCents !== null && cents === declaredCents) return m;
+    if (factualCents.has(cents) || normativeCents.has(cents)) return m;
     flagged++;
+    // Valor apresentado como LIMITE LEGAL que não é o parâmetro verificado ⇒ marcador normativo (não "fato do processo").
+    if (LEGAL_LIMIT_CONTEXT_RE.test(whole.slice(Math.max(0, offset - 90), offset + m.length + 40))) {
+      return `${m} [REVISAR: ${normativeVerified ? "não confere com o limite legal vigente verificado" : "limite legal vigente não verificado no conjunto de referência"}]`;
+    }
     return `${m} [REVISAR: valor não consta do processo]`;
   });
   return { text: out, flagged };

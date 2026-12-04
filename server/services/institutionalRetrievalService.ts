@@ -24,11 +24,13 @@ import {
   getNodesByIds,
 } from "../db/knowledgeGraph";
 import { getAuthoringCorpus } from "./authoring/authoringCorpus";
+import { citationWithNature, legalSourceNatureOf, type LegalSourceNature } from "../domain/officialCorpus/legalSourceNature";
 import { resolveInstitutionalContextPackage } from "./institutionalIntegration/institutionalKnowledgeIntegration";
 
 /**
  * Classe da evidência (o que ela É — nunca misturar):
- *  - `norma_oficial`: trecho verbatim de texto normativo/orientativo oficial do corpus (verificável);
+ *  - `norma_oficial`: trecho verbatim de FONTE OFICIAL do corpus (verificável). Nem toda fonte oficial é norma: a natureza
+ *    (norma × prejulgado × orientação × referência) segue em `sourceNature` (PROMPT 13 / 15.4);
  *  - `conhecimento_institucional`: nó/relação do Knowledge Graph do PRÓPRIO órgão (dado do tenant).
  */
 export type EvidenceClass = "norma_oficial" | "conhecimento_institucional";
@@ -43,6 +45,8 @@ export interface RetrievedChunk {
   /** Tenant em cujo ESCOPO a consulta foi feita (não atesta autoria institucional do conteúdo). */
   readonly organizationId: number;
   readonly evidenceClass: EvidenceClass;
+  /** PROMPT 13 / 15.4 — natureza da fonte oficial (norma × prejulgado × orientação × referência); só em `norma_oficial`. */
+  readonly sourceNature?: LegalSourceNature;
 }
 
 export interface LegalRef {
@@ -62,6 +66,10 @@ export interface LegalRef {
   readonly bindingLevel: string;
   readonly organizationId: number;
   readonly evidenceClass: "norma_oficial";
+  /** PROMPT 13 / 15.4 — natureza canônica derivada do `bindingLevel` do corpus (nunca promovida a vinculante por padrão). */
+  readonly sourceNature: LegalSourceNature;
+  /** Órgão emissor (ex.: "Congresso Nacional", "TCU", "TCE-PR"). */
+  readonly authority: string;
 }
 
 export interface SimilarTR {
@@ -150,6 +158,8 @@ export function retrieveFromLegal(query: string, orgId: number): LegalRef[] {
       bindingLevel: doc.bindingLevel,
       organizationId: orgId,
       evidenceClass: "norma_oficial",
+      sourceNature: legalSourceNatureOf(doc.bindingLevel).nature,
+      authority: doc.authority,
     });
   });
   return refs.sort((a, b) => b.relevance - a.relevance || a.id.localeCompare(b.id)).slice(0, MAX_LEGAL_REFS);
@@ -300,12 +310,13 @@ export function weightedMerge(
   for (const ref of sources.legalRefs) {
     merged.push({
       id: ref.id,
-      content: `${ref.citation}: ${ref.text}`,
+      content: `${citationWithNature(ref.citation, ref.bindingLevel)}: ${ref.text}`,
       similarity: ref.relevance * w.legal,
       source: ref.source,
       chunkType: "legal",
       organizationId: ref.organizationId,
       evidenceClass: "norma_oficial",
+      sourceNature: ref.sourceNature,
     });
   }
 

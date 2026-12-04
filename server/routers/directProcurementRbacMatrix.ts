@@ -140,6 +140,31 @@ export const DIRECT_PROCUREMENT_RBAC_MATRIX = {
     rationale: "Encaminha o processo ao domínio Parecer Jurídico (não emite parecer).",
     sideEffects: "institutional_requests + assignments/document refs + request_notifications (notificação interna) + process_timeline + etapa LEGAL_OPINION.",
   },
+  getLegalBasisGuidance: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 13 — hipóteses dos arts. 74/75 do tipo do processo, hipótese reconhecida e conferência informativa do limite governado (art. 75, I/II).",
+    sideEffects: "Nenhum (leitura do conjunto de referência governado).",
+  },
+  recordContractorChoice: {
+    rbacClass: "DRAFT_WRITE", oldBuilder: "tenantProcedure", minRole: "operator", newBuilder: 'orgRoleProcedure("operator")',
+    rationale: "PROMPT 13 — instrução: razão da escolha do contratado (art. 72, VI). Não é ato decisório (a autoridade decide na ratificação).",
+    sideEffects: "official_documents (nova versão razao_escolha, não emitida) + process_timeline. Sem IA/notificação.",
+  },
+  getContractorChoice: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 13 — última versão da razão da escolha do contratado.",
+    sideEffects: "Nenhum.",
+  },
+  getRequiredDocumentDownload: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 13 — URL assinada (5 min) do anexo real do checklist, após verificação de órgão e processo.",
+    sideEffects: "Nenhum (URL assinada de leitura).",
+  },
+  getLegalOpinionTracking: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 13 — situação da solicitação de parecer deste processo (sem conteúdo de outros órgãos).",
+    sideEffects: "Nenhum.",
+  },
   getLegalOpinion: {
     rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
     rationale: "Leitura da resposta institucional escopada pelo órgão do contexto.",

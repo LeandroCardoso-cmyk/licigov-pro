@@ -174,6 +174,8 @@ export interface ResolvedReference {
   readonly setId: number;
   readonly entry: LegalReferenceEntry;
   readonly valueCents: number | null;
+  /** RH-01 / GOV-055 — override ESCOLHIDO para a data (fonte, URL, vigência); null quando não há valor governado. */
+  readonly override?: LegalValueOverride | null;
 }
 
 /**
@@ -193,14 +195,16 @@ export async function resolveGovernedReference(canonicalLocator: string, asOfDat
 
   const overrides = (await getReferenceOverrides(set.id)).filter((o) => o.canonicalLocator === canonicalLocator);
   let valueCents: number | null = null;
+  let override: LegalValueOverride | null = null;
   if (overrides.length > 0) {
     const chosen = resolveExactlyOne(
       overrides.map((o) => ({ ...o, effectiveTo: o.effectiveTo ?? null })),
       asOfDate, "LEGAL_VALUE_OVERRIDE_MISSING", "LEGAL_REFERENCE_TEMPORAL_OVERLAP",
     ) as LegalValueOverride;
     valueCents = chosen.valueCents;
+    override = chosen;
   }
-  return { referenceSetVersion: set.version, setId: set.id, entry, valueCents };
+  return { referenceSetVersion: set.version, setId: set.id, entry, valueCents, override };
 }
 
 /** Snapshot governado (entries + overrides + valor resolvido) para montar o prompt do Kernel. */
