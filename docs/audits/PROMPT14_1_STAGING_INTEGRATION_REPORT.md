@@ -222,3 +222,37 @@ Pós-correção: `tsc` PASS; p14-1/pertinência/pr09 unit 79/79; regressão Dire
 8. Revisão humana dos `[REVISAR]`/slots E2 por pessoa real; emissão interna; `exportConsolidatedEdital` DOCX/PDF.
 9. Evidências: hashes M1/M2 e dos arquivos, páginas e início de cada anexo, comparação com esta evidência local;
    classificação MECHANISM_ONLY para tudo o que não tiver ato humano real.
+
+### J.2 Gates finais, merge e deploy (pós-integração)
+
+| Gate (§17) | Evidência |
+|---|---|
+| CI 5/5 no HEAD final do PR | `cf042c44047ce8403c422ea243b749932fd730df`: Typecheck + Lint, Testes Automatizados, Build de Produção, Auditoria de Dependências, Smoke MySQL + Isolamento — **success**; "Deploy (Preparação)" skipped (esperado em PR). O smoke novo do parecer × estado material, o INT-001 (cenário 11) e o de quantidade prevista rodaram no job MySQL (success). |
+| Sem P0 / P1 corrigidos | Auditoria independente: 0 P0; 1 P1 corrigido (`cf042c4`); P2-3/P2-4 no backlog |
+| Sem migrations | `git diff origin/staging...HEAD` sem arquivos em `drizzle/`/migrations |
+| main intacta | `1bf7575` antes e depois |
+| Merge | squash do PR #365 com `sha=cf042c4` (expected head) ⇒ staging `a84459e299cc074334b4e759944e93739645f2b1`; pai `7b9b1be`; **árvore idêntica** ao HEAD do PR (`71de1127…`) |
+| CI pós-merge | não existe workflow disparado por push em `staging` (nenhum run para `a84459e`) — a validação é a CI do PR no mesmo tree |
+| Deploy automático | Railway staging `3b23a0e2-6f16-4367-886b-6df9520eb8ae` @ `a84459e` — **SUCCESS** (criado 02:49:35Z, concluído 02:51:24Z) |
+| Predeploy | `db:release:predeploy`: lock de migração obtido; "Migrations aplicadas (ou já em dia)" (49 ms — nenhuma nova); reference set V1 `noop` (`332a9cb3…`); "instalar ≠ ativar" |
+| Boot | `[BOOT][staging][DB] ✓ Schema validado (ledger aplicado + estruturas críticas presentes) — sem mutação em runtime`; "Servidor pronto" |
+| Health | `/healthz` 200 e `/readyz` 200 (`database: ok`) às 03:20Z |
+| Erros | logs do deployment filtrados por error/warn: nenhum; HTTP ≥ 500 no deployment: nenhum retornado |
+| Produção | Railway produção segue em `92bb030b` @ `1bf7575` (main) — nada alterado |
+
+Nenhuma escrita em banco remoto, SQL manual, migration remota, alteração de secrets/flags/policies/bindings, operação
+sobre organização real ou chamada paga de IA foi feita. Nenhum ato institucional humano foi praticado ou simulado.
+
+### J.3 Riscos e pendências
+
+- **Produção com cross-spawn 7.1.0**: a main recebeu só o hotfix #363 (7.1.0); a correção 7.1.1 (GHSA-w3gc-668g-rf8f)
+  está em staging. Hotfix de produção separado, **não misturado** a este merge funcional (fora do escopo autorizado).
+- P2-3 (nova aprovação não confronta item × II) e P2-4 (critério legado no catálogo v1) — backlog.
+- Validação funcional em staging com pessoa real (homologação visual) **não realizada**: as evidências são programáticas.
+
+## Classificação final
+
+- **Técnica:** `STAGING_INTEGRATION_VERIFIED` — PR #365 integrado por squash com CI 5/5 no HEAD exato, árvore idêntica,
+  deploy automático SUCCESS, predeploy/ledger/boot/health verificados, sem erros/5xx, main e produção intactas.
+- **Funcional:** `PARTIAL` — frentes A–E implementadas e testadas (programático + MySQL descartável); E2E visual humano
+  e a habilitação real do modelo BLL (Prompt 14.2) pendentes; P2-3/P2-4 no backlog.
