@@ -15,6 +15,7 @@
 import { createRequire } from "node:module";
 import type { OcrEngineIdentity, OcrLine, OcrPageImage, OcrPageResult, OcrPort, OcrRecognizeOptions, OcrResult, OcrWord } from "../../domain/ocr";
 import { OcrError } from "../../domain/ocr";
+import { Semaphore } from "../../_core/semaphore";
 
 const require = createRequire(import.meta.url);
 
@@ -55,17 +56,6 @@ function coreVersion(): string {
   } catch { return "unknown"; }
 }
 
-/** Semáforo simples (FIFO) para limitar reconhecimentos simultâneos no processo. */
-class Semaphore {
-  private active = 0;
-  private readonly waiters: Array<() => void> = [];
-  constructor(private readonly max: number) {}
-  async acquire(): Promise<() => void> {
-    if (this.active >= this.max) await new Promise<void>((r) => this.waiters.push(r));
-    this.active++;
-    return () => { this.active--; this.waiters.shift()?.(); };
-  }
-}
 
 export class TesseractOcrAdapter implements OcrPort {
   private readonly semaphore: Semaphore;
