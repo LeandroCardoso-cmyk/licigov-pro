@@ -1,0 +1,24 @@
+{
+  "description": "PROMPT 11.6 — dependências instaladas FORA do registry npm. O `pnpm audit` não as enxerga; o scripts/audit-gate.mjs exige que toda dependência não-registry do lockfile esteja declarada aqui, com origem exata, integrity fixada no lockfile e versão instalada >= minSafeVersion (fail-closed). Atualizar = nova versão oficial verificada + nova integrity + revisão.",
+  "pins": [
+    {
+      "name": "xlsx",
+      "source": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+      "integrity": "sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==",
+      "sha256": "8dc73fc3b00203e72d176e85b50938627c7b086e607c682e8d3c22c02bb99fe8",
+      "version": "0.20.3",
+      "minSafeVersion": "0.20.2",
+      "license": "Apache-2.0",
+      "advisoriesFixed": [
+        { "ghsa": "GHSA-4r6h-8v6p-xvw6", "cve": "CVE-2023-30533", "title": "Prototype Pollution in sheetJS", "vulnerable": "<0.19.3" },
+        { "ghsa": "GHSA-5pgg-2g8v-p4x9", "cve": "CVE-2024-22363", "title": "SheetJS Regular Expression Denial of Service (ReDoS)", "vulnerable": "<0.20.2" }
+      ],
+      "provenance": {
+        "officialDocs": "https://docs.sheetjs.com/docs/getting-started/installation/nodejs (CDN declarada fonte autoritativa; npm parado em 0.18.5)",
+        "vendorGit": "https://git.sheetjs.com/SheetJS/sheetjs tag v0.20.3 (commit 8a7cfd47bde8258c0d91df6a737bf0136699cdf8)",
+        "verification": "xlsx.js, xlsx.mjs, package.json, types/index.d.ts, dist/xlsx.full.min.js e LICENSE do tarball idênticos (sha256) aos da tag v0.20.3 obtidos pela API do git oficial; tarball sem scripts de instalação e sem dependências.",
+        "verifiedAt": "2026-12-05"
+      }
+    }
+  ]
+}

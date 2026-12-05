@@ -35,3 +35,83 @@ export function evaluateAudit(audit, allowed) {
   const stale = [...baseline].filter((g) => !unique.has(g));
   return { found: unique, fresh, stale };
 }
+
+// ─── PROMPT 11.6 — dependências FORA do registry npm (tarball/URL) ───────────────────────────
+//
+// O `pnpm audit` só consulta advisories de pacotes resolvidos pelo registry. Uma dependência
+// instalada por tarball (ex.: `xlsx` pela CDN oficial da SheetJS) some do relatório do audit
+// mesmo que esteja vulnerável — o sumiço NÃO prova a correção. Este gate complementar é
+// FAIL-CLOSED: toda dependência não-registry do lockfile precisa estar declarada em
+// `security/non-registry-dependencies.json` com origem exata, integrity fixada e versão mínima
+// segura; e a versão efetivamente instalada precisa estar fora da faixa vulnerável.
+
+/** Compara versões x.y.z (pré-release/build ignorados). <0, 0, >0. */
+export function compareVersions(a, b) {
+  const pa = String(a).split(/[-+]/)[0].split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const pb = String(b).split(/[-+]/)[0].split(".").map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/**
+ * Extrai do pnpm-lock.yaml (texto) as entradas da seção `packages:` resolvidas por tarball/URL
+ * (não pelo registry). Retorna [{ key, name, tarball, integrity, version }].
+ */
+export function findNonRegistryPackages(lockText) {
+  const out = [];
+  const lines = String(lockText).split(/\r?\n/);
+  let inPackages = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^packages:\s*$/.test(line)) { inPackages = true; continue; }
+    if (inPackages && /^\S/.test(line)) break; // fim da seção (ex.: `snapshots:`)
+    if (!inPackages) continue;
+    const head = /^ {2}'?((?:@[^/\s]+\/)?[^@\s']+)@([^']+?)'?:\s*$/.exec(line);
+    if (!head) continue;
+    let resolution = null;
+    let version = null;
+    for (let j = i + 1; j < lines.length && /^ {4}/.test(lines[j]); j++) {
+      if (/^ {4}resolution:/.test(lines[j])) resolution = lines[j];
+      const v = /^ {4}version:\s*'?([^'\s]+)'?/.exec(lines[j]);
+      if (v) version = v[1];
+    }
+    if (!resolution || !/tarball:/.test(resolution)) continue;
+    const tarball = /tarball:\s*([^,}\s]+)/.exec(resolution)?.[1] ?? null;
+    const integrity = /integrity:\s*([^,}\s]+)/.exec(resolution)?.[1] ?? null;
+    out.push({ key: `${head[1]}@${head[2]}`, name: head[1], tarball, integrity, version });
+  }
+  return out;
+}
+
+/**
+ * Avalia as dependências não-registry contra a política declarada.
+ * @param lockText          conteúdo do pnpm-lock.yaml
+ * @param pins              entradas de security/non-registry-dependencies.json (`pins`)
+ * @param installedVersion  (name) => versão instalada em node_modules, ou null se ausente
+ * @returns lista de violações (vazia = OK)
+ */
+export function evaluateNonRegistryDependencies(lockText, pins, installedVersion) {
+  const problems = [];
+  const declared = new Map((pins || []).map((p) => [p.name, p]));
+  const found = findNonRegistryPackages(lockText);
+  for (const pkg of found) {
+    const pin = declared.get(pkg.name);
+    if (!pin) { problems.push(`${pkg.key}: dependência fora do registry sem declaração/aprovação em security/non-registry-dependencies.json`); continue; }
+    if (pkg.tarball !== pin.source) problems.push(`${pkg.name}: origem ${pkg.tarball} difere da origem aprovada ${pin.source}`);
+    if (!pkg.integrity) problems.push(`${pkg.name}: lockfile sem integrity fixada para o tarball (conteúdo não verificável)`);
+    else if (pkg.integrity !== pin.integrity) problems.push(`${pkg.name}: integrity do lockfile difere da integrity aprovada`);
+    if (!pkg.version || compareVersions(pkg.version, pin.minSafeVersion) < 0) {
+      problems.push(`${pkg.name}: versão do lockfile ${pkg.version ?? "?"} abaixo da mínima segura ${pin.minSafeVersion}`);
+    }
+  }
+  for (const pin of pins || []) {
+    if (!found.some((f) => f.name === pin.name)) continue; // pin sem uso: não bloqueia
+    const inst = installedVersion(pin.name);
+    if (!inst) problems.push(`${pin.name}: não instalado em node_modules (execute pnpm install --frozen-lockfile)`);
+    else if (compareVersions(inst, pin.minSafeVersion) < 0) problems.push(`${pin.name}: versão instalada ${inst} abaixo da mínima segura ${pin.minSafeVersion}`);
+  }
+  return problems;
+}
