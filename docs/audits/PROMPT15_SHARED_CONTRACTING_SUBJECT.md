@@ -280,6 +280,10 @@ ratificação (decisão de produto); (9) dependência `sx` ausente num `useCallb
 - CI no head `6eac7d1` (run 47540278136): **Typecheck + Lint ✅ · Testes Automatizados ✅ · Smoke MySQL + Isolamento ✅ (inclui as duas
   smokes novas em `test:smoke:security`) · Build de Produção ✅ · Auditoria de Dependências ✅**; "Deploy (Preparação)" `skipped`
   (não aplicável a PR). Revisão automática do bot: não executada (sem crédito de uso na organização).
+- `staging` avançou para `703711a` (PROMPT 11.5.1 — endurecimento de dependências: só `package.json`, lockfile e baseline de
+  vulnerabilidades; sem migration). Incorporado por **merge** (sem reescrita de histórico) em `a0ad9b8`; sem conflito.
+  CI no head `a0ad9b8`: **5/5 gates verdes** novamente (inclui as smokes MySQL novas); `audit:gate` local: 2 high/critical, ambas na
+  baseline. Commits seguintes ao `a0ad9b8` são apenas deste relatório.
 - Nenhuma migration, backfill, SQL de escrita ou deploy remoto foi executado.
 
 ## 22. Limitações
