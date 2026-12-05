@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { assessExecutionRegimeValue, executionRegimeState, judgmentCriterionOptions, isJudgmentCriterionIncompatible } from "@shared/editalParameterSemantics";
+import { assessExecutionRegimeValue, executionRegimeState, judgmentCriterionOptions, judgmentCriteriaForModality, isJudgmentCriterionIncompatible } from "@shared/editalParameterSemantics";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -469,7 +469,11 @@ export default function EditalWorkspace({
               {judgmentCriterionOptions(modality, textValues.judgmentCriterion).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
             {isJudgmentCriterionIncompatible(modality, textValues.judgmentCriterion) && (
-              <span className="mt-1 text-xs text-amber-700 dark:text-amber-300" role="note">Critério incompatível com a modalidade escolhida (art. 6º e art. 33) — revise.</span>
+              <span className="mt-1 text-xs text-amber-700 dark:text-amber-300" role="note" data-testid="judgment-criterion-invalid">
+                {judgmentCriteriaForModality(modality).length === 0
+                  ? "A modalidade escolhida não tem critério de julgamento mapeado — defina a modalidade adequada."
+                  : "Critério não admitido para a modalidade escolhida (art. 6º e art. 33). Um valor já registrado é preservado, mas a minuta o marcará para revisão; um novo valor inválido é recusado."}
+              </span>
             )}
             {!textValues.judgmentCriterion.trim() && (
               <span className="mt-1 text-xs text-amber-600 dark:text-amber-400">Não definido — requer revisão ([REVISAR] na minuta).</span>

@@ -104,6 +104,20 @@ export interface CanonicalItemsState {
   readonly missingPlannedQuantity: ReadonlyArray<{ id: string; description: string }>;
   /** Itens Inteligentes aprovados que NÃO estão vinculados a nenhum item da contratação (nunca necessidade). */
   readonly unlinkedApprovedItemCount: number;
+  /**
+   * PROMPT 14.1 / Frente D — contagem pelo VÍNCULO EFETIVO (Item da contratação ↔ Item Inteligente), nunca por subtração
+   * entre entidades diferentes. Cada Item da contratação cai em exatamente uma categoria. Fora do digest (só exibição).
+   */
+  readonly itemLinkCounts?: ItemLinkCounts;
+}
+
+export interface ItemLinkCounts {
+  /** Itens da contratação com ao menos um Item Inteligente APROVADO vinculado. */
+  readonly withApprovedIntelligentItem: number;
+  /** Itens da contratação com Item Inteligente vinculado, mas nenhum aprovado (em análise). */
+  readonly linkedPendingApproval: number;
+  /** Itens da contratação sem nenhum Item Inteligente vigente vinculado. */
+  readonly withoutIntelligentItem: number;
 }
 
 export interface SourceVersion {
@@ -359,9 +373,14 @@ export function canonicalDocumentItems(
   const lotCode = new Map((ctx.lots ?? []).map((l) => [l.id, l.code]));
   const linked = new Set<string>();
   const missing: Array<{ id: string; description: string }> = [];
+  const linkCounts = { withApprovedIntelligentItem: 0, linkedPendingApproval: 0, withoutIntelligentItem: 0 };
   const items = ctx.items.map((it) => {
     const evid = it.priceContext.intelligentItemIds.map((id) => byII.get(id)).filter((x): x is ContextItem => !!x);
     evid.forEach((e) => linked.add(e.id));
+    // `intelligentItemIds` = vínculos efetivos com Itens Inteligentes existentes e não rejeitados (aprovados ou não).
+    if (evid.length > 0) linkCounts.withApprovedIntelligentItem++;
+    else if (it.priceContext.intelligentItemIds.length > 0) linkCounts.linkedPendingApproval++;
+    else linkCounts.withoutIntelligentItem++;
     const description = String(it.description.value ?? "");
     const planned = it.plannedQuantity.status === "conflict" ? null : it.plannedQuantity.value;
     if (planned === null || !(planned > 0)) missing.push({ id: it.key, description });
@@ -389,6 +408,7 @@ export function canonicalDocumentItems(
       contextDigest: ctx.digest,
       missingPlannedQuantity: missing,
       unlinkedApprovedItemCount: approved.filter((a) => !linked.has(a.id)).length,
+      itemLinkCounts: linkCounts,
     },
   };
 }

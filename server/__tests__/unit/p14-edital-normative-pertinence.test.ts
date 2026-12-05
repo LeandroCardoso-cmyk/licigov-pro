@@ -53,12 +53,14 @@ describe("P14 Frente G — regime de execução pela natureza do objeto; critér
     expect(executionRegimeState({ value: "por item", object: "Aquisição de materiais" })).toBe("not_applicable");
   });
 
-  it("critério: Pregão só menor preço/maior desconto; incompatível sinalizado; legado livre não é 'incompatível'", () => {
+  it("critério: Pregão só menor preço/maior desconto; incompatível e valor livre sinalizados (PROMPT 14.1)", () => {
     expect(judgmentCriteriaForModality("pregao")).toEqual(["menor preço", "maior desconto"]);
     expect(judgmentCriteriaForModality("leilao")).toEqual(["maior lance"]);
     expect(isJudgmentCriterionIncompatible("pregao", "técnica e preço")).toBe(true);
     expect(isJudgmentCriterionIncompatible("pregao", "menor preço")).toBe(false);
-    expect(isJudgmentCriterionIncompatible("pregao", "menor preço por item")).toBe(false);
+    // PROMPT 14.1 / Frente A — valor livre NÃO é válido para a modalidade (antes era tratado como "não incompatível").
+    // A preservação do LEGADO inalterado é responsabilidade de isNewJudgmentCriterionSubmission (ver p14-1-*).
+    expect(isJudgmentCriterionIncompatible("pregao", "menor preço por item")).toBe(true);
   });
 });
 

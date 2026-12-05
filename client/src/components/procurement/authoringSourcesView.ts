@@ -17,6 +17,14 @@ export interface SourcesPriceSummary {
   /** PROMPT 14 — itens que ENTRAM no documento (modo canônico: Itens da contratação); ausente ⇒ = approvedItems. */
   readonly documentItems?: number;
   readonly itemsMode?: "canonical" | "legacy";
+  /**
+   * PROMPT 14.1 / Frente D — contagem pelo VÍNCULO EFETIVO (modo canônico), calculada no servidor. Ausente/null em respostas
+   * antigas ⇒ a linha não afirma correspondência entre Itens da contratação e Itens Inteligentes.
+   */
+  readonly itemLinks?: {
+    readonly withApprovedIntelligentItem: number; readonly linkedPendingApproval: number;
+    readonly withoutIntelligentItem: number; readonly unlinkedApprovedIntelligentItems: number;
+  } | null;
   readonly quoteCount: number;
   readonly pricedItems: number;
   readonly unpricedItems: number;
@@ -109,17 +117,24 @@ export function sourceChangedNoticeText(kind: "etp" | "tr", block: RegenerationB
  * aprovação: no modo canônico, os Itens da contratação entram na minuta (com seu estado real) e a aprovação é contada
  * à parte; no legado, só os aprovados entram.
  */
-export function itemsRowView(s: Pick<SourcesPriceSummary, "approvedItems" | "documentItems" | "itemsMode"> & { readonly pendingItems: number }): SummaryRowView {
+export function itemsRowView(
+  s: Pick<SourcesPriceSummary, "approvedItems" | "documentItems" | "itemsMode" | "itemLinks"> & { readonly pendingItems: number },
+): SummaryRowView {
   if (s.itemsMode === "canonical") {
     const total = s.documentItems ?? 0;
-    const pend = Math.max(0, total - s.approvedItems);
-    return {
-      ok: total > 0,
-      label: `${total} Item(ns) da contratação na minuta`,
-      detail: total === 0 ? undefined
-        : s.approvedItems === 0 ? "nenhum com Item Inteligente aprovado — entram como preliminares (estado indicado no documento)"
-        : `${s.approvedItems} com Item Inteligente aprovado${pend > 0 ? ` · ${pend} ainda sem aprovação (entram como preliminares)` : ""}`,
-    };
+    const label = `${total} Item(ns) da contratação na minuta`;
+    if (total === 0) return { ok: false, label };
+    const l = s.itemLinks;
+    // PROMPT 14.1 / Frente D — sem a contagem por vínculo (resposta antiga) não se presume cardinalidade entre entidades.
+    if (!l) return { ok: true, label, detail: "situação dos Itens Inteligentes vinculados não informada — consulte a aba Itens" };
+    const parts = [
+      l.withApprovedIntelligentItem > 0 ? `${l.withApprovedIntelligentItem} com Item Inteligente aprovado` : "nenhum com Item Inteligente aprovado",
+      ...(l.linkedPendingApproval > 0 ? [`${l.linkedPendingApproval} com Item Inteligente em análise (preliminar)`] : []),
+      ...(l.withoutIntelligentItem > 0 ? [`${l.withoutIntelligentItem} sem Item Inteligente vinculado (preliminar)`] : []),
+      ...(l.unlinkedApprovedIntelligentItems > 0
+        ? [`${l.unlinkedApprovedIntelligentItems} Item(ns) Inteligente(s) aprovado(s) sem vínculo (não entram)`] : []),
+    ];
+    return { ok: true, label, detail: parts.join(" · ") };
   }
   return {
     ok: s.approvedItems > 0,

@@ -302,6 +302,18 @@ describe("R5.C — Edital lê critério de julgamento / regime de execução PER
     expect(vi.mocked(procDb.recordProcessEvent).mock.calls[0][0].summary).toContain("Parâmetros trocados explicitamente");
   });
 
+  it("PROMPT 14.1 — LEGADO inválido e inalterado é preservado (não recusado, não reescrito); novo valor desconhecido é recusado", async () => {
+    vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row({ judgmentCriterion: "Técnica e preço" }));
+    await genEdital(); // sem proposta: legado consultável, minuta pode ser elaborada (o contexto marca [REVISAR])
+    expect(vi.mocked(edital.resolveEditalSources).mock.calls[0][0]).toMatchObject({ criterioJulgamento: "Técnica e preço" });
+    expect(vi.mocked(procDb.applyDraftContentMutationTx).mock.calls[0][1].doc).toMatchObject({ judgmentCriterion: "Técnica e preço" });
+    vi.clearAllMocks();
+    vi.mocked(promotions.getLatestOfficialPromotion).mockResolvedValue(null);
+    vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row({ judgmentCriterion: null }));
+    await expect(genEdital({ judgmentCriterion: "critério fictício" })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("não é um critério do art. 33") });
+    expectZeroEffects();
+  });
+
   it("PROMPT 14 — critério incompatível com a modalidade (técnica e preço em pregão) ⇒ BAD_REQUEST no servidor (zero efeitos)", async () => {
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row({}));
     await expect(genEdital({ judgmentCriterion: "Técnica e preço" })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("não é compatível com a modalidade") });

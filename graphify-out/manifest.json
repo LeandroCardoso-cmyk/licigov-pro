@@ -1805,8 +1805,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalWorkspace.tsx": {
-    "mtime": 1796420962.6948173,
-    "ast_hash": "7b8d21506c1f598371440e60c405429a",
+    "mtime": 1796425457.347871,
+    "ast_hash": "33e9b778670bc0f35ea5a428dd5c133e",
     "semantic_hash": ""
   },
   "client/src/components/procurement/GroundingNotice.tsx": {
@@ -5445,8 +5445,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/canonical-quantity-documents-mysql-smoke.test.ts": {
-    "mtime": 1796393159.4619045,
-    "ast_hash": "1a937dc34230e269e4840fac3e70293c",
+    "mtime": 1796426031.4136257,
+    "ast_hash": "16d0e540ff7383ff9d0209e607163189",
     "semantic_hash": ""
   },
   "server/__tests__/integration/catmat-governance-decision.test.ts": {
@@ -7545,8 +7545,8 @@
     "semantic_hash": ""
   },
   "server/domain/documentReference.ts": {
-    "mtime": 1796393159.499752,
-    "ast_hash": "621e15b0ffdb3a30fd1ee314be271efb",
+    "mtime": 1796425616.9622993,
+    "ast_hash": "b3898d3ab523784220ccd0b357ad7366",
     "semantic_hash": ""
   },
   "server/domain/documentRetention.ts": {
@@ -9240,8 +9240,8 @@
     "semantic_hash": ""
   },
   "server/services/authoring/authoringContext.ts": {
-    "mtime": 1796420077.7218564,
-    "ast_hash": "cdb911989a7c97fbbb0035f3a2963533",
+    "mtime": 1796425967.9837546,
+    "ast_hash": "67f55fb57c320fd1e19c9deb4734216c",
     "semantic_hash": ""
   },
   "server/services/authoring/authoringCorpus.ts": {
@@ -9255,8 +9255,8 @@
     "semantic_hash": ""
   },
   "server/services/authoring/editalContext.ts": {
-    "mtime": 1796420126.878174,
-    "ast_hash": "42c29802d725a8f65cb05b5f53d0978e",
+    "mtime": 1796425451.259278,
+    "ast_hash": "c79ac17b95d3fcc93cb0500fc76ea53d",
     "semantic_hash": ""
   },
   "server/services/authoring/legalReferenceValidationService.ts": {
@@ -9500,8 +9500,8 @@
     "semantic_hash": ""
   },
   "server/services/directProcurementService.ts": {
-    "mtime": 1796419455.5584722,
-    "ast_hash": "8ae44c67ebf93a50eea64ce50e486b30",
+    "mtime": 1796425644.6522331,
+    "ast_hash": "940ada5d264d7a42c4e596a741cff47c",
     "semantic_hash": ""
   },
   "server/services/disasterRecoveryService.ts": {
@@ -10160,8 +10160,8 @@
     "semantic_hash": ""
   },
   "server/services/procurementItemsService.ts": {
-    "mtime": 1796419373.2044642,
-    "ast_hash": "875aaa417c65516717ce58b21fac8b09",
+    "mtime": 1796426110.1105464,
+    "ast_hash": "676931767e480bbedfb3ec2426f81cca",
     "semantic_hash": ""
   },
   "server/services/procurementOntologyService.ts": {
@@ -10170,8 +10170,8 @@
     "semantic_hash": ""
   },
   "server/services/procurementProcessService.ts": {
-    "mtime": 1796420707.0807884,
-    "ast_hash": "ae20a41afc1552d1a0d4208c0feb8910",
+    "mtime": 1796425970.1741457,
+    "ast_hash": "5df22f735f5c4eb5f816c89ade457d2e",
     "semantic_hash": ""
   },
   "server/services/productionMonitoringService.ts": {
@@ -10590,8 +10590,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1796419455.445194,
-    "ast_hash": "45df722529b2666874a671da72e90ca8",
+    "mtime": 1796437694.701485,
+    "ast_hash": "bf31bf0d3595d1d8847fac80d268de10",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -12805,8 +12805,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr09-regeneration-human-state.test.ts": {
-    "mtime": 1796420938.3082294,
-    "ast_hash": "e055651dc39e8812dc455758a2f78b96",
+    "mtime": 1796425544.7410903,
+    "ast_hash": "b4ee7dd1a531496b958af0db19dbc825",
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr10-pr11-human-authority-mysql-smoke.test.ts": {
@@ -15405,8 +15405,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/authoringSourcesView.ts": {
-    "mtime": 1796420095.0904932,
-    "ast_hash": "c30d42a917a22f3f73374abbfbed9b38",
+    "mtime": 1796425978.8810759,
+    "ast_hash": "a275853690426526b845af87b97ea0ac",
     "semantic_hash": ""
   },
   "client/src/components/procurement/m8PostVisualHomologation.test.ts": {
@@ -16070,8 +16070,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/p11-int001-items-without-price-research-mysql-smoke.test.ts": {
-    "mtime": 1796419373.1978517,
-    "ast_hash": "dd7f37a6e10ac604224f9914c79e1250",
+    "mtime": 1796426173.0982828,
+    "ast_hash": "517f7f260950277945d986d61b7b1a47",
     "semantic_hash": ""
   },
   "server/__tests__/unit/p11-contract-item-intelligence.test.ts": {
@@ -16105,8 +16105,8 @@
     "semantic_hash": ""
   },
   "shared/editalParameterSemantics.ts": {
-    "mtime": 1796420958.4434752,
-    "ast_hash": "855522db370dd7ab1fd24415610f52e7",
+    "mtime": 1796425421.6871688,
+    "ast_hash": "49c1b0bef70722ed06ce384866df6d54",
     "semantic_hash": ""
   },
   "docs/audits/PROMPT11_PROCESSO_LICITATORIO_EVOLUTION.md": {
@@ -16130,8 +16130,8 @@
     "semantic_hash": ""
   },
   "client/src/components/direct-procurement/LegalOpinionPanel.tsx": {
-    "mtime": 1796419455.449194,
-    "ast_hash": "176a1a5db00a05715e89587287641af8",
+    "mtime": 1796425680.7563357,
+    "ast_hash": "3c06382997876508430f9c9e69a7303e",
     "semantic_hash": ""
   },
   "client/src/lib/recommendationLabels.ts": {
@@ -16160,8 +16160,8 @@
     "semantic_hash": ""
   },
   "server/domain/directLegalOpinionTracking.ts": {
-    "mtime": 1796419455.554444,
-    "ast_hash": "28d93519e6d5015fac0d6ad3bc897db2",
+    "mtime": 1796425826.3704236,
+    "ast_hash": "f080318274f95232322f849cab3d29d2",
     "semantic_hash": ""
   },
   "server/domain/officialCorpus/legalSourceNature.ts": {
@@ -16180,8 +16180,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/p14-edital-normative-pertinence.test.ts": {
-    "mtime": 1796420962.6948173,
-    "ast_hash": "00db54417ce1992bf4a2f3d77743a5eb",
+    "mtime": 1796425520.7034457,
+    "ast_hash": "5c3e8cf339c2201b345bb276a428f38a",
     "semantic_hash": ""
   },
   "server/__tests__/unit/p14-item-intelligence-quality.test.ts": {
@@ -16202,6 +16202,31 @@
   "docs/audits/PROMPT14_COGNITIVE_DOCUMENTAL_EXCELLENCE.md": {
     "mtime": 1796422520.2291849,
     "ast_hash": "c96ee8cb3dbe5365a85bd6c8c82991e9",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/p14-1-legal-opinion-material-mysql-smoke.test.ts": {
+    "mtime": 1796425808.7276387,
+    "ast_hash": "918d20afd03d71866d16ebcadc8b962c",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/p14-1-criterion-object-nature.test.ts": {
+    "mtime": 1796425508.6696186,
+    "ast_hash": "9fc612335fc61d29a06f2175d55bbb38",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/p14-1-item-link-counts.test.ts": {
+    "mtime": 1796426018.6631536,
+    "ast_hash": "88e39a053266f5917187b0bd735f6283",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/p14-1-legal-opinion-material.test.ts": {
+    "mtime": 1796425808.7296364,
+    "ast_hash": "5b3b8424da584ab812fa05c3a9aca5b6",
+    "semantic_hash": ""
+  },
+  "docs/audits/PROMPT14_1_STAGING_INTEGRATION_REPORT.md": {
+    "mtime": 1796437774.9303598,
+    "ast_hash": "ca68aa2c5d4ecfd4f77a5abadd44279b",
     "semantic_hash": ""
   }
 }

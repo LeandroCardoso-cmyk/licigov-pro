@@ -22,6 +22,11 @@ export interface DocumentReference {
   readonly createdAt: string;
 }
 
+/** Hash de snapshot de uma referência (mesma fórmula da gravação) — permite RECOMPUTAR e comparar sem copiar o documento. */
+export function documentReferenceSnapshot(originDomain: string, documentId: string, version: number, snapshotSource?: string): string {
+  return createHash("sha256").update(`snap:${originDomain}:${documentId}:${version}:${snapshotSource ?? ""}`).digest("hex").slice(0, 32);
+}
+
 export function createDocumentReference(params: {
   organizationId: number;
   requestId: string;
@@ -38,9 +43,7 @@ export function createDocumentReference(params: {
   const id = createHash("sha256")
     .update(`docref:${params.organizationId}:${params.requestId}:${params.originDomain}:${params.documentId}:${version}`)
     .digest("hex").slice(0, 20);
-  const snapshot = createHash("sha256")
-    .update(`snap:${params.originDomain}:${params.documentId}:${version}:${params.snapshotSource ?? ""}`)
-    .digest("hex").slice(0, 32);
+  const snapshot = documentReferenceSnapshot(params.originDomain, params.documentId, version, params.snapshotSource);
   return {
     id,
     organizationId: params.organizationId,

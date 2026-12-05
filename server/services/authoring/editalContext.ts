@@ -17,7 +17,7 @@
  */
 
 import { createHash } from "crypto";
-import { assessExecutionRegimeValue, executionRegimeState } from "@shared/editalParameterSemantics";
+import { assessExecutionRegimeValue, assessJudgmentCriterion, executionRegimeState } from "@shared/editalParameterSemantics";
 import { getProcess, listIntelligentItems } from "../../db/procurement";
 import { fictitiousPriceBlocker } from "../priceGovernanceService";
 import { authorityLabel, authorityMarker, resolveAuthoritativeUpstream, type AuthoritativeUpstream, type UpstreamAuthority } from "./upstreamAuthority";
@@ -182,8 +182,13 @@ export function buildEditalSourceContext(input: EditalSourceInputs): EditalSourc
   lines.push(`- Forma: ${input.form}`);
   lines.push(`- Plataforma: ${input.platform ?? "(não aplicável / presencial)"}`);
   if (input.processNumber) lines.push(`- Número do processo: ${input.processNumber}`);
-  if (input.criterioJulgamento && input.criterioJulgamento.trim()) {
-    lines.push(`- Critério de julgamento: ${input.criterioJulgamento.trim()}`);
+  const jc = assessJudgmentCriterion(input.modality, input.criterioJulgamento);
+  if (jc.kind === "valid") {
+    lines.push(`- Critério de julgamento: ${input.criterioJulgamento!.trim()}`);
+  } else if (jc.kind !== "empty") {
+    // PROMPT 14.1 — valor LEGADO preservado (não reescrito), mas não validado para a modalidade: decisão humana pendente.
+    lines.push(`- Critério de julgamento registrado: ${input.criterioJulgamento!.trim()} — [REVISAR: critério ${jc.kind === "incompatible" ? "incompatível com a modalidade" : "fora da lista do art. 33 ou sem mapeamento para a modalidade"}; decisão necessária]`);
+    missing.push("criterio_julgamento");
   } else {
     lines.push("- Critério de julgamento: [REVISAR: definir critério de julgamento conforme o objeto e a Lei 14.133/2021]");
     missing.push("criterio_julgamento");
