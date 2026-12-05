@@ -37,9 +37,9 @@ const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'price_research_items' AND C
   + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME IN ('planSlug', 'planName', 'planPrice'))";
 const signature = async (c: mysql.Connection): Promise<string> => JSON.stringify([
   await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, EXTRA e FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'template_governance_transitions'${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`),
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN ('template_governance_transitions', 'contracting_subjects')${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`),
   await rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c FROM INFORMATION_SCHEMA.STATISTICS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'template_governance_transitions' GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`),
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN ('template_governance_transitions', 'contracting_subjects') GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`),
 ]);
 const marker = async (c: mysql.Connection) => rows(c, "SELECT marker_key, cutover_at_iso, recorded_by FROM template_governance_transitions");
 

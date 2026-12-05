@@ -110,7 +110,7 @@ export default function DirectProcurementHome() {
                 <ItemIntelligenceWorkspace processId={ws.id} />
               </div>
             </Section>
-            <Section title="Documentos preparatórios" description="DFD, ETP e TR pelo mesmo motor documental — elaborar, importar documento existente, revisar e exportar.">
+            <Section title="Documentos preparatórios" description="DFD, ETP e TR pelo mesmo motor documental — elaborar, importar documento existente e revisar.">
               <PreparatoryDocumentsSection workspaceId={ws.id} />
             </Section>
           </ContractingSubjectProvider>

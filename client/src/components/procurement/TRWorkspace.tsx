@@ -154,9 +154,10 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       </div>
 
       {/* CONTEXT_REUSE 2.0 — camada estruturada do MESMO fluxo do TR: o Edital e o texto do TR consomem estes fatos. */}
-      {processId && <TrStructuredParamsSection processId={processId} onChanged={() => utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" })} />}
+      {/* PROMPT 15 — parâmetros estruturados (Edital) e dotação do certame são da Licitação. */}
+      {processId && isLicitacao && <TrStructuredParamsSection processId={processId} onChanged={() => utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" })} />}
       {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia) com registro único do processo. */}
-      {processId && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="drafting" />}
+      {processId && isLicitacao && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="drafting" />}
 
       {processId && (
         <div className="mt-5">

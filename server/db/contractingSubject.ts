@@ -17,7 +17,8 @@ import { getDb } from "./connection";
 import {
   contractingSubjectsTable, directProcurementWorkspacesTable, procurementProcessesTable,
 } from "../../drizzle/schema";
-import type { ProcurementExecutor } from "./procurement";
+import { getProcess, type ProcurementExecutor } from "./procurement";
+import { getDirectProcurementWorkspace } from "./directProcurement";
 import { fromDbDatetime } from "./institutionalConsultations";
 import type {
   ContractingSubjectKind, ContractingSubjectRef, ContractingSubjectView, SubjectRegistration, UnregisteredResolution,
@@ -188,6 +189,9 @@ export async function subjectKindOf(organizationId: number, id: string, executor
  * o tipo declarado pelo cliente. Ambíguo/ausente ⇒ null (fail-closed).
  */
 export async function getContractingSubjectView(organizationId: number, id: string, executor?: ProcurementExecutor): Promise<ContractingSubjectView | null> {
+  // Fora de transação: as portas de domínio JÁ endurecidas pelo registro (cada uma só resolve o próprio domínio; no máximo
+  // uma devolve o sujeito) — mesma fonte da fronteira e uma consulta a menos no caminho comum.
+  if (!executor) return (await subjectViewThroughPorts(id, organizationId, "licitacao")) ?? subjectViewThroughPorts(id, organizationId, "direta");
   const kind = await subjectKindOf(organizationId, id, executor);
   if (!kind) return null;
   return resolveContractingSubject({ organizationId, kind, id, executor });
@@ -213,4 +217,25 @@ export async function businessDomainOfSubject(organizationId: number, id: string
   // na fronteira e falha fechada por conta própria se o banco estiver indisponível).
   const kind = await subjectKindOf(organizationId, id).catch(() => null);
   return kind === "direta" ? "contratacao_direta" : "processo_licitatorio";
+}
+
+/**
+ * Visão tipada pelas portas de domínio existentes (Licitação = `getProcess`, só a geração ativa; Direta =
+ * `getDirectProcurementWorkspace`), ambas fail-closed pelo registro de identidade. Usada pela fronteira e pelo motor compartilhado.
+ */
+export async function subjectViewThroughPorts(id: string, organizationId: number, kind: ContractingSubjectKind): Promise<ContractingSubjectView | null> {
+  if (kind === "licitacao") {
+    const p = await getProcess(id, organizationId);
+    return p && p.organizationId === organizationId ? {
+      kind: "licitacao", id: p.id, organizationId: p.organizationId, processNumber: p.processNumber, object: p.object,
+      modality: p.modality, responsibleUser: p.responsibleUser, createdAt: p.createdAt, updatedAt: p.updatedAt,
+      currentStage: p.currentStage, status: p.status, legalBasis: null, directFlags: null,
+    } : null;
+  }
+  const w = await getDirectProcurementWorkspace(id, organizationId);
+  return w && w.organizationId === organizationId ? {
+    kind: "direta", id: w.id, organizationId: w.organizationId, processNumber: w.processNumber, object: w.object,
+    modality: w.procurementType, responsibleUser: w.responsibleUser, createdAt: w.createdAt, updatedAt: w.updatedAt,
+    currentStage: w.currentStage, status: w.status, legalBasis: w.legalBasis, directFlags: { usesDFD: w.flags.usesDFD },
+  } : null;
 }

@@ -1,6 +1,6 @@
 # PROMPT 15 — Sujeito de contratação tipado e unificação das capacidades fundamentais
 
-**Classificação:** `__CLASSIFICATION__`
+**Classificação:** `PR_READY_FOR_INTEGRATION (integração em staging condicionada à autorização explícita do Owner para a migration 0321 e ao plano do §10)`
 **Branch:** `claude/typed-contracting-subject-iwq2ep` (a branch `feat/shared-contracting-subject` citada no pedido foi substituída pela branch designada para esta sessão; não há outra branch nem worktree desta missão)
 **Base (staging):** `a84459e299cc074334b4e759944e93739645f2b1` (revalidada: `origin/staging` = base no início e antes do push)
 **PR / CI:** ver §21.
@@ -102,7 +102,7 @@ A tabela central é justificada por uma propriedade que nenhuma alternativa meno
 - **Ingestão documental** (Frente D/E): a Direta usa a mesma sessão → worker → revisão → aprovação → promoção a rascunho; extração revisada
   reaproveitada pelo `documentIntakeService`. Pesquisa de Preços genérica recusada na Direta (BAD_REQUEST): a Direta mantém a importação
   governada própria (mesmas tabelas, agora com identidade conferida).
-- **DFD/ETP/TR na Direta** (Frente F): mesmo motor (rascunho, edição governada, exportação DOCX/PDF do rascunho). Aplicabilidade por
+- **DFD/ETP/TR na Direta** (Frente F): mesmo motor (rascunho, edição governada; exportação pelo endpoint `exportDocument` tipado — botão na tela no backlog). Aplicabilidade por
   `getPreparatoryDocuments`, **orientação não vinculante** (art. 72, I): DFD `obrigatorio` (ou `nao_aplicavel` quando o processo foi criado
   "sem DFD" e não há minuta); ETP/TR `aplicavel` se há minuta, senão `pendente_decisao`. Nenhuma IA decide aplicabilidade.
 - **Governança do parecer** (Frente G): digests materiais de DFD/ETP/TR e itens ativos entram no fingerprint **somente quando existem**
@@ -160,10 +160,11 @@ antes da reconciliação (legado resolve só quando único no órgão).
 4. **Deploy da aplicação** (compatível nos dois sentidos; legado resolve só quando inequívoco).
 5. **Reconciliar:** `pnpm ops:contracting-subject-reconcile` (dry-run) → revisar resumo/ambíguos/conflitantes → `--apply --expect-digest`.
    Lotes de 200 (ajustável), uma transação por lote; pode ser interrompido e retomado.
-6. **Critérios de parada:** qualquer `registry_mismatch`; `ambiguous`/`conflicting` > 0 sem análise humana; erro de lote.
-7. **Pós-release:** dry-run de novo ⇒ `insert = 0`; `collectSchemaProblems` vazio; smoke de criação Licitação/Direta (registro `created`);
+6. **Concorrência:** o digest cobre todos os ids; criações entre o dry-run e o apply mudam o digest e o apply recusa (nada gravado) — repetir dry-run/apply ou usar janela de baixa atividade.
+7. **Critérios de parada:** qualquer `registry_mismatch`; `ambiguous`/`conflicting` > 0 sem análise humana; erro de lote.
+8. **Pós-release:** dry-run de novo ⇒ `insert = 0`; `collectSchemaProblems` vazio; smoke de criação Licitação/Direta (registro `created`);
    leitura de processos legados de ambos os domínios.
-8. **Rollback:** a aplicação anterior ignora a tabela (rollback de app seguro). DDL: `DROP TABLE contracting_subjects` perde só o registro
+9. **Rollback:** a aplicação anterior ignora a tabela (rollback de app seguro). DDL: `DROP TABLE contracting_subjects` perde só o registro
    (dados de domínio independem dele) — manual, **não automatizado**. **Forward-fix** preferível (nova migration).
 
 ## 11. Resolução dos cinco bloqueios
@@ -173,7 +174,7 @@ antes da reconciliação (legado resolve só quando único no órgão).
 | B1 identidade tipada | **RESOLVIDO** | registro 0321 + guarda + `identityAdmits`; cenários D1–D3, E, H; reconciliação R1–R3 |
 | B2 itens + Itens Inteligentes na Direta | **RESOLVIDO** | cenários B, C (itens, análise técnica sem preço, aprovação com digest) |
 | B3 ingestão/extração na Direta | **RESOLVIDO (documental)** | cenário B: DOCX real → worker → revisão → promoção a rascunho da Direta; Pesquisa de Preços da Direta segue no fluxo governado próprio |
-| B4 DFD/ETP/TR na Direta | **RESOLVIDO (rascunho/edição/exportação)** | cenário B (DFD importado e editado), C (aplicabilidade), Edital recusado; emissão oficial fica na Licitação (§22) |
+| B4 DFD/ETP/TR na Direta | **RESOLVIDO (rascunho/edição/importação)** | cenário B (DFD importado e editado), C (aplicabilidade), Edital recusado; emissão oficial fica na Licitação (§22) |
 | B5 governança do parecer | **RESOLVIDO** | cenário G (item novo ⇒ `parecer_desatualizado`); compatibilidade byte a byte (unit) |
 
 ## 12. Matriz de testes
@@ -185,9 +186,9 @@ antes da reconciliação (legado resolve só quando único no órgão).
 | `server/__tests__/integration/contracting-subjects-0321-migration-mysql-smoke.test.ts` | MySQL real, bancos dedicados (fresh, upgrade, reconciliação) | 2/2 |
 | `client/src/components/procurement/contractingSubjectScope.test.ts` | cliente | 5/5 |
 | testes existentes ajustados (`ingestion-router`, `p11-int001…`, `direct-procurement-rbac-contract`, `t2-schema-guard`, `governance-v2-transition`) | contrato/integração | verdes |
-| **Suíte completa** (`vitest run`, com `DATABASE_URL` local) | todos | __FULL_SUITE__ |
+| **Suíte completa** (`vitest run`, com `DATABASE_URL` local) | todos | sem DB (espelho do gate 2 da CI): **515 arquivos aprovados, 148 pulados (MySQL, sem `DATABASE_URL`), 0 falhas**. Com DB local em paralelo: 13 arquivos falharam no 1º passe — triagem no §20; após correções, os 17 arquivos afetados + smokes novos passaram em série (**190/190**). `pr16-required-document-evidence` falha também na base `a84459e` contra o mesmo banco local (estado acumulado; pré-existente, não relacionado) — não contado como aprovado |
 | typecheck (`tsc --noEmit`) · lint (eslint, arquivos alterados, `--max-warnings 0`) · build (`vite build` + esbuild) | gates | verdes |
-| auditoria de dependências | gate | __AUDIT_DEPS__ |
+| auditoria de dependências | gate | `pnpm audit:gate`: 14 high/critical (prod), todas na baseline; nenhuma nova (dependências não alteradas) |
 
 As duas novas smokes MySQL entraram em `test:smoke:security` (gate 3 da CI).
 
@@ -236,11 +237,39 @@ Direta pré-existente passa a divergir com o deploy. Ajuste formal (caixa/espaç
 
 ## 19. Auditoria independente
 
-__AUDIT__
+Um revisor independente, **somente leitura**, auditou o diff completo (identidade/resolução, colisões, tenant, autorização, transação
+de registro, migration, reconciliação, fingerprint do parecer, frontend, segredos/dados reais). **Nenhum P0, nenhum P1.**
+Confirmações: todas as procedures com `subjectKind` passam pela guarda; procedures da Licitação sem guarda usam `getProcess` (agora
+fail-closed para id da Direta); os 3 caminhos de criação registram na MESMA transação; nenhum outro INSERT nas tabelas de domínio;
+ambíguo/conflitante nunca resolve; migration aditiva; apply exige digest, bloqueia em mismatch e é idempotente; fingerprint **não** é P1
+(nenhum caminho anterior gravava documentos/itens para id da Direta ⇒ deploy não desatualiza pareceres existentes; verificado também no
+código da base: `directProcurement.importDFD` respondia NOT_IMPLEMENTED); fixtures só sintéticas.
+
+P2 apontados: (1) TR na Direta exibia parâmetros estruturados/dotação da Licitação (NOT_FOUND silencioso); (2) texto prometia
+exportação sem botão na Direta; (3) colisão de identidade no RESET_DRAFT virava 500; (4) conferência do digest fora da transação CAS;
+(5) `businessDomainOfSubject` cai para "processo_licitatorio" em erro de leitura; (6) custo extra de consultas por requisição;
+(7) reconciliação com digest global exige janela/retentativa em produção ativa; (8) itens/DFD/ETP/TR da Direta seguem editáveis após
+ratificação (decisão de produto); (9) dependência `sx` ausente num `useCallback` (inofensivo).
 
 ## 20. Correções realizadas
 
-__FIXES__
+- **Regressões da suíte completa (corrigidas):** `getContractingSubjectView` passou a resolver pelas portas de domínio já endurecidas
+  (`getProcess` / `getDirectProcurementWorkspace`, função `subjectViewThroughPorts`, também usada pela guarda) — elimina a consulta
+  direta ao registro no motor compartilhado e uma consulta no caminho comum (atende parcialmente o P2-6); `c4a-replay-safe-generation`
+  voltou a passar sem alteração do teste. `r9-sem054` (mock mínimo de banco) recebeu o mock de `listProcurementItems`, nova leitura
+  legítima da aprovação (mesmo padrão do `c4a`). Guarda estática do DFD (`dfdJustificationSuggestion.test`) aceita o envoltório `sx(...)`
+  — a asserção de consentimento (única chamada, via `buildAcceptInput`) foi mantida.
+- **Smokes de migrations anteriores** (0316, 0317, 0318, 0320): passaram a listar a tabela nova da 0321 entre as "migrations
+  posteriores" (convenção já usada no repositório para 0318/0319/0320) — a asserção "nenhuma tabela existente muda" continua integral.
+- **Banco local:** o hash da 0321 no ledger local ficou defasado porque o comentário de cabeçalho foi editado após a aplicação local;
+  realinhado só no contêiner descartável (CI e ambientes novos aplicam o arquivo final).
+- **P2 corrigidos:** (1) seções de parâmetros/dotação do TR só na Licitação; (2) promessa de exportação removida do texto da Direta;
+  (3) `ContractingSubjectConflictError` no RESET_DRAFT ⇒ CONFLICT.
+- **Backlog (P2 não impeditivos):** (4) conferir o digest dentro da transação CAS; (5) propagar erro de leitura em
+  `businessDomainOfSubject` nos caminhos de escrita; (6) cache por requisição da resolução do sujeito; (7) reconciliação por lotes com
+  digest por lote ou janela de manutenção (documentado no §10); (8) política de edição pós-ratificação da Direta e quantidade no digest
+  dos itens — decisão de produto; (9) dependência do `useCallback`. Exportação DOCX/PDF dos rascunhos da Direta na tela (o endpoint
+  `exportDocument` aceita `subjectKind`; falta o botão).
 
 ## 21. SHA, PR e CI
 
@@ -249,7 +278,7 @@ __SHA_PR_CI__
 ## 22. Limitações
 
 - **Emissão oficial** de DFD/ETP/TR da Direta não foi habilitada (o pipeline oficial é do Processo Licitatório; exige decisão jurídica sobre
-  o ato oficial na Direta). A Direta tem rascunho, edição governada e exportação do rascunho.
+  o ato oficial na Direta). A Direta tem rascunho e edição governada (exportação pela API tipada; botão no backlog).
 - **Pesquisa de Preços** da Direta continua pela importação governada própria (mesmas tabelas, agora com identidade conferida); a ingestão
   genérica de mapa de preços não foi aberta para a Direta para não contornar o lock/justificativa de preço da Direta.
 - **Forma de adjudicação**: não implementada (backlog — não é extensão pequena sem tocar o modelo de itens/lotes).
