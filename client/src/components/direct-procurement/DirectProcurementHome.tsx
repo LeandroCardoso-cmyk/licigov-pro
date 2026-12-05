@@ -15,6 +15,10 @@ import ConductionWorkspace from "./ConductionWorkspace";
 import LegalOpinionPanel from "./LegalOpinionPanel";
 import ContractorChoiceWorkspace from "./ContractorChoiceWorkspace";
 import ReadOnlyNotice from "@/components/procurement/ReadOnlyNotice";
+import ProcurementItemsWorkspace from "@/components/procurement/ProcurementItemsWorkspace";
+import ItemIntelligenceWorkspace from "@/components/procurement/ItemIntelligenceWorkspace";
+import { ContractingSubjectProvider } from "@/components/procurement/contractingSubjectScope";
+import PreparatoryDocumentsSection from "./PreparatoryDocumentsSection";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import { Section } from "@/components/ui/Section";
 import { stageLabel, STAGE_CLASSES, STATUS_LABELS, STATUS_CLASSES, statusBasisNote, PROCUREMENT_TYPE_LABELS } from "./labels";
@@ -96,6 +100,20 @@ export default function DirectProcurementHome() {
               <PriceJustificationWorkspace workspaceId={ws.id} readOnly={!canAuthor} evidenceDocuments={(data?.requiredDocuments ?? []).filter((d) => /^[0-9a-f]{64}$/.test(d.contentHash ?? ""))} />
             </div>
           </Section>
+
+          {/* PROMPT 15 — mesmas capacidades da Licitação (itens, Itens Inteligentes, DFD/ETP/TR) sobre o sujeito TIPADO
+              "Contratação Direta": o servidor confere o tipo contra o registro do órgão; nada de licitação artificial. */}
+          <ContractingSubjectProvider kind="direta" object={ws.object}>
+            <Section title="Itens da contratação" description="Itens, quantidades e análise técnica da especificação (Itens Inteligentes) — sem exigir pesquisa de preços.">
+              <div className="space-y-5">
+                <ProcurementItemsWorkspace processId={ws.id} />
+                <ItemIntelligenceWorkspace processId={ws.id} />
+              </div>
+            </Section>
+            <Section title="Documentos preparatórios" description="DFD, ETP e TR pelo mesmo motor documental — elaborar, importar documento existente, revisar e exportar.">
+              <PreparatoryDocumentsSection workspaceId={ws.id} />
+            </Section>
+          </ContractingSubjectProvider>
 
           <Section title="Condução, propostas e escolha do contratado" description="Forma de condução, propostas recebidas (quando aplicável) e razão da escolha do contratado.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

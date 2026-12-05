@@ -56,6 +56,20 @@ vi.mock("../../services/importQueueService", () => ({
   isSessionInFlight: vi.fn(() => false), getProvenanceRevalidationFailure: vi.fn(() => null),
 }));
 
+// PROMPT 15 — guard do sujeito tipado: "P1"/"P-1" existem como Processo Licitatório do órgão 1; "W1" como Contratação Direta.
+vi.mock("../../routers/contractingSubjectGuard", async (orig) => {
+  const actual = await orig<typeof import("../../routers/contractingSubjectGuard")>();
+  return {
+    ...actual,
+    requireContractingSubject: vi.fn(async (id: string, org: number, kind?: string) => {
+      const k = kind ?? "licitacao";
+      const ok = org === 1 && ((k === "licitacao" && (id === "P1" || id === "P-1")) || (k === "direta" && id === "W1"));
+      if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: actual.SUBJECT_NOT_FOUND_MESSAGE });
+      return { kind: k, id, organizationId: org } as any;
+    }),
+  };
+});
+
 // ── Imports (após os mocks) ──
 import { ingestionRouter } from "../../routers/ingestionRouter";
 import { makeContext, mockUser } from "../helpers/fixtures";
@@ -219,6 +233,24 @@ describe("vínculo com processo canônico (B.2.2)", () => {
     vi.mocked(ingestion.findResumableSessionForProcess).mockResolvedValue(null);
     const r2 = await caller().getActiveSession({ procurementProcessId: "P1" });
     expect(r2.session).toBeNull();
+  });
+
+  it("PROMPT 15 — getActiveSession exige o sujeito TIPADO do órgão: id de outro domínio/órgão ⇒ NOT_FOUND, sem ler sessão", async () => {
+    vi.mocked(ingestion.findResumableSessionForProcess).mockClear();
+    await expect(caller().getActiveSession({ procurementProcessId: "W1" })).rejects.toMatchObject({ code: "NOT_FOUND" }); // Direta lida como Licitação
+    await expect(caller().getActiveSession({ procurementProcessId: "P1", subjectKind: "direta" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(caller().getActiveSession({ procurementProcessId: "ALHEIO" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(ingestion.findResumableSessionForProcess).not.toHaveBeenCalled();
+    await expect(caller().getActiveSession({ procurementProcessId: "W1", subjectKind: "direta" })).resolves.toBeTruthy();
+  });
+
+  it("PROMPT 15 — createSession na Contratação Direta aceita só importação DOCUMENTAL (pesquisa segue o fluxo governado da Direta)", async () => {
+    vi.mocked(ingestion.createImportSession).mockClear();
+    await expect(caller().createSession({
+      importType: "price_research", sourceFileName: "p.xlsx", sourceMimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      sourceSize: 10, checksum: "a".repeat(64), idempotencyKey: "idem-p15-dir-1", procurementProcessId: "W1", subjectKind: "direta",
+    })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(ingestion.createImportSession).not.toHaveBeenCalled();
   });
 });
 
@@ -460,13 +492,13 @@ describe("U2B — formatos reais expostos (sem .doc)", () => {
 describe("listSessionHistory — histórico somente leitura", () => {
   it("consulta pelo tenant do CONTEXTO (nunca do cliente) e repassa a paginação", async () => {
     await caller().listSessionHistory({ procurementProcessId: "P-1", limit: 5, offset: 10 });
-    expect(ingestion.listProcessImportSessionHistory).toHaveBeenCalledWith(1, "P-1", { limit: 5, offset: 10 });
+    expect(ingestion.listProcessImportSessionHistory).toHaveBeenCalledWith(1, "P-1", { limit: 5, offset: 10 }, "licitacao");
   });
 
   it("evidência já registrada continua consultável com a ingestão DESLIGADA (não exige a flag)", async () => {
     vi.mocked(flags.isFeatureEnabled).mockResolvedValue(false);
     await expect(caller().listSessionHistory({ procurementProcessId: "P-1" })).resolves.toEqual({ sessions: [], hasMore: false });
-    expect(ingestion.listProcessImportSessionHistory).toHaveBeenCalledWith(1, "P-1", { limit: 20, offset: 0 });
+    expect(ingestion.listProcessImportSessionHistory).toHaveBeenCalledWith(1, "P-1", { limit: 20, offset: 0 }, "licitacao");
   });
 
   it("limites de paginação validados (máx. 50 por página; offset não negativo)", async () => {

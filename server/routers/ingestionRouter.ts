@@ -15,6 +15,7 @@
 import { z } from "zod";
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
+import { SUBJECT_KIND_INPUT, requireContractingSubject } from "./contractingSubjectGuard";
 import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
 import type { TrpcContext } from "../_core/context";
 import type { TrpcAuditCtx } from "../services/activityLogService";
@@ -388,6 +389,8 @@ export const ingestionRouter = router({
       // PR B.2.2 — vínculo OBRIGATÓRIO com o processo canônico (id string). Semanticamente
       // separado do `processId` legado (int), mantido opcional apenas por compatibilidade.
       procurementProcessId: z.string().min(1).max(20),
+      // PROMPT 15 — domínio do sujeito (default Processo Licitatório); validado no serviço com o tenant do contexto.
+      subjectKind:    SUBJECT_KIND_INPUT,
       processId:      z.number().int().positive().optional(),
       importPurpose:  z.string().min(1).max(50).optional(),
       correlationId:  z.string().max(36).optional(),
@@ -401,6 +404,12 @@ export const ingestionRouter = router({
       }
       if (isDocumentImportType(input.importType) && !DOCUMENT_MIMES.has(input.sourceMimeType)) {
         throw new TRPCError({ code: "UNSUPPORTED_MEDIA_TYPE", message: "Para importar DFD/ETP/TR envie PDF (com texto) ou DOCX." });
+      }
+      // PROMPT 15 — na Contratação Direta a ingestão compartilhada recebe os DOCUMENTOS de origem (DFD/memorando/ofício, ETP, TR).
+      // A Pesquisa de Preços da Direta segue o fluxo governado da própria contratação (lock do workspace, proveniência das
+      // cotações, justificativa de preço) — nunca é contornado por uma promoção genérica.
+      if (input.subjectKind === "direta" && !isDocumentImportType(input.importType)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Na Contratação Direta, importe aqui documentos (DFD, ETP, TR). A pesquisa de preços é importada na etapa de Justificativa de Preço." });
       }
 
       // Autorização por processo (processId + organizationId) é validada no serviço
@@ -458,6 +467,7 @@ export const ingestionRouter = router({
             correlationId:  input.correlationId,
             processId:      input.processId ?? null,
             procurementProcessId: input.procurementProcessId,
+            subjectKind:    input.subjectKind,
             importPurpose:  input.importPurpose ?? null,
             checksum:       input.checksum,
           },
@@ -501,12 +511,15 @@ export const ingestionRouter = router({
   getActiveSession: tenantProcedure
     .input(z.object({
       procurementProcessId: z.string().min(1).max(20),
+      subjectKind: SUBJECT_KIND_INPUT,
       // P0 piloto — retomada escopada ao workspace (Pesquisa ≠ DFD ≠ ETP ≠ TR). Opcional por compatibilidade.
       importType: IMPORT_TYPE.optional(),
     }))
     .query(async ({ ctx, input }) => {
       const orgId = ctx.organizationId!;
       await assertCanonicalIngestionEnabled(orgId);
+      // PROMPT 15 — antes sem validação do processo: agora o sujeito tipado do órgão é exigido (NOT_FOUND neutro).
+      await requireContractingSubject(input.procurementProcessId, orgId, input.subjectKind);
       const session = await findResumableSessionForProcess(orgId, input.procurementProcessId, input.importType ?? null);
       if (!session) return { session: null, staging: null };
       const summary = await getStagingSummary(session.id, orgId);
@@ -525,12 +538,13 @@ export const ingestionRouter = router({
   listSessionHistory: tenantProcedure
     .input(z.object({
       procurementProcessId: z.string().min(1).max(20),
+      subjectKind: SUBJECT_KIND_INPUT,
       limit: z.number().int().min(1).max(50).default(20),
       offset: z.number().int().min(0).max(10_000).default(0),
     }))
     .query(async ({ ctx, input }) => {
       const orgId = ctx.organizationId!;
-      return listProcessImportSessionHistory(orgId, input.procurementProcessId, { limit: input.limit, offset: input.offset });
+      return listProcessImportSessionHistory(orgId, input.procurementProcessId, { limit: input.limit, offset: input.offset }, input.subjectKind ?? "licitacao");
     }),
 
   /**

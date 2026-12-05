@@ -6,6 +6,7 @@
  * frente às fontes atuais (atual / fontes mudaram / importado). Read-only; nenhum pré-requisito artificial:
  * fonte ausente é pendência sinalizada, não bloqueio.
  */
+import { useSubjectScope } from "./contractingSubjectScope";
 import { CheckCircle2, CircleDashed, AlertTriangle } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { estimateRowView, itemsRowView, quoteRowView, sourceChangedNoticeText } from "./authoringSourcesView";
@@ -28,8 +29,9 @@ function Row({ ok, label, detail }: { ok: boolean; label: string; detail?: strin
 }
 
 export default function AuthoringSourcesSummary({ processId, kind, object, regenerationBlock = null }: AuthoringSourcesSummaryProps) {
+  const sx = useSubjectScope();
   const q = trpc.procurementProcess.authoringSourceState.useQuery(
-    { processId, kind, object },
+    sx({ processId, kind, object }),
     { enabled: !!processId && object.trim().length > 0, refetchOnWindowFocus: false },
   );
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Consultando fontes do processo…</p>;

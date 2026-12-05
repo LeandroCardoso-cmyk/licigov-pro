@@ -20,7 +20,8 @@
  * Contexto Canônico: processo com Itens da contratação ⇒ ETP/TR (e o Edital, em `editalContext`) consomem a
  * MESMA projeção (`canonicalDocumentItems`): quantidade = PREVISTA, nunca a da cotação.
  */
-import { getProcess, listIntelligentItems } from "../../db/procurement";
+import { listIntelligentItems } from "../../db/procurement";
+import { getContractingSubjectView } from "../../db/contractingSubject";
 import { isEmptyDerivedIntelligentItem } from "../../domain/contractItemIntelligence";
 import { getLatestCatmatDecisionsForItems } from "../../db/catmatGovernance";
 import {
@@ -486,7 +487,8 @@ export async function resolveDocumentAuthoringContext(params: {
   organizationId: number; processId: string; kind: ContextualKind; object: string;
 }): Promise<DocumentAuthoringContext> {
   const [process, dfd, etp, loaded] = await Promise.all([
-    getProcess(params.processId, params.organizationId),
+    // PROMPT 15 — sujeito tipado (Licitação ou Direta): só número/objeto são lidos.
+    getContractingSubjectView(params.organizationId, params.processId),
     // R9 / SEM-039 — fonte AUTORITATIVA a montante (versão emitida quando existir; senão o rascunho, rotulado).
     resolveAuthoritativeUpstream(params.organizationId, params.processId, "dfd"),
     params.kind === "tr" ? resolveAuthoritativeUpstream(params.organizationId, params.processId, "etp") : Promise.resolve(null),

@@ -16,6 +16,7 @@
  * nunca R$ 0,00 de referência — o contexto canônico exige cotação aprovada com valor); itens decididos ou com
  * cotações NUNCA são reescritos aqui.
  */
+import { businessDomainOfSubject } from "../db/contractingSubject";
 import { createHash } from "crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -24,6 +25,7 @@ import { getDb } from "../db/connection";
 import { toDbDatetime } from "../db/institutionalConsultations";
 import { listProcurementItems, listProcurementLots, listItemSourceLinks, insertSourceLinkIfAbsent } from "../db/procurementItems";
 import { getIntelligentItem, recordProcessEvent } from "../db/procurement";
+import { itemFingerprint } from "../domain/procurementItems";
 import { intelligentItemLogicalKey } from "../domain/priceQuoteConsolidation";
 import {
   intelligentItemIdForProcurementItem, isEmptyDerivedIntelligentItem, analyzeItemSpecification, specificationSuggestions, reviewImprovedDescription,
@@ -58,6 +60,40 @@ export interface ContractItemsSyncState {
   readonly withdrawnDerived: ReadonlySet<string>;
   /** Derivados cujo Item da contratação já tem Item Inteligente da Pesquisa vinculado (evidência real substitui a análise sem preço). */
   readonly supersededDerived: ReadonlySet<string>;
+  /** PROMPT 15 — especificação VIGENTE do Item da contratação ativo de cada Item Inteligente DERIVADO (divergência ⇒ análise desatualizada). */
+  readonly derivedSpecification: ReadonlyMap<string, { description: string; unit: string }>;
+}
+
+/** PROMPT 15 — comparação MATERIAL de especificação. */
+// Reutiliza o MESMO critério de materialidade do PROMPT 14.1 (`itemFingerprint`: caixa, espaços e pontuação final são formais).
+export function specificationDiverges(a: { description: string | null; unit: string | null }, b: { description: string; unit: string }): boolean {
+  return itemFingerprint(a.description ?? "", a.unit ?? "") !== itemFingerprint(b.description, b.unit);
+}
+
+/** PROMPT 15 — digest da especificação VIGENTE do Item da contratação (a UI devolve o que exibiu ao aprovar). */
+export function specificationDigest(spec: { description: string; unit: string }): string {
+  return h(itemFingerprint(spec.description, spec.unit), 24);
+}
+
+/**
+ * PROMPT 15 — a aprovação técnica vale para a especificação que o aprovador VIU. Quando o Item da contratação mudou
+ * materialmente depois da preparação do Item Inteligente (a reabertura em si é o mecanismo do PROMPT 14.1 — `updateItem`
+ * devolve o item a "em análise"), a nova aprovação só é aceita se vier vinculada ao digest da especificação VIGENTE exibida
+ * pela listagem (`specificationDivergence.digest`). Sem ele (tela antiga, aba desatualizada) ⇒ recusa explícita com a
+ * diferença: uma aprovação nunca é registrada sobre a descrição desatualizada sem que a vigente tenha sido apresentada.
+ * Devolve a especificação vigente avaliada (para o registro do evento) ou null quando não há divergência.
+ */
+export async function assertDerivedSpecificationAcknowledged(
+  organizationId: number, item: { id: string; processId: string; description: string | null; unit: string | null }, acknowledgedDigest: string | null,
+): Promise<{ description: string; unit: string } | null> {
+  const items = (await listProcurementItems(organizationId, item.processId)).filter((i) => i.status === "active");
+  const source = items.find((i) => intelligentItemIdForProcurementItem(organizationId, item.processId, i.id) === item.id);
+  if (!source || !specificationDiverges(item, source)) return null;
+  if (acknowledgedDigest && acknowledgedDigest === specificationDigest(source)) return { description: source.description, unit: source.unit };
+  throw new TRPCError({
+    code: "PRECONDITION_FAILED",
+    message: `A especificação do Item da contratação mudou depois da preparação desta análise (vigente: "${source.description}" / ${source.unit}). Recarregue a lista e aprove a especificação vigente exibida.`,
+  });
 }
 
 /**
@@ -91,12 +127,14 @@ export async function readContractItemsSyncState(organizationId: number, process
   // Auditoria P1 — Item da contratação que JÁ tem Item Inteligente da Pesquisa vinculado: o derivado (análise técnica sem preço) foi
   // substituído pela evidência real; sai da listagem (nada é apagado; o chamador ainda o oculta só se não houver decisão própria).
   const supersededDerived = new Set<string>([...researchLinked].map((pi) => intelligentItemIdForProcurementItem(organizationId, processId, pi)));
+  const derivedSpecification = new Map(items.filter((i) => i.status === "active")
+    .map((i) => [intelligentItemIdForProcurementItem(organizationId, processId, i.id), { description: i.description, unit: i.unit }] as const));
   const withdrawnDerived = new Set<string>();
   for (const it of items) {
     if (it.status !== "active") withdrawnDerived.add(intelligentItemIdForProcurementItem(organizationId, processId, it.id));
   }
   const pendingContractItems = items.filter((i) => i.status === "active" && !linkedItems.has(i.id)).length;
-  return { pendingContractItems, links: map, withdrawnDerived, supersededDerived };
+  return { pendingContractItems, links: map, withdrawnDerived, supersededDerived, derivedSpecification };
 }
 
 /**
@@ -249,10 +287,12 @@ Responda com o JSON do schema: "descricao" (a descrição reescrita, completa, t
   // por limite de tokens (custo limitado). Resposta inválida NUNCA vira proposta: a descrição original é preservada.
   // Auditoria P14 (P1) — cada tentativa tem correlationId PRÓPRIO: o id da execução deriva de tenant+correlationId+replayHash,
   // e reutilizá-lo fazia a proveniência da 2ª tentativa ser descartada (o ledger guardava só a resposta truncada).
+  // PROMPT 15 — proveniência no domínio REAL do sujeito do item (Licitação ou Contratação Direta).
+  const subjectDomain = await businessDomainOfSubject(p.organizationId, item.processId);
   const run = (maxOutputTokens: number, attempt: number) => executeCognitiveTask({
     task: "DOCUMENT_IMPROVEMENT", tenantId: p.organizationId, userId: String(p.actorUserId),
     correlationId: attempt === 1 ? p.correlationId : `${p.correlationId}:retry${attempt - 1}`,
-    businessDomain: "processo_licitatorio", query, responseType: "text", maxOutputTokens, processId: item.processId,
+    businessDomain: subjectDomain, query, responseType: "text", maxOutputTokens, processId: item.processId,
     responseSchema: ITEM_DESCRIPTION_RESPONSE_SCHEMA as unknown as { name: string; schema: Record<string, unknown> },
   });
   let exec = await run(PROPOSAL_OUTPUT_TOKENS, 1);

@@ -8,6 +8,7 @@
  * Garante: guarda de duplo-clique, chave idempotente estável por tentativa, checksum no cliente
  * (o servidor é a autoridade), cancelamento sem corromper o estado persistido, retry idempotente.
  */
+import { useSubjectScope } from "@/components/procurement/contractingSubjectScope";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { sha256HexOfBlob, sha256HexOfText, newIdempotencyKey } from "@/lib/ingestion/sha256";
@@ -57,6 +58,8 @@ export function useSupervisedIngestion(opts: UseSupervisedIngestionOptions) {
   const idempotencyRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  // PROMPT 15 — o sujeito de contratação (Licitação × Direta) vem do contexto da tela; Licitação = payload inalterado.
+  const sx = useSubjectScope();
   const createSession = trpc.ingestion.createSession.useMutation();
   const enqueue = trpc.ingestion.enqueueProcessing.useMutation();
 
@@ -83,7 +86,7 @@ export function useSupervisedIngestion(opts: UseSupervisedIngestionOptions) {
   // autorizando cada chamada (fail-closed); aqui só não se dispara a consulta que se sabe recusada.
   const { enabled: ingestionEnabled } = useIngestionCapabilities();
   const activeQuery = trpc.ingestion.getActiveSession.useQuery(
-    { procurementProcessId: opts.procurementProcessId, importType: opts.importType },
+    sx({ procurementProcessId: opts.procurementProcessId, importType: opts.importType }),
     { enabled: shouldQueryActiveSession({ ingestionEnabled, procurementProcessId: opts.procurementProcessId, sessionId }), refetchOnWindowFocus: false },
   );
   // U2A — sessão que o usuário DISPENSOU ("Enviar outro arquivo") não é readotada pela retomada; a sessão
@@ -156,7 +159,7 @@ export function useSupervisedIngestion(opts: UseSupervisedIngestionOptions) {
 
       if (!idempotencyRef.current) idempotencyRef.current = newIdempotencyKey();
 
-      const created = await createSession.mutateAsync({
+      const created = await createSession.mutateAsync(sx({
         importType: opts.importType,
         sourceFileName: fileName,
         sourceMimeType: mimeType,
@@ -165,7 +168,7 @@ export function useSupervisedIngestion(opts: UseSupervisedIngestionOptions) {
         idempotencyKey: idempotencyRef.current,
         procurementProcessId: opts.procurementProcessId,
         importPurpose: opts.importPurpose,
-      });
+      }));
 
       setDismissedSessionId(null);
       setSessionId(created.sessionId);

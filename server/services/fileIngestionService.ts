@@ -9,6 +9,8 @@ import { eq, and, ne, inArray, desc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { createHash } from "crypto";
 import { getDb } from "../db/connection";
+import { identityAdmits, resolveContractingSubject } from "../db/contractingSubject";
+import type { ContractingSubjectKind } from "../domain/contractingSubject";
 import { activityLogs, importSessions, processes, procurementProcessesTable } from "../../drizzle/schema";
 import { getOrganizationMemberNames } from "../db/organizations";
 import { serviceLogger } from "./observabilityService";
@@ -68,6 +70,8 @@ export interface CreateImportSessionParams {
   processId?:     number | null;
   // PR B.2.2 — vínculo com o PROCESSO CANÔNICO (varchar(20) → procurement_processes.id)
   procurementProcessId?: string | null;
+  /** PROMPT 15 — domínio do sujeito em `procurementProcessId` (default: Processo Licitatório). Validado no servidor. */
+  subjectKind?: ContractingSubjectKind;
   importPurpose?: string | null;
   checksum?:      string | null;
 }
@@ -95,14 +99,10 @@ export async function createImportSession(
   // Autorização por processo CANÔNICO (varchar): quando informado, DEVE pertencer ao tenant.
   // Ownership em nível de aplicação (procurementProcessId + organizationId) — sem confiar no cliente.
   if (params.procurementProcessId != null) {
-    const proc = await db.select({ id: procurementProcessesTable.id }).from(procurementProcessesTable)
-      .where(and(
-        eq(procurementProcessesTable.id, params.procurementProcessId),
-        eq(procurementProcessesTable.organizationId, orgId),
-        eq(procurementProcessesTable.lifecycleState, "active"), // Pilot Reset: geração histórica não recebe ingestão
-      ))
-      .limit(1);
-    if (proc.length === 0) {
+    // PROMPT 15 — sujeito TIPADO (Licitação: só a geração ativa — geração histórica não recebe ingestão; Direta: workspace do
+    // órgão). Id de outro domínio/órgão ou ambíguo ⇒ NOT_FOUND (a sessão nunca se vincula ao domínio errado).
+    const subject = await resolveContractingSubject({ organizationId: orgId, kind: params.subjectKind ?? "licitacao", id: params.procurementProcessId });
+    if (!subject) {
       throw new TRPCError({ code: "NOT_FOUND", message: "Processo canônico não encontrado nesta organização." });
     }
   }
@@ -218,13 +218,18 @@ const isoOrNull = (d: Date | string | null | undefined): string | null =>
  */
 export async function listProcessImportSessionHistory(
   organizationId: number, procurementProcessId: string, page: { limit: number; offset: number },
+  subjectKind: ContractingSubjectKind = "licitacao",
 ): Promise<{ sessions: ImportSessionHistoryEntry[]; hasMore: boolean }> {
   const db = await getDb();
   if (!db) return { sessions: [], hasMore: false };
-  const proc = await db.select({ id: procurementProcessesTable.id }).from(procurementProcessesTable)
-    .where(and(eq(procurementProcessesTable.id, procurementProcessId), eq(procurementProcessesTable.organizationId, organizationId)))
-    .limit(1);
-  if (proc.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
+  // PROMPT 15 — sujeito tipado. Licitação: qualquer geração do órgão (histórico não some com o arquivamento), com a identidade
+  // admitida no registro; Direta: o workspace do órgão.
+  const owned = subjectKind === "direta"
+    ? (await resolveContractingSubject({ organizationId, kind: "direta", id: procurementProcessId })) !== null
+    : (await db.select({ id: procurementProcessesTable.id }).from(procurementProcessesTable)
+        .where(and(eq(procurementProcessesTable.id, procurementProcessId), eq(procurementProcessesTable.organizationId, organizationId)))
+        .limit(1)).length > 0 && await identityAdmits(db, { kind: "licitacao", id: procurementProcessId, organizationId });
+  if (!owned) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
 
   // Índice (organizationId, procurementProcessId) + PK: ordenação por id desc sem filesort.
   const rows = await db.select().from(importSessions)

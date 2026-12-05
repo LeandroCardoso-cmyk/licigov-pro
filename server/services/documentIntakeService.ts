@@ -20,6 +20,7 @@
 import { createHash } from "crypto";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
+import { getContractingSubjectView } from "../db/contractingSubject";
 import { getDb } from "../db/connection";
 import {
   importDocumentStaging, importSessions, importPromotions, importDocumentReviewLedger, type ImportDocumentStagingRow,
@@ -30,7 +31,7 @@ import {
 } from "../domain/documentProjection";
 import { createGeneratedDocument, draftContentHash } from "../domain/generatedDocument";
 import {
-  applyDraftContentMutationTx, getGeneratedDocumentByKind, getLatestDraftEdit, getProcess, recordProcessEvent,
+  applyDraftContentMutationTx, getGeneratedDocumentByKind, getLatestDraftEdit, recordProcessEvent,
 } from "../db/procurement";
 import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./idempotencyService";
 import { logActivity } from "./activityLogService";
@@ -549,7 +550,8 @@ export async function promoteDocumentToDraft(params: {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Informe o motivo da substituição do rascunho (mín. 5 caracteres)." });
     }
   }
-  const process = await getProcess(params.processId, params.organizationId);
+  // PROMPT 15 — sujeito tipado (DFD/ETP/TR importados também na Contratação Direta); o tipo foi validado na sessão de ingestão.
+  const process = await getContractingSubjectView(params.organizationId, params.processId);
   if (!process) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado." });
 
   const db = await requireDb();

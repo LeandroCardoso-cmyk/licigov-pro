@@ -17,7 +17,7 @@ import { getCurrentDecision } from "../db/institutionalDecisions";
 import { listLegalOpinionRequestsForOrigin } from "../db/institutionalRequests";
 import {
   ACTIVE_REQUEST_STATUSES, AUTHORIZATION_CHECKLIST_ITEM, DIRECT_LEGAL_OPINION_LABELS, directLegalOpinionState, type DirectLegalOpinionState,
-  assessMaterialCorrespondence, directMaterialFingerprintSource, EVIDENCE_SNAPSHOT_PREFIX, MATERIAL_FP_DOCUMENT_ID, MATERIAL_FP_VERSION,
+  assessMaterialCorrespondence, contractItemsDigest, directMaterialFingerprintSource, EVIDENCE_SNAPSHOT_PREFIX, MATERIAL_FP_DOCUMENT_ID, preparatoryContentDigest, MATERIAL_FP_VERSION,
 } from "../domain/directLegalOpinionTracking";
 import type { InstitutionalDecision } from "../domain/institutionalDecision";
 import { assertKernelAccess } from "./kernelAccessService";
@@ -38,7 +38,8 @@ import {
   summarizePriceResearch, proposalMatchesServerValue, buildResearchLineage, encodeLineage, isLineageToken, describeLineage, splitLineage,
   type PriceReferenceMethod, type PriceResearchSummary, type PriceLineage,
 } from "../domain/directPriceReference";
-import { recordProcessEvent } from "../db/procurement";
+import { getGeneratedDocumentByKind, recordProcessEvent } from "../db/procurement";
+import { listProcurementItems } from "../db/procurementItems";
 import { timelineActor } from "../domain/timelineActor";
 import { getDb } from "../db/connection";
 import {
@@ -1074,10 +1075,19 @@ async function currentDirectMaterialState(
   const priceReuse = preloaded?.priceReuse ?? await evaluatePriceReferenceForReuse(ws.id, organizationId, await getPriceJustification(ws.id, organizationId));
   const choiceDoc = await getLatestByOrigin(organizationId, DOMAIN, ws.id, "razao_escolha");
   const choice = choiceDoc ? toContractorChoice(choiceDoc) : null;
+  // PROMPT 15 — DFD/ETP/TR (motor documental compartilhado) e Itens da contratação integram o estado material do parecer.
+  const [dfd, etp, tr, items] = await Promise.all([
+    getGeneratedDocumentByKind(ws.id, organizationId, "dfd"), getGeneratedDocumentByKind(ws.id, organizationId, "etp"),
+    getGeneratedDocumentByKind(ws.id, organizationId, "tr"), listProcurementItems(organizationId, ws.id),
+  ]);
   const source = directMaterialFingerprintSource({
     procurementType: ws.procurementType, legalBasis: ws.legalBasis ?? null, object: ws.object ?? null,
     contractor: choice ? { name: choice.contractorName, document: choice.contractorDocument, selectedProposalId: choice.selectedProposalId } : null,
     price: { status: priceReuse.status, value: priceReuse.value },
+    preparatory: {
+      dfd: preparatoryContentDigest(dfd?.content), etp: preparatoryContentDigest(etp?.content), tr: preparatoryContentDigest(tr?.content),
+      items: contractItemsDigest(items),
+    },
   });
   return { source, evidence: new Map(docs.map((d) => [d.id, d.contentHash || null])) };
 }

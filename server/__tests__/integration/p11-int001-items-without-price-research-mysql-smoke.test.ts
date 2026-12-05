@@ -147,7 +147,8 @@ describe.skipIf(!DB)("PROMPT 11 / INT-001 — Itens Inteligentes sem Pesquisa de
     await expect(v.procurementProcess.approveItem({ itemId: list.items[1].id })).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect((await v.procurementProcess.getItemSpecificationAnalysis({ itemId: list.items[1].id })).category).toBe("Caneta/marcador");
     const b = await caller(ownerB);
-    expect((await b.procurementProcess.listItems({ processId: pid })).items).toHaveLength(0);
+    // PROMPT 15 — listItems passou a validar o sujeito tipado (antes lia vazio sem guard): outro tenant ⇒ NOT_FOUND neutro.
+    await expect(b.procurementProcess.listItems({ processId: pid })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(b.procurementProcess.prepareItemsForAnalysis({ processId: pid })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(b.procurementProcess.getItemSpecificationAnalysis({ itemId: list.items[1].id })).rejects.toMatchObject({ code: "NOT_FOUND" });
   }, 60_000);
@@ -271,8 +272,15 @@ describe.skipIf(!DB)("PROMPT 11 / INT-001 — Itens Inteligentes sem Pesquisa de
     const details = typeof (ev[0] as any).details === "string" ? JSON.parse((ev[0] as any).details) : (ev[0] as any).details;
     expect(details).toMatchObject({ material: true, technicalReviewReopened: [caneta.id] });
     // Cotações preservadas (decisão financeira não é apagada) e nova aprovação humana restabelece o preço.
-    expect((await api.procurementProcess.listItems({ processId: pid })).items.find((x) => x.id === caneta.id)!.quoteCount).toBe(3);
-    await api.procurementProcess.approveItem({ itemId: caneta.id });
+    const reopenedRow = (await api.procurementProcess.listItems({ processId: pid })).items.find((x) => x.id === caneta.id)!;
+    expect(reopenedRow.quoteCount).toBe(3);
+    // PROMPT 15 — a descrição preparada ficou desatualizada: a listagem EVIDENCIA a especificação vigente, e a aprovação sem
+    // vínculo com ela é recusada (nada aplicado); com o digest exibido, a aprovação registra QUAL especificação foi avaliada.
+    expect(reopenedRow.specificationDivergence).toMatchObject({ currentDescription: "Caneta esferográfica vermelha, ponta 1,0 mm" });
+    await expect(api.procurementProcess.approveItem({ itemId: caneta.id })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect((await statusOf(caneta.id)).status).toBe("em_analise");
+    await api.procurementProcess.approveItem({ itemId: caneta.id, acknowledgedSpecificationDigest: reopenedRow.specificationDivergence!.digest });
     expect((await statusOf(caneta.id)).status).toBe("aprovado");
+    expect(await count("SELECT COUNT(*) AS n FROM process_timeline WHERE organization_id = ? AND process_id = ? AND summary LIKE '%especificação vigente do Item da contratação%'", [ORG, pid])).toBe(1);
   }, 120_000);
 });

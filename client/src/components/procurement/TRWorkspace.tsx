@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
+import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import OfficialPromotionSection from "./OfficialPromotionSection";
@@ -43,8 +44,12 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   const [object, setObject] = useState("");
   const utils = trpc.useUtils();
   // Objeto pré-preenchido com o do processo (sem reentrada de dado já existente).
-  const processQuery = trpc.procurementProcess.loadProcess.useQuery({ processId }, { enabled: !!processId });
-  const processObject = processQuery.data?.process?.object ?? "";
+  // PROMPT 15 — mesma tela para Licitação e Contratação Direta: na Direta o objeto vem do workspace (o `loadProcess` é da Licitação).
+  const subject = useContractingSubject();
+  const sx = useSubjectScope();
+  const isLicitacao = subject.kind === "licitacao";
+  const processQuery = trpc.procurementProcess.loadProcess.useQuery({ processId }, { enabled: !!processId && isLicitacao });
+  const processObject = (isLicitacao ? processQuery.data?.process?.object : subject.object) ?? "";
   useEffect(() => { if (!object && processObject) setObject(processObject); }, [processObject]);
 
   const { key: trKey, rotate: rotateTrKey } = useIdempotencyKey();
@@ -52,7 +57,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   // M8 — acompanhamento limitado da geração cuja resposta não chegou (o intervalo vem do hook, por ref: a query é declarada antes dele).
   const followInterval = useRef<number | false>(false);
   const reviewable = trpc.procurementProcess.reviewableDraft.useQuery(
-    { processId, kind: "tr" }, { enabled: !!processId, refetchInterval: () => followInterval.current },
+    sx({ processId, kind: "tr" as const }), { enabled: !!processId, refetchInterval: () => followInterval.current },
   );
   // PR-09 (SEM-014) — regenerar sobre conteúdo humano exige confirmação explícita (diálogo).
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -99,11 +104,11 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
     if (plan === "confirm") { setConfirmOpen(true); return; }
     draftAtRequest.current = draft;
     followUp.clear();
-    generateTR.mutate({
+    generateTR.mutate(sx({
       processId, object: object.trim(), idempotencyKey: trKey,
       // Hash do rascunho que o humano VIU: a confirmação vale só para este conteúdo (divergente ⇒ CONFLICT).
       expectedContentHash: draft?.contentHash, confirmReplace: confirmReplace || undefined,
-    });
+    }));
   };
 
   return (
@@ -184,7 +189,8 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
 
       {/* C.4B.1/C.4B.2 — autoridade oficial: revisão pré-emissão do conteúdo exato + emissão governada. */}
       {processId && reviewable.data?.draft && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="finalizing" draftBudgetDigest={reviewable.data.draft.budgetDigest} />}
-      <OfficialPromotionSection processId={processId} kind="tr" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />
+      {/* PROMPT 15 — emissão oficial do motor é da Licitação; na Direta o rascunho é editável e exportável. */}
+      {isLicitacao && <OfficialPromotionSection processId={processId} kind="tr" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />}
     </div>
   );
 }

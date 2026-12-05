@@ -6,6 +6,7 @@
  * Padrão getDb(): degrada graciosamente sem DB. Multi-tenant por organization_id.
  */
 
+import { identityAdmits, registerContractingSubjectTx } from "./contractingSubject";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
@@ -132,6 +133,8 @@ export async function createProcessWithInitialEvent(
   if (!db) throw new Error("Banco de dados indisponível — criação de processo não persistida (fail-closed).");
   await db.transaction(async (tx) => {
     await insertProcess(p, tx); // INSERT puro: colisão ⇒ ProcessAlreadyExistsError ⇒ rollback de tudo
+    // PROMPT 15 — identidade tipada registrada na MESMA transação (id já de outro domínio ⇒ rollback de tudo).
+    await registerContractingSubjectTx(tx, { organizationId: p.organizationId, kind: "licitacao", id: p.id, correlationId: p.correlationId });
     await recordProcessEvent({
       organizationId: p.organizationId, processId: p.id,
       eventType: event.eventType, actor: event.actor, summary: event.summary,
@@ -155,6 +158,9 @@ export async function getProcess(id: string, orgId: number): Promise<Procurement
       eq(procurementProcessesTable.lifecycleState, "active"),
     )).limit(1);
   if (rows.length === 0) return null;
+  // PROMPT 15 — identidade tipada: id registrado em outro domínio/órgão, ambíguo ou conflitante NÃO resolve como Licitação
+  // (fail-closed); id legado não registrado resolve só se não existir também como workspace da Contratação Direta.
+  if (!(await identityAdmits(db, { kind: "licitacao", id, organizationId: orgId }))) return null;
   const r = rows[0];
   return {
     id: r.id, organizationId: r.organizationId, processNumber: r.processNumber, object: r.object ?? "",

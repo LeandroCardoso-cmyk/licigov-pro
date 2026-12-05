@@ -7,6 +7,7 @@
  * Acesso ao Kernel (RAG/KG) exclusivamente via kernelAccessService. Graceful sem DB.
  */
 
+import { assertDerivedSpecificationAcknowledged } from "./contractItemIntelligenceService";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../db/connection";
 import { assertKernelAccess } from "./kernelAccessService";
@@ -93,12 +94,18 @@ export async function applyGovernedItemTransition(params: {
   correlationId: string;
   eventType: string;
   summary: (description: string) => string;
+  /** PROMPT 15 — digest da especificação vigente exibida ao aprovador (só exigido quando há divergência). */
+  acknowledgedSpecificationDigest?: string | null;
 }): Promise<{ success: true; itemId: string; status: ItemStatus }> {
   const { itemId, orgId, target } = params;
   const item = await getIntelligentItem(itemId, orgId);
   if (!item) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
   const approving = target === "aprovado";
   if (approving) await assertApprovableSource(item.id, orgId);
+  // PROMPT 15 — nova aprovação nunca recai sobre especificação desatualizada sem que a VIGENTE tenha sido apresentada.
+  const evaluatedSpec = approving && item.status !== target
+    ? await assertDerivedSpecificationAcknowledged(orgId, item, params.acknowledgedSpecificationDigest ?? null)
+    : null;
   // Convergência idempotente: já no estado-alvo (replay/duplo clique) — sem novo efeito nem evento.
   if (item.status === target) return { success: true, itemId: item.id, status: target };
 
@@ -117,7 +124,9 @@ export async function applyGovernedItemTransition(params: {
     if (res.applied) {
       await recordProcessEvent({
         organizationId: orgId, processId: item.processId, eventType: params.eventType,
-        actor: String(params.actorUserId), summary: params.summary(item.description),
+        actor: String(params.actorUserId),
+        // PROMPT 15 — o registro diz QUAL especificação foi avaliada quando a vigente difere da descrição preparada.
+        summary: evaluatedSpec ? `${params.summary(evaluatedSpec.description)} (especificação vigente do Item da contratação; descrição preparada anterior: ${item.description})` : params.summary(item.description),
         refId: item.id, correlationId: params.correlationId,
       }, tx);
     }

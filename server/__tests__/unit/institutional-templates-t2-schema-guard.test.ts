@@ -208,7 +208,7 @@ describe("HD-26 — contrato × drizzle/schema.ts × SQL da 0316 × snapshot", (
     // 0318 (marco de transição da Governance V2) é POSTERIOR e independente: só ACRESCENTA a tabela platform-level `template_governance_transitions`
     // (nenhuma tabela existente muda) — provado logo abaixo. Além da 0318, só a 0319 (M8 — coluna anulável de proveniência
     // em `price_research_items`, fora do bounded context dos templates) — também provado abaixo.
-    expect(journal.filter((e) => e.idx > 318).map((e) => e.tag)).toEqual(["0319_price_quote_provenance", "0320_proposal_requests_plan_optional"]);
+    expect(journal.filter((e) => e.idx > 318).map((e) => e.tag)).toEqual(["0319_price_quote_provenance", "0320_proposal_requests_plan_optional", "0321_contracting_subjects"]);
     expect(journal.find((e) => e.idx === 318)!.tag).toBe("0318_template_governance_transition");
     const e317 = journal.find((e) => e.idx === 317)!;
     expect(e317.tag).toBe("0317_institutional_template_multimodel_scope");
@@ -254,6 +254,12 @@ describe("HD-26 — contrato × drizzle/schema.ts × SQL da 0316 × snapshot", (
     const flipped = Object.keys(pr319).filter((c) => templateCanonicalJson(pr320[c] as never) !== templateCanonicalJson(pr319[c] as never)).sort();
     expect(flipped).toEqual(["planName", "planPrice", "planSlug"]);
     for (const c of flipped) { expect(pr319[c].notNull).toBe(true); expect(pr320[c].notNull).toBe(false); }
+
+    // 0321 (PROMPT 15): só ACRESCENTA o registro de identidade `contracting_subjects`; todas as demais tabelas byte a byte iguais.
+    const after321 = snap("0321").tables;
+    expect(Object.keys(after321).filter((k) => !(k in after320))).toEqual(["contracting_subjects"]);
+    expect(Object.keys(after320).filter((k) => !(k in after321))).toEqual([]);
+    for (const k of Object.keys(after320)) expect(templateCanonicalJson(after321[k] as never), `tabela existente alterada pela 0321: ${k}`).toBe(templateCanonicalJson(after320[k] as never));
   });
 });
 

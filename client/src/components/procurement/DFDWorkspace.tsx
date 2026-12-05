@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSubjectScope } from "./contractingSubjectScope";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
@@ -48,6 +49,7 @@ export type DFDWorkspaceProps = {
 };
 
 export default function DFDWorkspace({ processId = "", startWithImport = false, onDirtyChange }: DFDWorkspaceProps) {
+  const sx = useSubjectScope();
   const utils = trpc.useUtils();
   // PROMPT 11 / Frente E — Visualizador: somente leitura (o backend recusa toda escrita abaixo de operator).
   const { canAuthor, readOnly } = useProcessPermissions();
@@ -67,13 +69,13 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
   const loadedFor = useRef<string | null>(null);
 
   const { data, isLoading } = trpc.procurementProcess.loadDFD.useQuery(
-    { processId },
+    sx({ processId }),
     { enabled: !!processId },
   );
   const doc = data?.document ?? null;
   // Contexto Canônico — estado por campo (read-only). Falha/indisponível ⇒ o DFD segue como antes.
   const { data: assist } = trpc.procurementProcess.dfdAssistState.useQuery(
-    { processId },
+    sx({ processId }),
     { enabled: !!processId && !!doc, retry: false },
   );
 
@@ -140,19 +142,19 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
     // Confirmação com valor atual × valor de origem; cancelar mantém o rascunho (nada é enviado).
     if (!shouldProceedWithFieldAction(assistFields.find((f) => f.key === key), (m) => window.confirm(m))) return;
     setReconcilingKey(key);
-    reconcileField.mutate({ processId, fieldKey: key, expectedContentHash: doc.contentHash, idempotencyKey: reconcileKey });
+    reconcileField.mutate(sx({ processId, fieldKey: key, expectedContentHash: doc.contentHash, idempotencyKey: reconcileKey }));
   };
 
   const onGenerateJustification = () => {
     if (!processId || !doc) return;
     setSuggestion(null);
     setAcceptedEdited(null);
-    aiJustification.mutate({ processId, expectedContentHash: doc.contentHash, idempotencyKey: aiKey });
+    aiJustification.mutate(sx({ processId, expectedContentHash: doc.contentHash, idempotencyKey: aiKey }));
   };
 
   const onAcceptJustification = (text: string) => {
     if (!processId || !doc || !suggestion) return;
-    acceptJustification.mutate(buildAcceptInput({ processId, docContentHash: doc.contentHash, suggestion, text, idempotencyKey: acceptKey }));
+    acceptJustification.mutate(sx(buildAcceptInput({ processId, docContentHash: doc.contentHash, suggestion, text, idempotencyKey: acceptKey })));
   };
 
   // Descartar/fechar: nenhuma chamada, nenhum campo alterado — só esquece a sugestão em tela.
@@ -199,7 +201,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             </p>
             <button
               type="button"
-              onClick={() => processId && generateDFD.mutate({ processId, idempotencyKey: dfdKey })}
+              onClick={() => processId && generateDFD.mutate(sx({ processId, idempotencyKey: dfdKey }))}
               disabled={!processId || generateDFD.isPending}
               className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
             >
@@ -238,7 +240,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
                 </label>
                 <button
                   type="button"
-                  onClick={() => processId && importDFD.mutate({ processId, source })}
+                  onClick={() => processId && importDFD.mutate(sx({ processId, source }))}
                   disabled={!processId || importDFD.isPending}
                   className="rounded-lg border border-input px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
                 >
@@ -302,7 +304,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           {canAuthor && <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => processId && doc && saveDFD.mutate({ processId, content: draft, expectedContentHash: doc.contentHash, idempotencyKey: saveKey })}
+              onClick={() => processId && doc && saveDFD.mutate(sx({ processId, content: draft, expectedContentHash: doc.contentHash, idempotencyKey: saveKey }))}
               disabled={!processId || !draft.trim() || saveDFD.isPending}
               className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
             >

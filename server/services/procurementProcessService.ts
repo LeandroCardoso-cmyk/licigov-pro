@@ -55,6 +55,7 @@ import { linkProvenanceArtifact, listProvenanceByCorrelation, type ProvenanceExe
 // Contexto Canônico da Contratação — DFD como 1º consumidor (prefill, estado por campo, reconciliação, IA).
 import { serviceLogger } from "./observabilityService";
 import { resolveProcurementContext, recordContextAssertions } from "./canonicalContextService";
+import { businessDomainOfSubject } from "../db/contractingSubject";
 import { generateDFDJustificationText, DFD_JUSTIFICATION_PROMPT_VERSION } from "./authoring/dfdJustificationAuthoring";
 import type { NewFactAssertion } from "../db/procurementContext";
 import type { ProcurementCanonicalContext } from "../domain/canonicalProcurementContext";
@@ -707,6 +708,7 @@ export async function generateDFDJustificationDraft(params: {
       // Cognição FORA da transação, via AIExecutionEngine (ou seam).
       const draft = await generateDFDJustificationText({
         organizationId: params.organizationId, processId: params.processId, ctx,
+        businessDomain: await businessDomainOfSubject(params.organizationId, params.processId),
         correlationId: params.correlationId, actorUserId: params.actorUserId,
         idempotencyKey: params.idempotencyKey, invoke: params.invoke,
       });
@@ -987,6 +989,8 @@ export async function generateDocument(params: {
   // Regra de arquitetura: acesso ao Kernel só via kernelAccessService.
   assertKernelAccess(DOMAIN, "institutional_rag");
   assertKernelAccess(DOMAIN, "copilot_infrastructure");
+  // PROMPT 15 — proveniência/linhagem no domínio REAL do sujeito (Contratação Direta não é rotulada como Licitação).
+  const subjectDomain = await businessDomainOfSubject(params.organizationId, params.processId);
 
   // R5 — documento APROVADO/OFICIAL não é regenerado diretamente (nem com confirmReplace): 1ª verificação,
   // antes de montar contexto, reservar idempotência ou chamar a IA.
@@ -1045,6 +1049,7 @@ export async function generateDocument(params: {
       // (ETP: art. 18, §1º; TR: art. 6º, XXIII da Lei 14.133/2021). Fail-closed em estrutura inválida.
       const authoring = await generateStructuredAuthoring({
         organizationId: params.organizationId,
+        businessDomain: subjectDomain,
         kind: params.kind,
         object: params.object,
         correlationId: params.correlationId,
@@ -1108,7 +1113,7 @@ export async function generateDocument(params: {
           });
           // RC-3 — documento oficial pelo pipeline ÚNICO (Document Engine), na MESMA transação.
           const official = await generateOfficialDocument({
-            organizationId: params.organizationId, businessDomain: DOMAIN, documentType: params.kind,
+            organizationId: params.organizationId, businessDomain: subjectDomain, documentType: params.kind,
             origin: params.processId, title: doc.title, content, author: "structured_authoring", correlationId: params.correlationId,
             metadata: {
               approvedItems: approved.length,
