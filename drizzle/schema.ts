@@ -5890,6 +5890,27 @@ export const directProcurementWorkspacesTable = mysqlTable("direct_procurement_w
   updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
 });
 
+/**
+ * PROMPT 15 (0321) — REGISTRO DE IDENTIDADE do sujeito de contratação. Processo Licitatório e Contratação Direta gravam
+ * nas MESMAS tabelas compartilhadas (`price_research`, itens, Itens Inteligentes, contexto, documentos, ingestão…) chaveadas
+ * por `process_id`, e o id não carrega o domínio. A PK GLOBAL em `subject_id` garante no banco que um id pertence a UM único
+ * domínio/órgão: a criação registra na MESMA transação (`registration = created`); o legado é classificado por reconciliação
+ * explícita (`demonstrated` com `evidence`, ou `ambiguous`/`conflicting` com `subject_kind`/`organization_id` NULL —
+ * bloqueados, nunca presumidos). Nunca UPDATE/DELETE pela aplicação. Ver server/domain/contractingSubject.ts.
+ */
+export const contractingSubjectsTable = mysqlTable("contracting_subjects", {
+  subjectId:      varchar("subject_id", { length: 20 }).notNull().primaryKey(),
+  organizationId: int("organization_id"),
+  subjectKind:    varchar("subject_kind", { length: 16 }),
+  registration:   varchar("registration", { length: 16 }).notNull(),
+  evidence:       varchar("evidence", { length: 24 }),
+  detail:         varchar("detail", { length: 255 }).notNull().default(""),
+  correlationId:  varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:      datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_contracting_subjects_org_kind").on(table.organizationId, table.subjectKind),
+]);
+
 export const directProcurementProceduresTable = mysqlTable("direct_procurement_procedures", {
   id:             varchar("id", { length: 20 }).notNull().primaryKey(),
   organizationId: int("organization_id").notNull(),

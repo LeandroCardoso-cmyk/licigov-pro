@@ -125,7 +125,8 @@ describe("SEM-058 — guarda estática do DFDWorkspace", () => {
 
   it("a única chamada que grava o texto da IA é o aceite explícito (via buildAcceptInput, consentimento literal)", () => {
     expect(ws.match(/acceptJustification\.mutate\(/g)).toHaveLength(1);
-    expect(ws).toMatch(/acceptJustification\.mutate\(buildAcceptInput\(/);
+    // PROMPT 15 — `sx(...)` só acrescenta o tipo do sujeito (Direta); o input continua sendo o de `buildAcceptInput`.
+    expect(ws).toMatch(/acceptJustification\.mutate\((?:sx\()?buildAcceptInput\(/);
     const discard = ws.slice(ws.indexOf("const onDiscardSuggestion"), ws.indexOf("const state = "));
     expect(discard).not.toMatch(/\.mutate\(/); // descartar não muta
     expect(discard).toMatch(/setSuggestion\(null\)/);

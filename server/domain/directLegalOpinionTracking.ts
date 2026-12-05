@@ -1,4 +1,5 @@
 import { canonicalJson } from "./canonicalJson";
+import { createHash } from "crypto";
 import { documentReferenceSnapshot } from "./documentReference";
 
 /**
@@ -68,6 +69,25 @@ export interface DirectMaterialState {
   readonly object: string | null;
   readonly contractor: { readonly name: string | null; readonly document: string | null; readonly selectedProposalId: string | null } | null;
   readonly price: { readonly status: string; readonly value: number | null };
+  /**
+   * PROMPT 15 — documentos preparatórios (DFD/ETP/TR do motor compartilhado) e Itens da contratação da Contratação Direta:
+   * digest MATERIAL de cada um (conteúdo normalizado; itens ativos por identidade/fingerprint/unidade). Ausentes (null) não
+   * entram na fonte: o fingerprint de contratações sem esses artefatos é BYTE A BYTE o da fórmula anterior — pareceres já
+   * emitidos não passam a divergir por mudança de fórmula; só por mudança real de estado.
+   */
+  readonly preparatory?: { readonly dfd: string | null; readonly etp: string | null; readonly tr: string | null; readonly items: string | null };
+}
+
+/** PROMPT 15 — digest material de um documento preparatório: formatação (caixa, acentos, espaços) não é material. */
+export function preparatoryContentDigest(content: string | null | undefined): string | null {
+  const folded = foldText(content);
+  return folded ? createHash("sha256").update(folded).digest("hex") : null;
+}
+
+/** PROMPT 15 — digest material dos Itens da contratação ativos (identidade + fingerprint de descrição/unidade). */
+export function contractItemsDigest(items: ReadonlyArray<{ id: string; status: string; fingerprint: string; unit: string }>): string | null {
+  const active = items.filter((i) => i.status === "active").map((i) => [i.id, i.fingerprint, foldText(i.unit)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return active.length ? createHash("sha256").update(JSON.stringify(active)).digest("hex") : null;
 }
 
 /** Fonte canônica do fingerprint material (determinística; formal normalizado; valor em centavos inteiros). */
@@ -83,7 +103,16 @@ export function directMaterialFingerprintSource(m: DirectMaterialState): string 
       selectedProposalId: m.contractor.selectedProposalId ?? null,
     } : null,
     price: { status: m.price.status, valueCents: m.price.value === null ? null : Math.round(m.price.value * 100) },
+    ...(preparatoryOf(m) ? { preparatory: preparatoryOf(m) } : {}),
   });
+}
+
+function preparatoryOf(m: DirectMaterialState): Record<string, string> | null {
+  const p = m.preparatory;
+  if (!p) return null;
+  const out: Record<string, string> = {};
+  for (const k of ["dfd", "etp", "tr", "items"] as const) if (p[k]) out[k] = p[k]!;
+  return Object.keys(out).length ? out : null;
 }
 
 export type MaterialCorrespondence =
@@ -105,7 +134,7 @@ export function assessMaterialCorrespondence(p: {
   if (!material) return { kind: "no_material_link" };
   const reasons: string[] = [];
   if (material.snapshot !== documentReferenceSnapshot(p.originDomain, MATERIAL_FP_DOCUMENT_ID, material.version, p.currentMaterialSource)) {
-    reasons.push("fundamento legal, objeto, contratado ou preço alterados depois do pedido");
+    reasons.push("fundamento legal, objeto, contratado ou preço — ou documentos preparatórios (DFD/ETP/TR) e itens — alterados depois do pedido");
   }
   for (const r of p.references) {
     if (r.documentId === MATERIAL_FP_DOCUMENT_ID) continue;

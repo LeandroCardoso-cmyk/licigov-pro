@@ -10,6 +10,7 @@
 
 import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "./connection";
+import { identityAdmits, registerContractingSubjectTx } from "./contractingSubject";
 import {
   directProcurementWorkspacesTable, directProcurementProceduresTable,
   proposalCollectionsTable, proposalDocumentsTable, contractJustificationsTable,
@@ -74,6 +75,8 @@ export async function createDirectProcurementWorkspaceWithInitialEvent(
       if (isDuplicateKeyError(err)) throw new ProcessAlreadyExistsError(ws.id);
       throw err;
     }
+    // PROMPT 15 — identidade tipada registrada na MESMA transação (id já de outro domínio ⇒ rollback de tudo).
+    await registerContractingSubjectTx(tx, { organizationId: ws.organizationId, kind: "direta", id: ws.id, correlationId: ws.correlationId });
     await recordProcessEvent({
       organizationId: ws.organizationId, processId: ws.id, eventType: "workspace_created",
       actor: event.actor, summary: event.summary, refId: ws.id, correlationId: event.correlationId,
@@ -104,6 +107,9 @@ export async function getDirectProcurementWorkspace(id: string, orgId: number): 
   const rows = await db.select().from(directProcurementWorkspacesTable)
     .where(and(eq(directProcurementWorkspacesTable.id, id), eq(directProcurementWorkspacesTable.organizationId, orgId))).limit(1);
   if (rows.length === 0) return null;
+  // PROMPT 15 — identidade tipada: id registrado em outro domínio/órgão, ambíguo ou conflitante NÃO resolve como Direta
+  // (fail-closed); id legado não registrado resolve só se não existir também como Processo Licitatório do órgão.
+  if (!(await identityAdmits(db, { kind: "direta", id, organizationId: orgId }))) return null;
   const r = rows[0];
   const flags = (() => {
     try { return r.flags ? JSON.parse(r.flags) as AdaptiveFlags : defaultFlags(r.procurementType as DirectProcurementType, r.startOption as DirectStartOption); }

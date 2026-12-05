@@ -21,6 +21,8 @@
  */
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { ContractingSubjectConflictError } from "../db/contractingSubject";
+import { preparatoryDocumentGuidance } from "../domain/contractingSubject";
 import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
 import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
 import {
@@ -49,7 +51,7 @@ import {
 } from "../db/directProcurement";
 import { timelineActor } from "../domain/timelineActor";
 import { PRICE_REFERENCE_METHODS } from "../domain/directPriceReference";
-import { recordProcessEvent, listProcessTimeline } from "../db/procurement";
+import { getGeneratedDocumentByKind, recordProcessEvent, listProcessTimeline } from "../db/procurement";
 import {
   importDirectPriceResearch, recordContractorChoice, getContractorChoice, getRequiredDocumentDownload, evaluatePriceReferenceForReuse, normalizeContractorDocument, generateContractJustification, generatePriceJustification, acceptContractJustification, listPriceResearchesForJustification,
   seedRequiredDocuments, requestLegalOpinion, getLegalOpinionResult, getDirectLegalOpinionTracking, syncContextualChecklist, getLegalBasisGuidance, generatePublications,
@@ -144,6 +146,10 @@ export const directProcurementRouter = router({
             request: { object: input.object, procurementType: input.procurementType, startOption: input.startOption, legalBasis: input.legalBasis },
           });
         }
+        // PROMPT 15 — o id já pertence a outro domínio de contratação: nada foi escrito (rollback); nunca reaproveita o id.
+        if (err instanceof ContractingSubjectConflictError) {
+          throw new TRPCError({ code: "CONFLICT", message: "Não foi possível criar a contratação com este número. Use outro número ou contate o suporte." });
+        }
         throw err;
       }
       log.info("create_process_created", {
@@ -233,6 +239,24 @@ export const directProcurementRouter = router({
       // PROMPT 13 — checklist já configurado acompanha a hipótese (sincronização aditiva; nada removido).
       if ((await listRequiredDocuments(ws.id, orgId)).length > 0) await syncContextualChecklist(updated, orgId, ctx.correlationId, ctx.user.id);
       return { workspace: updated, suggestions: suggestLegalBasis(ws.procurementType) };
+    }),
+
+  /**
+   * PROMPT 15 — DOCUMENTOS PREPARATÓRIOS (DFD/ETP/TR) da Contratação Direta no motor documental COMPARTILHADO: orientação de
+   * aplicabilidade (art. 72, I — determinística, não vinculante; nenhuma IA decide dispensa de documento) e situação das minutas
+   * do próprio workspace. A elaboração usa os MESMOS endpoints do motor (`procurementProcess.*` com `subjectKind: "direta"`).
+   */
+  getPreparatoryDocuments: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const ws = await requireWs(input.workspaceId, orgId);
+      const docs = await Promise.all((["dfd", "etp", "tr"] as const).map(async (kind) => {
+        const d = await getGeneratedDocumentByKind(ws.id, orgId, kind);
+        return { kind, document: d && d.content.trim() ? { id: d.id, status: d.status, updatedAt: d.updatedAt } : null };
+      }));
+      const existing = new Set(docs.filter((d) => d.document).map((d) => d.kind));
+      return { guidance: preparatoryDocumentGuidance({ usesDFD: ws.flags.usesDFD, existing }), documents: docs };
     }),
 
   /** PROMPT 13 / Frente B — hipóteses estruturadas, hipótese reconhecida e conferência informativa do limite governado. */

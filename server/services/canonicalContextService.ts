@@ -11,7 +11,8 @@
  */
 import { TRPCError } from "@trpc/server";
 import { serviceLogger } from "./observabilityService";
-import { getProcess, listIntelligentItems, type ProcurementExecutor } from "../db/procurement";
+import { listIntelligentItems, type ProcurementExecutor } from "../db/procurement";
+import { getContractingSubjectView } from "../db/contractingSubject";
 import { getOrganizationById } from "../db/organizations";
 import { demonstrativePricesAllowed } from "./priceGovernanceService";
 import { appendContextFacts, listContextFacts, type NewFactAssertion } from "../db/procurementContext";
@@ -26,7 +27,9 @@ export async function resolveProcurementContext(p: {
   organizationId: number; processId: string; correlationId?: string; executor?: ProcurementExecutor;
 }): Promise<ProcurementCanonicalContext> {
   const t0 = Date.now();
-  const process = await getProcess(p.processId, p.organizationId);
+  // PROMPT 15 — sujeito TIPADO (Licitação ou Contratação Direta), validado na fronteira; aqui o tipo é derivado do registro de
+  // identidade (nunca presumido) e ambiguidade/ausência falham fechado.
+  const process = await getContractingSubjectView(p.organizationId, p.processId, p.executor);
   if (!process) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
 
   // O usuário que criou/opera o Processo NÃO é o "Responsável pela demanda" (não é lido aqui).

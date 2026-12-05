@@ -73,6 +73,8 @@ export interface StructuredAuthoringInput {
    * pendentes ⇒ pendência INFORMATIVA (sem `[REVISAR]`: o bloco do sistema já traz o marcador governado). Ausente ⇒ prompt idêntico ao anterior.
    */
   readonly budgetAllocation?: BudgetAllocationPromptInput | null;
+  /** PROMPT 15 — domínio do sujeito (proveniência). Ausente ⇒ Processo Licitatório (comportamento anterior). */
+  readonly businessDomain?: "processo_licitatorio" | "contratacao_direta";
 }
 
 /** Parâmetros confirmados do TR para a autoria: o MESMO bloco determinístico anexado ao texto e o que ainda falta (só rótulos). */
@@ -390,9 +392,9 @@ async function recordAuthoringContractFailure(input: StructuredAuthoringInput, e
     await captureCognitiveFailure({
       organizationId: input.organizationId, executionId, correlationId: input.correlationId,
       task: "GENERATE_DOCUMENT", provider: null, model: null, replayHash,
-      usesGrounding: true, usesRAG: true, businessDomain: DOMAIN,
+      usesGrounding: true, usesRAG: true, businessDomain: input.businessDomain ?? DOMAIN,
       actorUserId: String(input.actorUserId ?? "system"),
-      semanticInput: { tenantId: input.organizationId, task: "GENERATE_DOCUMENT", businessDomain: DOMAIN, query: input.object },
+      semanticInput: { tenantId: input.organizationId, task: "GENERATE_DOCUMENT", businessDomain: input.businessDomain ?? DOMAIN, query: input.object },
       error: { name: "STRUCTURED_OUTPUT_INVALID", message: err instanceof Error ? err.message : String(err) },
     });
   } catch { /* best-effort: não mascara o fail-closed original */ }
@@ -409,7 +411,7 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
 
   // 1) Recuperação institucional REAL (governada, determinística) → ContextPackage.
   const contextPackage = resolveInstitutionalContextPackage(corpus, {
-    tenantId: input.organizationId, businessDomain: DOMAIN, taskType: input.kind,
+    tenantId: input.organizationId, businessDomain: input.businessDomain ?? DOMAIN, taskType: input.kind,
     query: retrievalQuery(input.kind, input.object), correlationId: input.correlationId,
     userContext: input.userContext, enableSourceScopeRouting: true,
   });
@@ -434,7 +436,7 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
       execution = await executeCognitiveTask({
         task: "GENERATE_DOCUMENT", tenantId: input.organizationId,
         userId: String(input.actorUserId ?? "system"), correlationId: input.correlationId,
-        query: authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation), businessDomain: DOMAIN,
+        query: authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation), businessDomain: input.businessDomain ?? DOMAIN,
         contextPackage,
         documentRefs: contextPackage.documents.map((d) => d.documentId),
         lawRefs: contextPackage.citations.map((c) => c.reference),
