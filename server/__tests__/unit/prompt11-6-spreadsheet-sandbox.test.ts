@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import ExcelJS from "exceljs";
-import { XLSX_CORPUS, SHEETJS_FIXTURES, toGolden, type Golden, type MatrixCell } from "../helpers/xlsxCorpus";
+import { XLSX_CORPUS, SHEETJS_FIXTURES, toGolden, type Golden } from "../helpers/xlsxCorpus";
 import { zipParts, minimalXlsxParts, rowXml } from "../helpers/xlsxParts";
 import {
   readWorkbookIsolated, inspectZipContainer, spreadsheetSandboxStats, DEFAULT_SPREADSHEET_LIMITS as L,
@@ -41,7 +41,7 @@ async function exceljsBuffer(build: (wb: ExcelJS.Workbook) => void): Promise<Buf
 
 function golden(r: SandboxResult): Golden {
   if (!r.ok) throw new Error(`esperado ok, veio ${r.code}`);
-  return toGolden(r.sheetNames, new Map(Object.entries(r.matrices) as Array<[string, MatrixCell[][]]>));
+  return toGolden(r.sheetNames, r.matrices);
 }
 
 /** Datas: o golden foi gerado em UTC; fora de UTC compara só a data civil (o parser usa só YYYY-MM-DD). */
@@ -98,7 +98,7 @@ describe("A–F · compatibilidade com a versão anterior (goldens 0.18.5)", () 
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "Itens");
       const buf = XLSX.write(wb, { type: "buffer", bookType }) as Buffer;
       const r = await readWorkbookIsolated(buf);
-      expect(r.ok && r.matrices.Itens).toEqual(aoa);
+      expect(r.ok && r.matrices.get("Itens")).toEqual(aoa);
       const res = await new XlsxParser().safeParse(buf, opts());
       expect(res.items).toHaveLength(2);
       expect(res.items[0].rawDescription).toBe("Açúcar cristal — pacote 5 kg");
@@ -150,7 +150,7 @@ describe("G–R · ingestão adversarial", () => {
     const t0 = Date.now();
     const r = await readWorkbookIsolated(buf);
     expect(Date.now() - t0).toBeLessThan(10_000);
-    expect(r.ok && r.matrices.S).toEqual([["Descrição", "Valor"], ["Item fictício", 1]]);
+    expect(r.ok && r.matrices.get("S")).toEqual([["Descrição", "Valor"], ["Item fictício", 1]]);
   });
 
   it("J · limites de abas, linhas e células ⇒ SPREADSHEET_LIMIT_EXCEEDED (nunca dados parciais)", async () => {
@@ -268,5 +268,39 @@ function bigWorkbook(rows: number): Buffer {
 describe("não regressão: códigos pré-existentes", () => {
   it("PROCESSING_TIMEOUT do PDF continua transitório (retry existente) — os códigos de planilha são próprios", () => {
     expect(isDeterministicParserError("PROCESSING_TIMEOUT")).toBe(false);
+  });
+});
+
+describe("auditoria independente — regressões", () => {
+  it("P1-1 · linha esparsa além do limite NÃO é descartada em silêncio ⇒ SPREADSHEET_LIMIT_EXCEEDED", async () => {
+    const buf = await zipParts(minimalXlsxParts(rowXml(1, ["Descrição", "Valor"]) + rowXml(2, ["Item", 1]) + rowXml(300_000, ["Item escondido", 9]), "A1:B2"));
+    expect(await readWorkbookIsolated(buf)).toMatchObject({ ok: false, code: "SPREADSHEET_LIMIT_EXCEEDED" });
+    const ok = await readWorkbookIsolated(buf, { ...L, maxRows: 300_000 });
+    expect(ok.ok && ok.matrices.get("S")?.length).toBe(300_000);
+  }, 60_000);
+
+  it("P1-2 · aba chamada \"__proto__\" (nome válido no Excel) é lida normalmente, sem falha transitória", async () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Descrição", "Unidade", "Qtd", "Valor"], ["Caneta", "UN", 2, 1.5]]), "Itens");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Leia-me", "texto"]]), "__proto__");
+    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const r = await readWorkbookIsolated(buf);
+    expect(r.ok && r.sheetNames).toEqual(["Itens", "__proto__"]);
+    const res = await new XlsxParser().safeParse(buf, opts());
+    expect(res.errors).toEqual([]);
+    expect(res.items).toHaveLength(1);
+    const res2 = await new XlsxParser().safeParse(buf, opts({ sheetName: "__proto__" }));
+    expect(res2.errors.filter((e) => e.fatal)).toEqual([]);
+  });
+
+  it("P1-3 · teto de RSS derivado da memória do contêiner (256–768 MB), não um valor fixo maior", () => {
+    expect(L.maxRssGrowthMb).toBeGreaterThanOrEqual(256);
+    expect(L.maxRssGrowthMb).toBeLessThanOrEqual(768);
+  });
+
+  it("P2 · o worker não herda segredos do ambiente (env vazio)", () => {
+    const src = readFileSync(path.resolve(__dirname, "../../parsers/spreadsheetSandbox.ts"), "utf8");
+    expect(src).toMatch(/env: \{\},/);
+    expect(src).toMatch(/execArgv: \[\],/);
   });
 });

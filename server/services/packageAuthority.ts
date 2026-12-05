@@ -185,7 +185,7 @@ export function sanitizeFileSegment(raw: string, maxLength = 60): string {
   return s || "DOCUMENTO";
 }
 
-const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 
 /**
  * PROMPT 11.6 — nome SEGURO para uma entrada de arquivo compactado (ZIP) a partir de um nome NÃO confiável
@@ -198,7 +198,10 @@ export function safeArchiveEntryName(raw: string | null | undefined, fallback = 
   const clean = (s: string): string => {
     const base = (s ?? "").normalize("NFC").split(/[\\/]/).pop() ?? "";
     let name = base
-      .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "_")
+      // controle, caracteres inválidos no Windows, barras "parecidas" (∕ ⁄ ／ ﹨ ⧸ — o best-fit ANSI do Windows
+      // converte em separador) e caracteres de formatação/bidi (ex.: U+202E, spoofing de extensão).
+      .replace(/[\u0000-\u001f\u007f<>:"|?*\u2215\u2044\uff0f\ufe68\u29f8\uff3c]/g, "_")
+      .replace(/\p{Cf}/gu, "")
       .replace(/\s+/g, " ")
       .trim()
       .replace(/^[.\s]+/, "")
@@ -206,7 +209,7 @@ export function safeArchiveEntryName(raw: string | null | undefined, fallback = 
     const dot = name.lastIndexOf(".");
     const ext = dot > 0 && name.length - dot <= 10 ? name.slice(dot) : "";
     let stem = ext ? name.slice(0, dot) : name;
-    if (WINDOWS_RESERVED.test(stem)) stem = `_${stem}`;
+    if (WINDOWS_RESERVED.test(stem.split(".")[0].trim())) stem = `_${stem}`;
     stem = stem.slice(0, Math.max(1, maxLength - ext.length)).replace(/[.\s]+$/, "");
     name = stem ? `${stem}${ext}` : "";
     return name;

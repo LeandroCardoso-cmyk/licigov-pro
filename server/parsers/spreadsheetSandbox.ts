@@ -15,7 +15,9 @@
  * - **concorrência**: semáforo FIFO por processo (`MAX_CONCURRENT_PARSES`);
  * - **limites estruturais** (abas, linhas, células, entradas e tamanho descomprimido declarado do ZIP), aplicados
  *   sobre o que é efetivamente lido, com erro explícito — nunca dados parciais silenciosos;
- * - o worker recebe SÓ os bytes e os limites: nada de tenant, sessão, nome ou caminho de arquivo do cliente.
+ * - o worker recebe SÓ os bytes e os limites: nada de tenant, sessão, nome ou caminho de arquivo do cliente, e
+ *   roda com `env` vazio (não herda segredos). `worker_threads` protege a DISPONIBILIDADE; não é fronteira de
+ *   segurança contra execução de código (mesmo processo) — essa proteção vem da versão corrigida do parser.
  *
  * A extração (`sheet_to_json(header:1, defval:"")`, `cellDates:true`) é a MESMA do parser anterior, para paridade
  * dos valores importados. Fórmulas não são avaliadas (SheetJS lê o valor armazenado); macros e links externos
@@ -23,6 +25,7 @@
  */
 import { Worker } from "node:worker_threads";
 import { createRequire } from "node:module";
+import os from "node:os";
 import { Semaphore } from "../_core/semaphore";
 import { serviceLogger } from "../services/observabilityService";
 
@@ -52,13 +55,24 @@ export interface SpreadsheetLimits {
  * colunas é lida em poucos segundos com heap bem abaixo de 512 MB. O teto de itens extraídos do parser (5.000)
  * continua sendo o limite de negócio; estes limites protegem a disponibilidade.
  */
+/**
+ * Teto de crescimento do RSS proporcional à memória REAL disponível ao processo (limite do cgroup do
+ * contêiner, quando existe; senão a memória total): 20% dela, entre 256 e 768 MB — nunca um valor fixo maior
+ * que o contêiner (o OOM killer derrubaria o servidor antes do guarda agir).
+ */
+function defaultRssGrowthMb(): number {
+  const constrained = typeof process.constrainedMemory === "function" ? process.constrainedMemory() : 0;
+  const total = constrained && constrained > 0 && constrained < os.totalmem() ? constrained : os.totalmem();
+  return Math.round(Math.min(768, Math.max(256, (total / (1024 * 1024)) * 0.2)));
+}
+
 export const DEFAULT_SPREADSHEET_LIMITS: SpreadsheetLimits = Object.freeze({
   timeoutMs:            60_000,
   maxHeapMb:            512,
-  maxRssGrowthMb:       1024,
+  maxRssGrowthMb:       defaultRssGrowthMb(),
   maxSheets:            200,
   maxRows:              200_000,
-  maxCells:             5_000_000,
+  maxCells:             2_000_000,
   maxZipEntries:        20_000,
   maxUncompressedBytes: 1024 * 1024 * 1024,
 });
@@ -78,7 +92,7 @@ export type SandboxFailureCode =
 export type MatrixCell = string | number | boolean | Date | null;
 
 export type SandboxResult =
-  | { ok: true; sheetNames: string[]; matrices: Record<string, MatrixCell[][]>; durationMs: number }
+  | { ok: true; sheetNames: string[]; matrices: Map<string, MatrixCell[][]>; durationMs: number }
   | { ok: false; code: SandboxFailureCode; message: string; durationMs: number };
 
 /** Mensagens ao usuário — claras, sem detalhes internos nem conteúdo do arquivo. */
@@ -136,8 +150,9 @@ const { parentPort, workerData } = require("node:worker_threads");
   const limit = (detail) => parentPort.postMessage({ ok: false, code: "SPREADSHEET_LIMIT_EXCEEDED", detail });
   let wb;
   try {
-    // sheetRows limita a leitura de linhas JÁ no parse (memória); a ultrapassagem é detectada abaixo.
-    wb = XLSX.read(Buffer.from(bytes), { type: "buffer", cellDates: true, sheetRows: limits.maxRows + 1 });
+    // Sem sheetRows: truncar no parse descartaria em silêncio linhas esparsas além do limite. A leitura é
+    // completa (memória/tempo contidos pelos guardas do processo principal) e o limite é verificado abaixo.
+    wb = XLSX.read(Buffer.from(bytes), { type: "buffer", cellDates: true });
   } catch (e) {
     parentPort.postMessage({ ok: false, code: "CORRUPT_FILE" });
     return;
@@ -145,10 +160,10 @@ const { parentPort, workerData } = require("node:worker_threads");
   const names = wb.SheetNames || [];
   if (names.length > limits.maxSheets) return limit("sheets");
   let cells = 0;
-  const matrices = {};
+  const matrices = []; // alinhado a SheetNames — nunca objeto indexado pelo nome (ex.: aba "__proto__")
   for (const name of names) {
     const ws = wb.Sheets[name];
-    if (!ws) { matrices[name] = []; continue; }
+    if (!ws) { matrices.push([]); continue; }
     if (ws["!ref"]) {
       const range = XLSX.utils.decode_range(ws["!ref"]);
       let maxR = -1, maxC = -1;
@@ -159,20 +174,27 @@ const { parentPort, workerData } = require("node:worker_threads");
         if (a.c > maxC) maxC = a.c;
       }
       if (maxR >= limits.maxRows) return limit("rows");
-      let area = (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1);
+      // Dado REAL além da faixa declarada (<dimension> inconsistente): amplia a faixa para incluí-lo — nunca
+      // descarta células em silêncio (sheet_to_json só lê dentro de !ref).
+      if (maxR > range.e.r || maxC > range.e.c) {
+        range.e.r = Math.max(range.e.r, maxR);
+        range.e.c = Math.max(range.e.c, maxC);
+        ws["!ref"] = XLSX.utils.encode_range(range);
+      }
+      let area = Math.max(0, range.e.r - range.s.r + 1) * Math.max(0, range.e.c - range.s.c + 1);
       if (area > limits.maxCells - cells) {
         // Faixa declarada inflada (ex.: formatação até a linha 1.048.576): recorta ao último dado REAL.
         // Só neste caso — faixas normais seguem idênticas ao parser anterior (paridade).
-        if (maxR < range.s.r || maxC < range.s.c) { matrices[name] = []; continue; }
+        if (maxR < range.s.r || maxC < range.s.c) { matrices.push([]); continue; }
         range.e.r = Math.min(range.e.r, maxR);
         range.e.c = Math.min(range.e.c, maxC);
-        area = (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1);
+        area = Math.max(0, range.e.r - range.s.r + 1) * Math.max(0, range.e.c - range.s.c + 1);
         if (area > limits.maxCells - cells) return limit("cells");
         ws["!ref"] = XLSX.utils.encode_range(range);
       }
       cells += area;
     }
-    matrices[name] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    matrices.push(XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" }));
   }
   parentPort.postMessage({ ok: true, sheetNames: names, matrices });
 })();
@@ -184,7 +206,7 @@ function xlsxModulePath(): string {
   return cachedXlsxPath;
 }
 
-interface WorkerReply { ok: boolean; code?: SandboxFailureCode; detail?: string; sheetNames?: string[]; matrices?: Record<string, MatrixCell[][]> }
+interface WorkerReply { ok: boolean; code?: SandboxFailureCode; detail?: string; sheetNames?: string[]; matrices?: MatrixCell[][][] }
 
 /** Executa UM parse num worker descartável. Sempre encerra o worker e limpa timers. */
 function runWorker(buffer: Buffer, limits: SpreadsheetLimits): Promise<WorkerReply> {
@@ -200,6 +222,8 @@ function runWorker(buffer: Buffer, limits: SpreadsheetLimits): Promise<WorkerRep
         workerData: { xlsxPath: xlsxModulePath(), bytes: bytes.buffer, limits },
         transferList: [bytes.buffer],
         resourceLimits: { maxOldGenerationSizeMb: limits.maxHeapMb, maxYoungGenerationSizeMb: 64, stackSizeMb: 4 },
+        env: {},       // o worker NÃO herda segredos do processo (DATABASE_URL, JWT_SECRET, chaves…)
+        execArgv: [],
         stdout: true, stderr: true, // não vaza saída do parser para os logs do processo
       });
     } catch {
@@ -254,11 +278,14 @@ export async function readWorkbookIsolated(
   const started = Date.now();
   const done = (r: WorkerReply): SandboxResult => {
     const durationMs = Date.now() - started;
-    if (r.ok && r.sheetNames && r.matrices) {
+    if (r.ok && Array.isArray(r.sheetNames) && Array.isArray(r.matrices) && r.matrices.length === r.sheetNames.length) {
       log.info("spreadsheet_parsed", { ...context, bytes: buffer.length, sheets: r.sheetNames.length, durationMs });
-      return { ok: true, sheetNames: r.sheetNames, matrices: r.matrices, durationMs };
+      const matrices = new Map<string, MatrixCell[][]>();
+      r.sheetNames.forEach((n, i) => matrices.set(String(n), r.matrices![i] ?? []));
+      return { ok: true, sheetNames: r.sheetNames.map(String), matrices, durationMs };
     }
-    const code = r.code ?? "SANDBOX_UNAVAILABLE";
+    // Código do worker só é aceito se for conhecido (resposta inesperada ⇒ falha transitória).
+    const code: SandboxFailureCode = r.code && Object.hasOwn(SANDBOX_MESSAGES, r.code) ? r.code : "SANDBOX_UNAVAILABLE";
     log.warn("spreadsheet_rejected", { ...context, bytes: buffer.length, code, limit: r.detail ?? null, durationMs });
     return { ok: false, code, message: SANDBOX_MESSAGES[code], durationMs };
   };

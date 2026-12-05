@@ -45,14 +45,21 @@ export function evaluateAudit(audit, allowed) {
 // `security/non-registry-dependencies.json` com origem exata, integrity fixada e versão mínima
 // segura; e a versão efetivamente instalada precisa estar fora da faixa vulnerável.
 
-/** Compara versões x.y.z (pré-release/build ignorados). <0, 0, >0. */
+/**
+ * Compara versões x.y.z. <0, 0, >0. Pré-release é MENOR que a release do mesmo núcleo
+ * (0.20.2-beta < 0.20.2 — conservador: nunca aprova pré-release como versão segura); build ignorado.
+ */
 export function compareVersions(a, b) {
-  const pa = String(a).split(/[-+]/)[0].split(".").map((n) => Number.parseInt(n, 10) || 0);
-  const pb = String(b).split(/[-+]/)[0].split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const [ca, prea] = String(a).split("+")[0].split(/-(.*)/s);
+  const [cb, preb] = String(b).split("+")[0].split(/-(.*)/s);
+  const pa = ca.split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const pb = cb.split(".").map((n) => Number.parseInt(n, 10) || 0);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
     const d = (pa[i] ?? 0) - (pb[i] ?? 0);
     if (d !== 0) return d;
   }
+  if (prea && !preb) return -1;
+  if (!prea && preb) return 1;
   return 0;
 }
 
@@ -74,12 +81,19 @@ export function findNonRegistryPackages(lockText) {
     let resolution = null;
     let version = null;
     for (let j = i + 1; j < lines.length && /^ {4}/.test(lines[j]); j++) {
-      if (/^ {4}resolution:/.test(lines[j])) resolution = lines[j];
+      if (/^ {4}resolution:/.test(lines[j])) {
+        resolution = lines[j];
+        // Forma em bloco (`resolution:` + linhas mais indentadas) também é considerada.
+        for (let k = j + 1; k < lines.length && /^ {6}/.test(lines[k]); k++) resolution += ` ${lines[k].trim()},`;
+      }
       const v = /^ {4}version:\s*'?([^'\s]+)'?/.exec(lines[j]);
       if (v) version = v[1];
     }
-    if (!resolution || !/tarball:/.test(resolution)) continue;
-    const tarball = /tarball:\s*([^,}\s]+)/.exec(resolution)?.[1] ?? null;
+    // Registry = resolução SOMENTE por integrity. Qualquer outra (tarball, git, directory, link…) é não-registry.
+    if (!resolution) continue;
+    const body = resolution.replace(/^\s*resolution:\s*/, "").trim();
+    if (/^\{\s*integrity:\s*[^,}\s]+\s*\}$/.test(body)) continue;
+    const tarball = /tarball:\s*([^,}\s]+)/.exec(resolution)?.[1] ?? /(?:repo|directory|path):\s*([^,}\s]+)/.exec(resolution)?.[1] ?? "(desconhecida)";
     const integrity = /integrity:\s*([^,}\s]+)/.exec(resolution)?.[1] ?? null;
     out.push({ key: `${head[1]}@${head[2]}`, name: head[1], tarball, integrity, version });
   }

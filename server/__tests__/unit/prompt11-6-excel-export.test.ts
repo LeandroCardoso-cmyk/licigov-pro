@@ -24,7 +24,7 @@ describe("excelService com SheetJS 0.20.3", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.sheetNames).toContain("Itens");
-    const flat = r.matrices.Itens.flat().map(String);
+    const flat = (r.matrices.get("Itens") ?? []).flat().map(String);
     expect(flat).toContain("Caneta azul — ação");
     expect(flat).toContain("Manutenção preventiva");
     expect(flat).toContain("000123");

@@ -89,7 +89,7 @@ export class XlsxParser extends BaseParser {
       warnings.push({ code: "MULTIPLE_SHEETS", message: `Planilha com ${sheetNames.length} abas; processada apenas "${targetSheet}".`, severity: "info" });
     }
 
-    const rawData = read.matrices[targetSheet] ?? [];
+    const rawData = read.matrices.get(targetSheet) ?? [];
     const rows    = (rawData as unknown[][]).map((r) => r.map(cellToString));
     // Valores NATIVOS numéricos (sheet_to_json raw=true preserva `number`), paralelos a `rows`.
     const typed   = (rawData as unknown[][]).map((r) => r.map((v) => (typeof v === "number" ? numberToDecimalString(v) : null)));
@@ -118,7 +118,7 @@ export class XlsxParser extends BaseParser {
 
     // M8 — declaração do documento nas DEMAIS abas (capa, "Leia-me"): só texto não-cotação; um aviso por tipo.
     const otherSheets = sheetNames.filter((n) => n !== targetSheet).flatMap((n) =>
-      ((read.matrices[n] ?? []) as unknown[][])
+      ((read.matrices.get(n) ?? []) as unknown[][])
         .map((r, i) => ({ text: r.map(cellToString).filter((c) => c !== "").join(" "), location: `sheet:${n}, row:${i + 1}` })));
     const allWarnings = dedupeDocumentDeclarations([...warnings, ...out.warnings, ...documentDeclarationWarnings(otherSheets)]);
     const processingMs = Date.now() - startMs;

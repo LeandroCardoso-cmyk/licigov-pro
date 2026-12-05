@@ -102,3 +102,13 @@ describe("audit-gate · baseline vazia continua bloqueando high/critical", () =>
     expect(evaluateAudit(audit, baseline.allowed).fresh.map((f: { ghsa: string }) => f.ghsa)).toEqual(["GHSA-new0-new0-new0"]);
   });
 });
+
+describe("auditoria independente — formas de resolução não-registry", () => {
+  it("git, directory e resolução em bloco são detectadas; pré-release nunca é versão segura", () => {
+    const lock = "packages:\n\n  foo@https://codeload.github.com/x/foo/tar.gz/abc:\n    resolution: {commit: abc, repo: https://github.com/x/foo, type: git}\n    version: 1.0.0\n\n  bar@file:../bar:\n    resolution: {directory: ../bar, type: directory}\n    version: 1.0.0\n\n  baz@1.0.0:\n    resolution:\n      tarball: https://evil.invalid/baz.tgz\n\n  ok@1.0.0:\n    resolution: {integrity: sha512-abc}\n\nsnapshots:\n";
+    expect(findNonRegistryPackages(lock).map((p: { name: string }) => p.name)).toEqual(["foo", "bar", "baz"]);
+    expect(evaluateNonRegistryDependencies(lock, [], () => null)).toHaveLength(3);
+    expect(compareVersions("0.20.2-beta.1", "0.20.2")).toBeLessThan(0);
+    expect(compareVersions("0.20.2", "0.20.2")).toBe(0);
+  });
+});

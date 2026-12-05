@@ -161,3 +161,15 @@ describe("S–W · nomes de entrada ZIP", () => {
     });
   });
 });
+
+describe("auditoria independente — nomes ZIP", () => {
+  it("barras parecidas, bidi e nomes reservados com vários pontos são neutralizados", () => {
+    expect(safeArchiveEntryName("a∕..∕b.pdf")).not.toMatch(/[∕]/);
+    expect(safeArchiveEntryName("．．／x.pdf")).not.toMatch(/／/);
+    expect(safeArchiveEntryName("a⁄b.pdf")).toBe("a_b.pdf");
+    expect(safeArchiveEntryName("‮fdp.exe")).toBe("fdp.exe");
+    expect(safeArchiveEntryName("nul.tar.gz")).toBe("_nul.tar.gz");
+    expect(safeArchiveEntryName("CONIN$")).toBe("_CONIN$");
+    expect(safeArchiveEntryName("COM¹.txt")).toBe("_COM¹.txt");
+  });
+});
