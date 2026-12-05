@@ -9500,8 +9500,8 @@
     "semantic_hash": ""
   },
   "server/services/directProcurementService.ts": {
-    "mtime": 1796425644.6522331,
-    "ast_hash": "940ada5d264d7a42c4e596a741cff47c",
+    "mtime": 1796437884.2520247,
+    "ast_hash": "caa50db7ed07b29e58c4bf8f20096807",
     "semantic_hash": ""
   },
   "server/services/disasterRecoveryService.ts": {
@@ -16105,8 +16105,8 @@
     "semantic_hash": ""
   },
   "shared/editalParameterSemantics.ts": {
-    "mtime": 1796425421.6871688,
-    "ast_hash": "49c1b0bef70722ed06ce384866df6d54",
+    "mtime": 1796437884.2507632,
+    "ast_hash": "7196e63c7a6786d4c5074cac4a1802a5",
     "semantic_hash": ""
   },
   "docs/audits/PROMPT11_PROCESSO_LICITATORIO_EVOLUTION.md": {
@@ -16210,8 +16210,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/p14-1-criterion-object-nature.test.ts": {
-    "mtime": 1796425508.6696186,
-    "ast_hash": "9fc612335fc61d29a06f2175d55bbb38",
+    "mtime": 1796437884.2511156,
+    "ast_hash": "d2ba5e34bed7ea593370d20cb4421b57",
     "semantic_hash": ""
   },
   "server/__tests__/unit/p14-1-item-link-counts.test.ts": {
@@ -16225,8 +16225,8 @@
     "semantic_hash": ""
   },
   "docs/audits/PROMPT14_1_STAGING_INTEGRATION_REPORT.md": {
-    "mtime": 1796437774.9303598,
-    "ast_hash": "ca68aa2c5d4ecfd4f77a5abadd44279b",
+    "mtime": 1796437939.6035511,
+    "ast_hash": "6da118835adce2f51b168d2738f3e757",
     "semantic_hash": ""
   }
 }

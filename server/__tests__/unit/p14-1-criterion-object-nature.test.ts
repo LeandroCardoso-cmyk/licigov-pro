@@ -65,6 +65,14 @@ describe("Frente B — natureza do objeto conservadora", () => {
     ["Execução de obra de pavimentação", "servicos_obras"],
     ["Reforma da escola", "servicos_obras"],
     ["Locação de veículos", "desconhecida"],
+    // Auditoria 14.1 (P1) — serviço associado fora do núcleo nunca vira "bens".
+    ["Aquisição de condicionadores de ar a serem instalados pela contratada", "desconhecida"],
+    ["Fornecimento de material com mão de obra", "desconhecida"],
+    ["Aquisição de software com suporte técnico", "desconhecida"],
+    ["Aquisição de bebedouros para as escolas, com instalação", "desconhecida"],
+    // Auditoria 14.1 (P2) — registro de preços é procedimento, não objeto.
+    ["Registro de preços para futura e eventual aquisição de material de expediente", "bens"],
+    ["Registro de preços para eventual contratação de serviços de manutenção", "servicos_obras"],
     ["", "desconhecida"],
   ];
   it.each(cases)("%s ⇒ %s", (obj, nature) => expect(classifyObjectNature(obj)).toBe(nature));

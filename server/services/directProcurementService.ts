@@ -969,12 +969,17 @@ export async function requestLegalOpinion(params: {
   // hash de cada evidência ficam no snapshot das referências (calculado pelo SERVIDOR; o solicitante não o informa). O
   // parecer só fundamenta a contratação enquanto esse estado corresponder ao atual (getDirectLegalOpinionTracking).
   const material = await currentDirectMaterialState(ws, params.organizationId, { docs, priceReuse });
-  const callerDocs = (params.documents ?? []).filter((d) => d.documentId !== MATERIAL_FP_DOCUMENT_ID);
+  // Auditoria 14.1 (P2) — as evidências do SERVIDOR (com hash) entram sempre; documentos informados pelo solicitante são
+  // acrescentados sem substituí-las (ids reservados ou já cobertos pelo servidor são descartados).
+  const serverEvidence = evidenceDocs.map((d) => ({
+    documentId: d.id, snapshotSource: `${EVIDENCE_SNAPSHOT_PREFIX}${d.contentHash}`,
+    title: `${d.name} — ${d.fileName ?? "arquivo"} (sha256 ${d.contentHash.slice(0, 12)}…; ${d.status === "validado" ? "validado" : "anexado, não validado"})`,
+  }));
+  const serverIds = new Set<string>([MATERIAL_FP_DOCUMENT_ID, ...serverEvidence.map((d) => d.documentId)]);
+  const callerDocs = (params.documents ?? []).filter((d) => !serverIds.has(d.documentId));
   const documents = [
-    ...(params.documents ? callerDocs : evidenceDocs.map((d) => ({
-      documentId: d.id, snapshotSource: `${EVIDENCE_SNAPSHOT_PREFIX}${d.contentHash}`,
-      title: `${d.name} — ${d.fileName ?? "arquivo"} (sha256 ${d.contentHash.slice(0, 12)}…; ${d.status === "validado" ? "validado" : "anexado, não validado"})`,
-    }))),
+    ...serverEvidence,
+    ...callerDocs,
     {
       documentId: MATERIAL_FP_DOCUMENT_ID, version: MATERIAL_FP_VERSION, snapshotSource: material.source,
       title: "Referência técnica — estado material da contratação no momento do pedido (enquadramento, objeto, contratado e preço)",

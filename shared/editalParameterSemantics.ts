@@ -40,6 +40,8 @@ const fold = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/
 /** Núcleo do objeto: sem o prefixo "contratação de (empresa …) para" e sem a finalidade/destinatário. */
 export function objectCore(object: string | null | undefined): string {
   let v = fold(object ?? "");
+  // Registro de preços é procedimento, não objeto: "registro de preços para (a) futura e eventual aquisição de …".
+  v = v.replace(/^(?:o\s+)?registro de precos\s+(?:(?:para|visando)\s+(?:a\s+)?)?(?:(?:futura|futuras|eventual|eventuais)\s+(?:e\s+)?){0,2}/, "");
   v = v.replace(/^(?:a\s+)?contratacao\s+de\s+(?:empresa|pessoa juridica|instituicao)(?:\s+especializada)?(?:\s+(?:para|em|na|no|visando)(?:\s+a)?)?\s+/, "");
   v = v.replace(/^(?:a\s+)?contratacao\s+de\s+/, "");
   const cut = /\s(?:para|destinad[oa]s?|a serem?|visando|com vistas|objetivando|em atendimento|atendendo|no ambito|que atendam?)\b/.exec(v);
@@ -47,13 +49,22 @@ export function objectCore(object: string | null | undefined): string {
 }
 
 const GOODS_HEAD = /^(?:aquisicao|aquisicoes|compra|compras|fornecimento)\b/;
-const ASSOCIATED_SERVICE = /\b(?:com|e|incluindo|inclusive|mais)\s+(?:a\s+|o\s+|os\s+|as\s+)?(?:respectiv[oa]s?\s+)?(?:instalac(?:ao|oes)|montagem|prestacao|servicos?|manutencao|assistencia tecnica|implantacao|treinamento|capacitacao)\b/;
+const ASSOCIATED_SERVICE = /\b(?:com|e|incluindo|inclusive|mais)\s+(?:a\s+|o\s+|os\s+|as\s+)?(?:respectiv[oa]s?\s+)?(?:instalac(?:ao|oes)|montagem|prestacao|servicos?|manutencao|assistencia tecnica|implantacao|treinamento|capacitacao|mao de obra|suporte)\b/;
+/**
+ * PROMPT 14.1 (auditoria P1) — serviço associado expresso FORA do núcleo ("a serem instalados pela contratada", "com mão de
+ * obra" depois da finalidade): procurado no texto INTEIRO. Errar aqui tem custo assimétrico — "bens" faz o Edital calar o
+ * regime de execução —, então qualquer indício de execução pelo fornecedor torna o objeto "desconhecida".
+ */
+const PERFORMED_BY_SUPPLIER = /\b(?:instalad[oa]s?|montad[oa]s?|implantad[oa]s?|instalar|montar|implantar)\b/;
 const SERVICE_HEAD = /^(?:prestacao de servicos?|servicos?\b|execucao de (?:obras?|servicos?)|obras?\b|reforma\b|construcao\b|ampliacao\b|pavimentacao\b|recuperacao\b|manutencao\b|capacitacao\b|treinamento\b|consultoria\b|assessoria\b|elaboracao de projetos?\b)/;
 
 export function classifyObjectNature(object: string | null | undefined): ObjectNature {
   const core = objectCore(object);
   if (!core) return "desconhecida";
-  if (GOODS_HEAD.test(core)) return ASSOCIATED_SERVICE.test(core) ? "desconhecida" : "bens";
+  if (GOODS_HEAD.test(core)) {
+    const full = fold(object ?? "");
+    return ASSOCIATED_SERVICE.test(full) || PERFORMED_BY_SUPPLIER.test(full) ? "desconhecida" : "bens";
+  }
   if (SERVICE_HEAD.test(core)) return "servicos_obras";
   return "desconhecida";
 }

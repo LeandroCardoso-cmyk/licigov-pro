@@ -1,16 +1,16 @@
 # Graph Report - licigov-pro  (2026-12-05)
 
 ## Corpus Check
-- 3197 files · ~5,411,472 words
+- 3197 files · ~5,412,020 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 25394 nodes · 60794 edges · 1089 communities (950 shown, 139 thin omitted)
+- 25394 nodes · 60795 edges · 1089 communities (950 shown, 139 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 399 edges (avg confidence: 0.72)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `04530dd3`
+- Built from commit: `edd113ba`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

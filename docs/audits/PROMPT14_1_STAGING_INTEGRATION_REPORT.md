@@ -47,7 +47,9 @@ sem efeitos).
 finalidade: "para", "destinados a", "visando", "em atendimento"…). Prioridade: dado estruturado → classificação
 existente → inferência textual conservadora → `desconhecida`. Sem IA.
 "Computadores para a Secretaria de Obras" ⇒ bens; "materiais para manutenção predial" ⇒ bens (nunca serviço);
-"aquisição de equipamentos com instalação" (misto) ⇒ desconhecida; regime de execução: bens ⇒ `not_applicable`,
+"fornecimento de equipamentos com instalação" (misto) ⇒ desconhecida; após a auditoria (P1), serviço associado
+expresso **fora** do núcleo também ("a serem instalados pela contratada", "com mão de obra", "com suporte técnico" ⇒
+desconhecida) e "registro de preços para futura e eventual aquisição de …" é lido pelo objeto (⇒ bens); regime de execução: bens ⇒ `not_applicable`,
 serviço ⇒ `pending`, desconhecido ⇒ `unknown`. Testes: `p14-1-criterion-object-nature.test.ts`.
 
 ## D. Frente C — parecer jurídico × alteração material (P1, potencial P0) — IMPLEMENTED_AND_TESTED
@@ -60,8 +62,9 @@ paralelo, sem migration, sem coluna nova):**
 - `requestLegalOpinion` grava, no próprio pedido, a referência reservada `dp-material-fp` cujo snapshot é
   `documentReferenceSnapshot(origin, id, v, fingerprint)`, com o fingerprint material calculado **no servidor**
   (`directMaterialFingerprintSource`: modalidade, fundamento, objeto, contratado {documento, nome, proposta}, preço
-  {situação, centavos}); cada evidência do checklist referenciada leva o hash do arquivo. Referências do chamador com o
-  id reservado são descartadas (não forjável).
+  {situação, centavos}); cada evidência do checklist leva o hash do arquivo e entra **sempre** (após a auditoria, P2-2: documentos
+  informados pelo solicitante são acrescentados sem substituí-las). Referências do chamador com o id reservado ou com id
+  de evidência do servidor são descartadas (não forjável; nenhum router aceita `snapshotSource`).
 - Formal × material: caixa, acentos, espaços e pontuação final são normalizados (não invalidam); qualquer mudança de
   valor é material (sem percentual arbitrário).
 - `getDirectLegalOpinionTracking`: só parecer governado **correspondente** gera `parecer_disponivel`; divergente ⇒
@@ -186,7 +189,25 @@ p. 23–28**. Cobertura: 34 seções + 4 anexos com texto; valores de publicaç�
 
 ## J. Auditoria independente, integração e deploy
 
-_(preenchido abaixo)_
+**Auditoria independente** (agente somente leitura, sobre o delta não commitado; reexecutou 45 testes unitários e `tsc`;
+não executou smokes MySQL). Resultado: **sem P0**; 1 P1; 4 P2.
+
+| Achado | Sev. | Tratamento |
+|---|---|---|
+| Frente B: objeto misto com serviço fora do núcleo ("a serem instalados", "mão de obra", "suporte") classificado como bens ⇒ Edital calaria o regime de execução | P1 | **Corrigido**: busca de serviço associado/execução pelo fornecedor no texto inteiro; casos acrescentados ao teste |
+| Frente B: "registro de preços para futura e eventual aquisição…" ⇒ desconhecida (perda de cobertura) | P2-1 | **Corrigido** (prefixo do procedimento removido do núcleo) |
+| Frente C: com `documents` do chamador, evidências do servidor saíam sem hash | P2-2 | **Corrigido** (evidências do servidor sempre gravadas com hash) |
+| Frente E: nova aprovação após reabertura não confronta as especificações (II "caneta azul" × item "caneta vermelha") | P2-3 | Backlog: exibir a divergência item × II na tela de aprovação |
+| Frente A: catálogo **v1** (`canonicalAdapter`, PARAMS `edital.criterioJulgamento`, `required:false`) passa critério legado inválido sem `[REVISAR]` | P2-4 | Backlog; no BLL (catálogo v2) o critério vem de `CERTAME_CONFIG` — checagem dirigida no Prompt 14.2 |
+
+Verificações sem defeito confirmadas pelo auditor: recusa do critério antes de idempotência/IA/escrita; asserção invertida
+do teste de pertinência **procede** (não é teste afrouxado); gate de publicação × correspondência material; tenant;
+`itemLinkCounts` fora dos digests; CAS/evento/timeline idempotente da reabertura; replay do `runItemsWrite` não
+reaplica; `assertNotGoverned` antes; RBAC inalterado.
+
+Pós-correção: `tsc` PASS; p14-1/pertinência/pr09 unit 79/79; regressão Direta/parecer/pr09/edital/UI 40 arquivos,
+601/601 PASS (MySQL descartável).
+
 
 ## K. Roteiro do Prompt 14.2 — habilitação controlada do modelo BLL em staging
 
