@@ -3,7 +3,7 @@
 **Classificação:** `PR_READY_FOR_INTEGRATION (integração em staging condicionada à autorização explícita do Owner para a migration 0321 e ao plano do §10)`
 **Branch:** `claude/typed-contracting-subject-iwq2ep` (a branch `feat/shared-contracting-subject` citada no pedido foi substituída pela branch designada para esta sessão; não há outra branch nem worktree desta missão)
 **Base (staging):** `a84459e299cc074334b4e759944e93739645f2b1` (revalidada: `origin/staging` = base no início e antes do push)
-**PR / CI:** ver §21.
+**PR / CI:** #367 → `staging`, 5/5 gates verdes (ver §21).
 
 > Toda evidência deste relatório é **programática** (Vitest, MySQL 8 local descartável em contêiner, router tRPC real). Não houve
 > E2E visual, nem homologação humana, nem chamada de IA paga. A qualidade cognitiva com provedor real fica **NOT_VERIFIED**.
@@ -273,7 +273,14 @@ ratificação (decisão de produto); (9) dependência `sx` ausente num `useCallb
 
 ## 21. SHA, PR e CI
 
-__SHA_PR_CI__
+- Base: `staging` = `a84459e299cc074334b4e759944e93739645f2b1` (inalterada até a abertura do PR).
+- Commits: `3eb997f` (implementação + testes) e `6eac7d1` (correções da suíte completa e P2 da auditoria); este relatório final em
+  commit de documentação subsequente.
+- PR: **#367** → `staging` (aberto; **sem merge** — aguarda o Owner). `mergeable_state = clean`.
+- CI no head `6eac7d1` (run 47540278136): **Typecheck + Lint ✅ · Testes Automatizados ✅ · Smoke MySQL + Isolamento ✅ (inclui as duas
+  smokes novas em `test:smoke:security`) · Build de Produção ✅ · Auditoria de Dependências ✅**; "Deploy (Preparação)" `skipped`
+  (não aplicável a PR). Revisão automática do bot: não executada (sem crédito de uso na organização).
+- Nenhuma migration, backfill, SQL de escrita ou deploy remoto foi executado.
 
 ## 22. Limitações
 
