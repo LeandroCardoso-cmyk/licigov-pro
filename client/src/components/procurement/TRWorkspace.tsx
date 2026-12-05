@@ -107,7 +107,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   };
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
       <h1 className="text-xl font-semibold text-foreground">
         TR — Termo de Referência
       </h1>

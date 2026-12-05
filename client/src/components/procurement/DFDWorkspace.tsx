@@ -161,7 +161,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
   const state = doc ? (STATUS_LABELS[doc.status] ?? doc.status) : "Inexistente";
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground">

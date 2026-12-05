@@ -25,7 +25,7 @@ const base = { itemId: "item-1", description: "Papel A4", status: "aprovado", cu
 describe("R9 / SEM-052 — prévia de aplicação das cotações atualizadas", () => {
   it("T1) comparativo atual × proposto em centavos, com incluídas/removidas/alteradas", () => {
     const p = buildSourceUpdatePreview(base);
-    expect(p.current).toMatchObject({ quoteCount: 2, averageCents: 11000 });
+    expect(p.current).toMatchObject({ quoteCount: 2, averageCents: 11000, fictitiousQuoteCount: 0 });
     expect(p.proposed).toMatchObject({ quoteCount: 3, averageCents: 15000 }); // (100+150+200)/3, sem a cotação sem preço
     expect(p.averageDeltaCents).toBe(4000);
     expect(p.added.map((x) => x.quoteId)).toEqual(["c", "d"]);
@@ -35,8 +35,8 @@ describe("R9 / SEM-052 — prévia de aplicação das cotações atualizadas", (
     expect(removedCase.removed.map((x) => x.quoteId)).toEqual(["b"]);
   });
 
-  it("T2) decisão humana revogada declarada (aprovado/rejeitado → em_analise); pendente mantém o status", () => {
-    expect(buildSourceUpdatePreview(base)).toMatchObject({ revokesDecision: "aprovado", statusAfter: "em_analise" });
+  it("T2) PROMPT 14: aprovação TÉCNICA preservada (só preços mudam); rejeição reaberta; pendente mantém o status", () => {
+    expect(buildSourceUpdatePreview(base)).toMatchObject({ revokesDecision: null, preservesTechnicalDecision: true, statusAfter: "aprovado" });
     expect(buildSourceUpdatePreview({ ...base, status: "rejeitado" })).toMatchObject({ revokesDecision: "rejeitado", statusAfter: "em_analise" });
     expect(buildSourceUpdatePreview({ ...base, status: "pendente" })).toMatchObject({ revokesDecision: null, statusAfter: "pendente" });
   });
@@ -68,5 +68,22 @@ describe("R9 / SEM-052 — prévia de aplicação das cotações atualizadas", (
     expect(parseSourceUpdateToken("qualquer")).toBeNull();
     expect(parseSourceUpdateToken(`${t}x`)).toBeNull();
     expect(parseSourceUpdateToken(t.toUpperCase())).toBeNull();
+  });
+});
+
+describe("PROMPT 14 / INT-031..035 — valor inexistente é indisponível, nunca R$ 0,00", () => {
+  it("sem cotação com preço: média anterior null, variação null; fictícias contadas; evento sem 'válida'", async () => {
+    const { sourceUpdateEventSummary } = await import("../../domain/itemSourceUpdate");
+    const fict = (id: string, v: number) => ({ ...q(id, "Fornecedor fictício", v), provenanceKind: "ficticia" });
+    const p = buildSourceUpdatePreview({ ...base, currentQuotes: [], currentAverageCents: 0, pendingQuotes: [fict("x", 10000), fict("y", 12000)] });
+    expect(p.current.averageCents).toBeNull();
+    expect(p.averageDeltaCents).toBeNull();
+    expect(p.proposed).toMatchObject({ quoteCount: 2, averageCents: 11000, fictitiousQuoteCount: 2 });
+    const ev = sourceUpdateEventSummary({ description: "Monitor", status: "aprovado", preview: p });
+    expect(ev).not.toMatch(/válida/);
+    expect(ev).not.toMatch(/R\$\s*0,00/);
+    expect(ev).toMatch(/sem média anterior/);
+    expect(ev).toMatch(/DEMONSTRATIVA, não constitui referência/);
+    expect(ev).toMatch(/aprovação técnica preservada/);
   });
 });

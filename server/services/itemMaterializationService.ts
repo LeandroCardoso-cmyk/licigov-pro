@@ -36,9 +36,10 @@ import {
   consolidateQuotes, mergeQuotes, intelligentItemIdForKey, intelligentItemLogicalKey, normalizeDescription,
   canonicalUnit, quantityMilli, normalizeQuantity, storedQuantity, quoteSetSignature, validQuotes, withContentHash, type PriceQuote, type ConsolidatedItem,
 } from "../domain/priceQuoteConsolidation";
-import { averageCents, centsToDecimalString, centsToReais, formatBRL, reaisToCents, type Cents } from "../domain/money";
+import { averageCents, centsToDecimalString, centsToReais, reaisToCents, type Cents } from "../domain/money";
 import {
   buildSourceUpdatePreview, parseSourceUpdateToken, sourceUpdateTargetHash, type SourceUpdatePreview,
+  sourceUpdateRevokesDecision, sourceUpdateEventSummary,
 } from "../domain/itemSourceUpdate";
 import type { IntelligentItemSupplier } from "../domain/intelligentItem";
 import { createItemRisk, detectPriceOutlier } from "../domain/itemRecommendation";
@@ -352,7 +353,7 @@ export async function materializeIntelligentItemsTx(
     if (dry) { r.sourceChanged.push(row.id); items.push(ref); continue; }
     await tx.update(intelligentItemsTable).set({
       sourceState: "source_changed",
-      sourceStateReason: `Pesquisa alterada após decisão (${row.status}); média proposta ${centsToDecimalString(avgOf(merged))}.`.slice(0, 255),
+      sourceStateReason: `Pesquisa alterada após decisão (${row.status}); ${validQuotes(merged).length} cotação(ões) com preço aguardando confirmação.`.slice(0, 255),
       sourceChangedAt: now,
       pendingSuppliers: JSON.stringify(merged.map(quoteToSupplier)),
       updatedAt: now,
@@ -397,8 +398,8 @@ function previewFromRow(row: ItemRow, pendingRaw: string): SourceUpdatePreview {
 
 /**
  * R9 / SEM-052 — PRÉVIA de "Aplicar cotações atualizadas": comparativo atual × proposto (nº de cotações
- * válidas, média em centavos, cotações incluídas/removidas/alteradas), a decisão humana que será revogada
- * e o `expectedStateToken` que a confirmação deve devolver. Somente leitura, tenant-scoped.
+ * com preço, média em centavos ou indisponível, cotações incluídas/removidas/alteradas), o efeito sobre a decisão
+ * humana (PROMPT 14: só a REJEIÇÃO é reaberta; a aprovação técnica é preservada) e o `expectedStateToken` que a confirmação deve devolver. Somente leitura, tenant-scoped.
  */
 export async function previewItemSourceUpdate(p: { organizationId: number; itemId: string }): Promise<SourceUpdatePreview> {
   const db = await getDb();
@@ -414,8 +415,9 @@ export async function previewItemSourceUpdate(p: { organizationId: number; itemI
 }
 
 /**
- * Aplica as cotações ATUALIZADAS (`pending_suppliers`) a um item com fonte alterada. Um item aprovado/
- * rejeitado volta a `em_analise` (a decisão anterior deixa de valer para números novos — nunca silencioso).
+ * Aplica as cotações ATUALIZADAS (`pending_suppliers`) a um item com fonte alterada. PROMPT 14 / E.2: a aprovação
+ * é TÉCNICA (especificação) e é preservada — a pessoa que confirma esta ação confirma a nova base de PREÇOS (registrada
+ * no evento); só um item REJEITADO volta a `em_analise`. Nunca silencioso.
  *
  * R9 / SEM-052 — só aplica com o `expectedStateToken` da prévia que o usuário CONFIRMOU (recalculado sob
  * lock da linha): estado diferente do confirmado ⇒ CONFLICT (`SOURCE_UPDATE_STALE`), nada aplicado.
@@ -448,20 +450,22 @@ export async function applyItemSourceUpdate(p: {
     }
     const quotes = quotesOf(row.pendingSuppliers, row);
     const avg = avgOf(quotes);
-    const decided = row.status === "aprovado" || row.status === "rejeitado";
+    // PROMPT 14 / INT-030 / GOV-061 — alteração EXCLUSIVAMENTE financeira: a aprovação técnica (e sua autoria) é
+    // preservada; a nova base de preços é confirmada por ESTA ação humana (prévia + token). Rejeição é reaberta.
+    const revokes = sourceUpdateRevokesDecision(row.status);
     const now = toDb(new Date().toISOString());
     await tx.update(intelligentItemsTable).set({
       suppliers: JSON.stringify(quotes.map(quoteToSupplier)), averagePrice: centsToDecimalString(avg),
       pendingSuppliers: null, sourceState: "current", sourceStateReason: null,
-      ...(decided ? { status: "em_analise", approvedBy: null } : {}),
+      ...(revokes ? { status: "em_analise", approvedBy: null } : {}),
       enrichmentStatus: "pending", updatedAt: now,
     }).where(and(eq(intelligentItemsTable.id, row.id), eq(intelligentItemsTable.organizationId, p.organizationId)));
     await recordProcessEvent({
       organizationId: p.organizationId, processId: row.processId, eventType: "change", actor: String(p.actorUserId),
-      summary: `Cotações atualizadas aplicadas ao item "${(row.description ?? "").slice(0, 80)}" (confirmado: ${preview.current.quoteCount}→${preview.proposed.quoteCount} cotação(ões) válida(s); média ${formatBRL(preview.current.averageCents)}→${formatBRL(preview.proposed.averageCents)})${decided ? ` — decisão anterior (${row.status}) revogada; item volta a análise` : ""}.`,
+      summary: sourceUpdateEventSummary({ description: row.description ?? "", status: row.status, preview }),
       refId: row.id, correlationId: p.correlationId,
     }, tx);
-    return { itemId: row.id, status: decided ? "em_analise" : row.status, averageCents: avg, quoteCount: validQuotes(quotes).length, processId: row.processId, replayed: false };
+    return { itemId: row.id, status: revokes ? "em_analise" : row.status, averageCents: avg, quoteCount: validQuotes(quotes).length, processId: row.processId, replayed: false };
   });
   if (!out.replayed) {
     await enrichMaterializedItems({ organizationId: p.organizationId, processId: out.processId, itemIds: [out.itemId], correlationId: p.correlationId });

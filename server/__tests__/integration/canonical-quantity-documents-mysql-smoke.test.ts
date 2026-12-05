@@ -133,6 +133,11 @@ describe.skipIf(!DB)("P0.3 — quantidade PREVISTA como fonte única em DFD/ETP/
     expect(etpCtx.quantitySource).toBe("canonical_planned");
     expect(etpCtx.promptContext).toMatch(/Sabão em pó — quantidade prevista: \[a definir\]/);
     expect(etpCtx.promptContext).not.toMatch(/Sabão em pó — 35 UN/);
+    // PROMPT 14.1 / Frente D — contagem pelo vínculo efetivo (2 Itens da contratação, cada um com seu II aprovado).
+    const srcState = await getAuthoringSourceState({ organizationId: ORG, processId: pid, kind: "etp", object: OBJ });
+    expect(srcState.summary.itemLinks).toEqual({
+      withApprovedIntelligentItem: 2, linkedPendingApproval: 0, withoutIntelligentItem: 0, unlinkedApprovedIntelligentItems: 0,
+    });
     await expect(genEdital(`cqd-ed-missing-${pid}`)).rejects.toMatchObject({
       code: "PRECONDITION_FAILED", message: expect.stringContaining("PLANNED_QUANTITY_REQUIRED: Defina a quantidade prevista dos itens antes de gerar o Edital."),
     });

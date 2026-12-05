@@ -29,6 +29,8 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: () => ({ procurementProcess: { listItems: { invalidate: () => {} } } }),
     procurementProcess: {
       listProcesses: { useQuery: () => state.processes },
+      // PROMPT 14 / INT-029 — histórico de importações por texto reutiliza a timeline do processo.
+      loadProcess: { useQuery: () => ({ data: { timeline: [] }, isLoading: false, error: null }) },
       listItems: { useQuery: () => state.items },
       approveItem: { useMutation: mutation },
       prepareItemsForAnalysis: { useMutation: mutation },

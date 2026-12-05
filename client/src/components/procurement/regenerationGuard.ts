@@ -13,6 +13,7 @@
  *  - critério de julgamento / regime de execução (R5, 0311): hidratação/proposta textual — vazio nunca
  *    apaga o persistido; NULL persistido = "requer revisão".
  */
+import { executionRegimeState } from "@shared/editalParameterSemantics";
 
 export const HUMAN_EDIT_WOULD_BE_OVERWRITTEN = "HUMAN_EDIT_WOULD_BE_OVERWRITTEN";
 export const EDITAL_PARAMETERS_CHANGED = "EDITAL_PARAMETERS_CHANGED";
@@ -209,9 +210,17 @@ export function editalTextOverwrites(
   return TEXT_KEYS.some((k) => sent[k] !== undefined && (persisted?.[k] ?? null) !== null);
 }
 
-/** Campos persistidos ainda NULL ⇒ exibidos como "requer revisão" (a minuta leva [REVISAR]). */
-export function editalTextPendingReview(persisted: Partial<EditalTextParams> | null | undefined): Array<keyof EditalTextParams> {
-  return TEXT_KEYS.filter((k) => !(persisted?.[k] ?? null));
+/**
+ * Campos persistidos ainda NULL ⇒ exibidos como "requer revisão" (a minuta leva [REVISAR]). PROMPT 14 — regime de
+ * execução só é pendência quando APLICÁVEL (serviço/obra pela natureza do objeto); em fornecimento de bens não se aplica
+ * (o formulário orienta deixar em branco — não pode depois cobrar o campo). Sem objeto informado, comportamento anterior.
+ */
+export function editalTextPendingReview(persisted: Partial<EditalTextParams> | null | undefined, object?: string | null): Array<keyof EditalTextParams> {
+  return TEXT_KEYS.filter((k) => {
+    if (persisted?.[k] ?? null) return false;
+    if (k === "executionRegime" && object !== undefined) return executionRegimeState({ value: null, object }) === "pending";
+    return true;
+  });
 }
 
 // ─── Pós-homologação (Frente A) — parâmetros do Edital ainda não gravados ──────────────────────

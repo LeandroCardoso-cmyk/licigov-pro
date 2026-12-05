@@ -25,6 +25,7 @@ import { authoritativeAmounts, flagUnverifiedAmounts, serverEstimateProse, ESTIM
 import type { OfficialCorpusBuildResult } from "../officialCorpus/officialCorpusBuilder";
 import type { ContextPackage } from "../../domain/institutionalIntegration/contextPackage";
 import type { EvidenceRef, GroundingState } from "../../domain/cognitiveProvenance";
+import { EDITAL_SECTION_NORMATIVE_BASIS, assessSectionNormativePertinence, editalSectionNormativeGuidance } from "../../domain/authoring/editalSectionNormativeBasis";
 import { executeCognitiveTask, type CognitiveExecution } from "../aiExecutionEngine";
 import { resolveInstitutionalContextPackage } from "../institutionalIntegration/institutionalKnowledgeIntegration";
 import { assessGrounding } from "../../domain/institutionalIntegration/evidenceFromContext";
@@ -622,6 +623,8 @@ function editalAuthoringQuery(input: EditalAuthoringInput): string {
     "",
     ...substantiveDraftingInstructions("edital"),
     "",
+    ...editalSectionNormativeGuidance(canonicalSectionsFor("edital").map((s) => s.key)),
+    "",
     "=== CONTEXTO DO PROCESSO (reaproveitado) ===",
     input.sourceContext.promptContext,
   ].join("\n");
@@ -708,7 +711,13 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
     if (fill) for (const r of validateProviderRef(index, fill)) refs.set(r.locatorId, r);
     // PROMPT 11 / GOV-003/004 — seção do Edital só é "fundamentada" com ao menos uma referência normativa VALIDADA no corpus (antes
     // bastava existir qualquer evidência recuperada no documento: "Fundamentado" genérico com seções sem referência alguma).
-    const grounded = isProvided && hasEvidence && cite.rejected.length === 0 && refs.size > 0;
+    // PROMPT 14 (Frente F) — cobertura ≠ pertinência: referência que não é da matéria da seção (ex.: só o art. 25 em
+    // "Recursos") não a torna "fundamentada"; o servidor vê a limitação com o dispositivo específico esperado.
+    const pertinence = assessSectionNormativePertinence(section.key, [...refs.keys()]);
+    const grounded = isProvided && hasEvidence && cite.rejected.length === 0 && refs.size > 0 && pertinence !== "generic_only";
+    if (isProvided && pertinence === "generic_only") {
+      limitations.push(`${section.title}: fundamentação genérica — esperado dispositivo específico (${EDITAL_SECTION_NORMATIVE_BASIS[section.key]?.guidance ?? "da matéria"}).`);
+    }
     for (const l of fill?.limitations ?? []) limitations.push(`${section.title}: ${l}`);
     return {
       key: section.key, title: section.title, legalAnchorLabel: section.legalAnchorLabel,

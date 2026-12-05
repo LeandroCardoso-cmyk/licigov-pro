@@ -17,7 +17,7 @@ import { serviceLogger } from "./observabilityService";
 import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./idempotencyService";
 import { resolveProcurementContext, recordContextAssertions } from "./canonicalContextService";
 import {
-  listIntelligentItems, getGeneratedDocumentByKind, recordProcessEvent, type ProcurementExecutor,
+  listIntelligentItems, getGeneratedDocumentByKind, recordProcessEvent, transitionItemStatusCAS, type ProcurementExecutor,
 } from "../db/procurement";
 import { getLatestOfficialPromotion } from "../db/officialDocumentPromotions";
 import {
@@ -736,11 +736,34 @@ export async function updateProcurementItem(a: Actor & {
       unit: unit !== it.unit ? { ...it.provenance.unit, source: "user", overriddenBy: a.actorUserId, at: now } : it.provenance.unit,
     };
     if (!(await updateItemCAS(tx, a.organizationId, a.processId, it.id, it.revision, a.actorUserId, { description, unit, fingerprint: itemFingerprint(description, unit), provenance }))) staleRevision();
+    // PROMPT 14.1 / Frente E — mudança MATERIAL da especificação (descrição/unidade normalizadas, o mesmo fingerprint que
+    // propõe vínculos) exige reavaliação TÉCNICA: a aprovação dos Itens Inteligentes vinculados foi dada a outra
+    // especificação e volta a "em análise" na MESMA transação. Mudança formal (caixa, acentos, espaços) não reabre nada.
+    // A aprovação técnica NÃO é reaberta por alteração só financeira (cotações) — ver itemSourceUpdate.
+    const material = itemFingerprint(description, unit) !== itemFingerprint(it.description, it.unit);
+    const reopened: string[] = [];
+    if (material) {
+      const linked = [...new Set((await listItemSourceLinks(a.organizationId, a.processId, tx))
+        .filter((l) => l.itemId === it.id && l.sourceType === "price_research").map((l) => l.sourceId))].sort();
+      for (const iiId of linked) {
+        const { applied } = await transitionItemStatusCAS({
+          id: iiId, orgId: a.organizationId, fromStatuses: ["aprovado"], toStatus: "em_analise", approvedBy: null, updatedAt: now,
+        }, tx);
+        if (applied) reopened.push(iiId);
+      }
+    }
     await appendItemEvents(tx, a.organizationId, a.processId, [{
       itemId: it.id, eventType: "procurement_item_updated", actorUserId: a.actorUserId,
       beforeHash: stateHash([it.description, it.unit]), afterHash: stateHash([description, unit]), source: "user", reason: a.reason ?? null,
-      details: { description: description !== it.description, unit: unit !== it.unit },
+      details: { description: description !== it.description, unit: unit !== it.unit, material, technicalReviewReopened: reopened },
     }], a.correlationId);
+    if (reopened.length > 0) {
+      await recordProcessEvent({
+        organizationId: a.organizationId, processId: a.processId, eventType: "update", actor: String(a.actorUserId),
+        summary: `Especificação do Item da contratação alterada materialmente: ${reopened.length} Item(ns) Inteligente(s) vinculado(s) voltou(aram) para análise técnica (a aprovação anterior referia-se à especificação anterior; histórico preservado).`,
+        correlationId: a.correlationId, idempotencyKey: `item-tech-reopen:${it.id}:${it.revision + 1}`,
+      }, tx);
+    }
     return { itemId: it.id, revision: it.revision + 1 };
   });
 }

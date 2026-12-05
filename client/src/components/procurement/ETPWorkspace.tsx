@@ -106,7 +106,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
   };
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
       <h1 className="text-xl font-semibold text-foreground">
         ETP — Estudo Técnico Preliminar
       </h1>

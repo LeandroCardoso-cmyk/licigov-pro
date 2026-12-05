@@ -65,6 +65,16 @@ function tryBuildStructuredFromSchema(schema: Record<string, unknown> | undefine
       pendingFacts: ["Provider de teste (mock): nenhuma análise real foi produzida."],
     });
   }
+  // PROMPT 14 — contrato da proposta de descrição de item (`descricao` + `pendencias`). Texto NEUTRO e rotulado como
+  // mock: repete a descrição atual (nenhuma característica inventada) e marca o atributo a definir.
+  if (props?.descricao && props?.pendencias) {
+    const m = /DESCRIÇÃO ATUAL DO ITEM:\s*([^\n]+)/.exec(seed);
+    const base = (m?.[1] ?? "Item").trim().replace(/[.;,\s]+$/, "");
+    return JSON.stringify({
+      descricao: `${base}, [definir: característica essencial a confirmar pela área demandante].`,
+      pendencias: ["Provider de teste (mock): nenhuma especificação real foi produzida."],
+    });
+  }
   const sections = props?.sections as { items?: { properties?: { key?: { enum?: unknown } } } } | undefined;
   const enumKeys = sections?.items?.properties?.key?.enum;
   if (!Array.isArray(enumKeys) || enumKeys.length === 0) return null;

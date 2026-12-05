@@ -31,3 +31,20 @@ export const COMPLETENESS_CLASSES: Record<SpecCompleteness, string> = {
   incompleta: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
   insuficiente: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
 };
+
+/**
+ * PROMPT 14 / INT-019 — quantidade exibida na lista de Itens Inteligentes. Fonte autoritativa: a quantidade PREVISTA
+ * dos Itens da contratação (ledger canônico). A quantidade COTADA (da Pesquisa) nunca a substitui em silêncio: só
+ * aparece, rotulada como "cotada", para item que veio apenas da Pesquisa (sem Item da contratação vinculado).
+ */
+export function quantityDisplay(it: {
+  plannedQuantity?: number | null; plannedQuantityStatus?: string | null; procurementItemId?: string | null; quantity: number;
+}): { text: string; hint: string | null } {
+  if (typeof it.plannedQuantity === "number") return { text: String(it.plannedQuantity), hint: "Quantidade prevista (Itens da contratação)." };
+  if (it.procurementItemId) {
+    return it.plannedQuantityStatus === "conflict"
+      ? { text: "—", hint: "Quantidade prevista em conflito — resolva em Itens da contratação." }
+      : { text: "—", hint: "Quantidade prevista não definida — defina em Itens da contratação." };
+  }
+  return it.quantity > 0 ? { text: `${it.quantity} (cotada)`, hint: "Quantidade informada na Pesquisa de Preços — não é a quantidade prevista." } : { text: "—", hint: null };
+}

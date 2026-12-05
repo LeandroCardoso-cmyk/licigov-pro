@@ -25,6 +25,9 @@ const STATE_CLASSES: Record<string, string> = {
   devolvido: "text-amber-700 dark:text-amber-300",
   aguardando_complementacao: "text-amber-700 dark:text-amber-300",
   resposta_sem_parecer_governado: "text-amber-700 dark:text-amber-300",
+  // PROMPT 14.1 — parecer preservado, mas sem correspondência com o estado atual: requer nova manifestação.
+  parecer_desatualizado: "text-amber-700 dark:text-amber-300",
+  parecer_sem_vinculo_material: "text-amber-700 dark:text-amber-300",
 };
 
 export default function LegalOpinionPanel({ workspaceId, requiresLegalOpinion, readOnly = false }: LegalOpinionPanelProps) {

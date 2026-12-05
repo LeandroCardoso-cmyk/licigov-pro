@@ -15,6 +15,17 @@ export interface TrCandidateView {
 
 export const NOT_BOUND_MESSAGE =
   "Nenhum modelo institucional publicado está vinculado a este escopo. A geração seguirá o fluxo governado atual.";
+/**
+ * PROMPT 14 — Frente B: o fallback NÃO é silencioso. Sem modelo institucional ativo (FEATURE_OFF) ou sem vínculo/escopo
+ * mapeado (NOT_BOUND), o servidor usa o gerador governado RESUMIDO (14 seções canônicas) — não o modelo institucional
+ * completo (34+ seções e anexos). O servidor público precisa saber disso ANTES de gerar.
+ */
+export const LEGACY_GENERATOR_MESSAGE =
+  "Esta minuta será gerada pelo modelo resumido do sistema (14 seções canônicas), não por um modelo institucional completo de Edital. Revise e complemente as cláusulas antes da emissão.";
+export const MODEL_NOT_ENABLED_HINT =
+  "Nenhum modelo institucional completo de Edital está habilitado para esta organização neste ambiente.";
+export const PARAMETERS_INCOMPLETE_HINT =
+  "Defina modalidade, forma e plataforma do Edital para que um modelo institucional compatível possa ser localizado.";
 export const TR_OFICIAL_EXATO_NECESSARIO = "TR_OFICIAL_EXATO_NECESSARIO";
 export const TR_REQUIRED_MESSAGE = "Para gerar com o modelo institucional é necessário confirmar um TR oficial emitido (versão exata). Emita o TR oficial deste processo antes.";
 /** Há TR oficial vigente listado, mas nenhum selecionado: a orientação é SELECIONAR (não emitir de novo). */

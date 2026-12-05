@@ -25,7 +25,9 @@ export default function ItemSpecificationBlock({ itemId, processId, canOperate, 
   const [msg, setMsg] = React.useState<{ tone: "ok" | "warn"; text: string } | null>(null);
   const propose = trpc.procurementProcess.proposeItemDescription.useMutation({
     onSuccess: (r) => { setDraft(r.proposed); setMsg(null); },
-    onError: (e) => setMsg({ tone: "warn", text: domainErrorMessage(e.message, "Não foi possível gerar a proposta agora.") }),
+    // PROMPT 14 (Frente D) — resposta inválida/truncada da IA é recusada no servidor: a tela explica, preserva a
+    // descrição original e oferece nova tentativa (o servidor limita retries e custo).
+    onError: (e) => { setDraft(""); setMsg({ tone: "warn", text: domainErrorMessage(e.message, "Não foi possível gerar a proposta agora. A descrição original foi preservada.") }); },
   });
   const utils = trpc.useUtils();
   const apply = trpc.procurementItems.updateItem.useMutation({
@@ -57,6 +59,9 @@ export default function ItemSpecificationBlock({ itemId, processId, canOperate, 
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COMPLETENESS_CLASSES[a.completeness]}`}>{COMPLETENESS_LABELS[a.completeness]}</span>
             {a.category && <span className="text-xs text-muted-foreground">Categoria: {a.category}</span>}
           </div>
+          {a.presentAttributes && a.presentAttributes.length > 0 && (
+            <p className="mt-1 text-xs text-foreground" data-testid="spec-present-attributes"><span className="font-medium">Já informado na descrição:</span> {a.presentAttributes.join("; ")}.</p>
+          )}
           <p className="mt-1 text-[11px] text-muted-foreground">Análise técnica automática (não depende de preços). São recomendações: nada é alterado sem sua decisão.</p>
           {a.findings.length > 0 && (
             <ul className="mt-2 space-y-1">
@@ -70,7 +75,7 @@ export default function ItemSpecificationBlock({ itemId, processId, canOperate, 
           )}
           {a.suggestedRequirements.length > 0 && (
             <details className="mt-2 text-xs">
-              <summary className="cursor-pointer text-muted-foreground">Requisitos proporcionais sugeridos ({a.suggestedRequirements.length})</summary>
+              <summary className="cursor-pointer text-muted-foreground">Requisitos proporcionais sugeridos — a confirmar pela Administração ({a.suggestedRequirements.length})</summary>
               <ul className="mt-1 list-disc space-y-1 pl-4 text-foreground">
                 {a.suggestedRequirements.map((r) => <li key={r}>{r}</li>)}
               </ul>
@@ -87,7 +92,7 @@ export default function ItemSpecificationBlock({ itemId, processId, canOperate, 
             disabled={propose.isPending}
             className="rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
           >
-            {propose.isPending ? "Elaborando proposta…" : proposal ? "Gerar nova proposta" : "Propor descrição aprimorada (IA)"}
+            {propose.isPending ? "Elaborando proposta…" : proposal || propose.isError ? "Tentar novamente" : "Propor descrição aprimorada (IA)"}
           </button>
           {proposal && (
             <div className="mt-3 space-y-2" data-testid="description-comparison">
@@ -99,6 +104,14 @@ export default function ItemSpecificationBlock({ itemId, processId, canOperate, 
                 <label htmlFor={`proposal-${itemId}`} className="text-[11px] font-semibold uppercase text-muted-foreground">Proposta (editável — revise antes de aplicar)</label>
                 <textarea id={`proposal-${itemId}`} value={draft} onChange={(e) => setDraft(e.target.value)} rows={5} className="w-full rounded border border-border px-2 py-1 text-xs" />
               </div>
+              {proposal.pending.length > 0 && (
+                <div className="text-xs" data-testid="description-pending">
+                  <p className="font-semibold text-foreground">Características pendentes de definição pela Administração</p>
+                  <ul className="list-disc pl-4 text-muted-foreground">
+                    {proposal.pending.map((pd) => <li key={pd}>{pd}</li>)}
+                  </ul>
+                </div>
+              )}
               {proposal.alerts.length > 0 && (
                 <ul className="list-disc pl-4 text-xs text-amber-700 dark:text-amber-300">
                   {proposal.alerts.map((al) => <li key={al}>{al}</li>)}

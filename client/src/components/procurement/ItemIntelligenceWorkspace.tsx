@@ -5,7 +5,7 @@ import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import CatmatThresholdConfig from "./CatmatThresholdConfig";
 import ItemSourceUpdateConfirm from "./ItemSourceUpdateConfirm";
 import { ITEM_STATUS_LABELS, approveAction, outlierSummary, quoteCountText } from "./itemSourceUpdateView";
-import { COMPLETENESS_CLASSES, COMPLETENESS_LABELS, emptyStateMessage, noPriceText } from "./itemIntelligenceView";
+import { COMPLETENESS_CLASSES, COMPLETENESS_LABELS, emptyStateMessage, noPriceText, quantityDisplay } from "./itemIntelligenceView";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 
 /**
@@ -182,7 +182,7 @@ export default function ItemIntelligenceWorkspace({
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-foreground">{it.quantity > 0 ? it.quantity : "—"}</td>
+                      <td className="px-4 py-3 text-foreground" data-testid="planned-quantity" title={quantityDisplay(it).hint ?? undefined}>{quantityDisplay(it).text}</td>
                       <td className="px-4 py-3 text-foreground">{it.unit}</td>
                       <td className="px-4 py-3 text-foreground">
                         {/* R9 / SEM-054 — média em CENTAVOS (servidor) = preço que vira a referência canônica ao aprovar. */}

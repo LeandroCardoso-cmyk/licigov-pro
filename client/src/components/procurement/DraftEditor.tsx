@@ -95,7 +95,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
         </div>
       </div>
       {mode === "view" || !canAuthor ? (
-        <div className="max-h-[36rem] overflow-auto rounded-lg border border-border bg-background p-4">
+        <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-background p-4">
           <DocumentMarkdownView content={text} ariaLabel="Visualização do rascunho" />
         </div>
       ) : (

@@ -17,6 +17,7 @@ import { getCurrentDecision } from "../db/institutionalDecisions";
 import { listLegalOpinionRequestsForOrigin } from "../db/institutionalRequests";
 import {
   ACTIVE_REQUEST_STATUSES, AUTHORIZATION_CHECKLIST_ITEM, DIRECT_LEGAL_OPINION_LABELS, directLegalOpinionState, type DirectLegalOpinionState,
+  assessMaterialCorrespondence, directMaterialFingerprintSource, EVIDENCE_SNAPSHOT_PREFIX, MATERIAL_FP_DOCUMENT_ID, MATERIAL_FP_VERSION,
 } from "../domain/directLegalOpinionTracking";
 import type { InstitutionalDecision } from "../domain/institutionalDecision";
 import { assertKernelAccess } from "./kernelAccessService";
@@ -964,7 +965,26 @@ export async function requestLegalOpinion(params: {
     `Checklist: ${requiredDocs.length - pending.length}/${requiredDocs.length} documento(s) exigido(s) validado(s)${pending.length ? `; pendentes: ${pending.join("; ")}` : ""}.`,
     params.purpose?.trim() ? `Finalidade/observações do solicitante: ${params.purpose.trim().slice(0, 2000)}` : "",
   ].filter(Boolean).join("\n");
-  const documents = params.documents ?? evidenceDocs.map((d) => ({ documentId: d.id, title: `${d.name} — ${d.fileName ?? "arquivo"} (sha256 ${d.contentHash.slice(0, 12)}…; ${d.status === "validado" ? "validado" : "anexado, não validado"})` }));
+  // PROMPT 14.1 / Frente C — VÍNCULO MATERIAL do pedido: o estado analisado (enquadramento, objeto, contratado, preço) e o
+  // hash de cada evidência ficam no snapshot das referências (calculado pelo SERVIDOR; o solicitante não o informa). O
+  // parecer só fundamenta a contratação enquanto esse estado corresponder ao atual (getDirectLegalOpinionTracking).
+  const material = await currentDirectMaterialState(ws, params.organizationId, { docs, priceReuse });
+  // Auditoria 14.1 (P2) — as evidências do SERVIDOR (com hash) entram sempre; documentos informados pelo solicitante são
+  // acrescentados sem substituí-las (ids reservados ou já cobertos pelo servidor são descartados).
+  const serverEvidence = evidenceDocs.map((d) => ({
+    documentId: d.id, snapshotSource: `${EVIDENCE_SNAPSHOT_PREFIX}${d.contentHash}`,
+    title: `${d.name} — ${d.fileName ?? "arquivo"} (sha256 ${d.contentHash.slice(0, 12)}…; ${d.status === "validado" ? "validado" : "anexado, não validado"})`,
+  }));
+  const serverIds = new Set<string>([MATERIAL_FP_DOCUMENT_ID, ...serverEvidence.map((d) => d.documentId)]);
+  const callerDocs = (params.documents ?? []).filter((d) => !serverIds.has(d.documentId));
+  const documents = [
+    ...serverEvidence,
+    ...callerDocs,
+    {
+      documentId: MATERIAL_FP_DOCUMENT_ID, version: MATERIAL_FP_VERSION, snapshotSource: material.source,
+      title: "Referência técnica — estado material da contratação no momento do pedido (enquadramento, objeto, contratado e preço)",
+    },
+  ];
 
   const result = await requestInstitutionalReview({
     organizationId: params.organizationId,
@@ -1003,24 +1023,63 @@ export async function getDirectLegalOpinionTracking(workspaceId: string, organiz
   const ws = await requireWorkspace(workspaceId, organizationId);
   const requests = await listLegalOpinionRequestsForOrigin(organizationId, "contratacao_direta", ws.id);
   const latest = requests[0] ?? null;
-  // Auditoria P13 — um parecer GOVERNADO de qualquer solicitação deste processo continua valendo (uma solicitação nova não o
-  // "apaga"); sem parecer governado, a situação é a da solicitação mais recente.
+  // Auditoria P13 — um parecer GOVERNADO de qualquer solicitação deste processo continua no histórico (uma solicitação nova
+  // não o "apaga"). PROMPT 14.1 / Frente C — mas só SATISFAZ o requisito o parecer cujo estado material analisado
+  // corresponde ao atual; o divergente e o anterior à verificação (sem vínculo) ficam preservados e sinalizados.
   let opinion: LegalOpinionReadResult | null = null;
   let source = latest;
+  let matched = false;
+  let fallback: { r: typeof latest; o: LegalOpinionReadResult; state: "parecer_desatualizado" | "parecer_sem_vinculo_material"; reasons: readonly string[] } | null = null;
+  let material: Awaited<ReturnType<typeof currentDirectMaterialState>> | null = null;
   for (const r of requests) {
     const o = await readLegalOpinionForConsumer(r.id, organizationId, "contratacao_direta");
     if (r === latest) opinion = o;
-    if (o.legalOpinion.status === "GOVERNED_LEGAL_OPINION") { opinion = o; source = r; break; }
+    if (o.legalOpinion.status !== "GOVERNED_LEGAL_OPINION") continue;
+    material ??= await currentDirectMaterialState(ws, organizationId);
+    const c = assessMaterialCorrespondence({
+      references: o.documents, originDomain: "contratacao_direta", currentMaterialSource: material.source, currentEvidence: material.evidence,
+    });
+    if (c.kind === "matches") { opinion = o; source = r; matched = true; break; }
+    if (!fallback || (fallback.state === "parecer_sem_vinculo_material" && c.kind === "diverges")) {
+      fallback = { r, o, state: c.kind === "diverges" ? "parecer_desatualizado" : "parecer_sem_vinculo_material", reasons: c.kind === "diverges" ? c.reasons : [] };
+    }
   }
+  let state: DirectLegalOpinionState;
+  let reasons: readonly string[] = [];
+  if (matched) state = directLegalOpinionState(source?.status ?? null, true);
+  else if (fallback && !(latest && ACTIVE_REQUEST_STATUSES.has(latest.status))) {
+    // Sem nova solicitação em andamento: a situação é a do parecer anterior (preservado), com a causa da divergência.
+    opinion = fallback.o; source = fallback.r; state = fallback.state; reasons = fallback.reasons;
+  } else state = directLegalOpinionState(source?.status ?? null, false);
   const governed = opinion?.legalOpinion.status === "GOVERNED_LEGAL_OPINION";
-  const state = directLegalOpinionState(source?.status ?? null, governed);
   const conclusion = governed ? (opinion?.response?.responseStatus ?? null) : null;
   return {
-    state, label: DIRECT_LEGAL_OPINION_LABELS[state] + (conclusion ? ` — conclusão: ${LEGAL_CONCLUSION_LABELS[conclusion] ?? conclusion}` : ""),
+    state, label: DIRECT_LEGAL_OPINION_LABELS[state] + (reasons.length ? ` (${reasons.join("; ")})` : "")
+      + (conclusion ? ` — conclusão: ${LEGAL_CONCLUSION_LABELS[conclusion] ?? conclusion}` : ""),
     requestId: source?.id ?? null, requestStatus: source?.status ?? null,
     requestedAt: source?.createdAt ?? null, updatedAt: source?.updatedAt ?? null, totalRequests: requests.length,
-    canRequest: !governed && (!latest || !ACTIVE_REQUEST_STATUSES.has(latest.status)), conclusion, opinion,
+    canRequest: !matched && (!latest || !ACTIVE_REQUEST_STATUSES.has(latest.status)), conclusion, opinion,
   };
+}
+
+/**
+ * PROMPT 14.1 / Frente C — estado MATERIAL atual da contratação direta (fonte do fingerprint) e hash atual de cada
+ * documento do checklist. Leitura tenant-scoped; nada é gravado.
+ */
+async function currentDirectMaterialState(
+  ws: Awaited<ReturnType<typeof requireWorkspace>>, organizationId: number,
+  preloaded?: { docs: Awaited<ReturnType<typeof listRequiredDocuments>>; priceReuse: PriceReferenceReuse },
+): Promise<{ source: string; evidence: ReadonlyMap<string, string | null> }> {
+  const docs = preloaded?.docs ?? await listRequiredDocuments(ws.id, organizationId);
+  const priceReuse = preloaded?.priceReuse ?? await evaluatePriceReferenceForReuse(ws.id, organizationId, await getPriceJustification(ws.id, organizationId));
+  const choiceDoc = await getLatestByOrigin(organizationId, DOMAIN, ws.id, "razao_escolha");
+  const choice = choiceDoc ? toContractorChoice(choiceDoc) : null;
+  const source = directMaterialFingerprintSource({
+    procurementType: ws.procurementType, legalBasis: ws.legalBasis ?? null, object: ws.object ?? null,
+    contractor: choice ? { name: choice.contractorName, document: choice.contractorDocument, selectedProposalId: choice.selectedProposalId } : null,
+    price: { status: priceReuse.status, value: priceReuse.value },
+  });
+  return { source, evidence: new Map(docs.map((d) => [d.id, d.contentHash || null])) };
 }
 
 const LEGAL_CONCLUSION_LABELS: Record<string, string> = {

@@ -429,6 +429,12 @@ jobs:
       - name: Smoke — Contratação Direta evoluída (Prompt 13)
         run: pnpm exec vitest run server/__tests__/integration/p13-direct-procurement-evolution-mysql-smoke.test.ts
 
+      # Prompt 14.1 / Frente C — parecer jurídico × estado material da Contratação Direta: alteração material (fundamento,
+      # objeto, contratado, preço, evidência) desatualiza o parecer e recusa a publicação; mudança formal não; legado sem
+      # vínculo material tratado de forma conservadora; parecer correspondente libera.
+      - name: Smoke — Parecer × estado material da Contratação Direta (Prompt 14.1)
+        run: pnpm exec vitest run server/__tests__/integration/p14-1-legal-opinion-material-mysql-smoke.test.ts
+
       # B1 (2ª passagem V1) — Institutional Request Engine em MODO ESTRITO: fluxo real Contratação
       # Direta → Solicitar Parecer Jurídico. Prova round-trip createdAt/updatedAt, assignment, timeline,
       # response, signedAt, notificação/referência documental, updateStatus e isolamento multi-tenant,

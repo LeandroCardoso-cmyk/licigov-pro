@@ -246,4 +246,33 @@ describe.skipIf(!DB)("PROMPT 11 / INT-001 — Itens Inteligentes sem Pesquisa de
     expect(r.procurementItemId).toBe(contract.id);
     expect(r.nature).toBe("proposta_ia");
   }, 60_000);
+  it("11) PROMPT 14.1 / Frente E — mudança FORMAL da descrição preserva a aprovação técnica; mudança MATERIAL a reabre (com evento)", async () => {
+    const api = await caller(operator);
+    const statusOf = async (id: string) => {
+      const [r] = await conn.execute<mysql.RowDataPacket[]>("SELECT status, approved_by FROM intelligent_items WHERE organization_id = ? AND id = ?", [ORG, id]);
+      return { status: String((r[0] as any).status), approvedBy: (r[0] as any).approved_by };
+    };
+    const caneta = (await api.procurementProcess.listItems({ processId: pid })).items.find((x) => x.description.startsWith("Caneta"))!;
+    expect((await statusOf(caneta.id)).status).toBe("aprovado"); // aprovado no cenário 5 (com cotações)
+    let w = await api.procurementItems.workspace({ processId: pid });
+    let item = w.items.find((i: any) => i.id === caneta.procurementItemId)!;
+    // Formal: caixa, espaços e pontuação final ⇒ mesma especificação.
+    await api.procurementItems.updateItem({ processId: pid, itemId: item.id, expectedRevision: item.revision, description: "CANETA   esferográfica azul.", idempotencyKey: `p141-fmt-${pid}` });
+    expect((await statusOf(caneta.id)).status).toBe("aprovado");
+    expect((await resolveProcurementContext({ organizationId: ORG, processId: pid })).items.find((x) => x.key === item.id)!.priceContext.unitReferencePriceCents).toBe(220);
+    // Material: outra especificação ⇒ reavaliação técnica (em análise), sem preço de referência até nova decisão humana.
+    w = await api.procurementItems.workspace({ processId: pid });
+    item = w.items.find((i: any) => i.id === caneta.procurementItemId)!;
+    await api.procurementItems.updateItem({ processId: pid, itemId: item.id, expectedRevision: item.revision, description: "Caneta esferográfica vermelha, ponta 1,0 mm", idempotencyKey: `p141-mat-${pid}` });
+    expect(await statusOf(caneta.id)).toEqual({ status: "em_analise", approvedBy: null });
+    expect((await resolveProcurementContext({ organizationId: ORG, processId: pid })).items.find((x) => x.key === item.id)!.priceContext.unitReferencePriceCents).toBeNull();
+    expect(await count("SELECT COUNT(*) AS n FROM process_timeline WHERE organization_id = ? AND process_id = ? AND summary LIKE 'Especificação do Item da contratação alterada materialmente%'", [ORG, pid])).toBe(1);
+    const [ev] = await conn.execute<mysql.RowDataPacket[]>("SELECT details_json AS details FROM procurement_item_events WHERE organization_id = ? AND item_id = ? AND event_type = 'procurement_item_updated' ORDER BY id DESC LIMIT 1", [ORG, item.id]);
+    const details = typeof (ev[0] as any).details === "string" ? JSON.parse((ev[0] as any).details) : (ev[0] as any).details;
+    expect(details).toMatchObject({ material: true, technicalReviewReopened: [caneta.id] });
+    // Cotações preservadas (decisão financeira não é apagada) e nova aprovação humana restabelece o preço.
+    expect((await api.procurementProcess.listItems({ processId: pid })).items.find((x) => x.id === caneta.id)!.quoteCount).toBe(3);
+    await api.procurementProcess.approveItem({ itemId: caneta.id });
+    expect((await statusOf(caneta.id)).status).toBe("aprovado");
+  }, 120_000);
 });

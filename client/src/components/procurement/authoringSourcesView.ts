@@ -14,6 +14,17 @@ import type { RegenerationBlock } from "./regenerationGuard";
 
 export interface SourcesPriceSummary {
   readonly approvedItems: number;
+  /** PROMPT 14 — itens que ENTRAM no documento (modo canônico: Itens da contratação); ausente ⇒ = approvedItems. */
+  readonly documentItems?: number;
+  readonly itemsMode?: "canonical" | "legacy";
+  /**
+   * PROMPT 14.1 / Frente D — contagem pelo VÍNCULO EFETIVO (modo canônico), calculada no servidor. Ausente/null em respostas
+   * antigas ⇒ a linha não afirma correspondência entre Itens da contratação e Itens Inteligentes.
+   */
+  readonly itemLinks?: {
+    readonly withApprovedIntelligentItem: number; readonly linkedPendingApproval: number;
+    readonly withoutIntelligentItem: number; readonly unlinkedApprovedIntelligentItems: number;
+  } | null;
   readonly quoteCount: number;
   readonly pricedItems: number;
   readonly unpricedItems: number;
@@ -76,8 +87,8 @@ export function estimateRowView(s: SourcesPriceSummary): SummaryRowView {
   if (s.estimatedGlobalTotalCents <= 0 && unknownQty > 0) return { ok: false, label: ESTIMATE_NO_QUANTITY_TEXT, ...(detail ? { detail } : {}) };
   // Item com preço, mas sem quantidade, também fica fora do total ⇒ o total é PARCIAL (nunca rotulado como global).
   const label = s.unpricedItems === 0 && unknownQty > 0
-    ? `Valor estimado global PARCIAL (${unknownQty} de ${Math.max(unknownQty, s.approvedItems)} item(ns) sem quantidade informada não entram no total)`
-    : globalEstimateLabel({ unpricedItemCount: s.unpricedItems, itemCount: s.approvedItems });
+    ? `Valor estimado global PARCIAL (${unknownQty} de ${Math.max(unknownQty, s.documentItems ?? s.approvedItems)} item(ns) sem quantidade informada não entram no total)`
+    : globalEstimateLabel({ unpricedItemCount: s.unpricedItems, itemCount: s.documentItems ?? s.approvedItems });
   return {
     ok: s.unpricedItems === 0 && unknownQty === 0 && (s.demonstrativePriceItems ?? 0) === 0,
     label: `${label}: ${formatCentsBRL(s.estimatedGlobalTotalCents)}`,
@@ -99,4 +110,35 @@ export function sourceChangedNoticeText(kind: "etp" | "tr", block: RegenerationB
     : "está aprovado";
   return `As fontes do processo mudaram desde a última geração deste ${doc}. Como o ${doc} ${state}, ele não pode ser gerado novamente; `
     + "veja abaixo o que continua possível.";
+}
+
+/**
+ * PROMPT 14 / INT-036..037 — linha de itens das "Fontes do processo". Nunca diz "aprovados" para itens que não têm
+ * aprovação: no modo canônico, os Itens da contratação entram na minuta (com seu estado real) e a aprovação é contada
+ * à parte; no legado, só os aprovados entram.
+ */
+export function itemsRowView(
+  s: Pick<SourcesPriceSummary, "approvedItems" | "documentItems" | "itemsMode" | "itemLinks"> & { readonly pendingItems: number },
+): SummaryRowView {
+  if (s.itemsMode === "canonical") {
+    const total = s.documentItems ?? 0;
+    const label = `${total} Item(ns) da contratação na minuta`;
+    if (total === 0) return { ok: false, label };
+    const l = s.itemLinks;
+    // PROMPT 14.1 / Frente D — sem a contagem por vínculo (resposta antiga) não se presume cardinalidade entre entidades.
+    if (!l) return { ok: true, label, detail: "situação dos Itens Inteligentes vinculados não informada — consulte a aba Itens" };
+    const parts = [
+      l.withApprovedIntelligentItem > 0 ? `${l.withApprovedIntelligentItem} com Item Inteligente aprovado` : "nenhum com Item Inteligente aprovado",
+      ...(l.linkedPendingApproval > 0 ? [`${l.linkedPendingApproval} com Item Inteligente em análise (preliminar)`] : []),
+      ...(l.withoutIntelligentItem > 0 ? [`${l.withoutIntelligentItem} sem Item Inteligente vinculado (preliminar)`] : []),
+      ...(l.unlinkedApprovedIntelligentItems > 0
+        ? [`${l.unlinkedApprovedIntelligentItems} Item(ns) Inteligente(s) aprovado(s) sem vínculo (não entram)`] : []),
+    ];
+    return { ok: true, label, detail: parts.join(" · ") };
+  }
+  return {
+    ok: s.approvedItems > 0,
+    label: `${s.approvedItems} Item(ns) Inteligente(s) aprovado(s)`,
+    detail: s.pendingItems > 0 ? `${s.pendingItems} ainda pendente(s) de aprovação (não entram)` : undefined,
+  };
 }
