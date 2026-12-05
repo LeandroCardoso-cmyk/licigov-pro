@@ -142,6 +142,15 @@ e recusado na emissão (integridade preservada).
 R11-B1 exigiu registrar o novo smoke no CI — feito) · `pnpm build` ✅ · `pnpm audit:gate` ✅ (14/14 baseline, inalterada) · smokes MySQL
 relacionados (descartável) — ver §14. Os 5 gates de CI são acompanhados no PR.
 
+**PR:** [#370](https://github.com/LeandroCardoso-cmyk/licigov-pro/pull/370) → `staging` (sem merge).
+
+**Adendo — baseline de segurança (Prompt 11.5.1 / PR #369).** A staging `703711a08f53da4e413f871310a1da7d36790ff8` foi incorporada à
+branch por **merge normal** (sem rebase/force-push), sem conflitos. `package.json`, `pnpm-lock.yaml` e `security/audit-baseline.json` do
+HEAD são **idênticos** aos da staging (`git diff origin/staging HEAD` vazio nesses arquivos): nenhuma versão nova resolvida, lockfile não
+regenerado à parte, baseline não reampliada. `pnpm audit --prod`: únicas high/critical remanescentes são as **duas do `xlsx`**
+(GHSA-4r6h-8v6p-xvw6, GHSA-5pgg-2g8v-p4x9). Sobre o HEAD com a nova baseline: `pnpm install --frozen-lockfile` ✅, `tsc` ✅, testes p143
+(unit + client) ✅, `audit:gate` ✅ (2/2); os 5 gates de CI rodam sobre esse mesmo HEAD no PR #370.
+
 ## 14. MySQL descartável
 
 `mysql:8.4` local (container efêmero, removido ao final), migrations do repositório, órgãos sintéticos 99643x. Smokes executados:
