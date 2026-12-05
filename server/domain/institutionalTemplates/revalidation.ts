@@ -145,7 +145,9 @@ export function changedAuthorities(m1: GenerationManifest, current: GenerationMa
   for (const role of [...pRoles].sort()) {
     const a = prelim(m1).find((r) => r.role === role);
     const b = prelim(current).find((r) => r.role === role);
-    if (!a || !b || `${a.documentId}|${a.revision}|${a.contentHash}` !== `${b.documentId}|${b.revision}|${b.contentHash}`) out.push(`preliminary:${role}`);
+    // PROMPT 14.3.1 — o estado real da minuta (ex.: devolvida para ajustes) e a linhagem dos parâmetros também compõem a autoridade referenciada.
+    const sig = (r: typeof a) => r && `${r.documentId}|${r.revision}|${r.contentHash}|${r.draftStatus}|${r.structuredParamsDigest ?? ""}`;
+    if (!a || !b || sig(a) !== sig(b)) out.push(`preliminary:${role}`);
   }
   if (m1.identityFingerprint !== current.identityFingerprint) out.push("identity");
   return out;

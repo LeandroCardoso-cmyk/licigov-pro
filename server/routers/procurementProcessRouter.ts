@@ -178,7 +178,8 @@ async function editalBoundaryParams(orgId: number, processId: string, proposal: 
 
 const TR_PIN = z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().length(64) }).strict();
 /** PROMPT 14.3 — minuta EXATA do TR (rascunho canônico: id + versão do ledger + hash), validada no servidor. Disjunta do TR oficial. */
-const TR_DRAFT_PIN = z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().length(64) }).strict();
+// PROMPT 14.3.1 (Frente C) — `acknowledgeReturnedForAdjustments`: ciência explícita de minuta devolvida para ajustes (não é aprovação).
+const TR_DRAFT_PIN = z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().length(64), acknowledgeReturnedForAdjustments: z.boolean().optional() }).strict();
 const PRELIMINARY_PINS = z.object({ TR: TR_DRAFT_PIN.optional() }).strict().optional();
 
 /**

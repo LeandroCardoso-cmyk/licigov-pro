@@ -222,7 +222,8 @@ async function persistManifest(
 
   // 2) relações com tabelas EXISTENTES — id + tenant, na MESMA transação (HD-26)
   await assertGeneratedDocumentInTenant(tx, ctx.organizationId, manifest.generatedDocumentId);
-  // PROMPT 14.3 — referência preliminar: o rascunho existe NESTE tenant (o pin exato foi validado pelo adapter antes da composição).
+  // PROMPT 14.3 — referência preliminar: a minuta existe NESTE tenant. A referência EXATA (versão/hash/estado/linhagem) já foi reconfirmada
+  // sob lock no PONTO DE CONSISTÊNCIA desta MESMA transação (PROMPT 14.3.1, `confirmPreliminaryReferences`, antes de qualquer escrita).
   for (const r of manifest.preliminaryDocRefs ?? []) {
     assertLength("referência preliminar.documentId", r.documentId, 20);
     await assertGeneratedDocumentInTenant(tx, ctx.organizationId, r.documentId);

@@ -94,3 +94,35 @@ describe("auditoria 14.3 — seleção explícita presa à versão exibida", () 
     expect(trDraftSelectionId(draft({ revision: 4, contentHash: "f".repeat(64) }))).not.toBe(sel);
   });
 });
+
+describe("PROMPT 14.3.1 (Frente C) — minuta do TR DEVOLVIDA para ajustes", () => {
+  const returned = draft({ draftStatus: "rejeitado" });
+  it("sem ciência explícita não há pin; com ciência o pin carrega a ciência (servidor exige)", () => {
+    expect(trDraftPinOf(returned)).toBeNull();
+    const pin = trDraftPinOf(returned, true);
+    expect(pin).toEqual({ documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64), acknowledgeReturnedForAdjustments: true });
+    expect(trPinsPayload(pin)).toEqual({ preliminaryPins: { TR: pin } });
+    // minuta não devolvida: a ciência nunca entra no payload
+    expect(trPinsPayload(trDraftPinOf(draft(), true))).toEqual({ preliminaryPins: { TR: { documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64) } } });
+  });
+  it("nunca é reescolhida automaticamente a partir da composição anterior", () => {
+    expect(composedTrDraftSelectionId(returned, { documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64) })).toBeNull();
+    expect(composedTrDraftSelectionId(draft(), { documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64) })).toBe(trDraftSelectionId(draft()));
+  });
+  it("card: estado real destacado, aviso e caixa de ciência só quando a minuta devolvida está selecionada; nunca 'aprovado'/'emitido'", () => {
+    const sel = trDraftSelectionId(returned);
+    const html = h({ resolution: BOUND, candidates: [], selectedTrId: sel, onSelectTr: () => {}, draftCandidate: returned });
+    expect(html).toContain("devolvida para ajustes");
+    expect(html).toContain('data-testid="edital-tr-returned-warning"');
+    expect(html).toContain('data-testid="edital-tr-returned-ack"');
+    expect(html).toMatch(/data-testid="edital-tr-draft-status"[^>]*>devolvida para ajustes</);
+    expect(html).toContain("ainda não emitida oficialmente");
+    const unselected = h({ resolution: BOUND, candidates: [], selectedTrId: null, onSelectTr: () => {}, draftCandidate: returned });
+    expect(unselected).not.toContain('data-testid="edital-tr-returned-warning"');
+  });
+  it("L) versão não demonstrável (origem legada): motivo explicado, opção desabilitada, sem versão inventada", () => {
+    const html = h({ resolution: BOUND, candidates: [], selectedTrId: null, onSelectTr: () => {}, draftCandidate: draft({ revision: null, historyState: "LEGACY_PARTIAL" }) });
+    expect(html).toContain("anterior ao histórico de alterações");
+    expect(html).not.toMatch(/versão \d/);
+  });
+});

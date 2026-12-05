@@ -33,6 +33,11 @@ export interface PreliminaryDocumentPin {
   readonly contentHash: Sha256;
   readonly title: string;
   readonly draftStatus: PreliminaryDraftStatus;
+  /**
+   * PROMPT 14.3.1 — marcador `trparams:` (digest dos Parâmetros estruturados do TR) da MESMA minuta, quando houver. Faz parte da
+   * referência exata: uma regeneração com texto idêntico pode trocar a linhagem sem mudar o hash do conteúdo.
+   */
+  readonly structuredParamsDigest?: string;
 }
 
 /** Referência preliminar registrada no M1 (trilha técnica; o leitor do documento vê só o texto institucional). */
@@ -46,9 +51,14 @@ export interface PreliminaryDocumentReference {
   readonly contentHash: Sha256;
   readonly title: string;
   readonly draftStatus: PreliminaryDraftStatus;
+  /** PROMPT 14.3.1 — linhagem dos Parâmetros estruturados da minuta (ausente ⇒ minuta sem marcador). */
+  readonly structuredParamsDigest?: string;
 }
 
-const PRELIM_REF_KEYS = ["referenceStatus", "kind", "role", "order", "documentId", "revision", "contentHash", "title", "draftStatus"] as const;
+const PRELIM_REF_KEYS = ["referenceStatus", "kind", "role", "order", "documentId", "revision", "contentHash", "title", "draftStatus", "structuredParamsDigest"] as const;
+
+/** Tipo do rascunho canônico (`generated_documents.kind`) que satisfaz cada `docRef` preliminar. */
+export const PRELIMINARY_DRAFT_KIND: Readonly<Partial<Record<DocRefKind2, string>>> = Object.freeze({ TR: "tr", ETP: "etp", DFD: "dfd" });
 
 /** Rótulo institucional do estado do rascunho (texto do documento; nunca "emitido"). */
 export const PRELIMINARY_STATUS_LABEL: Readonly<Record<PreliminaryDraftStatus, string>> = {
@@ -83,18 +93,84 @@ export function preliminaryReferenceIssues(ref: PreliminaryDocumentReference): s
     out.push("referência preliminar exige documentId + role + order + revision + contentHash");
   }
   if (!PRELIMINARY_DRAFT_STATUSES.includes(ref.draftStatus)) out.push("estado do rascunho fora do contrato");
+  if (ref.structuredParamsDigest !== undefined && !isSha256(ref.structuredParamsDigest)) out.push("structuredParamsDigest deve ser sha256");
   return out;
 }
 
+// ─── PROMPT 14.3.1 (Frente B) — continuidade do histórico de revisões ─────────────────────────────────────────────
+
 /**
- * Revisão do rascunho a partir do ledger append-only (`generated_document_edits`), na ordem de inserção:
- * 1 (criação) + nº de alterações materiais sobre conteúdo existente. Se o ledger tem alterações, a última precisa terminar no hash
- * atual — senão a revisão não é verificável (`null`) e o pin é recusado (nada é presumido).
+ * Estado do histórico append-only (`generated_document_edits`) de um rascunho:
+ *  - `VERIFIED_FROM_CREATION`: a criação está no ledger (`previous_content_hash` vazio, 1ª linha) e a cadeia é contínua até o conteúdo atual;
+ *  - `VERIFIED`: rascunho de origem governada (autor registrado — contrato C.4B.3A, criação sem linha no ledger) com cadeia contínua;
+ *  - `LEGACY_PARTIAL`: origem legada (sem autor registrado e sem criação no ledger) — alterações anteriores ao ledger não são demonstráveis;
+ *  - `INCONSISTENT`: cadeia descontínua (o anterior de uma alteração ≠ posterior da alteração precedente), criação fora da 1ª posição ou
+ *    o último hash não corresponde ao conteúdo atual.
+ * Só os dois primeiros produzem revisão; os demais nunca recebem número (nada é presumido nem fabricado).
+ */
+export type DraftHistoryState = "VERIFIED_FROM_CREATION" | "VERIFIED" | "LEGACY_PARTIAL" | "INCONSISTENT";
+export interface DraftHistory { readonly state: DraftHistoryState; readonly revision: number | null }
+
+export interface DraftLedgerEntry { readonly previousContentHash: string; readonly newContentHash: string }
+
+export function assessDraftHistory(
+  entries: readonly DraftLedgerEntry[], currentContentHash: string, opts: { readonly governedOrigin: boolean },
+): DraftHistory {
+  const inconsistent: DraftHistory = { state: "INCONSISTENT", revision: null };
+  const fromCreation = entries.length > 0 && entries[0].previousContentHash === "";
+  for (let i = 0; i < entries.length; i++) {
+    if (i > 0 && entries[i].previousContentHash === "") return inconsistent;             // criação depois de alterações
+    if (i > 0 && entries[i].previousContentHash !== entries[i - 1].newContentHash) return inconsistent; // elo perdido
+  }
+  if (entries.length > 0 && entries[entries.length - 1].newContentHash !== currentContentHash) return inconsistent;
+  if (!fromCreation && !opts.governedOrigin) return { state: "LEGACY_PARTIAL", revision: null };
+  // Sem nenhuma linha: o conteúdo atual é o da criação governada (toda mutação material grava o ledger na MESMA transação).
+  return { state: fromCreation ? "VERIFIED_FROM_CREATION" : "VERIFIED", revision: 1 + entries.filter((e) => e.previousContentHash !== "").length };
+}
+
+/**
+ * Revisão do rascunho a partir do ledger append-only: 1 (criação) + nº de alterações materiais, SOMENTE com histórico verificável
+ * (ver `assessDraftHistory`). `null` ⇒ revisão não verificável e o pin é recusado.
  */
 export function draftRevisionFromLedger(
-  entries: readonly { readonly previousContentHash: string; readonly newContentHash: string }[], currentContentHash: string,
+  entries: readonly DraftLedgerEntry[], currentContentHash: string, opts: { readonly governedOrigin: boolean } = { governedOrigin: true },
 ): number | null {
-  const mutations = entries.filter((e) => e.previousContentHash !== "");
-  if (entries.length > 0 && entries[entries.length - 1].newContentHash !== currentContentHash) return null;
-  return 1 + mutations.length;
+  return assessDraftHistory(entries, currentContentHash, opts).revision;
+}
+
+// ─── PROMPT 14.3.1 (Frente A) — ponto de consistência da referência preliminar ──────────────────────────────────────
+
+/** Estado da minuta OBSERVADO sob lock, na transação que persiste a composição. */
+export interface ObservedPreliminaryDraft {
+  readonly processId: string;
+  readonly kind: string;
+  /** Título como o composer o registra (`inlineText(título || TIPO)`): o chamador normaliza. */
+  readonly title: string;
+  readonly status: string;
+  readonly contentHash: string;
+  readonly history: DraftHistory;
+  readonly structuredParamsDigest: string | null;
+}
+
+export const PRELIMINARY_SOURCE_CHANGED = "PRELIMINARY_SOURCE_CHANGED";
+
+/**
+ * Divergências entre a referência preliminar registrada no M1 e a minuta observada SOB LOCK (vazio ⇒ consistente). Compara tudo o que
+ * participa do conteúdo composto: processo, tipo, versão (histórico verificável), hash, estado, título e linhagem dos parâmetros.
+ */
+export function preliminaryReferenceDrift(
+  ref: Pick<PreliminaryDocumentReference, "kind" | "revision" | "contentHash" | "title" | "draftStatus" | "structuredParamsDigest">,
+  expectedProcessId: string, observed: ObservedPreliminaryDraft | null,
+): string[] {
+  if (!observed) return ["NOT_FOUND"];
+  const out: string[] = [];
+  if (observed.processId !== expectedProcessId) out.push("PROCESS");
+  if (observed.kind !== PRELIMINARY_DRAFT_KIND[ref.kind]) out.push("KIND");
+  if (observed.contentHash !== ref.contentHash) out.push("CONTENT_HASH");
+  if (observed.history.revision === null) out.push(`HISTORY_${observed.history.state}`);
+  else if (observed.history.revision !== ref.revision) out.push("REVISION");
+  if (observed.status !== ref.draftStatus) out.push("STATUS");
+  if (observed.title !== ref.title) out.push("TITLE");
+  if ((observed.structuredParamsDigest ?? undefined) !== ref.structuredParamsDigest) out.push("STRUCTURED_PARAMS_LINEAGE");
+  return out;
 }

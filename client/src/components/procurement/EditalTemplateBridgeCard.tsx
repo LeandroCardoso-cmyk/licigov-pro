@@ -2,7 +2,7 @@ import type { TemplateResolutionView, TrCandidateView, TrDraftCandidateView } fr
 import { TR_SELECTION_ANCHOR } from "@/lib/editalReadiness";
 import {
   LEGACY_GENERATOR_MESSAGE, MODEL_NOT_ENABLED_HINT, NOT_BOUND_MESSAGE, PARAMETERS_INCOMPLETE_HINT, TR_DRAFT_STATUS_LABEL, TR_PRELIMINARY_NOTICE, TR_REQUIRED_MESSAGE,
-  scopeLabel, shortHash, trDraftSelectionId,
+  TR_RETURNED_DRAFT_ACK_LABEL, TR_RETURNED_DRAFT_WARNING, isReturnedTrDraft, scopeLabel, shortHash, trDraftSelectionId, trDraftUnverifiableReason,
 } from "@/lib/editalTemplateBridge";
 
 export interface EditalTemplateBridgeCardProps {
@@ -13,13 +13,16 @@ export interface EditalTemplateBridgeCardProps {
   candidatesLoading?: boolean;
   /** PROMPT 14.3 — minuta vigente do TR (opção PRELIMINAR no mesmo grupo); `null` ⇒ sem minuta do TR. */
   draftCandidate?: TrDraftCandidateView | null;
+  /** PROMPT 14.3.1 — ciência da minuta devolvida para ajustes, presa à versão exibida (a tela zera ao trocar a seleção). */
+  returnedDraftAcknowledged?: boolean;
+  onAcknowledgeReturnedDraft?: (acknowledged: boolean) => void;
 }
 
 /**
  * Mostra, ANTES de gerar, qual motor o servidor usará: modelo institucional (BOUND) ou o fluxo governado atual. Em BOUND exige a
  * confirmação humana do TR oficial EXATO (versão + hash vêm do servidor). Presentacional: não decide nada.
  */
-export default function EditalTemplateBridgeCard({ resolution, candidates, selectedTrId, onSelectTr, candidatesLoading = false, draftCandidate = null }: EditalTemplateBridgeCardProps) {
+export default function EditalTemplateBridgeCard({ resolution, candidates, selectedTrId, onSelectTr, candidatesLoading = false, draftCandidate = null, returnedDraftAcknowledged = false, onAcknowledgeReturnedDraft }: EditalTemplateBridgeCardProps) {
   if (!resolution) return null;
   if (resolution.status === "FEATURE_OFF" || resolution.status === "NOT_BOUND") {
     // P14 — fallback explícito: o servidor público sabe que a minuta sairá do gerador resumido (não do modelo completo).
@@ -76,8 +79,8 @@ export default function EditalTemplateBridgeCard({ resolution, candidates, selec
                     <input type="radio" name="edital-tr-pin" disabled={draftCandidate.revision === null} checked={selectedTrId === trDraftSelectionId(draftCandidate)} onChange={() => onSelectTr(trDraftSelectionId(draftCandidate))} />
                     <span>
                       <strong className="font-medium" data-reference="PRELIMINARY">Minuta preliminar do TR</strong> · {draftCandidate.title} ·{" "}
-                      {draftCandidate.revision === null ? <em className="text-destructive">versão não confirmada pelo histórico — não selecionável</em> : <>versão {draftCandidate.revision}</>}
-                      {" "}· {TR_DRAFT_STATUS_LABEL[draftCandidate.draftStatus] ?? draftCandidate.draftStatus} · {shortHash(draftCandidate.contentHash)}
+                      {draftCandidate.revision === null ? <em className="text-destructive">{trDraftUnverifiableReason(draftCandidate)}</em> : <>versão {draftCandidate.revision}</>}
+                      {" "}· <span data-testid="edital-tr-draft-status" className={isReturnedTrDraft(draftCandidate) ? "font-medium text-destructive" : undefined}>{TR_DRAFT_STATUS_LABEL[draftCandidate.draftStatus] ?? draftCandidate.draftStatus}</span> · {shortHash(draftCandidate.contentHash)}
                       <em className="ml-1 text-muted-foreground">(ainda não emitida oficialmente)</em>
                     </span>
                   </label>
@@ -86,6 +89,15 @@ export default function EditalTemplateBridgeCard({ resolution, candidates, selec
             </ul>
           )}
         {candidates.length > 0 && selectable.length === 0 && !draftCandidate && <p className="text-xs text-destructive">Nenhuma versão vigente do TR oficial.</p>}
+        {draftCandidate && selectedTrId === trDraftSelectionId(draftCandidate) && isReturnedTrDraft(draftCandidate) && (
+          <div role="alert" data-testid="edital-tr-returned-warning" className="space-y-1 rounded border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs">
+            <p className="text-destructive">{TR_RETURNED_DRAFT_WARNING}</p>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" data-testid="edital-tr-returned-ack" checked={returnedDraftAcknowledged} onChange={(e) => onAcknowledgeReturnedDraft?.(e.target.checked)} />
+              <span>{TR_RETURNED_DRAFT_ACK_LABEL}</span>
+            </label>
+          </div>
+        )}
         {draftCandidate && selectedTrId === trDraftSelectionId(draftCandidate) && (
           <p role="status" data-testid="edital-tr-preliminary-notice" className="text-xs text-amber-700 dark:text-amber-300">{TR_PRELIMINARY_NOTICE}</p>
         )}

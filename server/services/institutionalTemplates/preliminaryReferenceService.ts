@@ -9,20 +9,25 @@
 import { draftContentHash } from "../../domain/generatedDocument";
 import type { DocRefKind2 } from "../../domain/institutionalTemplates/ast2";
 import {
-  PRELIMINARY_DRAFT_STATUSES, draftRevisionFromLedger, type PreliminaryDocumentPin, type PreliminaryDraftStatus,
+  PRELIMINARY_DRAFT_KIND, PRELIMINARY_DRAFT_STATUSES, PRELIMINARY_SOURCE_CHANGED, assessDraftHistory, preliminaryReferenceDrift,
+  type DraftHistoryState, type PreliminaryDocumentPin, type PreliminaryDocumentReference, type PreliminaryDraftStatus,
 } from "../../domain/institutionalTemplates/preliminaryReference";
-import { TR_PARAMS_DIGEST_RE } from "../../domain/trStructuredParams";
-import { getDraftById, getDraftByProcessKind, listDraftEditHashes, type DraftSnapshotRow } from "../../db/draftRevisions";
+import {
+  getDraftById, getDraftByProcessKind, listDraftEditHashes, observeDraftForReferenceTx, structuredParamsMarker, type DraftSnapshotRow,
+} from "../../db/draftRevisions";
 import { TemplateSourceUnavailableError, type RequestedPreliminaryPin } from "./ports";
 
 /** Tipos de `docRef` que podem ser satisfeitos por rascunho canônico (os mesmos que têm rascunho revisável no processo). */
-export const PRELIMINARY_DRAFT_TYPE: Partial<Record<DocRefKind2, string>> = { TR: "tr", ETP: "etp", DFD: "dfd" };
+export const PRELIMINARY_DRAFT_TYPE: Partial<Record<DocRefKind2, string>> = PRELIMINARY_DRAFT_KIND;
 
 export const PRELIMINARY_PIN_REQUIRED = "PRELIMINARY_PIN_REQUIRED";
 export const PRELIMINARY_PIN_NOT_FOUND = "PRELIMINARY_PIN_NOT_FOUND";
 export const PRELIMINARY_PIN_MISMATCH = "PRELIMINARY_PIN_MISMATCH";
 export const PRELIMINARY_REVISION_UNVERIFIABLE = "PRELIMINARY_REVISION_UNVERIFIABLE";
 export const OFFICIAL_AND_PRELIMINARY_PIN = "OFFICIAL_AND_PRELIMINARY_PIN";
+/** PROMPT 14.3.1 (Frente C) — minuta devolvida para ajustes só é fonte preliminar com ciência explícita. */
+export const PRELIMINARY_SOURCE_RETURNED_ACK_REQUIRED = "PRELIMINARY_SOURCE_RETURNED_ACK_REQUIRED";
+export { PRELIMINARY_SOURCE_CHANGED };
 
 export interface DraftReferenceView {
   readonly documentId: string;
@@ -31,24 +36,25 @@ export interface DraftReferenceView {
   readonly contentHash: string;
   readonly title: string;
   readonly draftStatus: PreliminaryDraftStatus;
+  /** PROMPT 14.3.1 (Frente B) — estado do histórico: só `VERIFIED*` tem versão; os demais explicam por que não há referência exata. */
+  readonly historyState: DraftHistoryState;
   /** Marcador do digest dos Parâmetros estruturados do TR que participaram desta minuta (`trparams:` da geração). */
   readonly structuredParamsDigest: string | null;
 }
 
 const asStatus = (s: string): PreliminaryDraftStatus | null => ((PRELIMINARY_DRAFT_STATUSES as readonly string[]).includes(s) ? s as PreliminaryDraftStatus : null);
 
-export function structuredParamsMarker(sources: readonly string[]): string | null {
-  const m = sources.filter((x) => x.startsWith("trparams:")).pop();
-  const d = m ? m.slice("trparams:".length) : null;
-  return d && TR_PARAMS_DIGEST_RE.test(d) ? d : null;
-}
+export { structuredParamsMarker };
 
 async function viewOf(organizationId: number, d: DraftSnapshotRow): Promise<DraftReferenceView | null> {
   const status = asStatus(d.status);
   if (!status || !d.content.trim()) return null;
   const contentHash = draftContentHash(d.content);
-  const revision = draftRevisionFromLedger(await listDraftEditHashes(organizationId, d.id), contentHash);
-  return { documentId: d.id, revision, contentHash, title: d.title, draftStatus: status, structuredParamsDigest: structuredParamsMarker(d.sources) };
+  const history = assessDraftHistory(await listDraftEditHashes(organizationId, d.id), contentHash, { governedOrigin: d.authorUserId !== null });
+  return {
+    documentId: d.id, revision: history.revision, contentHash, title: d.title, draftStatus: status, historyState: history.state,
+    structuredParamsDigest: structuredParamsMarker(d.sources),
+  };
 }
 
 /** Candidato preliminar do processo (o rascunho canônico vigente do tipo), para a tela oferecer — nada é escolhido pelo servidor. */
@@ -80,12 +86,24 @@ export async function pinPreliminaryDocuments(
       throw new TemplateSourceUnavailableError(src, PRELIMINARY_PIN_MISMATCH, "a minuta mudou desde que foi exibida (hash divergente); recarregue e confirme a versão atual");
     }
     if (view.revision === null) {
-      throw new TemplateSourceUnavailableError(src, PRELIMINARY_REVISION_UNVERIFIABLE, "a versão da minuta não pôde ser confirmada pelo histórico de alterações");
+      throw new TemplateSourceUnavailableError(src, PRELIMINARY_REVISION_UNVERIFIABLE, view.historyState === "LEGACY_PARTIAL"
+        ? "a minuta tem origem anterior ao histórico de alterações e a versão não pode ser demonstrada; a minuta continua editável — salve uma nova versão dela pelo editor (o histórico passa a valer a partir daí) ou use o TR oficial emitido"
+        : "o histórico de alterações da minuta está inconsistente e a versão não pode ser confirmada; use o TR oficial emitido ou peça a verificação do histórico");
     }
     if (view.revision !== req.revision) {
       throw new TemplateSourceUnavailableError(src, PRELIMINARY_PIN_MISMATCH, "a versão informada não corresponde à minuta persistida");
     }
-    out[kind] = { organizationId, documentId: d.id, revision: view.revision, contentHash: view.contentHash, title: d.title || type.toUpperCase(), draftStatus: view.draftStatus };
+    if (req.expected && (req.expected.draftStatus !== view.draftStatus || req.expected.structuredParamsDigest !== view.structuredParamsDigest)) {
+      throw new TemplateSourceUnavailableError(src, PRELIMINARY_PIN_MISMATCH, "o estado ou a linhagem dos parâmetros da minuta mudou desde a composição");
+    }
+    if (view.draftStatus === "rejeitado" && req.acknowledgeReturnedForAdjustments !== true) {
+      throw new TemplateSourceUnavailableError(src, PRELIMINARY_SOURCE_RETURNED_ACK_REQUIRED,
+        "a minuta foi devolvida para ajustes; para usá-la como fonte preliminar, selecione-a novamente indicando ciência dessa condição (não é aprovação do conteúdo)");
+    }
+    out[kind] = {
+      organizationId, documentId: d.id, revision: view.revision, contentHash: view.contentHash, title: d.title || type.toUpperCase(), draftStatus: view.draftStatus,
+      ...(view.structuredParamsDigest ? { structuredParamsDigest: view.structuredParamsDigest } : {}),
+    };
   }
   return out;
 }
@@ -97,4 +115,24 @@ export async function preliminaryStructuredParamsDigest(organizationId: number, 
     throw new TemplateSourceUnavailableError("preliminary:TR", PRELIMINARY_PIN_MISMATCH, "a minuta do TR mudou durante a composição");
   }
   return structuredParamsMarker(d.sources);
+}
+
+/**
+ * PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: na transação que persiste a composição, trava cada minuta referenciada e reconfirma
+ * a referência EXATA registrada no M1. Qualquer divergência (a minuta mudou depois de validada) ⇒ `TemplateSourceUnavailableError`
+ * `PRELIMINARY_SOURCE_CHANGED`: a transação é desfeita inteira (nenhum M1, rascunho ou versão técnica), sem substituir a versão escolhida
+ * nem promover outra referência. Uma alteração legítima APÓS o commit continua sendo desatualização posterior (revalidação/`stale`).
+ */
+export async function confirmPreliminaryReferencesTx(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  tx: any, organizationId: number, subjectId: string, refs: readonly PreliminaryDocumentReference[],
+): Promise<void> {
+  for (const ref of [...refs].sort((a, b) => a.documentId.localeCompare(b.documentId))) {   // ordem determinística de locks
+    const observed = await observeDraftForReferenceTx(tx, organizationId, subjectId, ref);
+    const drift = preliminaryReferenceDrift(ref, subjectId, observed);
+    if (drift.length) {
+      throw new TemplateSourceUnavailableError(`preliminary:${ref.kind}`, PRELIMINARY_SOURCE_CHANGED,
+        `a minuta referenciada (${ref.kind}) mudou antes de a composição ser registrada (${drift.join(", ")}); nada foi gravado — recarregue e selecione novamente a versão atual`);
+    }
+  }
 }

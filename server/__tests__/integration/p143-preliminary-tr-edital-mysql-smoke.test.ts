@@ -34,6 +34,8 @@ import { draftContentHash } from "../../domain/generatedDocument";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts, templateIssuanceHook } from "../../services/institutionalTemplates/integration";
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { pinPreliminaryDocuments } from "../../services/institutionalTemplates/preliminaryReferenceService";
+import type { TemplatePorts } from "../../services/institutionalTemplates/ports";
 import { installGovernedLegalReferenceV1, approveAndActivateReferenceSet } from "../../db/legalReference";
 import { computeManifestHashes, LEGAL_REFERENCE_V1_META } from "../../domain/legalReference/manifestV1";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
@@ -48,7 +50,8 @@ const RUN = Date.now().toString(36);
 const ORG_R1 = 996431;
 const ORG_R2 = 996432;
 const ORG_X = 996433; // outro órgão (adversário de tenant)
-const ORGS = [ORG_R1, ORG_R2, ORG_X];
+const ORG_C = 996434; // PROMPT 14.3.1 — concorrência/integridade da referência preliminar
+const ORGS = [ORG_R1, ORG_R2, ORG_X, ORG_C];
 const OBJ = "Aquisição de equipamentos de informática (sintético 004/2026)";
 const WS = { modality: "pregao", form: "eletronico", platform: "bll" } as const;
 const ITEMS = [
@@ -190,6 +193,7 @@ describe.skipIf(!DB)("PROMPT 14.3 — Edital composto com a minuta EXATA do TR (
     await setupOrg(ORG_R1, 1, "R1");
     await setupOrg(ORG_R2, 2, "R2");
     await setupOrg(ORG_X, 1, "X");
+    await setupOrg(ORG_C, 1, "C");
   }, 600_000);
 
   afterAll(async () => {
@@ -422,4 +426,160 @@ describe.skipIf(!DB)("PROMPT 14.3 — Edital composto com a minuta EXATA do TR (
     expect((await err(mgr.procurementProcess.promoteOfficial({ processId: pid, kind: "edital", idempotencyKey: key("r2-promo"), expectedContentHash: draftContentHash(d2.content), reason: MECHANISM_ONLY_EMISSION_REASON })))?.message).toMatch(/PRELIMINARY_REFERENCE_NOT_ISSUABLE|EMISSION_TR_NOT_EMITTED/);
     expect(await issuanceHookError(ORG_R2, pid, U[`${ORG_R2}:manager`])).toContain("PRELIMINARY_REFERENCE_NOT_ISSUABLE");
   }, 900_000);
+
+  /**
+   * PROMPT 14.3.1 — PONTO DE CONSISTÊNCIA da referência preliminar (Frente A) com intercalações DETERMINÍSTICAS sobre os ports REAIS:
+   *  - barreira `beforeTx`: roda DEPOIS da validação do pin e da composição e ANTES da transação de persistência (a janela do achado);
+   *  - barreira `insideConfirm`: roda DENTRO da transação, com a minuta já travada — prova que a escrita real da minuta espera o commit (e que não há ciclo de locks).
+   * As alterações do TR usam o caminho real (`saveReviewableDraft`) com textos MECHANISM_ONLY; estado/linhagem (sem rota de escrita direta)
+   * são alterados por SQL de fixture no banco DESCARTÁVEL. Nenhuma revisão humana é simulada.
+   */
+  it("P3 — 14.3.1: alteração da minuta entre validação e persistência é recusada sem efeitos; lock respeitado; TR devolvido; concorrência e replay", async () => {
+    const base = createTemplateCompositionPorts();
+    let beforeTx: (() => Promise<void>) | null = null;
+    let insideConfirm: (() => Promise<void>) | null = null;
+    const barrier: TemplatePorts = {
+      ...base,
+      transactions: { ...base.transactions, run: async (label, org, corr, fn) => { const hk = beforeTx; beforeTx = null; if (hk) await hk(); return base.transactions.run(label, org, corr, fn); } },
+      drafts: {
+        ...base.drafts,
+        confirmPreliminaryReferences: async (o, sub, refs, tx) => { await base.drafts.confirmPreliminaryReferences!(o, sub, refs, tx); const hk = insideConfirm; insideConfirm = null; if (hk) await hk(); },
+      },
+    };
+    configureTemplateCompositionPorts(barrier);
+    try {
+      const { op, mgr, pid, h, tr } = await processWithTrDraft(ORG_C, "0005");
+      const editor = await caller(U[`${ORG_C}:editor`], ORG_C);
+      await completeProfile(h);
+      await setBudgetDisclosure(h);
+      await setItemsParticipation(h);
+      const candOf = async () => (await op.procurementProcess.editalTrDraftCandidate({ processId: pid })) as any;
+      const pinOf = (c: any, extra: Record<string, unknown> = {}) => ({ documentId: c.documentId, revision: c.revision, contentHash: c.contentHash, ...extra });
+      const trContent = async () => (await rows<{ content: string; status: string; sources: string }>("SELECT content, status, sources FROM generated_documents WHERE organization_id = ? AND id = ?", [ORG_C, tr.id]))[0];
+      const saveTr = async (content: string, from: string, tag: string) =>
+        editor.procurementProcess.saveReviewableDraft({ processId: pid, kind: "tr", content, expectedContentHash: draftContentHash(from), idempotencyKey: key(tag) });
+      const effects = async () => ({
+        m1: await n("SELECT COUNT(*) n FROM document_composition_manifests WHERE organization_id = ?", [ORG_C]),
+        editalDrafts: await n("SELECT COUNT(*) n FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'edital'", [ORG_C, pid]),
+        editalOfficial: await n("SELECT COUNT(*) n FROM official_documents WHERE tenant_id = ? AND origin = ? AND document_type = 'edital'", [ORG_C, pid]),
+        editalEdits: await n("SELECT COUNT(*) n FROM generated_document_edits WHERE organization_id = ? AND process_id = ? AND kind = 'edital'", [ORG_C, pid]),
+      });
+      const compose = (pin: Record<string, unknown>, tag: string, extra: Record<string, unknown> = {}) =>
+        op.procurementProcess.generateNotice({ processId: pid, object: OBJ, ...WS, preliminaryPins: { TR: pin }, idempotencyKey: key(tag), ...extra } as any) as Promise<any>;
+      const mech = (n2: number) => `\n\nNota técnica sintética ${n2} da automação de teste (MECHANISM_ONLY).\n`;
+
+      const c1 = await candOf();
+      const pin1 = pinOf(c1);
+      await fillPreparation(h, mgr, { preliminaryPins: { TR: pin1 } });
+      const e0 = await effects();
+      const t0 = (await trContent()).content;
+
+      // A) conteúdo alterado entre a validação e a persistência ⇒ recusa; H) nenhum efeito parcial.
+      beforeTx = async () => { await saveTr(t0 + mech(1), t0, "c-a"); };
+      const ea = await err(compose(pin1, "a"));
+      expect(ea?.message).toContain("PRELIMINARY_SOURCE_CHANGED");
+      expect(ea?.message).toContain("CONTENT_HASH");
+      expect(await effects()).toEqual(e0);
+
+      // B) versão alterada com RETORNO ao mesmo conteúdo (B → C → B): hash igual ao pin, versão diferente ⇒ recusa (não só pelo hash final).
+      const c2 = await candOf();
+      expect(c2).toMatchObject({ revision: 2, historyState: "VERIFIED" });
+      const tB = (await trContent()).content;
+      beforeTx = async () => { await saveTr(tB + mech(2), tB, "c-b1"); await saveTr(tB, tB + mech(2), "c-b2"); };
+      const eb = await err(compose(pinOf(c2), "b"));
+      expect(eb?.message).toContain("PRELIMINARY_SOURCE_CHANGED");
+      expect(eb?.message).toContain("REVISION");
+      expect(eb?.message).not.toContain("CONTENT_HASH");
+      expect(await effects()).toEqual(e0);
+      const c4 = await candOf();
+      expect(c4).toMatchObject({ revision: 4, contentHash: c2.contentHash });
+
+      // C) estado da minuta muda durante a composição (fixture SQL) ⇒ recusa; restaurado depois.
+      beforeTx = async () => { await conn.execute("UPDATE generated_documents SET status = 'em_revisao' WHERE organization_id = ? AND id = ?", [ORG_C, tr.id]); };
+      const ec = await err(compose(pinOf(c4), "c"));
+      expect(ec?.message).toContain("STATUS");
+      await conn.execute("UPDATE generated_documents SET status = 'rascunho' WHERE organization_id = ? AND id = ?", [ORG_C, tr.id]);
+      expect(await effects()).toEqual(e0);
+
+      // D) linhagem dos parâmetros estruturados troca com o MESMO texto (fixture SQL no marcador `trparams:`) ⇒ recusa.
+      const srcBefore = (await trContent()).sources;
+      expect(srcBefore).toMatch(/trparams:[a-f0-9]{64}/);
+      beforeTx = async () => {
+        await conn.execute("UPDATE generated_documents SET sources = ? WHERE organization_id = ? AND id = ?", [srcBefore.replace(/trparams:[a-f0-9]{64}/, `trparams:${"a".repeat(64)}`), ORG_C, tr.id]);
+      };
+      const ed = await err(compose(pinOf(c4), "d"));
+      expect(ed?.message).toContain("STRUCTURED_PARAMS_LINEAGE");
+      await conn.execute("UPDATE generated_documents SET sources = ? WHERE organization_id = ? AND id = ?", [srcBefore, ORG_C, tr.id]);
+      expect(await effects()).toEqual(e0);
+
+      // Lock RESPEITADO pelo caminho real de escrita: a edição iniciada DENTRO da transação espera (LOCK WAIT) até o commit da composição.
+      let pendingEdit: Promise<unknown> | null = null;
+      insideConfirm = async () => {
+        pendingEdit = saveTr(tB + mech(3), tB, "c-lock").then((r) => r, (x) => x);
+        const deadline = Date.now() + 15_000;
+        // condição observável (não um sleep): a escrita real da minuta está parada no lock da linha travada por esta transação.
+        while ((await n("SELECT COUNT(*) n FROM performance_schema.data_lock_waits w JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.BLOCKING_ENGINE_LOCK_ID WHERE l.OBJECT_NAME = 'generated_documents'")) === 0) {
+          if (Date.now() > deadline) throw new Error("a escrita concorrente da minuta não ficou aguardando o lock");
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      };
+      const composed = await compose(pinOf(c4), "lock");
+      const editResult: any = await pendingEdit;
+      expect(editResult instanceof Error ? `${editResult.message.slice(0, 60)} :: ${String((editResult as any).cause?.message ?? (editResult as any).cause?.cause?.message ?? "")}` : "ok").toBe("ok");
+      const bodyLock = await manifestBody(ORG_C, composed.generationManifestId);
+      expect(bodyLock.preliminaryDocRefs).toEqual([expect.objectContaining({ revision: 4, contentHash: c4.contentHash, structuredParamsDigest: c4.structuredParamsDigest })]);
+      // A alteração legítima APÓS o commit é desatualização POSTERIOR (não corrupção retroativa).
+      expect(await candOf()).toMatchObject({ revision: 5 });
+      expect(((await op.procurementProcess.editalTemplateReviewState({ processId: pid })) as any).preliminaryReferences).toEqual([expect.objectContaining({ revision: 4, stale: true })]);
+      const e1 = await effects();
+      expect(e1.m1).toBe(e0.m1 + 1);
+
+      // E) duas composições CONCORRENTES com a mesma minuta exata ⇒ no máximo um M1 novo e uma versão técnica nova; nenhuma duplicação.
+      const c5 = await candOf();
+      const draftBefore = await editalDraft(ORG_C, pid);
+      const both = await Promise.allSettled([
+        compose(pinOf(c5), "e1", { expectedContentHash: draftContentHash(draftBefore.content) }),
+        compose(pinOf(c5), "e2", { expectedContentHash: draftContentHash(draftBefore.content) }),
+      ]);
+      const okE = both.filter((r): r is PromiseFulfilledResult<any> => r.status === "fulfilled");
+      expect(okE.length).toBeGreaterThanOrEqual(1);
+      for (const r of both) if (r.status === "rejected") expect(String((r.reason as Error).message)).toMatch(/CONFLICT|mudou/);
+      expect(new Set(okE.map((r) => r.value.generationManifestId)).size).toBe(1);
+      const e2 = await effects();
+      expect(e2.m1).toBe(e1.m1 + 1);
+      expect(e2.editalOfficial).toBe(e1.editalOfficial + 1);
+      // F/G) resultado incerto (resposta perdida) ⇒ repetir o MESMO comando converge: mesmo M1, nenhuma linha nova.
+      const replay = await compose(pinOf(c5), "e1", { expectedContentHash: draftContentHash(draftBefore.content) });
+      expect(replay.generationManifestId).toBe(okE[0].value.generationManifestId);
+      expect(await effects()).toEqual(e2);
+
+      // N) a minuta passa a DEVOLVIDA depois da composição ⇒ a composição existente indica a mudança de autoridade (desatualizada).
+      await conn.execute("UPDATE generated_documents SET status = 'rejeitado' WHERE organization_id = ? AND id = ?", [ORG_C, tr.id]);
+      expect(((await op.procurementProcess.editalTemplateReviewState({ processId: pid })) as any).preliminaryReferences).toEqual([expect.objectContaining({ revision: 5, draftStatus: "rascunho", stale: true })]);
+
+      // M) TR DEVOLVIDO para ajustes: sem ciência explícita ⇒ recusa sem efeitos; com ciência ⇒ minuta sinalizada; o TR não muda de estado.
+      const cR = await candOf();
+      expect(cR).toMatchObject({ revision: 5, draftStatus: "rejeitado" });
+      const draftNow = await editalDraft(ORG_C, pid);
+      const eNoAck = await err(compose(pinOf(cR), "m-noack", { expectedContentHash: draftContentHash(draftNow.content) }));
+      expect(eNoAck?.message).toContain("PRELIMINARY_SOURCE_RETURNED_ACK_REQUIRED");
+      expect(await effects()).toEqual(e2);
+      const trBeforeAck = await trContent();
+      const okAck = await compose(pinOf(cR, { acknowledgeReturnedForAdjustments: true }), "m-ack", { expectedContentHash: draftContentHash(draftNow.content) });
+      expect((await editalDraft(ORG_C, pid)).content).toContain("minuta preliminar, versão 5, ainda não emitida oficialmente (devolvida para ajustes).");
+      expect((await manifestBody(ORG_C, okAck.generationManifestId)).preliminaryDocRefs).toEqual([expect.objectContaining({ draftStatus: "rejeitado" })]);
+      expect(await trContent()).toEqual(trBeforeAck);                 // usar como fonte NÃO altera o TR
+      expect(((await op.procurementProcess.editalTemplateReviewState({ processId: pid })) as any).preliminaryReferences).toEqual([expect.objectContaining({ draftStatus: "rejeitado", stale: false })]);
+      // O) emissão com referência preliminar segue recusada pelo hook do modelo.
+      expect(await issuanceHookError(ORG_C, pid, U[`${ORG_C}:manager`])).toContain("PRELIMINARY_REFERENCE_NOT_ISSUABLE");
+
+      // Q/S) outro tenant e tipo documental incorreto ⇒ NOT_FOUND (nada vaza; o servidor nunca escolhe outra minuta).
+      expect((await err(pinPreliminaryDocuments(ORG_X, pid, ["TR"], { TR: pinOf(cR, { acknowledgeReturnedForAdjustments: true }) })))?.message).toMatch(/não encontrada/);
+      const etpId = (await rows<{ id: string }>("SELECT id FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'etp'", [ORG_C, pid]))[0].id;
+      expect((await err(pinPreliminaryDocuments(ORG_C, pid, ["TR"], { TR: { documentId: etpId, revision: 1, contentHash: cR.contentHash } })))?.message).toMatch(/não encontrada/);
+      evidence.P1431_CONCURRENCY = { refusedBeforeCommit: ["CONTENT_HASH", "REVISION(B→C→B)", "STATUS", "STRUCTURED_PARAMS_LINEAGE"], lockWaitObserved: true, concurrentCompositions: both.map((r) => r.status), returnedDraftAckRequired: true };
+    } finally {
+      configureTemplateCompositionPorts(createTemplateCompositionPorts());
+    }
+  }, 600_000);
 });

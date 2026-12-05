@@ -210,7 +210,11 @@ async function loadCanonicalInputs(
 function preliminaryPinsOf(m1: GenerationManifest): Partial<Record<DocRefKind2, RequestedPreliminaryPin>> | undefined {
   const refs = m1.preliminaryDocRefs ?? [];
   if (!refs.length) return undefined;
-  return Object.fromEntries(refs.map((r) => [r.kind, { documentId: r.documentId, revision: r.revision, contentHash: r.contentHash }]));
+  // Revalidação do que JÁ foi composto: a ciência de minuta devolvida já constou da composição; estado/linhagem precisam coincidir.
+  return Object.fromEntries(refs.map((r) => [r.kind, {
+    documentId: r.documentId, revision: r.revision, contentHash: r.contentHash, acknowledgeReturnedForAdjustments: r.draftStatus === "rejeitado",
+    expected: { draftStatus: r.draftStatus, structuredParamsDigest: r.structuredParamsDigest ?? null },
+  }]));
 }
 
 // ─── Geração (composição → M1 → versão `gerado` pelo Document Engine) ─────────────────────────────────────────────
@@ -403,6 +407,14 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
 
   // 5. Escrita atômica (rascunho + versão `gerado` + M1), repetida inteira em deadlock.
   const written = await ports.transactions.run("template.compose", params.organizationId, params.correlationId, async (tx: TemplateTxExecutor) => {
+    // PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: antes de qualquer leitura/escrita, trava as minutas referenciadas e reconfirma a
+    // referência exata do M1 (inclusive no replay/ressincronização). Mudou desde a validação ⇒ nada é gravado.
+    if (m1.preliminaryDocRefs?.length) {
+      if (!ports.drafts.confirmPreliminaryReferences) {
+        throw preconditionFailed(TEMPLATE_COMPOSITION_FAILED, "PRELIMINARY_CONSISTENCY_UNAVAILABLE");
+      }
+      await ports.drafts.confirmPreliminaryReferences(params.organizationId, params.subjectId, m1.preliminaryDocRefs, tx);
+    }
     const existing = await ports.manifests.getManifest(params.organizationId, m1.id, tx);
     if (existing) {
       if (existing.stage !== "GENERATION" || existing.manifestHash !== m1.manifestHash || existing.organizationId !== params.organizationId) {
@@ -441,7 +453,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
       },
     }, tx);
     return { official: { id: official.id, version: official.version, lineageId: official.lineageId }, replayed: false, manifest: m1 };
-  });
+  }).catch(sourceUnavailableToPrecondition);
 
   log.info("template_composed", {
     organizationId: params.organizationId, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId,

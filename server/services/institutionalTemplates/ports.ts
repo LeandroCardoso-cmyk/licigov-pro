@@ -25,7 +25,7 @@ import type {
   TemplateDocumentKind, TemplateIdentity, TemplateRevision, RevisionStatus, VariableCatalog,
 } from "../../domain/institutionalTemplates";
 import type { AiNarrativeOutput, CanonicalSourceSnapshot, OfficialDocumentPin } from "../../domain/institutionalTemplates/composer";
-import type { PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
+import type { PreliminaryDocumentPin, PreliminaryDocumentReference } from "../../domain/institutionalTemplates/preliminaryReference";
 import type { GenerationManifest, IssuanceManifest } from "../../domain/institutionalTemplates/manifest";
 import type { AiNarrativeAcceptance, HumanEditLink, StructuralDeviationAcknowledgment } from "../../domain/institutionalTemplates/revalidation";
 import type { SlotResolutionRecord } from "../../domain/institutionalTemplates/slotResolution";
@@ -218,6 +218,16 @@ export interface RequestedPreliminaryPin {
   readonly documentId: string;
   readonly revision: number;
   readonly contentHash: string;
+  /**
+   * PROMPT 14.3.1 (Frente C) — ciência EXPLÍCITA de que a minuta foi devolvida para ajustes (`rejeitado`). Sem ela, minuta devolvida é
+   * recusada como fonte. Não é concordância com o conteúdo nem aprovação: só a escolha consciente de usá-la como fonte PRELIMINAR.
+   */
+  readonly acknowledgeReturnedForAdjustments?: boolean;
+  /**
+   * PROMPT 14.3.1 — uso INTERNO da revalidação (nunca vem do cliente): o estado e a linhagem registrados no M1. Divergência ⇒ a minuta
+   * referenciada mudou (desatualizada), mesmo com texto idêntico.
+   */
+  readonly expected?: { readonly draftStatus: string; readonly structuredParamsDigest: string | null };
 }
 
 /**
@@ -293,6 +303,14 @@ export interface TemplateDraftPort {
      */
     readonly reuseExistingManifest?: boolean;
   }, executor: TemplateTxExecutor): Promise<boolean | void>;   // `true` = o rascunho foi criado/alterado (conteúdo ou vínculo)
+  /**
+   * PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA da referência preliminar: dentro da transação da composição, trava cada minuta
+   * referenciada pelo M1 e reconfirma a referência EXATA (processo, tipo, versão verificável, hash, estado, título, linhagem). Divergência
+   * ⇒ erro e nada é persistido. Obrigatório quando o M1 tem `preliminaryDocRefs` (sem ele a composição é recusada).
+   */
+  confirmPreliminaryReferences?(
+    organizationId: OrgId, subjectId: string, refs: readonly PreliminaryDocumentReference[], executor: TemplateTxExecutor,
+  ): Promise<void>;
 }
 
 /** Saídas de IA auditáveis (por `executionId`) e decisões humanas de revisão vinculadas ao M1. */

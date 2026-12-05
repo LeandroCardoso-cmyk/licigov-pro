@@ -419,6 +419,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
           ctx.prelimRefs.set(n.role, {
             referenceStatus: "PRELIMINARY", kind: n.kind, role: n.role, order: n.order, documentId: prelim.documentId,
             revision: prelim.revision, contentHash: prelim.contentHash, title: inlineText(prelim.title), draftStatus: prelim.draftStatus,
+            ...(prelim.structuredParamsDigest ? { structuredParamsDigest: prelim.structuredParamsDigest } : {}),
           });
         }
         return [{ k: "paragraph", text, num: null, protectId: path }];
@@ -690,7 +691,8 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
     if (!p || ectx.docPins[d.kind] || ectx.prelimRefs.has(d.role)) continue;
     ectx.prelimRefs.set(d.role, {
       referenceStatus: "PRELIMINARY", kind: d.kind, role: d.role, order: d.order, documentId: p.documentId,
-      revision: p.revision, contentHash: p.contentHash, title: p.title, draftStatus: p.draftStatus,
+      revision: p.revision, contentHash: p.contentHash, title: inlineText(p.title), draftStatus: p.draftStatus,
+      ...(p.structuredParamsDigest ? { structuredParamsDigest: p.structuredParamsDigest } : {}),
     });
   }
 

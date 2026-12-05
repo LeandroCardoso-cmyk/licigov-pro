@@ -1805,8 +1805,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalWorkspace.tsx": {
-    "mtime": 1796503860.8245938,
-    "ast_hash": "b25346dd046a9d56c08e4b255da06a4b",
+    "mtime": 1796505543.3393924,
+    "ast_hash": "9f620967a6c012e77ae74ef121d54db3",
     "semantic_hash": ""
   },
   "client/src/components/procurement/GroundingNotice.tsx": {
@@ -8935,8 +8935,8 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1796487759.8531556,
-    "ast_hash": "64447601761d38a975eea9266b20076b",
+    "mtime": 1796505497.6460395,
+    "ast_hash": "be3f7b6196333cf016d154b046e2dd7c",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -12825,8 +12825,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr16-required-document-evidence-mysql-smoke.test.ts": {
-    "mtime": 1796393159.4686472,
-    "ast_hash": "e7c872284b32e9702022e559ed167821",
+    "mtime": 1796504915.993997,
+    "ast_hash": "4f5ed83971af005ba7563ac8243f54b7",
     "semantic_hash": ""
   },
   "server/__tests__/integration/process-lifecycle-0313-migration-mysql-smoke.test.ts": {
@@ -13800,8 +13800,8 @@
     "semantic_hash": ""
   },
   "server/db/institutionalTemplates/manifests.ts": {
-    "mtime": 1796487296.4577525,
-    "ast_hash": "4221730bbcb959932a058eb00558c750",
+    "mtime": 1796506912.0892196,
+    "ast_hash": "a5ca9e4d9097e007eb64330c39d70ede",
     "semantic_hash": ""
   },
   "server/db/institutionalTemplates/revisions.ts": {
@@ -13825,8 +13825,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/revalidation.ts": {
-    "mtime": 1796487602.1903598,
-    "ast_hash": "88f2d53ff33b583d55d266cb233d7b9d",
+    "mtime": 1796505989.1308303,
+    "ast_hash": "310e5c8bfc0fc47f942686972c63e73f",
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
@@ -13840,8 +13840,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/draftAdapter.ts": {
-    "mtime": 1796393159.6193247,
-    "ast_hash": "59b3d9023970e6f8ce2ed532101fdd30",
+    "mtime": 1796505429.2231002,
+    "ast_hash": "1f6021330fa75d5645af60d631190369",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/errors.ts": {
@@ -13905,8 +13905,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/ports.ts": {
-    "mtime": 1796487382.719896,
-    "ast_hash": "a400a8998f591c5483f15597c9f87e94",
+    "mtime": 1796506348.0162551,
+    "ast_hash": "06ac6a68c91005afc637aceed29c27f1",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/portsRegistry.ts": {
@@ -13920,8 +13920,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1796503860.8221657,
-    "ast_hash": "519a49f81aada9d4cbc9648d37658b70",
+    "mtime": 1796506056.2836034,
+    "ast_hash": "60c28abaf68d9b4bf56e1353ecb9c14e",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14135,8 +14135,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer2.ts": {
-    "mtime": 1796503860.8215864,
-    "ast_hash": "574b6b8965090141a301d9dcdcd1f560",
+    "mtime": 1796505333.9870038,
+    "ast_hash": "4f8a938e665c9b55cea34b424832ee12",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composerRequirements.ts": {
@@ -14365,8 +14365,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalTemplateBridgeCard.tsx": {
-    "mtime": 1796487935.6734297,
-    "ast_hash": "9dbf2ed68d3ba6effb374297ea92ab14",
+    "mtime": 1796505539.083261,
+    "ast_hash": "9506237da5de86a5cf50ead903a58efd",
     "semantic_hash": ""
   },
   "client/src/components/procurement/editalTemplateBridge.test.ts": {
@@ -14375,8 +14375,8 @@
     "semantic_hash": ""
   },
   "client/src/lib/editalTemplateBridge.ts": {
-    "mtime": 1796503860.8239577,
-    "ast_hash": "2a3dc86820b6bd30b2f9474ad5ff3c54",
+    "mtime": 1796505539.0827386,
+    "ast_hash": "b1ab229adbbf9afceac890d4b2ed0238",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-process-bridge-mysql-smoke.test.ts": {
@@ -16230,8 +16230,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/editalTrPreliminary.test.ts": {
-    "mtime": 1796503860.825643,
-    "ast_hash": "216419760083a3392123e20f99ede461",
+    "mtime": 1796505676.982695,
+    "ast_hash": "6fe2a16f8a01ee6541263729a2e90df9",
     "semantic_hash": ""
   },
   "docs/audits/evidence/p143/evidence.json": {
@@ -16240,8 +16240,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/p143-preliminary-tr-edital-mysql-smoke.test.ts": {
-    "mtime": 1796488501.867592,
-    "ast_hash": "2c6492cfd1449e6de8eaea04095f9aca",
+    "mtime": 1796506386.0009813,
+    "ast_hash": "ead88c2000e53db12fee114500fc4556",
     "semantic_hash": ""
   },
   "server/__tests__/unit/p143-preliminary-document-composition.test.ts": {
@@ -16250,8 +16250,8 @@
     "semantic_hash": ""
   },
   "server/db/draftRevisions.ts": {
-    "mtime": 1796487314.071821,
-    "ast_hash": "278d801ee74a75c75ec3af209fe23c2d",
+    "mtime": 1796506912.1080143,
+    "ast_hash": "a62a9839b114456f24d4f64dc226f4b9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/budgetItemsCoherence.ts": {
@@ -16260,18 +16260,23 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/preliminaryReference.ts": {
-    "mtime": 1796488140.8991203,
-    "ast_hash": "1898b80e973d41f0f3ead86ab9244b6d",
+    "mtime": 1796505328.532407,
+    "ast_hash": "ccaac049cbc07b2116d5901175ea383f",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/preliminaryReferenceService.ts": {
-    "mtime": 1796487370.155823,
-    "ast_hash": "8307b76ba7d711b8faef6a261e8cfb1f",
+    "mtime": 1796506348.0096905,
+    "ast_hash": "461a140199687dc2fa906837d799d5a1",
     "semantic_hash": ""
   },
   "docs/audits/PROMPT14_3_PRELIMINARY_DOCUMENT_COMPOSITION.md": {
-    "mtime": 1796503988.1363342,
-    "ast_hash": "d12e918822ad2abaad8acb59e80a47bf",
+    "mtime": 1796504976.9468894,
+    "ast_hash": "8360db835157a1d9299678fb75f3e55f",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/p1431-preliminary-reference-integrity.test.ts": {
+    "mtime": 1796505647.051219,
+    "ast_hash": "540bd8776843384dbbae4b29bd112337",
     "semantic_hash": ""
   }
 }

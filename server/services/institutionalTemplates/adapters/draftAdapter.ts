@@ -22,6 +22,7 @@ import { draftContentHash, type DocumentKind, type GeneratedDocument } from "../
 import { classifyTemplateDraftHumanState, humanEditRefusalMessage, officialRegenerationBlock, officialRegenerationRefusalMessage } from "../../../domain/draftRegeneration";
 import { getLatestOfficialPromotion, type PromotionExecutor } from "../../../db/officialDocumentPromotions";
 import type { TemplateDraftPort } from "../ports";
+import { confirmPreliminaryReferencesTx } from "../preliminaryReferenceService";
 
 const KINDS: readonly string[] = ["dfd", "etp", "tr", "edital"];
 
@@ -37,6 +38,8 @@ export const templateDraftId = (organizationId: number, processId: string, kind:
 
 export function createTemplateDraftAdapter(): TemplateDraftPort {
   return {
+    // PROMPT 14.3.1 (Frente A) — ponto de consistência da referência preliminar, no MESMO `tx` da escrita da composição.
+    confirmPreliminaryReferences: (organizationId, subjectId, refs, executor) => confirmPreliminaryReferencesTx(executor, organizationId, subjectId, refs),
     async reserveDraftId(organizationId, subjectId, documentType) {
       const kind = assertKind(documentType);
       const db = await getDb();

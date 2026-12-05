@@ -270,10 +270,13 @@ export default function EditalWorkspace({
   const composedTrId = composedTrCandidateId(trCandidates, composed?.trPin ?? null);
   const composedDraftId = composedTrDraftSelectionId(trDraft, composed?.trPreliminaryPin ?? null);
   const effectiveTrId = selectedTrId ?? composedTrId ?? composedDraftId;
+  // PROMPT 14.3.1 (Frente C) — ciência de minuta DEVOLVIDA presa à seleção exata (id + versão + hash): outra seleção/versão zera.
+  const [returnedAckFor, setReturnedAckFor] = useState<string | null>(null);
+  const returnedAck = !!effectiveTrId && returnedAckFor === effectiveTrId;
   const trPin: TrReferencePin | null = effectiveTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX)
-    ? (trDraft && trDraftSelectionId(trDraft) === effectiveTrId ? trDraftPinOf(trDraft) : null)
+    ? (trDraft && trDraftSelectionId(trDraft) === effectiveTrId ? trDraftPinOf(trDraft, returnedAck) : null)
     : trPinOf(trCandidates.find((c) => c.documentId === effectiveTrId));
-  const bridgeGate = bridgeAllowsGeneration(resolution, trPin, trCandidates.some((c) => c.current) || !!trDraftPinOf(trDraft));
+  const bridgeGate = bridgeAllowsGeneration(resolution, trPin, trCandidates.some((c) => c.current) || !!trDraftPinOf(trDraft, true));
   const boundParams = { modality: modality ?? undefined, form: form ?? undefined, platform: form === "eletronico" ? platform ?? undefined : undefined };
   // Preflight SOMENTE LEITURA (mesma revisão/fontes/composer da geração): o botão só é operacional com READY (o backend segue fail-closed).
   const preflightQuery = trpc.procurementProcess.editalTemplatePreflight.useQuery(
@@ -562,10 +565,11 @@ export default function EditalWorkspace({
           <EditalTemplateBridgeCard
             resolution={resolution} candidates={trCandidates} selectedTrId={effectiveTrId} onSelectTr={setSelectedTrId}
             candidatesLoading={bound && (trQuery.isLoading || trDraftQuery.isLoading)} draftCandidate={trDraft}
+            returnedDraftAcknowledged={returnedAck} onAcknowledgeReturnedDraft={(ack) => setReturnedAckFor(ack ? effectiveTrId : null)}
           />
         )}
         {!bridgeGate.allowed && bridgeGate.reason && resolution?.status === "BOUND" && !(coreComplete && trCandidates.length === 0 && bridgeGate.reason === TR_REQUIRED_MESSAGE) && <p className="text-xs text-amber-600 dark:text-amber-400">{bridgeGate.reason}</p>}
-        {bound && selectedTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX) && !trPin && (
+        {bound && selectedTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX) && !trPin && !(trDraft && trDraftSelectionId(trDraft) === selectedTrId) && (
           <p role="alert" data-testid="edital-tr-preliminary-selection-stale" className="text-xs text-destructive">
             A minuta do TR selecionada foi alterada depois da sua escolha. Selecione novamente a versão atual da minuta do TR (ou o TR oficial emitido) — nenhuma versão é escolhida automaticamente.
           </p>
