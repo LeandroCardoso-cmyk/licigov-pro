@@ -151,6 +151,13 @@ regenerado à parte, baseline não reampliada. `pnpm audit --prod`: únicas high
 (GHSA-4r6h-8v6p-xvw6, GHSA-5pgg-2g8v-p4x9). Sobre o HEAD com a nova baseline: `pnpm install --frozen-lockfile` ✅, `tsc` ✅, testes p143
 (unit + client) ✅, `audit:gate` ✅ (2/2); os 5 gates de CI rodam sobre esse mesmo HEAD no PR #370.
 
+**CI — falha pré-existente corrigida.** No HEAD `919f5ceb`, o gate *Smoke MySQL + Isolamento* falhou em
+`pr16-required-document-evidence-mysql-smoke` D3 (fora do diff desta missão). Causa raiz: o teste usava `docs[0]` de
+`listRequiredDocuments` (sem ORDER BY; id = hash que inclui o workspace aleatório) e, em parte das execuções, pegava o item
+"Autorização da autoridade competente", barrado antes pelo gate `AUTHORIZATION_DECISION_REQUIRED` (PROMPT 13). Reproduzido
+localmente (1/12 falhas com o mesmo erro); correção só na seleção do item no teste (determinística, excluindo esse item) ⇒ 0/12.
+Nenhum teste pulado/desativado; regra do serviço inalterada.
+
 ## 14. MySQL descartável
 
 `mysql:8.4` local (container efêmero, removido ao final), migrations do repositório, órgãos sintéticos 99643x. Smokes executados:
