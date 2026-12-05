@@ -5250,8 +5250,8 @@
     "semantic_hash": ""
   },
   "security/audit-baseline.json": {
-    "mtime": 1796483747.0829031,
-    "ast_hash": "0fd132c608a9b402969c9e200721622c",
+    "mtime": 1796488336.5691054,
+    "ast_hash": "bcc395142d6979575c767b9d37e5d207",
     "semantic_hash": ""
   },
   "seed-complete.mjs": {
