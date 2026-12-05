@@ -3,10 +3,10 @@
  */
 
 import archiver from 'archiver';
-import { Readable } from 'stream';
 import * as db from '../db';
 import { generatePropostaComercial, generateMinutaContrato, generateTermoReferencia } from './proposalGenerator';
 import { storageGet } from '../storage';
+import { safeArchiveEntryName, sanitizeFileSegment, UniqueFileNamer } from './packageAuthority';
 
 interface ProposalData {
   orgaoNome: string;
@@ -22,6 +22,15 @@ interface ProposalData {
   planName: string;
   planPrice: number;
   planSlug: string;
+}
+
+/**
+ * PROMPT 11.6 — caminho da entrada ZIP de um documento da empresa. `fileName` vem do banco (cadastro sem
+ * sanitização): nunca é usado como caminho — só o nome-base seguro, sempre dentro de `Documentos-Empresa/`.
+ */
+export function companyDocumentEntryName(namer: UniqueFileNamer, fileName: string | null | undefined, type: string | null | undefined): string {
+  const fallback = `${sanitizeFileSegment(type ?? '', 40)}.pdf`;
+  return namer.claim(`Documentos-Empresa/${safeArchiveEntryName(fileName, fallback)}`);
 }
 
 /**
@@ -55,10 +64,13 @@ export async function generateProposalZip(proposalData: ProposalData): Promise<B
       archive.on('end', () => resolve(Buffer.concat(chunks)));
       archive.on('error', reject);
 
+      // PROMPT 11.6 — nomes de entrada reservados e únicos no pacote (anti Zip Slip / colisão).
+      const namer = new UniqueFileNamer();
+
       // Adicionar documentos da proposta
-      archive.append(propostaBuffer, { name: '1-Proposta-Comercial.pdf' });
-      archive.append(contratoBuffer, { name: '2-Minuta-Contrato.docx' });
-      archive.append(trBuffer, { name: '3-Termo-Referencia.docx' });
+      archive.append(propostaBuffer, { name: namer.claim('1-Proposta-Comercial.pdf') });
+      archive.append(contratoBuffer, { name: namer.claim('2-Minuta-Contrato.docx') });
+      archive.append(trBuffer, { name: namer.claim('3-Termo-Referencia.docx') });
 
       // Adicionar documentos da empresa
       if (companyDocs && companyDocs.length > 0) {
@@ -72,8 +84,7 @@ export async function generateProposalZip(proposalData: ProposalData): Promise<B
               const response = await fetch(url);
               if (response.ok) {
                 const buffer = Buffer.from(await response.arrayBuffer());
-                const fileName = doc.fileName || `${doc.type}.pdf`;
-                archive.append(buffer, { name: `Documentos-Empresa/${fileName}` });
+                archive.append(buffer, { name: companyDocumentEntryName(namer, doc.fileName, doc.type) });
               }
             } catch (error) {
               console.error(`Erro ao adicionar documento ${doc.type}:`, error);
