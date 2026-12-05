@@ -15,6 +15,8 @@
  * Valores de CONTROLE (`renderable=false`) participam de condições e validações (`requiredWhen`) e nunca viram texto.
  * Mesma entrada canônica ⇒ mesmo texto, mesmo `composedOutputHash`, mesmo `manifestHash`.
  */
+import { preliminaryReferenceText, type PreliminaryDocumentPin, type PreliminaryDocumentReference } from "./preliminaryReference";
+import { BUDGET_VARIABLE, assessBudgetItemsCoherence, budgetItemsDivergenceMark, type BudgetItemsCoherence } from "./budgetItemsCoherence";
 import { flagUnverifiedAmounts } from "../aiNumericAuthority";
 import { sha256Hex } from "../canonicalJson";
 import {
@@ -156,6 +158,11 @@ interface ECtx {
   readonly values: Readonly<Record<string, unknown>>;
   readonly allowedCents: ReadonlySet<number>;
   readonly docPins: Partial<Readonly<Record<DocRefKind2, OfficialDocumentPin>>>;
+  /** PROMPT 14.3 — pins PRELIMINARES (rascunho exato) para `docRef` sem pin oficial; registrados à parte (`prelimRefs`). */
+  readonly prelimPins: Partial<Readonly<Record<DocRefKind2, PreliminaryDocumentPin>>>;
+  readonly prelimRefs: Map<string, PreliminaryDocumentReference>;
+  /** PROMPT 14.3 (Frente D) — coerência BUDGET × ITEMS dos valores resolvidos (divergência ⇒ marcador junto do valor declarado). */
+  readonly coherence: BudgetItemsCoherence;
   readonly narratives: ReadonlyMap<string, AiNarrativeOutput>;
   /** false ⇒ expansão "de rascunho" (ramo excluído): não registra decisões, referências, fragmentos nem narrativas. */
   readonly record: boolean;
@@ -172,7 +179,7 @@ interface ECtx {
 }
 
 function scratch(ctx: ECtx): ECtx {
-  return { ...ctx, record: false, issues: [], decisions: [], refs: new Map(ctx.refs), ai: [], fragments: [], blocks: [], annexes: [], lateBoundRefs: new Map() };
+  return { ...ctx, record: false, issues: [], decisions: [], refs: new Map(ctx.refs), prelimRefs: new Map(ctx.prelimRefs), ai: [], fragments: [], blocks: [], annexes: [], lateBoundRefs: new Map() };
 }
 
 function pushStr(out: RInline[], s: string): void {
@@ -228,6 +235,8 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
         const text = formatValue2(def, v);
         if (ctx.record && text.trim()) ctx.fragments.push({ nodeId: p, text, fragmentHash: sha256Hex(text) });
         pushStr(out, text);
+        // Frente D — divergência BUDGET × ITEMS: o valor DECLARADO permanece (nada substituído em silêncio) e a pendência fica explícita.
+        if (x.name === BUDGET_VARIABLE && ctx.coherence.status === "DIVERGENT") pushStr(out, ` ${budgetItemsDivergenceMark(ctx.coherence)}`);
         break;
       }
     }
@@ -401,6 +410,19 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
     }
     case "docRef": {
       const pin = ctx.docPins[n.kind];
+      const prelim = pin ? undefined : ctx.prelimPins[n.kind];
+      if (!pin && prelim) {
+        // PROMPT 14.3 — minuta referenciando minuta: texto institucional inequívoco (nunca "versão oficial emitida"); identidade técnica no M1.
+        const label: RInline[] = n.label ? expandInlines(n.label, `${path}.label`, ctx) : [inlineText(DOC_REF_KIND_LABEL[n.kind])];
+        const text: RInline[] = ["Documento de referência: ", ...label, ` — ${preliminaryReferenceText(prelim)}`];
+        if (ctx.record && !ctx.prelimRefs.has(n.role)) {
+          ctx.prelimRefs.set(n.role, {
+            referenceStatus: "PRELIMINARY", kind: n.kind, role: n.role, order: n.order, documentId: prelim.documentId,
+            revision: prelim.revision, contentHash: prelim.contentHash, title: inlineText(prelim.title), draftStatus: prelim.draftStatus,
+          });
+        }
+        return [{ k: "paragraph", text, num: null, protectId: path }];
+      }
       if (!pin) {
         if (ctx.record) ctx.issues.push({ code: "REFERENCE_NOT_PINNED", path, message: `referência oficial ${n.kind} (${n.role}) sem pin exato` });
         return [];
@@ -654,12 +676,23 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
   // 5. Expansão → numeração → serialização.
   const ectx: ECtx = {
     catalog, values: resolved.value.values, allowedCents: canonicalCents2(catalog, resolved.value.values),
-    docPins: req.officialDocuments, narratives: pins.narratives, record: true,
+    docPins: req.officialDocuments, prelimPins: req.preliminaryDocuments ?? {}, prelimRefs: new Map(),
+    coherence: assessBudgetItemsCoherence(resolved.value.values), narratives: pins.narratives, record: true,
     issues: [], decisions: [], refs: new Map(), ai: [], fragments: [], blocks: [], annexes: [],
     lateBound: new Set(resolved.value.lateBound), lateBoundRefs: new Map(),
   };
   const tree = expandNodes(ast.root, "root", ectx);
   if (ectx.issues.length) return { ok: false, issues: ectx.issues };
+  // PROMPT 14.3 (auditoria P2) — a minuta EXATA informada participa da composição (projeções/linhagem do TR) mesmo que o `docRef` esteja
+  // num ramo condicional não renderizado: registra-a no M1 assim mesmo, para que a recusa de emissão nunca dependa da renderização.
+  for (const d of reqs.docRefs) {
+    const p = ectx.prelimPins[d.kind];
+    if (!p || ectx.docPins[d.kind] || ectx.prelimRefs.has(d.role)) continue;
+    ectx.prelimRefs.set(d.role, {
+      referenceStatus: "PRELIMINARY", kind: d.kind, role: d.role, order: d.order, documentId: p.documentId,
+      revision: p.revision, contentHash: p.contentHash, title: p.title, draftStatus: p.draftStatus,
+    });
+  }
 
   const labels = new Map<string, string>();
   assignNumbers(tree, newScope(null), labels);
@@ -698,6 +731,7 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
     annexes: annexRefs,
     lateBound: [...ectx.lateBoundRefs.values()].sort((a, b) => (a.variable < b.variable ? -1 : a.variable > b.variable ? 1 : 0)),
     deferredPublication: resolved.value.deferredPublication,
+    preliminaryDocRefs: [...ectx.prelimRefs.values()].sort((a, b) => a.order - b.order),
   }, purpose);
   if (!sealed.ok) return sealed;
 

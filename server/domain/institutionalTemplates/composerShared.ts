@@ -6,6 +6,7 @@
  * manifest de uma composição v1 de referência). Nada aqui conhece versão de AST: pin exato, tenant, validação de pins
  * oficiais e narrativas de IA, formatação determinística, selagem do M1.
  */
+import { preliminaryPinIssues, type PreliminaryDocumentPin, type PreliminaryDocumentReference } from "./preliminaryReference";
 import { sha256Hex } from "../canonicalJson";
 import { SOURCE_DIGEST_PREFIX } from "../sourceDigests";
 import type {
@@ -151,6 +152,15 @@ export function pinsAndNarrativesCheck(
       issues.push({ code: "REFERENCE_NOT_PINNED", path: `officialDocuments.${kind}`, message: "pin oficial exige documentId + lineageId + version + contentHash + title" });
     }
   }
+  for (const [kind, pin] of Object.entries(req.preliminaryDocuments ?? {}) as [string, PreliminaryDocumentPin | undefined][]) {
+    if (!pin) continue;
+    for (const code of preliminaryPinIssues(pin, req.organizationId)) {
+      issues.push({ code: code as ComposeIssue["code"], path: `preliminaryDocuments.${kind}`, message: code === "CROSS_TENANT_REFERENCE" ? "rascunho de outra organização" : "referência preliminar exige documentId + revisão + contentHash + título + estado" });
+    }
+    if ((req.officialDocuments as Record<string, unknown>)[kind]) {
+      issues.push({ code: "REFERENCE_NOT_PINNED", path: `preliminaryDocuments.${kind}`, message: `${kind}: referência oficial e preliminar simultâneas — escolha uma` });
+    }
+  }
   const narratives = new Map<string, AiNarrativeOutput>();
   req.aiNarratives.forEach((a, i) => {
     const p = `aiNarratives[${i}]`;
@@ -174,6 +184,8 @@ export interface ManifestParts {
   readonly lateBound?: readonly LateBoundRef[];
   /** Dados de publicação diferidos consultados (vazio ⇒ chave ausente do manifest: hashes antigos intactos). */
   readonly deferredPublication?: readonly DeferredPublicationRef[];
+  /** PROMPT 14.3 — referências preliminares usadas (vazio ⇒ chave ausente do manifest: hashes antigos intactos). */
+  readonly preliminaryDocRefs?: readonly PreliminaryDocumentReference[];
 }
 
 /** M1 selado (id derivado do conteúdo semântico; `createdAt` fora do hash) + consistência manifest × revisão. */
@@ -197,6 +209,7 @@ export function sealComposedManifest(
     annexes: parts.annexes,
     ...(parts.lateBound && parts.lateBound.length > 0 ? { lateBound: parts.lateBound } : {}),
     ...(parts.deferredPublication && parts.deferredPublication.length > 0 ? { deferredPublication: parts.deferredPublication } : {}),
+    ...(parts.preliminaryDocRefs && parts.preliminaryDocRefs.length > 0 ? { preliminaryDocRefs: parts.preliminaryDocRefs } : {}),
     identityFingerprint: req.identityFingerprint,
     composedOutputHash: parts.composedOutputHash,
     createdAt: req.createdAt,

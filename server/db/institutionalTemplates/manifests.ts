@@ -22,7 +22,7 @@ import {
   TEMPLATE_HASH_VERSION, TEMPLATE_ID_RE, manifestRevisionIssues, templateCanonicalJson, validateManifest,
   type AiNarrativeRef, type AnnexRef, type CanonicalRevalidationRecord, type CompositionManifest, type ConditionalDecisionRef,
   type DeferredPublicationRef, type GenerationManifest, type HashVersion, type HumanEditRef, type IssuanceManifest, type LateBoundRef, type LifecycleBinding, type ManifestSourceRef, type OfficialDocumentReference,
-  type SlotResolutionsRecord,
+  type SlotResolutionsRecord, type PreliminaryDocumentReference,
 } from "../../domain/institutionalTemplates";
 import { TemplatePersistenceError } from "./errors";
 import { isDuplicateKey, isForeignKeyViolation, requireReader, type TemplatesContext, type TemplatesReader, type TemplatesTx } from "./executor";
@@ -40,6 +40,8 @@ interface ManifestBody {
   readonly canonicalRevalidation?: CanonicalRevalidationRecord;
   readonly lateBound?: readonly LateBoundRef[];
   readonly deferredPublication?: readonly DeferredPublicationRef[];
+  /** PROMPT 14.3 — referências preliminares (só GENERATION; contrato disjunto das referências oficiais com FK). */
+  readonly preliminaryDocRefs?: readonly PreliminaryDocumentReference[];
   readonly lifecycleBindings?: readonly LifecycleBinding[];
   /** E2 — registro versionado das resoluções humanas de slot (só ISSUANCE; ausente nos M2 anteriores). */
   readonly slotResolutions?: SlotResolutionsRecord;
@@ -62,6 +64,7 @@ export function bodyOf(m: CompositionManifest): ManifestBody {
     sources: m.sources, conditionalDecisions: m.conditionalDecisions, aiNarratives: m.aiNarratives, annexes: m.annexes,
     ...(m.lateBound && m.lateBound.length > 0 ? { lateBound: m.lateBound } : {}),
     ...(m.deferredPublication && m.deferredPublication.length > 0 ? { deferredPublication: m.deferredPublication } : {}),
+    ...(m.preliminaryDocRefs && m.preliminaryDocRefs.length > 0 ? { preliminaryDocRefs: m.preliminaryDocRefs } : {}),
   };
   return m.stage === "ISSUANCE"
     ? {
@@ -87,6 +90,7 @@ export function rowsToManifest(row: DocumentCompositionManifestRow, refRows: rea
     conditionalDecisions: body.conditionalDecisions, aiNarratives: body.aiNarratives, annexes: body.annexes,
     ...(body.lateBound && body.lateBound.length > 0 ? { lateBound: body.lateBound } : {}),
     ...(body.deferredPublication && body.deferredPublication.length > 0 ? { deferredPublication: body.deferredPublication } : {}),
+    ...(body.preliminaryDocRefs && body.preliminaryDocRefs.length > 0 ? { preliminaryDocRefs: body.preliminaryDocRefs } : {}),
     identityFingerprint: row.identityFingerprint, composedOutputHash: row.composedOutputHash, manifestHash: row.manifestHash,
     createdAt: row.manifestCreatedAtIso,
   };
@@ -189,6 +193,7 @@ function inheritedPart(m: CompositionManifest): string {
     annexes: m.annexes, identityFingerprint: m.identityFingerprint, composedOutputHash: m.composedOutputHash,
     ...(m.lateBound && m.lateBound.length > 0 ? { lateBound: m.lateBound } : {}),
     ...(m.deferredPublication && m.deferredPublication.length > 0 ? { deferredPublication: m.deferredPublication } : {}),
+    ...(m.preliminaryDocRefs && m.preliminaryDocRefs.length > 0 ? { preliminaryDocRefs: m.preliminaryDocRefs } : {}),
   });
 }
 
@@ -217,6 +222,11 @@ async function persistManifest(
 
   // 2) relações com tabelas EXISTENTES — id + tenant, na MESMA transação (HD-26)
   await assertGeneratedDocumentInTenant(tx, ctx.organizationId, manifest.generatedDocumentId);
+  // PROMPT 14.3 — referência preliminar: o rascunho existe NESTE tenant (o pin exato foi validado pelo adapter antes da composição).
+  for (const r of manifest.preliminaryDocRefs ?? []) {
+    assertLength("referência preliminar.documentId", r.documentId, 20);
+    await assertGeneratedDocumentInTenant(tx, ctx.organizationId, r.documentId);
+  }
   for (const r of manifest.officialDocRefs) {
     await assertOfficialDocumentPin(tx, ctx.organizationId, { documentId: r.documentId, lineageId: r.lineageId, version: r.version, contentHash: r.contentHash });
   }

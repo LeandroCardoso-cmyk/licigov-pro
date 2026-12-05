@@ -25,6 +25,7 @@ import type {
   TemplateDocumentKind, TemplateIdentity, TemplateRevision, RevisionStatus, VariableCatalog,
 } from "../../domain/institutionalTemplates";
 import type { AiNarrativeOutput, CanonicalSourceSnapshot, OfficialDocumentPin } from "../../domain/institutionalTemplates/composer";
+import type { PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
 import type { GenerationManifest, IssuanceManifest } from "../../domain/institutionalTemplates/manifest";
 import type { AiNarrativeAcceptance, HumanEditLink, StructuralDeviationAcknowledgment } from "../../domain/institutionalTemplates/revalidation";
 import type { SlotResolutionRecord } from "../../domain/institutionalTemplates/slotResolution";
@@ -210,6 +211,16 @@ export interface RequestedOfficialPin {
 }
 
 /**
+ * PROMPT 14.3 — referência PRELIMINAR pedida por quem compõe a minuta: o rascunho canônico exato (id + revisão ordinal + hash) que a tela
+ * exibiu. Contrato DISJUNTO de `RequestedOfficialPin` (nunca enviado em `officialPins`).
+ */
+export interface RequestedPreliminaryPin {
+  readonly documentId: string;
+  readonly revision: number;
+  readonly contentHash: string;
+}
+
+/**
  * Referências canônicas do domínio institucional (DOMAIN = TRUTH), lidas fora de transação.
  * Fonte sem backing ou fora do contrato ⇒ `TemplateSourceUnavailableError` (falha FECHADA; nunca omitida em silêncio).
  */
@@ -222,8 +233,9 @@ export interface CanonicalReferencePort {
   resolveSources(
     organizationId: OrgId, subjectId: string, sources: readonly VariableSource2[], catalog: AnyVariableCatalog,
     official?: Partial<Record<DocRefKind2, OfficialDocumentPin>>,
-    /** `pinned` = `official` veio de pin EXATO escolhido por pessoa (geração/preflight): ativa a checagem de lineage dos parâmetros do TR. */
-    opts?: { readonly pinned?: boolean },
+    /** `pinned` = `official` veio de pin EXATO escolhido por pessoa (geração/preflight): ativa a checagem de lineage dos parâmetros do TR.
+     *  `preliminary` = pins PRELIMINARES validados (minuta exata) para os tipos sem pin oficial: base das projeções preliminares. */
+    opts?: { readonly pinned?: boolean; readonly preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>> },
   ): Promise<Partial<Record<VariableSource2, CanonicalSourceSnapshot>>>;
   /**
    * AUTORIDADE ATUAL: pin exato (documento + linhagem + versão + hash) da versão oficial EMITIDA mais recente de cada tipo.
@@ -239,6 +251,13 @@ export interface CanonicalReferencePort {
   pinOfficialDocuments(
     organizationId: OrgId, subjectId: string, kinds: readonly DocRefKind2[], requested: Partial<Record<DocRefKind2, RequestedOfficialPin>>,
   ): Promise<Partial<Record<DocRefKind2, OfficialDocumentPin>>>;
+  /**
+   * PROMPT 14.3 — GERAÇÃO DE MINUTA: valida a minuta EXATA pedida (mesmo tenant, mesmo processo, tipo, estado real, hash e revisão).
+   * Opcional: adapter sem a capacidade ⇒ referência preliminar indisponível (falha fechada na composição que a pedir).
+   */
+  pinPreliminaryDocuments?(
+    organizationId: OrgId, subjectId: string, kinds: readonly DocRefKind2[], requested: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>,
+  ): Promise<Partial<Record<DocRefKind2, PreliminaryDocumentPin>>>;
   identityFingerprint(organizationId: OrgId): Promise<string>;
 }
 

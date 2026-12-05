@@ -154,7 +154,7 @@ describe("guardas estruturais — nenhuma autoridade 'latest' paralela na proje�
   });
   it("a composição resolve o pin ANTES das fontes e entrega o documento exato a elas (não em paralelo)", () => {
     const comp = read("server/services/institutionalTemplates/templateCompositionService.ts");
-    expect(comp).toContain("t.catalog, officialDocuments, { pinned: officialPins !== undefined });");   // o pin exato (e só ele) ativa a checagem de lineage dos parâmetros do TR
+    expect(comp).toContain("t.catalog, officialDocuments,\n    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}) },");   // o pin exato (e só ele) ativa a checagem de lineage dos parâmetros do TR
     const adapter = read("server/services/institutionalTemplates/adapters/canonicalSources.ts");
     expect(adapter).toContain("shadowedPaths");
     expect(adapter).toContain("canonicalProjectedPaths");
@@ -162,7 +162,8 @@ describe("guardas estruturais — nenhuma autoridade 'latest' paralela na proje�
   it("a tela envia o TR exato escolhido à preparação (sem pin não há projeção do TR)", () => {
     expect(read("client/src/components/procurement/EditalWorkspace.tsx")).toContain("trPin={trPin}");
     // O pin EXATO é montado em UM só lugar (hook compartilhado pelo painel e pelo CTA: mesma entrada ⇒ mesma chave de cache).
-    expect(read("client/src/components/procurement/useEditalPreparationState.ts")).toContain("officialPins: { TR: trPin }");
+    // PROMPT 14.3 — TR oficial OU minuta exata do TR, montado por `trPinsPayload` (officialPins × preliminaryPins).
+    expect(read("client/src/components/procurement/useEditalPreparationState.ts")).toContain("...trPinsPayload(trPin)");
     expect(read("client/src/components/procurement/EditalPreparationPanel.tsx")).toContain("useEditalPreparationState(processId, params, trPin)");
   });
 });

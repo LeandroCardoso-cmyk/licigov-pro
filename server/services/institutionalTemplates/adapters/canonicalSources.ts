@@ -36,10 +36,12 @@ import { GOVERNED_ORG_SUBJECT, readGovernedRecord, type GovernedRecord } from ".
 import { TemplateSourceUnavailableError } from "../ports";
 import { resolveEditalProjections, type ProjectedValue } from "../editalProjections";
 import {
-  TR_STRUCTURED_LINEAGE_MESSAGE, checkTrStructuredLineage, currentTrDigest, hasStructuredTrParams, loadContextReuse, profileFingerprint, setNestedIfAbsent, type ContextReuse,
+  TR_PRELIMINARY_LINEAGE_MESSAGE, TR_STRUCTURED_LINEAGE_MESSAGE, checkPreliminaryTrLineage, checkTrStructuredLineage, currentTrDigest, hasStructuredTrParams, loadContextReuse, profileFingerprint, setNestedIfAbsent, type ContextReuse,
 } from "../editalContextReuse";
 import type { DocRefKind2 } from "../../../domain/institutionalTemplates/ast2";
 import type { OfficialDocumentPin } from "../../../domain/institutionalTemplates/composer";
+import type { PreliminaryDocumentPin } from "../../../domain/institutionalTemplates/preliminaryReference";
+import { preliminaryStructuredParamsDigest } from "../preliminaryReferenceService";
 import { PROJECTION_BY_VARIABLE, canonicalProjectedPaths } from "../../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { ALWAYS_DERIVED } from "../../../domain/institutionalTemplates/certameAuthority";
 
@@ -64,6 +66,8 @@ export interface SourceReadContext {
   readonly official?: Partial<Record<DocRefKind2, OfficialDocumentPin>>;
   /** GERAÇÃO/preflight (pin exato escolhido por pessoa): exige que os parâmetros estruturados do TR pertençam ao snapshot do TR pinado. */
   readonly pinned?: boolean;
+  /** PROMPT 14.3 — pins PRELIMINARES validados (minuta exata) para tipos sem pin oficial: base das projeções preliminares. */
+  readonly preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>>;
 }
 
 interface Memo {
@@ -76,7 +80,7 @@ interface Memo {
 
 /** Projeções determinísticas (ZERO_REENTRY) das variáveis da fonte: base sobre a qual a decisão humana registrada prevalece. */
 async function projectedFor(rc: SourceReadContext, m: Memo, source: VariableSource2): Promise<Record<string, unknown>> {
-  if (!m.projections) m.projections = await resolveEditalProjections(rc.organizationId, rc.processId, rc.catalog, rc.official);
+  if (!m.projections) m.projections = await resolveEditalProjections(rc.organizationId, rc.processId, rc.catalog, rc.official, rc.preliminary);
   const out: Record<string, unknown> = {};
   for (const v of rc.catalog.vars) {
     const p = v.source === source ? m.projections.get(v.name) : undefined;
@@ -126,6 +130,11 @@ async function reuseOf(rc: SourceReadContext, m: Memo): Promise<ContextReuse> {
     if (rc.pinned && rc.official?.TR) {
       const bad = await checkTrStructuredLineage(rc.organizationId, rc.official.TR, reuse);
       if (bad) throw unavailable("TR", bad, `${bad}: ${TR_STRUCTURED_LINEAGE_MESSAGE}`);
+    } else if (rc.preliminary?.TR) {
+      // PROMPT 14.3 — minuta do TR: os parâmetros estruturados só são reaproveitados se pertencem à MESMA minuta exata (marcador `trparams:`
+      // da geração = digest atual). Divergência/sem linhagem ⇒ falha fechada explicada (nunca mistura snapshots de versões diferentes).
+      const bad = checkPreliminaryTrLineage(await preliminaryStructuredParamsDigest(rc.organizationId, rc.preliminary.TR), reuse);
+      if (bad) throw unavailable("TR", bad, `${bad}: ${TR_PRELIMINARY_LINEAGE_MESSAGE}`);
     }
     m.reuse = reuse;
   }
@@ -165,7 +174,7 @@ const present = (data: Record<string, unknown>): CanonicalSourceSnapshot["data"]
 
 /** Caminhos da fonte cujo valor governado NÃO vale: projeção CANONICAL (sempre) e projeção do TR exato (quando o TR traz o dado). */
 async function shadowedPaths(rc: SourceReadContext, m: Memo, source: VariableSource2): Promise<ReadonlySet<string>> {
-  if (!m.projections) m.projections = await resolveEditalProjections(rc.organizationId, rc.processId, rc.catalog, rc.official);
+  if (!m.projections) m.projections = await resolveEditalProjections(rc.organizationId, rc.processId, rc.catalog, rc.official, rc.preliminary);
   const skip = new Set(canonicalProjectedPaths(rc.catalog.vars, source));
   for (const v of rc.catalog.vars) {
     if (v.source === source && PROJECTION_BY_VARIABLE[v.name]?.key === "TR_OBJECT" && m.projections.has(v.name)) skip.add(v.path);

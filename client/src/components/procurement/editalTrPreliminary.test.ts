@@ -1,0 +1,96 @@
+/**
+ * PROMPT 14.3 — referência PRELIMINAR do TR na UI do Edital: opção da minuta do TR no mesmo grupo do TR oficial, payload disjunto
+ * (officialPins × preliminaryPins), aviso de pendência SÓ DE EMISSÃO, recomposição disponível e mensagens operacionais.
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  TR_PRELIMINARY_NOTICE, bridgeAllowsGeneration, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinOf, trPinsPayload,
+  type TemplateResolutionView, type TrCandidateView, type TrDraftCandidateView,
+} from "@/lib/editalTemplateBridge";
+import { canRecomposeDraft, reviewReadiness, revalidationIssueMessage, type ReviewStateView } from "@/lib/editalPreparation";
+
+let Card: typeof import("./EditalTemplateBridgeCard").default;
+beforeAll(async () => {
+  (globalThis as { React?: unknown }).React = React;
+  Card = (await import("./EditalTemplateBridgeCard")).default;
+});
+const h = (props: object) => renderToStaticMarkup(React.createElement(Card as React.ComponentType<never>, props as never));
+const BOUND: TemplateResolutionView = {
+  status: "BOUND",
+  template: { bindingId: "tb1", identityId: "ti1", displayName: "Edital — Pregão Eletrônico — BLL", revisionId: "tr1", revision: 1, semanticHash: "e".repeat(64), scope: { modality: "pregao", form: "eletronica", platform: "bll" } },
+};
+const draft = (over: Partial<TrDraftCandidateView> = {}): TrDraftCandidateView => ({
+  documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64), title: "Termo de Referência", draftStatus: "em_revisao", structuredParamsDigest: null, ...over,
+});
+const official = (over: Partial<TrCandidateView> = {}): TrCandidateView => ({ documentId: "od2", title: "Termo de Referência", version: 1, contentHash: "c".repeat(64), status: "emitido", createdAt: "2026-10-01T00:00:00Z", current: true, ...over });
+
+describe("lógica pura da referência preliminar", () => {
+  it("pin da minuta: só com versão confirmada pelo servidor; payload DISJUNTO (nunca oficial e preliminar juntos)", () => {
+    expect(trDraftPinOf(draft())).toEqual({ documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64) });
+    expect(trDraftPinOf(draft({ revision: null }))).toBeNull();
+    const p = trDraftPinOf(draft())!;
+    expect(isPreliminaryTrPin(p)).toBe(true);
+    expect(trPinsPayload(p)).toEqual({ preliminaryPins: { TR: { documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64) } } });
+    const o = trPinOf(official())!;
+    expect(isPreliminaryTrPin(o)).toBe(false);
+    expect(trPinsPayload(o)).toEqual({ officialPins: { TR: { documentId: "od2", version: 1, contentHash: "c".repeat(64) } } });
+    expect(trPinsPayload(null)).toEqual({});
+  });
+  it("gate: a minuta exata do TR habilita compor a MINUTA do Edital", () => {
+    expect(bridgeAllowsGeneration(BOUND, trDraftPinOf(draft())).allowed).toBe(true);
+    expect(bridgeAllowsGeneration(BOUND, null, true).allowed).toBe(false);
+  });
+  it("reabertura: só reseleciona a minuta usada se ela ainda for EXATAMENTE a vigente (id + versão + hash)", () => {
+    const pin = { documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64) };
+    expect(composedTrDraftSelectionId(draft(), pin)).toBe(trDraftSelectionId(draft()));
+    expect(composedTrDraftSelectionId(draft({ revision: 4, contentHash: "f".repeat(64) }), pin)).toBeNull(); // minuta alterada ⇒ nada escolhido
+    expect(composedTrDraftSelectionId(null, pin)).toBeNull();
+  });
+});
+
+describe("EditalTemplateBridgeCard com minuta do TR", () => {
+  it("lista a minuta como opção PRELIMINAR (versão, estado, ainda não emitida) ao lado do TR oficial", () => {
+    const html = h({ resolution: BOUND, candidates: [official()], selectedTrId: null, onSelectTr: () => undefined, draftCandidate: draft() });
+    for (const t of ['data-reference="OFFICIAL"', 'data-reference="PRELIMINARY"', "Minuta preliminar do TR", "versão 3", "em revisão", "ainda não emitida oficialmente"]) expect(html, t).toContain(t);
+    expect(html).not.toContain("TR_OFICIAL_EXATO_NECESSARIO");
+  });
+  it("sem TR oficial emitido, mas com minuta: não exibe o erro de TR obrigatório; selecionada ⇒ aviso de pendência só de emissão", () => {
+    const html = h({ resolution: BOUND, candidates: [], selectedTrId: trDraftSelectionId(draft()), onSelectTr: () => undefined, draftCandidate: draft() });
+    expect(html).not.toContain('data-code="TR_OFICIAL_EXATO_NECESSARIO"');
+    expect(html).toContain('data-testid="edital-tr-preliminary-notice"');
+    expect(html).toContain(TR_PRELIMINARY_NOTICE.slice(0, 40));
+  });
+  it("minuta sem versão confirmada pelo histórico não é selecionável", () => {
+    const html = h({ resolution: BOUND, candidates: [], selectedTrId: null, onSelectTr: () => undefined, draftCandidate: draft({ revision: null }) });
+    expect(html).toContain("não selecionável");
+    expect(html).toMatch(/disabled=""[^>]*name="edital-tr-pin"|name="edital-tr-pin"[^>]*disabled=""/);
+  });
+});
+
+describe("revisão: pendências só de emissão e recomposição", () => {
+  const review = (over: Partial<ReviewStateView> = {}): ReviewStateView => ({
+    composedByTemplate: true, unresolvedMarkers: { count: 0, slots: [], samples: [] }, structuralDeviations: [], aiNarratives: [], slots: [],
+    revalidation: { status: "BLOCKED", issues: [{ code: "PRELIMINARY_REFERENCE_NOT_ISSUABLE", path: "preliminary:TR", message: "x" }] },
+    preliminaryReferences: [{ kind: "TR", documentId: "gd-tr-1", revision: 3, draftStatus: "em_revisao", stale: false }], ...over,
+  });
+  it("mensagens operacionais (sem jargão) para preliminar, minuta alterada e incoerência financeira", () => {
+    expect(revalidationIssueMessage({ code: "PRELIMINARY_REFERENCE_NOT_ISSUABLE", path: "preliminary:TR", message: "" })).toMatch(/emita o TR, selecione o TR oficial e recomponha/);
+    expect(revalidationIssueMessage({ code: "SOURCE_UNAVAILABLE", path: "preliminary:TR", message: "" })).toMatch(/minuta do TR usada nesta composição foi alterada/);
+    expect(revalidationIssueMessage({ code: "BUDGET_ITEMS_DIVERGENT", path: "julgamento.valorEstimado", message: "" })).toMatch(/Pesquisa de Preços/);
+    expect(reviewReadiness(review()).ready).toBe(false);
+  });
+  it("minuta com referência preliminar ⇒ recomposição governada disponível (trocar pela minuta atual ou pelo TR oficial)", () => {
+    expect(canRecomposeDraft(null, review())).toBe(true);
+    expect(canRecomposeDraft(null, review({ preliminaryReferences: [], revalidation: { status: "PASSED", issues: [] } }))).toBe(false);
+  });
+});
+
+describe("auditoria 14.3 — seleção explícita presa à versão exibida", () => {
+  it("a mesma minuta (mesmo id) em outra versão NÃO corresponde à seleção anterior", () => {
+    const sel = trDraftSelectionId(draft());
+    expect(sel).toContain(":3:");
+    expect(trDraftSelectionId(draft({ revision: 4, contentHash: "f".repeat(64) }))).not.toBe(sel);
+  });
+});

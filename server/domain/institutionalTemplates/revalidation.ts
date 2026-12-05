@@ -138,6 +138,15 @@ export function changedAuthorities(m1: GenerationManifest, current: GenerationMa
     const b = current.officialDocRefs.find((r) => r.role === role);
     if (!a || !b || refKey(a) !== refKey(b)) out.push(`official:${role}`);
   }
+  // PROMPT 14.3 — referência PRELIMINAR (minuta exata de outro documento): trocar de minuta, de versão da minuta ou de preliminar para oficial
+  // é mudança de autoridade (a recomposição governada da R1 é permitida; nada é promovido automaticamente). Ausente nos dois ⇒ nada muda.
+  const prelim = (m: GenerationManifest) => m.preliminaryDocRefs ?? [];
+  const pRoles = new Set([...prelim(m1).map((r) => r.role), ...prelim(current).map((r) => r.role)]);
+  for (const role of [...pRoles].sort()) {
+    const a = prelim(m1).find((r) => r.role === role);
+    const b = prelim(current).find((r) => r.role === role);
+    if (!a || !b || `${a.documentId}|${a.revision}|${a.contentHash}` !== `${b.documentId}|${b.revision}|${b.contentHash}`) out.push(`preliminary:${role}`);
+  }
   if (m1.identityFingerprint !== current.identityFingerprint) out.push("identity");
   return out;
 }
