@@ -149,7 +149,7 @@ paralela); `XlsxParser.parse` só troca a leitura — o restante (cabeçalho, it
 | `lint-changed.sh` (regra do CI, base `main`) | OK (14 arquivos, 0 avisos) |
 | `pnpm build` + bundle de prova do sandbox | OK |
 | `pnpm audit:gate` | OK (0 high/critical; não-registry verificado) |
-| Suíte completa (`vitest run`, sem banco) | ver comentário final do PR / seção K |
+| Suíte completa (`vitest run`, sem banco), após as correções da auditoria | 497 arquivos aprovados / 137 pulados (smokes MySQL sem banco); 9037 testes aprovados, 0 falhas |
 | Smokes MySQL de ingestão (9 arquivos: p0-pilot-hardening/foundation, binding, correction, promotion, OCR, reextraction, price-research-review, homolog-e2e canonical) | 76/76, 0 pulados (banco descartável local) |
 | `pnpm test:smoke:security` | 41/41 arquivos, 416/416 (banco descartável **limpo**) |
 
