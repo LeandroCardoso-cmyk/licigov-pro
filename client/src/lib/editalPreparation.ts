@@ -66,7 +66,11 @@ export interface PrepField {
   /** Havia valor legado no ledger neste caminho, hoje coberto por autoridade canônica/TR exato: preservado como história e IGNORADO. */
   shadowedLegacy?: boolean;
 }
-export type TrPinState = { state: "NOT_SELECTED" } | { state: "VALID"; ref: { documentId: string; version: number; contentHash: string } } | { state: "INVALID"; code: string };
+export type TrPinState = { state: "NOT_SELECTED" } | { state: "VALID"; ref: { documentId: string; version: number; contentHash: string } } | { state: "INVALID"; code: string }
+  /** PROMPT 14.3 — minuta EXATA do TR (preliminar): vale para compor a MINUTA; a emissão exige o TR oficial. */
+  | { state: "PRELIMINARY"; ref: { documentId: string; revision: number; contentHash: string } };
+/** TR exato utilizável para a ELABORAÇÃO (oficial ou minuta preliminar exata). */
+export const trReferenceUsable = (s: TrPinState): boolean => s.state === "VALID" || s.state === "PRELIMINARY";
 export interface PrepSection { source: string; scope: "ORG" | "PROCESS"; fields: readonly PrepField[]; pendingRequired: number }
 export interface CanonicalReadOnlyField { name: string; source: string; path: string; type: string; description: string; status: FieldStatus; displayValue?: unknown; origin: PrepOrigin; authority?: AuthorityClass; entry?: EntryPoint; reason?: string }
 export interface SummaryGroup { id: string; title: string; total: number; resolved: number; reused: number; pending: number; blockedCanonical: number }
@@ -591,6 +595,8 @@ export interface ReviewStateView {
   /** E2 — ausente em respostas anteriores à resolução por trecho (o painel cai no aviso genérico de marcadores). */
   slots?: readonly SlotView[];
   revalidation: { status: "PASSED" | "BLOCKED"; issues: readonly { code: string; path: string; message: string }[] };
+  /** PROMPT 14.3 — referências preliminares do M1 (minuta exata de outro documento); `stale` ⇒ a minuta referenciada mudou. */
+  preliminaryReferences?: readonly { kind: string; documentId: string; revision: number; draftStatus: string; stale: boolean }[];
 }
 
 /** Trechos do modelo ainda sem resolução humana válida (pendentes ou desatualizados). */
@@ -654,12 +660,20 @@ export function revalidationIssueMessage(i: { code: string; path: string; messag
       return `Uma informação do processo está em formato inválido para este modelo: ${variableOriginLabel(i.path)}.`;
     case "REFERENCE_NOT_PINNED":
       return "A minuta não está vinculada à versão exata do TR oficial: selecione o TR oficial e componha novamente.";
+    case "SOURCE_UNAVAILABLE":
+      if (i.path.startsWith("preliminary:")) return "A minuta do TR usada nesta composição foi alterada depois: selecione a versão atual da minuta do TR (ou o TR oficial emitido) e recomponha.";
+      return "Pendência na revalidação do modelo institucional (veja os detalhes técnicos).";
     case "CROSS_TENANT_REFERENCE":
       return "A minuta referencia um documento que não pertence a este órgão: componha novamente.";
     case "AI_SLOT_UNRESOLVED":
       return "Há trecho do modelo sem redação ou declaração registrada por pessoa: resolva-o no painel de revisão (apagar o marcador não basta).";
     case "AI_SLOT_RESOLUTION_STALE":
       return "Um trecho do modelo foi alterado depois de resolvido: registre novamente a redação atual no painel de revisão.";
+    // PROMPT 14.3 — pendências SÓ DE EMISSÃO (a minuta continua revisável e exportável).
+    case "PRELIMINARY_REFERENCE_NOT_ISSUABLE":
+      return "Esta minuta referencia a minuta preliminar do TR (ainda não emitida): para emitir o Edital, emita o TR, selecione o TR oficial e recomponha a minuta.";
+    case "BUDGET_ITEMS_DIVERGENT":
+      return "O valor total estimado não corresponde ao quadro de itens: corrija na Pesquisa de Preços e recomponha a minuta antes da emissão.";
     default:
       return "Pendência na revalidação do modelo institucional (veja os detalhes técnicos).";
   }
@@ -672,6 +686,8 @@ export function revalidationIssueMessage(i: { code: string; path: string; messag
  */
 export function canRecomposeDraft(prep: Pick<PreparationStateView, "capabilities"> | null | undefined, review: ReviewStateView | null | undefined): boolean {
   if (prep?.capabilities?.governedDraftRecomposition) return true;
+  // PROMPT 14.3 — minuta composta sobre referência PRELIMINAR: trocar pela minuta atual ou pelo TR oficial é mudança de autoridade (R3).
+  if (review?.composedByTemplate && (review.preliminaryReferences?.length ?? 0) > 0) return true;
   return !!review?.composedByTemplate && review.revalidation.status === "BLOCKED" && review.revalidation.issues.some((i) => i.code === "SOURCE_CHANGED");
 }
 

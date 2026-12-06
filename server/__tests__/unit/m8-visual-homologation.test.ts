@@ -116,6 +116,7 @@ describe("recoverComposedEditalContext — somente leitura", () => {
       templateRevisionId: "REV2", scopeStatus: "RECOVERED",
       scope: { modality: "pregao", form: "eletronico", platform: "bll" },
       trPin: { documentId: "TR-DOC", version: 2, contentHash: "c".repeat(64) },
+      trPreliminaryPin: null,   // PROMPT 14.3 — composto com o TR oficial: nenhuma referência preliminar
     });
     expect(tplDb.listBindings).toHaveBeenCalledWith(2, { documentKind: "edital" });
   });

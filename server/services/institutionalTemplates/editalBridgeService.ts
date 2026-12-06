@@ -21,7 +21,8 @@ import { readScope, type ScopeView } from "../../domain/institutionalTemplates/g
 import type { OrgId } from "../../domain/institutionalTemplates/types";
 import { serviceLogger } from "../observabilityService";
 import { officialContentHash } from "./adapters/canonicalAdapter";
-import type { RequestedOfficialPin, TemplatePorts } from "./ports";
+import type { RequestedOfficialPin, RequestedPreliminaryPin, TemplatePorts } from "./ports";
+import { OFFICIAL_AND_PRELIMINARY_PIN, describeDraftReference, type DraftReferenceView } from "./preliminaryReferenceService";
 import { resolveBindingForGeneration, type GenerateTemplatedDocumentParams, type GenerateTemplatedDocumentResult } from "./templateCompositionService";
 
 const log = serviceLogger("EditalTemplateBridge");
@@ -105,6 +106,14 @@ export async function listEditalTrCandidates(organizationId: OrgId, processId: s
   }));
 }
 
+/**
+ * PROMPT 14.3 — candidato PRELIMINAR: a minuta canônica vigente do TR deste processo (id + versão + hash calculados no servidor), para a
+ * pessoa escolher compor o Edital ANTES de o TR ser emitido. Nada é escolhido pelo servidor; `revision: null` ⇒ não selecionável.
+ */
+export async function describeEditalTrDraft(organizationId: OrgId, processId: string): Promise<DraftReferenceView | null> {
+  return describeDraftReference(organizationId, processId, "TR");
+}
+
 export interface RoutedGenerateParams<L> {
   readonly organizationId: OrgId;
   readonly processId: string;
@@ -114,6 +123,8 @@ export interface RoutedGenerateParams<L> {
   /** Parâmetros efetivos (proposta explícita OU os persistidos pelo fluxo legado), já resolvidos pelo chamador. */
   readonly params: EditalBoundaryParams;
   readonly officialPins?: { readonly TR?: RequestedOfficialPin };
+  /** PROMPT 14.3 — minuta EXATA do TR (preliminar). Disjunta do TR oficial; a minuta do Edital assim composta não é emissível. */
+  readonly preliminaryPins?: { readonly TR?: RequestedPreliminaryPin };
   /** Gerador LEGADO (`generateNotice`), executado apenas em FEATURE_OFF / NOT_BOUND. */
   readonly legacy: () => Promise<L>;
   /** Gerador institucional (`generateTemplatedDocument`). */
@@ -138,18 +149,22 @@ export async function generateEditalRouted<L>(deps: BridgeDeps, p: RoutedGenerat
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: `TEMPLATE_BINDING_INVALID: ${resolution.codes.join(", ")}` });
     case "BOUND": {
       // TR oficial EXATO obrigatório ANTES de qualquer efeito (zero writes). Nunca "o último" implícito.
+      // PROMPT 14.3: OU o TR oficial exato OU a minuta exata do TR (preliminar) — nunca as duas, nunca nenhuma.
       const tr = p.officialPins?.TR;
-      if (!tr) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${TR_OFICIAL_EXATO_NECESSARIO}: confirme o TR oficial emitido (id, versão e hash) para gerar o edital com o modelo institucional` });
+      const trDraft = p.preliminaryPins?.TR;
+      if (tr && trDraft) throw new TRPCError({ code: "BAD_REQUEST", message: `${OFFICIAL_AND_PRELIMINARY_PIN}: informe o TR oficial emitido OU a minuta do TR, nunca os dois` });
+      if (!tr && !trDraft) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${TR_OFICIAL_EXATO_NECESSARIO}: confirme o TR oficial emitido (id, versão e hash) ou a minuta exata do TR para compor o edital com o modelo institucional` });
       log.info("edital_generation_mode", {
         organizationId: p.organizationId, processId: p.processId, generationMode: "INSTITUTIONAL_TEMPLATE", bindingId: resolution.template.bindingId,
         templateIdentityId: resolution.template.identityId, templateRevisionId: resolution.template.revisionId,
-        semanticHashPrefix: resolution.template.semanticHash.slice(0, 8), correlationId: p.correlationId,
+        semanticHashPrefix: resolution.template.semanticHash.slice(0, 8), trReference: tr ? "OFFICIAL" : "PRELIMINARY", correlationId: p.correlationId,
       });
       // Sem try/catch de fallback: qualquer falha institucional é erro (NUNCA cai para o gerador legado).
       const result = await p.institutional({
         organizationId: p.organizationId, subjectId: p.processId, documentKind: "edital", documentType: "edital",
         scope: resolution.normalizedScope as BindingScope, expectedRevisionId: resolution.template.revisionId, title: `Edital — ${p.object}`,
-        actorUserId: p.actorUserId, correlationId: p.correlationId, officialPins: { TR: tr },
+        actorUserId: p.actorUserId, correlationId: p.correlationId,
+        ...(tr ? { officialPins: { TR: tr } } : { officialPins: {}, preliminaryPins: { TR: trDraft! } }),
       });
       return { mode: "INSTITUTIONAL_TEMPLATE", result, template: resolution.template };
     }
@@ -167,6 +182,8 @@ export interface ComposedEditalContext {
   readonly scopeStatus: ComposedScopeStatus;
   /** Pin exato do TR oficial usado na composição (gravado no manifest M1). */
   readonly trPin: { readonly documentId: string; readonly version: number; readonly contentHash: string } | null;
+  /** PROMPT 14.3 — minuta exata do TR usada na composição (referência PRELIMINAR registrada no M1), quando foi o caso. */
+  readonly trPreliminaryPin: { readonly documentId: string; readonly revision: number; readonly contentHash: string } | null;
 }
 
 /**
@@ -204,5 +221,6 @@ export async function recoverComposedEditalContext(
     scope: recovered ? [...scopes.values()][0] : null,
     scopeStatus: recovered ? "RECOVERED" : bindings.length === 0 ? "NOT_FOUND" : "AMBIGUOUS",
     trPin: tr ? { documentId: tr.documentId, version: tr.version, contentHash: tr.contentHash } : null,
+    trPreliminaryPin: ((r) => (r ? { documentId: r.documentId, revision: r.revision, contentHash: r.contentHash } : null))((m1.preliminaryDocRefs ?? []).find((r) => r.kind === "TR")),
   };
 }

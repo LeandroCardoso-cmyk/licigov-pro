@@ -8,7 +8,8 @@
  *    Se o TR exato traz o dado, ele vence qualquer decisão humana anterior; se não traz, a pessoa pode supri-lo (pendência explícita).
  */
 export type ProjectionKey = "PROCESS_OBJECT" | "REQUESTING_UNIT" | "ORG_LOCATION" | "ORG_UF_EXTENSO" | "TR_OBJECT";
-export type ProjectionOrigin = "Processo" | "Contexto canônico" | "Cadastro do órgão" | "TR oficial";
+/** PROMPT 14.3 — "TR (minuta preliminar)": TR_OBJECT reaproveitado da minuta EXATA ainda não emitida (nunca apresentado como oficial). */
+export type ProjectionOrigin = "Processo" | "Contexto canônico" | "Cadastro do órgão" | "TR oficial" | "TR (minuta preliminar)";
 
 export const PROJECTION_BY_VARIABLE: Readonly<Record<string, { readonly key: ProjectionKey; readonly origin: ProjectionOrigin }>> = {
   "processo.objetoResumido": { key: "PROCESS_OBJECT", origin: "Processo" },

@@ -18,7 +18,7 @@
  *   PROCESS_DECISIONS_TOTAL                campos editáveis cuja autoridade pertence ao certame atual (CertameConfig/Cronograma + condicionais ativos).
  */
 import {
-  fixAction, livePendingItems, liveStatuses, sourceIssues, trParamsPending,
+  fixAction, livePendingItems, liveStatuses, sourceIssues, trParamsPending, trReferenceUsable,
   type EntryPoint, type FieldStatus, type FixAction, type PendingItem, type PreparationStateView, type PrepField, type SectionEdits,
 } from "./editalPreparation";
 
@@ -157,7 +157,7 @@ export function originGroups(state: PreparationStateView): OriginGroup[] {
     groups.set(i.entry, g);
   }
   // Parâmetros estruturados do TR: só são acionáveis com o TR exato selecionado (antes disso o TR é o bloqueio).
-  if (state.trPin.state === "VALID") {
+  if (trReferenceUsable(state.trPin)) {
     const params = trParamsPending(state);
     if (params.length > 0) {
       const g = groups.get("TR_SECTION") ?? { entry: "TR_SECTION" as const, origin: ORIGIN_LABEL.TR_SECTION, items: [], action: fixAction("TR_SECTION") };
@@ -237,9 +237,9 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
   // ── origem ─────────────────────────────────────────────────────────────────────────────────────
   const groups = originGroups(state);
   // `originGroups` só inclui os parâmetros do TR quando o TR exato é válido (sem ele, o bloqueio é o próprio TR).
-  const trParams = state.trPin.state === "VALID" ? trParamsPending(state).length : 0;
+  const trParams = trReferenceUsable(state.trPin) ? trParamsPending(state).length : 0;
   const originIssues = groups.reduce((n, g) => n + g.items.length, 0);
-  const trRequired = state.trPin.state !== "VALID";
+  const trRequired = !trReferenceUsable(state.trPin);
   const ORIGIN_ACTION_REQUIRED_TOTAL = originIssues + (trRequired ? 1 : 0);
 
   const steps: ReadinessStep[] = [
@@ -248,7 +248,9 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
       title: "TR oficial exato",
       summary: trRequired
         ? (state.trPin.state === "INVALID" ? "O TR selecionado não é mais válido: selecione novamente a versão oficial exata do TR." : "Selecione a versão oficial do TR.")
-        : "TR oficial exato confirmado.",
+        : state.trPin.state === "PRELIMINARY"
+          ? `Minuta do TR (versão ${state.trPin.ref.revision}) selecionada: a minuta do Edital pode ser composta; a emissão exigirá o TR oficial emitido.`
+          : "TR oficial exato confirmado.",
     },
     {
       blocks: "ELABORACAO", key: "ONE_TIME_CONFIG", category: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL > 0 ? "ONE_TIME_CONFIGURATION_REQUIRED" : "READY", count: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL, done: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL === 0,
