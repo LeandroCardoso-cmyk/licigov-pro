@@ -16528,5 +16528,40 @@
     "mtime": 1796597563.25912,
     "ast_hash": "cadea29133a2ac4e9e2563f43be6061a",
     "semantic_hash": ""
+  },
+  "docs/audits/PROMPT_ADMIN_0_2_RELEASE_AND_STAGING_CONVERGENCE.md": {
+    "mtime": 1796601038.6275413,
+    "ast_hash": "9332a7abaa5f26605b8b72f9b16a40d7",
+    "semantic_hash": ""
+  },
+  "docs/audits/evidence/admin-0-2/staging-admin-0-1-smoke-run1.log.txt": {
+    "mtime": 1796600815.2741816,
+    "ast_hash": "fb1936427ab7084469ae84ad7e310c66",
+    "semantic_hash": ""
+  },
+  "docs/audits/evidence/admin-0-2/staging-admin-0-1-smoke-run2.log.txt": {
+    "mtime": 1796600815.2758937,
+    "ast_hash": "d7d884e6cce1741a6de377d1ec2ae445",
+    "semantic_hash": ""
+  },
+  "docs/audits/evidence/admin-0-2/staging-audit-gate.log.txt": {
+    "mtime": 1796600808.2289658,
+    "ast_hash": "faceb20417d7060053222c9aac55bc0f",
+    "semantic_hash": ""
+  },
+  "docs/audits/evidence/admin-0-2/staging-full-suite-tail.log.txt": {
+    "mtime": 1796600808.2307742,
+    "ast_hash": "54872642a9fa3a165facad54b3a9dc75",
+    "semantic_hash": ""
+  },
+  "docs/audits/evidence/admin-0-2/staging-p16-p15-0321-smokes.log.txt": {
+    "mtime": 1796600819.1948717,
+    "ast_hash": "bda47c28d91eb87efff2dd60a5736da5",
+    "semantic_hash": ""
+  },
+  "docs/audits/evidence/admin-0-2/staging-smoke-security.log.txt": {
+    "mtime": 1796600819.1991632,
+    "ast_hash": "250dcfc3ec87ad11d3ea944d5b9a6c3a",
+    "semantic_hash": ""
   }
 }

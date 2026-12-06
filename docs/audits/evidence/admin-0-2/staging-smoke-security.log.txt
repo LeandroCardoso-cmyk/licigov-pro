@@ -1,0 +1,68 @@
+ ✓ server/__tests__/integration/create-not-reset-legal-contract-mysql-smoke.test.ts (21 tests) 9516ms
+ ✓ server/__tests__/integration/sem042-sem064-direct-mysql-smoke.test.ts (11 tests) 3767ms
+{"ts":"2026-12-06T23:12:02.416Z","level":"warn","service":"ProcurementProcessService","operation":"edital_generation_refused_parameters","organizationId":991401,"processId":"eb3402878bc1df40bd78","correlationId":"pr09-router","actorUserId":27,"code":"PRECONDITION_FAILED","persisted":null,"proposed":null}
+ ✓ server/__tests__/integration/pr09-regeneration-human-state-mysql-smoke.test.ts (10 tests) 4194ms
+ ✓ server/__tests__/integration/new007-legal-opinion-assignment-rbac-mysql-smoke.test.ts (24 tests) 3951ms
+{"ts":"2026-12-06T23:12:12.164Z","level":"warn","service":"TransactionDeadlockRetry","operation":"deadlock_retry_exhausted","label":"official_document.create","attempts":3,"organizationId":995401,"correlationId":"corr-c","outcome":"FAILED"}
+ ✓ server/__tests__/integration/sem084-concurrency-replay-mysql-smoke.test.ts (12 tests) 56058ms
+ ✓ server/__tests__/integration/p15-2-documental-closure-mysql-smoke.test.ts (5 tests) 4281ms
+ ✓ server/__tests__/integration/launch-ready-convergence-mysql-smoke.test.ts (22 tests) 3042ms
+ ✓ server/__tests__/integration/sem084-sem062-sem040-contract-instruments-mysql-smoke.test.ts (14 tests) 33626ms
+ ✓ server/__tests__/integration/p15-contracting-subject-mysql-smoke.test.ts (7 tests) 2754ms
+ ✓ server/__tests__/integration/p15-1-direct-governance-mysql-smoke.test.ts (6 tests) 3300ms
+{"ts":"2026-12-06T23:13:58.268Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"7167d38f66b4f03831c9","action":"RESET_DRAFT","actorUserId":65,"correlationId":"preset-65-mhj18a","reason":"OFFICIAL_STATE_BLOCKS_RESET,PROCESS_ISSUED","outcome":"PRECONDITION_FAILED","durationMs":3}
+{"ts":"2026-12-06T23:13:58.297Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"67a7ba28b258992b7b3c","action":"RESET_DRAFT","actorUserId":65,"correlationId":"preset-65-wjyyxx","reason":"OFFICIAL_STATE_BLOCKS_RESET,OFFICIAL_PROMOTION_EXISTS","outcome":"PRECONDITION_FAILED","durationMs":3}
+{"ts":"2026-12-06T23:13:58.319Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"0c10d7391365ffc28d54","action":"RESET_DRAFT","actorUserId":65,"correlationId":"preset-65-7buddv","reason":"OFFICIAL_STATE_BLOCKS_RESET,OFFICIAL_DOCUMENT_ISSUED","outcome":"PRECONDITION_FAILED","durationMs":2}
+{"ts":"2026-12-06T23:13:58.342Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"70103fb66d6c9204cae0","action":"RESET_DRAFT","actorUserId":65,"correlationId":"preset-65-17q91m","reason":"OFFICIAL_STATE_BLOCKS_RESET,DERIVED_CONTRACT_EXISTS","outcome":"PRECONDITION_FAILED","durationMs":2}
+{"ts":"2026-12-06T23:13:58.367Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"f3528fbc00bf863bbb6e","action":"RESET_DRAFT","actorUserId":65,"correlationId":"preset-65-etzri6","reason":"OFFICIAL_STATE_BLOCKS_RESET,SIGNED_INSTITUTIONAL_RESPONSE","outcome":"PRECONDITION_FAILED","durationMs":3}
+{"ts":"2026-12-06T23:13:58.394Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"4ce99f315b1d9971b999","action":"RESET_DRAFT","actorUserId":65,"correlationId":"preset-65-3ty3uh","reason":"OFFICIAL_STATE_BLOCKS_RESET,SIGNED_LEGAL_OPINION","outcome":"PRECONDITION_FAILED","durationMs":2}
+{"ts":"2026-12-06T23:13:58.420Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"d9c8b7aa387aaf972b10","action":"RESET_DRAFT","actorUserId":65,"correlationId":"preset-65-b3kokt","reason":"OFFICIAL_STATE_BLOCKS_RESET,PUBLICATION_EXISTS","outcome":"PRECONDITION_FAILED","durationMs":3}
+{"ts":"2026-12-06T23:13:58.444Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"34d76f2039415011e2a1","action":"RESET_DRAFT","actorUserId":65,"correlationId":"preset-65-mseefe","reason":"PROCESS_GENERATION_NOT_ACTIVE","outcome":"PRECONDITION_FAILED","durationMs":2}
+{"ts":"2026-12-06T23:13:58.582Z","level":"warn","service":"processLifecycleService","operation":"process_lifecycle_refused","organizationId":960811,"processId":"f1db8584435b54801b21","action":"CANCEL","actorUserId":65,"correlationId":"preset-65-jf9mkl","reason":"OFFICIAL_STATE_BLOCKS_RESET,PROCESS_ISSUED","outcome":"PRECONDITION_FAILED","durationMs":4}
+ ✓ server/__tests__/integration/pilot-reset-lifecycle-mysql-smoke.test.ts (12 tests) 3307ms
+   ✓ Pilot Reset B2/B3 — lifecycle governado (MySQL real, dados sintéticos) > L1 — preview read-only: zero escrita, digest determinístico, reset elegível × descarte inelegível com trabalho 2745ms
+ ✓ server/__tests__/integration/collaboration-stage-assignment-atomicity-mysql-smoke.test.ts (15 tests) 24501ms
+ ✓ server/__tests__/integration/collaboration-tenant-isolation-mysql-smoke.test.ts (18 tests) 2518ms
+ ✓ server/__tests__/integration/new016-official-document-immutability-mysql-smoke.test.ts (14 tests) 24633ms
+   ✓ NEW-016 — imutabilidade da versão oficial (MySQL estrito) > T5) emissão × regeneração concorrentes (fluxos reais) ⇒ versões distintas; emitida imutável e consistente com o ledger 441ms
+ ✓ server/__tests__/integration/pr0-security-emergency-closure-mysql-smoke.test.ts (29 tests) 3356ms
+ ✓ server/__tests__/integration/pr08-rbac-state-machine-mysql-smoke.test.ts (15 tests) 8721ms
+ ✓ server/__tests__/integration/prompt09-addendum-integrity-mysql-smoke.test.ts (3 tests) 10472ms
+ ✓ server/__tests__/integration/legal-opinions-tenant-isolation-mysql-smoke.test.ts (14 tests) 2718ms
+ ✓ server/__tests__/integration/direct-procurement-rbac-mysql-smoke.test.ts (6 tests) 2621ms
+ ✓ server/__tests__/integration/sem043-official-artifact-ledger-mysql-smoke.test.ts (9 tests) 2514ms
+ ✓ server/__tests__/integration/new006-contract-workspace-rbac-mysql-smoke.test.ts (8 tests) 5400ms
+ ✓ server/__tests__/integration/sp2d-legacy-misc-mysql-smoke.test.ts (9 tests) 2471ms
+ ✓ server/__tests__/integration/direct-price-import-governed-mysql-smoke.test.ts (10 tests) 2307ms
+ ✓ server/__tests__/integration/contracts-legacy-full-isolation-mysql-smoke.test.ts (19 tests) 2150ms
+ ✓ server/__tests__/integration/prompt08-tasks-attachments-mysql-smoke.test.ts (12 tests) 2625ms
+ ✓ server/__tests__/integration/institutional-decision-ledger-mysql-smoke.test.ts (8 tests) 2460ms
+ ✓ server/__tests__/integration/new-002-account-hard-delete-mysql-smoke.test.ts (7 tests) 2474ms
+ ✓ server/__tests__/integration/sem062-contract-inheritance-mysql-smoke.test.ts (6 tests) 2465ms
+ ✓ server/__tests__/integration/post-blockers-tenant-isolation-mysql-smoke.test.ts (9 tests) 2148ms
+ ✓ server/__tests__/integration/rc-sec-pr-a-core-isolation-mysql-smoke.test.ts (10 tests) 2407ms
+ ✓ server/__tests__/integration/pr12-contract-governed-change-mysql-smoke.test.ts (9 tests) 208ms
+ ✓ server/__tests__/integration/r2-pr02-legacy-endpoints-disabled-mysql-smoke.test.ts (3 tests) 2383ms
+ ✓ server/__tests__/integration/new003-lgpd-export-disabled-mysql-smoke.test.ts (12 tests) 2381ms
+ ✓ server/__tests__/integration/contract-number-scope-0310-mysql-smoke.test.ts (4 tests) 15593ms
+ ✓ server/__tests__/integration/new022-generic-contract-activation-mysql-smoke.test.ts (13 tests) 2082ms
+ ✓ server/__tests__/integration/new007-legal-opinion-routing-mysql-smoke.test.ts (4 tests) 2375ms
+ ✓ server/__tests__/integration/contracting-subjects-0321-migration-mysql-smoke.test.ts (2 tests) 16602ms
+ ✓ server/__tests__/integration/pr10-pr11-human-authority-mysql-smoke.test.ts (8 tests) 623ms
+ ✓ server/__tests__/integration/r2-leg009-legacy-documents-disabled-mysql-smoke.test.ts (2 tests) 2428ms
+   ✓ R2 / LEG-009 — router legado documents.* desativado (MySQL real) > 13 procedures × (owner, operator-membro, viewer, cross-tenant, inexistente): MESMO erro governado e NADA muda no banco 2384ms
+ ✓ server/__tests__/integration/process-lifecycle-0313-migration-mysql-smoke.test.ts (4 tests) 23674ms
+ ✓ server/__tests__/integration/r2-leg005-legacy-items-catmat-mysql-smoke.test.ts (2 tests) 2316ms
+ ✓ server/__tests__/integration/launch-ready-lane-b-mysql-smoke.test.ts (12 tests) 2027ms
+ ✓ server/__tests__/integration/pr16-required-document-evidence-mysql-smoke.test.ts (7 tests) 201ms
+ ✓ server/__tests__/integration/security02-bootstrap-owner-mysql-smoke.test.ts (4 tests) 457ms
+ ✓ server/__tests__/integration/contracts-tenant-isolation-mysql-smoke.test.ts (8 tests) 2114ms
+ ✓ server/__tests__/integration/pr17-instrument-terms-mysql-smoke.test.ts (4 tests) 2208ms
+ ✓ server/__tests__/integration/pr15-emission-identity-snapshot-mysql-smoke.test.ts (3 tests) 290ms
+ ✓ server/__tests__/integration/proposal-requests-0320-migration-mysql-smoke.test.ts (2 tests) 16192ms
+ ✓ server/__tests__/integration/rc-sec-pr-a-onboarding-rbac-mysql-smoke.test.ts (8 tests) 2474ms
+ ✓ server/__tests__/integration/pr14-money-formatter-mysql-smoke.test.ts (12 tests) 323ms
+ Test Files  50 passed (50)
+      Tests  488 passed (488)
+   Duration  358.05s (transform 5.75s, setup 0ms, collect 16.90s, tests 333.71s, environment 6ms, prepare 1.96s)
+EXIT 0

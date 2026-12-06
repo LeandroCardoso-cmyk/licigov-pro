@@ -1,0 +1,40 @@
+ ✓ client/src/components/contract-workspace/contractErrorPolicy.test.ts (5 tests) 3ms
+ ✓ client/src/utils/orgRoleLabels.test.ts (5 tests) 5ms
+ ✓ server/__tests__/integration/m8-ocr-declaration.test.ts (1 test) 2374ms
+   ✓ M8 emenda — declaração no título de PDF escaneado (OCR real) > o título lido por OCR gera o aviso DOCUMENT_DECLARES_FICTITIOUS (origem OCR) e as cotações continuam extraídas 1756ms
+ ✓ server/__tests__/integration/parser-capabilities.test.ts (2 tests) 2ms
+ ✓ server/__tests__/unit/legacy-import-extraction.test.ts (3 tests) 3ms
+stdout | server/__tests__/unit/prompt11-6-excel-export.test.ts > excelService com SheetJS 0.20.3 > gera XLSX válido que o leitor isolado relê com os mesmos itens
+{"ts":"2026-12-06T23:21:08.380Z","level":"info","service":"spreadsheetSandbox","operation":"spreadsheet_parsed","bytes":17410,"sheets":1,"durationMs":129}
+
+ ✓ server/__tests__/unit/prompt11-6-excel-export.test.ts (1 test) 171ms
+ ✓ server/__tests__/unit/new029-checklist-publication-gate.test.ts (6 tests) 3ms
+ ✓ server/__tests__/operation-record-backfill-script.test.ts (2 tests) 5ms
+ ✓ client/src/lib/formHydration.test.ts (3 tests) 4ms
+ ✓ client/src/components/procurement/catmatThresholdPolicy.test.ts (6 tests) 2ms
+ ✓ client/src/lib/directContractCreateInput.test.ts (4 tests) 3ms
+ ✓ server/__tests__/unit/launch-ready-lane-b.test.ts (3 tests) 2ms
+ ✓ server/__tests__/unit/admin-password-not-required.test.ts (4 tests) 8ms
+ ✓ server/__tests__/integration/consultation-datetime-boundary.test.ts (4 tests) 3ms
+ ✓ client/src/lib/money.test.ts (3 tests) 2ms
+ ✓ client/src/components/contract-workspace/timelinePanel.test.ts (2 tests) 19ms
+ ✓ client/src/utils/orgPermissions.test.ts (8 tests) 3ms
+ ✓ client/src/lib/ingestion/sha256.test.ts (4 tests) 4ms
+ ✓ client/src/utils/welcomeGate.test.ts (3 tests) 2ms
+ ✓ client/src/utils/safeReturnTo.test.ts (5 tests) 2ms
+ ✓ client/src/const.test.ts (5 tests) 3ms
+ ✓ client/src/lib/budgetBaseDateSuggestion.test.ts (2 tests) 2ms
+ ✓ client/src/components/procurement/saveKeyPolicy.test.ts (2 tests) 2ms
+ ✓ client/src/lib/domainErrorMessage.test.ts (2 tests) 2ms
+ ✓ client/src/utils/slugify.test.ts (5 tests) 2ms
+stderr | server/__tests__/integration/c4b3a-savedfd-failclosed.test.ts > C.4B.3A — saveDFDDraft fail-closed (Blocker 1) > sem DB → INTERNAL_SERVER_ERROR (nenhum sucesso/replayed:false fictício)
+{"ts":"2026-12-06T23:21:10.267Z","level":"warn","service":"ProcurementProcessService","operation":"canonical_context_unavailable","organizationId":1,"processId":"p1","correlationId":"c","error":"Processo não encontrado nesta organização."}
+
+ ✓ server/__tests__/integration/c4b3a-savedfd-failclosed.test.ts (1 test) 4ms
+
+ Test Files  527 passed | 153 skipped (680)
+      Tests  9525 passed | 1307 skipped (10832)
+   Start at  23:18:01
+   Duration  188.97s (transform 22.38s, setup 0ms, collect 278.48s, tests 172.46s, environment 113ms, prepare 32.40s)
+
+EXIT 0

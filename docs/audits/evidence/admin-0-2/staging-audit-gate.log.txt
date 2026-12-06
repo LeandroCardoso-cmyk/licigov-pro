@@ -1,0 +1,7 @@
+
+> licigov-pro@1.0.0 audit:gate /tmp/claude-0/s/431949811564/scratchpad/stg-fix
+> node scripts/audit-gate.mjs
+
+[audit-gate] high/critical (prod): 0 advisories; baseline permite 0.
+[audit-gate] dependências fora do registry verificadas: xlsx>=0.20.2.
+✅ Nenhuma vulnerabilidade high/critical NOVA fora do baseline. Gate OK.

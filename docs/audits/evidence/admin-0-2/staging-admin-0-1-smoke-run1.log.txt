@@ -1,0 +1,115 @@
+
+ RUN  v2.1.9 /tmp/claude-0/s/431949811564/scratchpad/stg-fix
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'viewer' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.089Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":1,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'viewer' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.090Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.activateModule","userRole":"viewer","userId":1,"organizationId":997101,"correlationId":"test-a01h-1"}
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'viewer' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.091Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":1,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'viewer' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.092Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.deactivateModule","userRole":"viewer","userId":1,"organizationId":997101,"correlationId":"test-a01h-1"}
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'operator' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.095Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":2,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'operator' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.095Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.activateModule","userRole":"operator","userId":2,"organizationId":997101,"correlationId":"test-a01h-2"}
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'operator' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.096Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":2,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'operator' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.097Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.deactivateModule","userRole":"operator","userId":2,"organizationId":997101,"correlationId":"test-a01h-2"}
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'manager' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.098Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":3,"organizationId":997101}
+{"ts":"2026-12-06T23:10:08.099Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":3,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'manager' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.098Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.activateModule","userRole":"manager","userId":3,"organizationId":997101,"correlationId":"test-a01h-3"}
+{"ts":"2026-12-06T23:10:08.099Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.deactivateModule","userRole":"manager","userId":3,"organizationId":997101,"correlationId":"test-a01h-3"}
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'admin' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.101Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":4,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'admin' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.101Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.activateModule","userRole":"admin","userId":4,"organizationId":997101,"correlationId":"test-a01h-4"}
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'admin' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.101Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":4,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'admin' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.102Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.deactivateModule","userRole":"admin","userId":4,"organizationId":997101,"correlationId":"test-a01h-4"}
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'owner' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.107Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":5,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'owner' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.107Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.activateModule","userRole":"owner","userId":5,"organizationId":997101,"correlationId":"test-a01h-5"}
+
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'owner' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.108Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":5,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'owner' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+{"ts":"2026-12-06T23:10:08.108Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.deactivateModule","userRole":"owner","userId":5,"organizationId":997101,"correlationId":"test-a01h-5"}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > usuário sem membership → FORBIDDEN; owner do órgão A pedindo o órgão B por header → recusado e B intocado
+{"ts":"2026-12-06T23:10:08.109Z","level":"warn","service":"TenantService","operation":"tenant_denied_no_membership","userId":6}
+{"ts":"2026-12-06T23:10:08.110Z","level":"warn","service":"TenantService","operation":"tenant_forbidden_no_membership_for_org","userId":5,"requestedOrgId":997102}
+
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'viewer' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita) 6012ms
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'operator' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'manager' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'admin' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'owner' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > usuário sem membership → FORBIDDEN; owner do órgão A pedindo o órgão B por header → recusado e B intocado
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > admin de plataforma sem tenant explícito → BAD_REQUEST (sem default silencioso)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > auditoria DA MUTAÇÃO indisponível ⇒ licença NÃO é concedida (fail-closed)
+stdout | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > admin de plataforma com tenant explícito: ativa só o órgão alvo (DATETIME válido em modo estrito), audita, e membro não desfaz
+{"ts":"2026-12-06T23:10:08.133Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":1,"organizationId":997101}
+{"ts":"2026-12-06T23:10:08.134Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":1,"organizationId":997101}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > admin de plataforma com tenant explícito: ativa só o órgão alvo (DATETIME válido em modo estrito), audita, e membro não desfaz
+{"ts":"2026-12-06T23:10:08.133Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.deactivateModule","userRole":"viewer","userId":1,"organizationId":997101,"correlationId":"test-a01h-1"}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente B — superfícies legadas desativadas > activateSubscription (inclusive por admin, inclusive com userId) recusa sem criar assinatura nem mudar a proposta
+{"ts":"2026-12-06T23:10:08.154Z","level":"warn","service":"legacyEndpointGuard","operation":"legacy_endpoint_disabled","procedure":"commercial.activateSubscription","surfaceId":"LR-03","organizationId":null,"actorUserId":8,"correlationId":"test-a01h-8"}
+{"ts":"2026-12-06T23:10:08.155Z","level":"warn","service":"legacyEndpointGuard","operation":"legacy_endpoint_disabled","procedure":"commercial.activateSubscription","surfaceId":"LR-03","organizationId":null,"actorUserId":8,"correlationId":"test-a01h-8"}
+
+stderr | server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente B — superfícies legadas desativadas > checkout individual (Stripe) recusa antes de qualquer efeito
+{"ts":"2026-12-06T23:10:08.156Z","level":"warn","service":"legacyEndpointGuard","operation":"legacy_endpoint_disabled","procedure":"billing.createCheckoutSession","surfaceId":"LR-07","organizationId":null,"actorUserId":1,"correlationId":"test-a01h-1"}
+
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > admin de plataforma com tenant explícito: ativa só o órgão alvo (DATETIME válido em modo estrito), audita, e membro não desfaz
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > validade inválida/passada é recusada na entrada
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente B — superfícies legadas desativadas > activateSubscription (inclusive por admin, inclusive com userId) recusa sem criar assinatura nem mudar a proposta
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente B — superfícies legadas desativadas > checkout individual (Stripe) recusa antes de qualquer efeito
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > R$ 1.500,50 é persistido como 150050 centavos; observações do solicitante preservadas e as do empenho acrescentadas; auditoria
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > forma do <input type=number> ('1500.50') também resulta em 150050
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > valor "0" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > valor "0,00" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > valor "-1500,50" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > valor "1500.505" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > valor "abc" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > valor "21474836,48" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > valor "" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > data fora da faixa da coluna TIMESTAMP é recusada (BAD_REQUEST) sem escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > contrato estrito: o campo numérico antigo `valorEmpenho` (reais) é recusado
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > não-admin → FORBIDDEN; proposta inexistente → NOT_FOUND; concluída/cancelada → BAD_REQUEST sem escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > auditoria indisponível ⇒ empenho NÃO é gravado (rollback)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > compatibilidade histórica: registro legado (1501) não é reinterpretado; correção explícita audita o valor anterior como estava
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > o ÚNICO administrador não rebaixa a si mesmo (plataforma nunca fica sem admin)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > não-admin não promove (nem a si mesmo)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > auditoria indisponível ⇒ promoção NÃO acontece (rollback)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > promoção auditada; com 2 admins, autorrebaixamento é permitido e auditado; o restante vira último e é protegido
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > concorrência: dois admins rebaixam um ao outro AO MESMO TEMPO → exatamente um vence; resta 1 admin
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > serialização determinística: rebaixamento espera o lock e relê a contagem confirmada (sem 'ambos passam') 316ms
+
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  23:10:01
+   Duration  6.79s (transform 3.04s, setup 0ms, collect 75ms, tests 6.52s, environment 0ms, prepare 34ms)
+

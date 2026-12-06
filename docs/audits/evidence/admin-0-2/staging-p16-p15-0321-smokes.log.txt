@@ -1,0 +1,19 @@
+[BOOT][development][DB] ✓ Migrações aplicadas
+stderr | server/__tests__/integration/p16-licigov-modular-external-legal-opinion-mysql-smoke.test.ts > PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contratação Direta (MySQL real) > M4) dispensa da análise: piso manager, fundamento obrigatório, nunca automática por licença
+stderr | server/__tests__/integration/p16-licigov-modular-external-legal-opinion-mysql-smoke.test.ts > PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contratação Direta (MySQL real) > M5) segurança: cross-tenant, viewer, download alheio, idempotência e CAS
+ ✓ server/__tests__/integration/p16-licigov-modular-external-legal-opinion-mysql-smoke.test.ts (7 tests) 20999ms
+   ✓ PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contratação Direta (MySQL real) > M1) sem módulo jurídico: pendência proporcional e parecer EXTERNO anexado libera a publicação sem solicitação interna 15343ms
+   ✓ PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contratação Direta (MySQL real) > M3) alteração material posterior ⇒ registro preservado e divergente; superação só com instrução editável 654ms
+   ✓ PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contratação Direta (MySQL real) > M5) segurança: cross-tenant, viewer, download alheio, idempotência e CAS 511ms
+   ✓ PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contratação Direta (MySQL real) > A1) aditivo de valor sem módulo jurídico: parecer externo vinculado ao termo vigente atende à exigência 3553ms
+   ✓ PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contratação Direta (MySQL real) > J3) depois da ratificação, a sincronização do checklist não rebaixa exigências (complementação preservada) 327ms
+ ✓ server/__tests__/integration/p15-contracting-subject-mysql-smoke.test.ts (7 tests) 19111ms
+   ✓ PROMPT 15 — sujeito de contratação tipado (MySQL real) > A) Licitação 004/2026: registro 'created' na criação; itens e Itens Inteligentes pelo núcleo compartilhado 4379ms
+   ✓ PROMPT 15 — sujeito de contratação tipado (MySQL real) > B) Dispensa 002/2026: itens + Itens Inteligentes tipados; DFD importado vira rascunho da Direta; Edital recusado 801ms
+   ✓ PROMPT 15 — sujeito de contratação tipado (MySQL real) > G) parecer: item da contratação alterado depois do pedido ⇒ 'parecer_desatualizado' (mesmo mecanismo do 14.1) 605ms
+ ✓ server/__tests__/integration/contracting-subjects-0321-migration-mysql-smoke.test.ts (2 tests) 32817ms
+   ✓ migration 0321 — contracting_subjects + reconciliação (MySQL real, bancos dedicados) > M1 — FRESH: cadeia completa sob lock; tabela criada; schema válido; replay no-op; registro vazio ⇒ plano vazio 15048ms
+   ✓ migration 0321 — contracting_subjects + reconciliação (MySQL real, bancos dedicados) > M2/R1–R3 — UPGRADE 0320→0321 com dados; reconciliação classificada, gated por digest, retomável e idempotente 14592ms
+ Test Files  3 passed (3)
+      Tests  16 passed (16)
+   Duration  34.52s (transform 9.28s, setup 0ms, collect 5.37s, tests 72.93s, environment 1ms, prepare 227ms)
