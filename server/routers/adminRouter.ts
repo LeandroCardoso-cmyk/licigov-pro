@@ -4,6 +4,38 @@ import { TRPCError } from "@trpc/server";
 import * as db from "../db";
 import { sanitizeUsers } from "../services/userProjection";
 
+async function applyPlatformAdminRoleChange(
+  ctx: { user: { id: number }; req?: { ip?: unknown }; correlationId?: string },
+  targetUserId: number,
+  newRole: "user" | "admin",
+): Promise<{ success: true; changed: boolean }> {
+  let outcome: db.PlatformAdminRoleChangeOutcome;
+  try {
+    outcome = await db.changePlatformAdminRoleAudited({
+      actorUserId: ctx.user.id,
+      targetUserId,
+      newRole,
+      ipAddress: typeof ctx.req?.ip === "string" ? ctx.req.ip : undefined,
+      correlationId: ctx.correlationId,
+    });
+  } catch (err) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Não foi possível concluir a alteração de administrador (auditoria ou bloqueio concorrente) — nada foi alterado. Tente novamente.",
+      cause: err instanceof Error ? err : undefined,
+    });
+  }
+  if (outcome.kind === "actor_not_admin") throw new TRPCError({ code: "FORBIDDEN", message: "Apenas administradores" });
+  if (outcome.kind === "not_found") throw new TRPCError({ code: "NOT_FOUND", message: "Usuário não encontrado" });
+  if (outcome.kind === "last_admin") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "Não é possível rebaixar o último administrador da plataforma. Promova outro administrador antes.",
+    });
+  }
+  return { success: true, changed: outcome.changed };
+}
+
 export const adminRouter = router({
   listUsers: protectedProcedure
     .query(async ({ ctx }) => {
@@ -12,32 +44,20 @@ export const adminRouter = router({
       return sanitizeUsers(await db.getAllUsers());
     }),
 
+  // ADMIN-0.1 — promoção/rebaixamento atômicos, serializados e auditados (falha fechada): ver
+  // `db.changePlatformAdminRoleAudited`. Recusa rebaixar o último administrador de plataforma.
   promoteToAdmin: protectedProcedure
-    .input(z.object({ userId: z.number() }))
+    .input(z.object({ userId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Apenas administradores" });
-      await db.updateUserRole(input.userId, "admin");
-      await db.createAuditLog({
-        adminId: ctx.user.id,
-        targetUserId: input.userId,
-        action: "promote_to_admin",
-        details: `Promovido a administrador`,
-      });
-      return { success: true };
+      return applyPlatformAdminRoleChange(ctx, input.userId, "admin");
     }),
 
   demoteFromAdmin: protectedProcedure
-    .input(z.object({ userId: z.number() }))
+    .input(z.object({ userId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Apenas administradores" });
-      await db.updateUserRole(input.userId, "user");
-      await db.createAuditLog({
-        adminId: ctx.user.id,
-        targetUserId: input.userId,
-        action: "demote_from_admin",
-        details: `Rebaixado para usuário`,
-      });
-      return { success: true };
+      return applyPlatformAdminRoleChange(ctx, input.userId, "user");
     }),
 
   getUserStats: protectedProcedure
