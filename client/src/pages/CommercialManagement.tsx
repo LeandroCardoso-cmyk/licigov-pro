@@ -27,7 +27,9 @@ export default function CommercialManagement() {
         proposalId: selectedProposal.id,
         numeroEmpenho: empenhoData.numeroEmpenho,
         dataEmpenho: new Date(empenhoData.dataEmpenho),
-        valorEmpenho: parseFloat(empenhoData.valorEmpenho),
+        // ADMIN-0.1 — contrato monetário explícito: o TEXTO em reais vai ao servidor, que converte para centavos (sem float).
+        valorEmpenhoReais: empenhoData.valorEmpenho,
+        observacoes: empenhoData.observacoes.trim() || undefined,
       });
       toast.success("Empenho registrado com sucesso");
       refetch();

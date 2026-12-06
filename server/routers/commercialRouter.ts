@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { adminProcedure, publicProcedure, router } from "../_core/trpc";
 import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
+import { COMMITMENT_AMOUNT_MESSAGES, parseCommitmentAmountToCents } from "../domain/commercialCommitmentAmount";
 import { enqueueEmail } from "../services/email/emailOutboxService";
 import { kick as kickEmailDispatcher } from "../services/email/emailDispatcher";
 import { EMAIL_CONFIG } from "../config/email";
@@ -173,25 +174,60 @@ export const commercialRouter = router({
       return { success: true };
     }),
 
+  /**
+   * ADMIN-0.1 — contrato monetário EXPLÍCITO: a interface envia o TEXTO em reais (`valorEmpenhoReais`); o servidor
+   * converte para CENTAVOS inteiros (sem float) e persiste em `valorEmpenho` (INT, centavos). Antes, `valorEmpenho`
+   * numérico em reais era gravado sem conversão (R$ 1.500,50 → 1501). O campo numérico antigo é RECUSADO (contrato
+   * estrito), para nenhum cliente desatualizado gravar na escala errada. Registro + auditoria na mesma transação.
+   */
   registerEmpenho: adminProcedure
     .input(
       z.object({
-        proposalId: z.number(),
-        numeroEmpenho: z.string(),
+        proposalId: z.number().int().positive(),
+        numeroEmpenho: z.string().trim().min(1).max(50),
         dataEmpenho: z.date(),
-        valorEmpenho: z.number(),
-      })
+        valorEmpenhoReais: z.string().max(40),
+        observacoes: z.string().max(2000).optional(),
+      }).strict()
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
+      const amount = parseCommitmentAmountToCents(input.valorEmpenhoReais);
+      if (!amount.ok) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: COMMITMENT_AMOUNT_MESSAGES[amount.reason] });
+      }
+      // `dataEmpenho` é TIMESTAMP no MySQL (1970-01-01 … 2038-01-19): fora da faixa, recusa clara em vez de erro de banco.
+      const ts = input.dataEmpenho.getTime();
+      if (Number.isNaN(ts) || ts < Date.UTC(1990, 0, 1) || ts > Date.UTC(2037, 11, 31)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Data do empenho inválida (aceita entre 01/01/1990 e 31/12/2037)." });
+      }
 
-      await db.updateProposalWithEmpenho(
-        input.proposalId,
-        input.numeroEmpenho,
-        input.dataEmpenho,
-        input.valorEmpenho
-      );
+      let outcome: Awaited<ReturnType<typeof db.registerProposalEmpenhoAudited>>;
+      try {
+        outcome = await db.registerProposalEmpenhoAudited({
+          proposalId: input.proposalId,
+          numeroEmpenho: input.numeroEmpenho,
+          dataEmpenho: input.dataEmpenho,
+          valorEmpenhoCents: amount.cents,
+          observacoesEmpenho: input.observacoes ?? null,
+          adminId: ctx.user.id,
+          ipAddress: typeof ctx.req?.ip === "string" ? ctx.req.ip : undefined,
+          correlationId: ctx.correlationId,
+        });
+      } catch (err) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Não foi possível registrar o empenho (auditoria ou bloqueio concorrente) — nenhuma alteração foi gravada. Tente novamente.",
+          cause: err instanceof Error ? err : undefined,
+        });
+      }
+      if (outcome.kind === "not_found") {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Proposta não encontrada" });
+      }
+      if (outcome.kind === "invalid_status") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Esta solicitação já foi concluída ou cancelada; o empenho não pode ser registrado." });
+      }
 
-      return { success: true };
+      return { success: true, valorEmpenhoCents: amount.cents, corrected: outcome.corrected };
     }),
 
   /**

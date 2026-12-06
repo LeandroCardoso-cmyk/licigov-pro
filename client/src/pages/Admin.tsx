@@ -29,9 +29,13 @@ export default function Admin() {
 
   const promoteToAdminMutation = trpc.admin.promoteToAdmin.useMutation({
     onSuccess: () => { toast.success("Usuário promovido a administrador!"); setPromotingUserId(null); refetch(); },
+    // ADMIN-0.1 — recusas do servidor (auditoria indisponível etc.) aparecem ao usuário
+    onError: (e) => { toast.error(e.message); setPromotingUserId(null); },
   });
   const demoteFromAdminMutation = trpc.admin.demoteFromAdmin.useMutation({
     onSuccess: () => { toast.success("Administrador rebaixado para usuário!"); setDemotingUserId(null); refetch(); },
+    // ADMIN-0.1 — a recusa de rebaixar o último administrador (PRECONDITION_FAILED) aparece ao usuário
+    onError: (e) => { toast.error(e.message); setDemotingUserId(null); },
   });
 
   if (user?.role !== "admin") {

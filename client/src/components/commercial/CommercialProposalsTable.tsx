@@ -113,7 +113,7 @@ export function CommercialProposalsTable({ proposals, onRegisterEmpenho }: Props
                     <div className="text-sm">{format(new Date(proposal.createdAt), "dd/MM/yyyy", { locale: ptBR })}</div>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
-                    {proposal.status !== "cancelled" && !proposal.numeroEmpenho && (
+                    {(proposal.status === "pending" || proposal.status === "documents_sent") && !proposal.numeroEmpenho && (
                       <Button variant="outline" size="sm" onClick={() => onRegisterEmpenho(proposal)}>
                         <FileText className="w-4 h-4 mr-1" />
                         Registrar empenho (registro interno)
