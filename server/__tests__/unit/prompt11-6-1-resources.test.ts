@@ -11,7 +11,7 @@ import {
 } from "../../parsers/spreadsheetSandbox";
 
 const XLSX = createRequire(import.meta.url)("xlsx") as typeof import("xlsx");
-const HAS_PROC = existsSync("/proc/self/status");
+const HAS_PROC = existsSync("/proc/self/status") && existsSync("/proc/thread-self/comm");
 /**
  * Threads do SO do sandbox: o worker se nomeia `xlsx-sandbox` (/proc/thread-self/comm). Contar pelo nome evita o
  * ruído de threads criadas sob demanda pelo runtime (pool do libuv, plataforma V8) — medido no CI.
@@ -27,8 +27,9 @@ const MB = 1024 * 1024;
 /**
  * O Node só emite `exit` DEPOIS de `uv_thread_join` (a thread terminou em espaço de usuário). Em máquinas
  * carregadas (CI), a entrada /proc/self/task/<tid> pode sobreviver alguns ms até o kernel recolher a tarefa —
- * medido: resíduo no CI, zero em 400 tentativas locais. Tolerância CURTA e limitada: um worker ainda vivo
- * (entrega antes do exit) segue sendo detectado — verificado por teste de mutação (ver relatório 11.6.1).
+ * medido: resíduo no CI, zero em 400 tentativas locais. Tolerância CURTA e limitada. A entrega antes do exit
+ * é detectada pelo contador `liveWorkers` (verificado ANTES desta espera); a contagem no SO confirma que,
+ * logo depois, nenhuma thread do sandbox sobrevive (ver relatório 11.6.1, teste de mutação).
  */
 const REAP_TOLERANCE_MS = 25;
 async function sandboxThreadsAfterReap(): Promise<number> {
@@ -59,8 +60,9 @@ describe("Frente B · threads reais do SO", () => {
     try {
       for (const limits of [{ ...L, timeoutMs: 150 }, L]) {
         const r = await readWorkbookIsolated(big, limits);
-        expect(await sandboxThreadsAfterReap()).toBe(0); // na entrega (tolerância só para o recolhimento do kernel)
+        // Contador de workers vivos (evento exit) ANTES de qualquer espera: detecta entrega antes do exit.
         expect(spreadsheetSandboxStats()).toMatchObject({ active: 0, liveWorkers: 0 });
+        expect(await sandboxThreadsAfterReap()).toBe(0); // e no SO (tolerância só para o recolhimento do kernel)
         expect(r.ok).toBe(limits === L);
       }
     } finally {
@@ -80,6 +82,7 @@ describe("Frente B · threads reais do SO", () => {
     expect(peak).toBeGreaterThan(0);
     expect(peak).toBeLessThanOrEqual(MAX_CONCURRENT_PARSES);
     expect(peakLive).toBeLessThanOrEqual(MAX_CONCURRENT_PARSES);
+    expect(spreadsheetSandboxStats()).toMatchObject({ active: 0, liveWorkers: 0 });
     expect(await sandboxThreadsAfterReap()).toBe(0);
   }, 120_000);
 });
