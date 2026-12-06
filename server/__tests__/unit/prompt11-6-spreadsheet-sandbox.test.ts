@@ -195,7 +195,7 @@ describe("G–R · ingestão adversarial", () => {
   }, 60_000);
 
   it("M · memória: crescimento acima do teto encerra o worker ⇒ SPREADSHEET_RESOURCE_LIMIT; processo segue vivo", async () => {
-    const r = await readWorkbookIsolated(bigWorkbook(60_000), { ...L, maxHeapMb: 32, maxRssGrowthMb: 48 });
+    const r = await readWorkbookIsolated(bigWorkbook(60_000), { ...L, maxHeapMb: 32, maxRssGrowthMb: 80 });
     expect(r).toMatchObject({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT" });
     expect(isDeterministicParserError("SPREADSHEET_RESOURCE_LIMIT")).toBe(true);
     expect(await readWorkbookIsolated(readFileSync(path.join(FIXTURES, "itens-biff8.xls")))).toMatchObject({ ok: true });

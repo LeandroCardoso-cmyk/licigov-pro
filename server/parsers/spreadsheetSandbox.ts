@@ -51,25 +51,15 @@ export interface SpreadsheetLimits {
 }
 
 /**
- * Limites padrão. Medidos localmente (ver relatório PROMPT 11.6): uma planilha legítima de 100 mil linhas × 10
- * colunas é lida em poucos segundos com heap bem abaixo de 512 MB. O teto de itens extraídos do parser (5.000)
- * continua sendo o limite de negócio; estes limites protegem a disponibilidade.
+ * Limites padrão. Medidos localmente (ver relatórios PROMPT 11.6/11.6.1): uma planilha legítima de 100 mil linhas
+ * × 10 colunas é lida em poucos segundos. O teto de itens extraídos do parser (5.000) continua sendo o limite de
+ * negócio; estes limites protegem a disponibilidade. `maxRssGrowthMb` é um TETO: o orçamento efetivo de cada
+ * parse é calculado na admissão a partir da margem REAL de memória (ver `computeMemoryAdmission`).
  */
-/**
- * Teto de crescimento do RSS proporcional à memória REAL disponível ao processo (limite do cgroup do
- * contêiner, quando existe; senão a memória total): 20% dela, entre 256 e 768 MB — nunca um valor fixo maior
- * que o contêiner (o OOM killer derrubaria o servidor antes do guarda agir).
- */
-function defaultRssGrowthMb(): number {
-  const constrained = typeof process.constrainedMemory === "function" ? process.constrainedMemory() : 0;
-  const total = constrained && constrained > 0 && constrained < os.totalmem() ? constrained : os.totalmem();
-  return Math.round(Math.min(768, Math.max(256, (total / (1024 * 1024)) * 0.2)));
-}
-
 export const DEFAULT_SPREADSHEET_LIMITS: SpreadsheetLimits = Object.freeze({
   timeoutMs:            60_000,
   maxHeapMb:            512,
-  maxRssGrowthMb:       defaultRssGrowthMb(),
+  maxRssGrowthMb:       768,
   maxSheets:            200,
   maxRows:              200_000,
   maxCells:             2_000_000,
@@ -80,6 +70,38 @@ export const DEFAULT_SPREADSHEET_LIMITS: SpreadsheetLimits = Object.freeze({
 export const MAX_CONCURRENT_PARSES = 2;
 const MB = 1024 * 1024;
 const MEMORY_SAMPLE_MS = 50;
+/** Espera máxima pelo encerramento EFETIVO de um worker antes de liberar a vaga (nunca espera indefinida). */
+export const TERMINATE_GRACE_MS = 5_000;
+/** Orçamento mínimo de crescimento de memória para admitir um parse. */
+export const MIN_PARSE_BUDGET_MB = 64;
+
+/** Workers efetivamente vivos (contados pelo evento `exit`, não pelo semáforo). */
+let liveWorkers = 0;
+
+export interface MemoryAdmission { admit: boolean; budgetMb: number; limitMb: number; rssMb: number; reserveMb: number }
+
+/**
+ * PROMPT 11.6.1 — orçamento de crescimento de RSS por parse a partir da margem REAL, sem piso fixo:
+ *   margem = limite − RSS atual − reserva da aplicação (máx(256 MB, 25% do limite))
+ *   orçamento = min(teto, margem / concorrência máxima)
+ * Margem abaixo de `MIN_PARSE_BUDGET_MB` ⇒ não admite (recusa transitória; o retry existente é limitado).
+ * Monitorar RSS NÃO é limite rígido: é amostrado e o processo é compartilhado.
+ */
+export function computeMemoryAdmission(limitBytes: number, rssBytes: number, capMb: number, concurrency = MAX_CONCURRENT_PARSES): MemoryAdmission {
+  const limitMb = Math.floor(limitBytes / MB);
+  const rssMb = Math.ceil(rssBytes / MB);
+  const reserveMb = Math.max(256, Math.ceil(limitMb * 0.25));
+  const headroomMb = limitMb - rssMb - reserveMb;
+  const budgetMb = Math.max(0, Math.min(capMb, Math.floor(headroomMb / Math.max(1, concurrency))));
+  return { admit: Number.isFinite(budgetMb) && budgetMb >= MIN_PARSE_BUDGET_MB, budgetMb, limitMb, rssMb, reserveMb };
+}
+
+/** Limite de memória visível ao processo: cgroup do contêiner (quando existe) ou memória total da máquina. */
+export function processMemoryLimitBytes(): number {
+  const constrained = typeof process.constrainedMemory === "function" ? process.constrainedMemory() : 0;
+  const total = os.totalmem();
+  return constrained && constrained > 0 && constrained < total ? constrained : total;
+}
 const semaphore = new Semaphore(MAX_CONCURRENT_PARSES);
 
 export type SandboxFailureCode =
@@ -208,13 +230,17 @@ function xlsxModulePath(): string {
 
 interface WorkerReply { ok: boolean; code?: SandboxFailureCode; detail?: string; sheetNames?: string[]; matrices?: MatrixCell[][][] }
 
-/** Executa UM parse num worker descartável. Sempre encerra o worker e limpa timers. */
-function runWorker(buffer: Buffer, limits: SpreadsheetLimits): Promise<WorkerReply> {
+/**
+ * Executa UM parse num worker descartável. O desfecho é decidido UMA vez (o primeiro entre mensagem, erro,
+ * timeout, guarda de memória ou saída inesperada); a promessa só resolve depois do ENCERRAMENTO EFETIVO do worker
+ * (evento `exit`) — a vaga do semáforo fica ocupada até lá — ou após `TERMINATE_GRACE_MS`, para nunca esperar
+ * indefinidamente (o worker remanescente continua contado em `liveWorkers` até sair).
+ */
+function runWorker(buffer: Buffer, limits: SpreadsheetLimits, rssGrowthMb: number): Promise<WorkerReply> {
   return new Promise((resolve) => {
     // Cópia em ArrayBuffer próprio, TRANSFERIDA ao worker (o buffer original do chamador fica intacto).
     const bytes = new Uint8Array(buffer.length);
     bytes.set(buffer);
-    let settled = false;
     let worker: Worker;
     try {
       worker = new Worker(WORKER_SOURCE, {
@@ -230,39 +256,58 @@ function runWorker(buffer: Buffer, limits: SpreadsheetLimits): Promise<WorkerRep
       resolve({ ok: false, code: "SANDBOX_UNAVAILABLE" });
       return;
     }
-    const finish = (r: WorkerReply) => {
-      if (settled) return;
-      settled = true;
+    liveWorkers++;
+    let outcome: WorkerReply | null = null;
+    let exited = false;
+    let delivered = false;
+    let graceTimer: ReturnType<typeof setTimeout> | null = null;
+    const deliver = () => {
+      if (delivered || !outcome) return;
+      delivered = true;
+      if (graceTimer) clearTimeout(graceTimer);
+      resolve(outcome);
+    };
+    const decide = (r: WorkerReply) => {
+      if (outcome) return; // desfecho único — eventos tardios são ignorados
+      outcome = r;
       clearTimeout(timer);
       clearInterval(watchdog);
-      worker.removeAllListeners();
-      worker.on("error", () => {}); // erros tardios após o desfecho não derrubam o processo
-      void worker.terminate().catch(() => {});
-      resolve(r);
+      if (exited) { deliver(); return; }
+      worker.terminate().catch(() => {});
+      graceTimer = setTimeout(() => {
+        log.warn("spreadsheet_worker_terminate_slow", { graceMs: TERMINATE_GRACE_MS, liveWorkers });
+        deliver();
+      }, TERMINATE_GRACE_MS);
     };
-    const timer = setTimeout(() => finish({ ok: false, code: "SPREADSHEET_TIMEOUT" }), limits.timeoutMs);
+    const timer = setTimeout(() => decide({ ok: false, code: "SPREADSHEET_TIMEOUT" }), limits.timeoutMs);
     // Guarda de memória EFETIVO (amostragem): `resourceLimits` foi medido como NÃO aplicado em Node 22.23
     // (heap do worker passou de 1 GB com teto de 64 MB) — então o heap do worker (quando a API existe) e o
-    // crescimento do RSS do processo são amostrados e, acima do teto, o worker é ENCERRADO.
+    // crescimento do RSS do processo são amostrados e, acima do orçamento admitido, o worker é ENCERRADO.
     const rssStart = process.memoryUsage.rss();
     const heapProbe = (worker as Worker & { getHeapStatistics?: () => Promise<{ used_heap_size: number }> }).getHeapStatistics;
     const watchdog = setInterval(() => {
-      if (process.memoryUsage.rss() - rssStart > limits.maxRssGrowthMb * MB) {
-        finish({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "rss" });
+      if (process.memoryUsage.rss() - rssStart > rssGrowthMb * MB) {
+        decide({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "rss" });
         return;
       }
       if (heapProbe) {
         heapProbe.call(worker).then((s) => {
-          if (s.used_heap_size > limits.maxHeapMb * MB) finish({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "heap" });
+          if (s.used_heap_size > limits.maxHeapMb * MB) decide({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "heap" });
         }, () => {});
       }
     }, MEMORY_SAMPLE_MS);
     worker.stdout.resume();
     worker.stderr.resume();
-    worker.once("message", (m: WorkerReply) => finish(m));
-    worker.once("error", (err: NodeJS.ErrnoException) =>
-      finish({ ok: false, code: err?.code === "ERR_WORKER_OUT_OF_MEMORY" ? "SPREADSHEET_RESOURCE_LIMIT" : "CORRUPT_FILE" }));
-    worker.once("exit", () => finish({ ok: false, code: "SANDBOX_UNAVAILABLE" }));
+    worker.on("message", (m: WorkerReply) => decide(m));
+    // Listener permanente: erros tardios (após o desfecho) nunca derrubam o processo.
+    worker.on("error", (err: NodeJS.ErrnoException) =>
+      decide({ ok: false, code: err?.code === "ERR_WORKER_OUT_OF_MEMORY" ? "SPREADSHEET_RESOURCE_LIMIT" : "CORRUPT_FILE" }));
+    worker.once("exit", () => {
+      exited = true;
+      liveWorkers--;
+      decide({ ok: false, code: "SANDBOX_UNAVAILABLE" }); // saída inesperada antes de qualquer desfecho
+      deliver();
+    });
   });
 }
 
@@ -291,22 +336,40 @@ export async function readWorkbookIsolated(
   };
 
   // Triagem barata do contêiner ZIP (XLSX) antes de qualquer descompressão.
-  if (buffer.length >= 4 && buffer.readUInt32LE(0) === 0x04034b50) {
-    const z = inspectZipContainer(buffer);
-    if (z && (z.zip64 || z.entries > limits.maxZipEntries || z.declaredUncompressed > limits.maxUncompressedBytes)) {
-      return done({ ok: false, code: "SPREADSHEET_LIMIT_EXCEEDED", detail: z.zip64 ? "zip64" : z.entries > limits.maxZipEntries ? "zip_entries" : "zip_uncompressed" });
-    }
+  const z = buffer.length >= 4 && buffer.readUInt32LE(0) === 0x04034b50 ? inspectZipContainer(buffer) : null;
+  if (z && (z.zip64 || z.entries > limits.maxZipEntries || z.declaredUncompressed > limits.maxUncompressedBytes)) {
+    return done({ ok: false, code: "SPREADSHEET_LIMIT_EXCEEDED", detail: z.zip64 ? "zip64" : z.entries > limits.maxZipEntries ? "zip_entries" : "zip_uncompressed" });
   }
 
   const release = await semaphore.acquire();
   try {
-    return done(await runWorker(buffer, limits));
+    // Admissão por margem REAL de memória (PROMPT 11.6.1). Sem margem ⇒ recusa transitória (retry limitado).
+    const adm = computeMemoryAdmission(processMemoryLimitBytes(), process.memoryUsage.rss(), limits.maxRssGrowthMb);
+    if (!adm.admit) {
+      log.warn("spreadsheet_admission_refused", { ...context, limitMb: adm.limitMb, rssMb: adm.rssMb, reserveMb: adm.reserveMb, budgetMb: adm.budgetMb });
+      return done({ ok: false, code: "SANDBOX_UNAVAILABLE", detail: "memory_admission" });
+    }
+    // Worker remanescente (encerramento lento além da carência) ainda ocupa memória/CPU: não empilha outro.
+    // O conteúdo descomprimido precisa caber no orçamento admitido: declarado acima dele ⇒ estouro certo; recusa
+    // ANTES de descomprimir (a descompressão é síncrona e ultrapassaria o intervalo de amostragem — medido no
+    // PROMPT 11.6.1: 900 MB declarados cresceram 542 MB antes do guarda agir). Valor declarado menor que o real
+    // continua coberto pelo guarda amostrado. Acima do TETO estático ⇒ falha determinística (nunca caberia);
+    // abaixo do teto mas acima do orçamento DESTE momento (pressão transitória) ⇒ recusa transitória.
+    if (z && z.declaredUncompressed > adm.budgetMb * MB) {
+      return z.declaredUncompressed > limits.maxRssGrowthMb * MB
+        ? done({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "zip_uncompressed_budget" })
+        : done({ ok: false, code: "SANDBOX_UNAVAILABLE", detail: "zip_uncompressed_pressure" });
+    }
+    if (liveWorkers >= MAX_CONCURRENT_PARSES) {
+      return done({ ok: false, code: "SANDBOX_UNAVAILABLE", detail: "workers_still_alive" });
+    }
+    return done(await runWorker(buffer, limits, adm.budgetMb));
   } finally {
     release();
   }
 }
 
-/** Testes/observabilidade: ocupação do semáforo de parse. */
-export function spreadsheetSandboxStats(): { active: number; waiting: number; max: number } {
-  return semaphore.stats;
+/** Testes/observabilidade: ocupação do semáforo e workers EFETIVAMENTE vivos (evento `exit`). */
+export function spreadsheetSandboxStats(): { active: number; waiting: number; max: number; liveWorkers: number } {
+  return { ...semaphore.stats, liveWorkers };
 }

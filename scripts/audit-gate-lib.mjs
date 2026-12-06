@@ -107,6 +107,11 @@ export function findNonRegistryPackages(lockText) {
  * @param installedVersion  (name) => versão instalada em node_modules, ou null se ausente
  * @returns lista de violações (vazia = OK)
  */
+/** Versão aceitável: estável x.y.z (sem pré-release/build) ou EXATAMENTE a versão fixada na política. */
+function acceptableVersion(v, pin) {
+  return typeof v === "string" && (/^\d+\.\d+\.\d+$/.test(v) || (pin.version && v === pin.version));
+}
+
 export function evaluateNonRegistryDependencies(lockText, pins, installedVersion) {
   const problems = [];
   const declared = new Map((pins || []).map((p) => [p.name, p]));
@@ -117,7 +122,9 @@ export function evaluateNonRegistryDependencies(lockText, pins, installedVersion
     if (pkg.tarball !== pin.source) problems.push(`${pkg.name}: origem ${pkg.tarball} difere da origem aprovada ${pin.source}`);
     if (!pkg.integrity) problems.push(`${pkg.name}: lockfile sem integrity fixada para o tarball (conteúdo não verificável)`);
     else if (pkg.integrity !== pin.integrity) problems.push(`${pkg.name}: integrity do lockfile difere da integrity aprovada`);
-    if (!pkg.version || compareVersions(pkg.version, pin.minSafeVersion) < 0) {
+    if (pkg.version && !acceptableVersion(pkg.version, pin)) {
+      problems.push(`${pkg.name}: versão do lockfile ${pkg.version} inválida ou pré-release (não aprovada pela política)`);
+    } else if (!pkg.version || compareVersions(pkg.version, pin.minSafeVersion) < 0) {
       problems.push(`${pkg.name}: versão do lockfile ${pkg.version ?? "?"} abaixo da mínima segura ${pin.minSafeVersion}`);
     }
   }
@@ -125,6 +132,7 @@ export function evaluateNonRegistryDependencies(lockText, pins, installedVersion
     if (!found.some((f) => f.name === pin.name)) continue; // pin sem uso: não bloqueia
     const inst = installedVersion(pin.name);
     if (!inst) problems.push(`${pin.name}: não instalado em node_modules (execute pnpm install --frozen-lockfile)`);
+    else if (!acceptableVersion(inst, pin)) problems.push(`${pin.name}: versão instalada ${inst} inválida ou pré-release (não aprovada pela política)`);
     else if (compareVersions(inst, pin.minSafeVersion) < 0) problems.push(`${pin.name}: versão instalada ${inst} abaixo da mínima segura ${pin.minSafeVersion}`);
   }
   return problems;

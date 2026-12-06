@@ -112,3 +112,15 @@ describe("auditoria independente — formas de resolução não-registry", () =>
     expect(compareVersions("0.20.2", "0.20.2")).toBe(0);
   });
 });
+
+describe("PROMPT 11.6.1 · Frente F — versões inválidas nunca são seguras", () => {
+  it("versão vazia/inválida no lockfile ou instalada ⇒ problema", () => {
+    expect(compareVersions("abc", "0.20.2")).toBeLessThan(0);
+    expect(compareVersions("", "0.20.2")).toBeLessThan(0);
+    const lock = readFileSync("pnpm-lock.yaml", "utf8");
+    const pins = JSON.parse(readFileSync("security/non-registry-dependencies.json", "utf8")).pins;
+    expect(evaluateNonRegistryDependencies(lock, pins, () => "abc").some((p: string) => /instalada abc/.test(p))).toBe(true);
+    expect(evaluateNonRegistryDependencies(lock, pins, () => "0.20.3-rc.1").some((p: string) => /pré-release/.test(p))).toBe(true);
+    expect(evaluateNonRegistryDependencies(lock, pins, () => "0.20.3")).toEqual([]);
+  });
+});
