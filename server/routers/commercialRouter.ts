@@ -4,6 +4,8 @@ import * as db from "../db";
 import { validateCNPJ } from "../services/cnpjValidator";
 import { rateLimitMiddleware } from "../services/rateLimiter";
 import { TRPCError } from "@trpc/server";
+import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
+import { COMMITMENT_AMOUNT_MESSAGES, parseCommitmentAmountToCents } from "../domain/commercialCommitmentAmount";
 
 export const commercialRouter = router({
   // PR 0 (Security Emergency Closure): fluxo de captação comercial pública da landing
@@ -112,14 +114,21 @@ export const commercialRouter = router({
       return { success: true };
     }),
 
+  /**
+   * ADMIN-0.1 — contrato monetário EXPLÍCITO: a interface envia o TEXTO em reais (`valorEmpenhoReais`); o servidor
+   * converte para CENTAVOS inteiros (sem float) e persiste em `valorEmpenho` (INT, centavos). Antes, `valorEmpenho`
+   * numérico em reais era gravado sem conversão (R$ 1.500,50 → 1501). O campo numérico antigo é RECUSADO (contrato
+   * estrito), para nenhum cliente desatualizado gravar na escala errada. Registro + auditoria na mesma transação.
+   */
   registerEmpenho: protectedProcedure
     .input(
       z.object({
-        proposalId: z.number(),
-        numeroEmpenho: z.string(),
+        proposalId: z.number().int().positive(),
+        numeroEmpenho: z.string().trim().min(1).max(50),
         dataEmpenho: z.date(),
-        valorEmpenho: z.number(),
-      })
+        valorEmpenhoReais: z.string().max(40),
+        observacoes: z.string().max(2000).optional(),
+      }).strict()
     )
     .mutation(async ({ input, ctx }) => {
       if (ctx.user.role !== "admin") {
@@ -129,77 +138,57 @@ export const commercialRouter = router({
         });
       }
 
-      await db.updateProposalWithEmpenho(
-        input.proposalId,
-        input.numeroEmpenho,
-        input.dataEmpenho,
-        input.valorEmpenho
-      );
+      const amount = parseCommitmentAmountToCents(input.valorEmpenhoReais);
+      if (!amount.ok) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: COMMITMENT_AMOUNT_MESSAGES[amount.reason] });
+      }
+      // `dataEmpenho` é TIMESTAMP no MySQL (1970-01-01 … 2038-01-19): fora da faixa, recusa clara em vez de erro de banco.
+      const ts = input.dataEmpenho.getTime();
+      if (Number.isNaN(ts) || ts < Date.UTC(1990, 0, 1) || ts > Date.UTC(2037, 11, 31)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Data do empenho inválida (aceita entre 01/01/1990 e 31/12/2037)." });
+      }
 
-      return { success: true };
+      let outcome: Awaited<ReturnType<typeof db.registerProposalEmpenhoAudited>>;
+      try {
+        outcome = await db.registerProposalEmpenhoAudited({
+          proposalId: input.proposalId,
+          numeroEmpenho: input.numeroEmpenho,
+          dataEmpenho: input.dataEmpenho,
+          valorEmpenhoCents: amount.cents,
+          observacoesEmpenho: input.observacoes ?? null,
+          adminId: ctx.user.id,
+          ipAddress: typeof ctx.req?.ip === "string" ? ctx.req.ip : undefined,
+          correlationId: ctx.correlationId,
+        });
+      } catch (err) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Não foi possível registrar o empenho (auditoria ou bloqueio concorrente) — nenhuma alteração foi gravada. Tente novamente.",
+          cause: err instanceof Error ? err : undefined,
+        });
+      }
+      if (outcome.kind === "not_found") {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Proposta não encontrada" });
+      }
+      if (outcome.kind === "invalid_status") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Esta solicitação já foi concluída ou cancelada; o empenho não pode ser registrado." });
+      }
+
+      return { success: true, valorEmpenhoCents: amount.cents, corrected: outcome.corrected };
     }),
 
+  /**
+   * ADMIN-0.1 (hotfix seletivo de LICIGOV-LAUNCH-READY LR-03) — DESATIVADO. A interface enviava o id da PROPOSTA como
+   * `userId` e o servidor criava assinatura ativa de 1 ano para um usuário arbitrário. O acesso é concedido por
+   * organização (Administração › Organizações). A procedure continua registrada e recusa ANTES de qualquer leitura ou
+   * escrita; dados históricos (`subscriptions`, `proposal_requests`) não são alterados.
+   */
   activateSubscription: protectedProcedure
-    .input(
-      z.object({
-        proposalId: z.number(),
-        userId: z.number(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Apenas administradores podem ativar assinaturas",
-        });
-      }
-
-      const proposal = await db.getProposalRequestById(input.proposalId);
-      if (!proposal) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Proposta não encontrada",
-        });
-      }
-
-      if (proposal.status !== "empenho_received") {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Empenho ainda não foi registrado",
-        });
-      }
-
-      const plan = await db.getSubscriptionPlanBySlug(proposal.planSlug);
-      if (!plan) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Plano não encontrado",
-        });
-      }
-
-      const startDate = new Date();
-      const endDate = new Date();
-      endDate.setFullYear(endDate.getFullYear() + 1);
-
-      await db.createSubscription({
-        userId: input.userId,
-        planId: plan.id,
-        status: "active",
-        currentPeriodStart: startDate,
-        currentPeriodEnd: endDate,
-        cancelAtPeriodEnd: false,
-      });
-
-      await db.updateProposalRequestStatus(input.proposalId, "activated");
-
-      await db.createAuditLog({
-        adminId: ctx.user.id,
-        action: "other",
-        details: `Assinatura ativada via empenho ${proposal.numeroEmpenho} para proposta #${input.proposalId}`,
-      });
-
-      return { success: true };
-    }),
+    .input(z.object({ proposalId: z.number(), userId: z.number().optional() }).passthrough())
+    .mutation(({ ctx }) => throwLegacyEndpointDisabled(
+      "commercial.activateSubscription", "LR-03", ctx,
+      "Conceda o acesso por organização: Administração › Organizações (criar órgão e convidar o administrador).",
+    )),
 
   uploadEmpenho: protectedProcedure
     .input(

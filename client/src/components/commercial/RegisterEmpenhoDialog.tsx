@@ -32,7 +32,7 @@ export function RegisterEmpenhoDialog({
         <DialogHeader>
           <DialogTitle>Registrar Empenho</DialogTitle>
           <DialogDescription>
-            Preencha os dados do empenho recebido para ativar a assinatura
+            Registre o empenho recebido do órgão. O valor é informado em reais e gravado em centavos pelo servidor.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
@@ -60,11 +60,12 @@ export function RegisterEmpenhoDialog({
             <Label htmlFor="valorEmpenho">Valor do Empenho (R$) *</Label>
             <Input
               id="valorEmpenho"
-              type="number"
-              step="0.01"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
               value={empenhoData.valorEmpenho}
               onChange={(e) => onEmpenhoDataChange({ ...empenhoData, valorEmpenho: e.target.value })}
-              placeholder="0.00"
+              placeholder="Ex.: 1.500,50"
             />
           </div>
           <div>

@@ -23,6 +23,62 @@ export async function updateUserRole(userId: number, role: "user" | "admin") {
   await db.update(users).set({ role }).where(eq(users.id, userId));
 }
 
+export type PlatformAdminRoleChangeOutcome =
+  | { kind: "ok"; changed: boolean; previousRole: "user" | "admin" }
+  | { kind: "not_found" }
+  | { kind: "last_admin" }
+  | { kind: "actor_not_admin" };
+
+/**
+ * ADMIN-0.1 — promoção/rebaixamento de ADMINISTRADOR DE PLATAFORMA (`users.role`), atômico, serializado e auditado.
+ *
+ * Na MESMA transação:
+ *  1. trava TODAS as contas `role='admin'` (`SELECT … FOR UPDATE`, ordem por id) — dois rebaixamentos concorrentes
+ *     serializam: o segundo espera o primeiro e relê a contagem já confirmada (sem "ambos passam e sobra zero");
+ *  2. trava a conta alvo;
+ *  3. recusa rebaixar o ÚLTIMO administrador (inclusive o autorrebaixamento que deixaria a plataforma sem admin);
+ *  4. grava `audit_logs` e só então altera o papel — falha da auditoria ⇒ rollback, nada muda (falha fechada).
+ * Mantém o mecanismo de identidade atual (`users.role`); não cria modelo novo de papéis.
+ */
+export async function changePlatformAdminRoleAudited(params: {
+  actorUserId: number;
+  targetUserId: number;
+  newRole: "user" | "admin";
+  ipAddress?: string;
+  correlationId?: string;
+}): Promise<PlatformAdminRoleChangeOutcome> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const admins = await tx.select({ id: users.id }).from(users)
+      .where(eq(users.role, "admin")).orderBy(asc(users.id)).for("update");
+    // O ator precisa CONTINUAR administrador no momento da alteração (não só quando a sessão foi lida).
+    if (!admins.some((a) => a.id === params.actorUserId)) return { kind: "actor_not_admin" } as const;
+    const [target] = await tx.select({ id: users.id, role: users.role }).from(users)
+      .where(eq(users.id, params.targetUserId)).for("update");
+    if (!target) return { kind: "not_found" } as const;
+    if (target.role === params.newRole) return { kind: "ok", changed: false, previousRole: target.role } as const;
+    if (params.newRole === "user" && target.role === "admin" && admins.length <= 1) return { kind: "last_admin" } as const;
+
+    await tx.insert(auditLogs).values({
+      adminId: params.actorUserId,
+      targetUserId: params.targetUserId,
+      action: params.newRole === "admin" ? "promote_to_admin" : "demote_from_admin",
+      ipAddress: params.ipAddress,
+      details: JSON.stringify({
+        event: params.newRole === "admin" ? "platform_admin_promoted" : "platform_admin_demoted",
+        previousRole: target.role,
+        newRole: params.newRole,
+        selfChange: params.actorUserId === params.targetUserId,
+        adminCountBefore: admins.length,
+        correlationId: params.correlationId,
+      }),
+    });
+    await tx.update(users).set({ role: params.newRole }).where(eq(users.id, params.targetUserId));
+    return { kind: "ok", changed: true, previousRole: target.role } as const;
+  });
+}
+
 export async function getUserStats(userId: number) {
   const db = await getDb();
   if (!db) return { processCount: 0, documentCount: 0, commentCount: 0 };

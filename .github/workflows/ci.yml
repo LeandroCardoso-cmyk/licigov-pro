@@ -170,6 +170,11 @@ jobs:
       - name: Smoke — isolamento multi-tenant / RBAC (test:smoke:security)
         run: pnpm test:smoke:security
 
+      # ADMIN-0.1 — hotfix seletivo: licenciamento só por admin de plataforma (SEC-04/LR-04), assinatura/checkout legados
+      # desativados (LR-03/LR-07), empenho em centavos auditado e proteção do último administrador (concorrência).
+      - name: Smoke — ADMIN-0.1 licenciamento, legado comercial, empenho e último admin
+        run: pnpm exec vitest run server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,
