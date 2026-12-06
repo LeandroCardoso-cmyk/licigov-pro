@@ -10,7 +10,7 @@ import { and, asc, desc, eq, like } from "drizzle-orm";
 import { getDb } from "./connection";
 import {
   institutionalDecisionsTable, directProcurementWorkspacesTable, institutionalTemplateRevisionsTable, documentCompositionManifestsTable,
-  procurementProcessesTable, organizations,
+  procurementProcessesTable, organizations, contractWorkspacesTable, contractAddendaTable,
 } from "../../drizzle/schema";
 import { isDuplicateKeyError, type ProcurementExecutor } from "./procurement";
 import type { DecisionSubjectType, InstitutionalDecision, InstitutionalDecisionType, AuthorityValidation } from "../domain/institutionalDecision";
@@ -46,11 +46,26 @@ function fromRow(r: Row): InstitutionalDecision {
 export async function lockDecisionSubject(
   tx: ProcurementExecutor, organizationId: number, subjectType: DecisionSubjectType, subjectId: string,
 ): Promise<boolean> {
-  if (subjectType === "direct_procurement.ratification" || subjectType === "direct_procurement.instruction_reopening") {
+  if (subjectType === "direct_procurement.ratification" || subjectType === "direct_procurement.instruction_reopening"
+    || subjectType === "direct_procurement.legal_opinion") {
     const rows = await tx.select({ id: directProcurementWorkspacesTable.id }).from(directProcurementWorkspacesTable)
       .where(and(eq(directProcurementWorkspacesTable.id, subjectId), eq(directProcurementWorkspacesTable.organizationId, organizationId)))
       .for("update");
     return rows.length === 1;
+  }
+  // PROMPT 16 — registro de parecer externo do ADITIVO: assunto `<contractId>:<addendumId>`. Primeira trava = linha do contrato (mesma
+  // ordem da formalização: contrato → aditivo); aditivo de outro contrato/órgão é indistinguível de inexistente (fail-closed).
+  if (subjectType === "contract_addendum.legal_opinion") {
+    const [contractId, addendumId, extra] = subjectId.split(":");
+    if (!contractId || !addendumId || extra !== undefined) return false;
+    const ws = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    if (ws.length !== 1) return false;
+    const ad = await tx.select({ id: contractAddendaTable.id }).from(contractAddendaTable)
+      .where(and(eq(contractAddendaTable.id, addendumId), eq(contractAddendaTable.contractId, contractId), eq(contractAddendaTable.organizationId, organizationId)))
+      .for("update");
+    return ad.length === 1;
   }
   // Modelos Institucionais — o assunto é a REVISÃO EXATA (aprovação/publicação/depreciação). Lock da linha-pai da revisão,
   // tenant-scoped; revisão de outro tenant é indistinguível de inexistente (anti-enumeração, fail-closed).
@@ -104,16 +119,19 @@ export async function getDecisionByIdempotencyKey(
 /** Decisão CORRENTE do assunto = a de maior revisão (as anteriores ficam como histórico superado). */
 export async function getCurrentDecision(
   exec: ProcurementExecutor | null, organizationId: number, subjectType: DecisionSubjectType, subjectId: string,
+  /** PROMPT 16 — leitura TRAVANTE (FOR SHARE: último commit, independente do snapshot) para revalidar sob a trava do assunto. */
+  opts: { locking?: boolean } = {},
 ): Promise<InstitutionalDecision | null> {
   const db = exec ?? await getDb();
   if (!db) return null;
-  const rows = await db.select().from(institutionalDecisionsTable)
+  const q = db.select().from(institutionalDecisionsTable)
     .where(and(
       eq(institutionalDecisionsTable.organizationId, organizationId),
       eq(institutionalDecisionsTable.subjectType, subjectType),
       eq(institutionalDecisionsTable.subjectId, subjectId),
     ))
     .orderBy(desc(institutionalDecisionsTable.revision)).limit(1);
+  const rows = opts.locking ? await q.for("share") : await q;
   return rows.length ? fromRow(rows[0]) : null;
 }
 

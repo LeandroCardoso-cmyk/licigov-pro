@@ -119,6 +119,13 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
   getContractorChoice: (c) => c.getContractorChoice({ workspaceId: WS }),
   getRequiredDocumentDownload: (c) => c.getRequiredDocumentDownload({ workspaceId: WS, documentId: "doc-rbac-1" }),
   getLegalOpinionTracking: (c) => c.getLegalOpinionTracking({ workspaceId: WS }),
+  // PROMPT 16 / LICIGOV-MODULAR — parecer externo / dispensa registrados no próprio processo.
+  getLegalOpinionCompliance: (c) => c.getLegalOpinionCompliance({ workspaceId: WS }),
+  recordExternalLegalOpinion: (c) => c.recordExternalLegalOpinion({
+    workspaceId: WS, outcome: "parecer_externo_referenciado", reference: "Parecer nº 1/2026", authorName: "Procuradoria", actDate: "2026-09-30",
+    expectedRevision: 0, idempotencyKey: "rbac-contract-ext-01",
+  }),
+  getExternalLegalOpinionDownload: (c) => c.getExternalLegalOpinionDownload({ workspaceId: WS, decisionId: "idc_1" }),
   ratify: (c) => c.ratify({
     workspaceId: WS, decision: "ratificado", decidedByName: "Autoridade", decidedByRole: "Secretário(a)", decidedAt: "2026-09-30",
     basisReference: "Despacho 1/2026", justification: "Justificativa de teste RBAC.", expectedRevision: 0, idempotencyKey: "rbac-contract-rat-01",

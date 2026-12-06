@@ -64,6 +64,13 @@ vi.mock("../../services/contractService", () => {
   };
 });
 
+// PROMPT 16 — registro de parecer externo do aditivo: mockado (aqui só importa o piso de papel).
+vi.mock("../../services/externalLegalOpinionService", () => ({
+  recordAddendumExternalLegalOpinion: vi.fn(async () => ({ decision: null, replayed: false })),
+  getAddendumExternalLegalOpinion: vi.fn(async () => ({ current: null, history: [], currentRevision: 0, termVersion: null })),
+  getAddendumExternalLegalOpinionDownload: vi.fn(async () => ({ url: "mem://x", fileName: "x.pdf", sha256: "0".repeat(64) })),
+}));
+
 // SW-C1 / SEM-062 — `proposeInheritance` (leitura) delega a este serviço; mockado: aqui só importa o piso de papel.
 vi.mock("../../services/contractInheritanceService", () => ({
   proposeContractInheritance: vi.fn(async () => ({ kind: "no_canonical_evidence", sourceType: "processo_licitatorio", sourceId: "p-1", reason: "PROCUREMENT_NO_AWARD_RECORD", message: "m", candidates: [] })),
@@ -98,6 +105,7 @@ vi.mock("../../services/idempotencyService", () => ({
 import { contractWorkspaceRouter } from "../../routers/contractWorkspaceRouter";
 import { CONTRACT_WORKSPACE_RBAC_MATRIX, type ContractWorkspaceProcedureName } from "../../routers/contractWorkspaceRbac";
 import * as contractService from "../../services/contractService";
+import * as externalLegal from "../../services/externalLegalOpinionService";
 import * as contractDb from "../../db/contractWorkspace";
 import * as idem from "../../services/idempotencyService";
 
@@ -131,6 +139,9 @@ const VALID_INPUT: Record<ContractWorkspaceProcedureName, unknown> = {
   requestLegalOpinion: { contractId: CID },
   getLegalOpinion: { requestId: "req-1" },
   listAddendumLegalOpinions: { contractId: CID, addendumId: "adt-1" },
+  recordAddendumExternalLegalOpinion: { contractId: CID, addendumId: "adt-1", outcome: "parecer_externo_referenciado", reference: "Parecer nº 1/2026", authorName: "Procuradoria", actDate: "2026-11-20", expectedRevision: 0, idempotencyKey: "new006-ext-01" },
+  getAddendumExternalLegalOpinion: { contractId: CID, addendumId: "adt-1" },
+  getAddendumExternalLegalOpinionDownload: { contractId: CID, addendumId: "adt-1", decisionId: "idc_1" },
   proposeInheritance: { sourceType: "processo_licitatorio", sourceId: "p-1" },
 };
 
@@ -139,6 +150,7 @@ const EFFECT_MOCKS = () => [
   contractService.createFromProcurement, contractService.createFromDirectProcurement, contractService.importExternalContract,
   contractService.createManualContract, contractService.registerInForceLegacyContract, contractService.generateContractDocument, contractService.createAddendum, contractService.formalizeAddendum,
   contractService.createApostille, contractService.registerOccurrence, contractService.requestContractLegalOpinion,
+  externalLegal.recordAddendumExternalLegalOpinion,
   contractDb.insertContractWorkspace, idem.checkIdempotency, idem.saveIdempotencyResult, idem.failIdempotencyKey,
   h.cas, h.recordProcessEvent,
 ].map(f => vi.mocked(f));
@@ -185,7 +197,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
 
   it("a matriz cobre EXATAMENTE as procedures do router (nova procedure ⇒ atualizar a matriz deliberadamente)", () => {
     expect(Object.keys(CONTRACT_WORKSPACE_RBAC_MATRIX).sort()).toEqual(procedures);
-    expect(procedures).toHaveLength(18); // PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura)
+    expect(procedures).toHaveLength(21); // PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
   });
 
   it("o builder declarado no código-fonte confere com a matriz, procedure a procedure", () => {
@@ -197,7 +209,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
     }
     // Nenhuma mutation ficou em tenantProcedure.
     const tenantDecls = [...src.matchAll(/\n  (\w+): tenantProcedure\b/g)].map(m => m[1]).sort();
-    expect(tenantDecls).toEqual(["getLegalOpinion", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance"]);
+    expect(tenantDecls).toEqual(["getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getLegalOpinion", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance"]);
   });
 
   it("todas as mutations exigem pelo menos operator; as leituras seguem tenantProcedure", () => {
@@ -257,11 +269,11 @@ describe("NEW-006 — comportamento por papel (router real, serviços mockados)"
     }
   }
 
-  it("viewer é recusado em TODAS as 12 mutations e aceito nas 5 leituras", () => {
+  it("viewer é recusado em TODAS as 13 mutations e aceito nas 8 leituras", () => {
     const denied = names.filter(n => !allowed("viewer", n));
     expect(denied.sort()).toEqual([
       "createAddendum", "createApostille", "createFromDirectProcurement", "createFromProcurement", "createManual", "formalizeAddendum",
-      "generateDocuments", "importExternalContract", "registerInForceContract", "registerOccurrence", "requestLegalOpinion", "updateContract",
+      "generateDocuments", "importExternalContract", "recordAddendumExternalLegalOpinion", "registerInForceContract", "registerOccurrence", "requestLegalOpinion", "updateContract",
     ]);
   });
 

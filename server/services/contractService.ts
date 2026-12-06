@@ -48,6 +48,10 @@ import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./i
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { computeLineageId } from "../domain/officialDocument";
 import { getLatestByLineage } from "../db/officialDocuments";
+import { getCurrentDecision } from "../db/institutionalDecisions";
+import type { ProcurementExecutor } from "../db/procurement";
+import { ADDENDUM_LEGAL_RECORD_SUBJECT, ADDENDUM_BINDING_VERSION, addendumLegalSubjectId, addendumTermBindingSource, assessExternalBinding } from "../domain/externalLegalOpinion";
+import { getAddendumExternalLegalOpinion } from "./externalLegalOpinionService";
 import {
   buildAddendumTermContent, buildApostilleTermContent, INSTRUMENT_NOT_FOUND, INSTRUMENT_REFERENCE_REQUIRED,
   type AddendumData, type ApostilleData, type PriorAddendumLine,
@@ -1037,10 +1041,36 @@ export async function formalizeAddendum(params: {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_TERM_REQUIRED}: gere o termo do aditivo antes de registrar a formalização.` });
     }
     const opinionRequired = addendumRequiresLegalOpinion(current.addendumType);
-    if (opinionRequired && !legalOpinionRequestId) {
-      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_REQUIRED}: aditivo de ${current.addendumType} exige parecer jurídico concluído, solicitado para este aditivo, antes da formalização.` });
-    }
     let opinionConclusion: string | null = null;
+    // PROMPT 16 / LICIGOV-MODULAR — sem parecer do módulo interno, a exigência JURÍDICA é atendida pelo parecer EXTERNO (ou dispensa
+    // fundamentada) registrado para ESTE aditivo e declarado sobre a versão VIGENTE do termo. Mesmas regras de conclusão do interno.
+    let externalLegal: { id: string; label: string } | null = null;
+    if (opinionRequired && !legalOpinionRequestId) {
+      const ext = (await getAddendumExternalLegalOpinion({ organizationId: params.organizationId, contractId: ws.id, addendumId: current.id })).current;
+      if (!ext) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_REQUIRED}: aditivo de ${current.addendumType} exige parecer jurídico antes da formalização. Vincule o parecer produzido internamente (solicitação ao Parecer Jurídico) ou externamente (registro do parecer), sobre a versão vigente do termo.` });
+      }
+      // Vínculo comparado com o termo CARREGADO por esta formalização (o mesmo revalidado sob lock), não com uma releitura.
+      const sameTerm = assessExternalBinding(ext.view, "contratos", new Map([[ADDENDUM_BINDING_VERSION, addendumTermBindingSource(term.id, term.version)]]));
+      if (ext.correspondence !== "corresponde" || sameTerm !== "corresponde") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_STALE_TERM}: o parecer externo registrado (${ext.basisReference}) refere-se a outra versão do termo. Registre o parecer sobre a versão vigente; o registro anterior permanece no histórico.` });
+      }
+      if (ext.outcome !== "analise_dispensada") {
+        const c = ext.view.conclusion;
+        if (c === "com_ressalvas") {
+          if (reservationsAddressed.length < 10 || reservationsAddressed.length > 1000) {
+            throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_OPINION_RESERVATIONS_UNADDRESSED}: o parecer tem ressalvas — registre como foram atendidas (10 a 1000 caracteres) para formalizar.` });
+          }
+        } else if (c !== "favoravel") {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_UNFAVORABLE}: a conclusão registrada do parecer externo é "${c ?? "não informada"}"; a formalização exige parecer favorável (ou com ressalvas atendidas). Nada foi gravado.` });
+        }
+        opinionConclusion = c;
+      }
+      externalLegal = {
+        id: ext.id,
+        label: `${ext.outcome === "analise_dispensada" ? "dispensa da análise jurídica" : "parecer jurídico externo"} ${ext.basisReference} (registro ${ext.id}; conclusão informada: ${opinionConclusion ?? "—"}; não verificado pelo sistema)`,
+      };
+    }
     if (legalOpinionRequestId) {
       const [request, opinion] = await Promise.all([
         getInstitutionalRequest(legalOpinionRequestId, params.organizationId),
@@ -1084,6 +1114,13 @@ export async function formalizeAddendum(params: {
       if (!termNow || termNow.id !== term.id || termNow.version !== term.version) {
         throw new TRPCError({ code: "CONFLICT", message: `${ADDENDUM_FORMALIZATION_CONFLICT}: o termo do aditivo mudou durante a formalização. Recarregue e confira a versão.` });
       }
+      // PROMPT 16 — o registro externo que atendeu à exigência é REVALIDADO sob a trava do contrato (mesma primeira trava do registro).
+      if (externalLegal) {
+        const now = await getCurrentDecision(tx as unknown as ProcurementExecutor, params.organizationId, ADDENDUM_LEGAL_RECORD_SUBJECT, addendumLegalSubjectId(ws.id, current.id), { locking: true });
+        if (now?.id !== externalLegal.id) {
+          throw new TRPCError({ code: "CONFLICT", message: `${ADDENDUM_FORMALIZATION_CONFLICT}: o registro do parecer jurídico mudou durante a formalização. Recarregue e confira.` });
+        }
+      }
       if (legalOpinionRequestId) {
         const reused = await findAddendumUsingLegalOpinion({ contractId: ws.id, orgId: params.organizationId, legalOpinionRequestId, excludeId: current.id }, tx);
         if (reused) {
@@ -1111,6 +1148,7 @@ export async function formalizeAddendum(params: {
       const evidence = [
         `termo ${term.id} v${term.version}`,
         legalOpinionRequestId ? `parecer ${legalOpinionRequestId} (conclusão: ${opinionConclusion})` : null,
+        externalLegal ? externalLegal.label : null,
         opinionConclusion === "com_ressalvas" ? `ressalvas atendidas — DECLARADO por quem formaliza: ${reservationsAddressed}` : null,
         proposedEndDate ? `término ${previousExpiration ?? "não agendado"} → ${proposedEndDate}${reduced ? " (REDUÇÃO de prazo confirmada)" : ""}` : null,
       ].filter(Boolean).join("; ");

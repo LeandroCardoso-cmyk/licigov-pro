@@ -435,6 +435,13 @@ jobs:
       - name: Smoke — Parecer × estado material da Contratação Direta (Prompt 14.1)
         run: pnpm exec vitest run server/__tests__/integration/p14-1-legal-opinion-material-mysql-smoke.test.ts
 
+      # Prompt 16 / LICIGOV-MODULAR — parecer jurídico EXTERNO (anexado/referenciado) ou dispensa fundamentada atende à
+      # exigência sem o módulo jurídico interno; pendência não bloqueia a elaboração; registro "não verificado" com hash,
+      # tenant e histórico; correspondência material declarada (fingerprint v3); superação protegida após ratificação;
+      # aditivo vinculado ao termo vigente; isolamento entre órgãos; checklist não rebaixa exigências após ratificação (J3).
+      - name: Smoke — Parecer externo e independência modular (Prompt 16)
+        run: pnpm exec vitest run server/__tests__/integration/p16-licigov-modular-external-legal-opinion-mysql-smoke.test.ts
+
       # B1 (2ª passagem V1) — Institutional Request Engine em MODO ESTRITO: fluxo real Contratação
       # Direta → Solicitar Parecer Jurídico. Prova round-trip createdAt/updatedAt, assignment, timeline,
       # response, signedAt, notificação/referência documental, updateStatus e isolamento multi-tenant,

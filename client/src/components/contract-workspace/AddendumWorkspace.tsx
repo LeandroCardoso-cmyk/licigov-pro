@@ -2,6 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { ADDENDUM_TYPE_LABELS } from "./labels";
+import ExternalLegalOpinionCard from "../direct-procurement/ExternalLegalOpinionCard";
 
 /**
  * AddendumWorkspace — REAL (tRPC).
@@ -39,6 +40,9 @@ const ADDENDUM_STATUS_LABELS: Record<string, string> = {
  */
 const CONCLUSION_LABELS: Record<string, string> = { favoravel: "favorável", com_ressalvas: "com ressalvas", desfavoravel: "desfavorável" };
 
+/** PROMPT 16 — valor do seletor que indica o parecer EXTERNO registrado (nunca enviado ao servidor como id de solicitação). */
+const EXTERNAL_OPTION = "__external__";
+
 function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; addendum: { id: string; addendumType: string; sequence: number } }) {
   const utils = trpc.useUtils();
   const [open, setOpen] = React.useState(false);
@@ -54,7 +58,14 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
   const requestOpinion = trpc.contractWorkspace.requestLegalOpinion.useMutation({
     onSuccess: () => { void opinions.refetch(); },
   });
-  const selected = opinions.data?.find((o) => o.requestId === opinionId) ?? null;
+  // PROMPT 16 / LICIGOV-MODULAR — parecer EXTERNO registrado para este aditivo (sem o módulo Parecer Jurídico).
+  const external = trpc.contractWorkspace.getAddendumExternalLegalOpinion.useQuery({ contractId, addendumId: addendum.id }, { enabled: open && needsOpinion });
+  const ext = external.data?.current ?? null;
+  const externalEligible = !!ext && ext.correspondence === "corresponde";
+  const usingExternal = opinionId === EXTERNAL_OPTION;
+  const selected = usingExternal
+    ? (ext ? { conclusion: ext.view.conclusion as string | null } : null)
+    : opinions.data?.find((o) => o.requestId === opinionId) ?? null;
   const formalize = trpc.contractWorkspace.formalizeAddendum.useMutation({
     onSuccess: () => { rotate(); setOpen(false); void utils.contractWorkspace.loadContract.invalidate({ contractId }); },
   });
@@ -70,7 +81,7 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
         e.preventDefault();
         formalize.mutate({
           contractId, addendumId: addendum.id, signedOn, formalizationReference: reference,
-          legalOpinionRequestId: opinionId || undefined,
+          legalOpinionRequestId: usingExternal ? undefined : opinionId || undefined,
           reservationsAddressed: selected?.conclusion === "com_ressalvas" ? reservations : undefined,
           termReductionConfirmed: confirmReduction || undefined, idempotencyKey: key,
         });
@@ -85,6 +96,11 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
           <label className="block text-[11px] text-foreground">Parecer jurídico deste aditivo
             <select required value={opinionId} onChange={(e) => setOpinionId(e.target.value)} className="mt-0.5 w-full rounded border border-border px-1 py-0.5 text-xs">
               <option value="">{opinions.isLoading ? "Carregando…" : "Selecione o parecer"}</option>
+              {ext && (
+                <option value={EXTERNAL_OPTION} disabled={!externalEligible}>
+                  {`${ext.outcome === "analise_dispensada" ? "Dispensa registrada" : "Parecer externo"} — ${ext.basisReference}${externalEligible ? "" : " (termo alterado depois do registro)"}`}
+                </option>
+              )}
               {(opinions.data ?? []).map((o) => (
                 <option key={o.requestId} value={o.requestId} disabled={!o.eligible}>
                   {`${o.requestId} — ${o.conclusion ? CONCLUSION_LABELS[o.conclusion] ?? o.conclusion : "aguardando parecer"}${o.termVersion ? ` (termo v${o.termVersion}${o.currentTerm ? "" : ", versão anterior"})` : ""}`}
@@ -96,6 +112,7 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
             {requestOpinion.isPending ? "Solicitando…" : "Solicitar parecer sobre este aditivo"}
           </button>
           {requestOpinion.error && <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">{requestOpinion.error.message}</p>}
+          <ExternalLegalOpinionCard target={{ kind: "addendum", contractId, addendumId: addendum.id }} />
         </div>
       )}
       {selected?.conclusion === "com_ressalvas" && (
@@ -167,7 +184,7 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
           {create.isPending ? "Gerando…" : "Criar aditivo + minuta"}
         </button>
         {create.data && <p className="text-xs text-muted-foreground" role="status" data-testid="addendum-created-preparatory">Minuta registrada. Nenhum efeito no contrato até a formalização{create.data.proposedEndDate ? ` (término proposto: ${create.data.proposedEndDate})` : ""}.</p>}
-        {create.data?.requiresLegalOpinion && <p className="text-xs text-amber-700 dark:text-amber-300">Este aditivo requer parecer jurídico concluído e vinculado ao contrato antes da formalização.</p>}
+        {create.data?.requiresLegalOpinion && <p className="text-xs text-amber-700 dark:text-amber-300">Este aditivo requer parecer jurídico antes da formalização: solicite-o ao Parecer Jurídico ou registre o parecer produzido externamente.</p>}
         {/* SEM-025 — recusa governada da máquina de estados do contrato (ex.: contrato rescindido) nunca é silenciosa. */}
         {create.error && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{create.error.message}</p>}
       </form>
