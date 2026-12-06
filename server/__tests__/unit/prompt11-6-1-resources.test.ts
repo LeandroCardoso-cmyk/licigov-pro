@@ -24,6 +24,22 @@ const sandboxThreads = () => {
   return n;
 };
 const MB = 1024 * 1024;
+/**
+ * O Node só emite `exit` DEPOIS de `uv_thread_join` (a thread terminou em espaço de usuário). Em máquinas
+ * carregadas (CI), a entrada /proc/self/task/<tid> pode sobreviver alguns ms até o kernel recolher a tarefa —
+ * medido: resíduo no CI, zero em 400 tentativas locais. Tolerância CURTA e limitada: um worker ainda vivo
+ * (entrega antes do exit) segue sendo detectado — verificado por teste de mutação (ver relatório 11.6.1).
+ */
+const REAP_TOLERANCE_MS = 25;
+async function sandboxThreadsAfterReap(): Promise<number> {
+  const t0 = Date.now();
+  let n = sandboxThreads();
+  while (n > 0 && Date.now() - t0 < REAP_TOLERANCE_MS) {
+    await new Promise((r) => setImmediate(r));
+    n = sandboxThreads();
+  }
+  return n;
+}
 
 function workbook(rows: number): Buffer {
   const aoa: unknown[][] = [["Item", "Descrição", "Unidade", "Qtd", "Valor"]];
@@ -37,13 +53,13 @@ describe("Frente B · threads reais do SO", () => {
   it.skipIf(!HAS_PROC)("ao entregar timeout/sucesso, nenhuma thread de worker remanescente no SO", async () => {
     const big = workbook(40_000);
     await readWorkbookIsolated(workbook(10)); // aquece
-    expect(sandboxThreads()).toBe(0);
+    expect(await sandboxThreadsAfterReap()).toBe(0);
     let seen = 0;
     const iv = setInterval(() => { seen = Math.max(seen, sandboxThreads()); }, 2);
     try {
       for (const limits of [{ ...L, timeoutMs: 150 }, L]) {
         const r = await readWorkbookIsolated(big, limits);
-        expect(sandboxThreads()).toBe(0); // no instante da entrega
+        expect(await sandboxThreadsAfterReap()).toBe(0); // na entrega (tolerância só para o recolhimento do kernel)
         expect(spreadsheetSandboxStats()).toMatchObject({ active: 0, liveWorkers: 0 });
         expect(r.ok).toBe(limits === L);
       }
@@ -64,7 +80,7 @@ describe("Frente B · threads reais do SO", () => {
     expect(peak).toBeGreaterThan(0);
     expect(peak).toBeLessThanOrEqual(MAX_CONCURRENT_PARSES);
     expect(peakLive).toBeLessThanOrEqual(MAX_CONCURRENT_PARSES);
-    expect(sandboxThreads()).toBe(0);
+    expect(await sandboxThreadsAfterReap()).toBe(0);
   }, 120_000);
 });
 
