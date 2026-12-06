@@ -27,7 +27,7 @@ import { storageGetBytes, storagePut } from "../storage";
 import { getOcrAdapter } from "../providers/ocr";
 import { OCR_CONFIG } from "../config/ocr";
 import {
-  classifyRowsOutcome, isDeterministicParserError, OUTCOME_MESSAGE, OUTCOME_STAGE, type ImportOutcomeState,
+  classifyRowsOutcome, isDeterministicParserError, OUTCOME_MESSAGE, OUTCOME_STAGE, parserFailureMessage, type ImportOutcomeState,
 } from "../domain/importOutcome";
 import type { ExtractionLineage } from "../domain/extractionLineage";
 import type { ExtractionSummary } from "../domain/importTypes";
@@ -361,7 +361,7 @@ async function processJob(job: ImportJob): Promise<void> {
       const code = state === "PARSER_FAILED" && fatal ? fatal.code : state;
       await updateSessionStatus(job.sessionId, job.organizationId, "failed", {
         progress: 100, stage: OUTCOME_STAGE[state], warnings: result.warnings, extractionSummary: summary,
-        errors: [{ code, message: OUTCOME_MESSAGE[state as keyof typeof OUTCOME_MESSAGE], fatal: true }],
+        errors: [{ code, message: state === "PARSER_FAILED" ? parserFailureMessage(fatal?.code) : OUTCOME_MESSAGE[state as keyof typeof OUTCOME_MESSAGE], fatal: true }],
         failedAt: new Date(),
       });
       if (rec) { rec.status = "failed"; rec.error = code; }

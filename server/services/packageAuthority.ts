@@ -185,6 +185,38 @@ export function sanitizeFileSegment(raw: string, maxLength = 60): string {
   return s || "DOCUMENTO";
 }
 
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/i;
+
+/**
+ * PROMPT 11.6 — nome SEGURO para uma entrada de arquivo compactado (ZIP) a partir de um nome NÃO confiável
+ * (banco, upload, cliente). Anti Zip Slip: descarta qualquer diretório (`/`, `\`), `..`, raiz/unidade
+ * (`C:`), caracteres de controle e caracteres inválidos em Windows; preserva acentos e a extensão legítimos.
+ * O resultado nunca contém separador de caminho, nunca é `.`/`..` e nunca é vazio (usa `fallback`).
+ * Unicidade dentro do pacote fica com `UniqueFileNamer`.
+ */
+export function safeArchiveEntryName(raw: string | null | undefined, fallback = "arquivo", maxLength = 120): string {
+  const clean = (s: string): string => {
+    const base = (s ?? "").normalize("NFC").split(/[\\/]/).pop() ?? "";
+    let name = base
+      // controle, caracteres inválidos no Windows, barras "parecidas" (∕ ⁄ ／ ﹨ ⧸ — o best-fit ANSI do Windows
+      // converte em separador) e caracteres de formatação/bidi (ex.: U+202E, spoofing de extensão).
+      .replace(/[\u0000-\u001f\u007f<>:"|?*\u2215\u2044\uff0f\ufe68\u29f8\uff3c]/g, "_")
+      .replace(/\p{Cf}/gu, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^[.\s]+/, "")
+      .replace(/[.\s]+$/, "");
+    const dot = name.lastIndexOf(".");
+    const ext = dot > 0 && name.length - dot <= 10 ? name.slice(dot) : "";
+    let stem = ext ? name.slice(0, dot) : name;
+    if (WINDOWS_RESERVED.test(stem.split(".")[0].trim())) stem = `_${stem}`;
+    stem = stem.slice(0, Math.max(1, maxLength - ext.length)).replace(/[.\s]+$/, "");
+    name = stem ? `${stem}${ext}` : "";
+    return name;
+  };
+  return clean(raw ?? "") || clean(fallback) || "arquivo";
+}
+
 /**
  * Reserva nomes únicos dentro do pacote. Determinístico: dada a mesma sequência de pedidos, os mesmos nomes.
  * Colisão (sem diferenciar maiúsculas) ⇒ `BASE_2.ext`, `BASE_3.ext`…

@@ -5,10 +5,7 @@
     "critical"
   ],
   "scope": "--prod",
-  "allowed": [
-    "GHSA-4r6h-8v6p-xvw6",
-    "GHSA-5pgg-2g8v-p4x9"
-  ],
+  "allowed": [],
   "pruned": {
     "date": "2026-10-25",
     "reason": "SEC-AUD-2026-10: advisories resolvidas pela remoção de axios/jspdf/openai (sem uso) e upgrade de express 4.22.3 / zod 4.6.7; baseline só reduz.",
@@ -57,6 +54,14 @@
       "GHSA-m7jm-9gc2-mpf2",
       "GHSA-ph9p-34f9-6g65",
       "GHSA-r5fr-rjxr-66jc"
+    ]
+  },
+  "prunedWave2": {
+    "date": "2026-12-05",
+    "reason": "PROMPT 11.6 — xlsx 0.18.5 substituído por 0.20.3 (distribuição oficial SheetJS, integrity fixada no lockfile, procedência verificada contra a tag v0.20.3 do git oficial). Versão instalada fora das faixas vulneráveis (<0.19.3 e <0.20.2). Como o pnpm audit não enxerga dependências fora do registry, a correção é garantida pela verificação dirigida security/non-registry-dependencies.json no audit-gate (fail-closed), não pelo sumiço do relatório.",
+    "removed": [
+      "GHSA-4r6h-8v6p-xvw6",
+      "GHSA-5pgg-2g8v-p4x9"
     ]
   }
 }
