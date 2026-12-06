@@ -16523,5 +16523,10 @@
     "mtime": 1796595235.5786374,
     "ast_hash": "fac1e33c0798c65d3e34aa70ff973ed6",
     "semantic_hash": ""
+  },
+  "docs/audits/PROMPT_ADMIN_0_1_SELECTIVE_SECURITY_HOTFIX.md": {
+    "mtime": 1796596645.3650758,
+    "ast_hash": "6293e94f1e292e8aedad089f66b4f44d",
+    "semantic_hash": ""
   }
 }
