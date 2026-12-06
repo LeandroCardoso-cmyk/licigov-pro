@@ -11,6 +11,7 @@ import { getGeneratedDocumentByKind } from "../../../db/procurement";
 import { getContractingSubjectView } from "../../../db/contractingSubject";
 import { getLatestEmittedByOrigin, getOfficialDocument } from "../../../db/officialDocuments";
 import { snapshotInstitutionalIdentity } from "../../institutionalIdentityService";
+import { pinPreliminaryDocuments } from "../preliminaryReferenceService";
 import { isCatalogV2 } from "../../../domain/institutionalTemplates/astVersions";
 import type { DocRefKind2 } from "../../../domain/institutionalTemplates/ast2";
 import type { CanonicalSourceSnapshot, OfficialDocumentPin } from "../../../domain/institutionalTemplates/composer";
@@ -32,7 +33,7 @@ function pinOf(organizationId: number, doc: { id: string; lineageId: string; ver
 export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
   return {
     async resolveSources(organizationId, subjectId, sources, catalog, official, opts) {
-      if (isCatalogV2(catalog)) return resolveSourcesV2({ organizationId, processId: subjectId, catalog, asOfDate: today(), ...(official ? { official } : {}), ...(opts?.pinned ? { pinned: true } : {}) }, sources);
+      if (isCatalogV2(catalog)) return resolveSourcesV2({ organizationId, processId: subjectId, catalog, asOfDate: today(), ...(official ? { official } : {}), ...(opts?.pinned ? { pinned: true } : {}), ...(opts?.preliminary ? { preliminary: opts.preliminary } : {}) }, sources);
       const out: Partial<Record<VariableSource2, CanonicalSourceSnapshot>> = {};
       for (const source of sources) {
         switch (source) {
@@ -103,6 +104,9 @@ export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
       }
       return out;
     },
+
+    // PROMPT 14.3 — minuta exata (rascunho canônico) validada no servidor; contrato disjunto do pin oficial acima.
+    pinPreliminaryDocuments: (organizationId, subjectId, kinds, requested) => pinPreliminaryDocuments(organizationId, subjectId, kinds, requested),
 
     async identityFingerprint(organizationId) {
       return (await snapshotInstitutionalIdentity(organizationId)).fingerprint;

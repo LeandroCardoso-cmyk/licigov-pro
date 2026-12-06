@@ -27,6 +27,7 @@ import { runMigrations } from "../../bootstrap";
 import { createDirectProcurementWorkspace } from "../../domain/directProcurementWorkspace";
 import { insertDirectProcurementWorkspace, listRequiredDocuments } from "../../db/directProcurement";
 import { attachRequiredDocument, seedRequiredDocuments, setRequiredDocumentStatus } from "../../services/directProcurementService";
+import { AUTHORIZATION_CHECKLIST_ITEM } from "../../domain/directLegalOpinionTracking";
 
 const DB = process.env.DATABASE_URL;
 const STRICT = "STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO";
@@ -55,8 +56,11 @@ async function seed(n: string) {
   });
   await insertDirectProcurementWorkspace(ws);
   const docs = await seedRequiredDocuments({ workspaceId: ws.id, organizationId: ORG, correlationId: CORR });
-  // Determinístico: o item "Autorização da autoridade competente" tem regra própria (exige ratificação) e a ordem não é garantida.
-  return { ws, doc: docs.find((d) => d.name !== "Autorização da autoridade competente")! };
+  // A ordem de `listRequiredDocuments` segue o id (hash que inclui o workspace aleatório): sem filtrar, o item de
+  // "Autorização da autoridade competente" (gate próprio — AUTHORIZATION_DECISION_REQUIRED, PROMPT 13) podia ser o
+  // escolhido e mascarar a regra de evidência testada aqui. Escolha determinística de um item comum.
+  const doc = [...docs].sort((a, b) => a.name.localeCompare(b.name)).find((d) => d.name !== AUTHORIZATION_CHECKLIST_ITEM);
+  return { ws, doc: doc! };
 }
 
 describe.skipIf(!DB)("PR-16 — evidência documental real (MySQL 8)", () => {

@@ -34,12 +34,14 @@ import { snapshotInstitutionalIdentity } from "../institutionalIdentityService";
 import { PROJECTION_BY_VARIABLE, isCanonicalProjection } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { resolveEditalTemplate, type BridgeDeps, type EditalTemplateResolution } from "./editalBridgeService";
 import { resolveEditalProjections, type ProjectedValue } from "./editalProjections";
-import { TR_STRUCTURED_LINEAGE_MESSAGE, checkTrStructuredLineage, loadContextReuse, type ContextReuse } from "./editalContextReuse";
+import { TR_PRELIMINARY_LINEAGE_MESSAGE, TR_STRUCTURED_LINEAGE_MESSAGE, checkPreliminaryTrLineage, checkTrStructuredLineage, loadContextReuse, type ContextReuse } from "./editalContextReuse";
+import { pinPreliminaryDocuments, preliminaryStructuredParamsDigest } from "./preliminaryReferenceService";
+import type { PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
 import { AUTHORITY_CLASSES, ROLE_LABEL, isDefaultEligible, type AuthorityClass, type EntryPoint } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
 import { ALWAYS_DERIVED, DERIVED_VARIABLES } from "../../domain/institutionalTemplates/certameAuthority";
 import { LATE_BOUND_VARIABLES, isLateBoundVariable } from "../../domain/institutionalTemplates/lifecycleLateBound";
 import { GOVERNED_ORG_SUBJECT, readGovernedRecord, type GovernedRecord } from "./governedFieldsStore";
-import { TemplateSourceUnavailableError, type RequestedOfficialPin } from "./ports";
+import { TemplateSourceUnavailableError, type RequestedOfficialPin, type RequestedPreliminaryPin } from "./ports";
 import type { OfficialDocumentPin } from "../../domain/institutionalTemplates/composer";
 
 export type FieldStatus =
@@ -116,7 +118,9 @@ export interface PreparationField {
 export type TrPinState =
   | { readonly state: "NOT_SELECTED" }
   | { readonly state: "VALID"; readonly ref: { readonly documentId: string; readonly version: number; readonly contentHash: string } }
-  | { readonly state: "INVALID"; readonly code: string };
+  | { readonly state: "INVALID"; readonly code: string }
+  /** PROMPT 14.3 — minuta EXATA do TR (preliminar, ainda não emitida): projeções e reuso valem para a MINUTA; a emissão exige o TR oficial. */
+  | { readonly state: "PRELIMINARY"; readonly ref: { readonly documentId: string; readonly revision: number; readonly contentHash: string } };
 
 export interface PreparationSection {
   readonly source: VariableSource2;
@@ -310,6 +314,7 @@ const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === 
 
 export async function getEditalPreparationState(
   deps: BridgeDeps, organizationId: OrgId, processId: string, params: EditalBoundaryParams, trPin?: RequestedOfficialPin,
+  trDraftPin?: RequestedPreliminaryPin,
 ): Promise<EditalPreparationState> {
   const resolution = await resolveEditalTemplate(deps, organizationId, params);
   if (resolution.status !== "BOUND" || !deps.ports) {
@@ -338,13 +343,26 @@ export async function getEditalPreparationState(
       trPinState = { state: "INVALID", code: e.reason };
     }
   }
+  // PROMPT 14.3 — minuta EXATA do TR (somente quando não há TR oficial escolhido): a MESMA validação da composição.
+  let preliminary: Partial<Record<"TR", PreliminaryDocumentPin>> | undefined;
+  // Mesma regra da composição/preflight: TR oficial E minuta juntos ⇒ inválido (nunca um deles ignorado em silêncio).
+  if (trPin && trDraftPin) { official = undefined; trPinState = { state: "INVALID", code: "OFFICIAL_AND_PRELIMINARY_PIN" }; }
+  if (!trPin && trDraftPin) {
+    try {
+      const pinned = await pinPreliminaryDocuments(organizationId, processId, ["TR"], { TR: trDraftPin });
+      if (pinned.TR) { preliminary = { TR: pinned.TR }; trPinState = { state: "PRELIMINARY", ref: { documentId: pinned.TR.documentId, revision: pinned.TR.revision, contentHash: pinned.TR.contentHash } }; }
+    } catch (e) {
+      if (!(e instanceof TemplateSourceUnavailableError)) throw e;
+      trPinState = { state: "INVALID", code: e.reason };
+    }
+  }
   // Registro corrompido/fora do contrato do catálogo propaga como erro (fail-closed): nunca é "consertado" aqui.
   const readRecord = (scope: GovernedScope, subject: string) => readGovernedRecord(organizationId, scope, subject, catalog);
   const [processRec, orgRec, budget, projections, process, identity, ctx] = await Promise.all([
     readRecord("PROCESS", processId),
     readRecord("ORG", GOVERNED_ORG_SUBJECT),
     getCurrentDecision(null, organizationId, "procurement.budget_disclosure", processId),
-    resolveEditalProjections(organizationId, processId, catalog, official).catch((e: unknown) => {
+    resolveEditalProjections(organizationId, processId, catalog, official, preliminary).catch((e: unknown) => {
       if (e instanceof TemplateSourceUnavailableError) { trPinState = { state: "INVALID", code: e.reason }; return new Map<string, ProjectedValue>(); }
       throw e;
     }),
@@ -360,10 +378,20 @@ export async function getEditalPreparationState(
   // INVARIANTE: TR oficial exato + parâmetros estruturados do MESMO snapshot. Divergente ⇒ os parâmetros atuais NÃO são reaproveitados
   // (o Edital não mistura TR v1 com parâmetros posteriores) e o preflight bloqueia; a pessoa revisa/emite a versão correspondente do TR.
   let trLineageBad = false;
+  let trLineageMessage = TR_STRUCTURED_LINEAGE_MESSAGE;
   if (trPinState.state === "VALID" && official?.TR) {
     const bad = await checkTrStructuredLineage(organizationId, official.TR, reuse);
     if (bad) {
       trLineageBad = true;
+      trPinState = { state: "INVALID", code: bad };
+      reuse = { ...reuse, values: new Map([...reuse.values].filter(([, v]) => v.kind !== "TR_PARAM")) };
+    }
+  } else if (trPinState.state === "PRELIMINARY" && preliminary?.TR) {
+    // Mesma invariante para a MINUTA do TR: parâmetros estruturados só da MESMA minuta exata (marcador da geração = digest atual).
+    const bad = checkPreliminaryTrLineage(await preliminaryStructuredParamsDigest(organizationId, preliminary.TR), reuse);
+    if (bad) {
+      trLineageBad = true;
+      trLineageMessage = TR_PRELIMINARY_LINEAGE_MESSAGE;
       trPinState = { state: "INVALID", code: bad };
       reuse = { ...reuse, values: new Map([...reuse.values].filter(([, v]) => v.kind !== "TR_PARAM")) };
     }
@@ -547,9 +575,9 @@ export async function getEditalPreparationState(
       } else if (reuse.values.get(v.name)) {
         const ru = reuse.values.get(v.name)!;
         status = "UPSTREAM"; displayValue = ru.value; origin = { label: ru.origin.label, ref: ru.origin.ref }; editable = false; m.UTR++;
-      } else if (trPinState.state !== "VALID") {
+      } else if (trPinState.state !== "VALID" && trPinState.state !== "PRELIMINARY") {
         status = "AWAITING"; editable = false;
-        origin = { label: trPinState.state === "INVALID" ? `TR selecionado inválido ou desatualizado (${trPinState.code}) — selecione o TR oficial exato novamente` : "Selecione o TR oficial exato" };
+        origin = { label: trPinState.state === "INVALID" ? `TR selecionado inválido ou desatualizado (${trPinState.code}) — selecione o TR (oficial ou minuta exata) novamente` : "Selecione o TR oficial exato ou a minuta do TR" };
       } else if (hasValue && !isEmpty(stored)) {
         status = "DECIDED"; displayValue = stored; m.DEC++;
         origin = { label: "Decisão registrada (o TR exato não traz este dado estruturado)", ref: { revision: processRec?.revision ?? 0 } };
@@ -581,8 +609,8 @@ export async function getEditalPreparationState(
         status = "DECIDED"; displayValue = stored; m.DEC++;
         origin = { label: "Decisão registrada anteriormente (confirme em Parâmetros estruturados do TR)", ref: { revision: processRec?.revision ?? 0 } };
       } else if (v.required || (v.requiredWhen && !inactive.has(v.name))) {
-        status = "PENDING_TR"; origin = { label: trLineageBad ? TR_STRUCTURED_LINEAGE_MESSAGE : "Informe em Parâmetros estruturados do TR" }; m.TRP_PEND++;
-        trPending.push({ name: v.name, description: descriptor.description, ...(trLineageBad ? { reason: TR_STRUCTURED_LINEAGE_MESSAGE } : pb?.reason ? { reason: pb.reason } : {}) });
+        status = "PENDING_TR"; origin = { label: trLineageBad ? trLineageMessage : "Informe em Parâmetros estruturados do TR" }; m.TRP_PEND++;
+        trPending.push({ name: v.name, description: descriptor.description, ...(trLineageBad ? { reason: trLineageMessage } : pb?.reason ? { reason: pb.reason } : {}) });
         if (pb?.reason) fieldReason = pb.reason;
       } else { status = "OPTIONAL"; m.OH++; origin = { label: "Opcional — informe nos Parâmetros estruturados do TR, se aplicável" }; }
     } else if (c.class === "ORG_PROFILE" || (c.class === "CONDITIONAL" && c.scope === "ORG")) {

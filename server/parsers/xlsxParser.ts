@@ -1,6 +1,6 @@
 /**
  * Sprint 2.8 — XLSX/XLS Parser (P0 piloto: mapeamento de colunas CONSOLIDADO em tabularExtraction).
- * Usa a biblioteca 'xlsx' (SheetJS). Suporta seleção de planilha, inferência de cabeçalho, linhas
+ * Usa a biblioteca 'xlsx' (SheetJS), lida em worker isolado (PROMPT 11.6 — spreadsheetSandbox). Suporta seleção de planilha, inferência de cabeçalho, linhas
  * esparsas, campos de cotação (fornecedor/marca/modelo/obs./fonte) e mapa comparativo.
  */
 import { BaseParser } from "./baseParser";
@@ -9,10 +9,11 @@ import { DECLARATION_SCAN_PERFORMED, dedupeDocumentDeclarations } from "../domai
 import type { ParserCapabilities, ParseOptions, ParseResult } from "./baseParser";
 import type { ImportWarning } from "../domain/importTypes";
 import { numberToDecimalString } from "../domain/money";
+import { readWorkbookIsolated, DEFAULT_SPREADSHEET_LIMITS } from "./spreadsheetSandbox";
 
 const MAX_SIZE = 50 * 1024 * 1024; // 50 MB
 const MAX_ITEMS = 5000;
-const PARSER_VERSION = "1.2.0"; // 1.2.0: valor nativo de células numéricas preservado (rawTypedValues)
+const PARSER_VERSION = "1.3.0"; // 1.3.0: SheetJS 0.20.3 em worker isolado (PROMPT 11.6); 1.2.0: rawTypedValues
 
 /**
  * Hardening P0 — célula NUMÉRICA: exibição pt-BR SEM milhar ("1,234", "1234,5") só para o revisor; o valor
@@ -54,20 +55,19 @@ export class XlsxParser extends BaseParser {
     const startMs  = Date.now();
     const warnings: ImportWarning[] = [];
 
-    let XLSX: typeof import("xlsx");
-    try {
-      XLSX = await import("xlsx");
-    } catch {
+    // PROMPT 11.6 — leitura em worker isolado (timeout real, heap limitado, limites estruturais). Mesma
+    // extração de antes: XLSX.read(cellDates) + sheet_to_json(header:1, defval:"") por aba.
+    const read = await readWorkbookIsolated(buffer, DEFAULT_SPREADSHEET_LIMITS, { importSessionId: opts.importSessionId });
+    if (!read.ok) {
       return {
         items: [], warnings: [],
-        errors: [{ code: "UNSUPPORTED_FORMAT", message: "Biblioteca xlsx não disponível.", fatal: true }],
+        // SANDBOX_UNAVAILABLE é transitório (retry existente); os demais são determinísticos (sem auto-retry).
+        errors: [{ code: read.code === "SANDBOX_UNAVAILABLE" ? "PARSER_FAILURE" : read.code, message: read.message, fatal: true }],
         summary: this.emptySummary(Date.now() - startMs),
         rawMetadata: {},
       };
     }
-
-    const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
-    const sheetNames = workbook.SheetNames;
+    const sheetNames = read.sheetNames;
 
     if (sheetNames.length === 0) {
       return {
@@ -89,8 +89,7 @@ export class XlsxParser extends BaseParser {
       warnings.push({ code: "MULTIPLE_SHEETS", message: `Planilha com ${sheetNames.length} abas; processada apenas "${targetSheet}".`, severity: "info" });
     }
 
-    const sheet   = workbook.Sheets[targetSheet];
-    const rawData = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "" });
+    const rawData = read.matrices.get(targetSheet) ?? [];
     const rows    = (rawData as unknown[][]).map((r) => r.map(cellToString));
     // Valores NATIVOS numéricos (sheet_to_json raw=true preserva `number`), paralelos a `rows`.
     const typed   = (rawData as unknown[][]).map((r) => r.map((v) => (typeof v === "number" ? numberToDecimalString(v) : null)));
@@ -119,7 +118,7 @@ export class XlsxParser extends BaseParser {
 
     // M8 — declaração do documento nas DEMAIS abas (capa, "Leia-me"): só texto não-cotação; um aviso por tipo.
     const otherSheets = sheetNames.filter((n) => n !== targetSheet).flatMap((n) =>
-      (XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[n], { header: 1, defval: "" }) as unknown[][])
+      ((read.matrices.get(n) ?? []) as unknown[][])
         .map((r, i) => ({ text: r.map(cellToString).filter((c) => c !== "").join(" "), location: `sheet:${n}, row:${i + 1}` })));
     const allWarnings = dedupeDocumentDeclarations([...warnings, ...out.warnings, ...documentDeclarationWarnings(otherSheets)]);
     const processingMs = Date.now() - startMs;

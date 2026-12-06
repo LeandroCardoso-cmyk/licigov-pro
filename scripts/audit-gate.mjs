@@ -14,9 +14,10 @@
  */
 import { execSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
-import { auditShapeError, evaluateAudit } from "./audit-gate-lib.mjs";
+import { auditShapeError, evaluateAudit, evaluateNonRegistryDependencies } from "./audit-gate-lib.mjs";
 
 const BASELINE_PATH = "security/audit-baseline.json";
+const NON_REGISTRY_PATH = "security/non-registry-dependencies.json";
 
 function runAudit() {
   let out;
@@ -67,5 +68,19 @@ if (fresh.length > 0) {
 if (stale.length > 0) {
   console.log(`[audit-gate] ${stale.length} entrada(s) do baseline não aparece(m) mais (candidatas a remoção).`);
 }
+
+// PROMPT 11.6 — dependências fora do registry (invisíveis ao `pnpm audit`): verificação dirigida, fail-closed.
+const pins = existsSync(NON_REGISTRY_PATH) ? (JSON.parse(readFileSync(NON_REGISTRY_PATH, "utf8")).pins || []) : [];
+const installedVersion = (name) => {
+  const p = `node_modules/${name}/package.json`;
+  return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")).version : null;
+};
+const nonRegistryProblems = evaluateNonRegistryDependencies(readFileSync("pnpm-lock.yaml", "utf8"), pins, installedVersion);
+if (nonRegistryProblems.length > 0) {
+  console.error(`\n❌ ${nonRegistryProblems.length} problema(s) em dependência(s) fora do registry npm:`);
+  for (const p of nonRegistryProblems) console.error(`   - ${p}`);
+  process.exit(1);
+}
+console.log(`[audit-gate] dependências fora do registry verificadas: ${pins.map((p) => `${p.name}>=${p.minSafeVersion}`).join(", ") || "nenhuma"}.`);
 
 console.log("✅ Nenhuma vulnerabilidade high/critical NOVA fora do baseline. Gate OK.");

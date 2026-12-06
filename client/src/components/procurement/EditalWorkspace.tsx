@@ -24,7 +24,10 @@ import { BudgetPendingNotice } from "./BudgetPendingNotice";
 import EditalTemplateReviewPanel from "./EditalTemplateReviewPanel";
 import { canRecomposeDraft, generateReady, reviewReadiness, type PreflightView, type ReviewStateView } from "@/lib/editalPreparation";
 import type { StageTarget } from "@/lib/editalPreparation";
-import { bridgeAllowsGeneration, composedTrCandidateId, trPinOf, TR_REQUIRED_MESSAGE, type TemplateResolutionView, type TrCandidateView } from "@/lib/editalTemplateBridge";
+import {
+  bridgeAllowsGeneration, composedTrCandidateId, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinOf, trPinsPayload, TR_DRAFT_SELECTION_PREFIX,
+  TR_REQUIRED_MESSAGE, type TemplateResolutionView, type TrCandidateView, type TrDraftCandidateView, type TrReferencePin,
+} from "@/lib/editalTemplateBridge";
 import {
   editalParamsComplete, editalParamsDiffer, editalScopeToRecord, isEditalParametersChangedRefusal, isHumanEditRefusal,
   needsReplaceConfirmation, resolveEditalFormValues, planRegeneration,
@@ -261,14 +264,23 @@ export default function EditalWorkspace({
   const [selectedTrId, setSelectedTrId] = useState<string | null>(null);
   // M8 — sem escolha explícita, reabre com o TR oficial EXATO usado na composição, só se ele ainda for o vigente
   // (mesmo documento, versão e hash). Versão superada ⇒ nada é escolhido automaticamente (aviso abaixo).
+  // PROMPT 14.3 — minuta vigente do TR como opção PRELIMINAR (compor a minuta do Edital antes da emissão do TR; nunca emissível).
+  const trDraftQuery = trpc.procurementProcess.editalTrDraftCandidate.useQuery({ processId }, { enabled: !!processId && bound });
+  const trDraft = (bound ? trDraftQuery.data ?? null : null) as TrDraftCandidateView | null;
   const composedTrId = composedTrCandidateId(trCandidates, composed?.trPin ?? null);
-  const effectiveTrId = selectedTrId ?? composedTrId;
-  const trPin = trPinOf(trCandidates.find((c) => c.documentId === effectiveTrId));
-  const bridgeGate = bridgeAllowsGeneration(resolution, trPin, trCandidates.some((c) => c.current));
+  const composedDraftId = composedTrDraftSelectionId(trDraft, composed?.trPreliminaryPin ?? null);
+  const effectiveTrId = selectedTrId ?? composedTrId ?? composedDraftId;
+  // PROMPT 14.3.1 (Frente C) — ciência de minuta DEVOLVIDA presa à seleção exata (id + versão + hash): outra seleção/versão zera.
+  const [returnedAckFor, setReturnedAckFor] = useState<string | null>(null);
+  const returnedAck = !!effectiveTrId && returnedAckFor === effectiveTrId;
+  const trPin: TrReferencePin | null = effectiveTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX)
+    ? (trDraft && trDraftSelectionId(trDraft) === effectiveTrId ? trDraftPinOf(trDraft, returnedAck) : null)
+    : trPinOf(trCandidates.find((c) => c.documentId === effectiveTrId));
+  const bridgeGate = bridgeAllowsGeneration(resolution, trPin, trCandidates.some((c) => c.current) || !!trDraftPinOf(trDraft, true));
   const boundParams = { modality: modality ?? undefined, form: form ?? undefined, platform: form === "eletronico" ? platform ?? undefined : undefined };
   // Preflight SOMENTE LEITURA (mesma revisão/fontes/composer da geração): o botão só é operacional com READY (o backend segue fail-closed).
   const preflightQuery = trpc.procurementProcess.editalTemplatePreflight.useQuery(
-    { processId, ...boundParams, ...(trPin ? { officialPins: { TR: trPin } } : {}) },
+    { processId, ...boundParams, ...trPinsPayload(trPin) },
     { enabled: !!processId && bound && !!trPin },
   );
   const preflight = (bound && trPin ? preflightQuery.data : undefined) as PreflightView | undefined;
@@ -319,7 +331,7 @@ export default function EditalWorkspace({
       generateNotice.mutate({
         processId, object: object.trim(),
         modality: modality ?? undefined, form: form ?? undefined, platform: form === "eletronico" ? platform ?? undefined : undefined,
-        officialPins: { TR: trPin }, idempotencyKey: editalKey,
+        ...trPinsPayload(trPin), idempotencyKey: editalKey,
         // Rascunho já composto E revisão com a capability (derivada do catálogo): o hash que a pessoa viu habilita a RECOMPOSIÇÃO governada
         // (nova versão; o anterior fica no histórico). Edição humana ⇒ o servidor recusa e a tela pede confirmação (confirmReplace).
         // O SERVIDOR é a autoridade: sem a capability ele ignora estes campos (comportamento legado).
@@ -552,10 +564,24 @@ export default function EditalWorkspace({
         {coreComplete && (
           <EditalTemplateBridgeCard
             resolution={resolution} candidates={trCandidates} selectedTrId={effectiveTrId} onSelectTr={setSelectedTrId}
-            candidatesLoading={bound && trQuery.isLoading}
+            candidatesLoading={bound && (trQuery.isLoading || trDraftQuery.isLoading)} draftCandidate={trDraft}
+            returnedDraftAcknowledged={returnedAck} onAcknowledgeReturnedDraft={(ack) => setReturnedAckFor(ack ? effectiveTrId : null)}
           />
         )}
         {!bridgeGate.allowed && bridgeGate.reason && resolution?.status === "BOUND" && !(coreComplete && trCandidates.length === 0 && bridgeGate.reason === TR_REQUIRED_MESSAGE) && <p className="text-xs text-amber-600 dark:text-amber-400">{bridgeGate.reason}</p>}
+        {bound && selectedTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX) && !trPin && !(trDraft && trDraftSelectionId(trDraft) === selectedTrId) && (
+          <p role="alert" data-testid="edital-tr-preliminary-selection-stale" className="text-xs text-destructive">
+            A minuta do TR selecionada foi alterada depois da sua escolha. Selecione novamente a versão atual da minuta do TR (ou o TR oficial emitido) — nenhuma versão é escolhida automaticamente.
+          </p>
+        )}
+        {bound && !selectedTrId && composed?.trPreliminaryPin && !composedDraftId && (
+          <p role="status" data-testid="edital-tr-preliminary-stale" className="text-xs text-amber-600 dark:text-amber-400">
+            Esta minuta foi composta sobre a minuta preliminar do TR (versão {composed.trPreliminaryPin.revision}), que foi alterada desde então. Selecione a versão atual da minuta do TR ou o TR oficial emitido e recomponha — nenhuma versão é escolhida automaticamente.
+          </p>
+        )}
+        {bound && isPreliminaryTrPin(trPin) && trCandidates.some((c) => c.current) && (
+          <p role="status" className="text-xs text-amber-600 dark:text-amber-400">Há TR oficial emitido para este processo: para emitir o Edital, selecione-o e recomponha a minuta.</p>
+        )}
         {bound && !selectedTrId && composed?.trPin && !composedTrId && trCandidates.length > 0 && (
           <p role="status" className="text-xs text-amber-600 dark:text-amber-400">
             Esta minuta foi composta sobre o TR oficial v{composed.trPin.version}, que não é mais a versão vigente. Selecione o TR oficial exato para a nova composição — nenhuma versão é escolhida automaticamente.
