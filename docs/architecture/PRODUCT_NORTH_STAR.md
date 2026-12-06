@@ -372,6 +372,47 @@ Preparar arquitetura não significa implementar funcionalidade.
 
 ---
 
+# LICIGOV-MODULAR — Independência funcional e integração progressiva
+
+> Decisão permanente do Owner (06/12/2026, Prompt 16). Complementa — sem substituir — as demais decisões desta Constituição.
+
+Os módulos do LiciGov Pro devem possuir autonomia funcional e integração inteligente.
+
+A ausência de contratação, habilitação ou utilização de determinado módulo não poderá, por si só, impedir o funcionamento dos
+demais módulos contratados.
+
+Quando uma informação, documento, manifestação ou ato necessário à instrução processual puder ser produzido externamente, o
+sistema deverá permitir seu registro, importação, anexação ou referenciamento, respeitando a autoridade humana, a origem da
+informação e os controles de integridade aplicáveis.
+
+O licenciamento comercial não determina a obrigatoriedade jurídica de documentos ou atos administrativos. As exigências
+jurídicas e institucionais deverão ser tratadas independentemente da contratação comercial dos módulos.
+
+Pendências documentais e recomendações cognitivas não deverão impedir a elaboração, edição, visualização ou exportação de minutas.
+Eventuais bloqueios vinculantes deverão ser proporcionais, fundamentados, limitados ao ato correspondente e independentes da
+utilização de módulos adicionais.
+
+O sistema não deverá fabricar pareceres, aprovações, declarações, dispensas ou atos institucionais para permitir o avanço de um
+processo. Deverá distinguir informações declaradas, importadas, verificadas e pendentes, preservando a história institucional.
+
+A contratação de módulos adicionais deverá agregar conveniência, automação, inteligência e produtividade, nunca ser imposta
+artificialmente como condição para o funcionamento de outros módulos.
+
+O LiciGov Pro deverá adaptar-se à realidade operacional dos órgãos públicos, e não obrigar os órgãos públicos a adaptar toda a sua
+estrutura administrativa ao LiciGov Pro.
+
+**Regra fundamental:** a ausência de licença do Parecer Jurídico não é dispensa jurídica do parecer; a exigência jurídica do
+parecer não é obrigação de contratar o módulo Parecer Jurídico.
+
+**Limites do princípio.** Autonomia funcional não significa: acesso gratuito a funcionalidades não contratadas; bypass de RBAC ou
+de memberships; desativação de controles de segurança; dispensa automática de exigências jurídicas; acesso aos dados de outros
+órgãos; aprovação automática; eliminação de controles vinculantes de integridade.
+
+O Cognitive Kernel permanece infraestrutura compartilhada: não se cria um kernel por módulo. Usar a mesma infraestrutura (ex.:
+Document Engine) não concede, por si só, acesso comercial a dois módulos.
+
+---
+
 # Princípios Arquiteturais
 
 Toda implementação deverá preservar:
@@ -426,6 +467,10 @@ Toda implementação deverá preservar:
       (proposta → procedimento administrativo do órgão, fora da plataforma → concessão administrativa de acesso);
     - Stripe permanece apenas como código legado, desativado na jornada comercial;
     - sem gestão de empenho, liquidação e pagamento.
+
+14. **LICIGOV-MODULAR (06/12/2026)** — independência funcional dos módulos e integração progressiva (seção própria acima): documentos
+    e atos produzidos fora do LiciGov Pro (ex.: parecer jurídico da Procuradoria em outro sistema) são registrados no módulo
+    contratado, com origem, autoria informada, integridade e histórico; licença comercial ≠ exigência jurídica.
 
 ---
 

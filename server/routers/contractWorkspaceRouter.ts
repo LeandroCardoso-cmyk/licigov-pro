@@ -16,7 +16,11 @@ import { z } from "zod";
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 // NEW-006 — pisos de papel (import separado: não sobrepõe as linhas de import editadas por PR-08/PR-12).
-import { orgRoleProcedure, assertOrgRoleAtLeast, institutionalProcedure } from "../_core/trpc";
+import { orgRoleProcedure, assertOrgRoleAtLeast, institutionalProcedure, assertInstitutionalRoleAtLeast } from "../_core/trpc";
+// PROMPT 16 / LICIGOV-MODULAR — parecer jurídico EXTERNO (ou dispensa fundamentada) registrado para o aditivo (import isolado).
+import { recordAddendumExternalLegalOpinion, getAddendumExternalLegalOpinion, getAddendumExternalLegalOpinionDownload } from "../services/externalLegalOpinionService";
+import { EXTERNAL_LEGAL_CONCLUSIONS, EXTERNAL_LEGAL_OUTCOMES } from "../domain/externalLegalOpinion";
+import { MAX_TASK_ATTACHMENT_BASE64_CHARS as MAX_EXT_OPINION_BASE64 } from "../domain/taskAttachmentPolicy";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
 import { router, tenantProcedure } from "../_core/trpc";
 import { updateContractFields, transitionContractStatus, ContractStatusTransitionError, type ContractStatus } from "../domain/contractWorkspace";
@@ -411,6 +415,51 @@ export const contractWorkspaceRouter = router({
       const orgId = ctx.organizationId!;
       await requireContract(input.contractId, orgId);
       return listAddendumLegalOpinions({ organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId });
+    }),
+
+  /**
+   * PROMPT 16 / LICIGOV-MODULAR — REGISTRO de parecer jurídico EXTERNO (arquivo ou referência) ou dispensa fundamentada para UM aditivo,
+   * declarado sobre a versão VIGENTE do termo. Registro de ato externo (ledger append-only, CAS, idempotência): não é parecer do sistema.
+   * Membership REAL; dispensa ⇒ piso manager. A formalização continua manager+ e aplica as mesmas regras de conclusão do parecer interno.
+   */
+  recordAddendumExternalLegalOpinion: institutionalProcedure("operator")
+    .input(z.object({
+      contractId: z.string().min(1), addendumId: z.string().min(1).max(20),
+      outcome: z.enum(EXTERNAL_LEGAL_OUTCOMES), reference: z.string().max(500), authorName: z.string().max(255),
+      authorRole: z.string().max(255).optional(), actDate: z.string().max(10), conclusion: z.enum(EXTERNAL_LEGAL_CONCLUSIONS).optional(),
+      notes: z.string().max(4000).optional(),
+      file: z.object({
+        fileName: z.string().min(1).max(255).regex(/^[^\\/]+$/, "Nome de arquivo inválido"),
+        fileBase64: z.string().min(1).max(MAX_EXT_OPINION_BASE64), mimeType: z.string().min(1).max(120),
+      }).optional(),
+      expectedRevision: z.number().int().min(0), idempotencyKey: z.string().trim().min(8).max(128),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      if (input.outcome === "analise_dispensada") assertInstitutionalRoleAtLeast(ctx, "manager", "contractWorkspace.recordAddendumExternalLegalOpinion:dispensa");
+      return recordAddendumExternalLegalOpinion({
+        organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId, outcome: input.outcome, reference: input.reference,
+        authorName: input.authorName, authorRole: input.authorRole ?? null, actDate: input.actDate, conclusion: input.conclusion ?? null, notes: input.notes ?? null,
+        file: input.file ? { fileName: input.file.fileName, mimeType: input.file.mimeType, content: Buffer.from(input.file.fileBase64, "base64") } : null,
+        recordedByUserId: ctx.user.id, expectedRevision: input.expectedRevision, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+      });
+    }),
+
+  getAddendumExternalLegalOpinion: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1), addendumId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getAddendumExternalLegalOpinion({ organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId });
+    }),
+
+  getAddendumExternalLegalOpinionDownload: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1), addendumId: z.string().min(1), decisionId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getAddendumExternalLegalOpinionDownload({ organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId, decisionId: input.decisionId });
     }),
 
   getLegalOpinion: tenantProcedure

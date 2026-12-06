@@ -15,7 +15,11 @@ import { assertDirectInstructionWritable, assertDirectInstructionWritableTx, get
 import { DIRECT_INSTRUCTION_PROTECTED } from "../domain/directInstructionGovernance";
 import { findHypothesis, hypothesesFor, planChecklistSync, type DirectLegalHypothesis } from "../domain/directLegalBasisCatalog";
 import { resolveNormativeLimit, type NormativeLimit } from "./legalFrameworkAssistant";
-import { getCurrentDecision } from "../db/institutionalDecisions";
+import { getCurrentDecision, listDecisions } from "../db/institutionalDecisions";
+import {
+  DIRECT_LEGAL_RECORD_SUBJECT, assessExternalBinding, evaluateLegalOpinionCompliance, parseExternalLegalEvidence,
+  type ExternalBindingCorrespondence, type ExternalLegalRecordView, type LegalOpinionCompliance,
+} from "../domain/externalLegalOpinion";
 import { listLegalOpinionRequestsForOrigin } from "../db/institutionalRequests";
 import {
   ACTIVE_REQUEST_STATUSES, AUTHORIZATION_CHECKLIST_ITEM, DIRECT_LEGAL_OPINION_LABELS, directLegalOpinionState, type DirectLegalOpinionState,
@@ -782,25 +786,40 @@ export async function seedRequiredDocuments(params: {
 export async function syncContextualChecklist(
   ws: { id: string; procurementType: "dispensa" | "inexigibilidade"; legalBasis?: string | null }, organizationId: number, correlationId: string, actorUserId: number | null,
 ): Promise<RequiredDocumentRow[]> {
+  // PROMPT 16 / J3 — o fundamento é RELIDO (o chamador pode ter um objeto anterior a um `selectLegalBasis` concorrente).
+  const fresh = await getDirectProcurementWorkspace(ws.id, organizationId);
+  const legalBasis = fresh ? fresh.legalBasis ?? "" : ws.legalBasis ?? "";
   const existing = await listRequiredDocuments(ws.id, organizationId);
-  const plan = planChecklistSync(existing, ws.procurementType, ws.legalBasis ?? "");
+  const plan = planChecklistSync(existing, ws.procurementType, legalBasis);
   if (!plan.add.length && !plan.makeOptional.length && !plan.makeRequired.length) return existing;
   let index = existing.length;
   for (const name of plan.add) {
     await insertRequiredDocument(createRequiredDocument({ organizationId, workspaceId: ws.id, name, index: index++, correlationId }));
   }
   const byName = new Map(existing.map((d) => [d.name, d]));
-  for (const name of plan.makeOptional) await updateRequiredDocumentRequired(byName.get(name)!.id, ws.id, organizationId, false);
   for (const name of plan.makeRequired) await updateRequiredDocumentRequired(byName.get(name)!.id, ws.id, organizationId, true);
-  if (existing.length > 0) {
+  // PROMPT 16 / J3 — acrescentar ou voltar a exigir é complementação (só torna a instrução mais exigente). REBAIXAR uma exigência
+  // a opcional enfraquece a base da decisão: só com a instrução EDITÁVEL, decidido sob a MESMA trava da ratificação/reabertura.
+  // Instrução protegida ⇒ a exigência fica como está (nada é rebaixado em silêncio) e a timeline registra o adiamento.
+  let deferredOptional: string[] = [];
+  if (plan.makeOptional.length) {
+    await runWithDirectInstructionLock(organizationId, ws.id, correlationId, async (tx, requireWritable) => {
+      try { requireWritable("Rebaixamento de exigência do checklist"); } catch { deferredOptional = plan.makeOptional; return; }
+      for (const name of plan.makeOptional) await updateRequiredDocumentRequired(byName.get(name)!.id, ws.id, organizationId, false, tx);
+    });
+  }
+  const demoted = plan.makeOptional.filter((n) => !deferredOptional.includes(n));
+  // Só o adiamento (nada mudou) não gera evento a cada sincronização: a timeline registra mudanças efetivas.
+  if (existing.length > 0 && (plan.add.length || demoted.length || plan.makeRequired.length)) {
     const parts = [
       plan.add.length ? `${plan.add.length} requisito(s) acrescentado(s) (${plan.add.join("; ")})` : "",
-      plan.makeOptional.length ? `${plan.makeOptional.length} requisito(s) que não se aplicam a este fundamento passaram a opcionais, preservados com eventual anexo (${plan.makeOptional.join("; ")})` : "",
+      demoted.length ? `${demoted.length} requisito(s) que não se aplicam a este fundamento passaram a opcionais, preservados com eventual anexo (${demoted.join("; ")})` : "",
+      deferredOptional.length ? `${deferredOptional.length} requisito(s) continuam exigidos porque a instrução está protegida pela ratificação; reabra a instrução para ajustá-los (${deferredOptional.join("; ")})` : "",
       plan.makeRequired.length ? `${plan.makeRequired.length} requisito(s) voltaram a ser exigidos (${plan.makeRequired.join("; ")})` : "",
     ].filter(Boolean);
     await recordProcessEvent({
       organizationId, processId: ws.id, eventType: "change", actor: actorUserId ? String(actorUserId) : "sistema",
-      summary: `Checklist atualizado para o fundamento ${ws.legalBasis || "informado"}: ${parts.join("; ")}.`,
+      summary: `Checklist atualizado para o fundamento ${legalBasis || "informado"}: ${parts.join("; ")}.`,
       refId: ws.id, correlationId,
     });
   }
@@ -1107,6 +1126,43 @@ export async function getDirectLegalOpinionTracking(workspaceId: string, organiz
 }
 
 /**
+ * PROMPT 16 / LICIGOV-MODULAR — atendimento da exigência jurídica da Contratação Direta: parecer interno (Parecer Jurídico) OU
+ * registro externo corrente (parecer anexado/referenciado ou dispensa fundamentada) ainda correspondente ao estado material.
+ * Leitura tenant-scoped; nada é gravado. A licença comercial NÃO é consultada (exigência jurídica ≠ contratação de módulo).
+ */
+export async function getDirectLegalOpinionCompliance(workspaceId: string, organizationId: number): Promise<{
+  compliance: LegalOpinionCompliance;
+  internal: Awaited<ReturnType<typeof getDirectLegalOpinionTracking>>;
+  external: (InstitutionalDecision & { view: ExternalLegalRecordView; correspondence: ExternalBindingCorrespondence }) | null;
+  externalHistory: InstitutionalDecision[];
+}> {
+  const ws = await requireWorkspace(workspaceId, organizationId);
+  const [internal, history] = await Promise.all([
+    getDirectLegalOpinionTracking(ws.id, organizationId),
+    listDecisions(organizationId, DIRECT_LEGAL_RECORD_SUBJECT, ws.id),
+  ]);
+  const current = history.length ? history[history.length - 1] : null;
+  const view = current ? parseExternalLegalEvidence(current.outcome, current.evidence) : null;
+  let external: (InstitutionalDecision & { view: ExternalLegalRecordView; correspondence: ExternalBindingCorrespondence }) | null = null;
+  if (current && view) {
+    const material = await currentDirectMaterialState(ws, organizationId);
+    external = { ...current, view, correspondence: assessExternalBinding(view, DOMAIN, material.sources) };
+  }
+  const compliance = evaluateLegalOpinionCompliance({
+    required: ws.flags.requiresLegalOpinion, internalSatisfied: internal.state === "parecer_disponivel",
+    external: external ? { id: external.id, view: external.view, correspondence: external.correspondence } : null,
+  });
+  return { compliance, internal, external, externalHistory: history };
+}
+
+/** PROMPT 16 — fontes do estado material atual (por versão de fórmula) para vincular um registro externo. Somente leitura. */
+export async function currentDirectMaterialSources(workspaceId: string, organizationId: number): Promise<{ current: string; version: number }> {
+  const ws = await requireWorkspace(workspaceId, organizationId);
+  const material = await currentDirectMaterialState(ws, organizationId);
+  return { current: material.source, version: MATERIAL_FP_VERSION_CURRENT };
+}
+
+/**
  * PROMPT 14.1 / Frente C — estado MATERIAL atual da contratação direta (fonte do fingerprint) e hash atual de cada
  * documento do checklist. Leitura tenant-scoped; nada é gravado.
  */
@@ -1257,14 +1313,19 @@ export async function generatePublications(params: {
   // PROMPT 13 / Frente J — com parecer jurídico EXIGIDO no fluxo (`requiresLegalOpinion`), a publicação exige parecer GOVERNADO
   // (assinado e devolvido pelo procurador designado) para esta contratação. Antes a flag só pulava a etapa e a publicação
   // seguia sem parecer. Dispensar a análise é decisão explícita e auditada (configureFlags, manager+), nunca presunção.
+  // PROMPT 16 / LICIGOV-MODULAR — a exigência é JURÍDICA, não comercial: é atendida pelo parecer interno governado OU pelo parecer
+  // EXTERNO registrado (anexado/referenciado) OU pela dispensa fundamentada registrada, desde que o registro ainda corresponda ao
+  // estado material atual. A licença do módulo Parecer Jurídico não entra nesta decisão (nem para exigir, nem para dispensar).
+  let legalExternalRecordId: string | null = null;
   if (ws.flags.requiresLegalOpinion) {
-    const tracking = await getDirectLegalOpinionTracking(ws.id, params.organizationId);
-    if (tracking.state !== "parecer_disponivel") {
+    const legal = await getDirectLegalOpinionCompliance(ws.id, params.organizationId);
+    if (!legal.compliance.satisfied) {
       throw new TRPCError({
         code: "PRECONDITION_FAILED",
-        message: `Publicação bloqueada: o fluxo exige parecer jurídico e ainda não há parecer assinado e devolvido para esta contratação (situação: ${tracking.label}). Nada foi publicado (${DIRECT_LEGAL_OPINION_REQUIRED}).`,
+        message: `Publicação bloqueada: ${legal.compliance.message} (situação do parecer interno: ${legal.internal.label}). Nada foi publicado (${DIRECT_LEGAL_OPINION_REQUIRED}).`,
       });
     }
+    legalExternalRecordId = legal.compliance.externalRecordId;
   }
 
   // R9 / SEM-064 — extrato só de contrato REGISTRADO (decidido ANTES de qualquer escrita).
@@ -1311,6 +1372,13 @@ export async function generatePublications(params: {
   });
   // PROMPT 15.1 (auditoria) — os atos de publicação são gravados sob o lock do workspace, com a ratificação revalidada.
   await withRatificationStillApplicable(params.organizationId, ws.id, ratification.id, async (tx) => {
+    // PROMPT 16 — o registro externo que atendeu à exigência é REVALIDADO sob a mesma trava (um novo registro concorrente o supera).
+    if (legalExternalRecordId) {
+      const current = await getCurrentDecision(tx, params.organizationId, DIRECT_LEGAL_RECORD_SUBJECT, ws.id);
+      if (current?.id !== legalExternalRecordId) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Publicação bloqueada: o registro do parecer jurídico mudou durante a publicação. Nada foi publicado (${DIRECT_LEGAL_OPINION_REQUIRED}).` });
+      }
+    }
     for (const { pub } of pubs) await insertGeneratedPublication(pub, tx);
   });
   for (const { kind, pub } of pubs) {

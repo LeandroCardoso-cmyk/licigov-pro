@@ -1,11 +1,16 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
+import ExternalLegalOpinionCard from "./ExternalLegalOpinionCard";
 
 /**
  * LegalOpinionPanel — REAL (tRPC). PROMPT 13 / Frente F.
  *
  * Acompanhamento da solicitação de parecer ao domínio Parecer Jurídico (fonte única: solicitação institucional). A
  * solicitação é idempotente no servidor: com pedido ativo, não há novo envio. Este módulo nunca redige parecer.
+ *
+ * PROMPT 16 / LICIGOV-MODULAR — o parecer também pode ser produzido FORA do LiciGov Pro (Procuradoria em outro sistema): o registro
+ * externo fica sempre disponível no módulo contratado. A solicitação interna só aparece quando o órgão tem o módulo Parecer Jurídico;
+ * a exigência jurídica é a mesma nos dois casos (nunca mensagem comercial como condição de continuidade).
  */
 
 export interface LegalOpinionPanelProps {
@@ -33,6 +38,9 @@ const STATE_CLASSES: Record<string, string> = {
 export default function LegalOpinionPanel({ workspaceId, requiresLegalOpinion, readOnly = false }: LegalOpinionPanelProps) {
   const utils = trpc.useUtils();
   const tracking = trpc.directProcurement.getLegalOpinionTracking.useQuery({ workspaceId });
+  const legalModule = trpc.businessDomain.getDomainStatus.useQuery({ code: "parecer_juridico" });
+  // Sem resposta (erro/carregando) o pedido interno não é escondido de quem já o usa: só o "não licenciado" explícito o oculta.
+  const internalAvailable = legalModule.data ? legalModule.data.licensed : true;
   const [purpose, setPurpose] = React.useState("");
   const request = trpc.directProcurement.requestLegalOpinion.useMutation({
     onSuccess: () => {
@@ -47,16 +55,16 @@ export default function LegalOpinionPanel({ workspaceId, requiresLegalOpinion, r
       <h3 className="text-sm font-semibold text-foreground">Parecer Jurídico</h3>
       <p className="text-xs text-muted-foreground">
         {requiresLegalOpinion
-          ? "Exigido para este processo: a publicação só é liberada com o parecer assinado e devolvido pelo Parecer Jurídico."
-          : "Parecer dispensado por decisão registrada para este processo; pode ser solicitado se necessário."}
+          ? "Exigido para este processo. Vincule o parecer jurídico produzido internamente ou externamente; você pode continuar elaborando os documentos preparatórios enquanto isso."
+          : "Este fluxo não exige parecer jurídico; um parecer pode ser solicitado ou registrado se necessário."}
       </p>
-      {t && (
+      {t && internalAvailable && (
         <div className="space-y-0.5 rounded-md bg-muted px-3 py-2 text-xs" data-testid="legal-opinion-tracking">
           <p className={`font-medium ${STATE_CLASSES[t.state] ?? "text-foreground"}`}>{t.label}</p>
           {t.requestId && <p className="text-muted-foreground">Solicitado em {fmt(t.requestedAt)} · atualizado em {fmt(t.updatedAt)}{t.totalRequests > 1 ? ` · ${t.totalRequests} solicitações no histórico` : ""}</p>}
         </div>
       )}
-      {!readOnly && t?.canRequest && (
+      {!readOnly && internalAvailable && t?.canRequest && (
         <>
           <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} placeholder="Finalidade / pontos para análise (opcional)"
             className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
@@ -67,6 +75,7 @@ export default function LegalOpinionPanel({ workspaceId, requiresLegalOpinion, r
         </>
       )}
       {request.isError && <p className="text-xs text-red-600 dark:text-red-400">{request.error.message}</p>}
+      <ExternalLegalOpinionCard target={{ kind: "direct", workspaceId }} readOnly={readOnly} />
     </div>
   );
 }

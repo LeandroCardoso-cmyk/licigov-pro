@@ -24,7 +24,9 @@ import { TRPCError } from "@trpc/server";
 import { ContractingSubjectConflictError } from "../db/contractingSubject";
 import { preparatoryDocumentGuidance } from "../domain/contractingSubject";
 import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
-import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
+import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure, assertInstitutionalRoleAtLeast } from "../_core/trpc";
+import { recordDirectExternalLegalOpinion, getDirectExternalLegalOpinionDownload } from "../services/externalLegalOpinionService";
+import { EXTERNAL_LEGAL_CONCLUSIONS, EXTERNAL_LEGAL_OUTCOMES } from "../domain/externalLegalOpinion";
 import {
   createDirectProcurementWorkspace, setDirectStage, DIRECT_STAGE_ORDER, markDirectPublished, deriveDirectProcurementStatus, describeFlagChange,
   setLegalBasis,
@@ -56,7 +58,7 @@ import { PRICE_REFERENCE_METHODS } from "../domain/directPriceReference";
 import { getGeneratedDocumentByKind, recordProcessEvent, listProcessTimeline } from "../db/procurement";
 import {
   importDirectPriceResearch, recordContractorChoice, getContractorChoice, getRequiredDocumentDownload, evaluatePriceReferenceForReuse, normalizeContractorDocument, generateContractJustification, generatePriceJustification, acceptContractJustification, listPriceResearchesForJustification,
-  seedRequiredDocuments, requestLegalOpinion, getLegalOpinionResult, getDirectLegalOpinionTracking, syncContextualChecklist, getLegalBasisGuidance, generatePublications,
+  seedRequiredDocuments, requestLegalOpinion, getLegalOpinionResult, getDirectLegalOpinionTracking, getDirectLegalOpinionCompliance, syncContextualChecklist, getLegalBasisGuidance, generatePublications,
   setRequiredDocumentStatus, attachRequiredDocument,
 } from "../services/directProcurementService";
 import { MAX_TASK_ATTACHMENT_BASE64_CHARS } from "../domain/taskAttachmentPolicy";
@@ -538,6 +540,63 @@ export const directProcurementRouter = router({
   getLegalOpinionTracking: tenantProcedure
     .input(z.object({ workspaceId: z.string().min(1) }))
     .query(async ({ input, ctx }) => getDirectLegalOpinionTracking(input.workspaceId, ctx.organizationId!)),
+
+  /**
+   * PROMPT 16 / LICIGOV-MODULAR — atendimento da exigência jurídica (parecer interno OU externo registrado OU dispensa fundamentada),
+   * com o histórico dos registros externos. Leitura tenant (viewer consulta). Não depende da licença do Parecer Jurídico.
+   */
+  getLegalOpinionCompliance: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const r = await getDirectLegalOpinionCompliance(input.workspaceId, ctx.organizationId!);
+      return {
+        compliance: r.compliance, internalState: r.internal.state, internalLabel: r.internal.label,
+        external: r.external, externalHistory: r.externalHistory,
+        currentRevision: r.externalHistory.length ? r.externalHistory[r.externalHistory.length - 1].revision : 0,
+      };
+    }),
+
+  /**
+   * PROMPT 16 / LICIGOV-MODULAR — REGISTRO de parecer jurídico EXTERNO (arquivo anexado ou referência institucional) ou de DISPENSA
+   * fundamentada da análise, no próprio módulo da Contratação Direta. Registro de ato externo (ledger append-only, CAS, idempotência):
+   * não é parecer do sistema; autor informado ≠ quem registrou; sem assinatura nem conteúdo "verificados". Membership REAL exigida
+   * (a projeção do admin de plataforma não registra ato do órgão). Dispensa ⇒ piso manager (mesmo piso de desligar a exigência).
+   */
+  recordExternalLegalOpinion: institutionalProcedure("operator")
+    .input(z.object({
+      workspaceId: z.string().min(1),
+      outcome: z.enum(EXTERNAL_LEGAL_OUTCOMES),
+      reference: z.string().max(500),
+      authorName: z.string().max(255),
+      authorRole: z.string().max(255).optional(),
+      actDate: z.string().max(10),
+      conclusion: z.enum(EXTERNAL_LEGAL_CONCLUSIONS).optional(),
+      notes: z.string().max(4000).optional(),
+      file: z.object({
+        fileName: z.string().min(1).max(255).regex(/^[^\\/]+$/, "Nome de arquivo inválido"),
+        fileBase64: z.string().min(1).max(MAX_TASK_ATTACHMENT_BASE64_CHARS),
+        mimeType: z.string().min(1).max(120),
+      }).optional(),
+      expectedRevision: z.number().int().min(0),
+      idempotencyKey: z.string().min(8).max(128),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireWs(input.workspaceId, orgId);
+      if (input.outcome === "analise_dispensada") assertInstitutionalRoleAtLeast(ctx, "manager", "directProcurement.recordExternalLegalOpinion:dispensa");
+      return recordDirectExternalLegalOpinion({
+        organizationId: orgId, workspaceId: input.workspaceId, outcome: input.outcome, reference: input.reference,
+        authorName: input.authorName, authorRole: input.authorRole ?? null, actDate: input.actDate, conclusion: input.conclusion ?? null,
+        notes: input.notes ?? null,
+        file: input.file ? { fileName: input.file.fileName, mimeType: input.file.mimeType, content: Buffer.from(input.file.fileBase64, "base64") } : null,
+        recordedByUserId: ctx.user.id, expectedRevision: input.expectedRevision, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+      });
+    }),
+
+  /** PROMPT 16 — URL assinada (5 min) do arquivo de um registro de parecer externo deste processo (leitura tenant). */
+  getExternalLegalOpinionDownload: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1), decisionId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => getDirectExternalLegalOpinionDownload({ organizationId: ctx.organizationId!, workspaceId: input.workspaceId, decisionId: input.decisionId })),
 
   getLegalOpinion: tenantProcedure
     // PROMPT 15.1 / Frente J — a leitura é DO WORKSPACE: a solicitação precisa ser desta contratação (origem contratacao_direta,

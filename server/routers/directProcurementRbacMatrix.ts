@@ -175,6 +175,21 @@ export const DIRECT_PROCUREMENT_RBAC_MATRIX = {
     rationale: "Leitura da resposta institucional escopada pelo órgão do contexto.",
     sideEffects: "Nenhum.",
   },
+  getLegalOpinionCompliance: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 16 / LICIGOV-MODULAR — atendimento da exigência jurídica (parecer interno, externo registrado ou dispensa fundamentada) e histórico dos registros externos.",
+    sideEffects: "Nenhum.",
+  },
+  recordExternalLegalOpinion: {
+    rbacClass: "EVIDENCE_WRITE", oldBuilder: "tenantProcedure", minRole: "operator", newBuilder: 'institutionalProcedure("operator")',
+    rationale: "PROMPT 16 / LICIGOV-MODULAR — registra parecer jurídico EXTERNO (anexo real ou referência) ou dispensa fundamentada (piso manager, verificado no handler sobre o papel PERSISTIDO). Registro de ato externo, não parecer do sistema; membership real exigida.",
+    sideEffects: "S3 (objeto do parecer anexado) + institutional_decisions (INSERT append-only, revisão CAS, idempotência) + process_timeline. Sem IA/notificação.",
+  },
+  getExternalLegalOpinionDownload: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 16 — URL assinada de curta duração do arquivo do parecer externo registrado neste processo (tenant/workspace verificados).",
+    sideEffects: "Nenhum (URL assinada de 5 min).",
+  },
   ratify: {
     rbacClass: "INSTITUTIONAL_DECISION", oldBuilder: "tenantProcedure", minRole: "manager", newBuilder: 'institutionalProcedure("manager")',
     rationale: "Registro da ratificação (ato institucional). manager+ é só o PISO técnico de quem REGISTRA; a autoridade que decidiu é declarada (decidedBy ≠ recordedBy) e sua competência não é validada pelo sistema (R4.2 pendente) — PR-07.",

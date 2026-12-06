@@ -140,6 +140,19 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
     classes: ["READ"], oldBuilder: "tenantProcedure", minRole: null,
     rationale: "PROMPT 09 — leitura dos pareceres solicitados para um aditivo (seleção na formalização); escopo do tenant e do contrato.", sideEffects: [],
   },
+  recordAddendumExternalLegalOpinion: {
+    classes: ["REQUEST"], oldBuilder: null, minRole: "operator", requiresRealMembership: true,
+    rationale: "PROMPT 16 / LICIGOV-MODULAR — registra parecer jurídico EXTERNO (anexo real ou referência) ou dispensa fundamentada (piso manager no handler, papel PERSISTIDO) para um aditivo, sobre a versão vigente do termo. Registro de ato externo, não parecer do sistema; não formaliza nada.",
+    sideEffects: ["S3 (parecer anexado)", "institutional_decisions (INSERT append-only, CAS, idempotência)", "process_timeline"],
+  },
+  getAddendumExternalLegalOpinion: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "PROMPT 16 — registro externo corrente do aditivo, histórico e correspondência com o termo vigente; escopo do tenant e do contrato.", sideEffects: [],
+  },
+  getAddendumExternalLegalOpinionDownload: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "PROMPT 16 — URL assinada de curta duração do parecer externo anexado ao aditivo (tenant/contrato verificados).", sideEffects: [],
+  },
 } as const satisfies Record<string, ContractWorkspaceRbacEntry>;
 
 export type ContractWorkspaceProcedureName = keyof typeof CONTRACT_WORKSPACE_RBAC_MATRIX;

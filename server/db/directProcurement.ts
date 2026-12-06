@@ -450,8 +450,8 @@ export async function updateRequiredDocumentStatus(id: string, workspaceId: stri
 }
 
 /** Auditoria P13 — exigência do item do checklist (opcional ⇔ não bloqueia a publicação). Tenant/workspace-scoped. */
-export async function updateRequiredDocumentRequired(id: string, workspaceId: string, orgId: number, required: boolean): Promise<boolean> {
-  const db = await getDb();
+export async function updateRequiredDocumentRequired(id: string, workspaceId: string, orgId: number, required: boolean, executor?: ProcurementExecutor): Promise<boolean> {
+  const db = executor ?? (await getDb());
   if (!db) return false;
   await db.update(requiredDocumentsTable).set({ required: required ? 1 : 0 })
     .where(and(eq(requiredDocumentsTable.id, id), eq(requiredDocumentsTable.workspaceId, workspaceId), eq(requiredDocumentsTable.organizationId, orgId)));

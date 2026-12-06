@@ -53,6 +53,11 @@ export const DECISION_OUTCOMES = {
   // de governança (append-only; nova versão supera a anterior) — NÃO transitam a revisão e NÃO são um status do lifecycle.
   template_import_provenance: ["registrado"],
   template_legal_approval_evidence: ["registrado"],
+  // PROMPT 16 / LICIGOV-MODULAR — REGISTRO de parecer jurídico EXTERNO (anexado ou referenciado) ou de DISPENSA fundamentada da
+  // análise, no processo consumidor, sem depender do módulo Parecer Jurídico. Não é parecer produzido pelo sistema: autor informado
+  // (decidedBy*) ≠ quem registrou; origem, hash do arquivo e estado material declarado viajam em `evidence`
+  // (ver `domain/externalLegalOpinion.ts`). Novo registro supera o anterior (append-only).
+  legal_opinion_record: ["parecer_externo_anexado", "parecer_externo_referenciado", "analise_dispensada"],
 } as const satisfies Record<string, readonly string[]>;
 export type InstitutionalDecisionType = keyof typeof DECISION_OUTCOMES;
 
@@ -77,6 +82,10 @@ export const DECISION_SUBJECT_TYPES = [
   // O assunto é o id EXATO da revisão do modelo (lock da linha da revisão; nenhuma transição de estado).
   "institutional_template.import_provenance",
   "institutional_template.legal_evidence",
+  // PROMPT 16 — assunto = id do workspace da Direta (lock da MESMA linha da ratificação/reabertura).
+  "direct_procurement.legal_opinion",
+  // PROMPT 16 — assunto = `<contractId>:<addendumId>`; lock da linha do CONTRATO (a mesma primeira trava da formalização do aditivo).
+  "contract_addendum.legal_opinion",
 ] as const;
 export type DecisionSubjectType = (typeof DECISION_SUBJECT_TYPES)[number];
 

@@ -161,6 +161,10 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     requestLegalOpinion: { contractId },
     getLegalOpinion: { requestId: "req-inexistente" },
     proposeInheritance: { sourceType: "processo_licitatorio", sourceId: "proc-inexistente" },
+    // PROMPT 16 / LICIGOV-MODULAR — registro de parecer jurídico externo do aditivo (operator; membership real).
+    recordAddendumExternalLegalOpinion: { contractId, addendumId: "add-inexistente", outcome: "parecer_externo_referenciado", reference: "Parecer nº 12/2026", authorName: "Procuradoria", actDate: "2026-11-30", expectedRevision: 0, idempotencyKey: `new006-ext-${contractId}` },
+    getAddendumExternalLegalOpinion: { contractId, addendumId: "add-inexistente" },
+    getAddendumExternalLegalOpinionDownload: { contractId, addendumId: "add-inexistente" },
   });
 
   /** Revisão ATUAL do contrato (a que o cliente carregaria de loadContract) — exigida pelo CAS da PR-12. */
@@ -183,8 +187,8 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     expect(logs[0]).toMatchObject({ procedure, requiredRole, userId: users[userTag], organizationId: ORG_A, correlationId: corr });
   }
 
-  it("matriz: 12 mutations protegidas (8 operator, 4 manager — inclui formalizeAddendum, PROMPT 08 / D-2)", () => {
-    expect(MUTATIONS).toHaveLength(12);
+  it("matriz: 13 mutations protegidas (9 operator, 4 manager — inclui formalizeAddendum, PROMPT 08 / D-2, e o parecer externo do aditivo, PROMPT 16)", () => {
+    expect(MUTATIONS).toHaveLength(13);
     expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["createAddendum", "createApostille", "formalizeAddendum", "registerInForceContract"]);
   });
 
