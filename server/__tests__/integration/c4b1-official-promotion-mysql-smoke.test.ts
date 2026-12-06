@@ -43,7 +43,7 @@ let conn: mysql.Connection;
 
 /** Semeia/atualiza o rascunho ETP (author_user_id = AUTHOR) via o pipeline C.4A. */
 async function seedDraft(org: number, processId: string, object: string) {
-  const generated = await generateDocument({
+  const generated = await generateDocument({ subjectKind: "licitacao",
     organizationId: org, processId, kind: "etp", object,
     correlationId: "c4b1-smoke", idempotencyKey: `gen-${org}-${processId}-${object}`,
     actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring("etp"),
@@ -290,9 +290,9 @@ describe.skipIf(!DB)("C.4B.1 — Emissão oficial governada (MySQL estrito)", ()
     expect(await countEmitido(ORG, pid)).toBe(1);
   }, 120_000);
 
-  it("12) DFD permanece fora do lifecycle de emissão (BAD_REQUEST)", async () => {
+  it("12) tipo fora do pipeline de emissão (contrato) ⇒ BAD_REQUEST — o DFD entrou no escopo no PROMPT 15.2", async () => {
     const pid = "c4b1-p12";
-    await expect(emit(ORG, pid, "k12", { kind: "dfd" as never })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(emit(ORG, pid, "k12", { kind: "contrato" as never })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   }, 60_000);
 
   it("13) hardening: expectedContentHash ausente → PRECONDITION_FAILED, nada emitido", async () => {

@@ -21,7 +21,7 @@ import { and, eq } from "drizzle-orm";
 import { procurementProcessesTable } from "../../../../drizzle/schema";
 import { getDb } from "../../../db/connection";
 import { getCurrentDecision } from "../../../db/institutionalDecisions";
-import { getProcess } from "../../../db/procurement";
+import { getContractingSubjectView } from "../../../db/contractingSubject";
 import { resolveActiveReferenceSet } from "../../../db/legalReference";
 import type { VariableCatalog2 } from "../../../domain/institutionalTemplates";
 import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTemplates/composer";
@@ -230,7 +230,8 @@ export async function resolveSourcesV2(
   for (const source of [...new Set(sources)].sort()) {
     switch (source) {
       case "PROCESS": {
-        const p = await getProcess(rc.processId, rc.organizationId);
+        // PROMPT 15 — sujeito tipado (registro de identidade; ambíguo/ausente ⇒ indisponível, falha fechada).
+        const p = await getContractingSubjectView(rc.organizationId, rc.processId);
         if (!p) throw unavailable("PROCESS", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
         const disclosure = await disclosureOf(rc, memo);
         const { year, sequence } = processNumberParts(p.processNumber);

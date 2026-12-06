@@ -12,6 +12,13 @@
  *      sem parâmetros ⇒ PRECONDITION_FAILED (sem padrão silencioso).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// PROMPT 15.1 — banco mockado: guarda da instrução da Direta e domínio estrito do sujeito por fakes explícitos (ver helper).
+vi.mock("../../services/directInstructionGuard", async () => (await import("../helpers/directSubjectFakes")).directInstructionGuardFake());
+vi.mock("../../db/contractingSubject", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractingSubject")>()),
+  businessDomainOfSubject: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+  businessDomainForLineageRead: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+}));
 
 const fakeTx = { __tx: true };
 vi.mock("../../db/procurement");
@@ -61,7 +68,7 @@ function draftRow(content: string, extra: Record<string, unknown> = {}) {
 }
 const ledger = (operation: string, content: string) => ({ operation, actorUserId: 9, newContentHash: draftContentHash(content), createdAt: "2026-09-01T10:00:00.000Z" });
 
-const genTR = (over: Record<string, unknown> = {}) => generateDocument({
+const genTR = (over: Record<string, unknown> = {}) => generateDocument({ subjectKind: "licitacao",
   organizationId: 7, processId: "p1", kind: "tr", object: "Limpeza", correlationId: "c", idempotencyKey: "k", actorUserId: 11,
   invoke: async () => "{}", ...over,
 } as any);
@@ -96,7 +103,7 @@ describe("SEM-014 — regenerar ETP/TR sobre conteúdo humano", () => {
 
   it("documento importado (marcador origem:import) também é protegido", async () => {
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(draftRow(HUMAN, { sources: ["origem:import"] }));
-    await expect(generateDocument({ organizationId: 7, processId: "p1", kind: "etp", object: "X", correlationId: "c", idempotencyKey: "k", actorUserId: 11, invoke: async () => "{}" }))
+    await expect(generateDocument({ subjectKind: "licitacao", organizationId: 7, processId: "p1", kind: "etp", object: "X", correlationId: "c", idempotencyKey: "k", actorUserId: 11, invoke: async () => "{}" }))
       .rejects.toMatchObject({ code: "CONFLICT", message: expect.stringContaining("o rascunho do ETP contém documento importado") });
     expectZeroEffects();
   });
@@ -198,7 +205,7 @@ describe("R5.B — documento APROVADO/OFICIAL não é regenerado diretamente", (
     vi.mocked(procDb.getLatestDraftEdit).mockResolvedValue(ledger("human_edit", HUMAN));
     vi.mocked(promotions.getLatestOfficialPromotion).mockResolvedValue(emitted);
     for (const extra of [{}, { confirmReplace: true, expectedContentHash: draftContentHash(HUMAN) }]) {
-      await expect(generateDocument({ organizationId: 7, processId: "p1", kind, object: "X", correlationId: "c", idempotencyKey: "k", actorUserId: 11, invoke: async () => "{}", ...extra } as any))
+      await expect(generateDocument({ subjectKind: "licitacao", organizationId: 7, processId: "p1", kind, object: "X", correlationId: "c", idempotencyKey: "k", actorUserId: 11, invoke: async () => "{}", ...extra } as any))
         .rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringMatching(/^OFFICIAL_DOCUMENT_REQUIRES_NEW_VERSION_CYCLE: o (ETP|TR) já possui versão OFICIAL emitida \(v2\)/) });
     }
     expectZeroEffects();

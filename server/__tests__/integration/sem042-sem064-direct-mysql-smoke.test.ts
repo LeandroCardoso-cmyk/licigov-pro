@@ -310,13 +310,14 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
     const wsId = await newWorkspace();
     expect((await statusOf(wsId)).loaded.workspace?.status).toBe("rascunho");
 
+    // PROMPT 15.1 — exigências do fluxo (configureFlags) são configuradas ANTES da ratificação (depois, só com reabertura).
+    await validatedChecklist(wsId);
     await ratify(wsId, "ratificado", 0);
     let s = await statusOf(wsId);
     expect(s.loaded.workspace?.status).toBe("ratificado");
     expect(s.loaded.statusBasis).toMatchObject({ ratification: "RECORDED_RATIFIED", publication: "NO_RECORDED_ACT", unsupportedPointerClaims: [] });
     expect(s.listed?.status).toBe("ratificado");
 
-    await validatedChecklist(wsId);
     await (await caller(manager, ORG_A)).directProcurement.publish({ workspaceId: wsId });
     s = await statusOf(wsId);
     expect(s.loaded.workspace?.status).toBe("publicado");
@@ -388,8 +389,8 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
     const mg = await caller(manager, ORG_A, "corr-s64-4");
     // sem ratificação ⇒ recusa existente (PR-07), sem escrita
     await expectRefused("sem ratificação", () => mg.directProcurement.publish({ workspaceId: wsId }), "PRECONDITION_FAILED", /ratificação ainda não foi registrada/);
+    await validatedChecklist(wsId); // PROMPT 15.1 — antes da ratificação (exigências do fluxo protegidas depois dela)
     await ratify(wsId, "ratificado", 0);
-    await validatedChecklist(wsId);
 
     // opt-in SEM contrato ⇒ recusa antes de qualquer escrita (publicações, documentos, evento, etapa)
     const stageBefore = await one(`SELECT current_stage, status FROM direct_procurement_workspaces WHERE id = ?`, [wsId]);
@@ -419,8 +420,8 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
   it("S64-5) extrato SÓ de contrato REGISTRADO vinculado (dados reais do contrato); dois contratos ⇒ ambíguo; extrato legado sem contrato é marcado", async () => {
     const wsId = await newWorkspace();
     const mg = await caller(manager, ORG_A);
+    await validatedChecklist(wsId); // PROMPT 15.1 — antes da ratificação (exigências do fluxo protegidas depois dela)
     await ratify(wsId, "ratificado", 0);
-    await validatedChecklist(wsId);
     const cid = await insertContract(ORG_A, wsId, "vigente", `CT-${stamp}`);
 
     const out = await mg.directProcurement.publish({ workspaceId: wsId, includeContractExtract: true });

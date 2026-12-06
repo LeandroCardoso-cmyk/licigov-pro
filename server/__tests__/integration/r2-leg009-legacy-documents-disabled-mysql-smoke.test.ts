@@ -122,7 +122,7 @@ describe.skipIf(!DB)("R2 / LEG-009 — router legado documents.* desativado (MyS
       ["getByType", () => c.documents.getByType({ processId, type: "dfd" })],
       ["generateNext", () => c.documents.generateNext({ processId })],
       ["updateDocument", () => c.documents.updateDocument({ documentId, content: SENTINEL })],
-      ["generateDocument", () => c.documents.generateDocument({ processId, docType: "tr" })],
+      ["generateDocument", () => c.documents.generateDocument({ subjectKind: "licitacao", processId, docType: "tr" })],
       ["uploadDocument", () => c.documents.uploadDocument({ processId, docType: "tr", fileName: "leg009.pdf", fileBase64: b64, mimeType: "application/pdf" })],
       ["getDownloadUrl", () => c.documents.getDownloadUrl({ documentId })],
       ["getVersionHistory", () => c.documents.getVersionHistory({ documentId })],

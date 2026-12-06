@@ -159,6 +159,8 @@ export async function generateDFDJustificationText(p: {
   correlationId: string; actorUserId: number; idempotencyKey: string;
   /** Seam de teste (mesmo padrão do structuredAuthoringService): substitui a chamada ao engine. */
   invoke?: (prompt: string) => Promise<string>;
+  /** PROMPT 15 — domínio do sujeito (proveniência). Ausente ⇒ Processo Licitatório. */
+  businessDomain?: "processo_licitatorio" | "contratacao_direta";
 }): Promise<DFDJustificationDraft> {
   const facts = justificationFacts(p.ctx);
   const prompt = buildJustificationPrompt(facts);
@@ -173,7 +175,7 @@ export async function generateDFDJustificationText(p: {
   } else {
     const execution = await executeCognitiveTask({
       task: "GENERATE_DOCUMENT", tenantId: p.organizationId, userId: String(p.actorUserId),
-      correlationId: p.correlationId, businessDomain: DOMAIN, processId: p.processId, stage: "DFD",
+      correlationId: p.correlationId, businessDomain: p.businessDomain ?? DOMAIN, processId: p.processId, stage: "DFD",
       query: prompt, responseType: "text", maxOutputTokens: 2048, responseSchema: DFD_JUSTIFICATION_RESPONSE_SCHEMA as unknown as { name: string; schema: Record<string, unknown> },
       idempotencyKey: dfdJustificationExecutionKey(p.idempotencyKey), actorUserId: p.actorUserId,
     });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
+import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import AuthoringSourcesSummary from "./AuthoringSourcesSummary";
@@ -42,8 +43,12 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
   const [object, setObject] = useState("");
   const { canAuthor, readOnly } = useProcessPermissions();
   const utils = trpc.useUtils();
-  const processQuery = trpc.procurementProcess.loadProcess.useQuery({ processId }, { enabled: !!processId });
-  const processObject = processQuery.data?.process?.object ?? "";
+  // PROMPT 15 — mesma tela para Licitação e Contratação Direta: na Direta o objeto vem do workspace (o `loadProcess` é da Licitação).
+  const subject = useContractingSubject();
+  const sx = useSubjectScope();
+  const isLicitacao = subject.kind === "licitacao";
+  const processQuery = trpc.procurementProcess.loadProcess.useQuery({ processId }, { enabled: !!processId && isLicitacao });
+  const processObject = (isLicitacao ? processQuery.data?.process?.object : subject.object) ?? "";
   useEffect(() => { if (!object && processObject) setObject(processObject); }, [processObject]);
 
   const { key: etpKey, rotate: rotateEtpKey } = useIdempotencyKey();
@@ -51,7 +56,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
   // M8 — acompanhamento limitado da geração cuja resposta não chegou (o intervalo vem do hook, por ref: a query é declarada antes dele).
   const followInterval = useRef<number | false>(false);
   const reviewable = trpc.procurementProcess.reviewableDraft.useQuery(
-    { processId, kind: "etp" }, { enabled: !!processId, refetchInterval: () => followInterval.current },
+    sx({ processId, kind: "etp" as const }), { enabled: !!processId, refetchInterval: () => followInterval.current },
   );
   // PR-09 (SEM-014) — regenerar sobre conteúdo humano exige confirmação explícita (diálogo).
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -98,11 +103,11 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
     if (plan === "confirm") { setConfirmOpen(true); return; }
     draftAtRequest.current = draft;
     followUp.clear();
-    generateETP.mutate({
+    generateETP.mutate(sx({
       processId, object: object.trim(), idempotencyKey: etpKey,
       // Hash do rascunho que o humano VIU: a confirmação vale só para este conteúdo (divergente ⇒ CONFLICT).
       expectedContentHash: draft?.contentHash, confirmReplace: confirmReplace || undefined,
-    });
+    }));
   };
 
   return (
@@ -182,6 +187,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
       />
 
       {/* C.4B.1/C.4B.2 — autoridade oficial: revisão pré-emissão do conteúdo exato + emissão governada. */}
+      {/* PROMPT 15.1 — emissão oficial pelo pipeline comum também na Contratação Direta (sujeito tipado no payload). */}
       <OfficialPromotionSection processId={processId} kind="etp" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />
     </div>
   );

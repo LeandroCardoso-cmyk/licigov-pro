@@ -7,9 +7,10 @@ import DocumentMarkdownView from "../documents/DocumentMarkdownView";
 import { actorLabel, emissionOrdinalLabel, formatDateTimeBR } from "../../lib/processDocumentStatus";
 import { confirmationInvalidated, pinReviewSnapshot, type ReviewSnapshotIdentity } from "./reviewSnapshotPin";
 import { promotionErrorPlan } from "./generationFollowUp";
+import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 
 /**
- * C.4B.1/C.4B.2 — OfficialPromotionSection (ETP/TR/Edital).
+ * C.4B.1/C.4B.2 — OfficialPromotionSection (DFD/ETP/TR/Edital — DFD desde o PROMPT 15.2).
  *
  * Superfície de AUTORIDADE OFICIAL do /processos: emite (promove) o RASCUNHO PERSISTIDO EXATO como
  * versão IMUTÁVEL `emitido` em official_documents (decisão humana governada no backend) e exibe as
@@ -34,7 +35,9 @@ export type ReviewSnapshot = {
 
 export type OfficialPromotionSectionProps = {
   processId?: string;
-  kind: "etp" | "tr" | "edital";
+  kind: "dfd" | "etp" | "tr" | "edital";
+  /** PROMPT 15.2 — rascunho de origem IMPORTADA: emitir cria uma versão oficial NOVA, datada agora (nunca retroativa). */
+  importedDraft?: boolean;
   /** C.4B.2 — conteúdo+hash EXATOS do rascunho persistido (query reviewableDraft), carregado na workspace. */
   reviewSnapshot: ReviewSnapshot | null;
   /** R9 / SEM-057 — há edição não salva no editor acima: emitir agora emitiria o conteúdo PERSISTIDO, não o visível. */
@@ -43,11 +46,14 @@ export type OfficialPromotionSectionProps = {
   templateReviewBlockers?: readonly string[];
 };
 
-const KIND_LABEL: Record<string, string> = { etp: "ETP", tr: "TR", edital: "Edital" };
+const KIND_LABEL: Record<string, string> = { dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital" };
 
-export default function OfficialPromotionSection({ processId = "", kind, reviewSnapshot, hasUnsavedEdits = false, templateReviewBlockers = [] }: OfficialPromotionSectionProps) {
+export default function OfficialPromotionSection({ processId = "", kind, reviewSnapshot, hasUnsavedEdits = false, templateReviewBlockers = [], importedDraft = false }: OfficialPromotionSectionProps) {
   const utils = trpc.useUtils();
   const enabled = processId.trim().length > 0;
+  // PROMPT 15.1 / Frente L — mesmo pipeline de emissão para a Contratação Direta (ETP/TR); domínio real nas listas oficiais.
+  const sx = useSubjectScope();
+  const businessDomain = useContractingSubject().kind === "direta" ? "contratacao_direta" : "processo_licitatorio";
   const { key: emitKey, rotate: rotateEmitKey } = useIdempotencyKey();
   // Identidade PINADA do snapshot no momento da confirmação (null = não confirmando). O contrato exige
   // que o hash emitido seja o hash REVISADO/CONFIRMADO — nunca o do estado mutável no clique final.
@@ -58,11 +64,13 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
   // Rascunho mudou ENQUANTO confirmando → confirmação cancelada; exige nova revisão antes de emitir.
   const [pinInvalidated, setPinInvalidated] = useState(false);
 
-  const summary = trpc.procurementProcess.officialSummary.useQuery({ processId, kind }, { enabled });
+  const summary = trpc.procurementProcess.officialSummary.useQuery(sx({ processId, kind }), { enabled });
 
   const invalidateReview = () => {
     if (!processId) return;
-    utils.procurementProcess.reviewableDraft.invalidate({ processId, kind });
+    // O DFD tem leitura própria (loadDFD); ETP/TR/Edital usam a leitura canônica reviewableDraft.
+    if (kind === "dfd") utils.procurementProcess.loadDFD.invalidate({ processId });
+    else utils.procurementProcess.reviewableDraft.invalidate({ processId, kind });
     utils.procurementProcess.officialSummary.invalidate({ processId, kind });
   };
 
@@ -75,7 +83,8 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
       setPinInvalidated(false);
       if (processId) {
         invalidateReview();
-        utils.documentEngine.list.invalidate({ businessDomain: "processo_licitatorio", origin: processId });
+        utils.documentEngine.list.invalidate({ businessDomain, origin: processId });
+        utils.directProcurement.getPreparatoryDocuments.invalidate();
       }
     },
     onError: (e) => {
@@ -148,13 +157,13 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
       return;
     }
     setStaleNotice(false);
-    promote.mutate({
+    promote.mutate(sx({
       processId,
       kind,
       idempotencyKey: emitKey,
       // Vincula a emissão AO HASH PINADO na confirmação (conteúdo revisado) — nunca o estado mutável.
       expectedContentHash: confirmPin.contentHash,
-    });
+    }));
   };
 
   return (
@@ -220,6 +229,13 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
           <p className="mt-3 text-xs text-muted-foreground">
             Diferença para a versão emitida ({emitted}): +{diff.added} linha(s) / −{diff.removed} linha(s).
           </p>
+        )}
+        {importedDraft && (
+          <div role="note" className="mt-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+            Este {KIND_LABEL[kind]} foi <strong>importado</strong>. Emitir cria uma versão oficial <strong>no LiciGov Pro</strong>, com a data de hoje e
+            você como emissor — não certifica a autoria nem a data do documento de origem. Se ele já existe oficialmente fora do sistema,
+            mantenha-o como referência externa em vez de emiti-lo.
+          </div>
         )}
         {hasUnsavedEdits && (
           <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
@@ -311,7 +327,7 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
 
       {/* Versões oficiais + timeline + EXPORT OFICIAL (somente 'emitido'). */}
       <OfficialDocumentPanel
-        businessDomain="processo_licitatorio"
+        businessDomain={businessDomain}
         origin={processId}
         title="Documentos oficiais (versões emitidas)"
         requireStatusForExport="emitido"

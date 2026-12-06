@@ -5,6 +5,11 @@
 > sobre qualquer documento de visão anterior. Toda implementação futura deve respeitá-la
 > (missão, posicionamento não-ERP, IA supervisionada, Regra de Ouro, princípios arquiteturais).
 
+## Idioma (regra permanente do Owner)
+**Sempre responder em português do Brasil — tudo:** mensagens ao usuário, resumos, perguntas, relatórios, comentários de código,
+mensagens de commit, descrições de PR e documentação. Termos técnicos sem tradução consagrada (nomes de APIs, comandos, código)
+ficam como estão.
+
 ## LICIGOV-FAST — simplicidade operacional e velocidade de entrega (diretriz permanente do Owner)
 > Complementa — sem substituir — as regras abaixo. Em caso de conflito aparente, preservam-se os controles de segurança e a velocidade vem de **remover trabalho**, nunca de enfraquecer o backend.
 

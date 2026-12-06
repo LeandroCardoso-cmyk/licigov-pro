@@ -12,6 +12,7 @@
  */
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
+import { assertDirectInstructionWritableTx } from "./directInstructionGuard";
 import { getDb } from "../db/connection";
 import { serviceLogger } from "./observabilityService";
 import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./idempotencyService";
@@ -133,6 +134,8 @@ async function runItemsWrite<T>(a: Actor & { op: string; idempotencyKey: string;
   try {
     let result!: T;
     await db.transaction(async (tx) => {
+      // PROMPT 15.1 — instrução da Direta protegida após ratificação: 1ª trava da transação (workspace → item). Licitação: no-op.
+      await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, a.organizationId, a.processId, "Alteração dos itens da contratação");
       result = await fn(tx as unknown as ProcurementExecutor);
       await saveIdempotencyResult(a.idempotencyKey, a.actorUserId, a.organizationId, result, tx);
     });

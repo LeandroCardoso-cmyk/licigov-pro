@@ -41,6 +41,8 @@ vi.mock("../../lib/trpc", () => {
 });
 vi.mock("@/hooks/ingestion/useIngestionCapabilities", () => ({ useIngestionCapabilities: () => ({ enabled: false }) }));
 vi.mock("@/components/ingestion/DocumentImportPanel", () => ({ DocumentImportPanel: () => null }));
+// PROMPT 15.2 — a seção de emissão oficial do DFD tem testes próprios; aqui só a regressão do editor.
+vi.mock("./OfficialPromotionSection", () => ({ default: () => null }));
 
 import DFDWorkspace from "./DFDWorkspace";
 

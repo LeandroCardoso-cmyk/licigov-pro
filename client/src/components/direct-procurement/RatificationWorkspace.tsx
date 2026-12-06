@@ -42,6 +42,8 @@ export default function RatificationWorkspace({ workspaceId, canDecide = true, o
       setIdempotencyKey(newKey());
       void utils.directProcurement.getRatificationDecision.invalidate({ workspaceId });
       void utils.directProcurement.loadProcess.invalidate({ workspaceId });
+      void utils.directProcurement.getInstructionGovernance.invalidate({ workspaceId });
+      void utils.directProcurement.getPreparatoryDocuments.invalidate({ workspaceId });
       onRatified?.();
     },
   });

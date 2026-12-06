@@ -31,11 +31,11 @@ let conn: mysql.Connection;
 
 async function seedUpstream(org: number, pid: string, object: string) {
   await generateDFDDraft({ organizationId: org, processId: pid, object, correlationId: "p0-seed", idempotencyKey: `dfd-${org}-${pid}`, actorUserId: AUTHOR });
-  await generateDocument({ organizationId: org, processId: pid, kind: "etp", object, correlationId: "p0-seed", idempotencyKey: `etp-${org}-${pid}`, actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring("etp") });
+  await generateDocument({ subjectKind: "licitacao", organizationId: org, processId: pid, kind: "etp", object, correlationId: "p0-seed", idempotencyKey: `etp-${org}-${pid}`, actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring("etp") });
   // HD-01 (F4): TR/Edital NOVOS exigem "Itens da contratação" com quantidade prevista (decisão humana) — a fixture
   // cadastra o item canônico; a recusa CANONICAL_ITEMS_REQUIRED continua valendo para quem não o cadastra.
   await createCanonicalManualItem({ organizationId: org, processId: pid, actorUserId: AUTHOR, ensureProcess: true });
-  await generateDocument({ organizationId: org, processId: pid, kind: "tr", object, correlationId: "p0-seed", idempotencyKey: `tr-${org}-${pid}`, actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring("tr") });
+  await generateDocument({ subjectKind: "licitacao", organizationId: org, processId: pid, kind: "tr", object, correlationId: "p0-seed", idempotencyKey: `tr-${org}-${pid}`, actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring("tr") });
 }
 
 async function genEdital(org: number, pid: string, object: string, key: string) {

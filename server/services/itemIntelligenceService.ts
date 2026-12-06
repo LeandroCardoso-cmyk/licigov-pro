@@ -7,7 +7,11 @@
  * Acesso ao Kernel (RAG/KG) exclusivamente via kernelAccessService. Graceful sem DB.
  */
 
+import { assertDerivedSpecificationAcknowledged } from "./contractItemIntelligenceService";
 import { TRPCError } from "@trpc/server";
+import type { ProcurementExecutor } from "../db/procurement";
+import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
+import { assertDirectInstructionWritableTx } from "./directInstructionGuard";
 import { getDb } from "../db/connection";
 import { assertKernelAccess } from "./kernelAccessService";
 import { searchKnowledgeNodes } from "../db/knowledgeGraph";
@@ -93,12 +97,18 @@ export async function applyGovernedItemTransition(params: {
   correlationId: string;
   eventType: string;
   summary: (description: string) => string;
+  /** PROMPT 15 — digest da especificação vigente exibida ao aprovador (só exigido quando há divergência). */
+  acknowledgedSpecificationDigest?: string | null;
 }): Promise<{ success: true; itemId: string; status: ItemStatus }> {
   const { itemId, orgId, target } = params;
   const item = await getIntelligentItem(itemId, orgId);
   if (!item) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
   const approving = target === "aprovado";
   if (approving) await assertApprovableSource(item.id, orgId);
+  // PROMPT 15 — nova aprovação nunca recai sobre especificação desatualizada sem que a VIGENTE tenha sido apresentada.
+  const precheckedSpec = approving && item.status !== target
+    ? await assertDerivedSpecificationAcknowledged(orgId, item, params.acknowledgedSpecificationDigest ?? null)
+    : null;
   // Convergência idempotente: já no estado-alvo (replay/duplo clique) — sem novo efeito nem evento.
   if (item.status === target) return { success: true, itemId: item.id, status: target };
 
@@ -108,7 +118,15 @@ export async function applyGovernedItemTransition(params: {
   // CAS vencedor + evento na MESMA transação: se o registro do evento falhar, o CAS sofre ROLLBACK
   // junto (sem estado alterado e sem evento ausente). O CAS perdedor não registra evento e a
   // transação comita sem mudanças.
-  const applied = await db.transaction(async (tx) => {
+  let evaluatedSpec = precheckedSpec;
+  const applied = await runTransactionWithDeadlockRetry({ label: "item_intelligence.transition", organizationId: orgId, correlationId: params.correlationId }, () => db.transaction(async (raw) => {
+    const tx = raw as unknown as ProcurementExecutor;
+    // PROMPT 15.1 — Direta protegida após ratificação: decisão técnica sobre item é alteração material (1ª trava; Licitação: no-op).
+    await assertDirectInstructionWritableTx(tx, orgId, item.processId, "Decisão técnica sobre o Item Inteligente");
+    // PROMPT 15.1 / Frente B — a especificação confirmada é conferida SOB LOCK do Item da contratação de origem, na MESMA
+    // transação do CAS: uma edição concorrente ou comitou antes (⇒ divergência ⇒ recusa sem o digest vigente) ou espera
+    // este commit (⇒ reabre o Item Inteligente aprovado pela regra do 14.1). Nunca aprovação sobre especificação não vista.
+    if (approving) evaluatedSpec = await assertDerivedSpecificationAcknowledged(orgId, item, params.acknowledgedSpecificationDigest ?? null, tx);
     const res = await transitionItemStatusCAS({
       id: item.id, orgId, fromStatuses: itemTransitionSources(target), toStatus: target,
       approvedBy: params.approvedBy, updatedAt: new Date().toISOString(),
@@ -117,12 +135,14 @@ export async function applyGovernedItemTransition(params: {
     if (res.applied) {
       await recordProcessEvent({
         organizationId: orgId, processId: item.processId, eventType: params.eventType,
-        actor: String(params.actorUserId), summary: params.summary(item.description),
+        actor: String(params.actorUserId),
+        // PROMPT 15 — o registro diz QUAL especificação foi avaliada quando a vigente difere da descrição preparada.
+        summary: evaluatedSpec ? `${params.summary(evaluatedSpec.description)} (especificação vigente do Item da contratação; descrição preparada anterior: ${item.description})` : params.summary(item.description),
         refId: item.id, correlationId: params.correlationId,
       }, tx);
     }
     return res.applied;
-  });
+  }));
 
   if (applied) return { success: true, itemId: item.id, status: target };
 

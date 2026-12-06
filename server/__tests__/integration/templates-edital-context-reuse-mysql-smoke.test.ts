@@ -614,7 +614,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     const deps = { ports: getTemplateCompositionPorts(), now: () => new Date().toISOString() };
     // sem parâmetros confirmados: nenhum bloco (comportamento anterior preservado)
     expect(await renderTrStructuredBlock(deps, a.org, a.w.processId, WS)).toBeNull();
-    const plain = await generateDocument({ organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-plain", idempotencyKey: key("r5p"), actorUserId: 101, invoke: async () => buildMockProviderAuthoring("tr") });
+    const plain = await generateDocument({ subjectKind: "licitacao", organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-plain", idempotencyKey: key("r5p"), actorUserId: 101, invoke: async () => buildMockProviderAuthoring("tr") });
     expect(plain.document.content).not.toContain("PARÂMETROS ESTRUTURADOS DA CONTRATAÇÃO");
 
     await fillTrStamped(a);
@@ -622,7 +622,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(structured).not.toBeNull();
     expect(structured!.count).toBeGreaterThan(15);
     const sameKey = key("r5a");
-    const gen1 = await generateDocument({
+    const gen1 = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-1", idempotencyKey: sameKey, actorUserId: 101,
       invoke: async () => buildMockProviderAuthoring("tr"), structuredParams: { block: structured!.block, digest: structured!.digest },
     });
@@ -636,11 +636,11 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     await proc(a.org).recordTrStructuredParams({ processId: a.w.processId, ...WS, values: { "contratacao.localEntrega": "Almoxarifado Central — Rua Sintética, 10" } });
     const changed = await renderTrStructuredBlock(deps, a.org, a.w.processId, WS);
     expect(changed!.digest).not.toBe(structured!.digest);
-    await expect(generateDocument({
+    await expect(generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-2", idempotencyKey: sameKey, actorUserId: 101,
       invoke: async () => buildMockProviderAuthoring("tr"), structuredParams: { block: changed!.block, digest: changed!.digest },
     })).rejects.toThrow();
-    const gen2 = await generateDocument({
+    const gen2 = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-3", idempotencyKey: key("r5b"), actorUserId: 101,
       invoke: async () => buildMockProviderAuthoring("tr"), structuredParams: { block: changed!.block, digest: changed!.digest },
     });
@@ -660,7 +660,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(await renderTrStructuredBlock(deps, other.org, a.w.processId, WS)).toBeNull();
     let prompt = "";
     const k = key("r5b");
-    const gen = await generateDocument({
+    const gen = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5b-1", idempotencyKey: k, actorUserId: 101,
       invoke: async (p) => { prompt = p; return buildMockProviderAuthoring("tr"); }, structuredParams: structured,
     });
@@ -671,7 +671,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(gen.document.content.split("PARÂMETROS ESTRUTURADOS DA CONTRATAÇÃO").length - 1).toBe(1);
     // Replay: mesma chave + mesmos parâmetros ⇒ mesmo documento, sem nova cognição.
     let calls = 0;
-    const again = await generateDocument({
+    const again = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5b-2", idempotencyKey: k, actorUserId: 101,
       invoke: async () => { calls++; return buildMockProviderAuthoring("tr"); }, structuredParams: structured,
     });
@@ -813,7 +813,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     await fillTrParams(harnessOf(a), {}, TR_SKIP);                      // parâmetros confirmados; o TR seed v1 NÃO os conhece
     const deps = { ports: getTemplateCompositionPorts(), now: () => new Date().toISOString() };
     const structured = (await renderTrStructuredBlock(deps, a.org, a.w.processId, WS))!;
-    const g = await generateDocument({
+    const g = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r7-gen", idempotencyKey: key("r7g"), actorUserId: 101,
       invoke: async () => buildMockProviderAuthoring("tr"), structuredParams: { block: structured.block, digest: structured.digest },
     });

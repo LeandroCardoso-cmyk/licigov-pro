@@ -9,6 +9,13 @@
  * DB/idempotência/provider mockados (a prova com MySQL real está em `canonical-quantity-documents-mysql-smoke`).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// PROMPT 15.1 — banco mockado: guarda da instrução da Direta e domínio estrito do sujeito por fakes explícitos (ver helper).
+vi.mock("../../services/directInstructionGuard", async () => (await import("../helpers/directSubjectFakes")).directInstructionGuardFake());
+vi.mock("../../db/contractingSubject", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractingSubject")>()),
+  businessDomainOfSubject: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+  businessDomainForLineageRead: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+}));
 
 const fakeTx = { __tx: true };
 vi.mock("../../db/procurement");
@@ -55,7 +62,7 @@ const ctxMissingPlanned = { ...ctxValid, canonical: { ...canonicalOk, missingPla
 const ctxUnlinked = { ...ctxValid, canonical: { ...canonicalOk, unlinkedApprovedItemCount: 2 } } as any;
 const authored = { content: "# Novo rascunho IA", groundingState: "grounded", evidences: [], evidenceComplete: true, evidenceFingerprint: "f", corpusFingerprint: "c", structured: { usedSourceIds: [] } } as any;
 
-const genTR = () => generateDocument({
+const genTR = () => generateDocument({ subjectKind: "licitacao",
   organizationId: 7, processId: "p1", kind: "tr", object: "Limpeza", correlationId: "c", idempotencyKey: "k", actorUserId: 11, invoke: async () => "{}",
 } as any);
 const genEdital = () => generateNotice({
@@ -140,7 +147,7 @@ describe("HD-01 — sem Itens da contratação canônicos a geração NOVA de TR
 
   it("o ETP NÃO é alterado por esta regra (decisão congelada é só TR/Edital): sem itens canônicos segue sem bloqueio", async () => {
     setContext(ctxNoCanonicalZeroQuotes);
-    const etp = await generateDocument({
+    const etp = await generateDocument({ subjectKind: "licitacao",
       organizationId: 7, processId: "p1", kind: "etp", object: "Limpeza", correlationId: "c", idempotencyKey: "k", actorUserId: 11, invoke: async () => "{}",
     } as any);
     expect(etp.document.kind).toBe("etp");

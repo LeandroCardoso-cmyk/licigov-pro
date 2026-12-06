@@ -7,7 +7,8 @@
  *  DFD/ETP/TR (documentos) = pin OFICIAL: de GERAÇÃO é exato e escolhido por pessoa; de REVALIDAÇÃO lê a autoridade atual.
  */
 import { createHash } from "crypto";
-import { getGeneratedDocumentByKind, getProcess } from "../../../db/procurement";
+import { getGeneratedDocumentByKind } from "../../../db/procurement";
+import { getContractingSubjectView } from "../../../db/contractingSubject";
 import { getLatestEmittedByOrigin, getOfficialDocument } from "../../../db/officialDocuments";
 import { snapshotInstitutionalIdentity } from "../../institutionalIdentityService";
 import { pinPreliminaryDocuments } from "../preliminaryReferenceService";
@@ -37,7 +38,7 @@ export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
       for (const source of sources) {
         switch (source) {
           case "PROCESS": {
-            const p = await getProcess(subjectId, organizationId);
+            const p = await getContractingSubjectView(organizationId, subjectId); // PROMPT 15 — sujeito tipado
             if (p) out.PROCESS = { organizationId, data: { number: p.processNumber, object: p.object, modality: p.modality } };
             break;
           }

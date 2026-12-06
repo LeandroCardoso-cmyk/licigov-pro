@@ -9,8 +9,17 @@
  * smoke MySQL.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// PROMPT 15.1 — banco mockado: guarda da instrução da Direta e domínio estrito do sujeito por fakes explícitos (ver helper).
+vi.mock("../../services/directInstructionGuard", async () => (await import("../helpers/directSubjectFakes")).directInstructionGuardFake());
+vi.mock("../../db/contractingSubject", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractingSubject")>()),
+  businessDomainOfSubject: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+  businessDomainForLineageRead: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+}));
 
 vi.mock("../../db/procurement");
+// PROMPT 15.2 — o DFD é emitível: regenerar consulta o ledger de promoções oficiais (nenhuma emissão neste teste).
+vi.mock("../../db/officialDocumentPromotions", () => ({ getLatestOfficialPromotion: vi.fn(async () => null), insertOfficialPromotion: vi.fn(async () => {}) }));
 // C.4A — a persistência documental agora ocorre numa transação (getDb().transaction).
 // Sem DATABASE_URL, getDb() real devolve null e a persistência (mockada em db/procurement)
 // seria pulada; fornecemos um db transacional fake (persistência presente) e neutralizamos a

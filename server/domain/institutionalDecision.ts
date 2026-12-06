@@ -26,6 +26,11 @@ import { createHash } from "crypto";
 /** Catálogo fechado de tipos de decisão e seus resultados admissíveis (sem semântica jurídica além do rótulo). */
 export const DECISION_OUTCOMES = {
   ratification: ["ratificado", "nao_ratificado"],
+  // PROMPT 15.1 — REABERTURA da instrução da Contratação Direta depois da ratificação: mecanismo OPERACIONAL do produto,
+  // registrado no MESMO ledger (append-only, CAS, idempotência). NÃO revoga, anula nem substitui a ratificação (que fica
+  // preservada); só registra que a instrução protegida volta a ser corrigível e que a ratificação reaberta deixa de se aplicar
+  // à instrução atual. A evidência `ratification:<id>` amarra a reabertura à decisão EXATA reaberta.
+  instruction_reopening: ["reaberta"],
   // Modelos Institucionais (Lane C) — aprovação, publicação e depreciação são decisões DISTINTAS (APPROVED ≠ PUBLISHED);
   // resultado único e EXPLÍCITO (a confirmação humana é o ato; não existe resultado padrão).
   template_approval: ["aprovado"],
@@ -54,6 +59,8 @@ export type InstitutionalDecisionType = keyof typeof DECISION_OUTCOMES;
 /** Assuntos que admitem decisão registrada. */
 export const DECISION_SUBJECT_TYPES = [
   "direct_procurement.ratification",
+  // PROMPT 15.1 — assunto = id do workspace da Direta (lock da MESMA linha da ratificação: serializa com ela e com as escritas).
+  "direct_procurement.instruction_reopening",
   // O assunto é o id EXATO da revisão do modelo; um tipo por decisão (cada uma começa na revisão 1 do seu assunto).
   "institutional_template.approval",
   "institutional_template.publication",

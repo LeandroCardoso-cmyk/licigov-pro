@@ -83,7 +83,7 @@ async function cleanup() {
       ["operational_events", "organization_id"], ["operational_timeline", "organization_id"], ["operation_records", "organization_id"],
       ["procurement_item_events", "organization_id"], ["procurement_item_source_links", "organization_id"], ["procurement_items", "organization_id"],
       ["procurement_lots", "organization_id"], ["procurement_context_facts", "organization_id"], ["generated_document_edits", "organization_id"],
-      ["generated_documents", "organization_id"], ["process_timeline", "organization_id"], ["procurement_processes", "organization_id"],
+      ["generated_documents", "organization_id"], ["process_timeline", "organization_id"], ["procurement_processes", "organization_id"], ["contracting_subjects", "organization_id"],
       ["idempotency_keys", "organizationId"], ["organization_members", "organizationId"],
       ["item_recommendations", "organization_id"], ["item_risks", "organization_id"], ["intelligent_items", "organization_id"],
       ["price_research_items", "organization_id"], ["price_research", "organization_id"],
@@ -136,7 +136,7 @@ describe.skipIf(!DB)("LICIGOV-FAST — jornadas integradas (MySQL real, tenant s
     // ETP reutiliza o DFD; TR reutiliza DFD + ETP (mesmos resolvedores do router).
     const etpCtx = await resolveDocumentAuthoringContext({ organizationId: ORG, processId: pid, kind: "etp", object: OBJ });
     expect(JSON.stringify(etpCtx)).toMatch(/dfd/i);
-    const gen = (kind: "etp" | "tr") => generateDocument({
+    const gen = (kind: "etp" | "tr") => generateDocument({ subjectKind: "licitacao",
       organizationId: ORG, processId: pid, kind, object: OBJ, correlationId: `ij-${kind}`, idempotencyKey: `ij-${kind}-${RUN}`, actorUserId: U.owner,
       invoke: async () => buildMockProviderAuthoring(kind),
     });
@@ -259,7 +259,7 @@ describe.skipIf(!DB)("LICIGOV-FAST — jornadas integradas (MySQL real, tenant s
     const omitted =buildMockProviderAuthoring("tr", { fundamentacao: { contentMode: "not_applicable_with_justification", prose: "", omissionJustification: "Sem ETP emitido." } });
     const err = await (async () => {
       try {
-        await generateDocument({ organizationId: ORG, processId: pid, kind: "tr", object: OBJ, correlationId: "ij5", idempotencyKey: `ij5-${RUN}`, actorUserId: U.owner, invoke: async () => omitted });
+        await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "tr", object: OBJ, correlationId: "ij5", idempotencyKey: `ij5-${RUN}`, actorUserId: U.owner, invoke: async () => omitted });
         return null;
       } catch (e: any) { return { code: e?.code, message: String(e?.message) }; }
     })();
@@ -327,7 +327,7 @@ const pdfText = async (b: Buffer) => {
 const PROD_TABLES = [
   ["institutional_template_revisions", "organization_id"], ["institutional_template_bindings", "organization_id"], ["institutional_template_identities", "organization_id"],
   ["institutional_decisions", "organization_id"], ["document_composition_manifests", "organization_id"], ["generated_documents", "organization_id"],
-  ["official_documents", "tenant_id"], ["procurement_processes", "organization_id"],
+  ["official_documents", "tenant_id"], ["procurement_processes", "organization_id"], ["contracting_subjects", "organization_id"],
 ] as const;
 const prodSnapshot = async () => Object.fromEntries(await Promise.all(PROD_TABLES.map(async ([t, c]) => [t, await n(`SELECT COUNT(*) n FROM ${t} WHERE ${c} = 1`).catch(() => -1)] as const)));
 
