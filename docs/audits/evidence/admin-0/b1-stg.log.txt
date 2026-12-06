@@ -1,0 +1,56 @@
+
+ RUN  v2.1.9 <scratch>/stg-wt
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+{"ts":"2026-12-06T21:25:12.595Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":1,"organizationId":996401}
+[B1] viewer activate: {"ok":false,"e":"FORBIDDEN O licenciamento de módulos é gerido pela administração da plataforma. "}
+
+stderr | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+{"ts":"2026-12-06T21:25:12.596Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.activateModule","userRole":"viewer","userId":1,"organizationId":996401,"correlationId":"repro"}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+[B1] licensed_modules org A: []
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer desativa
+{"ts":"2026-12-06T21:25:12.606Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":1,"organizationId":996401}
+[B1] viewer deactivate: {"ok":false,"e":"FORBIDDEN"}
+
+stderr | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer desativa
+{"ts":"2026-12-06T21:25:12.606Z","level":"warn","service":"rbac","operation":"module_licensing_denied","procedure":"moduleLicensing.deactivateModule","userRole":"viewer","userId":1,"organizationId":996401,"correlationId":"repro"}
+
+stderr | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > owner A via header pede órgão B
+{"ts":"2026-12-06T21:25:12.609Z","level":"warn","service":"TenantService","operation":"tenant_forbidden_no_membership_for_org","userId":3,"requestedOrgId":996402}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > owner A via header pede órgão B
+[B1] cross-tenant: {"ok":false,"e":"FORBIDDEN"} org B rows: []
+
+ ❯ server/__tests__/repro/b1-licensing-repro.test.ts (3 tests | 1 failed) 7535ms
+   × B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão 7496ms
+     → expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ server/__tests__/repro/b1-licensing-repro.test.ts:31:20
+     29|     console.log("[B1] viewer activate:", JSON.stringify(out).slice(-70…
+     30|     console.log("[B1] licensed_modules org A:", JSON.stringify(await r…
+     31|     expect(out.ok).toBe(true);
+       |                    ^
+     32|     const v = await (await caller(users.viewer)).moduleLicensing.valid…
+     33|     console.log("[B1] validateLicense:", JSON.stringify(v));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  21:25:04
+   Duration  7.81s (transform 3.94s, setup 0ms, collect 60ms, tests 7.54s, environment 0ms, prepare 50ms)
+

@@ -1,0 +1,17 @@
+
+ RUN  v2.1.9 <scratch>/stg-wt
+
+stdout | server/__tests__/repro/f-b3-repro.test.ts > F/B3 repro > F — UI envia parseFloat('1500.50') e campo observacoes
+[F] persistido: {"valorEmpenho":1501,"observacoes":null,"status":"empenho_received"} — esperado em centavos: 150050
+
+stdout | server/__tests__/repro/f-b3-repro.test.ts > F/B3 repro > B3 — admin único rebaixa a si mesmo
+[B3] admins antes: 1 resultado: ok admins depois: 0
+
+ ✓ server/__tests__/repro/f-b3-repro.test.ts (2 tests) 8064ms
+   ✓ F/B3 repro > F — UI envia parseFloat('1500.50') e campo observacoes 7905ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  21:25:30
+   Duration  8.36s (transform 4.13s, setup 0ms, collect 58ms, tests 8.06s, environment 0ms, prepare 39ms)
+

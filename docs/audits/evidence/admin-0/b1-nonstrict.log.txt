@@ -1,0 +1,38 @@
+
+ RUN  v2.1.9 <scratch>/main-wt
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+{"ts":"2026-12-06T21:24:44.636Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":13,"organizationId":996401}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+[B1] viewer activate: {"ok":true,"r":{"module":{"id":"d2322389308c7462c2d4","organizationId":996401,"businessDomainCode":"gestao_departamento","plan":"enterprise","active":true,"activationDate":"2026-12-06T21:24:44.637Z","expirationDate":"2099-12-31","licensedFeatures":[],"correlationId":"repro","createdAt":"2026-12-06T21:24:44.639Z"},"missingDependencies":[],"warning":null}}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+[B1] licensed_modules org A: [{"c":"gestao_departamento","plan":"enterprise","active":1}]
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+{"ts":"2026-12-06T21:24:44.645Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":13,"organizationId":996401}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+[B1] validateLicense: {"licensed":true,"active":true,"missingDependencies":[]}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer desativa
+{"ts":"2026-12-06T21:24:44.648Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":13,"organizationId":996401}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer desativa
+[B1] viewer deactivate: {"ok":true,"r":{"success":true,"code":"gestao_departamento","active":false}}
+
+stderr | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > owner A via header pede órgão B
+{"ts":"2026-12-06T21:24:44.651Z","level":"warn","service":"TenantService","operation":"tenant_forbidden_no_membership_for_org","userId":15,"requestedOrgId":996402}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > owner A via header pede órgão B
+[B1] cross-tenant: {"ok":false,"e":"FORBIDDEN"} org B rows: []
+
+ ✓ server/__tests__/repro/b1-licensing-repro.test.ts (3 tests) 7402ms
+   ✓ B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão 7362ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  21:24:36
+   Duration  7.72s (transform 3.84s, setup 0ms, collect 78ms, tests 7.40s, environment 0ms, prepare 41ms)
+

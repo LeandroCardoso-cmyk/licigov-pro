@@ -1,0 +1,32 @@
+/** REPRO LOCAL F (empenho) e B3 (último admin) — banco descartável local, dados sintéticos. Não versionar. */
+import { describe, it, beforeAll, afterAll } from "vitest";
+import mysql from "mysql2/promise";
+const DB = process.env.DATABASE_URL!;
+describe("F/B3 repro", { timeout: 60000 }, () => {
+  let conn: mysql.Connection; let adminId = 0; let propId = 0; const stamp = Date.now();
+  beforeAll(async () => {
+    conn = await mysql.createConnection(DB);
+    const [u] = await conn.execute<mysql.ResultSetHeader>(`INSERT INTO users (openId, name, email, role) VALUES (?, 'adm', ?, 'admin')`, [`syn-adm-${stamp}`, `syn-adm-${stamp}@teste.local`]);
+    adminId = u.insertId;
+    const [p] = await conn.execute<mysql.ResultSetHeader>(`INSERT INTO proposal_requests (orgaoNome, orgaoCnpj, orgaoEndereco, orgaoCidade, orgaoEstado, orgaoCep, responsavelNome, responsavelEmail, responsavelTelefone) VALUES ('Org SINTETICA','11222333000181','R','C','SP','01310100','Resp','r@teste.local','11999998888')`);
+    propId = p.insertId;
+  });
+  afterAll(async () => { await conn.end(); });
+  const caller = async (id: number, role: "admin" | "user") => {
+    const { appRouter } = await import("../../routers");
+    return appRouter.createCaller({ user: { id, role, name: "x", email: "x@teste.local" }, req: { headers: {}, ip: "127.0.0.1" }, res: {}, correlationId: "repro" } as never);
+  };
+  it("F — UI envia parseFloat('1500.50') e campo observacoes", async () => {
+    const c = await caller(adminId, "admin");
+    const payload = { proposalId: propId, numeroEmpenho: "2026NE000123", dataEmpenho: new Date("2026-12-01"), valorEmpenho: parseFloat("1500.50"), observacoes: "reforço" };
+    await c.commercial.registerEmpenho(payload as never);
+    const [r] = await conn.execute<mysql.RowDataPacket[]>(`SELECT valorEmpenho, observacoes, status FROM proposal_requests WHERE id=?`, [propId]);
+    console.log("[F] persistido:", JSON.stringify(r[0]), "— esperado em centavos: 150050");
+  });
+  it("B3 — admin único rebaixa a si mesmo", async () => {
+    const [before] = await conn.execute<mysql.RowDataPacket[]>(`SELECT COUNT(*) n FROM users WHERE role='admin'`);
+    const out = await (await caller(adminId, "admin")).admin.demoteFromAdmin({ userId: adminId }).then(() => "ok", e => `erro ${e.code}`);
+    const [after] = await conn.execute<mysql.RowDataPacket[]>(`SELECT COUNT(*) n FROM users WHERE role='admin'`);
+    console.log("[B3] admins antes:", before[0].n, "resultado:", out, "admins depois:", after[0].n);
+  });
+});

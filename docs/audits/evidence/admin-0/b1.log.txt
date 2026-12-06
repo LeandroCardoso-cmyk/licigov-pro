@@ -1,0 +1,54 @@
+
+ RUN  v2.1.9 <scratch>/main-wt
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+{"ts":"2026-12-06T21:24:23.491Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":9,"organizationId":996401}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+[B1] viewer activate: y update `plan` = ?, `active` = ?, `expiration_date` = ?\nparams: d2322389308c7462c2d4,996401,gestao_departamento,enterprise,1,2026-12-06T21:24:23.492Z,2099-12-31,[],repro,2026-12-06T21:24:23.494Z,enterprise,1,2099-12-31 Failed query: insert into `licensed_modules` (`id`, `organization_id`, `business_domain_code`, `plan`, `active`, `activation_date`, `expiration_date`, `licensed_features`, `correlation_id`, `created_at`) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on duplicate key update `plan` = ?, `active` = ?, `expiration_date` = ?\nparams: d2322389308c7462c2d4,996401,gestao_departamento,enterprise,1,2026-12-06T21:24:23.492Z,2099-12-31,[],repro,2026-12-06T21:24:23.494Z,enterprise,1,2099-12-31"}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+[B1] licensed_modules org A: []
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer desativa
+{"ts":"2026-12-06T21:24:23.508Z","level":"debug","service":"TenantService","operation":"tenant_resolved_single_membership","userId":9,"organizationId":996401}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer desativa
+[B1] viewer deactivate: {"ok":true,"r":{"success":true,"code":"gestao_departamento","active":false}}
+
+stdout | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > owner A via header pede órgão B
+[B1] cross-tenant: {"ok":false,"e":"FORBIDDEN"} org B rows: []
+
+stderr | server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > owner A via header pede órgão B
+{"ts":"2026-12-06T21:24:23.511Z","level":"warn","service":"TenantService","operation":"tenant_forbidden_no_membership_for_org","userId":11,"requestedOrgId":996402}
+
+ ❯ server/__tests__/repro/b1-licensing-repro.test.ts (3 tests | 1 failed) 7511ms
+   × B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão 7363ms
+     → expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/__tests__/repro/b1-licensing-repro.test.ts > B1 repro > viewer do órgão A ativa licença enterprise no próprio órgão
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ server/__tests__/repro/b1-licensing-repro.test.ts:31:20
+     29|     console.log("[B1] viewer activate:", JSON.stringify(out).slice(-70…
+     30|     console.log("[B1] licensed_modules org A:", JSON.stringify(await r…
+     31|     expect(out.ok).toBe(true);
+       |                    ^
+     32|     const v = await (await caller(users.viewer)).moduleLicensing.valid…
+     33|     console.log("[B1] validateLicense:", JSON.stringify(v));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  21:24:15
+   Duration  7.79s (transform 3.86s, setup 0ms, collect 59ms, tests 7.51s, environment 0ms, prepare 39ms)
+

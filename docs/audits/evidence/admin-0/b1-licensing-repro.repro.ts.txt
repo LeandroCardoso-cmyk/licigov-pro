@@ -1,0 +1,44 @@
+/** REPRO LOCAL B1 (ADMIN-0) — banco descartável local, organizações sintéticas 996401/996402. Não versionar. */
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import mysql from "mysql2/promise";
+const DB = process.env.DATABASE_URL!;
+const ORG_A = 996401, ORG_B = 996402, CODE = "gestao_departamento";
+describe("B1 repro", { timeout: 60000 }, () => {
+  let conn: mysql.Connection; const users: Record<string, number> = {}; const stamp = Date.now();
+  beforeAll(async () => {
+    conn = await mysql.createConnection(DB);
+    for (const [id, t] of [[ORG_A, "a"], [ORG_B, "b"]] as const)
+      await conn.execute(`INSERT INTO organizations (id, nome, slug, ativo) VALUES (?, ?, ?, 1)`, [id, `Org SINTETICA ${t}`, `syn-${t}-${stamp}`]);
+    const add = async (tag: string, org: number | null, mrole?: string) => {
+      const [r] = await conn.execute<mysql.ResultSetHeader>(`INSERT INTO users (openId, name, email, role) VALUES (?, ?, ?, 'user')`, [`syn-${tag}-${stamp}`, tag, `syn-${tag}-${stamp}@teste.local`]);
+      users[tag] = r.insertId;
+      if (org) await conn.execute(`INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, ?, 1)`, [org, r.insertId, mrole]);
+    };
+    for (const role of ["viewer", "operator", "owner"]) await add(role, ORG_A, role);
+    await add("ownerB", ORG_B, "owner");
+  });
+  afterAll(async () => { await conn.end(); });
+  const caller = async (id: number, headers: Record<string, string> = {}) => {
+    const { appRouter } = await import("../../routers");
+    return appRouter.createCaller({ user: { id, role: "user", name: "x", email: "x@teste.local" }, req: { headers, ip: "127.0.0.1" }, res: {}, correlationId: "repro" } as never);
+  };
+  const rows = async (org: number) => { const [r] = await conn.execute<mysql.RowDataPacket[]>(`SELECT business_domain_code c, plan, active FROM licensed_modules WHERE organization_id=?`, [org]); return r; };
+  it("viewer do órgão A ativa licença enterprise no próprio órgão", async () => {
+    const c = await caller(users.viewer);
+    const out = await c.moduleLicensing.activateModule({ code: CODE, plan: "enterprise", expirationDate: "2099-12-31" }).then(r => ({ ok: true, r }), e => ({ ok: false, e: String(e.code) + " " + String(e.message) + " " + String(e.cause?.message ?? "") }));
+    console.log("[B1] viewer activate:", JSON.stringify(out).slice(-700));
+    console.log("[B1] licensed_modules org A:", JSON.stringify(await rows(ORG_A)));
+    expect(out.ok).toBe(true);
+    const v = await (await caller(users.viewer)).moduleLicensing.validateLicense({ code: CODE });
+    console.log("[B1] validateLicense:", JSON.stringify(v));
+  });
+  it("viewer desativa", async () => {
+    const out = await (await caller(users.viewer)).moduleLicensing.deactivateModule({ code: CODE }).then(r => ({ ok: true, r }), e => ({ ok: false, e: String(e.code ?? e) }));
+    console.log("[B1] viewer deactivate:", JSON.stringify(out));
+  });
+  it("owner A via header pede órgão B", async () => {
+    const out = await (await caller(users.owner, { "x-organization-id": String(ORG_B) })).moduleLicensing.activateModule({ code: CODE }).then(r => ({ ok: true }), e => ({ ok: false, e: String(e.code ?? e) }));
+    console.log("[B1] cross-tenant:", JSON.stringify(out), "org B rows:", JSON.stringify(await rows(ORG_B)));
+    expect((await rows(ORG_B)).length).toBe(0);
+  });
+});
