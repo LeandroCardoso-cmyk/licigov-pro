@@ -123,4 +123,11 @@ describe("PROMPT 11.6.1 · Frente F — versões inválidas nunca são seguras",
     expect(evaluateNonRegistryDependencies(lock, pins, () => "0.20.3-rc.1").some((p: string) => /pré-release/.test(p))).toBe(true);
     expect(evaluateNonRegistryDependencies(lock, pins, () => "0.20.3")).toEqual([]);
   });
+
+  it("versão pré-release ou inválida no LOCKFILE ⇒ problema (mesmo com integridade e origem corretas)", () => {
+    for (const v of ["0.20.3-rc.1", "abc"]) {
+      const p = evaluateNonRegistryDependencies(lock(`{integrity: ${INT_OK}, tarball: ${URL_OK}}`, v), [PIN], ok("0.20.3"));
+      expect(p.some((x: string) => /lockfile/.test(x) && /pré-release|inválida/.test(x))).toBe(true);
+    }
+  });
 });

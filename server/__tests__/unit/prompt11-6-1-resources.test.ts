@@ -74,7 +74,7 @@ describe("Frente C · admissão por margem real de memória", () => {
     expect(Number.isFinite(limit)).toBe(true);
   });
 
-  it("recusa por recurso é clara e o sistema se recupera em seguida (sem estado residual)", async () => {
+  it("teto configurado abaixo do mínimo de admissão ⇒ recusa clara; o sistema se recupera em seguida (sem estado residual)", async () => {
     const big = workbook(60_000);
     const refused = await readWorkbookIsolated(big, { ...L, maxRssGrowthMb: 1 });
     // Orçamento efetivo = min(teto 1 MB, margem) ⇒ abaixo do mínimo de admissão ⇒ recusa transitória clara.
@@ -84,6 +84,25 @@ describe("Frente C · admissão por margem real de memória", () => {
     const ok = await readWorkbookIsolated(workbook(100));
     expect(ok.ok).toBe(true);
   }, 60_000);
+});
+
+describe("Frente C · guarda de RSS sob orçamento reduzido por pressão", () => {
+  it("crescimento acima do orçamento reduzido (abaixo do teto) ⇒ recusa TRANSITÓRIA, não definitiva", async () => {
+    const limitMb = Math.floor(processMemoryLimitBytes() / MB);
+    const reserveMb = Math.max(256, Math.ceil(limitMb * 0.25));
+    const real = process.memoryUsage.rss.bind(process.memoryUsage);
+    let calls = 0;
+    // 1ª leitura (admissão) simula margem de 160 MB ⇒ orçamento 80 MB < teto 768; depois o RSS "cresce" 500 MB.
+    const spy = vi.spyOn(process.memoryUsage, "rss").mockImplementation(() =>
+      calls++ === 0 ? (limitMb - reserveMb - 160) * MB : real() + (calls > 2 ? 500 * MB : 0));
+    try {
+      const r = await readWorkbookIsolated(workbook(20_000));
+      expect(r).toMatchObject({ ok: false, code: "SANDBOX_UNAVAILABLE" });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(spreadsheetSandboxStats()).toMatchObject({ active: 0, liveWorkers: 0 });
+  }, 30_000);
 });
 
 describe("Frente D · ZIP com descomprimido acima do orçamento admitido", () => {

@@ -261,6 +261,8 @@ function runWorker(buffer: Buffer, limits: SpreadsheetLimits, rssGrowthMb: numbe
     let exited = false;
     let delivered = false;
     let graceTimer: ReturnType<typeof setTimeout> | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let watchdog: ReturnType<typeof setInterval> | null = null;
     const deliver = () => {
       if (delivered || !outcome) return;
       delivered = true;
@@ -270,44 +272,57 @@ function runWorker(buffer: Buffer, limits: SpreadsheetLimits, rssGrowthMb: numbe
     const decide = (r: WorkerReply) => {
       if (outcome) return; // desfecho único — eventos tardios são ignorados
       outcome = r;
-      clearTimeout(timer);
-      clearInterval(watchdog);
+      if (timer) clearTimeout(timer);
+      if (watchdog) clearInterval(watchdog);
       if (exited) { deliver(); return; }
       worker.terminate().catch(() => {});
       graceTimer = setTimeout(() => {
-        log.warn("spreadsheet_worker_terminate_slow", { graceMs: TERMINATE_GRACE_MS, liveWorkers });
+        // Worker que não encerrou continua contado em `liveWorkers` e bloqueia novos parses até sair: sinal ERROR.
+        log.error("spreadsheet_worker_terminate_slow", { graceMs: TERMINATE_GRACE_MS, liveWorkers });
         deliver();
       }, TERMINATE_GRACE_MS);
+      graceTimer.unref?.();
     };
-    const timer = setTimeout(() => decide({ ok: false, code: "SPREADSHEET_TIMEOUT" }), limits.timeoutMs);
-    // Guarda de memória EFETIVO (amostragem): `resourceLimits` foi medido como NÃO aplicado em Node 22.23
-    // (heap do worker passou de 1 GB com teto de 64 MB) — então o heap do worker (quando a API existe) e o
-    // crescimento do RSS do processo são amostrados e, acima do orçamento admitido, o worker é ENCERRADO.
-    const rssStart = process.memoryUsage.rss();
-    const heapProbe = (worker as Worker & { getHeapStatistics?: () => Promise<{ used_heap_size: number }> }).getHeapStatistics;
-    const watchdog = setInterval(() => {
-      if (process.memoryUsage.rss() - rssStart > rssGrowthMb * MB) {
-        decide({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "rss" });
-        return;
-      }
-      if (heapProbe) {
-        heapProbe.call(worker).then((s) => {
-          if (s.used_heap_size > limits.maxHeapMb * MB) decide({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "heap" });
-        }, () => {});
-      }
-    }, MEMORY_SAMPLE_MS);
-    worker.stdout.resume();
-    worker.stderr.resume();
-    worker.on("message", (m: WorkerReply) => decide(m));
-    // Listener permanente: erros tardios (após o desfecho) nunca derrubam o processo.
-    worker.on("error", (err: NodeJS.ErrnoException) =>
-      decide({ ok: false, code: err?.code === "ERR_WORKER_OUT_OF_MEMORY" ? "SPREADSHEET_RESOURCE_LIMIT" : "CORRUPT_FILE" }));
+    // Registrado ANTES de qualquer outra operação: o contador de workers vivos nunca vaza.
     worker.once("exit", () => {
       exited = true;
       liveWorkers--;
       decide({ ok: false, code: "SANDBOX_UNAVAILABLE" }); // saída inesperada antes de qualquer desfecho
       deliver();
     });
+    // Listener permanente: erros tardios (após o desfecho) nunca derrubam o processo.
+    worker.on("error", (err: NodeJS.ErrnoException) =>
+      decide({ ok: false, code: err?.code === "ERR_WORKER_OUT_OF_MEMORY" ? "SPREADSHEET_RESOURCE_LIMIT" : "CORRUPT_FILE" }));
+    worker.on("message", (m: WorkerReply) => decide(m));
+    try {
+      timer = setTimeout(() => decide({ ok: false, code: "SPREADSHEET_TIMEOUT" }), limits.timeoutMs);
+      timer.unref?.();
+      // Guarda de memória EFETIVO (amostragem): `resourceLimits` foi medido como NÃO aplicado em Node 22.23
+      // (heap do worker passou de 1 GB com teto de 64 MB) — então o heap do worker (quando a API existe) e o
+      // crescimento do RSS do processo são amostrados e, acima do orçamento admitido, o worker é ENCERRADO.
+      // Orçamento reduzido por PRESSÃO momentânea (abaixo do teto estático) ⇒ recusa transitória (retry
+      // limitado); acima do teto estático ⇒ falha determinística.
+      const pressureOnly = rssGrowthMb < limits.maxRssGrowthMb;
+      const rssStart = process.memoryUsage.rss();
+      const heapProbe = (worker as Worker & { getHeapStatistics?: () => Promise<{ used_heap_size: number }> }).getHeapStatistics;
+      watchdog = setInterval(() => {
+        if (process.memoryUsage.rss() - rssStart > rssGrowthMb * MB) {
+          decide(pressureOnly
+            ? { ok: false, code: "SANDBOX_UNAVAILABLE", detail: "rss_pressure" }
+            : { ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "rss" });
+          return;
+        }
+        if (heapProbe) {
+          heapProbe.call(worker).then((s) => {
+            if (s.used_heap_size > limits.maxHeapMb * MB) decide({ ok: false, code: "SPREADSHEET_RESOURCE_LIMIT", detail: "heap" });
+          }, () => {});
+        }
+      }, MEMORY_SAMPLE_MS);
+      worker.stdout.resume();
+      worker.stderr.resume();
+    } catch {
+      decide({ ok: false, code: "SANDBOX_UNAVAILABLE", detail: "setup" });
+    }
   });
 }
 
