@@ -96,8 +96,13 @@ async function recordExternalLegalCore(p: ExternalLegalRecordFields & {
   const prior = await getDecisionByIdempotencyKey(db as unknown as ProcurementExecutor, p.organizationId, p.idempotencyKey.trim());
   if (prior) {
     const view = parseExternalLegalEvidence(prior.outcome, prior.evidence);
+    // Conclusão, cargo e fundamento/observações (contidos no motivo) também compõem o pedido: corrigir qualquer um deles com a
+    // mesma chave é CONFLICT, nunca um "sucesso" que devolve o registro antigo.
     const same = prior.subjectType === p.subjectType && prior.subjectId === p.subjectId && prior.outcome === p.outcome
       && prior.basisReference === p.reference.trim() && prior.decidedByName === p.authorName.trim() && prior.decidedAt === p.actDate.trim()
+      && prior.decidedByRole === (p.authorRole?.trim() || ROLE_NOT_INFORMED)
+      && prior.reason === externalLegalRecordReason(input)
+      && (p.outcome === "analise_dispensada" || (view?.conclusion ?? null) === (p.conclusion ?? "nao_informada"))
       && (view?.file?.sha256 ?? null) === sha256;
     if (!same) throw new TRPCError({ code: "CONFLICT", message: DECISION_MESSAGES.DECISION_IDEMPOTENCY_CONFLICT });
     return { decision: prior, replayed: true };
@@ -182,6 +187,13 @@ export async function recordDirectExternalLegalOpinion(p: ExternalLegalRecordFie
     // registro troca a base jurídica considerada ⇒ só com a instrução editável (mesma trava da ratificação/reabertura).
     guard: async (tx, current) => {
       if (!current) return { ok: true };
+      // Registro corrente que já NÃO corresponde ao estado material não atende a exigência: substituí-lo não troca base jurídica
+      // válida (com a instrução protegida o estado material está congelado, logo a leitura é estável).
+      const view = parseExternalLegalEvidence(current.outcome, current.evidence);
+      if (view) {
+        const m = await currentDirectMaterialSources(ws.id, p.organizationId);
+        if (assessExternalBinding(view, "contratacao_direta", m.sources) !== "corresponde") return { ok: true };
+      }
       const state = directInstructionState(await loadDirectInstructionFacts(tx, p.organizationId, ws.id, { locking: true }));
       return state.materialEditable ? { ok: true }
         : { ok: false, code: "PRECONDITION_FAILED", message: `${protectedWriteMessage(state, "Substituição do registro de parecer jurídico")} Nada foi registrado (${EXTERNAL_LEGAL_SUPERSEDE_PROTECTED}).` };

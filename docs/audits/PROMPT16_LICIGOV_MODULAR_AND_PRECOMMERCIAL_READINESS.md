@@ -133,7 +133,27 @@ retornam CONFLICT.
 
 ## H. Auditoria independente e correções
 
-Ver a seção H.1, preenchida depois da auditoria somente leitura do delta.
+Um auditor somente leitura revisou o delta inteiro.
+
+- **P0:** nenhum. Tenant, RBAC, autoria (`decidedByUserId: null`, conteúdo e assinatura não verificados), CAS, TOCTOU, uploads e o
+  fluxo do parecer interno foram verificados sem violação.
+- **P1-1 — CORRIGIDO.** O replay idempotente ignorava conclusão, cargo e fundamento: a mesma chave com a conclusão corrigida
+  devolvia o registro antigo como sucesso. Agora a comparação inclui cargo, motivo (conclusão, observações e fundamento) e
+  conclusão; qualquer diferença gera CONFLICT. Coberto no smoke M5.
+- **P2-1 — CORRIGIDO.** Com a instrução protegida, não era possível substituir um registro que já não correspondia ao estado
+  material. Agora a substituição é permitida quando o registro corrente não atende, porque isso não troca uma base jurídica válida.
+  Superar um registro correspondente continua recusado (`EXTERNAL_LEGAL_SUPERSEDE_PROTECTED`). Coberto no smoke M3.
+- **P2-2 — CORRIGIDO.** A revalidação na publicação passou a usar leitura travante (`locking: true`), igual ao aditivo.
+- **P2-3 — CORRIGIDO.** A formalização compara o vínculo do registro com o termo que ela mesma carregou e revalidou sob lock.
+- **Backlog:**
+  - **P2-4:** envio duplo concorrente com a mesma chave recebe CONFLICT em vez de replay. É fail-closed e o arquivo é descartado.
+  - **P2-5:** se o commit for gravado e a confirmação se perder, o descarte remove o arquivo referenciado. É raro; a correção é
+    consultar a chave antes de descartar.
+- **Observação:** na Direta, o gate de publicação não avalia a conclusão, nem a do parecer interno nem a do externo. É paridade
+  preexistente, não regressão. O aditivo aplica as regras de conclusão nos dois caminhos.
+
+Depois das correções, só houve verificação dirigida ao delta: typecheck, lint e os smokes P16, prompt09 e p14-1, mais unitários,
+26/26.
 
 ## I. Gates locais
 
@@ -172,7 +192,8 @@ reais ficam na descrição do PR e no relatório final da missão, sem commit do
      pedido interno;
    - anexar um parecer externo real (PDF) e conferir hash, data, autor, conclusão, o aviso "não verificado" e o download;
    - publicar;
-   - alterar o valor da proposta: o registro deve aparecer como divergente e a publicação deve ser recusada.
+   - reabrir e alterar o valor da proposta: o registro deve aparecer como divergente e a publicação deve ser recusada;
+   - registrar o novo parecer sobre o estado atual, que deve passar a atender.
 3. **Jornada 3 — Dispensa com parecer interno:** o fluxo interno completo (solicitação, assinatura pelo jurídico real,
    correspondência), para comparar com a Jornada 2.
 4. **Jornada 4 — Aditivo de valor:**
@@ -190,7 +211,7 @@ relatório classifica as etapas como `BLOCKED_HUMAN_REVIEW`.
 |---|---|
 | Constituição (LICIGOV-MODULAR) | INCORPORADA |
 | Desenvolvimento | PASS (gates locais) |
-| Auditoria do delta | ver H.1 |
+| Auditoria do delta | 0 P0; P1 corrigido; P2-1..3 corrigidos; P2-4/5 em backlog |
 | CI / merge / deploy staging | ver relatório final da missão e o PR |
 | Migration 0321 | preservada; sem migration nova |
 | Licenciamento no backend | NÃO APLICADO (estado anterior, documentado; a UI se adapta) |

@@ -9405,8 +9405,8 @@
     "semantic_hash": ""
   },
   "server/services/contractService.ts": {
-    "mtime": 1796591433.5805755,
-    "ast_hash": "e81cb2e4a675301bc2794ada25c3f3e0",
+    "mtime": 1796592200.2590945,
+    "ast_hash": "008924ce1e186ebff2d435b1dd7a7809",
     "semantic_hash": ""
   },
   "server/services/contractValidation.ts": {
@@ -9500,8 +9500,8 @@
     "semantic_hash": ""
   },
   "server/services/directProcurementService.ts": {
-    "mtime": 1796591192.0398157,
-    "ast_hash": "a2f16f9cc5b280f3a82099c8dd37d121",
+    "mtime": 1796592191.8435469,
+    "ast_hash": "a959960589e7dfda169dcb9b23aaba95",
     "semantic_hash": ""
   },
   "server/services/disasterRecoveryService.ts": {
@@ -16470,8 +16470,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/p16-licigov-modular-external-legal-opinion-mysql-smoke.test.ts": {
-    "mtime": 1796592040.6815145,
-    "ast_hash": "2090d9600315c131be2327b84be20430",
+    "mtime": 1796592218.0665736,
+    "ast_hash": "2b184e9e6bb44ae4aabfed4996df1941",
     "semantic_hash": ""
   },
   "server/__tests__/unit/p16-external-legal-opinion-domain.test.ts": {
@@ -16485,13 +16485,13 @@
     "semantic_hash": ""
   },
   "server/services/externalLegalOpinionService.ts": {
-    "mtime": 1796591368.9437466,
-    "ast_hash": "74db940a6e3dc23ecf4eb9f48ce16a83",
+    "mtime": 1796592191.842631,
+    "ast_hash": "9159821632d10c243ff0f69316f769fe",
     "semantic_hash": ""
   },
   "docs/audits/PROMPT16_LICIGOV_MODULAR_AND_PRECOMMERCIAL_READINESS.md": {
-    "mtime": 1796592012.9949763,
-    "ast_hash": "3390d917251db2fb72d5ac65229cac97",
+    "mtime": 1796592288.4830685,
+    "ast_hash": "622d845e5aa3c269089f55a70ea6410c",
     "semantic_hash": ""
   }
 }

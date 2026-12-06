@@ -50,7 +50,7 @@ import { computeLineageId } from "../domain/officialDocument";
 import { getLatestByLineage } from "../db/officialDocuments";
 import { getCurrentDecision } from "../db/institutionalDecisions";
 import type { ProcurementExecutor } from "../db/procurement";
-import { ADDENDUM_LEGAL_RECORD_SUBJECT, addendumLegalSubjectId } from "../domain/externalLegalOpinion";
+import { ADDENDUM_LEGAL_RECORD_SUBJECT, ADDENDUM_BINDING_VERSION, addendumLegalSubjectId, addendumTermBindingSource, assessExternalBinding } from "../domain/externalLegalOpinion";
 import { getAddendumExternalLegalOpinion } from "./externalLegalOpinionService";
 import {
   buildAddendumTermContent, buildApostilleTermContent, INSTRUMENT_NOT_FOUND, INSTRUMENT_REFERENCE_REQUIRED,
@@ -1050,7 +1050,9 @@ export async function formalizeAddendum(params: {
       if (!ext) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_REQUIRED}: aditivo de ${current.addendumType} exige parecer jurídico antes da formalização. Vincule o parecer produzido internamente (solicitação ao Parecer Jurídico) ou externamente (registro do parecer), sobre a versão vigente do termo.` });
       }
-      if (ext.correspondence !== "corresponde") {
+      // Vínculo comparado com o termo CARREGADO por esta formalização (o mesmo revalidado sob lock), não com uma releitura.
+      const sameTerm = assessExternalBinding(ext.view, "contratos", new Map([[ADDENDUM_BINDING_VERSION, addendumTermBindingSource(term.id, term.version)]]));
+      if (ext.correspondence !== "corresponde" || sameTerm !== "corresponde") {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_STALE_TERM}: o parecer externo registrado (${ext.basisReference}) refere-se a outra versão do termo. Registre o parecer sobre a versão vigente; o registro anterior permanece no histórico.` });
       }
       if (ext.outcome !== "analise_dispensada") {

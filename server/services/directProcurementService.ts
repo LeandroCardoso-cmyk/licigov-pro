@@ -1156,10 +1156,10 @@ export async function getDirectLegalOpinionCompliance(workspaceId: string, organ
 }
 
 /** PROMPT 16 — fontes do estado material atual (por versão de fórmula) para vincular um registro externo. Somente leitura. */
-export async function currentDirectMaterialSources(workspaceId: string, organizationId: number): Promise<{ current: string; version: number }> {
+export async function currentDirectMaterialSources(workspaceId: string, organizationId: number): Promise<{ current: string; version: number; sources: ReadonlyMap<number, string> }> {
   const ws = await requireWorkspace(workspaceId, organizationId);
   const material = await currentDirectMaterialState(ws, organizationId);
-  return { current: material.source, version: MATERIAL_FP_VERSION_CURRENT };
+  return { current: material.source, version: MATERIAL_FP_VERSION_CURRENT, sources: material.sources };
 }
 
 /**
@@ -1374,7 +1374,7 @@ export async function generatePublications(params: {
   await withRatificationStillApplicable(params.organizationId, ws.id, ratification.id, async (tx) => {
     // PROMPT 16 — o registro externo que atendeu à exigência é REVALIDADO sob a mesma trava (um novo registro concorrente o supera).
     if (legalExternalRecordId) {
-      const current = await getCurrentDecision(tx, params.organizationId, DIRECT_LEGAL_RECORD_SUBJECT, ws.id);
+      const current = await getCurrentDecision(tx, params.organizationId, DIRECT_LEGAL_RECORD_SUBJECT, ws.id, { locking: true });
       if (current?.id !== legalExternalRecordId) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Publicação bloqueada: o registro do parecer jurídico mudou durante a publicação. Nada foi publicado (${DIRECT_LEGAL_OPINION_REQUIRED}).` });
       }

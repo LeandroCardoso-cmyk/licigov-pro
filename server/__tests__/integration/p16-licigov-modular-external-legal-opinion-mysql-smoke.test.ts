@@ -248,26 +248,25 @@ describe.skipIf(!DB)("PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contrata
     expect(stale.compliance.message).toMatch(/reavaliação jurídica necessária/);
     await expectPublishRefused(ws, /mudou depois do registro/);
 
-    // Instrução protegida: superar o registro é recusado sem efeito.
-    const before = await counts();
-    const blocked = await op.directProcurement.recordExternalLegalOpinion({
-      workspaceId: ws, outcome: "parecer_externo_referenciado", reference: "Parecer nº 48/2026", authorName: "Procuradoria Sintética", actDate: "2026-12-03",
-      expectedRevision: 1, idempotencyKey: key(),
-    }).then(() => null, fail);
-    expect(blocked).toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining("EXTERNAL_LEGAL_SUPERSEDE_PROTECTED") });
-    expect(await counts()).toEqual(before);
-
-    // Caminho legítimo: reabrir, registrar nova manifestação, nova decisão.
-    await reopenNow(ws);
+    // Registro corrente DIVERGENTE não atende: substituí-lo pelo parecer sobre o estado atual é complementação — permitido mesmo com
+    // a instrução protegida (não troca uma base jurídica válida).
     const second = await op.directProcurement.recordExternalLegalOpinion({
       workspaceId: ws, outcome: "parecer_externo_referenciado", reference: "Parecer nº 48/2026", authorName: "Procuradoria Sintética", actDate: "2026-12-03",
       conclusion: "favoravel", expectedRevision: 1, idempotencyKey: key(),
     });
     expect(second.decision).toMatchObject({ revision: 2, supersedesDecisionId: first.decision.id });
-    await ratifyNow(ws);
     const now = await compliance(ws);
     expect(now.compliance).toMatchObject({ satisfied: true, externalRecordId: second.decision.id });
     expect(now.externalHistory.map((d) => d.id)).toEqual([first.decision.id, second.decision.id]); // histórico preservado
+
+    // Instrução protegida + registro CORRESPONDENTE: superá-lo trocaria a base jurídica considerada ⇒ recusado sem efeito.
+    const before = await counts();
+    const blocked = await op.directProcurement.recordExternalLegalOpinion({
+      workspaceId: ws, outcome: "parecer_externo_referenciado", reference: "Parecer nº 50/2026", authorName: "Procuradoria Sintética", actDate: "2026-12-04",
+      conclusion: "desfavoravel", expectedRevision: 2, idempotencyKey: key(),
+    }).then(() => null, fail);
+    expect(blocked).toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining("EXTERNAL_LEGAL_SUPERSEDE_PROTECTED") });
+    expect(await counts()).toEqual(before);
     const out = await (await caller(U.manager)).directProcurement.publish({ workspaceId: ws });
     expect(out.publications.length).toBeGreaterThan(0);
   }, 240_000);
@@ -305,6 +304,10 @@ describe.skipIf(!DB)("PROMPT 16 — LICIGOV-MODULAR: parecer externo × Contrata
     expect(await op.directProcurement.recordExternalLegalOpinion({ ...args, idempotencyKey: k })).toMatchObject({ replayed: true, decision: { id: r.decision.id } });
     const conflict = await op.directProcurement.recordExternalLegalOpinion({ ...args, reference: "Parecer nº 50/2026", idempotencyKey: k }).then(() => null, fail);
     expect(conflict).toMatchObject({ code: "CONFLICT" });
+    // Mesma chave corrigindo só a conclusão (ou o cargo) ⇒ CONFLICT, nunca "sucesso" que devolve o registro antigo.
+    for (const change of [{ conclusion: "favoravel" as const }, { authorRole: "Procurador(a) Sintético(a)" }]) {
+      expect(await op.directProcurement.recordExternalLegalOpinion({ ...args, ...change, idempotencyKey: k }).then(() => null, fail)).toMatchObject({ code: "CONFLICT" });
+    }
     const stale = await op.directProcurement.recordExternalLegalOpinion({ ...args, reference: "Parecer nº 51/2026", expectedRevision: 0, idempotencyKey: key() }).then(() => null, fail);
     expect(stale).toMatchObject({ code: "CONFLICT" });
     // Anexo recusado pelo CAS: o arquivo enviado é descartado (nenhum objeto órfão no storage).
