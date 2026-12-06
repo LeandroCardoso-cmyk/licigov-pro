@@ -100,7 +100,27 @@ export function assertSessionPromotable(validItemCount: number): void {
 /** Códigos de erro fatal DETERMINÍSTICOS: reprocessar o mesmo arquivo não muda o resultado (sem auto-retry). */
 const DETERMINISTIC_PARSER_ERRORS = new Set([
   "CORRUPT_FILE", "PROTECTED_PDF", "UNSUPPORTED_FORMAT", "EMPTY_FILE", "SIZE_EXCEEDED",
+  // PROMPT 11.6 — leitura isolada de planilhas: o mesmo arquivo estoura o mesmo limite (sem auto-retry).
+  "SPREADSHEET_LIMIT_EXCEEDED", "SPREADSHEET_TIMEOUT", "SPREADSHEET_RESOURCE_LIMIT",
 ]);
+
+/**
+ * PROMPT 11.6 — mensagens ESPECÍFICAS (sem conteúdo do arquivo, sem detalhe interno) para falhas determinísticas
+ * de limite/tempo/memória; as demais usam a mensagem genérica de PARSER_FAILED.
+ */
+export const PARSER_FAILURE_MESSAGE: Readonly<Record<string, string>> = Object.freeze({
+  SPREADSHEET_LIMIT_EXCEEDED:
+    "A planilha excede os limites de processamento (abas, linhas ou células). Divida o arquivo ou remova abas e linhas sem uso e envie novamente.",
+  SPREADSHEET_TIMEOUT:
+    "O processamento do arquivo excedeu o tempo máximo e foi interrompido. Verifique o arquivo (ou divida-o) e envie novamente.",
+  SPREADSHEET_RESOURCE_LIMIT:
+    "O arquivo exigiu mais memória do que o permitido e o processamento foi interrompido. Divida o arquivo e envie novamente.",
+});
+
+/** Mensagem ao usuário para um desfecho PARSER_FAILED com o código fatal dado. */
+export function parserFailureMessage(code: string | undefined): string {
+  return (code && PARSER_FAILURE_MESSAGE[code]) || OUTCOME_MESSAGE.PARSER_FAILED;
+}
 
 export function isDeterministicParserError(code: string | undefined): boolean {
   return !!code && DETERMINISTIC_PARSER_ERRORS.has(code);
