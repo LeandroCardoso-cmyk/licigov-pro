@@ -301,3 +301,20 @@ export async function checkTrStructuredLineage(organizationId: number, trPin: { 
   if (!expected) return TR_STRUCTURED_LINEAGE_UNAVAILABLE;
   return expected === currentTrDigest(reuse) ? null : TR_STRUCTURED_SOURCE_CHANGED;
 }
+
+export const TR_PRELIMINARY_LINEAGE_UNAVAILABLE = "TR_PRELIMINARY_LINEAGE_UNAVAILABLE";
+export const TR_PRELIMINARY_SOURCE_CHANGED = "TR_PRELIMINARY_SOURCE_CHANGED";
+export const TR_PRELIMINARY_LINEAGE_MESSAGE = "A minuta do Termo de Referência selecionada não corresponde aos parâmetros estruturados atuais do TR. Atualize a minuta do TR (gere-a novamente a partir dos parâmetros confirmados) e selecione a nova versão.";
+
+/**
+ * PROMPT 14.3 — mesma invariante de `checkTrStructuredLineage`, para a minuta EXATA do TR (marcador `trparams:` da geração do rascunho):
+ * os parâmetros estruturados só são reaproveitados se pertencem à MESMA minuta. Puro (o marcador já foi relido do rascunho exato).
+ */
+export function checkPreliminaryTrLineage(
+  draftDigest: string | null, reuse: Pick<ContextReuse, "trDigest" | "trParams">,
+): typeof TR_PRELIMINARY_LINEAGE_UNAVAILABLE | typeof TR_PRELIMINARY_SOURCE_CHANGED | null {
+  const has = hasStructuredTrParams(reuse);
+  if (!draftDigest && !has) return null;
+  if (!draftDigest) return TR_PRELIMINARY_LINEAGE_UNAVAILABLE;
+  return draftDigest === currentTrDigest(reuse) ? null : TR_PRELIMINARY_SOURCE_CHANGED;
+}

@@ -8,6 +8,8 @@ import { createHash } from "crypto";
 import { getOrganizationById } from "../../db/organizations";
 import { getOfficialDocument } from "../../db/officialDocuments";
 import { getProcess } from "../../db/procurement";
+import { getDraftById } from "../../db/draftRevisions";
+import type { PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
 import type { DocRefKind2 } from "../../domain/institutionalTemplates/ast2";
 import type { OfficialDocumentPin } from "../../domain/institutionalTemplates/composer";
 import { PROJECTION_BY_VARIABLE, type ProjectionKey, type ProjectionOrigin } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
@@ -48,6 +50,7 @@ async function exactTrDocument(organizationId: number, processId: string, pin: O
  */
 export async function resolveEditalProjections(
   organizationId: number, processId: string, catalog: VariableCatalog2, official?: Partial<Record<DocRefKind2, OfficialDocumentPin>>,
+  preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>>,
 ): Promise<Map<string, ProjectedValue>> {
   const out = new Map<string, ProjectedValue>();
   const wanted = new Map<ProjectionKey, string>();
@@ -81,6 +84,18 @@ export async function resolveEditalProjections(
     const tr = await exactTrDocument(organizationId, processId, pin);
     // Dado ESTRUTURADO do TR exato (metadata do documento oficial); texto livre do TR nunca é interpretado.
     put("TR_OBJECT", clean(tr.metadata?.["object"]), { documentId: pin.documentId, version: pin.version, contentHash: pin.contentHash });
+  } else if (wanted.has("TR_OBJECT") && preliminary?.TR) {
+    // PROMPT 14.3 — minuta EXATA do TR (ainda não emitida): o objeto do TR é o objeto do processo — a MESMA autoridade que a emissão do TR
+    // carimba (`metadata.object` da promoção). Origem explícita "TR (minuta preliminar)"; texto livre da minuta nunca é interpretado.
+    const pin = preliminary.TR;
+    const draft = await getDraftById(organizationId, pin.documentId);
+    if (!draft || draft.processId !== processId || draft.kind !== "tr" || contentHashOf(draft.content) !== pin.contentHash) {
+      throw new TemplateSourceUnavailableError("preliminary:TR", "PRELIMINARY_PIN_MISMATCH", "a minuta do TR projetada não corresponde à referência exata informada");
+    }
+    const p = await getProcess(processId, organizationId).catch(() => null);
+    const name = wanted.get("TR_OBJECT");
+    const value = clean(p?.object);
+    if (name && value) out.set(name, { value, origin: "TR (minuta preliminar)", ref: { draftId: pin.documentId, revision: pin.revision, contentHash: pin.contentHash, referenceStatus: "PRELIMINARY" } });
   }
   return out;
 }

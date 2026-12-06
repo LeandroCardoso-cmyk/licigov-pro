@@ -48,9 +48,12 @@ import { serviceLogger } from "../observabilityService";
 import { runTransactionWithDeadlockRetry } from "../transactionDeadlockRetry";
 import {
   TEMPLATE_SOURCE_UNAVAILABLE, TemplatePersistenceUnavailableError, TemplateSourceUnavailableError,
-  type ClockPort, type RequestedOfficialPin, type TemplatePorts, type TemplateTransactionPort, type TemplateTxExecutor,
+  type ClockPort, type RequestedOfficialPin, type RequestedPreliminaryPin, type TemplatePorts, type TemplateTransactionPort, type TemplateTxExecutor,
 } from "./ports";
 import type { DocRefKind2 } from "../../domain/institutionalTemplates/ast2";
+import { PRELIMINARY_REFERENCE_NOT_ISSUABLE, type PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
+import { BUDGET_ITEMS_DIVERGENT, assessBudgetItemsCoherence } from "../../domain/institutionalTemplates/budgetItemsCoherence";
+import { OFFICIAL_AND_PRELIMINARY_PIN } from "./preliminaryReferenceService";
 
 const log = serviceLogger("TemplateCompositionService");
 
@@ -172,18 +175,46 @@ async function loadExactTemplate(ports: TemplatePorts, organizationId: OrgId, id
 async function loadCanonicalInputs(
   ports: TemplatePorts, organizationId: OrgId, subjectId: string, t: LoadedTemplate,
   officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>,
+  preliminaryPins?: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>,
 ) {
   const needs = templateRequirementsAny(t.revision.ast);
+  // PROMPT 14.3 — cada `docRef` tem UMA autoridade: a minuta EXATA (preliminar) quando a pessoa a escolheu, senão o documento oficial.
+  // Pedir as duas para o mesmo tipo é recusado (nunca "oficial se houver, senão preliminar" decidido em silêncio).
+  const prelimKinds = needs.docRefKinds.filter((k) => preliminaryPins?.[k] !== undefined);
+  for (const k of prelimKinds) {
+    if (officialPins?.[k] !== undefined) throw new TemplateSourceUnavailableError(`preliminary:${k}`, OFFICIAL_AND_PRELIMINARY_PIN, "informe a versão oficial OU a minuta preliminar do documento, nunca as duas");
+  }
+  if (prelimKinds.length && !ports.canonical.pinPreliminaryDocuments) {
+    throw new TemplateSourceUnavailableError(`preliminary:${prelimKinds[0]}`, "PRELIMINARY_UNSUPPORTED", "referência preliminar indisponível neste ambiente");
+  }
+  const officialKinds = needs.docRefKinds.filter((k) => !prelimKinds.includes(k));
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).
-  const [officialDocuments, identityFingerprint] = await Promise.all([
+  const [officialDocuments, preliminaryDocuments, identityFingerprint] = await Promise.all([
     officialPins !== undefined
-      ? ports.canonical.pinOfficialDocuments(organizationId, subjectId, needs.docRefKinds, officialPins)
-      : ports.canonical.resolveOfficialDocuments(organizationId, subjectId, needs.docRefKinds),
+      ? ports.canonical.pinOfficialDocuments(organizationId, subjectId, officialKinds, officialPins)
+      : ports.canonical.resolveOfficialDocuments(organizationId, subjectId, officialKinds),
+    prelimKinds.length
+      ? ports.canonical.pinPreliminaryDocuments!(organizationId, subjectId, prelimKinds, preliminaryPins ?? {})
+      : Promise.resolve({} as Partial<Record<DocRefKind2, PreliminaryDocumentPin>>),
     ports.canonical.identityFingerprint(organizationId),
   ]);
-  const sources = await ports.canonical.resolveSources(organizationId, subjectId, requiredSources(t.revision, t.catalog), t.catalog, officialDocuments, { pinned: officialPins !== undefined });
-  return { sources, officialDocuments, identityFingerprint };
+  const sources = await ports.canonical.resolveSources(
+    organizationId, subjectId, requiredSources(t.revision, t.catalog), t.catalog, officialDocuments,
+    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}) },
+  );
+  return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
+}
+
+/** Pins preliminares registrados no M1 (para recompor/inspecionar a MESMA minuta exata — divergência ⇒ fonte indisponível/desatualizada). */
+function preliminaryPinsOf(m1: GenerationManifest): Partial<Record<DocRefKind2, RequestedPreliminaryPin>> | undefined {
+  const refs = m1.preliminaryDocRefs ?? [];
+  if (!refs.length) return undefined;
+  // Revalidação do que JÁ foi composto: a ciência de minuta devolvida já constou da composição; estado/linhagem precisam coincidir.
+  return Object.fromEntries(refs.map((r) => [r.kind, {
+    documentId: r.documentId, revision: r.revision, contentHash: r.contentHash, acknowledgeReturnedForAdjustments: r.draftStatus === "rejeitado",
+    expected: { draftStatus: r.draftStatus, structuredParamsDigest: r.structuredParamsDigest ?? null },
+  }]));
 }
 
 // ─── Geração (composição → M1 → versão `gerado` pelo Document Engine) ─────────────────────────────────────────────
@@ -216,6 +247,11 @@ export interface GenerateTemplatedDocumentParams {
    * quando a revisão referencia documento oficial; ausente ⇒ TEMPLATE_SOURCE_UNAVAILABLE (OFFICIAL_PIN_REQUIRED).
    */
   readonly officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>;
+  /**
+   * PROMPT 14.3 — minuta EXATA (id + versão + hash do rascunho canônico) escolhida por pessoa para um `docRef` ainda não emitido.
+   * Disjunto de `officialPins` por tipo. Permite compor/exportar a MINUTA; a emissão é recusada enquanto houver referência preliminar.
+   */
+  readonly preliminaryPins?: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>;
   /** Recomposição governada do rascunho existente (nova versão do rascunho; ver `TemplateDraftPort.writeDraft`). */
   readonly recompose?: { readonly expectedContentHash: string; readonly confirmReplace?: boolean };
 }
@@ -278,7 +314,7 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
 
   // 3. Fontes canônicas + rascunho de destino (leituras, fora da transação).
   const [canonical, generatedDocumentId] = await Promise.all([
-    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}),
+    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins),
     ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType),
   ]);
 
@@ -287,6 +323,7 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
     organizationId: params.organizationId, identity: t.identity, revision: t.revision, catalog: t.catalog,
     pin: { identityId: t.identity.id, revisionId: t.revision.id, semanticHash: t.revision.semanticHash },
     sources: canonical.sources, officialDocuments: canonical.officialDocuments, aiNarratives: params.aiNarratives ?? [],
+    ...(Object.keys(canonical.preliminaryDocuments).length ? { preliminaryDocuments: canonical.preliminaryDocuments } : {}),
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId, createdAt: ports.clock.now(), purpose: "GENERATION",
     ...rulesFor(t),
   };
@@ -370,6 +407,14 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
 
   // 5. Escrita atômica (rascunho + versão `gerado` + M1), repetida inteira em deadlock.
   const written = await ports.transactions.run("template.compose", params.organizationId, params.correlationId, async (tx: TemplateTxExecutor) => {
+    // PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: antes de qualquer leitura/escrita, trava as minutas referenciadas e reconfirma a
+    // referência exata do M1 (inclusive no replay/ressincronização). Mudou desde a validação ⇒ nada é gravado.
+    if (m1.preliminaryDocRefs?.length) {
+      if (!ports.drafts.confirmPreliminaryReferences) {
+        throw preconditionFailed(TEMPLATE_COMPOSITION_FAILED, "PRELIMINARY_CONSISTENCY_UNAVAILABLE");
+      }
+      await ports.drafts.confirmPreliminaryReferences(params.organizationId, params.subjectId, m1.preliminaryDocRefs, tx);
+    }
     const existing = await ports.manifests.getManifest(params.organizationId, m1.id, tx);
     if (existing) {
       if (existing.stage !== "GENERATION" || existing.manifestHash !== m1.manifestHash || existing.organizationId !== params.organizationId) {
@@ -408,7 +453,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
       },
     }, tx);
     return { official: { id: official.id, version: official.version, lineageId: official.lineageId }, replayed: false, manifest: m1 };
-  });
+  }).catch(sourceUnavailableToPrecondition);
 
   log.info("template_composed", {
     organizationId: params.organizationId, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId,
@@ -460,11 +505,15 @@ export interface PromotionTemplateIssuanceHook {
 
 /** Recompõe com as fontes ATUAIS a mesma revisão/rascunho/narrativas do M1 (para a revalidação). */
 async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId: string, m1: GenerationManifest, t: LoadedTemplate, narratives: readonly AiNarrativeOutput[]): Promise<ComposeResult<ComposedDocument>> {
-  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t);
+  // M1 com referência PRELIMINAR: recompõe com a MESMA minuta exata (minuta alterada ⇒ PRELIMINARY_PIN_MISMATCH = desatualizada); os demais
+  // documentos seguem a autoridade atual. A emissão desse M1 é recusada antes (PRELIMINARY_REFERENCE_NOT_ISSUABLE); aqui é só inspeção.
+  const prelim = preliminaryPinsOf(m1);
+  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t, undefined, prelim);
   return composeTemplate({
     organizationId, identity: t.identity, revision: t.revision, catalog: t.catalog,
     pin: { identityId: m1.templateIdentityId, revisionId: m1.templateRevisionId, semanticHash: m1.templateSemanticHash },
     sources: canonical.sources, officialDocuments: canonical.officialDocuments, aiNarratives: narratives,
+    ...(Object.keys(canonical.preliminaryDocuments).length ? { preliminaryDocuments: canonical.preliminaryDocuments } : {}),
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId: m1.generatedDocumentId, createdAt: m1.createdAt,
     purpose: "REVALIDATION", ...rulesFor(t),
   });
@@ -485,6 +534,11 @@ export interface TemplateReviewState {
   readonly aiNarratives: readonly { readonly slotKey: string; readonly executionId: string; readonly humanAccepted: boolean }[];
   /** E2 — trechos pendentes do modelo (slots de IA sem narrativa) e a resolução humana de cada um (mesma regra da emissão). */
   readonly slots?: readonly TemplateSlotView[];
+  /**
+   * PROMPT 14.3 — referências PRELIMINARES do M1 (minuta exata de outro documento ainda não emitido). Presentes ⇒ a emissão é recusada
+   * (pendência SÓ DE EMISSÃO: a minuta pode ser revisada e exportada); `stale` ⇒ a minuta referenciada mudou desde a composição.
+   */
+  readonly preliminaryReferences?: readonly { readonly kind: string; readonly documentId: string; readonly revision: number; readonly draftStatus: string; readonly stale: boolean }[];
   /** Resultado da MESMA revalidação canônica da emissão (nenhum detector paralelo). */
   readonly revalidation: { readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly path: string; readonly message: string }[] };
 }
@@ -561,15 +615,27 @@ export async function inspectTemplateReview(
     slotKey: n.slotKey, executionId: n.executionId,
     humanAccepted: aiAcceptances.some((a) => a.organizationId === input.organizationId && a.manifestId === m1.id && a.slotKey === n.slotKey && a.executionId === n.executionId && a.outputHash === n.outputHash),
   }));
+  const prelimRefs = m1.preliminaryDocRefs ?? [];
+  const prelimView = (staleKinds: ReadonlySet<string>) => prelimRefs.length
+    ? { preliminaryReferences: prelimRefs.map((r) => ({ kind: r.kind, documentId: r.documentId, revision: r.revision, draftStatus: r.draftStatus, stale: staleKinds.has(r.kind) })) }
+    : {};
+  // Pendência SÓ DE EMISSÃO (mesma regra do hook): a referência preliminar precisa ser substituída pela oficial exata antes de emitir.
+  const prelimIssues = prelimRefs.map((r) => ({
+    code: PRELIMINARY_REFERENCE_NOT_ISSUABLE, path: `preliminary:${r.kind}`,
+    message: `${r.kind}: referência à minuta preliminar (versão ${r.revision}); recomponha com a versão oficial emitida antes de emitir.`,
+  }));
   let recomposition: ComposeResult<ComposedDocument>;
   try {
     recomposition = await recompose(ports, input.organizationId, input.processId, m1, t, outputs);
   } catch (err) {
     if (err instanceof TemplateSourceUnavailableError) {
+      // Minuta alterada (hash) OU parâmetros estruturados do TR divergentes da minuta (linhagem) ⇒ referência preliminar desatualizada.
+      const stale = err.source.startsWith("preliminary:") ? new Set([err.source.slice("preliminary:".length)])
+        : err.reason.startsWith("TR_PRELIMINARY_") ? new Set(["TR"]) : new Set<string>();
       // Sem recomposição, os trechos pendentes visíveis são os marcadores ainda presentes no rascunho (a emissão bloqueia de qualquer forma).
       return { composedByTemplate: true, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId, unresolvedMarkers: markerView, structuralDeviations: [], aiNarratives,
-        lateBound: lateBoundView(m1.lateBound), slots: slotViews(input.organizationId, m1.id, input.content, input.content, slotResolutions),
-        revalidation: { status: "BLOCKED", issues: [{ code: "SOURCE_UNAVAILABLE", path: err.source, message: `${err.source} — ${err.reason}` }] } };
+        lateBound: lateBoundView(m1.lateBound), slots: slotViews(input.organizationId, m1.id, input.content, input.content, slotResolutions), ...prelimView(stale),
+        revalidation: { status: "BLOCKED", issues: [...prelimIssues, { code: "SOURCE_UNAVAILABLE", path: err.source, message: `${err.source} — ${err.reason}` }] } };
     }
     throw err;
   }
@@ -585,8 +651,24 @@ export async function inspectTemplateReview(
     composedByTemplate: true, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId, unresolvedMarkers: markerView, structuralDeviations, aiNarratives,
     lateBound: lateBoundView(m1.lateBound),
     slots: slotViews(input.organizationId, m1.id, recomposition.ok ? recomposition.value.content.text : input.content, input.content, slotResolutions),
-    revalidation: outcome.ok ? { status: "PASSED", issues: [] } : { status: "BLOCKED", issues: outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message })) },
+    ...prelimView(new Set()),
+    revalidation: ((issues) => (issues.length ? { status: "BLOCKED" as const, issues } : { status: "PASSED" as const, issues: [] }))([
+      ...prelimIssues,
+      ...(outcome.ok ? [] : outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message }))),
+      ...coherenceIssues(recomposition),
+    ]),
   };
+}
+
+/** Mesma regra de coerência BUDGET × ITEMS do hook de emissão, como pendência visível (sem valores). */
+function coherenceIssues(recomposition: ComposeResult<ComposedDocument>): { code: string; path: string; message: string }[] {
+  if (!recomposition.ok) return [];
+  const c = assessBudgetItemsCoherence(recomposition.value.values);
+  return c.status === "DIVERGENT"
+    ? [{ code: BUDGET_ITEMS_DIVERGENT, path: "julgamento.valorEstimado", message: c.code === "ITEM_VALUES_MISSING"
+      ? `Valor total estimado sem correspondência no quadro de itens (${c.itemsWithoutValue} de ${c.items} item(ns) sem valor estimado).`
+      : "Valor total estimado diverge da soma dos valores do quadro de itens." }]
+    : [];
 }
 
 const lateBoundView = (refs: readonly { readonly variable: string }[] | undefined) =>
@@ -609,6 +691,11 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
         throw blocked(m1Check.ok ? "MANIFEST_INVALID" : codesOf(m1Check.issues), "M1 inválido para este rascunho");
       }
       if (sha256Hex(input.content) !== input.contentHash) throw blocked("MANIFEST_HASH_MISMATCH", "hash do conteúdo a emitir não confere");
+      // PROMPT 14.3 — minuta composta com referência PRELIMINAR (ex.: TR ainda não emitido) NUNCA é emitida, nem com texto idêntico ao que a
+      // versão oficial produziria: a pessoa recompõe com a referência OFICIAL exata (nova versão da minuta, novo M1) e só então emite.
+      if ((m1.preliminaryDocRefs?.length ?? 0) > 0) {
+        throw blocked(PRELIMINARY_REFERENCE_NOT_ISSUABLE, `a minuta referencia ${m1.preliminaryDocRefs!.map((r) => `${r.kind} (minuta preliminar, versão ${r.revision})`).join(", ")}; recomponha com a versão oficial emitida antes de emitir`);
+      }
       // Emissão OFICIAL nunca carrega marcador pendente: narrativa de IA não redigida/aceita ou valor não informado. A pessoa resolve
       // (aceita a narrativa exata, informa o dado ou edita o texto com linhagem) ANTES de emitir.
       const residual = unresolvedMarkers(input.content);
@@ -646,6 +733,12 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
         humanEdits, aiAcceptances, acknowledgments, slotResolutions, checkedAt: revalidatedAt,
       });
       if (!outcome.ok) throw blocked(codesOf(outcome.issues), outcome.issues.map((i) => i.message).join(" "));
+      // PROMPT 14.3 (Frente D) — coerência BUDGET × ITEMS reverificada sobre os valores ATUAIS da recomposição: apagar o marcador do texto não
+      // libera a emissão enquanto a divergência existir na fonte (sem valores no erro; orçamento sigiloso ⇒ não aplicável).
+      if (recomposition.ok) {
+        const coherence = assessBudgetItemsCoherence(recomposition.value.values);
+        if (coherence.status === "DIVERGENT") throw blocked(BUDGET_ITEMS_DIVERGENT, `valor total estimado incoerente com o quadro de itens (${coherence.code}); corrija a Pesquisa de Preços e recomponha`);
+      }
 
       // Campos de SISTEMA late-bound (data de emissão): materializados no instante OFICIAL, antes do conteúdo oficial final e do seu hash.
       // Transformação do ciclo de vida (registrada no M2), distinta da edição humana revisada acima.

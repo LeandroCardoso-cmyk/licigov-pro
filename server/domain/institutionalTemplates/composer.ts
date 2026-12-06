@@ -15,6 +15,7 @@
  *    mesmo `manifestHash`. `createdAt` é metadado operacional (fora do hash).
  * Puro: sem I/O, relógio, aleatoriedade ou IA. Erro ⇒ falha fechada (nunca fallback para outro caminho).
  */
+import type { PreliminaryDocumentPin } from "./preliminaryReference";
 import { formatBRL } from "../money";
 import { flagUnverifiedAmounts } from "../aiNumericAuthority";
 import { sha256Hex } from "../canonicalJson";
@@ -120,6 +121,11 @@ export interface TemplateComposeRequest extends Omit<ComposeInput, "values" | "a
   readonly pin: RevisionPin | null | undefined;
   readonly sources: Partial<Readonly<Record<VariableSource2, CanonicalSourceSnapshot>>>;
   readonly officialDocuments: Partial<Readonly<Record<DocRefKind2, OfficialDocumentPin>>>;
+  /**
+   * PROMPT 14.3 — referências PRELIMINARES já validadas pelo servidor (rascunho canônico exato), só para `docRef` sem pin oficial.
+   * Contrato disjunto de `officialDocuments`: o mesmo tipo nunca vem nos dois. Só `tpl-ast/2`; ausente ⇒ comportamento anterior.
+   */
+  readonly preliminaryDocuments?: Partial<Readonly<Record<DocRefKind2, PreliminaryDocumentPin>>>;
   readonly aiNarratives: readonly AiNarrativeOutput[];
   /**
    * Regras GOVERNADAS do modelo (dado do pacote; só catálogo v2). Violação ⇒ `MODEL_RULE_VIOLATED`; regra cuja autoridade está

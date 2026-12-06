@@ -86,6 +86,7 @@ export interface CanonicalRevalidationRecord {
 }
 
 import type { LateBoundRef, LifecycleBinding } from "./lifecycleLateBound";
+import { preliminaryReferenceIssues, type PreliminaryDocumentReference } from "./preliminaryReference";
 import { LATE_BOUND_PENDING, LATE_BOUND_VARIABLES } from "./lifecycleLateBound";
 import { SLOT_RESOLUTION_FORMAT_VERSION, slotResolutionsRecordIssues, type SlotResolutionRef, type SlotResolutionsRecord } from "./slotResolution";
 
@@ -123,6 +124,12 @@ interface ManifestCore {
   readonly lateBound?: readonly LateBoundRef[];
   /** Registro explícito dos dados de publicação (DEFERRED × RESOLVED), em ordem determinística por variável. Ausente quando não há nenhum. */
   readonly deferredPublication?: readonly DeferredPublicationRef[];
+  /**
+   * PROMPT 14.3 — referências PRELIMINARES (rascunho canônico de outro documento, ex.: minuta do TR) usadas pela minuta. Contrato
+   * DISJUNTO de `officialDocRefs` (nunca lido como oficial). Só no M1; um M2 nunca as contém (emissão exige a referência oficial).
+   * Ausente quando não há nenhuma (os hashes de manifests anteriores permanecem idênticos).
+   */
+  readonly preliminaryDocRefs?: readonly PreliminaryDocumentReference[];
   /** = `official_document_artifacts.identity_fingerprint`. */
   readonly identityFingerprint: string;
   readonly composedOutputHash: Sha256;
@@ -251,6 +258,14 @@ export function validateManifest(m: CompositionManifest): TemplateResult<Composi
   m.annexes.forEach((a, i) => {
     if (!a.id || !isSha256(a.contentHash)) issues.push(issue("MANIFEST_INVALID", `annexes[${i}]`, "anexo exige id e contentHash"));
   });
+  (m.preliminaryDocRefs ?? []).forEach((r, i) => {
+    for (const msg of preliminaryReferenceIssues(r)) issues.push(issue("MANIFEST_INVALID", `preliminaryDocRefs[${i}]`, msg));
+    if (orders.has(r.order)) issues.push(issue("MANIFEST_INVALID", `preliminaryDocRefs[${i}].order`, "ordem de referência duplicada (oficial × preliminar)"));
+    orders.add(r.order);
+  });
+  if (m.stage === "ISSUANCE" && (m.preliminaryDocRefs?.length ?? 0) > 0) {
+    issues.push(issue("MANIFEST_INVALID", "preliminaryDocRefs", "documento emitido não referencia minuta preliminar: a emissão exige a referência oficial exata"));
+  }
   const seenDeferred = new Set<string>();
   (m.deferredPublication ?? []).forEach((r, i) => {
     const p = `deferredPublication[${i}]`;

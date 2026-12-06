@@ -125,9 +125,27 @@ export function bllSources(overrides: Scenario = {}, org = BLL_ORG, omit: readon
     if (value === undefined) continue;
     setPath((data[def.source] ??= {}), def.path, value);
   }
+  coherentItemsByConstruction(data, overrides);
   const out: Partial<Record<VariableSource2, CanonicalSourceSnapshot>> = {};
   for (const [k, v] of Object.entries(data)) out[k as VariableSource2] = { organizationId: org, data: v };
   return out;
+}
+
+/**
+ * PROMPT 14.3 (Frente D) — coerência BUDGET × ITEMS POR CONSTRUÇÃO, como no caminho real (o total estimado deriva do quadro de itens):
+ * quando o cenário não define o quadro de itens, os valores sintéticos dos itens são distribuídos para somar EXATAMENTE o valor total
+ * estimado (quantidade 1, unitário = total). Cenários que definem o quadro de itens explicitamente (ex.: divergência) ficam como estão.
+ */
+function coherentItemsByConstruction(data: Partial<Record<VariableSource2, Record<string, unknown>>>, overrides: Scenario): void {
+  if (Object.prototype.hasOwnProperty.call(overrides, "processo.quadroItensContratacao")) return;
+  const budget = data.BUDGET?.["valorEstimado"];
+  const rows = data.ITEMS?.["quadroItensContratacao"];
+  if (typeof budget !== "number" || !Number.isSafeInteger(budget) || !Array.isArray(rows) || rows.length === 0) return;
+  const share = Math.floor(budget / rows.length);
+  rows.forEach((r: Record<string, unknown>, i) => {
+    const total = i === rows.length - 1 ? budget - share * (rows.length - 1) : share;
+    r["quantidade"] = 1; r["valorUnitarioEstimado"] = total; r["valorTotalEstimado"] = total;
+  });
 }
 
 export function bllRevision(ast: TemplateAST2, id = "tplrev_bll"): TemplateRevision {
