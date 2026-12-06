@@ -10,6 +10,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { ContractingSubjectConflictError } from "../db/contractingSubject";
 import { SUBJECT_KIND_INPUT, assertDocumentKindForSubject, requireContractingSubject } from "./contractingSubjectGuard";
+import { businessDomainOfKind, type ContractingSubjectKind } from "../domain/contractingSubject";
 import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
 import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
 import {
@@ -102,6 +103,21 @@ const REGENERATION_GUARD_FIELDS = {
   confirmReplace: z.boolean().optional(),
   expectedContentHash: z.string().trim().min(1).optional(),
 };
+
+/**
+ * PROMPT 15.1 / Frente L — fronteira da emissão oficial com sujeito tipado. Licitação (padrão): MESMA resolução de antes
+ * (`requireProcess`, geração ativa) e sujeito `processo_licitatorio`. Direta: `requireContractingSubject` + recusa do Edital
+ * (`assertDocumentKindForSubject`); o domínio gravado é `contratacao_direta` (linhagem oficial própria, nunca rotulada como Licitação).
+ */
+async function requireEmissionSubject(processId: string, orgId: number, subjectKind: ContractingSubjectKind | undefined, kind: "etp" | "tr" | "edital") {
+  if ((subjectKind ?? "licitacao") === "licitacao") {
+    const p = await requireProcess(processId, orgId);
+    return { businessDomain: "processo_licitatorio" as const, processNumber: p.processNumber, object: p.object };
+  }
+  assertDocumentKindForSubject("direta", kind);
+  const v = await requireContractingSubject(processId, orgId, "direta");
+  return { businessDomain: businessDomainOfKind(v.kind), processNumber: v.processNumber, object: v.object };
+}
 
 async function requireProcess(id: string, orgId: number) {
   const p = await getProcess(id, orgId);
@@ -567,7 +583,7 @@ export const procurementProcessRouter = router({
       const orgId = ctx.organizationId!;
       const process = await requireContractingSubject(input.processId, orgId, input.subjectKind);
       const { suggestion, explanation, current } = await generateDFDJustificationDraft({
-        organizationId: orgId, processId: input.processId, object: process.object,
+        organizationId: orgId, processId: input.processId, object: process.object, subjectKind: process.kind,
         actorUserId: ctx.user!.id, expectedContentHash: input.expectedContentHash,
         idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
       });
@@ -602,9 +618,9 @@ export const procurementProcessRouter = router({
     .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, object: z.string().min(1), idempotencyKey: z.string().trim().min(1), ...REGENERATION_GUARD_FIELDS }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      const subject = await requireContractingSubject(input.processId, orgId, input.subjectKind);
       const { document } = await generateDocument({
-        organizationId: orgId, processId: input.processId, kind: "etp", object: input.object,
+        organizationId: orgId, processId: input.processId, subjectKind: subject.kind, kind: "etp", object: input.object,
         correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey, actorUserId: ctx.user!.id,
         confirmReplace: input.confirmReplace, expectedContentHash: input.expectedContentHash,
       });
@@ -857,7 +873,7 @@ export const procurementProcessRouter = router({
     .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, object: z.string().min(1), idempotencyKey: z.string().trim().min(1), ...REGENERATION_GUARD_FIELDS }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      const subject = await requireContractingSubject(input.processId, orgId, input.subjectKind);
       // CONTEXT_REUSE 2.0: o TEXTO do TR consome os MESMOS parâmetros estruturados que o Edital (bloco do sistema; sem IA).
       // Falha ao montar o bloco não impede a geração (TR sem parâmetros, como antes), mas não fica silenciosa.
       const structured = await renderTrStructuredBlock(bridgeDeps(), orgId, input.processId, await editalBoundaryParams(orgId, input.processId, {}))
@@ -873,7 +889,7 @@ export const procurementProcessRouter = router({
           return null;
         });
       const { document } = await generateDocument({
-        organizationId: orgId, processId: input.processId, kind: "tr", object: input.object, correlationId: ctx.correlationId,
+        organizationId: orgId, processId: input.processId, subjectKind: subject.kind, kind: "tr", object: input.object, correlationId: ctx.correlationId,
         idempotencyKey: input.idempotencyKey, actorUserId: ctx.user!.id,
         confirmReplace: input.confirmReplace, expectedContentHash: input.expectedContentHash,
         structuredParams: structured, budgetAllocation: budget,
@@ -1265,11 +1281,11 @@ export const procurementProcessRouter = router({
    * × última versão OFICIAL emitida. Permite à UI mostrar a versão emitida e sinalizar divergência.
    */
   officialSummary: tenantProcedure
-    .input(z.object({ processId: z.string().min(1), kind: z.enum(["etp", "tr", "edital"]) }))
+    .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, kind: z.enum(["etp", "tr", "edital"]) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      await requireProcess(input.processId, orgId);
-      return getOfficialPromotionSummary({ organizationId: orgId, processId: input.processId, kind: input.kind });
+      const subject = await requireEmissionSubject(input.processId, orgId, input.subjectKind, input.kind);
+      return getOfficialPromotionSummary({ organizationId: orgId, processId: input.processId, kind: input.kind, subject });
     }),
 
   /**
@@ -1281,6 +1297,8 @@ export const procurementProcessRouter = router({
   promoteOfficial: tenantProcedure
     .input(z.object({
       processId: z.string().min(1),
+      /** PROMPT 15.1 — sujeito tipado: Contratação Direta emite ETP/TR pelo MESMO pipeline (Edital recusado). */
+      subjectKind: SUBJECT_KIND_INPUT,
       kind: z.enum(["etp", "tr", "edital"]),
       idempotencyKey: z.string().trim().min(1),
       /** OBRIGATÓRIO — hash do rascunho que o emissor revisou/confirmou (integridade da emissão). */
@@ -1289,8 +1307,9 @@ export const procurementProcessRouter = router({
     }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      await requireProcess(input.processId, orgId);
+      const subject = await requireEmissionSubject(input.processId, orgId, input.subjectKind, input.kind);
       return promoteOfficialDocument({
+        subject,
         organizationId: orgId, processId: input.processId, kind: input.kind,
         actorUserId: ctx.user!.id, actorRole: (ctx.orgMembership?.role ?? null) as never,
         idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,

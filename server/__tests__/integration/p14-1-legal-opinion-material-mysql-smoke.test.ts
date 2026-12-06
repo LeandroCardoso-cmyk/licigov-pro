@@ -83,18 +83,35 @@ describe.skipIf(!DB)("PROMPT 14.1 — parecer × estado material da Contrataçã
   /** Checklist (inclusive itens acrescentados pela troca de hipótese) validado com a MESMA evidência sintética. */
   const validateAll = (ws: string) => conn.execute("UPDATE required_documents SET status = 'validado', content_hash = REPEAT('b', 64), document_reference = CONCAT('contratacao_direta/', workspace_id, '/1-doc.pdf') WHERE workspace_id = ?", [ws]);
   let rk = 0;
+  let rx = 0;
+  /** PROMPT 15.1 — ratificação (mecanismo de teste em banco descartável; não é decisão de autoridade real). */
+  async function ratifyNow(ws: string) {
+    const m = await caller(U.manager);
+    const cur = await m.directProcurement.getRatificationDecision({ workspaceId: ws });
+    await m.directProcurement.ratify({
+      workspaceId: ws, decision: "ratificado", decidedByName: "Autoridade Sintética", decidedByRole: "Secretário(a)", decidedAt: "2026-12-01",
+      basisReference: "Despacho sintético", justification: "Registro sintético de teste.", expectedRevision: cur.currentRevision, idempotencyKey: `p141-rat-${stamp}-${++rx}`,
+    });
+  }
+  /** PROMPT 15.1 / Frente D — depois da ratificação, corrigir fato material exige REABERTURA registrada (caminho legítimo). */
+  async function reopenNow(ws: string) {
+    const m = await caller(U.manager);
+    const g = await m.directProcurement.getInstructionGovernance({ workspaceId: ws });
+    await m.directProcurement.reopenInstruction({
+      workspaceId: ws, decidedByName: "Responsável Sintético", decidedByRole: "Secretário(a)", decidedAt: "2026-12-02",
+      basisReference: "Despacho sintético de reabertura", justification: "Reabertura sintética para correção de teste.",
+      expectedRevision: g.currentReopeningRevision, idempotencyKey: `p141-reo-${stamp}-${++rx}`,
+    });
+  }
   async function readyWorkspace(): Promise<string> {
     const op = await caller(U.operator);
     const ws = (await op.directProcurement.createProcess({
       processNumber: `P141-${stamp}/${++rk}`, object: "Aquisição sintética de material de expediente", procurementType: "dispensa", startOption: "sem_dfd", legalBasis: "Art. 75, II",
     })).workspace.id;
-    await (await caller(U.manager)).directProcurement.ratify({
-      workspaceId: ws, decision: "ratificado", decidedByName: "Autoridade Sintética", decidedByRole: "Secretário(a)", decidedAt: "2026-12-01",
-      basisReference: "Despacho sintético", justification: "Registro sintético de teste.", expectedRevision: 0, idempotencyKey: `p141-rat-${stamp}-${rk}`,
-    });
     await op.directProcurement.validateDocuments({ workspaceId: ws });
     await validateAll(ws);
     await op.directProcurement.recordContractorChoice({ workspaceId: ws, contractorName: "Fornecedor Sintético A", contractorDocument: CNPJ_1, reason: "Menor preço entre as propostas sintéticas coletadas para o teste." });
+    await ratifyNow(ws);
     return ws;
   }
 
@@ -135,6 +152,12 @@ describe.skipIf(!DB)("PROMPT 14.1 — parecer × estado material da Contrataçã
     await governedOpinion(first.requestId);
     expect(await tracking(ws)).toMatchObject({ state: "parecer_disponivel", requestId: first.requestId, canRequest: false });
 
+    // PROMPT 15.1 — instrução protegida pela ratificação: alteração direta recusada sem efeito; correção exige reabertura.
+    const blocked = await op.directProcurement.selectLegalBasis({ workspaceId: ws, legalBasis: "Art. 75, VIII" }).then(() => null, (x: { code?: string; message?: string }) => x);
+    expect(blocked).toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining("DIRECT_INSTRUCTION_PROTECTED") });
+    expect((await tracking(ws)).state).toBe("parecer_disponivel");
+    await reopenNow(ws);
+
     // Ajuste FORMAL (caixa, espaços, pontuação final) não invalida a manifestação.
     await op.directProcurement.selectLegalBasis({ workspaceId: ws, legalBasis: "art. 75,   ii." });
     expect((await tracking(ws)).state).toBe("parecer_disponivel");
@@ -145,17 +168,20 @@ describe.skipIf(!DB)("PROMPT 14.1 — parecer × estado material da Contrataçã
     // Alteração MATERIAL do fundamento ⇒ parecer preservado, mas não satisfaz o gate; publicação recusada sem efeitos.
     await op.directProcurement.selectLegalBasis({ workspaceId: ws, legalBasis: "Art. 75, VIII" });
     await validateAll(ws); // isola o gate do parecer (a troca de hipótese acrescenta requisitos ao checklist)
+    await ratifyNow(ws);
     const stale = await tracking(ws);
     expect(stale).toMatchObject({ state: "parecer_desatualizado", requestId: first.requestId, canRequest: true });
     expect(stale.label).toMatch(/fundamento legal, objeto, contratado ou preço/);
     expect(stale.opinion?.legalOpinion.status).toBe("GOVERNED_LEGAL_OPINION"); // íntegro e disponível no histórico
     await expectPublishRefused(ws);
     // Reverter ao estado analisado restabelece a correspondência (é o MESMO estado material).
+    await reopenNow(ws);
     await op.directProcurement.selectLegalBasis({ workspaceId: ws, legalBasis: "Art. 75, II" });
     expect((await tracking(ws)).state).toBe("parecer_disponivel");
 
     // Contratado diferente ⇒ divergência.
     await op.directProcurement.recordContractorChoice({ workspaceId: ws, contractorName: "Fornecedor Sintético B", contractorDocument: CNPJ_2, reason: "Nova escolha sintética para verificar a correspondência material do parecer." });
+    await ratifyNow(ws);
     expect((await tracking(ws)).state).toBe("parecer_desatualizado");
     await expectPublishRefused(ws);
 
@@ -168,7 +194,7 @@ describe.skipIf(!DB)("PROMPT 14.1 — parecer × estado material da Contrataçã
     await expectPublishRefused(ws);
     await governedOpinion(second.requestId);
     expect(await tracking(ws)).toMatchObject({ state: "parecer_disponivel", requestId: second.requestId });
-    const old = await (await caller(U.operator)).directProcurement.getLegalOpinion({ requestId: first.requestId });
+    const old = await (await caller(U.operator)).directProcurement.getLegalOpinion({ workspaceId: ws, requestId: first.requestId });
     expect(old.legalOpinion.status).toBe("GOVERNED_LEGAL_OPINION");
 
     // Evidência analisada substituída ⇒ divergência.
@@ -196,7 +222,10 @@ describe.skipIf(!DB)("PROMPT 14.1 — parecer × estado material da Contrataçã
     const [refs] = await conn.query<mysql.RowDataPacket[]>("SELECT COUNT(*) n FROM document_references WHERE organization_id = ? AND request_id = ? AND document_id = 'dp-material-fp'", [ORG_A, r.requestId]);
     expect(Number(refs[0].n)).toBe(0); // nenhum vínculo retroativo fabricado
     // Parecer não exigido (decisão explícita e auditada do gestor): o gate não se aplica.
+    // PROMPT 15.1 — depois da ratificação, mudar a exigência exige reabertura e nova decisão (mecanismo de teste).
+    await reopenNow(ws);
     await (await caller(U.manager)).directProcurement.configureFlags({ workspaceId: ws, requiresLegalOpinion: false });
+    await ratifyNow(ws);
     const out = await (await caller(U.manager)).directProcurement.publish({ workspaceId: ws });
     expect(out.publications.length).toBeGreaterThan(0);
   }, 240_000);

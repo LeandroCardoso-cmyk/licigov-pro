@@ -13,6 +13,7 @@
  * em `subject_id` recusa, no banco, um segundo domínio para o mesmo id.
  */
 import { and, eq, sql } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import { getDb } from "./connection";
 import {
   contractingSubjectsTable, directProcurementWorkspacesTable, procurementProcessesTable,
@@ -23,6 +24,7 @@ import { fromDbDatetime } from "./institutionalConsultations";
 import type {
   ContractingSubjectKind, ContractingSubjectRef, ContractingSubjectView, SubjectRegistration, UnregisteredResolution,
 } from "../domain/contractingSubject";
+import { businessDomainOfKind, registrationAdmits } from "../domain/contractingSubject";
 
 const fromDb = (v: string): string => fromDbDatetime(v) ?? v;
 
@@ -69,6 +71,23 @@ async function existsInDomain(db: ProcurementExecutor, kind: ContractingSubjectK
 
 const otherKind = (k: ContractingSubjectKind): ContractingSubjectKind => (k === "licitacao" ? "direta" : "licitacao");
 
+async function existsInDomainAnyOrg(db: ProcurementExecutor, kind: ContractingSubjectKind, id: string): Promise<boolean> {
+  if (kind === "licitacao") {
+    return (await db.select({ id: procurementProcessesTable.id }).from(procurementProcessesTable).where(eq(procurementProcessesTable.id, id)).limit(1)).length > 0;
+  }
+  return (await db.select({ id: directProcurementWorkspacesTable.id }).from(directProcurementWorkspacesTable).where(eq(directProcurementWorkspacesTable.id, id)).limit(1)).length > 0;
+}
+
+/** O sujeito não pôde ser determinado inequivocamente (ausente, ambíguo, conflitante ou leitura indisponível). */
+export class ContractingSubjectUnresolvedError extends TRPCError {
+  constructor(readonly subjectId: string, readonly reason: "unresolved" | "read_failed") {
+    super(reason === "read_failed"
+      ? { code: "INTERNAL_SERVER_ERROR", message: "Não foi possível determinar o tipo da contratação (leitura indisponível) — nada foi gravado." }
+      : { code: "NOT_FOUND", message: "Processo não encontrado nesta organização." });
+    this.name = "ContractingSubjectUnresolvedError";
+  }
+}
+
 /**
  * Registra a identidade na MESMA transação da criação do processo/workspace. Recusa (sem escrita, a transação do chamador
  * é revertida) se o id já existir no OUTRO domínio do órgão ou já estiver registrado (qualquer domínio/órgão).
@@ -76,7 +95,9 @@ const otherKind = (k: ContractingSubjectKind): ContractingSubjectKind => (k === 
 export async function registerContractingSubjectTx(tx: ProcurementExecutor, p: {
   organizationId: number; kind: ContractingSubjectKind; id: string; correlationId?: string;
 }): Promise<void> {
-  if (await existsInDomain(tx, otherKind(p.kind), p.organizationId, p.id)) {
+  // PROMPT 15.1 / Frente H — unicidade GLOBAL do id mesmo na janela pré-reconciliação: o outro domínio é verificado em QUALQUER
+  // órgão (lookup por PK). Um id legado não registrado de outro órgão nunca é assimilado por uma criação nova.
+  if (await existsInDomainAnyOrg(tx, otherKind(p.kind), p.id)) {
     throw new ContractingSubjectConflictError(p.id, "exists_in_other_domain");
   }
   try {
@@ -109,7 +130,8 @@ export async function unregisteredResolution(db: ProcurementExecutor, kind: Cont
 export async function identityAdmits(db: ProcurementExecutor, ref: ContractingSubjectRef & { organizationId: number }): Promise<boolean> {
   const reg = await getRegistryRow(ref.id, db);
   if (reg) {
-    return reg.registration !== "ambiguous" && reg.registration !== "conflicting"
+    // PROMPT 15.1 — validação POSITIVA (created|demonstrated, tipo e órgão preenchidos): estado fora do contrato não admite.
+    return registrationAdmits(reg.registration, reg.kind, reg.organizationId)
       && reg.kind === ref.kind && reg.organizationId === ref.organizationId;
   }
   return (await unregisteredResolution(db, ref.kind, ref.organizationId, ref.id)) === "unique";
@@ -173,7 +195,7 @@ export async function subjectKindOf(organizationId: number, id: string, executor
   if (!db || !id) return null;
   const reg = await getRegistryRow(id, db);
   if (reg) {
-    if (reg.registration === "ambiguous" || reg.registration === "conflicting" || reg.organizationId !== organizationId) return null;
+    if (!registrationAdmits(reg.registration, reg.kind, reg.organizationId) || reg.organizationId !== organizationId) return null;
     return reg.kind;
   }
   const [lic, dir] = await Promise.all([
@@ -212,11 +234,44 @@ export async function countRegistry(executor?: ProcurementExecutor): Promise<Arr
  * fronteira; sem tipo inequívoco mantém o rótulo histórico do motor ("processo_licitatorio") — nunca rotula a Direta como
  * Licitação quando o registro/presença única diz o contrário.
  */
-export async function businessDomainOfSubject(organizationId: number, id: string): Promise<"processo_licitatorio" | "contratacao_direta"> {
-  // Rótulo de proveniência: leitura indisponível mantém o rótulo histórico do motor (a operação em si já validou o sujeito
-  // na fronteira e falha fechada por conta própria se o banco estiver indisponível).
-  const kind = await subjectKindOf(organizationId, id).catch(() => null);
-  return kind === "direta" ? "contratacao_direta" : "processo_licitatorio";
+export async function businessDomainOfSubject(organizationId: number, id: string, validatedKind?: ContractingSubjectKind): Promise<"processo_licitatorio" | "contratacao_direta"> {
+  // PROMPT 15.1 / Frente G — SEM fallback: o domínio gravado em proveniência/linhagem vem do tipo JÁ VALIDADO na fronteira
+  // (`validatedKind`) ou da resolução inequívoca. Falha de leitura ou identidade não inequívoca ⇒ erro tipado; nunca se assume
+  // "processo_licitatorio" (rótulos históricos já gravados não são alterados).
+  if (validatedKind) return businessDomainOfKind(validatedKind);
+  let kind: ContractingSubjectKind | null;
+  try {
+    kind = await subjectKindOf(organizationId, id);
+  } catch {
+    throw new ContractingSubjectUnresolvedError(id, "read_failed");
+  }
+  if (!kind) throw new ContractingSubjectUnresolvedError(id, "unresolved");
+  return businessDomainOfKind(kind);
+}
+
+/**
+ * PROMPT 15.1 — domínio para LEITURA de linhagem oficial (ex.: autoridade upstream). Nunca grava proveniência. Estrito onde
+ * importa: registro do PRÓPRIO órgão fora do contrato ou id ambíguo no órgão ⇒ erro tipado (fail-closed); tipo registrado ou
+ * presença única ⇒ domínio real. Sujeito inexistente NESTE órgão (outro órgão, fixture, processo removido) ⇒ não há linhagem da
+ * Direta a ler; a consulta segue no rótulo da Licitação, sempre filtrada pelo órgão (nada de outro tenant é lido).
+ */
+export async function businessDomainForLineageRead(organizationId: number, id: string, validatedKind?: ContractingSubjectKind): Promise<"processo_licitatorio" | "contratacao_direta"> {
+  if (validatedKind) return businessDomainOfKind(validatedKind);
+  try {
+    const db = await getDb();
+    if (!db) throw new Error("db");
+    const reg = await getRegistryRow(id, db);
+    if (reg && reg.organizationId === organizationId) {
+      if (!registrationAdmits(reg.registration, reg.kind, reg.organizationId)) throw new ContractingSubjectUnresolvedError(id, "unresolved");
+      return businessDomainOfKind(reg.kind as ContractingSubjectKind);
+    }
+    if (reg) return "processo_licitatorio"; // registrado em OUTRO órgão: inexistente aqui (consulta filtrada pelo órgão)
+    if ((await unregisteredResolution(db, "licitacao", organizationId, id)) === "ambiguous") throw new ContractingSubjectUnresolvedError(id, "unresolved");
+    return (await existsInDomain(db, "direta", organizationId, id)) ? "contratacao_direta" : "processo_licitatorio";
+  } catch (err) {
+    if (err instanceof ContractingSubjectUnresolvedError) throw err;
+    throw new ContractingSubjectUnresolvedError(id, "read_failed");
+  }
 }
 
 /**

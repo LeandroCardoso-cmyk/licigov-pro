@@ -23,7 +23,8 @@ import { TRPCError } from "@trpc/server";
 import { catmatDecisionsTable, intelligentItemsTable } from "../../drizzle/schema";
 import { getDb } from "../db/connection";
 import { toDbDatetime } from "../db/institutionalConsultations";
-import { listProcurementItems, listProcurementLots, listItemSourceLinks, insertSourceLinkIfAbsent } from "../db/procurementItems";
+import { listProcurementItems, listProcurementLots, listItemSourceLinks, insertSourceLinkIfAbsent, lockItem } from "../db/procurementItems";
+import type { ProcurementExecutor } from "../db/procurement";
 import { getIntelligentItem, recordProcessEvent } from "../db/procurement";
 import { itemFingerprint } from "../domain/procurementItems";
 import { intelligentItemLogicalKey } from "../domain/priceQuoteConsolidation";
@@ -85,9 +86,14 @@ export function specificationDigest(spec: { description: string; unit: string })
  */
 export async function assertDerivedSpecificationAcknowledged(
   organizationId: number, item: { id: string; processId: string; description: string | null; unit: string | null }, acknowledgedDigest: string | null,
+  /** PROMPT 15.1 / Frente B — dentro da transação da aprovação: o Item da contratação de origem é relido SOB LOCK (FOR UPDATE),
+   *  a mesma trava de `updateProcurementItem` — a especificação confirmada é a persistida no commit, sem janela. */
+  executor?: ProcurementExecutor,
 ): Promise<{ description: string; unit: string } | null> {
-  const items = (await listProcurementItems(organizationId, item.processId)).filter((i) => i.status === "active");
-  const source = items.find((i) => intelligentItemIdForProcurementItem(organizationId, item.processId, i.id) === item.id);
+  const items = (await listProcurementItems(organizationId, item.processId, executor)).filter((i) => i.status === "active");
+  const candidate = items.find((i) => intelligentItemIdForProcurementItem(organizationId, item.processId, i.id) === item.id);
+  const locked = candidate && executor ? await lockItem(executor, organizationId, item.processId, candidate.id) : null;
+  const source = executor ? (locked && locked.status === "active" ? locked : null) : candidate;
   if (!source || !specificationDiverges(item, source)) return null;
   if (acknowledgedDigest && acknowledgedDigest === specificationDigest(source)) return { description: source.description, unit: source.unit };
   throw new TRPCError({

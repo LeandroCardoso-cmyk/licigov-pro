@@ -8,18 +8,24 @@
  * divergência entre registro e plano. Grava apenas INSERTs no registro (lotes transacionais, ON DUPLICATE KEY no-op) —
  * idempotente e reexecutável após interrupção. Nunca altera dados de domínio nem linhas filhas.
  *
- * Uso:  DATABASE_URL=... tsx scripts/ops/contracting-subject-reconcile.ts [--verbose] [--apply --expect-digest <d>] [--batch <n>]
+ * PROMPT 15.1 — `--organization-id <n>` limita a ESCRITA (e o digest) a um órgão — homologação em tenant SINTÉTICO confirmado;
+ * a detecção de colisão continua global. A organização 1 (referências reais) é recusada (exit 1), e o modo global também recusa
+ * gravar nela. Cada lote revalida a identidade sob lock e só aceita registro concorrente EQUIVALENTE. A saída padrão é
+ * AGREGADA (sem ids); `--verbose` lista ids — não usar em ambiente com dados institucionais reais.
+ *
+ * Uso:  DATABASE_URL=... tsx scripts/ops/contracting-subject-reconcile.ts [--verbose] [--organization-id <n>] [--apply --expect-digest <d>] [--batch <n>]
  * Exit codes: 0 = ok; 1 = configuração inválida; 2 = erro de execução; 3 = gate bloqueado (nada gravado).
  */
 import { randomUUID } from "crypto";
 import { getDb } from "../../server/db/connection";
 import {
-  applyContractingSubjectReconciliation, planContractingSubjectReconciliation, type ReconciliationPlan,
+  applyContractingSubjectReconciliation, entryTouchesOrganization, planContractingSubjectReconciliation, RECONCILIATION_PROTECTED_ORGANIZATIONS,
+  scopedPlanDigest, type ReconciliationPlan,
 } from "../../server/services/contractingSubjectReconciliationService";
 
 export class ConfigError extends Error {}
 
-export interface CliArgs { apply: boolean; expectDigest: string | null; verbose: boolean; batch: number }
+export interface CliArgs { apply: boolean; expectDigest: string | null; verbose: boolean; batch: number; organizationId: number | null }
 
 export function parseArgs(argv: string[]): CliArgs {
   const get = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
@@ -30,10 +36,19 @@ export function parseArgs(argv: string[]): CliArgs {
   }
   const batch = Number(get("--batch") ?? 200);
   if (!Number.isInteger(batch) || batch < 1 || batch > 1000) throw new ConfigError("--batch deve estar entre 1 e 1000.");
-  return { apply, expectDigest, verbose: argv.includes("--verbose"), batch };
+  const rawOrg = get("--organization-id");
+  let organizationId: number | null = null;
+  if (rawOrg !== undefined) {
+    organizationId = Number(rawOrg);
+    if (!Number.isInteger(organizationId) || organizationId <= 0) throw new ConfigError("--organization-id deve ser um inteiro positivo.");
+    if (RECONCILIATION_PROTECTED_ORGANIZATIONS.has(organizationId)) {
+      throw new ConfigError(`A organização ${organizationId} contém referências reais: a reconciliação não é executada com escopo nela.`);
+    }
+  }
+  return { apply, expectDigest, verbose: argv.includes("--verbose"), batch, organizationId };
 }
 
-export function formatPlan(plan: ReconciliationPlan, verbose: boolean): string {
+export function formatPlan(plan: ReconciliationPlan, verbose: boolean, organizationId: number | null = null): string {
   const lines: string[] = [];
   lines.push(`ids: ${plan.summary.ids} · registro sem domínio: ${plan.summary.registryOnly}`);
   lines.push(`classificação: ${JSON.stringify(plan.summary.byClass)}`);
@@ -48,6 +63,11 @@ export function formatPlan(plan: ReconciliationPlan, verbose: boolean): string {
     }
   }
   lines.push(`digest: ${plan.digest}`);
+  if (organizationId !== null) {
+    const touching = plan.subjects.filter((e) => entryTouchesOrganization(e, organizationId));
+    lines.push(`escopo de escrita: organização ${organizationId} · ids que tocam o órgão: ${touching.length} · inserções: ${touching.filter((e) => e.action === "insert" && e.classification.organizationId === organizationId).length} · divergências: ${touching.filter((e) => e.action === "registry_mismatch").length}`);
+    lines.push(`digest do escopo: ${scopedPlanDigest(plan, organizationId)}`);
+  }
   return lines.join("\n");
 }
 
@@ -58,10 +78,14 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   const correlationId = `csr-${randomUUID()}`;
   console.info(`correlationId: ${correlationId} · modo: ${args.apply ? "APPLY" : "DRY-RUN"}`);
   const plan = await planContractingSubjectReconciliation(db);
-  console.info(formatPlan(plan, args.verbose));
-  if (!args.apply) return plan.summary.byAction.registry_mismatch > 0 ? 3 : 0;
+  console.info(formatPlan(plan, args.verbose, args.organizationId));
+  if (!args.apply) {
+    const mismatches = args.organizationId === null ? plan.summary.byAction.registry_mismatch
+      : plan.subjects.filter((e) => e.action === "registry_mismatch" && entryTouchesOrganization(e, args.organizationId!)).length;
+    return mismatches > 0 ? 3 : 0;
+  }
   try {
-    const r = await applyContractingSubjectReconciliation(db as never, { expectedDigest: args.expectDigest!, correlationId, batchSize: args.batch });
+    const r = await applyContractingSubjectReconciliation(db as never, { expectedDigest: args.expectDigest!, correlationId, batchSize: args.batch, organizationId: args.organizationId });
     console.info(`Gravado: ${r.inserted} inserido(s); ${r.skippedExisting} já existente(s); ${r.batches} lote(s).`);
     return 0;
   } catch (e) {

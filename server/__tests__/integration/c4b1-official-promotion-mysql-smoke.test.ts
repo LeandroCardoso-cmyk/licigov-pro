@@ -43,7 +43,7 @@ let conn: mysql.Connection;
 
 /** Semeia/atualiza o rascunho ETP (author_user_id = AUTHOR) via o pipeline C.4A. */
 async function seedDraft(org: number, processId: string, object: string) {
-  const generated = await generateDocument({
+  const generated = await generateDocument({ subjectKind: "licitacao",
     organizationId: org, processId, kind: "etp", object,
     correlationId: "c4b1-smoke", idempotencyKey: `gen-${org}-${processId}-${object}`,
     actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring("etp"),

@@ -46,7 +46,7 @@ function fromRow(r: Row): InstitutionalDecision {
 export async function lockDecisionSubject(
   tx: ProcurementExecutor, organizationId: number, subjectType: DecisionSubjectType, subjectId: string,
 ): Promise<boolean> {
-  if (subjectType === "direct_procurement.ratification") {
+  if (subjectType === "direct_procurement.ratification" || subjectType === "direct_procurement.instruction_reopening") {
     const rows = await tx.select({ id: directProcurementWorkspacesTable.id }).from(directProcurementWorkspacesTable)
       .where(and(eq(directProcurementWorkspacesTable.id, subjectId), eq(directProcurementWorkspacesTable.organizationId, organizationId)))
       .for("update");

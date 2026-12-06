@@ -9,6 +9,13 @@
  *       mudou no meio ⇒ recusa explícita (não "convergiu"); rejeitar não é bloqueado.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// PROMPT 15.1 — banco mockado: guarda da instrução da Direta e domínio estrito do sujeito por fakes explícitos (ver helper).
+vi.mock("../../services/directInstructionGuard", async () => (await import("../helpers/directSubjectFakes")).directInstructionGuardFake());
+vi.mock("../../db/contractingSubject", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractingSubject")>()),
+  businessDomainOfSubject: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+  businessDomainForLineageRead: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+}));
 import {
   findPriceOutliers, itemApprovalBlock, itemApprovalBlockMessage, ITEM_APPROVAL_BLOCK_CODES,
 } from "@shared/itemApprovalGate";

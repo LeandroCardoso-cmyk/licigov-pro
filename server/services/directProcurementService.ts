@@ -11,13 +11,15 @@
  */
 
 import { TRPCError } from "@trpc/server";
+import { assertDirectInstructionWritableTx, getDirectInstructionState, withRatificationStillApplicable } from "./directInstructionGuard";
+import { DIRECT_INSTRUCTION_PROTECTED } from "../domain/directInstructionGovernance";
 import { findHypothesis, hypothesesFor, planChecklistSync, type DirectLegalHypothesis } from "../domain/directLegalBasisCatalog";
 import { resolveNormativeLimit, type NormativeLimit } from "./legalFrameworkAssistant";
 import { getCurrentDecision } from "../db/institutionalDecisions";
 import { listLegalOpinionRequestsForOrigin } from "../db/institutionalRequests";
 import {
   ACTIVE_REQUEST_STATUSES, AUTHORIZATION_CHECKLIST_ITEM, DIRECT_LEGAL_OPINION_LABELS, directLegalOpinionState, type DirectLegalOpinionState,
-  assessMaterialCorrespondence, contractItemsDigest, directMaterialFingerprintSource, EVIDENCE_SNAPSHOT_PREFIX, MATERIAL_FP_DOCUMENT_ID, preparatoryContentDigest, MATERIAL_FP_VERSION,
+  assessMaterialCorrespondence, contractItemsDigest, contractItemsDigestV2, directMaterialFingerprintSource, EVIDENCE_SNAPSHOT_PREFIX, MATERIAL_FP_DOCUMENT_ID, preparatoryContentDigest, MATERIAL_FP_VERSION, MATERIAL_FP_VERSION_CURRENT,
 } from "../domain/directLegalOpinionTracking";
 import type { InstitutionalDecision } from "../domain/institutionalDecision";
 import { assertKernelAccess } from "./kernelAccessService";
@@ -42,6 +44,8 @@ import { getGeneratedDocumentByKind, recordProcessEvent } from "../db/procuremen
 import { listProcurementItems } from "../db/procurementItems";
 import { timelineActor } from "../domain/timelineActor";
 import { getDb } from "../db/connection";
+import { resolveProcurementContext } from "./canonicalContextService";
+import type { ProcurementExecutor } from "../db/procurement";
 import {
   lockDirectWorkspaceForImport, findDirectPriceImport, insertDirectPriceImportTx, listDirectPriceImports, listDirectPriceImportItems,
 } from "../db/directPriceImport";
@@ -209,6 +213,8 @@ export async function importDirectPriceResearch(params: {
         // Dedup governada: mesmo conteúdo já importado — converge, sem escrita/evento (nada mudou).
         result = dedupResult(existing);
       } else {
+        // PROMPT 15.1 — nova importação é fato material: recusada com a instrução protegida (o workspace já está travado).
+        await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, params.organizationId, params.workspaceId, "Importação de pesquisa de preços");
         await insertDirectPriceImportTx(tx, plan.research, plan.items);
         await recordProcessEvent({
           organizationId: params.organizationId, processId: params.workspaceId, eventType: "change",
@@ -859,6 +865,10 @@ export async function setRequiredDocumentStatus(params: {
     if (!decision || decision.outcome !== "ratificado") {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: `A autorização só pode ser validada depois do registro da decisão da autoridade competente (Autorização/Ratificação) com resultado "ratificado". Nada foi alterado (${AUTHORIZATION_DECISION_REQUIRED}).` });
     }
+    // PROMPT 15.1 — ratificação REABERTA não se aplica à instrução atual: a validação exige nova decisão da autoridade.
+    if (!(await getDirectInstructionState(params.organizationId, ws.id))?.ratificationApplies) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `A instrução foi reaberta depois da ratificação: a autorização só pode ser validada após nova decisão da autoridade competente. Nada foi alterado (${AUTHORIZATION_DECISION_REQUIRED}).` });
+    }
   }
   const plan = planRequiredDocumentStatusChange(doc, ws.id, params.status);
   if (!plan.ok) {
@@ -982,7 +992,8 @@ export async function requestLegalOpinion(params: {
     ...serverEvidence,
     ...callerDocs,
     {
-      documentId: MATERIAL_FP_DOCUMENT_ID, version: MATERIAL_FP_VERSION, snapshotSource: material.source,
+      // PROMPT 15.1 — pedidos novos registram o vínculo v2 (inclui quantidade prevista e lote dos itens).
+      documentId: MATERIAL_FP_DOCUMENT_ID, version: MATERIAL_FP_VERSION_CURRENT, snapshotSource: material.source,
       title: "Referência técnica — estado material da contratação no momento do pedido (enquadramento, objeto, contratado e preço)",
     },
   ];
@@ -1032,15 +1043,17 @@ export async function getDirectLegalOpinionTracking(workspaceId: string, organiz
   let matched = false;
   let fallback: { r: typeof latest; o: LegalOpinionReadResult; state: "parecer_desatualizado" | "parecer_sem_vinculo_material"; reasons: readonly string[] } | null = null;
   let material: Awaited<ReturnType<typeof currentDirectMaterialState>> | null = null;
+  let limitations: readonly string[] = [];
   for (const r of requests) {
     const o = await readLegalOpinionForConsumer(r.id, organizationId, "contratacao_direta");
     if (r === latest) opinion = o;
     if (o.legalOpinion.status !== "GOVERNED_LEGAL_OPINION") continue;
     material ??= await currentDirectMaterialState(ws, organizationId);
     const c = assessMaterialCorrespondence({
-      references: o.documents, originDomain: "contratacao_direta", currentMaterialSource: material.source, currentEvidence: material.evidence,
+      references: o.documents, originDomain: "contratacao_direta", currentMaterialSource: material.source,
+      currentMaterialSourceByVersion: material.sources, currentEvidence: material.evidence,
     });
-    if (c.kind === "matches") { opinion = o; source = r; matched = true; break; }
+    if (c.kind === "matches") { opinion = o; source = r; matched = true; limitations = c.limitations ?? []; break; }
     if (!fallback || (fallback.state === "parecer_sem_vinculo_material" && c.kind === "diverges")) {
       fallback = { r, o, state: c.kind === "diverges" ? "parecer_desatualizado" : "parecer_sem_vinculo_material", reasons: c.kind === "diverges" ? c.reasons : [] };
     }
@@ -1056,6 +1069,7 @@ export async function getDirectLegalOpinionTracking(workspaceId: string, organiz
   const conclusion = governed ? (opinion?.response?.responseStatus ?? null) : null;
   return {
     state, label: DIRECT_LEGAL_OPINION_LABELS[state] + (reasons.length ? ` (${reasons.join("; ")})` : "")
+      + (limitations.length ? ` — atenção: ${limitations.join("; ")}` : "")
       + (conclusion ? ` — conclusão: ${LEGAL_CONCLUSION_LABELS[conclusion] ?? conclusion}` : ""),
     requestId: source?.id ?? null, requestStatus: source?.status ?? null,
     requestedAt: source?.createdAt ?? null, updatedAt: source?.updatedAt ?? null, totalRequests: requests.length,
@@ -1070,7 +1084,7 @@ export async function getDirectLegalOpinionTracking(workspaceId: string, organiz
 async function currentDirectMaterialState(
   ws: Awaited<ReturnType<typeof requireWorkspace>>, organizationId: number,
   preloaded?: { docs: Awaited<ReturnType<typeof listRequiredDocuments>>; priceReuse: PriceReferenceReuse },
-): Promise<{ source: string; evidence: ReadonlyMap<string, string | null> }> {
+): Promise<{ source: string; sources: ReadonlyMap<number, string>; evidence: ReadonlyMap<string, string | null> }> {
   const docs = preloaded?.docs ?? await listRequiredDocuments(ws.id, organizationId);
   const priceReuse = preloaded?.priceReuse ?? await evaluatePriceReferenceForReuse(ws.id, organizationId, await getPriceJustification(ws.id, organizationId));
   const choiceDoc = await getLatestByOrigin(organizationId, DOMAIN, ws.id, "razao_escolha");
@@ -1080,16 +1094,25 @@ async function currentDirectMaterialState(
     getGeneratedDocumentByKind(ws.id, organizationId, "dfd"), getGeneratedDocumentByKind(ws.id, organizationId, "etp"),
     getGeneratedDocumentByKind(ws.id, organizationId, "tr"), listProcurementItems(organizationId, ws.id),
   ]);
-  const source = directMaterialFingerprintSource({
+  // PROMPT 15.1 / Frente A — quantidade PREVISTA vem da fonte autoritativa única (Contexto Canônico, `items.<id>.plannedQuantity`);
+  // sem segundo cálculo. Só é lida quando há itens; falha de leitura ⇒ erro (fail-closed: correspondência não presumida).
+  const qtyById = new Map<string, number | string | null>();
+  if (items.some((i) => i.status === "active")) {
+    const ctx = await resolveProcurementContext({ organizationId, processId: ws.id, correlationId: `direct-material:${ws.id}` });
+    for (const ci of ctx.items) qtyById.set(ci.key, (ci.plannedQuantity?.value ?? null) as number | string | null);
+  }
+  const base = {
     procurementType: ws.procurementType, legalBasis: ws.legalBasis ?? null, object: ws.object ?? null,
     contractor: choice ? { name: choice.contractorName, document: choice.contractorDocument, selectedProposalId: choice.selectedProposalId } : null,
     price: { status: priceReuse.status, value: priceReuse.value },
-    preparatory: {
-      dfd: preparatoryContentDigest(dfd?.content), etp: preparatoryContentDigest(etp?.content), tr: preparatoryContentDigest(tr?.content),
-      items: contractItemsDigest(items),
-    },
-  });
-  return { source, evidence: new Map(docs.map((d) => [d.id, d.contentHash || null])) };
+  };
+  const docsDigest = { dfd: preparatoryContentDigest(dfd?.content), etp: preparatoryContentDigest(etp?.content), tr: preparatoryContentDigest(tr?.content) };
+  // v1: fórmula do PROMPT 15 (preservada byte a byte para pedidos v1); v2 (corrente): + quantidade prevista e lote.
+  const v1 = directMaterialFingerprintSource({ ...base, preparatory: { ...docsDigest, items: contractItemsDigest(items) } }, MATERIAL_FP_VERSION);
+  const v2 = directMaterialFingerprintSource({
+    ...base, preparatory: { ...docsDigest, items: contractItemsDigestV2(items.map((i) => ({ ...i, plannedQuantity: qtyById.get(i.id) ?? null }))) },
+  }, MATERIAL_FP_VERSION_CURRENT);
+  return { source: v2, sources: new Map([[MATERIAL_FP_VERSION, v1], [MATERIAL_FP_VERSION_CURRENT, v2]]), evidence: new Map(docs.map((d) => [d.id, d.contentHash || null])) };
 }
 
 const LEGAL_CONCLUSION_LABELS: Record<string, string> = {
@@ -1100,7 +1123,13 @@ const LEGAL_CONCLUSION_LABELS: Record<string, string> = {
  * Disponibiliza automaticamente o parecer retornado (sem upload/download): lê a
  * resposta institucional e as referências documentais associadas à solicitação.
  */
-export async function getLegalOpinionResult(requestId: string, orgId: number): Promise<LegalOpinionReadResult> {
+export async function getLegalOpinionResult(requestId: string, orgId: number, workspaceId: string): Promise<LegalOpinionReadResult> {
+  // PROMPT 15.1 / Frente J — a solicitação precisa pertencer a ESTE workspace (mesma origem e mesmo processo de referência):
+  // o parecer de outra contratação do órgão nunca é apresentado/usado como próprio. Ausente ⇒ NOT_FOUND neutro.
+  const own = await listLegalOpinionRequestsForOrigin(orgId, "contratacao_direta", workspaceId);
+  if (!own.some((r) => r.id === requestId)) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Solicitação de parecer não encontrada para esta contratação." });
+  }
   // NEW-007 — só a resposta com origem governada (Parecer Jurídico, procurador designado) pedida por esta origem é parecer.
   return readLegalOpinionForConsumer(requestId, orgId, "contratacao_direta");
 }
@@ -1156,6 +1185,14 @@ export async function generatePublications(params: {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: `Publicação bloqueada: a decisão registrada é "${ratification.outcome}". Somente uma ratificação "ratificado" permite publicar.`,
+    });
+  }
+  // PROMPT 15.1 / Frente C — a ratificação só fundamenta a publicação se ainda se aplicar à instrução ATUAL (não reaberta).
+  const instruction = await getDirectInstructionState(params.organizationId, ws.id);
+  if (!instruction?.ratificationApplies) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `Publicação bloqueada: a instrução foi reaberta depois da ratificação (rev. ${ratification.revision}); a decisão anterior está preservada, mas não se aplica à instrução atual. Registre nova decisão da autoridade competente. Nada foi publicado (${DIRECT_INSTRUCTION_PROTECTED}).`,
     });
   }
 
@@ -1214,20 +1251,28 @@ export async function generatePublications(params: {
 
   const out: Array<{ id: string; kind: string; title: string }> = [];
   const contents: string[] = [];
-  for (const kind of kinds) {
+  const pubs = kinds.map((kind) => {
     const genericContent = `# ${titleForKind(kind)}\nProcesso: ${ws.processNumber} · Modalidade: ${ws.procurementType} · Fundamento: ${ws.legalBasis || "—"}\nProcedimento: ${procedure?.procedureType ?? "indefinido"}${procedure?.platform ? ` · Plataforma: ${procedure.platform}` : ""}\n\n> Documento gerado a partir do fluxo. Revisão obrigatória pelo servidor competente.`;
     const content = kind === "ratificacao"
       ? buildRatificationContent(ws, ratification, contractJustification, priceJustification)
       : kind === "extrato_contrato" && contract
         ? buildContractExtractContent(ws, contract)
         : genericContent;
-    const pub = createGeneratedPublication({
-      organizationId: params.organizationId, workspaceId: ws.id, kind,
-      title: `${titleForKind(kind)} — ${ws.processNumber}`,
-      content,
-      correlationId: params.correlationId,
-    });
-    await insertGeneratedPublication(pub);
+    return {
+      kind,
+      pub: createGeneratedPublication({
+        organizationId: params.organizationId, workspaceId: ws.id, kind,
+        title: `${titleForKind(kind)} — ${ws.processNumber}`,
+        content,
+        correlationId: params.correlationId,
+      }),
+    };
+  });
+  // PROMPT 15.1 (auditoria) — os atos de publicação são gravados sob o lock do workspace, com a ratificação revalidada.
+  await withRatificationStillApplicable(params.organizationId, ws.id, ratification.id, async (tx) => {
+    for (const { pub } of pubs) await insertGeneratedPublication(pub, tx);
+  });
+  for (const { kind, pub } of pubs) {
     // RC-3 — publicação oficial pelo pipeline ÚNICO (Document Engine).
     const officialType = kind === "ratificacao" ? "ratificacao" : kind === "extrato_contrato" ? "extrato_contrato" : "aviso";
     await generateOfficialDocument({
@@ -1236,7 +1281,7 @@ export async function generatePublications(params: {
       metadata: { kind, modality: ws.procurementType, ...(kind === "extrato_contrato" && contract ? { contractId: contract.id } : {}) },
     });
     out.push({ id: pub.id, kind, title: pub.title });
-    contents.push(`${kind}:${content}`);
+    contents.push(`${kind}:${pub.content}`);
   }
   // Evento SINGLETON por (decisão corrente + conteúdo publicado): o replay idêntico não duplica o evento; conteúdo
   // novo (ex.: nova revisão da ratificação) gera outro. Ator = o humano que publicou (nunca "sistema" quando há ator).

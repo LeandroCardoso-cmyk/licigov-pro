@@ -17,6 +17,8 @@
  * Documentos oficiais emitidos (`official_documents`) nunca são tocados. Tenant-scoped; o organizationId
  * vem sempre do contexto autenticado. A chave bruta de storage nunca é exposta.
  */
+import type { ProcurementExecutor } from "../db/procurement";
+import { assertDirectInstructionWritableTx } from "./directInstructionGuard";
 import { createHash } from "crypto";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -582,6 +584,8 @@ export async function promoteDocumentToDraft(params: {
   try {
     let result!: DocumentPromotionResult;
     await db.transaction(async (tx) => {
+      // PROMPT 15.1 — documento importado não vira rascunho da Direta com a instrução protegida (1ª trava; Licitação: no-op).
+      await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, params.organizationId, params.processId, "Promoção do documento importado a rascunho");
       const row = await loadStagingForUpdate(tx, params);
       const kind = row.documentKind as DocumentImportKind;
       if (row.status === "promoted") {

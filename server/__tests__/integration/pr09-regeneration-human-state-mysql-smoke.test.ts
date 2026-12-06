@@ -68,7 +68,7 @@ async function newProcess(org: number, object: string): Promise<string> {
   return p.id;
 }
 
-const genTR = (org: number, pid: string, key: string, actor: number, extra: Record<string, unknown> = {}) => generateDocument({
+const genTR = (org: number, pid: string, key: string, actor: number, extra: Record<string, unknown> = {}) => generateDocument({ subjectKind: "licitacao",
   organizationId: org, processId: pid, kind: "tr", object: "Serviço de limpeza", correlationId: "pr09-smoke",
   idempotencyKey: key, actorUserId: actor, invoke: invokeFor("tr"), ...extra,
 } as any);
@@ -190,7 +190,7 @@ describe.skipIf(!DB)("PR-09 — regerar sem perder edição humana + parâmetros
 
     // O conteúdo vigente agora é de IA: nova regeneração (conteúdo diferente) dispensa confirmação.
     expect((await getLatestDraftEdit(pid, ORG, "tr"))!.operation).toBe("ai_regenerate");
-    await expect(generateDocument({
+    await expect(generateDocument({ subjectKind: "licitacao",
       organizationId: ORG, processId: pid, kind: "tr", object: "Serviço de limpeza hospitalar", correlationId: "pr09-smoke",
       idempotencyKey: `regen3-${pid}`, actorUserId: A, invoke: invokeFor("tr"),
     })).resolves.toBeTruthy();
@@ -198,8 +198,8 @@ describe.skipIf(!DB)("PR-09 — regerar sem perder edição humana + parâmetros
 
   it("rascunho só de IA regenera SEM confirmação (comportamento inalterado)", async () => {
     const pid = await newProcess(ORG, "Aquisição de papel");
-    await generateDocument({ organizationId: ORG, processId: pid, kind: "etp", object: "Aquisição de papel", correlationId: "pr09", idempotencyKey: `e1-${pid}`, actorUserId: A, invoke: invokeFor("etp") });
-    const r = await generateDocument({ organizationId: ORG, processId: pid, kind: "etp", object: "Aquisição de papel reciclado", correlationId: "pr09", idempotencyKey: `e2-${pid}`, actorUserId: B, invoke: invokeFor("etp") });
+    await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "etp", object: "Aquisição de papel", correlationId: "pr09", idempotencyKey: `e1-${pid}`, actorUserId: A, invoke: invokeFor("etp") });
+    const r = await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "etp", object: "Aquisição de papel reciclado", correlationId: "pr09", idempotencyKey: `e2-${pid}`, actorUserId: B, invoke: invokeFor("etp") });
     expect(r.replayed).toBe(false);
     const [rows] = await conn.execute<mysql.RowDataPacket[]>("SELECT operation AS op, reason FROM generated_document_edits WHERE organization_id = ? AND process_id = ? AND kind = 'etp'", [ORG, pid]);
     expect((rows as any[]).map((x) => x.op)).toEqual(["ai_regenerate"]);
@@ -220,7 +220,7 @@ describe.skipIf(!DB)("PR-09 — regerar sem perder edição humana + parâmetros
     expect((await getGeneratedDocumentByKind(pidB, ORG, "tr"))).toBeNull();  // nem o rascunho de B
     expect((await getLatestDraftEdit(pidB, ORG2, "tr"))!.operation).toBe("human_edit");
     // A (só IA) regenera sem confirmação; B continua protegido.
-    await expect(generateDocument({ organizationId: ORG, processId: pidA, kind: "tr", object: "Outro objeto A", correlationId: "pr09", idempotencyKey: `regen-a-${pidA}`, actorUserId: A, invoke: invokeFor("tr") })).resolves.toBeTruthy();
+    await expect(generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pidA, kind: "tr", object: "Outro objeto A", correlationId: "pr09", idempotencyKey: `regen-a-${pidA}`, actorUserId: A, invoke: invokeFor("tr") })).resolves.toBeTruthy();
     const bBefore = await effects(ORG2, pidB);
     await expect(genTR(ORG2, pidB, `regen-b-${pidB}`, A)).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringMatching(/^HUMAN_EDIT_WOULD_BE_OVERWRITTEN:/) });
     expect(await effects(ORG2, pidB)).toEqual(bBefore);
@@ -331,7 +331,7 @@ describe.skipIf(!DB)("PR-09 — regerar sem perder edição humana + parâmetros
     expect(read.draft!.regenerationBlock).toMatchObject({ reason: "official_emitted", officialVersion: v });
     const pidB = await newProcess(ORG2, "Serviço de vigilância"); // HD-01: o outro tenant opera o PRÓPRIO processo (id é PK global)
     await genTR(ORG2, pidB, `seed-b-${pidB}`, A);
-    await expect(generateDocument({ organizationId: ORG2, processId: pidB, kind: "tr", object: "Outro objeto B", correlationId: "pr09", idempotencyKey: `regen-b-${pidB}`, actorUserId: A, invoke: invokeFor("tr") })).resolves.toBeTruthy();
+    await expect(generateDocument({ subjectKind: "licitacao", organizationId: ORG2, processId: pidB, kind: "tr", object: "Outro objeto B", correlationId: "pr09", idempotencyKey: `regen-b-${pidB}`, actorUserId: A, invoke: invokeFor("tr") })).resolves.toBeTruthy();
   }, 180_000);
 
   it("R5.B — Edital oficial: nem troca de parâmetros confirmada nem confirmReplace regeneram (router real)", async () => {

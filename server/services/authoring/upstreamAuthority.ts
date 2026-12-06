@@ -8,7 +8,7 @@
  * em vez do antigo marcador fixo `"tr_aprovado"` (que afirmava uma aprovação que nunca foi verificada).
  * Tenant-scoped: documento de outro órgão não é encontrado (ausente).
  */
-import { businessDomainOfSubject } from "../../db/contractingSubject";
+import { businessDomainForLineageRead } from "../../db/contractingSubject";
 import { getGeneratedDocumentByKind, getLatestDraftEdit } from "../../db/procurement";
 import { getLatestEmittedByOrigin } from "../../db/officialDocuments";
 import { draftContentHash } from "../../domain/generatedDocument";
@@ -61,7 +61,7 @@ export async function resolveAuthoritativeUpstream(organizationId: number, proce
     resolveDraftOrigin(d, await getLatestDraftEdit(processId, organizationId, kind));
   if (EMITTABLE.has(kind)) {
     // PROMPT 15 — linhagem oficial no domínio REAL do sujeito (Direta não lê emissões rotuladas como Licitação e vice-versa).
-    const domain = processId ? await businessDomainOfSubject(organizationId, processId) : BUSINESS_DOMAIN;
+    const domain = processId ? await businessDomainForLineageRead(organizationId, processId) : BUSINESS_DOMAIN;
     const emitted = await getLatestEmittedByOrigin(organizationId, domain, processId, kind);
     if (emitted && emitted.content.trim()) {
       // A versão emitida é o rascunho no momento da emissão: a origem vale se o rascunho vigente ainda tem o MESMO conteúdo.

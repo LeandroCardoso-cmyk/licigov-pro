@@ -187,8 +187,8 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
       />
 
       {/* C.4B.1/C.4B.2 — autoridade oficial: revisão pré-emissão do conteúdo exato + emissão governada. */}
-      {/* PROMPT 15 — emissão oficial do motor é da Licitação; na Direta o rascunho é editável e exportável. */}
-      {isLicitacao && <OfficialPromotionSection processId={processId} kind="etp" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />}
+      {/* PROMPT 15.1 — emissão oficial pelo pipeline comum também na Contratação Direta (sujeito tipado no payload). */}
+      <OfficialPromotionSection processId={processId} kind="etp" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />
     </div>
   );
 }

@@ -8,7 +8,7 @@
  * Nomes namespaced para não colidir com o repo legado `server/db/directContracts.ts`.
  */
 
-import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "./connection";
 import { identityAdmits, registerContractingSubjectTx } from "./contractingSubject";
 import {
@@ -26,7 +26,7 @@ import type { DirectProcurementProcedure, ProposalCollection, ProposalDocument }
 import type { ContractJustification, PriceJustification, RequiredDocument, Ratification, GeneratedPublication } from "../domain/directProcurementJustifications";
 import type { CopilotType } from "../domain/institutionalCopilot";
 import { toDbDatetime, fromDbDatetime } from "./institutionalConsultations";
-import { recordProcessEvent, isDuplicateKeyError } from "./procurement";
+import { recordProcessEvent, isDuplicateKeyError, type ProcurementExecutor } from "./procurement";
 import { ProcessAlreadyExistsError } from "../domain/processCreateContract";
 import { splitLineage, type PriceLineage } from "../domain/directPriceReference";
 import { requiredDocumentFileName } from "../domain/requiredDocumentEvidence";
@@ -99,6 +99,22 @@ export async function insertDirectProcurementWorkspace(ws: DirectProcurementWork
     currentStage: ws.currentStage, status: ws.status, flags: JSON.stringify(ws.flags), updatedAt: toDb(ws.updatedAt),
   } });
   return ws;
+}
+
+/**
+ * PROMPT 15.1 — atualização ESTREITA (só a coluna alterada) de um workspace existente, no executor da transação que já travou a
+ * linha (`assertDirectInstructionWritableTx`). Substitui o upsert da linha inteira nas mutações de fundamento/procedimento:
+ * o upsert reescrevia etapa/status a partir de uma leitura anterior e podia desfazer uma ratificação concorrente (lost update).
+ * Nunca cria linha (0 linhas afetadas ⇒ false).
+ */
+export async function updateDirectWorkspaceColumnsTx(tx: ProcurementExecutor, id: string, orgId: number, cols: { legalBasis?: string; procedureType?: string }): Promise<boolean> {
+  const set: Record<string, unknown> = { updatedAt: sql`CURRENT_TIMESTAMP(3)` };
+  if (cols.legalBasis !== undefined) set.legalBasis = cols.legalBasis;
+  if (cols.procedureType !== undefined) set.procedureType = cols.procedureType;
+  const res = await tx.update(directProcurementWorkspacesTable).set(set)
+    .where(and(eq(directProcurementWorkspacesTable.id, id), eq(directProcurementWorkspacesTable.organizationId, orgId)));
+  const affected = (res as unknown as [{ affectedRows?: number }])[0]?.affectedRows ?? (res as unknown as { affectedRows?: number }).affectedRows ?? 0;
+  return affected > 0;
 }
 
 export async function getDirectProcurementWorkspace(id: string, orgId: number): Promise<DirectProcurementWorkspace | null> {
@@ -190,6 +206,8 @@ export async function updateDirectProcurementStage(id: string, orgId: number, st
 export async function updateDirectWorkspaceFlagsWithEvent(p: {
   workspaceId: string; organizationId: number; patch: Partial<AdaptiveFlags>;
   actor: string; correlationId: string; describe: (before: AdaptiveFlags, after: AdaptiveFlags) => { summary: string; eventType: string } | null;
+  /** PROMPT 15.1 — chamada sob o lock do workspace quando HÁ mudança (instrução protegida/histórica ⇒ recusa sem efeito). */
+  assertChangeAllowed?: (tx: ProcurementExecutor) => Promise<void>;
 }): Promise<{ changed: boolean; before: AdaptiveFlags; after: AdaptiveFlags } | null> {
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível — configuração do fluxo não persistida (fail-closed).");
@@ -206,6 +224,7 @@ export async function updateDirectWorkspaceFlagsWithEvent(p: {
     const after: AdaptiveFlags = { ...before, ...p.patch };
     const change = p.describe(before, after);
     if (!change) return { changed: false, before, after: before };
+    if (p.assertChangeAllowed) await p.assertChangeAllowed(tx as unknown as ProcurementExecutor);
     await tx.update(directProcurementWorkspacesTable)
       .set({ flags: JSON.stringify(after), updatedAt: toDb(new Date().toISOString()) })
       .where(and(eq(directProcurementWorkspacesTable.id, p.workspaceId), eq(directProcurementWorkspacesTable.organizationId, p.organizationId)));
@@ -237,8 +256,8 @@ export async function listLinkedContractsForDirect(orgId: number, directWorkspac
 
 // ─── Procedure ───────────────────────────────────────────────────────────────
 
-export async function insertDirectProcedure(p: DirectProcurementProcedure): Promise<DirectProcurementProcedure | null> {
-  const db = await getDb();
+export async function insertDirectProcedure(p: DirectProcurementProcedure, executor?: ProcurementExecutor): Promise<DirectProcurementProcedure | null> {
+  const db = executor ?? (await getDb());
   if (!db) return null;
   await db.insert(directProcurementProceduresTable).values({
     id: p.id, organizationId: p.organizationId, workspaceId: p.workspaceId, procedureType: p.procedureType,
@@ -457,8 +476,9 @@ export async function getRatification(workspaceId: string, orgId: number): Promi
 
 // ─── Publications ────────────────────────────────────────────────────────────
 
-export async function insertGeneratedPublication(p: GeneratedPublication): Promise<GeneratedPublication | null> {
-  const db = await getDb();
+export async function insertGeneratedPublication(p: GeneratedPublication, executor?: ProcurementExecutor): Promise<GeneratedPublication | null> {
+  // PROMPT 15.1 — `executor` = transação que travou o workspace e revalidou a ratificação (corrida publicação × reabertura).
+  const db = executor ?? (await getDb());
   if (!db) return null;
   await db.insert(generatedPublicationsTable).values({
     id: p.id, organizationId: p.organizationId, workspaceId: p.workspaceId, kind: p.kind, title: p.title,

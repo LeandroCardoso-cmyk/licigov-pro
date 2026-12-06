@@ -50,8 +50,6 @@ export default function DocumentJourneyBar({
   const nextKind = nextJourneyKind(current);
   const nextState = nextKind ? states.find((s) => s.kind === nextKind) : undefined;
   const canExport = !loading && !!currentState?.exportable;
-  const btn =
-    "inline-flex items-center gap-1.5 rounded-md border border-input px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
 
   return (
     <section aria-label="Jornada documental" data-testid="document-journey" className="border-b border-border bg-card/60 px-4 py-3 sm:px-6">
@@ -82,21 +80,7 @@ export default function DocumentJourneyBar({
       </ol>
 
       <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Ações do ${JOURNEY_LABELS[current].short}`}>
-          {ACTIONS.map(({ action, label, icon: Icon, title }) => (
-            <button
-              key={action}
-              type="button"
-              onClick={() => onExport(action)}
-              disabled={!canExport || pendingAction !== null || exportBusy}
-              title={canExport ? title : NO_DRAFT_NOTE}
-              className={btn}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              {pendingAction === action ? "Preparando…" : label}
-            </button>
-          ))}
-        </div>
+        <JourneyExportButtons kind={current} canExport={canExport} onExport={onExport} pendingAction={pendingAction} exportBusy={exportBusy} />
         {nextState && (
           <button
             type="button"
@@ -109,12 +93,47 @@ export default function DocumentJourneyBar({
         )}
       </div>
 
-      {!loading && currentState && (
-        <p className="mt-2 text-xs text-muted-foreground" role="note">
-          {exportNote(currentState)}
-          {hasUnsavedEdits && currentState.exportable && <span className="ml-1 font-medium text-amber-700 dark:text-amber-300">{UNSAVED_EXPORT_NOTE}</span>}
-        </p>
-      )}
+      {!loading && currentState && <JourneyExportNote state={currentState} hasUnsavedEdits={hasUnsavedEdits} />}
     </section>
+  );
+}
+
+const EXPORT_BTN =
+  "inline-flex items-center gap-1.5 rounded-md border border-input px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
+
+/**
+ * PROMPT 15.1 / Frente K — ações de exportação do documento aberto (Visualizar / DOCX / PDF / Imprimir), reutilizadas pela barra
+ * da Licitação e pelos Documentos preparatórios da Contratação Direta (mesmo exportador canônico; sem Edital na Direta).
+ */
+export function JourneyExportButtons({ kind, canExport, onExport, pendingAction = null, exportBusy = false }: {
+  kind: JourneyKind; canExport: boolean; onExport: (action: JourneyExportAction) => void;
+  pendingAction?: JourneyExportAction | null; exportBusy?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Ações do ${JOURNEY_LABELS[kind].short}`}>
+      {ACTIONS.map(({ action, label, icon: Icon, title }) => (
+        <button
+          key={action}
+          type="button"
+          onClick={() => onExport(action)}
+          disabled={!canExport || pendingAction !== null || exportBusy}
+          title={canExport ? title : NO_DRAFT_NOTE}
+          className={EXPORT_BTN}
+        >
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+          {pendingAction === action ? "Preparando…" : label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Nota exata sobre o arquivo exportado (minuta identificada × versão emitida). */
+export function JourneyExportNote({ state, hasUnsavedEdits = false }: { state: JourneyDocState; hasUnsavedEdits?: boolean }) {
+  return (
+    <p className="mt-2 text-xs text-muted-foreground" role="note">
+      {exportNote(state)}
+      {hasUnsavedEdits && state.exportable && <span className="ml-1 font-medium text-amber-700 dark:text-amber-300">{UNSAVED_EXPORT_NOTE}</span>}
+    </p>
   );
 }

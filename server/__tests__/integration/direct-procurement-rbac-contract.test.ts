@@ -112,7 +112,7 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
   validateDocuments: (c) => c.validateDocuments({ workspaceId: WS }),
   attachRequiredDocument: (c) => c.attachRequiredDocument({ workspaceId: WS, documentId: "doc-rbac-1", fileName: "certidao.pdf", fileBase64: Buffer.from("%PDF-1.4").toString("base64"), mimeType: "application/pdf" }),
   requestLegalOpinion: (c) => c.requestLegalOpinion({ workspaceId: WS }),
-  getLegalOpinion: (c) => c.getLegalOpinion({ requestId: "req-1" }),
+  getLegalOpinion: (c) => c.getLegalOpinion({ workspaceId: WS, requestId: "req-1" }),
   getLegalBasisGuidance: (c) => c.getLegalBasisGuidance({ workspaceId: WS }),
   getPreparatoryDocuments: (c) => c.getPreparatoryDocuments({ workspaceId: WS }),
   recordContractorChoice: (c) => c.recordContractorChoice({ workspaceId: WS, contractorName: "Fornecedor", reason: "Razão da escolha do contratado para o teste de RBAC." }),
@@ -122,6 +122,11 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
   ratify: (c) => c.ratify({
     workspaceId: WS, decision: "ratificado", decidedByName: "Autoridade", decidedByRole: "Secretário(a)", decidedAt: "2026-09-30",
     basisReference: "Despacho 1/2026", justification: "Justificativa de teste RBAC.", expectedRevision: 0, idempotencyKey: "rbac-contract-rat-01",
+  }),
+  getInstructionGovernance: (c) => c.getInstructionGovernance({ workspaceId: WS }),
+  reopenInstruction: (c) => c.reopenInstruction({
+    workspaceId: WS, decidedByName: "Responsável", decidedByRole: "Secretário(a)", decidedAt: "2026-09-30",
+    basisReference: "Despacho 2/2026", justification: "Justificativa de teste RBAC.", expectedRevision: 0, idempotencyKey: "rbac-contract-reo-01",
   }),
   getRatificationDecision: (c) => c.getRatificationDecision({ workspaceId: WS }),
   publish: (c) => c.publish({ workspaceId: WS }),

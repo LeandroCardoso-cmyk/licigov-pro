@@ -77,7 +77,7 @@ async function cleanup() {
   }
 }
 
-const genDoc = (kind: "etp" | "tr", key: string, processId = pid) => generateDocument({
+const genDoc = (kind: "etp" | "tr", key: string, processId = pid) => generateDocument({ subjectKind: "licitacao",
   organizationId: ORG, processId, kind, object: OBJ, correlationId: `cqd-${key}`, idempotencyKey: key, actorUserId: owner,
   invoke: async () => buildMockProviderAuthoring(kind),
 });
@@ -239,7 +239,7 @@ describe.skipIf(!DB)("P0.3 — quantidade PREVISTA como fonte única em DFD/ETP/
     const before = await effects();
     let invoked = 0;
     const spy = (kind: "tr" | "edital") => async () => { invoked++; return buildMockProviderAuthoring(kind); };
-    await expect(generateDocument({ organizationId: ORG, processId: process.id, kind: "tr", object: OBJ, correlationId: "cqdz-tr", idempotencyKey: `cqdz-tr-${process.id}`, actorUserId: owner, invoke: spy("tr") }))
+    await expect(generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: process.id, kind: "tr", object: OBJ, correlationId: "cqdz-tr", idempotencyKey: `cqdz-tr-${process.id}`, actorUserId: owner, invoke: spy("tr") }))
       .rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining("CANONICAL_ITEMS_REQUIRED") });
     await expect(generateNotice({ organizationId: ORG, processId: process.id, object: OBJ, modality: "pregao", form: "eletronico", platform: "compras_gov", correlationId: "cqdz-ed", idempotencyKey: `cqdz-ed-${process.id}`, actorUserId: owner, invoke: spy("edital") }))
       .rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining("CANONICAL_ITEMS_REQUIRED") });
@@ -250,7 +250,7 @@ describe.skipIf(!DB)("P0.3 — quantidade PREVISTA como fonte única em DFD/ETP/
 
     // Com UM Item da contratação (quantidade prevista = decisão humana) a geração é permitida.
     await createCanonicalManualItem({ organizationId: ORG, processId: process.id, actorUserId: owner, description: "Vassoura", plannedQuantity: 5 });
-    const tr = await generateDocument({ organizationId: ORG, processId: process.id, kind: "tr", object: OBJ, correlationId: "cqdz-tr2", idempotencyKey: `cqdz-tr2-${process.id}`, actorUserId: owner, invoke: spy("tr") });
+    const tr = await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: process.id, kind: "tr", object: OBJ, correlationId: "cqdz-tr2", idempotencyKey: `cqdz-tr2-${process.id}`, actorUserId: owner, invoke: spy("tr") });
     expect(tr.document.kind).toBe("tr");
     expect(invoked).toBe(1);
   }, 180_000);

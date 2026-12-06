@@ -16,7 +16,7 @@ import type { CopilotType } from "./institutionalCopilot";
 export type DirectProcurementType = "dispensa" | "inexigibilidade";
 export type DirectProcedureType = "eletronico" | "presencial" | "indefinido";
 
-/** Como o servidor deseja iniciar (DFD é sempre opcional). */
+/** Como o servidor deseja iniciar. Elaborar o DFD NO SISTEMA é opcional; o DFD continua exigido na instrução (art. 72, I) — `sem_dfd` = DFD externo. */
 export type DirectStartOption =
   | "criar_dfd"
   | "importar_dfd"
@@ -253,7 +253,7 @@ export function configureFlags(ws: DirectProcurementWorkspace, flags: Partial<Ad
 }
 
 const FLAG_LABELS: Record<keyof AdaptiveFlags, string> = {
-  usesDFD: "Usa DFD",
+  usesDFD: "Elabora o DFD no sistema",
   requiresPriceResearch: "Exige pesquisa de preços",
   requiresProposalCollection: "Exige recebimento de propostas",
   requiresLegalOpinion: "Exige parecer jurídico",

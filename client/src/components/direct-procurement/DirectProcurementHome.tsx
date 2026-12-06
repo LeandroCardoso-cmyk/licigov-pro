@@ -9,6 +9,7 @@ import ContractJustificationWorkspace from "./ContractJustificationWorkspace";
 import PriceJustificationWorkspace from "./PriceJustificationWorkspace";
 import RequiredDocumentsWorkspace from "./RequiredDocumentsWorkspace";
 import RatificationWorkspace from "./RatificationWorkspace";
+import InstructionGovernanceCard from "./InstructionGovernanceCard";
 import PublicationWorkspace from "./PublicationWorkspace";
 import TimelinePanel from "./TimelinePanel";
 import ConductionWorkspace from "./ConductionWorkspace";
@@ -132,7 +133,10 @@ export default function DirectProcurementHome() {
 
           <Section title="Encerramento" description="Ratificação e publicação do ato.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <RatificationWorkspace workspaceId={ws.id} canDecide={canEmit} />
+              <div className="space-y-5">
+                <RatificationWorkspace workspaceId={ws.id} canDecide={canEmit} />
+                <InstructionGovernanceCard workspaceId={ws.id} canDecide={canEmit} />
+              </div>
               <PublicationWorkspace workspaceId={ws.id} publications={data?.publications ?? []} canPublish={canEmit} />
             </div>
           </Section>

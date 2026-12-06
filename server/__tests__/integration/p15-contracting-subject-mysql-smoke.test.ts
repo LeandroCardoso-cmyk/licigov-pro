@@ -299,10 +299,7 @@ describe.skipIf(!DB)("PROMPT 15 — sujeito de contratação tipado (MySQL real)
       processNumber: `G/2026-${stamp}`, object: "Aquisição sintética de material de expediente", procurementType: "dispensa", startOption: "sem_dfd", legalBasis: "Art. 75, II",
     })).workspace.id;
     await op.procurementItems.createManual({ processId: ws, subjectKind: "direta", description: "Papel A4 75 g/m², resma com 500 folhas", unit: "Resma", plannedQuantity: "40", idempotencyKey: `p15-g-${stamp}` });
-    await (await caller(U.manager)).directProcurement.ratify({
-      workspaceId: ws, decision: "ratificado", decidedByName: "Autoridade Sintética", decidedByRole: "Secretário(a)", decidedAt: "2026-12-01",
-      basisReference: "Despacho sintético", justification: "Registro sintético de teste.", expectedRevision: 0, idempotencyKey: `p15-rat-${stamp}`,
-    });
+    // PROMPT 15.1 — sem ratificação aqui: o parecer precede a decisão da autoridade (depois dela a instrução fica protegida).
     await op.directProcurement.validateDocuments({ workspaceId: ws });
     await conn.execute("UPDATE required_documents SET status = 'validado', content_hash = REPEAT('b', 64), document_reference = CONCAT('contratacao_direta/', workspace_id, '/1-doc.pdf') WHERE workspace_id = ?", [ws]);
     await op.directProcurement.recordContractorChoice({ workspaceId: ws, contractorName: "Fornecedor Sintético A", contractorDocument: CNPJ, reason: "Menor preço entre as propostas sintéticas coletadas para o teste." });

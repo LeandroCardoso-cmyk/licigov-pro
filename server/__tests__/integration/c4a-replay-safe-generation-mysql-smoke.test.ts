@@ -61,7 +61,7 @@ import { buildMockProviderAuthoring } from "../../services/authoring/structuredA
 let conn: mysql.Connection;
 
 const genETP = (processId: string, key: string, org = ORG) =>
-  generateDocument({
+  generateDocument({ subjectKind: "licitacao",
     organizationId: org, processId, kind: "etp", object: "Material de escritório",
     correlationId: "c4a-smoke", idempotencyKey: key, actorUserId: USER,
     // A2 (fechamento) — o seam `invoke` fornece o OUTPUT ESTRUTURADO do provider (determinístico, sem rede).

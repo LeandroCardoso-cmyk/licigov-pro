@@ -189,9 +189,9 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       />
 
       {/* C.4B.1/C.4B.2 — autoridade oficial: revisão pré-emissão do conteúdo exato + emissão governada. */}
-      {processId && reviewable.data?.draft && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="finalizing" draftBudgetDigest={reviewable.data.draft.budgetDigest} />}
-      {/* PROMPT 15 — emissão oficial do motor é da Licitação; na Direta o rascunho é editável e exportável. */}
-      {isLicitacao && <OfficialPromotionSection processId={processId} kind="tr" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />}
+      {processId && isLicitacao && reviewable.data?.draft && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="finalizing" draftBudgetDigest={reviewable.data.draft.budgetDigest} />}
+      {/* PROMPT 15.1 — emissão oficial pelo pipeline comum também na Contratação Direta (sujeito tipado no payload). */}
+      <OfficialPromotionSection processId={processId} kind="tr" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />
     </div>
   );
 }

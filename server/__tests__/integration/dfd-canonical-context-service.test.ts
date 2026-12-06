@@ -9,6 +9,13 @@
  *    obrigatória, sem chamada de IA quando a pré-condição falha, replay sem nova chamada.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// PROMPT 15.1 — banco mockado: guarda da instrução da Direta e domínio estrito do sujeito por fakes explícitos (ver helper).
+vi.mock("../../services/directInstructionGuard", async () => (await import("../helpers/directSubjectFakes")).directInstructionGuardFake());
+vi.mock("../../db/contractingSubject", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractingSubject")>()),
+  businessDomainOfSubject: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+  businessDomainForLineageRead: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+}));
 
 vi.mock("../../db/procurement");
 vi.mock("../../db/connection", () => ({
@@ -252,7 +259,7 @@ describe("SEM-058 — SUGESTÃO supervisionada de IA da justificativa (nada é g
   it("via AIExecutionEngine, contexto governado; devolve sugestão + texto atual + origem + explicabilidade e NÃO grava o DFD", async () => {
     const row = await settledDFD();
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row as any);
-    const r = await generateDFDJustificationDraft({ ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-1" });
+    const r = await generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-1" });
     const call = vi.mocked(engine.executeCognitiveTask).mock.calls[0][0];
     expect(call).toMatchObject({ task: "GENERATE_DOCUMENT", tenantId: ORG, businessDomain: "processo_licitatorio", stage: "DFD", responseType: "text", actorUserId: 5 });
     expect(call.idempotencyKey).toBe("dfdj:ai-1");
@@ -279,12 +286,12 @@ describe("SEM-058 — SUGESTÃO supervisionada de IA da justificativa (nada é g
     const row = await settledDFD();
     const human = { ...row, content: row.content.replace(/Descrever a necessidade pública[\s\S]*?\[preencher\]/, "Texto escrito pelo servidor."), sources: ["edicao_manual", ...row.sources.slice(1)] };
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(human as any);
-    const r = await generateDFDJustificationDraft({ ...base, expectedContentHash: draftContentHash(human.content), idempotencyKey: "ai-2" });
+    const r = await generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: draftContentHash(human.content), idempotencyKey: "ai-2" });
     expect(r.current).toMatchObject({ origin: "human_edited", text: "Texto escrito pelo servidor." });
     expect(procDb.applyDraftContentMutationTx).not.toHaveBeenCalled();
     // importado: último registro do ledger = import_promote com o hash do conteúdo vigente
     vi.mocked(procDb.getLatestDraftEdit).mockResolvedValue({ operation: "import_promote", actorUserId: 4, newContentHash: draftContentHash(human.content), createdAt: "" } as any);
-    const imp = await generateDFDJustificationDraft({ ...base, expectedContentHash: draftContentHash(human.content), idempotencyKey: "ai-2b" });
+    const imp = await generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: draftContentHash(human.content), idempotencyKey: "ai-2b" });
     expect(imp.current.origin).toBe("imported");
     expect(imp.current.originLabel).toContain("importado");
     expect(procDb.applyDraftContentMutationTx).not.toHaveBeenCalled();
@@ -293,9 +300,9 @@ describe("SEM-058 — SUGESTÃO supervisionada de IA da justificativa (nada é g
   it("rascunho mudou (hash) → CONFLICT sem chamar a IA; DFD aprovado → recusa", async () => {
     const row = await settledDFD();
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row as any);
-    await expect(generateDFDJustificationDraft({ ...base, expectedContentHash: "stale", idempotencyKey: "ai-4" })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: "stale", idempotencyKey: "ai-4" })).rejects.toMatchObject({ code: "CONFLICT" });
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue({ ...row, status: "aprovado" } as any);
-    await expect(generateDFDJustificationDraft({ ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-5" })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    await expect(generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-5" })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     expect(engine.executeCognitiveTask).not.toHaveBeenCalled();
   });
 
@@ -303,7 +310,7 @@ describe("SEM-058 — SUGESTÃO supervisionada de IA da justificativa (nada é g
     const row = await settledDFD();
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row as any);
     vi.mocked(prov.listProvenanceByCorrelation).mockResolvedValue([]);
-    await expect(generateDFDJustificationDraft({ ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-6" }))
+    await expect(generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-6" }))
       .rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     expect(procDb.recordProcessEvent).not.toHaveBeenCalled();
     expect(idem.saveIdempotencyResult).not.toHaveBeenCalledWith("ai-6", expect.anything(), expect.anything(), expect.anything(), expect.anything());
@@ -313,7 +320,7 @@ describe("SEM-058 — SUGESTÃO supervisionada de IA da justificativa (nada é g
     const row = await settledDFD();
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row as any);
     vi.mocked(idem.checkIdempotency).mockResolvedValue({ status: "completed", payloadMismatch: false, response: { suggestion: { text: "T", textHash: "h" }, current: { origin: "empty" }, explanation: { executionId: "exec-old" } } } as any);
-    const r = await generateDFDJustificationDraft({ ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-7" });
+    const r = await generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-7" });
     expect(r.replayed).toBe(true);
     expect(r.explanation.executionId).toBe("exec-old");
     expect(engine.executeCognitiveTask).not.toHaveBeenCalled();
@@ -324,7 +331,7 @@ describe("SEM-058 — SUGESTÃO supervisionada de IA da justificativa (nada é g
     const row = await settledDFD();
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row as any);
     vi.mocked(engine.executeCognitiveTask).mockResolvedValue({ response: { content: "A Secretaria de Educação necessita do mobiliário para o funcionamento das salas de aula. Serão adquiridas 75 cadeiras em 90 dias.", provider: "mock", model: "m" }, context: { id: "e2" } } as any);
-    const { suggestion, explanation } = await generateDFDJustificationDraft({ ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-8" });
+    const { suggestion, explanation } = await generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-8" });
     expect(suggestion.text).toBe("A Secretaria de Educação necessita do mobiliário para o funcionamento das salas de aula.");
     expect(explanation.unverifiedNumbers).toEqual(["75", "90"]);
     expect(explanation.gaps?.some((g) => /Confirmar o número 75/.test(g))).toBe(true);
@@ -335,7 +342,7 @@ describe("SEM-058 — SUGESTÃO supervisionada de IA da justificativa (nada é g
     const row = await settledDFD();
     vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue(row as any);
     vi.mocked(engine.executeCognitiveTask).mockResolvedValue({ response: { content: "Serão adquiridas 75 cadeiras em 90 dias.", provider: "mock", model: "m" }, context: { id: "e3" } } as any);
-    await expect(generateDFDJustificationDraft({ ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-9" }))
+    await expect(generateDFDJustificationDraft({ subjectKind: "licitacao", ...base, expectedContentHash: draftContentHash(row.content), idempotencyKey: "ai-9" }))
       .rejects.toThrow(/Informações necessárias: Confirmar o número 75/);
     expect(procDb.applyDraftContentMutationTx).not.toHaveBeenCalled();
   });

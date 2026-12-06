@@ -55,7 +55,8 @@ async function seed(n: string) {
   });
   await insertDirectProcurementWorkspace(ws);
   const docs = await seedRequiredDocuments({ workspaceId: ws.id, organizationId: ORG, correlationId: CORR });
-  return { ws, doc: docs[0]! };
+  // Determinístico: o item "Autorização da autoridade competente" tem regra própria (exige ratificação) e a ordem não é garantida.
+  return { ws, doc: docs.find((d) => d.name !== "Autorização da autoridade competente")! };
 }
 
 describe.skipIf(!DB)("PR-16 — evidência documental real (MySQL 8)", () => {

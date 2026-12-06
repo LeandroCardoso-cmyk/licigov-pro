@@ -91,7 +91,7 @@ const SURFACES: Array<{ procedure: string; call: (ctx: Ctx) => Promise<unknown> 
   { procedure: "getByType", call: (c) => documentsRouter.createCaller(c).getByType({ processId: SENTINEL_ID, type: "tr" }) },
   { procedure: "generateNext", call: (c) => documentsRouter.createCaller(c).generateNext({ processId: SENTINEL_ID }) },
   { procedure: "updateDocument", call: (c) => documentsRouter.createCaller(c).updateDocument({ documentId: SENTINEL_ID, content: SENTINEL }) },
-  { procedure: "generateDocument", call: (c) => documentsRouter.createCaller(c).generateDocument({ processId: SENTINEL_ID, docType: "etp" }) },
+  { procedure: "generateDocument", call: (c) => documentsRouter.createCaller(c).generateDocument({ subjectKind: "licitacao", processId: SENTINEL_ID, docType: "etp" }) },
   {
     procedure: "uploadDocument",
     call: (c) => documentsRouter.createCaller(c).uploadDocument({
@@ -252,7 +252,7 @@ describe("R2 / LEG-009 — router legado documents.* desativado (dados mockados)
       r.getByType({ processId: 1, type: "aditivo" } as never),
       r.generateNext({} as never),
       r.updateDocument({ documentId: 1 } as never),
-      r.generateDocument({ processId: 1, docType: "minuta" } as never),
+      r.generateDocument({ subjectKind: "licitacao", processId: 1, docType: "minuta" } as never),
       r.uploadDocument({ processId: 1, docType: "tr", fileName: "../../etc/passwd", fileBase64: "abc", mimeType: "application/pdf" }),
       r.uploadDocument({ processId: 1, docType: "tr", fileName: "a.exe", fileBase64: "abc", mimeType: "application/x-msdownload" } as never),
       r.getDownloadUrl({ documentId: "1" } as never),

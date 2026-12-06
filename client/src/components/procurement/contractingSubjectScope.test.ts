@@ -26,12 +26,15 @@ describe("PROMPT 15 — telas compartilhadas escopadas (fonte)", () => {
     const home = read("../direct-procurement/DirectProcurementHome.tsx");
     expect(home).toMatch(/<ContractingSubjectProvider kind="direta"[\s\S]*<ProcurementItemsWorkspace[\s\S]*<ItemIntelligenceWorkspace[\s\S]*<PreparatoryDocumentsSection[\s\S]*<\/ContractingSubjectProvider>/);
   });
-  it("ETP/TR não consultam o processo licitatório nem oferecem emissão oficial fora da Licitação", () => {
+  it("ETP/TR não consultam o processo licitatório fora da Licitação; emissão oficial pelo pipeline comum nos dois sujeitos", () => {
     for (const f of ["ETPWorkspace.tsx", "TRWorkspace.tsx"]) {
       const src = read(f);
       expect(src).toContain("enabled: !!processId && isLicitacao");
-      expect(src).toMatch(/\{isLicitacao && <OfficialPromotionSection/);
+      // PROMPT 15.1 / Frente L — a Direta emite ETP/TR pelo MESMO pipeline (o backend valida o sujeito e recusa o Edital).
+      expect(src).toMatch(/<OfficialPromotionSection processId=\{processId\}/);
+      expect(src).not.toMatch(/\{isLicitacao && <OfficialPromotionSection/);
     }
+    expect(read("OfficialPromotionSection.tsx")).toMatch(/useContractingSubject|subjectKind/);
   });
   it("aprovação de Item Inteligente com especificação divergente envia o digest da especificação exibida", () => {
     expect(read("ItemIntelligenceWorkspace.tsx")).toContain("acknowledgedSpecificationDigest: it.specificationDivergence.digest");

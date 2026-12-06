@@ -34,6 +34,20 @@ export type SubjectRegistration =
   /** Reconciliação: o id existe em domínio de OUTRO órgão (ou em dois órgãos) — bloqueado. */
   | "conflicting";
 
+/**
+ * PROMPT 15.1 / Frente H — validação POSITIVA: só "created" e "demonstrated" ADMITEM resolução (com tipo e órgão preenchidos).
+ * Qualquer outro valor (ambíguo, conflitante, desconhecido/futuro, digitado errado) é bloqueante — nunca por exclusão.
+ */
+export const ADMITTING_REGISTRATIONS: ReadonlySet<string> = new Set<SubjectRegistration>(["created", "demonstrated"]);
+export function registrationAdmits(registration: string, kind: string | null, organizationId: number | null): boolean {
+  return ADMITTING_REGISTRATIONS.has(registration) && isContractingSubjectKind(kind ?? "") && organizationId !== null;
+}
+
+/** Domínio de negócio (proveniência/linhagem) de um tipo de sujeito JÁ VALIDADO — sem presunção. */
+export function businessDomainOfKind(kind: ContractingSubjectKind): "processo_licitatorio" | "contratacao_direta" {
+  return kind === "direta" ? "contratacao_direta" : "processo_licitatorio";
+}
+
 /** Estado de resolução de um id quando ainda não há linha no registro (janela de compatibilidade de deploy). */
 export type UnregisteredResolution = "unique" | "ambiguous" | "absent";
 
@@ -173,7 +187,8 @@ export function classifyChildReference(p: {
   const r = p.registry;
   if (!r) return p.existsInAnyDomain ? "unverified" : "orphan";
   if (r.registration === "ambiguous") return "ambiguous";
-  if (r.registration === "conflicting" || r.kind === null || r.organizationId === null) return "conflicting";
+  // PROMPT 15.1 — validação positiva: registro fora do contrato (valor desconhecido) nunca é "demonstrado".
+  if (!registrationAdmits(r.registration, r.kind, r.organizationId)) return "conflicting";
   if (r.organizationId !== p.childOrganizationId) return "conflicting";
   return r.kind === "licitacao" ? "demonstrated_licitacao" : "demonstrated_direta";
 }

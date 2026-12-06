@@ -20,6 +20,7 @@ import { resolveEditalSources } from "./authoring/editalContext";
 import { resolveDocumentAuthoringContext, storedSourcesDigest, type CanonicalItemsState, type ItemLinkCounts } from "./authoring/authoringContext";
 import { compareSources, SOURCE_LABELS, type SourceKey } from "../domain/sourceDigests";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
+import { assertDirectInstructionWritable, assertDirectInstructionWritableTx } from "./directInstructionGuard";
 import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./idempotencyService";
 import {
   buildDFDDraft,
@@ -56,6 +57,7 @@ import { linkProvenanceArtifact, listProvenanceByCorrelation, type ProvenanceExe
 import { serviceLogger } from "./observabilityService";
 import { resolveProcurementContext, recordContextAssertions } from "./canonicalContextService";
 import { businessDomainOfSubject } from "../db/contractingSubject";
+import type { ContractingSubjectKind } from "../domain/contractingSubject";
 import { generateDFDJustificationText, DFD_JUSTIFICATION_PROMPT_VERSION } from "./authoring/dfdJustificationAuthoring";
 import type { NewFactAssertion } from "../db/procurementContext";
 import type { ProcurementCanonicalContext } from "../domain/canonicalProcurementContext";
@@ -174,7 +176,7 @@ export function canonicalDocumentIdentity(p: {
  * Replay (mesma chave+payload) → resposta cacheada, sem reexecutar cognição/persistência.
  */
 async function runReplaySafeGeneration<T>(
-  ctx: { organizationId: number; actorUserId: number; idempotencyKey: string; payloadHash: string },
+  ctx: { organizationId: number; actorUserId: number; idempotencyKey: string; payloadHash: string; processId?: string },
   reviveCached: (raw: unknown) => T,
   // C.4B.3A — `persist` retorna o SNAPSHOT CANÔNICO persistido (usado como resposta E cache da
   // idempotência, na MESMA transação). `response` é apenas o fallback de degradação sem DB.
@@ -192,6 +194,8 @@ async function runReplaySafeGeneration<T>(
   }
   // status "new" ou "failed": executa (cognição fora da transação; persistência atômica dentro).
   try {
+    // PROMPT 15.1 — recusa antecipada (antes da IA) se a instrução da Direta estiver protegida; a guarda AUTORITATIVA é na tx.
+    if (ctx.processId) await assertDirectInstructionWritable(ctx.organizationId, ctx.processId, "Geração do documento");
     const { persist, response } = await produce();
     const db = await getDb();
     if (!db) return { result: response, replayed: false }; // sem DB: degrada sem persistir (nem idempotência)
@@ -201,6 +205,8 @@ async function runReplaySafeGeneration<T>(
     await runTransactionWithDeadlockRetry(
       { label: "procurement.generation.persist", organizationId: ctx.organizationId },
       () => db.transaction(async (tx) => {
+        // PROMPT 15.1 — geração que volta DEPOIS da ratificação não é aplicada (1ª trava da tx; Licitação: no-op).
+        if (ctx.processId) await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, ctx.organizationId, ctx.processId, "Aplicação do documento gerado");
         result = await persist(tx); // snapshot canônico persistido
         await saveIdempotencyResult(ctx.idempotencyKey, ctx.actorUserId, ctx.organizationId, result, tx);
       }),
@@ -281,7 +287,7 @@ export async function generateDFDDraft(params: {
     sourcesDigest: ctx ? `${DFD_PREFILL_VERSION}:${ctx.digest}` : undefined,
   });
   const { result, replayed } = await runReplaySafeGeneration<GeneratedDocument>(
-    { organizationId: params.organizationId, actorUserId: params.actorUserId, idempotencyKey: params.idempotencyKey, payloadHash },
+    { organizationId: params.organizationId, actorUserId: params.actorUserId, idempotencyKey: params.idempotencyKey, payloadHash, processId: params.processId },
     reviveIdempotent,
     async () => {
       // Estado de partida (sentinel explícito de ausência) revalidado sob lock na persistência.
@@ -408,6 +414,8 @@ async function runGovernedDraftEdit(p: {
     const expectedState = { type: "present" as const, contentHash: p.expectedContentHash };
     let persisted!: GeneratedDocument;
     await db.transaction(async (tx) => {
+      // PROMPT 15.1 — edição de rascunho da Direta recusada com a instrução protegida (1ª trava; Licitação: no-op).
+      await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, p.organizationId, p.processId, "Edição do documento preparatório");
       const { changed, document } = await applyDraftContentMutationTx(tx, {
         organizationId: p.organizationId, processId: p.processId, kind: p.kind,
         actorUserId: p.actorUserId, doc, operation: p.operation,
@@ -681,6 +689,8 @@ async function describeCurrentJustification(
  */
 export async function generateDFDJustificationDraft(params: {
   organizationId: number; processId: string; object: string;
+  /** PROMPT 15.1 — tipo do sujeito JÁ validado na fronteira (OBRIGATÓRIO: proveniência sem re-resolução nem fallback). */
+  subjectKind: ContractingSubjectKind;
   actorUserId: number; expectedContentHash: string;
   idempotencyKey: string; correlationId: string;
   /** Seam determinístico (testes) — substitui a chamada ao Engine; proveniência deixa de ser obrigatória. */
@@ -708,7 +718,7 @@ export async function generateDFDJustificationDraft(params: {
       // Cognição FORA da transação, via AIExecutionEngine (ou seam).
       const draft = await generateDFDJustificationText({
         organizationId: params.organizationId, processId: params.processId, ctx,
-        businessDomain: await businessDomainOfSubject(params.organizationId, params.processId),
+        businessDomain: await businessDomainOfSubject(params.organizationId, params.processId, params.subjectKind),
         correlationId: params.correlationId, actorUserId: params.actorUserId,
         idempotencyKey: params.idempotencyKey, invoke: params.invoke,
       });
@@ -968,6 +978,8 @@ function replaceReason(state: DraftHumanState): string | null {
 export async function generateDocument(params: {
   organizationId: number;
   processId: string;
+  /** PROMPT 15.1 — tipo do sujeito JÁ validado na fronteira (OBRIGATÓRIO: proveniência/linhagem sem re-resolução nem fallback). */
+  subjectKind: ContractingSubjectKind;
   kind: "etp" | "tr";
   object: string;
   correlationId: string;
@@ -990,7 +1002,8 @@ export async function generateDocument(params: {
   assertKernelAccess(DOMAIN, "institutional_rag");
   assertKernelAccess(DOMAIN, "copilot_infrastructure");
   // PROMPT 15 — proveniência/linhagem no domínio REAL do sujeito (Contratação Direta não é rotulada como Licitação).
-  const subjectDomain = await businessDomainOfSubject(params.organizationId, params.processId);
+  // PROMPT 15.1 / Frente G — domínio de proveniência/linhagem = tipo validado na fronteira (sem fallback).
+  const subjectDomain = await businessDomainOfSubject(params.organizationId, params.processId, params.subjectKind);
 
   // R5 — documento APROVADO/OFICIAL não é regenerado diretamente (nem com confirmReplace): 1ª verificação,
   // antes de montar contexto, reservar idempotência ou chamar a IA.
@@ -1039,7 +1052,7 @@ export async function generateDocument(params: {
   });
 
   const { result, replayed } = await runReplaySafeGeneration<GeneratedDocument>(
-    { organizationId: params.organizationId, actorUserId: params.actorUserId, idempotencyKey: params.idempotencyKey, payloadHash },
+    { organizationId: params.organizationId, actorUserId: params.actorUserId, idempotencyKey: params.idempotencyKey, payloadHash, processId: params.processId },
     reviveIdempotent,
     async () => {
 
@@ -1344,7 +1357,7 @@ export async function generateNotice(params: {
   });
 
   const { result, replayed } = await runReplaySafeGeneration<{ document: GeneratedDocument; validation: { valid: boolean; violations: string[] } }>(
-    { organizationId: params.organizationId, actorUserId: params.actorUserId, idempotencyKey: params.idempotencyKey, payloadHash },
+    { organizationId: params.organizationId, actorUserId: params.actorUserId, idempotencyKey: params.idempotencyKey, payloadHash, processId: params.processId },
     reviveIdempotent,
     async () => {
       // Cognição SEMPRE fora da transação (rede/modelo): autoria estruturada do Edital com reaproveitamento

@@ -7,6 +7,7 @@ import DocumentMarkdownView from "../documents/DocumentMarkdownView";
 import { actorLabel, emissionOrdinalLabel, formatDateTimeBR } from "../../lib/processDocumentStatus";
 import { confirmationInvalidated, pinReviewSnapshot, type ReviewSnapshotIdentity } from "./reviewSnapshotPin";
 import { promotionErrorPlan } from "./generationFollowUp";
+import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 
 /**
  * C.4B.1/C.4B.2 — OfficialPromotionSection (ETP/TR/Edital).
@@ -48,6 +49,9 @@ const KIND_LABEL: Record<string, string> = { etp: "ETP", tr: "TR", edital: "Edit
 export default function OfficialPromotionSection({ processId = "", kind, reviewSnapshot, hasUnsavedEdits = false, templateReviewBlockers = [] }: OfficialPromotionSectionProps) {
   const utils = trpc.useUtils();
   const enabled = processId.trim().length > 0;
+  // PROMPT 15.1 / Frente L — mesmo pipeline de emissão para a Contratação Direta (ETP/TR); domínio real nas listas oficiais.
+  const sx = useSubjectScope();
+  const businessDomain = useContractingSubject().kind === "direta" ? "contratacao_direta" : "processo_licitatorio";
   const { key: emitKey, rotate: rotateEmitKey } = useIdempotencyKey();
   // Identidade PINADA do snapshot no momento da confirmação (null = não confirmando). O contrato exige
   // que o hash emitido seja o hash REVISADO/CONFIRMADO — nunca o do estado mutável no clique final.
@@ -58,7 +62,7 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
   // Rascunho mudou ENQUANTO confirmando → confirmação cancelada; exige nova revisão antes de emitir.
   const [pinInvalidated, setPinInvalidated] = useState(false);
 
-  const summary = trpc.procurementProcess.officialSummary.useQuery({ processId, kind }, { enabled });
+  const summary = trpc.procurementProcess.officialSummary.useQuery(sx({ processId, kind }), { enabled });
 
   const invalidateReview = () => {
     if (!processId) return;
@@ -75,7 +79,8 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
       setPinInvalidated(false);
       if (processId) {
         invalidateReview();
-        utils.documentEngine.list.invalidate({ businessDomain: "processo_licitatorio", origin: processId });
+        utils.documentEngine.list.invalidate({ businessDomain, origin: processId });
+        utils.directProcurement.getPreparatoryDocuments.invalidate();
       }
     },
     onError: (e) => {
@@ -148,13 +153,13 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
       return;
     }
     setStaleNotice(false);
-    promote.mutate({
+    promote.mutate(sx({
       processId,
       kind,
       idempotencyKey: emitKey,
       // Vincula a emissão AO HASH PINADO na confirmação (conteúdo revisado) — nunca o estado mutável.
       expectedContentHash: confirmPin.contentHash,
-    });
+    }));
   };
 
   return (
@@ -311,7 +316,7 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
 
       {/* Versões oficiais + timeline + EXPORT OFICIAL (somente 'emitido'). */}
       <OfficialDocumentPanel
-        businessDomain="processo_licitatorio"
+        businessDomain={businessDomain}
         origin={processId}
         title="Documentos oficiais (versões emitidas)"
         requireStatusForExport="emitido"

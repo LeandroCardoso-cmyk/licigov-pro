@@ -57,6 +57,7 @@ import { analyzeItemSpecification, isEmptyDerivedIntelligentItem, specificationS
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { serviceLogger } from "./observabilityService";
 import { assertKernelAccess } from "./kernelAccessService";
+import { assertDirectInstructionWritableTx } from "./directInstructionGuard";
 
 const log = serviceLogger("ItemMaterializationService");
 const toDb = (iso: string): string => toDbDatetime(iso) ?? iso;
@@ -430,8 +431,15 @@ export async function applyItemSourceUpdate(p: {
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível." });
   const token = parseSourceUpdateToken(p.expectedStateToken);
   if (!token) throw new TRPCError({ code: "BAD_REQUEST", message: "SOURCE_UPDATE_TOKEN_INVALID: Confirmação inválida. Abra novamente a comparação das cotações." });
+  // PROMPT 15.1 — o processo do item é lido antes do lock para manter a ordem estável workspace → item na guarda da Direta.
+  const owner = await db.select({ processId: intelligentItemsTable.processId }).from(intelligentItemsTable)
+    .where(and(eq(intelligentItemsTable.id, p.itemId), eq(intelligentItemsTable.organizationId, p.organizationId))).limit(1);
+  if (!owner[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
   const out = await db.transaction(async (tx) => {
+    await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, p.organizationId, owner[0].processId, "Atualização das cotações do item");
     const row = await lockItem(tx, p.organizationId, p.itemId);
+    // O item não muda de processo; se mudasse, a guarda acima teria sido avaliada no processo errado (fail-closed).
+    if (row && row.processId !== owner[0].processId) throw new TRPCError({ code: "CONFLICT", message: "O item mudou de processo; nada foi aplicado." });
     if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
     if (row.sourceState !== "source_changed" || !row.pendingSuppliers) {
       // Replay da MESMA confirmação já aplicada: o conjunto vigente é exatamente o alvo confirmado.
@@ -498,6 +506,8 @@ export async function resolveItemIdentity(p: {
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível." });
   if (p.reason.trim().length < 5) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Informe o motivo da resolução (mín. 5 caracteres)." });
   const result = await db.transaction(async (tx) => {
+    // PROMPT 15.1 — Contratação Direta: identidade/cotações dos Itens Inteligentes são instrução material (1ª trava: workspace).
+    await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, p.organizationId, p.processId, "Resolução de identidade do item");
     const quotes = await quotesForKeyHash(tx, p.organizationId, p.processId, p.logicalKeyHash);
     if (quotes.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Nenhuma cotação do processo corresponde a esta identidade." });
     const logicalKey = intelligentItemLogicalKey(quotes[0]);

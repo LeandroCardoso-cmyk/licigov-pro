@@ -125,6 +125,22 @@ describe.skipIf(!DB)("PROMPT 13 — Contratação Direta evoluída (MySQL real, 
     workspaceId: wsId, decision: "ratificado", decidedByName: "Autoridade Sintética P13", decidedByRole: "Secretário(a)", decidedAt: "2026-12-01",
     basisReference: "Despacho sintético P13", justification: "Registro sintético de teste P13.", expectedRevision: 0, idempotencyKey: `p13-rat-${stamp}-${++rk}`,
   });
+  /** PROMPT 15.1 — depois da ratificação, mudar exigência do fluxo exige reabertura e nova decisão (mecanismo de teste). */
+  const waiveOpinionAfterRatification = async (wsId: string) => {
+    const mg = await caller(manager);
+    const g = await mg.directProcurement.getInstructionGovernance({ workspaceId: wsId });
+    await mg.directProcurement.reopenInstruction({
+      workspaceId: wsId, decidedByName: "Responsável Sintético P13", decidedByRole: "Secretário(a)", decidedAt: "2026-12-02",
+      basisReference: "Despacho sintético de reabertura P13", justification: "Reabertura sintética para dispensar o parecer no teste.",
+      expectedRevision: g.currentReopeningRevision, idempotencyKey: `p13-reo-${stamp}-${++rk}`,
+    });
+    await mg.directProcurement.configureFlags({ workspaceId: wsId, requiresLegalOpinion: false });
+    const cur = await mg.directProcurement.getRatificationDecision({ workspaceId: wsId });
+    await mg.directProcurement.ratify({
+      workspaceId: wsId, decision: "ratificado", decidedByName: "Autoridade Sintética P13", decidedByRole: "Secretário(a)", decidedAt: "2026-12-03",
+      basisReference: "Despacho sintético P13 (nova decisão)", justification: "Nova decisão sintética após a reabertura.", expectedRevision: cur.currentRevision, idempotencyKey: `p13-rat2-${stamp}-${++rk}`,
+    });
+  };
   const checklist = async (wsId: string) => (await caller(operator)).directProcurement.validateDocuments({ workspaceId: wsId });
   const attach = async (wsId: string, documentId: string, fileName = "evidencia.pdf", content = PDF) =>
     (await caller(operator)).directProcurement.attachRequiredDocument({ workspaceId: wsId, documentId, fileName, fileBase64: content.toString("base64"), mimeType: "application/pdf" });
@@ -156,7 +172,9 @@ describe.skipIf(!DB)("PROMPT 13 — Contratação Direta evoluída (MySQL real, 
     // Solicitação encaminhada (não respondida) também não libera.
     await (await caller(operator)).directProcurement.requestLegalOpinion({ workspaceId: wsId });
     await expectRefused("parecer apenas solicitado", () => mg.directProcurement.publish({ workspaceId: wsId }), "PRECONDITION_FAILED", /DIRECT_LEGAL_OPINION_REQUIRED/);
-    await mg.directProcurement.configureFlags({ workspaceId: wsId, requiresLegalOpinion: false });
+    // PROMPT 15.1 — dispensar o parecer depois da ratificação: direto é recusado; reabertura → dispensa → nova decisão libera.
+    await expectRefused("flags com instrução protegida", () => mg.directProcurement.configureFlags({ workspaceId: wsId, requiresLegalOpinion: false }), "PRECONDITION_FAILED", /DIRECT_INSTRUCTION_PROTECTED/);
+    await waiveOpinionAfterRatification(wsId);
     const out = await mg.directProcurement.publish({ workspaceId: wsId });
     expect(out.publications.length).toBeGreaterThan(0);
   }, 120_000);
@@ -311,8 +329,8 @@ describe.skipIf(!DB)("PROMPT 13 — Contratação Direta evoluída (MySQL real, 
     await conn.execute(
       "UPDATE required_documents SET status = 'validado', content_hash = REPEAT('c', 64), document_reference = CONCAT('contratacao_direta/', workspace_id, '/1-doc.pdf') WHERE workspace_id = ? AND required = 1 AND name <> 'Razão da escolha do contratado (art. 72, VI)'",
       [wsId]);
+    await mg.directProcurement.configureFlags({ workspaceId: wsId, requiresLegalOpinion: false }); // PROMPT 15.1 — antes da ratificação
     await ratify(wsId);
-    await mg.directProcurement.configureFlags({ workspaceId: wsId, requiresLegalOpinion: false });
     expect((await mg.directProcurement.publish({ workspaceId: wsId })).publications.length).toBeGreaterThan(0);
 
     // (c) proposta escolhida prevalece sobre nome/documento digitados

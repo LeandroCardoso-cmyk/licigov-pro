@@ -88,7 +88,7 @@ async function assertLineageIntegrity(org: number, origin: string, expectedCount
 
 async function seedDraft(org: number, processId: string, object: string, key: string) {
   const generated = await generateDocument({
-    organizationId: org, processId, kind: "etp", object,
+    organizationId: org, processId, kind: "etp", object, subjectKind: "licitacao", // PROMPT 15.1 — tipo validado na fronteira (sem fallback de domínio)
     correlationId: "new016-smoke", idempotencyKey: key,
     actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring("etp"),
   });

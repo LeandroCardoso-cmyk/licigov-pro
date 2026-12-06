@@ -58,6 +58,13 @@ export const DIRECT_LEGAL_OPINION_LABELS: Record<DirectLegalOpinionState, string
  */
 export const MATERIAL_FP_DOCUMENT_ID = "dp-material-fp";
 export const MATERIAL_FP_VERSION = 1;
+/**
+ * PROMPT 15.1 / Frente A — versão CORRENTE do vínculo material (pedidos novos). v2 = v1 + quantidade PREVISTA (Contexto Canônico,
+ * `items.<id>.plannedQuantity`) e lote de cada item ativo. Pedidos v1 continuam comparados pela fórmula v1 (nada é recalculado
+ * nem reinterpretado retroativamente); a correspondência v1 informa que quantidades/lotes não integravam o vínculo registrado.
+ */
+export const MATERIAL_FP_VERSION_CURRENT = 2;
+export const MATERIAL_FP_V1_LIMITATION = "o vínculo registrado no pedido (fórmula v1) não incluía quantidades previstas nem lotes dos itens — alterações desses dados depois do pedido não são verificáveis para este parecer";
 export const EVIDENCE_SNAPSHOT_PREFIX = "evidence:v1:";
 
 const foldText = (s: string | null | undefined): string =>
@@ -90,10 +97,26 @@ export function contractItemsDigest(items: ReadonlyArray<{ id: string; status: s
   return active.length ? createHash("sha256").update(JSON.stringify(active)).digest("hex") : null;
 }
 
+/**
+ * PROMPT 15.1 / Frente A — digest material v2 dos Itens da contratação ativos: identidade + fingerprint (descrição/unidade) +
+ * QUANTIDADE PREVISTA (valor do Contexto Canônico; desconhecida = null) + LOTE. Ordem visual (ordinal) NÃO é material.
+ */
+export function contractItemsDigestV2(items: ReadonlyArray<{ id: string; status: string; fingerprint: string; unit: string; lotId: string | null; plannedQuantity: number | string | null }>): string | null {
+  const qty = (q: number | string | null): string | null => {
+    if (q === null || q === undefined || q === "") return null;
+    const n = Number(q);
+    return Number.isFinite(n) ? String(n) : String(q).trim();
+  };
+  const active = items.filter((i) => i.status === "active")
+    .map((i) => [i.id, i.fingerprint, foldText(i.unit), qty(i.plannedQuantity), i.lotId ?? null] as const)
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return active.length ? createHash("sha256").update(JSON.stringify(active)).digest("hex") : null;
+}
+
 /** Fonte canônica do fingerprint material (determinística; formal normalizado; valor em centavos inteiros). */
-export function directMaterialFingerprintSource(m: DirectMaterialState): string {
+export function directMaterialFingerprintSource(m: DirectMaterialState, version: number = MATERIAL_FP_VERSION): string {
   return canonicalJson({
-    v: MATERIAL_FP_VERSION,
+    v: version,
     procurementType: foldText(m.procurementType),
     legalBasis: foldText(m.legalBasis),
     object: foldText(m.object),
@@ -116,7 +139,7 @@ function preparatoryOf(m: DirectMaterialState): Record<string, string> | null {
 }
 
 export type MaterialCorrespondence =
-  | { readonly kind: "matches" }
+  | { readonly kind: "matches"; readonly limitations?: readonly string[] }
   | { readonly kind: "diverges"; readonly reasons: readonly string[] }
   | { readonly kind: "no_material_link" };
 
@@ -128,13 +151,18 @@ export function assessMaterialCorrespondence(p: {
   references: ReadonlyArray<{ documentId: string; version: number; snapshot: string }>;
   originDomain: string;
   currentMaterialSource: string;
+  /** PROMPT 15.1 — fonte atual calculada em CADA versão de fórmula conhecida; o pedido é comparado pela SUA versão. */
+  currentMaterialSourceByVersion?: ReadonlyMap<number, string>;
   currentEvidence: ReadonlyMap<string, string | null>;
 }): MaterialCorrespondence {
   const material = p.references.find((r) => r.documentId === MATERIAL_FP_DOCUMENT_ID);
   if (!material) return { kind: "no_material_link" };
+  const currentSource = p.currentMaterialSourceByVersion ? p.currentMaterialSourceByVersion.get(material.version) : p.currentMaterialSource;
+  // Versão de fórmula desconhecida: o vínculo não é verificável (nunca "corresponde" por presunção).
+  if (currentSource === undefined) return { kind: "no_material_link" };
   const reasons: string[] = [];
-  if (material.snapshot !== documentReferenceSnapshot(p.originDomain, MATERIAL_FP_DOCUMENT_ID, material.version, p.currentMaterialSource)) {
-    reasons.push("fundamento legal, objeto, contratado ou preço — ou documentos preparatórios (DFD/ETP/TR) e itens — alterados depois do pedido");
+  if (material.snapshot !== documentReferenceSnapshot(p.originDomain, MATERIAL_FP_DOCUMENT_ID, material.version, currentSource)) {
+    reasons.push("fundamento legal, objeto, contratado ou preço — ou documentos preparatórios (DFD/ETP/TR) e itens (descrição, unidade, quantidade prevista, lote, inclusão ou retirada) — alterados depois do pedido");
   }
   for (const r of p.references) {
     if (r.documentId === MATERIAL_FP_DOCUMENT_ID) continue;
@@ -146,7 +174,9 @@ export function assessMaterialCorrespondence(p: {
       break;
     }
   }
-  return reasons.length ? { kind: "diverges", reasons } : { kind: "matches" };
+  if (reasons.length) return { kind: "diverges", reasons };
+  return p.currentMaterialSourceByVersion && material.version < MATERIAL_FP_VERSION_CURRENT
+    ? { kind: "matches", limitations: [MATERIAL_FP_V1_LIMITATION] } : { kind: "matches" };
 }
 
 /** Nome do item do checklist que representa a autorização da autoridade competente (art. 72, VIII). */
