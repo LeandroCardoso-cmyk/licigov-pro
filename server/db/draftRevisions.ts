@@ -88,10 +88,12 @@ export async function lockDraftForReference(
   const r = rows[0];
   const ledger = await tx.select({ previousContentHash: generatedDocumentEditsTable.previousContentHash, newContentHash: generatedDocumentEditsTable.newContentHash })
     .from(generatedDocumentEditsTable)
-    // Faixa do índice `idx_generated_document_edits_scope` (org, processo, tipo): o lock fica restrito ao histórico DESTA minuta.
+    // Leitura SEM lock (auditoria 14.3.1): todo escritor do ledger desta minuta trava ANTES a linha da minuta (já em X aqui), então o
+    // snapshot criado após o lock enxerga o histórico final; um FOR SHARE travaria gaps do índice de escopo (org, processo, tipo,
+    // criado_em) e poderia formar ciclo com a edição de OUTRA minuta do processo (p.ex. o Edital).
     .where(and(eq(generatedDocumentEditsTable.organizationId, organizationId), eq(generatedDocumentEditsTable.processId, r.processId),
       eq(generatedDocumentEditsTable.kind, r.kind), eq(generatedDocumentEditsTable.generatedDocumentId, draftId)))
-    .orderBy(asc(generatedDocumentEditsTable.id)).for("share");
+    .orderBy(asc(generatedDocumentEditsTable.id));
   return {
     draft: {
       id: r.id, organizationId: r.organizationId, processId: r.processId, kind: r.kind, title: r.title, content: r.content ?? "",

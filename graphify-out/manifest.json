@@ -14375,8 +14375,8 @@
     "semantic_hash": ""
   },
   "client/src/lib/editalTemplateBridge.ts": {
-    "mtime": 1796505539.0827386,
-    "ast_hash": "b1ab229adbbf9afceac890d4b2ed0238",
+    "mtime": 1796508046.724695,
+    "ast_hash": "1934a2220d789e3b8e8079ce0f7248e5",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-process-bridge-mysql-smoke.test.ts": {
@@ -16250,8 +16250,8 @@
     "semantic_hash": ""
   },
   "server/db/draftRevisions.ts": {
-    "mtime": 1796506912.1080143,
-    "ast_hash": "a62a9839b114456f24d4f64dc226f4b9",
+    "mtime": 1796508046.7269132,
+    "ast_hash": "4753e1df6c76e32b53d81c6fb6265697",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/budgetItemsCoherence.ts": {
@@ -16265,8 +16265,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/preliminaryReferenceService.ts": {
-    "mtime": 1796506348.0096905,
-    "ast_hash": "461a140199687dc2fa906837d799d5a1",
+    "mtime": 1796508046.724089,
+    "ast_hash": "d6639157bc5818dc46505044203cde33",
     "semantic_hash": ""
   },
   "docs/audits/PROMPT14_3_PRELIMINARY_DOCUMENT_COMPOSITION.md": {

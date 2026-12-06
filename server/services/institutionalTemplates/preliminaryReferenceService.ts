@@ -87,7 +87,7 @@ export async function pinPreliminaryDocuments(
     }
     if (view.revision === null) {
       throw new TemplateSourceUnavailableError(src, PRELIMINARY_REVISION_UNVERIFIABLE, view.historyState === "LEGACY_PARTIAL"
-        ? "a minuta tem origem anterior ao histórico de alterações e a versão não pode ser demonstrada; a minuta continua editável — salve uma nova versão dela pelo editor (o histórico passa a valer a partir daí) ou use o TR oficial emitido"
+        ? "a minuta tem origem anterior ao histórico de alterações e a versão não pode ser demonstrada; salvar novas versões não torna demonstrável o histórico anterior; para compor, use o TR oficial emitido"
         : "o histórico de alterações da minuta está inconsistente e a versão não pode ser confirmada; use o TR oficial emitido ou peça a verificação do histórico");
     }
     if (view.revision !== req.revision) {
@@ -127,7 +127,9 @@ export async function confirmPreliminaryReferencesTx(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tx: any, organizationId: number, subjectId: string, refs: readonly PreliminaryDocumentReference[],
 ): Promise<void> {
-  for (const ref of [...refs].sort((a, b) => a.documentId.localeCompare(b.documentId))) {   // ordem determinística de locks
+  // Ordem determinística de locks = ordem do tipo no índice (org, processo, tipo) que os escritores percorrem.
+  const kindOf = (r: PreliminaryDocumentReference) => PRELIMINARY_DRAFT_KIND[r.kind] ?? "";
+  for (const ref of [...refs].sort((a, b) => kindOf(a).localeCompare(kindOf(b)) || a.documentId.localeCompare(b.documentId))) {
     const observed = await observeDraftForReferenceTx(tx, organizationId, subjectId, ref);
     const drift = preliminaryReferenceDrift(ref, subjectId, observed);
     if (drift.length) {

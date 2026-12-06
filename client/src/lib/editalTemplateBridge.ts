@@ -77,7 +77,7 @@ export const isReturnedTrDraft = (c: Pick<TrDraftCandidateView, "draftStatus"> |
 /** Motivo exibido quando a versão da minuta não pode ser confirmada (sem inventar versão). */
 export function trDraftUnverifiableReason(c: Pick<TrDraftCandidateView, "historyState">): string {
   return c.historyState === "LEGACY_PARTIAL"
-    ? "minuta anterior ao histórico de alterações: a versão não pode ser demonstrada — salve uma nova versão pelo editor ou use o TR oficial"
+    ? "minuta anterior ao histórico de alterações: a versão não pode ser demonstrada — use o TR oficial emitido"
     : "versão não confirmada pelo histórico — não selecionável";
 }
 
