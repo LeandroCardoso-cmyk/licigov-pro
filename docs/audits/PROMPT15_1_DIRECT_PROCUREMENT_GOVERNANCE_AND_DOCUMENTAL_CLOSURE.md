@@ -182,8 +182,8 @@ O que falta para a classificação `PR_READY` está fora do alcance desta missã
 | `pnpm install --frozen-lockfile` | sem mudança de dependências (lockfile intocado) |
 | `pnpm check` (tsc) | ✅ limpo |
 | eslint (arquivos alterados, `--max-warnings 0`) | ✅ limpo |
-| `pnpm test` (suíte completa, sem DB) | ✅ ver PR/CI (local: 516 arquivos aprovados, 0 falhas; DB-only pulados) |
-| Smokes MySQL (todos `*mysql-smoke*`, local, descartável) | ver seção N (preenchido com o resultado final) |
+| `pnpm test` (suíte completa, sem DB) | ✅ local: 516 arquivos / 9329 testes aprovados, 0 falhas (arquivos só-DB pulados nesta execução, cobertos na linha abaixo) |
+| Smokes MySQL (todos `*mysql-smoke*`, local, descartável) | ✅ 151/151 arquivos, 1261/1261 testes, 0 falhas, em série (`--no-file-parallelism`, ~17 min) |
 | `pnpm build` | ✅ |
 | `pnpm audit:gate` | ✅ 2/2 (baseline), nada novo |
 
