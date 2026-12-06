@@ -1,0 +1,46 @@
+ RUN  v2.1.9 <scratch>/base-wt
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'viewer' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita) 5533ms
+     → expected TRPCError: Failed query: insert into `lic… { code: '…' } to match object { code: 'FORBIDDEN' }
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'operator' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita) 4ms
+     → expected TRPCError: Failed query: insert into `lic… { code: '…' } to match object { code: 'FORBIDDEN' }
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'manager' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita) 3ms
+     → expected TRPCError: Failed query: insert into `lic… { code: '…' } to match object { code: 'FORBIDDEN' }
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'admin' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita) 3ms
+     → expected TRPCError: Failed query: insert into `lic… { code: '…' } to match object { code: 'FORBIDDEN' }
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > membro 'owner' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita) 3ms
+     → expected TRPCError: Failed query: insert into `lic… { code: '…' } to match object { code: 'FORBIDDEN' }
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > admin de plataforma com tenant explícito: ativa só o órgão alvo (DATETIME válido em modo estrito), audita, e membro não desfaz 4ms
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente A — licenciamento de módulos > validade inválida/passada é recusada na entrada 4ms
+     → expected TRPCError: Failed query: insert into `lic… { code: '…' } to match object { code: 'BAD_REQUEST' }
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente B — superfícies legadas desativadas > activateSubscription (inclusive por admin, inclusive com userId) recusa sem criar assinatura nem mudar a proposta 18ms
+     → promise resolved "{ success: true }" instead of rejecting
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente B — superfícies legadas desativadas > checkout individual (Stripe) recusa antes de qualquer efeito 53ms
+     → expected TRPCError: Plano não encontrado { …(1) } to match object { code: 'FORBIDDEN', …(1) }
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > R$ 1.500,50 é persistido como 150050 centavos; observações do solicitante preservadas e as do empenho acrescentadas; auditoria 3ms
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > forma do <input type=number> ('1500.50') também resulta em 150050 2ms
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > contrato estrito: o campo numérico antigo `valorEmpenho` (reais) é recusado 3ms
+     → promise resolved "{ success: true }" instead of rejecting
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > não-admin → FORBIDDEN; proposta inexistente → NOT_FOUND; concluída/cancelada → BAD_REQUEST sem escrita 2ms
+     → expected TRPCError: [
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > auditoria indisponível ⇒ empenho NÃO é gravado (rollback) 1ms
+     → expected TRPCError: [
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente C — empenho em centavos, auditado > compatibilidade histórica: registro legado (1501) não é reinterpretado; correção explícita audita o valor anterior como estava 4ms
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > o ÚNICO administrador não rebaixa a si mesmo (plataforma nunca fica sem admin) 3ms
+     → promise resolved "{ success: true }" instead of rejecting
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > não-admin não promove (nem a si mesmo) 1ms
+     → expected +0 to be 1 // Object.is equality
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > auditoria indisponível ⇒ promoção NÃO acontece (rollback) 2ms
+     → promise resolved "{ success: true }" instead of rejecting
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > promoção auditada; com 2 admins, autorrebaixamento é permitido e auditado; o restante vira último e é protegido 2ms
+     → expected 0 to be greater than or equal to 1
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > concorrência: dois admins rebaixam um ao outro AO MESMO TEMPO → exatamente um vence; resta 1 admin 6ms
+     → expected [ { status: 'fulfilled', …(1) }, …(1) ] to have a length of 1 but got 2
+   × ADMIN-0.1 — hotfix seletivo (MySQL real) > Frente D — administrador de plataforma > serialização determinística: rebaixamento espera o lock e relê a contagem confirmada (sem 'ambos passam') 309ms
+     → promise resolved "{ success: true }" instead of rejecting
+⎯⎯⎯⎯⎯⎯ Failed Tests 21 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: promise resolved "{ success: true }" instead of rejecting
+AssertionError: promise resolved "{ success: true }" instead of rejecting
+AssertionError: promise resolved "{ success: true }" instead of rejecting
+AssertionError: promise resolved "{ success: true }" instead of rejecting
+AssertionError: promise resolved "{ success: true }" instead of rejecting
+      Tests  21 failed | 10 passed (31)

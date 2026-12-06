@@ -1,0 +1,34 @@
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > membro 'viewer' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita) 9010ms
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > membro 'operator' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > membro 'manager' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > membro 'admin' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > membro 'owner' do órgão NÃO ativa nem desativa licença (FORBIDDEN, sem escrita)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > usuário sem membership → FORBIDDEN; owner do órgão A pedindo o órgão B por header → recusado e B intocado
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > admin de plataforma sem tenant explícito → BAD_REQUEST (sem default silencioso)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > auditoria DA MUTAÇÃO indisponível ⇒ licença NÃO é concedida (fail-closed)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > admin de plataforma com tenant explícito: ativa só o órgão alvo (DATETIME válido em modo estrito), audita, e membro não desfaz
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente A — licenciamento de módulos > validade inválida/passada é recusada na entrada
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente B — superfícies legadas desativadas > activateSubscription (inclusive por admin, inclusive com userId) recusa sem criar assinatura nem mudar a proposta
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente B — superfícies legadas desativadas > checkout individual (Stripe) recusa antes de qualquer efeito
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > R$ 1.500,50 é persistido como 150050 centavos; observações do solicitante preservadas e as do empenho acrescentadas; auditoria
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > forma do <input type=number> ('1500.50') também resulta em 150050
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > valor "0" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > valor "0,00" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > valor "-1500,50" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > valor "1500.505" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > valor "abc" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > valor "21474836,48" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > valor "" é recusado (BAD_REQUEST) sem nenhuma escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > data fora da faixa da coluna TIMESTAMP é recusada (BAD_REQUEST) sem escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > contrato estrito: o campo numérico antigo `valorEmpenho` (reais) é recusado
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > não-admin → FORBIDDEN; proposta inexistente → NOT_FOUND; concluída/cancelada → BAD_REQUEST sem escrita
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > auditoria indisponível ⇒ empenho NÃO é gravado (rollback)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente C — empenho em centavos, auditado > compatibilidade histórica: registro legado (1501) não é reinterpretado; correção explícita audita o valor anterior como estava
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente D — administrador de plataforma > o ÚNICO administrador não rebaixa a si mesmo (plataforma nunca fica sem admin)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente D — administrador de plataforma > não-admin não promove (nem a si mesmo)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente D — administrador de plataforma > auditoria indisponível ⇒ promoção NÃO acontece (rollback)
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente D — administrador de plataforma > promoção auditada; com 2 admins, autorrebaixamento é permitido e auditado; o restante vira último e é protegido
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente D — administrador de plataforma > concorrência: dois admins rebaixam um ao outro AO MESMO TEMPO → exatamente um vence; resta 1 admin
+ ✓ server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts > Frente D — administrador de plataforma > serialização determinística: rebaixamento espera o lock e relê a contagem confirmada (sem 'ambos passam') 322ms
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
