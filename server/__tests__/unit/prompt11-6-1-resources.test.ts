@@ -3,7 +3,7 @@
  * real de memória (sem piso fixo) e recuperação após recusa. Dados 100% sintéticos.
  */
 import { describe, it, expect, vi } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
   readWorkbookIsolated, spreadsheetSandboxStats, computeMemoryAdmission, processMemoryLimitBytes,
@@ -12,7 +12,17 @@ import {
 
 const XLSX = createRequire(import.meta.url)("xlsx") as typeof import("xlsx");
 const HAS_PROC = existsSync("/proc/self/status");
-const osThreads = () => Number(/Threads:\s+(\d+)/.exec(readFileSync("/proc/self/status", "utf8"))?.[1] ?? NaN);
+/**
+ * Threads do SO que NÃO são do pool do libuv (este cria até 4 `libuv-worker` sob demanda — ruído medido no CI).
+ * Threads de `worker_threads` aparecem como `node`; leitura direta de /proc/self/task/<tid>/comm.
+ */
+const osThreads = () => {
+  let n = 0;
+  for (const t of readdirSync("/proc/self/task")) {
+    try { if (readFileSync(`/proc/self/task/${t}/comm`, "utf8").trim() !== "libuv-worker") n++; } catch { /* thread encerrada durante a leitura */ }
+  }
+  return n;
+};
 const MB = 1024 * 1024;
 
 function workbook(rows: number): Buffer {
