@@ -9,6 +9,7 @@ import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel"
 import { shouldRotateSaveKeyOnError } from "./saveKeyPolicy";
 import DFDFieldSources from "./DFDFieldSources";
 import DFDJustificationSuggestionPanel from "./DFDJustificationSuggestionPanel";
+import OfficialPromotionSection from "./OfficialPromotionSection";
 import {
   LEGACY_DFD_REGISTER_BUTTON, LEGACY_DFD_REGISTER_ERROR, LEGACY_DFD_REGISTER_NOTE, LEGACY_DFD_REGISTER_PENDING, LEGACY_DFD_REGISTER_TITLE,
   legacyDfdRegisteredMessage,
@@ -358,6 +359,17 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             <p className="text-sm text-destructive" role="alert">{domainErrorMessage(aiJustification.error?.message, "Falha ao gerar a sugestão da justificativa.")}</p>
           )}
         </div>
+      )}
+      {/* PROMPT 15.2 — emissão OFICIAL do DFD pelo pipeline governado comum (Licitação e Contratação Direta). O review snapshot é o
+          rascunho PERSISTIDO (conteúdo + hash) — edição não salva bloqueia a emissão; o backend revalida tudo. */}
+      {doc && (
+        <OfficialPromotionSection
+          processId={processId}
+          kind="dfd"
+          reviewSnapshot={{ id: doc.id, kind: "dfd", title: doc.title, content: doc.content, status: doc.status, contentHash: doc.contentHash, updatedAt: String(doc.updatedAt) }}
+          hasUnsavedEdits={dirty}
+          importedDraft={Boolean(doc.importedOrigin)}
+        />
       )}
     </div>
   );

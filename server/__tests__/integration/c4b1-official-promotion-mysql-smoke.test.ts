@@ -290,9 +290,9 @@ describe.skipIf(!DB)("C.4B.1 — Emissão oficial governada (MySQL estrito)", ()
     expect(await countEmitido(ORG, pid)).toBe(1);
   }, 120_000);
 
-  it("12) DFD permanece fora do lifecycle de emissão (BAD_REQUEST)", async () => {
+  it("12) tipo fora do pipeline de emissão (contrato) ⇒ BAD_REQUEST — o DFD entrou no escopo no PROMPT 15.2", async () => {
     const pid = "c4b1-p12";
-    await expect(emit(ORG, pid, "k12", { kind: "dfd" as never })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(emit(ORG, pid, "k12", { kind: "contrato" as never })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   }, 60_000);
 
   it("13) hardening: expectedContentHash ausente → PRECONDITION_FAILED, nada emitido", async () => {

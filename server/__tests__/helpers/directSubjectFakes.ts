@@ -8,6 +8,8 @@ export const directInstructionGuardFake = () => ({
   assertDirectInstructionWritableTx: async () => undefined,
   assertDirectInstructionWritable: async () => undefined,
   withDirectInstructionWritable: async (_o: number, _w: string, _op: string, fn: (tx: unknown) => Promise<unknown>) => fn({}),
+  runUnderDirectInstruction: async (_o: number, _w: string, _op: string, _c: string, fn: (tx: unknown) => Promise<unknown>) => fn(undefined),
+  runWithDirectInstructionLock: async (_o: number, _w: string, _c: string, fn: (tx: unknown, requireWritable: (op: string) => void) => Promise<unknown>) => fn(undefined, () => undefined),
   getDirectInstructionState: async () => null,
   loadDirectInstructionFacts: async () => ({ ratification: null, reopening: null, publicationCount: 0, registeredContractCount: 0 }),
 });

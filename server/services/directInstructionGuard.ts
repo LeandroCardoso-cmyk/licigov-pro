@@ -19,6 +19,7 @@ import {
   contractWorkspacesTable, directProcurementWorkspacesTable, generatedPublicationsTable, institutionalDecisionsTable,
 } from "../../drizzle/schema";
 import type { ProcurementExecutor } from "../db/procurement";
+import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import {
   directInstructionState, protectedWriteMessage, REOPENING_SUBJECT_TYPE, DIRECT_INSTRUCTION_PROTECTED, type DirectInstructionFacts, type DirectInstructionState,
 } from "../domain/directInstructionGovernance";
@@ -121,6 +122,49 @@ export async function withDirectInstructionWritable<T>(orgId: number, wsId: stri
     await assertDirectInstructionWritableTx(tx, orgId, wsId, operation);
     return fn(tx);
   });
+}
+
+/**
+ * PROMPT 15.2 / Frente D — fatos MATERIAIS da instrução (proposta, contratado, justificativas) gravados na MESMA transação que
+ * trava o workspace e revalida o estado (mesmo ponto de consistência da ratificação e da reabertura): uma operação iniciada antes
+ * da proteção não é gravada depois dela. Sem banco configurado (testes unitários com persistência ausente) ⇒ executa sem
+ * transação, como as escritas que ele envolve (que também degradam para no-op sem banco).
+ */
+export async function runUnderDirectInstruction<T>(
+  orgId: number, wsId: string, operation: string, correlationId: string, fn: (tx: ProcurementExecutor | undefined) => Promise<T>,
+): Promise<T> {
+  const db = await getDb();
+  if (!db) return fn(undefined);
+  // READ COMMITTED (auditoria P15.2): a escrita pode criar a 1ª versão de uma linhagem documental (`createDocument` com
+  // executor externo herda o nível do chamador); em REPEATABLE READ o `MAX(version) … FOR UPDATE` dessa linhagem vazia
+  // tomaria gap lock no índice do tenant e workspaces distintos do mesmo órgão entrariam em deadlock em cascata (o mesmo
+  // achado do PROMPT 09). As travas da guarda (workspace FOR UPDATE, fatos FOR SHARE) valem igualmente neste nível.
+  return runTransactionWithDeadlockRetry({ label: "direct_instruction.material_write", organizationId: orgId, correlationId }, () => db.transaction(async (raw) => {
+    const tx = raw as unknown as ProcurementExecutor;
+    await assertDirectInstructionWritableTx(tx, orgId, wsId, operation);
+    return fn(tx);
+  }, { isolationLevel: "read committed" }));
+}
+
+/**
+ * PROMPT 15.2 (auditoria) — escrita cuja NATUREZA (complementação × substituição/retirada) só se decide sobre a linha travada:
+ * trava o workspace (mesma primeira trava da guarda), carrega o estado da instrução sob trava e entrega `requireWritable`, que o
+ * chamador invoca SÓ quando, relida a linha alvo sob trava, a escrita altera base material. Sem banco ⇒ `fn(undefined, noop)`.
+ */
+export async function runWithDirectInstructionLock<T>(
+  orgId: number, wsId: string, correlationId: string,
+  fn: (tx: ProcurementExecutor | undefined, requireWritable: (operation: string) => void) => Promise<T>,
+): Promise<T> {
+  const db = await getDb();
+  if (!db) return fn(undefined, () => undefined);
+  return runTransactionWithDeadlockRetry({ label: "direct_instruction.locked_write", organizationId: orgId, correlationId }, () => db.transaction(async (raw) => {
+    const tx = raw as unknown as ProcurementExecutor;
+    const ws = await tx.select({ id: directProcurementWorkspacesTable.id }).from(directProcurementWorkspacesTable)
+      .where(and(eq(directProcurementWorkspacesTable.id, wsId), eq(directProcurementWorkspacesTable.organizationId, orgId)))
+      .for("update").limit(1);
+    const state = ws.length ? directInstructionState(await loadDirectInstructionFacts(tx, orgId, wsId, { locking: true })) : null;
+    return fn(tx, (operation) => { if (state && !state.materialEditable) refuse(state, operation); });
+  }, { isolationLevel: "read committed" }));
 }
 
 /**

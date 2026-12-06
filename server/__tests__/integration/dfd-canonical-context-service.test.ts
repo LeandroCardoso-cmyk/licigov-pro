@@ -18,6 +18,8 @@ vi.mock("../../db/contractingSubject", async (orig) => ({
 }));
 
 vi.mock("../../db/procurement");
+// PROMPT 15.2 — o DFD passou a ser emitível: regenerar consulta o ledger de promoções oficiais (nenhuma emissão aqui).
+vi.mock("../../db/officialDocumentPromotions", () => ({ getLatestOfficialPromotion: vi.fn(async () => null), insertOfficialPromotion: vi.fn(async () => {}) }));
 vi.mock("../../db/connection", () => ({
   getDb: vi.fn(async () => ({ transaction: async (cb: (tx: unknown) => unknown) => cb({ __tx: true }) })),
 }));

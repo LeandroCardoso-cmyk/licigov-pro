@@ -11,7 +11,7 @@
  */
 
 import { TRPCError } from "@trpc/server";
-import { assertDirectInstructionWritableTx, getDirectInstructionState, withRatificationStillApplicable } from "./directInstructionGuard";
+import { assertDirectInstructionWritable, assertDirectInstructionWritableTx, getDirectInstructionState, runUnderDirectInstruction, runWithDirectInstructionLock, withRatificationStillApplicable } from "./directInstructionGuard";
 import { DIRECT_INSTRUCTION_PROTECTED } from "../domain/directInstructionGovernance";
 import { findHypothesis, hypothesesFor, planChecklistSync, type DirectLegalHypothesis } from "../domain/directLegalBasisCatalog";
 import { resolveNormativeLimit, type NormativeLimit } from "./legalFrameworkAssistant";
@@ -455,17 +455,21 @@ export async function acceptContractJustification(params: {
   const draft = createContractJustification({
     organizationId: params.organizationId, workspaceId: ws.id, ...f, correlationId: params.correlationId,
   });
-  const justification = await upsertContractJustification(draft);
+  // PROMPT 15.2 / Frente D — justificativa (motivação/fundamento) é fato MATERIAL: sob a guarda transacional da instrução.
+  const justification = await runUnderDirectInstruction(params.organizationId, ws.id, "Aceite da justificativa da contratação", params.correlationId, async (tx) => {
+  const saved = await upsertContractJustification(draft, tx);
   await generateOfficialDocument({
     organizationId: params.organizationId, businessDomain: DOMAIN, documentType: "justificativa_contratacao",
     origin: ws.id, title: `Justificativa da Contratação — ${ws.processNumber}`,
     content: `# Justificativa da Contratação\n\n## Necessidade\n${f.need}\n\n## Interesse público\n${f.publicInterest || "—"}\n\n## Motivação\n${f.motivation}\n\n## Fundamento\n${f.legalFoundation}\n\n## Benefícios\n${f.benefits || "—"}\n\n## Alternativas\n${f.alternatives || "—"}`,
     author: String(params.actorUserId), correlationId: params.correlationId,
     metadata: { acceptedBy: params.actorUserId, basedOnSuggestion: params.basedOnSuggestion },
-  });
+  }, tx as never);
   await recordProcessEvent({
     organizationId: params.organizationId, processId: ws.id, eventType: "decision",
     actor: String(params.actorUserId), summary: `Justificativa da contratação registrada pelo servidor${params.basedOnSuggestion ? " (a partir de sugestão revisada)" : ""}.`, refId: draft.id, correlationId: params.correlationId,
+  }, tx);
+  return saved;
   });
   return { justification };
 }
@@ -725,7 +729,9 @@ export async function generatePriceJustification(params: {
     justification: params.justification, referenceValue, researchId,
     documentReferences: [encodeLineage(lineage), ...documentRefs], correlationId: params.correlationId,
   });
-  const priceJustification = await upsertPriceJustification(draft);
+  // PROMPT 15.2 / Frente D — preço e sua justificativa são fatos MATERIAIS: sob a guarda transacional da instrução.
+  const priceJustification = await runUnderDirectInstruction(params.organizationId, ws.id, "Registro da justificativa de preço", params.correlationId, async (tx) => {
+  const saved = await upsertPriceJustification(draft, tx);
 
   // V1 — projeta a justificativa de PREÇO no Document Engine (pipeline ÚNICO), fiel aos dados
   // EFETIVAMENTE persistidos (fonte, valor de referência, linhagem, texto). Não cria decisão jurídica autônoma
@@ -743,11 +749,13 @@ export async function generatePriceJustification(params: {
         ? { kind: lineage.kind, contentHash: lineage.contentHash, hashVersion: lineage.hashVersion, quoteCount: lineage.quoteCount, method: lineage.method, computedValue: lineage.computedValue }
         : { kind: lineage.kind },
     },
-  });
+  }, tx as never);
 
   await recordProcessEvent({
     organizationId: params.organizationId, processId: ws.id, eventType: "change",
     actor: timelineActor(params.actorUserId), summary: `Justificativa do preço registrada (${params.source}). ${describeLineage(lineage)}`, refId: draft.id, correlationId: params.correlationId,
+  }, tx);
+  return saved;
   });
   return { priceJustification, lineage };
 }
@@ -874,7 +882,15 @@ export async function setRequiredDocumentStatus(params: {
   if (!plan.ok) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${REQUIRED_DOCUMENT_MESSAGES[plan.code]} (${plan.code})` });
   }
-  await updateRequiredDocumentStatus(doc.id, ws.id, params.organizationId, plan.next, params.actorUserId);
+  // PROMPT 15.2 / Frente H — RETIRAR a validação de uma evidência altera a base material da decisão: só com a instrução editável
+  // (sob a guarda transacional). Validar (inclusive a evidência do próprio ato, depois da ratificação) é complementação legítima.
+  // Decidido sobre a linha RELIDA SOB TRAVA (auditoria P15.2): uma validação concorrente não escapa da guarda.
+  await runWithDirectInstructionLock(params.organizationId, ws.id, params.correlationId, async (tx, requireWritable) => {
+    const locked = tx ? await getRequiredDocument(doc.id, ws.id, params.organizationId, tx) : doc;
+    if (!locked) throw new TRPCError({ code: "NOT_FOUND", message: "Documento do checklist não encontrado neste processo." });
+    if (locked.status === "validado" && plan.next !== "validado") requireWritable("Retirada da validação de documento obrigatório");
+    await updateRequiredDocumentStatus(doc.id, ws.id, params.organizationId, plan.next, params.actorUserId, tx);
+  });
   await recordProcessEvent({
     organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: String(params.actorUserId),
     summary: `Documento obrigatório "${doc.name}" ${plan.next === "validado" ? "validado" : "pendenciado"}.`, refId: doc.id, correlationId: params.correlationId,
@@ -898,13 +914,26 @@ export async function attachRequiredDocument(params: {
   const validation = validateTaskAttachment(params.content, params.mimeType);
   if (!validation.valid) throw new TRPCError({ code: "BAD_REQUEST", message: validation.reason ?? "Arquivo inválido." });
 
+  // PROMPT 15.2 / Frente H — primeiro anexo = COMPLEMENTAÇÃO (permitida mesmo com a instrução protegida: nova evidência, datada
+  // agora). SUBSTITUIR um anexo existente troca a evidência que pode ter fundamentado a decisão: exige instrução editável
+  // (recusa antes do upload; revalidada sob a guarda transacional no registro).
+  const replacing = !!doc.contentHash;
+  if (replacing) await assertDirectInstructionWritable(params.organizationId, ws.id, "Substituição de evidência de documento obrigatório");
   const contentHash = createHash("sha256").update(params.content).digest("hex");
   const key = requiredDocumentStorageKey(ws.id, sanitizeAttachmentFileName(params.fileName), Date.now());
   const stored = await storeEvidenceFile({ key, content: params.content, mimeType: params.mimeType });
   try {
-    await recordRequiredDocumentAttachment({
+    const attachment = {
       id: doc.id, workspaceId: ws.id, organizationId: params.organizationId, storageKey: stored.key, contentHash,
       sizeBytes: params.content.length, mimeType: params.mimeType, actorUserId: params.actorUserId,
+    };
+    // Natureza decidida sobre a linha RELIDA SOB TRAVA (auditoria P15.2): dois "primeiros" anexos concorrentes não se
+    // substituem sem guarda — o segundo encontra o hash do primeiro e passa a ser substituição.
+    await runWithDirectInstructionLock(params.organizationId, ws.id, params.correlationId, async (tx, requireWritable) => {
+      const locked = tx ? await getRequiredDocument(doc.id, ws.id, params.organizationId, tx) : doc;
+      if (!locked) throw new TRPCError({ code: "NOT_FOUND", message: "Documento do checklist não encontrado neste processo." });
+      if (locked.contentHash || replacing) requireWritable("Substituição de evidência de documento obrigatório");
+      await recordRequiredDocumentAttachment(attachment, tx);
     });
   } catch (e) {
     await discardEvidenceFile(stored.key);
@@ -1101,18 +1130,30 @@ async function currentDirectMaterialState(
     const ctx = await resolveProcurementContext({ organizationId, processId: ws.id, correlationId: `direct-material:${ws.id}` });
     for (const ci of ctx.items) qtyById.set(ci.key, (ci.plannedQuantity?.value ?? null) as number | string | null);
   }
+  // PROMPT 15.2 / Frente F — valor ATUAL da proposta selecionada (fórmula v3); a proposta pode ser regravada com outro valor.
+  const selectedProposal = choice?.selectedProposalId
+    ? (await listProposalCollections(ws.id, organizationId)).find((p) => p.id === choice.selectedProposalId) ?? null : null;
   const base = {
     procurementType: ws.procurementType, legalBasis: ws.legalBasis ?? null, object: ws.object ?? null,
-    contractor: choice ? { name: choice.contractorName, document: choice.contractorDocument, selectedProposalId: choice.selectedProposalId } : null,
+    contractor: choice ? {
+      name: choice.contractorName, document: choice.contractorDocument, selectedProposalId: choice.selectedProposalId,
+      proposalValue: selectedProposal ? selectedProposal.proposalValue : null,
+    } : null,
     price: { status: priceReuse.status, value: priceReuse.value },
   };
   const docsDigest = { dfd: preparatoryContentDigest(dfd?.content), etp: preparatoryContentDigest(etp?.content), tr: preparatoryContentDigest(tr?.content) };
   // v1: fórmula do PROMPT 15 (preservada byte a byte para pedidos v1); v2 (corrente): + quantidade prevista e lote.
   const v1 = directMaterialFingerprintSource({ ...base, preparatory: { ...docsDigest, items: contractItemsDigest(items) } }, MATERIAL_FP_VERSION);
-  const v2 = directMaterialFingerprintSource({
+  const v2State = {
     ...base, preparatory: { ...docsDigest, items: contractItemsDigestV2(items.map((i) => ({ ...i, plannedQuantity: qtyById.get(i.id) ?? null }))) },
-  }, MATERIAL_FP_VERSION_CURRENT);
-  return { source: v2, sources: new Map([[MATERIAL_FP_VERSION, v1], [MATERIAL_FP_VERSION_CURRENT, v2]]), evidence: new Map(docs.map((d) => [d.id, d.contentHash || null])) };
+  };
+  // v2: + quantidade prevista e lote (PROMPT 15.1); v3 (corrente): + valor da proposta selecionada (PROMPT 15.2).
+  const v2 = directMaterialFingerprintSource(v2State, 2);
+  const v3 = directMaterialFingerprintSource(v2State, MATERIAL_FP_VERSION_CURRENT);
+  return {
+    source: v3, sources: new Map([[MATERIAL_FP_VERSION, v1], [2, v2], [MATERIAL_FP_VERSION_CURRENT, v3]]),
+    evidence: new Map(docs.map((d) => [d.id, d.contentHash || null])),
+  };
 }
 
 const LEGAL_CONCLUSION_LABELS: Record<string, string> = {
@@ -1434,17 +1475,21 @@ export async function recordContractorChoice(params: {
   const doc = normalizeContractorDocument(docRaw);
   if (!doc.ok) throw new TRPCError({ code: "BAD_REQUEST", message: `${doc.error} (${CONTRACTOR_CHOICE_INVALID})` });
   const typeLabel = ws.procurementType === "inexigibilidade" ? "Inexigibilidade" : "Dispensa";
-  const official = await generateOfficialDocument({
+  // PROMPT 15.2 / Frente D — o contratado é fato MATERIAL: gravado sob a guarda transacional da instrução (ratificação concorrente).
+  const official = await runUnderDirectInstruction(params.organizationId, ws.id, "Registro da razão da escolha do contratado", params.correlationId, async (tx) => {
+  const created = await generateOfficialDocument({
     organizationId: params.organizationId, businessDomain: DOMAIN, documentType: "razao_escolha",
     origin: ws.id, title: `Razão da Escolha do Contratado — ${ws.processNumber}`,
     content: `# Razão da Escolha do Contratado\n\n**Processo:** ${ws.processNumber} (${typeLabel})\n\n**Futuro contratado:** ${name}${doc.value ? ` — ${doc.value}` : ""}\n\n## Razão da escolha (art. 72, VI, da Lei nº 14.133/2021)\n${reason}`,
     author: String(params.actorUserId), correlationId: params.correlationId,
     metadata: { recordedBy: params.actorUserId, contractorName: name, contractorDocument: doc.value, selectedProposalId, reason },
-  });
+  }, tx as never);
   await recordProcessEvent({
     // Instrução, não ato decisório (a decisão é da autoridade na ratificação).
     organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: String(params.actorUserId),
-    summary: `Razão da escolha do contratado registrada: ${name} (versão ${official.version}).`, refId: official.id, correlationId: params.correlationId,
+    summary: `Razão da escolha do contratado registrada: ${name} (versão ${created.version}).`, refId: created.id, correlationId: params.correlationId,
+  }, tx);
+  return created;
   });
   return { choice: toContractorChoice(official) };
 }

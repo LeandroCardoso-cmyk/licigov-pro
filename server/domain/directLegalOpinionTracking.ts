@@ -63,8 +63,19 @@ export const MATERIAL_FP_VERSION = 1;
  * `items.<id>.plannedQuantity`) e lote de cada item ativo. Pedidos v1 continuam comparados pela fórmula v1 (nada é recalculado
  * nem reinterpretado retroativamente); a correspondência v1 informa que quantidades/lotes não integravam o vínculo registrado.
  */
-export const MATERIAL_FP_VERSION_CURRENT = 2;
+export const MATERIAL_FP_VERSION_CURRENT = 3;
+/** PROMPT 15.2 / Frente F — v3 = v2 + VALOR da proposta selecionada (o preço contratado; antes só a identidade da proposta). */
+export const MATERIAL_FP_VERSION_PROPOSAL_VALUE = 3;
 export const MATERIAL_FP_V1_LIMITATION = "o vínculo registrado no pedido (fórmula v1) não incluía quantidades previstas nem lotes dos itens — alterações desses dados depois do pedido não são verificáveis para este parecer";
+export const MATERIAL_FP_V2_LIMITATION = "o vínculo registrado no pedido (fórmula anterior à v3) não incluía o valor da proposta selecionada — alteração desse valor depois do pedido não é verificável para este parecer";
+
+/** Limitações declaradas de um vínculo registrado em fórmula anterior à corrente (nada é recalculado retroativamente). */
+export function materialLinkLimitations(version: number): string[] {
+  const out: string[] = [];
+  if (version < 2) out.push(MATERIAL_FP_V1_LIMITATION);
+  if (version < MATERIAL_FP_VERSION_PROPOSAL_VALUE) out.push(MATERIAL_FP_V2_LIMITATION);
+  return out;
+}
 export const EVIDENCE_SNAPSHOT_PREFIX = "evidence:v1:";
 
 const foldText = (s: string | null | undefined): string =>
@@ -74,7 +85,11 @@ export interface DirectMaterialState {
   readonly procurementType: string;
   readonly legalBasis: string | null;
   readonly object: string | null;
-  readonly contractor: { readonly name: string | null; readonly document: string | null; readonly selectedProposalId: string | null } | null;
+  readonly contractor: {
+    readonly name: string | null; readonly document: string | null; readonly selectedProposalId: string | null;
+    /** PROMPT 15.2 — valor da proposta selecionada (só a partir da fórmula v3; null = sem proposta/valor). */
+    readonly proposalValue?: number | null;
+  } | null;
   readonly price: { readonly status: string; readonly value: number | null };
   /**
    * PROMPT 15 — documentos preparatórios (DFD/ETP/TR do motor compartilhado) e Itens da contratação da Contratação Direta:
@@ -124,6 +139,8 @@ export function directMaterialFingerprintSource(m: DirectMaterialState, version:
       document: (m.contractor.document ?? "").replace(/\D/g, ""),
       name: foldText(m.contractor.name),
       selectedProposalId: m.contractor.selectedProposalId ?? null,
+      ...(version >= MATERIAL_FP_VERSION_PROPOSAL_VALUE
+        ? { proposalValueCents: m.contractor.proposalValue == null ? null : Math.round(m.contractor.proposalValue * 100) } : {}),
     } : null,
     price: { status: m.price.status, valueCents: m.price.value === null ? null : Math.round(m.price.value * 100) },
     ...(preparatoryOf(m) ? { preparatory: preparatoryOf(m) } : {}),
@@ -162,7 +179,7 @@ export function assessMaterialCorrespondence(p: {
   if (currentSource === undefined) return { kind: "no_material_link" };
   const reasons: string[] = [];
   if (material.snapshot !== documentReferenceSnapshot(p.originDomain, MATERIAL_FP_DOCUMENT_ID, material.version, currentSource)) {
-    reasons.push("fundamento legal, objeto, contratado ou preço — ou documentos preparatórios (DFD/ETP/TR) e itens (descrição, unidade, quantidade prevista, lote, inclusão ou retirada) — alterados depois do pedido");
+    reasons.push("fundamento legal, objeto, contratado ou preço (referência ou proposta selecionada) — ou documentos preparatórios (DFD/ETP/TR) e itens (descrição, unidade, quantidade prevista, lote, inclusão ou retirada) — alterados depois do pedido");
   }
   for (const r of p.references) {
     if (r.documentId === MATERIAL_FP_DOCUMENT_ID) continue;
@@ -176,7 +193,7 @@ export function assessMaterialCorrespondence(p: {
   }
   if (reasons.length) return { kind: "diverges", reasons };
   return p.currentMaterialSourceByVersion && material.version < MATERIAL_FP_VERSION_CURRENT
-    ? { kind: "matches", limitations: [MATERIAL_FP_V1_LIMITATION] } : { kind: "matches" };
+    ? { kind: "matches", limitations: materialLinkLimitations(material.version) } : { kind: "matches" };
 }
 
 /** Nome do item do checklist que representa a autorização da autoridade competente (art. 72, VIII). */

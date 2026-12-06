@@ -51,7 +51,7 @@ import {
 } from "../db/directProcurement";
 import { timelineActor } from "../domain/timelineActor";
 import { countOfficialPromotions, getLatestOfficialPromotion } from "../db/officialDocumentPromotions";
-import { assertDirectInstructionWritable, assertDirectInstructionWritableTx, withDirectInstructionWritable, getDirectInstructionState } from "../services/directInstructionGuard";
+import { assertDirectInstructionWritable, assertDirectInstructionWritableTx, withDirectInstructionWritable, getDirectInstructionState, runUnderDirectInstruction } from "../services/directInstructionGuard";
 import { PRICE_REFERENCE_METHODS } from "../domain/directPriceReference";
 import { getGeneratedDocumentByKind, recordProcessEvent, listProcessTimeline } from "../db/procurement";
 import {
@@ -259,8 +259,8 @@ export const directProcurementRouter = router({
       const docs = await Promise.all((["dfd", "etp", "tr"] as const).map(async (kind) => {
         const [d, latest] = await Promise.all([
           getGeneratedDocumentByKind(ws.id, orgId, kind),
-          // PROMPT 15.1 / Frente L — versão oficial emitida (ledger de promoção; só ETP/TR são emitíveis, como na Licitação).
-          kind === "dfd" ? Promise.resolve(null) : getLatestOfficialPromotion(orgId, ws.id, kind),
+          // PROMPT 15.1 / Frente L + PROMPT 15.2 — versão oficial emitida (ledger de promoção; DFD/ETP/TR, como na Licitação).
+          getLatestOfficialPromotion(orgId, ws.id, kind),
         ]);
         const official = latest ? { version: latest.version, emissionNumber: Math.max(1, await countOfficialPromotions(orgId, ws.id, kind)) } : null;
         return { kind, document: d && d.content.trim() ? { id: d.id, status: d.status, updatedAt: d.updatedAt } : null, official };
@@ -378,12 +378,15 @@ export const directProcurementRouter = router({
         organizationId: orgId, workspaceId: ws.id, supplierName: input.supplierName.trim(), supplierDocument: supplierDoc.value ?? undefined,
         proposalValue: input.proposalValue, protocol: input.protocol, index: input.index, correlationId: ctx.correlationId,
       });
-      await insertProposalCollection(proposal);
-      for (const d of input.documents ?? []) {
-        const doc = createProposalDocument({ organizationId: orgId, proposalId: proposal.id, workspaceId: ws.id, kind: d.kind as ProposalDocumentKind, title: d.title, documentReference: d.documentReference, correlationId: ctx.correlationId });
-        await insertProposalDocument(doc);
-      }
-      await recordProcessEvent({ organizationId: orgId, processId: ws.id, eventType: "change", actor: String(ctx.user.id), summary: `Proposta registrada: ${input.supplierName}.`, refId: proposal.id, correlationId: ctx.correlationId });
+      // PROMPT 15.2 / Frente D — proposta (fornecedor/valor) é fato MATERIAL: gravada sob a guarda transacional da instrução.
+      await runUnderDirectInstruction(orgId, ws.id, "Registro de proposta", ctx.correlationId, async (tx) => {
+        await insertProposalCollection(proposal, tx);
+        for (const d of input.documents ?? []) {
+          const doc = createProposalDocument({ organizationId: orgId, proposalId: proposal.id, workspaceId: ws.id, kind: d.kind as ProposalDocumentKind, title: d.title, documentReference: d.documentReference, correlationId: ctx.correlationId });
+          await insertProposalDocument(doc, tx);
+        }
+        await recordProcessEvent({ organizationId: orgId, processId: ws.id, eventType: "change", actor: String(ctx.user.id), summary: `Proposta registrada: ${input.supplierName}.`, refId: proposal.id, correlationId: ctx.correlationId }, tx);
+      });
       return { proposal };
     }),
 

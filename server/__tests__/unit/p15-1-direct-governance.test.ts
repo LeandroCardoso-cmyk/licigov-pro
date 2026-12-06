@@ -9,7 +9,7 @@ import {
 } from "../../domain/directInstructionGovernance";
 import {
   assessMaterialCorrespondence, contractItemsDigest, contractItemsDigestV2, directMaterialFingerprintSource, MATERIAL_FP_DOCUMENT_ID,
-  MATERIAL_FP_V1_LIMITATION, type DirectMaterialState,
+  MATERIAL_FP_V1_LIMITATION, MATERIAL_FP_V2_LIMITATION, type DirectMaterialState,
 } from "../../domain/directLegalOpinionTracking";
 import { documentReferenceSnapshot } from "../../domain/documentReference";
 import { businessDomainOfKind, classifyChildReference, registrationAdmits } from "../../domain/contractingSubject";
@@ -81,10 +81,12 @@ describe("PROMPT 15.1 / Frente A — fingerprint material versionado", () => {
 
   it("pedido v1 é comparado pela fórmula v1 (sem reinterpretação) e informa a limitação", () => {
     expect(assessMaterialCorrespondence({ references: [ref(1, v1)], originDomain: "contratacao_direta", currentMaterialSource: v2, currentMaterialSourceByVersion: byVersion, currentEvidence: new Map() }))
-      .toEqual({ kind: "matches", limitations: [MATERIAL_FP_V1_LIMITATION] });
+      .toEqual({ kind: "matches", limitations: [MATERIAL_FP_V1_LIMITATION, MATERIAL_FP_V2_LIMITATION] });
   });
   it("pedido v2 compara v2; divergência material ⇒ diverges", () => {
-    expect(assessMaterialCorrespondence({ references: [ref(2, v2)], originDomain: "contratacao_direta", currentMaterialSource: v2, currentMaterialSourceByVersion: byVersion, currentEvidence: new Map() })).toEqual({ kind: "matches" });
+    // PROMPT 15.2 — v2 deixou de ser a corrente: corresponde, declarando que o valor da proposta não integrava o vínculo.
+    expect(assessMaterialCorrespondence({ references: [ref(2, v2)], originDomain: "contratacao_direta", currentMaterialSource: v2, currentMaterialSourceByVersion: byVersion, currentEvidence: new Map() }))
+      .toEqual({ kind: "matches", limitations: [MATERIAL_FP_V2_LIMITATION] });
     const changed = new Map([[1, v1], [2, directMaterialFingerprintSource({ ...m, preparatory: { dfd: null, etp: null, tr: null, items: "OUTRO" } }, 2)]]);
     expect(assessMaterialCorrespondence({ references: [ref(2, v2)], originDomain: "contratacao_direta", currentMaterialSource: v2, currentMaterialSourceByVersion: changed, currentEvidence: new Map() }).kind).toBe("diverges");
   });

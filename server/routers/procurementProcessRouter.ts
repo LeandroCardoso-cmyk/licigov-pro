@@ -68,7 +68,7 @@ import {
   createProcessWithInitialEvent, getProcess, listProcesses, updateProcessStage,
   listIntelligentItems,
   recordProcessEvent, listProcessTimeline, listGeneratedDocuments,
-  getGeneratedDocumentByKind, getLatestDraftEdit,
+  draftDescendsFromImport, getGeneratedDocumentByKind, getLatestDraftEdit,
   getIntelligentItem,
 } from "../db/procurement";
 import {
@@ -109,7 +109,7 @@ const REGENERATION_GUARD_FIELDS = {
  * (`requireProcess`, geração ativa) e sujeito `processo_licitatorio`. Direta: `requireContractingSubject` + recusa do Edital
  * (`assertDocumentKindForSubject`); o domínio gravado é `contratacao_direta` (linhagem oficial própria, nunca rotulada como Licitação).
  */
-async function requireEmissionSubject(processId: string, orgId: number, subjectKind: ContractingSubjectKind | undefined, kind: "etp" | "tr" | "edital") {
+async function requireEmissionSubject(processId: string, orgId: number, subjectKind: ContractingSubjectKind | undefined, kind: "dfd" | "etp" | "tr" | "edital") {
   if ((subjectKind ?? "licitacao") === "licitacao") {
     const p = await requireProcess(processId, orgId);
     return { businessDomain: "processo_licitatorio" as const, processNumber: p.processNumber, object: p.object };
@@ -491,7 +491,11 @@ export const procurementProcessRouter = router({
       await requireContractingSubject(input.processId, orgId, input.subjectKind);
       const document = await getGeneratedDocumentByKind(input.processId, orgId, "dfd");
       // C.4B.3A — expõe o contentHash para a edição governada (expectedContentHash na gravação).
-      return { document: document ? { ...document, contentHash: draftContentHash(document.content) } : null };
+      // PROMPT 15.2 — origem importada durável (o marcador em `sources` some na 1ª edição): informa a tela de emissão.
+      const importedOrigin = document
+        ? (document.sources ?? []).includes("origem:import") || await draftDescendsFromImport(input.processId, orgId, "dfd")
+        : false;
+      return { document: document ? { ...document, contentHash: draftContentHash(document.content), importedOrigin } : null };
     }),
 
   /**
@@ -1304,7 +1308,7 @@ export const procurementProcessRouter = router({
    * × última versão OFICIAL emitida. Permite à UI mostrar a versão emitida e sinalizar divergência.
    */
   officialSummary: tenantProcedure
-    .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, kind: z.enum(["etp", "tr", "edital"]) }))
+    .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, kind: z.enum(["dfd", "etp", "tr", "edital"]) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const subject = await requireEmissionSubject(input.processId, orgId, input.subjectKind, input.kind);
@@ -1314,7 +1318,7 @@ export const procurementProcessRouter = router({
   /**
    * C.4B.1 — "Emitir documento oficial": promove o conteúdo ATUAL do rascunho (ETP/TR/Edital) a uma
    * versão IMUTÁVEL `emitido` em official_documents. Decisão HUMANA governada (papel mínimo manager + membership real),
-   * integridade por hash, replay-safe idempotente e commit atômico. NÃO se aplica ao DFD. LICIGOV-FAST: emitir a versão
+   * integridade por hash, replay-safe idempotente e commit atômico. PROMPT 15.2: inclui o DFD (Licitação e Direta). LICIGOV-FAST: emitir a versão
    * preparatória não é aprovação nem publicação — quem elaborou/revisou e tem competência conclui (sem "terceiro revisor").
    */
   promoteOfficial: tenantProcedure
@@ -1322,7 +1326,7 @@ export const procurementProcessRouter = router({
       processId: z.string().min(1),
       /** PROMPT 15.1 — sujeito tipado: Contratação Direta emite ETP/TR pelo MESMO pipeline (Edital recusado). */
       subjectKind: SUBJECT_KIND_INPUT,
-      kind: z.enum(["etp", "tr", "edital"]),
+      kind: z.enum(["dfd", "etp", "tr", "edital"]),
       idempotencyKey: z.string().trim().min(1),
       /** OBRIGATÓRIO — hash do rascunho que o emissor revisou/confirmou (integridade da emissão). */
       expectedContentHash: z.string().trim().min(1),

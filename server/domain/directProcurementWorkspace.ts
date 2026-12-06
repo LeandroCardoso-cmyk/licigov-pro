@@ -177,12 +177,19 @@ export interface DirectRecordedActs {
   readonly ratification: { readonly outcome: string; readonly revision: number; readonly decidedAt: string } | null;
   /** Nº de publicações gravadas (`generated_publications`) para o processo. */
   readonly publicationCount: number;
+  /**
+   * PROMPT 15.2 / Frente E — a ratificação CORRENTE foi alcançada por reabertura governada da instrução (ledger
+   * `direct_procurement.instruction_reopening`): o ato permanece no histórico, mas não se aplica à instrução atual.
+   * Ausente ⇒ false (comportamento anterior).
+   */
+  readonly ratificationReopened?: boolean;
 }
 
 /** Status que AFIRMAM um ato registrado (só o ledger/as publicações os sustentam). */
 const ACT_BACKED_STATUSES: ReadonlySet<DirectProcurementStatus> = new Set<DirectProcurementStatus>(["ratificado", "publicado"]);
 
-export type RatificationBasis = "RECORDED_RATIFIED" | "RECORDED_NOT_RATIFIED" | "NO_RECORDED_ACT";
+/** `RECORDED_RATIFIED_REOPENED` (PROMPT 15.2): ratificação registrada e preservada, mas a instrução foi reaberta — nova decisão é necessária. */
+export type RatificationBasis = "RECORDED_RATIFIED" | "RECORDED_RATIFIED_REOPENED" | "RECORDED_NOT_RATIFIED" | "NO_RECORDED_ACT";
 export type PublicationBasis = "RECORDED" | "NO_RECORDED_ACT";
 
 export interface DerivedDirectStatus {
@@ -206,7 +213,7 @@ export function deriveDirectProcurementStatus(
   acts: DirectRecordedActs,
 ): DerivedDirectStatus {
   const ratification: RatificationBasis = !acts.ratification ? "NO_RECORDED_ACT"
-    : acts.ratification.outcome === "ratificado" ? "RECORDED_RATIFIED" : "RECORDED_NOT_RATIFIED";
+    : acts.ratification.outcome === "ratificado" ? (acts.ratificationReopened ? "RECORDED_RATIFIED_REOPENED" : "RECORDED_RATIFIED") : "RECORDED_NOT_RATIFIED";
   const published = ratification === "RECORDED_RATIFIED" && acts.publicationCount > 0;
   const publication: PublicationBasis = acts.publicationCount > 0 ? "RECORDED" : "NO_RECORDED_ACT";
 
@@ -216,7 +223,11 @@ export function deriveDirectProcurementStatus(
   if (published) status = "publicado";
   else if (ratification === "RECORDED_RATIFIED") status = "ratificado";
   else status = ACT_BACKED_STATUSES.has(stored.status) ? "em_andamento" : stored.status;
-  const sustained: Record<"ratificado" | "publicado", boolean> = { ratificado: ratification === "RECORDED_RATIFIED", publicado: published };
+  // PROMPT 15.2 / Frente E — após reabertura o ponteiro "ratificado" não é afirmação SEM ato: o ato existe e é histórico
+  // (preservado); o status já cai para "em andamento" e a base RECORDED_RATIFIED_REOPENED explica o porquê.
+  const sustained: Record<"ratificado" | "publicado", boolean> = {
+    ratificado: ratification === "RECORDED_RATIFIED" || ratification === "RECORDED_RATIFIED_REOPENED", publicado: published,
+  };
   const unsupported = (["ratificado", "publicado"] as const).filter((claim) => ACT_BACKED_STATUSES.has(stored.status) && stored.status === claim && !sustained[claim]);
   return { status, ratification, publication, unsupportedPointerClaims: unsupported };
 }

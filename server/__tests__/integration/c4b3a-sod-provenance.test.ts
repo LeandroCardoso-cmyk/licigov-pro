@@ -24,6 +24,8 @@ vi.mock("../../services/officialDocumentLifecycleService", () => ({
 
 const getGeneratedDocumentByKind = vi.fn();
 vi.mock("../../db/procurement", () => ({
+  // PROMPT 15.2 — descendência de importação lida do ledger de edições (rascunho não importado aqui).
+  draftDescendsFromImport: vi.fn(async () => false),
   getGeneratedDocumentByKind: (...a: unknown[]) => getGeneratedDocumentByKind(...a),
   // R7 / PR-15 (SEM-013) — a emissão congela nº do processo/objeto e a identidade institucional da época.
   getProcess: vi.fn(async () => ({ processNumber: "SINT/0001", object: "Objeto sintético" })),

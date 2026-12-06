@@ -30,6 +30,7 @@ import { recordProcessEvent, isDuplicateKeyError, type ProcurementExecutor } fro
 import { ProcessAlreadyExistsError } from "../domain/processCreateContract";
 import { splitLineage, type PriceLineage } from "../domain/directPriceReference";
 import { requiredDocumentFileName } from "../domain/requiredDocumentEvidence";
+import { REOPENING_OUTCOME, REOPENING_SUBJECT_TYPE, reopenedRatificationIdOf } from "../domain/directInstructionGovernance";
 
 function parseArr<T>(raw: string | null): T[] {
   if (!raw) return [];
@@ -147,6 +148,11 @@ export async function getDirectProcurementWorkspace(id: string, orgId: number): 
  * contexto): decisão corrente (maior revisão) do ledger `institutional_decisions` e contagem de `generated_publications`
  * por processo. Processo sem ato ⇒ `{ ratification: null, publicationCount: 0 }` (nunca inventado). Sem banco ⇒ vazio.
  */
+function parseDecisionEvidence(raw: string | null): string[] {
+  if (!raw) return [];
+  try { const v = JSON.parse(raw) as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
+}
+
 export async function getRecordedActsForWorkspaces(orgId: number, workspaceIds: readonly string[]): Promise<Map<string, DirectRecordedActs>> {
   const out = new Map<string, DirectRecordedActs>();
   for (const id of workspaceIds) out.set(id, { ratification: null, publicationCount: 0 });
@@ -155,19 +161,31 @@ export async function getRecordedActsForWorkspaces(orgId: number, workspaceIds: 
   if (!db) return out;
   const ids = [...new Set(workspaceIds)];
   const decisions = await db.select({
+    id: institutionalDecisionsTable.id, subjectType: institutionalDecisionsTable.subjectType,
     subjectId: institutionalDecisionsTable.subjectId, outcome: institutionalDecisionsTable.outcome,
-    revision: institutionalDecisionsTable.revision, decidedAt: institutionalDecisionsTable.decidedAt,
+    revision: institutionalDecisionsTable.revision, decidedAt: institutionalDecisionsTable.decidedAt, evidence: institutionalDecisionsTable.evidence,
   }).from(institutionalDecisionsTable).where(and(
     eq(institutionalDecisionsTable.organizationId, orgId),
-    eq(institutionalDecisionsTable.subjectType, "direct_procurement.ratification"),
+    inArray(institutionalDecisionsTable.subjectType, ["direct_procurement.ratification", REOPENING_SUBJECT_TYPE]),
     inArray(institutionalDecisionsTable.subjectId, ids),
   )).orderBy(desc(institutionalDecisionsTable.revision));
-  const seen = new Set<string>();
+  // 1ª linha por (tipo, assunto) = maior revisão = decisão corrente.
+  const current = new Map<string, (typeof decisions)[number]>();
   for (const d of decisions) {
-    if (seen.has(d.subjectId)) continue; // 1ª linha por assunto = maior revisão = decisão corrente
-    seen.add(d.subjectId);
-    const prev = out.get(d.subjectId);
-    if (prev) out.set(d.subjectId, { ...prev, ratification: { outcome: d.outcome, revision: d.revision, decidedAt: d.decidedAt } });
+    const k = `${d.subjectType}|${d.subjectId}`;
+    if (!current.has(k)) current.set(k, d);
+  }
+  for (const id of ids) {
+    const rat = current.get(`direct_procurement.ratification|${id}`);
+    if (!rat) continue;
+    // PROMPT 15.2 / Frente E — mesma regra de `directInstructionState`: a reabertura corrente referencia ESTA ratificação.
+    const reo = current.get(`${REOPENING_SUBJECT_TYPE}|${id}`);
+    const reopenedId = reo && reo.outcome === REOPENING_OUTCOME ? reopenedRatificationIdOf(parseDecisionEvidence(reo.evidence)) : null;
+    const prev = out.get(id)!;
+    out.set(id, {
+      ...prev, ratification: { outcome: rat.outcome, revision: rat.revision, decidedAt: rat.decidedAt },
+      ratificationReopened: rat.outcome === "ratificado" && reopenedId === rat.id,
+    });
   }
   const pubs = await db.select({ workspaceId: generatedPublicationsTable.workspaceId, n: count() }).from(generatedPublicationsTable)
     .where(and(eq(generatedPublicationsTable.organizationId, orgId), inArray(generatedPublicationsTable.workspaceId, ids)))
@@ -278,8 +296,9 @@ export async function getDirectProcedure(workspaceId: string, orgId: number): Pr
 
 // ─── Proposals ───────────────────────────────────────────────────────────────
 
-export async function insertProposalCollection(p: ProposalCollection): Promise<ProposalCollection | null> {
-  const db = await getDb();
+export async function insertProposalCollection(p: ProposalCollection, executor?: ProcurementExecutor): Promise<ProposalCollection | null> {
+  // PROMPT 15.2 — `executor` = transação que travou o workspace sob a guarda da instrução (ratificação concorrente).
+  const db = executor ?? (await getDb());
   if (!db) return null;
   await db.insert(proposalCollectionsTable).values({
     id: p.id, organizationId: p.organizationId, workspaceId: p.workspaceId, supplierName: p.supplierName,
@@ -297,8 +316,9 @@ export async function listProposalCollections(workspaceId: string, orgId: number
   return rows.map(r => ({ id: r.id, supplierName: r.supplierName, supplierDocument: r.supplierDocument, proposalValue: Number(r.proposalValue), protocol: r.protocol, receivedVia: r.receivedVia }));
 }
 
-export async function insertProposalDocument(d: ProposalDocument): Promise<ProposalDocument | null> {
-  const db = await getDb();
+export async function insertProposalDocument(d: ProposalDocument, executor?: ProcurementExecutor): Promise<ProposalDocument | null> {
+  // PROMPT 15.2 — `executor` = transação que travou o workspace sob a guarda da instrução (ratificação concorrente).
+  const db = executor ?? (await getDb());
   if (!db) return null;
   await db.insert(proposalDocumentsTable).values({
     id: d.id, organizationId: d.organizationId, proposalId: d.proposalId, workspaceId: d.workspaceId,
@@ -317,8 +337,9 @@ export async function listProposalDocuments(proposalId: string, orgId: number): 
 
 // ─── Contract justification ──────────────────────────────────────────────────
 
-export async function upsertContractJustification(j: ContractJustification): Promise<ContractJustification | null> {
-  const db = await getDb();
+export async function upsertContractJustification(j: ContractJustification, executor?: ProcurementExecutor): Promise<ContractJustification | null> {
+  // PROMPT 15.2 — `executor` = transação que travou o workspace sob a guarda da instrução (ratificação concorrente).
+  const db = executor ?? (await getDb());
   if (!db) return null;
   await db.insert(contractJustificationsTable).values({
     id: j.id, organizationId: j.organizationId, workspaceId: j.workspaceId, need: j.need, publicInterest: j.publicInterest,
@@ -343,8 +364,9 @@ export async function getContractJustification(workspaceId: string, orgId: numbe
 
 // ─── Price justification ─────────────────────────────────────────────────────
 
-export async function upsertPriceJustification(j: PriceJustification): Promise<PriceJustification | null> {
-  const db = await getDb();
+export async function upsertPriceJustification(j: PriceJustification, executor?: ProcurementExecutor): Promise<PriceJustification | null> {
+  // PROMPT 15.2 — `executor` = transação que travou o workspace sob a guarda da instrução (ratificação concorrente).
+  const db = executor ?? (await getDb());
   if (!db) return null;
   await db.insert(priceJustificationsTable).values({
     id: j.id, organizationId: j.organizationId, workspaceId: j.workspaceId, source: j.source, justification: j.justification,
@@ -405,19 +427,21 @@ export async function listRequiredDocuments(workspaceId: string, orgId: number):
 }
 
 /** R7 / PR-16 — um item do checklist, tenant- E workspace-scoped (outro workspace/órgão ⇒ null). */
-export async function getRequiredDocument(id: string, workspaceId: string, orgId: number): Promise<RequiredDocumentRow | null> {
-  const db = await getDb();
+export async function getRequiredDocument(id: string, workspaceId: string, orgId: number, lockingExecutor?: ProcurementExecutor): Promise<RequiredDocumentRow | null> {
+  const db = lockingExecutor ?? (await getDb());
   if (!db) return null;
-  const rows = await db.select().from(requiredDocumentsTable)
-    .where(and(eq(requiredDocumentsTable.id, id), eq(requiredDocumentsTable.workspaceId, workspaceId), eq(requiredDocumentsTable.organizationId, orgId))).limit(1);
+  const q = db.select().from(requiredDocumentsTable)
+    .where(and(eq(requiredDocumentsTable.id, id), eq(requiredDocumentsTable.workspaceId, workspaceId), eq(requiredDocumentsTable.organizationId, orgId)));
+  // PROMPT 15.2 — com executor: leitura TRAVADA (FOR UPDATE) da linha, para decidir a natureza da escrita sob a trava.
+  const rows = lockingExecutor ? await q.for("update").limit(1) : await q.limit(1);
   return rows.length ? toRequiredDocumentRow(rows[0]) : null;
 }
 
 /**
  * R7 / PR-16 (SEM-020) — muda só o STATUS (a referência nunca vem do cliente). `validado` registra quem validou.
  */
-export async function updateRequiredDocumentStatus(id: string, workspaceId: string, orgId: number, status: "pendente" | "validado", actorUserId: number): Promise<boolean> {
-  const db = await getDb();
+export async function updateRequiredDocumentStatus(id: string, workspaceId: string, orgId: number, status: "pendente" | "validado", actorUserId: number, executor?: ProcurementExecutor): Promise<boolean> {
+  const db = executor ?? (await getDb());
   if (!db) return false;
   await db.update(requiredDocumentsTable)
     .set(status === "validado" ? { status, validatedBy: actorUserId, validatedAt: toDb(new Date().toISOString()) } : { status, validatedBy: null, validatedAt: null })
@@ -437,8 +461,8 @@ export async function updateRequiredDocumentRequired(id: string, workspaceId: st
 /** R7 / PR-16 (SEM-020) — grava a evidência do upload REAL (chave emitida pelo servidor + SHA-256). */
 export async function recordRequiredDocumentAttachment(p: {
   id: string; workspaceId: string; organizationId: number; storageKey: string; contentHash: string; sizeBytes: number; mimeType: string; actorUserId: number;
-}): Promise<boolean> {
-  const db = await getDb();
+}, executor?: ProcurementExecutor): Promise<boolean> {
+  const db = executor ?? (await getDb());
   if (!db) return false;
   await db.update(requiredDocumentsTable).set({
     status: "anexado", documentReference: p.storageKey, contentHash: p.contentHash, sizeBytes: p.sizeBytes, mimeType: p.mimeType,

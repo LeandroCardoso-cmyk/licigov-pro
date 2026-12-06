@@ -102,6 +102,9 @@ export const STATUS_CLASSES: Record<string, string> = {
 /** Nota sobre o lastro do status nos atos registrados (null = nada a avisar). */
 export function statusBasisNote(basis: { ratification: string; publication: string; unsupportedPointerClaims: readonly string[] } | null | undefined): string | null {
   if (!basis) return null;
+  // PROMPT 15.2 / Frente E — o ato anterior é preservado; a instrução atual precisa de nova decisão (precede a nota de
+  // ponteiro sem ato: aqui o ato EXISTE, só não se aplica mais à instrução atual).
+  if (basis.ratification === "RECORDED_RATIFIED_REOPENED") return "Contratação anteriormente autorizada; instrução reaberta para ajustes. Nova decisão da autoridade competente é necessária para prosseguir.";
   if (basis.unsupportedPointerClaims.length > 0) return "O registro de etapa indicava ratificação/publicação, mas não há ato registrado que a sustente — status não afirmado.";
   if (basis.ratification === "RECORDED_NOT_RATIFIED") return "Decisão registrada: não ratificado.";
   if (basis.ratification === "NO_RECORDED_ACT") return "Ratificação: sem ato registrado.";

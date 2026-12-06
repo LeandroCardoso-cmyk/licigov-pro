@@ -1033,6 +1033,30 @@ export async function getGeneratedDocumentByKind(
  * (org + processo + kind; tenant-scoped). Descreve QUEM/COMO produziu o conteúdo vigente (operação + hash
  * resultante) — base da recusa de regeneração sobre conteúdo humano. Read-only; sem DB ⇒ null.
  */
+/**
+ * PROMPT 15.2 — o conteúdo atual do rascunho DESCENDE de uma importação? Percorre o ledger de edições (mais recente
+ * primeiro): uma operação de importação ⇒ true; uma regeneração/composição COMPLETA (o texto foi refeito do zero) ⇒ false.
+ * Edições humanas, reconciliações e aceites de IA preservam a descendência (o texto continua sendo o importado, ajustado).
+ * O marcador `origem:import` em `sources` some na primeira edição; este é o registro durável.
+ */
+export async function draftDescendsFromImport(processId: string, orgId: number, kind: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db.select({ operation: generatedDocumentEditsTable.operation }).from(generatedDocumentEditsTable)
+    .where(and(
+      eq(generatedDocumentEditsTable.organizationId, orgId),
+      eq(generatedDocumentEditsTable.processId, processId),
+      eq(generatedDocumentEditsTable.kind, kind),
+    ))
+    .orderBy(desc(generatedDocumentEditsTable.id))
+    .limit(200);
+  for (const r of rows) {
+    if (r.operation === "import_promote" || r.operation === "import_replace") return true;
+    if (r.operation === "ai_regenerate" || r.operation === "dfd_regenerate" || r.operation === "template_compose") return false;
+  }
+  return false;
+}
+
 export async function getLatestDraftEdit(
   processId: string, orgId: number, kind: string,
 ): Promise<{ operation: string; actorUserId: number; newContentHash: string; createdAt: string } | null> {

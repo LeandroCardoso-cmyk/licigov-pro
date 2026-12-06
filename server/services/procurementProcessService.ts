@@ -293,6 +293,11 @@ export async function generateDFDDraft(params: {
       // Estado de partida (sentinel explícito de ausência) revalidado sob lock na persistência.
       const before = await getGeneratedDocumentByKind(params.processId, params.organizationId, "dfd");
       assertDFDMutable(before);
+      // PROMPT 15.2 — DFD com versão OFICIAL emitida não é regenerado (mesma regra R5 de ETP/TR/Edital); revalidado na transação.
+      await assertRegenerationNotOfficial({
+        organizationId: params.organizationId, processId: params.processId, kind: "dfd", correlationId: params.correlationId,
+        actorUserId: params.actorUserId, draft: before,
+      });
       if (before && dfdHasNonSystemContent(before.sources ?? [])) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
@@ -325,6 +330,10 @@ export async function generateDFDDraft(params: {
         persist: async (tx) => {
           // Criação/regeneração DETERMINÍSTICA do DFD (template, SEM IA) — proveniência: author =
           // originador; último ator substantivo = solicitante. Ledger dfd_regenerate (nunca ai_*).
+          await assertRegenerationNotOfficial({
+            organizationId: params.organizationId, processId: params.processId, kind: "dfd", correlationId: params.correlationId,
+            actorUserId: params.actorUserId, draft: before, executor: tx,
+          });
           const { document } = await applyDraftContentMutationTx(tx, {
             organizationId: params.organizationId, processId: params.processId, kind: "dfd",
             actorUserId: params.actorUserId, doc, operation: "dfd_regenerate",
@@ -921,7 +930,7 @@ type CanonicalDraftRow = Awaited<ReturnType<typeof getGeneratedDocumentByKind>>;
  * (fecha a janela em que uma emissão concorrente conclua durante a cognição — rollback total).
  */
 async function assertRegenerationNotOfficial(p: {
-  organizationId: number; processId: string; kind: "etp" | "tr" | "edital"; correlationId: string; actorUserId: number;
+  organizationId: number; processId: string; kind: "dfd" | "etp" | "tr" | "edital"; correlationId: string; actorUserId: number;
   draft: { status?: string | null } | null; executor?: PromotionExecutor;
 }): Promise<void> {
   const latest = await getLatestOfficialPromotion(p.organizationId, p.processId, p.kind, p.executor);

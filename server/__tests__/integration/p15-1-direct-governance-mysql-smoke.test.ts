@@ -159,7 +159,7 @@ describe.skipIf(!DB)("PROMPT 15.1 — governança material da Contratação Dire
     await op.directProcurement.recordContractorChoice({ workspaceId: ws, contractorName: "Fornecedor Sintético A", contractorDocument: CNPJ, reason: "Menor preço entre as propostas sintéticas coletadas para o teste." });
     const req = await op.directProcurement.requestLegalOpinion({ workspaceId: ws });
     const [refs] = await conn.query<mysql.RowDataPacket[]>("SELECT version FROM document_references WHERE organization_id = ? AND request_id = ? AND document_id = 'dp-material-fp'", [ORG, req.requestId]);
-    expect(Number(refs[0].version)).toBe(2); // pedido novo grava a fórmula v2
+    expect(Number(refs[0].version)).toBe(3); // pedido novo grava a fórmula vigente (v3 desde o PROMPT 15.2; inclui a quantidade da v2)
     await governedOpinion(req.requestId);
     expect((await tracking(ws)).state).toBe("parecer_disponivel");
 
