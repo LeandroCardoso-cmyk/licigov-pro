@@ -13,13 +13,13 @@ import {
 const XLSX = createRequire(import.meta.url)("xlsx") as typeof import("xlsx");
 const HAS_PROC = existsSync("/proc/self/status");
 /**
- * Threads do SO que NÃO são do pool do libuv (este cria até 4 `libuv-worker` sob demanda — ruído medido no CI).
- * Threads de `worker_threads` aparecem como `node`; leitura direta de /proc/self/task/<tid>/comm.
+ * Threads do SO do sandbox: o worker se nomeia `xlsx-sandbox` (/proc/thread-self/comm). Contar pelo nome evita o
+ * ruído de threads criadas sob demanda pelo runtime (pool do libuv, plataforma V8) — medido no CI.
  */
-const osThreads = () => {
+const sandboxThreads = () => {
   let n = 0;
   for (const t of readdirSync("/proc/self/task")) {
-    try { if (readFileSync(`/proc/self/task/${t}/comm`, "utf8").trim() !== "libuv-worker") n++; } catch { /* thread encerrada durante a leitura */ }
+    try { if (readFileSync(`/proc/self/task/${t}/comm`, "utf8").trim() === "xlsx-sandbox") n++; } catch { /* thread encerrada durante a leitura */ }
   }
   return n;
 };
@@ -34,31 +34,37 @@ function workbook(rows: number): Buffer {
 }
 
 describe("Frente B · threads reais do SO", () => {
-  it.skipIf(!HAS_PROC)("ao entregar timeout/sucesso, nenhum worker remanescente (threads do SO de volta à base)", async () => {
+  it.skipIf(!HAS_PROC)("ao entregar timeout/sucesso, nenhuma thread de worker remanescente no SO", async () => {
     const big = workbook(40_000);
-    await readWorkbookIsolated(workbook(10)); // aquece (pool interno)
-    await new Promise((r) => setTimeout(r, 200));
-    const base = osThreads();
-    for (const limits of [{ ...L, timeoutMs: 60 }, L]) {
-      const r = await readWorkbookIsolated(big, limits);
-      expect(osThreads() - base).toBeLessThanOrEqual(0);
-      expect(spreadsheetSandboxStats()).toMatchObject({ active: 0, liveWorkers: 0 });
-      expect(r.ok).toBe(limits === L);
+    await readWorkbookIsolated(workbook(10)); // aquece
+    expect(sandboxThreads()).toBe(0);
+    let seen = 0;
+    const iv = setInterval(() => { seen = Math.max(seen, sandboxThreads()); }, 2);
+    try {
+      for (const limits of [{ ...L, timeoutMs: 150 }, L]) {
+        const r = await readWorkbookIsolated(big, limits);
+        expect(sandboxThreads()).toBe(0); // no instante da entrega
+        expect(spreadsheetSandboxStats()).toMatchObject({ active: 0, liveWorkers: 0 });
+        expect(r.ok).toBe(limits === L);
+      }
+    } finally {
+      clearInterval(iv);
     }
+    expect(seen).toBeGreaterThan(0); // a medição enxergou o worker (asserção não vazia)
   }, 60_000);
 
   it.skipIf(!HAS_PROC)("pico de threads de worker com 6 parses simultâneos ≤ MAX_CONCURRENT_PARSES", async () => {
     const big = workbook(15_000);
-    await new Promise((r) => setTimeout(r, 100));
-    const base = osThreads();
     let peak = 0;
     let peakLive = 0;
-    const iv = setInterval(() => { peak = Math.max(peak, osThreads() - base); peakLive = Math.max(peakLive, spreadsheetSandboxStats().liveWorkers); }, 2);
+    const iv = setInterval(() => { peak = Math.max(peak, sandboxThreads()); peakLive = Math.max(peakLive, spreadsheetSandboxStats().liveWorkers); }, 2);
     const rs = await Promise.all(Array.from({ length: 6 }, (_, i) => readWorkbookIsolated(big, i % 2 ? { ...L, timeoutMs: 40 } : L)));
     clearInterval(iv);
     expect(rs.filter((r) => r.ok).length).toBe(3);
+    expect(peak).toBeGreaterThan(0);
     expect(peak).toBeLessThanOrEqual(MAX_CONCURRENT_PARSES);
     expect(peakLive).toBeLessThanOrEqual(MAX_CONCURRENT_PARSES);
+    expect(sandboxThreads()).toBe(0);
   }, 120_000);
 });
 

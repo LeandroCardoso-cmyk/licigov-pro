@@ -164,6 +164,8 @@ export function inspectZipContainer(buf: Buffer): ZipInspection | null {
 // Inline (eval) para funcionar igual no Vitest e no bundle único do esbuild (dist/index.js), sem entry extra.
 const WORKER_SOURCE = String.raw`
 const { parentPort, workerData } = require("node:worker_threads");
+// Observabilidade: nome da thread no SO (top/ps, contagem em testes). Best-effort — falha é ignorada.
+try { require("node:fs").writeFileSync("/proc/thread-self/comm", "xlsx-sandbox"); } catch (e) { /* sem /proc */ }
 (function run() {
   const { xlsxPath, bytes, limits } = workerData;
   let XLSX;
