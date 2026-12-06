@@ -19,7 +19,7 @@
 
 ## 3. Hotfix
 - **Branch:** `hotfix/admin-0-1-main-security` (worktree isolado a partir de `origin/main`; sem arquivos do discovery)
-- **SHA:** `519ac215039e7dd4e1a85dc307c83ebad69bcf6f` (+ eventuais commits de correção de CI, ver PR)
+- **SHA:** `519ac215039e7dd4e1a85dc307c83ebad69bcf6f` (sem commits adicionais: CI verde na primeira execução)
 - **PR:** [#374](https://github.com/LeandroCardoso-cmyk/licigov-pro/pull/374) → `main` (pronto para deliberação; **sem merge**)
 
 ### Arquivos alterados
@@ -59,7 +59,17 @@
 
 Cobertura demonstrada: RBAC (viewer/operator/manager/admin/owner recusados), tenant (sem membership e cross-tenant recusados; admin sem header → BAD_REQUEST), auditoria (licença, empenho, papel; falha ⇒ nada muda), monetário (150050), compatibilidade histórica (1501 preservado; correção audita o anterior), último admin, concorrência (corrida real `Promise.allSettled` + interleaving determinístico com lock externo).
 
-Os cinco gates do CI (Typecheck+Lint, Testes, Smoke MySQL, Build, Auditoria) estão registrados no PR #374.
+### CI do PR #374 (head `519ac21`) — run [47711131715](https://github.com/LeandroCardoso-cmyk/licigov-pro/actions/runs/47711131715)
+| Gate | Resultado |
+|---|---|
+| Typecheck + Lint | ✅ success |
+| Testes Automatizados | ✅ success |
+| Smoke MySQL + Isolamento (inclui `test:smoke:security` e o novo passo ADMIN-0.1) | ✅ success |
+| Build de Produção | ✅ success |
+| Auditoria de Dependências | ✅ success |
+| Deploy (Preparação) | skipped (só na main após merge) |
+
+PR `mergeable=true`, `mergeable_state=clean`. A revisão automática do `claude[bot]` foi pulada por falta de crédito de uso extra da organização (não bloqueante).
 
 ## 5. Auditoria independente (somente leitura)
 Sem P0/P1. P2 corrigidos no próprio PR (teste de fail-closed da licença agora falha na auditoria **da mutação**; recusas visíveis na UI; `0.500`; faixa de data; botão por status; mensagens neutras; asserção cross-tenant). P2 residuais abaixo.
