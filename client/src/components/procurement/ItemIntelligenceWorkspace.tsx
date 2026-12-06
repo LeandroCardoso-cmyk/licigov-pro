@@ -1,5 +1,6 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
+import { useSubjectScope } from "./contractingSubjectScope";
 import { formatCentsBRL } from "@/lib/money";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import CatmatThresholdConfig from "./CatmatThresholdConfig";
@@ -34,9 +35,10 @@ export default function ItemIntelligenceWorkspace({
   processId = "",
   onOpenItem,
 }: ItemIntelligenceWorkspaceProps) {
+  const sx = useSubjectScope();
   const utils = trpc.useUtils();
   const { data, isLoading, isError, isFetching, refetch } = trpc.procurementProcess.listItems.useQuery(
-    { processId },
+    sx({ processId }),
     { enabled: !!processId },
   );
 
@@ -61,8 +63,8 @@ export default function ItemIntelligenceWorkspace({
     const key = `${processId}:${pending}`;
     if (!processId || !canOperate || pending <= 0 || prepare.isPending || attempted.current === key) return;
     attempted.current = key;
-    prepare.mutate({ processId });
-  }, [processId, canOperate, pending, prepare]);
+    prepare.mutate(sx({ processId }));
+  }, [processId, canOperate, pending, prepare, sx]);
   // Hardening P0 — fonte alterada após decisão: aplicar as cotações novas é uma ação HUMANA explícita
   // (item decidido volta a "Em análise"); nunca acontece em silêncio.
   // R9 / SEM-052 — e nunca num clique: o botão só ABRE a confirmação (comparativo atual × proposto +
@@ -231,6 +233,12 @@ export default function ItemIntelligenceWorkspace({
                             Identidade a revisar
                           </span>
                         )}
+                        {it.specificationDivergence && (
+                          <div className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200" data-testid="specification-divergence">
+                            A especificação do item da contratação mudou depois da análise. Ao aprovar, você aprova a especificação atual:{" "}
+                            <span className="font-medium">{it.specificationDivergence.currentDescription}</span> ({it.specificationDivergence.currentUnit}).
+                          </div>
+                        )}
                         {(it.quoteCount ?? 0) > 0 && <div className="mt-1 text-xs text-muted-foreground">{quoteCountText(it.quoteCount, it.fictitiousQuoteCount)}</div>}
                       </td>
                       {canOperate && <td className="px-4 py-3">
@@ -248,7 +256,9 @@ export default function ItemIntelligenceWorkspace({
                           )}
                           <button
                             type="button"
-                            onClick={() => approveItem.mutate({ itemId: it.id })}
+                            // PROMPT 15 — especificação do item da contratação mudou depois da análise: a aprovação recai sobre a
+                            // especificação ATUAL exibida acima (o digest prova qual texto foi visto; divergência nova ⇒ recusa).
+                            onClick={() => approveItem.mutate(it.specificationDivergence ? { itemId: it.id, acknowledgedSpecificationDigest: it.specificationDivergence.digest } : { itemId: it.id })}
                             disabled={approve.disabled}
                             title={approve.block?.reason}
                             className="rounded-md bg-green-600 px-3 py-1 text-xs font-medium text-primary-foreground hover:bg-green-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"

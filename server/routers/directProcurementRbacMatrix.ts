@@ -145,6 +145,11 @@ export const DIRECT_PROCUREMENT_RBAC_MATRIX = {
     rationale: "PROMPT 13 — hipóteses dos arts. 74/75 do tipo do processo, hipótese reconhecida e conferência informativa do limite governado (art. 75, I/II).",
     sideEffects: "Nenhum (leitura do conjunto de referência governado).",
   },
+  getPreparatoryDocuments: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 15 — orientação de aplicabilidade de DFD/ETP/TR (art. 72, I; não vinculante) e situação das minutas do motor documental compartilhado.",
+    sideEffects: "Nenhum (leitura de generated_documents do próprio workspace).",
+  },
   recordContractorChoice: {
     rbacClass: "DRAFT_WRITE", oldBuilder: "tenantProcedure", minRole: "operator", newBuilder: 'orgRoleProcedure("operator")',
     rationale: "PROMPT 13 — instrução: razão da escolha do contratado (art. 72, VI). Não é ato decisório (a autoridade decide na ratificação).",
@@ -174,6 +179,16 @@ export const DIRECT_PROCUREMENT_RBAC_MATRIX = {
     rbacClass: "INSTITUTIONAL_DECISION", oldBuilder: "tenantProcedure", minRole: "manager", newBuilder: 'institutionalProcedure("manager")',
     rationale: "Registro da ratificação (ato institucional). manager+ é só o PISO técnico de quem REGISTRA; a autoridade que decidiu é declarada (decidedBy ≠ recordedBy) e sua competência não é validada pelo sistema (R4.2 pendente) — PR-07.",
     sideEffects: "institutional_decisions (INSERT append-only, revisão CAS, idempotência) + etapa RATIFICATION só se 'ratificado' + process_timeline(approval, id estável). Sem IA/notificação.",
+  },
+  getInstructionGovernance: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 15.1 — leitura da situação da instrução (em elaboração/protegida/reaberta/histórica) derivada dos atos registrados, escopada pelo órgão do contexto.",
+    sideEffects: "Nenhum.",
+  },
+  reopenInstruction: {
+    rbacClass: "INSTITUTIONAL_DECISION", oldBuilder: "tenantProcedure", minRole: "manager", newBuilder: 'institutionalProcedure("manager")',
+    rationale: "PROMPT 15.1 — reabertura governada da instrução ratificada (mecanismo operacional; não revoga nem substitui a ratificação). Mesmo piso técnico e mesma exigência de membership real da ratificação; responsável declarado ≠ quem registra.",
+    sideEffects: "institutional_decisions (INSERT append-only, revisão CAS, idempotência, evidência ratification:<id>) + process_timeline(change, id estável). Sem IA/notificação.",
   },
   getRatificationDecision: {
     rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",

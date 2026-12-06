@@ -67,7 +67,7 @@ describe.skipIf(!DB)("PR-15 / R7.5 — snapshot institucional na emissão (MySQL
     });
     await insertProcess(p);
     pid = p.id;
-    await generateDocument({
+    await generateDocument({ subjectKind: "licitacao",
       organizationId: ORG, processId: pid, kind: "etp", object: "Material sintético PR-15", correlationId: "pr15",
       idempotencyKey: `pr15-gen-${pid}`, actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring("etp"),
     });

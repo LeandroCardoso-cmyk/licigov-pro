@@ -29,6 +29,11 @@ const FORMATS = ["docx", "pdf"] as const;
  */
 export const GOVERNED_GENERIC_GENERATE_BLOCK: Readonly<Record<string, readonly string[]>> = {
   processo_licitatorio: ["dfd", "etp", "tr", "edital"],
+  // PROMPT 15.2 — TODA linhagem da Contratação Direta tem fluxo governado: DFD/ETP/TR pelo pipeline de emissão
+  // (promoteOfficial); justificativas, razão da escolha, ratificação e aviso pelos serviços da instrução, sob a guarda
+  // transacional da instrução protegida. A geração genérica contornaria essa guarda (anexar versão depois da
+  // ratificação) — então nenhum tipo do domínio é aceito aqui.
+  contratacao_direta: DOC_TYPES,
 };
 export function isGovernedLineage(businessDomain: string, documentType: string): boolean {
   return (GOVERNED_GENERIC_GENERATE_BLOCK[businessDomain] ?? []).includes(documentType);

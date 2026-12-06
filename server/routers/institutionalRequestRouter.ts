@@ -6,6 +6,8 @@
  */
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { requireContractingSubject } from "./contractingSubjectGuard";
+import { subjectKindFromSourceDomain } from "../domain/contractingSubject";
 import { router, tenantProcedure, orgRoleProcedure } from "../_core/trpc";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
 import { assignTo, transition, requestRoutingViolation, requiresGovernedLegalOpinionFlow, LEGAL_OPINION_GOVERNED_FLOW } from "../domain/institutionalRequest";
@@ -68,6 +70,11 @@ export const institutionalRequestRouter = router({
       // NEW-007 — tipo jurídico só com destino Parecer Jurídico (sem rota alternativa ao fluxo governado). Antes de gravar.
       const violation = requestRoutingViolation(input);
       if (violation) throw new TRPCError({ code: "BAD_REQUEST", message: violation });
+      // PROMPT 15 — a referência de processo é TIPADA pelo domínio de origem: um pedido "contratacao_direta" só referencia um
+      // workspace da Direta do órgão; "processo_licitatorio", só um Processo Licitatório. Antes, qualquer id era aceito (inclusive
+      // de outro domínio), e um pedido "ativo" indevido bloqueava a solicitação governada de parecer da Direta.
+      const subjectKind = subjectKindFromSourceDomain(input.sourceDomain);
+      if (subjectKind) await requireContractingSubject(input.referenceProcessId, orgId, subjectKind);
       const result = await requestInstitutionalReview({
         organizationId: orgId, sourceDomain: input.sourceDomain, destinationDomain: input.destinationDomain,
         requestType: input.requestType, referenceProcessId: input.referenceProcessId, title: input.title,

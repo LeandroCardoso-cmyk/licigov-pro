@@ -2159,6 +2159,13 @@
       "when": 1795716897991,
       "tag": "0320_proposal_requests_plan_optional",
       "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "5",
+      "when": 1796483884777,
+      "tag": "0321_contracting_subjects",
+      "breakpoints": true
     }
   ]
 }

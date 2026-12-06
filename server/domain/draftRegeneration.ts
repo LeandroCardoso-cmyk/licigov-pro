@@ -95,7 +95,7 @@ export function classifyTemplateDraftHumanState(
   return classifyDraftHumanState(draft, asSystem);
 }
 
-const KIND_LABELS: Record<"etp" | "tr" | "edital", string> = { etp: "ETP", tr: "TR", edital: "Edital" };
+const KIND_LABELS: Record<"dfd" | "etp" | "tr" | "edital", string> = { dfd: "DFD", etp: "ETP", tr: "TR", edital: "Edital" };
 const REASON_LABELS: Record<DraftHumanReason, string> = {
   human_edit: "edição humana",
   import: "documento importado",
@@ -152,7 +152,7 @@ export function officialRegenerationBlock(
 }
 
 /** Mensagem estável (prefixada pelo token) da recusa: explica que é preciso um novo ciclo de versão governado. */
-export function officialRegenerationRefusalMessage(kind: "etp" | "tr" | "edital", block: OfficialRegenerationBlock): string {
+export function officialRegenerationRefusalMessage(kind: "dfd" | "etp" | "tr" | "edital", block: OfficialRegenerationBlock): string {
   const what = block.reason === "official_emitted"
     ? `já possui versão OFICIAL emitida (v${block.officialVersion})`
     : "está APROVADO";

@@ -64,7 +64,7 @@ describe.skipIf(!DB)("A2 — autoria estruturada × proveniência A1 (MySQL real
 
   it("ETP: cognição real → proveniência com evidenceFingerprint REAL e grounding factual; artefato vinculado", async () => {
     const corr = "a2-prov-etp";
-    const r = await generateDocument({
+    const r = await generateDocument({ subjectKind: "licitacao",
       organizationId: ORG, processId: "a2-p-etp", kind: "etp", object: "Aquisição de material de escritório",
       correlationId: corr, idempotencyKey: "a2-etp-key-1", actorUserId: USER,
     });
@@ -88,7 +88,7 @@ describe.skipIf(!DB)("A2 — autoria estruturada × proveniência A1 (MySQL real
   it("replay keyed: NÃO cria segunda proveniência ORIGINAL; devolve replayed=true", async () => {
     const corr = "a2-prov-etp"; // mesma correlação/tenant/chave → replay
     const before = (await provRows(ORG, corr)).filter((x) => Number(x.is_replay) === 0).length;
-    const r2 = await generateDocument({
+    const r2 = await generateDocument({ subjectKind: "licitacao",
       organizationId: ORG, processId: "a2-p-etp", kind: "etp", object: "Aquisição de material de escritório",
       correlationId: corr, idempotencyKey: "a2-etp-key-1", actorUserId: USER,
     });
@@ -116,7 +116,7 @@ describe.skipIf(!DB)("A2 — autoria estruturada × proveniência A1 (MySQL real
   it("TR: cognição real → proveniência aterrada e artefato vinculado", async () => {
     const corr = "a2-prov-tr";
     await createCanonicalManualItem({ organizationId: ORG, processId: "a2-p-tr", actorUserId: USER, ensureProcess: true }); // HD-01
-    const r = await generateDocument({
+    const r = await generateDocument({ subjectKind: "licitacao",
       organizationId: ORG, processId: "a2-p-tr", kind: "tr", object: "Serviço de limpeza predial",
       correlationId: corr, idempotencyKey: "a2-tr-key-1", actorUserId: USER,
     });

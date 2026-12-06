@@ -464,7 +464,7 @@ describe.skipIf(!DB)("P0 PILOTO — hardening (MySQL real)", () => {
     await approveAllItems(ORG, pid);
     // R6 / PR-13 (SEM-008): quantidade prevista declarada nos Itens da contratação (TR é fail-closed sem eles).
     await confirmCanonicalItemsFromResearch({ organizationId: ORG, processId: pid, actorUserId: U1, idempotencyKey: `q-items-${pid}`, planned: { Cadeira: 10 } });
-    const { document } = await generateDocument({ organizationId: ORG, processId: pid, kind: "tr", object: "Cadeiras", correlationId: "q", idempotencyKey: `q-${pid}`, actorUserId: U2, invoke: async () => buildMockProviderAuthoring("tr") });
+    const { document } = await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "tr", object: "Cadeiras", correlationId: "q", idempotencyKey: `q-${pid}`, actorUserId: U2, invoke: async () => buildMockProviderAuthoring("tr") });
     expect(document.content).toContain("Baseado em 2 cotação(ões) válida(s)");
   }, 60_000);
 
@@ -503,7 +503,7 @@ describe.skipIf(!DB)("P0 PILOTO — hardening (MySQL real)", () => {
     await confirmCanonicalItemsFromResearch({ organizationId: ORG, processId: pid, actorUserId: U1, idempotencyKey: `ga-items-${pid}`, planned: { "Cadeira giratória": 10 } });
     const src = await getAuthoringSourceState({ organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras" });
     expect(src.summary).toMatchObject({ quoteCount: 3, estimatedGlobalTotalCents: 100000, dfd: { present: true, origin: "import" } });
-    const tr = await generateDocument({ organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "ga", idempotencyKey: `ga-tr-${pid}`, actorUserId: U2, invoke: async () => buildMockProviderAuthoring("tr") });
+    const tr = await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "ga", idempotencyKey: `ga-tr-${pid}`, actorUserId: U2, invoke: async () => buildMockProviderAuthoring("tr") });
     expect(tr.document.content).toContain("| 1 | Cadeira giratória | 10 | un | 100,00 | 1.000,00 |");
     expect(tr.document.content).toContain("Baseado em 3 cotação(ões) válida(s)");
     expect(tr.document.sources).toContain(`srcdigest:${src.currentDigest.slice(0, 16)}`);

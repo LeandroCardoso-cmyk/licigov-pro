@@ -49,7 +49,8 @@ const sqlCode = async (p: Promise<unknown>) => { try { await p; return "NO_ERROR
 
 /** Assinatura estrutural (colunas + índices + FKs) das tabelas SELECIONADAS. */
 /** Tabelas criadas por migrations POSTERIORES (0318 — marco de transição da Governance V2): fora do que esta migration promete preservar. */
-const LATER_MIGRATION_TABLES = ["template_governance_transitions"];
+// 0321 (PROMPT 15) — `contracting_subjects`: tabela NOVA, aditiva (nenhuma tabela existente muda).
+const LATER_MIGRATION_TABLES = ["template_governance_transitions", "contracting_subjects"];
 /**
  * Colunas alteradas por migrations POSTERIORES, fora do que esta migration promete preservar:
  *  - 0319 — proveniência das cotações (coluna nova, aditiva, anulável, sem índice/FK);

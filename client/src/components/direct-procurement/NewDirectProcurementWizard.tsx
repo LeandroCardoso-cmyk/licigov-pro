@@ -4,7 +4,7 @@ import { trpc } from "../../lib/trpc";
 /**
  * NewDirectProcurementWizard — REAL (tRPC).
  *
- * Assistente de nova Contratação Direta: como iniciar (DFD opcional), modalidade
+ * Assistente de nova Contratação Direta: como iniciar (DFD elaborado no sistema ou DFD externo — o DFD segue exigido, art. 72, I), modalidade
  * (Dispensa/Inexigibilidade) e dados básicos. O Adaptive Process Engine define as
  * etapas seguintes automaticamente.
  */
@@ -19,7 +19,7 @@ const START_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "importar_pdf", label: "A partir de documento (PDF)" },
   { value: "importar_memorando", label: "A partir de memorando" },
   { value: "importar_oficio", label: "A partir de ofício" },
-  { value: "sem_dfd", label: "Iniciar sem DFD" },
+  { value: "sem_dfd", label: "DFD externo — não elaborar no sistema" },
 ];
 
 export default function NewDirectProcurementWizard({ onCreated }: NewDirectProcurementWizardProps) {

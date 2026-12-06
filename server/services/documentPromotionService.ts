@@ -19,7 +19,10 @@
  *   - COMMIT ATÔMICO: versão oficial `emitido` (append-only, GET_LOCK por linhagem) + ledger imutável
  *     `official_document_promotions` + marcação da idempotency key COMPLETED, numa ÚNICA transação.
  *
- * NÃO aplica ao DFD (fora de escopo C.4B.1). O snapshot `gerado` produzido pela C.4A NÃO é oficial —
+ * PROMPT 15.2 — o DFD também é emitível pelo MESMO pipeline (Licitação e Contratação Direta): sem motor próprio, sem exigir
+ * parâmetros de ETP/TR e sem depender de ato futuro (a ratificação da Direta não é pré-condição de documento preparatório).
+ * DFD importado só vira oficial por este ato humano explícito, datado do instante da emissão (nunca retroativo); a origem
+ * importada fica registrada na metadata. O snapshot `gerado` produzido pela C.4A NÃO é oficial —
  * só `emitido` é. Editar o rascunho depois NÃO altera a versão emitida (imutável): nova promoção cria
  * nova versão. A cognição/carregamento roda FORA da transação.
  */
@@ -28,7 +31,7 @@ import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../db/connection";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
-import { getGeneratedDocumentByKind, getProcess, listIntelligentItems, lockedFictitiousPriceItemCount } from "../db/procurement";
+import { draftDescendsFromImport, getGeneratedDocumentByKind, getProcess, listIntelligentItems, lockedFictitiousPriceItemCount } from "../db/procurement";
 import { listProcurementItems } from "../db/procurementItems";
 import { resolveProcurementContext } from "./canonicalContextService";
 import { demonstrativePricesAllowed, fictitiousPriceBlocker } from "./priceGovernanceService";
@@ -48,11 +51,27 @@ import type { PromotionTemplateIssuanceHook } from "./institutionalTemplates/tem
 
 const PROMOTE_OP = "procurement.document.promote";
 const BUSINESS_DOMAIN = "processo_licitatorio" as const;
+
+/**
+ * PROMPT 15.1 / Frente L — sujeito JÁ VALIDADO na fronteira (`requireContractingSubject`): domínio REAL da emissão e
+ * identificação do processo. Ausente ⇒ comportamento anterior, idêntico (Processo Licitatório via `getProcess`). Na Contratação
+ * Direta só DFD/ETP/TR existem (o Edital é recusado na fronteira) e a emissão de documento preparatório NÃO é autorização,
+ * ratificação nem publicação da contratação.
+ */
+export interface EmissionSubject {
+  readonly businessDomain: "processo_licitatorio" | "contratacao_direta";
+  readonly processNumber: string;
+  readonly object: string;
+}
+const domainOf = (subject: EmissionSubject | undefined): EmissionSubject["businessDomain"] => subject?.businessDomain ?? BUSINESS_DOMAIN;
 /** Papel mínimo para EMITIR (autoridade institucional) — mesma exigência de aprovação da C.2B. */
 const MIN_EMIT_ROLE: OrgRole = "manager";
 
-export type PromotableKind = "etp" | "tr" | "edital";
-const PROMOTABLE_KINDS: readonly PromotableKind[] = ["etp", "tr", "edital"];
+export type PromotableKind = "dfd" | "etp" | "tr" | "edital";
+const PROMOTABLE_KINDS: readonly PromotableKind[] = ["dfd", "etp", "tr", "edital"];
+
+/** Marcador gravado pela importação documental (`documentIntakeService`/`importDFD`). */
+const IMPORTED_SOURCE = "origem:import";
 
 /**
  * Emissão preparatória: só pessoa autenticada identificada (id inteiro positivo). IA/sistema nunca emite. Diferente da regra de
@@ -102,17 +121,20 @@ async function fictitiousPriceItemCount(organizationId: number, processId: strin
  * R9 / SEM-057 — reúne as entradas das pré-condições semânticas da emissão (leituras tenant-scoped, sem efeito).
  */
 async function resolveEmissionPreconditions(params: {
-  organizationId: number; processId: string; kind: PromotableKind; content: string; contentHash: string;
+  organizationId: number; processId: string; kind: PromotableKind; content: string; contentHash: string; subject?: EmissionSubject;
 }): Promise<{ blockers: EmissionBlocker[]; lastEmittedContent: string | null }> {
-  const process = await getProcess(params.processId, params.organizationId);
-  const object = process?.object ?? "";
+  const domain = domainOf(params.subject);
+  const object = params.subject ? params.subject.object : ((await getProcess(params.processId, params.organizationId))?.object ?? "");
   const [source, lastPromotion, lastEmitted, trEmitted, fictitiousItems] = await Promise.all([
     params.kind === "edital"
       ? getEditalSourceState({ organizationId: params.organizationId, processId: params.processId, object })
-      : getAuthoringSourceState({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, object }),
+      // PROMPT 15.2 — o DFD é a raiz da cadeia: nenhum documento a montante cuja mudança o invalide.
+      : params.kind === "dfd"
+        ? Promise.resolve({ state: "current" as const, changedSources: [] as Array<{ key: string; label: string }> })
+        : getAuthoringSourceState({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, object }),
     getLatestOfficialPromotion(params.organizationId, params.processId, params.kind),
-    getLatestEmittedByOrigin(params.organizationId, BUSINESS_DOMAIN, params.processId, params.kind),
-    params.kind === "edital" ? getLatestEmittedByOrigin(params.organizationId, BUSINESS_DOMAIN, params.processId, "tr") : Promise.resolve(null),
+    getLatestEmittedByOrigin(params.organizationId, domain, params.processId, params.kind),
+    params.kind === "edital" ? getLatestEmittedByOrigin(params.organizationId, domain, params.processId, "tr") : Promise.resolve(null),
     fictitiousPriceItemCount(params.organizationId, params.processId),
   ]);
   // Sem objeto AUTORITATIVO no processo (legado/ausente), a autoria usou o objeto informado na geração, que não é
@@ -167,6 +189,8 @@ export async function promoteOfficialDocument(params: {
    * regenerado) e o M2 derivado é gravado DENTRO da transação da promoção (repetida inteira pelo retry do SEM-084).
    */
   templateIssuance?: PromotionTemplateIssuanceHook;
+  /** PROMPT 15.1 — sujeito validado (domínio real); ausente ⇒ Processo Licitatório (inalterado). */
+  subject?: EmissionSubject;
 }): Promise<PromoteOfficialResult> {
   if (!PROMOTABLE_KINDS.includes(params.kind)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `Emissão oficial não se aplica a "${params.kind}" nesta fase.` });
@@ -236,6 +260,7 @@ export async function promoteOfficialDocument(params: {
     // fontes atuais, Edital só após TR emitido, e nunca uma nova versão idêntica à última emitida.
     const { blockers } = await resolveEmissionPreconditions({
       organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft.content, contentHash,
+      subject: params.subject,
     });
     if (blockers.length) {
       throw new TRPCError({
@@ -263,11 +288,14 @@ export async function promoteOfficialDocument(params: {
     // R7 / PR-15 (SEM-013) — a versão emitida CONGELA a identidade institucional e a referência do processo da
     // época (mesmo mecanismo do Document Engine: `metadata.institutionalIdentitySnapshot`). Sem isso a reexportação
     // da MESMA versão mostrava a identidade vigente. Leituras determinísticas FORA da transação.
-    const [identity, process, demonstrativeAllowed] = await Promise.all([
+    const [identity, process, demonstrativeAllowed, importedSource] = await Promise.all([
       snapshotInstitutionalIdentity(params.organizationId),
-      getProcess(params.processId, params.organizationId),
+      params.subject ? Promise.resolve({ processNumber: params.subject.processNumber, object: params.subject.object }) : getProcess(params.processId, params.organizationId),
       // Exceção de homologação: configuração do backend + identidade da org (lida FORA da transação; só relaxa em org sintética).
       demonstrativePricesAllowed(params.organizationId),
+      // PROMPT 15.2 — conteúdo de origem importada (marcador OU ledger de edições: o marcador some na 1ª edição).
+      (draft.sources ?? []).includes(IMPORTED_SOURCE)
+        ? Promise.resolve(true) : draftDescendsFromImport(params.processId, params.organizationId, params.kind),
     ]);
 
     let result!: PromoteOfficialResult;
@@ -303,7 +331,7 @@ export async function promoteOfficialDocument(params: {
 
       // Versão oficial IMUTÁVEL "emitido" (append-only; GET_LOCK por linhagem serializa a numeração).
       const official = await createDocument({
-        organizationId: params.organizationId, businessDomain: BUSINESS_DOMAIN, documentType: params.kind,
+        organizationId: params.organizationId, businessDomain: domainOf(params.subject), documentType: params.kind,
         origin: params.processId, title: draft.title, content: officialContent, author: String(params.actorUserId),
         status: "emitido", correlationId: params.correlationId,
         ...(officialIssuanceAt ? { createdAt: officialIssuanceAt } : {}),
@@ -316,6 +344,8 @@ export async function promoteOfficialDocument(params: {
           // Rastreabilidade (C.4B.3A): último ator substantivo do rascunho — registro de autoria, não regra de bloqueio.
           lastSubstantiveActorUserId: draft.lastSubstantiveActorUserId,
           reason: params.reason ?? null,
+          // PROMPT 15.2 — conteúdo de origem importada: a emissão é ato NOVO, datado agora; não certifica a autoria externa.
+          ...(importedSource ? { importedSource: true } : {}),
           institutionalIdentitySnapshot: identity.snapshot,
           institutionalIdentityFingerprint: identity.fingerprint,
           processNumber: process?.processNumber ?? null,
@@ -381,14 +411,14 @@ export interface OfficialPromotionSummary {
  * rascunho divergiu da última emissão (com o hash existente), sem lógica jurídica autônoma.
  */
 export async function getOfficialPromotionSummary(params: {
-  organizationId: number; processId: string; kind: PromotableKind;
+  organizationId: number; processId: string; kind: PromotableKind; subject?: EmissionSubject;
 }): Promise<OfficialPromotionSummary> {
   const draft = await getGeneratedDocumentByKind(params.processId, params.organizationId, params.kind);
   const latest = await getLatestOfficialPromotion(params.organizationId, params.processId, params.kind);
   const draftHash = draft && draft.content.trim() ? draftContentHash(draft.content) : null;
   const exists = !!(draft && draft.content.trim());
   const pre = exists && draftHash
-    ? await resolveEmissionPreconditions({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft!.content, contentHash: draftHash })
+    ? await resolveEmissionPreconditions({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, content: draft!.content, contentHash: draftHash, subject: params.subject })
     : null;
   const emitterName = latest ? (await getOrganizationMemberNames(params.organizationId, [latest.actorUserId])).get(latest.actorUserId) ?? null : null;
   // Ledger append-only: a última emissão é a de número igual ao total (nunca menor que 1 quando há emissão).

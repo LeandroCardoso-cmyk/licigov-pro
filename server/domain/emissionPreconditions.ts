@@ -1,5 +1,7 @@
 /**
- * R9 / SEM-057 — pré-condições SEMÂNTICAS da emissão oficial (ETP/TR/Edital), regra pura.
+ * R9 / SEM-057 — pré-condições SEMÂNTICAS da emissão oficial (DFD/ETP/TR/Edital), regra pura. PROMPT 15.2: o DFD usa as
+ * MESMAS regras (marcadores [REVISAR], preço fictício, versão idêntica); não tem documento a montante, logo `sourceState` é
+ * sempre `current` para ele (a defasagem do pré-preenchimento é orientada campo a campo no próprio DFD, sem bloquear).
  *
  * A emissão governada já exigia papel, SoD, hash revisado e idempotência — mas emitia um rascunho com
  * marcadores `[REVISAR…]`, com fontes alteradas depois da geração, um Edital sem TR emitido e uma nova versão
@@ -19,7 +21,7 @@ export interface EmissionBlocker {
 }
 
 export interface EmissionPreconditionInput {
-  readonly kind: "etp" | "tr" | "edital";
+  readonly kind: "dfd" | "etp" | "tr" | "edital";
   readonly content: string;
   readonly contentHash: string;
   /** Estado das fontes do rascunho frente às atuais (`source_changed` bloqueia). */

@@ -67,6 +67,8 @@ async function cleanup() {
   const conn = await mysql.createConnection(DB!);
   await conn.query("DELETE FROM `process_timeline` WHERE organization_id IN (?, ?)", [ORG, ORG2]);
   await conn.query("DELETE FROM `procurement_processes` WHERE organization_id IN (?, ?)", [ORG, ORG2]);
+  // PROMPT 15 — o registro de identidade sobrevive ao processo apagado e recusaria (fail-closed) o mesmo id na rodada seguinte.
+  await conn.query("DELETE FROM `contracting_subjects` WHERE organization_id IN (?, ?)", [ORG, ORG2]).catch(() => {});
   await conn.query("DELETE FROM `price_research_items` WHERE organization_id IN (?, ?)", [ORG, ORG2]);
   await conn.query("DELETE FROM `price_research` WHERE organization_id IN (?, ?)", [ORG, ORG2]);
   await conn.end();
