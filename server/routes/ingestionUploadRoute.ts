@@ -18,7 +18,7 @@ import type { Express, Request, Response } from "express";
 import busboy from "busboy";
 import { TRPCError } from "@trpc/server";
 import { sdk } from "../_core/sdk";
-import { CONTROL_CENTER_MFA_REQUIRED_MESSAGE, platformMfaBlocks } from "../_core/platformMfaGate";
+import { CONTROL_CENTER_MFA_REQUIRED_MESSAGE, logPlatformMfaRefusal, platformMfaBlocks } from "../_core/platformMfaGate";
 import { resolveTenantForUser } from "../services/tenantService";
 import { serviceLogger } from "../services/observabilityService";
 import { getImportSession, attachStoredFile } from "../services/fileIngestionService";
@@ -66,6 +66,7 @@ export function registerIngestionUploadRoute(app: Express): void {
       const user = auth.user;
       // ADMIN-4 — mesma política PLATFORM_ADMIN_MFA_REQUIRED do tRPC (conta de plataforma com sessão só de senha).
       if (platformMfaBlocks(user, auth.amr, null)) {
+        logPlatformMfaRefusal({ procedure: "rest:ingestion.upload", userId: user.id });
         return void res.status(403).json({ error: CONTROL_CENTER_MFA_REQUIRED_MESSAGE });
       }
 

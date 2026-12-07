@@ -32,11 +32,16 @@ export function platformMfaBlocks(
   user: { role?: string | null } | null | undefined,
   sessionAmr: string | null | undefined,
   path: string | null,
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv, // testes; em produção a leitura do ambiente fica em `server/config/controlCenter.ts`
 ): boolean {
   if (!user || user.role !== "admin" || sessionAmr === "mfa") return false;
   if (path !== null && isMfaExemptPath(path)) return false;
   return getControlCenterPolicyConfig(env).mfaRequired;
+}
+
+/** Registra a recusa (sem dado pessoal: só ids e a operação). Usado pelo tRPC e pela rota REST de upload. */
+export function logPlatformMfaRefusal(p: { procedure: string; userId?: number; correlationId?: string }): void {
+  structuredLog({ level: "warn", service: "rbac", operation: "platform_admin_mfa_required", ...p });
 }
 
 /** Lança FORBIDDEN (`MFA_REQUIRED:`) quando a política barra a sessão; recusa logada sem dado pessoal. */
@@ -45,9 +50,6 @@ export function assertPlatformMfaSatisfied(
   path: string,
 ): void {
   if (!platformMfaBlocks(ctx.user, ctx.sessionAmr, path)) return;
-  structuredLog({
-    level: "warn", service: "rbac", operation: "platform_admin_mfa_required",
-    procedure: path, userId: ctx.user?.id, correlationId: ctx.correlationId,
-  });
+  logPlatformMfaRefusal({ procedure: path, userId: ctx.user?.id, correlationId: ctx.correlationId });
   throw new TRPCError({ code: "FORBIDDEN", message: CONTROL_CENTER_MFA_REQUIRED_MESSAGE });
 }

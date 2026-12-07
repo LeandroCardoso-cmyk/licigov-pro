@@ -82,10 +82,10 @@ export async function startMfaEnrollment(userId: number, accountLabel: string): 
   try {
     await startMfaEnrollmentTx(db, userId, ciphertext);
   } catch (error) {
-    // Dois cadastros simultâneos da MESMA conta: o UNIQUE por usuário (ou o deadlock do gap lock) recusa um deles —
-    // erro de estado legível em vez de 500. Nada é gravado pela transação perdedora.
+    // Cadastros simultâneos: o UNIQUE por usuário (ou o deadlock do gap lock, que pode envolver contas vizinhas no índice)
+    // recusa um deles — erro de estado legível em vez de 500. Nada é gravado pela transação perdedora.
     if (isDuplicateKeyError(error) || isDeadlockError(error)) {
-      throw new PlatformSecurityError("INVALID_STATE", "Outro cadastro de MFA desta conta foi iniciado ao mesmo tempo. Tente novamente.");
+      throw new PlatformSecurityError("INVALID_STATE", "Outro cadastro de MFA foi iniciado ao mesmo tempo. Tente novamente.");
     }
     throw error;
   }
