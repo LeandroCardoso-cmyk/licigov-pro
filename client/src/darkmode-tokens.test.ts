@@ -38,6 +38,15 @@ const MIGRATED_FILES = [
   "client/src/pages/AceitarConvite.tsx",
   "client/src/pages/Usuarios.tsx",
   "client/src/pages/AdminOrganizacoes.tsx",
+  // ADMIN-1 — LiciGov Control Center (shell e páginas próprias)
+  "client/src/components/control-center/AdminLayout.tsx",
+  "client/src/components/control-center/PlatformAdminRoute.tsx",
+  "client/src/components/control-center/ControlCenterPage.tsx",
+  "client/src/pages/control-center/ControlCenterOverview.tsx",
+  "client/src/pages/control-center/ControlCenterClients.tsx",
+  "client/src/pages/control-center/ControlCenterClientDetail.tsx",
+  "client/src/pages/control-center/ControlCenterLicenses.tsx",
+  "client/src/pages/control-center/ControlCenterStaff.tsx",
   "client/src/pages/BemVindo.tsx",
   // PR B — telas canônicas expostas (contraste dark mode)
   "client/src/pages/ProcessoLicitatorio.tsx",

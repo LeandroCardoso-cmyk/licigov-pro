@@ -9,6 +9,8 @@ import { structuredLog } from "../services/observabilityService";
 import * as db from "../db";
 import { IS_DEVELOPMENT } from "../config/env";
 import { formatClientErrorShape } from "./errorShape";
+import { loadPlatformAuthority } from "../db/platformAuthority";
+import { hasPlatformCapability, type PlatformAuthority } from "../domain/platformCapabilities";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
@@ -130,6 +132,30 @@ const resolveTenant = t.middleware(async opts => {
       });
     }
 
+    // ADMIN-1 — acesso TÉCNICO a órgão exige a capacidade `tenant.support`. Modo transição (sem Owner): todo admin a
+    // possui (acesso atual preservado); modo governado: Owner ou concessão explícita. Relida a cada requisição
+    // (revogação vale na seguinte) e verificada ANTES de revelar se a organização existe. Falha ao carregar ⇒ negado.
+    let platformAuthority: PlatformAuthority;
+    try {
+      platformAuthority = await loadPlatformAuthority(ctx.user.id, ctx.user.role);
+    } catch (authorityError) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Falha ao verificar a autoridade de plataforma — acesso bloqueado (fail-closed).",
+        cause: authorityError instanceof Error ? authorityError : undefined,
+      });
+    }
+    if (!hasPlatformCapability(platformAuthority, "tenant.support")) {
+      structuredLog({
+        level: "warn", service: "rbac", operation: "platform_admin_tenant_access_denied",
+        procedure: path, userId: ctx.user.id, organizationId, mode: platformAuthority.mode, correlationId: ctx.correlationId,
+      });
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Sua conta de plataforma não possui a capacidade de acesso técnico a órgãos (tenant.support).",
+      });
+    }
+
     const organization = await db.getOrganizationById(organizationId);
     if (!organization) {
       throw new TRPCError({ code: "NOT_FOUND", message: "Organização informada não existe." });
@@ -147,6 +173,7 @@ const resolveTenant = t.middleware(async opts => {
           event: "platform_admin_tenant_access",
           organizationId,
           operation: path,
+          authorityMode: platformAuthority.mode,
           correlationId: ctx.correlationId,
         }),
         ipAddress: typeof ctx.req.ip === "string" ? ctx.req.ip : undefined,

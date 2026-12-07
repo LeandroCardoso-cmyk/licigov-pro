@@ -37,6 +37,13 @@ const columns = async (c: mysql.Connection) => rows(c, `SELECT TABLE_NAME t, COL
 const indexes = async (c: mysql.Connection) => rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, NON_UNIQUE u, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c
   FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() GROUP BY TABLE_NAME, INDEX_NAME, NON_UNIQUE ORDER BY TABLE_NAME, INDEX_NAME`);
 const ledgerCount = async (c: mysql.Connection) => Number((await rows(c, "SELECT COUNT(*) n FROM __drizzle_migrations"))[0].n);
+/** Artefatos da migration POSTERIOR 0322 (ADMIN-1 — Control Center): 3 tabelas novas + colunas/índices NOVOS anuláveis. */
+const LATER_0322_TABLES = new Set(["commercial_clients", "licensed_module_events", "platform_capability_grants"]);
+const LATER_0322_COLUMNS = new Set(["licensed_modules.current_key", "licensed_modules.commercial_status", "licensed_modules.row_version",
+  "licensed_modules.reactivated_at", "licensed_modules.updated_at", "licensed_modules.updated_by_user_id", "proposal_requests.commercial_client_id"]);
+const LATER_0322_INDEXES = new Set(["licensed_modules.licensed_modules_current_key", "proposal_requests.idx_proposal_requests_commercial_client"]);
+const notLater0322Col = (r: Row) => !LATER_0322_TABLES.has(r.t) && !LATER_0322_COLUMNS.has(`${r.t}.${r.c}`);
+const notLater0322Idx = (r: Row) => !LATER_0322_TABLES.has(r.t) && !LATER_0322_INDEXES.has(`${r.t}.${r.i}`);
 const snapshot = async (c: mysql.Connection) => JSON.stringify([
   await rows(c, "SELECT * FROM procurement_processes ORDER BY id"), await rows(c, "SELECT * FROM direct_procurement_workspaces ORDER BY id"),
   await rows(c, "SELECT * FROM price_research ORDER BY id"), await rows(c, "SELECT * FROM process_timeline ORDER BY id"),
@@ -109,8 +116,8 @@ describe.skipIf(!DB)("migration 0321 — contracting_subjects + reconciliação 
       await migrateWithAdvisoryLock(c);
 
       const afterCols = await columns(c);
-      expect(afterCols.filter((r) => r.t !== "contracting_subjects")).toEqual(beforeCols);
-      expect((await indexes(c)).filter((r) => r.t !== "contracting_subjects")).toEqual(beforeIdx);
+      expect(afterCols.filter((r) => r.t !== "contracting_subjects" && notLater0322Col(r))).toEqual(beforeCols);
+      expect((await indexes(c)).filter((r) => r.t !== "contracting_subjects" && notLater0322Idx(r))).toEqual(beforeIdx);
       expect(await snapshot(c)).toBe(beforeData);
       expect(await collectSchemaProblems(c)).toEqual([]);
       expect(Number((await rows(c, "SELECT COUNT(*) n FROM contracting_subjects"))[0].n)).toBe(0); // migration sem backfill

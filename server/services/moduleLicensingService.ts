@@ -1,24 +1,21 @@
 /**
- * Sprint 5.0.1 — Module Licensing Service
+ * Sprint 5.0.1 / ADMIN-1 — Module Licensing Service
  *
- * Ativação, bloqueio, licenciamento, renovação e consulta de módulos (Business
- * Domains) por organização. Valida dependências entre domínios antes de ativar.
- * Degrada graciosamente sem DB.
+ * Fachada de compatibilidade sobre o motor ÚNICO de licenciamento governado (`server/db/licenseGovernance.ts`):
+ * leitura pela resolução da licença vigente (`server/domain/licenseResolution.ts`) e escrita somente por mutação
+ * governada (transacional, idempotente, auditada, com histórico append-only). Não há segundo motor.
  */
 
+import { randomUUID } from "crypto";
+import type { BusinessDomainCode } from "../domain/businessDomain";
+import { getBusinessDomainDefinition } from "../domain/businessDomain";
+import { calendarDateInSaoPaulo, licenseStateAllowsNewOperations, type ModuleLicenseStatus } from "../domain/licenseResolution";
 import {
-  createLicensedModule,
-  isLicenseActive,
-  type LicensedModule,
-  type LicensePlan,
-} from "../domain/licensedModule";
-import { getBusinessDomainDefinition, type BusinessDomainCode } from "../domain/businessDomain";
-import {
-  upsertLicensedModule,
-  listLicensedModules,
-  getLicensedModule,
-  setModuleActive,
-} from "../db/businessDomains";
+  applyGovernedLicenseMutation,
+  getModuleLicenseStatus,
+  getOrganizationLicenseStatuses,
+  type GovernedLicenseResult,
+} from "../db/licenseGovernance";
 
 export interface LicenseValidation {
   readonly licensed: boolean;
@@ -26,66 +23,100 @@ export interface LicenseValidation {
   readonly missingDependencies: string[];
 }
 
-/** Ativa um módulo para a organização, validando dependências de domínio. */
+function toNowDate(now: string | Date | undefined): Date {
+  if (now instanceof Date) return now;
+  const parsed = now ? new Date(now) : new Date();
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
+/**
+ * Compatibilidade com `moduleLicensing.activateModule` (admin de plataforma com tenant explícito): concede quando não
+ * contratado, reativa quando suspenso, renova (define vigência) nos demais casos. Dependências faltantes só geram
+ * aviso — dependência declarativa não é bloqueio comercial universal (LICIGOV-MODULAR).
+ */
+/**
+ * Fachada legada: aceita AAAA-MM-DD ou data-hora ISO. Data-hora é convertida para a data de calendário em
+ * America/Sao_Paulo (cortar os 10 primeiros caracteres de um instante UTC deslocaria o término em um dia).
+ */
+export function legacyExpirationToCalendarDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const instant = new Date(trimmed);
+  return Number.isNaN(instant.getTime()) ? trimmed.slice(0, 10) : calendarDateInSaoPaulo(instant);
+}
+
 export async function activateModule(params: {
   organizationId: number;
   businessDomainCode: BusinessDomainCode;
-  plan?: LicensePlan;
-  activationDate: string;
+  plan?: string;
   expirationDate?: string | null;
-  licensedFeatures?: string[];
-  correlationId?: string;
-}): Promise<{ module: LicensedModule; missingDependencies: string[] }> {
-  // Verifica dependências de domínio (ex.: Contratos depende de Processo Licitatório)
-  const def = getBusinessDomainDefinition(params.businessDomainCode);
-  const licensed = await listLicensedModules(params.organizationId);
-  const licensedCodes = new Set(licensed.filter(m => m.active).map(m => m.businessDomainCode));
-  const missingDependencies = def.dependencies.filter(dep => !licensedCodes.has(dep));
-
-  const module = createLicensedModule({
+  actorUserId: number;
+  correlationId: string;
+  ipAddress?: string;
+}): Promise<{ result: GovernedLicenseResult; missingDependencies: string[] }> {
+  const current = await getModuleLicenseStatus(params.organizationId, params.businessDomainCode);
+  const action = current.state === "not_contracted" ? "grant" : current.commercialStatus === "suspended" ? "reactivate" : "renew";
+  const result = await applyGovernedLicenseMutation({
     organizationId: params.organizationId,
     businessDomainCode: params.businessDomainCode,
+    action,
     plan: params.plan,
-    activationDate: params.activationDate,
-    expirationDate: params.expirationDate,
-    licensedFeatures: params.licensedFeatures,
+    validUntil: legacyExpirationToCalendarDate(params.expirationDate),
+    idempotencyKey: `legacy-activate:${randomUUID()}`,
+    actorUserId: params.actorUserId,
     correlationId: params.correlationId,
+    ipAddress: params.ipAddress,
   });
-  const persisted = await upsertLicensedModule(module);
-  return { module: persisted ?? module, missingDependencies };
+  const statuses = await getOrganizationLicenseStatuses(params.organizationId);
+  const allowed = new Set(statuses.filter((s) => licenseStateAllowsNewOperations(s.state)).map((s) => s.businessDomainCode));
+  const missingDependencies = getBusinessDomainDefinition(params.businessDomainCode).dependencies.filter((d) => !allowed.has(d));
+  return { result, missingDependencies };
 }
 
-export async function deactivateModule(organizationId: number, businessDomainCode: BusinessDomainCode): Promise<boolean> {
-  return setModuleActive(organizationId, businessDomainCode, false);
+/** Compatibilidade com `moduleLicensing.deactivateModule`: suspensão comercial governada (histórico preservado). */
+export async function deactivateModule(params: {
+  organizationId: number;
+  businessDomainCode: BusinessDomainCode;
+  actorUserId: number;
+  correlationId: string;
+  ipAddress?: string;
+}): Promise<GovernedLicenseResult> {
+  return applyGovernedLicenseMutation({
+    organizationId: params.organizationId,
+    businessDomainCode: params.businessDomainCode,
+    action: "suspend",
+    idempotencyKey: `legacy-deactivate:${randomUUID()}`,
+    actorUserId: params.actorUserId,
+    correlationId: params.correlationId,
+    ipAddress: params.ipAddress,
+  });
 }
 
-export async function listOrganizationModules(organizationId: number) {
-  return listLicensedModules(organizationId);
+/** Lista no formato legado (módulos com registro de licença), derivada da resolução vigente. */
+export async function listOrganizationModules(organizationId: number): Promise<Array<{ id: string; businessDomainCode: string; plan: string; active: boolean; expirationDate: string | null; state: ModuleLicenseStatus["state"] }>> {
+  const statuses = await getOrganizationLicenseStatuses(organizationId);
+  return statuses
+    .filter((s) => s.state !== "not_contracted")
+    .map((s) => ({
+      id: s.licenseId ?? `ambiguous:${s.businessDomainCode}`,
+      businessDomainCode: s.businessDomainCode,
+      plan: s.plan ?? "",
+      active: licenseStateAllowsNewOperations(s.state),
+      expirationDate: s.validUntil,
+      state: s.state,
+    }));
 }
 
 /** Valida a licença de um módulo para a organização em um dado instante. */
-export async function validateLicense(
-  organizationId: number,
-  businessDomainCode: BusinessDomainCode,
-  now: string,
-): Promise<LicenseValidation> {
-  const record = await getLicensedModule(organizationId, businessDomainCode);
-  if (!record) return { licensed: false, active: false, missingDependencies: [] };
-  // Reconstrói um LicensedModule mínimo para avaliar vigência
-  const active = isLicenseActive(
-    {
-      id: record.id, organizationId, businessDomainCode,
-      plan: record.plan as LicensePlan, active: record.active,
-      activationDate: "", expirationDate: record.expirationDate,
-      licensedFeatures: record.licensedFeatures, correlationId: "", createdAt: "",
-    },
-    now,
-  );
-  return { licensed: true, active, missingDependencies: [] };
+export async function validateLicense(organizationId: number, businessDomainCode: BusinessDomainCode, now?: string | Date): Promise<LicenseValidation> {
+  const status = await getModuleLicenseStatus(organizationId, businessDomainCode, toNowDate(now));
+  if (status.state === "not_contracted") return { licensed: false, active: false, missingDependencies: [] };
+  return { licensed: true, active: licenseStateAllowsNewOperations(status.state), missingDependencies: [] };
 }
 
-/** Verdadeiro se o módulo está licenciado e ativo (para navegação/feature flags). */
-export async function isModuleLicensed(organizationId: number, businessDomainCode: BusinessDomainCode, now: string): Promise<boolean> {
+/** Verdadeiro se o módulo está licenciado e em estado que permite novas operações (navegação/UI). */
+export async function isModuleLicensed(organizationId: number, businessDomainCode: BusinessDomainCode, now?: string | Date): Promise<boolean> {
   const v = await validateLicense(organizationId, businessDomainCode, now);
   return v.licensed && v.active;
 }

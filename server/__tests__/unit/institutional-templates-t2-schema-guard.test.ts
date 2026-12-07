@@ -208,7 +208,7 @@ describe("HD-26 — contrato × drizzle/schema.ts × SQL da 0316 × snapshot", (
     // 0318 (marco de transição da Governance V2) é POSTERIOR e independente: só ACRESCENTA a tabela platform-level `template_governance_transitions`
     // (nenhuma tabela existente muda) — provado logo abaixo. Além da 0318, só a 0319 (M8 — coluna anulável de proveniência
     // em `price_research_items`, fora do bounded context dos templates) — também provado abaixo.
-    expect(journal.filter((e) => e.idx > 318).map((e) => e.tag)).toEqual(["0319_price_quote_provenance", "0320_proposal_requests_plan_optional", "0321_contracting_subjects"]);
+    expect(journal.filter((e) => e.idx > 318).map((e) => e.tag)).toEqual(["0319_price_quote_provenance", "0320_proposal_requests_plan_optional", "0321_contracting_subjects", "0322_control_center_foundation"]);
     expect(journal.find((e) => e.idx === 318)!.tag).toBe("0318_template_governance_transition");
     const e317 = journal.find((e) => e.idx === 317)!;
     expect(e317.tag).toBe("0317_institutional_template_multimodel_scope");
@@ -260,6 +260,22 @@ describe("HD-26 — contrato × drizzle/schema.ts × SQL da 0316 × snapshot", (
     expect(Object.keys(after321).filter((k) => !(k in after320))).toEqual(["contracting_subjects"]);
     expect(Object.keys(after320).filter((k) => !(k in after321))).toEqual([]);
     for (const k of Object.keys(after320)) expect(templateCanonicalJson(after321[k] as never), `tabela existente alterada pela 0321: ${k}`).toBe(templateCanonicalJson(after320[k] as never));
+
+    // 0322 (ADMIN-1 — Control Center): ACRESCENTA 3 tabelas de plataforma e só ACRESCENTA colunas anuláveis/com default em
+    // `licensed_modules` e `proposal_requests` (nenhuma coluna existente muda); templates e demais tabelas byte a byte iguais.
+    const after322 = snap("0322").tables;
+    expect(Object.keys(after322).filter((k) => !(k in after321)).sort()).toEqual(["commercial_clients", "licensed_module_events", "platform_capability_grants"]);
+    expect(Object.keys(after321).filter((k) => !(k in after322))).toEqual([]);
+    const changed322 = Object.keys(after321).filter((k) => templateCanonicalJson(after322[k] as never) !== templateCanonicalJson(after321[k] as never)).sort();
+    expect(changed322).toEqual(["licensed_modules", "proposal_requests"]);
+    for (const t of changed322) {
+      const c321 = cols(after321[t]), c322 = cols(after322[t]);
+      for (const c of Object.keys(c321)) expect(templateCanonicalJson(c322[c] as never), `coluna existente alterada pela 0322: ${t}.${c}`).toBe(templateCanonicalJson(c321[c] as never));
+      for (const c of Object.keys(c322).filter((x) => !(x in c321))) {
+        const col = c322[c] as { notNull: boolean; default?: unknown };
+        expect(!col.notNull || col.default !== undefined, `coluna nova obrigatória sem default: ${t}.${c}`).toBe(true);
+      }
+    }
   });
 });
 

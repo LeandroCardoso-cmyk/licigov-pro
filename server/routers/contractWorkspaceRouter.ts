@@ -12,6 +12,7 @@
  * → manager. "manager" é só um PISO TÉCNICO: regras de competência legal (quem pode celebrar
  * aditivo, rescindir, dar vigência) estão fora do escopo (PR-07/PR-18/PR-20).
  */
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { z } from "zod";
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
@@ -103,7 +104,7 @@ function mapInstrumentStatusError(e: unknown): never {
 }
 
 export const contractWorkspaceRouter = router({
-  createFromProcurement: orgRoleProcedure("operator")
+  createFromProcurement: orgRoleProcedure("operator").use(requireModuleLicense("contratos"))
     .input(z.object({ processId: z.string().min(1), contractNumber: z.string().min(1), contractor: z.string().optional(), value: z.number().optional(), term: z.string().optional() }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
@@ -111,7 +112,7 @@ export const contractWorkspaceRouter = router({
       return { workspace };
     }),
 
-  createFromDirectProcurement: orgRoleProcedure("operator")
+  createFromDirectProcurement: orgRoleProcedure("operator").use(requireModuleLicense("contratos"))
     .input(z.object({
       directWorkspaceId: z.string().min(1), contractNumber: z.string().min(1), contractor: z.string().optional(), value: z.number().optional(), term: z.string().optional(),
       // SEM-062 — proposta registrada que o humano selecionou no assistente (proveniência do contratado/valor).
@@ -135,7 +136,7 @@ export const contractWorkspaceRouter = router({
       return proposeContractInheritance({ organizationId: orgId, sourceType: input.sourceType, sourceId: input.sourceId, correlationId: ctx.correlationId });
     }),
 
-  createManual: orgRoleProcedure("operator")
+  createManual: orgRoleProcedure("operator").use(requireModuleLicense("contratos"))
     .input(z.object({
       // Gerada uma vez pelo cliente (ex.: crypto.randomUUID()) e reenviada em retries da
       // MESMA tentativa de submissão — nunca o número do contrato (ver revisão arquitetural:
@@ -395,7 +396,7 @@ export const contractWorkspaceRouter = router({
       return { occurrence };
     }),
 
-  requestLegalOpinion: orgRoleProcedure("operator")
+  requestLegalOpinion: orgRoleProcedure("operator").use(requireModuleLicense("parecer_juridico"))
     .input(z.object({
       contractId: z.string().min(1), requestType: z.enum(OPINION_TYPES).optional(),
       documents: z.array(z.object({ documentId: z.string(), title: z.string().optional(), version: z.number().optional() })).optional(),

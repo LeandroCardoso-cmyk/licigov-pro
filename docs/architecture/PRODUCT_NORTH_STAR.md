@@ -413,6 +413,48 @@ Document Engine) não concede, por si só, acesso comercial a dois módulos.
 
 ---
 
+# Back-office do Fornecedor (LiciGov Control Center)
+
+> Decisão permanente do Owner (06/12/2026, missão ADMIN-1). Complementa — sem substituir — as demais decisões desta Constituição.
+> Redação integral da proposta da seção O do discovery ADMIN-0 (`docs/audits/PROMPT_ADMIN_0_CONTROL_CENTER_DISCOVERY.md`).
+
+**Back-office do Fornecedor.** As exclusões deste documento referentes a ERP, gestão financeira, empenho, liquidação, pagamento,
+faturamento e cobrança aplicam-se às funcionalidades oferecidas aos **órgãos públicos clientes** e permanecem integralmente válidas.
+
+Fica admitido, exclusivamente para uso interno da **empresa fornecedora do LiciGov Pro** e de sua equipe autorizada, um ambiente
+administrativo de plataforma (**LiciGov Control Center**) destinado à gestão comercial da própria plataforma: clientes institucionais,
+propostas, contratos comerciais firmados com órgãos, **registro declarado** de empenhos recebidos, registro de notas fiscais **emitidas
+externamente**, recebimentos e conciliação **declarada**, documentos empresariais, licenciamento, implantação, suporte, custos e
+indicadores.
+
+Esse ambiente: (a) **não** é oferecido nem visível aos órgãos clientes; (b) **não** emite documentos fiscais, **não** realiza cobrança
+automatizada, checkout, assinatura por usuário ou integração bancária obrigatória; (c) **não** substitui sistema contábil da empresa;
+(d) mantém seus dados segregados dos dados dos tenants e sob autorização exclusiva de plataforma, com auditoria; (e) não confere à
+empresa autoridade sobre atos institucionais dos órgãos.
+
+Na Regra de Ouro, as perguntas Q4 e Q5 não se aplicam ao back-office do fornecedor; aplica-se, em seu lugar, o teste: *"isto ajuda a
+empresa a administrar comercialmente o LiciGov Pro sem transformar o produto em ERP para o órgão?"*
+
+**Limites estruturais.** O Control Center não é ERP municipal; não substitui a contabilidade da empresa; não realiza atos
+orçamentários do município; não confere autoridade institucional à empresa; não exige integração bancária; não reintroduz checkout
+individual; não realiza cobrança automática nesta fase.
+
+**Autoridade da plataforma.** Distinguem-se: o **Owner da empresa fornecedora** (`platform.owner`), o **administrador da plataforma**
+(`users.role = admin`, porta de entrada), as capacidades delegáveis **comercial** (`commercial.manage`), **financeiro**
+(`finance.manage`), **licenciamento** (`licensing.manage`) e **suporte técnico** (`tenant.support`) e as **autoridades institucionais
+dos órgãos** (memberships e RBAC do tenant). Nenhuma autoridade institucional decorre de papel de plataforma; nenhum papel
+institucional (inclusive owner do órgão) dá acesso ao Control Center. O Owner da plataforma é designado por mecanismo governado e
+auditado — nunca por e-mail presumido, ID fixo ou heurística — e não simula aprovação de órgão.
+
+**Licenciamento comercial.** Licença comercial, RBAC institucional, feature flag e exigência legal são dimensões independentes; uma não
+substitui a outra. Estados: ativa, próxima do vencimento, expirada, suspensa comercialmente, não contratada e reativada. Licença
+expirada, suspensa ou não contratada restringe apenas **novas operações exclusivas do módulo** quando a aplicação estiver efetivamente
+habilitada; consulta e exportação autorizadas de documentos já produzidos, histórico e referências legítimas são preservados. Não há
+suspensão automática por inadimplência, e a retenção de documentos nunca é usada como pressão comercial. A preservação documental não
+substitui autenticação, membership ou autorização institucional.
+
+---
+
 # Princípios Arquiteturais
 
 Toda implementação deverá preservar:
@@ -471,6 +513,9 @@ Toda implementação deverá preservar:
 14. **LICIGOV-MODULAR (06/12/2026)** — independência funcional dos módulos e integração progressiva (seção própria acima): documentos
     e atos produzidos fora do LiciGov Pro (ex.: parecer jurídico da Procuradoria em outro sistema) são registrados no módulo
     contratado, com origem, autoria informada, integridade e histórico; licença comercial ≠ exigência jurídica.
+
+15. **Back-office do Fornecedor (06/12/2026)** — o LiciGov Control Center (seção própria acima) é ambiente interno da empresa
+    fornecedora; as exclusões de ERP, empenho, liquidação, pagamento e cobrança continuam valendo integralmente para os órgãos.
 
 ---
 

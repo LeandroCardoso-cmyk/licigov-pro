@@ -20,14 +20,19 @@ import ProcessoLicitatorio from "./pages/ProcessoLicitatorio";
 import Settings from "./pages/Settings";
 import LicitacoesProfilePage from "./pages/LicitacoesProfile";
 import Analytics from "./pages/Analytics";
-import Admin from "./pages/Admin";
 import TermsOfUse from "./pages/TermsOfUse";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 // import AuditLogs from "./pages/AuditLogs";
 import SolicitarProposta from "./pages/SolicitarProposta";
 // import AdminSubscriptions from "./pages/AdminSubscriptions";
 import CommercialManagement from "./pages/CommercialManagement";
-import AdminDocuments from "./pages/AdminDocuments";
+// ADMIN-1 — LiciGov Control Center (back-office do fornecedor): shell próprio, sem contexto de tenant.
+import { withPlatformAdmin } from "./components/control-center/PlatformAdminRoute";
+import ControlCenterOverview from "./pages/control-center/ControlCenterOverview";
+import ControlCenterClients from "./pages/control-center/ControlCenterClients";
+import ControlCenterClientDetail from "./pages/control-center/ControlCenterClientDetail";
+import ControlCenterLicenses from "./pages/control-center/ControlCenterLicenses";
+import ControlCenterStaff from "./pages/control-center/ControlCenterStaff";
 // import AdminDefaultDashboard from "./pages/AdminDefaultDashboard";
 // import AdminContractsReport from "./pages/AdminContractsReport";
 // import AdminFinancialReports from "./pages/AdminFinancialReports";
@@ -117,10 +122,7 @@ const SettingsRoute = withAuthenticatedShell(Settings);
 // F1 (homologação H5) — Perfil de Licitações para `manager`+ (mesmo painel de Configurações; a página reaplica o gate e o backend reautoriza).
 const LicitacoesProfileRoute = withAuthenticatedShell(LicitacoesProfilePage);
 const AnalyticsRoute = () => <AuthenticatedRoute component={Analytics} />;
-const AdminRoute = () => <AuthenticatedRoute component={Admin} />;
 // const AdminSubscriptionsRoute = () => <AuthenticatedRoute component={AdminSubscriptions} />;
-const CommercialManagementRoute = () => <AuthenticatedRoute component={CommercialManagement} />;
-const AdminDocumentsRoute = () => <AuthenticatedRoute component={AdminDocuments} />;
 // const AdminDefaultDashboardRoute = () => <AuthenticatedRoute component={AdminDefaultDashboard} />;
 // const AdminContractsReportRoute = () => <AuthenticatedRoute component={AdminContractsReport} />;
 // const AdminFinancialReportsRoute = () => <AuthenticatedRoute component={AdminFinancialReports} />;
@@ -161,7 +163,16 @@ const ParecerJuridicoShellRoute = withAuthenticatedShell(ParecerJuridico);
 const ContratosWorkspaceShellRoute = withAuthenticatedShell(ContratosWorkspace);
 const TirarDuvidasShellRoute = withAuthenticatedShell(TirarDuvidas);
 const UsuariosShellRoute = withAuthenticatedShell(Usuarios);
-const AdminOrganizacoesShellRoute = withAuthenticatedShell(AdminOrganizacoes);
+// ADMIN-1 — rotas do Control Center: exigem admin de plataforma e renderizam no AdminLayout (sem consultas de tenant).
+// O servidor revalida cada procedure (platformAdminProcedure + capacidades). `/admin/documentos` volta no ADMIN-2
+// (upload com chave emitida pelo servidor, validação de tipo/tamanho e SHA-256); até lá redireciona para a visão geral.
+const ControlCenterOverviewRoute = withPlatformAdmin(ControlCenterOverview);
+const ControlCenterClientsRoute = withPlatformAdmin(ControlCenterClients);
+const ControlCenterClientDetailRoute = withPlatformAdmin(ControlCenterClientDetail);
+const ControlCenterRequestsRoute = withPlatformAdmin(CommercialManagement);
+const ControlCenterLicensesRoute = withPlatformAdmin(ControlCenterLicenses);
+const ControlCenterOrganizationsRoute = withPlatformAdmin(AdminOrganizacoes);
+const ControlCenterStaffRoute = withPlatformAdmin(ControlCenterStaff);
 
 /**
  * G8 — redirect de compatibilidade de rota legada → canônica, PRESERVANDO a query string
@@ -189,9 +200,10 @@ function Router() {
       <Route path={"/contratos"} component={ContratosWorkspaceShellRoute} />
       <Route path={"/tirar-duvidas"} component={TirarDuvidasShellRoute} />
       <Route path={"/usuarios"} component={UsuariosShellRoute} />
-      <Route path={"/admin/organizacoes"} component={AdminOrganizacoesShellRoute} />
+      <Route path={"/admin/organizacoes"} component={ControlCenterOrganizationsRoute} />
       <Route path={"/processos"} component={ProcessosShellRoute} />
-      <Route path={"/gestao-comercial"} component={CommercialManagementRoute} />
+      {/* ADMIN-1 — rota legada de compatibilidade: a gestão comercial vive no Control Center (Solicitações). */}
+      <Route path={"/gestao-comercial"} component={() => <Redirect to="/admin/propostas" replace />} />
       {/* PR B — Criação legada de processo desativada: o novo processo nasce no
               fluxo canônico (/processos → "Novo Processo"). */}
       <Route path={"/novo-processo"} component={() => <Redirect to="/processos" replace />} />
@@ -249,10 +261,14 @@ function Router() {
       <Route path={"/configuracoes"} component={SettingsRoute} />
       <Route path={"/perfil-licitacoes"} component={LicitacoesProfileRoute} />
       <Route path={"/analytics"} component={AnalyticsRoute} />
-      <Route path={"/admin"} component={AdminRoute} />
+      <Route path={"/admin"} component={ControlCenterOverviewRoute} />
+      <Route path={"/admin/clientes"} component={ControlCenterClientsRoute} />
+      <Route path={"/admin/clientes/:id"} component={ControlCenterClientDetailRoute} />
+      <Route path={"/admin/licencas"} component={ControlCenterLicensesRoute} />
+      <Route path={"/admin/equipe"} component={ControlCenterStaffRoute} />
       {/* <Route path={"/admin/assinaturas"} component={AdminSubscriptionsRoute} /> */}
-      <Route path={"/admin/propostas"} component={CommercialManagementRoute} />
-      <Route path={"/admin/documentos"} component={AdminDocumentsRoute} />
+      <Route path={"/admin/propostas"} component={ControlCenterRequestsRoute} />
+      <Route path={"/admin/documentos"} component={() => <Redirect to="/admin" replace />} />
       {/* <Route path={"/admin/inadimplencia"} component={AdminDefaultDashboardRoute} /> */}
       {/* <Route path={"/admin/contratos-limite"} component={AdminContractsReportRoute} /> */}
       {/* <Route path={"/admin/relatorios-financeiros"} component={AdminFinancialReportsRoute} /> */}

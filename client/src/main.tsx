@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
+import { shouldSendOrganizationHeader } from "./lib/controlCenterRequests";
 import App from "./App";
 import "./index.css";
 import { SELECTED_ORGANIZATION_ID_STORAGE_KEY } from "./const";
@@ -51,8 +52,11 @@ const trpcClient = trpc.createClient({
       // PR A.1 — lido quando o admin de plataforma escolhe "gerenciar" uma organização
       // específica (AdminOrganizacoes.tsx); sem isto, tenantProcedure sempre resolveria a
       // organização sintética padrão (id 1) para admins de plataforma.
-      headers() {
-        const selected = localStorage.getItem(SELECTED_ORGANIZATION_ID_STORAGE_KEY);
+      headers({ opList }) {
+        // ADMIN-1 — lotes só de plataforma/sessão (Control Center) não carregam a organização selecionada.
+        const selected = shouldSendOrganizationHeader(opList.map((op) => op.path))
+          ? localStorage.getItem(SELECTED_ORGANIZATION_ID_STORAGE_KEY)
+          : null;
         // PR C.2B — correlationId ponta a ponta: cliente → tRPC → serviço → persistência/auditoria.
         // Gerado por request quando o browser suporta crypto.randomUUID; o backend também gera se ausente.
         const headers: Record<string, string> = {};

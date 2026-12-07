@@ -5,6 +5,7 @@
  * consequência do fluxo. tenantProcedure, multi-tenant, timeline auditável.
  * Todo acesso ao Kernel ocorre via kernelAccessService (nos serviços).
  */
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { displayLateBoundForDraft } from "../domain/institutionalTemplates/lifecycleLateBound";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -228,7 +229,7 @@ export function profileIncompleteMessage(pending: ReadonlyArray<{ name: string; 
 }
 
 export const procurementProcessRouter = router({
-  createProcess: orgRoleProcedure("operator")
+  createProcess: orgRoleProcedure("operator").use(requireModuleLicense("processo_licitatorio"))
     .input(z.object({
       processNumber: z.string().min(1),
       object: z.string().min(1),

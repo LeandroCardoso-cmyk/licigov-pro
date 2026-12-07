@@ -4,6 +4,8 @@ import {
 } from "../../drizzle/schema";
 import { getDb } from "./connection";
 import { monthWindowStartUtc, toMonthCounts, toStageCounts } from "../domain/canonicalAnalytics";
+import { canManagePlatformStaff } from "../domain/platformCapabilities";
+import { platformAuthorityForRoleChange, revokeAllActiveGrantsForDemotionInTx } from "./platformAuthority";
 
 // R9 / SEM-074 — TODAS as métricas abaixo leem as fontes CANÔNICAS que recebem escrita hoje:
 //   processos  → `procurement_processes` (criados por procurementProcess.createProcess / insertProcess);
@@ -27,7 +29,9 @@ export type PlatformAdminRoleChangeOutcome =
   | { kind: "ok"; changed: boolean; previousRole: "user" | "admin" }
   | { kind: "not_found" }
   | { kind: "last_admin" }
-  | { kind: "actor_not_admin" };
+  | { kind: "actor_not_admin" }
+  | { kind: "actor_not_owner" }
+  | { kind: "last_owner" };
 
 /**
  * ADMIN-0.1 — promoção/rebaixamento de ADMINISTRADOR DE PLATAFORMA (`users.role`), atômico, serializado e auditado.
@@ -59,7 +63,18 @@ export async function changePlatformAdminRoleAudited(params: {
     if (!target) return { kind: "not_found" } as const;
     if (target.role === params.newRole) return { kind: "ok", changed: false, previousRole: target.role } as const;
     if (params.newRole === "user" && target.role === "admin" && admins.length <= 1) return { kind: "last_admin" } as const;
+    // ADMIN-1 — no modo GOVERNADO (Owner designado) só o Owner gerencia a equipe; o último Owner ativo não é rebaixado.
+    const authority = await platformAuthorityForRoleChange(tx, params.actorUserId, admins.map((a) => a.id));
+    if (!canManagePlatformStaff(authority.actor)) return { kind: "actor_not_owner" } as const;
+    if (params.newRole === "user" && authority.owners.includes(params.targetUserId)
+      && authority.owners.filter((id) => id !== params.targetUserId).length === 0) {
+      return { kind: "last_owner" } as const;
+    }
 
+    // ADMIN-1 — rebaixar encerra as concessões vigentes do alvo (re-promoção não reativa capacidades em silêncio).
+    const revokedCapabilities = params.newRole === "user"
+      ? await revokeAllActiveGrantsForDemotionInTx(tx, { targetUserId: params.targetUserId, actorUserId: params.actorUserId })
+      : [];
     await tx.insert(auditLogs).values({
       adminId: params.actorUserId,
       targetUserId: params.targetUserId,
@@ -71,6 +86,8 @@ export async function changePlatformAdminRoleAudited(params: {
         newRole: params.newRole,
         selfChange: params.actorUserId === params.targetUserId,
         adminCountBefore: admins.length,
+        authorityMode: authority.actor.mode,
+        revokedCapabilities,
         correlationId: params.correlationId,
       }),
     });

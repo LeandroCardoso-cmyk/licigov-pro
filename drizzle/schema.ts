@@ -490,7 +490,11 @@ export const proposalRequests = mysqlTable("proposal_requests", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   activatedAt: timestamp("activatedAt"), // Quando a assinatura foi ativada
-});
+  /** ADMIN-1 — cliente comercial (`commercial_clients.id`) ao qual a solicitação foi vinculada; NULL até a conversão. */
+  commercialClientId: int("commercial_client_id"),
+}, (table) => [
+  index("idx_proposal_requests_commercial_client").on(table.commercialClientId),
+]);
 
 export type ProposalRequest = typeof proposalRequests.$inferSelect;
 export type InsertProposalRequest = typeof proposalRequests.$inferInsert;
@@ -5103,7 +5107,101 @@ export const licensedModulesTable = mysqlTable("licensed_modules", {
   licensedFeatures:   text("licensed_features"),
   correlationId:      varchar("correlation_id", { length: 64 }).notNull().default(""),
   createdAt:          datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
-});
+  /**
+   * ADMIN-1 — licença VIGENTE do par (organização, módulo): vale `"{organizationId}:{businessDomainCode}"` na única linha
+   * vigente e NULL nas demais (o MySQL admite múltiplos NULL sob UNIQUE — mesmo padrão de `institutional_invitations.activeKey`).
+   * Linhas legadas ficam NULL: a migration não escolhe qual licença histórica prevalece. Ver `server/domain/licenseResolution.ts`.
+   */
+  currentKey:         varchar("current_key", { length: 80 }),
+  /** ADMIN-1 — situação comercial: `active` | `suspended`. NULL em linha legada (derivada de `active`). */
+  commercialStatus:   varchar("commercial_status", { length: 24 }),
+  /** ADMIN-1 — CAS otimista das mutações governadas. */
+  rowVersion:         int("row_version").notNull().default(0),
+  reactivatedAt:      datetime("reactivated_at", { mode: "string", fsp: 3 }),
+  updatedAt:          datetime("updated_at", { mode: "string", fsp: 3 }),
+  updatedByUserId:    int("updated_by_user_id"),
+}, (table) => [
+  unique("licensed_modules_current_key").on(table.currentKey),
+]);
+
+/**
+ * ADMIN-1 — histórico APPEND-ONLY das mutações governadas de licença (nunca atualizado nem apagado).
+ * `idempotency_key` UNIQUE torna o replay de uma mesma mutação inócuo.
+ */
+export const licensedModuleEventsTable = mysqlTable("licensed_module_events", {
+  id:                 int("id").autoincrement().primaryKey(),
+  licensedModuleId:   varchar("licensed_module_id", { length: 20 }).notNull(),
+  organizationId:     int("organization_id").notNull(),
+  businessDomainCode: varchar("business_domain_code", { length: 50 }).notNull(),
+  action:             varchar("action", { length: 24 }).notNull(),
+  beforeJson:         text("before_json"),
+  afterJson:          text("after_json").notNull(),
+  reason:             varchar("reason", { length: 500 }),
+  actorUserId:        int("actor_user_id").notNull(),
+  idempotencyKey:     varchar("idempotency_key", { length: 64 }),
+  /** SHA-256 do pedido canônico: mesma chave com pedido DIFERENTE ⇒ IDEMPOTENCY_KEY_REUSED (nunca replay silencioso). */
+  requestHash:        varchar("request_hash", { length: 64 }).notNull().default(""),
+  correlationId:      varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:          datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("licensed_module_events_idempotency_key").on(table.idempotencyKey),
+  index("idx_lme_org_domain").on(table.organizationId, table.businessDomainCode, table.id),
+]);
+
+/**
+ * ADMIN-1 — capacidades de plataforma (Control Center). Uma linha por concessão; `active_key` =
+ * `"{userId}:{capability}"` enquanto vigente e NULL após revogação (no máximo uma concessão vigente por par).
+ * A capacidade só tem efeito para quem é administrador de plataforma (`users.role = 'admin'`).
+ */
+export const platformCapabilityGrantsTable = mysqlTable("platform_capability_grants", {
+  id:               int("id").autoincrement().primaryKey(),
+  userId:           int("user_id").notNull(),
+  capability:       varchar("capability", { length: 40 }).notNull(),
+  activeKey:        varchar("active_key", { length: 80 }),
+  grantSource:      varchar("grant_source", { length: 24 }).notNull(),
+  grantedByUserId:  int("granted_by_user_id"),
+  grantedAt:        datetime("granted_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  revokedByUserId:  int("revoked_by_user_id"),
+  revokedAt:        datetime("revoked_at", { mode: "string", fsp: 3 }),
+  reason:           varchar("reason", { length: 500 }),
+  correlationId:    varchar("correlation_id", { length: 64 }).notNull().default(""),
+}, (table) => [
+  unique("platform_capability_grants_active_key").on(table.activeKey),
+  index("idx_pcg_user").on(table.userId),
+]);
+
+/**
+ * ADMIN-1 — cliente comercial institucional (back-office do fornecedor). Segregado dos dados dos tenants:
+ * a organização é referenciada como CLIENTE (`organization_id`, 1:1 e anulável enquanto prospect), nunca como dona do dado.
+ */
+export const commercialClientsTable = mysqlTable("commercial_clients", {
+  id:                     int("id").autoincrement().primaryKey(),
+  organizationId:         int("organization_id"),
+  legalName:              varchar("legal_name", { length: 255 }).notNull(),
+  /** CNPJ normalizado (14 dígitos) ou NULL. */
+  cnpj:                   varchar("cnpj", { length: 14 }),
+  esfera:                 varchar("esfera", { length: 16 }).notNull().default("municipal"),
+  uf:                     varchar("uf", { length: 2 }),
+  municipio:              varchar("municipio", { length: 100 }),
+  commercialStatus:       varchar("commercial_status", { length: 24 }).notNull().default("prospect"),
+  contactName:            varchar("contact_name", { length: 255 }),
+  contactRole:            varchar("contact_role", { length: 150 }),
+  contactEmail:           varchar("contact_email", { length: 320 }),
+  contactPhone:           varchar("contact_phone", { length: 30 }),
+  notes:                  text("notes"),
+  creationIdempotencyKey: varchar("creation_idempotency_key", { length: 64 }),
+  rowVersion:             int("row_version").notNull().default(0),
+  createdByUserId:        int("created_by_user_id").notNull(),
+  updatedByUserId:        int("updated_by_user_id"),
+  correlationId:          varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:              datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:              datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_clients_organization_id").on(table.organizationId),
+  unique("commercial_clients_cnpj").on(table.cnpj),
+  unique("commercial_clients_creation_idempotency_key").on(table.creationIdempotencyKey),
+  index("idx_commercial_clients_status").on(table.commercialStatus),
+]);
 
 export const moduleDependenciesTable = mysqlTable("module_dependencies", {
   id:            varchar("id", { length: 20 }).notNull().primaryKey(),

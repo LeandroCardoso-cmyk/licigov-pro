@@ -14,6 +14,7 @@
  * `server/db/contracts.ts`. `getById` e mutations cross-tenant retornam
  * `NOT_FOUND`/`null`, nunca revelando se o registro existe em outra organização.
  */
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { tenantProcedure, router, institutionalProcedure, assertInstitutionalRoleAtLeast, orgRoleProcedure } from "../_core/trpc";
@@ -59,7 +60,7 @@ export const contractsRouter = router({
    * Criar novo contrato
    */
   // LR-05 — NEW-006: criação em rascunho = operator; nascer em estado institucional (≠ draft) = manager.
-  create: institutionalProcedure("operator") // SECURITY-02 — ato com efeito contratual: membership REAL
+  create: institutionalProcedure("operator").use(requireModuleLicense("contratos")) // SECURITY-02 — ato com efeito contratual: membership REAL
     .input(
       z.object({
         number: z.string(),

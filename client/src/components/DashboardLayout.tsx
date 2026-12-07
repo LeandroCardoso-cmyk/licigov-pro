@@ -59,7 +59,8 @@ const menuItems = [
   // do backend, que reautoriza cada escrita com membership real); exige também o módulo de Modelos Institucionais ligado (gravação depende dele).
   { icon: SlidersHorizontal, label: "Perfil de Licitações", path: "/perfil-licitacoes", requiresLicitacoesProfileGovern: true, requiresInstitutionalTemplates: true },
   { icon: Settings, label: "Plataformas", path: "/admin/platforms", adminOnly: true },
-  { icon: Building2, label: "Organizações", path: "/admin/organizacoes", adminOnly: true },
+  // ADMIN-1 — atalho para o back-office do fornecedor (shell próprio; organizações, clientes, licenças e equipe).
+  { icon: Building2, label: "Control Center", path: "/admin", adminOnly: true },
 ];
 
 // Controle de tema institucional (footer da sidebar) — claro / escuro / sistema.

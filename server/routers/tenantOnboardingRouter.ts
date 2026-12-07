@@ -5,11 +5,12 @@
  */
 
 import { z } from "zod";
-import { router, adminProcedure } from "../_core/trpc";
+import { router } from "../_core/trpc";
+import { platformCapabilityProcedure } from "../_core/platformProcedures";
 import { onboardTenant } from "../services/tenantOnboardingService";
 
 export const tenantOnboardingRouter = router({
-  create: adminProcedure
+  create: platformCapabilityProcedure("commercial.manage")
     .input(
       z.object({
         nome: z.string().min(3).max(255),

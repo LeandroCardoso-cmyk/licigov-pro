@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { adminProcedure, publicProcedure, router } from "../_core/trpc";
+import { platformCapabilityProcedure } from "../_core/platformProcedures";
+
+/** ADMIN-1 — capacidades de plataforma (no modo de transição, todo admin as possui: comportamento anterior preservado). */
+const commercialProcedure = platformCapabilityProcedure("commercial.manage");
+const financeProcedure = platformCapabilityProcedure("finance.manage");
 import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
 import { COMMITMENT_AMOUNT_MESSAGES, parseCommitmentAmountToCents } from "../domain/commercialCommitmentAmount";
 import { enqueueEmail } from "../services/email/emailOutboxService";
@@ -156,12 +161,12 @@ export const commercialRouter = router({
   // surgir, o desenho correto é um capability token criptográfico, expirável, escopado e
   // vinculado à proposta — nunca autorização por ID sequencial.
 
-  list: adminProcedure.query(async () => {
+  list: commercialProcedure.query(async () => {
 
     return await db.getAllProposalRequests();
   }),
 
-  updateStatus: adminProcedure
+  updateStatus: commercialProcedure
     .input(
       z.object({
         proposalId: z.number(),
@@ -180,7 +185,7 @@ export const commercialRouter = router({
    * numérico em reais era gravado sem conversão (R$ 1.500,50 → 1501). O campo numérico antigo é RECUSADO (contrato
    * estrito), para nenhum cliente desatualizado gravar na escala errada. Registro + auditoria na mesma transação.
    */
-  registerEmpenho: adminProcedure
+  registerEmpenho: financeProcedure
     .input(
       z.object({
         proposalId: z.number().int().positive(),
@@ -245,7 +250,7 @@ export const commercialRouter = router({
       "Conceda o acesso por organização: Administração › Organizações (criar órgão e convidar o administrador).",
     )),
 
-  uploadEmpenho: adminProcedure
+  uploadEmpenho: financeProcedure
     .input(
       z.object({
         proposalId: z.number(),
@@ -271,7 +276,7 @@ export const commercialRouter = router({
       return { success: true };
     }),
 
-  uploadContrato: adminProcedure
+  uploadContrato: commercialProcedure
     .input(
       z.object({
         proposalId: z.number(),

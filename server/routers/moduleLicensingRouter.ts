@@ -22,6 +22,9 @@ import {
 } from "../services/moduleLicensingService";
 import { listFlags } from "../services/moduleFeatureFlagService";
 import * as db from "../db";
+import { LicenseGovernanceError } from "../db/licenseGovernance";
+import { loadPlatformAuthority } from "../db/platformAuthority";
+import { hasPlatformCapability } from "../domain/platformCapabilities";
 
 const DOMAIN_CODES = ALL_BUSINESS_DOMAIN_CODES as [BusinessDomainCode, ...BusinessDomainCode[]];
 const PLANS = ["trial", "basic", "professional", "enterprise"] as const;
@@ -29,7 +32,11 @@ const PLANS = ["trial", "basic", "professional", "enterprise"] as const;
 /** Mutação de licença: só administrador de plataforma (tenant explícito e auditado). Recusa logada; sem bypass por papel no órgão. */
 const platformLicensingProcedure = tenantProcedure.use(async opts => {
   const { ctx, next, path } = opts;
-  if (ctx.user.role === "admin" && ctx.platformAdminAccess === true) return next();
+  if (ctx.user.role === "admin" && ctx.platformAdminAccess === true) {
+    // ADMIN-1 — além do acesso técnico auditado ao tenant, exige a capacidade `licensing.manage` (relida do banco).
+    const authority = await loadPlatformAuthority(ctx.user.id, ctx.user.role);
+    if (hasPlatformCapability(authority, "licensing.manage")) return next();
+  }
   structuredLog({
     level: "warn", service: "rbac", operation: "module_licensing_denied",
     procedure: path, userRole: ctx.orgMembership?.role ?? null,
@@ -59,13 +66,35 @@ async function auditLicensingMutation(
       adminId: ctx.user.id,
       targetUserId: null,
       action: "other",
-      details: JSON.stringify({ ...details, correlationId: ctx.correlationId }),
+      // Registro do PEDIDO pela fachada legada (fail-closed); a mutação efetiva é auditada pelo motor governado na
+      // mesma transação da escrita (`module_license_<ação>`), com o mesmo correlationId.
+      details: JSON.stringify({ ...details, phase: "requested", correlationId: ctx.correlationId }),
       ipAddress: typeof ctx.req.ip === "string" ? ctx.req.ip : undefined,
     });
   } catch (err) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: "Falha ao registrar a auditoria do licenciamento — operação não realizada (fail-closed).",
+      cause: err instanceof Error ? err : undefined,
+    });
+  }
+}
+
+/** ADMIN-1 — erros do motor governado traduzidos para o cliente (sem detalhe interno). */
+export async function runGovernedLicensing<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof LicenseGovernanceError) {
+      const code = err.code === "ORG_NOT_FOUND" ? "NOT_FOUND"
+        : err.code === "VERSION_CONFLICT" || err.code === "IDEMPOTENCY_KEY_REUSED" ? "CONFLICT"
+        : err.code === "INVALID_TERM" ? "BAD_REQUEST"
+        : "PRECONDITION_FAILED";
+      throw new TRPCError({ code, message: err.message, cause: err });
+    }
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Não foi possível concluir a operação de licença (auditoria ou bloqueio concorrente) — nada foi alterado.",
       cause: err instanceof Error ? err : undefined,
     });
   }
@@ -91,15 +120,19 @@ export const moduleLicensingRouter = router({
       const orgId = ctx.organizationId!;
       // LR-04 — auditoria DA MUTAÇÃO (além da auditoria de acesso do resolveTenant), fail-closed: sem registro, nada muda.
       await auditLicensingMutation(ctx, { event: "module_license_activate", organizationId: orgId, code: input.code, plan: input.plan ?? "trial", expirationDate: input.expirationDate ?? null, licensedFeatures: input.licensedFeatures ?? [] });
-      const { module, missingDependencies } = await activateModule({
+      const { result, missingDependencies } = await runGovernedLicensing(() => activateModule({
         organizationId: orgId,
         businessDomainCode: input.code,
         plan: input.plan,
-        activationDate: new Date().toISOString(),
         expirationDate: input.expirationDate ?? null,
-        licensedFeatures: input.licensedFeatures,
+        actorUserId: ctx.user.id,
         correlationId: ctx.correlationId,
-      });
+        ipAddress: typeof ctx.req.ip === "string" ? ctx.req.ip : undefined,
+      }));
+      const module = {
+        id: result.status.licenseId, organizationId: orgId, businessDomainCode: input.code, plan: result.status.plan,
+        state: result.status.state, expirationDate: result.status.validUntil,
+      };
       return { module, missingDependencies, warning: missingDependencies.length > 0 ? `Dependências não licenciadas: ${missingDependencies.join(", ")}` : null };
     }),
 
@@ -108,7 +141,13 @@ export const moduleLicensingRouter = router({
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await auditLicensingMutation(ctx, { event: "module_license_deactivate", organizationId: orgId, code: input.code });
-      await deactivateModule(orgId, input.code);
+      await runGovernedLicensing(() => deactivateModule({
+        organizationId: orgId,
+        businessDomainCode: input.code,
+        actorUserId: ctx.user.id,
+        correlationId: ctx.correlationId,
+        ipAddress: typeof ctx.req.ip === "string" ? ctx.req.ip : undefined,
+      }));
       return { success: true, code: input.code, active: false };
     }),
 
@@ -123,7 +162,7 @@ export const moduleLicensingRouter = router({
     .input(z.object({ code: z.enum(DOMAIN_CODES) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      const validation = await validateLicense(orgId, input.code, new Date().toISOString());
+      const validation = await validateLicense(orgId, input.code, new Date());
       return validation;
     }),
 
