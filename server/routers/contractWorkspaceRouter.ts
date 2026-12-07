@@ -12,7 +12,7 @@
  * → manager. "manager" é só um PISO TÉCNICO: regras de competência legal (quem pode celebrar
  * aditivo, rescindir, dar vigência) estão fora do escopo (PR-07/PR-18/PR-20).
  */
-import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
+import { requireAnyModuleLicense, requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { z } from "zod";
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
@@ -112,7 +112,8 @@ export const contractWorkspaceRouter = router({
       return { workspace };
     }),
 
-  createFromDirectProcurement: orgRoleProcedure("operator").use(requireModuleLicense("contratos"))
+  // ADMIN-6 — contrato derivado da Contratação Direta: licença de Contratos OU da Direta (ver `requireAnyModuleLicense`).
+  createFromDirectProcurement: orgRoleProcedure("operator").use(requireAnyModuleLicense(["contratos", "contratacao_direta"]))
     .input(z.object({
       directWorkspaceId: z.string().min(1), contractNumber: z.string().min(1), contractor: z.string().optional(), value: z.number().optional(), term: z.string().optional(),
       // SEM-062 — proposta registrada que o humano selecionou no assistente (proveniência do contratado/valor).
@@ -120,7 +121,11 @@ export const contractWorkspaceRouter = router({
     }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      const workspace = await createFromDirectProcurement({ organizationId: orgId, directWorkspaceId: input.directWorkspaceId, contractNumber: input.contractNumber, contractor: input.contractor, value: input.value, term: input.term, sourceProposalId: input.sourceProposalId, createdBy: ctx.user.id, correlationId: ctx.correlationId });
+      const workspace = await createFromDirectProcurement({
+        organizationId: orgId, directWorkspaceId: input.directWorkspaceId, contractNumber: input.contractNumber, contractor: input.contractor,
+        value: input.value, term: input.term, sourceProposalId: input.sourceProposalId, createdBy: ctx.user.id, correlationId: ctx.correlationId,
+        requireRatifiedDirectSource: ctx.moduleLicenseGrantedBy === "contratacao_direta",
+      });
       return { workspace };
     }),
 

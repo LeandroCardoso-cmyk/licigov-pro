@@ -22,6 +22,7 @@ import {
   insertControlCenterAudit,
   isDuplicateKeyError,
   requireControlCenterDb,
+  txBody,
   type ControlCenterActor,
   type DbExecutor,
 } from "./controlCenterShared";
@@ -512,13 +513,16 @@ export async function transitionContract(input: ControlCenterActor & { id: numbe
       const issue = contractActivationIssue(before, signedFiles);
       if (issue) throw new CommercialRecordError("INVALID", CONTRACT_TERM_ISSUE_MESSAGES[issue]);
     }
+    const terminatedOn = input.to === "terminated" ? today() : null;
     await insertControlCenterAudit(tx, input, {
       event: "commercial_contract_status_changed", clientId: before.clientId, contractId: before.id, from, to: input.to, reason,
       ...(input.to === "active" ? { signedFiles, signedOn: before.signedOn, startsOn: before.startsOn, endsOn: before.endsOn } : {}),
+      ...(terminatedOn ? { terminatedOn } : {}),
       licenseEffect: "none — licenças são geridas por módulo no motor de licenciamento",
     });
     await tx.update(commercialContractsTable).set({
       status: input.to, statusReason: reason, rowVersion: before.rowVersion + 1, updatedByUserId: input.actorUserId, updatedAt: nowSql,
+      ...(terminatedOn ? { terminatedOn } : {}),
     }).where(eq(commercialContractsTable.id, before.id));
   });
   return getContractView(input.id);
@@ -597,7 +601,7 @@ export async function insertCommercialFileRecord(input: ControlCenterActor & {
   entityType: CommercialFileEntityType; entityId: number; fileKey: string; fileName: string; mimeType: string; fileSize: number; fileSha256: string; idempotencyKey: string;
 }): Promise<number> {
   const db = await requireControlCenterDb();
-  return db.transaction(async (tx) => {
+  return db.transaction((tx) => txBody(async () => {
     const { clientId } = await lockFileOwner(tx, input.entityType, input.entityId);
     const [ins] = await tx.insert(commercialFilesTable).values({
       entityType: input.entityType, entityId: input.entityId, clientId, fileKey: input.fileKey, fileName: input.fileName,
@@ -609,7 +613,7 @@ export async function insertCommercialFileRecord(input: ControlCenterActor & {
       fileSha256: input.fileSha256, fileSize: input.fileSize, mimeType: input.mimeType,
     });
     return ins.id;
-  });
+  }));
 }
 
 export async function archiveCommercialFile(input: ControlCenterActor & { id: number; reason: string }): Promise<{ changed: boolean; file: CommercialFileRow }> {

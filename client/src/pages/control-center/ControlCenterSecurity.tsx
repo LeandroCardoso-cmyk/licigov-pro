@@ -5,6 +5,9 @@
  *    o MFA de um membro que perdeu o dispositivo e encerrar as sessões de um membro, sempre com motivo auditado.
  * O segredo TOTP aparece UMA vez (cadastro) e os códigos de recuperação UMA vez (confirmação); o servidor guarda o
  * segredo cifrado e só o hash dos códigos. Esta tela não liga a política obrigatória — isso é configuração do ambiente.
+ * ADMIN-6: senha atual nas operações sensíveis; com a política obrigatória, o cadastro pede a autorização de uso único
+ * emitida pelo Owner; novos códigos de recuperação; situação da proteção (chave) para o Owner. Cadastro por chave
+ * digitada (sem QR): nenhum serviço externo recebe o segredo.
  */
 import { useState } from "react";
 import { toast } from "sonner";
@@ -35,7 +38,7 @@ export function groupSecret(secret: string): string {
   return secret.replace(/(.{4})/g, "$1 ").trim();
 }
 
-type StaffAction = { kind: "resetMfa" | "revokeSessions"; userId: number; name: string };
+type StaffAction = { kind: "resetMfa" | "revokeSessions" | "issueGrant"; userId: number; name: string };
 
 export default function ControlCenterSecurity() {
   const { user } = useAuth();
@@ -53,6 +56,16 @@ export default function ControlCenterSecurity() {
   const [disableCode, setDisableCode] = useState("");
   const [staffAction, setStaffAction] = useState<StaffAction | null>(null);
   const [reason, setReason] = useState("");
+  // ADMIN-6 — senha atual (reautenticação) e autorização de cadastro; nunca persistidas no navegador.
+  const [startPassword, setStartPassword] = useState("");
+  const [grantCode, setGrantCode] = useState("");
+  const [disablePassword, setDisablePassword] = useState("");
+  const [regenOpen, setRegenOpen] = useState(false);
+  const [regenCode, setRegenCode] = useState("");
+  const [regenPassword, setRegenPassword] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+  const [issuedGrant, setIssuedGrant] = useState<{ name: string; code: string; expiresAt: string } | null>(null);
+  const protection = trpc.controlCenter.security.protection.useQuery(undefined, { retry: false, enabled: staffAllowed && canManageStaff });
 
   const refresh = () => {
     void utils.controlCenter.security.self.status.invalidate();
@@ -61,7 +74,7 @@ export default function ControlCenterSecurity() {
   };
 
   const start = trpc.controlCenter.security.self.mfa.start.useMutation({
-    onSuccess: (r) => { setEnrollment(r); setConfirmCode(""); refresh(); },
+    onSuccess: (r) => { setEnrollment(r); setConfirmCode(""); setStartPassword(""); setGrantCode(""); refresh(); },
     onError: (e) => toast.error(e.message),
   });
   const confirm = trpc.controlCenter.security.self.mfa.confirm.useMutation({
@@ -78,7 +91,19 @@ export default function ControlCenterSecurity() {
     onSuccess: () => {
       setDisableOpen(false);
       setDisableCode("");
+      setDisablePassword("");
       toast.success("Verificação em duas etapas desativada. As suas outras sessões foram encerradas.");
+      refresh();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const regenerate = trpc.controlCenter.security.self.mfa.regenerateRecoveryCodes.useMutation({
+    onSuccess: (r) => {
+      setRegenOpen(false);
+      setRegenCode("");
+      setRegenPassword("");
+      setRecoveryCodes(r.recoveryCodes);
+      toast.success("Novos códigos de recuperação gerados. Os anteriores deixaram de valer.");
       refresh();
     },
     onError: (e) => toast.error(e.message),
@@ -88,7 +113,14 @@ export default function ControlCenterSecurity() {
     onError: (e) => toast.error(e.message),
   });
   const resetMfa = trpc.controlCenter.security.staff.resetMfa.useMutation({
-    onSuccess: () => { toast.success("MFA redefinido. O membro cadastra de novo no próximo acesso."); setStaffAction(null); setReason(""); refresh(); },
+    onSuccess: () => { toast.success("MFA redefinido. O membro cadastra de novo no próximo acesso."); setStaffAction(null); setReason(""); setStaffPassword(""); refresh(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const issueGrant = trpc.controlCenter.security.staff.issueEnrollmentGrant.useMutation({
+    onSuccess: (r) => {
+      setIssuedGrant({ name: staffAction?.name ?? "", code: r.code, expiresAt: r.expiresAt });
+      setStaffAction(null); setReason(""); setStaffPassword(""); refresh();
+    },
     onError: (e) => toast.error(e.message),
   });
   const revokeSessions = trpc.controlCenter.security.staff.revokeSessions.useMutation({
@@ -99,6 +131,8 @@ export default function ControlCenterSecurity() {
   const mfa = status.data?.mfa;
   const mfaBadge = MFA_STATUS[mfa?.status ?? "none"];
   const reasonValid = reason.trim().length >= 5 && reason.trim().length <= 500;
+  const grantNeeded = !!status.data?.enrollmentGrantRequired;
+  const staffNeedsPassword = staffAction?.kind === "resetMfa" || staffAction?.kind === "issueGrant";
 
   return (
     <ControlCenterPage
@@ -142,12 +176,17 @@ export default function ControlCenterSecurity() {
                   </p>
                   {mfa.recoveryCodesRemaining <= 3 && (
                     <p className="text-amber-700 dark:text-amber-300">
-                      Restam poucos códigos de recuperação. Para gerar novos, desative e cadastre o MFA de novo.
+                      Restam poucos códigos de recuperação. Gere um novo conjunto abaixo.
                     </p>
                   )}
-                  <Button variant="outline" size="sm" onClick={() => { setDisableCode(""); setDisableOpen(true); }}>
-                    Desativar MFA
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={() => { setRegenCode(""); setRegenPassword(""); setRegenOpen(true); }}>
+                      Gerar novos códigos de recuperação
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => { setDisableCode(""); setDisablePassword(""); setDisableOpen(true); }}>
+                      Desativar MFA
+                    </Button>
+                  </div>
                 </>
               ) : enrollment ? (
                 <form
@@ -192,9 +231,30 @@ export default function ControlCenterSecurity() {
                       ? "Há um cadastro iniciado e não confirmado. Recomece para gerar uma nova chave."
                       : "Proteja o acesso ao back-office com um segundo fator. Ao ativar, as suas outras sessões são encerradas."}
                   </p>
-                  <Button size="sm" onClick={() => start.mutate()} disabled={start.isPending}>
-                    <KeyRound className="mr-2 h-4 w-4" /> {mfa?.status === "pending" ? "Recomeçar cadastro" : "Cadastrar MFA"}
-                  </Button>
+                  <form
+                    className="space-y-3"
+                    onSubmit={(e) => { e.preventDefault(); start.mutate({ currentPassword: startPassword, grantCode: grantNeeded ? grantCode : undefined }); }}
+                    data-testid="security-mfa-start"
+                  >
+                    <div className="space-y-1">
+                      <Label htmlFor="mfa-start-password">Senha atual</Label>
+                      <Input id="mfa-start-password" type="password" autoComplete="current-password" value={startPassword}
+                        onChange={(e) => setStartPassword(e.target.value)} className="max-w-xs" />
+                    </div>
+                    {grantNeeded && (
+                      <div className="space-y-1">
+                        <Label htmlFor="mfa-start-grant">Código de autorização do cadastro</Label>
+                        <Input id="mfa-start-grant" autoComplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" value={grantCode}
+                          onChange={(e) => setGrantCode(e.target.value)} className="max-w-xs font-mono" />
+                        <p className="text-xs text-muted-foreground">
+                          Com o MFA obrigatório, o cadastro exige um código de uso único emitido pelo Owner (válido por 24 horas).
+                        </p>
+                      </div>
+                    )}
+                    <Button type="submit" size="sm" disabled={start.isPending || !startPassword || (grantNeeded && grantCode.trim().length < 12)}>
+                      <KeyRound className="mr-2 h-4 w-4" /> {mfa?.status === "pending" ? "Recomeçar cadastro" : "Cadastrar MFA"}
+                    </Button>
+                  </form>
                 </>
               )}
             </CardContent>
@@ -248,14 +308,24 @@ export default function ControlCenterSecurity() {
                               <p className="font-medium">{label}{self && <span className="ml-1 text-xs text-muted-foreground">(você)</span>}</p>
                               {m.email && m.name && <p className="text-xs text-muted-foreground">{m.email}</p>}
                             </TableCell>
-                            <TableCell><StatusBadge label={badge.label} tone={badge.tone} /></TableCell>
+                            <TableCell>
+                              <StatusBadge label={badge.label} tone={badge.tone} />
+                              {m.enrollmentGrantOpenUntil && (
+                                <p className="mt-1 text-xs text-muted-foreground">Autorização de cadastro aberta até {formatInstant(m.enrollmentGrantOpenUntil)}</p>
+                              )}
+                            </TableCell>
                             <TableCell className="text-sm text-muted-foreground">{formatInstant(m.lastSignedIn)}</TableCell>
                             {canManageStaff && (
                               <TableCell className="text-right">
                                 {!self && (
                                   <div className="flex justify-end gap-2">
+                                    {m.mfa !== "active" && (
+                                      <Button variant="outline" size="sm" onClick={() => { setReason(""); setStaffPassword(""); setStaffAction({ kind: "issueGrant", userId: m.userId, name: label }); }}>
+                                        Autorizar cadastro
+                                      </Button>
+                                    )}
                                     {m.mfa !== "none" && (
-                                      <Button variant="outline" size="sm" onClick={() => { setReason(""); setStaffAction({ kind: "resetMfa", userId: m.userId, name: label }); }}>
+                                      <Button variant="outline" size="sm" onClick={() => { setReason(""); setStaffPassword(""); setStaffAction({ kind: "resetMfa", userId: m.userId, name: label }); }}>
                                         Redefinir MFA
                                       </Button>
                                     )}
@@ -275,8 +345,70 @@ export default function ControlCenterSecurity() {
               )}
             </CardContent>
           </Card>
+
+          {canManageStaff && protection.data && (
+            <Card data-testid="security-protection">
+              <CardHeader>
+                <CardTitle className="text-base">Proteção do MFA no servidor</CardTitle>
+                <CardDescription>Como os segredos do MFA ficam guardados. A chave em si nunca é exibida.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <p>
+                  {protection.data.protection === "dedicated"
+                    ? "Chave dedicada configurada (independente do segredo de sessão)."
+                    : protection.data.protection === "session_derived"
+                      ? "Chave derivada do segredo de sessão (padrão compatível). Trocar o JWT_SECRET exigiria recadastrar o MFA — configure uma chave dedicada antes de qualquer rotação."
+                      : "Chave dedicada configurada INCORRETAMENTE: novos cadastros de MFA estão recusados até a correção."}
+                </p>
+                {protection.data.problem && <p className="text-amber-700 dark:text-amber-300">{protection.data.problem}</p>}
+                <p className="text-muted-foreground">
+                  Cadastros: {protection.data.records.total} · na chave atual: {protection.data.records.onActiveKey} · a recifrar no próximo uso: {protection.data.records.pendingReencryption}
+                  {protection.data.records.unreadable > 0 ? ` · ilegíveis (exigem novo cadastro): ${protection.data.records.unreadable}` : ""}
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
+
+      <Dialog open={issuedGrant !== null} onOpenChange={(open) => { if (!open) setIssuedGrant(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Autorização de cadastro — {issuedGrant?.name}</DialogTitle>
+            <DialogDescription>
+              Entregue este código à pessoa por um canal próprio. Ele vale uma única vez, só para esta conta, até {formatInstant(issuedGrant?.expiresAt ?? null)}, e não será exibido de novo.
+            </DialogDescription>
+          </DialogHeader>
+          <code className="block select-all break-all rounded-md border border-border bg-muted px-3 py-2 text-center font-mono text-lg tracking-wider" data-testid="security-issued-grant">
+            {issuedGrant?.code}
+          </code>
+          <DialogFooter>
+            <Button onClick={() => setIssuedGrant(null)}>Fechar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={regenOpen} onOpenChange={setRegenOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Gerar novos códigos de recuperação</DialogTitle>
+            <DialogDescription>Os códigos anteriores deixam de valer. Informe a senha atual e um código do aplicativo.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Input type="password" autoComplete="current-password" placeholder="Senha atual" value={regenPassword}
+              onChange={(e) => setRegenPassword(e.target.value)} aria-label="Senha atual" />
+            <Input inputMode="text" autoComplete="one-time-code" placeholder="000000" value={regenCode}
+              onChange={(e) => setRegenCode(e.target.value)} aria-label="Código de verificação" />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRegenOpen(false)}>Cancelar</Button>
+            <Button disabled={regenerate.isPending || !regenPassword || regenCode.trim().length < 6}
+              onClick={() => regenerate.mutate({ code: regenCode, currentPassword: regenPassword })}>
+              Gerar novos códigos
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={recoveryCodes !== null} onOpenChange={(open) => { if (!open) setRecoveryCodes(null); }}>
         <DialogContent>
@@ -309,17 +441,22 @@ export default function ControlCenterSecurity() {
               Informe um código do aplicativo (ou de recuperação). {status.data?.mfaRequired ? "Com a política obrigatória, o Control Center fica bloqueado até cadastrar de novo." : ""}
             </DialogDescription>
           </DialogHeader>
-          <Input
-            inputMode="text"
-            autoComplete="one-time-code"
-            placeholder="000000"
-            value={disableCode}
-            onChange={(e) => setDisableCode(e.target.value)}
-            aria-label="Código de verificação"
-          />
+          <div className="space-y-3">
+            <Input type="password" autoComplete="current-password" placeholder="Senha atual" value={disablePassword}
+              onChange={(e) => setDisablePassword(e.target.value)} aria-label="Senha atual" />
+            <Input
+              inputMode="text"
+              autoComplete="one-time-code"
+              placeholder="000000"
+              value={disableCode}
+              onChange={(e) => setDisableCode(e.target.value)}
+              aria-label="Código de verificação"
+            />
+          </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDisableOpen(false)}>Cancelar</Button>
-            <Button variant="destructive" disabled={disable.isPending || disableCode.trim().length < 6} onClick={() => disable.mutate({ code: disableCode })}>
+            <Button variant="destructive" disabled={disable.isPending || !disablePassword || disableCode.trim().length < 6}
+              onClick={() => disable.mutate({ code: disableCode, currentPassword: disablePassword })}>
               Desativar
             </Button>
           </DialogFooter>
@@ -329,29 +466,41 @@ export default function ControlCenterSecurity() {
       <Dialog open={staffAction !== null} onOpenChange={(open) => { if (!open) setStaffAction(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{staffAction?.kind === "resetMfa" ? "Redefinir MFA" : "Encerrar sessões"} — {staffAction?.name}</DialogTitle>
+            <DialogTitle>
+              {staffAction?.kind === "resetMfa" ? "Redefinir MFA" : staffAction?.kind === "issueGrant" ? "Autorizar cadastro do MFA" : "Encerrar sessões"} — {staffAction?.name}
+            </DialogTitle>
             <DialogDescription>
               {staffAction?.kind === "resetMfa"
                 ? "Remove o MFA do membro e encerra as sessões dele. Ele cadastra de novo no próximo acesso."
-                : "Encerra no servidor todas as sessões abertas do membro."}
+                : staffAction?.kind === "issueGrant"
+                  ? "Gera um código de uso único (24 horas) que permite a este membro cadastrar o MFA. Necessário quando o MFA é obrigatório."
+                  : "Encerra no servidor todas as sessões abertas do membro."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1">
             <Label htmlFor="staff-security-reason">Motivo</Label>
             <Textarea id="staff-security-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} />
           </div>
+          {staffNeedsPassword && (
+            <div className="space-y-1">
+              <Label htmlFor="staff-security-password">Sua senha atual</Label>
+              <Input id="staff-security-password" type="password" autoComplete="current-password" value={staffPassword}
+                onChange={(e) => setStaffPassword(e.target.value)} />
+            </div>
+          )}
           <DialogFooter>
             <Button variant="ghost" onClick={() => setStaffAction(null)}>Cancelar</Button>
             <Button
-              disabled={!reasonValid || resetMfa.isPending || revokeSessions.isPending}
+              disabled={!reasonValid || (staffNeedsPassword && !staffPassword) || resetMfa.isPending || revokeSessions.isPending || issueGrant.isPending}
               onClick={() => {
                 if (!staffAction) return;
                 const input = { userId: staffAction.userId, reason: reason.trim() };
-                if (staffAction.kind === "resetMfa") resetMfa.mutate(input);
+                if (staffAction.kind === "resetMfa") resetMfa.mutate({ ...input, currentPassword: staffPassword });
+                else if (staffAction.kind === "issueGrant") issueGrant.mutate({ ...input, currentPassword: staffPassword });
                 else revokeSessions.mutate(input);
               }}
             >
-              {staffAction?.kind === "resetMfa" ? "Redefinir MFA" : "Encerrar sessões"}
+              {staffAction?.kind === "resetMfa" ? "Redefinir MFA" : staffAction?.kind === "issueGrant" ? "Gerar autorização" : "Encerrar sessões"}
             </Button>
           </DialogFooter>
         </DialogContent>

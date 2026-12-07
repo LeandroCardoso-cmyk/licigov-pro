@@ -25,6 +25,9 @@ const DRZ = path.join(process.cwd(), "drizzle");
 const IDX = 325;
 const JOURNAL: Array<{ idx: number; tag: string }> = JSON.parse(readFileSync(path.join(DRZ, "meta", "_journal.json"), "utf8")).entries;
 const NEW_TABLES = ["platform_user_mfa", "ai_usage_ledger"];
+/** Posterior 0326 (ADMIN-6): tabela nova de tíquetes + 1 coluna anulável em `commercial_contracts`. */
+const LATER_0326_TABLES = ["platform_security_tickets"];
+const LATER_0326_COLUMNS = new Set(["commercial_contracts.terminated_on"]);
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
@@ -94,8 +97,8 @@ describe.skipIf(!DB)("migration 0325 — Control Center segurança e medidor de 
 
       await migrateWithAdvisoryLock(c);
 
-      expect((await columns(c)).filter((r) => !NEW_TABLES.includes(r.t))).toEqual(beforeCols);
-      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t))).toEqual(beforeIdx);
+      expect((await columns(c)).filter((r) => !NEW_TABLES.includes(r.t) && !LATER_0326_TABLES.includes(r.t) && !LATER_0326_COLUMNS.has(`${r.t}.${r.c}`))).toEqual(beforeCols);
+      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t) && !LATER_0326_TABLES.includes(r.t))).toEqual(beforeIdx);
       expect(await rows(c, "SELECT * FROM users ORDER BY id")).toEqual(usersBefore);
       expect((await rows(c, "SELECT COUNT(*) n FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ai_usage_tracking'"))[0].n).toBe(legacyAi);
       for (const t of NEW_TABLES) expect(Number((await rows(c, `SELECT COUNT(*) n FROM \`${t}\``))[0].n), t).toBe(0); // ninguém nasce com MFA

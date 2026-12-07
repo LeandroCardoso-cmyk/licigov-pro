@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { router, tenantProcedure, orgRoleProcedure, adminProcedure, institutionalProcedure } from "../_core/trpc";
+import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
 import {
   getOrganizationById,
   getMembersOfOrg,
@@ -17,7 +17,7 @@ import {
   setMemberAtivo,
 } from "../db/organizations";
 import { getUserByEmail } from "../db";
-import { platformCapabilityProcedure } from "../_core/platformProcedures";
+import { platformAnyCapabilityProcedure, platformCapabilityProcedure } from "../_core/platformProcedures";
 import { logFromCtx, type TrpcAuditCtx } from "../services/activityLogService";
 import { LAST_TENANT_ADMIN, MEMBER_NOT_FOUND } from "../domain/authErrors";
 import { sanitizeUser } from "../services/userProjection";
@@ -306,7 +306,8 @@ export const organizationsRouter = router({
 
   // ─── Admin de plataforma: listar TODAS as organizações ───────────────────
 
-  adminList: adminProcedure.query(async () => {
+  // ADMIN-6 — no modo governado, só quem atende órgãos (comercial ou suporte técnico) lista todos os órgãos.
+  adminList: platformAnyCapabilityProcedure(["commercial.manage", "tenant.support"]).query(async () => {
     return await getAllOrganizations();
   }),
 

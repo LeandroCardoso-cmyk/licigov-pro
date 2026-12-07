@@ -41,7 +41,7 @@ import { directInstructionState, protectedWriteMessage } from "../domain/directI
 import { computeLineageId } from "../domain/officialDocument";
 import { isServerIssuedReference, requiredDocumentStorageKey } from "../domain/requiredDocumentEvidence";
 import { isAllowedTaskAttachmentMime, sanitizeAttachmentFileName, validateTaskAttachment } from "../domain/taskAttachmentPolicy";
-import { discardEvidenceFile, evidenceDownloadUrl, storeEvidenceFile } from "./evidenceStorageService";
+import { discardEvidenceFile, compensateStoredObject, evidenceDownloadUrl, storeEvidenceFile } from "./evidenceStorageService";
 import { loadDirectInstructionFacts } from "./directInstructionGuard";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { currentDirectMaterialSources } from "./directProcurementService";
@@ -132,9 +132,13 @@ async function recordExternalLegalCore(p: ExternalLegalRecordFields & {
   type Out = { kind: "replay" | "insert"; decision: InstitutionalDecision } | { kind: "conflict"; code: string; currentRevision: number }
     | { kind: "missing" } | { kind: "refused"; message: string };
   let out: Out;
+  // ADMIN-6 / P2-5 — erro lançado DENTRO do callback ⇒ rollback certo (o objeto pode ser apagado); erro depois do callback
+  // concluir (no COMMIT) é ambíguo ⇒ o objeto é preservado (pode estar referenciado pela decisão efetivada).
+  let callbackCompleted = false;
   try {
     out = await runTransactionWithDeadlockRetry({ label: "external_legal_opinion.record", organizationId: p.organizationId, correlationId: p.correlationId },
       () => db.transaction(async (raw): Promise<Out> => {
+        callbackCompleted = false;
         const tx = raw as unknown as ProcurementExecutor;
         if (!(await lockDecisionSubject(tx, p.organizationId, p.subjectType, p.subjectId))) return { kind: "missing" };
         const byKey = await getDecisionByIdempotencyKey(tx, p.organizationId, request.idempotencyKey.trim());
@@ -153,10 +157,15 @@ async function recordExternalLegalCore(p: ExternalLegalRecordFields & {
           summary: `${EXTERNAL_LEGAL_OUTCOME_LABELS[p.outcome]} (rev. ${d.revision}${d.supersedesDecisionId ? ", supera o registro anterior, preservado" : ""}): ${d.basisReference}, de ${d.decidedAt}.${fileNote} Registro de ato externo — não é parecer produzido pelo sistema; assinatura e conteúdo não verificados.`,
           refId: d.id, correlationId: d.correlationId, idempotencyKey: d.id,
         }, tx);
+        callbackCompleted = true;
         return plan;
       }));
   } catch (err) {
-    if (stored) await discardEvidenceFile(stored.key);
+    if (stored) {
+      await compensateStoredObject(stored.key, {
+        notCommitted: !callbackCompleted, context: { flow: "external_legal_opinion", organizationId: p.organizationId, correlationId: p.correlationId },
+      });
+    }
     if (err instanceof DecisionWriteRaceError) throw new TRPCError({ code: "CONFLICT", message: DECISION_MESSAGES[DECISION_STALE_REVISION] });
     throw err;
   }

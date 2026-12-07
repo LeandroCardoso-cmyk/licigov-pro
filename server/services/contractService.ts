@@ -70,6 +70,7 @@ import {
   CONTRACT_ALREADY_EXISTS, CONTRACT_NUMBER_REQUIRED_MESSAGE,
   contractAlreadyExistsMessage, contractNumberTakenText, decideContractCreateOnExisting, normalizeContractNumber,
 } from "../domain/contractCreation";
+import { getDirectInstructionState } from "./directInstructionGuard";
 
 const DOMAIN = "contratos" as const;
 const log = serviceLogger("contractService");
@@ -207,7 +208,13 @@ export async function createFromDirectProcurement(params: {
   createdBy?: number | null;
   /** SEM-062 — id da proposta registrada selecionada pelo humano (proveniência do contratado/valor). */
   sourceProposalId?: string;
+  /**
+   * ADMIN-6 — criação autorizada SÓ pela licença da Contratação Direta (sem Contratos): exige Contratação Direta
+   * EXISTENTE no órgão e ratificação corrente "ratificado" ainda aplicável à instrução — nunca um contrato avulso.
+   */
+  requireRatifiedDirectSource?: boolean;
 }): Promise<ContractWorkspace> {
+  if (params.requireRatifiedDirectSource) await assertRatifiedDirectSource(params.organizationId, params.directWorkspaceId);
   const selected = params.sourceProposalId
     ? await resolveSelectedDirectProposal({
       organizationId: params.organizationId, directWorkspaceId: params.directWorkspaceId, proposalId: params.sourceProposalId, correlationId: params.correlationId,
@@ -228,6 +235,19 @@ export async function createFromDirectProcurement(params: {
     : "";
   await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "workspace_created", actor: "sistema", summary: `Contrato ${ws.contractNumber} gerado a partir da Contratação Direta ${params.directWorkspaceId}.${provenance}`, refId: ws.id, correlationId: params.correlationId });
   return ws;
+}
+
+async function assertRatifiedDirectSource(organizationId: number, directWorkspaceId: string): Promise<void> {
+  const src = await getDirectProcurementWorkspace(directWorkspaceId, organizationId);
+  if (!src) throw new TRPCError({ code: "NOT_FOUND", message: "Contratação Direta não encontrada neste órgão. Nada foi criado." });
+  const ratification = await getCurrentDecision(null, organizationId, "direct_procurement.ratification", src.id);
+  const applies = (await getDirectInstructionState(organizationId, src.id))?.ratificationApplies === true;
+  if (!ratification || ratification.outcome !== "ratificado" || !applies) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "O contrato da Contratação Direta só é gerado depois da ratificação \"ratificado\" registrada pela autoridade competente e ainda aplicável à instrução atual. Nada foi criado.",
+    });
+  }
 }
 
 /**

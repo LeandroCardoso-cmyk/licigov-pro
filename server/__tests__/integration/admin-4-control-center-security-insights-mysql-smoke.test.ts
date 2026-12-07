@@ -67,6 +67,7 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
     const ids = Object.values(users).map((u) => u.id);
     const ph = (a: unknown[]) => a.map(() => "?").join(",");
     await del(`DELETE FROM platform_user_mfa WHERE user_id IN (${ph(ids)})`, ids);
+    await del(`DELETE FROM platform_security_tickets WHERE user_id IN (${ph(ids)})`, ids);
     for (const id of ids) await del("DELETE FROM email_outbox WHERE idempotencyKey LIKE ?", [`cc-alert:%:u${id}`]);
     await del("DELETE FROM ai_usage_ledger WHERE correlation_id LIKE ?", [`a4sec-${stamp}%`]);
     await del(`DELETE FROM platform_capability_grants WHERE user_id IN (${ph(ids)})`, ids);
@@ -113,8 +114,8 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
     const t = await caller("tenantUser");
     for (const call of [
       () => t.controlCenter.dashboard.finance(), () => t.controlCenter.dashboard.aiUsage(), () => t.controlCenter.alerts.list(),
-      () => t.controlCenter.alerts.enqueue(), () => t.controlCenter.security.self.status(), () => t.controlCenter.security.self.mfa.start(),
-      () => t.controlCenter.security.staff.list(), () => t.controlCenter.security.staff.resetMfa({ userId: users.adminA.id, reason: "tentativa sintética" }),
+      () => t.controlCenter.alerts.enqueue(), () => t.controlCenter.security.self.status(), () => t.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD }),
+      () => t.controlCenter.security.staff.list(), () => t.controlCenter.security.staff.resetMfa({ userId: users.adminA.id, reason: "tentativa sintética", currentPassword: PASSWORD }),
     ]) await expect(call()).rejects.toMatchObject({ code: "FORBIDDEN" });
     const anon = await caller(null, { ip: "10.4.0.9" });
     await expect(anon.auth.verifyMfa({ challenge: "x".repeat(40), code: "123456" })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
@@ -134,12 +135,15 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
       expect(await anon0.auth.login({ email: users.adminA.email, password: PASSWORD })).not.toHaveProperty("mfaRequired");
       expect(anon0Jar).toHaveLength(1);
 
-      const enr = await a.controlCenter.security.self.mfa.start();
+      // ADMIN-6 — reautenticação recente: sem a senha atual correta, nada é cadastrado.
+      await expect(a.controlCenter.security.self.mfa.start({ currentPassword: "senha-errada" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await q("SELECT id FROM platform_user_mfa WHERE user_id = ?", [users.adminA.id])).toHaveLength(0);
+      const enr = await a.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD });
       expect(enr.secret).toMatch(/^[A-Z2-7]{32}$/);
       expect(enr.otpauthUri).toMatch(/^otpauth:\/\/totp\/.+secret=[A-Z2-7]{32}/);
       const [pending] = await q("SELECT status, secret_ciphertext, recovery_codes FROM platform_user_mfa WHERE user_id = ?", [users.adminA.id]);
       expect(pending.status).toBe("pending");
-      expect(String(pending.secret_ciphertext)).toMatch(/^v1\./);
+      expect(String(pending.secret_ciphertext)).toMatch(/^v2\./); // ADMIN-6: formato v2 (kid + AAD por conta)
       expect(String(pending.secret_ciphertext)).not.toContain(enr.secret); // segredo só cifrado no banco
       const secret = base32Decode(enr.secret)!;
       const tv0 = await tokenVersion("adminA");
@@ -159,7 +163,7 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
       expect(storedCodes).toHaveLength(10);
       expect(JSON.stringify(storedCodes)).not.toContain(recoveryCodes[0].replace("-", "")); // só hash
       expect(await audits("platform_mfa_enabled", "adminA")).toBe(1);
-      await expect(a.controlCenter.security.self.mfa.start()).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      await expect(a.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
 
       // Login: a senha só abre o desafio (sem cookie); o código fecha a sessão com amr=mfa.
       const [anon, anonJar] = await makeCaller(null, { ip: "10.4.1.3" });
@@ -174,14 +178,18 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
       const next = totpAt(secret, Date.now());
       expect(await anon.auth.verifyMfa({ challenge, code: next })).toMatchObject({ success: true, recoveryCodesRemaining: 10 });
       expect(await authenticate(lastCookie(anonJar))).toMatchObject({ amr: "mfa", user: { id: users.adminA.id } });
-      await expect(anon.auth.verifyMfa({ challenge, code: next })).rejects.toMatchObject({ code: "UNAUTHORIZED" }); // replay
+      // ADMIN-6 — desafio de USO ÚNICO: depois do sucesso ele não vale mais (nem com outro código válido).
       const recoveryLower = recoveryCodes[0].replace("-", "").toLowerCase(); // caixa/hífen normalizados
-      expect(await anon.auth.verifyMfa({ challenge, code: recoveryLower })).toMatchObject({ recoveryCodesRemaining: 9 });
-      await expect(anon.auth.verifyMfa({ challenge, code: recoveryCodes[0] })).rejects.toMatchObject({ code: "UNAUTHORIZED" }); // uso único
+      await expect(anon.auth.verifyMfa({ challenge, code: recoveryLower })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      const login2 = (await anon.auth.login({ email: users.adminA.email, password: PASSWORD })) as { challenge: string };
+      await expect(anon.auth.verifyMfa({ challenge: login2.challenge, code: next })).rejects.toMatchObject({ code: "UNAUTHORIZED" }); // replay do passo
+      expect(await anon.auth.verifyMfa({ challenge: login2.challenge, code: recoveryLower })).toMatchObject({ recoveryCodesRemaining: 9 });
+      const login3 = (await anon.auth.login({ email: users.adminA.email, password: PASSWORD })) as { challenge: string };
+      await expect(anon.auth.verifyMfa({ challenge: login3.challenge, code: recoveryCodes[0] })).rejects.toMatchObject({ code: "UNAUTHORIZED" }); // uso único
       expect(await audits("platform_mfa_recovery_code_used", "adminA")).toBe(1);
-      await expect(anon.auth.verifyMfa({ challenge: `${challenge.slice(0, -4)}AAAA`, code: recoveryCodes[1] })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      await expect(anon.auth.verifyMfa({ challenge: `${login3.challenge.slice(0, -4)}AAAA`, code: recoveryCodes[1] })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
       vi.setSystemTime(T0 + 6 * 60_000); // desafio de 5 minutos
-      await expect(anon.auth.verifyMfa({ challenge, code: recoveryCodes[1] })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      await expect(anon.auth.verifyMfa({ challenge: login3.challenge, code: recoveryCodes[1] })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 
       // Revogação no servidor: encerrar as outras sessões invalida cookies e desafios emitidos antes.
       const [anon2] = await makeCaller(null, { ip: "10.4.1.4" });
@@ -197,8 +205,9 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
 
       // Desativação exige código válido; encerra sessões e audita; o login volta a ser só senha.
       const tvBefore = await tokenVersion("adminA");
-      await expect(aMfa.controlCenter.security.self.mfa.disable({ code: "ZZZZ-ZZZZ" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      await aMfa.controlCenter.security.self.mfa.disable({ code: recoveryCodes[1] });
+      await expect(aMfa.controlCenter.security.self.mfa.disable({ code: "ZZZZ-ZZZZ", currentPassword: PASSWORD })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(aMfa.controlCenter.security.self.mfa.disable({ code: recoveryCodes[1], currentPassword: "senha-errada" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await aMfa.controlCenter.security.self.mfa.disable({ code: recoveryCodes[1], currentPassword: PASSWORD });
       expect(await q("SELECT id FROM platform_user_mfa WHERE user_id = ?", [users.adminA.id])).toHaveLength(0);
       expect(await tokenVersion("adminA")).toBe(tvBefore + 1);
       expect(await audits("platform_mfa_disabled", "adminA")).toBe(1);
@@ -221,7 +230,11 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
       await expect(bPwd.controlCenter.security.staff.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
       expect(await bPwd.controlCenter.me()).toMatchObject({ security: { mfaRequired: true, sessionAmr: "pwd" } });
       expect(await bPwd.controlCenter.security.self.status()).toMatchObject({ mfaRequired: true, sessionAmr: "pwd" });
-      expect((await bPwd.controlCenter.security.self.mfa.start()).secret).toMatch(/^[A-Z2-7]{32}$/); // pode cadastrar
+      // ADMIN-6 — com a política LIGADA, cadastrar exige autorização emitida pelo Owner (saber só a senha não basta).
+      await expect(bPwd.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      const { issueMfaEnrollmentGrant } = await import("../../db/platformSecurity");
+      const grant = await issueMfaEnrollmentGrant({ actorUserId: users.adminA.id, correlationId: `a4sec-${stamp}-grant` }, users.adminB.id, "cadastro inicial sintético", Date.now(), { via: "control_center" });
+      expect((await bPwd.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD, grantCode: grant.code })).secret).toMatch(/^[A-Z2-7]{32}$/); // pode cadastrar
       const bMfa = await caller("adminB", { ip: "10.4.2.2", amr: "mfa" });
       expect(await bMfa.controlCenter.overview()).toBeTruthy();
       // P1 da auditoria: o portão cobre TODA a superfície autenticada da conta de plataforma, não só o Control Center.
@@ -242,24 +255,29 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
   });
 
   it("equipe: redefinir MFA e encerrar sessões de outro membro (motivo, auditoria fail-closed, alvos válidos)", async () => {
+    // ADMIN-6 — os atos com senha (cadastro, desativação, redefinição) compartilham o limite `mfaVerify` por conta; os
+    // testes anteriores já gastaram parte dele com a mesma conta sintética: zera só o contador desta conta, neste processo.
+    const { resetRateLimit } = await import("../../services/rateLimiter");
+    resetRateLimit(`user:${users.adminA.id}`, "mfaVerify");
     const a = await caller("adminA", { ip: "10.4.3.1" });
     const list = await a.controlCenter.security.staff.list();
     expect(list.find((m) => m.userId === users.adminB.id)).toMatchObject({ mfa: "pending" }); // cadastro iniciado no teste anterior
     expect(list.find((m) => m.userId === users.tenantUser.id)).toBeUndefined();
-    await expect(a.controlCenter.security.staff.resetMfa({ userId: users.adminA.id, reason: "auto-redefinição" })).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(a.controlCenter.security.staff.resetMfa({ userId: users.tenantUser.id, reason: "usuário de órgão" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(a.controlCenter.security.staff.resetMfa({ userId: users.adminA.id, reason: "auto-redefinição", currentPassword: PASSWORD })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(a.controlCenter.security.staff.resetMfa({ userId: users.tenantUser.id, reason: "usuário de órgão", currentPassword: PASSWORD })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(a.controlCenter.security.staff.revokeSessions({ userId: users.tenantUser.id, reason: "usuário de órgão" })).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(a.controlCenter.security.staff.resetMfa({ userId: 2_000_000_000, reason: "inexistente" })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(a.controlCenter.security.staff.resetMfa({ userId: users.adminB.id, reason: "x" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(a.controlCenter.security.staff.resetMfa({ userId: 2_000_000_000, reason: "inexistente", currentPassword: PASSWORD })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(a.controlCenter.security.staff.resetMfa({ userId: users.adminB.id, reason: "x", currentPassword: PASSWORD })).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
     const tvB = await tokenVersion("adminB");
     const broken = await caller("adminA", { ip: AUDIT_BREAKING_IP });
     await expect(broken.controlCenter.security.staff.revokeSessions({ userId: users.adminB.id, reason: "teste de auditoria" })).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
-    await expect(broken.controlCenter.security.staff.resetMfa({ userId: users.adminB.id, reason: "teste de auditoria" })).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    await expect(broken.controlCenter.security.staff.resetMfa({ userId: users.adminB.id, reason: "teste de auditoria", currentPassword: PASSWORD })).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     expect(await tokenVersion("adminB")).toBe(tvB); // nada mudou sem auditoria
     expect(await q("SELECT id FROM platform_user_mfa WHERE user_id = ?", [users.adminB.id])).toHaveLength(1);
 
-    expect(await a.controlCenter.security.staff.resetMfa({ userId: users.adminB.id, reason: "perda do dispositivo (sintético)" })).toEqual({ removed: true });
+    await expect(a.controlCenter.security.staff.resetMfa({ userId: users.adminB.id, reason: "perda do dispositivo (sintético)", currentPassword: "senha-errada" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await a.controlCenter.security.staff.resetMfa({ userId: users.adminB.id, reason: "perda do dispositivo (sintético)", currentPassword: PASSWORD })).toEqual({ removed: true });
     expect(await q("SELECT id FROM platform_user_mfa WHERE user_id = ?", [users.adminB.id])).toHaveLength(0);
     expect(await tokenVersion("adminB")).toBe(tvB + 1);
     expect(await audits("platform_mfa_reset", "adminB")).toBe(1);
@@ -270,11 +288,11 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
     // Confirmação do cadastro sem auditoria possível ⇒ nada ativa.
     const { base32Decode, totpAt } = await import("../../domain/platformMfa");
     const bBroken = await caller("adminB", { ip: AUDIT_BREAKING_IP });
-    const enr = await bBroken.controlCenter.security.self.mfa.start();
+    const enr = await bBroken.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD });
     await expect(bBroken.controlCenter.security.self.mfa.confirm({ code: totpAt(base32Decode(enr.secret)!, Date.now()) })).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     expect((await q("SELECT status FROM platform_user_mfa WHERE user_id = ?", [users.adminB.id]))[0].status).toBe("pending");
     expect(await tokenVersion("adminB")).toBe(tvB + 2);
-    await (await caller("adminB", { ip: "10.4.3.2" })).controlCenter.security.self.mfa.disable({ code: "000000" }); // cadastro pendente: descarta
+    await (await caller("adminB", { ip: "10.4.3.2" })).controlCenter.security.self.mfa.disable({ code: "000000", currentPassword: PASSWORD }); // cadastro pendente: descarta
     expect(await q("SELECT id FROM platform_user_mfa WHERE user_id = ?", [users.adminB.id])).toHaveLength(0);
   });
 
@@ -399,14 +417,14 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
 
   it("modo governado (somente neste banco descartável): painel exige finance.manage; alertas por área; atos da equipe só do Owner", async () => {
     const { bootstrapPlatformOwner } = await import("../../db/platformAuthority");
-    expect(await bootstrapPlatformOwner({ email: users.adminA.email, correlationId: "t-a4sec" })).toMatchObject({ kind: "ok", userId: users.adminA.id });
+    expect(await bootstrapPlatformOwner({ email: users.adminA.email, correlationId: "t-a4sec", acknowledgedAffectedAdmins: ((await bootstrapPlatformOwner({ email: users.adminA.email, correlationId: "t-a4sec", dryRun: true })) as { affected?: unknown[] }).affected?.length ?? 0 })).toMatchObject({ kind: "ok", userId: users.adminA.id });
     const a = await caller("adminA", { ip: "10.4.6.1" });
     const b = await caller("adminB", { ip: "10.4.6.2" });
     await expect(b.controlCenter.dashboard.finance()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(b.controlCenter.dashboard.aiUsage()).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect((await b.controlCenter.alerts.list()).alerts).toHaveLength(0); // sem capacidades ⇒ sem alertas
     await expect(b.controlCenter.alerts.enqueue()).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(b.controlCenter.security.staff.resetMfa({ userId: users.adminA.id, reason: "tentativa sintética" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(b.controlCenter.security.staff.resetMfa({ userId: users.adminA.id, reason: "tentativa sintética", currentPassword: PASSWORD })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(b.controlCenter.security.staff.revokeSessions({ userId: users.adminA.id, reason: "tentativa sintética" })).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(await b.controlCenter.security.self.status()).toMatchObject({ mfa: { status: "none" } }); // a própria segurança segue liberada
     expect((await b.controlCenter.security.staff.list()).length).toBeGreaterThanOrEqual(2);

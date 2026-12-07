@@ -7,7 +7,7 @@ import {
   base32Decode, base32Encode, generateRecoveryCodes, hashRecoveryCode, hotp, matchRecoveryCode, normalizeRecoveryCode,
   normalizeTotpCode, remainingRecoveryCodes, totpProvisioningUri, totpStep, verifyTotp,
 } from "../../domain/platformMfa";
-import { decryptMfaSecret, deriveMfaKey, encryptMfaSecret } from "../../services/security/platformMfaCrypto";
+import { buildMfaKeyring, decryptMfaSecret, deriveMfaKey, encryptMfaSecret } from "../../services/security/platformMfaCrypto";
 import { AI_PRICE_TABLE_VERSION, estimateCostMicroUsd, priceFor } from "../../domain/aiCostMethodology";
 import { alertEmailIdempotencyKey, calendarDaysBetween, computeControlCenterAlerts, type AlertSnapshot } from "../../domain/controlCenterAlerts";
 import { readFileSync } from "node:fs";
@@ -82,20 +82,22 @@ describe("códigos de recuperação", () => {
 });
 
 describe("segredo TOTP cifrado em repouso", () => {
+  // ADMIN-6: formato v2 (AAD por conta, kid) — cobertura completa em `admin-6-mfa-crypto.test.ts`.
   it("AES-256-GCM: ida e volta; adulteração, chave errada ou formato inválido ⇒ null (falha fechada)", () => {
-    const key = deriveMfaKey("segredo-raiz-de-teste-com-mais-de-32-caracteres");
-    const other = deriveMfaKey("outro-segredo-raiz-de-teste-com-32-caracteres");
-    const enc = encryptMfaSecret(RFC_SECRET, key);
-    expect(enc).toMatch(/^v1\.[\w-]+\.[\w-]+\.[\w-]+$/);
+    const noKey = { current: { state: "absent" as const }, previous: { state: "absent" as const } };
+    const ring = buildMfaKeyring({ sessionSecret: "segredo-raiz-de-teste-com-mais-de-32-caracteres", config: noKey });
+    const other = buildMfaKeyring({ sessionSecret: "outro-segredo-raiz-de-teste-com-32-caracteres", config: noKey });
+    const enc = encryptMfaSecret(RFC_SECRET, 7, ring);
+    expect(enc).toMatch(/^v2\.[\w-]+\.[\w-]+\.[\w-]+\.[\w-]+$/);
     expect(enc).not.toContain(base32Encode(RFC_SECRET));
-    expect(decryptMfaSecret(enc, key)?.equals(RFC_SECRET)).toBe(true);
-    expect(encryptMfaSecret(RFC_SECRET, key)).not.toBe(enc); // IV aleatório
-    expect(decryptMfaSecret(enc, other)).toBeNull();
+    expect(decryptMfaSecret(enc, 7, ring)?.secret.equals(RFC_SECRET)).toBe(true);
+    expect(encryptMfaSecret(RFC_SECRET, 7, ring)).not.toBe(enc); // IV aleatório
+    expect(decryptMfaSecret(enc, 7, other)).toBeNull();
     const parts = enc.split(".");
-    const flipped = Buffer.from(parts[3], "base64url");
+    const flipped = Buffer.from(parts[4], "base64url");
     flipped[0] ^= 1;
-    expect(decryptMfaSecret([parts[0], parts[1], parts[2], flipped.toString("base64url")].join("."), key)).toBeNull();
-    expect(decryptMfaSecret("v2.a.b.c", key)).toBeNull();
+    expect(decryptMfaSecret([...parts.slice(0, 4), flipped.toString("base64url")].join("."), 7, ring)).toBeNull();
+    expect(decryptMfaSecret("v3.a.b.c.d", 7, ring)).toBeNull();
     expect(() => deriveMfaKey("")).toThrow();
   });
 });

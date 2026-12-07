@@ -8,12 +8,19 @@
  */
 
 import { z } from "zod";
-import { router, adminProcedure } from "../_core/trpc";
+import { router } from "../_core/trpc";
+import { platformCapabilityProcedure } from "../_core/platformProcedures";
 import { resolveTenantFlag, setTenantFlag } from "../services/featureFlagAdminService";
+
+/**
+ * ADMIN-6 — alterar/consultar a flag de QUALQUER órgão é suporte técnico a tenant: exige `tenant.support` (no modo
+ * governado, só quem recebeu a capacidade; no de transição, todo admin, como antes). Revalidada a cada requisição.
+ */
+const tenantSupportProcedure = platformCapabilityProcedure("tenant.support");
 
 export const featureFlagAdminRouter = router({
   /** CONSULTA: estado tenant-aware de uma flag (override/enabled/percentage/expiresAt/effectiveValue/origin). */
-  getTenantFlag: adminProcedure
+  getTenantFlag: tenantSupportProcedure
     .input(
       z.object({
         organizationId: z.number().int().positive(),
@@ -28,7 +35,7 @@ export const featureFlagAdminRouter = router({
    * ALTERA: UPSERT auditável e idempotente do override do tenant. Em produção, só as flags de
    * `PRODUCTION_GOVERNABLE_TENANT_FLAGS` (demais → FORBIDDEN); organizationId sempre obrigatório.
    */
-  setTenantFlag: adminProcedure
+  setTenantFlag: tenantSupportProcedure
     .input(
       z.object({
         organizationId: z.number().int().positive(),

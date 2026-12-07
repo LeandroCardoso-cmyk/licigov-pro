@@ -5292,6 +5292,8 @@ export const commercialContractsTable = mysqlTable("commercial_contracts", {
   monthlyCents:    bigint("monthly_cents", { mode: "number" }),
   status:          varchar("status", { length: 16 }).notNull().default("draft"),
   statusReason:    varchar("status_reason", { length: 500 }),
+  /** ADMIN-6 — data (calendário de São Paulo) do encerramento; limita as competências faturáveis depois dele. */
+  terminatedOn:    varchar("terminated_on", { length: 10 }),
   rowVersion:      int("row_version").notNull().default(0),
   createdByUserId: int("created_by_user_id").notNull(),
   updatedByUserId: int("updated_by_user_id"),
@@ -7159,6 +7161,34 @@ export const platformUserMfaTable = mysqlTable("platform_user_mfa", {
   unique("platform_user_mfa_user").on(table.userId),
 ]);
 export type PlatformUserMfaRow = typeof platformUserMfaTable.$inferSelect;
+
+/**
+ * ADMIN-6 — tíquetes de segurança da equipe da plataforma, de USO ÚNICO e curta duração (nunca são sessão):
+ *  - `mfa_login`: desafio da 2ª etapa do login (o JWT do desafio carrega um `jti`; aqui fica só o hash). Consumido
+ *    atomicamente no sucesso; tentativas erradas contadas (limite por desafio e por conta, compartilhado entre instâncias).
+ *  - `mfa_enrollment`: autorização para cadastrar/recadastrar o MFA quando a política obrigatória está ligada — emitida
+ *    pelo Owner (ou pelo comando governado de recuperação), vinculada à conta, auditada e consumida no uso.
+ * Só HASH do identificador/código é persistido. Nenhum segredo, código TOTP ou senha.
+ */
+export const platformSecurityTicketsTable = mysqlTable("platform_security_tickets", {
+  id:              bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+  ticketHash:      varchar("ticket_hash", { length: 64 }).notNull(),
+  purpose:         varchar("purpose", { length: 24 }).notNull(),
+  userId:          int("user_id").notNull(),
+  tokenVersion:    int("token_version").notNull(),
+  issuedByUserId:  int("issued_by_user_id"),
+  reason:          varchar("reason", { length: 500 }),
+  attempts:        int("attempts").notNull().default(0),
+  expiresAt:       datetime("expires_at", { mode: "string", fsp: 3 }).notNull(),
+  consumedAt:      datetime("consumed_at", { mode: "string", fsp: 3 }),
+  revokedAt:       datetime("revoked_at", { mode: "string", fsp: 3 }),
+  correlationId:   varchar("correlation_id", { length: 64 }),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("platform_security_tickets_hash").on(table.ticketHash),
+  index("idx_pst_user_purpose_created").on(table.userId, table.purpose, table.createdAt),
+]);
+export type PlatformSecurityTicketRow = typeof platformSecurityTicketsTable.$inferSelect;
 
 /**
  * Medidor de uso de IA (append-only). Uma linha por chamada ao provider feita pelos funis oficiais (AIExecutionEngine e

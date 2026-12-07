@@ -161,7 +161,14 @@ export type PlatformOwnerBootstrapOutcome =
   | { kind: "already_owner"; userId: number }
   | { kind: "user_not_found" }
   | { kind: "user_not_admin" }
-  | { kind: "owner_already_designated" };
+  | { kind: "owner_already_designated" }
+  /** ADMIN-6 — outros admins perderão as capacidades implícitas do modo de transição; exige confirmação explícita. */
+  | { kind: "affected_admins_unacknowledged"; userId: number; affected: AffectedAdmin[] }
+  /** ADMIN-6 — simulação: nada foi gravado. */
+  | { kind: "dry_run"; userId: number; affected: AffectedAdmin[] };
+
+/** Admin que, ao sair do modo de transição, fica só com as capacidades concedidas explicitamente. */
+export interface AffectedAdmin { userId: number; retainedCapabilities: PlatformCapability[] }
 
 /**
  * Bootstrap GOVERNADO do primeiro Owner da plataforma (comando explícito `pnpm platform:owner:bootstrap`).
@@ -169,7 +176,17 @@ export type PlatformOwnerBootstrapOutcome =
  * precisa ser conta EXISTENTE e já administradora de plataforma (não cria conta, não promove, não escolhe por
  * heurística). Idempotente para o mesmo usuário. Auditado na mesma transação.
  */
-export async function bootstrapPlatformOwner(params: { email: string; correlationId: string }): Promise<PlatformOwnerBootstrapOutcome> {
+export async function bootstrapPlatformOwner(params: {
+  email: string;
+  correlationId: string;
+  /** ADMIN-6 — quantidade de OUTROS admins afetados que o operador declarou ter conferido (deve bater exatamente). */
+  acknowledgedAffectedAdmins?: number | null;
+  /** ADMIN-6 — só calcula e devolve o efeito; nada é gravado. */
+  dryRun?: boolean;
+  /** ADMIN-6 — ambiente e operador registrados na auditoria (sem dados pessoais além do rótulo informado). */
+  appEnv?: string;
+  operatorLabel?: string | null;
+}): Promise<PlatformOwnerBootstrapOutcome> {
   const db = await requireDb();
   const email = params.email.trim().toLowerCase();
   return db.transaction(async (tx) => {
@@ -181,11 +198,24 @@ export async function bootstrapPlatformOwner(params: { email: string; correlatio
     const owners = await activeOwnerIds(tx, true);
     if (owners.includes(target.id)) return { kind: "already_owner", userId: target.id } as const;
     if (owners.length > 0) return { kind: "owner_already_designated" } as const;
+    const others = adminIds.filter((id) => id !== target.id);
+    const affected: AffectedAdmin[] = [];
+    for (const id of others) {
+      affected.push({ userId: id, retainedCapabilities: (await activeGrantsFor(tx, id, true)).filter(isPlatformCapability) });
+    }
+    if (params.dryRun) return { kind: "dry_run", userId: target.id, affected } as const;
+    if (affected.length > 0 && params.acknowledgedAffectedAdmins !== affected.length) {
+      return { kind: "affected_admins_unacknowledged", userId: target.id, affected } as const;
+    }
     await tx.insert(auditLogs).values({
       adminId: target.id,
       targetUserId: target.id,
       action: "other",
-      details: JSON.stringify({ event: "platform_owner_bootstrap", via: "cli", correlationId: params.correlationId }),
+      details: JSON.stringify({
+        event: "platform_owner_bootstrap", via: "cli", correlationId: params.correlationId,
+        appEnv: params.appEnv ?? null, operator: params.operatorLabel ?? null,
+        affectedAdmins: affected.map((a) => ({ userId: a.userId, retainedCapabilities: a.retainedCapabilities })),
+      }),
     });
     const [inserted] = await tx.insert(platformCapabilityGrantsTable).values({
       userId: target.id,

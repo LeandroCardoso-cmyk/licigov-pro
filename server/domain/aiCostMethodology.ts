@@ -5,7 +5,7 @@
  * PRÓPRIO provedor reportou na resposta (`usage`), multiplicados pelo preço de tabela da versão abaixo. Fica gravado na
  * linha do medidor (`ai_usage_ledger.cost_micro_usd` + `price_version`) — mudar a tabela depois NÃO reescreve o passado.
  *
- * O que o número NÃO É: fatura do provedor, custo de infraestrutura, embeddings/RAG locais, nem valor em reais.
+ * O que o número NÃO É: fatura do provedor, custo de infraestrutura, embeddings/RAG (remotos, ainda não medidos), nem valor em reais.
  * - Chamada sem `usage` reportado ⇒ tokens NULL e custo NULL ("sem medição") — nunca estimamos tokens por caracteres.
  * - Modelo fora da tabela ⇒ custo NULL ("não estimado") — nunca usamos preço de outro modelo.
  * - Moeda: USD (micro-dólares inteiros). Conversão para BRL depende de câmbio definido pelo Owner (decisão pendente).
@@ -37,7 +37,8 @@ export const AI_COST_METHODOLOGY = [
   "Estimativa calculada no momento de cada chamada: tokens reportados pelo provedor × preço de tabela da versão vigente.",
   "Tokens de saída incluem os de raciocínio quando o provedor os reporta à parte (são faturados como saída).",
   "O modelo registrado é o efetivamente chamado pelo provedor; sem preço de tabela para ele, o custo fica 'não estimado'.",
-  "Não é fatura do provedor; não inclui infraestrutura, armazenamento nem embeddings locais.",
+  "Não é fatura do provedor; não inclui infraestrutura, armazenamento nem as chamadas de embeddings (busca semântica/RAG), que são remotas e ainda não são medidas.",
+  "Retentativas que falharam não são registradas (só a chamada concluída); o provedor pode tê-las cobrado.",
   "Chamadas sem tokens reportados aparecem como 'sem medição'; modelos fora da tabela como 'não estimado' — nada é chutado.",
   "Valores em dólar (USD). A conversão para reais depende de câmbio definido pelo Owner.",
   "Cobertura: chamadas feitas pelo AIExecutionEngine e por invokeLLM desde a ativação do medidor; não há histórico anterior.",

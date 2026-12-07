@@ -76,7 +76,7 @@ import {
   getRequiredDocument, updateRequiredDocumentStatus, updateRequiredDocumentRequired, recordRequiredDocumentAttachment, type RequiredDocumentRow,
 } from "../db/directProcurement";
 import { createHash } from "crypto";
-import { discardEvidenceFile, evidenceDownloadUrl, storeEvidenceFile } from "./evidenceStorageService";
+import { compensateStoredObject, evidenceDownloadUrl, storeEvidenceFile } from "./evidenceStorageService";
 import { isAllowedTaskAttachmentMime, sanitizeAttachmentFileName, validateTaskAttachment } from "../domain/taskAttachmentPolicy";
 import {
   REQUIRED_DOCUMENT_MESSAGES, planRequiredDocumentStatusChange, requiredDocumentStorageKey, checklistPublicationGate, isServerIssuedReference,
@@ -941,6 +941,8 @@ export async function attachRequiredDocument(params: {
   const contentHash = createHash("sha256").update(params.content).digest("hex");
   const key = requiredDocumentStorageKey(ws.id, sanitizeAttachmentFileName(params.fileName), Date.now());
   const stored = await storeEvidenceFile({ key, content: params.content, mimeType: params.mimeType });
+  // ADMIN-6 / P2-5 — erro dentro do callback ⇒ rollback certo; erro depois dele (COMMIT) é ambíguo ⇒ objeto preservado.
+  let callbackCompleted = false;
   try {
     const attachment = {
       id: doc.id, workspaceId: ws.id, organizationId: params.organizationId, storageKey: stored.key, contentHash,
@@ -949,13 +951,17 @@ export async function attachRequiredDocument(params: {
     // Natureza decidida sobre a linha RELIDA SOB TRAVA (auditoria P15.2): dois "primeiros" anexos concorrentes não se
     // substituem sem guarda — o segundo encontra o hash do primeiro e passa a ser substituição.
     await runWithDirectInstructionLock(params.organizationId, ws.id, params.correlationId, async (tx, requireWritable) => {
+      callbackCompleted = false;
       const locked = tx ? await getRequiredDocument(doc.id, ws.id, params.organizationId, tx) : doc;
       if (!locked) throw new TRPCError({ code: "NOT_FOUND", message: "Documento do checklist não encontrado neste processo." });
       if (locked.contentHash || replacing) requireWritable("Substituição de evidência de documento obrigatório");
       await recordRequiredDocumentAttachment(attachment, tx);
+      callbackCompleted = true;
     });
   } catch (e) {
-    await discardEvidenceFile(stored.key);
+    await compensateStoredObject(stored.key, {
+      notCommitted: !callbackCompleted, context: { flow: "direct_required_document", organizationId: params.organizationId, correlationId: params.correlationId },
+    });
     throw e;
   }
   // PROMPT 13 — substituição preserva o objeto anterior no storage e deixa na timeline o hash/arquivo substituído (histórico).

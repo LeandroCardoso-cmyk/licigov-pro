@@ -91,7 +91,10 @@ export default function ControlCenterCompanyDocuments() {
                     <span className="flex flex-wrap gap-1">
                       {d.archivedAt
                         ? <StatusBadge label="Arquivado" tone="neutral" />
-                        : <StatusBadge label={validityLabel(d.validity)} tone={VALIDITY_TONES[d.validity] ?? "neutral"} />}
+                        : d.isCurrent
+                          ? <StatusBadge label={validityLabel(d.validity)} tone={VALIDITY_TONES[d.validity] ?? "neutral"} />
+                          : <StatusBadge label="Versão anterior" tone="neutral" />}
+                      {d.isCurrent && <StatusBadge label="Vigente" tone="info" />}
                       {!d.governed && <StatusBadge label="Legado" tone="warning" />}
                     </span>
                   </div>

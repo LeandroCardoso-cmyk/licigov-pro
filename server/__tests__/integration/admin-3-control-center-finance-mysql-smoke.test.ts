@@ -264,7 +264,7 @@ describe.skipIf(!DB)("ADMIN-3 — financeiro do Control Center (MySQL real)", { 
     const { contractId } = await activeContract("gov");
     const cid = (await a.controlCenter.finance.commitments.create({ contractId, commitmentNumber: "NE-GOV", issuedOn: "2026-01-05", originalReais: "1.000,00", idempotencyKey: key("cm") })).commitmentId;
     const { bootstrapPlatformOwner } = await import("../../db/platformAuthority");
-    expect(await bootstrapPlatformOwner({ email: `a3fin-adminA-${stamp}@teste.local`, correlationId: "t-a3fin" })).toMatchObject({ kind: "ok", userId: users.adminA });
+    expect(await bootstrapPlatformOwner({ email: `a3fin-adminA-${stamp}@teste.local`, correlationId: "t-a3fin", acknowledgedAffectedAdmins: ((await bootstrapPlatformOwner({ email: `a3fin-adminA-${stamp}@teste.local`, correlationId: "t-a3fin", dryRun: true })) as { affected?: unknown[] }).affected?.length ?? 0 })).toMatchObject({ kind: "ok", userId: users.adminA });
     await a.controlCenter.staff.grant({ userId: users.adminB, capability: "commercial.manage", reason: "delegação sintética" });
     const b = await admin("adminB");
     await expect(b.controlCenter.finance.contracts.list()).rejects.toMatchObject({ code: "FORBIDDEN" });

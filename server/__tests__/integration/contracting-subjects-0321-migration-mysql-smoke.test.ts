@@ -40,7 +40,7 @@ const ledgerCount = async (c: mysql.Connection) => Number((await rows(c, "SELECT
 /** Artefatos das migrations POSTERIORES 0322 (ADMIN-1) e 0323 (ADMIN-2 — Control Center): tabelas novas + colunas/índices NOVOS anuláveis. */
 const LATER_0322_TABLES = new Set(["commercial_clients", "licensed_module_events", "platform_capability_grants", "commercial_client_interactions", "commercial_proposals", "commercial_contracts", "commercial_files",
   "commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts",
-  "platform_user_mfa", "ai_usage_ledger"]);  // + 0324 (ADMIN-3) e 0325 (ADMIN-4), só tabelas novas
+  "platform_user_mfa", "ai_usage_ledger", "platform_security_tickets"]);  // + 0324 (ADMIN-3), 0325 (ADMIN-4) e 0326 (ADMIN-6), só tabelas novas
 const LATER_0322_COLUMNS = new Set(["licensed_modules.current_key", "licensed_modules.commercial_status", "licensed_modules.row_version",
   "licensed_modules.reactivated_at", "licensed_modules.updated_at", "licensed_modules.updated_by_user_id", "proposal_requests.commercial_client_id",
   "company_documents.file_sha256", "company_documents.valid_until", "company_documents.version_key", "company_documents.upload_idempotency_key", "company_documents.archived_at", "company_documents.archived_by_user_id", "company_documents.archive_reason", "company_documents.correlation_id"]);

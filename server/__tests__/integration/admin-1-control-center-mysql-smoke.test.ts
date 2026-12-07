@@ -410,7 +410,14 @@ describe.skipIf(!DB)("ADMIN-1 — Control Center (MySQL real)", { timeout: 12000
       await expect(main({ DATABASE_URL: DB, PLATFORM_OWNER_BOOTSTRAP_EMAIL: `a1cc-adminA-${stamp}@teste.local` })).rejects.toBeInstanceOf(ConfigError);
       expect(await bootstrapPlatformOwner({ email: `nao-existe-${stamp}@teste.local`, correlationId: "t" })).toEqual({ kind: "user_not_found" });
       expect(await bootstrapPlatformOwner({ email: `a1cc-owner-${stamp}@teste.local`, correlationId: "t" })).toEqual({ kind: "user_not_admin" });
-      const ok = await main({ DATABASE_URL: DB, PLATFORM_OWNER_BOOTSTRAP_CONFIRM: "yes", PLATFORM_OWNER_BOOTSTRAP_EMAIL: `A1CC-adminA-${stamp}@teste.local` });
+      // ADMIN-6 — simulação não grava; sem confirmar a quantidade de outros admins afetados, nada é designado.
+      const dry = await main({ DATABASE_URL: DB, PLATFORM_OWNER_BOOTSTRAP_DRY_RUN: "yes", PLATFORM_OWNER_BOOTSTRAP_EMAIL: `A1CC-adminA-${stamp}@teste.local` });
+      expect(dry).toMatchObject({ kind: "dry_run", userId: users.adminA });
+      const affected = (dry as { affected: unknown[] }).affected.length;
+      expect(affected).toBeGreaterThan(0);
+      await expect(main({ DATABASE_URL: DB, PLATFORM_OWNER_BOOTSTRAP_CONFIRM: "yes", PLATFORM_OWNER_BOOTSTRAP_EMAIL: `A1CC-adminA-${stamp}@teste.local` })).rejects.toBeInstanceOf(ConfigError);
+      await expect(main({ DATABASE_URL: DB, PLATFORM_OWNER_BOOTSTRAP_CONFIRM: "yes", PLATFORM_OWNER_BOOTSTRAP_EMAIL: `A1CC-adminA-${stamp}@teste.local`, PLATFORM_OWNER_BOOTSTRAP_ACK_AFFECTED_ADMINS: String(affected + 1) })).rejects.toBeInstanceOf(ConfigError);
+      const ok = await main({ DATABASE_URL: DB, PLATFORM_OWNER_BOOTSTRAP_CONFIRM: "yes", PLATFORM_OWNER_BOOTSTRAP_EMAIL: `A1CC-adminA-${stamp}@teste.local`, PLATFORM_OWNER_BOOTSTRAP_ACK_AFFECTED_ADMINS: String(affected), PLATFORM_OWNER_BOOTSTRAP_OPERATOR: "teste sintético" });
       expect(ok).toMatchObject({ kind: "ok", userId: users.adminA });
       expect(await bootstrapPlatformOwner({ email: `a1cc-adminA-${stamp}@teste.local`, correlationId: "t" })).toEqual({ kind: "already_owner", userId: users.adminA });
       expect(await bootstrapPlatformOwner({ email: `a1cc-adminB-${stamp}@teste.local`, correlationId: "t" })).toEqual({ kind: "owner_already_designated" });

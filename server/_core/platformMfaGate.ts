@@ -15,19 +15,24 @@ import { structuredLog } from "../services/observabilityService";
 export const CONTROL_CENTER_MFA_REQUIRED_MESSAGE =
   "MFA_REQUIRED: o LiciGov Control Center exige verificação em duas etapas. Cadastre o MFA em Segurança e entre novamente.";
 
-/** Isenções EXPLÍCITAS (lista fechada): identidade/segurança da própria conta e preferência visual. */
-const MFA_EXEMPT_PATHS: ReadonlySet<string> = new Set(["controlCenter.me", "auth.updateTheme"]);
-const MFA_EXEMPT_PREFIX = "controlCenter.security.self.";
-
 /**
- * Procedures que continuam acessíveis SEM MFA quando a política está ligada: só o necessário para a pessoa cadastrar o
- * próprio MFA (sem isso, ligar a política trancaria a equipe para fora).
+ * ADMIN-6 — isenções em LISTA FECHADA (sem prefixo): só o necessário para uma conta da plataforma, com sessão apenas de
+ * senha, conseguir CADASTRAR o MFA e proteger-se. Qualquer procedure nova fica sujeita à política até ser listada aqui
+ * de forma explícita (e coberta pelo teste de matriz).
  */
+export const MFA_EXEMPT_PATHS: ReadonlySet<string> = new Set([
+  "controlCenter.me",
+  "controlCenter.security.self.status",
+  "controlCenter.security.self.mfa.start",
+  "controlCenter.security.self.mfa.confirm",
+  "controlCenter.security.self.sessions.revokeOthers",
+  "auth.updateTheme",
+]);
+
 export function isMfaExemptPath(path: string): boolean {
-  return MFA_EXEMPT_PATHS.has(path) || path.startsWith(MFA_EXEMPT_PREFIX);
+  return MFA_EXEMPT_PATHS.has(path);
 }
 
-/** A sessão desta conta está barrada pela política? (puro; `path` nulo = rota fora do tRPC, sem isenção). */
 export function platformMfaBlocks(
   user: { role?: string | null } | null | undefined,
   sessionAmr: string | null | undefined,

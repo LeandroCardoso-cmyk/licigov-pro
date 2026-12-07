@@ -154,7 +154,11 @@ export function hashRecoveryCode(normalized: string): string {
   return createHash("sha256").update(`licigov-mfa-recovery:${normalized}`).digest("hex");
 }
 
-export type StoredRecoveryCode = { hash: string; usedAt: string | null };
+/**
+ * Código de recuperação persistido. ADMIN-4: `hash` = SHA-256 com prefixo (sem `alg`). ADMIN-6: `alg: "hmac-sha256"` e
+ * `kid` da chave de proteção do MFA (ver `platformMfaCrypto.ts`). Nunca o código em claro.
+ */
+export type StoredRecoveryCode = { hash: string; usedAt: string | null; alg?: "hmac-sha256"; kid?: string };
 
 /** Índice do código de recuperação ainda não usado que casa com `code`, ou -1. */
 export function matchRecoveryCode(stored: readonly StoredRecoveryCode[], code: string): number {

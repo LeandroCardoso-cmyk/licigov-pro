@@ -21,6 +21,7 @@ vi.mock("../../storage", async (orig) => ({
 }));
 
 const DB = process.env.DATABASE_URL;
+const PASSWORD = "Senha-Sintetica-A5-2026!";
 const ORG = 997501;
 const PDF = Buffer.concat([Buffer.from("%PDF-1.7\n% contrato sintetico ADMIN-5\n"), Buffer.alloc(256, 0x20)]);
 const NO_W = { issReais: "", irrfReais: "", inssReais: "", csrfReais: "", otherWithholdingReais: "" };
@@ -58,10 +59,13 @@ describe.skipIf(!DB)("ADMIN-5 — jornada integrada do Control Center (MySQL rea
     const [grants] = await conn.query<mysql.RowDataPacket[]>("SELECT COUNT(*) n FROM platform_capability_grants WHERE active_key IS NOT NULL");
     expect(Number(grants[0].n)).toBe(0); // banco descartável começa em modo de transição
     await conn.execute("INSERT INTO organizations (id, nome, slug, ativo) VALUES (?, ?, ?, 1)", [ORG, `Órgão SINTÉTICO ADMIN-5 ${stamp}`, `a5j-${stamp}`]);
+    // ADMIN-6 — senha sintética: atos de segurança (cadastro de MFA, autorização) exigem reautenticação recente.
+    const { hashPassword } = await import("../../services/passwordSecurity");
+    const passwordHash = await hashPassword(PASSWORD);
     for (const [tag, role] of [["owner", "admin"], ["commercial", "admin"], ["finance", "admin"], ["tenant", "user"]] as const) {
       const openId = `a5j-${tag}-${stamp}`;
       const email = `a5j-${tag}-${stamp}@teste.local`;
-      const [r] = await conn.execute<mysql.ResultSetHeader>("INSERT INTO users (openId, name, email, role) VALUES (?, ?, ?, ?)", [openId, `Sintético ${tag}`, email, role]);
+      const [r] = await conn.execute<mysql.ResultSetHeader>("INSERT INTO users (openId, name, email, role, passwordHash) VALUES (?, ?, ?, ?, ?)", [openId, `Sintético ${tag}`, email, role, passwordHash]);
       users[tag] = { id: r.insertId, openId, email, role };
     }
     await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'owner', 1)", [ORG, users.tenant.id]);
@@ -77,6 +81,7 @@ describe.skipIf(!DB)("ADMIN-5 — jornada integrada do Control Center (MySQL rea
     const ids = Object.values(users).map((u) => u.id);
     const ph = (a: unknown[]) => a.map(() => "?").join(",");
     await del(`DELETE FROM platform_user_mfa WHERE user_id IN (${ph(ids)})`, ids);
+    await del(`DELETE FROM platform_security_tickets WHERE user_id IN (${ph(ids)})`, ids);
     for (const id of ids) await del("DELETE FROM email_outbox WHERE idempotencyKey LIKE ?", [`cc-alert:%:u${id}`]);
     await del(`DELETE FROM platform_capability_grants WHERE user_id IN (${ph(ids)})`, ids);
     if (clientId) {
@@ -119,7 +124,7 @@ describe.skipIf(!DB)("ADMIN-5 — jornada integrada do Control Center (MySQL rea
 
     // 1) Governança da plataforma: Owner designado por comando (aqui, só neste banco descartável) e delegação por área.
     const { bootstrapPlatformOwner } = await import("../../db/platformAuthority");
-    expect(await bootstrapPlatformOwner({ email: users.owner.email, correlationId: "t-a5j" })).toMatchObject({ kind: "ok", userId: users.owner.id });
+    expect(await bootstrapPlatformOwner({ email: users.owner.email, correlationId: "t-a5j", acknowledgedAffectedAdmins: ((await bootstrapPlatformOwner({ email: users.owner.email, correlationId: "t-a5j", dryRun: true })) as { affected?: unknown[] }).affected?.length ?? 0 })).toMatchObject({ kind: "ok", userId: users.owner.id });
     const owner = await caller("owner");
     expect((await owner.controlCenter.me()).authority).toMatchObject({ isOwner: true, mode: "governed" });
     await owner.controlCenter.staff.grant({ userId: users.commercial.id, capability: "commercial.manage", reason: "área comercial (sintético)" });
@@ -208,7 +213,7 @@ describe.skipIf(!DB)("ADMIN-5 — jornada integrada do Control Center (MySQL rea
 
     // 9) Segurança: o Owner cadastra MFA; com a política obrigatória, só sessões com MFA operam o back-office.
     const { base32Decode, totpAt } = await import("../../domain/platformMfa");
-    const enr = await owner.controlCenter.security.self.mfa.start();
+    const enr = await owner.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD });
     const { recoveryCodes } = await owner.controlCenter.security.self.mfa.confirm({ code: totpAt(base32Decode(enr.secret)!, Date.now()) });
     expect(recoveryCodes).toHaveLength(10);
     process.env.PLATFORM_ADMIN_MFA_REQUIRED = "true";
@@ -216,7 +221,14 @@ describe.skipIf(!DB)("ADMIN-5 — jornada integrada do Control Center (MySQL rea
       await expect(owner.controlCenter.overview()).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringMatching(/^MFA_REQUIRED:/) });
       expect(await (await caller("owner", { amr: "mfa" })).controlCenter.overview()).toBeTruthy();
       await expect(finance.controlCenter.dashboard.finance()).rejects.toMatchObject({ code: "FORBIDDEN" }); // ainda sem MFA
-      expect(await finance.controlCenter.security.self.status()).toMatchObject({ mfa: { status: "none" }, mfaRequired: true });
+      expect(await finance.controlCenter.security.self.status()).toMatchObject({ mfa: { status: "none" }, mfaRequired: true, enrollmentGrantRequired: true });
+      // ADMIN-6 — com a política ligada, saber a senha não basta: o cadastro exige autorização de uso único do Owner.
+      await expect(finance.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      const ownerMfa = await caller("owner", { amr: "mfa" });
+      const grant = await ownerMfa.controlCenter.security.staff.issueEnrollmentGrant({ userId: users.finance.id, reason: "cadastro inicial do financeiro (sintético)", currentPassword: PASSWORD });
+      expect(grant.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+      expect((await finance.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD, grantCode: grant.code })).secret).toMatch(/^[A-Z2-7]{32}$/);
+      await expect(finance.controlCenter.security.self.mfa.start({ currentPassword: PASSWORD, grantCode: grant.code })).rejects.toBeTruthy(); // uso único
     } finally {
       delete process.env.PLATFORM_ADMIN_MFA_REQUIRED;
     }

@@ -17,7 +17,9 @@ import { createHash, randomBytes } from "crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { auditLogs, licensedModuleEventsTable, licensedModulesTable, organizations } from "../../drizzle/schema";
 import { getDb } from "./connection";
-import { isDuplicateKeyError, requireControlCenterDb, type DbExecutor } from "./controlCenterShared";
+import {
+  assertActorAuthorityInTx, isDuplicateKeyError, requireControlCenterDb, type DbExecutor, type RequiredPlatformAuthority,
+} from "./controlCenterShared";
 import {
   calendarDateInSaoPaulo,
   computeModuleLicenseStatus,
@@ -98,6 +100,8 @@ export interface GovernedLicenseMutation {
   actorUserId: number;
   correlationId: string;
   ipAddress?: string;
+  /** ADMIN-6 — revalidada dentro da transação. */
+  requiredAuthorities?: readonly RequiredPlatformAuthority[];
   now?: Date;
 }
 
@@ -166,6 +170,8 @@ export async function applyGovernedLicenseMutation(m: GovernedLicenseMutation): 
     eventId = await db.transaction(async (tx) => {
       const [org] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, m.organizationId)).for("update");
       if (!org) throw new LicenseGovernanceError("ORG_NOT_FOUND", "Organização não encontrada.");
+      // ADMIN-6 — autoridade do ator revalidada dentro da transação (rebaixamento/revogação concorrente ⇒ recusa).
+      await assertActorAuthorityInTx(tx, m.actorUserId, m.requiredAuthorities);
       // Replay concorrente: a operação que segurava a trava do órgão pode ter gravado esta mesma chave (primeira
       // leitura consistente da transação ⇒ enxerga o que já foi confirmado antes da trava ser obtida).
       if (await findEventByIdempotencyKey(tx, m.idempotencyKey)) throw new ConcurrentReplaySignal();
