@@ -65,11 +65,11 @@ import {
 import { structuredLog } from "../services/observabilityService";
 
 const commercial = platformCapabilityProcedure("commercial.manage");
-const id = z.number().int().positive();
-const idempotencyKey = z.string().min(8).max(64).regex(/^[A-Za-z0-9:_-]+$/);
-const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data no formato AAAA-MM-DD");
+export const id = z.number().int().positive();
+export const idempotencyKey = z.string().min(8).max(64).regex(/^[A-Za-z0-9:_-]+$/);
+export const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data no formato AAAA-MM-DD");
 const optionalDate = calendarDate.nullish().or(z.literal(""));
-const reaisText = z.string().max(40);
+export const reaisText = z.string().max(40);
 const filePayload = {
   fileName: z.string().min(1).max(255).regex(/^[^\\/]+$/, "Nome de arquivo inválido"),
   mimeType: z.enum(GOVERNED_DOCUMENT_MIME_TYPES),
@@ -92,11 +92,11 @@ function translate(err: unknown): never {
   });
 }
 
-async function guard<T>(fn: () => Promise<T>): Promise<T> {
+export async function guard<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } catch (err) { translate(err); }
 }
 
-function cents(text: string, label: string, opts: { allowZero?: boolean } = {}): number {
+export function cents(text: string, label: string, opts: { allowZero?: boolean } = {}): number {
   const r = parseCommitmentAmountToCents(text, { maxCents: COMMERCIAL_AMOUNT_MAX_CENTS, allowZero: opts.allowZero });
   if (!r.ok) throw new TRPCError({ code: "BAD_REQUEST", message: commercialAmountMessage(r.reason, label) });
   return r.cents;
@@ -108,7 +108,7 @@ function optionalCents(text: string | null | undefined, label: string): number |
   return cents(text, label, { allowZero: true });
 }
 
-const actorOf = (ctx: { user: { id: number }; correlationId: string; req?: { ip?: unknown } }) => ({
+export const actorOf = (ctx: { user: { id: number }; correlationId: string; req?: { ip?: unknown } }) => ({
   actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
 });
 

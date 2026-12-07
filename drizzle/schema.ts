@@ -5336,6 +5336,117 @@ export const commercialFilesTable = mysqlTable("commercial_files", {
   index("idx_cf_client").on(table.clientId),
 ]);
 
+/**
+ * ADMIN-3 — EMPENHOS recebidos dos clientes (financeiro do FORNECEDOR, nunca do órgão). Vinculado a um contrato comercial.
+ * O valor vive no LIVRO append-only `commercial_commitment_movements` (original, reforços, anulações); o saldo é calculado.
+ * Os empenhos legados registrados em `proposal_requests` (ADMIN-0.1) NÃO são migrados nem reinterpretados.
+ */
+export const commercialCommitmentsTable = mysqlTable("commercial_commitments", {
+  id:               int("id").autoincrement().primaryKey(),
+  clientId:         int("client_id").notNull(),
+  contractId:       int("contract_id").notNull(),
+  commitmentNumber: varchar("commitment_number", { length: 64 }).notNull(),
+  issuedOn:         varchar("issued_on", { length: 10 }).notNull(),
+  originalCents:    bigint("original_cents", { mode: "number" }).notNull(),
+  notes:            varchar("notes", { length: 500 }),
+  rowVersion:       int("row_version").notNull().default(0),
+  createdByUserId:  int("created_by_user_id").notNull(),
+  idempotencyKey:   varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:      varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:    varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:        datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("commercial_commitments_contract_number").on(table.contractId, table.commitmentNumber),
+  unique("commercial_commitments_idempotency_key").on(table.idempotencyKey),
+  index("idx_ccm_client").on(table.clientId),
+]);
+
+/** ADMIN-3 — livro APPEND-ONLY do empenho (original, reforço, anulação). Valor sempre positivo; o tipo dá o sinal. */
+export const commercialCommitmentMovementsTable = mysqlTable("commercial_commitment_movements", {
+  id:              int("id").autoincrement().primaryKey(),
+  commitmentId:    int("commitment_id").notNull(),
+  clientId:        int("client_id").notNull(),
+  kind:            varchar("kind", { length: 16 }).notNull(),
+  amountCents:     bigint("amount_cents", { mode: "number" }).notNull(),
+  occurredOn:      varchar("occurred_on", { length: 10 }).notNull(),
+  reason:          varchar("reason", { length: 500 }),
+  createdByUserId: int("created_by_user_id").notNull(),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:     varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("commercial_commitment_movements_idempotency_key").on(table.idempotencyKey),
+  index("idx_ccmm_commitment").on(table.commitmentId),
+]);
+
+/**
+ * ADMIN-3 — faturamento por COMPETÊNCIA: registro da nota fiscal emitida FORA do sistema (o LiciGov não emite nota nem
+ * calcula tributo). Bruto, retenções informadas e líquido calculado pelo servidor, em centavos. Uma nota ATIVA por
+ * contrato+competência (`active_competence_key` UNIQUE, NULL quando cancelada). Faturamento consome saldo do empenho.
+ */
+export const commercialInvoicesTable = mysqlTable("commercial_invoices", {
+  id:                    int("id").autoincrement().primaryKey(),
+  clientId:              int("client_id").notNull(),
+  contractId:            int("contract_id").notNull(),
+  commitmentId:          int("commitment_id").notNull(),
+  competence:            varchar("competence", { length: 7 }).notNull(),
+  invoiceNumber:         varchar("invoice_number", { length: 64 }).notNull(),
+  issuedOn:              varchar("issued_on", { length: 10 }).notNull(),
+  dueOn:                 varchar("due_on", { length: 10 }),
+  grossCents:            bigint("gross_cents", { mode: "number" }).notNull(),
+  issCents:              bigint("iss_cents", { mode: "number" }).notNull().default(0),
+  irrfCents:             bigint("irrf_cents", { mode: "number" }).notNull().default(0),
+  inssCents:             bigint("inss_cents", { mode: "number" }).notNull().default(0),
+  csrfCents:             bigint("csrf_cents", { mode: "number" }).notNull().default(0),
+  otherWithholdingCents: bigint("other_withholding_cents", { mode: "number" }).notNull().default(0),
+  netCents:              bigint("net_cents", { mode: "number" }).notNull(),
+  status:                varchar("status", { length: 16 }).notNull().default("issued"),
+  statusReason:          varchar("status_reason", { length: 500 }),
+  activeCompetenceKey:   varchar("active_competence_key", { length: 32 }),
+  /** Número da NF enquanto a nota está ATIVA (NULL quando cancelada): UNIQUE ⇒ número único entre notas ativas. */
+  activeInvoiceNumberKey: varchar("active_invoice_number_key", { length: 64 }),
+  rowVersion:            int("row_version").notNull().default(0),
+  createdByUserId:       int("created_by_user_id").notNull(),
+  updatedByUserId:       int("updated_by_user_id"),
+  idempotencyKey:        varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:           varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:         varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:             datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:             datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_invoices_active_number").on(table.activeInvoiceNumberKey),
+  index("idx_cinv_number").on(table.invoiceNumber),
+  unique("commercial_invoices_active_competence_key").on(table.activeCompetenceKey),
+  unique("commercial_invoices_idempotency_key").on(table.idempotencyKey),
+  index("idx_cinv_contract").on(table.contractId, table.competence),
+  index("idx_cinv_commitment").on(table.commitmentId),
+  index("idx_cinv_client").on(table.clientId),
+]);
+
+/** ADMIN-3 — recebimentos de uma nota (crédito informado pelo operador; sem integração bancária). Estorno lógico. */
+export const commercialReceiptsTable = mysqlTable("commercial_receipts", {
+  id:              int("id").autoincrement().primaryKey(),
+  invoiceId:       int("invoice_id").notNull(),
+  clientId:        int("client_id").notNull(),
+  receivedOn:      varchar("received_on", { length: 10 }).notNull(),
+  amountCents:     bigint("amount_cents", { mode: "number" }).notNull(),
+  reference:       varchar("reference", { length: 100 }),
+  status:          varchar("status", { length: 16 }).notNull().default("confirmed"),
+  statusReason:    varchar("status_reason", { length: 500 }),
+  createdByUserId: int("created_by_user_id").notNull(),
+  updatedByUserId: int("updated_by_user_id"),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:     varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_receipts_idempotency_key").on(table.idempotencyKey),
+  index("idx_crc_invoice").on(table.invoiceId),
+  index("idx_crc_client").on(table.clientId),
+]);
+
 export const moduleDependenciesTable = mysqlTable("module_dependencies", {
   id:            varchar("id", { length: 20 }).notNull().primaryKey(),
   dependentCode: varchar("dependent_code", { length: 50 }).notNull().default(""),

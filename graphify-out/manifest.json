@@ -15,8 +15,8 @@
     "semantic_hash": ""
   },
   "client/src/App.tsx": {
-    "mtime": 1796614551.2443492,
-    "ast_hash": "d36e0d5e60dbcc35a52be43443b1566b",
+    "mtime": 1796633896.9161696,
+    "ast_hash": "afa58fcfc7be3552cf2b8256e186f27f",
     "semantic_hash": ""
   },
   "client/src/_core/hooks/useAuth.ts": {
@@ -5100,8 +5100,8 @@
     "semantic_hash": ""
   },
   "drizzle/meta/_journal.json": {
-    "mtime": 1796614551.2443492,
-    "ast_hash": "fb4462f6662bd45dadc48cd9d6663e05",
+    "mtime": 1796634483.3081906,
+    "ast_hash": "21280bc95c4f2e2dba3dddcbf90cfbde",
     "semantic_hash": ""
   },
   "drizzle/relations.ts": {
@@ -5110,8 +5110,8 @@
     "semantic_hash": ""
   },
   "drizzle/schema.ts": {
-    "mtime": 1796614551.2479494,
-    "ast_hash": "a291ac6522a2e59008edb731e5fc5795",
+    "mtime": 1796634473.2676628,
+    "ast_hash": "e9d74f1938c63ba6fbf1af35c9d10b3e",
     "semantic_hash": ""
   },
   "eslint.config.mjs": {
@@ -5120,8 +5120,8 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796615403.3567078,
-    "ast_hash": "41316858fb73c79986dd310c8a914eee",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "157acd6c0273bdf709e7bcfd6d303bfa",
     "semantic_hash": ""
   },
   "railway.json": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1796615403.3597186,
-    "ast_hash": "41114b626072e1586ffac8600e906599",
+    "mtime": 1796633896.9161696,
+    "ast_hash": "0ee4dbc7b028f519722a738879b59689",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -13690,8 +13690,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts": {
-    "mtime": 1796615114.9265838,
-    "ast_hash": "264e97e747e5da72d5ae02c9574f56f3",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "c996533a13e772d64f33ef42b0a31115",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-integration-mysql-smoke.test.ts": {
@@ -13735,8 +13735,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-t2-schema-guard.test.ts": {
-    "mtime": 1796614551.2479494,
-    "ast_hash": "c34db87f119b9adbfc0ff79c45c59992",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "5e3dc5c7f7b419010033dea3aad67818",
     "semantic_hash": ""
   },
   "server/db/institutionalTemplates/bindings.ts": {
@@ -14020,8 +14020,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts": {
-    "mtime": 1796615114.927142,
-    "ast_hash": "7bce723f96296e5becf0799f64bd0394",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "0527864c3b1e9328fc14ae0f4050cc68",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-bll-e2e-mysql-smoke.test.ts": {
@@ -14865,13 +14865,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts": {
-    "mtime": 1796615114.927981,
-    "ast_hash": "12a626da3db0bcf97d5edbe9070a326b",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "188b5f54dbeb0b6b485bd7adbe931101",
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-governance-v2-transition.test.ts": {
-    "mtime": 1796614551.2479494,
-    "ast_hash": "f6f4dd479fb569ca9ce0f14b7f79d598",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "d9f60477f707828bbd8bdec54c7908ee",
     "semantic_hash": ""
   },
   "server/db/templateGovernanceTransition.ts": {
@@ -15915,8 +15915,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/proposal-requests-0320-migration-mysql-smoke.test.ts": {
-    "mtime": 1796615114.928118,
-    "ast_hash": "13e3fa5439744db0a27dc49d5fbedf15",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "3960f0ce214f19b31b2e9080082ba322",
     "semantic_hash": ""
   },
   "docs/handoffs/LAUNCH_READY_FINAL_CLOSURE_HANDOFF.md": {
@@ -16320,8 +16320,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/contracting-subjects-0321-migration-mysql-smoke.test.ts": {
-    "mtime": 1796615114.9300327,
-    "ast_hash": "2d790537d31c66961dcfc6b557932b3b",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "b107420138fd8ee64bcf8a6286a846d1",
     "semantic_hash": ""
   },
   "server/__tests__/integration/p15-1-direct-governance-mysql-smoke.test.ts": {
@@ -16490,8 +16490,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/AdminLayout.tsx": {
-    "mtime": 1796614551.2443492,
-    "ast_hash": "a6eac3fe3a46835f0c38b2be65527d45",
+    "mtime": 1796633896.9161696,
+    "ast_hash": "e82346c4f592a6bc59456c654522630d",
     "semantic_hash": ""
   },
   "client/src/components/control-center/ControlCenterPage.tsx": {
@@ -16510,8 +16510,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center.test.ts": {
-    "mtime": 1796614551.2443492,
-    "ast_hash": "0ca9e043e3ccb4bc3d7df19d6123466d",
+    "mtime": 1796633896.9161696,
+    "ast_hash": "418c3fc6df451414e198b36fdec622ca",
     "semantic_hash": ""
   },
   "client/src/lib/controlCenterRequests.ts": {
@@ -16565,8 +16565,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0322-migration-mysql-smoke.test.ts": {
-    "mtime": 1796615114.9316275,
-    "ast_hash": "f980fbcaafeb5ba22db87080cd414fd2",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "88982e800c5437c83c9c8c56fdefb038",
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-1-control-center.test.ts": {
@@ -16620,8 +16620,8 @@
     "semantic_hash": ""
   },
   "server/routers/controlCenterRouter.ts": {
-    "mtime": 1796614551.2479494,
-    "ast_hash": "66fbb26ea6ea4ab43ce577d93440e507",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "c292d37822898490fff6c1418ee96091",
     "semantic_hash": ""
   },
   "server/services/moduleLicenseEnforcement.ts": {
@@ -16670,8 +16670,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0323-migration-mysql-smoke.test.ts": {
-    "mtime": 1796615163.458259,
-    "ast_hash": "5345d5d453ef6a14ef1797ec9b78bfd0",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "73f5b7e26992f38cf3d15647247cc3ee",
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-2-control-center.test.ts": {
@@ -16685,8 +16685,8 @@
     "semantic_hash": ""
   },
   "server/db/commercialRecords.ts": {
-    "mtime": 1796616023.4467695,
-    "ast_hash": "005da3d9188e7e930e7b0919b8b0a46c",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "e0cc324ed511658be8babb140abffe0a",
     "semantic_hash": ""
   },
   "server/db/companyDocumentsGoverned.ts": {
@@ -16695,18 +16695,68 @@
     "semantic_hash": ""
   },
   "server/domain/commercialRecords.ts": {
-    "mtime": 1796614551.2639494,
-    "ast_hash": "f7c3b3e62ad68e658f96f55e36885660",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "85e76db5333b9c984bf4abe4ca259850",
     "semantic_hash": ""
   },
   "server/routers/controlCenterCommercialRouter.ts": {
-    "mtime": 1796614551.2639494,
-    "ast_hash": "a795e1bf848fd0d76b400a49ddb55579",
+    "mtime": 1796633896.9201696,
+    "ast_hash": "6a09b58dde68b061cf522fdd47ed2149",
     "semantic_hash": ""
   },
   "server/services/governedUploadService.ts": {
     "mtime": 1796616023.4498734,
     "ast_hash": "fa890774f7af7cc453514b46c0b197ff",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/ControlCenterFinance.tsx": {
+    "mtime": 1796633896.931393,
+    "ast_hash": "702847dc79fadbe6db500ae4a4acf80e",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/ControlCenterFinanceContract.tsx": {
+    "mtime": 1796633896.931393,
+    "ast_hash": "bd395ee6d8023df8257cbd1137023800",
+    "semantic_hash": ""
+  },
+  "drizzle/0324_control_center_finance.sql": {
+    "mtime": 1796634487.5477543,
+    "ast_hash": "70f869eb039a522926e381e51fad0cf7",
+    "semantic_hash": ""
+  },
+  "drizzle/meta/0324_snapshot.json": {
+    "mtime": 1796634483.3081906,
+    "ast_hash": "b42ecfafa25874341702cbec0a2117bb",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/admin-3-control-center-finance-mysql-smoke.test.ts": {
+    "mtime": 1796634601.1018364,
+    "ast_hash": "15858e4062cf7674a19ef0415051ecbd",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/control-center-0324-migration-mysql-smoke.test.ts": {
+    "mtime": 1796634531.1247299,
+    "ast_hash": "380ce3a058807251ac31292245537a6f",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/admin-3-control-center-finance.test.ts": {
+    "mtime": 1796633896.9321697,
+    "ast_hash": "e8123cb8d503a9e6fcf14c30600bdd84",
+    "semantic_hash": ""
+  },
+  "server/db/commercialFinance.ts": {
+    "mtime": 1796634466.477674,
+    "ast_hash": "018aee549a51afdfc8a1c6a4b02022c5",
+    "semantic_hash": ""
+  },
+  "server/domain/commercialFinance.ts": {
+    "mtime": 1796633896.9321697,
+    "ast_hash": "2ab04a6eff633f3abbfab5b532fa80ee",
+    "semantic_hash": ""
+  },
+  "server/routers/controlCenterFinanceRouter.ts": {
+    "mtime": 1796633896.9321697,
+    "ast_hash": "dc5f97e872219506cf9e999bf80c5c37",
     "semantic_hash": ""
   }
 }

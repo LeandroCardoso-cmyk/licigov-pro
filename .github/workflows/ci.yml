@@ -188,6 +188,13 @@ jobs:
       - name: Smoke — ADMIN-2 Control Center (CRM, propostas, contratos, documentos governados)
         run: pnpm exec vitest run server/__tests__/integration/admin-2-control-center-mysql-smoke.test.ts
 
+      # ADMIN-3 — financeiro do fornecedor: empenhos (livro append-only, reforço/anulação, saldo), faturamento por competência
+      # (nota emitida fora do sistema, retenções, líquido do servidor, uma nota ativa por competência, saldo do empenho,
+      # concorrência), recebimentos limitados ao líquido com estorno justificado, cancelamento só sem recebimento (CAS),
+      # auditoria fail-closed, anexos financeiros e `finance.manage` no modo governado.
+      - name: Smoke — ADMIN-3 Control Center (empenhos, faturamento, recebimentos)
+        run: pnpm exec vitest run server/__tests__/integration/admin-3-control-center-finance-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,

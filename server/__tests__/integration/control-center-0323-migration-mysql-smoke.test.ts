@@ -27,6 +27,8 @@ const NEW_TABLES = ["commercial_client_interactions", "commercial_proposals", "c
 const CD_NEW = ["file_sha256", "valid_until", "version_key", "upload_idempotency_key", "archived_at", "archived_by_user_id", "archive_reason", "correlation_id"];
 const NEW_COLUMNS = new Set(CD_NEW.map((c) => `company_documents.${c}`));
 const NEW_INDEXES = new Set(["company_documents.company_documents_version_key", "company_documents.company_documents_upload_idempotency_key"]);
+/** Tabelas da migration POSTERIOR 0324 (ADMIN-3 — financeiro): só tabelas novas, nenhuma coluna existente muda. */
+const LATER_0324_TABLES = ["commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts"];
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
@@ -106,11 +108,11 @@ describe.skipIf(!DB)("migration 0323 — Control Center comercial (MySQL real, b
       await migrateWithAdvisoryLock(c);
 
       const afterCols = await columns(c);
-      expect(afterCols.filter((r) => !NEW_TABLES.includes(r.t) && !NEW_COLUMNS.has(`${r.t}.${r.c}`))).toEqual(beforeCols);
+      expect(afterCols.filter((r) => !NEW_TABLES.includes(r.t) && !LATER_0324_TABLES.includes(r.t) && !NEW_COLUMNS.has(`${r.t}.${r.c}`))).toEqual(beforeCols);
       for (const r of afterCols.filter((x) => NEW_COLUMNS.has(`${x.t}.${x.c}`))) {
         expect(r.n === "YES" || r.d !== null, `${r.t}.${r.c} obrigatória sem default`).toBe(true);
       }
-      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t) && !NEW_INDEXES.has(`${r.t}.${r.i}`))).toEqual(beforeIdx);
+      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t) && !LATER_0324_TABLES.includes(r.t) && !NEW_INDEXES.has(`${r.t}.${r.i}`))).toEqual(beforeIdx);
       const cdAfter = await rows(c, "SELECT * FROM company_documents ORDER BY id");
       expect(cdAfter.map((r) => strip(r, CD_NEW))).toEqual(cdBefore.map((r) => strip(r, [])));
       for (const r of cdAfter) for (const k of CD_NEW) expect(r[k] ?? null, `${r.id}.${k}`).toBeNull(); // sem backfill/reinterpretação

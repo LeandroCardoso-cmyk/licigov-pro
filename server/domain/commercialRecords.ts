@@ -137,6 +137,10 @@ export function contractActivationIssue(c: { signedOn: string | null; startsOn: 
 /** Tipos de entidade que aceitam arquivo comercial e a capacidade exigida para anexar/baixar/arquivar. */
 export const COMMERCIAL_FILE_ENTITY_TYPES = {
   commercial_contract: { capability: "commercial.manage", label: "Contrato comercial assinado" },
+  // ADMIN-3 — financeiro do fornecedor (finance.manage).
+  commercial_commitment: { capability: "finance.manage", label: "Nota de empenho" },
+  commercial_invoice: { capability: "finance.manage", label: "Nota fiscal (emitida fora do sistema)" },
+  commercial_receipt: { capability: "finance.manage", label: "Comprovante de recebimento" },
 } as const satisfies Record<string, { capability: PlatformCapability; label: string }>;
 export type CommercialFileEntityType = keyof typeof COMMERCIAL_FILE_ENTITY_TYPES;
 export const COMMERCIAL_FILE_ENTITY_TYPE_CODES = Object.keys(COMMERCIAL_FILE_ENTITY_TYPES) as [CommercialFileEntityType, ...CommercialFileEntityType[]];

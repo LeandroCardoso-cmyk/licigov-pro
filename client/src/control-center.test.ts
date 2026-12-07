@@ -64,7 +64,7 @@ describe("shell do Control Center", () => {
       ["/admin/licencas", "ControlCenterLicensesRoute"],
       ["/admin/organizacoes", "ControlCenterOrganizationsRoute"],
       ["/admin/equipe", "ControlCenterStaffRoute"],
-      ["/admin/documentos", "ControlCenterCompanyDocumentsRoute"],
+      ["/admin/documentos", "ControlCenterCompanyDocumentsRoute"], ["/admin/financeiro", "ControlCenterFinanceRoute"], ["/admin/financeiro/contratos/:id", "ControlCenterFinanceContractRoute"],
     ] as const) {
       expect(app).toContain(`<Route path={"${route}"} component={${comp}} />`);
       expect(app).toMatch(new RegExp(`const ${comp} = withPlatformAdmin\\(`));

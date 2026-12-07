@@ -33,6 +33,8 @@ import ControlCenterClients from "./pages/control-center/ControlCenterClients";
 import ControlCenterClientDetail from "./pages/control-center/ControlCenterClientDetail";
 import ControlCenterLicenses from "./pages/control-center/ControlCenterLicenses";
 import ControlCenterStaff from "./pages/control-center/ControlCenterStaff";
+import ControlCenterFinance from "./pages/control-center/ControlCenterFinance";
+import ControlCenterFinanceContract from "./pages/control-center/ControlCenterFinanceContract";
 import ControlCenterCompanyDocuments from "./pages/control-center/ControlCenterCompanyDocuments";
 // import AdminDefaultDashboard from "./pages/AdminDefaultDashboard";
 // import AdminContractsReport from "./pages/AdminContractsReport";
@@ -175,6 +177,9 @@ const ControlCenterLicensesRoute = withPlatformAdmin(ControlCenterLicenses);
 const ControlCenterOrganizationsRoute = withPlatformAdmin(AdminOrganizacoes);
 const ControlCenterStaffRoute = withPlatformAdmin(ControlCenterStaff);
 const ControlCenterCompanyDocumentsRoute = withPlatformAdmin(ControlCenterCompanyDocuments);
+// ADMIN-3 — financeiro do fornecedor (finance.manage): carteira e painel por contrato.
+const ControlCenterFinanceRoute = withPlatformAdmin(ControlCenterFinance);
+const ControlCenterFinanceContractRoute = withPlatformAdmin(ControlCenterFinanceContract);
 
 /**
  * G8 — redirect de compatibilidade de rota legada → canônica, PRESERVANDO a query string
@@ -271,6 +276,8 @@ function Router() {
       {/* <Route path={"/admin/assinaturas"} component={AdminSubscriptionsRoute} /> */}
       <Route path={"/admin/propostas"} component={ControlCenterRequestsRoute} />
       <Route path={"/admin/documentos"} component={ControlCenterCompanyDocumentsRoute} />
+      <Route path={"/admin/financeiro"} component={ControlCenterFinanceRoute} />
+      <Route path={"/admin/financeiro/contratos/:id"} component={ControlCenterFinanceContractRoute} />
       {/* <Route path={"/admin/inadimplencia"} component={AdminDefaultDashboardRoute} /> */}
       {/* <Route path={"/admin/contratos-limite"} component={AdminContractsReportRoute} /> */}
       {/* <Route path={"/admin/relatorios-financeiros"} component={AdminFinancialReportsRoute} /> */}
