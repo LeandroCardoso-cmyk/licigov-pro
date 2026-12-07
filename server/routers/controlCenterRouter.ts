@@ -48,6 +48,7 @@ import {
   listLicenseEvents,
 } from "../db/licenseGovernance";
 import { runGovernedLicensing } from "./moduleLicensingRouter";
+import { controlCenterCommercialRouters } from "./controlCenterCommercialRouter";
 import { COMMERCIAL_CLIENT_STATUSES, COMMERCIAL_CLIENT_STATUS_LABELS } from "../domain/commercialClient";
 import { ALL_BUSINESS_DOMAIN_CODES, getBusinessDomainDefinition, type BusinessDomainCode } from "../domain/businessDomain";
 import { LICENSE_EXPIRING_SOON_DAYS, LICENSE_STATE_LABELS } from "../domain/licenseResolution";
@@ -108,6 +109,8 @@ const commercial = platformCapabilityProcedure("commercial.manage");
 const licensing = platformCapabilityProcedure("licensing.manage");
 
 export const controlCenterRouter = router({
+  // ADMIN-2 — relacionamento (CRM), propostas, contratos comerciais, arquivos governados e documentos da empresa.
+  ...controlCenterCommercialRouters,
   /** Autoridade efetiva da conta atual (o shell do Control Center usa para navegação; o servidor revalida tudo). */
   me: platformAdminProcedure.query(({ ctx }) => ({
     userId: ctx.user.id,

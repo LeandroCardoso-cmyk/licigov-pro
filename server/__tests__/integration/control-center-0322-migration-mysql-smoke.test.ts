@@ -26,6 +26,12 @@ const NEW_TABLES = ["commercial_clients", "licensed_module_events", "platform_ca
 const NEW_COLUMNS = new Set(["licensed_modules.current_key", "licensed_modules.commercial_status", "licensed_modules.row_version",
   "licensed_modules.reactivated_at", "licensed_modules.updated_at", "licensed_modules.updated_by_user_id", "proposal_requests.commercial_client_id"]);
 const NEW_INDEXES = new Set(["licensed_modules.licensed_modules_current_key", "proposal_requests.idx_proposal_requests_commercial_client"]);
+/** Artefatos da migration POSTERIOR 0323 (ADMIN-2 — Control Center comercial): 4 tabelas novas + colunas/índices NOVOS anuláveis. */
+const LATER_0323_TABLES = ["commercial_client_interactions", "commercial_proposals", "commercial_contracts", "commercial_files"];
+const LATER_0323_COLUMNS = new Set(["company_documents.file_sha256", "company_documents.valid_until", "company_documents.version_key", "company_documents.upload_idempotency_key", "company_documents.archived_at", "company_documents.archived_by_user_id", "company_documents.archive_reason", "company_documents.correlation_id"]);
+const LATER_0323_INDEXES = new Set(["company_documents.company_documents_version_key", "company_documents.company_documents_upload_idempotency_key"]);
+const isLater0323Col = (r: Row) => LATER_0323_TABLES.includes(r.t) || LATER_0323_COLUMNS.has(`${r.t}.${r.c}`);
+const isLater0323Idx = (r: Row) => LATER_0323_TABLES.includes(r.t) || LATER_0323_INDEXES.has(`${r.t}.${r.i}`);
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
@@ -101,11 +107,11 @@ describe.skipIf(!DB)("migration 0322 — Control Center (MySQL real, bancos dedi
       await migrateWithAdvisoryLock(c);
 
       const afterCols = await columns(c);
-      expect(afterCols.filter((r) => !NEW_TABLES.includes(r.t) && !NEW_COLUMNS.has(`${r.t}.${r.c}`))).toEqual(beforeCols);
+      expect(afterCols.filter((r) => !NEW_TABLES.includes(r.t) && !NEW_COLUMNS.has(`${r.t}.${r.c}`) && !isLater0323Col(r))).toEqual(beforeCols);
       for (const r of afterCols.filter((x) => NEW_COLUMNS.has(`${x.t}.${x.c}`))) {
         expect(r.n === "YES" || r.d !== null, `${r.t}.${r.c} obrigatória sem default`).toBe(true);
       }
-      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t) && !NEW_INDEXES.has(`${r.t}.${r.i}`))).toEqual(beforeIdx);
+      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t) && !NEW_INDEXES.has(`${r.t}.${r.i}`) && !isLater0323Idx(r))).toEqual(beforeIdx);
       const lmAfter = await rows(c, "SELECT * FROM licensed_modules ORDER BY id");
       expect(lmAfter.map((r) => strip(r, LM_NEW))).toEqual(lmBefore.map((r) => strip(r, [])));
       for (const r of lmAfter) expect(r).toMatchObject({ current_key: null, commercial_status: null, row_version: 0, reactivated_at: null });

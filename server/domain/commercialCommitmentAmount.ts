@@ -36,8 +36,25 @@ const CANONICAL = /^(\d+)(?:\.(\d{1,2}))?$/; // "1500", "1500.5", "1500.50"
 const BR_PLAIN = /^(\d+)(?:,(\d{1,2}))?$/; // "1500,50"
 const BR_GROUPED = /^([1-9]\d{0,2}(?:\.\d{3})+)(?:,(\d{1,2}))?$/; // "1.500", "1.500,50" (grupo inicial sem zero à esquerda)
 
-/** Converte o texto digitado (reais) em centavos inteiros, ou recusa com motivo estável. */
-export function parseCommitmentAmountToCents(input: string): CommitmentAmountResult {
+/**
+ * ADMIN-2 — teto dos valores comerciais do Control Center (propostas e contratos em `BIGINT`): R$ 1.000.000.000,00.
+ * Bem abaixo de `Number.MAX_SAFE_INTEGER` (aritmética inteira exata em JS) e muito acima de qualquer contrato real.
+ */
+export const COMMERCIAL_AMOUNT_MAX_CENTS: Cents = 100_000_000_000;
+
+export interface MoneyParseOptions {
+  /** Limite superior em centavos (padrão: `COMMITMENT_AMOUNT_MAX_CENTS`, a coluna INT do empenho legado). */
+  readonly maxCents?: Cents;
+  /** Aceita zero (ex.: valor mensal de contrato sem mensalidade). Padrão: recusa. */
+  readonly allowZero?: boolean;
+}
+
+/**
+ * Converte o texto digitado (reais) em centavos inteiros, ou recusa com motivo estável. Sem `options`, o comportamento
+ * é exatamente o do contrato do empenho (ADMIN-0.1); o ADMIN-2 reutiliza o mesmo parser com teto próprio.
+ */
+export function parseCommitmentAmountToCents(input: string, options: MoneyParseOptions = {}): CommitmentAmountResult {
+  const maxCents = options.maxCents ?? COMMITMENT_AMOUNT_MAX_CENTS;
   let s = String(input ?? "").replace(/ /g, " ").trim();
   if (s === "") return { ok: false, reason: "empty" };
   s = s.replace(/^R\$\s*/i, "").trim();
@@ -56,8 +73,8 @@ export function parseCommitmentAmountToCents(input: string): CommitmentAmountRes
   }
   const cents = canonicalDecimalToCents(canonical);
   if (cents === null) return { ok: false, reason: "too_large" }; // além de Number.MAX_SAFE_INTEGER
-  if (cents === 0) return { ok: false, reason: "zero" };
-  if (cents > COMMITMENT_AMOUNT_MAX_CENTS) return { ok: false, reason: "too_large" };
+  if (cents === 0 && !options.allowZero) return { ok: false, reason: "zero" };
+  if (cents > maxCents) return { ok: false, reason: "too_large" };
   return { ok: true, cents };
 }
 
@@ -70,3 +87,28 @@ export const COMMITMENT_AMOUNT_MESSAGES: Record<CommitmentAmountRejection, strin
   invalid: "Valor do empenho inválido. Use, por exemplo, 1500,50 ou 1.500,50.",
   too_large: "O valor do empenho excede o limite suportado (R$ 21.474.836,47).",
 };
+
+/** Formata centavos inteiros como "R$ 1.234,56" (determinístico, sem Intl/locale). */
+export function formatCentsBRL(cents: number): string {
+  const neg = cents < 0;
+  const abs = Math.abs(Math.trunc(cents));
+  const reais = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const cent = String(abs % 100).padStart(2, "0");
+  return `${neg ? "-" : ""}R$ ${reais},${cent}`;
+}
+
+/** Mensagem pt-BR para um valor comercial (proposta/contrato), sem eco do valor recebido. */
+export function commercialAmountMessage(reason: CommitmentAmountRejection, label: string, maxCents: Cents = COMMERCIAL_AMOUNT_MAX_CENTS): string {
+  switch (reason) {
+    case "empty": return `Informe ${label}.`;
+    case "negative": return `${capitalize(label)} não pode ser negativo.`;
+    case "zero": return `${capitalize(label)} deve ser maior que zero.`;
+    case "too_many_decimals": return `${capitalize(label)} aceita no máximo 2 casas decimais (centavos).`;
+    case "invalid": return `${capitalize(label)} inválido. Use, por exemplo, 1500,50 ou 1.500,50.`;
+    case "too_large": return `${capitalize(label)} excede o limite suportado (${formatCentsBRL(maxCents)}).`;
+  }
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

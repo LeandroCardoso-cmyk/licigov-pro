@@ -8,7 +8,7 @@
  */
 import { Link, useLocation } from "wouter";
 import type { LucideIcon } from "lucide-react";
-import { Building2, ClipboardList, Gauge, KeyRound, LogOut, ShieldCheck, Users, Briefcase, Loader2 } from "lucide-react";
+import { Building2, ClipboardList, FileCheck2, Gauge, KeyRound, LogOut, ShieldCheck, Users, Briefcase, Loader2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { APP_LOGO } from "@/const";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ export const CONTROL_CENTER_NAV: readonly NavItem[] = [
   { label: "Clientes", path: "/admin/clientes", icon: Briefcase, capability: "commercial.manage" },
   { label: "Solicitações", path: "/admin/propostas", icon: ClipboardList, capability: "commercial.manage" },
   { label: "Licenças", path: "/admin/licencas", icon: KeyRound, capability: "licensing.manage" },
+  { label: "Documentos da empresa", path: "/admin/documentos", icon: FileCheck2, capability: "commercial.manage" },
   { label: "Organizações", path: "/admin/organizacoes", icon: Building2 },
   { label: "Equipe da plataforma", path: "/admin/equipe", icon: Users },
 ];

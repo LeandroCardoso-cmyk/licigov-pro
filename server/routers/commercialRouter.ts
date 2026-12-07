@@ -250,82 +250,21 @@ export const commercialRouter = router({
       "Conceda o acesso por organização: Administração › Organizações (criar órgão e convidar o administrador).",
     )),
 
-  uploadEmpenho: financeProcedure
-    .input(
-      z.object({
-        proposalId: z.number(),
-        fileUrl: z.string(),
-        fileKey: z.string(),
-      })
-    )
-    .mutation(async ({ input }) => {
+  /**
+   * ADMIN-2 — DESATIVADOS. Gravavam em `proposal_requests` um `fileUrl`/`fileKey` LIVRES informados pelo cliente (chave
+   * arbitrária do bucket, sem validação de conteúdo nem hash). Os dados históricos permanecem como estão (nada é apagado).
+   * Contrato comercial: Control Center › Cliente › Contratos comerciais (anexo governado). Empenho com arquivo: ADMIN-3.
+   * A recusa acontece ANTES da autorização por capacidade e de qualquer leitura/escrita.
+   */
+  uploadEmpenho: adminProcedure
+    .input(z.object({}).passthrough())
+    .mutation(({ ctx }) => throwLegacyEndpointDisabled(
+      "commercial.uploadEmpenho", "ADMIN-2", ctx, "Control Center › Cliente (registro de empenho governado)",
+    )),
 
-      const proposal = await db.getProposalRequestById(input.proposalId);
-      if (!proposal) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Proposta não encontrada",
-        });
-      }
-
-      await db.updateProposalRequest(input.proposalId, {
-        empenhoFileUrl: input.fileUrl,
-        empenhoFileKey: input.fileKey,
-      });
-
-      return { success: true };
-    }),
-
-  uploadContrato: commercialProcedure
-    .input(
-      z.object({
-        proposalId: z.number(),
-        fileUrl: z.string(),
-        fileKey: z.string(),
-        dataAssinatura: z.date(),
-        dataInicioVigencia: z.date(),
-        dataFimVigencia: z.date(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-
-      const proposal = await db.getProposalRequestById(input.proposalId);
-      if (!proposal) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Proposta não encontrada",
-        });
-      }
-
-      const now = new Date();
-      const diffDays = Math.ceil((input.dataFimVigencia.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      let statusVigencia: "vigente" | "vence_30_dias" | "vence_60_dias" | "vence_90_dias" | "vencido" = "vigente";
-      
-      if (diffDays < 0) {
-        statusVigencia = "vencido";
-      } else if (diffDays <= 30) {
-        statusVigencia = "vence_30_dias";
-      } else if (diffDays <= 60) {
-        statusVigencia = "vence_60_dias";
-      } else if (diffDays <= 90) {
-        statusVigencia = "vence_90_dias";
-      }
-
-      await db.updateProposalRequest(input.proposalId, {
-        contratoFileUrl: input.fileUrl,
-        contratoFileKey: input.fileKey,
-        dataAssinatura: input.dataAssinatura,
-        dataInicioVigencia: input.dataInicioVigencia,
-        dataFimVigencia: input.dataFimVigencia,
-        statusVigencia,
-      });
-
-      await db.createAuditLog({
-        adminId: ctx.user.id,
-        action: "other",
-        details: `Contrato assinado anexado para proposta #${input.proposalId} - Vigência: ${input.dataInicioVigencia.toLocaleDateString('pt-BR')} a ${input.dataFimVigencia.toLocaleDateString('pt-BR')}`,
-      });
-
-      return { success: true };
-    }),
+  uploadContrato: adminProcedure
+    .input(z.object({}).passthrough())
+    .mutation(({ ctx }) => throwLegacyEndpointDisabled(
+      "commercial.uploadContrato", "ADMIN-2", ctx, "Control Center › Cliente › Contratos comerciais",
+    )),
 });
