@@ -2,6 +2,7 @@
  * ADMIN-1 — Detalhe do cliente comercial: dados e contatos (CAS), situação comercial justificada e auditada, vínculo
  * explícito com organização existente, implantação pelo onboarding existente (com recuperação de implantação
  * incompleta) e solicitações de origem. Suspensão COMERCIAL não bloqueia o órgão nem altera licenças.
+ * ADMIN-2 — propostas com valor explícito, contratos comerciais (anexo governado) e relacionamento (CRM).
  */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
@@ -20,6 +21,9 @@ import {
   ControlCenterPage, ErrorBlock, LoadingBlock, formatCnpj, formatInstant,
 } from "@/components/control-center/ControlCenterPage";
 import { CLIENT_STATUS_TONES } from "./ControlCenterClients";
+import { ClientInteractionsCard } from "./client-commercial/ClientInteractionsCard";
+import { ClientProposalsCard } from "./client-commercial/ClientProposalsCard";
+import { ClientContractsCard } from "./client-commercial/ClientContractsCard";
 
 type ClientStatus = "prospect" | "onboarding" | "active" | "suspended" | "terminated";
 const REASON_REQUIRED: readonly string[] = ["suspended", "terminated"];
@@ -225,6 +229,13 @@ export default function ControlCenterClientDetail() {
               </CardContent>
             </Card>
           </div>
+        </div>
+      )}
+      {client && detail.data && (
+        <div className="mt-6 grid gap-6 xl:grid-cols-2">
+          <ClientProposalsCard clientId={id} />
+          <ClientContractsCard clientId={id} />
+          <div className="xl:col-span-2"><ClientInteractionsCard clientId={id} /></div>
         </div>
       )}
     </ControlCenterPage>

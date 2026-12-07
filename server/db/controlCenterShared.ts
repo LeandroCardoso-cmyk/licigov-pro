@@ -1,5 +1,6 @@
 /** ADMIN-1 — utilitários compartilhados da persistência do Control Center (sem dependências de domínio). */
 import { getDb } from "./connection";
+import { auditLogs } from "../../drizzle/schema";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 /** Conexão ou transação Drizzle. */
@@ -20,4 +21,27 @@ export function isDuplicateKeyError(err: unknown): boolean {
     e = x.cause;
   }
   return false;
+}
+
+/** Ator de uma mutação do Control Center (auditoria e correlação). */
+export interface ControlCenterActor {
+  actorUserId: number;
+  correlationId: string;
+  ipAddress?: string;
+}
+
+/**
+ * Auditoria do Control Center NA MESMA TRANSAÇÃO da mutação (fail-closed: falha da auditoria desfaz a operação).
+ * `details` leva metadados e, quando a decisão exige, a JUSTIFICATIVA operacional digitada pelo operador (motivo de recusa,
+ * encerramento, arquivamento) e identificadores comerciais (título/número) — nunca conteúdo de documento, anotação de CRM,
+ * escopo, dados de contato ou nome de arquivo.
+ */
+export async function insertControlCenterAudit(tx: DbExecutor, actor: ControlCenterActor, details: Record<string, unknown>): Promise<void> {
+  await tx.insert(auditLogs).values({
+    adminId: actor.actorUserId,
+    targetUserId: null,
+    action: "other",
+    ipAddress: actor.ipAddress,
+    details: JSON.stringify({ ...details, correlationId: actor.correlationId }),
+  });
 }

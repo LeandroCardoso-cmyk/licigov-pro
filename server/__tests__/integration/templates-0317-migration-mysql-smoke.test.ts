@@ -48,8 +48,9 @@ const dump = async (c: mysql.Connection, t: string) => JSON.stringify(await rows
 /** Assinatura estrutural (colunas + índices + FKs) das tabelas SELECIONADAS. */
 /** Tabelas criadas por migrations POSTERIORES (0318 — marco de transição da Governance V2): fora do que esta migration promete preservar. */
 // 0321 (PROMPT 15) — `contracting_subjects`: tabela NOVA, aditiva (nenhuma tabela existente muda).
-// 0322 (ADMIN-1 — Control Center): 3 tabelas NOVAS de plataforma.
-const LATER_MIGRATION_TABLES = ["template_governance_transitions", "contracting_subjects", "commercial_clients", "licensed_module_events", "platform_capability_grants"];
+// 0322 (ADMIN-1 — Control Center): 3 tabelas NOVAS de plataforma. 0323 (ADMIN-2): 4 tabelas NOVAS do back-office comercial.
+const LATER_MIGRATION_TABLES = ["template_governance_transitions", "contracting_subjects", "commercial_clients", "licensed_module_events", "platform_capability_grants",
+  "commercial_client_interactions", "commercial_proposals", "commercial_contracts", "commercial_files"];
 /**
  * Colunas alteradas por migrations POSTERIORES, fora do que esta migration promete preservar:
  *  - 0319 — proveniência das cotações (coluna nova, aditiva, anulável, sem índice/FK);
@@ -59,10 +60,13 @@ const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'price_research_items' AND C
   + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME IN ('planSlug', 'planName', 'planPrice'))"
   // 0322 (ADMIN-1 — Control Center): só colunas NOVAS anuláveis/com default em `licensed_modules` e `proposal_requests`.
   + " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
-  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')";
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')"
+  // 0323 (ADMIN-2 — Control Center comercial): só colunas NOVAS anuláveis em `company_documents`.
+  + " AND NOT (TABLE_NAME = 'company_documents' AND COLUMN_NAME IN ('file_sha256', 'valid_until', 'version_key', 'upload_idempotency_key', 'archived_at', 'archived_by_user_id', 'archive_reason', 'correlation_id'))";
 /** Índices NOVOS da 0322 (ADMIN-1) em tabelas existentes — fora do que esta migration promete preservar. */
 const LATER_INDEX_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND INDEX_NAME = 'licensed_modules_current_key')"
-  + " AND NOT (TABLE_NAME = 'proposal_requests' AND INDEX_NAME = 'idx_proposal_requests_commercial_client')";
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND INDEX_NAME = 'idx_proposal_requests_commercial_client')"
+  + " AND NOT (TABLE_NAME = 'company_documents' AND INDEX_NAME IN ('company_documents_version_key', 'company_documents_upload_idempotency_key'))";
 async function signature(c: mysql.Connection, tables: string[] | "EXISTING"): Promise<string> {
   const filter = tables === "EXISTING" ? `NOT IN (${inList([...NEW, LATER_MIGRATION_TABLES].flat())})` : `IN (${inList(tables)})`;
   const cols = await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, COLLATION_NAME k, EXTRA e, GENERATION_EXPRESSION g

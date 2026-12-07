@@ -27,11 +27,16 @@ type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
 // Migrations POSTERIORES aditivas: 0321 (PROMPT 15) — `contracting_subjects` (tabela nova); 0322 (ADMIN-1 — Control Center) —
 // 3 tabelas novas de plataforma + colunas/índices NOVOS anuláveis em `licensed_modules` e `proposal_requests` (nenhuma coluna existente muda).
-const LATER_TABLES = "'contracting_subjects', 'commercial_clients', 'licensed_module_events', 'platform_capability_grants'";
+// 0323 (ADMIN-2 — Control Center comercial): 4 tabelas novas + colunas/índices NOVOS anuláveis em `company_documents`.
+const LATER_TABLES = "'contracting_subjects', 'commercial_clients', 'licensed_module_events', 'platform_capability_grants', "
+  + "'commercial_client_interactions', 'commercial_proposals', 'commercial_contracts', 'commercial_files'";
 const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
-  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')";
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')"
+  // 0323 (ADMIN-2 — Control Center comercial): só colunas NOVAS anuláveis em `company_documents`.
+  + " AND NOT (TABLE_NAME = 'company_documents' AND COLUMN_NAME IN ('file_sha256', 'valid_until', 'version_key', 'upload_idempotency_key', 'archived_at', 'archived_by_user_id', 'archive_reason', 'correlation_id'))";
 const LATER_INDEX_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND INDEX_NAME = 'licensed_modules_current_key')"
-  + " AND NOT (TABLE_NAME = 'proposal_requests' AND INDEX_NAME = 'idx_proposal_requests_commercial_client')";
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND INDEX_NAME = 'idx_proposal_requests_commercial_client')"
+  + " AND NOT (TABLE_NAME = 'company_documents' AND INDEX_NAME IN ('company_documents_version_key', 'company_documents_upload_idempotency_key'))";
 /** Linhas de `proposal_requests` sem a coluna NOVA da 0322 (que precisa estar NULL nas linhas legadas — sem backfill). */
 const legacyProposalRows = async (c: mysql.Connection) => (await rows(c, "SELECT * FROM proposal_requests ORDER BY id")).map((r) => {
   const { commercial_client_id: link, ...rest } = r as Record<string, unknown>;

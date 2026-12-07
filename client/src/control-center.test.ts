@@ -13,7 +13,9 @@ const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
 const code = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const PAGES_DIR = "client/src/pages/control-center";
 const SHELL_DIR = "client/src/components/control-center";
-const pageFiles = readdirSync(path.join(ROOT, PAGES_DIR)).map((f) => `${PAGES_DIR}/${f}`);
+// Recursivo: as seções do detalhe do cliente (ADMIN-2) ficam em subpasta e seguem as mesmas regras.
+const pageFiles = (readdirSync(path.join(ROOT, PAGES_DIR), { recursive: true }) as string[])
+  .filter((f) => /\.tsx?$/.test(f)).map((f) => `${PAGES_DIR}/${f}`);
 const shellFiles = readdirSync(path.join(ROOT, SHELL_DIR)).map((f) => `${SHELL_DIR}/${f}`);
 
 describe("cabeçalho x-organization-id", () => {
@@ -62,12 +64,13 @@ describe("shell do Control Center", () => {
       ["/admin/licencas", "ControlCenterLicensesRoute"],
       ["/admin/organizacoes", "ControlCenterOrganizationsRoute"],
       ["/admin/equipe", "ControlCenterStaffRoute"],
+      ["/admin/documentos", "ControlCenterCompanyDocumentsRoute"],
     ] as const) {
       expect(app).toContain(`<Route path={"${route}"} component={${comp}} />`);
       expect(app).toMatch(new RegExp(`const ${comp} = withPlatformAdmin\\(`));
     }
-    // Upload de documentos da empresa quebrado (chave livre) fica fora até o ADMIN-2.
-    expect(app).toContain(`<Route path={"/admin/documentos"} component={() => <Redirect to="/admin" replace />} />`);
+    // ADMIN-2 — a tela legada de upload com chave livre foi removida; a rota usa o upload governado.
+    expect(app).not.toMatch(/AdminDocuments/);
     expect(app).not.toMatch(/import Admin from "\.\/pages\/Admin"/);
   });
 

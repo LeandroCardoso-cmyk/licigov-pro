@@ -534,7 +534,21 @@ export const companyDocuments = mysqlTable("company_documents", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   uploadedBy: int("uploadedBy").notNull(), // ID do admin que fez upload
-});
+  // ADMIN-2 — upload GOVERNADO (só linhas novas; linhas legadas ficam NULL e não são reinterpretadas):
+  // SHA-256 calculado pelo servidor; validade como data de calendário (AAAA-MM-DD, término inclusivo);
+  // versão única por tipo (`version_key` = "{type}:{version}", UNIQUE com NULL nas legadas); arquivamento lógico.
+  fileSha256: varchar("file_sha256", { length: 64 }),
+  validUntil: varchar("valid_until", { length: 10 }),
+  versionKey: varchar("version_key", { length: 64 }),
+  uploadIdempotencyKey: varchar("upload_idempotency_key", { length: 64 }),
+  archivedAt: datetime("archived_at", { mode: "string", fsp: 3 }),
+  archivedByUserId: int("archived_by_user_id"),
+  archiveReason: varchar("archive_reason", { length: 500 }),
+  correlationId: varchar("correlation_id", { length: 64 }),
+}, (table) => [
+  unique("company_documents_version_key").on(table.versionKey),
+  unique("company_documents_upload_idempotency_key").on(table.uploadIdempotencyKey),
+]);
 
 export type CompanyDocument = typeof companyDocuments.$inferSelect;
 export type InsertCompanyDocument = typeof companyDocuments.$inferInsert;
@@ -5201,6 +5215,125 @@ export const commercialClientsTable = mysqlTable("commercial_clients", {
   unique("commercial_clients_cnpj").on(table.cnpj),
   unique("commercial_clients_creation_idempotency_key").on(table.creationIdempotencyKey),
   index("idx_commercial_clients_status").on(table.commercialStatus),
+]);
+
+/**
+ * ADMIN-2 — relacionamento comercial (CRM) do FORNECEDOR com o cliente: registro APPEND-ONLY de interações (contato,
+ * reunião, visita, e-mail, nota) com próximo passo opcional. Datas de calendário AAAA-MM-DD (sem fuso). Nunca editado nem
+ * apagado pela aplicação; correção = nova interação.
+ */
+export const commercialClientInteractionsTable = mysqlTable("commercial_client_interactions", {
+  id:              int("id").autoincrement().primaryKey(),
+  clientId:        int("client_id").notNull(),
+  kind:            varchar("kind", { length: 24 }).notNull(),
+  occurredOn:      varchar("occurred_on", { length: 10 }).notNull(),
+  summary:         text("summary").notNull(),
+  nextStep:        varchar("next_step", { length: 500 }),
+  nextStepOn:      varchar("next_step_on", { length: 10 }),
+  createdByUserId: int("created_by_user_id").notNull(),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("commercial_client_interactions_idempotency_key").on(table.idempotencyKey),
+  index("idx_cci_client").on(table.clientId, table.occurredOn),
+  index("idx_cci_next_step").on(table.nextStepOn),
+]);
+
+/**
+ * ADMIN-2 — proposta comercial do fornecedor ao cliente, com VALOR EXPLÍCITO em centavos inteiros (BIGINT, sem float).
+ * Numeração sequencial por cliente (UNIQUE). Ciclo: draft → sent → accepted | rejected | withdrawn (draft → withdrawn);
+ * edição só em rascunho; "expirada" é calculada (enviada com `valid_until` passado), nunca gravada.
+ */
+export const commercialProposalsTable = mysqlTable("commercial_proposals", {
+  id:              int("id").autoincrement().primaryKey(),
+  clientId:        int("client_id").notNull(),
+  sequenceNo:      int("sequence_no").notNull(),
+  title:           varchar("title", { length: 255 }).notNull(),
+  scope:           text("scope"),
+  modulesJson:     text("modules_json"),
+  amountCents:     bigint("amount_cents", { mode: "number" }).notNull(),
+  billingPeriod:   varchar("billing_period", { length: 16 }).notNull(),
+  termMonths:      int("term_months"),
+  validUntil:      varchar("valid_until", { length: 10 }),
+  status:          varchar("status", { length: 16 }).notNull().default("draft"),
+  statusReason:    varchar("status_reason", { length: 500 }),
+  sentAt:          datetime("sent_at", { mode: "string", fsp: 3 }),
+  decidedAt:       datetime("decided_at", { mode: "string", fsp: 3 }),
+  rowVersion:      int("row_version").notNull().default(0),
+  createdByUserId: int("created_by_user_id").notNull(),
+  updatedByUserId: int("updated_by_user_id"),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:     varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_proposals_client_sequence").on(table.clientId, table.sequenceNo),
+  unique("commercial_proposals_idempotency_key").on(table.idempotencyKey),
+  index("idx_cp_status").on(table.status),
+]);
+
+/**
+ * ADMIN-2 — contrato COMERCIAL do fornecedor com o cliente (licenciamento do LiciGov Pro). Distinto de `contracts`
+ * (contratos institucionais do tenant). Valores em centavos inteiros (BIGINT). No máximo um contrato por proposta.
+ * Ciclo: draft → active (exige assinatura, início e o contrato assinado anexado) → terminated (justificado).
+ */
+export const commercialContractsTable = mysqlTable("commercial_contracts", {
+  id:              int("id").autoincrement().primaryKey(),
+  clientId:        int("client_id").notNull(),
+  proposalId:      int("proposal_id"),
+  contractNumber:  varchar("contract_number", { length: 64 }).notNull(),
+  object:          text("object").notNull(),
+  signedOn:        varchar("signed_on", { length: 10 }),
+  startsOn:        varchar("starts_on", { length: 10 }),
+  endsOn:          varchar("ends_on", { length: 10 }),
+  totalCents:      bigint("total_cents", { mode: "number" }).notNull(),
+  monthlyCents:    bigint("monthly_cents", { mode: "number" }),
+  status:          varchar("status", { length: 16 }).notNull().default("draft"),
+  statusReason:    varchar("status_reason", { length: 500 }),
+  rowVersion:      int("row_version").notNull().default(0),
+  createdByUserId: int("created_by_user_id").notNull(),
+  updatedByUserId: int("updated_by_user_id"),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:     varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_contracts_client_number").on(table.clientId, table.contractNumber),
+  unique("commercial_contracts_proposal_id").on(table.proposalId),
+  unique("commercial_contracts_idempotency_key").on(table.idempotencyKey),
+  index("idx_cct_status").on(table.status),
+]);
+
+/**
+ * ADMIN-2 — arquivos GOVERNADOS do back-office comercial (contrato assinado; no ADMIN-3, empenho/nota/comprovante):
+ * chave emitida pelo SERVIDOR (nunca pelo cliente), tipo confirmado por assinatura de bytes, SHA-256 do conteúdo,
+ * download só por URL assinada de curta duração. Arquivamento LÓGICO (nunca exclusão física pela aplicação).
+ */
+export const commercialFilesTable = mysqlTable("commercial_files", {
+  id:               int("id").autoincrement().primaryKey(),
+  entityType:       varchar("entity_type", { length: 32 }).notNull(),
+  entityId:         int("entity_id").notNull(),
+  clientId:         int("client_id").notNull(),
+  fileKey:          varchar("file_key", { length: 255 }).notNull(),
+  fileName:         varchar("file_name", { length: 255 }).notNull(),
+  mimeType:         varchar("mime_type", { length: 100 }).notNull(),
+  fileSize:         int("file_size").notNull(),
+  fileSha256:       varchar("file_sha256", { length: 64 }).notNull(),
+  uploadedByUserId: int("uploaded_by_user_id").notNull(),
+  idempotencyKey:   varchar("idempotency_key", { length: 64 }).notNull(),
+  archivedAt:       datetime("archived_at", { mode: "string", fsp: 3 }),
+  archivedByUserId: int("archived_by_user_id"),
+  archiveReason:    varchar("archive_reason", { length: 500 }),
+  correlationId:    varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:        datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("commercial_files_file_key").on(table.fileKey),
+  unique("commercial_files_idempotency_key").on(table.idempotencyKey),
+  index("idx_cf_entity").on(table.entityType, table.entityId),
+  index("idx_cf_client").on(table.clientId),
 ]);
 
 export const moduleDependenciesTable = mysqlTable("module_dependencies", {

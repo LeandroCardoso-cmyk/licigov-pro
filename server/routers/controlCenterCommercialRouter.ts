@@ -1,0 +1,291 @@
+/**
+ * ADMIN-2 — gestão comercial do LiciGov Control Center: relacionamento (CRM), propostas com valor explícito, contratos
+ * comerciais do fornecedor, arquivos governados e documentos da empresa. Somente procedures de PLATAFORMA (nunca
+ * dependem do tenant selecionado); cada mutação é auditada na própria transação.
+ *
+ * Valores chegam como TEXTO em reais e são convertidos pelo servidor em centavos inteiros (mesmo parser do empenho,
+ * com teto próprio). Arquivos chegam em base64 e são validados por assinatura de bytes; a chave do storage é sempre
+ * emitida pelo servidor.
+ */
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { router } from "../_core/trpc";
+import { clientIp, platformAdminProcedure, platformCapabilityProcedure } from "../_core/platformProcedures";
+import { hasPlatformCapability } from "../domain/platformCapabilities";
+import {
+  commercialAmountMessage,
+  COMMERCIAL_AMOUNT_MAX_CENTS,
+  parseCommitmentAmountToCents,
+} from "../domain/commercialCommitmentAmount";
+import {
+  BILLING_PERIODS,
+  BILLING_PERIOD_LABELS,
+  commercialFileCapability,
+  COMMERCIAL_CONTRACT_STATE_LABELS,
+  COMMERCIAL_FILE_ENTITY_TYPE_CODES,
+  COMPANY_DOCUMENT_TYPES,
+  COMPANY_DOCUMENT_TYPE_LABELS,
+  DOCUMENT_VALIDITY_LABELS,
+  GOVERNED_DOCUMENT_MAX_BASE64_CHARS,
+  GOVERNED_DOCUMENT_MAX_BYTES,
+  GOVERNED_DOCUMENT_MIME_TYPES,
+  INTERACTION_KINDS,
+  INTERACTION_KIND_LABELS,
+  PROPOSAL_STATUSES,
+  PROPOSAL_STATUS_LABELS,
+  type CommercialFileEntityType,
+} from "../domain/commercialRecords";
+import {
+  archiveCommercialFile,
+  CommercialRecordError,
+  createClientInteraction,
+  createContract,
+  createProposal,
+  getCommercialFile,
+  listClientContracts,
+  listClientInteractions,
+  listClientProposals,
+  listEntityFiles,
+  transitionContract,
+  transitionProposal,
+  updateContract,
+  updateProposal,
+} from "../db/commercialRecords";
+import {
+  archiveCompanyDocument,
+  getCompanyDocument,
+  listCompanyDocumentsGoverned,
+} from "../db/companyDocumentsGoverned";
+import {
+  commercialFileDownloadUrl,
+  companyDocumentDownloadUrl,
+  uploadCommercialFile,
+  uploadCompanyDocument,
+} from "../services/governedUploadService";
+import { structuredLog } from "../services/observabilityService";
+
+const commercial = platformCapabilityProcedure("commercial.manage");
+const id = z.number().int().positive();
+const idempotencyKey = z.string().min(8).max(64).regex(/^[A-Za-z0-9:_-]+$/);
+const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data no formato AAAA-MM-DD");
+const optionalDate = calendarDate.nullish().or(z.literal(""));
+const reaisText = z.string().max(40);
+const filePayload = {
+  fileName: z.string().min(1).max(255).regex(/^[^\\/]+$/, "Nome de arquivo inválido"),
+  mimeType: z.enum(GOVERNED_DOCUMENT_MIME_TYPES),
+  fileBase64: z.string().min(1).max(GOVERNED_DOCUMENT_MAX_BASE64_CHARS),
+  idempotencyKey,
+};
+
+function translate(err: unknown): never {
+  if (err instanceof CommercialRecordError) {
+    const code = err.code === "NOT_FOUND" || err.code === "CLIENT_NOT_FOUND" ? "NOT_FOUND"
+      : err.code === "INVALID" ? "BAD_REQUEST"
+        : err.code === "INVALID_TRANSITION" ? "PRECONDITION_FAILED" : "CONFLICT";
+    throw new TRPCError({ code, message: err.message, cause: err });
+  }
+  if (err instanceof TRPCError) throw err;
+  throw new TRPCError({
+    code: "INTERNAL_SERVER_ERROR",
+    message: "Não foi possível concluir a operação (auditoria, armazenamento ou bloqueio concorrente) — nada foi alterado.",
+    cause: err instanceof Error ? err : undefined,
+  });
+}
+
+async function guard<T>(fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); } catch (err) { translate(err); }
+}
+
+function cents(text: string, label: string, opts: { allowZero?: boolean } = {}): number {
+  const r = parseCommitmentAmountToCents(text, { maxCents: COMMERCIAL_AMOUNT_MAX_CENTS, allowZero: opts.allowZero });
+  if (!r.ok) throw new TRPCError({ code: "BAD_REQUEST", message: commercialAmountMessage(r.reason, label) });
+  return r.cents;
+}
+
+function optionalCents(text: string | null | undefined, label: string): number | null | undefined {
+  if (text === undefined) return undefined;
+  if (text === null || text.trim() === "") return null;
+  return cents(text, label, { allowZero: true });
+}
+
+const actorOf = (ctx: { user: { id: number }; correlationId: string; req?: { ip?: unknown } }) => ({
+  actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+});
+
+/** Arquivos: a capacidade exigida depende do tipo de entidade (contrato ⇒ commercial.manage; ADMIN-3 ⇒ finance.manage). */
+function assertFileCapability(ctx: { platformAuthority: Parameters<typeof hasPlatformCapability>[0]; user: { id: number }; correlationId: string }, entityType: string, path: string) {
+  const capability = commercialFileCapability(entityType);
+  if (!capability || !hasPlatformCapability(ctx.platformAuthority, capability)) {
+    structuredLog({ level: "warn", service: "rbac", operation: "control_center_capability_denied", procedure: path, capability: capability ?? "unknown", userId: ctx.user.id, correlationId: ctx.correlationId });
+    throw new TRPCError({ code: "FORBIDDEN", message: `Sua conta não possui a capacidade necessária (${capability ?? "desconhecida"}) para este arquivo.` });
+  }
+}
+
+const proposalFields = z.object({
+  title: z.string().min(3).max(255),
+  scope: z.string().max(20_000).nullish(),
+  modules: z.array(z.string().max(50)).max(30).nullish(),
+  amountReais: reaisText,
+  billingPeriod: z.enum(BILLING_PERIODS),
+  termMonths: z.number().int().min(1).max(120).nullish(),
+  validUntil: optionalDate,
+});
+
+const contractFields = z.object({
+  contractNumber: z.string().min(1).max(64),
+  object: z.string().min(5).max(20_000),
+  signedOn: optionalDate,
+  startsOn: optionalDate,
+  endsOn: optionalDate,
+  totalReais: reaisText,
+  monthlyReais: reaisText.nullish(),
+});
+
+export const controlCenterCommercialRouters = {
+  /** Catálogos (rótulos) usados pelas telas — sem dado de negócio. */
+  commercialCatalog: platformAdminProcedure.query(() => ({
+    interactionKinds: INTERACTION_KINDS.map((k) => ({ code: k, label: INTERACTION_KIND_LABELS[k] })),
+    proposalStatuses: PROPOSAL_STATUSES.map((s) => ({ code: s, label: PROPOSAL_STATUS_LABELS[s] })),
+    proposalStateLabels: PROPOSAL_STATUS_LABELS,
+    billingPeriods: BILLING_PERIODS.map((b) => ({ code: b, label: BILLING_PERIOD_LABELS[b] })),
+    contractStateLabels: COMMERCIAL_CONTRACT_STATE_LABELS,
+    companyDocumentTypes: COMPANY_DOCUMENT_TYPES.map((t) => ({ code: t, label: COMPANY_DOCUMENT_TYPE_LABELS[t] })),
+    validityLabels: DOCUMENT_VALIDITY_LABELS,
+    upload: { mimeTypes: GOVERNED_DOCUMENT_MIME_TYPES, maxBytes: GOVERNED_DOCUMENT_MAX_BYTES },
+  })),
+
+  interactions: router({
+    list: commercial.input(z.object({ clientId: id })).query(async ({ input }) => guard(() => listClientInteractions(input.clientId))),
+    create: commercial
+      .input(z.object({
+        clientId: id,
+        kind: z.enum(INTERACTION_KINDS),
+        occurredOn: calendarDate,
+        summary: z.string().min(3).max(5000),
+        nextStep: z.string().max(500).nullish(),
+        nextStepOn: optionalDate,
+        idempotencyKey,
+      }))
+      .mutation(async ({ ctx, input }) => guard(() => createClientInteraction({ ...input, nextStepOn: input.nextStepOn || null, ...actorOf(ctx) }))),
+  }),
+
+  proposals: router({
+    list: commercial.input(z.object({ clientId: id })).query(async ({ input }) => guard(() => listClientProposals(input.clientId))),
+    create: commercial
+      .input(proposalFields.extend({ clientId: id, idempotencyKey }))
+      .mutation(async ({ ctx, input }) => {
+        const amountCents = cents(input.amountReais, "o valor da proposta");
+        return guard(() => createProposal({
+          clientId: input.clientId, title: input.title, scope: input.scope ?? null, modules: input.modules ?? [],
+          amountCents, billingPeriod: input.billingPeriod, termMonths: input.termMonths ?? null, validUntil: input.validUntil || null,
+          idempotencyKey: input.idempotencyKey, ...actorOf(ctx),
+        }));
+      }),
+    update: commercial
+      .input(proposalFields.partial().extend({ id, expectedRowVersion: z.number().int().min(0) }))
+      .mutation(async ({ ctx, input }) => {
+        const amountCents = input.amountReais === undefined ? undefined : cents(input.amountReais, "o valor da proposta");
+        return guard(() => updateProposal({
+          id: input.id, expectedRowVersion: input.expectedRowVersion,
+          title: input.title, scope: input.scope, modules: input.modules, amountCents, billingPeriod: input.billingPeriod,
+          termMonths: input.termMonths, validUntil: input.validUntil === undefined ? undefined : input.validUntil || null,
+          ...actorOf(ctx),
+        }));
+      }),
+    transition: commercial
+      .input(z.object({ id, to: z.enum(PROPOSAL_STATUSES), reason: z.string().max(500).nullish(), expectedRowVersion: z.number().int().min(0) }))
+      .mutation(async ({ ctx, input }) => guard(() => transitionProposal({ ...input, ...actorOf(ctx) }))),
+  }),
+
+  contracts: router({
+    list: commercial.input(z.object({ clientId: id })).query(async ({ input }) => guard(() => listClientContracts(input.clientId))),
+    create: commercial
+      .input(contractFields.extend({ clientId: id, proposalId: id.nullish(), idempotencyKey }))
+      .mutation(async ({ ctx, input }) => {
+        const totalCents = cents(input.totalReais, "o valor total do contrato");
+        const monthlyCents = optionalCents(input.monthlyReais, "o valor mensal") ?? null;
+        return guard(() => createContract({
+          clientId: input.clientId, proposalId: input.proposalId ?? null, contractNumber: input.contractNumber, object: input.object,
+          signedOn: input.signedOn || null, startsOn: input.startsOn || null, endsOn: input.endsOn || null, totalCents, monthlyCents,
+          idempotencyKey: input.idempotencyKey, ...actorOf(ctx),
+        }));
+      }),
+    update: commercial
+      .input(contractFields.partial().extend({ id, expectedRowVersion: z.number().int().min(0) }))
+      .mutation(async ({ ctx, input }) => {
+        const totalCents = input.totalReais === undefined ? undefined : cents(input.totalReais, "o valor total do contrato");
+        const monthlyCents = optionalCents(input.monthlyReais, "o valor mensal");
+        const date = (v: string | null | undefined) => (v === undefined ? undefined : v || null);
+        return guard(() => updateContract({
+          id: input.id, expectedRowVersion: input.expectedRowVersion, contractNumber: input.contractNumber, object: input.object,
+          signedOn: date(input.signedOn), startsOn: date(input.startsOn), endsOn: date(input.endsOn), totalCents, monthlyCents,
+          ...actorOf(ctx),
+        }));
+      }),
+    activate: commercial
+      .input(z.object({ id, expectedRowVersion: z.number().int().min(0) }))
+      .mutation(async ({ ctx, input }) => guard(() => transitionContract({ ...input, to: "active", ...actorOf(ctx) }))),
+    terminate: commercial
+      .input(z.object({ id, reason: z.string().min(5).max(500), expectedRowVersion: z.number().int().min(0) }))
+      .mutation(async ({ ctx, input }) => guard(() => transitionContract({ ...input, to: "terminated", ...actorOf(ctx) }))),
+  }),
+
+  files: router({
+    list: platformAdminProcedure
+      .input(z.object({ entityType: z.enum(COMMERCIAL_FILE_ENTITY_TYPE_CODES), entityId: id, includeArchived: z.boolean().optional() }))
+      .query(async ({ ctx, input, path }) => {
+        assertFileCapability(ctx, input.entityType, path);
+        return guard(() => listEntityFiles(input.entityType as CommercialFileEntityType, input.entityId, input.includeArchived ?? false));
+      }),
+    upload: platformAdminProcedure
+      .input(z.object({ entityType: z.enum(COMMERCIAL_FILE_ENTITY_TYPE_CODES), entityId: id, ...filePayload }))
+      .mutation(async ({ ctx, input, path }) => {
+        assertFileCapability(ctx, input.entityType, path);
+        return guard(() => uploadCommercialFile({ ...input, entityType: input.entityType as CommercialFileEntityType, ...actorOf(ctx) }));
+      }),
+    archive: platformAdminProcedure
+      .input(z.object({ id, reason: z.string().min(5).max(500) }))
+      .mutation(async ({ ctx, input, path }) => {
+        const f = await guard(() => getCommercialFile(input.id));
+        if (!f) throw new TRPCError({ code: "NOT_FOUND", message: "Arquivo não encontrado." });
+        assertFileCapability(ctx, f.entityType, path);
+        return guard(async () => {
+          const r = await archiveCommercialFile({ id: input.id, reason: input.reason, ...actorOf(ctx) });
+          return { changed: r.changed };
+        });
+      }),
+    downloadUrl: platformAdminProcedure
+      .input(z.object({ id }))
+      .mutation(async ({ ctx, input, path }) => {
+        const f = await guard(() => getCommercialFile(input.id));
+        if (!f) throw new TRPCError({ code: "NOT_FOUND", message: "Arquivo não encontrado." });
+        assertFileCapability(ctx, f.entityType, path);
+        return guard(() => commercialFileDownloadUrl(actorOf(ctx), f));
+      }),
+  }),
+
+  companyDocuments: router({
+    list: commercial
+      .input(z.object({ includeArchived: z.boolean().optional() }).optional())
+      .query(async ({ input }) => guard(() => listCompanyDocumentsGoverned(input?.includeArchived ?? false))),
+    upload: commercial
+      .input(z.object({
+        type: z.enum(COMPANY_DOCUMENT_TYPES),
+        name: z.string().min(3).max(255),
+        description: z.string().max(2000).nullish(),
+        validUntil: optionalDate,
+        ...filePayload,
+      }))
+      .mutation(async ({ ctx, input }) => guard(() => uploadCompanyDocument({ ...input, validUntil: input.validUntil || null, ...actorOf(ctx) }))),
+    archive: commercial
+      .input(z.object({ id, reason: z.string().min(5).max(500) }))
+      .mutation(async ({ ctx, input }) => guard(() => archiveCompanyDocument({ ...input, ...actorOf(ctx) }))),
+    downloadUrl: commercial
+      .input(z.object({ id }))
+      .mutation(async ({ ctx, input }) => guard(async () => {
+        const d = await getCompanyDocument(input.id);
+        if (!d) throw new CommercialRecordError("NOT_FOUND", "Documento não encontrado.");
+        return companyDocumentDownloadUrl(actorOf(ctx), d);
+      })),
+  }),
+};

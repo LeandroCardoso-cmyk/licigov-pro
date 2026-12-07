@@ -93,13 +93,29 @@ export function validateTaskAttachment(
   buffer: Buffer,
   declaredMime: string,
 ): TaskAttachmentValidation {
+  return validateUploadedFileContent(buffer, declaredMime, {
+    allowedMimes: ALLOWED_TASK_ATTACHMENT_MIME_TYPES,
+    maxBytes: MAX_TASK_ATTACHMENT_BYTES,
+  });
+}
+
+/**
+ * ADMIN-2 — mesma política (tamanho + allowlist + assinatura de bytes), parametrizada para outras superfícies de upload
+ * governado (documentos da empresa, arquivos comerciais). A allowlist do chamador só pode RESTRINGIR as assinaturas
+ * conhecidas: um MIME sem assinatura registrada aqui nunca é aceito.
+ */
+export function validateUploadedFileContent(
+  buffer: Buffer,
+  declaredMime: string,
+  policy: { readonly allowedMimes: readonly string[]; readonly maxBytes: number },
+): TaskAttachmentValidation {
   if (buffer.length === 0) {
     return { valid: false, reason: "Arquivo vazio." };
   }
-  if (buffer.length > MAX_TASK_ATTACHMENT_BYTES) {
-    return { valid: false, reason: `Arquivo excede o limite de ${MAX_TASK_ATTACHMENT_BYTES / 1024 / 1024}MB.` };
+  if (buffer.length > policy.maxBytes) {
+    return { valid: false, reason: `Arquivo excede o limite de ${policy.maxBytes / 1024 / 1024}MB.` };
   }
-  const signatures = MIME_SIGNATURES[declaredMime];
+  const signatures = policy.allowedMimes.includes(declaredMime) ? MIME_SIGNATURES[declaredMime] : undefined;
   if (!signatures) {
     return { valid: false, reason: `Tipo de arquivo não permitido: ${declaredMime}.` };
   }

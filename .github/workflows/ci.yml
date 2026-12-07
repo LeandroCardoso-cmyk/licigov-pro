@@ -181,6 +181,13 @@ jobs:
       - name: Smoke — ADMIN-1 Control Center (autoridade, licenças, enforcement, clientes)
         run: pnpm exec vitest run server/__tests__/integration/admin-1-control-center-mysql-smoke.test.ts
 
+      # ADMIN-2 — gestão comercial do Control Center: CRM append-only, propostas com valor explícito em centavos (CAS, transições,
+      # idempotência, concorrência), contratos comerciais separados dos institucionais (ativação exige arquivo assinado), upload
+      # GOVERNADO (chave do servidor, assinatura de bytes, SHA-256, compensação) e download protegido (URL assinada de 300 s, auditada),
+      # documentos da empresa versionados com validade e arquivamento lógico; endpoints legados de URL livre recusados sem escrita.
+      - name: Smoke — ADMIN-2 Control Center (CRM, propostas, contratos, documentos governados)
+        run: pnpm exec vitest run server/__tests__/integration/admin-2-control-center-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,

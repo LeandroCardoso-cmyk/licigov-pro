@@ -1,153 +1,53 @@
 import { z } from "zod";
-import { protectedProcedure, router, adminProcedure } from "../_core/trpc";
+import { protectedProcedure, router } from "../_core/trpc";
+import { platformCapabilityProcedure } from "../_core/platformProcedures";
+import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
 import * as db from "../db";
-import { TRPCError } from "@trpc/server";
+
+/**
+ * Leituras legadas dos documentos da empresa (sem consumidor na interface atual — a tela usa
+ * `controlCenter.companyDocuments.*`). ADMIN-2: passam a exigir `commercial.manage` (antes: qualquer `role = admin`).
+ */
+const commercialRead = platformCapabilityProcedure("commercial.manage");
 
 export const companyDocumentsRouter = router({
   // Listar todos os documentos da empresa (admin)
-  list: protectedProcedure.query(async ({ ctx }) => {
-    if (ctx.user.role !== "admin") {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Apenas administradores podem acessar",
-      });
-    }
-
+  list: commercialRead.query(async () => {
     return await db.getAllCompanyDocuments();
   }),
 
   // Listar documentos mais recentes (última versão de cada tipo)
-  listLatest: protectedProcedure.query(async ({ ctx }) => {
-    if (ctx.user.role !== "admin") {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Apenas administradores podem acessar",
-      });
-    }
-
+  listLatest: commercialRead.query(async () => {
     return await db.getLatestCompanyDocuments();
   }),
 
-  // Criar novo documento (admin)
+  /**
+   * ADMIN-2 — DESATIVADO. Aceitava `fileUrl`/`fileKey` LIVRES informados pelo cliente (uma chave arbitrária do bucket podia
+   * virar "documento da empresa" e, depois, ser servida) e não validava conteúdo. Substituído pelo upload governado
+   * `controlCenter.companyDocuments.upload` (chave emitida pelo servidor, assinatura de bytes, SHA-256, auditoria atômica).
+   */
   create: protectedProcedure
-    .input(
-      z.object({
-        type: z.enum([
-          "contrato_social",
-          "cartao_cnpj",
-          "certidao_federal",
-          "certidao_estadual",
-          "certidao_municipal",
-          "certidao_fgts",
-          "certidao_trabalhista",
-          "alvara_funcionamento",
-          "outros",
-        ]),
-        name: z.string(),
-        description: z.string().optional(),
-        fileUrl: z.string(),
-        fileKey: z.string(),
-        fileName: z.string(),
-        fileSize: z.number(),
-        mimeType: z.string(),
-        expiresAt: z.date().optional(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Apenas administradores podem criar documentos",
-        });
-      }
+    .input(z.object({}).passthrough())
+    .mutation(({ ctx }) => throwLegacyEndpointDisabled(
+      "companyDocuments.create", "ADMIN-2", ctx, "Control Center › Documentos da empresa (upload governado)",
+    )),
 
-      // Verificar se já existe documento do mesmo tipo
-      const existingDocs = await db.getCompanyDocumentsByType(input.type);
-      const latestVersion = existingDocs.length > 0 ? Math.max(...existingDocs.map(d => d.version)) : 0;
-
-      // Calcular status baseado na validade
-      let status: 'valid' | 'expiring_soon' | 'expired' = 'valid';
-      if (input.expiresAt) {
-        const now = new Date();
-        const daysUntilExpiry = Math.floor((input.expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        
-        if (daysUntilExpiry < 0) {
-          status = 'expired';
-        } else if (daysUntilExpiry <= 30) {
-          status = 'expiring_soon';
-        }
-      }
-
-      const docId = await db.createCompanyDocument({
-        ...input,
-        version: latestVersion + 1,
-        previousVersionId: existingDocs.length > 0 ? existingDocs[0].id : null,
-        status,
-        uploadedBy: ctx.user.id,
-      });
-
-      // Registrar log de auditoria
-      await db.createAuditLog({
-        adminId: ctx.user.id,
-        action: "other",
-        details: `Documento ${input.name} (${input.type}) versão ${latestVersion + 1} enviado`,
-      });
-
-      return { docId };
-    }),
-
-  // Atualizar status do documento (admin)
+  /** ADMIN-2 — DESATIVADO: a situação de validade é CALCULADA da data de validade (nunca gravada manualmente). */
   updateStatus: protectedProcedure
-    .input(
-      z.object({
-        docId: z.number(),
-        status: z.enum(["valid", "expiring_soon", "expired"]),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Apenas administradores podem atualizar status",
-        });
-      }
+    .input(z.object({}).passthrough())
+    .mutation(({ ctx }) => throwLegacyEndpointDisabled(
+      "companyDocuments.updateStatus", "ADMIN-2", ctx, "Control Center › Documentos da empresa (validade calculada)",
+    )),
 
-      await db.updateCompanyDocumentStatus(input.docId, input.status);
-      return { success: true };
-    }),
-
-  // Deletar documento (admin)
+  /** ADMIN-2 — DESATIVADO: excluía fisicamente (sem histórico). Use o arquivamento lógico justificado e auditado. */
   delete: protectedProcedure
-    .input(z.object({ docId: z.number() }))
-    .mutation(async ({ input, ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Apenas administradores podem deletar documentos",
-        });
-      }
-
-      await db.deleteCompanyDocument(input.docId);
-
-      // Registrar log de auditoria
-      await db.createAuditLog({
-        adminId: ctx.user.id,
-        action: "other",
-        details: "Documento da empresa deletado",
-      });
-
-      return { success: true };
-    }),
+    .input(z.object({}).passthrough())
+    .mutation(({ ctx }) => throwLegacyEndpointDisabled(
+      "companyDocuments.delete", "ADMIN-2", ctx, "Control Center › Documentos da empresa (arquivar)",
+    )),
 
   // Verificar documentos vencidos ou próximos do vencimento
-  checkExpiring: protectedProcedure.query(async ({ ctx }) => {
-    if (ctx.user.role !== "admin") {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Apenas administradores podem acessar",
-      });
-    }
-
+  checkExpiring: commercialRead.query(async () => {
     const allDocs = await db.getLatestCompanyDocuments();
     const now = new Date();
     

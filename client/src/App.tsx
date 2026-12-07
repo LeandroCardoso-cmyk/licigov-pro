@@ -33,6 +33,7 @@ import ControlCenterClients from "./pages/control-center/ControlCenterClients";
 import ControlCenterClientDetail from "./pages/control-center/ControlCenterClientDetail";
 import ControlCenterLicenses from "./pages/control-center/ControlCenterLicenses";
 import ControlCenterStaff from "./pages/control-center/ControlCenterStaff";
+import ControlCenterCompanyDocuments from "./pages/control-center/ControlCenterCompanyDocuments";
 // import AdminDefaultDashboard from "./pages/AdminDefaultDashboard";
 // import AdminContractsReport from "./pages/AdminContractsReport";
 // import AdminFinancialReports from "./pages/AdminFinancialReports";
@@ -164,8 +165,8 @@ const ContratosWorkspaceShellRoute = withAuthenticatedShell(ContratosWorkspace);
 const TirarDuvidasShellRoute = withAuthenticatedShell(TirarDuvidas);
 const UsuariosShellRoute = withAuthenticatedShell(Usuarios);
 // ADMIN-1 — rotas do Control Center: exigem admin de plataforma e renderizam no AdminLayout (sem consultas de tenant).
-// O servidor revalida cada procedure (platformAdminProcedure + capacidades). `/admin/documentos` volta no ADMIN-2
-// (upload com chave emitida pelo servidor, validação de tipo/tamanho e SHA-256); até lá redireciona para a visão geral.
+// O servidor revalida cada procedure (platformAdminProcedure + capacidades). ADMIN-2: `/admin/documentos` usa o upload
+// governado (chave emitida pelo servidor, validação de tipo/tamanho por assinatura de bytes e SHA-256).
 const ControlCenterOverviewRoute = withPlatformAdmin(ControlCenterOverview);
 const ControlCenterClientsRoute = withPlatformAdmin(ControlCenterClients);
 const ControlCenterClientDetailRoute = withPlatformAdmin(ControlCenterClientDetail);
@@ -173,6 +174,7 @@ const ControlCenterRequestsRoute = withPlatformAdmin(CommercialManagement);
 const ControlCenterLicensesRoute = withPlatformAdmin(ControlCenterLicenses);
 const ControlCenterOrganizationsRoute = withPlatformAdmin(AdminOrganizacoes);
 const ControlCenterStaffRoute = withPlatformAdmin(ControlCenterStaff);
+const ControlCenterCompanyDocumentsRoute = withPlatformAdmin(ControlCenterCompanyDocuments);
 
 /**
  * G8 — redirect de compatibilidade de rota legada → canônica, PRESERVANDO a query string
@@ -268,7 +270,7 @@ function Router() {
       <Route path={"/admin/equipe"} component={ControlCenterStaffRoute} />
       {/* <Route path={"/admin/assinaturas"} component={AdminSubscriptionsRoute} /> */}
       <Route path={"/admin/propostas"} component={ControlCenterRequestsRoute} />
-      <Route path={"/admin/documentos"} component={() => <Redirect to="/admin" replace />} />
+      <Route path={"/admin/documentos"} component={ControlCenterCompanyDocumentsRoute} />
       {/* <Route path={"/admin/inadimplencia"} component={AdminDefaultDashboardRoute} /> */}
       {/* <Route path={"/admin/contratos-limite"} component={AdminContractsReportRoute} /> */}
       {/* <Route path={"/admin/relatorios-financeiros"} component={AdminFinancialReportsRoute} /> */}
