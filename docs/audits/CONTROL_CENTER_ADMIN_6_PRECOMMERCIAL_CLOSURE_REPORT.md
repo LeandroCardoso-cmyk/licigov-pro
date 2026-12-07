@@ -94,7 +94,22 @@ correções (2.3 propostas em Clientes → detalhe; 2.6/2.7; 4.2–4.4; texto "A
 
 ## D. Testes e gates (execução real)
 
-PREENCHER_TESTES
+Classificação: `LOCAL_PASS` (MySQL 8 local, bancos descartáveis, dados sintéticos, storage e e-mail simulados) + CI no
+HEAD final (seção G). Nenhum destes testes é revisão humana nem homologação.
+
+| Gate | Resultado |
+|---|---|
+| `pnpm check` (tsc) | OK no estado final |
+| Lint de não-regressão (`eslint --max-warnings 0` nos `.ts/.tsx` alterados) | OK — dívida herdada de `stabilityRouter.ts` (imports sem uso) e `aiUsageRouter.ts` (`any`) corrigida por estar em arquivos tocados |
+| Suíte Vitest completa (sem banco) | 699 arquivos / 11.051 testes: 1 falha no guard R11.3 (não reconhecia as procedures de capacidade, que derivam de `platformAdminProcedure`) — guard estendido, sem afrouxar; arquivo repetido: 18/18 |
+| Todos os smokes MySQL da CI + `test:smoke:security` (159 arquivos, sequencial) | **159/159 arquivos, 1.342/1.342 testes** (commit da implementação) |
+| Smoke novo `admin-6-control-center-mysql-smoke.test.ts` | 26/26 após as correções da auditoria (inclui o teste concorrente com prova negativa e o modo `observe`) |
+| Migration 0326 (`control-center-0326-migration-mysql-smoke.test.ts`) | E1 FRESH e E2 UPGRADE 0325→0326 com dados — OK; regressões das migrations 0316–0325 atualizadas e OK |
+| Smokes reexecutados após as correções | ADMIN-3, ADMIN-4 e ADMIN-6 (40/40); p16 e prompt09 (10/10) |
+| Unitários novos | `admin-6-mfa-crypto` (14/14, inclui rotação × códigos de recuperação) e `admin-6-ai-usage-meter-timeout` (5/5) |
+| `pnpm build` | OK |
+| `pnpm audit:gate` | OK — 0 high/critical (baseline 0); SheetJS 0.20.3 verificado |
+| `pnpm platform:owner:bootstrap` e `pnpm platform:mfa:grant` | Executados **só** num banco local descartável criado para isso e removido em seguida: sem confirmação ⇒ recusa; simulação lista os admins afetados; sem ACK ⇒ recusa; com ACK ⇒ Owner designado e auditado; repetição ⇒ "nada a fazer"; autorização emitida com 24 h, só hash, reemissão revoga a anterior, motivo e conta inexistente validados |
 
 ## E. Auditoria independente e correções
 
@@ -138,17 +153,23 @@ D1–D5; nenhum `process.env` novo no servidor; nada sensível em log ou auditor
 
 ## G. Entrega
 
-PREENCHER_ENTREGA
+- Um único PR de `feat/admin-6-precommercial-closure` para `staging` (nunca `main`), com os 5 gates da CI
+  (Typecheck + Lint; Testes Automatizados; Smoke MySQL + Isolamento; Build de Produção; Auditoria de Dependências).
+- Merge **squash** em `staging` condicionado ao HEAD final auditado, aos 5 gates verdes e às proteções do branch.
+- Verificação do deploy **automático** da staging (sem deploy manual): commit do deploy, predeploy aplicando a migration
+  aditiva 0326, boot com "Schema validado", `/healthz` e `/readyz`, logs sem erro e nenhuma política ligada.
+- Os números do PR, os ids das execuções da CI, o SHA do merge e o id do deploy ficam registrados no **adendo pós-merge**
+  ao fim deste arquivo (publicado no próprio branch da missão depois da verificação; não altera código).
 
 ## H. Situação por frente, pendências do Owner e roteiro
 
 | Frente | Desenvolvimento | Testes | Integração | Operação | Pendências |
 |---|---|---|---|---|---|
-| A — segurança e MFA | Concluído | `LOCAL_PASS` + CI | PREENCHER_INTEGRACAO | Políticas desligadas | Designar Owner; MFA da equipe; decidir chave dedicada e MFA obrigatório |
-| B — licenciamento | Concluído | `LOCAL_PASS` (9 combinações) + CI | PREENCHER_INTEGRACAO | Enforcement `off` | Reconciliação humana dos pares ambíguos; decisão de rollout |
-| C — storage | Concluído | `LOCAL_PASS` + CI | PREENCHER_INTEGRACAO | — | Varredura de órfãos (backlog) |
-| D — IA, financeiro, documentos | Concluído | `LOCAL_PASS` + CI | PREENCHER_INTEGRACAO | Preço de IA "não estimado" | Preço oficial e câmbio |
-| E — homologação | Roteiro atualizado | CLIs testadas em banco descartável | PREENCHER_INTEGRACAO | `NOT_VERIFIED` | Execução humana |
+| A — segurança e MFA | Concluído | `LOCAL_PASS` + CI | PR → staging (adendo) | Políticas desligadas | Designar Owner; MFA da equipe; decidir chave dedicada e MFA obrigatório |
+| B — licenciamento | Concluído | `LOCAL_PASS` (9 combinações) + CI | PR → staging (adendo) | Enforcement `off` | Reconciliação humana dos pares ambíguos; decisão de rollout |
+| C — storage | Concluído | `LOCAL_PASS` + CI | PR → staging (adendo) | — | Varredura de órfãos (backlog) |
+| D — IA, financeiro, documentos | Concluído | `LOCAL_PASS` + CI | PR → staging (adendo) | Preço de IA "não estimado" | Preço oficial e câmbio |
+| E — homologação | Roteiro atualizado | CLIs testadas em banco descartável | PR → staging (adendo) | `NOT_VERIFIED` | Execução humana |
 
 **Pendências mínimas do Owner (atos humanos — o agente não executa):**
 1. Designar o Owner na staging com `pnpm platform:owner:bootstrap` (simular antes; seção 0-A).
