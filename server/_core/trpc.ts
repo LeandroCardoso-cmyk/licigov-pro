@@ -11,6 +11,7 @@ import { IS_DEVELOPMENT } from "../config/env";
 import { formatClientErrorShape } from "./errorShape";
 import { loadPlatformAuthority } from "../db/platformAuthority";
 import { hasPlatformCapability, type PlatformAuthority } from "../domain/platformCapabilities";
+import { assertPlatformMfaSatisfied } from "./platformMfaGate";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
@@ -28,11 +29,14 @@ export const publicProcedure = t.procedure;
 // ─── requireUser ────────────────────────────────────────────────────────────
 
 const requireUser = t.middleware(async opts => {
-  const { ctx, next } = opts;
+  const { ctx, next, path } = opts;
 
   if (!ctx.user) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
   }
+  // ADMIN-4 — política PLATFORM_ADMIN_MFA_REQUIRED (desligada por padrão): conta de plataforma com sessão só de senha
+  // não opera nada autenticado (protected, tenant via X-Organization-Id, Control Center), salvo cadastrar o próprio MFA.
+  assertPlatformMfaSatisfied(ctx, path);
 
   return next({ ctx: { ...ctx, user: ctx.user } });
 });
@@ -43,11 +47,12 @@ export const protectedProcedure = t.procedure.use(requireUser);
 
 export const adminProcedure = t.procedure.use(
   t.middleware(async opts => {
-    const { ctx, next } = opts;
+    const { ctx, next, path } = opts;
 
     if (!ctx.user || ctx.user.role !== 'admin') {
       throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
     }
+    assertPlatformMfaSatisfied(ctx, path); // ADMIN-4 — mesma política do requireUser
 
     return next({ ctx: { ...ctx, user: ctx.user } });
   }),

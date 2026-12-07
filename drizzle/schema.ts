@@ -7132,3 +7132,57 @@ export const templateGovernanceTransitionsTable = mysqlTable("template_governanc
   recordedAt:   datetime("recorded_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
 });
 export type TemplateGovernanceTransitionRow = typeof templateGovernanceTransitionsTable.$inferSelect;
+
+// ============================================================================
+// ADMIN-4 — LiciGov Control Center: MFA da equipe da plataforma e medidor de uso de IA
+// ============================================================================
+
+/**
+ * MFA (TOTP) de usuário da PLATAFORMA. Uma linha por usuário (UNIQUE). `pending` = cadastro iniciado e ainda não
+ * confirmado com um código válido (não exige nada no login); `active` = login exige o segundo fator. O segredo fica
+ * CIFRADO (AES-256-GCM, chave derivada do segredo de sessão; `key_version`), nunca em claro. `last_used_step` impede
+ * reutilizar o mesmo código (anti-replay). `recovery_codes` guarda SÓ hashes SHA-256 e a data de uso de cada código.
+ */
+export const platformUserMfaTable = mysqlTable("platform_user_mfa", {
+  id:               int("id").autoincrement().primaryKey(),
+  userId:           int("user_id").notNull(),
+  status:           varchar("status", { length: 16 }).notNull(),
+  secretCiphertext: varchar("secret_ciphertext", { length: 255 }).notNull(),
+  keyVersion:       int("key_version").notNull().default(1),
+  lastUsedStep:     bigint("last_used_step", { mode: "number" }),
+  recoveryCodes:    json("recovery_codes").notNull(),
+  enabledAt:        datetime("enabled_at", { mode: "string", fsp: 3 }),
+  rowVersion:       int("row_version").notNull().default(0),
+  createdAt:        datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:        datetime("updated_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("platform_user_mfa_user").on(table.userId),
+]);
+export type PlatformUserMfaRow = typeof platformUserMfaTable.$inferSelect;
+
+/**
+ * Medidor de uso de IA (append-only). Uma linha por chamada ao provider feita pelos funis oficiais (AIExecutionEngine e
+ * invokeLLM). Tokens = os REPORTADOS pelo provider (NULL quando não reportou — nunca estimados por caracteres). Custo
+ * em micro-USD calculado NO REGISTRO com a tabela `price_version` (NULL = modelo sem preço na tabela). Sem prompt,
+ * sem resposta, sem dado do documento.
+ */
+export const aiUsageLedgerTable = mysqlTable("ai_usage_ledger", {
+  id:             bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+  organizationId: int("organization_id"),
+  userId:         int("user_id"),
+  source:         varchar("source", { length: 24 }).notNull(),
+  task:           varchar("task", { length: 60 }),
+  provider:       varchar("provider", { length: 40 }),
+  model:          varchar("model", { length: 80 }),
+  usageReported:  tinyint("usage_reported").notNull().default(0),
+  inputTokens:    int("input_tokens"),
+  outputTokens:   int("output_tokens"),
+  costMicroUsd:   bigint("cost_micro_usd", { mode: "number" }),
+  priceVersion:   varchar("price_version", { length: 32 }),
+  correlationId:  varchar("correlation_id", { length: 64 }),
+  createdAt:      datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_aul_created").on(table.createdAt),
+  index("idx_aul_org_created").on(table.organizationId, table.createdAt),
+]);
+export type AiUsageLedgerRow = typeof aiUsageLedgerTable.$inferSelect;

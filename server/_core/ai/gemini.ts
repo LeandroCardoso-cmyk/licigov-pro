@@ -68,7 +68,8 @@ export class GeminiProvider implements AIProvider {
   readonly name = "gemini";
 
   private readonly client: GoogleGenerativeAI;
-  private readonly modelId: string;
+  /** ADMIN-4 — público (somente leitura) para o medidor de uso de IA registrar o modelo efetivamente chamado. */
+  readonly modelId: string;
 
   // A2 MODEL CONTRACT HARDENING — `modelId` é OBRIGATÓRIO (sem default de alias móvel). O único ponto
   // que instancia o provider é o Provider Adapter, que passa `AI_CONFIG.model` (versão pinada, validada
@@ -187,11 +188,18 @@ export class GeminiProvider implements AIProvider {
             inputTokens: response.usageMetadata.promptTokenCount ?? 0,
             outputTokens: response.usageMetadata.candidatesTokenCount ?? 0,
             totalTokens: response.usageMetadata.totalTokenCount ?? 0,
+            // ADMIN-4 — modelos com raciocínio reportam `thoughtsTokenCount` à parte (o tipo do SDK legado não o declara).
+            reasoningTokens: thoughtsTokenCount(response.usageMetadata),
           }
         : undefined,
       finishReason,
     };
   }
+}
+
+function thoughtsTokenCount(usageMetadata: object): number | undefined {
+  const value = (usageMetadata as { thoughtsTokenCount?: unknown }).thoughtsTokenCount;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
 function mapFinishReason(

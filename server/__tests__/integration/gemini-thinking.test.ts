@@ -22,7 +22,7 @@ vi.mock("@google/generative-ai", () => {
             response: {
               text: () => "OK",
               candidates: [{ content: { parts: [{ text: "OK" }] } }],
-              usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
+              usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 5, thoughtsTokenCount: 3 },
             },
           }),
         };
@@ -126,5 +126,12 @@ describe("Gemini · parâmetros de amostragem depreciados (temperature/topP/topK
     await provider.generate({ messages: [{ role: "user", content: "OK" }], maxTokens: 100 } as GenerateOptions);
     const gc = captured[captured.length - 1].generationConfig ?? {};
     for (const k of ["temperature", "topP", "topK", "thinkingConfig"]) expect(gc).not.toHaveProperty(k);
+  });
+
+  it("ADMIN-4 — expõe o modelo EFETIVO e reporta os tokens de raciocínio à parte (saída do texto inalterada)", async () => {
+    const provider = new GeminiProvider("test-key", "  gemini-2.5-flash ");
+    expect(provider.modelId).toBe("gemini-2.5-flash");
+    const result = await provider.generate({ messages: [{ role: "user", content: "OK" }], maxTokens: 100 } as GenerateOptions);
+    expect(result.usage).toEqual({ inputTokens: 1, outputTokens: 1, totalTokens: 5, reasoningTokens: 3 });
   });
 });

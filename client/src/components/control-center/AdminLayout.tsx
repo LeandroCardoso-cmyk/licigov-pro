@@ -8,10 +8,10 @@
  */
 import { Link, useLocation } from "wouter";
 import type { LucideIcon } from "lucide-react";
-import { Building2, ClipboardList, FileCheck2, Gauge, KeyRound, LogOut, ShieldCheck, Users, Briefcase, Loader2, Wallet } from "lucide-react";
+import { Building2, ClipboardList, FileCheck2, Gauge, KeyRound, LockKeyhole, LogOut, ShieldCheck, Users, Briefcase, Loader2, Wallet } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { APP_LOGO } from "@/const";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { cn } from "@/lib/utils";
 import { useControlCenterAuthority, type PlatformCapabilityCode } from "./useControlCenterAuthority";
@@ -33,7 +33,18 @@ export const CONTROL_CENTER_NAV: readonly NavItem[] = [
   { label: "Financeiro", path: "/admin/financeiro", icon: Wallet, capability: "finance.manage" },
   { label: "Organizações", path: "/admin/organizacoes", icon: Building2 },
   { label: "Equipe da plataforma", path: "/admin/equipe", icon: Users },
+  { label: "Segurança", path: "/admin/seguranca", icon: LockKeyhole },
 ];
+
+export const CONTROL_CENTER_SECURITY_PATH = "/admin/seguranca";
+
+/**
+ * ADMIN-4 — com a política `PLATFORM_ADMIN_MFA_REQUIRED` ligada, uma sessão sem MFA só alcança a própria Segurança (o
+ * servidor recusa o restante com MFA_REQUIRED). A tela mostra o caminho em vez de uma cascata de erros.
+ */
+export function mfaGateActive(security: { mfaRequired: boolean; sessionAmr: string } | undefined, location: string): boolean {
+  return Boolean(security?.mfaRequired && security.sessionAmr !== "mfa" && !isActive(location, CONTROL_CENTER_SECURITY_PATH));
+}
 
 function isActive(current: string, path: string): boolean {
   if (path === "/admin") return current === "/admin" || current === "/admin/";
@@ -112,7 +123,22 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
         </div>
-        {children}
+        {mfaGateActive(me.data?.security, location) ? (
+          <div className="mx-auto max-w-xl p-6" data-testid="control-center-mfa-gate">
+            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-5 text-sm">
+              <p className="flex items-center gap-2 font-medium text-foreground">
+                <LockKeyhole className="h-4 w-4" /> Verificação em duas etapas obrigatória
+              </p>
+              <p className="mt-2 text-muted-foreground">
+                O Control Center exige MFA para a equipe da plataforma. Cadastre o aplicativo autenticador em Segurança;
+                ao confirmar, esta sessão passa a valer com MFA.
+              </p>
+              <Link href={CONTROL_CENTER_SECURITY_PATH} className={cn(buttonVariants({ size: "sm" }), "mt-4")}>
+                Ir para Segurança
+              </Link>
+            </div>
+          </div>
+        ) : children}
       </main>
     </div>
   );

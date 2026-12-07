@@ -329,3 +329,16 @@ export async function getPlatformLicenseSummary(now: Date = new Date()): Promise
   }
   return summary;
 }
+
+/** ADMIN-4 — estado de cada par órgão × módulo (para alertas de vencimento do Control Center). Somente leitura. */
+export async function listPlatformLicensePairs(now: Date = new Date()): Promise<Array<{ organizationId: number; code: string; state: string; validUntil: string | null }>> {
+  const db = await requireControlCenterDb();
+  const rows: LicenseRow[] = await db.select(LICENSE_SELECT).from(licensedModulesTable);
+  const today = calendarDateInSaoPaulo(now);
+  const pairs = new Map<string, { org: number; code: string }>();
+  for (const r of rows) pairs.set(`${r.organizationId}:${r.businessDomainCode}`, { org: r.organizationId, code: r.businessDomainCode });
+  return Array.from(pairs.values()).map(({ org, code }) => {
+    const st = computeModuleLicenseStatus(rows, org, code, today);
+    return { organizationId: org, code, state: st.state, validUntil: st.validUntil };
+  });
+}

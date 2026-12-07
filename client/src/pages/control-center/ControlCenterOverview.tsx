@@ -2,6 +2,7 @@
  * ADMIN-1 — Visão geral do Control Center. Somente indicadores REAIS de plataforma (`controlCenter.overview`):
  * clientes por situação comercial, solicitações não convertidas, organizações, licenças por estado/integridade e o
  * modo do enforcement comercial. Nenhuma métrica de tenant, nenhum dado de documento institucional.
+ * ADMIN-4 — alertas do back-office (por área), indicadores financeiros reais e uso/custo de IA (finance.manage).
  */
 import { Link } from "wouter";
 import { AlertTriangle, Briefcase, Building2, ClipboardList, Gauge, KeyRound, ShieldCheck } from "lucide-react";
@@ -10,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ControlCenterPage, ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
 import { useControlCenterAuthority } from "@/components/control-center/useControlCenterAuthority";
+import { AiCostCard, AlertsCard, FinanceInsightsCard } from "@/components/control-center/OwnerInsights";
 
 const CLIENT_STATUS_LABELS: Record<string, string> = {
   prospect: "Prospecção", onboarding: "Implantação", active: "Ativos", suspended: "Suspensos", terminated: "Encerrados",
@@ -132,6 +134,10 @@ export default function ControlCenterOverview() {
               </CardContent>
             </Card>
           </div>
+
+          <AlertsCard />
+          {can("finance.manage") && <FinanceInsightsCard />}
+          {can("finance.manage") && <AiCostCard />}
 
           {!can("commercial.manage") && !can("licensing.manage") && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -1,0 +1,238 @@
+/**
+ * ADMIN-4 — indicadores do Owner no LiciGov Control Center (somente LEITURA). Tudo calculado do livro real:
+ * notas `issued`, recebimentos `confirmed`, movimentos de empenho, contratos comerciais, licenças e o medidor de IA.
+ * Nenhuma projeção, meta ou valor inventado; centavos inteiros; datas de calendário de São Paulo.
+ */
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import {
+  aiUsageLedgerTable,
+  commercialClientsTable,
+  commercialCommitmentMovementsTable,
+  commercialCommitmentsTable,
+  commercialContractsTable,
+  commercialInvoicesTable,
+  commercialReceiptsTable,
+  organizations,
+} from "../../drizzle/schema";
+import { requireControlCenterDb } from "./controlCenterShared";
+import { listPlatformLicensePairs } from "./licenseGovernance";
+import { calendarDateInSaoPaulo } from "../domain/licenseResolution";
+import { calendarDaysBetween, type AlertSnapshot } from "../domain/controlCenterAlerts";
+import { getBusinessDomainDefinition, ALL_BUSINESS_DOMAIN_CODES, type BusinessDomainCode } from "../domain/businessDomain";
+
+const num = (v: unknown) => Number(v ?? 0);
+
+export const AGING_BUCKETS = ["not_due", "d1_30", "d31_60", "d61_90", "d90_plus"] as const;
+export type AgingBucket = (typeof AGING_BUCKETS)[number];
+export const AGING_BUCKET_LABELS: Record<AgingBucket, string> = {
+  not_due: "A vencer / sem vencimento", d1_30: "Vencido 1–30 dias", d31_60: "Vencido 31–60 dias", d61_90: "Vencido 61–90 dias", d90_plus: "Vencido há mais de 90 dias",
+};
+
+export function agingBucket(dueOn: string | null, today: string): AgingBucket {
+  if (!dueOn) return "not_due";
+  const late = calendarDaysBetween(dueOn, today);
+  if (late <= 0) return "not_due";
+  if (late <= 30) return "d1_30";
+  if (late <= 60) return "d31_60";
+  if (late <= 90) return "d61_90";
+  return "d90_plus";
+}
+
+/** Últimos `n` meses (AAAA-MM) terminando no mês de `today`, do mais antigo ao mais recente. */
+export function lastMonths(today: string, n: number): string[] {
+  const [y, m] = today.split("-").map(Number);
+  const out: string[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+  }
+  return out;
+}
+
+/** Notas emitidas (ativas) com o recebido confirmado de cada uma. */
+async function issuedInvoicesWithReceived() {
+  const db = await requireControlCenterDb();
+  const invoices = await db.select({
+    id: commercialInvoicesTable.id, contractId: commercialInvoicesTable.contractId, invoiceNumber: commercialInvoicesTable.invoiceNumber,
+    competence: commercialInvoicesTable.competence, dueOn: commercialInvoicesTable.dueOn, grossCents: commercialInvoicesTable.grossCents,
+    netCents: commercialInvoicesTable.netCents, status: commercialInvoicesTable.status, clientName: commercialClientsTable.legalName,
+  }).from(commercialInvoicesTable)
+    .innerJoin(commercialClientsTable, eq(commercialClientsTable.id, commercialInvoicesTable.clientId))
+    .where(eq(commercialInvoicesTable.status, "issued"));
+  const received = await db.select({
+    invoiceId: commercialReceiptsTable.invoiceId, n: sql<string>`COALESCE(SUM(${commercialReceiptsTable.amountCents}), 0)`,
+  }).from(commercialReceiptsTable)
+    .innerJoin(commercialInvoicesTable, eq(commercialInvoicesTable.id, commercialReceiptsTable.invoiceId))
+    .where(and(eq(commercialReceiptsTable.status, "confirmed"), eq(commercialInvoicesTable.status, "issued")))
+    .groupBy(commercialReceiptsTable.invoiceId);
+  const byInvoice = new Map(received.map((r) => [r.invoiceId, num(r.n)]));
+  return invoices.map((i) => ({ ...i, receivedCents: byInvoice.get(i.id) ?? 0 }));
+}
+
+/** Empenhos com saldo (empenhado = movimentos; faturado = notas ativas), com o status do contrato. */
+async function commitmentsWithBalance() {
+  const db = await requireControlCenterDb();
+  const commitments = await db.select({
+    id: commercialCommitmentsTable.id, contractId: commercialCommitmentsTable.contractId, commitmentNumber: commercialCommitmentsTable.commitmentNumber,
+    contractStatus: commercialContractsTable.status, clientName: commercialClientsTable.legalName,
+  }).from(commercialCommitmentsTable)
+    .innerJoin(commercialContractsTable, eq(commercialContractsTable.id, commercialCommitmentsTable.contractId))
+    .innerJoin(commercialClientsTable, eq(commercialClientsTable.id, commercialCommitmentsTable.clientId));
+  if (commitments.length === 0) return [];
+  const ids = commitments.map((c) => c.id);
+  const committed = await db.select({
+    commitmentId: commercialCommitmentMovementsTable.commitmentId,
+    n: sql<string>`COALESCE(SUM(CASE WHEN ${commercialCommitmentMovementsTable.kind} = 'annulment' THEN -${commercialCommitmentMovementsTable.amountCents} ELSE ${commercialCommitmentMovementsTable.amountCents} END), 0)`,
+  }).from(commercialCommitmentMovementsTable).where(inArray(commercialCommitmentMovementsTable.commitmentId, ids))
+    .groupBy(commercialCommitmentMovementsTable.commitmentId);
+  const billed = await db.select({ commitmentId: commercialInvoicesTable.commitmentId, n: sql<string>`COALESCE(SUM(${commercialInvoicesTable.grossCents}), 0)` })
+    .from(commercialInvoicesTable).where(and(inArray(commercialInvoicesTable.commitmentId, ids), eq(commercialInvoicesTable.status, "issued")))
+    .groupBy(commercialInvoicesTable.commitmentId);
+  const cm = new Map(committed.map((r) => [r.commitmentId, num(r.n)]));
+  const bl = new Map(billed.map((r) => [r.commitmentId, num(r.n)]));
+  return commitments.map((c) => {
+    const committedCents = cm.get(c.id) ?? 0;
+    return { ...c, committedCents, availableCents: committedCents - (bl.get(c.id) ?? 0) };
+  });
+}
+
+/** Painel financeiro do Owner (`finance.manage`). */
+export async function getFinanceDashboard(now: Date = new Date()) {
+  const db = await requireControlCenterDb();
+  const today = calendarDateInSaoPaulo(now);
+  const invoices = await issuedInvoicesWithReceived();
+  const aging = Object.fromEntries(AGING_BUCKETS.map((b) => [b, { cents: 0, count: 0 }])) as Record<AgingBucket, { cents: number; count: number }>;
+  let billedNetCents = 0;
+  let receivedCents = 0;
+  for (const i of invoices) {
+    billedNetCents += i.netCents;
+    receivedCents += i.receivedCents;
+    const outstanding = i.netCents - i.receivedCents;
+    if (outstanding <= 0) continue;
+    const b = agingBucket(i.dueOn, today);
+    aging[b].cents += outstanding;
+    aging[b].count += 1;
+  }
+  const overdue = AGING_BUCKETS.filter((b) => b !== "not_due").reduce((s, b) => ({ cents: s.cents + aging[b].cents, count: s.count + aging[b].count }), { cents: 0, count: 0 });
+
+  const months = lastMonths(today, 12);
+  const receiptsByMonth = await db.select({
+    month: sql<string>`SUBSTRING(${commercialReceiptsTable.receivedOn}, 1, 7)`, n: sql<string>`COALESCE(SUM(${commercialReceiptsTable.amountCents}), 0)`,
+  }).from(commercialReceiptsTable)
+    .where(and(eq(commercialReceiptsTable.status, "confirmed"), gte(commercialReceiptsTable.receivedOn, `${months[0]}-01`)))
+    .groupBy(sql`SUBSTRING(${commercialReceiptsTable.receivedOn}, 1, 7)`);
+  const billedByCompetence = await db.select({
+    month: commercialInvoicesTable.competence,
+    gross: sql<string>`COALESCE(SUM(${commercialInvoicesTable.grossCents}), 0)`, net: sql<string>`COALESCE(SUM(${commercialInvoicesTable.netCents}), 0)`,
+  }).from(commercialInvoicesTable)
+    .where(and(eq(commercialInvoicesTable.status, "issued"), gte(commercialInvoicesTable.competence, months[0])))
+    .groupBy(commercialInvoicesTable.competence);
+  const rcv = new Map(receiptsByMonth.map((r) => [r.month, num(r.n)]));
+  const bil = new Map(billedByCompetence.map((r) => [r.month, { gross: num(r.gross), net: num(r.net) }]));
+
+  const commitments = await commitmentsWithBalance();
+  const activeCommitments = commitments.filter((c) => c.contractStatus === "active");
+  const contracts = await db.select({ status: commercialContractsTable.status, endsOn: commercialContractsTable.endsOn, monthlyCents: commercialContractsTable.monthlyCents })
+    .from(commercialContractsTable).where(ne(commercialContractsTable.status, "draft"));
+  const active = contracts.filter((c) => c.status === "active" && (!c.endsOn || c.endsOn >= today));
+
+  return {
+    today,
+    receivables: { billedNetCents, receivedCents, outstandingCents: billedNetCents - receivedCents, overdueCents: overdue.cents, overdueCount: overdue.count },
+    aging: AGING_BUCKETS.map((b) => ({ bucket: b, label: AGING_BUCKET_LABELS[b], ...aging[b] })),
+    monthly: months.map((m) => ({ month: m, receivedCents: rcv.get(m) ?? 0, billedGrossCents: bil.get(m)?.gross ?? 0, billedNetCents: bil.get(m)?.net ?? 0 })),
+    commitments: {
+      count: activeCommitments.length,
+      committedCents: activeCommitments.reduce((s, c) => s + c.committedCents, 0),
+      availableCents: activeCommitments.reduce((s, c) => s + c.availableCents, 0),
+    },
+    contracts: {
+      active: active.length,
+      /** Soma do valor MENSAL declarado nos contratos vigentes que o informam (sem estimar os que não informam). */
+      declaredMonthlyCents: active.reduce((s, c) => s + (c.monthlyCents ?? 0), 0),
+      withoutMonthlyValue: active.filter((c) => c.monthlyCents === null).length,
+    },
+  };
+}
+
+/** Retrato do livro para os alertas (contratos, notas, empenhos e licenças). */
+export async function getAlertSnapshot(now: Date = new Date()): Promise<AlertSnapshot> {
+  const db = await requireControlCenterDb();
+  const contracts = await db.select({
+    id: commercialContractsTable.id, contractNumber: commercialContractsTable.contractNumber, status: commercialContractsTable.status,
+    endsOn: commercialContractsTable.endsOn, clientName: commercialClientsTable.legalName,
+  }).from(commercialContractsTable)
+    .innerJoin(commercialClientsTable, eq(commercialClientsTable.id, commercialContractsTable.clientId))
+    .where(eq(commercialContractsTable.status, "active"));
+  const invoices = await issuedInvoicesWithReceived();
+  const commitments = await commitmentsWithBalance();
+  const pairs = (await listPlatformLicensePairs(now)).filter((p) => p.state === "expiring_soon");
+  const orgIds = Array.from(new Set(pairs.map((p) => p.organizationId)));
+  const orgs = orgIds.length ? await db.select({ id: organizations.id, nome: organizations.nome }).from(organizations).where(inArray(organizations.id, orgIds)) : [];
+  const orgName = new Map(orgs.map((o) => [o.id, o.nome]));
+  const moduleLabel = (code: string) =>
+    (ALL_BUSINESS_DOMAIN_CODES as readonly string[]).includes(code) ? getBusinessDomainDefinition(code as BusinessDomainCode).name : code;
+  return {
+    contracts,
+    invoices: invoices.map((i) => ({
+      id: i.id, contractId: i.contractId, invoiceNumber: i.invoiceNumber, clientName: i.clientName, status: i.status,
+      dueOn: i.dueOn, netCents: i.netCents, receivedCents: i.receivedCents,
+    })),
+    commitments: commitments.map((c) => ({
+      id: c.id, contractId: c.contractId, commitmentNumber: c.commitmentNumber, clientName: c.clientName, contractStatus: c.contractStatus,
+      committedCents: c.committedCents, availableCents: c.availableCents,
+    })),
+    licenses: pairs.map((p) => ({
+      organizationId: p.organizationId, moduleCode: p.code, organizationName: orgName.get(p.organizationId) ?? `Organização ${p.organizationId}`,
+      moduleLabel: moduleLabel(p.code), state: p.state, endsOn: p.validUntil,
+    })),
+  };
+}
+
+/**
+ * Custo de IA (medidor `ai_usage_ledger`) dos últimos `monthsBack` meses: por mês, por organização (mês corrente e
+ * anterior) e por modelo. Separa chamadas SEM medição (provider não reportou tokens) e NÃO ESTIMADAS (modelo sem preço).
+ */
+export async function getAiUsageSummary(now: Date = new Date(), monthsBack = 6) {
+  const db = await requireControlCenterDb();
+  const today = calendarDateInSaoPaulo(now);
+  const months = lastMonths(today, monthsBack);
+  const since = `${months[0]}-01 00:00:00.000`;
+  const monthExpr = sql<string>`DATE_FORMAT(${aiUsageLedgerTable.createdAt}, '%Y-%m')`;
+  const agg = {
+    calls: sql<string>`COUNT(*)`,
+    reported: sql<string>`COALESCE(SUM(${aiUsageLedgerTable.usageReported}), 0)`,
+    inputTokens: sql<string>`COALESCE(SUM(${aiUsageLedgerTable.inputTokens}), 0)`,
+    outputTokens: sql<string>`COALESCE(SUM(${aiUsageLedgerTable.outputTokens}), 0)`,
+    costMicroUsd: sql<string>`COALESCE(SUM(${aiUsageLedgerTable.costMicroUsd}), 0)`,
+    unpriced: sql<string>`COALESCE(SUM(CASE WHEN ${aiUsageLedgerTable.usageReported} = 1 AND ${aiUsageLedgerTable.costMicroUsd} IS NULL THEN 1 ELSE 0 END), 0)`,
+  };
+  const shape = (r: { calls: string; reported: string; inputTokens: string; outputTokens: string; costMicroUsd: string; unpriced: string }) => ({
+    calls: num(r.calls), unmeteredCalls: num(r.calls) - num(r.reported), unpricedCalls: num(r.unpriced),
+    inputTokens: num(r.inputTokens), outputTokens: num(r.outputTokens), costMicroUsd: num(r.costMicroUsd),
+  });
+  const byMonthRows = await db.select({ month: monthExpr, ...agg }).from(aiUsageLedgerTable)
+    .where(gte(aiUsageLedgerTable.createdAt, since)).groupBy(monthExpr);
+  const byMonth = new Map(byMonthRows.map((r) => [r.month, shape(r)]));
+  const recentSince = `${months[Math.max(0, months.length - 2)]}-01 00:00:00.000`;
+  const byOrgRows = await db.select({ organizationId: aiUsageLedgerTable.organizationId, orgName: organizations.nome, ...agg })
+    .from(aiUsageLedgerTable).leftJoin(organizations, eq(organizations.id, aiUsageLedgerTable.organizationId))
+    .where(gte(aiUsageLedgerTable.createdAt, recentSince))
+    .groupBy(aiUsageLedgerTable.organizationId, organizations.nome)
+    .orderBy(desc(sql`COALESCE(SUM(${aiUsageLedgerTable.costMicroUsd}), 0)`), desc(sql`COUNT(*)`)).limit(50);
+  const byModelRows = await db.select({ provider: aiUsageLedgerTable.provider, model: aiUsageLedgerTable.model, ...agg })
+    .from(aiUsageLedgerTable).where(gte(aiUsageLedgerTable.createdAt, since))
+    .groupBy(aiUsageLedgerTable.provider, aiUsageLedgerTable.model);
+  const empty = { calls: 0, unmeteredCalls: 0, unpricedCalls: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
+  return {
+    months: months.map((m) => ({ month: m, ...(byMonth.get(m) ?? empty) })),
+    byOrganization: byOrgRows.map((r) => ({
+      organizationId: r.organizationId ?? null,
+      organizationName: r.organizationId === null ? "Sem organização (chamada de sistema)" : (r.orgName ?? `Organização ${r.organizationId}`),
+      ...shape(r),
+    })),
+    byModel: byModelRows.map((r) => ({ provider: r.provider ?? "—", model: r.model ?? "—", ...shape(r) })),
+    windowStart: months[0],
+    recentWindowStart: months[Math.max(0, months.length - 2)],
+  };
+}

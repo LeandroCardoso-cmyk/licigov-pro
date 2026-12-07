@@ -24,6 +24,7 @@ import {
   buildPasswordChangedEmail,
   type EmailContent,
   buildCommercialProposalReceivedEmail,
+  buildControlCenterAlertEmail,
 } from "./templates";
 import type { OrgRole, EmailOutboxMessage } from "../../../drizzle/schema";
 
@@ -113,6 +114,13 @@ function renderTemplate(row: Pick<EmailOutboxMessage, "templateKey" | "payload">
         orgaoCidade: str(p.orgaoCidade),
         orgaoEstado: str(p.orgaoEstado),
         adminUrl: str(p.adminUrl),
+      });
+    case "control_center_alert":
+      return buildControlCenterAlertEmail({
+        typeLabel: str(p.typeLabel),
+        title: str(p.title),
+        detail: str(p.detail),
+        url: str(p.url),
       });
     default:
       throw new Error(`templateKey desconhecido: "${row.templateKey}"`);

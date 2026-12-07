@@ -1,4 +1,5 @@
 import { getProvider } from "./ai/provider";
+import { recordAiUsage } from "../services/aiUsageMeter";
 
 // ─── Public Types (backward compatible) ──────────────────────────────────────
 
@@ -79,6 +80,8 @@ export type InvokeParams = {
   output_schema?: OutputSchema;
   responseFormat?: ResponseFormat;
   response_format?: ResponseFormat;
+  /** ADMIN-4 — atribuição OPCIONAL do uso no medidor de IA (organização/usuário/tarefa). Não muda a chamada. */
+  usageContext?: { organizationId?: number | null; userId?: number | null; task?: string | null };
 };
 
 export type ToolCall = {
@@ -159,6 +162,12 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     toolChoice: resolvedToolChoice,
     maxTokens: maxTokens ?? max_tokens,
     responseSchema: schema,
+  });
+
+  // ADMIN-4 — medidor de uso (melhor esforço), com o modelo EFETIVAMENTE chamado pelo provider (quando ele o expõe).
+  await recordAiUsage({
+    source: "invoke_llm", organizationId: params.usageContext?.organizationId, userId: params.usageContext?.userId,
+    task: params.usageContext?.task, provider: provider.name, model: provider.modelId ?? null, usage: result.usage,
   });
 
   const toolCalls: ToolCall[] | undefined = result.toolCalls?.map((tc) => ({
