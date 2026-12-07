@@ -12745,8 +12745,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-procurement-rbac-contract.test.ts": {
-    "mtime": 1796607574.0835345,
-    "ast_hash": "7ea75885f63fa4312ab2b6217bd59741",
+    "mtime": 1796612990.4650118,
+    "ast_hash": "e3c2e3ad333b4b19dadf826da6caa102",
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-procurement-rbac-mysql-smoke.test.ts": {
@@ -12770,8 +12770,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/new007-legal-opinion-assignment-authority.test.ts": {
-    "mtime": 1796592053.758075,
-    "ast_hash": "99e0bdaee92497b0ce36b6fd2552e7c0",
+    "mtime": 1796612990.465487,
+    "ast_hash": "4950c5c1c95ec3cbf3d4a4f727cd0754",
     "semantic_hash": ""
   },
   "server/__tests__/integration/new007-legal-opinion-assignment-rbac-mysql-smoke.test.ts": {

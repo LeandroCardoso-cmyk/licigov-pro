@@ -22,6 +22,16 @@ const membershipOf = (userId: number, role: Role) => ({
 // userId → papel REAL no órgão (ausente = sem membership real)
 const ROLES = new Map<number, Role>();
 
+// ADMIN-1 — autoridade de plataforma em modo TRANSIÇÃO (sem Owner designado, estado atual): o admin mantém as
+// capacidades delegáveis, inclusive `tenant.support` (acesso técnico a órgãos). Sem banco neste teste.
+vi.mock("../../db/platformAuthority", async (importOriginal) => {
+  const { resolvePlatformAuthority } = await import("../../domain/platformCapabilities");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadPlatformAuthority: vi.fn(async (_userId: number, role: string | null | undefined) =>
+      resolvePlatformAuthority({ role, grantedCapabilities: [], activeOwnerCount: 0 })),
+  };
+});
 vi.mock("../../services/tenantService", () => ({
   resolveTenantForUser: vi.fn(async (userId: number) => {
     const role = ROLES.get(userId);
