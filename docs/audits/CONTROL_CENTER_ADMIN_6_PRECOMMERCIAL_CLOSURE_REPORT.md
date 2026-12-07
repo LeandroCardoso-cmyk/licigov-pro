@@ -165,11 +165,11 @@ D1–D5; nenhum `process.env` novo no servidor; nada sensível em log ou auditor
 
 | Frente | Desenvolvimento | Testes | Integração | Operação | Pendências |
 |---|---|---|---|---|---|
-| A — segurança e MFA | Concluído | `LOCAL_PASS` + CI | PR → staging (adendo) | Políticas desligadas | Designar Owner; MFA da equipe; decidir chave dedicada e MFA obrigatório |
-| B — licenciamento | Concluído | `LOCAL_PASS` (9 combinações) + CI | PR → staging (adendo) | Enforcement `off` | Reconciliação humana dos pares ambíguos; decisão de rollout |
-| C — storage | Concluído | `LOCAL_PASS` + CI | PR → staging (adendo) | — | Varredura de órfãos (backlog) |
-| D — IA, financeiro, documentos | Concluído | `LOCAL_PASS` + CI | PR → staging (adendo) | Preço de IA "não estimado" | Preço oficial e câmbio |
-| E — homologação | Roteiro atualizado | CLIs testadas em banco descartável | PR → staging (adendo) | `NOT_VERIFIED` | Execução humana |
+| A — segurança e MFA | Concluído | `LOCAL_PASS` + CI | Em staging (`f0b686d`, deploy `9e28638e`) | Políticas desligadas | Designar Owner; MFA da equipe; decidir chave dedicada e MFA obrigatório |
+| B — licenciamento | Concluído | `LOCAL_PASS` (9 combinações) + CI | Em staging (`f0b686d`, deploy `9e28638e`) | Enforcement `off` | Reconciliação humana dos pares ambíguos; decisão de rollout |
+| C — storage | Concluído | `LOCAL_PASS` + CI | Em staging (`f0b686d`, deploy `9e28638e`) | — | Varredura de órfãos (backlog) |
+| D — IA, financeiro, documentos | Concluído | `LOCAL_PASS` + CI | Em staging (`f0b686d`, deploy `9e28638e`) | Preço de IA "não estimado" | Preço oficial e câmbio |
+| E — homologação | Roteiro atualizado | CLIs testadas em banco descartável | Em staging (`f0b686d`, deploy `9e28638e`) | `NOT_VERIFIED` | Execução humana |
 
 **Pendências mínimas do Owner (atos humanos — o agente não executa):**
 1. Designar o Owner na staging com `pnpm platform:owner:bootstrap` (simular antes; seção 0-A).
@@ -200,3 +200,26 @@ homologação humana (roteiro 0-D, blocos 1–5 e 9) → deliberação comercial
   `updatedAt` de contratos encerrados antes do ADMIN-6; varredura de órfãos do storage inexistente (os candidatos ficam
   só no log `storage_orphan_candidate`, que inclui a chave do objeto); a conferência de número de nota legada lê o
   snapshot da transação (um cancelamento concorrente de nota legada pode gerar um conflito espúrio — basta repetir).
+
+---
+
+## Adendo pós-merge (evidência da entrega — 07/12/2026)
+
+| Etapa | Evidência |
+|---|---|
+| PR | #381, `feat/admin-6-precommercial-closure` → `staging`; commits `afbeac9` (implementação), `7f0906b` (correções da auditoria), `612b855` e `155d888` (documentação) |
+| CI no HEAD final `155d888` | execução 47852873865 — **5/5 gates verdes**: Typecheck + Lint; Testes Automatizados; Smoke MySQL + Isolamento (inclui "Smoke — ADMIN-6", 26 testes, e a migration 0326, 2 testes); Build de Produção; Auditoria de Dependências. "Deploy (Preparação)" pulado (não se aplica a PR) |
+| Pré-condições do merge | base `c8811c6` inalterada; `mergeable_state: clean`; HEAD auditado = HEAD da CI = SHA esperado no merge. A API de proteção do branch não é legível por esta integração (403) — as proteções foram respeitadas pelo próprio GitHub (`clean`) |
+| Merge | **squash** em `staging` com SHA esperado `155d888` ⇒ commit `f0b686d` |
+| Deploy automático da staging | `9e28638e` — SUCCESS (15:38:54 → 15:41:11 UTC), commit `f0b686d`, sem deploy manual |
+| Predeploy | migrations versionadas sob advisory lock (285 ms); reference data `noop` (instalar ≠ ativar) |
+| Boot | `[BOOT][staging][DB] ✓ Schema validado (ledger aplicado + estruturas críticas presentes)` — o boot falha fechado se o ledger estiver atrás do journal (que inclui a 0326) |
+| Saúde | `/healthz` e `/readyz` HTTP 200, `database: ok`; nenhum log `warn`/`error` após o boot |
+| Intocados | `main` (`772ab15`) e produção; nenhuma variável/secret/flag alterada por esta missão |
+
+**Limitação registrada:** sem credencial comprovadamente somente leitura para o banco da staging, nenhuma consulta foi
+feita a ele. A aplicação da 0326 é evidenciada pelo predeploy concluído e pela validação de schema do boot, não por
+consulta direta. O estado das políticas (todas desligadas por padrão) não foi relido nas variáveis do serviço, para não
+acessar credenciais; esta missão não alterou nenhuma.
+
+Homologação humana: `NOT_VERIFIED`. Liberação comercial: **NÃO DECLARADA**.
