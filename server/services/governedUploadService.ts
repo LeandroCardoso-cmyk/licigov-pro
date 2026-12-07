@@ -44,7 +44,7 @@ import {
   insertCompanyDocumentVersion,
   type CompanyDocumentRow,
 } from "../db/companyDocumentsGoverned";
-import { isDuplicateKeyError, type ControlCenterActor } from "../db/controlCenterShared";
+import { isDuplicateKeyError, thrownInsideTransactionBody, type ControlCenterActor } from "../db/controlCenterShared";
 import { parseCalendarDate, calendarDateInSaoPaulo } from "../domain/licenseResolution";
 import { serviceLogger } from "./observabilityService";
 
@@ -88,6 +88,24 @@ async function compensate(key: string, context: Record<string, unknown>): Promis
   }
 }
 
+/**
+ * ADMIN-6 / P2-5 — só é CERTO que nada foi gravado quando o erro nasceu DENTRO do corpo da transação (marcado por
+ * `txBody`: regra do Control Center, chave duplicada, auditoria recusada ⇒ ROLLBACK). Qualquer outra falha (ex.: conexão
+ * perdida no COMMIT) é ambígua: o objeto é preservado e registrado como candidato a órfão — nunca se apaga um arquivo que
+ * pode estar referenciado.
+ */
+function failedBeforeCommit(err: unknown): boolean {
+  return err instanceof CommercialRecordError || isDuplicateKeyError(err) || thrownInsideTransactionBody(err);
+}
+
+async function compensateAfterInsertFailure(key: string, err: unknown, context: Record<string, unknown>): Promise<void> {
+  if (failedBeforeCommit(err)) {
+    await compensate(key, context);
+    return;
+  }
+  log.warn("governed_upload_orphan_candidate", { ...context, s3Key: key, reason: "ambiguous_commit" });
+}
+
 // ─── Arquivos comerciais ───────────────────────────────────────────────────────
 
 export async function uploadCommercialFile(input: UploadPayload & ControlCenterActor & { entityType: CommercialFileEntityType; entityId: number }) {
@@ -111,7 +129,7 @@ export async function uploadCommercialFile(input: UploadPayload & ControlCenterA
       ...input, fileKey: key, fileName: safeName, mimeType: input.mimeType, fileSize: buffer.length, fileSha256: sha256,
     });
   } catch (err) {
-    await compensate(key, { entityType: input.entityType, entityId: input.entityId, reason: "record_insert_failed" });
+    await compensateAfterInsertFailure(key, err, { entityType: input.entityType, entityId: input.entityId, reason: "record_insert_failed" });
     if (isDuplicateKeyError(err)) {
       const again = await findCommercialFileByIdempotencyKey(input.idempotencyKey);
       if (again) return replayOf(again);
@@ -170,7 +188,7 @@ export async function uploadCompanyDocument(input: UploadPayload & ControlCenter
       fileKey: key, fileName: safeName, fileSize: buffer.length, mimeType: input.mimeType, fileSha256: sha256,
     });
   } catch (err) {
-    await compensate(key, { type: input.type, reason: "record_insert_failed" });
+    await compensateAfterInsertFailure(key, err, { type: input.type, reason: "record_insert_failed" });
     if (isDuplicateKeyError(err)) {
       const again = await findCompanyDocumentByUploadKey(input.idempotencyKey);
       if (again) return replayOf(again);

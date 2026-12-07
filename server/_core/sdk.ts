@@ -72,8 +72,9 @@ class SDKServer {
     return new Uint8Array(hkdfSync("sha256", ENV.cookieSecret, "licigov-session", "licigov:mfa-challenge:v1", 32));
   }
 
-  async signMfaChallenge(payload: { openId: string; tv: number }): Promise<string> {
-    return new SignJWT({ purpose: "mfa_challenge", sub: payload.openId, tv: payload.tv })
+  async signMfaChallenge(payload: { openId: string; tv: number; jti: string }): Promise<string> {
+    // ADMIN-6 — `jti` identifica o desafio de uso único registrado no banco (só o hash é guardado lá).
+    return new SignJWT({ purpose: "mfa_challenge", sub: payload.openId, tv: payload.tv, jti: payload.jti })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setIssuedAt()
       .setExpirationTime(Math.floor((Date.now() + MFA_CHALLENGE_TTL_MS) / 1000))
@@ -81,11 +82,13 @@ class SDKServer {
   }
 
   /** Desafio válido (assinatura, propósito, validade) ⇒ openId + tokenVersion da emissão; qualquer outra coisa ⇒ null. */
-  async verifyMfaChallenge(token: string): Promise<{ openId: string; tv: number } | null> {
+  async verifyMfaChallenge(token: string): Promise<{ openId: string; tv: number; jti: string } | null> {
     try {
       const { payload } = await jwtVerify(token, this.getMfaChallengeKey(), { algorithms: ["HS256"] });
       if (payload.purpose !== "mfa_challenge" || !isNonEmptyString(payload.sub) || typeof payload.tv !== "number") return null;
-      return { openId: payload.sub, tv: payload.tv };
+      // Desafio sem `jti` (emitido antes do ADMIN-6) não é de uso único ⇒ recusado (basta entrar de novo).
+      if (!isNonEmptyString(payload.jti)) return null;
+      return { openId: payload.sub, tv: payload.tv, jti: payload.jti };
     } catch {
       return null;
     }

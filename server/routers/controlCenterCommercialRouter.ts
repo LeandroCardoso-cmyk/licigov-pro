@@ -7,6 +7,7 @@
  * com teto próprio). Arquivos chegam em base64 e são validados por assinatura de bytes; a chave do storage é sempre
  * emitida pelo servidor.
  */
+import type { RequiredPlatformAuthority } from "../db/controlCenterShared";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router } from "../_core/trpc";
@@ -108,8 +109,12 @@ function optionalCents(text: string | null | undefined, label: string): number |
   return cents(text, label, { allowZero: true });
 }
 
-export const actorOf = (ctx: { user: { id: number }; correlationId: string; req?: { ip?: unknown } }) => ({
+export const actorOf = (ctx: {
+  user: { id: number }; correlationId: string; req?: { ip?: unknown }; requiredAuthorities?: readonly RequiredPlatformAuthority[];
+}) => ({
   actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+  // ADMIN-6 — a autoridade exigida pela procedure é revalidada dentro da transação da mutação.
+  requiredAuthorities: ctx.requiredAuthorities,
 });
 
 /** Arquivos: a capacidade exigida depende do tipo de entidade (contrato ⇒ commercial.manage; ADMIN-3 ⇒ finance.manage). */

@@ -32,8 +32,8 @@ const LATER_TABLES = "'contracting_subjects', 'commercial_clients', 'licensed_mo
   + "'commercial_client_interactions', 'commercial_proposals', 'commercial_contracts', 'commercial_files', "
   // 0324 (ADMIN-3): 4 tabelas NOVAS do financeiro do fornecedor.
   + "'commercial_commitments', 'commercial_commitment_movements', 'commercial_invoices', 'commercial_receipts', "
-  // 0325 (ADMIN-4): 2 tabelas NOVAS (MFA da equipe da plataforma e medidor de uso de IA).
-  + "'platform_user_mfa', 'ai_usage_ledger'";
+  // 0325 (ADMIN-4): 2 tabelas NOVAS (MFA da equipe e medidor de IA); 0326 (ADMIN-6): tabela NOVA de tíquetes de segurança.
+  + "'platform_user_mfa', 'ai_usage_ledger', 'platform_security_tickets'";
 const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
   + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')"
   // 0323 (ADMIN-2 — Control Center comercial): só colunas NOVAS anuláveis em `company_documents`.

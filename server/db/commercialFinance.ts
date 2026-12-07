@@ -10,7 +10,7 @@
  *  - idempotência por chave + hash do pedido (mesma chave com pedido diferente ⇒ `IDEMPOTENCY_KEY_REUSED`);
  *  - CAS por `row_version` no cancelamento de nota; auditoria na mesma transação (fail-closed); centavos inteiros.
  */
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
   commercialClientsTable,
   commercialCommitmentMovementsTable,
@@ -32,7 +32,9 @@ import { commercialRequestHash, contractDisplayState, type CommercialFileEntityT
 import {
   commitmentBalance,
   competenceIssue,
+  competenceOf,
   COMPETENCE_ISSUE_MESSAGES,
+  invoiceNumberKey,
   FINANCE_REASON_MIN,
   INVOICE_WITHHOLDING_FIELDS,
   invoiceActiveCompetenceKey,
@@ -181,6 +183,15 @@ export async function adjustCommitment(input: ControlCenterActor & {
   };
   return idempotent(replay, async () => {
     const id = await db.transaction(async (tx) => {
+      // ADMIN-6 — ordem de travas contrato → empenho (a mesma da nota): reforço em contrato ENCERRADO é recusado; a
+      // anulação continua permitida (devolve saldo, não cria obrigação nova).
+      const [peek] = await tx.select({ contractId: commercialCommitmentsTable.contractId }).from(commercialCommitmentsTable)
+        .where(eq(commercialCommitmentsTable.id, input.commitmentId)).limit(1);
+      if (!peek) throw new CommercialRecordError("NOT_FOUND", "Empenho não encontrado.");
+      const contract = await lockContract(tx, peek.contractId);
+      if (fields.kind === "reinforcement" && contract.status === "terminated") {
+        throw new CommercialRecordError("INVALID_TRANSITION", "Contrato encerrado não recebe reforço de empenho. A anulação de saldo continua permitida.");
+      }
       const c = await lockCommitment(tx, input.commitmentId);
       if (fields.occurredOn < c.issuedOn) throw new CommercialRecordError("INVALID", "O lançamento não pode ser anterior à emissão do empenho.");
       const before = await lockedCommitmentBalance(tx, c.id);
@@ -259,6 +270,16 @@ export async function createInvoice(input: InvoiceInput & ControlCenterActor & {
       if (contract.status === "draft") throw new CommercialRecordError("INVALID_TRANSITION", "Contrato em rascunho não é faturado.");
       const issue = competenceIssue(competence, contract, today());
       if (issue) throw new CommercialRecordError("INVALID", COMPETENCE_ISSUE_MESSAGES[issue]);
+      // ADMIN-6 — contrato encerrado: só competências até o mês do encerramento (serviço prestado antes dele). Encerramentos
+      // anteriores ao ADMIN-6 não têm data própria: vale a data da última alteração do contrato (a do encerramento).
+      if (contract.status === "terminated") {
+        const endedOn = contract.terminatedOn ?? (contract.updatedAt ? contract.updatedAt.slice(0, 10) : null);
+        if (!endedOn || competence > competenceOf(endedOn)) {
+          throw new CommercialRecordError("INVALID", endedOn
+            ? `Contrato encerrado em ${endedOn}: só competências até ${competenceOf(endedOn)} podem ser faturadas.`
+            : "Contrato encerrado sem data de encerramento registrada: novas notas não são aceitas.");
+        }
+      }
       const c = await lockCommitment(tx, input.commitmentId);
       if (issuedOn < c.issuedOn) throw new CommercialRecordError("INVALID", "A nota não pode ter emissão anterior à do empenho.");
       const balance = await lockedCommitmentBalance(tx, c.id);
@@ -270,22 +291,39 @@ export async function createInvoice(input: InvoiceInput & ControlCenterActor & {
         .where(eq(commercialInvoicesTable.activeCompetenceKey, activeKey)).for("update");
       if (dup) throw new CommercialRecordError("CONFLICT", `A competência ${competence} já foi faturada neste contrato (nota ${dup.invoiceNumber}). Cancele-a antes de refaturar.`);
       // Número da NF: único entre as notas ATIVAS (cancelar o registro libera o número para registrá-lo corretamente).
+      // ADMIN-6 — comparação pela forma normalizada (sem espaços, maiúsculas): " nf 100 " e "NF100" são o mesmo número.
+      // Registros anteriores guardavam o número digitado: as duas formas são consultadas.
+      const numberKey = invoiceNumberKey(fields.invoiceNumber);
       const [sameNumber] = await tx.select({ id: commercialInvoicesTable.id }).from(commercialInvoicesTable)
-        .where(eq(commercialInvoicesTable.activeInvoiceNumberKey, fields.invoiceNumber)).for("update");
-      if (sameNumber) throw new CommercialRecordError("CONFLICT", `A nota fiscal ${fields.invoiceNumber} já está registrada. Para corrigir, cancele o registro anterior com justificativa.`);
+        .where(inArray(commercialInvoicesTable.activeInvoiceNumberKey, Array.from(new Set([numberKey, fields.invoiceNumber])))).for("update");
+      // Legado (auditoria ADMIN-6): nota ativa antiga gravada com espaços/caixa ("NF 100") contra a nova "NF100" — mesma
+      // normalização de `invoiceNumberKey` no SQL. Leitura sem trava: linhas legadas não são mais criadas (as novas já
+      // nascem normalizadas e o UNIQUE protege a corrida entre elas).
+      const [sameLegacyNumber] = sameNumber ? [] : await tx.select({ id: commercialInvoicesTable.id }).from(commercialInvoicesTable)
+        .where(and(isNotNull(commercialInvoicesTable.activeInvoiceNumberKey),
+          sql`UPPER(REGEXP_REPLACE(${commercialInvoicesTable.activeInvoiceNumberKey}, '[[:space:]]+', '')) = ${numberKey}`))
+        .limit(1);
+      if (sameNumber || sameLegacyNumber) throw new CommercialRecordError("CONFLICT", `A nota fiscal ${fields.invoiceNumber} já está registrada. Para corrigir, cancele o registro anterior com justificativa.`);
+      // Reuso de número de nota CANCELADA (correção de lançamento ou reuso indevido): permitido, mas rastreado na auditoria
+      // e sinalizado na resposta para a tela avisar.
+      const [reused] = await tx.select({ id: commercialInvoicesTable.id }).from(commercialInvoicesTable)
+        .where(and(eq(commercialInvoicesTable.status, "cancelled"),
+          sql`UPPER(REGEXP_REPLACE(${commercialInvoicesTable.invoiceNumber}, '[[:space:]]+', '')) = ${numberKey}`))
+        .orderBy(desc(commercialInvoicesTable.id)).limit(1);
       const [ins] = await tx.insert(commercialInvoicesTable).values({
         clientId: contract.clientId, contractId: contract.id, commitmentId: c.id, ...fields, status: "issued", activeCompetenceKey: activeKey,
-        activeInvoiceNumberKey: fields.invoiceNumber,
+        activeInvoiceNumberKey: numberKey,
         createdByUserId: input.actorUserId, idempotencyKey: input.idempotencyKey, requestHash, correlationId: corr(input),
       }).$returningId();
       await insertControlCenterAudit(tx, input, {
         event: "commercial_invoice_registered", clientId: contract.clientId, contractId: contract.id, commitmentId: c.id, invoiceId: ins.id,
         competence, invoiceNumber: fields.invoiceNumber, issuedOn, dueOn, grossCents, withheldCents: net.withheldCents, netCents: net.netCents,
         commitmentAvailableBeforeCents: balance.availableCents,
+        ...(reused ? { reusesNumberOfCancelledInvoiceId: reused.id } : {}),
       });
-      return { id: ins.id, replayed: false as const };
+      return { id: ins.id, replayed: false as const, reusedCancelledInvoiceId: reused?.id ?? null };
     });
-    return { invoiceId: id.id, replayed: id.replayed };
+    return { invoiceId: id.id, replayed: id.replayed, reusedCancelledInvoiceId: "reusedCancelledInvoiceId" in id ? id.reusedCancelledInvoiceId : null };
   }, "Nota fiscal já registrada (número repetido) ou competência faturada ao mesmo tempo.");
 }
 

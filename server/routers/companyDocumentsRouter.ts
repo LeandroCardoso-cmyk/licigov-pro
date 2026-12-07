@@ -2,7 +2,7 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../_core/trpc";
 import { platformCapabilityProcedure } from "../_core/platformProcedures";
 import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
-import * as db from "../db";
+import { listCompanyDocumentsGoverned } from "../db/companyDocumentsGoverned";
 
 /**
  * Leituras legadas dos documentos da empresa (sem consumidor na interface atual — a tela usa
@@ -11,15 +11,12 @@ import * as db from "../db";
 const commercialRead = platformCapabilityProcedure("commercial.manage");
 
 export const companyDocumentsRouter = router({
-  // Listar todos os documentos da empresa (admin)
-  list: commercialRead.query(async () => {
-    return await db.getAllCompanyDocuments();
-  }),
+  // ADMIN-6 — mesma projeção da tela governada (sem `fileUrl`/`fileKey` crus: o download passa sempre pela rota auditada).
+  // Listar todos os documentos da empresa, inclusive arquivados (identificados por `archivedAt`/`isCurrent`).
+  list: commercialRead.query(async () => listCompanyDocumentsGoverned(true)),
 
-  // Listar documentos mais recentes (última versão de cada tipo)
-  listLatest: commercialRead.query(async () => {
-    return await db.getLatestCompanyDocuments();
-  }),
+  // Listar a versão VIGENTE de cada tipo (nunca uma versão arquivada).
+  listLatest: commercialRead.query(async () => (await listCompanyDocumentsGoverned(false)).filter((d) => d.isCurrent)),
 
   /**
    * ADMIN-2 — DESATIVADO. Aceitava `fileUrl`/`fileKey` LIVRES informados pelo cliente (uma chave arbitrária do bucket podia
@@ -46,26 +43,12 @@ export const companyDocumentsRouter = router({
       "companyDocuments.delete", "ADMIN-2", ctx, "Control Center › Documentos da empresa (arquivar)",
     )),
 
-  // Verificar documentos vencidos ou próximos do vencimento
+  // Verificar documentos vencidos ou próximos do vencimento — só a versão VIGENTE de cada tipo (ADMIN-6), mesma regra de
+  // validade da tela (data de calendário de São Paulo; janela `COMPANY_DOCUMENT_EXPIRING_DAYS`).
   checkExpiring: commercialRead.query(async () => {
-    const allDocs = await db.getLatestCompanyDocuments();
-    const now = new Date();
-    
-    const expiring = allDocs.filter(doc => {
-      if (!doc.expiresAt) return false;
-      const daysUntilExpiry = Math.floor((doc.expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      return daysUntilExpiry >= 0 && daysUntilExpiry <= 30;
-    });
-
-    const expired = allDocs.filter(doc => {
-      if (!doc.expiresAt) return false;
-      return doc.expiresAt < now;
-    });
-
-    return {
-      expiring,
-      expired,
-      hasIssues: expiring.length > 0 || expired.length > 0,
-    };
+    const current = (await listCompanyDocumentsGoverned(false)).filter((d) => d.isCurrent);
+    const expiring = current.filter((d) => d.validity === "expiring_soon");
+    const expired = current.filter((d) => d.validity === "expired");
+    return { expiring, expired, hasIssues: expiring.length > 0 || expired.length > 0 };
   }),
 });

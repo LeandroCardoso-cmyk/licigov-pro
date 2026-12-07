@@ -9,7 +9,9 @@
 
 import { and, asc, desc, eq, like, or, sql, type SQL } from "drizzle-orm";
 import { auditLogs, commercialClientsTable, organizations, proposalRequests } from "../../drizzle/schema";
-import { isDuplicateKeyError, requireControlCenterDb, type DbExecutor } from "./controlCenterShared";
+import {
+  assertActorAuthorityInTx, isDuplicateKeyError, requireControlCenterDb, type DbExecutor, type RequiredPlatformAuthority,
+} from "./controlCenterShared";
 import {
   normalizeClientCnpj,
   sameCnpj,
@@ -47,9 +49,12 @@ interface ActorCtx {
   actorUserId: number;
   correlationId: string;
   ipAddress?: string;
+  /** ADMIN-6 — revalidada na transação (ver `assertActorAuthorityInTx`). */
+  requiredAuthorities?: readonly RequiredPlatformAuthority[];
 }
 
 async function audit(tx: DbExecutor, actor: ActorCtx, details: Record<string, unknown>) {
+  await assertActorAuthorityInTx(tx, actor.actorUserId, actor.requiredAuthorities);
   await tx.insert(auditLogs).values({
     adminId: actor.actorUserId,
     targetUserId: null,

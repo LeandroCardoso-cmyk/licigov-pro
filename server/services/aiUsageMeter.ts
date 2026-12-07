@@ -15,6 +15,14 @@ import { aiUsageLedgerTable } from "../../drizzle/schema";
 import { getDb } from "../db/connection";
 import { AI_PRICE_TABLE_VERSION, estimateCostMicroUsd } from "../domain/aiCostMethodology";
 import { structuredLog } from "./observabilityService";
+import { TimeoutError, withTimeout } from "../_core/resilience";
+
+/**
+ * ADMIN-6 — limite do registro de telemetria: a resposta da IA (já paga) nunca fica presa esperando o INSERT do medidor
+ * (pool de conexões saturado). No estouro o resultado da gravação é DESCONHECIDO (a query pode ainda completar) e isso é
+ * registrado em log próprio — nunca uma segunda gravação (sem dupla contagem).
+ */
+export const AI_USAGE_RECORD_TIMEOUT_MS = 2_000;
 
 export const AI_USAGE_SOURCES = ["cognitive_task", "ai_task", "invoke_llm"] as const;
 export type AiUsageSource = (typeof AI_USAGE_SOURCES)[number];
@@ -62,12 +70,21 @@ export function aiUsageRow(input: AiUsageRecordInput) {
   };
 }
 
-export async function recordAiUsage(input: AiUsageRecordInput): Promise<void> {
+export async function recordAiUsage(input: AiUsageRecordInput, opts: { timeoutMs?: number } = {}): Promise<void> {
   try {
-    const db = await getDb();
-    if (!db) return;
-    await db.insert(aiUsageLedgerTable).values(aiUsageRow(input));
+    await withTimeout(async () => {
+      const db = await getDb();
+      if (!db) return;
+      await db.insert(aiUsageLedgerTable).values(aiUsageRow(input));
+    }, opts.timeoutMs ?? AI_USAGE_RECORD_TIMEOUT_MS, "ai_usage_record");
   } catch (error) {
+    if (error instanceof TimeoutError) {
+      structuredLog({
+        level: "warn", service: "aiUsageMeter", operation: "ai_usage_record_timeout", outcome: "unknown",
+        source: String(input.source).slice(0, 24), correlationId: input.correlationId ?? undefined,
+      });
+      return;
+    }
     structuredLog({
       level: "warn", service: "aiUsageMeter", operation: "ai_usage_record_failed",
       source: String(input.source).slice(0, 24), correlationId: input.correlationId ?? undefined,

@@ -11,6 +11,7 @@ import { companyDocuments } from "../../drizzle/schema";
 import {
   insertControlCenterAudit,
   requireControlCenterDb,
+  txBody,
   type ControlCenterActor,
 } from "./controlCenterShared";
 import {
@@ -25,7 +26,11 @@ import { CommercialRecordError } from "./commercialRecords";
 export type CompanyDocumentRow = typeof companyDocuments.$inferSelect;
 
 /** Visão pública: sem URL/chave do storage; validade calculada; indica se o download é possível. */
-export function companyDocumentView(d: CompanyDocumentRow, today: string) {
+/**
+ * ADMIN-6 — `isCurrent`: versão VIGENTE do tipo (a mais recente não arquivada). Versões anteriores continuam visíveis e
+ * baixáveis (histórico auditado), mas nunca se apresentam como a situação atual da empresa.
+ */
+export function companyDocumentView(d: CompanyDocumentRow, today: string, currentIds?: ReadonlySet<number>) {
   const validUntil = companyDocumentValidUntil(d);
   return {
     id: d.id, type: d.type, name: d.name, description: d.description, fileName: d.fileName, fileSize: d.fileSize, mimeType: d.mimeType,
@@ -33,7 +38,19 @@ export function companyDocumentView(d: CompanyDocumentRow, today: string) {
     validity: documentValidityState(validUntil, today), createdAt: d.createdAt, uploadedBy: d.uploadedBy,
     archivedAt: d.archivedAt, archiveReason: d.archiveReason,
     governed: isGovernedCompanyDocument(d),
+    isCurrent: !d.archivedAt && (currentIds ? currentIds.has(d.id) : true),
   };
+}
+
+/** Ids da versão vigente de cada tipo: maior versão (desempate pelo id) entre as NÃO arquivadas. */
+export function currentCompanyDocumentIds(rows: readonly CompanyDocumentRow[]): Set<number> {
+  const latest = new Map<string, CompanyDocumentRow>();
+  for (const r of rows) {
+    if (r.archivedAt) continue;
+    const cur = latest.get(r.type);
+    if (!cur || r.version > cur.version || (r.version === cur.version && r.id > cur.id)) latest.set(r.type, r);
+  }
+  return new Set(Array.from(latest.values()).map((r) => r.id));
 }
 
 export async function listCompanyDocumentsGoverned(includeArchived: boolean) {
@@ -42,7 +59,8 @@ export async function listCompanyDocumentsGoverned(includeArchived: boolean) {
     .where(includeArchived ? undefined : isNull(companyDocuments.archivedAt))
     .orderBy(companyDocuments.type, desc(companyDocuments.version), desc(companyDocuments.id)).limit(1000);
   const today = calendarDateInSaoPaulo(new Date());
-  return rows.map((r) => companyDocumentView(r, today));
+  const current = currentCompanyDocumentIds(rows);
+  return rows.map((r) => companyDocumentView(r, today, current));
 }
 
 export async function getCompanyDocument(id: number): Promise<CompanyDocumentRow | null> {
@@ -66,7 +84,7 @@ export async function insertCompanyDocumentVersion(input: ControlCenterActor & {
   fileKey: string; fileName: string; fileSize: number; mimeType: string; fileSha256: string; idempotencyKey: string;
 }): Promise<number> {
   const db = await requireControlCenterDb();
-  return db.transaction(async (tx) => {
+  return db.transaction((tx) => txBody(async () => {
     // Trava as linhas do tipo (serializa uploads concorrentes do mesmo tipo); UNIQUE(version_key) é a garantia final.
     const sameType = await tx.select({ id: companyDocuments.id, version: companyDocuments.version, archivedAt: companyDocuments.archivedAt })
       .from(companyDocuments).where(eq(companyDocuments.type, input.type)).orderBy(desc(companyDocuments.version), desc(companyDocuments.id)).for("update");
@@ -98,7 +116,7 @@ export async function insertCompanyDocumentVersion(input: ControlCenterActor & {
       fileSha256: input.fileSha256, fileSize: input.fileSize, mimeType: input.mimeType, validUntil: input.validUntil,
     });
     return ins.id;
-  });
+  }));
 }
 
 export async function archiveCompanyDocument(input: ControlCenterActor & { id: number; reason: string }): Promise<{ changed: boolean }> {
@@ -121,7 +139,10 @@ export async function archiveCompanyDocument(input: ControlCenterActor & { id: n
 
 export async function auditCompanyDocumentDownload(actor: ControlCenterActor, d: CompanyDocumentRow): Promise<void> {
   const db = await requireControlCenterDb();
-  await insertControlCenterAudit(db, actor, { event: "company_document_download_issued", documentId: d.id, type: d.type, version: d.version });
+  // ADMIN-6 — acesso ao histórico fica identificado: versão arquivada é registrada como tal.
+  await insertControlCenterAudit(db, actor, {
+    event: "company_document_download_issued", documentId: d.id, type: d.type, version: d.version, archived: !!d.archivedAt,
+  });
 }
 
 /** Contagem de documentos vigentes (não arquivados) por situação de validade — para a visão geral. */

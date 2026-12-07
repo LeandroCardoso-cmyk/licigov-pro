@@ -92,6 +92,7 @@ export async function runGovernedLicensing<T>(fn: () => Promise<T>): Promise<T> 
         : "PRECONDITION_FAILED";
       throw new TRPCError({ code, message: err.message, cause: err });
     }
+    if (err instanceof TRPCError) throw err; // ADMIN-6 — ex.: autoridade revogada durante a transação (FORBIDDEN)
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: "Não foi possível concluir a operação de licença (auditoria ou bloqueio concorrente) — nada foi alterado.",

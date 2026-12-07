@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { adminProcedure, router } from "../_core/trpc";
+import { router } from "../_core/trpc";
+import { platformCapabilityProcedure } from "../_core/platformProcedures";
+
+/** ADMIN-6 — custo/uso de IA de toda a plataforma é dado financeiro do fornecedor: exige `finance.manage`. */
+const financeProcedure = platformCapabilityProcedure("finance.manage");
 import * as db from "../db";
 
 /**
@@ -10,7 +14,7 @@ export const aiUsageRouter = router({
   /**
    * Buscar estatísticas de uso de IA
    */
-  getStats: adminProcedure
+  getStats: financeProcedure
     .input(
       z.object({
         startDate: z.string().optional(), // ISO date string
@@ -20,7 +24,7 @@ export const aiUsageRouter = router({
       })
     )
     .query(async ({ input }) => {
-      const filters: any = {};
+      const filters: NonNullable<Parameters<typeof db.getAIUsageStats>[0]> = {};
 
       if (input.startDate) {
         filters.startDate = new Date(input.startDate);
@@ -41,7 +45,7 @@ export const aiUsageRouter = router({
   /**
    * Buscar histórico de uso de IA (paginado)
    */
-  getHistory: adminProcedure
+  getHistory: financeProcedure
     .input(
       z.object({
         startDate: z.string().optional(),
@@ -53,7 +57,7 @@ export const aiUsageRouter = router({
       })
     )
     .query(async ({ input }) => {
-      const filters: any = {
+      const filters: NonNullable<Parameters<typeof db.getAIUsageHistory>[0]> = {
         limit: input.limit,
         offset: input.offset,
       };
@@ -77,7 +81,7 @@ export const aiUsageRouter = router({
   /**
    * Exportar dados de uso para CSV
    */
-  exportCSV: adminProcedure
+  exportCSV: financeProcedure
     .input(
       z.object({
         startDate: z.string().optional(),
@@ -87,7 +91,7 @@ export const aiUsageRouter = router({
       })
     )
     .query(async ({ input }) => {
-      const filters: any = {};
+      const filters: NonNullable<Parameters<typeof db.exportAIUsageCSV>[0]> = {};
 
       if (input.startDate) {
         filters.startDate = new Date(input.startDate);

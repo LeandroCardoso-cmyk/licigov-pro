@@ -33,6 +33,8 @@ vi.mock("../../db/companyDocumentsGoverned", async (orig) => ({ ...(await orig<t
 
 import { storageKeyName, STORAGE_KEY_NAME_MAX, uploadCommercialFile, uploadCompanyDocument } from "../../services/governedUploadService";
 import { sha256Hex } from "../../domain/commercialRecords";
+import { CommercialRecordError } from "../../db/commercialRecords";
+import { thrownInsideTransactionBody, txBody } from "../../db/controlCenterShared";
 
 const PDF = Buffer.concat([Buffer.from("%PDF-1.7\n% sintetico\n"), Buffer.alloc(128, 0x20)]);
 const actor = { actorUserId: 501, correlationId: "corr-unit-a2" };
@@ -72,22 +74,42 @@ describe("P1 — compensação restrita à falha da transação", () => {
     expect(storage.storageDelete).not.toHaveBeenCalled();
   });
 
-  it("arquivo comercial: falha da TRANSAÇÃO compensa (objeto removido) e propaga o erro", async () => {
-    files.insertCommercialFileRecord.mockRejectedValue(new Error("falha da transação"));
-    await expect(uploadCommercialFile(fileInput())).rejects.toThrow("falha da transação");
+  it("arquivo comercial: recusa PLANEJADA dentro da transação compensa (objeto removido) e propaga o erro", async () => {
+    files.insertCommercialFileRecord.mockRejectedValue(new CommercialRecordError("NOT_FOUND", "registro de destino inexistente"));
+    await expect(uploadCommercialFile(fileInput())).rejects.toThrow("registro de destino inexistente");
     expect(storage.storageDelete).toHaveBeenCalledTimes(1);
     expect(storage.storageDelete).toHaveBeenCalledWith(storage.storagePut.mock.calls[0][0]);
     expect(files.getCommercialFile).not.toHaveBeenCalled();
   });
 
-  it("documento da empresa: falha da releitura após o commit não apaga; falha da transação compensa", async () => {
+  it("ADMIN-6 / P2-5 — arquivo comercial: erro do CORPO da transação (marcado por txBody, ex.: auditoria recusada) ⇒ rollback certo ⇒ compensa", async () => {
+    const inBody = await txBody(async () => { throw new Error("Data too long for column 'ipAddress'"); }).catch((e: unknown) => e);
+    expect(thrownInsideTransactionBody(inBody)).toBe(true);
+    expect(thrownInsideTransactionBody(new Error("fora do corpo"))).toBe(false);
+    files.insertCommercialFileRecord.mockRejectedValue(inBody);
+    await expect(uploadCommercialFile(fileInput())).rejects.toThrow("Data too long");
+    expect(storage.storageDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it("ADMIN-6 / P2-5 — arquivo comercial: falha AMBÍGUA (ex.: conexão perdida no COMMIT) preserva o objeto e propaga o erro", async () => {
+    files.insertCommercialFileRecord.mockRejectedValue(new Error("Connection lost: The server closed the connection."));
+    await expect(uploadCommercialFile(fileInput())).rejects.toThrow("Connection lost");
+    expect(storage.storagePut).toHaveBeenCalledTimes(1);
+    expect(storage.storageDelete).not.toHaveBeenCalled(); // pode estar referenciado por um registro efetivado
+  });
+
+  it("documento da empresa: falha da releitura após o commit não apaga; falha ambígua preserva; recusa planejada compensa", async () => {
     docs.insertCompanyDocumentVersion.mockResolvedValue(9);
     docs.getCompanyDocument.mockRejectedValue(new Error("conexão perdida"));
     await expect(uploadCompanyDocument(docInput())).rejects.toThrow("conexão perdida");
     expect(storage.storageDelete).not.toHaveBeenCalled();
 
-    docs.insertCompanyDocumentVersion.mockRejectedValue(new Error("falha da transação"));
-    await expect(uploadCompanyDocument(docInput({ idempotencyKey: "cdu-unit-2" }))).rejects.toThrow("falha da transação");
+    docs.insertCompanyDocumentVersion.mockRejectedValue(new Error("falha ambígua"));
+    await expect(uploadCompanyDocument(docInput({ idempotencyKey: "cdu-unit-2" }))).rejects.toThrow("falha ambígua");
+    expect(storage.storageDelete).not.toHaveBeenCalled(); // ADMIN-6: erro genérico ⇒ commit ambíguo ⇒ preserva
+
+    docs.insertCompanyDocumentVersion.mockRejectedValue(new CommercialRecordError("INVALID_TRANSITION", "recusa planejada"));
+    await expect(uploadCompanyDocument(docInput({ idempotencyKey: "cdu-unit-3" }))).rejects.toThrow("recusa planejada");
     expect(storage.storageDelete).toHaveBeenCalledTimes(1);
   });
 

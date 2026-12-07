@@ -82,6 +82,14 @@ export function competenceIssue(competence: string | null, contract: { startsOn:
   return null;
 }
 
+/**
+ * ADMIN-6 — forma canônica do número da nota para a unicidade entre notas ATIVAS: sem espaços e em maiúsculas (zeros à
+ * esquerda e prefixos são preservados — podem distinguir séries). Exibição e auditoria mantêm o número como digitado.
+ */
+export function invoiceNumberKey(invoiceNumber: string): string {
+  return invoiceNumber.trim().toUpperCase().replace(/\s+/g, "");
+}
+
 /** Chave da nota ATIVA por contrato+competência (UNIQUE; NULL quando cancelada ⇒ a competência pode ser refaturada). */
 export function invoiceActiveCompetenceKey(contractId: number, competence: string): string {
   return `${contractId}:${competence}`;

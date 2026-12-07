@@ -60,7 +60,14 @@ export default function ControlCenterFinanceContract() {
   const onError = (e: { message: string }) => { toast.error(e.message); refresh(); };
   const createCommitment = trpc.controlCenter.finance.commitments.create.useMutation({ onSuccess: done("Empenho registrado."), onError });
   const adjust = trpc.controlCenter.finance.commitments.adjust.useMutation({ onSuccess: done("Lançamento registrado."), onError });
-  const createInvoice = trpc.controlCenter.finance.invoices.create.useMutation({ onSuccess: done("Nota fiscal registrada."), onError });
+  const createInvoice = trpc.controlCenter.finance.invoices.create.useMutation({
+    onSuccess: (r) => {
+      done("Nota fiscal registrada.")(r);
+      // ADMIN-6 — o número já pertenceu a uma nota cancelada: permitido (correção), mas fica visível e auditado.
+      if ("reusedCancelledInvoiceId" in r && r.reusedCancelledInvoiceId) toast.warning("Atenção: este número de nota já foi usado em um registro cancelado. O reuso ficou registrado na auditoria.");
+    },
+    onError,
+  });
   const cancelInvoice = trpc.controlCenter.finance.invoices.cancel.useMutation({ onSuccess: done("Nota cancelada."), onError });
   const createReceipt = trpc.controlCenter.finance.receipts.create.useMutation({ onSuccess: done("Recebimento registrado."), onError });
   const reverseReceipt = trpc.controlCenter.finance.receipts.reverse.useMutation({ onSuccess: done("Recebimento estornado."), onError });

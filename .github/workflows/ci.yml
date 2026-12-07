@@ -210,6 +210,14 @@ jobs:
       - name: Smoke — ADMIN-5 jornada integrada do Control Center
         run: pnpm exec vitest run server/__tests__/integration/admin-5-control-center-journey-mysql-smoke.test.ts
 
+      # ADMIN-6 — fechamento pré-comercial: desafio de login de USO ÚNICO (consumo atômico, concorrência, bloqueio por conta
+      # no banco), autorização de cadastro do MFA emitida pelo Owner (uso único, vinculada à conta e à tokenVersion),
+      # reautenticação recente, regeneração de códigos, rotas legadas por capacidade e revalidação da autoridade DENTRO da
+      # transação (rebaixamento concorrente), independência Direta × Contratos nas 9 combinações com enforcement ligado SÓ
+      # neste banco, compensação segura do storage e encerramento do contrato comercial. Nenhuma política real é ligada.
+      - name: Smoke — ADMIN-6 fechamento pré-comercial do Control Center
+        run: pnpm exec vitest run server/__tests__/integration/admin-6-control-center-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,

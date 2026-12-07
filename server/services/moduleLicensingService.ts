@@ -16,6 +16,13 @@ import {
   getOrganizationLicenseStatuses,
   type GovernedLicenseResult,
 } from "../db/licenseGovernance";
+import type { RequiredPlatformAuthority } from "../db/controlCenterShared";
+
+/** ADMIN-6 — mesma autoridade exigida pelo router legado (`platformLicensingProcedure`), revalidada na transação. */
+const LEGACY_LICENSING_AUTHORITY: readonly RequiredPlatformAuthority[] = [
+  { kind: "capability", capability: "tenant.support" }, { kind: "capability", capability: "licensing.manage" },
+];
+
 
 export interface LicenseValidation {
   readonly licensed: boolean;
@@ -67,6 +74,7 @@ export async function activateModule(params: {
     actorUserId: params.actorUserId,
     correlationId: params.correlationId,
     ipAddress: params.ipAddress,
+    requiredAuthorities: LEGACY_LICENSING_AUTHORITY,
   });
   const statuses = await getOrganizationLicenseStatuses(params.organizationId);
   const allowed = new Set(statuses.filter((s) => licenseStateAllowsNewOperations(s.state)).map((s) => s.businessDomainCode));
@@ -90,6 +98,7 @@ export async function deactivateModule(params: {
     actorUserId: params.actorUserId,
     correlationId: params.correlationId,
     ipAddress: params.ipAddress,
+    requiredAuthorities: LEGACY_LICENSING_AUTHORITY,
   });
 }
 

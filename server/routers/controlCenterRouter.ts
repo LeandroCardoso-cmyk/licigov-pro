@@ -186,7 +186,7 @@ export const controlCenterRouter = router({
       .input(clientFields.extend({ organizationId: z.number().int().positive().nullish(), idempotencyKey }))
       .mutation(async ({ ctx, input }) => guardClient(() => createCommercialClient({
         ...input, uf: input.uf || null, contactEmail: input.contactEmail || null,
-        actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+        actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx), requiredAuthorities: ctx.requiredAuthorities,
       }))),
     update: commercial
       .input(clientFields.partial().extend({ id: z.number().int().positive(), expectedRowVersion: z.number().int().min(0) }))
@@ -194,22 +194,22 @@ export const controlCenterRouter = router({
         ...input,
         uf: input.uf === undefined ? undefined : input.uf || null,
         contactEmail: input.contactEmail === undefined ? undefined : input.contactEmail || null,
-        actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+        actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx), requiredAuthorities: ctx.requiredAuthorities,
       }))),
     setStatus: commercial
       .input(z.object({ id: z.number().int().positive(), status: z.enum(COMMERCIAL_CLIENT_STATUSES), reason: optionalText(500), expectedRowVersion: z.number().int().min(0) }))
       .mutation(async ({ ctx, input }) => guardClient(() => setCommercialClientStatus({
-        ...input, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+        ...input, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx), requiredAuthorities: ctx.requiredAuthorities,
       }))),
     linkOrganization: commercial
       .input(z.object({ id: z.number().int().positive(), organizationId: z.number().int().positive(), expectedRowVersion: z.number().int().min(0).optional() }))
       .mutation(async ({ ctx, input }) => guardClient(() => linkClientOrganization({
-        ...input, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+        ...input, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx), requiredAuthorities: ctx.requiredAuthorities,
       }))),
     convertFromRequest: commercial
       .input(z.object({ proposalRequestId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => guardClient(() => convertProposalRequestToClient({
-        proposalRequestId: input.proposalRequestId, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+        proposalRequestId: input.proposalRequestId, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx), requiredAuthorities: ctx.requiredAuthorities,
       }))),
     organizationsWithoutClient: commercial.query(async () => listOrganizationsWithoutClient()),
     /**
@@ -252,7 +252,7 @@ export const controlCenterRouter = router({
           correlationId: ctx.correlationId,
         });
         const linked = await linkClientOrganization({
-          id: client.id, organizationId: result.organizationId, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+          id: client.id, organizationId: result.organizationId, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx), requiredAuthorities: ctx.requiredAuthorities,
         });
         return { state: result.state, organizationId: result.organizationId, detail: linked };
       })),
@@ -320,6 +320,7 @@ export const controlCenterRouter = router({
           actorUserId: ctx.user.id,
           correlationId: ctx.correlationId,
           ipAddress: clientIp(ctx),
+          requiredAuthorities: ctx.requiredAuthorities,
         }));
       }),
     integrity: licensing.query(async () => getLicenseIntegrityReport()),
@@ -334,7 +335,7 @@ export const controlCenterRouter = router({
     setActive: platformStrategicProcedure
       .input(z.object({ organizationId: z.number().int().positive(), active: z.boolean(), reason: z.string().min(5).max(500) }))
       .mutation(async ({ ctx, input }) => guardClient(() => setOrganizationActiveAudited({
-        ...input, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx),
+        ...input, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx), requiredAuthorities: ctx.requiredAuthorities,
       }))),
   }),
 });

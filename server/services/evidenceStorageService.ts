@@ -6,6 +6,7 @@
  * que valida a disponibilidade do storage e devolve só a referência (chave) — nunca binário em banco.
  */
 import { assertStorageUsable, storageDelete, storagePut, storageSignedUrl } from "../storage";
+import { structuredLog } from "./observabilityService";
 
 export async function storeEvidenceFile(params: { key: string; content: Buffer; mimeType: string }): Promise<{ key: string }> {
   assertStorageUsable();
@@ -13,9 +14,30 @@ export async function storeEvidenceFile(params: { key: string; content: Buffer; 
   return { key: stored.key };
 }
 
-/** Compensação: remove um objeto de evidência cuja persistência falhou (best-effort, nunca lança). */
+/** Compensação: remove um objeto de evidência cuja persistência COMPROVADAMENTE falhou (best-effort, nunca lança). */
 export async function discardEvidenceFile(key: string): Promise<void> {
-  await storageDelete(key).catch(() => undefined);
+  await storageDelete(key).catch((err: unknown) => {
+    structuredLog({ level: "error", service: "storage", operation: "storage_orphan_candidate", key, reason: "delete_failed", error: err instanceof Error ? err.message : "erro" });
+  });
+}
+
+/**
+ * ADMIN-6 / P2-5 — compensação SEGURA depois de gravar um objeto e falhar a persistência do registro que o referencia.
+ *  - `notCommitted: true` (erro lançado DENTRO da transação, recusa planejada, chave duplicada): o registro não existe ⇒
+ *    o objeto é apagado.
+ *  - Qualquer outro caso é AMBÍGUO (ex.: conexão perdida durante o COMMIT — o registro pode ter sido efetivado): o objeto
+ *    é PRESERVADO e registrado como candidato a órfão no log estruturado. Nunca se apaga um objeto potencialmente
+ *    referenciado por evidência de ato jurídico; um órfão custa só armazenamento.
+ */
+export async function compensateStoredObject(
+  key: string, opts: { notCommitted: boolean; context: Record<string, unknown> },
+): Promise<"deleted" | "preserved"> {
+  if (opts.notCommitted) {
+    await discardEvidenceFile(key);
+    return "deleted";
+  }
+  structuredLog({ level: "warn", service: "storage", operation: "storage_orphan_candidate", key, reason: "ambiguous_commit", ...opts.context });
+  return "preserved";
 }
 
 /** PROMPT 13 — URL assinada e de curta duração para baixar uma evidência (o chamador valida tenant/workspace antes). */

@@ -8,7 +8,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "../db";
 import { checkRateLimit, rateLimitMiddleware } from "../services/rateLimiter";
-import { hasActiveMfa, PlatformSecurityError, verifyMfaCode } from "../db/platformSecurity";
+import { hasActiveMfa, issueMfaLoginChallenge, verifyMfaLoginChallenge } from "../db/platformSecurity";
 import { clientIp } from "../_core/platformProcedures";
 import { SESSION_TTL_MS, ALLOW_PUBLIC_REGISTRATION } from "../config/auth";
 import { sanitizeUser } from "../services/userProjection";
@@ -104,7 +104,10 @@ export const authRouter = router({
       // ADMIN-4 — conta com MFA ativo: a senha só abre a SEGUNDA etapa (desafio de 5 min, assinado com chave própria —
       // nunca vale como sessão). Nenhum cookie de sessão é emitido aqui. Sem MFA cadastrado: fluxo exatamente como antes.
       if (await hasActiveMfa(user.id)) {
-        const challenge = await sdk.signMfaChallenge({ openId: user.openId, tv: user.tokenVersion ?? 0 });
+        // ADMIN-6 — o desafio é de USO ÚNICO: registrado no banco (só o hash), vinculado à conta e à tokenVersion.
+        const tv = user.tokenVersion ?? 0;
+        const { challengeId } = await issueMfaLoginChallenge(user.id, tv, ctx.correlationId, Date.now());
+        const challenge = await sdk.signMfaChallenge({ openId: user.openId, tv, jti: challengeId });
         return { success: true as const, mfaRequired: true as const, challenge };
       }
 
@@ -126,9 +129,11 @@ export const authRouter = router({
     }),
 
   /**
-   * ADMIN-4 — segunda etapa do login (conta com MFA ativo): desafio válido (5 min, mesma tokenVersion da emissão) +
-   * código TOTP sem replay ou código de recuperação de uso único ⇒ sessão com `amr = mfa`. Limite de tentativas por
-   * IP (middleware) e por conta. Erros não revelam se a falha foi do desafio ou do código.
+   * ADMIN-4/ADMIN-6 — segunda etapa do login (conta com MFA ativo): desafio assinado E registrado (uso único, 5 min,
+   * mesma tokenVersion da emissão) + código TOTP sem replay ou código de recuperação de uso único ⇒ sessão `amr = mfa`.
+   * O desafio é consumido atomicamente no sucesso; 5 erros revogam o desafio; 10 falhas da conta em 15 min bloqueiam a
+   * conta no banco (vale entre instâncias). Limite por IP no middleware. Erros não revelam se a falha foi do desafio ou
+   * do código.
    */
   verifyMfa: publicProcedure
     .use(rateLimitMiddleware("mfaVerify"))
@@ -142,19 +147,22 @@ export const authRouter = router({
       if (!checkRateLimit(`account:${user.id}`, "mfaVerify").allowed) {
         throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Muitas tentativas de código para esta conta. Tente novamente em 15 minutos." });
       }
-      let recoveryCodesRemaining: number;
-      try {
-        const verified = await verifyMfaCode({ actorUserId: user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx) }, input.code, Date.now());
-        recoveryCodesRemaining = verified.recoveryCodesRemaining;
-      } catch (err) {
-        if (err instanceof PlatformSecurityError) throw new TRPCError({ code: "UNAUTHORIZED", message: "Código inválido. Use o código atual do aplicativo ou um código de recuperação." });
-        throw err;
+      const outcome = await verifyMfaLoginChallenge(
+        { userId: user.id, tokenVersion: challenge.tv, challengeId: challenge.jti, correlationId: ctx.correlationId, ipAddress: clientIp(ctx) },
+        input.code, Date.now(),
+      );
+      if (!outcome.ok) {
+        if (outcome.reason === "locked") {
+          throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Muitas tentativas de código para esta conta. Tente novamente em 15 minutos." });
+        }
+        if (outcome.reason === "challenge") throw expired();
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Código inválido. Use o código atual do aplicativo ou um código de recuperação." });
       }
       const token = await sdk.signSession({ openId: user.openId, appId: "licigov-pro", name: user.name ?? "", tv: user.tokenVersion, amr: "mfa" });
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: SESSION_TTL_MS });
       await db.touchLastSignedIn(user.id);
-      return { success: true as const, user: { id: user.id, name: user.name, email: user.email }, recoveryCodesRemaining };
+      return { success: true as const, user: { id: user.id, name: user.name, email: user.email }, recoveryCodesRemaining: outcome.recoveryCodesRemaining };
     }),
 
   logout: publicProcedure.mutation(({ ctx }) => {

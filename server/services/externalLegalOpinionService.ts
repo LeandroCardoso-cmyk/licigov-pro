@@ -14,7 +14,7 @@
  *  - a licença comercial não é consultada: exigência jurídica ≠ contratação de módulo.
  */
 import { TRPCError } from "@trpc/server";
-import { createHash } from "crypto";
+import { createHash, randomInt } from "crypto";
 import { and, eq } from "drizzle-orm";
 import { contractAddendaTable } from "../../drizzle/schema";
 import { getDb } from "../db/connection";
@@ -41,7 +41,7 @@ import { directInstructionState, protectedWriteMessage } from "../domain/directI
 import { computeLineageId } from "../domain/officialDocument";
 import { isServerIssuedReference, requiredDocumentStorageKey } from "../domain/requiredDocumentEvidence";
 import { isAllowedTaskAttachmentMime, sanitizeAttachmentFileName, validateTaskAttachment } from "../domain/taskAttachmentPolicy";
-import { discardEvidenceFile, evidenceDownloadUrl, storeEvidenceFile } from "./evidenceStorageService";
+import { discardEvidenceFile, compensateStoredObject, evidenceDownloadUrl, storeEvidenceFile } from "./evidenceStorageService";
 import { loadDirectInstructionFacts } from "./directInstructionGuard";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { currentDirectMaterialSources } from "./directProcurementService";
@@ -132,9 +132,13 @@ async function recordExternalLegalCore(p: ExternalLegalRecordFields & {
   type Out = { kind: "replay" | "insert"; decision: InstitutionalDecision } | { kind: "conflict"; code: string; currentRevision: number }
     | { kind: "missing" } | { kind: "refused"; message: string };
   let out: Out;
+  // ADMIN-6 / P2-5 — erro lançado DENTRO do callback ⇒ rollback certo (o objeto pode ser apagado); erro depois do callback
+  // concluir (no COMMIT) é ambíguo ⇒ o objeto é preservado (pode estar referenciado pela decisão efetivada).
+  let callbackCompleted = false;
   try {
     out = await runTransactionWithDeadlockRetry({ label: "external_legal_opinion.record", organizationId: p.organizationId, correlationId: p.correlationId },
       () => db.transaction(async (raw): Promise<Out> => {
+        callbackCompleted = false;
         const tx = raw as unknown as ProcurementExecutor;
         if (!(await lockDecisionSubject(tx, p.organizationId, p.subjectType, p.subjectId))) return { kind: "missing" };
         const byKey = await getDecisionByIdempotencyKey(tx, p.organizationId, request.idempotencyKey.trim());
@@ -153,10 +157,15 @@ async function recordExternalLegalCore(p: ExternalLegalRecordFields & {
           summary: `${EXTERNAL_LEGAL_OUTCOME_LABELS[p.outcome]} (rev. ${d.revision}${d.supersedesDecisionId ? ", supera o registro anterior, preservado" : ""}): ${d.basisReference}, de ${d.decidedAt}.${fileNote} Registro de ato externo — não é parecer produzido pelo sistema; assinatura e conteúdo não verificados.`,
           refId: d.id, correlationId: d.correlationId, idempotencyKey: d.id,
         }, tx);
+        callbackCompleted = true;
         return plan;
       }));
   } catch (err) {
-    if (stored) await discardEvidenceFile(stored.key);
+    if (stored) {
+      await compensateStoredObject(stored.key, {
+        notCommitted: !callbackCompleted, context: { flow: "external_legal_opinion", organizationId: p.organizationId, correlationId: p.correlationId },
+      });
+    }
     if (err instanceof DecisionWriteRaceError) throw new TRPCError({ code: "CONFLICT", message: DECISION_MESSAGES[DECISION_STALE_REVISION] });
     throw err;
   }
@@ -234,7 +243,9 @@ export async function recordAddendumExternalLegalOpinion(p: ExternalLegalRecordF
   if (!term) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Gere o termo do aditivo antes de registrar o parecer sobre ele. Nada foi registrado." });
   return recordExternalLegalCore({
     ...p, subjectType: ADDENDUM_LEGAL_RECORD_SUBJECT, subjectId: addendumLegalSubjectId(ws.id, addendum.id), timelineProcessId: ws.id,
-    storageKey: (name) => `${CONTRACT_KEY_PREFIX}/${ws.id}/${Date.now()}-${name}`,
+    // ADMIN-6 (auditoria) — nonce numérico como na Direta: dois envios no mesmo milissegundo nunca compartilham o objeto
+    // (o descarte do envio repetido não pode apagar o arquivo da decisão já gravada). Mantém o formato `{ts}-{arquivo}`.
+    storageKey: (name) => `${CONTRACT_KEY_PREFIX}/${ws.id}/${Date.now()}${String(randomInt(0, 1_000_000)).padStart(6, "0")}-${name}`,
     binding: async () => ({ originDomain: "contratos", version: ADDENDUM_BINDING_VERSION, materialSource: addendumTermBindingSource(term.id, term.version) }),
     // Aditivo já formalizado: o parecer que o fundamentou fica fixado na formalização (nada é trocado depois).
     guard: async (tx) => {

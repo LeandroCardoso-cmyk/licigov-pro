@@ -13,7 +13,10 @@
  * Pontos de entrada exclusivos mapeados (consumidores reais — ver testes estruturais `admin-1-*`):
  *  - processo_licitatorio: procurementProcess.createProcess
  *  - contratacao_direta:   directProcurement.createProcess, directContracts.create
- *  - contratos:            contractWorkspace.createFromProcurement | createFromDirectProcurement | createManual, contracts.create
+ *  - contratos:            contractWorkspace.createFromProcurement | createManual, contracts.create
+ *  - contratos OU contratacao_direta (ADMIN-6): contractWorkspace.createFromDirectProcurement — a Direta conclui a própria
+ *                          jornada (contrato derivado) sem o módulo Contratos; autorizada só pela Direta, a criação exige
+ *                          Contratação Direta existente no órgão e ratificada (nunca vira porta para o contrato avulso)
  *  - parecer_juridico:     legalOpinionWorkspace.createDraft, directProcurement.requestLegalOpinion, contractWorkspace.requestLegalOpinion
  *                          (pedido INTERNO; parecer externo, dispensa fundamentada e registros do Prompt 16 NÃO são gated)
  *  - gestao_departamento:  tasks.create
@@ -66,7 +69,8 @@ export function requireModuleLicense(businessDomainCode: BusinessDomainCode, ope
     const ev = await evaluateModuleLicenseForOperation({ organizationId, businessDomainCode, operation, config });
     if (ev.inScope && ev.status) {
       structuredLog({
-        level: ev.allowed ? "info" : "warn",
+        // ADMIN-6 — leitura ambígua/legada também vira `warn` (visível para a reconciliação), mesmo quando permitida.
+        level: ev.allowed && ev.status.integrity === "ok" ? "info" : "warn",
         service: "licensing",
         operation: ev.enforced ? "module_license_enforced" : "module_license_evaluated",
         procedure: path,
@@ -81,5 +85,43 @@ export function requireModuleLicense(businessDomainCode: BusinessDomainCode, ope
     }
     if (ev.enforced) throw new TRPCError({ code: "FORBIDDEN", message: MODULE_NOT_LICENSED_MESSAGE, cause: new Error("MODULE_NOT_LICENSED") });
     return next();
+  });
+}
+
+/**
+ * ADMIN-6 — operação que pertence a MAIS DE UM módulo (ex.: contrato derivado da Contratação Direta). Basta uma das
+ * licenças, avaliadas na ordem dada; o módulo que autorizou segue no contexto (`moduleLicenseGrantedBy`) para que o
+ * serviço aplique as restrições daquele caminho. `null` ⇒ enforcement desligado, em `observe` (só registra) ou órgão fora
+ * do escopo — sem restrição nenhuma.
+ */
+export function requireAnyModuleLicense(
+  businessDomainCodes: readonly BusinessDomainCode[], operation: LicensedOperationKind = "module_exclusive_new_operation",
+) {
+  return middleware(async ({ ctx, next, path }) => {
+    const organizationId = (ctx as { organizationId?: number | null }).organizationId;
+    const config = getModuleLicenseEnforcementConfig();
+    if (config.mode === "off" || !organizationId) return next({ ctx: { moduleLicenseGrantedBy: null as BusinessDomainCode | null } });
+    const states: Array<{ code: BusinessDomainCode; state: string; integrity: string }> = [];
+    for (const businessDomainCode of businessDomainCodes) {
+      const ev = await evaluateModuleLicenseForOperation({ organizationId, businessDomainCode, operation, config });
+      if (!ev.inScope) return next({ ctx: { moduleLicenseGrantedBy: null as BusinessDomainCode | null } });
+      if (ev.status) states.push({ code: businessDomainCode, state: ev.status.state, integrity: ev.status.integrity });
+      if (ev.allowed) {
+        structuredLog({
+          level: ev.status?.integrity === "ok" ? "info" : "warn", service: "licensing", operation: "module_license_evaluated", procedure: path,
+          organizationId, businessDomainCode, grantedBy: businessDomainCode, mode: config.mode, correlationId: (ctx as { correlationId?: string }).correlationId,
+        });
+        // Só o modo `enforce` restringe: em `observe` nada pode ser recusado por licença (auditoria ADMIN-6), então o
+        // contexto segue sem módulo autorizador — o serviço não aplica as restrições do caminho "só pela Direta".
+        return next({ ctx: { moduleLicenseGrantedBy: (config.mode === "enforce" ? businessDomainCode : null) as BusinessDomainCode | null } });
+      }
+    }
+    const enforced = config.mode === "enforce";
+    structuredLog({
+      level: "warn", service: "licensing", operation: enforced ? "module_license_enforced" : "module_license_evaluated", procedure: path,
+      organizationId, licenses: states, allowed: false, mode: config.mode, correlationId: (ctx as { correlationId?: string }).correlationId,
+    });
+    if (enforced) throw new TRPCError({ code: "FORBIDDEN", message: MODULE_NOT_LICENSED_MESSAGE, cause: new Error("MODULE_NOT_LICENSED") });
+    return next({ ctx: { moduleLicenseGrantedBy: null as BusinessDomainCode | null } });
   });
 }

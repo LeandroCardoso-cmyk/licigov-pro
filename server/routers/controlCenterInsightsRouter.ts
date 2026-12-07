@@ -20,8 +20,9 @@ import { CONTROL_CENTER_ALERT_LABELS } from "../domain/controlCenterAlerts";
 import { hasPlatformCapability } from "../domain/platformCapabilities";
 import { getAiUsageSummary, getFinanceDashboard } from "../db/controlCenterInsights";
 import {
-  confirmMfaEnrollment, disableOwnMfa, getMfaStatus, listStaffMfaStatus, PlatformSecurityError, resetMfaByOwner,
-  revokeOwnSessions, revokeUserSessionsByOwner, startMfaEnrollment,
+  assertRecentPassword, confirmMfaEnrollment, disableOwnMfa, enrollmentGrantRequired, getMfaProtectionStatus, getMfaStatus,
+  issueMfaEnrollmentGrant, listOpenEnrollmentGrants, listStaffMfaStatus, PlatformSecurityError, regenerateRecoveryCodes,
+  resetMfaByOwner, revokeOwnSessions, revokeUserSessionsByOwner, startMfaEnrollment,
 } from "../db/platformSecurity";
 import { listPlatformStaff } from "../db/platformAuthority";
 import { alertsVisibleTo, ControlCenterAlertsDisabledError, enqueueAlertEmails, listActiveAlerts } from "../services/controlCenterAlertsService";
@@ -31,10 +32,15 @@ import { actorOf } from "./controlCenterCommercialRouter";
 const finance = platformCapabilityProcedure("finance.manage");
 const reason = z.string().trim().min(5).max(500);
 const code = z.string().trim().min(6).max(20);
+/** ADMIN-6 — reautenticação recente: a senha atual vai no próprio pedido da operação sensível (nunca é registrada). */
+const currentPassword = z.string().min(1).max(128);
 
 function translate(err: unknown): never {
   if (err instanceof PlatformSecurityError) {
-    const map = { NOT_FOUND: "NOT_FOUND", INVALID_STATE: "PRECONDITION_FAILED", INVALID_CODE: "BAD_REQUEST", FORBIDDEN_TARGET: "FORBIDDEN" } as const;
+    const map = {
+      NOT_FOUND: "NOT_FOUND", INVALID_STATE: "PRECONDITION_FAILED", INVALID_CODE: "BAD_REQUEST", FORBIDDEN_TARGET: "FORBIDDEN",
+      REAUTH_FAILED: "FORBIDDEN", GRANT_REQUIRED: "PRECONDITION_FAILED", KEY_UNAVAILABLE: "PRECONDITION_FAILED",
+    } as const;
     throw new TRPCError({ code: map[err.code], message: err.message });
   }
   if (err instanceof ControlCenterAlertsDisabledError) throw new TRPCError({ code: "PRECONDITION_FAILED", message: err.message });
@@ -84,16 +90,25 @@ export const controlCenterInsightsRouters = {
   }),
 
   security: router({
-    /** Própria conta — acessível sem MFA mesmo com a política ligada (para cadastrar). */
+    /** Própria conta — status, cadastro/confirmação e "encerrar outras sessões" acessíveis sem MFA (lista fechada). */
     self: router({
       status: platformAdminProcedure.query(async ({ ctx }) => ({
         mfa: await getMfaStatus(ctx.user.id),
         sessionAmr: ctx.sessionAmr ?? "pwd",
         mfaRequired: getControlCenterPolicyConfig().mfaRequired,
+        enrollmentGrantRequired: enrollmentGrantRequired(),
       })),
       mfa: router({
-        start: platformAdminProcedure.mutation(async ({ ctx }) =>
-          guard(() => startMfaEnrollment(ctx.user.id, ctx.user.email ?? `usuario-${ctx.user.id}`))),
+        start: platformAdminProcedure
+          .use(rateLimitMiddleware("mfaVerify"))
+          .input(z.object({ currentPassword, grantCode: z.string().trim().max(40).optional() }))
+          .mutation(async ({ ctx, input }) => guard(async () => {
+            const actor = actorOf(ctx);
+            await assertRecentPassword(actor, input.currentPassword);
+            return startMfaEnrollment(ctx.user.id, ctx.user.email ?? `usuario-${ctx.user.id}`, {
+              actor, grantCode: input.grantCode ?? null, requireGrant: enrollmentGrantRequired(),
+            });
+          })),
         confirm: platformAdminProcedure
           .use(rateLimitMiddleware("mfaVerify"))
           .input(z.object({ code }))
@@ -104,12 +119,23 @@ export const controlCenterInsightsRouters = {
           }),
         disable: platformAdminProcedure
           .use(rateLimitMiddleware("mfaVerify"))
-          .input(z.object({ code }))
+          .input(z.object({ code, currentPassword }))
           .mutation(async ({ ctx, input }) => {
-            const r = await guard(() => disableOwnMfa(actorOf(ctx), input.code, Date.now()));
+            const r = await guard(async () => {
+              await assertRecentPassword(actorOf(ctx), input.currentPassword);
+              return disableOwnMfa(actorOf(ctx), input.code, Date.now());
+            });
             await reissueSession(ctx, ctx.user, r.tokenVersion, "pwd");
             return { success: true as const };
           }),
+        /** ADMIN-6 — novo conjunto de códigos de recuperação (os anteriores deixam de valer). */
+        regenerateRecoveryCodes: platformAdminProcedure
+          .use(rateLimitMiddleware("mfaVerify"))
+          .input(z.object({ code, currentPassword }))
+          .mutation(async ({ ctx, input }) => guard(async () => {
+            await assertRecentPassword(actorOf(ctx), input.currentPassword);
+            return regenerateRecoveryCodes(actorOf(ctx), input.code, Date.now());
+          })),
       }),
       sessions: router({
         revokeOthers: platformAdminProcedure.mutation(async ({ ctx }) => {
@@ -122,15 +148,34 @@ export const controlCenterInsightsRouters = {
     /** Equipe — adesão ao MFA (leitura) e atos do Owner (no modo de transição, qualquer admin, como a gestão de equipe). */
     staff: router({
       list: platformAdminProcedure.query(async () => {
-        const [staff, mfa] = await Promise.all([listPlatformStaff(), listStaffMfaStatus()]);
+        const [staff, mfa, grants] = await Promise.all([listPlatformStaff(), listStaffMfaStatus(), listOpenEnrollmentGrants()]);
         return staff.map((m) => {
           const s = mfa.find((x) => x.userId === m.id);
-          return { userId: m.id, name: m.name ?? null, email: m.email ?? null, lastSignedIn: m.lastSignedIn ?? null, mfa: s?.status ?? "none", mfaEnabledAt: s?.enabledAt ?? null };
+          const g = grants.find((x) => x.userId === m.id);
+          return {
+            userId: m.id, name: m.name ?? null, email: m.email ?? null, lastSignedIn: m.lastSignedIn ?? null,
+            mfa: s?.status ?? "none", mfaEnabledAt: s?.enabledAt ?? null, enrollmentGrantOpenUntil: g?.expiresAt ?? null,
+          };
         });
       }),
       resetMfa: platformStrategicProcedure
-        .input(z.object({ userId: z.number().int().positive(), reason }))
-        .mutation(async ({ ctx, input }) => guard(() => resetMfaByOwner(actorOf(ctx), input.userId, input.reason))),
+        .use(rateLimitMiddleware("mfaVerify"))
+        .input(z.object({ userId: z.number().int().positive(), reason, currentPassword }))
+        .mutation(async ({ ctx, input }) => guard(async () => {
+          await assertRecentPassword(actorOf(ctx), input.currentPassword);
+          return resetMfaByOwner(actorOf(ctx), input.userId, input.reason);
+        })),
+      /**
+       * ADMIN-6 — autorização de (re)cadastro do MFA para OUTRA pessoa da equipe: uso único, 24 h, vinculada à conta.
+       * O código aparece uma única vez; entregue-o à pessoa por um canal próprio (nunca por e-mail automático).
+       */
+      issueEnrollmentGrant: platformStrategicProcedure
+        .use(rateLimitMiddleware("mfaVerify"))
+        .input(z.object({ userId: z.number().int().positive(), reason, currentPassword }))
+        .mutation(async ({ ctx, input }) => guard(async () => {
+          await assertRecentPassword(actorOf(ctx), input.currentPassword);
+          return issueMfaEnrollmentGrant(actorOf(ctx), input.userId, input.reason, Date.now());
+        })),
       revokeSessions: platformStrategicProcedure
         .input(z.object({ userId: z.number().int().positive(), reason }))
         .mutation(async ({ ctx, input }) => {
@@ -138,5 +183,7 @@ export const controlCenterInsightsRouters = {
           return { success: true as const };
         }),
     }),
+    /** ADMIN-6 — situação da proteção do MFA (origem da chave, registros pendentes de recifragem) — sem revelar chaves. */
+    protection: platformStrategicProcedure.query(async () => getMfaProtectionStatus()),
   }),
 };

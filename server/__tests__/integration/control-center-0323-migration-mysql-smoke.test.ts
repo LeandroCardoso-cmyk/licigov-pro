@@ -29,7 +29,7 @@ const NEW_COLUMNS = new Set(CD_NEW.map((c) => `company_documents.${c}`));
 const NEW_INDEXES = new Set(["company_documents.company_documents_version_key", "company_documents.company_documents_upload_idempotency_key"]);
 /** Tabelas da migration POSTERIOR 0324 (ADMIN-3 — financeiro): só tabelas novas, nenhuma coluna existente muda. */
 const LATER_0324_TABLES = ["commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts",
-  "platform_user_mfa", "ai_usage_ledger"]; // + 0325 (ADMIN-4 — MFA da equipe e medidor de IA): também só tabelas novas
+  "platform_user_mfa", "ai_usage_ledger", "platform_security_tickets"]; // + 0325 (ADMIN-4) e 0326 (ADMIN-6): tabelas novas (a coluna `terminated_on` da 0326 cai em `commercial_contracts`, tabela NOVA aqui)
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];

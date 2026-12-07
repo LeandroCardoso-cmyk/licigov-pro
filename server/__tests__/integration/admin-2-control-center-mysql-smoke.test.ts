@@ -383,7 +383,7 @@ describe.skipIf(!DB)("ADMIN-2 — gestão comercial do Control Center (MySQL rea
       const c = (await a.controlCenter.contracts.create({ clientId, contractNumber: `GV-${stamp}`, object: "Contrato modo governado", totalReais: "100", idempotencyKey: key("c") })).contract;
       const f = await a.controlCenter.files.upload({ entityType: "commercial_contract", entityId: c.id, fileName: "g.pdf", mimeType: "application/pdf", fileBase64: b64(PDF), idempotencyKey: key("f") });
       const { bootstrapPlatformOwner } = await import("../../db/platformAuthority");
-      expect(await bootstrapPlatformOwner({ email: `a2cc-adminA-${stamp}@teste.local`, correlationId: "t-a2cc" })).toMatchObject({ kind: "ok", userId: users.adminA });
+      expect(await bootstrapPlatformOwner({ email: `a2cc-adminA-${stamp}@teste.local`, correlationId: "t-a2cc", acknowledgedAffectedAdmins: ((await bootstrapPlatformOwner({ email: `a2cc-adminA-${stamp}@teste.local`, correlationId: "t-a2cc", dryRun: true })) as { affected?: unknown[] }).affected?.length ?? 0 })).toMatchObject({ kind: "ok", userId: users.adminA });
       const b = await admin("adminB");
       await expect(b.controlCenter.interactions.list({ clientId })).rejects.toMatchObject({ code: "FORBIDDEN" });
       await expect(b.controlCenter.proposals.create({ clientId, title: "Sem capacidade", amountReais: "1", billingPeriod: "monthly", idempotencyKey: key("p") })).rejects.toMatchObject({ code: "FORBIDDEN" });
