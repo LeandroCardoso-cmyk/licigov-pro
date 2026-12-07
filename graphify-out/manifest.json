@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1796636458.3322399,
-    "ast_hash": "548d0658f961ffee73a2d75edf0176fb",
+    "mtime": 1796639320.97433,
+    "ast_hash": "afb2fcdda55f2b8eda9346e93a5f066e",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -16847,6 +16847,16 @@
   "server/services/security/platformMfaCrypto.ts": {
     "mtime": 1796635183.7562156,
     "ast_hash": "a7e9474c607a1e69b14b8f9c90f5ef1e",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/admin-5-control-center-journey-mysql-smoke.test.ts": {
+    "mtime": 1796639306.2328377,
+    "ast_hash": "f5e95071ecd846cecda7d9cce703f234",
+    "semantic_hash": ""
+  },
+  "docs/audits/CONTROL_CENTER_HUMAN_HOMOLOGATION_SCRIPT.md": {
+    "mtime": 1796639323.7773674,
+    "ast_hash": "8cdb0fcb3cec38d3504aceee05ce4a86",
     "semantic_hash": ""
   }
 }

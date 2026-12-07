@@ -202,6 +202,14 @@ jobs:
       - name: Smoke — ADMIN-4 Control Center (MFA, sessões, painel do Owner, custo de IA, alertas)
         run: pnpm exec vitest run server/__tests__/integration/admin-4-control-center-security-insights-mysql-smoke.test.ts
 
+      # ADMIN-5 — jornada INTEGRADA do Control Center num único cenário encadeado (bootstrap do Owner → delegação → cliente,
+      # interação, proposta, contrato assinado → vínculo ao órgão sintético → licença → empenho, nota e recebimento →
+      # segregação de funções → painel do Owner → alertas por área → e-mail só pelo provider fake → MFA com política →
+      # auditoria correlacionada) e PROVA de que a organização 1 não é tocada. Evidência programática; a homologação
+      # humana segue docs/audits/CONTROL_CENTER_HUMAN_HOMOLOGATION_SCRIPT.md (NOT_VERIFIED até uma pessoa executar).
+      - name: Smoke — ADMIN-5 jornada integrada do Control Center
+        run: pnpm exec vitest run server/__tests__/integration/admin-5-control-center-journey-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,
