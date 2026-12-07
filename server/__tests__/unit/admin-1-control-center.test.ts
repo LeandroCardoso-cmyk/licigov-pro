@@ -26,6 +26,8 @@ import {
   type LicenseRow,
 } from "../../domain/licenseResolution";
 import { getModuleLicenseEnforcementConfig, isOrganizationInEnforcementScope } from "../../config/licensing";
+import { governedLicenseRequestHash } from "../../db/licenseGovernance";
+import { legacyExpirationToCalendarDate } from "../../services/moduleLicensingService";
 import { normalizeClientCnpj, sameCnpj } from "../../domain/commercialClient";
 
 const root = path.resolve(__dirname, "../../..");
@@ -95,6 +97,27 @@ describe("licenças — resolução sem escolha automática", () => {
     expect(st({ active: 0 })).toBe("suspended");
     expect(st({ commercialStatus: "suspended", active: 1 })).toBe("suspended");
     expect(st({ reactivatedAt: "2026-11-01 10:00:00" })).toBe("reactivated");
+    // Início futuro: contratada, mas ainda não vigente (não libera operação nova).
+    expect(st({ activationDate: "2026-12-08", expirationDate: "2027-12-31" })).toBe("scheduled");
+    expect(st({ activationDate: "2026-12-07" })).toBe("active");
+    expect(decideLicensedOperation({ state: "scheduled" }, "module_exclusive_new_operation").allowed).toBe(false);
+    expect(decideLicensedOperation({ state: "scheduled" }, "history_read").allowed).toBe(true);
+  });
+
+  it("idempotência: o hash do pedido distingue campo ausente de campo limpo e qualquer valor diferente", () => {
+    const base = { organizationId: 10, businessDomainCode: "contratos" as const, action: "renew" as const, validUntil: "2099-12-31" };
+    expect(governedLicenseRequestHash(base)).toBe(governedLicenseRequestHash({ ...base }));
+    expect(governedLicenseRequestHash(base)).not.toBe(governedLicenseRequestHash({ ...base, validUntil: "2098-12-31" }));
+    expect(governedLicenseRequestHash({ ...base, validUntil: undefined })).not.toBe(governedLicenseRequestHash({ ...base, validUntil: null }));
+    expect(governedLicenseRequestHash(base)).not.toBe(governedLicenseRequestHash({ ...base, expectedRowVersion: 2 }));
+    expect(governedLicenseRequestHash(base)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("fachada legada: data-hora vira a data de calendário de São Paulo (sem deslocar o término em um dia)", () => {
+    expect(legacyExpirationToCalendarDate("2027-01-01")).toBe("2027-01-01");
+    expect(legacyExpirationToCalendarDate("2027-01-01T02:00:00.000Z")).toBe("2026-12-31");
+    expect(legacyExpirationToCalendarDate("2027-01-01T15:00:00.000Z")).toBe("2027-01-01");
+    expect(legacyExpirationToCalendarDate(null)).toBeNull();
   });
 
   it("data inválida é sinalizada (integridade), sem quebrar a leitura", () => {
@@ -224,6 +247,17 @@ describe("estrutura — Control Center isolado do tenant e enforcement central",
     const ddl = sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
     expect(ddl).not.toMatch(/\b(DROP|MODIFY|RENAME|TRUNCATE|DELETE|UPDATE)\b/i);
     expect(ddl).toMatch(/ADD CONSTRAINT `licensed_modules_current_key` UNIQUE\(`current_key`\)/);
+  });
+
+  it("acesso técnico do admin a órgão exige tenant.support ANTES de revelar a organização; rebaixamento revoga concessões", () => {
+    const trpc = read("server/_core/trpc.ts");
+    const branch = trpc.slice(trpc.indexOf("if (ctx.user.role === 'admin')"));
+    expect(branch.indexOf('hasPlatformCapability(platformAuthority, "tenant.support")')).toBeGreaterThan(0);
+    expect(branch.indexOf('hasPlatformCapability(platformAuthority, "tenant.support")')).toBeLessThan(branch.indexOf("db.getOrganizationById(organizationId)"));
+    expect(read("server/db/admin.ts")).toMatch(/revokeAllActiveGrantsForDemotionInTx\(tx,/);
+    expect(read("server/routers/organizationsRouter.ts")).toMatch(/adminCreate: platformCapabilityProcedure\("commercial\.manage"\)/);
+    const adminRouterSrc = read("server/routers/adminRouter.ts");
+    for (const proc of ["listUsers", "getUserStats", "getAuditLogs"]) expect(adminRouterSrc).toMatch(new RegExp(`${proc}: platformStrategicProcedure`));
   });
 
   it("bootstrap do Owner é comando explícito, confirmado e por e-mail informado (sem heurística)", () => {

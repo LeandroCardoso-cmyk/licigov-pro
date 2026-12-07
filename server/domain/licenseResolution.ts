@@ -23,7 +23,8 @@ export type LicenseState =
   | "expired"
   | "suspended"
   | "not_contracted"
-  | "reactivated";
+  | "reactivated"
+  | "scheduled";
 
 export type LicenseIntegrity = "ok" | "ambiguous" | "invalid_date";
 
@@ -36,6 +37,7 @@ export const LICENSE_STATE_LABELS: Readonly<Record<LicenseState, string>> = {
   suspended: "Suspensa comercialmente",
   not_contracted: "Não contratada",
   reactivated: "Reativada",
+  scheduled: "Agendada (início futuro)",
 };
 
 export interface LicenseRow {
@@ -130,13 +132,16 @@ function evaluateRow(row: LicenseRow, today: string): { state: LicenseState; int
   const integrity: LicenseIntegrity = rawUntil !== null && validUntil === null ? "invalid_date" : "ok";
   const daysRemaining = validUntil ? daysBetweenCalendarDates(today, validUntil) : null;
   if (status === "suspended") return { state: "suspended", integrity, validUntil, daysRemaining };
+  // Início futuro: contratada, mas ainda não vigente — não libera novas operações antes do início.
+  const validFrom = parseCalendarDate(row.activationDate);
+  if (validFrom !== null && validFrom > today) return { state: "scheduled", integrity, validUntil, daysRemaining };
   if (daysRemaining !== null && daysRemaining < 0) return { state: "expired", integrity, validUntil, daysRemaining };
   if (daysRemaining !== null && daysRemaining <= LICENSE_EXPIRING_SOON_DAYS) return { state: "expiring_soon", integrity, validUntil, daysRemaining };
   if (row.reactivatedAt) return { state: "reactivated", integrity, validUntil, daysRemaining };
   return { state: "active", integrity, validUntil, daysRemaining };
 }
 
-const PERMISSIVENESS: readonly LicenseState[] = ["active", "reactivated", "expiring_soon", "expired", "suspended", "not_contracted"];
+const PERMISSIVENESS: readonly LicenseState[] = ["active", "reactivated", "expiring_soon", "scheduled", "expired", "suspended", "not_contracted"];
 
 function statusFromRow(code: string, row: LicenseRow, today: string, source: "current" | "legacy", candidateCount: number): ModuleLicenseStatus {
   const ev = evaluateRow(row, today);

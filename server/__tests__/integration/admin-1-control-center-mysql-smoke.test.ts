@@ -129,7 +129,7 @@ describe.skipIf(!DB)("ADMIN-1 — Control Center (MySQL real)", { timeout: 12000
   });
 
   describe("licenças — motor único governado", () => {
-    it("concede com auditoria atômica, evento append-only e current_key; replay idempotente; chave reutilizada ⇒ CONFLICT", async () => {
+    it("concede com auditoria atômica, evento append-only e current_key; replay idempotente (mesmo pedido); chave reutilizada com outro pedido ⇒ CONFLICT", async () => {
       const c = await admin("adminB");
       const k = key("grant");
       const res = await c.controlCenter.licenses.mutate({ organizationId: ORG_A, code: "contratos", action: "grant", plan: "professional", validUntil: "2099-12-31", idempotencyKey: k });
@@ -139,9 +139,13 @@ describe.skipIf(!DB)("ADMIN-1 — Control Center (MySQL real)", { timeout: 12000
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ current_key: `${ORG_A}:contratos`, commercial_status: "active", active: 1 });
       expect((await q(`SELECT COUNT(*) n FROM audit_logs WHERE adminId = ? AND details LIKE '%module_license_grant%' AND details LIKE ?`, [users.adminB, `%${k}%`]))[0].n).toBe(1);
-      const replay = await c.controlCenter.licenses.mutate({ organizationId: ORG_A, code: "contratos", action: "grant", idempotencyKey: k });
+      const replay = await c.controlCenter.licenses.mutate({ organizationId: ORG_A, code: "contratos", action: "grant", plan: "professional", validUntil: "2099-12-31", idempotencyKey: k });
       expect(replay.outcome).toBe("replayed");
       expect((await q(`SELECT COUNT(*) n FROM licensed_module_events WHERE idempotency_key = ?`, [k]))[0].n).toBe(1);
+      // Resposta perdida + operador corrige a data e reenvia com a MESMA chave ⇒ recusado (nunca "já registrada" em silêncio).
+      await expect(c.controlCenter.licenses.mutate({ organizationId: ORG_A, code: "contratos", action: "grant", plan: "professional", validUntil: "2098-06-30", idempotencyKey: k }))
+        .rejects.toMatchObject({ code: "CONFLICT", message: expect.stringContaining("pedido diferente") });
+      expect((await q(`SELECT expiration_date FROM licensed_modules WHERE current_key = ?`, [`${ORG_A}:contratos`]))[0].expiration_date).toBe("2099-12-31");
       await expect(c.controlCenter.licenses.mutate({ organizationId: ORG_A, code: "contratos", action: "suspend", reason: "teste sintético", idempotencyKey: k }))
         .rejects.toMatchObject({ code: "CONFLICT" });
     });
@@ -161,14 +165,16 @@ describe.skipIf(!DB)("ADMIN-1 — Control Center (MySQL real)", { timeout: 12000
       expect((await q(`SELECT row_version FROM licensed_modules WHERE current_key = ?`, [`${ORG_A}:contratos`]))[0].row_version).toBe(1);
     });
 
-    it("suspender → reativar preserva o histórico (append-only) e os estados conceituais", async () => {
+    it("suspender → reativar preserva o histórico (append-only), MANTÉM o término quando não informado e renovar encerra o rótulo 'Reativada'", async () => {
       const c = await admin("adminB");
       const s = await c.controlCenter.licenses.mutate({ organizationId: ORG_A, code: "contratos", action: "suspend", reason: "inadimplência declarada (sintético)", expectedRowVersion: 1, idempotencyKey: key("susp") });
       expect(s.status.state).toBe("suspended");
       const r = await c.controlCenter.licenses.mutate({ organizationId: ORG_A, code: "contratos", action: "reactivate", reason: "regularizado (sintético)", idempotencyKey: key("reac") });
-      expect(r.status.state).toBe("reactivated");
+      expect(r.status).toMatchObject({ state: "reactivated", validUntil: "2099-12-31" }); // nunca vira indeterminada sem querer
+      const r2 = await c.controlCenter.licenses.mutate({ organizationId: ORG_A, code: "contratos", action: "renew", validUntil: "2099-12-31", expectedRowVersion: 3, idempotencyKey: key("renew-after-reac") });
+      expect(r2.status).toMatchObject({ state: "active", reactivatedAt: null, rowVersion: 4 });
       const hist = await c.controlCenter.licenses.history({ organizationId: ORG_A, code: "contratos" });
-      expect(hist.map((e) => e.action)).toEqual(["reactivate", "suspend", "grant"]);
+      expect(hist.map((e) => e.action)).toEqual(["renew", "reactivate", "suspend", "grant"]);
       expect((await q(`SELECT COUNT(*) n FROM licensed_modules WHERE organization_id = ? AND business_domain_code = 'contratos'`, [ORG_A]))[0].n).toBe(1);
     });
 
@@ -232,6 +238,34 @@ describe.skipIf(!DB)("ADMIN-1 — Control Center (MySQL real)", { timeout: 12000
       const rows = await q(`SELECT current_key, commercial_status FROM licensed_modules WHERE organization_id = ? AND business_domain_code = 'parecer_juridico'`, [ORG_C]);
       expect(rows).toEqual([{ current_key: `${ORG_C}:parecer_juridico`, commercial_status: "active" }]);
       expect((await q(`SELECT action FROM licensed_module_events WHERE organization_id = ? ORDER BY id`, [ORG_C])).map((r) => r.action)).toEqual(["grant", "suspend", "reactivate"]);
+      // O pedido da fachada é registrado como PEDIDO; a mutação efetiva é auditada pelo motor na mesma transação.
+      expect((await q(`SELECT COUNT(*) n FROM audit_logs WHERE adminId = ? AND details LIKE '%module_license_activate%' AND details LIKE '%"phase":"requested"%'`, [users.adminB]))[0].n).toBeGreaterThanOrEqual(2);
+    });
+
+    it("início futuro ⇒ 'Agendada' (não libera operação nova); portal lê o motor único e mantém o módulo no ÚLTIMO dia da vigência", async () => {
+      const c = await admin("adminB");
+      const g = await c.controlCenter.licenses.mutate({ organizationId: ORG_B, code: "processo_licitatorio", action: "grant", validFrom: "2099-01-01", validUntil: "2099-12-31", idempotencyKey: key("sched") });
+      expect(g.status).toMatchObject({ state: "scheduled", validFrom: "2099-01-01" });
+      const { decideLicensedOperation } = await import("../../domain/licenseResolution");
+      expect(decideLicensedOperation(g.status, "module_exclusive_new_operation").allowed).toBe(false);
+      const { buildPortal } = await import("../../services/domainNavigationService");
+      const today = await buildPortal(ORG_B, new Date().toISOString());
+      expect(today.entries.find((e) => e.code === "processo_licitatorio")).toMatchObject({ licensed: true, active: false });
+      // 30/06/2099 17h em São Paulo (20h UTC): último dia do término 2099-06-30 do contrato adotado ⇒ ainda visível.
+      const lastDay = await buildPortal(ORG_B, "2099-06-30T20:00:00.000Z");
+      expect(lastDay.visible.map((e) => e.code)).toEqual(expect.arrayContaining(["contratos", "processo_licitatorio"]));
+      const dayAfter = await buildPortal(ORG_B, "2099-07-01T15:00:00.000Z");
+      expect(dayAfter.visible.map((e) => e.code)).not.toContain("contratos");
+    });
+
+    it("replay CONCORRENTE com a mesma chave e o mesmo pedido ⇒ uma aplicação e os demais 'replayed' (nunca erro)", async () => {
+      const c = await admin("adminB");
+      const k = key("concurrent-replay");
+      const results = await Promise.all(Array.from({ length: 4 }, () =>
+        c.controlCenter.licenses.mutate({ organizationId: ORG_B, code: "contratacao_direta", action: "grant", validUntil: "2099-12-31", idempotencyKey: k })));
+      expect(results.filter((r) => r.outcome === "applied")).toHaveLength(1);
+      expect(results.filter((r) => r.outcome === "replayed")).toHaveLength(3);
+      expect((await q(`SELECT COUNT(*) n FROM licensed_module_events WHERE idempotency_key = ?`, [k]))[0].n).toBe(1);
     });
   });
 
@@ -415,6 +449,35 @@ describe.skipIf(!DB)("ADMIN-1 — Control Center (MySQL real)", { timeout: 12000
       const a = await admin("adminA", AUDIT_BREAKING_IP);
       await expect(a.controlCenter.staff.grant({ userId: users.adminC, capability: "licensing.manage" })).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
       expect((await q(`SELECT COUNT(*) n FROM platform_capability_grants WHERE user_id = ? AND capability = 'licensing.manage'`, [users.adminC]))[0].n).toBe(0);
+    });
+
+    it("modo governado: acesso técnico a órgão exige tenant.support; criar órgão exige commercial.manage; lista de usuários e auditoria só para o Owner", async () => {
+      const b = await makeCaller(users.adminB, "admin", { "x-organization-id": String(ORG_A) });
+      await expect(b.tasks.list({})).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("tenant.support") });
+      const a = await makeCaller(users.adminA, "admin", { "x-organization-id": String(ORG_A) });
+      await expect(a.tasks.list({})).resolves.toBeTruthy();
+      expect(await a.controlCenter.staff.grant({ userId: users.adminB, capability: "tenant.support", reason: "suporte sintético" })).toEqual({ success: true, changed: true });
+      await expect(b.tasks.list({})).resolves.toBeTruthy();
+      expect((await q(`SELECT COUNT(*) n FROM audit_logs WHERE adminId = ? AND details LIKE '%platform_admin_tenant_access%' AND details LIKE '%"authorityMode":"governed"%'`, [users.adminB]))[0].n).toBeGreaterThanOrEqual(1);
+      expect(await a.controlCenter.staff.revoke({ userId: users.adminB, capability: "tenant.support" })).toEqual({ success: true, changed: true });
+      await expect(b.tasks.list({})).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(b.organizations.adminCreate({ nome: "Órgão Sintético Proibido", slug: `a1cc-forbid-${stamp}` })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect((await q(`SELECT COUNT(*) n FROM organizations WHERE slug = ?`, [`a1cc-forbid-${stamp}`]))[0].n).toBe(0);
+      await expect(b.admin.listUsers()).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(b.admin.getAuditLogs({ limit: 5 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(a.admin.listUsers()).resolves.toBeTruthy();
+    });
+
+    it("rebaixar encerra as concessões vigentes (auditado); re-promover NÃO reativa capacidades", async () => {
+      const a = await admin("adminA");
+      expect(await a.controlCenter.staff.grant({ userId: users.adminC, capability: "commercial.manage" })).toEqual({ success: true, changed: true });
+      expect((await q(`SELECT COUNT(*) n FROM platform_capability_grants WHERE user_id = ? AND active_key IS NOT NULL`, [users.adminC]))[0].n).toBe(2);
+      expect(await a.admin.demoteFromAdmin({ userId: users.adminC })).toMatchObject({ success: true, changed: true });
+      expect((await q(`SELECT COUNT(*) n FROM platform_capability_grants WHERE user_id = ? AND active_key IS NOT NULL`, [users.adminC]))[0].n).toBe(0);
+      const [audit] = await q(`SELECT details FROM audit_logs WHERE adminId = ? AND targetUserId = ? AND details LIKE '%platform_admin_demoted%' ORDER BY id DESC LIMIT 1`, [users.adminA, users.adminC]);
+      expect(JSON.parse(String(audit.details)).revokedCapabilities.sort()).toEqual(["commercial.manage", "finance.manage"]);
+      expect(await a.admin.promoteToAdmin({ userId: users.adminC })).toMatchObject({ success: true, changed: true });
+      expect((await (await admin("adminC")).controlCenter.me()).authority).toMatchObject({ mode: "governed", isOwner: false, capabilities: [] });
     });
 
     it("último Owner protegido: sem autorrevogação, sem revogação nem rebaixamento do último Owner; com dois Owners, a troca é possível", async () => {

@@ -5120,8 +5120,8 @@
     "semantic_hash": ""
   },
   "drizzle/schema.ts": {
-    "mtime": 1796608010.3537722,
-    "ast_hash": "e496a8a38a841e36e350cad42a72c2ce",
+    "mtime": 1796612025.7146864,
+    "ast_hash": "1bc8aa7746e38839dbb67a74ac87f7a7",
     "semantic_hash": ""
   },
   "eslint.config.mjs": {
@@ -5320,8 +5320,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/admin-router-sanitize.test.ts": {
-    "mtime": 1796592053.751752,
-    "ast_hash": "fe229dc2eb336b34dbdd332a8813e200",
+    "mtime": 1796612373.897729,
+    "ast_hash": "3bc9c7c314c3b84ea71eb5af967b0322",
     "semantic_hash": ""
   },
   "server/__tests__/integration/ai-015-mock-fallback-policy.test.ts": {
@@ -5890,8 +5890,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/organizations-router-membership.test.ts": {
-    "mtime": 1796592053.758075,
-    "ast_hash": "1b30e6ce7c9507bee514f853829cd80f",
+    "mtime": 1796612373.8965268,
+    "ast_hash": "90585f457ba56972f07521ec2366dc50",
     "semantic_hash": ""
   },
   "server/__tests__/integration/organizations.test.ts": {
@@ -5980,8 +5980,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr0-resolve-tenant-audit-failclosed.test.ts": {
-    "mtime": 1796592053.762075,
-    "ast_hash": "480087e8d2deb065a9b14caeccccfccd",
+    "mtime": 1796612373.897565,
+    "ast_hash": "c98e508e29fac50c48011dfe006ab78a",
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr0-security-emergency-closure-mysql-smoke.test.ts": {
@@ -6050,8 +6050,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/procurement-export.test.ts": {
-    "mtime": 1796592053.762075,
-    "ast_hash": "296908e42ad95da5cef099c3ff7b59e0",
+    "mtime": 1796612373.8973467,
+    "ast_hash": "47bca9b535253c4037e8fb293a21aef9",
     "semantic_hash": ""
   },
   "server/__tests__/integration/procurement-items-mysql-smoke.test.ts": {
@@ -6800,8 +6800,8 @@
     "semantic_hash": ""
   },
   "server/_core/trpc.ts": {
-    "mtime": 1796592053.7871783,
-    "ast_hash": "607dad70a262ef4bbeb5cf3f12ee81e5",
+    "mtime": 1796611945.5950048,
+    "ast_hash": "d28d872063e7a101d4f82a6cd1f1c4e6",
     "semantic_hash": ""
   },
   "server/_core/types/cookie.d.ts": {
@@ -6875,8 +6875,8 @@
     "semantic_hash": ""
   },
   "server/db/admin.ts": {
-    "mtime": 1796608220.491112,
-    "ast_hash": "3e9a671285feecf1fe9ee95a509362cd",
+    "mtime": 1796611977.1062539,
+    "ast_hash": "c0d7529f2a91cd43247cf160b4a4d13c",
     "semantic_hash": ""
   },
   "server/db/aiUsage.ts": {
@@ -8625,8 +8625,8 @@
     "semantic_hash": ""
   },
   "server/routers/adminRouter.ts": {
-    "mtime": 1796608226.4412813,
-    "ast_hash": "726635c293b1be7405e239259f7f621e",
+    "mtime": 1796612007.4205823,
+    "ast_hash": "e02681aee59ee5537b8e152a7857ca50",
     "semantic_hash": ""
   },
   "server/routers/agentExecutionRouter.ts": {
@@ -8870,8 +8870,8 @@
     "semantic_hash": ""
   },
   "server/routers/moduleLicensingRouter.ts": {
-    "mtime": 1796608766.9044774,
-    "ast_hash": "18a7bbf579e555c9ac717420bec57053",
+    "mtime": 1796612238.9472497,
+    "ast_hash": "8e0174e1525d8965f653087c83d390c8",
     "semantic_hash": ""
   },
   "server/routers/notificationsRouter.ts": {
@@ -8895,8 +8895,8 @@
     "semantic_hash": ""
   },
   "server/routers/organizationsRouter.ts": {
-    "mtime": 1796592053.810075,
-    "ast_hash": "d2340fe1fbef83d9bf5218b7dcd20d80",
+    "mtime": 1796612007.420062,
+    "ast_hash": "50b4193fdd1f691f6aa14557de904a59",
     "semantic_hash": ""
   },
   "server/routers/passwordResetRouter.ts": {
@@ -9605,8 +9605,8 @@
     "semantic_hash": ""
   },
   "server/services/domainNavigationService.ts": {
-    "mtime": 1796592053.818075,
-    "ast_hash": "aa904f670df49ec3e6ee3f5fec1b2c3a",
+    "mtime": 1796612189.1319263,
+    "ast_hash": "c76138b9190856558f5ff304613a9c14",
     "semantic_hash": ""
   },
   "server/services/domainWorkspaceService.ts": {
@@ -10015,8 +10015,8 @@
     "semantic_hash": ""
   },
   "server/services/moduleLicensingService.ts": {
-    "mtime": 1796608313.1155784,
-    "ast_hash": "1132d8aed2931046df637ef5e290bac2",
+    "mtime": 1796612242.3890083,
+    "ast_hash": "df81f979b75d8cb7f782124f3e3645b5",
     "semantic_hash": ""
   },
   "server/services/normalizationPipelineService.ts": {
@@ -14985,8 +14985,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-governed-electronic-authority-router.test.ts": {
-    "mtime": 1796592053.7783408,
-    "ast_hash": "0ad263b018787a308a53cc4456c22ae8",
+    "mtime": 1796612373.8969529,
+    "ast_hash": "7839065ad8c4a7328a3e6d0cb89cf9de",
     "semantic_hash": ""
   },
   "server/__tests__/unit/m8-price-research-parser.test.ts": {
@@ -15625,8 +15625,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/security02-institutional-authority.test.ts": {
-    "mtime": 1796592053.7660751,
-    "ast_hash": "a3d2d57235cf20b256d32b44c5937d12",
+    "mtime": 1796612373.8979375,
+    "ast_hash": "aefd410cd580dc5db35f7a392db07784",
     "semantic_hash": ""
   },
   "server/domain/institutionalAuthority.ts": {
@@ -16540,13 +16540,13 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterLicenses.tsx": {
-    "mtime": 1796610853.25779,
-    "ast_hash": "474019d2beedfd8a46af2f56adf092cd",
+    "mtime": 1796612172.002798,
+    "ast_hash": "9e74c379e60af2dbd51ce48395495a5d",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterOverview.tsx": {
-    "mtime": 1796610311.8516972,
-    "ast_hash": "f0d72ab63c42d59aad7209cfa0c8c6e4",
+    "mtime": 1796612172.0032737,
+    "ast_hash": "a91ddb1b812868aab02cb8da37ed4a9f",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterStaff.tsx": {
@@ -16555,13 +16555,13 @@
     "semantic_hash": ""
   },
   "drizzle/0322_control_center_foundation.sql": {
-    "mtime": 1796608024.8433025,
-    "ast_hash": "e0ddb59f4d6d89cb578636a3d2ff8af4",
+    "mtime": 1796612025.7156942,
+    "ast_hash": "b0d86125c2506244dd965be5cd32cabf",
     "semantic_hash": ""
   },
   "drizzle/meta/0322_snapshot.json": {
-    "mtime": 1796608012.2715607,
-    "ast_hash": "b96c40494a594b6ba96f42692bbda650",
+    "mtime": 1796612025.7397993,
+    "ast_hash": "8b4216751ac0a2d6b751fd76a47cd597",
     "semantic_hash": ""
   },
   "scripts/bootstrap-platform-owner.ts": {
@@ -16570,8 +16570,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/admin-1-control-center-mysql-smoke.test.ts": {
-    "mtime": 1796608958.811617,
-    "ast_hash": "f4cd04adecb29dfe80417e45340d7907",
+    "mtime": 1796612475.5006864,
+    "ast_hash": "8102063a74a852a730dbbc4c162c9cbc",
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0322-migration-mysql-smoke.test.ts": {
@@ -16580,8 +16580,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-1-control-center.test.ts": {
-    "mtime": 1796609220.3701072,
-    "ast_hash": "5e767bc6434a0dde304003740c14224e",
+    "mtime": 1796612493.219272,
+    "ast_hash": "961b1461c4d7773b98e19ed0195480af",
     "semantic_hash": ""
   },
   "server/_core/platformProcedures.ts": {
@@ -16605,13 +16605,13 @@
     "semantic_hash": ""
   },
   "server/db/licenseGovernance.ts": {
-    "mtime": 1796608359.2050593,
-    "ast_hash": "78946f960c738112b4e289d834c12122",
+    "mtime": 1796612064.3816369,
+    "ast_hash": "be469548b049928c0a15bd75fd135f45",
     "semantic_hash": ""
   },
   "server/db/platformAuthority.ts": {
-    "mtime": 1796608236.1348314,
-    "ast_hash": "c92a96b9d8167f6fbdd05d55eeb4423c",
+    "mtime": 1796611977.1029985,
+    "ast_hash": "d3f6195b76f0848fc39ef41ef8ccdec5",
     "semantic_hash": ""
   },
   "server/domain/commercialClient.ts": {
@@ -16620,8 +16620,8 @@
     "semantic_hash": ""
   },
   "server/domain/licenseResolution.ts": {
-    "mtime": 1796608139.0435681,
-    "ast_hash": "287886c426abfecdc332ac5404c3ec42",
+    "mtime": 1796612075.3917818,
+    "ast_hash": "07277df4f5bf592c8015ed2696cd5d5a",
     "semantic_hash": ""
   },
   "server/domain/platformCapabilities.ts": {

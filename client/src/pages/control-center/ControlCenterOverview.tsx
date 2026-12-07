@@ -15,7 +15,7 @@ const CLIENT_STATUS_LABELS: Record<string, string> = {
   prospect: "Prospecção", onboarding: "Implantação", active: "Ativos", suspended: "Suspensos", terminated: "Encerrados",
 };
 const LICENSE_STATE_LABELS: Record<string, string> = {
-  active: "Ativas", expiring_soon: "Próximas do vencimento", expired: "Expiradas", suspended: "Suspensas", reactivated: "Reativadas",
+  active: "Ativas", expiring_soon: "Próximas do vencimento", scheduled: "Agendadas", expired: "Expiradas", suspended: "Suspensas", reactivated: "Reativadas",
 };
 const ENFORCEMENT_LABELS: Record<string, string> = {
   off: "Desligado (padrão)", observe: "Somente observação", enforce: "Aplicado",

@@ -235,3 +235,27 @@ export async function platformAuthorityForRoleChange(tx: ProcurementExecutor, ac
   const owners = await activeOwnerIds(tx, true);
   return { actor, owners };
 }
+
+/**
+ * Rebaixamento de admin de plataforma: encerra, na MESMA transação do rebaixamento (chamador já travou as contas),
+ * TODAS as concessões vigentes do alvo. Sem isso, uma re-promoção futura reativaria capacidades (inclusive
+ * `platform.owner`) sem nenhum ato de concessão. Histórico preservado (linhas encerradas, nada é apagado).
+ * Retorna as capacidades encerradas, para a auditoria do rebaixamento.
+ */
+export async function revokeAllActiveGrantsForDemotionInTx(
+  tx: ProcurementExecutor,
+  p: { targetUserId: number; actorUserId: number },
+): Promise<string[]> {
+  const rows = await tx.select({ id: platformCapabilityGrantsTable.id, capability: platformCapabilityGrantsTable.capability })
+    .from(platformCapabilityGrantsTable)
+    .where(and(eq(platformCapabilityGrantsTable.userId, p.targetUserId), isNotNull(platformCapabilityGrantsTable.activeKey)))
+    .orderBy(asc(platformCapabilityGrantsTable.id))
+    .for("update");
+  if (rows.length === 0) return [];
+  await tx.update(platformCapabilityGrantsTable).set({
+    activeKey: null,
+    revokedByUserId: p.actorUserId,
+    revokedAt: sql`CURRENT_TIMESTAMP(3)`,
+  }).where(inArray(platformCapabilityGrantsTable.id, rows.map((r) => r.id)));
+  return rows.map((r) => r.capability);
+}

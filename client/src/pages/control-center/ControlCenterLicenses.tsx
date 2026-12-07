@@ -27,7 +27,7 @@ type Action = "grant" | "renew" | "suspend" | "reactivate";
 type DomainCode = "processo_licitatorio" | "contratacao_direta" | "contratos" | "parecer_juridico" | "gestao_departamento";
 const ACTION_LABELS: Record<Action, string> = { grant: "Conceder", renew: "Definir vigência / renovar", suspend: "Suspender", reactivate: "Reativar" };
 const STATE_TONES: Record<string, StatusTone> = {
-  active: "success", reactivated: "success", expiring_soon: "warning", expired: "danger", suspended: "danger", not_contracted: "neutral",
+  active: "success", reactivated: "success", expiring_soon: "warning", scheduled: "info", expired: "danger", suspended: "danger", not_contracted: "neutral",
 };
 const EVENT_LABELS: Record<string, string> = { grant: "Concessão", renew: "Vigência / renovação", suspend: "Suspensão comercial", reactivate: "Reativação" };
 
@@ -83,7 +83,8 @@ export default function ControlCenterLicenses() {
   const filteredOrgs = (orgs.data ?? []).filter((o) => !orgSearch.trim() || o.nome.toLowerCase().includes(orgSearch.trim().toLowerCase()) || String(o.id) === orgSearch.trim());
 
   const openDialog = (action: Action, status: Status) => {
-    setForm({ plan: status.plan ?? "professional", validFrom: "", validUntil: action === "renew" ? status.validUntil ?? "" : "", reason: "" });
+    // Renovar/reativar partem do término atual: deixar o campo como está mantém a vigência (nunca a apaga sem querer).
+    setForm({ plan: status.plan ?? "professional", validFrom: "", validUntil: action === "renew" || action === "reactivate" ? status.validUntil ?? "" : "", reason: "" });
     setDialog({ action, status, key: newIdempotencyKey(`lic-${action}`) });
   };
   const needsReason = dialog && (dialog.action === "suspend" || dialog.action === "reactivate");
@@ -265,7 +266,8 @@ export default function ControlCenterLicenses() {
                     action: dialog.action,
                     plan: dialog.action === "grant" ? (form.plan as "trial" | "basic" | "professional" | "enterprise") : undefined,
                     validFrom: allowsTerm && form.validFrom ? form.validFrom : undefined,
-                    validUntil: allowsTerm ? (form.validUntil || null) : undefined,
+                    // Reativar com término vazio MANTÉM a vigência atual (o servidor também trata assim).
+                    validUntil: !allowsTerm ? undefined : dialog.action === "reactivate" ? (form.validUntil || undefined) : (form.validUntil || null),
                     reason: form.reason.trim() || null,
                     expectedRowVersion: dialog.status.rowVersion ?? undefined,
                     idempotencyKey: dialog.key,
@@ -288,7 +290,15 @@ export default function ControlCenterLicenses() {
                     {dialog.action === "grant" && (
                       <div className="grid gap-1.5"><Label htmlFor="lic-from">Início</Label><Input id="lic-from" type="date" value={form.validFrom} onChange={(e) => setForm((f) => ({ ...f, validFrom: e.target.value }))} /></div>
                     )}
-                    <div className="grid gap-1.5"><Label htmlFor="lic-until">Término (opcional)</Label><Input id="lic-until" type="date" value={form.validUntil} onChange={(e) => setForm((f) => ({ ...f, validUntil: e.target.value }))} /></div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="lic-until">Término (opcional)</Label>
+                      <Input id="lic-until" type="date" value={form.validUntil} onChange={(e) => setForm((f) => ({ ...f, validUntil: e.target.value }))} />
+                      <p className="text-xs text-muted-foreground">
+                        {dialog.action === "reactivate"
+                          ? "Vazio mantém o término atual."
+                          : "Vazio = vigência indeterminada."}
+                      </p>
+                    </div>
                   </div>
                 )}
                 <div className="grid gap-1.5">

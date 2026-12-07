@@ -5,7 +5,7 @@ import {
 import { getDb } from "./connection";
 import { monthWindowStartUtc, toMonthCounts, toStageCounts } from "../domain/canonicalAnalytics";
 import { canManagePlatformStaff } from "../domain/platformCapabilities";
-import { platformAuthorityForRoleChange } from "./platformAuthority";
+import { platformAuthorityForRoleChange, revokeAllActiveGrantsForDemotionInTx } from "./platformAuthority";
 
 // R9 / SEM-074 — TODAS as métricas abaixo leem as fontes CANÔNICAS que recebem escrita hoje:
 //   processos  → `procurement_processes` (criados por procurementProcess.createProcess / insertProcess);
@@ -71,6 +71,10 @@ export async function changePlatformAdminRoleAudited(params: {
       return { kind: "last_owner" } as const;
     }
 
+    // ADMIN-1 — rebaixar encerra as concessões vigentes do alvo (re-promoção não reativa capacidades em silêncio).
+    const revokedCapabilities = params.newRole === "user"
+      ? await revokeAllActiveGrantsForDemotionInTx(tx, { targetUserId: params.targetUserId, actorUserId: params.actorUserId })
+      : [];
     await tx.insert(auditLogs).values({
       adminId: params.actorUserId,
       targetUserId: params.targetUserId,
@@ -83,6 +87,7 @@ export async function changePlatformAdminRoleAudited(params: {
         selfChange: params.actorUserId === params.targetUserId,
         adminCountBefore: admins.length,
         authorityMode: authority.actor.mode,
+        revokedCapabilities,
         correlationId: params.correlationId,
       }),
     });

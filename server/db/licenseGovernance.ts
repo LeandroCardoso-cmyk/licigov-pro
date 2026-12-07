@@ -2,7 +2,8 @@
  * ADMIN-1 — Licenciamento GOVERNADO por organização: motor ÚNICO de escrita e de leitura de `licensed_modules`.
  *
  * Mutação (conceder, renovar/definir vigência, suspender, reativar), numa única transação:
- *  1. idempotência: `idempotency_key` já registrada ⇒ replay inócuo (mesma operação) ou CONFLICT (outra operação);
+ *  1. idempotência: `idempotency_key` já registrada ⇒ replay inócuo (MESMO pedido, conferido pelo `request_hash`) ou
+ *     IDEMPOTENCY_KEY_REUSED (pedido diferente); a chave é relida DEPOIS da trava do órgão (replay concorrente);
  *  2. trava a ORGANIZAÇÃO (`SELECT … FOR UPDATE`) — serializa toda escrita de licença do órgão (sem duplicidade
  *     concorrente) — e as linhas do par;
  *  3. resolve a licença vigente (`licenseResolution`): par AMBÍGUO ⇒ BLOCKED_DATA_RECONCILIATION (nada é escolhido);
@@ -12,7 +13,7 @@
  *     rollback integral (auditoria atômica, fail-closed).
  */
 
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { auditLogs, licensedModuleEventsTable, licensedModulesTable, organizations } from "../../drizzle/schema";
 import { getDb } from "./connection";
@@ -120,12 +121,34 @@ async function findEventByIdempotencyKey(ex: DbExecutor, key: string) {
   return ev ?? null;
 }
 
+/**
+ * Pedido CANÔNICO da mutação (o que o operador pediu, não o resultado): mesma chave de idempotência com pedido
+ * diferente — ex.: outra data de término depois de uma resposta perdida — é recusada, nunca tratada como replay.
+ * `undefined` (campo não enviado) é distinto de `null` (campo limpo).
+ */
+export function governedLicenseRequestHash(m: Pick<GovernedLicenseMutation,
+  "organizationId" | "businessDomainCode" | "action" | "plan" | "validFrom" | "validUntil" | "reason" | "expectedRowVersion">): string {
+  const opt = (v: string | number | null | undefined) => (v === undefined ? { unset: true } : { value: v });
+  const canonical = JSON.stringify([
+    m.organizationId, m.businessDomainCode, m.action, opt(m.plan), opt(m.validFrom), opt(m.validUntil),
+    opt(m.reason ?? null), opt(m.expectedRowVersion),
+  ]);
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+/** Sinal interno: a chave foi gravada por uma operação concorrente já confirmada (relida após a trava do órgão). */
+class ConcurrentReplaySignal extends Error {}
+
 async function replayResult(key: string, m: GovernedLicenseMutation): Promise<GovernedLicenseResult> {
   const db = await requireControlCenterDb();
   const ev = await findEventByIdempotencyKey(db, key);
   if (!ev) throw new LicenseGovernanceError("IDEMPOTENCY_KEY_REUSED", "Chave de idempotência em uso por outra operação.");
-  if (ev.organizationId !== m.organizationId || ev.businessDomainCode !== m.businessDomainCode || ev.action !== m.action) {
-    throw new LicenseGovernanceError("IDEMPOTENCY_KEY_REUSED", "Chave de idempotência já utilizada em outra operação de licença.");
+  if (ev.organizationId !== m.organizationId || ev.businessDomainCode !== m.businessDomainCode || ev.action !== m.action
+    || ev.requestHash !== governedLicenseRequestHash(m)) {
+    throw new LicenseGovernanceError(
+      "IDEMPOTENCY_KEY_REUSED",
+      "Esta chave de idempotência já foi usada por um pedido diferente. Recarregue a licença e repita a operação.",
+    );
   }
   return { outcome: "replayed", eventId: ev.id, status: await getModuleLicenseStatus(m.organizationId, m.businessDomainCode, m.now) };
 }
@@ -136,12 +159,16 @@ export async function applyGovernedLicenseMutation(m: GovernedLicenseMutation): 
   const today = calendarDateInSaoPaulo(now);
   const existing = await findEventByIdempotencyKey(db, m.idempotencyKey);
   if (existing) return replayResult(m.idempotencyKey, m);
+  const requestHash = governedLicenseRequestHash(m);
 
   let eventId: number;
   try {
     eventId = await db.transaction(async (tx) => {
       const [org] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, m.organizationId)).for("update");
       if (!org) throw new LicenseGovernanceError("ORG_NOT_FOUND", "Organização não encontrada.");
+      // Replay concorrente: a operação que segurava a trava do órgão pode ter gravado esta mesma chave (primeira
+      // leitura consistente da transação ⇒ enxerga o que já foi confirmado antes da trava ser obtida).
+      if (await findEventByIdempotencyKey(tx, m.idempotencyKey)) throw new ConcurrentReplaySignal();
       const rows = await tx.select(LICENSE_SELECT).from(licensedModulesTable)
         .where(and(eq(licensedModulesTable.organizationId, m.organizationId), eq(licensedModulesTable.businessDomainCode, m.businessDomainCode)))
         .for("update");
@@ -161,7 +188,8 @@ export async function applyGovernedLicenseMutation(m: GovernedLicenseMutation): 
 
       let validFrom = target?.activationDate ? target.activationDate.slice(0, 10) : today;
       let validUntil: string | null = target?.expirationDate ?? null;
-      if (m.action === "grant" || m.action === "renew" || (m.action === "reactivate" && m.validUntil !== undefined)) {
+      // Reativação sem término informado (vazio ou nulo) MANTÉM a vigência atual; nunca a torna indeterminada.
+      if (m.action === "grant" || m.action === "renew" || (m.action === "reactivate" && m.validUntil != null && m.validUntil !== "")) {
         const term = validateLicenseTerm({
           validFrom: m.action === "reactivate" ? validFrom : m.validFrom ?? (target ? validFrom : null),
           validUntil: m.validUntil,
@@ -179,7 +207,9 @@ export async function applyGovernedLicenseMutation(m: GovernedLicenseMutation): 
         id: licenseId, organizationId: m.organizationId, businessDomainCode: m.businessDomainCode, plan,
         active: nextStatus === "active" ? 1 : 0, activationDate: validFrom, expirationDate: validUntil, currentKey: key,
         commercialStatus: nextStatus, rowVersion: nextVersion,
-        reactivatedAt: m.action === "reactivate" ? now.toISOString() : target?.reactivatedAt ?? null, createdAt: target?.createdAt ?? now.toISOString(),
+        // "Reativada" sinaliza a retomada até a próxima renovação/suspensão (não é um rótulo permanente).
+        reactivatedAt: m.action === "reactivate" ? now.toISOString() : m.action === "renew" || m.action === "suspend" ? null : target?.reactivatedAt ?? null,
+        createdAt: target?.createdAt ?? now.toISOString(),
       };
       const auditEvent = target && res.kind === "legacy_single" ? `module_license_${m.action}_adopting_legacy` : `module_license_${m.action}`;
 
@@ -209,6 +239,7 @@ export async function applyGovernedLicenseMutation(m: GovernedLicenseMutation): 
         reason: m.reason ?? null,
         actorUserId: m.actorUserId,
         idempotencyKey: m.idempotencyKey,
+        requestHash,
         correlationId: m.correlationId,
       }).$returningId();
 
@@ -224,6 +255,7 @@ export async function applyGovernedLicenseMutation(m: GovernedLicenseMutation): 
         updatedByUserId: m.actorUserId,
         correlationId: m.correlationId.slice(0, 64),
         ...(m.action === "reactivate" ? { reactivatedAt: sql`CURRENT_TIMESTAMP(3)` } : {}),
+        ...(m.action === "renew" || m.action === "suspend" ? { reactivatedAt: null } : {}),
       };
       if (target) {
         const upd = await tx.update(licensedModulesTable).set(values)
@@ -239,8 +271,8 @@ export async function applyGovernedLicenseMutation(m: GovernedLicenseMutation): 
       return ev.id;
     });
   } catch (err) {
-    // Replay concorrente com a mesma chave (UNIQUE idempotency_key) ⇒ resultado da operação já gravada.
-    if (isDuplicateKeyError(err)) return replayResult(m.idempotencyKey, m);
+    // Replay concorrente com a mesma chave (relida após a trava, ou UNIQUE idempotency_key) ⇒ operação já gravada.
+    if (err instanceof ConcurrentReplaySignal || isDuplicateKeyError(err)) return replayResult(m.idempotencyKey, m);
     throw err;
   }
   return { outcome: "applied", eventId, status: await getModuleLicenseStatus(m.organizationId, m.businessDomainCode, now) };

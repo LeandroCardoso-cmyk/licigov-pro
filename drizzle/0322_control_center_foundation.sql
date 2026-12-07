@@ -45,6 +45,7 @@ CREATE TABLE `licensed_module_events` (
 	`reason` varchar(500),
 	`actor_user_id` int NOT NULL,
 	`idempotency_key` varchar(64),
+	`request_hash` varchar(64) NOT NULL DEFAULT '',
 	`correlation_id` varchar(64) NOT NULL DEFAULT '',
 	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 	CONSTRAINT `licensed_module_events_id` PRIMARY KEY(`id`),

@@ -21902,6 +21902,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
         "correlation_id": {
           "name": "correlation_id",
           "type": "varchar(64)",

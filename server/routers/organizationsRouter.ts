@@ -17,6 +17,7 @@ import {
   setMemberAtivo,
 } from "../db/organizations";
 import { getUserByEmail } from "../db";
+import { platformCapabilityProcedure } from "../_core/platformProcedures";
 import { logFromCtx, type TrpcAuditCtx } from "../services/activityLogService";
 import { LAST_TENANT_ADMIN, MEMBER_NOT_FOUND } from "../domain/authErrors";
 import { sanitizeUser } from "../services/userProjection";
@@ -310,8 +311,10 @@ export const organizationsRouter = router({
   }),
 
   // ─── Admin: criar organização ─────────────────────────────────────────────
+  // ADMIN-1 — criar órgão é implantação comercial: mesma capacidade de `tenantOnboarding.create` (modo governado
+  // respeitado; no modo transição todo admin a possui).
 
-  adminCreate: adminProcedure.input(
+  adminCreate: platformCapabilityProcedure("commercial.manage").input(
     z.object({
       nome: z.string().min(3).max(255),
       slug: z.string().min(2).max(100).regex(/^[a-z0-9-]+$/),

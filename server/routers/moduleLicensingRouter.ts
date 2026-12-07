@@ -66,7 +66,9 @@ async function auditLicensingMutation(
       adminId: ctx.user.id,
       targetUserId: null,
       action: "other",
-      details: JSON.stringify({ ...details, correlationId: ctx.correlationId }),
+      // Registro do PEDIDO pela fachada legada (fail-closed); a mutação efetiva é auditada pelo motor governado na
+      // mesma transação da escrita (`module_license_<ação>`), com o mesmo correlationId.
+      details: JSON.stringify({ ...details, phase: "requested", correlationId: ctx.correlationId }),
       ipAddress: typeof ctx.req.ip === "string" ? ctx.req.ip : undefined,
     });
   } catch (err) {

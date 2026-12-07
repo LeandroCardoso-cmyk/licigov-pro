@@ -9,7 +9,7 @@
 import { randomUUID } from "crypto";
 import type { BusinessDomainCode } from "../domain/businessDomain";
 import { getBusinessDomainDefinition } from "../domain/businessDomain";
-import { licenseStateAllowsNewOperations, type ModuleLicenseStatus } from "../domain/licenseResolution";
+import { calendarDateInSaoPaulo, licenseStateAllowsNewOperations, type ModuleLicenseStatus } from "../domain/licenseResolution";
 import {
   applyGovernedLicenseMutation,
   getModuleLicenseStatus,
@@ -34,6 +34,18 @@ function toNowDate(now: string | Date | undefined): Date {
  * contratado, reativa quando suspenso, renova (define vigência) nos demais casos. Dependências faltantes só geram
  * aviso — dependência declarativa não é bloqueio comercial universal (LICIGOV-MODULAR).
  */
+/**
+ * Fachada legada: aceita AAAA-MM-DD ou data-hora ISO. Data-hora é convertida para a data de calendário em
+ * America/Sao_Paulo (cortar os 10 primeiros caracteres de um instante UTC deslocaria o término em um dia).
+ */
+export function legacyExpirationToCalendarDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const instant = new Date(trimmed);
+  return Number.isNaN(instant.getTime()) ? trimmed.slice(0, 10) : calendarDateInSaoPaulo(instant);
+}
+
 export async function activateModule(params: {
   organizationId: number;
   businessDomainCode: BusinessDomainCode;
@@ -50,7 +62,7 @@ export async function activateModule(params: {
     businessDomainCode: params.businessDomainCode,
     action,
     plan: params.plan,
-    validUntil: params.expirationDate ? params.expirationDate.slice(0, 10) : null,
+    validUntil: legacyExpirationToCalendarDate(params.expirationDate),
     idempotencyKey: `legacy-activate:${randomUUID()}`,
     actorUserId: params.actorUserId,
     correlationId: params.correlationId,

@@ -5139,6 +5139,8 @@ export const licensedModuleEventsTable = mysqlTable("licensed_module_events", {
   reason:             varchar("reason", { length: 500 }),
   actorUserId:        int("actor_user_id").notNull(),
   idempotencyKey:     varchar("idempotency_key", { length: 64 }),
+  /** SHA-256 do pedido canônico: mesma chave com pedido DIFERENTE ⇒ IDEMPOTENCY_KEY_REUSED (nunca replay silencioso). */
+  requestHash:        varchar("request_hash", { length: 64 }).notNull().default(""),
   correlationId:      varchar("correlation_id", { length: 64 }).notNull().default(""),
   createdAt:          datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
 }, (table) => [
