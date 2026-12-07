@@ -29,7 +29,9 @@ const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (awa
 // 3 tabelas novas de plataforma + colunas/índices NOVOS anuláveis em `licensed_modules` e `proposal_requests` (nenhuma coluna existente muda).
 // 0323 (ADMIN-2 — Control Center comercial): 4 tabelas novas + colunas/índices NOVOS anuláveis em `company_documents`.
 const LATER_TABLES = "'contracting_subjects', 'commercial_clients', 'licensed_module_events', 'platform_capability_grants', "
-  + "'commercial_client_interactions', 'commercial_proposals', 'commercial_contracts', 'commercial_files'";
+  + "'commercial_client_interactions', 'commercial_proposals', 'commercial_contracts', 'commercial_files', "
+  // 0324 (ADMIN-3): 4 tabelas NOVAS do financeiro do fornecedor.
+  + "'commercial_commitments', 'commercial_commitment_movements', 'commercial_invoices', 'commercial_receipts'";
 const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
   + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')"
   // 0323 (ADMIN-2 — Control Center comercial): só colunas NOVAS anuláveis em `company_documents`.

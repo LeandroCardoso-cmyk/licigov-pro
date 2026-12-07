@@ -46,7 +46,9 @@ const LATER_INDEX_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND INDEX_
   + " AND NOT (TABLE_NAME = 'company_documents' AND INDEX_NAME IN ('company_documents_version_key', 'company_documents_upload_idempotency_key'))";
 // Tabelas NOVAS posteriores: 0321 (`contracting_subjects`), 0322 (ADMIN-1 — 3 tabelas de plataforma) e 0323 (ADMIN-2 — 4 comerciais).
 const LATER_TABLES = "'template_governance_transitions', 'contracting_subjects', 'commercial_clients', 'licensed_module_events', 'platform_capability_grants', "
-  + "'commercial_client_interactions', 'commercial_proposals', 'commercial_contracts', 'commercial_files'";
+  + "'commercial_client_interactions', 'commercial_proposals', 'commercial_contracts', 'commercial_files', "
+  // 0324 (ADMIN-3): 4 tabelas NOVAS do financeiro do fornecedor.
+  + "'commercial_commitments', 'commercial_commitment_movements', 'commercial_invoices', 'commercial_receipts'";
 const signature = async (c: mysql.Connection): Promise<string> => JSON.stringify([
   await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, EXTRA e FROM INFORMATION_SCHEMA.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`),

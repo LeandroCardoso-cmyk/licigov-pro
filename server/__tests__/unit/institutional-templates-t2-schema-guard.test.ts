@@ -208,7 +208,7 @@ describe("HD-26 — contrato × drizzle/schema.ts × SQL da 0316 × snapshot", (
     // 0318 (marco de transição da Governance V2) é POSTERIOR e independente: só ACRESCENTA a tabela platform-level `template_governance_transitions`
     // (nenhuma tabela existente muda) — provado logo abaixo. Além da 0318, só a 0319 (M8 — coluna anulável de proveniência
     // em `price_research_items`, fora do bounded context dos templates) — também provado abaixo.
-    expect(journal.filter((e) => e.idx > 318).map((e) => e.tag)).toEqual(["0319_price_quote_provenance", "0320_proposal_requests_plan_optional", "0321_contracting_subjects", "0322_control_center_foundation", "0323_control_center_commercial"]);
+    expect(journal.filter((e) => e.idx > 318).map((e) => e.tag)).toEqual(["0319_price_quote_provenance", "0320_proposal_requests_plan_optional", "0321_contracting_subjects", "0322_control_center_foundation", "0323_control_center_commercial", "0324_control_center_finance"]);
     expect(journal.find((e) => e.idx === 318)!.tag).toBe("0318_template_governance_transition");
     const e317 = journal.find((e) => e.idx === 317)!;
     expect(e317.tag).toBe("0317_institutional_template_multimodel_scope");
@@ -289,6 +289,12 @@ describe("HD-26 — contrato × drizzle/schema.ts × SQL da 0316 × snapshot", (
     for (const c of Object.keys(c323cd).filter((x) => !(x in c322cd))) {
       expect((c323cd[c] as { notNull: boolean }).notNull, `coluna nova da 0323 deve ser anulável: company_documents.${c}`).toBe(false);
     }
+
+    // 0324 (ADMIN-3 — financeiro do fornecedor): SÓ ACRESCENTA 4 tabelas; nenhuma tabela existente muda (byte a byte).
+    const after324 = snap("0324").tables;
+    expect(Object.keys(after324).filter((k) => !(k in after323)).sort()).toEqual(["commercial_commitment_movements", "commercial_commitments", "commercial_invoices", "commercial_receipts"]);
+    expect(Object.keys(after323).filter((k) => !(k in after324))).toEqual([]);
+    expect(Object.keys(after323).filter((k) => templateCanonicalJson(after324[k] as never) !== templateCanonicalJson(after323[k] as never))).toEqual([]);
   });
 });
 

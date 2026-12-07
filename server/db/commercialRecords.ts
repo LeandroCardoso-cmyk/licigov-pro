@@ -11,9 +11,12 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   commercialClientInteractionsTable,
   commercialClientsTable,
+  commercialCommitmentsTable,
   commercialContractsTable,
   commercialFilesTable,
+  commercialInvoicesTable,
   commercialProposalsTable,
+  commercialReceiptsTable,
 } from "../../drizzle/schema";
 import {
   insertControlCenterAudit,
@@ -450,7 +453,7 @@ export async function createContract(input: ContractFields & ControlCenterActor 
   }
 }
 
-async function lockContract(tx: DbExecutor, id: number, expectedRowVersion?: number) {
+export async function lockContract(tx: DbExecutor, id: number, expectedRowVersion?: number) {
   const [c] = await tx.select().from(commercialContractsTable).where(eq(commercialContractsTable.id, id)).for("update");
   if (!c) throw new CommercialRecordError("NOT_FOUND", "Contrato não encontrado.");
   if (expectedRowVersion !== undefined && c.rowVersion !== expectedRowVersion) {
@@ -523,6 +526,24 @@ export async function transitionContract(input: ControlCenterActor & { id: numbe
 
 // ─── Arquivos governados ───────────────────────────────────────────────────────
 
+/**
+ * ADMIN-3 — registros financeiros que aceitam anexo (nota de empenho, nota fiscal, comprovante): o cliente vem SEMPRE do
+ * registro no banco (nunca do pedido). Anexo de documento a registro já cancelado/estornado continua permitido (evidência).
+ */
+const FINANCE_FILE_OWNERS = {
+  commercial_commitment: { table: commercialCommitmentsTable, label: "Empenho não encontrado." },
+  commercial_invoice: { table: commercialInvoicesTable, label: "Nota fiscal não encontrada." },
+  commercial_receipt: { table: commercialReceiptsTable, label: "Recebimento não encontrado." },
+} as const;
+
+async function financeFileOwner(ex: DbExecutor, entityType: keyof typeof FINANCE_FILE_OWNERS, entityId: number, lock: boolean): Promise<{ clientId: number }> {
+  const { table, label } = FINANCE_FILE_OWNERS[entityType];
+  const base = ex.select({ clientId: table.clientId }).from(table).where(eq(table.id, entityId));
+  const [row] = lock ? await base.for("update") : await base.limit(1);
+  if (!row) throw new CommercialRecordError("NOT_FOUND", label);
+  return { clientId: row.clientId };
+}
+
 /** Resolve a entidade dona do arquivo (cliente + se aceita anexo agora). Dentro de transação, com trava. */
 export async function lockFileOwner(tx: DbExecutor, entityType: CommercialFileEntityType, entityId: number): Promise<{ clientId: number }> {
   switch (entityType) {
@@ -531,6 +552,10 @@ export async function lockFileOwner(tx: DbExecutor, entityType: CommercialFileEn
       if (c.status === "terminated") throw new CommercialRecordError("INVALID_TRANSITION", "Contrato encerrado não recebe novos anexos.");
       return { clientId: c.clientId };
     }
+    case "commercial_commitment":
+    case "commercial_invoice":
+    case "commercial_receipt":
+      return financeFileOwner(tx, entityType, entityId, true);
   }
 }
 
@@ -544,6 +569,10 @@ export async function resolveFileOwner(entityType: CommercialFileEntityType, ent
       if (c.status === "terminated") throw new CommercialRecordError("INVALID_TRANSITION", "Contrato encerrado não recebe novos anexos.");
       return { clientId: c.clientId };
     }
+    case "commercial_commitment":
+    case "commercial_invoice":
+    case "commercial_receipt":
+      return financeFileOwner(db, entityType, entityId, false);
   }
 }
 
