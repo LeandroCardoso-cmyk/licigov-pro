@@ -28,7 +28,8 @@ const NEW_COLUMNS = new Set(["licensed_modules.current_key", "licensed_modules.c
 const NEW_INDEXES = new Set(["licensed_modules.licensed_modules_current_key", "proposal_requests.idx_proposal_requests_commercial_client"]);
 /** Artefatos da migration POSTERIOR 0323 (ADMIN-2 — Control Center comercial): 4 tabelas novas + colunas/índices NOVOS anuláveis. */
 const LATER_0323_TABLES = ["commercial_client_interactions", "commercial_proposals", "commercial_contracts", "commercial_files",
-  "commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts"]; // + 0324 (ADMIN-3, só tabelas novas)
+  "commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts",
+  "platform_user_mfa", "ai_usage_ledger"]; // + 0324 (ADMIN-3) e 0325 (ADMIN-4), só tabelas novas
 const LATER_0323_COLUMNS = new Set(["company_documents.file_sha256", "company_documents.valid_until", "company_documents.version_key", "company_documents.upload_idempotency_key", "company_documents.archived_at", "company_documents.archived_by_user_id", "company_documents.archive_reason", "company_documents.correlation_id"]);
 const LATER_0323_INDEXES = new Set(["company_documents.company_documents_version_key", "company_documents.company_documents_upload_idempotency_key"]);
 const isLater0323Col = (r: Row) => LATER_0323_TABLES.includes(r.t) || LATER_0323_COLUMNS.has(`${r.t}.${r.c}`);

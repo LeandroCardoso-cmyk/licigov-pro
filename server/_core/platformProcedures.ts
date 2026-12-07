@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "./trpc";
 import { loadPlatformAuthority } from "../db/platformAuthority";
 import { structuredLog } from "../services/observabilityService";
+import { CONTROL_CENTER_MFA_REQUIRED_MESSAGE, isMfaExemptPath } from "./platformMfaGate";
 import {
   canManagePlatformStaff,
   hasPlatformCapability,
@@ -18,6 +19,8 @@ import {
 } from "../domain/platformCapabilities";
 
 export const CONTROL_CENTER_DENIED_MESSAGE = "O LiciGov Control Center é restrito à equipe autorizada da plataforma.";
+/** ADMIN-4 — o portão da política de MFA vive em `platformMfaGate` (aplicado já no `requireUser`); reexportado aqui. */
+export { CONTROL_CENTER_MFA_REQUIRED_MESSAGE, isMfaExemptPath };
 
 export const platformAdminProcedure = protectedProcedure.use(async ({ ctx, next, path }) => {
   if (ctx.user.role !== "admin") {

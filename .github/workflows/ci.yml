@@ -195,6 +195,13 @@ jobs:
       - name: Smoke — ADMIN-3 Control Center (empenhos, faturamento, recebimentos)
         run: pnpm exec vitest run server/__tests__/integration/admin-3-control-center-finance-mysql-smoke.test.ts
 
+      # ADMIN-4 — segurança da equipe da plataforma (MFA TOTP opcional: cadastro, login em duas etapas sem replay, recuperação
+      # de uso único, desafio expirável/revogável, desativação; revogação de sessões no servidor; política obrigatória só
+      # quando ligada), painel do Owner com números reais do livro, medidor de IA com custo pela tabela versionada e alertas
+      # idempotentes no email_outbox (política desligada por padrão; entrega SÓ pelo provider fake), auditoria fail-closed.
+      - name: Smoke — ADMIN-4 Control Center (MFA, sessões, painel do Owner, custo de IA, alertas)
+        run: pnpm exec vitest run server/__tests__/integration/admin-4-control-center-security-insights-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,

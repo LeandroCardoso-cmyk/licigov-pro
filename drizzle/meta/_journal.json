@@ -2187,6 +2187,13 @@
       "when": 1796634483311,
       "tag": "0324_control_center_finance",
       "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "5",
+      "when": 1796635238403,
+      "tag": "0325_control_center_security_insights",
+      "breakpoints": true
     }
   ]
 }

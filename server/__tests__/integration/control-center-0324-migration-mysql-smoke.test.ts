@@ -24,6 +24,8 @@ const DRZ = path.join(process.cwd(), "drizzle");
 const IDX = 324;
 const JOURNAL: Array<{ idx: number; tag: string }> = JSON.parse(readFileSync(path.join(DRZ, "meta", "_journal.json"), "utf8")).entries;
 const NEW_TABLES = ["commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts"];
+/** Tabelas da migration POSTERIOR 0325 (ADMIN-4 — MFA da equipe e medidor de IA): só tabelas novas, nenhuma coluna existente muda. */
+const LATER_0325_TABLES = ["platform_user_mfa", "ai_usage_ledger"];
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
@@ -101,8 +103,8 @@ describe.skipIf(!DB)("migration 0324 — Control Center financeiro (MySQL real, 
 
       await migrateWithAdvisoryLock(c);
 
-      expect((await columns(c)).filter((r) => !NEW_TABLES.includes(r.t))).toEqual(beforeCols);
-      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t))).toEqual(beforeIdx);
+      expect((await columns(c)).filter((r) => !NEW_TABLES.includes(r.t) && !LATER_0325_TABLES.includes(r.t))).toEqual(beforeCols);
+      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t) && !LATER_0325_TABLES.includes(r.t))).toEqual(beforeIdx);
       expect(await rows(c, "SELECT * FROM proposal_requests ORDER BY id")).toEqual(prBefore);
       expect(await rows(c, "SELECT * FROM commercial_contracts ORDER BY id")).toEqual(ctBefore);
       for (const t of NEW_TABLES) expect(Number((await rows(c, `SELECT COUNT(*) n FROM \`${t}\``))[0].n), t).toBe(0);

@@ -115,6 +115,14 @@ export const RATE_LIMITS = {
     max: 5,
     message: 'Muitas solicitações de proposta. Tente novamente em 15 minutos.',
   },
+
+  // ADMIN-4 — segundo fator (TOTP/recuperação) no login e em ações da própria conta: 10 por 15 minutos, por
+  // identificador (middleware) E por usuário-alvo (checagem secundária em `auth.verifyMfa`).
+  mfaVerify: {
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: 'Muitas tentativas de código. Tente novamente em 15 minutos.',
+  },
 };
 
 /**

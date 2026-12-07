@@ -36,10 +36,16 @@ export interface ControlCenterActor {
  * encerramento, arquivamento) e identificadores comerciais (título/número) — nunca conteúdo de documento, anotação de CRM,
  * escopo, dados de contato ou nome de arquivo.
  */
-export async function insertControlCenterAudit(tx: DbExecutor, actor: ControlCenterActor, details: Record<string, unknown>): Promise<void> {
+export async function insertControlCenterAudit(
+  tx: DbExecutor,
+  actor: ControlCenterActor,
+  details: Record<string, unknown>,
+  /** ADMIN-4 — usuário afetado (MFA/sessões); demais operações seguem sem alvo. */
+  targetUserId: number | null = null,
+): Promise<void> {
   await tx.insert(auditLogs).values({
     adminId: actor.actorUserId,
-    targetUserId: null,
+    targetUserId,
     action: "other",
     ipAddress: actor.ipAddress,
     details: JSON.stringify({ ...details, correlationId: actor.correlationId }),

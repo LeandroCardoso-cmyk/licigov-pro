@@ -50,6 +50,9 @@ import { buildReasoningPlan, splitAlternatives, type InstitutionalReasoningPlan 
 // RC-5.0 — o engine apenas CONSOME o ContextPackage (tipo puro; nunca acessa o Corpus diretamente).
 import type { ContextPackage } from "../domain/institutionalIntegration/contextPackage";
 
+// ADMIN-4 — medidor de uso de IA (melhor esforço; nunca altera a resposta).
+import { recordAiUsage } from "./aiUsageMeter";
+
 export type PipelineStageName =
   | "task" | "policy" | "prompt" | "grounding" | "knowledge_graph"
   | "rag" | "institutional_rules" | "reasoning_plan" | "copilot" | "provider" | "llm" | "structured_output"
@@ -159,6 +162,11 @@ export async function executeAITask(input: AIExecutionInput): Promise<AIExecutio
     },
   );
   stages.push({ stage: "llm", status: "applied", detail: `Inferência concluída (${resolution.provider.name}).` });
+  await recordAiUsage({
+    source: "ai_task", organizationId: input.organizationId, task: String(input.task),
+    // ADMIN-4 — modelo EFETIVO do provider (a política é intenção; o adapter instancia com o modelo configurado).
+    provider: resolution.provider.name, model: resolution.provider.modelId ?? null, usage: generated.usage, correlationId: input.correlationId,
+  });
 
   // Stage: Reasoning
   const reasoning = `Tarefa "${input.task}" executada via ${resolution.selected} (modelo ${policy.model}); ` +
@@ -493,6 +501,10 @@ async function executeCognitiveCore(input: CognitiveTaskInput): Promise<Cognitiv
   const pkg = input.contextPackage;
   const documentsUsed = [...new Set([...(input.documentRefs ?? []), ...(pkg?.documents.map(d => d.documentId) ?? [])])];
   const lawsUsed = [...new Set([...(input.lawRefs ?? []), ...(pkg?.citations.map(c => c.reference) ?? [])])];
+  await recordAiUsage({
+    source: "cognitive_task", organizationId: input.tenantId, userId: Number(input.userId) || null, task: String(input.task),
+    provider: resolution.provider.name, model: resolution.provider.modelId ?? null, usage: generated.usage, correlationId: input.correlationId,
+  });
   const tokens = generated.usage ?? { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
   // RAG-QUALITY-002 — antes descartado: se o provider cortar a geração por limite de tokens
   // ("max_tokens"), a resposta pode estar incompleta e isso precisa ser auditável/tratável a jusante.

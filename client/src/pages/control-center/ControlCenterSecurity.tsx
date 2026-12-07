@@ -1,0 +1,361 @@
+/**
+ * ADMIN-4 — Segurança do LiciGov Control Center (equipe da PLATAFORMA; nada de tenant):
+ *  - própria conta: cadastrar/desativar a verificação em duas etapas (TOTP, RFC 6238) e encerrar as outras sessões;
+ *  - equipe: adesão ao MFA e, para o Owner (no modo de transição, qualquer admin — como a gestão de equipe), redefinir
+ *    o MFA de um membro que perdeu o dispositivo e encerrar as sessões de um membro, sempre com motivo auditado.
+ * O segredo TOTP aparece UMA vez (cadastro) e os códigos de recuperação UMA vez (confirmação); o servidor guarda o
+ * segredo cifrado e só o hash dos códigos. Esta tela não liga a política obrigatória — isso é configuração do ambiente.
+ */
+import { useState } from "react";
+import { toast } from "sonner";
+import { KeyRound, LockKeyhole, LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
+import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { ControlCenterPage, ErrorBlock, LoadingBlock, formatInstant } from "@/components/control-center/ControlCenterPage";
+import { useControlCenterAuthority } from "@/components/control-center/useControlCenterAuthority";
+
+const MFA_STATUS: Record<string, { label: string; tone: "success" | "warning" | "neutral" }> = {
+  active: { label: "MFA ativo", tone: "success" },
+  pending: { label: "Cadastro não concluído", tone: "warning" },
+  none: { label: "Sem MFA", tone: "neutral" },
+};
+
+/** Segredo base32 em grupos de 4 para digitação manual no aplicativo autenticador. */
+export function groupSecret(secret: string): string {
+  return secret.replace(/(.{4})/g, "$1 ").trim();
+}
+
+type StaffAction = { kind: "resetMfa" | "revokeSessions"; userId: number; name: string };
+
+export default function ControlCenterSecurity() {
+  const { user } = useAuth();
+  const { canManageStaff } = useControlCenterAuthority();
+  const utils = trpc.useUtils();
+  const status = trpc.controlCenter.security.self.status.useQuery(undefined, { retry: false });
+  // Só consulta a equipe depois de saber a política: com MFA obrigatório e sessão só de senha a lista seria recusada.
+  const staffAllowed = !!status.data && (!status.data.mfaRequired || status.data.sessionAmr === "mfa");
+  const staff = trpc.controlCenter.security.staff.list.useQuery(undefined, { retry: false, enabled: staffAllowed });
+
+  const [enrollment, setEnrollment] = useState<{ secret: string; otpauthUri: string } | null>(null);
+  const [confirmCode, setConfirmCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [disableOpen, setDisableOpen] = useState(false);
+  const [disableCode, setDisableCode] = useState("");
+  const [staffAction, setStaffAction] = useState<StaffAction | null>(null);
+  const [reason, setReason] = useState("");
+
+  const refresh = () => {
+    void utils.controlCenter.security.self.status.invalidate();
+    void utils.controlCenter.security.staff.list.invalidate();
+    void utils.controlCenter.me.invalidate();
+  };
+
+  const start = trpc.controlCenter.security.self.mfa.start.useMutation({
+    onSuccess: (r) => { setEnrollment(r); setConfirmCode(""); refresh(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const confirm = trpc.controlCenter.security.self.mfa.confirm.useMutation({
+    onSuccess: (r) => {
+      setEnrollment(null);
+      setConfirmCode("");
+      setRecoveryCodes(r.recoveryCodes);
+      toast.success("Verificação em duas etapas ativada. As suas outras sessões foram encerradas.");
+      refresh();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const disable = trpc.controlCenter.security.self.mfa.disable.useMutation({
+    onSuccess: () => {
+      setDisableOpen(false);
+      setDisableCode("");
+      toast.success("Verificação em duas etapas desativada. As suas outras sessões foram encerradas.");
+      refresh();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const revokeOthers = trpc.controlCenter.security.self.sessions.revokeOthers.useMutation({
+    onSuccess: () => toast.success("As outras sessões desta conta foram encerradas. Esta continua ativa."),
+    onError: (e) => toast.error(e.message),
+  });
+  const resetMfa = trpc.controlCenter.security.staff.resetMfa.useMutation({
+    onSuccess: () => { toast.success("MFA redefinido. O membro cadastra de novo no próximo acesso."); setStaffAction(null); setReason(""); refresh(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const revokeSessions = trpc.controlCenter.security.staff.revokeSessions.useMutation({
+    onSuccess: () => { toast.success("Sessões do membro encerradas."); setStaffAction(null); setReason(""); refresh(); },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const mfa = status.data?.mfa;
+  const mfaBadge = MFA_STATUS[mfa?.status ?? "none"];
+  const reasonValid = reason.trim().length >= 5 && reason.trim().length <= 500;
+
+  return (
+    <ControlCenterPage
+      title="Segurança"
+      description="Verificação em duas etapas (MFA) e sessões da equipe da plataforma. Não afeta os usuários dos órgãos."
+      icon={LockKeyhole}
+    >
+      {status.isLoading && <LoadingBlock />}
+      {status.error && <ErrorBlock message={status.error.message} />}
+      {status.data && (
+        <div className="space-y-6">
+          {status.data.mfaRequired && status.data.sessionAmr !== "mfa" && (
+            <div className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm" data-testid="security-mfa-required">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div>
+                <p className="font-medium text-foreground">MFA obrigatório para o Control Center</p>
+                <p className="text-muted-foreground">
+                  {mfa?.status === "active"
+                    ? "Sua conta já tem MFA, mas esta sessão foi aberta sem ele. Saia e entre novamente informando o código."
+                    : "Cadastre o aplicativo autenticador abaixo para liberar as demais áreas."}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                <ShieldCheck className="h-4 w-4" /> Verificação em duas etapas
+                {mfaBadge && <StatusBadge label={mfaBadge.label} tone={mfaBadge.tone} />}
+              </CardTitle>
+              <CardDescription>
+                Código de 6 dígitos de um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, 1Password e similares).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              {mfa?.status === "active" ? (
+                <>
+                  <p className="text-muted-foreground">
+                    Ativo desde {formatInstant(mfa.enabledAt)}. Códigos de recuperação restantes: <strong className="text-foreground">{mfa.recoveryCodesRemaining}</strong>.
+                  </p>
+                  {mfa.recoveryCodesRemaining <= 3 && (
+                    <p className="text-amber-700 dark:text-amber-300">
+                      Restam poucos códigos de recuperação. Para gerar novos, desative e cadastre o MFA de novo.
+                    </p>
+                  )}
+                  <Button variant="outline" size="sm" onClick={() => { setDisableCode(""); setDisableOpen(true); }}>
+                    Desativar MFA
+                  </Button>
+                </>
+              ) : enrollment ? (
+                <form
+                  className="space-y-4"
+                  onSubmit={(e) => { e.preventDefault(); confirm.mutate({ code: confirmCode }); }}
+                  data-testid="security-mfa-enrollment"
+                >
+                  <div className="space-y-1">
+                    <p className="font-medium text-foreground">1. Adicione a conta no aplicativo autenticador</p>
+                    <p className="text-muted-foreground">Escolha “inserir chave manualmente” e digite a chave abaixo (tipo: baseada em tempo).</p>
+                    <code className="block select-all break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-base tracking-wider">
+                      {groupSecret(enrollment.secret)}
+                    </code>
+                    <details className="text-xs text-muted-foreground">
+                      <summary className="cursor-pointer">Endereço de configuração (otpauth)</summary>
+                      <code className="mt-1 block select-all break-all">{enrollment.otpauthUri}</code>
+                    </details>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="mfa-confirm-code">2. Digite o código exibido pelo aplicativo</Label>
+                    <Input
+                      id="mfa-confirm-code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      placeholder="000000"
+                      value={confirmCode}
+                      onChange={(e) => setConfirmCode(e.target.value)}
+                      className="max-w-[12rem]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" size="sm" disabled={confirm.isPending || confirmCode.trim().length < 6}>
+                      {confirm.isPending ? "Verificando…" : "Ativar MFA"}
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setEnrollment(null)}>Cancelar</Button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <p className="text-muted-foreground">
+                    {mfa?.status === "pending"
+                      ? "Há um cadastro iniciado e não confirmado. Recomece para gerar uma nova chave."
+                      : "Proteja o acesso ao back-office com um segundo fator. Ao ativar, as suas outras sessões são encerradas."}
+                  </p>
+                  <Button size="sm" onClick={() => start.mutate()} disabled={start.isPending}>
+                    <KeyRound className="mr-2 h-4 w-4" /> {mfa?.status === "pending" ? "Recomeçar cadastro" : "Cadastrar MFA"}
+                  </Button>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base"><LogOut className="h-4 w-4" /> Sessões desta conta</CardTitle>
+              <CardDescription>
+                Encerra no servidor todas as outras sessões abertas desta conta (outros navegadores e dispositivos). Esta sessão continua.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="outline" size="sm" onClick={() => revokeOthers.mutate()} disabled={revokeOthers.isPending}>
+                Encerrar outras sessões
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Equipe da plataforma</CardTitle>
+              <CardDescription>
+                Adesão ao MFA. {canManageStaff
+                  ? "Redefinir o MFA (perda do dispositivo) e encerrar sessões exigem motivo e ficam na auditoria."
+                  : "Redefinir MFA e encerrar sessões de outros membros é ato do Owner."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {staff.isLoading && <LoadingBlock />}
+              {staff.error && <ErrorBlock message={staff.error.message} />}
+              {staff.data && (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Membro</TableHead>
+                        <TableHead>MFA</TableHead>
+                        <TableHead>Último acesso</TableHead>
+                        {canManageStaff && <TableHead className="text-right">Ações</TableHead>}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {staff.data.map((m) => {
+                        const badge = MFA_STATUS[m.mfa] ?? MFA_STATUS.none;
+                        const self = m.userId === user?.id;
+                        const label = m.name || m.email || `Usuário ${m.userId}`;
+                        return (
+                          <TableRow key={m.userId}>
+                            <TableCell>
+                              <p className="font-medium">{label}{self && <span className="ml-1 text-xs text-muted-foreground">(você)</span>}</p>
+                              {m.email && m.name && <p className="text-xs text-muted-foreground">{m.email}</p>}
+                            </TableCell>
+                            <TableCell><StatusBadge label={badge.label} tone={badge.tone} /></TableCell>
+                            <TableCell className="text-sm text-muted-foreground">{formatInstant(m.lastSignedIn)}</TableCell>
+                            {canManageStaff && (
+                              <TableCell className="text-right">
+                                {!self && (
+                                  <div className="flex justify-end gap-2">
+                                    {m.mfa !== "none" && (
+                                      <Button variant="outline" size="sm" onClick={() => { setReason(""); setStaffAction({ kind: "resetMfa", userId: m.userId, name: label }); }}>
+                                        Redefinir MFA
+                                      </Button>
+                                    )}
+                                    <Button variant="outline" size="sm" onClick={() => { setReason(""); setStaffAction({ kind: "revokeSessions", userId: m.userId, name: label }); }}>
+                                      Encerrar sessões
+                                    </Button>
+                                  </div>
+                                )}
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      <Dialog open={recoveryCodes !== null} onOpenChange={(open) => { if (!open) setRecoveryCodes(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Guarde os códigos de recuperação</DialogTitle>
+            <DialogDescription>
+              Cada código vale uma vez, caso você perca o aplicativo autenticador. Eles não serão exibidos de novo.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="grid grid-cols-2 gap-2 font-mono text-sm" data-testid="security-recovery-codes">
+            {(recoveryCodes ?? []).map((c) => <li key={c} className="rounded border border-border bg-muted px-2 py-1 text-center">{c}</li>)}
+          </ul>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => { void navigator.clipboard?.writeText((recoveryCodes ?? []).join("\n")).then(() => toast.success("Códigos copiados.")); }}
+            >
+              Copiar
+            </Button>
+            <Button onClick={() => setRecoveryCodes(null)}>Já guardei</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={disableOpen} onOpenChange={setDisableOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Desativar MFA</DialogTitle>
+            <DialogDescription>
+              Informe um código do aplicativo (ou de recuperação). {status.data?.mfaRequired ? "Com a política obrigatória, o Control Center fica bloqueado até cadastrar de novo." : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            inputMode="text"
+            autoComplete="one-time-code"
+            placeholder="000000"
+            value={disableCode}
+            onChange={(e) => setDisableCode(e.target.value)}
+            aria-label="Código de verificação"
+          />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setDisableOpen(false)}>Cancelar</Button>
+            <Button variant="destructive" disabled={disable.isPending || disableCode.trim().length < 6} onClick={() => disable.mutate({ code: disableCode })}>
+              Desativar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={staffAction !== null} onOpenChange={(open) => { if (!open) setStaffAction(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{staffAction?.kind === "resetMfa" ? "Redefinir MFA" : "Encerrar sessões"} — {staffAction?.name}</DialogTitle>
+            <DialogDescription>
+              {staffAction?.kind === "resetMfa"
+                ? "Remove o MFA do membro e encerra as sessões dele. Ele cadastra de novo no próximo acesso."
+                : "Encerra no servidor todas as sessões abertas do membro."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="staff-security-reason">Motivo</Label>
+            <Textarea id="staff-security-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setStaffAction(null)}>Cancelar</Button>
+            <Button
+              disabled={!reasonValid || resetMfa.isPending || revokeSessions.isPending}
+              onClick={() => {
+                if (!staffAction) return;
+                const input = { userId: staffAction.userId, reason: reason.trim() };
+                if (staffAction.kind === "resetMfa") resetMfa.mutate(input);
+                else revokeSessions.mutate(input);
+              }}
+            >
+              {staffAction?.kind === "resetMfa" ? "Redefinir MFA" : "Encerrar sessões"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </ControlCenterPage>
+  );
+}

@@ -7,7 +7,9 @@ import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "../db";
-import { rateLimitMiddleware } from "../services/rateLimiter";
+import { checkRateLimit, rateLimitMiddleware } from "../services/rateLimiter";
+import { hasActiveMfa, PlatformSecurityError, verifyMfaCode } from "../db/platformSecurity";
+import { clientIp } from "../_core/platformProcedures";
 import { SESSION_TTL_MS, ALLOW_PUBLIC_REGISTRATION } from "../config/auth";
 import { sanitizeUser } from "../services/userProjection";
 
@@ -99,6 +101,13 @@ export const authRouter = router({
         });
       }
 
+      // ADMIN-4 — conta com MFA ativo: a senha só abre a SEGUNDA etapa (desafio de 5 min, assinado com chave própria —
+      // nunca vale como sessão). Nenhum cookie de sessão é emitido aqui. Sem MFA cadastrado: fluxo exatamente como antes.
+      if (await hasActiveMfa(user.id)) {
+        const challenge = await sdk.signMfaChallenge({ openId: user.openId, tv: user.tokenVersion ?? 0 });
+        return { success: true as const, mfaRequired: true as const, challenge };
+      }
+
       const token = await sdk.signSession({
         openId: user.openId,
         appId: "licigov-pro",
@@ -114,6 +123,38 @@ export const authRouter = router({
       await db.touchLastSignedIn(user.id);
 
       return { success: true, user: { id: user.id, name: user.name, email: user.email } };
+    }),
+
+  /**
+   * ADMIN-4 — segunda etapa do login (conta com MFA ativo): desafio válido (5 min, mesma tokenVersion da emissão) +
+   * código TOTP sem replay ou código de recuperação de uso único ⇒ sessão com `amr = mfa`. Limite de tentativas por
+   * IP (middleware) e por conta. Erros não revelam se a falha foi do desafio ou do código.
+   */
+  verifyMfa: publicProcedure
+    .use(rateLimitMiddleware("mfaVerify"))
+    .input(z.object({ challenge: z.string().min(20).max(2000), code: z.string().min(6).max(20) }))
+    .mutation(async ({ ctx, input }) => {
+      const expired = () => new TRPCError({ code: "UNAUTHORIZED", message: "A etapa de verificação expirou. Entre novamente com e-mail e senha." });
+      const challenge = await sdk.verifyMfaChallenge(input.challenge);
+      if (!challenge) throw expired();
+      const user = await db.getUserByOpenId(challenge.openId);
+      if (!user || (user.tokenVersion ?? 0) !== challenge.tv) throw expired();
+      if (!checkRateLimit(`account:${user.id}`, "mfaVerify").allowed) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Muitas tentativas de código para esta conta. Tente novamente em 15 minutos." });
+      }
+      let recoveryCodesRemaining: number;
+      try {
+        const verified = await verifyMfaCode({ actorUserId: user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx) }, input.code, Date.now());
+        recoveryCodesRemaining = verified.recoveryCodesRemaining;
+      } catch (err) {
+        if (err instanceof PlatformSecurityError) throw new TRPCError({ code: "UNAUTHORIZED", message: "Código inválido. Use o código atual do aplicativo ou um código de recuperação." });
+        throw err;
+      }
+      const token = await sdk.signSession({ openId: user.openId, appId: "licigov-pro", name: user.name ?? "", tv: user.tokenVersion, amr: "mfa" });
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: SESSION_TTL_MS });
+      await db.touchLastSignedIn(user.id);
+      return { success: true as const, user: { id: user.id, name: user.name, email: user.email }, recoveryCodesRemaining };
     }),
 
   logout: publicProcedure.mutation(({ ctx }) => {

@@ -52,7 +52,9 @@ const dump = async (c: mysql.Connection, t: string) => JSON.stringify(await rows
 const LATER_MIGRATION_TABLES = ["template_governance_transitions", "contracting_subjects", "commercial_clients", "licensed_module_events", "platform_capability_grants",
   "commercial_client_interactions", "commercial_proposals", "commercial_contracts", "commercial_files",
   // 0324 (ADMIN-3): 4 tabelas NOVAS do financeiro do fornecedor.
-  "commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts"];
+  "commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts",
+  // 0325 (ADMIN-4): 2 tabelas NOVAS (MFA da equipe da plataforma e medidor de uso de IA).
+  "platform_user_mfa", "ai_usage_ledger"];
 /**
  * Colunas alteradas por migrations POSTERIORES, fora do que esta migration promete preservar:
  *  - 0319 — proveniência das cotações (coluna nova, aditiva, anulável, sem índice/FK);

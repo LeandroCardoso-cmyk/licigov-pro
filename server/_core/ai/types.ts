@@ -39,6 +39,11 @@ export interface AIGenerateResult {
     inputTokens: number;
     outputTokens: number;
     totalTokens: number;
+    /**
+     * ADMIN-4 — tokens de RACIOCÍNIO ("thinking") reportados pelo provider, quando houver. NÃO estão em `outputTokens`
+     * (que segue sendo só o texto gerado, como antes); o provider os fatura como saída, por isso o medidor de custo soma.
+     */
+    reasoningTokens?: number;
   };
   finishReason: "stop" | "tool_calls" | "max_tokens" | "other";
 }
@@ -46,6 +51,11 @@ export interface AIGenerateResult {
 /** Core provider contract — implement this for any LLM backend. */
 export interface AIProvider {
   readonly name: string;
+  /**
+   * ADMIN-4 — ID CONCRETO do modelo que este provider chama (o efetivamente usado), quando conhecido. Usado pelo medidor
+   * de uso/custo de IA; a política do engine (`policy.model`) é intenção e pode divergir do modelo configurado.
+   */
+  readonly modelId?: string;
 
   /** Simple single-turn text generation */
   generateText(prompt: string): Promise<string>;

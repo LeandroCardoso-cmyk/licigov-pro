@@ -43,7 +43,7 @@ describe("shell do Control Center", () => {
   });
 
   it("páginas do Control Center só usam procedures de plataforma (controlCenter.*, admin.* da equipe)", () => {
-    for (const f of pageFiles) {
+    for (const f of [...pageFiles, ...shellFiles]) {
       const calls = code(f).match(/trpc\.([a-zA-Z]+)\./g) ?? [];
       for (const c of calls) expect(["trpc.controlCenter.", "trpc.admin."], `${f}: ${c}`).toContain(c);
     }
@@ -65,6 +65,7 @@ describe("shell do Control Center", () => {
       ["/admin/organizacoes", "ControlCenterOrganizationsRoute"],
       ["/admin/equipe", "ControlCenterStaffRoute"],
       ["/admin/documentos", "ControlCenterCompanyDocumentsRoute"], ["/admin/financeiro", "ControlCenterFinanceRoute"], ["/admin/financeiro/contratos/:id", "ControlCenterFinanceContractRoute"],
+      ["/admin/seguranca", "ControlCenterSecurityRoute"],
     ] as const) {
       expect(app).toContain(`<Route path={"${route}"} component={${comp}} />`);
       expect(app).toMatch(new RegExp(`const ${comp} = withPlatformAdmin\\(`));
@@ -85,6 +86,52 @@ describe("shell do Control Center", () => {
     for (const f of [...shellFiles, ...pageFiles]) {
       const src = read(f);
       expect(src, f).not.toMatch(/MODULE_LICENSE_ENFORCEMENT|bootstrapPlatformOwner|platform:owner:bootstrap"\)/);
+    }
+  });
+});
+
+describe("ADMIN-4 — painel do Owner, alertas e segurança", () => {
+  it("formata mês, micro-dólares e custo sem converter 'não estimado' em zero", async () => {
+    const { costLabel, formatMicroUsd, formatMonth } = await import("./components/control-center/OwnerInsights");
+    expect(formatMonth("2026-12")).toBe("dez/2026");
+    expect(formatMonth("2026-01")).toBe("jan/2026");
+    expect(formatMicroUsd(12_345)).toMatch(/^US\$ 0[.,]0123$/);
+    expect(costLabel({ calls: 0, unmeteredCalls: 0, unpricedCalls: 0, costMicroUsd: 0 })).toBe("—");
+    expect(costLabel({ calls: 3, unmeteredCalls: 0, unpricedCalls: 3, costMicroUsd: 0 })).toBe("não estimado");
+    expect(costLabel({ calls: 2, unmeteredCalls: 2, unpricedCalls: 0, costMicroUsd: 0 })).toBe("não estimado");
+    expect(costLabel({ calls: 4, unmeteredCalls: 0, unpricedCalls: 1, costMicroUsd: 500 })).toMatch(/\(parcial\)$/);
+    expect(costLabel({ calls: 4, unmeteredCalls: 0, unpricedCalls: 0, costMicroUsd: 500 })).not.toMatch(/parcial|não estimado/);
+  });
+
+  it("bloqueio de MFA no shell: só com a política ligada, sessão sem MFA e fora de Segurança", async () => {
+    const { mfaGateActive, CONTROL_CENTER_NAV, CONTROL_CENTER_SECURITY_PATH } = await import("./components/control-center/AdminLayout");
+    expect(mfaGateActive(undefined, "/admin")).toBe(false);
+    expect(mfaGateActive({ mfaRequired: false, sessionAmr: "pwd" }, "/admin")).toBe(false);
+    expect(mfaGateActive({ mfaRequired: true, sessionAmr: "mfa" }, "/admin")).toBe(false);
+    expect(mfaGateActive({ mfaRequired: true, sessionAmr: "pwd" }, "/admin")).toBe(true);
+    expect(mfaGateActive({ mfaRequired: true, sessionAmr: "pwd" }, "/admin/financeiro")).toBe(true);
+    expect(mfaGateActive({ mfaRequired: true, sessionAmr: "pwd" }, CONTROL_CENTER_SECURITY_PATH)).toBe(false);
+    const security = CONTROL_CENTER_NAV.find((i) => i.path === CONTROL_CENTER_SECURITY_PATH);
+    expect(security?.capability).toBeUndefined();
+  });
+
+  it("segredo TOTP agrupado para digitação manual", async () => {
+    const { groupSecret } = await import("./pages/control-center/ControlCenterSecurity");
+    expect(groupSecret("ABCDEFGHIJKLMNOP")).toBe("ABCD EFGH IJKL MNOP");
+    expect(groupSecret("ABCDEF")).toBe("ABCD EF");
+  });
+
+  it("login trata a segunda etapa sem criar sessão antes do código", () => {
+    const src = code("client/src/pages/Login.tsx");
+    expect(src).toMatch(/trpc\.auth\.verifyMfa\.useMutation/);
+    expect(src).toMatch(/"mfaRequired" in data && data\.mfaRequired/);
+    expect(src).toMatch(/autoComplete="one-time-code"/);
+  });
+
+  it("a interface não liga a política de MFA nem o envio de alertas (configuração do ambiente)", () => {
+    for (const f of [...shellFiles, ...pageFiles]) {
+      const src = code(f);
+      expect(src, f).not.toMatch(/PLATFORM_ADMIN_MFA_REQUIRED\s*=|setVariable|alertEmailsEnabled\s*:/);
     }
   });
 });

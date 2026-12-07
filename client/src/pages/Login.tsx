@@ -17,6 +17,10 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  // ADMIN-4 — segunda etapa (MFA da equipe da plataforma): o servidor só devolve `challenge` (sem cookie) quando a
+  // conta tem MFA ativo. Contas sem MFA (todos os órgãos e os admins que ainda não cadastraram) seguem sem etapa extra.
+  const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
   const utils = trpc.useUtils();
   const queryClient = useQueryClient();
   const registrationStatus = trpc.auth.registrationStatus.useQuery(undefined, { staleTime: 5 * 60_000, retry: false });
@@ -26,23 +30,43 @@ export default function Login() {
   const returnToParam = new URLSearchParams(search).get("returnTo");
   const destination = isSafeReturnTo(returnToParam) ? returnToParam : "/dashboard";
 
+  const afterSignedIn = async () => {
+    // M8 — nova sessão = novo usuário/tenant: nenhum dado em cache da sessão anterior (capabilities, processos,
+    // organização) é reaproveitado. Tudo é relido com a sessão nova; o backend continua autorizando cada leitura.
+    clearSessionScopedState(browserStorage());
+    queryClient.removeQueries();
+    // ADMIN-1 — admin de PLATAFORMA sem `returnTo` entra no LiciGov Control Center: a área dos órgãos exige escolher
+    // uma organização (X-Organization-Id) e o back-office não depende de tenant. Demais contas seguem o destino padrão.
+    const me = await utils.auth.me.fetch().catch(() => null);
+    if (!isSafeReturnTo(returnToParam) && me?.role === "admin") {
+      navigate("/admin");
+      return;
+    }
+    navigate(destination);
+  };
+
   const loginMutation = trpc.auth.login.useMutation({
-    onSuccess: async () => {
-      // M8 — nova sessão = novo usuário/tenant: nenhum dado em cache da sessão anterior (capabilities, processos,
-      // organização) é reaproveitado. Tudo é relido com a sessão nova; o backend continua autorizando cada leitura.
-      clearSessionScopedState(browserStorage());
-      queryClient.removeQueries();
-      // ADMIN-1 — admin de PLATAFORMA sem `returnTo` entra no LiciGov Control Center: a área dos órgãos exige escolher
-      // uma organização (X-Organization-Id) e o back-office não depende de tenant. Demais contas seguem o destino padrão.
-      const me = await utils.auth.me.fetch().catch(() => null);
-      if (!isSafeReturnTo(returnToParam) && me?.role === "admin") {
-        navigate("/admin");
+    onSuccess: async (data) => {
+      if ("mfaRequired" in data && data.mfaRequired) {
+        setMfaChallenge(data.challenge);
+        setMfaCode("");
+        setPassword("");
         return;
       }
-      navigate(destination);
+      await afterSignedIn();
     },
     onError: (err) => {
       setError(err.message || "Erro ao fazer login. Tente novamente.");
+    },
+  });
+
+  const verifyMfaMutation = trpc.auth.verifyMfa.useMutation({
+    onSuccess: async () => {
+      setMfaChallenge(null);
+      await afterSignedIn();
+    },
+    onError: (err) => {
+      setError(err.message || "Código inválido. Tente novamente.");
     },
   });
 
@@ -50,6 +74,13 @@ export default function Login() {
     e.preventDefault();
     setError("");
     loginMutation.mutate({ email, password });
+  };
+
+  const handleMfaSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaChallenge) return;
+    setError("");
+    verifyMfaMutation.mutate({ challenge: mfaChallenge, code: mfaCode });
   };
 
   return (
@@ -74,6 +105,40 @@ export default function Login() {
         </CardHeader>
 
         <CardContent className="space-y-6 pb-8">
+          {mfaChallenge ? (
+            <form onSubmit={handleMfaSubmit} className="space-y-4" data-testid="login-mfa-step">
+              <div className="space-y-2">
+                <Label htmlFor="mfa-code">Código de verificação</Label>
+                <Input
+                  id="mfa-code"
+                  inputMode="text"
+                  autoComplete="one-time-code"
+                  placeholder="000000"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  required
+                  autoFocus
+                />
+                <p className="text-xs text-muted-foreground">
+                  Digite o código de 6 dígitos do seu aplicativo autenticador ou um código de recuperação.
+                </p>
+              </div>
+              {error && (
+                <p className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">{error}</p>
+              )}
+              <Button type="submit" className="w-full h-12 text-base font-semibold" size="lg" disabled={verifyMfaMutation.isPending}>
+                {verifyMfaMutation.isPending ? "Verificando..." : "Verificar"}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                onClick={() => { setMfaChallenge(null); setMfaCode(""); setError(""); }}
+              >
+                Voltar
+              </Button>
+            </form>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">E-mail</Label>
@@ -118,6 +183,7 @@ export default function Login() {
               {loginMutation.isPending ? "Entrando..." : "Entrar"}
             </Button>
           </form>
+          )}
 
           {/* PRD-04 — cadastro público é fail-closed (ALLOW_PUBLIC_REGISTRATION=false por padrão): o acesso nasce de
               convite do administrador do órgão. Só oferece "Criar conta" quando o servidor confirma que está habilitado. */}
