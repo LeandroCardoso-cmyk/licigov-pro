@@ -116,6 +116,9 @@ os ids; `setTenantFlag` sem revalidação dentro da transação; `revokeOthers` 
 `updatedAt` de contratos encerrados antes do ADMIN-6; chave do storage no log `storage_orphan_candidate` (padrão
 preexistente); `void nowMs` cosmético.
 
+Verificação dirigida das correções (mesmo auditor, delta das correções): os quatro itens **OK**, sem P0/P1; dois P2
+novos registrados no backlog.
+
 Verificado sem achados pelo auditor: migration 0326 aditiva e journal coerente; A2 (uso único, concorrência, revogação
 dos demais desafios, só hash); A1 (senha nas cinco operações, autorização consumida na mesma transação, autoemissão
 recusada, política desligada sem exigência nova); A4 (sem padrão, sem fallback silencioso, AAD, HKDF, v1 só leitura,
@@ -165,10 +168,14 @@ homologação humana (roteiro 0-D, blocos 1–5 e 9) → deliberação comercial
   qualquer admin; `admin:bootstrap` cria admins sem passar pelo Owner; com a política desligada a autorização de
   cadastro fornecida não é consumida; ACK do bootstrap por quantidade (não por ids); `platform:mfa:grant` sem rótulo de
   operador; `setTenantFlag` sem revalidação dentro da transação; limitador `user:<id>` compartilhado entre `resetMfa` e
-  `issueGrant`; `revokeOthers` invalida a autorização aberta; QR local (só com biblioteca local, nunca serviço externo).
+  `issueGrant`; `revokeOthers` invalida a autorização aberta; QR local (só com biblioteca local, nunca serviço externo);
+  no sucesso do login com MFA, a revogação dos outros desafios abertos pode, sob concorrência, gerar deadlock com outra
+  verificação da mesma conta (preexistente: a transação vítima é desfeita sem gravar nada e responde erro em vez de
+  "etapa expirada" — não reabre o limite).
 - IA: `gemini.ts` com `?? 0` em tokens ausentes (deveria ser "sem medição"); embeddings remotos não medidos;
   `usageContext` sem chamadores (`invokeLLM`/`executeAITask` não são usados hoje).
 - Comercial/documentos: limiar do alerta de contrato (30 dias) × selo da ficha (60 dias); documentos da empresa sem
   alerta de vencimento no back-office; `proposalZipGenerator` (sem chamadores) incluiria arquivados; fallback
   `updatedAt` de contratos encerrados antes do ADMIN-6; varredura de órfãos do storage inexistente (os candidatos ficam
-  só no log `storage_orphan_candidate`, que inclui a chave do objeto).
+  só no log `storage_orphan_candidate`, que inclui a chave do objeto); a conferência de número de nota legada lê o
+  snapshot da transação (um cancelamento concorrente de nota legada pode gerar um conflito espúrio — basta repetir).
