@@ -15,6 +15,7 @@ import {
   MfaKeyUnavailableError,
   mfaKeyStatus,
   protectRecoveryCode,
+  recoveryCodesOnInactiveKey,
 } from "../../services/security/platformMfaCrypto";
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, normalizeRecoveryCode } from "../../domain/platformMfa";
 
@@ -158,5 +159,43 @@ describe("códigos de recuperação — HMAC com kid; legado SHA-256 verificáve
     const foreign = protectRecoveryCode(b, buildMfaKeyring({ sessionSecret: SESSION, config: cfg(DEDICATED_2) }));
     expect(matchStoredRecoveryCode([foreign], b, ring)).toBe(-1);
     expect(matchStoredRecoveryCode([{ ...foreign, kid: undefined }], b, ring)).toBe(-1); // HMAC sem kid ⇒ recusa
+  });
+});
+
+describe("códigos de recuperação × rotação de chave (achado da auditoria ADMIN-6)", () => {
+  it("chave dedicada ligada e depois JWT_SECRET rotacionado: TOTP recifrado segue legível, mas códigos antigos só valem enquanto a chave deles existir — e isso é sinalizado ANTES", () => {
+    const secret = generateTotpSecret();
+    const [code] = generateRecoveryCodes(1);
+    const derived = buildMfaKeyring({ sessionSecret: SESSION, config: cfg() });
+    const stored = encryptMfaSecret(secret, 21, derived);
+    const codes = [protectRecoveryCode(code, derived)];
+    expect(recoveryCodesOnInactiveKey(codes, derived)).toBe(false); // tudo na chave ativa
+
+    // 1) Owner configura a chave dedicada: TOTP recifra no próximo uso; os códigos continuam na chave derivada (legíveis).
+    const dedicated = buildMfaKeyring({ sessionSecret: SESSION, config: cfg(DEDICATED) });
+    const reencrypted = encryptMfaSecret(decryptMfaSecret(stored, 21, dedicated)!.secret, 21, dedicated);
+    expect(matchStoredRecoveryCode(codes, code, dedicated)).toBe(0);
+    expect(recoveryCodesOnInactiveKey(codes, dedicated)).toBe(true); // painel e conta avisam: gerar novos códigos
+
+    // 2) Se o JWT_SECRET for rotacionado SEM gerar novos códigos: TOTP ok, códigos antigos deixam de valer (fail-closed).
+    const rotated = buildMfaKeyring({ sessionSecret: "segredo-de-sessao-rotacionado-com-32-caracteres", config: cfg(DEDICATED) });
+    expect(decryptMfaSecret(reencrypted, 21, rotated)?.secret.equals(secret)).toBe(true);
+    expect(matchStoredRecoveryCode(codes, code, rotated)).toBe(-1);
+
+    // 3) Caminho documentado: gerar novos códigos na chave dedicada ANTES da rotação ⇒ sobrevivem a ela.
+    const [fresh] = generateRecoveryCodes(1);
+    const renewed = [protectRecoveryCode(fresh, dedicated)];
+    expect(recoveryCodesOnInactiveKey(renewed, dedicated)).toBe(false);
+    expect(matchStoredRecoveryCode(renewed, fresh, rotated)).toBe(0);
+  });
+
+  it("legado SHA-256, códigos usados e configuração inválida não geram aviso", () => {
+    const [a, b] = generateRecoveryCodes(2);
+    const dedicated = buildMfaKeyring({ sessionSecret: SESSION, config: cfg(DEDICATED) });
+    const derived = buildMfaKeyring({ sessionSecret: SESSION, config: cfg() });
+    expect(recoveryCodesOnInactiveKey([{ hash: hashRecoveryCode(normalizeRecoveryCode(a)!), usedAt: null }], dedicated)).toBe(false);
+    expect(recoveryCodesOnInactiveKey([{ ...protectRecoveryCode(b, derived), usedAt: "2026-12-07T00:00:00Z" }], dedicated)).toBe(false);
+    const broken = buildMfaKeyring({ sessionSecret: SESSION, config: cfg("curta") });
+    expect(recoveryCodesOnInactiveKey([protectRecoveryCode(b, derived)], broken)).toBe(false);
   });
 });

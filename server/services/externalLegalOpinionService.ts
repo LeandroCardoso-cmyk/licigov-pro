@@ -14,7 +14,7 @@
  *  - a licença comercial não é consultada: exigência jurídica ≠ contratação de módulo.
  */
 import { TRPCError } from "@trpc/server";
-import { createHash } from "crypto";
+import { createHash, randomInt } from "crypto";
 import { and, eq } from "drizzle-orm";
 import { contractAddendaTable } from "../../drizzle/schema";
 import { getDb } from "../db/connection";
@@ -243,7 +243,9 @@ export async function recordAddendumExternalLegalOpinion(p: ExternalLegalRecordF
   if (!term) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Gere o termo do aditivo antes de registrar o parecer sobre ele. Nada foi registrado." });
   return recordExternalLegalCore({
     ...p, subjectType: ADDENDUM_LEGAL_RECORD_SUBJECT, subjectId: addendumLegalSubjectId(ws.id, addendum.id), timelineProcessId: ws.id,
-    storageKey: (name) => `${CONTRACT_KEY_PREFIX}/${ws.id}/${Date.now()}-${name}`,
+    // ADMIN-6 (auditoria) — nonce numérico como na Direta: dois envios no mesmo milissegundo nunca compartilham o objeto
+    // (o descarte do envio repetido não pode apagar o arquivo da decisão já gravada). Mantém o formato `{ts}-{arquivo}`.
+    storageKey: (name) => `${CONTRACT_KEY_PREFIX}/${ws.id}/${Date.now()}${String(randomInt(0, 1_000_000)).padStart(6, "0")}-${name}`,
     binding: async () => ({ originDomain: "contratos", version: ADDENDUM_BINDING_VERSION, materialSource: addendumTermBindingSource(term.id, term.version) }),
     // Aditivo já formalizado: o parecer que o fundamentou fica fixado na formalização (nada é trocado depois).
     guard: async (tx) => {

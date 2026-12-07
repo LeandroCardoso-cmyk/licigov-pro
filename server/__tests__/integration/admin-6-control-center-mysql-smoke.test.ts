@@ -35,8 +35,8 @@ vi.mock("../../storage", async (orig) => ({
   storageSignedUrl: async (key: string) => ({ url: `mem://signed/${key}` }),
 }));
 
-type Tag = "adminA" | "adminB" | "adminC" | "adminD" | "lockee" | "legacy" | "operator" | "manager";
-const ADMIN_TAGS: Tag[] = ["adminA", "adminB", "adminC", "adminD", "lockee", "legacy"];
+type Tag = "adminA" | "adminB" | "adminC" | "adminD" | "lockee" | "racer" | "legacy" | "operator" | "manager";
+const ADMIN_TAGS: Tag[] = ["adminA", "adminB", "adminC", "adminD", "lockee", "racer", "legacy"];
 const ORG_TABLES: Array<[string, string]> = [
   ["contract_workspaces", "organization_id"], ["contract_ws_documents", "organization_id"], ["institutional_decisions", "organization_id"],
   ["process_timeline", "organization_id"], ["proposal_collections", "organization_id"], ["required_documents", "organization_id"],
@@ -222,6 +222,24 @@ describe.skipIf(!DB)("ADMIN-6 — fechamento pré-comercial do Control Center (M
       expect(failed).toHaveLength(10);
       expect(await auditsFor("platform_mfa_account_locked", "lockee")).toHaveLength(1);
       expect(JSON.stringify(failed)).not.toContain("ZZZZ");
+    });
+
+    it("A3 — limite por conta sob CONCORRÊNCIA: 14 desafios simultâneos com código errado não passam de 10 falhas na janela", async () => {
+      await enroll("racer");
+      const { issueMfaLoginChallenge, verifyMfaLoginChallenge, MFA_ACCOUNT_MAX_FAILURES } = await import("../../db/platformSecurity");
+      const tv = await tokenVersion("racer");
+      const ids: string[] = [];
+      for (let i = 0; i < 14; i++) ids.push((await issueMfaLoginChallenge(users.racer.id, tv, undefined, Date.now())).challengeId);
+      const results = await Promise.all(ids.map((challengeId) => verifyMfaLoginChallenge(
+        { userId: users.racer.id, tokenVersion: tv, challengeId, correlationId: `a6cc-${stamp}-race` }, "ZZZZ-ZZZZ", Date.now(),
+      )));
+      expect(results.every((r) => !r.ok)).toBe(true);
+      const [{ n }] = await q("SELECT COALESCE(SUM(attempts), 0) n FROM platform_security_tickets WHERE user_id = ? AND purpose = 'mfa_login'", [users.racer.id]);
+      expect(Number(n)).toBe(MFA_ACCOUNT_MAX_FAILURES); // antes da correção: 14 (todas liam a soma antes da trava)
+      expect(results.filter((r) => !r.ok && r.reason === "code")).toHaveLength(MFA_ACCOUNT_MAX_FAILURES - 1);
+      expect(results.filter((r) => !r.ok && r.reason === "locked")).toHaveLength(14 - (MFA_ACCOUNT_MAX_FAILURES - 1));
+      expect(await auditsFor("platform_mfa_login_failed", "racer")).toHaveLength(MFA_ACCOUNT_MAX_FAILURES);
+      expect(await auditsFor("platform_mfa_account_locked", "racer")).toHaveLength(1);
     });
 
     it("A4 — registro v1 do ADMIN-4 (sem AAD, códigos SHA-256) segue válido e é recifrado para v2 no primeiro uso", async () => {
@@ -507,6 +525,22 @@ describe.skipIf(!DB)("ADMIN-6 — fechamento pré-comercial do Control Center (M
       expect(await contracts(org)).toBe(before);
     });
 
+    it("modo observe: só registra — o caminho \"só pela Direta\" não recusa nada (igual a um órgão sem licença nenhuma)", async () => {
+      process.env.MODULE_LICENSE_ENFORCEMENT = "observe";
+      try {
+        for (const combo of [{ direta: "ativa", contratos: "nao_contratada" }, { direta: "nao_contratada", contratos: "nao_contratada" }]) {
+          const org = ORGS[combos.findIndex((c) => c.direta === combo.direta && c.contratos === combo.contratos)];
+          const op = await caller("operator", { org });
+          const pending = await seedDirect(org, false);
+          await expect(op.contractWorkspace.createFromDirectProcurement({ directWorkspaceId: pending, contractNumber: `CD-OBS-${org}-${stamp}` }))
+            .resolves.toMatchObject({ workspace: { organizationId: org } });
+          await expect(op.contractWorkspace.createManual({ idempotencyKey: key(`man-obs-${org}`), contractNumber: `CM-OBS-${org}-${stamp}` })).resolves.toBeTruthy();
+        }
+      } finally {
+        process.env.MODULE_LICENSE_ENFORCEMENT = "enforce";
+      }
+    });
+
     it("enforcement desligado (padrão): nenhuma combinação bloqueia (inativo operacionalmente)", async () => {
       delete process.env.MODULE_LICENSE_ENFORCEMENT;
       const org = ORGS[combos.findIndex((c) => c.direta === "nao_contratada" && c.contratos === "nao_contratada")];
@@ -547,6 +581,11 @@ describe.skipIf(!DB)("ADMIN-6 — fechamento pré-comercial do Control Center (M
       expect(n2).toMatchObject({ replayed: false, reusedCancelledInvoiceId: n1.invoiceId });
       const audit = await q("SELECT details FROM audit_logs WHERE details LIKE ? AND details LIKE ?", ['%"event":"commercial_invoice_registered"%', `%"invoiceId":${n2.invoiceId}%`]);
       expect(String(audit[0]?.details)).toContain(`"reusesNumberOfCancelledInvoiceId":${n1.invoiceId}`);
+      // Legado (auditoria ADMIN-6): nota ativa gravada antes da normalização, com o número como foi digitado ("LEG 123").
+      const leg = `${stamp % 100000}`;
+      const n3 = await a.controlCenter.finance.invoices.create(invoice(commitmentId, "2026-04", `LEG${leg}`));
+      await conn.execute("UPDATE commercial_invoices SET invoice_number = ?, active_invoice_number_key = ? WHERE id = ?", [`LEG ${leg}`, `LEG ${leg}`, n3.invoiceId]);
+      await expect(a.controlCenter.finance.invoices.create(invoice(commitmentId, "2026-05", `leg${leg}`))).rejects.toMatchObject({ code: "CONFLICT" });
     });
 
     it("D4 — contrato encerrado: data de encerramento gravada; sem reforço; nota só até a competência do encerramento", async () => {

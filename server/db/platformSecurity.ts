@@ -26,7 +26,7 @@ import {
 } from "../domain/platformMfa";
 import {
   decryptMfaSecret, describeStoredSecret, encryptMfaSecret, matchStoredRecoveryCode, MFA_KEY_VERSION, MfaKeyUnavailableError,
-  mfaKeyStatus, protectRecoveryCode, activeMfaKeyring, type MfaKeyStatus,
+  mfaKeyStatus, protectRecoveryCode, activeMfaKeyring, recoveryCodesOnInactiveKey, type MfaKeyStatus,
 } from "../services/security/platformMfaCrypto";
 import { verifyPassword } from "../services/passwordSecurity";
 import { structuredLog } from "../services/observabilityService";
@@ -49,7 +49,11 @@ export class PlatformSecurityError extends Error {
   }
 }
 
-export type MfaStatus = { status: "none" | "pending" | "active"; enabledAt: string | null; recoveryCodesRemaining: number };
+export type MfaStatus = {
+  status: "none" | "pending" | "active"; enabledAt: string | null; recoveryCodesRemaining: number;
+  /** ADMIN-6 — códigos de recuperação presos a uma chave anterior: gere novos antes de a chave anterior ser retirada. */
+  recoveryCodesNeedRegeneration: boolean;
+};
 
 /** ADMIN-6 — limites do segundo fator (contados no BANCO: valem entre instâncias e sobrevivem a deploys). */
 export const MFA_LOGIN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -157,11 +161,14 @@ export async function assertRecentPassword(actor: ControlCenterActor, password: 
 export async function getMfaStatus(userId: number): Promise<MfaStatus> {
   const db = await requireControlCenterDb();
   const [row] = await db.select().from(platformUserMfaTable).where(eq(platformUserMfaTable.userId, userId));
-  if (!row) return { status: "none", enabledAt: null, recoveryCodesRemaining: 0 };
+  if (!row) return { status: "none", enabledAt: null, recoveryCodesRemaining: 0, recoveryCodesNeedRegeneration: false };
+  const active = row.status === "active";
+  const codes = active ? parseCodes(row.recoveryCodes) : [];
   return {
-    status: row.status === "active" ? "active" : "pending",
+    status: active ? "active" : "pending",
     enabledAt: row.enabledAt ?? null,
-    recoveryCodesRemaining: row.status === "active" ? remainingRecoveryCodes(parseCodes(row.recoveryCodes)) : 0,
+    recoveryCodesRemaining: active ? remainingRecoveryCodes(codes) : 0,
+    recoveryCodesNeedRegeneration: active && recoveryCodesOnInactiveKey(codes),
   };
 }
 
@@ -353,6 +360,12 @@ export async function verifyMfaLoginChallenge(
       || !ticketOpen(ticket, nowMs) || ticket.attempts >= MFA_LOGIN_MAX_ATTEMPTS_PER_CHALLENGE) {
       return { ok: false, reason: "challenge" };
     }
+    // A trava do registro de MFA da conta SERIALIZA as verificações concorrentes de desafios diferentes da mesma conta.
+    // A soma das falhas vem DEPOIS dela: as leituras anteriores são travadoras (FOR UPDATE), então a primeira leitura
+    // consistente — que abre o snapshot no REPEATABLE READ — é a soma, e ela enxerga todas as falhas já confirmadas por
+    // quem segurou a trava antes (auditoria ADMIN-6: somar antes da trava deixava N desafios simultâneos passarem do limite).
+    const row = await lockMfa(tx, input.userId);
+    if (!row || row.status !== "active") return { ok: false, reason: "challenge" };
     const [{ failures }] = await tx.select({ failures: sql<number>`COALESCE(SUM(${platformSecurityTicketsTable.attempts}), 0)` })
       .from(platformSecurityTicketsTable)
       .where(and(
@@ -360,8 +373,6 @@ export async function verifyMfaLoginChallenge(
         gte(platformSecurityTicketsTable.createdAt, ts(nowMs - MFA_ACCOUNT_FAILURE_WINDOW_MS)),
       ));
     if (Number(failures) >= MFA_ACCOUNT_MAX_FAILURES) return { ok: false, reason: "locked" };
-    const row = await lockMfa(tx, input.userId);
-    if (!row || row.status !== "active") return { ok: false, reason: "challenge" };
     const applied = await applySecondFactor(tx, row, code, nowMs);
     if (!applied) {
       const attempts = ticket.attempts + 1;
@@ -557,19 +568,26 @@ export async function listOpenEnrollmentGrants(nowMs: number = Date.now()): Prom
  * ADMIN-6 — situação da proteção do MFA para o Owner: origem da chave ativa (sem revelá-la) e quantos registros ainda
  * estão em chave/formato antigo (recifrados automaticamente no próximo uso bem-sucedido; nenhuma recifragem em lote).
  */
-export async function getMfaProtectionStatus(): Promise<MfaKeyStatus & { records: { total: number; onActiveKey: number; pendingReencryption: number; unreadable: number } }> {
+export async function getMfaProtectionStatus(): Promise<MfaKeyStatus & {
+  records: { total: number; onActiveKey: number; pendingReencryption: number; unreadable: number; recoveryCodesOnPreviousKey: number };
+}> {
   const db = await requireControlCenterDb();
   const status = mfaKeyStatus();
   const ring = activeMfaKeyring();
-  const rows = await db.select({ c: platformUserMfaTable.secretCiphertext }).from(platformUserMfaTable);
+  const rows = await db.select({ c: platformUserMfaTable.secretCiphertext, st: platformUserMfaTable.status, rc: platformUserMfaTable.recoveryCodes })
+    .from(platformUserMfaTable);
   let onActiveKey = 0;
   let pendingReencryption = 0;
   let unreadable = 0;
+  // ADMIN-6 (auditoria) — a recifragem preguiçosa move só o segredo TOTP; os códigos de recuperação presos à chave anterior
+  // só se renovam quando a pessoa gera novos. Retirar a chave anterior com este número > 0 invalida esses códigos.
+  let recoveryCodesOnPreviousKey = 0;
   for (const r of rows) {
     const d = describeStoredSecret(r.c);
     if (d.format === "v2" && d.kid && d.kid === status.activeKeyId) onActiveKey++;
     else if ((d.format === "v2" && d.kid && ring.readable.has(d.kid)) || (d.format === "v1" && ring.legacyV1)) pendingReencryption++;
     else unreadable++;
+    if (r.st === "active" && recoveryCodesOnInactiveKey(parseCodes(r.rc), ring)) recoveryCodesOnPreviousKey++;
   }
-  return { ...status, records: { total: rows.length, onActiveKey, pendingReencryption, unreadable } };
+  return { ...status, records: { total: rows.length, onActiveKey, pendingReencryption, unreadable, recoveryCodesOnPreviousKey } };
 }

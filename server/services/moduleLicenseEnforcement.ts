@@ -91,7 +91,8 @@ export function requireModuleLicense(businessDomainCode: BusinessDomainCode, ope
 /**
  * ADMIN-6 — operação que pertence a MAIS DE UM módulo (ex.: contrato derivado da Contratação Direta). Basta uma das
  * licenças, avaliadas na ordem dada; o módulo que autorizou segue no contexto (`moduleLicenseGrantedBy`) para que o
- * serviço aplique as restrições daquele caminho. `null` ⇒ enforcement desligado ou órgão fora do escopo (sem restrição).
+ * serviço aplique as restrições daquele caminho. `null` ⇒ enforcement desligado, em `observe` (só registra) ou órgão fora
+ * do escopo — sem restrição nenhuma.
  */
 export function requireAnyModuleLicense(
   businessDomainCodes: readonly BusinessDomainCode[], operation: LicensedOperationKind = "module_exclusive_new_operation",
@@ -110,7 +111,9 @@ export function requireAnyModuleLicense(
           level: ev.status?.integrity === "ok" ? "info" : "warn", service: "licensing", operation: "module_license_evaluated", procedure: path,
           organizationId, businessDomainCode, grantedBy: businessDomainCode, mode: config.mode, correlationId: (ctx as { correlationId?: string }).correlationId,
         });
-        return next({ ctx: { moduleLicenseGrantedBy: businessDomainCode as BusinessDomainCode | null } });
+        // Só o modo `enforce` restringe: em `observe` nada pode ser recusado por licença (auditoria ADMIN-6), então o
+        // contexto segue sem módulo autorizador — o serviço não aplica as restrições do caminho "só pela Direta".
+        return next({ ctx: { moduleLicenseGrantedBy: (config.mode === "enforce" ? businessDomainCode : null) as BusinessDomainCode | null } });
       }
     }
     const enforced = config.mode === "enforce";

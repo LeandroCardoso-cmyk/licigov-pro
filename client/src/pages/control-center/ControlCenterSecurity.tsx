@@ -179,6 +179,12 @@ export default function ControlCenterSecurity() {
                       Restam poucos códigos de recuperação. Gere um novo conjunto abaixo.
                     </p>
                   )}
+                  {mfa.recoveryCodesNeedRegeneration && (
+                    <p className="text-amber-700 dark:text-amber-300" data-testid="mfa-recovery-codes-previous-key">
+                      Seus códigos de recuperação foram protegidos com a chave anterior do servidor e deixarão de valer quando ela
+                      for retirada. Gere um novo conjunto abaixo.
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <Button variant="outline" size="sm" onClick={() => { setRegenCode(""); setRegenPassword(""); setRegenOpen(true); }}>
                       Gerar novos códigos de recuperação
@@ -365,6 +371,13 @@ export default function ControlCenterSecurity() {
                   Cadastros: {protection.data.records.total} · na chave atual: {protection.data.records.onActiveKey} · a recifrar no próximo uso: {protection.data.records.pendingReencryption}
                   {protection.data.records.unreadable > 0 ? ` · ilegíveis (exigem novo cadastro): ${protection.data.records.unreadable}` : ""}
                 </p>
+                {protection.data.records.recoveryCodesOnPreviousKey > 0 && (
+                  <p className="text-amber-700 dark:text-amber-300">
+                    Contas com códigos de recuperação na chave anterior: {protection.data.records.recoveryCodesOnPreviousKey}. Cada pessoa
+                    precisa gerar novos códigos (Segurança → Gerar novos códigos de recuperação) antes de a chave anterior ser
+                    retirada — senão esses códigos deixam de valer.
+                  </p>
+                )}
               </CardContent>
             </Card>
           )}

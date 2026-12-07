@@ -98,7 +98,29 @@ PREENCHER_TESTES
 
 ## E. Auditoria independente e correções
 
-PREENCHER_AUDITORIA
+Auditor independente, somente leitura, sobre o delta completo (não escreveu o patch). Resultado: **nenhum P0; 3 P1; 9 P2.**
+Os três P1 e dois P2 de integridade foram corrigidos na mesma execução, com teste dirigido a cada um.
+
+| Achado | Classe | Correção | Evidência |
+|---|---|---|---|
+| Códigos de recuperação presos à chave anterior deixam de valer, em silêncio, ao retirar a chave (remover `_PREVIOUS` ou rotacionar o `JWT_SECRET` depois de adotar a chave dedicada) — a recifragem preguiçosa move só o segredo TOTP | P1 | `recoveryCodesOnInactiveKey`; o painel "Proteção do MFA" conta as contas afetadas, a própria conta vê o aviso para gerar novos códigos; `.env.example` e roteiro (0-C, 0-D passo 11, 5.11) exigem regenerar antes de retirar a chave | `admin-6-mfa-crypto.test.ts` (cenário da auditoria: TOTP legível, código antigo inválido após a rotação, aviso antes; códigos novos sobrevivem) |
+| Em `observe`, o caminho "só pela Direta" recusava Direta não ratificada (e recusava mais quem tinha mais licença) | P1 | módulo autorizador só no modo `enforce`; em `observe` o contexto segue sem restrição | smoke ADMIN-6: "modo observe: só registra" (órgão só com Direta e órgão sem licença) |
+| Limite de 10 falhas por conta contornável com N desafios simultâneos (soma lida antes da trava da conta) | P1 | soma das falhas movida para depois da trava do registro de MFA (primeira leitura consistente ⇒ enxerga as falhas confirmadas) | smoke ADMIN-6 "sob CONCORRÊNCIA": 14 desafios simultâneos ⇒ exatamente 10 falhas e 1 bloqueio; **prova negativa**: com a ordem antiga o mesmo teste falha (14 ≠ 10) |
+| Chave do parecer externo de aditivo sem nonce (dois envios no mesmo milissegundo compartilhariam o objeto) | P2 (integridade) | nonce numérico como no fluxo da Direta | smokes p16 e prompt09 |
+| Nota ativa legada gravada com espaços ("NF 100") não era detectada contra "NF100" | P2 (integridade) | conferência legada com a mesma normalização no SQL (`REGEXP_REPLACE`), sem trava (linhas legadas não são mais criadas) | smoke ADMIN-6 D3 (caso legado) |
+
+P2 restantes (registrados no backlog, seção H): ratificação conferida fora da transação no caminho "só Direta" (não é
+regressão); autoria do comando `platform:mfa:grant` sem rótulo de operador; ACK do bootstrap confere a quantidade, não
+os ids; `setTenantFlag` sem revalidação dentro da transação; `revokeOthers` invalida a autorização aberta e o limitador
+`user:<id>` compartilhado entre `resetMfa`/`issueGrant` (Owner equipando mais de 10 pessoas em 15 min); fallback
+`updatedAt` de contratos encerrados antes do ADMIN-6; chave do storage no log `storage_orphan_candidate` (padrão
+preexistente); `void nowMs` cosmético.
+
+Verificado sem achados pelo auditor: migration 0326 aditiva e journal coerente; A2 (uso único, concorrência, revogação
+dos demais desafios, só hash); A1 (senha nas cinco operações, autorização consumida na mesma transação, autoemissão
+recusada, política desligada sem exigência nova); A4 (sem padrão, sem fallback silencioso, AAD, HKDF, v1 só leitura,
+comparação em tempo constante); A5; A7 (revalidação com `FOR SHARE` e mapeamento coerente com o cliente); C (`txBody`);
+D1–D5; nenhum `process.env` novo no servidor; nada sensível em log ou auditoria; enforcement `off` por padrão.
 
 ## F. Segurança, integridade e proibições
 
@@ -136,4 +158,17 @@ PREENCHER_ENTREGA
 homologação humana (roteiro 0-D, blocos 1–5 e 9) → deliberação comercial (preço, enforcement, alertas).
 
 **Backlog P2 (não bloqueia):**
-PREENCHER_BACKLOG
+- Licenciamento: `registerInForceContract` e `importExternalContract` sem gate de licença; atalho na tela da Direta para
+  gerar o contrato derivado (hoje via `/contratos` → novo contrato → "Da Contratação Direta"); ratificação conferida
+  fora da transação no caminho "só Direta" (reusar `withRatificationStillApplicable`).
+- Segurança: login por senha com limite só em memória por IP (uma réplica); `staff.list`/`overview` legíveis por
+  qualquer admin; `admin:bootstrap` cria admins sem passar pelo Owner; com a política desligada a autorização de
+  cadastro fornecida não é consumida; ACK do bootstrap por quantidade (não por ids); `platform:mfa:grant` sem rótulo de
+  operador; `setTenantFlag` sem revalidação dentro da transação; limitador `user:<id>` compartilhado entre `resetMfa` e
+  `issueGrant`; `revokeOthers` invalida a autorização aberta; QR local (só com biblioteca local, nunca serviço externo).
+- IA: `gemini.ts` com `?? 0` em tokens ausentes (deveria ser "sem medição"); embeddings remotos não medidos;
+  `usageContext` sem chamadores (`invokeLLM`/`executeAITask` não são usados hoje).
+- Comercial/documentos: limiar do alerta de contrato (30 dias) × selo da ficha (60 dias); documentos da empresa sem
+  alerta de vencimento no back-office; `proposalZipGenerator` (sem chamadores) incluiria arquivados; fallback
+  `updatedAt` de contratos encerrados antes do ADMIN-6; varredura de órfãos do storage inexistente (os candidatos ficam
+  só no log `storage_orphan_candidate`, que inclui a chave do objeto).

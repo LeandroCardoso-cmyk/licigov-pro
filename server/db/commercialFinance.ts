@@ -10,7 +10,7 @@
  *  - idempotência por chave + hash do pedido (mesma chave com pedido diferente ⇒ `IDEMPOTENCY_KEY_REUSED`);
  *  - CAS por `row_version` no cancelamento de nota; auditoria na mesma transação (fail-closed); centavos inteiros.
  */
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
   commercialClientsTable,
   commercialCommitmentMovementsTable,
@@ -296,12 +296,19 @@ export async function createInvoice(input: InvoiceInput & ControlCenterActor & {
       const numberKey = invoiceNumberKey(fields.invoiceNumber);
       const [sameNumber] = await tx.select({ id: commercialInvoicesTable.id }).from(commercialInvoicesTable)
         .where(inArray(commercialInvoicesTable.activeInvoiceNumberKey, Array.from(new Set([numberKey, fields.invoiceNumber])))).for("update");
-      if (sameNumber) throw new CommercialRecordError("CONFLICT", `A nota fiscal ${fields.invoiceNumber} já está registrada. Para corrigir, cancele o registro anterior com justificativa.`);
+      // Legado (auditoria ADMIN-6): nota ativa antiga gravada com espaços/caixa ("NF 100") contra a nova "NF100" — mesma
+      // normalização de `invoiceNumberKey` no SQL. Leitura sem trava: linhas legadas não são mais criadas (as novas já
+      // nascem normalizadas e o UNIQUE protege a corrida entre elas).
+      const [sameLegacyNumber] = sameNumber ? [] : await tx.select({ id: commercialInvoicesTable.id }).from(commercialInvoicesTable)
+        .where(and(isNotNull(commercialInvoicesTable.activeInvoiceNumberKey),
+          sql`UPPER(REGEXP_REPLACE(${commercialInvoicesTable.activeInvoiceNumberKey}, '[[:space:]]+', '')) = ${numberKey}`))
+        .limit(1);
+      if (sameNumber || sameLegacyNumber) throw new CommercialRecordError("CONFLICT", `A nota fiscal ${fields.invoiceNumber} já está registrada. Para corrigir, cancele o registro anterior com justificativa.`);
       // Reuso de número de nota CANCELADA (correção de lançamento ou reuso indevido): permitido, mas rastreado na auditoria
       // e sinalizado na resposta para a tela avisar.
       const [reused] = await tx.select({ id: commercialInvoicesTable.id }).from(commercialInvoicesTable)
         .where(and(eq(commercialInvoicesTable.status, "cancelled"),
-          sql`UPPER(REPLACE(TRIM(${commercialInvoicesTable.invoiceNumber}), ' ', '')) = ${numberKey}`))
+          sql`UPPER(REGEXP_REPLACE(${commercialInvoicesTable.invoiceNumber}, '[[:space:]]+', '')) = ${numberKey}`))
         .orderBy(desc(commercialInvoicesTable.id)).limit(1);
       const [ins] = await tx.insert(commercialInvoicesTable).values({
         clientId: contract.clientId, contractId: contract.id, commitmentId: c.id, ...fields, status: "issued", activeCompetenceKey: activeKey,

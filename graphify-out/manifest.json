@@ -16465,8 +16465,8 @@
     "semantic_hash": ""
   },
   "server/services/externalLegalOpinionService.ts": {
-    "mtime": 1796652803.0285592,
-    "ast_hash": "354468428e7bffdc789c360cdc7f5401",
+    "mtime": 1796656085.174579,
+    "ast_hash": "c0bca8bbec8fdc7f5fb825ad8dac75bc",
     "semantic_hash": ""
   },
   "docs/audits/PROMPT16_LICIGOV_MODULAR_AND_PRECOMMERCIAL_READINESS.md": {
@@ -16625,8 +16625,8 @@
     "semantic_hash": ""
   },
   "server/services/moduleLicenseEnforcement.ts": {
-    "mtime": 1796652702.591049,
-    "ast_hash": "fc25755a4784fee74cf76820675bdf2c",
+    "mtime": 1796655947.2653542,
+    "ast_hash": "5166c4af36911f64d90230aaa7d387a5",
     "semantic_hash": ""
   },
   "client/src/components/control-center/commercialUi.tsx": {
@@ -16745,8 +16745,8 @@
     "semantic_hash": ""
   },
   "server/db/commercialFinance.ts": {
-    "mtime": 1796652976.1717541,
-    "ast_hash": "66b46c9f10301a92e89a99c372158087",
+    "mtime": 1796656105.208942,
+    "ast_hash": "8c8a1a771726acf6142da516c0b87ede",
     "semantic_hash": ""
   },
   "server/domain/commercialFinance.ts": {
@@ -16765,8 +16765,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterSecurity.tsx": {
-    "mtime": 1796652476.3451712,
-    "ast_hash": "8efc71df02e80877a6c67d55a45751b1",
+    "mtime": 1796656003.7258327,
+    "ast_hash": "5c4c13c22b60549abef2b2af9835bbbb",
     "semantic_hash": ""
   },
   "drizzle/0325_control_center_security_insights.sql": {
@@ -16810,8 +16810,8 @@
     "semantic_hash": ""
   },
   "server/db/platformSecurity.ts": {
-    "mtime": 1796652476.3491712,
-    "ast_hash": "facc8e6183572fb4486875162d5a531d",
+    "mtime": 1796656224.2007098,
+    "ast_hash": "50270163414b63c2f30021603f54d397",
     "semantic_hash": ""
   },
   "server/domain/aiCostMethodology.ts": {
@@ -16845,8 +16845,8 @@
     "semantic_hash": ""
   },
   "server/services/security/platformMfaCrypto.ts": {
-    "mtime": 1796652476.3491712,
-    "ast_hash": "693b5d7780eb671377fd2253e62ae4ed",
+    "mtime": 1796656003.7246456,
+    "ast_hash": "9f7f2e9acaa56b03629d9e3add865427",
     "semantic_hash": ""
   },
   "server/__tests__/integration/admin-5-control-center-journey-mysql-smoke.test.ts": {
@@ -16855,8 +16855,8 @@
     "semantic_hash": ""
   },
   "docs/audits/CONTROL_CENTER_HUMAN_HOMOLOGATION_SCRIPT.md": {
-    "mtime": 1796655159.3905642,
-    "ast_hash": "05c67fa56cacaa02333f11face340c3a",
+    "mtime": 1796656070.985069,
+    "ast_hash": "a1cd74eb3821d7af1d4b9dd54f84f137",
     "semantic_hash": ""
   },
   "drizzle/0326_control_center_security_tickets.sql": {
@@ -16875,8 +16875,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/admin-6-control-center-mysql-smoke.test.ts": {
-    "mtime": 1796654494.2225106,
-    "ast_hash": "70a7e22465dab03f561ecf9c758bffad",
+    "mtime": 1796656115.8950555,
+    "ast_hash": "f843cfbc9fb49f690a56344289d4e4d2",
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0326-migration-mysql-smoke.test.ts": {
@@ -16890,8 +16890,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-6-mfa-crypto.test.ts": {
-    "mtime": 1796653675.7090344,
-    "ast_hash": "c9819a0b4a90f8b49d3c21123873ef96",
+    "mtime": 1796656056.7141564,
+    "ast_hash": "fbfcb3ea7dab3c41cd34857d278fe7e2",
     "semantic_hash": ""
   },
   "server/config/platformMfa.ts": {
@@ -16900,8 +16900,8 @@
     "semantic_hash": ""
   },
   "docs/audits/CONTROL_CENTER_ADMIN_6_PRECOMMERCIAL_CLOSURE_REPORT.md": {
-    "mtime": 1796655373.3013434,
-    "ast_hash": "52c96a75a90e3faba4b0fb6cae43b5bb",
+    "mtime": 1796656329.82734,
+    "ast_hash": "d22cbb57fc7ed5391265b165a3c08243",
     "semantic_hash": ""
   }
 }

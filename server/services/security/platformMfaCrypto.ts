@@ -194,6 +194,19 @@ export function matchStoredRecoveryCode(
   });
 }
 
+/**
+ * ADMIN-6 (auditoria) — há código de recuperação AINDA NÃO usado protegido por uma chave que não é a ativa? Esses códigos
+ * não podem ser refeitos pelo servidor (ele nunca guarda o código em claro): valem só enquanto aquela chave continuar no
+ * chaveiro. O dono da conta precisa GERAR NOVOS CÓDIGOS antes de a chave sair (remover `_PREVIOUS` ou rotacionar o
+ * JWT_SECRET). Códigos SHA-256 legados não dependem de chave (falso). Sem chave ativa válida (configuração inválida),
+ * gerar novos códigos é impossível — o problema já aparece no painel, então também falso.
+ */
+export function recoveryCodesOnInactiveKey(stored: readonly StoredRecoveryCode[], ring: MfaKeyring = activeMfaKeyring()): boolean {
+  const activeKid = ring.active?.kid;
+  if (!activeKid) return false;
+  return stored.some((c) => c.usedAt === null && c.alg === "hmac-sha256" && c.kid !== activeKid);
+}
+
 export type MfaKeyStatus = {
   /** dedicated = chave própria; session_derived = derivada do segredo de sessão (padrão compatível); invalid = configurada errada. */
   readonly protection: "dedicated" | "session_derived" | "invalid";
