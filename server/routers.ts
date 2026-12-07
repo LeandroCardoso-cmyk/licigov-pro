@@ -25,6 +25,7 @@ import { aiUsageRouter } from "./routers/aiUsageRouter";
 import { platformsRouter } from "./routers/platformsRouter";
 import { downloadRouter } from "./routers/downloadRouter";
 import { directContractsRouter } from "./routers/directContractsRouter";
+import { controlCenterRouter } from "./routers/controlCenterRouter";
 import { contractsRouter } from "./routers/contractsRouter";
 import { contactRouter } from "./routers/contactRouter";
 import { legalOpinionsRouter } from "./routers/legalOpinionsRouter";
@@ -108,6 +109,7 @@ export const appRouter = router({
   companyDocuments: companyDocumentsRouter,
   catmat: catmatRouter,
   tasks: taskRouter,
+  controlCenter: controlCenterRouter,
   departmentTasks: departmentTasksRouter,
   templates: templatesRouter,
   // Modelos Institucionais (Lane C) — tenant-scoped, atrás da flag FF_INSTITUTIONAL_TEMPLATES_V1 (default OFF); NÃO é o `templates` legado.

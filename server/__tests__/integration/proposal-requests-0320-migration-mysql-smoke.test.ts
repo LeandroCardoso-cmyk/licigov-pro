@@ -25,12 +25,23 @@ const PLAN_COLUMNS = ["planName", "planPrice", "planSlug"];
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
-// Migrations POSTERIORES aditivas (tabela nova; nenhuma tabela existente muda): 0321 (PROMPT 15) — `contracting_subjects`.
-const LATER_TABLES = "'contracting_subjects'";
+// Migrations POSTERIORES aditivas: 0321 (PROMPT 15) — `contracting_subjects` (tabela nova); 0322 (ADMIN-1 — Control Center) —
+// 3 tabelas novas de plataforma + colunas/índices NOVOS anuláveis em `licensed_modules` e `proposal_requests` (nenhuma coluna existente muda).
+const LATER_TABLES = "'contracting_subjects', 'commercial_clients', 'licensed_module_events', 'platform_capability_grants'";
+const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')";
+const LATER_INDEX_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND INDEX_NAME = 'licensed_modules_current_key')"
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND INDEX_NAME = 'idx_proposal_requests_commercial_client')";
+/** Linhas de `proposal_requests` sem a coluna NOVA da 0322 (que precisa estar NULL nas linhas legadas — sem backfill). */
+const legacyProposalRows = async (c: mysql.Connection) => (await rows(c, "SELECT * FROM proposal_requests ORDER BY id")).map((r) => {
+  const { commercial_client_id: link, ...rest } = r as Record<string, unknown>;
+  expect(link ?? null).toBeNull();
+  return rest;
+});
 const columns = async (c: mysql.Connection) => rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, EXTRA e
-  FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES}) ORDER BY TABLE_NAME, ORDINAL_POSITION`);
+  FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`);
 const indexes = async (c: mysql.Connection) => JSON.stringify(await rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, NON_UNIQUE u, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c
-  FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES}) GROUP BY TABLE_NAME, INDEX_NAME, NON_UNIQUE ORDER BY TABLE_NAME, INDEX_NAME`));
+  FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_INDEX_FILTER} GROUP BY TABLE_NAME, INDEX_NAME, NON_UNIQUE ORDER BY TABLE_NAME, INDEX_NAME`));
 const ledgerCount = async (c: mysql.Connection) => Number((await rows(c, "SELECT COUNT(*) n FROM __drizzle_migrations"))[0].n);
 const INSERT_SQL = `INSERT INTO proposal_requests (orgaoNome, orgaoCnpj, orgaoEndereco, orgaoCidade, orgaoEstado, orgaoCep, responsavelNome,
   responsavelEmail, responsavelTelefone, planSlug, planName, planPrice, status) VALUES (?, ?, 'Rua 1', 'Cidade', 'SP', '01310100', 'Resp', ?, '11999998888', ?, ?, ?, 'pending')`;
@@ -84,11 +95,11 @@ describe.skipIf(!DB)("migration 0320 — proposal_requests plano opcional (MySQL
       // Sem plano o build anterior não grava (NOT NULL) — o pré-estado exige os 3 valores.
       await expect(c.query(INSERT_SQL, ["Órgão A", "11222333000181", `p2a-${stamp}@teste.local`, null, null, null])).rejects.toBeTruthy();
       await c.query(INSERT_SQL, ["Órgão Legado", "11222333000181", `p2-${stamp}@teste.local`, "municipal-basico", "Municipal Básico", 39900]);
-      const legacyBefore = await rows(c, "SELECT * FROM proposal_requests ORDER BY id");
+      const legacyBefore = await legacyProposalRows(c);
 
       await migrateWithAdvisoryLock(c);
 
-      expect(await rows(c, "SELECT * FROM proposal_requests ORDER BY id")).toEqual(legacyBefore);
+      expect(await legacyProposalRows(c)).toEqual(legacyBefore);
       const afterCols = await columns(c);
       expect(afterCols.length).toBe(beforeCols.length);
       const changed = afterCols.filter((a, i) => JSON.stringify(a) !== JSON.stringify(beforeCols[i]));
@@ -103,7 +114,7 @@ describe.skipIf(!DB)("migration 0320 — proposal_requests plano opcional (MySQL
       const n = await ledgerCount(c);
       await migrateWithAdvisoryLock(c);
       expect(await ledgerCount(c)).toBe(n);
-      expect(await rows(c, "SELECT * FROM proposal_requests ORDER BY id")).toEqual(legacyBefore);
+      expect(await legacyProposalRows(c)).toEqual(legacyBefore);
     } finally { await c.end(); }
   }, 300_000);
 });

@@ -33,6 +33,15 @@ async function applyPlatformAdminRoleChange(
       message: "Não é possível rebaixar o último administrador da plataforma. Promova outro administrador antes.",
     });
   }
+  if (outcome.kind === "actor_not_owner") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Com o Owner da plataforma designado, só ele gerencia a equipe da plataforma." });
+  }
+  if (outcome.kind === "last_owner") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "Não é possível rebaixar o último Owner da plataforma. Designe outro Owner antes.",
+    });
+  }
   return { success: true, changed: outcome.changed };
 }
 

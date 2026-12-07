@@ -27,12 +27,18 @@ export default function Login() {
   const destination = isSafeReturnTo(returnToParam) ? returnToParam : "/dashboard";
 
   const loginMutation = trpc.auth.login.useMutation({
-    onSuccess: () => {
+    onSuccess: async () => {
       // M8 — nova sessão = novo usuário/tenant: nenhum dado em cache da sessão anterior (capabilities, processos,
       // organização) é reaproveitado. Tudo é relido com a sessão nova; o backend continua autorizando cada leitura.
       clearSessionScopedState(browserStorage());
       queryClient.removeQueries();
-      utils.auth.me.invalidate();
+      // ADMIN-1 — admin de PLATAFORMA sem `returnTo` entra no LiciGov Control Center: a área dos órgãos exige escolher
+      // uma organização (X-Organization-Id) e o back-office não depende de tenant. Demais contas seguem o destino padrão.
+      const me = await utils.auth.me.fetch().catch(() => null);
+      if (!isSafeReturnTo(returnToParam) && me?.role === "admin") {
+        navigate("/admin");
+        return;
+      }
       navigate(destination);
     },
     onError: (err) => {

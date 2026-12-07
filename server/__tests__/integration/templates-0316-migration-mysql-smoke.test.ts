@@ -50,20 +50,27 @@ const sqlCode = async (p: Promise<unknown>) => { try { await p; return "NO_ERROR
 /** Assinatura estrutural (colunas + índices + FKs) das tabelas SELECIONADAS. */
 /** Tabelas criadas por migrations POSTERIORES (0318 — marco de transição da Governance V2): fora do que esta migration promete preservar. */
 // 0321 (PROMPT 15) — `contracting_subjects`: tabela NOVA, aditiva (nenhuma tabela existente muda).
-const LATER_MIGRATION_TABLES = ["template_governance_transitions", "contracting_subjects"];
+// 0322 (ADMIN-1 — Control Center): 3 tabelas NOVAS de plataforma.
+const LATER_MIGRATION_TABLES = ["template_governance_transitions", "contracting_subjects", "commercial_clients", "licensed_module_events", "platform_capability_grants"];
 /**
  * Colunas alteradas por migrations POSTERIORES, fora do que esta migration promete preservar:
  *  - 0319 — proveniência das cotações (coluna nova, aditiva, anulável, sem índice/FK);
  *  - 0320 — LR-02 LAUNCH-READY: `proposal_requests.planSlug/planName/planPrice` só perdem NOT NULL (sem índice/FK, sem dado alterado).
  */
 const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'price_research_items' AND COLUMN_NAME = 'provenance_kind')"
-  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME IN ('planSlug', 'planName', 'planPrice'))";
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME IN ('planSlug', 'planName', 'planPrice'))"
+  // 0322 (ADMIN-1 — Control Center): só colunas NOVAS anuláveis/com default em `licensed_modules` e `proposal_requests`.
+  + " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')";
+/** Índices NOVOS da 0322 (ADMIN-1) em tabelas existentes — fora do que esta migration promete preservar. */
+const LATER_INDEX_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND INDEX_NAME = 'licensed_modules_current_key')"
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND INDEX_NAME = 'idx_proposal_requests_commercial_client')";
 async function signature(c: mysql.Connection, tables: string[] | "EXISTING"): Promise<string> {
   const filter = tables === "EXISTING" ? `NOT IN (${inList([...NEW, LATER_MIGRATION_TABLES].flat())})` : `IN (${inList(tables)})`;
   const cols = await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, COLLATION_NAME k, EXTRA e, GENERATION_EXPRESSION g
     FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME ${filter}${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`);
   const idx = await rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c, MIN(NON_UNIQUE) nu FROM INFORMATION_SCHEMA.STATISTICS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME ${filter} GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`);
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME ${filter}${LATER_INDEX_FILTER} GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`);
   const fks = await rows(c, `SELECT rc.TABLE_NAME t, rc.CONSTRAINT_NAME n, rc.REFERENCED_TABLE_NAME r, rc.DELETE_RULE d, rc.UPDATE_RULE u FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS rc
     WHERE rc.CONSTRAINT_SCHEMA = DATABASE() AND rc.TABLE_NAME ${filter} ORDER BY rc.TABLE_NAME, rc.CONSTRAINT_NAME`);
   return JSON.stringify([cols, idx, fks]);

@@ -298,6 +298,8 @@ não são evidência de revisão; prefira textos neutros nas fixtures (há legad
 Delegação formal futura só com proveniência explícita (`docs/architecture/DELEGATED_EXECUTION_AND_HUMAN_REVIEW_SPEC.md`), nunca por declaração do agente.
 
 ### Jamais
-- Propor features de ERP, contabilidade, tributação ou RH (fora do escopo)
+- Propor features de ERP, contabilidade, tributação ou RH **para os órgãos clientes** (fora do escopo). O back-office interno
+  da empresa (LiciGov Control Center: clientes, licenças, contratos comerciais e receita do fornecedor) segue a seção
+  "Back-office do Fornecedor" de `docs/architecture/PRODUCT_NORTH_STAR.md`.
 - Hardcodar chaves de API
 - Fazer push direto em produção sem staging

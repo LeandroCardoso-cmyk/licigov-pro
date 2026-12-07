@@ -18,6 +18,11 @@ O LiciGov Pro é a camada cognitiva e operacional das contratações públicas �
 - Gestão de empenho, liquidação e pagamento.
 - Substituição de sistemas administrativos e contábeis.
 
+> **Nota (06/12/2026 — Back-office do Fornecedor):** as exclusões acima valem para o produto entregue **aos órgãos clientes**.
+> A gestão comercial e financeira **interna da empresa** (clientes, licenças, contratos comerciais, empenhos recebidos,
+> faturamento e recebimentos do fornecedor) é o **LiciGov Control Center**, regido pela seção "Back-office do Fornecedor"
+> de [`PRODUCT_NORTH_STAR.md`](PRODUCT_NORTH_STAR.md) — sem integração bancária, emissão de notas ou cobrança automatizada.
+
 ### Permanece estratégico
 - Consulta a fontes oficiais para fundamentação normativa e CATMAT/CATSER.
 - Pesquisa de preços: importação, organização, análise, tratamento e proveniência das cotações (sem banco de preços próprio).

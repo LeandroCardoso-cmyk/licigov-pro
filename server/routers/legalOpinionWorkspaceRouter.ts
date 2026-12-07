@@ -10,6 +10,7 @@
  * do procurador (elaborar, editar, assinar, devolver, arquivar) exigem ATRIBUIÇÃO válida do ator ao workspace
  * (legalOpinionAuthorityService). Papel (owner/admin/manager) ou admin de plataforma não substitui a atribuição.
  */
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, tenantProcedure, orgRoleProcedure } from "../_core/trpc";
@@ -126,7 +127,7 @@ export const legalOpinionWorkspaceRouter = router({
     }),
 
   /** Cria o rascunho do parecer (editável, nunca automático). */
-  createDraft: legalMutationProcedure
+  createDraft: legalMutationProcedure.use(requireModuleLicense("parecer_juridico"))
     .input(z.object({
       workspaceId: z.string().min(1),
       opinionType: z.enum(OPINION_TYPES),

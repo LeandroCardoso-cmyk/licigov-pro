@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { tenantProcedure, router, orgRoleProcedure } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
 import {
@@ -23,7 +24,7 @@ export const taskRouter = router({
    * Criar nova tarefa
    */
   // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
-  create: orgRoleProcedure("operator")
+  create: orgRoleProcedure("operator").use(requireModuleLicense("gestao_departamento"))
     .input(
       z.object({
         title: z.string().min(1).max(200),

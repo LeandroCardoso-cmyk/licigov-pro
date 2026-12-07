@@ -19,6 +19,7 @@
  * `manager` é só o PISO técnico de RBAC — não é a afirmação de autoridade legalmente competente.
  * Autoridade competente, decidedBy × recordedBy e SoD pertencem ao PR-07.
  */
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { ContractingSubjectConflictError } from "../db/contractingSubject";
@@ -121,7 +122,7 @@ const PROCEDURE_EVENT_LABEL: Record<string, string> = { eletronico: "eletrônica
 const PLATFORM_EVENT_LABEL: Record<string, string> = { compras_gov: "Compras.gov.br", bll: "BLL", licitanet: "Licitanet", portal_proprio: "portal próprio", outra: "outra" };
 
 export const directProcurementRouter = router({
-  createProcess: orgRoleProcedure("operator")
+  createProcess: orgRoleProcedure("operator").use(requireModuleLicense("contratacao_direta"))
     .input(z.object({
       processNumber: z.string().min(1),
       object: z.string().min(1),
@@ -519,7 +520,7 @@ export const directProcurementRouter = router({
     .input(z.object({ workspaceId: z.string().min(1), documentId: z.string().min(1) }))
     .query(async ({ input, ctx }) => getRequiredDocumentDownload({ workspaceId: input.workspaceId, organizationId: ctx.organizationId!, documentId: input.documentId })),
 
-  requestLegalOpinion: orgRoleProcedure("operator")
+  requestLegalOpinion: orgRoleProcedure("operator").use(requireModuleLicense("parecer_juridico"))
     .input(z.object({
       workspaceId: z.string().min(1), purpose: z.string().max(2000).optional(),
       documents: z.array(z.object({ documentId: z.string(), title: z.string().optional(), version: z.number().optional() })).optional(),

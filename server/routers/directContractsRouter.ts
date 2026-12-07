@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { TRPCError } from "@trpc/server";
 import { suggestLegalArticle, generateJustification, validateValue, validateGovernedValue } from "../services/legalFrameworkAssistant";
 import {
@@ -190,7 +191,7 @@ export const directContractsRouter = router({
   //   GOVERNED -> canonicalLocator (+ asOfDate/referenceSetVersion) resolvido no reference set ativo;
   //   LEGACY   -> legalArticleId (catálogo legado). Refine estrito: ambos/nenhum → FAIL-CLOSED.
   // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
-  create: orgRoleProcedure("operator")
+  create: orgRoleProcedure("operator").use(requireModuleLicense("contratacao_direta"))
     .input(z.object({
       number: z.string(),
       year: z.number(),

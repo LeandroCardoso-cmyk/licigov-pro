@@ -1,0 +1,87 @@
+/**
+ * ADMIN-1 — LiciGov Control Center (frontend): shell próprio sem contexto de tenant, rotas protegidas por admin de
+ * plataforma, nenhuma funcionalidade fictícia e cabeçalho de organização omitido em lotes só de plataforma.
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { isPlatformOrSessionPath, shouldSendOrganizationHeader } from "./lib/controlCenterRequests";
+
+const ROOT = process.cwd();
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+/** Código sem comentários (documentação pode citar o que o código NÃO faz). */
+const code = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const PAGES_DIR = "client/src/pages/control-center";
+const SHELL_DIR = "client/src/components/control-center";
+const pageFiles = readdirSync(path.join(ROOT, PAGES_DIR)).map((f) => `${PAGES_DIR}/${f}`);
+const shellFiles = readdirSync(path.join(ROOT, SHELL_DIR)).map((f) => `${SHELL_DIR}/${f}`);
+
+describe("cabeçalho x-organization-id", () => {
+  it("lote só de plataforma/sessão não envia a organização selecionada; lote misto envia", () => {
+    expect(shouldSendOrganizationHeader(["controlCenter.overview", "controlCenter.me", "auth.me"])).toBe(false);
+    expect(shouldSendOrganizationHeader(["controlCenter.overview", "processes.list"])).toBe(true);
+    expect(shouldSendOrganizationHeader(["procurementProcess.list"])).toBe(true);
+    expect(shouldSendOrganizationHeader([])).toBe(true);
+    expect(isPlatformOrSessionPath("controlCenterX.list")).toBe(false);
+  });
+
+  it("main.tsx usa o utilitário no httpBatchLink", () => {
+    const main = read("client/src/main.tsx");
+    expect(main).toMatch(/headers\(\{ opList \}\)/);
+    expect(main).toMatch(/shouldSendOrganizationHeader\(opList\.map\(\(op\) => op\.path\)\)/);
+  });
+});
+
+describe("shell do Control Center", () => {
+  it("AdminLayout e páginas não montam consultas nem contexto de tenant", () => {
+    for (const f of [...shellFiles, ...pageFiles]) {
+      const src = code(f);
+      expect(src, f).not.toMatch(/useOrgRole|SELECTED_ORGANIZATION_ID_STORAGE_KEY|DashboardLayout|institutionalTemplates\.|departmentOperation\.|procurementProcess\.|processes\./);
+    }
+  });
+
+  it("páginas do Control Center só usam procedures de plataforma (controlCenter.*, admin.* da equipe)", () => {
+    for (const f of pageFiles) {
+      const calls = code(f).match(/trpc\.([a-zA-Z]+)\./g) ?? [];
+      for (const c of calls) expect(["trpc.controlCenter.", "trpc.admin."], `${f}: ${c}`).toContain(c);
+    }
+  });
+
+  it("identidade própria e nenhuma funcionalidade fictícia ('Em breve')", () => {
+    expect(read(`${SHELL_DIR}/AdminLayout.tsx`)).toContain("Control Center");
+    for (const f of [...shellFiles, ...pageFiles]) expect(read(f), f).not.toMatch(/Em [Bb]reve|toast\.info\("Em breve/);
+  });
+
+  it("rotas /admin* do back-office usam withPlatformAdmin (gate de admin de plataforma)", () => {
+    const app = read("client/src/App.tsx");
+    for (const [route, comp] of [
+      ["/admin", "ControlCenterOverviewRoute"],
+      ["/admin/clientes", "ControlCenterClientsRoute"],
+      ["/admin/clientes/:id", "ControlCenterClientDetailRoute"],
+      ["/admin/propostas", "ControlCenterRequestsRoute"],
+      ["/admin/licencas", "ControlCenterLicensesRoute"],
+      ["/admin/organizacoes", "ControlCenterOrganizationsRoute"],
+      ["/admin/equipe", "ControlCenterStaffRoute"],
+    ] as const) {
+      expect(app).toContain(`<Route path={"${route}"} component={${comp}} />`);
+      expect(app).toMatch(new RegExp(`const ${comp} = withPlatformAdmin\\(`));
+    }
+    // Upload de documentos da empresa quebrado (chave livre) fica fora até o ADMIN-2.
+    expect(app).toContain(`<Route path={"/admin/documentos"} component={() => <Redirect to="/admin" replace />} />`);
+    expect(app).not.toMatch(/import Admin from "\.\/pages\/Admin"/);
+  });
+
+  it("PlatformAdminRoute recusa contas não-admin (inclusive owner institucional) sem consultar dados", () => {
+    const src = read(`${SHELL_DIR}/PlatformAdminRoute.tsx`);
+    expect(src).toMatch(/user\?\.role !== "admin"/);
+    expect(src.indexOf('user?.role !== "admin"')).toBeLessThan(src.indexOf("<AdminLayout>"));
+    expect(src).not.toMatch(/trpc\./);
+  });
+
+  it("enforcement e bootstrap do Owner não são acionáveis pela interface", () => {
+    for (const f of [...shellFiles, ...pageFiles]) {
+      const src = read(f);
+      expect(src, f).not.toMatch(/MODULE_LICENSE_ENFORCEMENT|bootstrapPlatformOwner|platform:owner:bootstrap"\)/);
+    }
+  });
+});
