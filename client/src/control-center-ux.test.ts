@@ -157,7 +157,10 @@ describe("UX-03 — QR Code local do cadastro do MFA", () => {
     const pkg = JSON.parse(read("node_modules/qrcode.react/package.json")) as { dependencies?: Record<string, string>; license: string };
     expect(pkg.dependencies ?? {}).toEqual({});
     expect(pkg.license).toBe("ISC");
-    expect(read("node_modules/qrcode.react/lib/index.js")).not.toMatch(/fetch\(|XMLHttpRequest|https?:\/\//);
+    // Build CJS (testes) e ESM (o que o Vite empacota): nenhum código de rede.
+    for (const f of ["lib/index.js", "lib/esm/index.js"]) {
+      expect(read(`node_modules/qrcode.react/${f}`)).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|https?:\/\//);
+    }
   });
 });
 

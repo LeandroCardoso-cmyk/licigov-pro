@@ -5120,8 +5120,8 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796765899.525023,
-    "ast_hash": "aa6ba95a5f80fce1f62f66404e9c3c11",
+    "mtime": 1796766730.131553,
+    "ast_hash": "72ab09556a4112f94ba713fda7db2de9",
     "semantic_hash": ""
   },
   "railway.json": {
@@ -5230,7 +5230,7 @@
     "semantic_hash": ""
   },
   "security/audit-baseline.json": {
-    "mtime": 1796592053.749619,
+    "mtime": 1796766725.1650722,
     "ast_hash": "5e8c44b0458e1080703df94b77d4101c",
     "semantic_hash": ""
   },
@@ -16765,8 +16765,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterSecurity.tsx": {
-    "mtime": 1796765998.2228785,
-    "ast_hash": "233c435d492652bff99976652439859e",
+    "mtime": 1796766719.8130717,
+    "ast_hash": "5e3b2554e8fc0b107b462c751bb18403",
     "semantic_hash": ""
   },
   "drizzle/0325_control_center_security_insights.sql": {
@@ -16915,8 +16915,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center-ux.test.ts": {
-    "mtime": 1796766068.4210331,
-    "ast_hash": "24a906a247b3f742f21c2c09289b0833",
+    "mtime": 1796766719.8130717,
+    "ast_hash": "94adec2ae4bfe55c2bbd00c53fec313d",
     "semantic_hash": ""
   },
   "client/src/lib/mfaLoginModes.ts": {

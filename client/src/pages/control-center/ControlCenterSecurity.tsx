@@ -141,6 +141,7 @@ export default function ControlCenterSecurity() {
   const staffNeedsPassword = staffAction?.kind === "resetMfa" || staffAction?.kind === "issueGrant";
   const policyState = mfaPolicyState(status.data);
   const policy = MFA_POLICY_COPY[policyState];
+  const qrAvailable = isRenderableOtpauthUri(enrollment?.otpauthUri);
 
   return (
     <ControlCenterPage
@@ -231,7 +232,7 @@ export default function ControlCenterSecurity() {
                 >
                   <div className="space-y-2">
                     <p className="font-medium text-foreground">1. Adicione a conta no aplicativo autenticador</p>
-                    {isRenderableOtpauthUri(enrollment.otpauthUri) && (
+                    {qrAvailable && (
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center" data-testid="security-mfa-qrcode">
                         {/* Desenhado localmente (SVG); fundo branco fixo para leitura também no tema escuro. */}
                         <div className="w-fit rounded-md border border-border bg-white p-2">
@@ -253,7 +254,7 @@ export default function ControlCenterSecurity() {
                         </p>
                       </div>
                     )}
-                    <details className="text-muted-foreground" open={!isRenderableOtpauthUri(enrollment.otpauthUri)}>
+                    <details className="text-muted-foreground" open={!qrAvailable}>
                       <summary className="cursor-pointer">Não consegue escanear? Insira a chave manualmente</summary>
                       <div className="mt-2 space-y-1">
                         <p>Escolha “inserir chave manualmente” e digite a chave abaixo (tipo: baseada em tempo).</p>
