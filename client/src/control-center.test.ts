@@ -125,7 +125,9 @@ describe("ADMIN-4 — painel do Owner, alertas e segurança", () => {
     const src = code("client/src/pages/Login.tsx");
     expect(src).toMatch(/trpc\.auth\.verifyMfa\.useMutation/);
     expect(src).toMatch(/"mfaRequired" in data && data\.mfaRequired/);
-    expect(src).toMatch(/autoComplete="one-time-code"/);
+    // ADMIN-UX-01 — o atributo vem do modo de apresentação; o autenticador (modo inicial) mantém "one-time-code".
+    expect(src).toMatch(/autoComplete=\{mfaCopy\.autoComplete\}/);
+    expect(read("client/src/lib/mfaLoginModes.ts")).toMatch(/autoComplete: "one-time-code"/);
   });
 
   it("a interface não liga a política de MFA nem o envio de alertas (configuração do ambiente)", () => {

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { APP_DESCRIPTION, APP_LOGO, APP_TITLE } from "@/const";
 import { isSafeReturnTo } from "@/utils/safeReturnTo";
 import { browserStorage, clearSessionScopedState } from "@/_core/sessionState";
+import { MFA_LOGIN_MODES, otherMfaLoginMode, type MfaLoginMode } from "@/lib/mfaLoginModes";
 
 export default function Login() {
   const [, navigate] = useLocation();
@@ -21,6 +22,9 @@ export default function Login() {
   // conta tem MFA ativo. Contas sem MFA (todos os órgãos e os admins que ainda não cadastraram) seguem sem etapa extra.
   const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
+  // ADMIN-UX-01 — modo só de apresentação (autenticador × recuperação): o envio é o mesmo `verifyMfa` com o mesmo desafio.
+  const [mfaMode, setMfaMode] = useState<MfaLoginMode>("authenticator");
+  const mfaCopy = MFA_LOGIN_MODES[mfaMode];
   const utils = trpc.useUtils();
   const queryClient = useQueryClient();
   const registrationStatus = trpc.auth.registrationStatus.useQuery(undefined, { staleTime: 5 * 60_000, retry: false });
@@ -50,6 +54,7 @@ export default function Login() {
       if ("mfaRequired" in data && data.mfaRequired) {
         setMfaChallenge(data.challenge);
         setMfaCode("");
+        setMfaMode("authenticator");
         setPassword("");
         return;
       }
@@ -108,20 +113,36 @@ export default function Login() {
           {mfaChallenge ? (
             <form onSubmit={handleMfaSubmit} className="space-y-4" data-testid="login-mfa-step">
               <div className="space-y-2">
-                <Label htmlFor="mfa-code">Código de verificação</Label>
+                <Label htmlFor="mfa-code">{mfaCopy.label}</Label>
                 <Input
+                  key={mfaMode}
                   id="mfa-code"
-                  inputMode="text"
-                  autoComplete="one-time-code"
-                  placeholder="000000"
+                  inputMode={mfaCopy.inputMode}
+                  autoComplete={mfaCopy.autoComplete}
+                  autoCapitalize={mfaCopy.autoCapitalize}
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder={mfaCopy.placeholder}
+                  maxLength={20}
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
+                  className={mfaMode === "recovery" ? "font-mono tracking-wider" : undefined}
+                  data-mfa-mode={mfaMode}
+                  aria-describedby="mfa-code-help"
                   required
                   autoFocus
                 />
-                <p className="text-xs text-muted-foreground">
-                  Digite o código de 6 dígitos do seu aplicativo autenticador ou um código de recuperação.
-                </p>
+                <p className="text-xs text-muted-foreground" id="mfa-code-help">{mfaCopy.help}</p>
+                <button
+                  type="button"
+                  className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  data-testid="login-mfa-switch-mode"
+                  disabled={verifyMfaMutation.isPending}
+                  // Troca só a apresentação: mantém o desafio e a mensagem de erro (ex.: bloqueio por tentativas).
+                  onClick={() => { setMfaMode(otherMfaLoginMode(mfaMode)); setMfaCode(""); }}
+                >
+                  {mfaCopy.switchLabel}
+                </button>
               </div>
               {error && (
                 <p className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">{error}</p>
@@ -133,7 +154,7 @@ export default function Login() {
                 type="button"
                 variant="ghost"
                 className="w-full"
-                onClick={() => { setMfaChallenge(null); setMfaCode(""); setError(""); }}
+                onClick={() => { setMfaChallenge(null); setMfaCode(""); setMfaMode("authenticator"); setError(""); }}
               >
                 Voltar
               </Button>

@@ -15,6 +15,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { cn } from "@/lib/utils";
 import { useControlCenterAuthority, type PlatformCapabilityCode } from "./useControlCenterAuthority";
+import { ControlCenterThemeToggle } from "./ControlCenterThemeToggle";
 
 interface NavItem {
   label: string;
@@ -103,10 +104,11 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <p className="truncate text-sm font-medium">{user?.name || "Administrador"}</p>
           <p className="truncate text-xs text-slate-400">{user?.email}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">{authorityBadge}</div>
+          <ControlCenterThemeToggle variant="sidebar" className="mt-3" />
           <Button
             variant="ghost"
             size="sm"
-            className="mt-3 w-full justify-start text-slate-300 hover:bg-slate-800 hover:text-slate-50"
+            className="mt-1 w-full justify-start text-slate-300 hover:bg-slate-800 hover:text-slate-50"
             onClick={() => { void logout(); }}
           >
             <LogOut className="mr-2 h-4 w-4" /> Sair
@@ -118,6 +120,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <div className="min-w-0 text-xs text-muted-foreground">{user?.name}</div>
           <div className="flex items-center gap-2">
             {authorityBadge}
+            <ControlCenterThemeToggle variant="compact" />
             <Button variant="ghost" size="sm" onClick={() => { void logout(); }} aria-label="Sair">
               <LogOut className="h-4 w-4" />
             </Button>
