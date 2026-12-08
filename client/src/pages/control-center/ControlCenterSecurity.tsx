@@ -6,11 +6,14 @@
  * O segredo TOTP aparece UMA vez (cadastro) e os códigos de recuperação UMA vez (confirmação); o servidor guarda o
  * segredo cifrado e só o hash dos códigos. Esta tela não liga a política obrigatória — isso é configuração do ambiente.
  * ADMIN-6: senha atual nas operações sensíveis; com a política obrigatória, o cadastro pede a autorização de uso único
- * emitida pelo Owner; novos códigos de recuperação; situação da proteção (chave) para o Owner. Cadastro por chave
- * digitada (sem QR): nenhum serviço externo recebe o segredo.
+ * emitida pelo Owner; novos códigos de recuperação; situação da proteção (chave) para o Owner.
+ * ADMIN-UX-01: QR Code do cadastro desenhado LOCALMENTE (SVG no navegador, a partir da URI otpauth devolvida pelo
+ * servidor) — nenhum serviço externo recebe o segredo, nada é persistido no navegador; a chave digitada continua como
+ * alternativa. Indicador da política de MFA da equipe (obrigatório / opcional / não confirmado), só leitura.
  */
 import { useState } from "react";
 import { toast } from "sonner";
+import { QRCodeSVG } from "qrcode.react";
 import { KeyRound, LockKeyhole, LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -26,6 +29,9 @@ import {
 } from "@/components/ui/dialog";
 import { ControlCenterPage, ErrorBlock, LoadingBlock, formatInstant } from "@/components/control-center/ControlCenterPage";
 import { useControlCenterAuthority } from "@/components/control-center/useControlCenterAuthority";
+import {
+  MFA_POLICY_COPY, MFA_POLICY_SCOPE_NOTE, isRenderableOtpauthUri, mfaPolicyState,
+} from "@/components/control-center/adminUx";
 
 const MFA_STATUS: Record<string, { label: string; tone: "success" | "warning" | "neutral" }> = {
   active: { label: "MFA ativo", tone: "success" },
@@ -133,6 +139,8 @@ export default function ControlCenterSecurity() {
   const reasonValid = reason.trim().length >= 5 && reason.trim().length <= 500;
   const grantNeeded = !!status.data?.enrollmentGrantRequired;
   const staffNeedsPassword = staffAction?.kind === "resetMfa" || staffAction?.kind === "issueGrant";
+  const policyState = mfaPolicyState(status.data);
+  const policy = MFA_POLICY_COPY[policyState];
 
   return (
     <ControlCenterPage
@@ -141,6 +149,27 @@ export default function ControlCenterSecurity() {
       icon={LockKeyhole}
     >
       {status.isLoading && <LoadingBlock />}
+      {!status.isLoading && (
+        <div
+          className="mb-6 flex items-start gap-3 rounded-lg border border-border bg-card p-4 text-sm"
+          data-testid="security-mfa-policy"
+          data-policy-state={policyState}
+        >
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
+              Política da plataforma
+              <StatusBadge
+                label={policyState === "required" ? "Obrigatório" : policyState === "optional" ? "Opcional" : "Não confirmado"}
+                tone={policy.tone}
+              />
+            </p>
+            <p className="text-foreground">{policy.title}</p>
+            <p className="text-muted-foreground">{policy.description}</p>
+            <p className="text-xs text-muted-foreground">{MFA_POLICY_SCOPE_NOTE}</p>
+          </div>
+        </div>
+      )}
       {status.error && <ErrorBlock message={status.error.message} />}
       {status.data && (
         <div className="space-y-6">
@@ -161,7 +190,7 @@ export default function ControlCenterSecurity() {
           <Card>
             <CardHeader>
               <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-                <ShieldCheck className="h-4 w-4" /> Verificação em duas etapas
+                <ShieldCheck className="h-4 w-4" /> Verificação em duas etapas da sua conta
                 {mfaBadge && <StatusBadge label={mfaBadge.label} tone={mfaBadge.tone} />}
               </CardTitle>
               <CardDescription>
@@ -200,15 +229,42 @@ export default function ControlCenterSecurity() {
                   onSubmit={(e) => { e.preventDefault(); confirm.mutate({ code: confirmCode }); }}
                   data-testid="security-mfa-enrollment"
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     <p className="font-medium text-foreground">1. Adicione a conta no aplicativo autenticador</p>
-                    <p className="text-muted-foreground">Escolha “inserir chave manualmente” e digite a chave abaixo (tipo: baseada em tempo).</p>
-                    <code className="block select-all break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-base tracking-wider">
-                      {groupSecret(enrollment.secret)}
-                    </code>
-                    <details className="text-xs text-muted-foreground">
-                      <summary className="cursor-pointer">Endereço de configuração (otpauth)</summary>
-                      <code className="mt-1 block select-all break-all">{enrollment.otpauthUri}</code>
+                    {isRenderableOtpauthUri(enrollment.otpauthUri) && (
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center" data-testid="security-mfa-qrcode">
+                        {/* Desenhado localmente (SVG); fundo branco fixo para leitura também no tema escuro. */}
+                        <div className="w-fit rounded-md border border-border bg-white p-2">
+                          <QRCodeSVG
+                            value={enrollment.otpauthUri}
+                            size={176}
+                            level="M"
+                            marginSize={2}
+                            bgColor="#FFFFFF"
+                            fgColor="#000000"
+                            role="img"
+                            aria-label="QR Code para adicionar esta conta ao aplicativo autenticador"
+                          />
+                        </div>
+                        <p className="text-muted-foreground">
+                          No aplicativo autenticador (compatível com códigos baseados em tempo, TOTP), escolha adicionar uma
+                          conta e aponte a câmera para o código ao lado. O código é gerado neste navegador e não é enviado a
+                          nenhum serviço externo.
+                        </p>
+                      </div>
+                    )}
+                    <details className="text-muted-foreground" open={!isRenderableOtpauthUri(enrollment.otpauthUri)}>
+                      <summary className="cursor-pointer">Não consegue escanear? Insira a chave manualmente</summary>
+                      <div className="mt-2 space-y-1">
+                        <p>Escolha “inserir chave manualmente” e digite a chave abaixo (tipo: baseada em tempo).</p>
+                        <code className="block select-all break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-base tracking-wider text-foreground">
+                          {groupSecret(enrollment.secret)}
+                        </code>
+                        <details className="text-xs">
+                          <summary className="cursor-pointer">Endereço de configuração (otpauth)</summary>
+                          <code className="mt-1 block select-all break-all">{enrollment.otpauthUri}</code>
+                        </details>
+                      </div>
                     </details>
                   </div>
                   <div className="space-y-1">

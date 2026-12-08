@@ -3125,8 +3125,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/Login.tsx": {
-    "mtime": 1796635810.8132925,
-    "ast_hash": "1c27e1b52d41fc4d28dac6d1c78932bb",
+    "mtime": 1796765978.820992,
+    "ast_hash": "07cd09c21d809a1e849bbf931df9e34c",
     "semantic_hash": ""
   },
   "client/src/pages/ModuleSelectionDashboard.tsx": {
@@ -5120,8 +5120,8 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796653717.3132985,
-    "ast_hash": "fe91fb9bd267df8b17b4dbf6ca23b16d",
+    "mtime": 1796765899.525023,
+    "ast_hash": "aa6ba95a5f80fce1f62f66404e9c3c11",
     "semantic_hash": ""
   },
   "railway.json": {
@@ -16490,8 +16490,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/AdminLayout.tsx": {
-    "mtime": 1796635832.6000767,
-    "ast_hash": "5b0e7d96d845b9af3a9fd60fd07da345",
+    "mtime": 1796765960.5419395,
+    "ast_hash": "1967166d97ebc16cfb20e63fa55fabf0",
     "semantic_hash": ""
   },
   "client/src/components/control-center/ControlCenterPage.tsx": {
@@ -16510,8 +16510,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center.test.ts": {
-    "mtime": 1796636007.4343038,
-    "ast_hash": "5f3b0e899369117729bbb2c5420c74f6",
+    "mtime": 1796766089.069267,
+    "ast_hash": "ee9a4965dec953c5791771caf60122fe",
     "semantic_hash": ""
   },
   "client/src/lib/controlCenterRequests.ts": {
@@ -16765,8 +16765,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterSecurity.tsx": {
-    "mtime": 1796656003.7258327,
-    "ast_hash": "5c4c13c22b60549abef2b2af9835bbbb",
+    "mtime": 1796765998.2228785,
+    "ast_hash": "233c435d492652bff99976652439859e",
     "semantic_hash": ""
   },
   "drizzle/0325_control_center_security_insights.sql": {
@@ -16900,8 +16900,28 @@
     "semantic_hash": ""
   },
   "docs/audits/CONTROL_CENTER_ADMIN_6_PRECOMMERCIAL_CLOSURE_REPORT.md": {
-    "mtime": 1796656728.9284034,
+    "mtime": 1796765812.7250178,
     "ast_hash": "8af94c7c82a905b3fd34d2e6eff90fb9",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/ControlCenterThemeToggle.tsx": {
+    "mtime": 1796766089.052865,
+    "ast_hash": "bd15a50acee0b4949d6923a8b0aa1250",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/adminUx.ts": {
+    "mtime": 1796765939.2090254,
+    "ast_hash": "f9097170eb9f28c70239cd9a6a9cb494",
+    "semantic_hash": ""
+  },
+  "client/src/control-center-ux.test.ts": {
+    "mtime": 1796766068.4210331,
+    "ast_hash": "24a906a247b3f742f21c2c09289b0833",
+    "semantic_hash": ""
+  },
+  "client/src/lib/mfaLoginModes.ts": {
+    "mtime": 1796765945.3130257,
+    "ast_hash": "6c4e596137a1fb62d440022be91a2383",
     "semantic_hash": ""
   }
 }
