@@ -16520,8 +16520,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterClientDetail.tsx": {
-    "mtime": 1796834073.321898,
-    "ast_hash": "a69535511724f1dc701302566f5fc0ca",
+    "mtime": 1796838732.5632036,
+    "ast_hash": "7e2021cd63546fefa4285ab1fa332deb",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterClients.tsx": {
@@ -16960,8 +16960,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center-ux-02.test.ts": {
-    "mtime": 1796834865.8595314,
-    "ast_hash": "e6aa339c459bb9e887922efce518fe94",
+    "mtime": 1796838768.6099277,
+    "ast_hash": "8048a42b20eb6e12b3bc2aa2052549ce",
     "semantic_hash": ""
   },
   "server/__tests__/integration/admin-ux-02-commercial-finance-mysql-smoke.test.ts": {
@@ -17012,6 +17012,11 @@
   "shared/moneyInput.ts": {
     "mtime": 1796829993.6047204,
     "ast_hash": "b7280380b396c66085d009547cf5b453",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/clientEditState.ts": {
+    "mtime": 1796838699.677342,
+    "ast_hash": "ab9fc5b97160d8c93c81fd58dacd6e2d",
     "semantic_hash": ""
   }
 }

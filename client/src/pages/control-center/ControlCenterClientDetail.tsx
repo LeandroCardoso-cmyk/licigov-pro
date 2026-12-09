@@ -24,6 +24,7 @@ import { CLIENT_STATUS_TONES } from "./ControlCenterClients";
 import { LocationFields } from "@/components/control-center/LocationFields";
 import { CnpjLookupButton } from "@/components/control-center/CnpjLookupPanel";
 import { ClientStatusSuggestion } from "@/components/control-center/ClientStatusSuggestion";
+import { type ClientEditState, type ClientEditKey, hasPendingClientEdits, reconcileClientEdit } from "@/components/control-center/clientEditState";
 import { commercialClientStatusLabel } from "@shared/commercialClientStatus";
 import { ClientInteractionsCard } from "./client-commercial/ClientInteractionsCard";
 import { ClientProposalsCard } from "./client-commercial/ClientProposalsCard";
@@ -47,7 +48,11 @@ export default function ControlCenterClientDetail() {
   const statuses = trpc.controlCenter.clients.statuses.useQuery(undefined, { staleTime: Infinity });
   const orgsWithoutClient = trpc.controlCenter.clients.organizationsWithoutClient.useQuery(undefined, { retry: false });
 
-  const [edit, setEdit] = useState<Record<string, string>>({});
+  // Formulário reconciliado com o servidor: recargas (situação, vínculo…) não descartam o que está sendo digitado.
+  const [form, setForm] = useState<ClientEditState | null>(null);
+  const edit: Partial<Record<ClientEditKey, string>> = form?.edit ?? {};
+  const setEdit = (fn: (s: ClientEditState["edit"]) => ClientEditState["edit"]) =>
+    setForm((f) => (f ? { ...f, edit: fn(f.edit) } : f));
   const [newStatus, setNewStatus] = useState<ClientStatus | "">("");
   const [reason, setReason] = useState("");
   const [linkOrg, setLinkOrg] = useState("");
@@ -56,11 +61,7 @@ export default function ControlCenterClientDetail() {
   const client = detail.data?.client;
   useEffect(() => {
     if (!client) return;
-    setEdit({
-      legalName: client.legalName, cnpj: client.cnpj ?? "", uf: client.uf ?? "", municipio: client.municipio ?? "",
-      contactName: client.contactName ?? "", contactRole: client.contactRole ?? "", contactEmail: client.contactEmail ?? "",
-      contactPhone: client.contactPhone ?? "", notes: client.notes ?? "",
-    });
+    setForm((f) => reconcileClientEdit(f, client));
     setOnb((o) => ({
       slug: o.slug || slugify(client.legalName),
       firstAdminName: o.firstAdminName || client.contactName || "",
@@ -74,7 +75,11 @@ export default function ControlCenterClientDetail() {
     void utils.controlCenter.clients.organizationsWithoutClient.invalidate();
   };
   const onErr = (e: { message: string }) => toast.error(e.message);
-  const update = trpc.controlCenter.clients.update.useMutation({ onSuccess: () => { toast.success("Dados atualizados."); refresh(); }, onError: (e) => { onErr(e); refresh(); } });
+  const update = trpc.controlCenter.clients.update.useMutation({
+    // Salvo: o formulário passa a ser exatamente o que o servidor gravou (nova versão).
+    onSuccess: (r) => { toast.success("Dados atualizados."); if (r?.client) setForm((f) => reconcileClientEdit(f, r.client, { force: true })); refresh(); },
+    onError: (e) => { onErr(e); refresh(); },
+  });
   const setStatusM = trpc.controlCenter.clients.setStatus.useMutation({
     onSuccess: () => { toast.success("Situação comercial registrada."); setNewStatus(""); setReason(""); refresh(); },
     onError: (e) => { onErr(e); refresh(); },
@@ -89,7 +94,7 @@ export default function ControlCenterClientDetail() {
 
   const labels = statuses.data?.labels as Record<string, string> | undefined;
   const statusLabel = (s: string) => labels?.[s] ?? commercialClientStatusLabel(s);
-  const field = (k: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const field = (k: ClientEditKey, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div className="grid gap-1.5">
       <Label htmlFor={`ccd-${k}`}>{label}</Label>
       <Input id={`ccd-${k}`} value={edit[k] ?? ""} onChange={(e) => setEdit((s) => ({ ...s, [k]: e.target.value }))} {...props} />
@@ -117,15 +122,32 @@ export default function ControlCenterClientDetail() {
                 className="grid gap-3"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (!form || form.stale) return;
+                  const v = form.edit;
                   update.mutate({
-                    id, expectedRowVersion: client.rowVersion,
-                    legalName: edit.legalName.trim(), cnpj: edit.cnpj.trim() || null, uf: edit.uf.trim().toUpperCase() || null,
-                    municipio: edit.municipio.trim() || null, contactName: edit.contactName.trim() || null,
-                    contactRole: edit.contactRole.trim() || null, contactEmail: edit.contactEmail.trim() || null,
-                    contactPhone: edit.contactPhone.trim() || null, notes: edit.notes.trim() || null,
+                    // Versão sobre a qual a edição foi feita (não a mais recente): o CAS recusa sobrescrever outra sessão.
+                    id, expectedRowVersion: form.baseVersion,
+                    legalName: v.legalName.trim(), cnpj: v.cnpj.trim() || null, uf: v.uf.trim().toUpperCase() || null,
+                    municipio: v.municipio.trim() || null, contactName: v.contactName.trim() || null,
+                    contactRole: v.contactRole.trim() || null, contactEmail: v.contactEmail.trim() || null,
+                    contactPhone: v.contactPhone.trim() || null, notes: v.notes.trim() || null,
                   });
                 }}
               >
+                {form?.stale && (
+                  <div role="alert" className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100" data-testid="client-edit-stale">
+                    <span>
+                      Os dados deste cliente foram alterados em outra sessão depois que você começou a editar. Para não sobrescrever
+                      essa alteração, salvar está bloqueado. Copie o que precisar e descarte suas alterações para carregar a versão atual.
+                    </span>
+                    <div>
+                      <Button type="button" size="sm" variant="outline" data-testid="client-edit-discard"
+                        onClick={() => client && setForm((f) => reconcileClientEdit(f, client, { force: true }))}>
+                        Descartar minhas alterações
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 {field("legalName", "Razão social / órgão", { required: true, minLength: 3 })}
                 <div className="grid gap-1.5">
                   {field("cnpj", "CNPJ", { inputMode: "numeric" })}
@@ -153,7 +175,12 @@ export default function ControlCenterClientDetail() {
                   <Label htmlFor="ccd-notes">Observações internas</Label>
                   <Textarea id="ccd-notes" rows={3} value={edit.notes ?? ""} onChange={(e) => setEdit((s) => ({ ...s, notes: e.target.value }))} />
                 </div>
-                <div><Button type="submit" disabled={update.isPending}>Salvar dados</Button></div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button type="submit" disabled={update.isPending || !form || form.stale}>Salvar dados</Button>
+                  {hasPendingClientEdits(form) && !form?.stale && (
+                    <span className="text-xs text-muted-foreground" data-testid="client-edit-pending">Alterações não salvas.</span>
+                  )}
+                </div>
               </form>
             </CardContent>
           </Card>

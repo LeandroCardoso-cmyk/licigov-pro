@@ -11,6 +11,7 @@ import { FinanceInvoiceItem, type FinanceInvoiceView } from "@/components/contro
 import { TruncatedSelectTrigger } from "@/components/control-center/TruncatedSelectTrigger";
 import { Select } from "@/components/ui/select";
 import { centsToReaisInput, formatCents } from "@/components/control-center/commercialUi";
+import { hasPendingClientEdits, reconcileClientEdit } from "@/components/control-center/clientEditState";
 import { applyProposalPrefill, withSuggestedEnd } from "@/pages/control-center/client-commercial/ClientContractsCard";
 import { draftProposalGlobal } from "@/pages/control-center/client-commercial/ClientProposalsCard";
 
@@ -163,5 +164,50 @@ describe("UX-16 / UX-17 / UX-18 — histórico de notas e recebimentos", () => {
     expect(html).toContain("R$ 1.447,98");
     expect(html).toContain("Registrar recebimento");
     expect(html).toContain("Cancelar nota");
+  });
+});
+
+describe("ADMIN-UX-02 — alterações não salvas sobrevivem à mudança de situação comercial (sugestão e seletor)", () => {
+  const server = (over: Partial<Parameters<typeof reconcileClientEdit>[1]> = {}) => ({
+    rowVersion: 4, legalName: "Prefeitura Sintética de Teste", cnpj: null, uf: "PR", municipio: "Vila Horizonte",
+    contactName: null, contactRole: null, contactEmail: null, contactPhone: null, notes: null, ...over,
+  });
+  it("sem alterações pendentes o formulário acompanha o servidor (sem confirmação extra)", () => {
+    const a = reconcileClientEdit(null, server());
+    expect(hasPendingClientEdits(a)).toBe(false);
+    const b = reconcileClientEdit(a, server({ rowVersion: 5, notes: "nota gravada em outra sessão" }));
+    expect(b).toMatchObject({ baseVersion: 5, stale: false });
+    expect(b.edit.notes).toBe("nota gravada em outra sessão");
+  });
+  it("com alterações pendentes, mudar só a situação (nova versão, mesmos campos) preserva a edição e avança a versão-base", () => {
+    const a = reconcileClientEdit(null, server());
+    const typing = { ...a, edit: { ...a.edit, contactName: "Contato digitado e não salvo", notes: "rascunho" } };
+    const afterStatus = reconcileClientEdit(typing, server({ rowVersion: 5 })); // setStatus: só a situação mudou
+    expect(afterStatus.edit.contactName).toBe("Contato digitado e não salvo");
+    expect(afterStatus.edit.notes).toBe("rascunho");
+    expect(afterStatus).toMatchObject({ baseVersion: 5, stale: false });
+    expect(hasPendingClientEdits(afterStatus)).toBe(true); // nada foi salvo automaticamente
+  });
+  it("edição concorrente dos campos: preserva o que foi digitado com a versão ANTIGA (CAS recusa) e só descarta por decisão explícita", () => {
+    const a = reconcileClientEdit(null, server());
+    const typing = { ...a, edit: { ...a.edit, notes: "minha nota" } };
+    const concurrent = reconcileClientEdit(typing, server({ rowVersion: 5, contactName: "Alterado por outra pessoa" }));
+    expect(concurrent).toMatchObject({ stale: true, baseVersion: 4 });
+    expect(concurrent.edit.notes).toBe("minha nota");
+    expect(concurrent.edit.contactName).toBe(""); // não mistura o dado da outra sessão no que será enviado
+    // nova recarga não "limpa" o conflito em silêncio
+    expect(reconcileClientEdit(concurrent, server({ rowVersion: 6, contactName: "Alterado por outra pessoa" }))).toMatchObject({ stale: true, baseVersion: 4 });
+    const discarded = reconcileClientEdit(concurrent, server({ rowVersion: 6, contactName: "Alterado por outra pessoa" }), { force: true });
+    expect(discarded).toMatchObject({ stale: false, baseVersion: 6 });
+    expect(discarded.edit.contactName).toBe("Alterado por outra pessoa");
+    expect(hasPendingClientEdits(discarded)).toBe(false);
+  });
+  it("desfazer a digitação volta a acompanhar o servidor; salvar com sucesso adota o que o servidor gravou", () => {
+    const a = reconcileClientEdit(null, server());
+    const undone = { ...a, edit: { ...a.edit } };
+    expect(reconcileClientEdit(undone, server({ rowVersion: 5, notes: "x" })).edit.notes).toBe("x");
+    const saved = reconcileClientEdit({ ...a, edit: { ...a.edit, notes: "  nota com espaços  " } }, server({ rowVersion: 5, notes: "nota com espaços" }), { force: true });
+    expect(saved).toMatchObject({ baseVersion: 5, stale: false });
+    expect(hasPendingClientEdits(saved)).toBe(false);
   });
 });
