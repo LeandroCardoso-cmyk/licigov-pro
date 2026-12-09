@@ -103,9 +103,11 @@ export async function getFinanceDashboard(now: Date = new Date()) {
   const invoices = await issuedInvoicesWithReceived();
   const aging = Object.fromEntries(AGING_BUCKETS.map((b) => [b, { cents: 0, count: 0 }])) as Record<AgingBucket, { cents: number; count: number }>;
   let billedNetCents = 0;
+  let billedGrossCents = 0;
   let receivedCents = 0;
   for (const i of invoices) {
     billedNetCents += i.netCents;
+    billedGrossCents += i.grossCents;
     receivedCents += i.receivedCents;
     const outstanding = i.netCents - i.receivedCents;
     if (outstanding <= 0) continue;
@@ -138,7 +140,8 @@ export async function getFinanceDashboard(now: Date = new Date()) {
 
   return {
     today,
-    receivables: { billedNetCents, receivedCents, outstandingCents: billedNetCents - receivedCents, overdueCents: overdue.cents, overdueCount: overdue.count },
+    // ADMIN-UX-02 (UX-20): bruto e retenções explícitos (notas ativas); "a receber" continua sobre o LÍQUIDO.
+    receivables: { billedGrossCents, billedWithheldCents: billedGrossCents - billedNetCents, billedNetCents, receivedCents, outstandingCents: billedNetCents - receivedCents, overdueCents: overdue.cents, overdueCount: overdue.count },
     aging: AGING_BUCKETS.map((b) => ({ bucket: b, label: AGING_BUCKET_LABELS[b], ...aging[b] })),
     monthly: months.map((m) => ({ month: m, receivedCents: rcv.get(m) ?? 0, billedGrossCents: bil.get(m)?.gross ?? 0, billedNetCents: bil.get(m)?.net ?? 0 })),
     commitments: {

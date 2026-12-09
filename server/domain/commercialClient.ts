@@ -8,16 +8,15 @@
  */
 import { cleanCNPJ, validateCNPJ } from "../services/cnpjValidator";
 
-export const COMMERCIAL_CLIENT_STATUSES = ["prospect", "onboarding", "active", "suspended", "terminated"] as const;
-export type CommercialClientStatus = (typeof COMMERCIAL_CLIENT_STATUSES)[number];
+import { type CommercialClientStatus } from "@shared/commercialClientStatus";
 
-export const COMMERCIAL_CLIENT_STATUS_LABELS: Readonly<Record<CommercialClientStatus, string>> = {
-  prospect: "Prospect",
-  onboarding: "Em implantação",
-  active: "Cliente ativo",
-  suspended: "Suspenso comercialmente",
-  terminated: "Encerrado",
-};
+// ADMIN-UX-02 (UX-07): valores e rótulos vivem em `@shared/commercialClientStatus` (mesmo mapa no servidor e na tela).
+export {
+  COMMERCIAL_CLIENT_STATUSES,
+  COMMERCIAL_CLIENT_STATUS_LABELS,
+  type CommercialClientStatus,
+} from "@shared/commercialClientStatus";
+import { COMMERCIAL_CLIENT_STATUSES } from "@shared/commercialClientStatus";
 
 /** Situações que exigem justificativa registrada (impacto comercial relevante). */
 export const STATUSES_REQUIRING_REASON: readonly CommercialClientStatus[] = ["suspended", "terminated"];

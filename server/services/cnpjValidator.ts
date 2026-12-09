@@ -88,11 +88,20 @@ export function validateCNPJ(cnpj: string): {
   };
 }
 
+/** Tempo máximo de espera da consulta pública de CNPJ (ADMIN-UX-02: antes não havia limite). */
+export const CNPJ_LOOKUP_TIMEOUT_MS = 8000;
+
+export interface ConsultCnpjOptions {
+  /** Injeção para testes (nenhuma consulta real em teste). Padrão: `fetch` global. */
+  readonly fetchImpl?: typeof fetch;
+  readonly timeoutMs?: number;
+}
+
 /**
  * Consulta dados do CNPJ na Receita Federal (API pública)
  * Nota: Esta API pode estar instável ou indisponível
  */
-export async function consultCNPJ(cnpj: string): Promise<{
+export async function consultCNPJ(cnpj: string, options: ConsultCnpjOptions = {}): Promise<{
   success: boolean;
   data?: {
     razaoSocial: string;
@@ -120,7 +129,10 @@ export async function consultCNPJ(cnpj: string): Promise<{
     // API pública da Receita Federal (não oficial)
     // Alternativas: https://www.receitaws.com.br/v1/cnpj/{cnpj}
     // Nota: Esta API pode ter limitações de rate limit
-    const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cleaned}`);
+    const fetchImpl = options.fetchImpl ?? fetch;
+    const response = await fetchImpl(`https://brasilapi.com.br/api/cnpj/v1/${cleaned}`, {
+      signal: AbortSignal.timeout(options.timeoutMs ?? CNPJ_LOOKUP_TIMEOUT_MS),
+    });
 
     if (!response.ok) {
       if (response.status === 404) {
@@ -148,8 +160,10 @@ export async function consultCNPJ(cnpj: string): Promise<{
         uf: data.uf,
       },
     };
-  } catch (error: any) {
-    console.error("Erro ao consultar CNPJ:", error);
+  } catch (error: unknown) {
+    const reason =
+      error instanceof Error ? (error.name === "TimeoutError" ? "tempo esgotado" : error.message) : "erro";
+    console.error("Erro ao consultar CNPJ:", reason);
     return {
       success: false,
       error: "Erro ao consultar CNPJ na Receita Federal. Tente novamente mais tarde.",

@@ -218,6 +218,13 @@ jobs:
       - name: Smoke — ADMIN-6 fechamento pré-comercial do Control Center
         run: pnpm exec vitest run server/__tests__/integration/admin-6-control-center-mysql-smoke.test.ts
 
+      # ADMIN-UX-02 — experiência comercial e financeira: cenário de referência (bruto, retenções, líquido, saldo do
+      # empenho pelo bruto e a receber pelo líquido) no contrato, na carteira e no painel; nota cancelada e recebimento
+      # estornado fora dos totais; módulos ofertados e valor global da proposta; PDF da proposta SEM efeito colateral;
+      # consulta de CNPJ com fetch substituído (nenhuma chamada real, nada gravado). Dados 100% sintéticos.
+      - name: Smoke — ADMIN-UX-02 comercial e financeiro do Control Center
+        run: pnpm exec vitest run server/__tests__/integration/admin-ux-02-commercial-finance-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,

@@ -59,6 +59,8 @@ import { getControlCenterPolicyConfig } from "../config/controlCenter";
 import { onboardTenant } from "../services/tenantOnboardingService";
 import { cnpjLookupVariants } from "./commercialRouter";
 import { formatCNPJ } from "../services/cnpjValidator";
+import { lookupCnpjForCommercialClient } from "../services/commercialCnpjLookup";
+import { structuredLog } from "../services/observabilityService";
 import { getDb } from "../db/connection";
 import { commercialClientsTable, organizations } from "../../drizzle/schema";
 
@@ -212,6 +214,18 @@ export const controlCenterRouter = router({
         proposalRequestId: input.proposalRequestId, actorUserId: ctx.user.id, correlationId: ctx.correlationId, ipAddress: clientIp(ctx), requiredAuthorities: ctx.requiredAuthorities,
       }))),
     organizationsWithoutClient: commercial.query(async () => listOrganizationsWithoutClient()),
+    /**
+     * ADMIN-UX-02 (UX-06) — consulta pública do CNPJ para pré-preencher o cadastro. Não grava nada: a tela preenche só
+     * campos vazios e o usuário revisa antes de salvar. Mutation (ação explícita do usuário; não é cacheada/refeita).
+     */
+    lookupCnpj: commercial
+      .input(z.object({ cnpj: z.string().min(11).max(20) }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await lookupCnpjForCommercialClient(input.cnpj, ctx.user.id);
+        // Rastreabilidade operacional sem o CNPJ consultado nem os dados retornados (nada é gravado).
+        structuredLog({ level: "info", service: "control_center", operation: "commercial_cnpj_lookup", outcome: result.status, userId: ctx.user.id, correlationId: ctx.correlationId });
+        return result;
+      }),
     /**
      * Implantação a partir do cliente: REUTILIZA `onboardTenant` (organização + evidência + convite do 1º administrador,
      * com recuperação idempotente de onboarding incompleto) pré-preenchido com os dados do cliente e vincula a organização.

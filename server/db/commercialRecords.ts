@@ -7,6 +7,7 @@
  * idempotência por chave (mesma chave com pedido diferente ⇒ `IDEMPOTENCY_KEY_REUSED`), auditoria na mesma transação
  * (fail-closed) sem texto livre, valores em centavos inteiros. Nada é apagado: arquivo é arquivado logicamente.
  */
+import { proposalGlobalCents } from "@shared/commercialTerms";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   commercialClientInteractionsTable,
@@ -210,6 +211,8 @@ function proposalView(p: ProposalRow, todayStr: string) {
     ...p,
     modules: p.modulesJson ? (JSON.parse(p.modulesJson) as string[]) : [],
     displayState: proposalDisplayState(p, todayStr),
+    // ADMIN-UX-02 (UX-10): valor global pela MESMA regra pura usada na prévia da tela; null = "não calculado".
+    globalCents: proposalGlobalCents(p),
   };
 }
 
@@ -228,7 +231,7 @@ export async function listClientProposals(clientId: number) {
   return rows.map((r) => proposalView(r, t));
 }
 
-async function getProposalView(id: number) {
+export async function getProposalView(id: number) {
   const db = await requireControlCenterDb();
   const [row] = await db.select().from(commercialProposalsTable).where(eq(commercialProposalsTable.id, id)).limit(1);
   return row ? proposalView(row, today()) : null;

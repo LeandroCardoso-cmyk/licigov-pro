@@ -7,20 +7,27 @@ import { toast } from "sonner";
 import { Download, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StatusTone } from "@/components/ui/statusStyles";
+import { formatCentsBRL } from "@shared/money";
+import { formatCentsAsReaisInput, normalizeReaisInput } from "@shared/moneyInput";
 
-const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+export { normalizeReaisInput };
 
-/** Centavos inteiros → "R$ 1.234,56" (apresentação; o valor de verdade é o inteiro do servidor). */
+/**
+ * Centavos inteiros → "R$ 1.234,56" (apresentação; o valor de verdade é o inteiro do servidor).
+ * ADMIN-UX-02 (UX-13): delega ao formatador ÚNICO `formatCentsBRL` (antes duplicava com `Intl`).
+ */
 export function formatCents(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return "—";
-  return BRL.format(cents / 100);
+  return formatCentsBRL(cents);
 }
 
-/** Centavos → texto editável em reais ("1234,56"), para pré-preencher formulários sem ponto flutuante na ida. */
+/**
+ * Centavos → texto editável em reais com milhar ("1.234,56"), para pré-preencher formulários sem ponto flutuante.
+ * ADMIN-UX-02 (UX-13): antes saía "1234,56"; o servidor aceita as duas formas, a tela passa a mostrar o padrão.
+ */
 export function centsToReaisInput(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return "";
-  const abs = Math.abs(Math.trunc(cents));
-  return `${Math.floor(abs / 100)},${String(abs % 100).padStart(2, "0")}`;
+  return formatCentsAsReaisInput(Math.abs(Math.trunc(cents)));
 }
 
 export const GOVERNED_UPLOAD_ACCEPT = "application/pdf,image/png,image/jpeg";
