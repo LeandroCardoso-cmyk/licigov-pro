@@ -1,10 +1,16 @@
 /**
  * ADMIN-2 — propostas comerciais do fornecedor ao cliente, com VALOR EXPLÍCITO (digitado em reais; o servidor converte
  * para centavos inteiros). Edição só em rascunho (CAS); enviar/aceitar/recusar/retirar são transições auditadas.
+ * ADMIN-UX-02 — módulos ofertados do catálogo canônico (UX-09), valor global ao vivo pela regra compartilhada (UX-10),
+ * PDF somente leitura pelo motor documental (UX-11) e valores no padrão "1.500,50" (UX-13).
  */
 import { useState } from "react";
 import { toast } from "sonner";
-import { FileSignature, Plus } from "lucide-react";
+import { FileDown, FileSignature, Plus } from "lucide-react";
+import { proposalGlobalCents, proposalGlobalUnavailableReason } from "@shared/commercialTerms";
+import { previewReaisInputCents, COMMERCIAL_AMOUNT_MAX_CENTS } from "@shared/moneyInput";
+import { base64ToBlob, triggerBlobDownload } from "@/services/download";
+import { Checkbox } from "@/components/ui/checkbox";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,12 +21,21 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatCalendarDate, newIdempotencyKey } from "@/components/control-center/ControlCenterPage";
-import { PROPOSAL_STATE_TONES, centsToReaisInput, formatCents } from "@/components/control-center/commercialUi";
+import { PROPOSAL_STATE_TONES, centsToReaisInput, formatCents, normalizeReaisInput } from "@/components/control-center/commercialUi";
 
 type BillingPeriod = "monthly" | "annual" | "one_time";
 type ProposalStatus = "draft" | "sent" | "accepted" | "rejected" | "withdrawn";
-interface Form { title: string; scope: string; amountReais: string; billingPeriod: BillingPeriod; termMonths: string; validUntil: string }
-const EMPTY: Form = { title: "", scope: "", amountReais: "", billingPeriod: "monthly", termMonths: "12", validUntil: "" };
+interface Form { title: string; scope: string; modules: string[]; amountReais: string; billingPeriod: BillingPeriod; termMonths: string; validUntil: string }
+const EMPTY: Form = { title: "", scope: "", modules: [], amountReais: "", billingPeriod: "monthly", termMonths: "12", validUntil: "" };
+
+/** Valor global da proposta em edição — MESMA regra do servidor (`proposalGlobalCents`). Puro, testado. */
+export function draftProposalGlobal(form: Pick<Form, "amountReais" | "billingPeriod" | "termMonths">): { cents: number | null; reason: string | null } {
+  const amountCents = previewReaisInputCents(form.amountReais, { maxCents: COMMERCIAL_AMOUNT_MAX_CENTS });
+  const termMonths = form.termMonths.trim() === "" ? null : Number(form.termMonths);
+  const input = { amountCents, billingPeriod: form.billingPeriod, termMonths: Number.isInteger(termMonths) ? termMonths : null };
+  const cents = proposalGlobalCents(input);
+  return { cents, reason: cents === null ? proposalGlobalUnavailableReason(input) : null };
+}
 const ACTIONS: Record<string, Array<{ to: ProposalStatus; label: string; needsReason?: boolean; variant?: "outline" | "default" | "destructive" }>> = {
   draft: [{ to: "sent", label: "Marcar como enviada", variant: "default" }, { to: "withdrawn", label: "Retirar", needsReason: true, variant: "outline" }],
   sent: [
@@ -33,6 +48,8 @@ const ACTIONS: Record<string, Array<{ to: ProposalStatus; label: string; needsRe
 export function ClientProposalsCard({ clientId }: { clientId: number }) {
   const utils = trpc.useUtils();
   const catalog = trpc.controlCenter.commercialCatalog.useQuery(undefined, { staleTime: Infinity });
+  const moduleCatalog = trpc.controlCenter.licenses.catalog.useQuery(undefined, { staleTime: Infinity });
+  const moduleName = (code: string) => moduleCatalog.data?.modules.find((m) => m.code === code)?.name ?? code;
   const list = trpc.controlCenter.proposals.list.useQuery({ clientId }, { retry: false });
   const [dialog, setDialog] = useState<{ mode: "create"; key: string } | { mode: "edit"; id: number; rowVersion: number } | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -47,13 +64,18 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
   const create = trpc.controlCenter.proposals.create.useMutation({ onSuccess: (r) => { toast.success(r.replayed ? "Proposta já registrada." : `Proposta nº ${r.proposal.sequenceNo} criada.`); setDialog(null); refresh(); }, onError });
   const update = trpc.controlCenter.proposals.update.useMutation({ onSuccess: () => { toast.success("Proposta atualizada."); setDialog(null); refresh(); }, onError });
   const transition = trpc.controlCenter.proposals.transition.useMutation({ onSuccess: () => { toast.success("Situação da proposta registrada."); setPending(null); setReason(""); refresh(); }, onError });
+  const pdf = trpc.controlCenter.proposals.pdf.useMutation({
+    onSuccess: (r) => { triggerBlobDownload(base64ToBlob(r.base64, r.mimeType), r.fileName); toast.success("PDF gerado (rascunho para conferência)."); },
+    onError: (e) => toast.error(e.message),
+  });
+  const draftGlobal = draftProposalGlobal(form);
 
   const stateLabel = (s: string) => (catalog.data?.proposalStateLabels as Record<string, string> | undefined)?.[s] ?? s;
   const periodLabel = (p: string) => catalog.data?.billingPeriods.find((b) => b.code === p)?.label ?? p;
 
   const submit = () => {
     const payload = {
-      title: form.title.trim(), scope: form.scope.trim() || null, amountReais: form.amountReais, billingPeriod: form.billingPeriod,
+      title: form.title.trim(), scope: form.scope.trim() || null, modules: form.modules, amountReais: form.amountReais, billingPeriod: form.billingPeriod,
       termMonths: form.termMonths ? Number(form.termMonths) : null, validUntil: form.validUntil || null,
     };
     if (dialog?.mode === "create") create.mutate({ ...payload, clientId, idempotencyKey: dialog.key });
@@ -84,18 +106,33 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
               <span className="font-semibold">{formatCents(p.amountCents)}</span> · {periodLabel(p.billingPeriod)}
               {p.termMonths ? ` · ${p.termMonths} meses` : ""}{p.validUntil ? ` · válida até ${formatCalendarDate(p.validUntil)}` : ""}
             </p>
-            {p.scope && <p className="mt-1 line-clamp-3 whitespace-pre-line text-muted-foreground">{p.scope}</p>}
+            <p className="mt-0.5 text-xs text-muted-foreground" data-testid={`proposal-${p.id}-global`}>
+              Valor global: {p.globalCents !== null
+                ? <span className="font-medium text-foreground">{formatCents(p.globalCents)}</span>
+                : <span>não calculado{proposalGlobalUnavailableReason(p) ? ` — ${proposalGlobalUnavailableReason(p)}` : ""}</span>}
+            </p>
+            {p.modules.length > 0 ? (
+              <div className="mt-1 flex flex-wrap gap-1" data-testid={`proposal-${p.id}-modules`}>
+                {p.modules.map((m) => <span key={m} className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs text-foreground">{moduleName(m)}</span>)}
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">Módulos: sem seleção estruturada (ver escopo).</p>
+            )}
+            {p.scope && <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-muted-foreground">{p.scope}</p>}
             {p.statusReason && <p className="mt-1 text-xs text-muted-foreground">Justificativa: {p.statusReason}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               {p.status === "draft" && (
                 <Button size="sm" variant="outline" onClick={() => {
                   setForm({
                     title: p.title, scope: p.scope ?? "", amountReais: centsToReaisInput(p.amountCents), billingPeriod: p.billingPeriod as BillingPeriod,
-                    termMonths: p.termMonths ? String(p.termMonths) : "", validUntil: p.validUntil ?? "",
+                    termMonths: p.termMonths ? String(p.termMonths) : "", validUntil: p.validUntil ?? "", modules: [...p.modules],
                   });
                   setDialog({ mode: "edit", id: p.id, rowVersion: p.rowVersion });
                 }}>Editar</Button>
               )}
+              <Button size="sm" variant="outline" disabled={pdf.isPending} onClick={() => pdf.mutate({ id: p.id })} data-testid={`proposal-${p.id}-pdf`}>
+                <FileDown className="mr-1 h-4 w-4" /> PDF
+              </Button>
               {(ACTIONS[p.status] ?? []).map((a) => (
                 <Button key={a.to} size="sm" variant={a.variant ?? "outline"} disabled={transition.isPending}
                   onClick={() => {
@@ -111,7 +148,7 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
       </CardContent>
 
       <Dialog open={dialog !== null} onOpenChange={(o) => { if (!o) setDialog(null); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{dialog?.mode === "edit" ? "Editar proposta (rascunho)" : "Nova proposta"}</DialogTitle>
             <DialogDescription>Digite o valor em reais (ex.: 1.500,50). O servidor grava em centavos inteiros.</DialogDescription>
@@ -124,12 +161,14 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="cpr-amount">Valor (R$)</Label>
-                <Input id="cpr-amount" inputMode="decimal" placeholder="0,00" value={form.amountReais} onChange={(e) => setForm((f) => ({ ...f, amountReais: e.target.value }))} required />
+                <Input id="cpr-amount" inputMode="decimal" placeholder="1.500,50" value={form.amountReais}
+                  onChange={(e) => setForm((f) => ({ ...f, amountReais: e.target.value }))}
+                  onBlur={() => setForm((f) => ({ ...f, amountReais: normalizeReaisInput(f.amountReais) }))} required />
               </div>
               <div className="grid gap-1.5">
                 <Label>Periodicidade</Label>
                 <Select value={form.billingPeriod} onValueChange={(v) => setForm((f) => ({ ...f, billingPeriod: v as BillingPeriod }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-full min-w-0"><SelectValue /></SelectTrigger>
                   <SelectContent>{(catalog.data?.billingPeriods ?? []).map((b) => <SelectItem key={b.code} value={b.code}>{b.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
@@ -142,8 +181,36 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
                 <Input id="cpr-valid" type="date" value={form.validUntil} onChange={(e) => setForm((f) => ({ ...f, validUntil: e.target.value }))} />
               </div>
             </div>
+            <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-testid="cpr-global" aria-live="polite">
+              Valor global estimado:{" "}
+              {draftGlobal.cents !== null
+                ? <span className="font-semibold text-foreground">{formatCents(draftGlobal.cents)}</span>
+                : <span className="text-muted-foreground">não calculado — {draftGlobal.reason}</span>}
+            </div>
+            <fieldset className="grid gap-1.5" data-testid="cpr-modules">
+              <legend className="mb-1 text-sm font-medium">Módulos ofertados (opcional)</legend>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {(moduleCatalog.data?.modules ?? []).map((m) => {
+                  const checked = form.modules.includes(m.code);
+                  return (
+                    <label key={m.code} className="flex items-start gap-2 text-sm">
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={(v) => setForm((f) => ({
+                          ...f,
+                          modules: v === true ? Array.from(new Set([...f.modules, m.code])).sort() : f.modules.filter((x) => x !== m.code),
+                        }))}
+                        aria-label={m.name}
+                      />
+                      <span>{m.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">Módulo ofertado não é licença: nenhuma licença é concedida, suspensa ou alterada pela proposta.</p>
+            </fieldset>
             <div className="grid gap-1.5">
-              <Label htmlFor="cpr-scope">Escopo (opcional)</Label>
+              <Label htmlFor="cpr-scope">Escopo complementar (opcional)</Label>
               <Textarea id="cpr-scope" rows={3} value={form.scope} onChange={(e) => setForm((f) => ({ ...f, scope: e.target.value }))} />
             </div>
             <DialogFooter>

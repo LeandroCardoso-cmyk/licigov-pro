@@ -14,16 +14,18 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectItem } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import type { StatusTone } from "@/components/ui/statusStyles";
 import {
   ControlCenterPage, ErrorBlock, LoadingBlock, formatCalendarDate, newIdempotencyKey,
 } from "@/components/control-center/ControlCenterPage";
-import { CONTRACT_STATE_TONES, DownloadButton, GovernedFileButton, formatCents, todayInSaoPaulo } from "@/components/control-center/commercialUi";
+import {
+  CONTRACT_STATE_TONES, DownloadButton, GovernedFileButton, centsToReaisInput, formatCents, normalizeReaisInput, todayInSaoPaulo,
+} from "@/components/control-center/commercialUi";
+import { FinanceInvoiceItem } from "@/components/control-center/FinanceInvoiceItem";
+import { TruncatedSelectTrigger, BoundedSelectContent } from "@/components/control-center/TruncatedSelectTrigger";
 
 type FileEntity = "commercial_commitment" | "commercial_invoice" | "commercial_receipt";
-const PAYMENT_TONES: Record<string, StatusTone> = { cancelled: "neutral", open: "info", overdue: "danger", partially_paid: "warning", paid: "success" };
 const WITHHOLDING_INPUTS = [
   ["issReais", "ISS retido"], ["irrfReais", "IRRF retido"], ["inssReais", "INSS retido"], ["csrfReais", "PIS/COFINS/CSLL"], ["otherWithholdingReais", "Outras retenções"],
 ] as const;
@@ -119,9 +121,10 @@ export default function ControlCenterFinanceContract() {
   };
   const set = (patch: Record<string, string>) => setDialog((d) => (d ? ({ ...d, ...patch } as DialogState) : d));
   const field = (key: string, label: string, value: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <div key={key} className="grid gap-1.5">
+    <div key={key} className="grid min-w-0 gap-1.5">
       <Label htmlFor={`fin-${key}`}>{label}</Label>
-      <Input id={`fin-${key}`} value={value} onChange={(e) => set({ [key]: e.target.value })} {...props} />
+      <Input id={`fin-${key}`} value={value} onChange={(e) => set({ [key]: e.target.value })}
+        onBlur={props.inputMode === "decimal" ? () => set({ [key]: normalizeReaisInput(value) }) : undefined} {...props} />
     </div>
   );
 
@@ -136,10 +139,13 @@ export default function ControlCenterFinanceContract() {
         <StatusBadge label={stateLabel(contract.displayState)} tone={CONTRACT_STATE_TONES[contract.displayState] ?? "neutral"} />
         <span className="text-xs text-muted-foreground">Registro do que aconteceu fora do sistema — o LiciGov não emite nota, não calcula tributo e não cobra.</span>
       </div>
-      <div className="mb-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {/* ADMIN-UX-02 (UX-20): saldo de empenho desconta o BRUTO; "a receber" e "vencido" são sobre o LÍQUIDO. */}
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="finance-contract-totals">
         {([
-          ["Empenhado", totals.committedCents], ["Saldo de empenho", totals.availableCents], ["Faturado (bruto)", totals.billedGrossCents],
-          ["Recebido", totals.receivedCents], ["A receber", totals.outstandingCents], ["Vencido", totals.overdueCents],
+          ["Empenhado", totals.committedCents], ["Saldo de empenho", totals.availableCents],
+          ["Faturado bruto", totals.billedGrossCents], ["Retenções", totals.billedWithheldCents],
+          ["Faturado líquido", totals.billedNetCents], ["Recebido", totals.receivedCents],
+          ["A receber (líquido)", totals.outstandingCents], ["Vencido", totals.overdueCents],
         ] as const).map(([label, v]) => (
           <Card key={label}><CardContent className="p-3">
             <p className="text-xs text-muted-foreground">{label}</p>
@@ -148,7 +154,7 @@ export default function ControlCenterFinanceContract() {
         ))}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
             <div>
@@ -192,7 +198,7 @@ export default function ControlCenterFinanceContract() {
             </div>
             <Button size="sm" disabled={!canInvoice} onClick={() => setDialog({
               kind: "invoice", key: newIdempotencyKey("cin"), commitmentId: String(commitments.find((c) => c.balance.availableCents > 0)?.id ?? commitments[0]?.id ?? ""),
-              competence: today.slice(0, 7), number: "", issuedOn: today, dueOn: "", gross: contract.monthlyCents ? (contract.monthlyCents / 100).toFixed(2).replace(".", ",") : "",
+              competence: today.slice(0, 7), number: "", issuedOn: today, dueOn: "", gross: contract.monthlyCents ? centsToReaisInput(contract.monthlyCents) : "",
               issReais: "", irrfReais: "", inssReais: "", csrfReais: "", otherWithholdingReais: "",
             })}>
               <Plus className="mr-1 h-4 w-4" /> Nota fiscal
@@ -201,56 +207,24 @@ export default function ControlCenterFinanceContract() {
           <CardContent className="space-y-3">
             {invoices.length === 0 && <p className="text-sm text-muted-foreground">{canInvoice ? "Nenhuma nota registrada." : "Registre um empenho antes de faturar."}</p>}
             {invoices.map((i) => (
-              <div key={i.id} className={`rounded-md border border-border p-3 text-sm ${i.status === "cancelled" ? "opacity-60" : ""}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium text-foreground">Competência {i.competence.slice(5)}/{i.competence.slice(0, 4)} · NF {i.invoiceNumber}</p>
-                  <StatusBadge label={paymentLabel(i.paymentState)} tone={PAYMENT_TONES[i.paymentState] ?? "neutral"} />
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Emitida em {formatCalendarDate(i.issuedOn)}{i.dueOn ? ` · vence em ${formatCalendarDate(i.dueOn)}` : ""} · bruto {formatCents(i.grossCents)} ·
-                  retenções {formatCents(i.grossCents - i.netCents)} · <span className="font-semibold text-foreground">líquido {formatCents(i.netCents)}</span>
-                </p>
-                {i.status === "issued" && <p className="text-xs">Recebido {formatCents(i.receivedCents)} · a receber {formatCents(i.outstandingCents)}</p>}
-                {i.statusReason && <p className="text-xs text-muted-foreground">Cancelada: {i.statusReason}</p>}
-                {i.receipts.length > 0 && (
-                  <ul className="mt-2 space-y-1 border-l-2 border-emerald-500/40 pl-2 text-xs">
-                    {i.receipts.map((r) => (
-                      <li key={r.id} className={r.status === "reversed" ? "text-muted-foreground line-through" : ""}>
-                        {formatCalendarDate(r.receivedOn)} · {formatCents(r.amountCents)}{r.reference ? ` · ${r.reference}` : ""}
-                        {r.status === "reversed" && <span className="no-underline"> (estornado: {r.statusReason})</span>}
-                        <span className="ml-1 inline-flex flex-wrap items-center gap-1 no-underline">
-                          <FileList files={r.files} onDownload={dl} />
-                          {r.status === "confirmed" && (
-                            <>
-                              {attach("commercial_receipt", r.id)}
-                              <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "reverseReceipt", id: r.id, label: `${formatCents(r.amountCents)} em ${formatCalendarDate(r.receivedOn)}`, reason: "" })}>Estornar</Button>
-                            </>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <FileList files={i.files} onDownload={dl} />
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {i.status === "issued" && i.outstandingCents > 0 && (
-                    <Button size="sm" onClick={() => setDialog({ kind: "receipt", key: newIdempotencyKey("crc"), invoiceId: i.id, label: `NF ${i.invoiceNumber}`, receivedOn: today, amount: (i.outstandingCents / 100).toFixed(2).replace(".", ","), reference: "" })}>
-                      Registrar recebimento
-                    </Button>
-                  )}
-                  {attach("commercial_invoice", i.id)}
-                  {i.status === "issued" && (
-                    <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "cancelInvoice", id: i.id, rowVersion: i.rowVersion, label: `NF ${i.invoiceNumber}`, reason: "" })}>Cancelar nota</Button>
-                  )}
-                </div>
-              </div>
+              <FinanceInvoiceItem
+                key={i.id}
+                invoice={i}
+                paymentLabel={paymentLabel}
+                receiptLabel={(k) => (catalog.data?.receiptStatusLabels as Record<string, string> | undefined)?.[k]}
+                onDownload={dl}
+                renderAttach={(entityType, id) => attach(entityType, id)}
+                onRegisterReceipt={() => setDialog({ kind: "receipt", key: newIdempotencyKey("crc"), invoiceId: i.id, label: `NF ${i.invoiceNumber}`, receivedOn: today, amount: centsToReaisInput(i.outstandingCents), reference: "" })}
+                onCancel={() => setDialog({ kind: "cancelInvoice", id: i.id, rowVersion: i.rowVersion, label: `NF ${i.invoiceNumber}`, reason: "" })}
+                onReverseReceipt={(r) => setDialog({ kind: "reverseReceipt", id: r.id, label: `${formatCents(r.amountCents)} em ${formatCalendarDate(r.receivedOn)}`, reason: "" })}
+              />
             ))}
           </CardContent>
         </Card>
       </div>
 
       <Dialog open={dialog !== null} onOpenChange={(o) => { if (!o) setDialog(null); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
           {dialog && (
             <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
               <DialogHeader>
@@ -289,11 +263,12 @@ export default function ControlCenterFinanceContract() {
               {dialog.kind === "invoice" && (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="grid gap-1.5">
-                      <Label>Empenho</Label>
+                    <div className="grid min-w-0 gap-1.5">
+                      <Label htmlFor="fin-commitment">Empenho</Label>
                       <Select value={dialog.commitmentId} onValueChange={(v) => set({ commitmentId: v })}>
-                        <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-                        <SelectContent>{commitments.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.commitmentNumber} — saldo {formatCents(c.balance.availableCents)}</SelectItem>)}</SelectContent>
+                        <TruncatedSelectTrigger id="fin-commitment" testId="fin-commitment" placeholder="Selecione"
+                          fullText={(() => { const c = commitments.find((x) => String(x.id) === dialog.commitmentId); return c ? `${c.commitmentNumber} — saldo ${formatCents(c.balance.availableCents)}` : undefined; })()} />
+                        <BoundedSelectContent>{commitments.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.commitmentNumber} — saldo {formatCents(c.balance.availableCents)}</SelectItem>)}</BoundedSelectContent>
                       </Select>
                     </div>
                     {field("competence", "Competência", dialog.competence, { type: "month", max: today.slice(0, 7), required: true })}

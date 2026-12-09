@@ -485,6 +485,8 @@ export async function getContractFinance(contractId: number) {
       committedCents: commitmentViews.reduce((s, c) => s + c.balance.committedCents, 0),
       availableCents: commitmentViews.reduce((s, c) => s + c.balance.availableCents, 0),
       billedGrossCents: active.reduce((s, i) => s + i.grossCents, 0),
+      // ADMIN-UX-02 (UX-20): retenções = bruto − líquido das notas ATIVAS (o líquido é o gravado pelo servidor).
+      billedWithheldCents: active.reduce((s, i) => s + (i.grossCents - i.netCents), 0),
       billedNetCents: active.reduce((s, i) => s + i.netCents, 0),
       receivedCents: active.reduce((s, i) => s + i.receivedCents, 0),
       outstandingCents: active.reduce((s, i) => s + i.outstandingCents, 0),
@@ -529,6 +531,26 @@ export async function listFinanceContracts() {
     .groupBy(commercialInvoicesTable.contractId);
   const num = (v: unknown) => Number(v ?? 0);
   const t = today();
+  // ADMIN-UX-02 (UX-20): vencido por contrato pela MESMA regra da página do contrato (`invoicePaymentState`):
+  // notas ativas com vencimento passado, pelo saldo líquido ainda não recebido.
+  const dueInvoices = await db.select({
+    id: commercialInvoicesTable.id, contractId: commercialInvoicesTable.contractId, netCents: commercialInvoicesTable.netCents,
+    dueOn: commercialInvoicesTable.dueOn, status: commercialInvoicesTable.status,
+  }).from(commercialInvoicesTable)
+    .where(and(inArray(commercialInvoicesTable.contractId, ids), eq(commercialInvoicesTable.status, "issued"), isNotNull(commercialInvoicesTable.dueOn)));
+  const dueIds = dueInvoices.map((i) => i.id);
+  const receivedByInvoice = dueIds.length ? await db.select({
+    invoiceId: commercialReceiptsTable.invoiceId, n: sql<string>`COALESCE(SUM(${commercialReceiptsTable.amountCents}), 0)`,
+  }).from(commercialReceiptsTable)
+    .where(and(inArray(commercialReceiptsTable.invoiceId, dueIds), eq(commercialReceiptsTable.status, "confirmed")))
+    .groupBy(commercialReceiptsTable.invoiceId) : [];
+  const rcvMap = new Map(receivedByInvoice.map((r) => [r.invoiceId, num(r.n)]));
+  const overdueByContract = new Map<number, number>();
+  for (const i of dueInvoices) {
+    const rcv = rcvMap.get(i.id) ?? 0;
+    if (invoicePaymentState(i, rcv, t) !== "overdue") continue;
+    overdueByContract.set(i.contractId, (overdueByContract.get(i.contractId) ?? 0) + (i.netCents - rcv));
+  }
   return contracts.map((c) => {
     const b = billed.find((x) => x.contractId === c.id);
     const r = num(received.find((x) => x.contractId === c.id)?.n);
@@ -539,9 +561,11 @@ export async function listFinanceContracts() {
       committedCents,
       availableCents: committedCents - num(b?.gross),
       billedGrossCents: num(b?.gross),
+      billedWithheldCents: num(b?.gross) - num(b?.net),
       billedNetCents: num(b?.net),
       receivedCents: r,
       outstandingCents: num(b?.net) - r,
+      overdueCents: overdueByContract.get(c.id) ?? 0,
     };
   });
 }

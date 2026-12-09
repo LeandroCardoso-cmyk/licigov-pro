@@ -21,62 +21,22 @@
  *
  * Puro e determinístico (sem IO, sem Intl/locale).
  */
-import { canonicalDecimalToCents, type Cents } from "./money";
+import {
+  COMMERCIAL_AMOUNT_MAX_CENTS,
+  type Cents,
+  type CommitmentAmountRejection,
+} from "@shared/moneyInput";
 
-/** Limite físico da coluna `proposal_requests.valorEmpenho` (INT assinado do MySQL), em centavos. */
-export const COMMITMENT_AMOUNT_MAX_CENTS: Cents = 2_147_483_647;
-
-export type CommitmentAmountRejection = "empty" | "negative" | "zero" | "too_many_decimals" | "invalid" | "too_large";
-
-export type CommitmentAmountResult =
-  | { readonly ok: true; readonly cents: Cents }
-  | { readonly ok: false; readonly reason: CommitmentAmountRejection };
-
-const CANONICAL = /^(\d+)(?:\.(\d{1,2}))?$/; // "1500", "1500.5", "1500.50"
-const BR_PLAIN = /^(\d+)(?:,(\d{1,2}))?$/; // "1500,50"
-const BR_GROUPED = /^([1-9]\d{0,2}(?:\.\d{3})+)(?:,(\d{1,2}))?$/; // "1.500", "1.500,50" (grupo inicial sem zero à esquerda)
-
-/**
- * ADMIN-2 — teto dos valores comerciais do Control Center (propostas e contratos em `BIGINT`): R$ 1.000.000.000,00.
- * Bem abaixo de `Number.MAX_SAFE_INTEGER` (aritmética inteira exata em JS) e muito acima de qualquer contrato real.
- */
-export const COMMERCIAL_AMOUNT_MAX_CENTS: Cents = 100_000_000_000;
-
-export interface MoneyParseOptions {
-  /** Limite superior em centavos (padrão: `COMMITMENT_AMOUNT_MAX_CENTS`, a coluna INT do empenho legado). */
-  readonly maxCents?: Cents;
-  /** Aceita zero (ex.: valor mensal de contrato sem mensalidade). Padrão: recusa. */
-  readonly allowZero?: boolean;
-}
-
-/**
- * Converte o texto digitado (reais) em centavos inteiros, ou recusa com motivo estável. Sem `options`, o comportamento
- * é exatamente o do contrato do empenho (ADMIN-0.1); o ADMIN-2 reutiliza o mesmo parser com teto próprio.
- */
-export function parseCommitmentAmountToCents(input: string, options: MoneyParseOptions = {}): CommitmentAmountResult {
-  const maxCents = options.maxCents ?? COMMITMENT_AMOUNT_MAX_CENTS;
-  let s = String(input ?? "").replace(/ /g, " ").trim();
-  if (s === "") return { ok: false, reason: "empty" };
-  s = s.replace(/^R\$\s*/i, "").trim();
-  if (s.startsWith("-")) return { ok: false, reason: "negative" };
-
-  let canonical: string | null = null;
-  let m: RegExpExecArray | null;
-  if ((m = BR_GROUPED.exec(s))) canonical = `${m[1].replace(/\./g, "")}${m[2] ? `.${m[2]}` : ""}`;
-  else if ((m = CANONICAL.exec(s))) canonical = `${m[1]}${m[2] ? `.${m[2]}` : ""}`;
-  else if ((m = BR_PLAIN.exec(s))) canonical = `${m[1]}${m[2] ? `.${m[2]}` : ""}`;
-
-  if (canonical === null) {
-    // Distingue "casas demais" (ex.: "1500.505", "1.500,505") de lixo, para mensagem útil.
-    if (/^[\d.]*\d[.,]\d{3,}$/.test(s) && !BR_GROUPED.test(s)) return { ok: false, reason: "too_many_decimals" };
-    return { ok: false, reason: "invalid" };
-  }
-  const cents = canonicalDecimalToCents(canonical);
-  if (cents === null) return { ok: false, reason: "too_large" }; // além de Number.MAX_SAFE_INTEGER
-  if (cents === 0 && !options.allowZero) return { ok: false, reason: "zero" };
-  if (cents > maxCents) return { ok: false, reason: "too_large" };
-  return { ok: true, cents };
-}
+// ADMIN-UX-02 (UX-13): o parser foi movido, sem mudança de comportamento, para `@shared/moneyInput` — a interface
+// normaliza e calcula prévias com a MESMA regra que o servidor aplica ao gravar. Reexportado aqui por compatibilidade.
+export {
+  COMMITMENT_AMOUNT_MAX_CENTS,
+  COMMERCIAL_AMOUNT_MAX_CENTS,
+  parseCommitmentAmountToCents,
+  type CommitmentAmountRejection,
+  type CommitmentAmountResult,
+  type MoneyParseOptions,
+} from "@shared/moneyInput";
 
 /** Mensagem pt-BR (sem eco do valor recebido) para cada recusa. */
 export const COMMITMENT_AMOUNT_MESSAGES: Record<CommitmentAmountRejection, string> = {

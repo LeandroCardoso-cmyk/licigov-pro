@@ -21,6 +21,10 @@ import {
   ControlCenterPage, ErrorBlock, LoadingBlock, formatCnpj, formatInstant,
 } from "@/components/control-center/ControlCenterPage";
 import { CLIENT_STATUS_TONES } from "./ControlCenterClients";
+import { LocationFields } from "@/components/control-center/LocationFields";
+import { CnpjLookupButton } from "@/components/control-center/CnpjLookupPanel";
+import { ClientStatusSuggestion } from "@/components/control-center/ClientStatusSuggestion";
+import { commercialClientStatusLabel } from "@shared/commercialClientStatus";
 import { ClientInteractionsCard } from "./client-commercial/ClientInteractionsCard";
 import { ClientProposalsCard } from "./client-commercial/ClientProposalsCard";
 import { ClientContractsCard } from "./client-commercial/ClientContractsCard";
@@ -84,6 +88,7 @@ export default function ControlCenterClientDetail() {
   if (!Number.isSafeInteger(id) || id <= 0) return <ControlCenterPage title="Cliente"><ErrorBlock message="Identificador inválido." /></ControlCenterPage>;
 
   const labels = statuses.data?.labels as Record<string, string> | undefined;
+  const statusLabel = (s: string) => labels?.[s] ?? commercialClientStatusLabel(s);
   const field = (k: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div className="grid gap-1.5">
       <Label htmlFor={`ccd-${k}`}>{label}</Label>
@@ -101,9 +106,9 @@ export default function ControlCenterClientDetail() {
       {detail.isLoading && <LoadingBlock />}
       {detail.error && <ErrorBlock message={detail.error.message} />}
       {client && detail.data && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid items-start gap-6 lg:grid-cols-3">
           <Card className="lg:col-span-2">
-            <CardHeader>
+            <CardHeader className="pb-3">
               <CardTitle className="text-base">Dados e contatos</CardTitle>
               <CardDescription>Versão {client.rowVersion}. Edição concorrente é detectada (nada é sobrescrito em silêncio).</CardDescription>
             </CardHeader>
@@ -122,11 +127,22 @@ export default function ControlCenterClientDetail() {
                 }}
               >
                 {field("legalName", "Razão social / órgão", { required: true, minLength: 3 })}
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="sm:col-span-2">{field("cnpj", "CNPJ")}</div>
-                  {field("uf", "UF", { maxLength: 2 })}
+                <div className="grid gap-1.5">
+                  {field("cnpj", "CNPJ", { inputMode: "numeric" })}
+                  <CnpjLookupButton
+                    cnpj={edit.cnpj ?? ""}
+                    form={{ legalName: edit.legalName ?? "", uf: edit.uf ?? "", municipio: edit.municipio ?? "" }}
+                    onApply={(next) => setEdit((s) => ({ ...s, legalName: next.legalName, uf: next.uf, municipio: next.municipio }))}
+                    testIdPrefix="ccd"
+                  />
                 </div>
-                {field("municipio", "Município")}
+                {/* Só depois de carregar o formulário: o Select (Radix) dispara onValueChange ao trocar o valor inicial
+                    vazio pelo valor gravado, o que apagaria a UF do registro. */}
+                {edit.legalName !== undefined && <LocationFields
+                  idPrefix="ccd"
+                  value={{ uf: edit.uf ?? "", municipio: edit.municipio ?? "" }}
+                  onChange={(loc) => setEdit((s) => ({ ...s, uf: loc.uf, municipio: loc.municipio }))}
+                />}
                 <div className="grid gap-3 sm:grid-cols-2">
                   {field("contactName", "Contato")}
                   {field("contactRole", "Cargo")}
@@ -143,11 +159,18 @@ export default function ControlCenterClientDetail() {
           </Card>
 
           <div className="space-y-6">
+            <ClientStatusSuggestion
+              clientId={id}
+              commercialStatus={client.commercialStatus}
+              statusLabel={statusLabel(client.commercialStatus)}
+              expectedRowVersion={client.rowVersion}
+              onChanged={refresh}
+            />
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   Situação comercial
-                  <StatusBadge label={labels?.[client.commercialStatus] ?? client.commercialStatus} tone={CLIENT_STATUS_TONES[client.commercialStatus] ?? "neutral"} />
+                  <StatusBadge label={statusLabel(client.commercialStatus)} tone={CLIENT_STATUS_TONES[client.commercialStatus] ?? "neutral"} />
                 </CardTitle>
                 <CardDescription>Informativa (CRM). Não suspende licenças nem bloqueia o órgão.</CardDescription>
               </CardHeader>
@@ -156,7 +179,7 @@ export default function ControlCenterClientDetail() {
                   <SelectTrigger><SelectValue placeholder="Nova situação" /></SelectTrigger>
                   <SelectContent>
                     {(statuses.data?.statuses ?? []).filter((s) => s !== client.commercialStatus).map((s) => (
-                      <SelectItem key={s} value={s}>{labels?.[s] ?? s}</SelectItem>
+                      <SelectItem key={s} value={s}>{statusLabel(s)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -232,7 +255,7 @@ export default function ControlCenterClientDetail() {
         </div>
       )}
       {client && detail.data && (
-        <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
           <ClientProposalsCard clientId={id} />
           <ClientContractsCard clientId={id} />
           <div className="xl:col-span-2"><ClientInteractionsCard clientId={id} /></div>

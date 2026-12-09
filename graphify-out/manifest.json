@@ -9305,8 +9305,8 @@
     "semantic_hash": ""
   },
   "server/services/cnpjValidator.ts": {
-    "mtime": 1796592053.814377,
-    "ast_hash": "407df1890993618b76a99f11165f6e68",
+    "mtime": 1796834521.9883828,
+    "ast_hash": "dc2fa5ff55fa8997a73a9c91bffba300",
     "semantic_hash": ""
   },
   "server/services/cognitive/cognitiveObservabilityService.ts": {
@@ -16485,8 +16485,8 @@
     "semantic_hash": ""
   },
   "server/domain/commercialCommitmentAmount.ts": {
-    "mtime": 1796614551.2479494,
-    "ast_hash": "efef1db30eb8b33c26e7562eb193fcc5",
+    "mtime": 1796829997.9996016,
+    "ast_hash": "477215b4238d126f08c9ea3f3759c672",
     "semantic_hash": ""
   },
   "client/src/components/control-center/AdminLayout.tsx": {
@@ -16520,13 +16520,13 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterClientDetail.tsx": {
-    "mtime": 1796614551.2443492,
-    "ast_hash": "e65b911c786d3361bb613ed9cc221663",
+    "mtime": 1796834073.321898,
+    "ast_hash": "a69535511724f1dc701302566f5fc0ca",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterClients.tsx": {
-    "mtime": 1796610339.455699,
-    "ast_hash": "adb3c9c84baf184e07533aaa44840d0e",
+    "mtime": 1796830179.0966623,
+    "ast_hash": "eb49646732e854a9a84cef0667046127",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterLicenses.tsx": {
@@ -16605,8 +16605,8 @@
     "semantic_hash": ""
   },
   "server/domain/commercialClient.ts": {
-    "mtime": 1796608450.2875867,
-    "ast_hash": "ba462bc3df807988a7498eb636078105",
+    "mtime": 1796830031.3483202,
+    "ast_hash": "80b7aa90a2702291e103a17a08876f69",
     "semantic_hash": ""
   },
   "server/domain/licenseResolution.ts": {
@@ -16620,8 +16620,8 @@
     "semantic_hash": ""
   },
   "server/routers/controlCenterRouter.ts": {
-    "mtime": 1796652476.3491712,
-    "ast_hash": "aae898153df76c0615406ae12fca0637",
+    "mtime": 1796830136.4701674,
+    "ast_hash": "d24113dfcdae3668a2b7856a07c90963",
     "semantic_hash": ""
   },
   "server/services/moduleLicenseEnforcement.ts": {
@@ -16630,8 +16630,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/commercialUi.tsx": {
-    "mtime": 1796614551.260773,
-    "ast_hash": "efbd8b419f979af6d56379a3bc4c8250",
+    "mtime": 1796830280.2006786,
+    "ast_hash": "951f576e9bf75eb265baf59f06424fe0",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterCompanyDocuments.tsx": {
@@ -16640,8 +16640,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/client-commercial/ClientContractsCard.tsx": {
-    "mtime": 1796614551.260773,
-    "ast_hash": "cd3eebe56c4412e9de5cf624aefa0811",
+    "mtime": 1796830368.5624154,
+    "ast_hash": "170238784de549f63c61a8bcedca32bb",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/client-commercial/ClientInteractionsCard.tsx": {
@@ -16650,8 +16650,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/client-commercial/ClientProposalsCard.tsx": {
-    "mtime": 1796614551.2637281,
-    "ast_hash": "5a3e11f93549655c0b8c7634f298a4ac",
+    "mtime": 1796830310.6993778,
+    "ast_hash": "c4375c139169337a9c38176c1a6b8ab6",
     "semantic_hash": ""
   },
   "drizzle/0323_control_center_commercial.sql": {
@@ -16685,8 +16685,8 @@
     "semantic_hash": ""
   },
   "server/db/commercialRecords.ts": {
-    "mtime": 1796653990.7796469,
-    "ast_hash": "1f29954d9c32a0d661c56f0eea2b8e93",
+    "mtime": 1796830262.4932845,
+    "ast_hash": "5c103b70a6d02b950264904c3d389aa9",
     "semantic_hash": ""
   },
   "server/db/companyDocumentsGoverned.ts": {
@@ -16700,8 +16700,8 @@
     "semantic_hash": ""
   },
   "server/routers/controlCenterCommercialRouter.ts": {
-    "mtime": 1796652476.3491712,
-    "ast_hash": "fedb2bda33cf261c5ea4aab0409a46d4",
+    "mtime": 1796830270.5016108,
+    "ast_hash": "8c5cfa1dcd1fa0c43b7ef7f680e5f861",
     "semantic_hash": ""
   },
   "server/services/governedUploadService.ts": {
@@ -16710,13 +16710,13 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterFinance.tsx": {
-    "mtime": 1796633896.931393,
-    "ast_hash": "702847dc79fadbe6db500ae4a4acf80e",
+    "mtime": 1796830454.4882557,
+    "ast_hash": "4bedc547543b5239d125bf381285700f",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterFinanceContract.tsx": {
-    "mtime": 1796653263.3031917,
-    "ast_hash": "aa3222431d6e865a3d79e56dd70e730b",
+    "mtime": 1796830523.7688427,
+    "ast_hash": "455d3f71fde0296d820756a580f47afd",
     "semantic_hash": ""
   },
   "drizzle/0324_control_center_finance.sql": {
@@ -16745,8 +16745,8 @@
     "semantic_hash": ""
   },
   "server/db/commercialFinance.ts": {
-    "mtime": 1796656105.208942,
-    "ast_hash": "8c8a1a771726acf6142da516c0b87ede",
+    "mtime": 1796830439.910552,
+    "ast_hash": "cebe1fa34248e478284870ecb063147f",
     "semantic_hash": ""
   },
   "server/domain/commercialFinance.ts": {
@@ -16760,8 +16760,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/OwnerInsights.tsx": {
-    "mtime": 1796635954.0522432,
-    "ast_hash": "919b2032067d949c55b3bb31e08d9d48",
+    "mtime": 1796830465.502274,
+    "ast_hash": "81237f39c987976d7d399b82804cb418",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterSecurity.tsx": {
@@ -16805,8 +16805,8 @@
     "semantic_hash": ""
   },
   "server/db/controlCenterInsights.ts": {
-    "mtime": 1796635463.4842255,
-    "ast_hash": "54652997ce72b43e49c4bb83add1c6bd",
+    "mtime": 1796830439.912199,
+    "ast_hash": "192e875b3d1da1da3e5bebbf06a1a03d",
     "semantic_hash": ""
   },
   "server/db/platformSecurity.ts": {
@@ -16922,6 +16922,96 @@
   "client/src/lib/mfaLoginModes.ts": {
     "mtime": 1796765945.3130257,
     "ast_hash": "6c4e596137a1fb62d440022be91a2383",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/ClientStatusSuggestion.tsx": {
+    "mtime": 1796830205.640733,
+    "ast_hash": "2ac224c8f8951b7614e9d76593ee686e",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/CnpjLookupPanel.tsx": {
+    "mtime": 1796830160.8247302,
+    "ast_hash": "8c743a02644e7aaab142311e65cff67a",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/FinanceInvoiceItem.tsx": {
+    "mtime": 1796830504.3527508,
+    "ast_hash": "d10569b279a6c9582d34a993441d8b13",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/LocationFields.tsx": {
+    "mtime": 1796830087.116726,
+    "ast_hash": "b84dd22a1e92d09d7861896fd8adb6b5",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/TruncatedSelectTrigger.tsx": {
+    "mtime": 1796830331.7807405,
+    "ast_hash": "cd3605ddff00bca36b3a58d83eae03ce",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/clientStatusSuggestionRule.ts": {
+    "mtime": 1796830205.656733,
+    "ast_hash": "8fc4b3e4e613725b2a3c81dc18a1c769",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/cnpjLookup.ts": {
+    "mtime": 1796830148.6167295,
+    "ast_hash": "94c8aaaa2fa4b1576b62eaf85b6c3c62",
+    "semantic_hash": ""
+  },
+  "client/src/control-center-ux-02.test.ts": {
+    "mtime": 1796830763.4007661,
+    "ast_hash": "7cbc0a8f447a1c1814892aba93f63511",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/admin-ux-02-commercial-finance-mysql-smoke.test.ts": {
+    "mtime": 1796830658.1788826,
+    "ast_hash": "9fcf686503213471257c4d6ab06e5e0a",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/admin-ux-02-commercial-ux.test.ts": {
+    "mtime": 1796830727.084764,
+    "ast_hash": "e8a87c48684c92ea164a2bb48d652355",
+    "semantic_hash": ""
+  },
+  "server/services/commercialCnpjLookup.ts": {
+    "mtime": 1796830132.2887285,
+    "ast_hash": "5fca519f4a9ecc9a611daf0ce02c5100",
+    "semantic_hash": ""
+  },
+  "server/services/commercialProposalPdf.ts": {
+    "mtime": 1796830262.4863615,
+    "ast_hash": "d7dbb7bee6a73898d6598df914aa8934",
+    "semantic_hash": ""
+  },
+  "shared/commercialClientStatus.ts": {
+    "mtime": 1796830031.3327134,
+    "ast_hash": "6d1311317d2f120974c8754a10b35be7",
+    "semantic_hash": ""
+  },
+  "shared/commercialTerms.ts": {
+    "mtime": 1796830015.9247217,
+    "ast_hash": "db4af79b8dec49fdf660dee244bebf64",
+    "semantic_hash": ""
+  },
+  "shared/geo/brazilianStates.ts": {
+    "mtime": 1796829944.7967174,
+    "ast_hash": "a906c7dc0d6145932a3ae6c78962c252",
+    "semantic_hash": ""
+  },
+  "shared/geo/ibgeMunicipios.json": {
+    "mtime": 1796829934.5647168,
+    "ast_hash": "660b40d27a97c6a143acabdd3148abe9",
+    "semantic_hash": ""
+  },
+  "shared/geo/municipalities.ts": {
+    "mtime": 1796829954.544718,
+    "ast_hash": "029c484c105ef7cedfcd88bddf6b6501",
+    "semantic_hash": ""
+  },
+  "shared/moneyInput.ts": {
+    "mtime": 1796829993.6047204,
+    "ast_hash": "b7280380b396c66085d009547cf5b453",
     "semantic_hash": ""
   }
 }

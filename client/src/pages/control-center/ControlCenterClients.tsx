@@ -19,6 +19,9 @@ import type { StatusTone } from "@/components/ui/statusStyles";
 import {
   ControlCenterPage, EmptyBlock, ErrorBlock, LoadingBlock, formatCnpj, newIdempotencyKey,
 } from "@/components/control-center/ControlCenterPage";
+import { LocationFields } from "@/components/control-center/LocationFields";
+import { CnpjLookupButton } from "@/components/control-center/CnpjLookupPanel";
+import { commercialClientStatusLabel } from "@shared/commercialClientStatus";
 
 export const CLIENT_STATUS_TONES: Record<string, StatusTone> = {
   prospect: "neutral", onboarding: "info", active: "success", suspended: "warning", terminated: "danger",
@@ -53,6 +56,7 @@ export default function ControlCenterClients() {
   });
 
   const labels = statuses.data?.labels as Record<string, string> | undefined;
+  const statusLabel = (s: string) => labels?.[s] ?? commercialClientStatusLabel(s);
   const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
@@ -71,7 +75,7 @@ export default function ControlCenterClients() {
           <SelectTrigger className="sm:w-56"><SelectValue placeholder="Situação" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas as situações</SelectItem>
-            {(statuses.data?.statuses ?? []).map((s) => <SelectItem key={s} value={s}>{labels?.[s] ?? s}</SelectItem>)}
+            {(statuses.data?.statuses ?? []).map((s) => <SelectItem key={s} value={s}>{statusLabel(s)}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -99,7 +103,7 @@ export default function ControlCenterClients() {
                   <TableCell className="font-medium text-foreground">{c.legalName}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatCnpj(c.cnpj)}</TableCell>
                   <TableCell className="text-muted-foreground">{[c.municipio, c.uf].filter(Boolean).join("/") || "—"}</TableCell>
-                  <TableCell><StatusBadge label={labels?.[c.commercialStatus] ?? c.commercialStatus} tone={CLIENT_STATUS_TONES[c.commercialStatus] ?? "neutral"} /></TableCell>
+                  <TableCell><StatusBadge label={statusLabel(c.commercialStatus)} tone={CLIENT_STATUS_TONES[c.commercialStatus] ?? "neutral"} /></TableCell>
                   <TableCell className="text-muted-foreground">{c.organizationId ? `#${c.organizationId}` : "Não vinculada"}</TableCell>
                 </TableRow>
               ))}
@@ -132,11 +136,16 @@ export default function ControlCenterClients() {
             }}
           >
             <div className="grid gap-1.5"><Label htmlFor="cc-legal">Razão social / órgão *</Label><Input id="cc-legal" required minLength={3} value={form.legalName} onChange={set("legalName")} /></div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="grid gap-1.5 sm:col-span-2"><Label htmlFor="cc-cnpj">CNPJ</Label><Input id="cc-cnpj" value={form.cnpj} onChange={set("cnpj")} /></div>
-              <div className="grid gap-1.5"><Label htmlFor="cc-uf">UF</Label><Input id="cc-uf" maxLength={2} value={form.uf} onChange={set("uf")} /></div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="cc-cnpj">CNPJ</Label>
+              <Input id="cc-cnpj" inputMode="numeric" placeholder="00.000.000/0000-00" value={form.cnpj} onChange={set("cnpj")} />
+              <CnpjLookupButton cnpj={form.cnpj} form={form} onApply={setForm} testIdPrefix="cc-new" />
             </div>
-            <div className="grid gap-1.5"><Label htmlFor="cc-mun">Município</Label><Input id="cc-mun" value={form.municipio} onChange={set("municipio")} /></div>
+            <LocationFields
+              idPrefix="cc-new"
+              value={{ uf: form.uf, municipio: form.municipio }}
+              onChange={(loc) => setForm((f) => ({ ...f, uf: loc.uf, municipio: loc.municipio }))}
+            />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5"><Label htmlFor="cc-cn">Contato</Label><Input id="cc-cn" value={form.contactName} onChange={set("contactName")} /></div>
               <div className="grid gap-1.5"><Label htmlFor="cc-cr">Cargo</Label><Input id="cc-cr" value={form.contactRole} onChange={set("contactRole")} /></div>

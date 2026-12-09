@@ -68,10 +68,13 @@ export function FinanceInsightsCard() {
         {finance.error && <ErrorBlock message={finance.error.message} />}
         {finance.data && (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <Kpi label="Faturado (líquido)" value={formatCents(finance.data.receivables.billedNetCents)} hint="Notas emitidas" />
+            {/* ADMIN-UX-02 (UX-20): bruto, retenções e líquido explícitos; "a receber" e "vencido" sobre o líquido. */}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="owner-finance-kpis">
+              <Kpi label="Faturado bruto" value={formatCents(finance.data.receivables.billedGrossCents)} hint="Notas emitidas (ativas)" />
+              <Kpi label="Retenções" value={formatCents(finance.data.receivables.billedWithheldCents)} hint="Informadas nas notas" />
+              <Kpi label="Faturado líquido" value={formatCents(finance.data.receivables.billedNetCents)} hint="Bruto − retenções" />
               <Kpi label="Recebido" value={formatCents(finance.data.receivables.receivedCents)} />
-              <Kpi label="A receber" value={formatCents(finance.data.receivables.outstandingCents)} />
+              <Kpi label="A receber (líquido)" value={formatCents(finance.data.receivables.outstandingCents)} />
               <Kpi
                 label="Vencido"
                 value={formatCents(finance.data.receivables.overdueCents)}
@@ -113,7 +116,8 @@ export function FinanceInsightsCard() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Mês</TableHead>
-                        <TableHead className="text-right">Faturado (competência)</TableHead>
+                        <TableHead className="text-right">Bruto (competência)</TableHead>
+                        <TableHead className="text-right">Líquido (competência)</TableHead>
                         <TableHead className="text-right">Recebido</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -121,6 +125,7 @@ export function FinanceInsightsCard() {
                       {[...finance.data.monthly].reverse().map((m) => (
                         <TableRow key={m.month}>
                           <TableCell>{formatMonth(m.month)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{formatCents(m.billedGrossCents)}</TableCell>
                           <TableCell className="text-right tabular-nums">{formatCents(m.billedNetCents)}</TableCell>
                           <TableCell className="text-right tabular-nums">{formatCents(m.receivedCents)}</TableCell>
                         </TableRow>
