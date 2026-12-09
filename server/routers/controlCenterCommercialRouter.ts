@@ -43,6 +43,7 @@ import {
   createContract,
   createProposal,
   getCommercialFile,
+  getProposalIssuerSnapshot,
   getProposalView,
   listClientContracts,
   listClientInteractions,
@@ -59,13 +60,19 @@ import {
   listCompanyDocumentsGoverned,
 } from "../db/companyDocumentsGoverned";
 import { getCommercialClient } from "../db/commercialClients";
-import { renderProposalPdf } from "../services/commercialProposalPdf";
+import { renderProposalPdf, type ProposalIssuer } from "../services/commercialProposalPdf";
+import { getSupplierProfileRow, saveSupplierProfile, setSupplierLogoRecord, supplierLogoRef, supplierProfileValues, supplierProfileView } from "../db/supplierCompanyProfile";
+import { SUPPLIER_CONDITION_KEYS, SUPPLIER_CONDITION_MAX, SUPPLIER_PROFILE_FIELD_KEYS, SUPPLIER_PROFILE_FIELDS } from "@shared/supplierCompanyProfile";
 import { IS_PRODUCTION } from "../config/env";
 import {
   commercialFileDownloadUrl,
   companyDocumentDownloadUrl,
+  loadSupplierLogo,
+  SUPPLIER_LOGO_MAX_BYTES,
+  SUPPLIER_LOGO_MIME_TYPES,
   uploadCommercialFile,
   uploadCompanyDocument,
+  uploadSupplierLogo,
 } from "../services/governedUploadService";
 import { structuredLog } from "../services/observabilityService";
 
@@ -130,6 +137,21 @@ function assertFileCapability(ctx: { platformAuthority: Parameters<typeof hasPla
   }
 }
 
+/** ADMIN-UX-03 — condições comerciais (padrões do fornecedor ou de uma proposta): texto livre limitado, chaves fixas. */
+const conditionsInput = z.object(
+  Object.fromEntries(SUPPLIER_CONDITION_KEYS.map((k) => [k, z.string().max(SUPPLIER_CONDITION_MAX).nullish()])) as Record<
+    (typeof SUPPLIER_CONDITION_KEYS)[number], z.ZodOptional<z.ZodNullable<z.ZodString>>
+  >,
+).strict();
+
+const supplierProfileInput = z.object({
+  ...(Object.fromEntries(SUPPLIER_PROFILE_FIELD_KEYS.map((k) => [k, z.string().max(SUPPLIER_PROFILE_FIELDS[k].max + 20).nullish()])) as Record<
+    (typeof SUPPLIER_PROFILE_FIELD_KEYS)[number], z.ZodOptional<z.ZodNullable<z.ZodString>>
+  >),
+  defaultConditions: conditionsInput.nullish(),
+  expectedRowVersion: z.number().int().min(0).nullable(),
+}).strict();
+
 const proposalFields = z.object({
   title: z.string().min(3).max(255),
   scope: z.string().max(20_000).nullish(),
@@ -138,6 +160,7 @@ const proposalFields = z.object({
   billingPeriod: z.enum(BILLING_PERIODS),
   termMonths: z.number().int().min(1).max(120).nullish(),
   validUntil: optionalDate,
+  conditions: conditionsInput.nullish(),
 });
 
 const contractFields = z.object({
@@ -187,6 +210,7 @@ export const controlCenterCommercialRouters = {
         return guard(() => createProposal({
           clientId: input.clientId, title: input.title, scope: input.scope ?? null, modules: input.modules ?? [],
           amountCents, billingPeriod: input.billingPeriod, termMonths: input.termMonths ?? null, validUntil: input.validUntil || null,
+          conditions: input.conditions ?? undefined,
           idempotencyKey: input.idempotencyKey, ...actorOf(ctx),
         }));
       }),
@@ -198,6 +222,7 @@ export const controlCenterCommercialRouters = {
           id: input.id, expectedRowVersion: input.expectedRowVersion,
           title: input.title, scope: input.scope, modules: input.modules, amountCents, billingPeriod: input.billingPeriod,
           termMonths: input.termMonths, validUntil: input.validUntil === undefined ? undefined : input.validUntil || null,
+          conditions: input.conditions === null ? {} : input.conditions,
           ...actorOf(ctx),
         }));
       }),
@@ -215,8 +240,33 @@ export const controlCenterCommercialRouters = {
         if (!proposal) throw new CommercialRecordError("NOT_FOUND", "Proposta não encontrada.");
         const detail = await getCommercialClient(proposal.clientId);
         if (!detail) throw new CommercialRecordError("NOT_FOUND", "Cliente não encontrado.");
+        // ADMIN-UX-03 — rascunho usa o cadastro VIGENTE; fora do rascunho, só o snapshot do envio (sem ele, lacuna explícita).
+        let issuer: ProposalIssuer;
+        let logoRef: ReturnType<typeof supplierLogoRef> = null;
+        if (proposal.status === "draft") {
+          const row = await getSupplierProfileRow();
+          if (row) {
+            const { defaultConditions: _c, ...profile } = supplierProfileValues(row);
+            issuer = { mode: "live", profile };
+            logoRef = supplierLogoRef(row);
+          } else {
+            issuer = { mode: "live", profile: null };
+          }
+        } else {
+          const frozen = await getProposalIssuerSnapshot(proposal.id);
+          if (!frozen) issuer = { mode: "not_recorded" };
+          else if (!frozen.integrity) issuer = { mode: "integrity_failed" };
+          else {
+            issuer = { mode: "snapshot", snapshot: frozen.snapshot, sha256: frozen.sha256 };
+            logoRef = frozen.snapshot.logo ?? null;
+          }
+        }
+        const logo = await loadSupplierLogo(logoRef);
         const pdf = await renderProposalPdf({
           proposal,
+          issuer,
+          conditions: proposal.conditions,
+          logo,
           client: { legalName: detail.client.legalName, cnpj: detail.client.cnpj, uf: detail.client.uf, municipio: detail.client.municipio },
           syntheticEnvironment: !IS_PRODUCTION,
         });
@@ -291,6 +341,38 @@ export const controlCenterCommercialRouters = {
         assertFileCapability(ctx, f.entityType, path);
         return guard(() => commercialFileDownloadUrl(actorOf(ctx), f));
       }),
+  }),
+
+  /**
+   * ADMIN-UX-03 — identidade empresarial do FORNECEDOR (cadastro único). Leitura e edição exigem `commercial.manage`
+   * (mesma capacidade dos documentos da empresa e das propostas); a autoridade é revalidada na transação.
+   */
+  companyProfile: router({
+    get: commercial.query(async () => guard(async () => ({
+      profile: supplierProfileView(await getSupplierProfileRow()),
+      logoRules: { mimeTypes: SUPPLIER_LOGO_MIME_TYPES, maxBytes: SUPPLIER_LOGO_MAX_BYTES },
+    }))),
+    save: commercial
+      .input(supplierProfileInput)
+      .mutation(async ({ ctx, input }) => guard(() => saveSupplierProfile({ ...input, ...actorOf(ctx) }))),
+    uploadLogo: commercial
+      .input(z.object({
+        mimeType: z.enum(SUPPLIER_LOGO_MIME_TYPES),
+        fileBase64: z.string().min(1).max(Math.ceil((SUPPLIER_LOGO_MAX_BYTES * 4) / 3) + 8),
+        expectedRowVersion: z.number().int().min(0),
+      }))
+      .mutation(async ({ ctx, input }) => guard(() => uploadSupplierLogo({ ...input, ...actorOf(ctx) }))),
+    removeLogo: commercial
+      .input(z.object({ expectedRowVersion: z.number().int().min(0) }))
+      .mutation(async ({ ctx, input }) => guard(() => setSupplierLogoRecord({ expectedRowVersion: input.expectedRowVersion, logo: null, ...actorOf(ctx) }))),
+    /** Prévia do logotipo vigente (bytes conferidos pelo SHA-256), como data URL — sem expor a chave do storage. */
+    logoPreview: commercial.query(async () => guard(async () => {
+      const row = await getSupplierProfileRow();
+      const loaded = await loadSupplierLogo(supplierLogoRef(row));
+      if (!loaded) return { status: "none" as const };
+      if (!loaded.ok) return { status: loaded.reason };
+      return { status: "ok" as const, dataUrl: `data:${loaded.mimeType};base64,${loaded.bytes.toString("base64")}` };
+    })),
   }),
 
   companyDocuments: router({

@@ -6,9 +6,15 @@
  * publica, não grava arquivo, não concede licença e não constitui ato jurídico. Por isso o arquivo sai sempre marcado
  * como RASCUNHO para conferência, com a situação interna real ao lado.
  *
- * Nada é inventado: dados da empresa fornecedora (CNPJ, endereço, representante, contatos), condições de pagamento e
- * de suporte, cláusulas e assinaturas NÃO existem no sistema — aparecem como "não informado" (decisão pendente do Owner).
- * Módulos ofertados vêm do catálogo canônico; proposta antiga sem seleção estruturada diz isso (nada é inferido do texto).
+ * Nada é inventado: campo não cadastrado aparece como "não informado". Módulos ofertados vêm do catálogo canônico;
+ * proposta antiga sem seleção estruturada diz isso (nada é inferido do texto). Cláusulas e assinaturas não existem no
+ * sistema.
+ *
+ * ADMIN-UX-03 — identidade do FORNECEDOR (cadastro único do Control Center) e condições comerciais:
+ * - rascunho ⇒ dados VIGENTES do cadastro (e o aviso de que serão congelados no envio);
+ * - enviada/aceita/recusada/retirada COM snapshot ⇒ dados congelados no envio (replay; editar o cadastro não altera);
+ * - sem snapshot fora do rascunho (proposta anterior ao cadastro) ⇒ lacuna explícita, nunca preenchida com dados atuais;
+ * - condições: as DESTA proposta (pré-preenchidas pelos padrões na criação); proposta antiga sem condições diz isso.
  */
 import { renderInstitutionalContent } from "./documentEngineService";
 import { formatBrazilianDateTime } from "../domain/brazilianDateTime";
@@ -18,6 +24,14 @@ import { formatCNPJ } from "./cnpjValidator";
 import { formatCentsBRL } from "@shared/money";
 import { proposalGlobalCents, proposalGlobalUnavailableReason } from "@shared/commercialTerms";
 import { brazilianStateName } from "@shared/geo/brazilianStates";
+import {
+  formatSupplierAddress,
+  maskPhone,
+  SUPPLIER_CONDITION_KEYS,
+  SUPPLIER_CONDITION_LABELS,
+  type CommercialConditions,
+  type SupplierIssuerSnapshot,
+} from "@shared/supplierCompanyProfile";
 
 export const NOT_INFORMED = "não informado";
 export const PROPOSAL_PDF_MARKING = "RASCUNHO — PROPOSTA COMERCIAL PARA CONFERÊNCIA";
@@ -41,9 +55,95 @@ export interface ProposalPdfInput {
     readonly uf: string | null;
     readonly municipio: string | null;
   };
+  /** ADMIN-UX-03 — identidade do fornecedor a usar (decidida pelo chamador conforme a situação da proposta). */
+  readonly issuer: ProposalIssuer;
+  /** Condições DESTA proposta; null = proposta anterior às condições estruturadas. */
+  readonly conditions: CommercialConditions | null;
+  /** Logotipo já lido e conferido (ou o motivo de não estar disponível). */
+  readonly logo?: { ok: true; bytes: Buffer } | { ok: false; reason: "missing" | "integrity" | "unavailable" } | null;
   /** Ambiente não produtivo ⇒ dados sintéticos de homologação, marcados no arquivo. */
   readonly syntheticEnvironment: boolean;
   readonly now?: Date;
+}
+
+export type ProposalIssuer =
+  | { readonly mode: "live"; readonly profile: SupplierIssuerSnapshot["profile"] }
+  | { readonly mode: "snapshot"; readonly snapshot: SupplierIssuerSnapshot; readonly sha256: string | null }
+  | { readonly mode: "not_recorded" }
+  | { readonly mode: "integrity_failed" };
+
+const LOGO_NOTICE: Record<"missing" | "integrity" | "unavailable", string> = {
+  missing: "Logotipo registrado não está mais no armazenamento — arquivo gerado sem logotipo.",
+  integrity: "Logotipo encontrado não confere com o registrado (integridade) — arquivo gerado sem logotipo.",
+  unavailable: "Armazenamento indisponível para ler o logotipo — arquivo gerado sem logotipo.",
+};
+
+function supplierLines(profile: NonNullable<SupplierIssuerSnapshot["profile"]>): string[] {
+  const v = (x: string | null | undefined) => (x && x.trim() ? escapeMd(x.trim()) : NOT_INFORMED);
+  const rep = profile.legalRepName ? `${escapeMd(profile.legalRepName)}${profile.legalRepRole ? ` — ${escapeMd(profile.legalRepRole)}` : ""}` : NOT_INFORMED;
+  const address = formatSupplierAddress(profile);
+  return [
+    `**Razão social:** ${v(profile.legalName)}`, "",
+    `**Nome fantasia:** ${v(profile.tradeName)}`, "",
+    `**CNPJ:** ${profile.cnpj ? formatCNPJ(profile.cnpj) : NOT_INFORMED}`, "",
+    `**Endereço:** ${address ? escapeMd(address) : NOT_INFORMED}`, "",
+    `**Representante legal:** ${rep}`, "",
+    `**E-mail comercial:** ${v(profile.commercialEmail)}`, "",
+    `**Telefone:** ${profile.phone ? escapeMd(maskPhone(profile.phone)) : NOT_INFORMED}`, "",
+    `**Site:** ${v(profile.website)}`, "",
+  ];
+}
+
+function brInstant(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : formatBrazilianDateTime(d);
+}
+
+export function supplierSection(issuer: ProposalIssuer): string[] {
+  if (issuer.mode === "live") {
+    if (!issuer.profile) return [`**Identificação do fornecedor:** ${NOT_INFORMED} (dados da empresa ainda não cadastrados no Control Center).`, ""];
+    return [...supplierLines(issuer.profile), "_Dados vigentes do cadastro da empresa; ficam congelados nesta proposta quando ela for enviada._", ""];
+  }
+  if (issuer.mode === "snapshot") {
+    const when = brInstant(issuer.snapshot.capturedAt);
+    if (!issuer.snapshot.profile) {
+      return [`**Identificação do fornecedor:** ${NOT_INFORMED} (a empresa não estava cadastrada quando a proposta foi enviada, em ${escapeMd(when)}).`, ""];
+    }
+    const fp = issuer.sha256 ? ` (impressão digital ${issuer.sha256.slice(0, 12)}…)` : "";
+    return [...supplierLines(issuer.snapshot.profile), `_Dados congelados no envio da proposta, em ${escapeMd(when)}${fp}; alterações posteriores no cadastro não se aplicam._`, ""];
+  }
+  if (issuer.mode === "integrity_failed") {
+    return [
+      "**Identificação do fornecedor:** FALHA DE INTEGRIDADE — os dados congelados no envio não conferem com a impressão digital " +
+        "registrada. Nenhum dado substituto foi usado; o registro precisa ser verificado.",
+      "",
+    ];
+  }
+  return [
+    "**Identificação do fornecedor:** não registrada nesta proposta (anterior ao cadastro empresarial ou não enviada depois dele). " +
+      "Os dados atuais da empresa não são aplicados retroativamente.",
+    "",
+  ];
+}
+
+export function conditionsSection(conditions: CommercialConditions | null): string[] {
+  const lines: string[] = [];
+  if (!conditions) {
+    lines.push("Condições comerciais não registradas nesta proposta (anterior às condições estruturadas).", "");
+  } else {
+    for (const k of SUPPLIER_CONDITION_KEYS) {
+      const value = conditions[k];
+      lines.push(`**${SUPPLIER_CONDITION_LABELS[k]}:** ${value ? escapeMd(value) : NOT_INFORMED}`, "");
+    }
+  }
+  lines.push(`**Cláusulas contratuais e assinaturas:** ${NOT_INFORMED}`, "");
+  return lines;
+}
+
+/** Nome exibido no topo do arquivo (nome fantasia, senão razão social); null sem identidade. */
+export function issuerDisplayName(issuer: ProposalIssuer): string | null {
+  const profile = issuer.mode === "live" ? issuer.profile : issuer.mode === "snapshot" ? issuer.snapshot.profile : null;
+  return profile ? (profile.tradeName || profile.legalName || null) : null;
 }
 
 /** Heurística conservadora de origem sintética (nomes de homologação). */
@@ -103,8 +203,7 @@ export function buildProposalPdfMarkdown(input: ProposalPdfInput): { markdown: s
     "",
     "## Empresa fornecedora",
     "",
-    `**Razão social, CNPJ, endereço, representante e contatos:** ${NOT_INFORMED} (dados da empresa ainda não cadastrados no sistema).`,
-    "",
+    ...supplierSection(input.issuer),
     "## Módulos ofertados",
     "",
     ...moduleLines,
@@ -127,18 +226,15 @@ export function buildProposalPdfMarkdown(input: ProposalPdfInput): { markdown: s
     "",
     "## Condições",
     "",
-    `**Condições de pagamento:** ${NOT_INFORMED}`,
-    "",
-    `**Suporte e atendimento:** ${NOT_INFORMED}`,
-    "",
-    `**Cláusulas contratuais e assinaturas:** ${NOT_INFORMED}`,
-    "",
+    ...conditionsSection(input.conditions),
   ].join("\n");
 
   const notices = [
     "Rascunho gerado para conferência: não registra envio nem aceite e não constitui ato jurídico.",
   ];
-  if (input.syntheticEnvironment || looksSynthetic(c.legalName, c.municipio, p.title)) {
+  if (input.logo && !input.logo.ok) notices.push(LOGO_NOTICE[input.logo.reason]);
+  const issuerName = issuerDisplayName(input.issuer);
+  if (input.syntheticEnvironment || looksSynthetic(c.legalName, c.municipio, p.title, issuerName)) {
     notices.push("DADOS SINTÉTICOS de homologação — não correspondem a órgão ou contratação real.");
   }
   return { markdown: md, notices, statusLabel };
@@ -150,6 +246,8 @@ export async function renderProposalPdf(input: ProposalPdfInput): Promise<{ file
     content: markdown,
     format: "pdf",
     meta: {
+      organizationName: issuerDisplayName(input.issuer) ?? undefined,
+      logo: input.logo && input.logo.ok ? input.logo.bytes : undefined,
       documentTitle: `Proposta comercial nº ${input.proposal.sequenceNo}`,
       processNumber: undefined,
       object: input.proposal.title.slice(0, 200),

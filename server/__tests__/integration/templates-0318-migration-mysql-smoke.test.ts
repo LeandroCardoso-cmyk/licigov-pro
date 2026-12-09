@@ -50,7 +50,7 @@ const LATER_TABLES = "'template_governance_transitions', 'contracting_subjects',
   // 0324 (ADMIN-3): 4 tabelas NOVAS do financeiro do fornecedor.
   + "'commercial_commitments', 'commercial_commitment_movements', 'commercial_invoices', 'commercial_receipts', "
   // 0325 (ADMIN-4): 2 tabelas NOVAS (MFA da equipe e medidor de IA); 0326 (ADMIN-6): tabela NOVA de tíquetes de segurança.
-  + "'platform_user_mfa', 'ai_usage_ledger', 'platform_security_tickets'";
+  + "'platform_user_mfa', 'ai_usage_ledger', 'platform_security_tickets', 'platform_company_profile'";
 const signature = async (c: mysql.Connection): Promise<string> => JSON.stringify([
   await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, EXTRA e FROM INFORMATION_SCHEMA.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`),

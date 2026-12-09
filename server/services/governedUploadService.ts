@@ -12,8 +12,10 @@
  * Download: URL assinada de curta duração, apenas para registros governados, com emissão auditada.
  */
 import { randomUUID } from "node:crypto";
-import { assertStorageUsable, storageDelete, storageObjectStatus, storagePut, storageSignedUrl } from "../storage";
+import { assertStorageUsable, storageDelete, storageGetBytes, storageObjectStatus, storagePut, storageSignedUrl } from "../storage";
+import { setSupplierLogoRecord } from "../db/supplierCompanyProfile";
 import { sanitizeAttachmentFileName, validateUploadedFileContent } from "../domain/taskAttachmentPolicy";
+import { inspectLogoImage } from "./logoImageSafety";
 import {
   commercialFileKeyPrefix,
   companyDocumentKeyPrefix,
@@ -209,4 +211,56 @@ export async function companyDocumentDownloadUrl(actor: ControlCenterActor, d: C
   await auditCompanyDocumentDownload(actor, d);
   const { url } = await storageSignedUrl(d.fileKey, GOVERNED_DOWNLOAD_URL_TTL_SECONDS, d.fileName, "attachment");
   return { url, expiresInSeconds: GOVERNED_DOWNLOAD_URL_TTL_SECONDS };
+}
+
+// ─── ADMIN-UX-03 — logotipo da empresa fornecedora ─────────────────────────────
+
+/** Só imagem (subconjunto da allowlist governada), até 1 MB: o logotipo vai no cabeçalho do PDF. */
+export const SUPPLIER_LOGO_MIME_TYPES = ["image/png", "image/jpeg"] as const;
+export const SUPPLIER_LOGO_MAX_BYTES = 1_048_576;
+export const SUPPLIER_LOGO_KEY_PREFIX = "company-profile/logo/";
+
+/**
+ * Upload do logotipo: valida tamanho/assinatura de bytes no SERVIDOR, chave emitida aqui, grava o objeto e então o
+ * registro (CAS + auditoria). Falha certa antes do commit ⇒ o objeto novo é removido (compensação). O objeto anterior
+ * NUNCA é apagado (propostas enviadas referenciam o logotipo congelado).
+ */
+export async function uploadSupplierLogo(input: ControlCenterActor & { mimeType: string; fileBase64: string; expectedRowVersion: number }) {
+  const buffer = Buffer.from(input.fileBase64, "base64");
+  const validation = validateUploadedFileContent(buffer, input.mimeType, { allowedMimes: SUPPLIER_LOGO_MIME_TYPES, maxBytes: SUPPLIER_LOGO_MAX_BYTES });
+  if (!validation.valid) throw new CommercialRecordError("INVALID", validation.reason ?? "Imagem inválida (use PNG ou JPEG de até 1 MB).");
+  // Decodificação completa e limitada ANTES de aceitar: imagem que derrubaria o gerador de PDF nunca é gravada.
+  const image = inspectLogoImage(buffer);
+  if (!image.ok) throw new CommercialRecordError("INVALID", image.reason);
+  const sha256 = sha256Hex(buffer);
+  assertStorageUsable();
+  const ext = input.mimeType === "image/png" ? "png" : "jpg";
+  const key = `${SUPPLIER_LOGO_KEY_PREFIX}${Date.now()}_${randomUUID().slice(0, 8)}.${ext}`;
+  await storagePut(key, buffer, input.mimeType);
+  try {
+    return await setSupplierLogoRecord({ ...input, logo: { fileKey: key, sha256, mimeType: input.mimeType, size: buffer.length } });
+  } catch (err) {
+    await compensateAfterInsertFailure(key, err, { entity: "supplier_logo", reason: "record_update_failed" });
+    throw err;
+  }
+}
+
+export type SupplierLogoLoad =
+  | { ok: true; bytes: Buffer; mimeType: string }
+  | { ok: false; reason: "missing" | "integrity" | "unavailable" };
+
+/** Lê o logotipo pela chave e confere o SHA-256 registrado; qualquer falha vira motivo explícito (nunca outra imagem). */
+export async function loadSupplierLogo(logo: { fileKey: string; sha256: string; mimeType: string } | null): Promise<SupplierLogoLoad | null> {
+  if (!logo) return null;
+  if (!logo.fileKey.startsWith(SUPPLIER_LOGO_KEY_PREFIX)) return { ok: false, reason: "integrity" };
+  try {
+    const bytes = await storageGetBytes(logo.fileKey);
+    if (sha256Hex(bytes) !== logo.sha256) return { ok: false, reason: "integrity" };
+    return { ok: true, bytes, mimeType: logo.mimeType };
+  } catch {
+    try {
+      if ((await storageObjectStatus(logo.fileKey)) === "missing") return { ok: false, reason: "missing" };
+    } catch { /* indeterminado */ }
+    return { ok: false, reason: "unavailable" };
+  }
 }

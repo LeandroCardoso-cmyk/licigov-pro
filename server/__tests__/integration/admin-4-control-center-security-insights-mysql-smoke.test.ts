@@ -299,28 +299,38 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
   it("medidor de IA: tokens reportados, custo pela tabela versionada, 'não estimado' sem preço, nunca lança; painel agrega", async () => {
     const { recordAiUsage } = await import("../../services/aiUsageMeter");
     const { AI_PRICE_TABLE_VERSION } = await import("../../domain/aiCostMethodology");
+    // ADMIN-UX-03 — a tarifa vale para o par provedor + modelo: linhas tarifadas usam o provedor real ("gemini"); o modelo
+    // sem preço usa um provedor sintético. Agregados conferidos por DIFERENÇA (antes/depois), sem depender de outras linhas.
     const provider = `a4t-${stamp % 1_000_000_000}`;
     const corr = (s: string) => `a4sec-${stamp}-${s}`;
-    await recordAiUsage({ source: "cognitive_task", organizationId: null, userId: users.adminA.id, task: "teste", provider, model: "gemini-2.5-flash", usage: { inputTokens: 1000, outputTokens: 2000 }, correlationId: corr("priced") });
+    const pricedRow = (u: Awaited<ReturnType<typeof usageNow>>) =>
+      u.byModel.find((m) => m.provider === "gemini" && m.model === "gemini-2.5-flash") ?? { calls: 0, unmeteredCalls: 0, unpricedCalls: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
+    async function usageNow() { return (await caller("adminA")).controlCenter.dashboard.aiUsage(); }
+    const beforePriced = pricedRow(await usageNow());
+    await recordAiUsage({ source: "cognitive_task", organizationId: null, userId: users.adminA.id, task: "teste", provider: "gemini", model: "gemini-2.5-flash", usage: { inputTokens: 1000, outputTokens: 2000 }, correlationId: corr("priced") });
     await recordAiUsage({ source: "ai_task", provider, model: "modelo-sem-preco", usage: { inputTokens: 10, outputTokens: 20 }, correlationId: corr("unpriced") });
-    await recordAiUsage({ source: "invoke_llm", organizationId: -5, provider, model: "gemini-2.5-flash", usage: { inputTokens: "x" }, correlationId: corr("unmetered") });
+    await recordAiUsage({ source: "invoke_llm", organizationId: -5, provider: "gemini", model: "gemini-2.5-flash", usage: { inputTokens: "x" }, correlationId: corr("unmetered") });
     await expect(recordAiUsage({ source: "y".repeat(200) as never, correlationId: corr("broken") })).resolves.toBeUndefined(); // falha do medidor não propaga
 
     const rows = await q("SELECT correlation_id c, organization_id o, usage_reported r, input_tokens i, output_tokens t, cost_micro_usd m, price_version v FROM ai_usage_ledger WHERE correlation_id LIKE ? ORDER BY id", [`a4sec-${stamp}%`]);
     expect(rows.map((r) => r.c)).toEqual([corr("priced"), corr("unpriced"), corr("unmetered")]);
     expect(rows[0]).toMatchObject({ r: 1, i: 1000, t: 2000, v: AI_PRICE_TABLE_VERSION });
-    expect(Number(rows[0].m)).toBe(5300); // 1.000 × 0,30 + 2.000 × 2,50 micro-US$/token (tabela v1)
+    expect(Number(rows[0].m)).toBe(5300); // 1.000 × 0,30 + 2.000 × 2,50 micro-US$/token (tarifa legada do gemini-2.5-flash)
     expect(rows[1]).toMatchObject({ r: 1, m: null, v: null });
     expect(rows[2]).toMatchObject({ r: 0, i: null, t: null, m: null, o: null });
 
-    const usage = await (await caller("adminA")).controlCenter.dashboard.aiUsage();
-    const priced = usage.byModel.find((m) => m.provider === provider && m.model === "gemini-2.5-flash")!;
-    expect(priced).toMatchObject({ calls: 2, unmeteredCalls: 1, unpricedCalls: 0, inputTokens: 1000, outputTokens: 2000, costMicroUsd: 5300 });
+    const usage = await usageNow();
+    const priced = pricedRow(usage);
+    expect({
+      calls: priced.calls - beforePriced.calls, unmeteredCalls: priced.unmeteredCalls - beforePriced.unmeteredCalls,
+      unpricedCalls: priced.unpricedCalls - beforePriced.unpricedCalls, inputTokens: priced.inputTokens - beforePriced.inputTokens,
+      outputTokens: priced.outputTokens - beforePriced.outputTokens, costMicroUsd: priced.costMicroUsd - beforePriced.costMicroUsd,
+    }).toEqual({ calls: 2, unmeteredCalls: 1, unpricedCalls: 0, inputTokens: 1000, outputTokens: 2000, costMicroUsd: 5300 });
     expect(usage.byModel.find((m) => m.provider === provider && m.model === "modelo-sem-preco")).toMatchObject({ calls: 1, unpricedCalls: 1, costMicroUsd: 0 });
     expect(usage.byOrganization.find((o) => o.organizationId === null)?.organizationName).toBe("Sem organização (chamada de sistema)");
     expect(usage.months).toHaveLength(6);
     expect(usage.months[usage.months.length - 1].calls).toBeGreaterThanOrEqual(3);
-    expect(usage).toMatchObject({ priceTableVersion: AI_PRICE_TABLE_VERSION, pricedModels: ["gemini-2.5-flash"] });
+    expect(usage).toMatchObject({ priceTableVersion: AI_PRICE_TABLE_VERSION, pricedModels: ["gemini-2.5-flash", "gemini-3.8-flash"] });
     expect(usage.methodology.length).toBeGreaterThanOrEqual(3);
     expect(typeof usage.configured.priced).toBe("boolean");
   });

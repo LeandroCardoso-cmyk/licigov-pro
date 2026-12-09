@@ -5,6 +5,8 @@
  * PDF somente leitura pelo motor documental (UX-11) e valores no padrão "1.500,50" (UX-13).
  */
 import { useState } from "react";
+import { SUPPLIER_CONDITION_KEYS, SUPPLIER_CONDITION_LABELS, SUPPLIER_CONDITION_MAX, type SupplierConditionKey } from "@shared/supplierCompanyProfile";
+import { conditionsForProposalForm } from "@/components/control-center/supplierProfileForm";
 import { toast } from "sonner";
 import { FileDown, FileSignature, Plus } from "lucide-react";
 import { proposalGlobalCents, proposalGlobalUnavailableReason } from "@shared/commercialTerms";
@@ -20,13 +22,28 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { formatCalendarDate, newIdempotencyKey } from "@/components/control-center/ControlCenterPage";
+import { formatCalendarDate, formatInstant, newIdempotencyKey } from "@/components/control-center/ControlCenterPage";
 import { PROPOSAL_STATE_TONES, centsToReaisInput, formatCents, normalizeReaisInput } from "@/components/control-center/commercialUi";
 
 type BillingPeriod = "monthly" | "annual" | "one_time";
 type ProposalStatus = "draft" | "sent" | "accepted" | "rejected" | "withdrawn";
-interface Form { title: string; scope: string; modules: string[]; amountReais: string; billingPeriod: BillingPeriod; termMonths: string; validUntil: string }
-const EMPTY: Form = { title: "", scope: "", modules: [], amountReais: "", billingPeriod: "monthly", termMonths: "12", validUntil: "" };
+type Conditions = Record<SupplierConditionKey, string>;
+interface Form {
+  title: string; scope: string; modules: string[]; amountReais: string; billingPeriod: BillingPeriod; termMonths: string; validUntil: string;
+  /** ADMIN-UX-03 — condições DESTA proposta; `conditionsLegacy` = proposta antiga sem condições (só enviadas se tocadas). */
+  conditions: Conditions; conditionsLegacy: boolean; conditionsTouched: boolean;
+}
+const EMPTY: Form = {
+  title: "", scope: "", modules: [], amountReais: "", billingPeriod: "monthly", termMonths: "12", validUntil: "",
+  conditions: conditionsForProposalForm(null), conditionsLegacy: false, conditionsTouched: false,
+};
+
+/** Preenche só os campos VAZIOS com os padrões do fornecedor — nunca sobrescreve texto específico da proposta. */
+export function fillEmptyConditions(current: Conditions, defaults: Partial<Record<SupplierConditionKey, string | null>> | null | undefined): Conditions {
+  const out = { ...current };
+  for (const k of SUPPLIER_CONDITION_KEYS) if (!out[k].trim() && defaults?.[k]) out[k] = defaults[k] as string;
+  return out;
+}
 
 /** Valor global da proposta em edição — MESMA regra do servidor (`proposalGlobalCents`). Puro, testado. */
 export function draftProposalGlobal(form: Pick<Form, "amountReais" | "billingPeriod" | "termMonths">): { cents: number | null; reason: string | null } {
@@ -51,6 +68,8 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
   const moduleCatalog = trpc.controlCenter.licenses.catalog.useQuery(undefined, { staleTime: Infinity });
   const moduleName = (code: string) => moduleCatalog.data?.modules.find((m) => m.code === code)?.name ?? code;
   const list = trpc.controlCenter.proposals.list.useQuery({ clientId }, { retry: false });
+  const supplier = trpc.controlCenter.companyProfile.get.useQuery(undefined, { retry: false, staleTime: 60_000 });
+  const defaults = supplier.data?.profile?.defaultConditions ?? null;
   const [dialog, setDialog] = useState<{ mode: "create"; key: string } | { mode: "edit"; id: number; rowVersion: number } | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
   const [pending, setPending] = useState<{ id: number; to: ProposalStatus; rowVersion: number; label: string } | null>(null);
@@ -77,6 +96,10 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
     const payload = {
       title: form.title.trim(), scope: form.scope.trim() || null, modules: form.modules, amountReais: form.amountReais, billingPeriod: form.billingPeriod,
       termMonths: form.termMonths ? Number(form.termMonths) : null, validUntil: form.validUntil || null,
+      // Proposta antiga sem condições: só grava se a pessoa preencheu algo (nunca preenche retroativamente sozinha).
+      ...(!form.conditionsLegacy || form.conditionsTouched
+        ? { conditions: Object.fromEntries(SUPPLIER_CONDITION_KEYS.map((k) => [k, form.conditions[k].trim() || null])) }
+        : {}),
     };
     if (dialog?.mode === "create") create.mutate({ ...payload, clientId, idempotencyKey: dialog.key });
     else if (dialog?.mode === "edit") update.mutate({ ...payload, id: dialog.id, expectedRowVersion: dialog.rowVersion });
@@ -89,7 +112,9 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
           <CardTitle className="flex items-center gap-2 text-base"><FileSignature className="h-4 w-4" /> Propostas comerciais</CardTitle>
           <CardDescription>Valor explícito e periodicidade. Proposta enviada não é editada: retire-a e crie outra.</CardDescription>
         </div>
-        <Button size="sm" onClick={() => { setForm(EMPTY); setDialog({ mode: "create", key: newIdempotencyKey("cpr") }); }}>
+        {/* ADMIN-UX-03 — só abre depois de o cadastro responder; sem leitura dos padrões, as condições vão só se tocadas
+            (o servidor aplica os padrões vigentes) — nunca condições vazias explícitas por corrida de carregamento. */}
+        <Button size="sm" disabled={supplier.isLoading} onClick={() => { setForm({ ...EMPTY, conditions: conditionsForProposalForm(defaults), conditionsLegacy: !supplier.isSuccess }); setDialog({ mode: "create", key: newIdempotencyKey("cpr") }); }}>
           <Plus className="mr-1 h-4 w-4" /> Nova proposta
         </Button>
       </CardHeader>
@@ -120,12 +145,22 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
             )}
             {p.scope && <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-muted-foreground">{p.scope}</p>}
             {p.statusReason && <p className="mt-1 text-xs text-muted-foreground">Justificativa: {p.statusReason}</p>}
+            {p.status !== "draft" && (
+              <p className="mt-1 text-xs text-muted-foreground" data-testid={`proposal-${p.id}-issuer`}>
+                {p.issuerSnapshot
+                  ? p.issuerSnapshot.registered
+                    ? `Dados da empresa congelados no envio (${formatInstant(p.issuerSnapshot.capturedAt)}).`
+                    : "Enviada sem dados da empresa cadastrados."
+                  : "Sem dados da empresa registrados nesta proposta (anterior ao cadastro)."}
+              </p>
+            )}
             <div className="mt-2 flex flex-wrap gap-2">
               {p.status === "draft" && (
                 <Button size="sm" variant="outline" onClick={() => {
                   setForm({
                     title: p.title, scope: p.scope ?? "", amountReais: centsToReaisInput(p.amountCents), billingPeriod: p.billingPeriod as BillingPeriod,
                     termMonths: p.termMonths ? String(p.termMonths) : "", validUntil: p.validUntil ?? "", modules: [...p.modules],
+                    conditions: conditionsForProposalForm(p.conditions), conditionsLegacy: p.conditions === null, conditionsTouched: false,
                   });
                   setDialog({ mode: "edit", id: p.id, rowVersion: p.rowVersion });
                 }}>Editar</Button>
@@ -213,6 +248,31 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
               <Label htmlFor="cpr-scope">Escopo complementar (opcional)</Label>
               <Textarea id="cpr-scope" rows={3} value={form.scope} onChange={(e) => setForm((f) => ({ ...f, scope: e.target.value }))} />
             </div>
+            <fieldset className="grid gap-2 rounded-md border border-border p-3" data-testid="cpr-conditions">
+              <legend className="px-1 text-sm font-medium">Condições comerciais desta proposta</legend>
+              <p className="text-xs text-muted-foreground">
+                {form.conditionsLegacy
+                  ? dialog?.mode === "create"
+                    ? "Condições padrão indisponíveis agora: se nada for preenchido aqui, o servidor aplica as condições padrão vigentes ao criar."
+                    : "Proposta anterior às condições estruturadas: nada foi preenchido automaticamente."
+                  : dialog?.mode === "create"
+                    ? defaults ? "Pré-preenchidas com as condições padrão da empresa — ajuste o que for específico desta proposta." : "Sem condições padrão cadastradas em Dados da empresa."
+                    : "Valem só para esta proposta; mudanças nas condições padrão não as alteram."}
+              </p>
+              {defaults && (
+                <Button type="button" size="sm" variant="outline" className="w-fit" data-testid="cpr-conditions-fill"
+                  onClick={() => setForm((f) => ({ ...f, conditions: fillEmptyConditions(f.conditions, defaults), conditionsTouched: true }))}>
+                  Preencher campos vazios com as condições padrão
+                </Button>
+              )}
+              {SUPPLIER_CONDITION_KEYS.map((k) => (
+                <div key={k} className="grid gap-1">
+                  <Label htmlFor={`cpr-cond-${k}`} className="text-xs">{SUPPLIER_CONDITION_LABELS[k]}</Label>
+                  <Textarea id={`cpr-cond-${k}`} data-testid={`cpr-cond-${k}`} rows={2} maxLength={SUPPLIER_CONDITION_MAX} value={form.conditions[k]}
+                    onChange={(e) => setForm((f) => ({ ...f, conditions: { ...f.conditions, [k]: e.target.value }, conditionsTouched: true }))} />
+                </div>
+              ))}
+            </fieldset>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialog(null)}>Cancelar</Button>
               <Button type="submit" disabled={create.isPending || update.isPending || form.title.trim().length < 3 || !form.amountReais.trim()}>

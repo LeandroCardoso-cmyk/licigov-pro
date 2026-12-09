@@ -223,7 +223,8 @@ describe("medidor de uso de IA (linha pura)", () => {
     expect(row.task).toHaveLength(60);
     expect(row.model).toHaveLength(80);
     expect(row.correlationId).toHaveLength(64);
-    expect(Object.keys(row).sort()).toEqual(["correlationId", "costMicroUsd", "inputTokens", "model", "organizationId", "outputTokens", "priceVersion", "provider", "source", "task", "usageReported", "userId"]);
+    // ADMIN-UX-03 — + tokens de raciocínio/cache à parte e o instante (UTC) usado para escolher a tarifa.
+    expect(Object.keys(row).sort()).toEqual(["cachedInputTokens", "correlationId", "costMicroUsd", "createdAt", "inputTokens", "model", "organizationId", "outputTokens", "priceVersion", "provider", "reasoningTokens", "source", "task", "usageReported", "userId"]);
   });
 
   it("os funis oficiais de IA chamam o medidor (engine cognitivo, executeAITask e invokeLLM)", () => {

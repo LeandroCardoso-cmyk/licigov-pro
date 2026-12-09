@@ -37,6 +37,7 @@ import ControlCenterFinance from "./pages/control-center/ControlCenterFinance";
 import ControlCenterSecurity from "./pages/control-center/ControlCenterSecurity";
 import ControlCenterFinanceContract from "./pages/control-center/ControlCenterFinanceContract";
 import ControlCenterCompanyDocuments from "./pages/control-center/ControlCenterCompanyDocuments";
+import ControlCenterCompanyProfile from "./pages/control-center/ControlCenterCompanyProfile";
 // import AdminDefaultDashboard from "./pages/AdminDefaultDashboard";
 // import AdminContractsReport from "./pages/AdminContractsReport";
 // import AdminFinancialReports from "./pages/AdminFinancialReports";
@@ -178,6 +179,7 @@ const ControlCenterLicensesRoute = withPlatformAdmin(ControlCenterLicenses);
 const ControlCenterOrganizationsRoute = withPlatformAdmin(AdminOrganizacoes);
 const ControlCenterStaffRoute = withPlatformAdmin(ControlCenterStaff);
 const ControlCenterCompanyDocumentsRoute = withPlatformAdmin(ControlCenterCompanyDocuments);
+const ControlCenterCompanyProfileRoute = withPlatformAdmin(ControlCenterCompanyProfile);
 // ADMIN-3 — financeiro do fornecedor (finance.manage): carteira e painel por contrato.
 const ControlCenterFinanceRoute = withPlatformAdmin(ControlCenterFinance);
 const ControlCenterFinanceContractRoute = withPlatformAdmin(ControlCenterFinanceContract);
@@ -278,6 +280,7 @@ function Router() {
       <Route path={"/admin/equipe"} component={ControlCenterStaffRoute} />
       {/* <Route path={"/admin/assinaturas"} component={AdminSubscriptionsRoute} /> */}
       <Route path={"/admin/propostas"} component={ControlCenterRequestsRoute} />
+      <Route path={"/admin/empresa"} component={ControlCenterCompanyProfileRoute} />
       <Route path={"/admin/documentos"} component={ControlCenterCompanyDocumentsRoute} />
       <Route path={"/admin/financeiro"} component={ControlCenterFinanceRoute} />
       <Route path={"/admin/financeiro/contratos/:id"} component={ControlCenterFinanceContractRoute} />

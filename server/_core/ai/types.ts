@@ -44,6 +44,8 @@ export interface AIGenerateResult {
      * (que segue sendo só o texto gerado, como antes); o provider os fatura como saída, por isso o medidor de custo soma.
      */
     reasoningTokens?: number;
+    /** ADMIN-UX-03 — parte de `inputTokens` lida do cache de contexto (quando o provider reporta); tarifa própria no medidor. */
+    cachedInputTokens?: number;
   };
   finishReason: "stop" | "tool_calls" | "max_tokens" | "other";
 }

@@ -26,6 +26,9 @@ const IDX = 326;
 const JOURNAL: Array<{ idx: number; tag: string }> = JSON.parse(readFileSync(path.join(DRZ, "meta", "_journal.json"), "utf8")).entries;
 const NEW_TABLES = ["platform_security_tickets"];
 const NEW_COLUMNS = new Set(["commercial_contracts.terminated_on"]);
+/** Posterior 0327 (ADMIN-UX-03): tabela nova + colunas anuláveis em `commercial_proposals` e `ai_usage_ledger`. */
+const LATER_0327_TABLES = ["platform_company_profile"];
+const LATER_0327_COLUMNS = new Set(["commercial_proposals.conditions_json", "commercial_proposals.issuer_snapshot_json", "commercial_proposals.issuer_snapshot_sha256", "ai_usage_ledger.reasoning_tokens", "ai_usage_ledger.cached_input_tokens"]);
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
@@ -108,8 +111,8 @@ describe.skipIf(!DB)("migration 0326 — Control Center tíquetes de segurança 
 
       await migrateWithAdvisoryLock(c);
 
-      expect((await columns(c)).filter((r) => !NEW_TABLES.includes(r.t) && !NEW_COLUMNS.has(`${r.t}.${r.c}`))).toEqual(beforeCols);
-      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t))).toEqual(beforeIdx);
+      expect((await columns(c)).filter((r) => !NEW_TABLES.includes(r.t) && !LATER_0327_TABLES.includes(r.t) && !NEW_COLUMNS.has(`${r.t}.${r.c}`) && !LATER_0327_COLUMNS.has(`${r.t}.${r.c}`))).toEqual(beforeCols);
+      expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t) && !LATER_0327_TABLES.includes(r.t))).toEqual(beforeIdx);
       // Linhas existentes preservadas; a data de encerramento NÃO é presumida para contratos antigos.
       const after = await rows(c, "SELECT * FROM commercial_contracts ORDER BY id");
       expect(after.map(({ terminated_on: _t, ...rest }) => rest)).toEqual(contractsBefore);

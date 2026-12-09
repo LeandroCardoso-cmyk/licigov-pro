@@ -25,9 +25,10 @@ const IDX = 324;
 const JOURNAL: Array<{ idx: number; tag: string }> = JSON.parse(readFileSync(path.join(DRZ, "meta", "_journal.json"), "utf8")).entries;
 const NEW_TABLES = ["commercial_commitments", "commercial_commitment_movements", "commercial_invoices", "commercial_receipts"];
 /** Tabelas da migration POSTERIOR 0325 (ADMIN-4 — MFA da equipe e medidor de IA): só tabelas novas, nenhuma coluna existente muda. */
-const LATER_0325_TABLES = ["platform_user_mfa", "ai_usage_ledger", "platform_security_tickets"]; // + 0326 (ADMIN-6): tabela nova
+const LATER_0325_TABLES = ["platform_user_mfa", "ai_usage_ledger", "platform_security_tickets", "platform_company_profile"]; // + 0326 (ADMIN-6) e 0327 (ADMIN-UX-03): tabelas novas
 /** 0326 (ADMIN-6) acrescenta UMA coluna anulável em tabela existente (data do encerramento do contrato comercial). */
-const LATER_0326_COLUMNS = new Set(["commercial_contracts.terminated_on"]);
+/** + 0327 (ADMIN-UX-03): colunas anuláveis novas em `commercial_proposals` (condições e snapshot do emitente). */
+const LATER_0326_COLUMNS = new Set(["commercial_contracts.terminated_on", "commercial_proposals.conditions_json", "commercial_proposals.issuer_snapshot_json", "commercial_proposals.issuer_snapshot_sha256"]);
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
