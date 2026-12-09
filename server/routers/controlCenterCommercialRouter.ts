@@ -210,16 +210,19 @@ export const controlCenterCommercialRouters = {
      */
     pdf: commercial
       .input(z.object({ id }))
-      .mutation(async ({ input }) => guard(async () => {
+      .mutation(async ({ ctx, input }) => guard(async () => {
         const proposal = await getProposalView(input.id);
         if (!proposal) throw new CommercialRecordError("NOT_FOUND", "Proposta não encontrada.");
         const detail = await getCommercialClient(proposal.clientId);
         if (!detail) throw new CommercialRecordError("NOT_FOUND", "Cliente não encontrado.");
-        return renderProposalPdf({
+        const pdf = await renderProposalPdf({
           proposal,
           client: { legalName: detail.client.legalName, cnpj: detail.client.cnpj, uf: detail.client.uf, municipio: detail.client.municipio },
           syntheticEnvironment: !IS_PRODUCTION,
         });
+        // Rastreabilidade operacional (não é ledger: gerar o PDF não muda estado). Sem conteúdo da proposta.
+        structuredLog({ level: "info", service: "control_center", operation: "proposal_pdf_generated", proposalId: proposal.id, userId: ctx.user.id, correlationId: ctx.correlationId });
+        return pdf;
       })),
   }),
 

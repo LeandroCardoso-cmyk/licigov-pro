@@ -163,7 +163,7 @@ export function ClientProposalsCard({ clientId }: { clientId: number }) {
                 <Label htmlFor="cpr-amount">Valor (R$)</Label>
                 <Input id="cpr-amount" inputMode="decimal" placeholder="1.500,50" value={form.amountReais}
                   onChange={(e) => setForm((f) => ({ ...f, amountReais: e.target.value }))}
-                  onBlur={() => setForm((f) => ({ ...f, amountReais: normalizeReaisInput(f.amountReais) }))} required />
+                  onBlur={() => setForm((f) => ({ ...f, amountReais: normalizeReaisInput(f.amountReais, { maxCents: COMMERCIAL_AMOUNT_MAX_CENTS }) }))} required />
               </div>
               <div className="grid gap-1.5">
                 <Label>Periodicidade</Label>

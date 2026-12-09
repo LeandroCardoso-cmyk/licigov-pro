@@ -41,7 +41,7 @@ export function ClientStatusSuggestion({
       <p className="flex items-start gap-2">
         <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
-          Há contrato vigente ({suggestion.contractNumber}), mas a situação ainda é <strong>{statusLabel}</strong>. Deseja registrar
+          Há contrato comercial ativado ({suggestion.contractNumber}), mas a situação ainda é <strong>{statusLabel}</strong>. Deseja registrar
           <strong> Cliente ativo</strong>? É só uma sugestão — nada muda sem a sua confirmação, e licenças não são afetadas.
         </span>
       </p>

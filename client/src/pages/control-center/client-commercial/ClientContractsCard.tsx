@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import { inclusiveTermEnd, proposalGlobalCents } from "@shared/commercialTerms";
+import { COMMERCIAL_AMOUNT_MAX_CENTS } from "@shared/moneyInput";
 import { TruncatedSelectTrigger, BoundedSelectContent } from "@/components/control-center/TruncatedSelectTrigger";
 import { toast } from "sonner";
 import { FileText, Plus } from "lucide-react";
@@ -25,16 +26,21 @@ import {
   CONTRACT_STATE_TONES, DownloadButton, GovernedFileButton, centsToReaisInput, formatBytes, formatCents, normalizeReaisInput,
 } from "@/components/control-center/commercialUi";
 
+/** Campos comerciais aceitam o teto do contrato (não o do empenho legado). */
+const COMMERCIAL_MONEY = { maxCents: COMMERCIAL_AMOUNT_MAX_CENTS } as const;
+
 interface Form {
   proposalId: string; contractNumber: string; object: string; signedOn: string; startsOn: string; endsOn: string; totalReais: string; monthlyReais: string;
   /** Prazo (meses) da proposta vinculada — só para SUGERIR o término; não é enviado. */
   termMonths: number | null;
   /** O usuário já definiu/alterou o término: a sugestão nunca o sobrescreve. */
   endsOnTouched: boolean;
+  /** Total/mensal vieram da proposta vinculada (não digitados): trocar ou desvincular a proposta os limpa. */
+  amountsFromProposal: boolean;
 }
 const EMPTY: Form = {
   proposalId: "", contractNumber: "", object: "", signedOn: "", startsOn: "", endsOn: "", totalReais: "", monthlyReais: "",
-  termMonths: null, endsOnTouched: false,
+  termMonths: null, endsOnTouched: false, amountsFromProposal: false,
 };
 
 /** Recalcula o término sugerido quando permitido (sem data manual). Puro — testado. */
@@ -42,6 +48,32 @@ export function withSuggestedEnd(form: Form): Form {
   if (form.endsOnTouched) return form;
   const suggested = inclusiveTermEnd(form.startsOn, form.termMonths);
   return suggested ? { ...form, endsOn: suggested } : form;
+}
+
+type PrefillProposal = { id: number; title: string; scope: string | null; amountCents: number; billingPeriod: string; termMonths: number | null };
+
+/**
+ * Preenche o formulário a partir da proposta aceita (ou desvincula). Puro — testado.
+ * Nunca deixa no formulário valor ou término vindos de OUTRA proposta; valor digitado e término manual são preservados.
+ */
+export function applyProposalPrefill(f: Form, p: PrefillProposal | undefined): Form {
+  const clearedAmounts = f.amountsFromProposal ? { totalReais: "", monthlyReais: "", amountsFromProposal: false } : {};
+  const clearedEnd = f.endsOnTouched ? {} : { endsOn: "" };
+  if (!p) return { ...f, ...clearedAmounts, ...clearedEnd, proposalId: "", termMonths: null };
+  // UX-10: MESMA regra do valor global da proposta (antes, proposta anual/sem prazo gerava total errado).
+  const total = proposalGlobalCents(p as Parameters<typeof proposalGlobalCents>[0]);
+  const base = { ...f, ...clearedAmounts, ...clearedEnd };
+  return withSuggestedEnd({
+    ...base, proposalId: String(p.id), object: f.object || p.scope || p.title,
+    ...(total !== null
+      ? {
+          totalReais: centsToReaisInput(total),
+          monthlyReais: p.billingPeriod === "monthly" ? centsToReaisInput(p.amountCents) : "",
+          amountsFromProposal: true,
+        }
+      : {}),
+    termMonths: p.billingPeriod === "one_time" ? null : p.termMonths ?? null,
+  });
 }
 
 export function ClientContractsCard({ clientId }: { clientId: number }) {
@@ -77,14 +109,7 @@ export function ClientContractsCard({ clientId }: { clientId: number }) {
 
   const prefillFromProposal = (proposalId: string) => {
     const p = acceptedProposals.find((x) => String(x.id) === proposalId);
-    if (!p) { setForm((f) => ({ ...f, proposalId: "", termMonths: null })); return; }
-    // UX-10: MESMA regra do valor global da proposta (antes, proposta anual/sem prazo gerava total errado).
-    const total = proposalGlobalCents(p);
-    setForm((f) => withSuggestedEnd({
-      ...f, proposalId, object: f.object || p.scope || p.title, totalReais: total !== null ? centsToReaisInput(total) : f.totalReais,
-      monthlyReais: p.billingPeriod === "monthly" ? centsToReaisInput(p.amountCents) : "",
-      termMonths: p.billingPeriod === "one_time" ? null : p.termMonths ?? null,
-    }));
+    setForm((f) => applyProposalPrefill(f, p));
   };
 
   const submit = () => {
@@ -165,7 +190,7 @@ export function ClientContractsCard({ clientId }: { clientId: number }) {
                       startsOn: c.startsOn ?? "", endsOn: c.endsOn ?? "", totalReais: centsToReaisInput(c.totalCents), monthlyReais: centsToReaisInput(c.monthlyCents),
                       termMonths: linked && linked.billingPeriod !== "one_time" ? linked.termMonths ?? null : null,
                       // Término já gravado é decisão do usuário: a sugestão não o substitui.
-                      endsOnTouched: Boolean(c.endsOn),
+                      endsOnTouched: Boolean(c.endsOn), amountsFromProposal: false,
                     });
                     setDialog({ mode: "edit", id: c.id, rowVersion: c.rowVersion });
                   }}>Editar</Button>
@@ -214,14 +239,14 @@ export function ClientContractsCard({ clientId }: { clientId: number }) {
               <div className="grid gap-1.5">
                 <Label htmlFor="cct-total">Valor total (R$)</Label>
                 <Input id="cct-total" inputMode="decimal" placeholder="18.006,00" value={form.totalReais}
-                  onChange={(e) => setForm((f) => ({ ...f, totalReais: e.target.value }))}
-                  onBlur={() => setForm((f) => ({ ...f, totalReais: normalizeReaisInput(f.totalReais) }))} required />
+                  onChange={(e) => setForm((f) => ({ ...f, totalReais: e.target.value, amountsFromProposal: false }))}
+                  onBlur={() => setForm((f) => ({ ...f, totalReais: normalizeReaisInput(f.totalReais, COMMERCIAL_MONEY) }))} required />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="cct-monthly">Valor mensal (R$, opcional)</Label>
                 <Input id="cct-monthly" inputMode="decimal" placeholder="1.500,50" value={form.monthlyReais}
-                  onChange={(e) => setForm((f) => ({ ...f, monthlyReais: e.target.value }))}
-                  onBlur={() => setForm((f) => ({ ...f, monthlyReais: normalizeReaisInput(f.monthlyReais) }))} />
+                  onChange={(e) => setForm((f) => ({ ...f, monthlyReais: e.target.value, amountsFromProposal: false }))}
+                  onBlur={() => setForm((f) => ({ ...f, monthlyReais: normalizeReaisInput(f.monthlyReais, COMMERCIAL_MONEY) }))} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="cct-signed">Assinatura</Label>

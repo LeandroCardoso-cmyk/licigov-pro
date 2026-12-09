@@ -11,7 +11,7 @@ import { FinanceInvoiceItem, type FinanceInvoiceView } from "@/components/contro
 import { TruncatedSelectTrigger } from "@/components/control-center/TruncatedSelectTrigger";
 import { Select } from "@/components/ui/select";
 import { centsToReaisInput, formatCents } from "@/components/control-center/commercialUi";
-import { withSuggestedEnd } from "@/pages/control-center/client-commercial/ClientContractsCard";
+import { applyProposalPrefill, withSuggestedEnd } from "@/pages/control-center/client-commercial/ClientContractsCard";
 import { draftProposalGlobal } from "@/pages/control-center/client-commercial/ClientProposalsCard";
 
 void React;
@@ -80,12 +80,26 @@ describe("UX-10 / UX-13 / UX-14 — formulários comerciais", () => {
     expect(centsToReaisInput(null)).toBe("");
   });
   it("término sugerido acompanha o início, mas nunca sobrescreve data manual", () => {
-    const base = { proposalId: "1", contractNumber: "", object: "", signedOn: "", startsOn: "2026-12-08", endsOn: "", totalReais: "", monthlyReais: "", termMonths: 12, endsOnTouched: false };
+    const base = { proposalId: "1", contractNumber: "", object: "", signedOn: "", startsOn: "2026-12-08", endsOn: "", totalReais: "", monthlyReais: "", termMonths: 12, endsOnTouched: false, amountsFromProposal: false };
     expect(withSuggestedEnd(base).endsOn).toBe("2027-12-07");
     expect(withSuggestedEnd({ ...base, startsOn: "2027-01-31", termMonths: 1 }).endsOn).toBe("2027-02-28");
     expect(withSuggestedEnd({ ...base, endsOn: "2027-06-30", endsOnTouched: true }).endsOn).toBe("2027-06-30");
     expect(withSuggestedEnd({ ...base, termMonths: null }).endsOn).toBe("");
     expect(withSuggestedEnd({ ...base, startsOn: "" }).endsOn).toBe("");
+  });
+  it("trocar ou desvincular a proposta não deixa valor/término de outra proposta; valor digitado e data manual ficam", () => {
+    const empty = { proposalId: "", contractNumber: "", object: "", signedOn: "", startsOn: "2026-12-08", endsOn: "", totalReais: "", monthlyReais: "", termMonths: null, endsOnTouched: false, amountsFromProposal: false };
+    const monthly = { id: 1, title: "Proposta mensal sintética", scope: null, amountCents: 150_050, billingPeriod: "monthly", termMonths: 12 };
+    const annualFrac = { id: 2, title: "Proposta anual sintética", scope: null, amountCents: 1_000_000, billingPeriod: "annual", termMonths: 18 };
+    const a = applyProposalPrefill(empty, monthly);
+    expect(a).toMatchObject({ proposalId: "1", totalReais: "18.006,00", monthlyReais: "1.500,50", endsOn: "2027-12-07", amountsFromProposal: true });
+    const b = applyProposalPrefill(a, annualFrac); // global não calculável: não herda 18.006,00 da proposta anterior
+    expect(b).toMatchObject({ proposalId: "2", totalReais: "", monthlyReais: "", amountsFromProposal: false });
+    expect(b.endsOn).toBe("2028-06-07"); // sugestão recalculada pelo prazo da NOVA proposta (18 meses)
+    const c = applyProposalPrefill(a, undefined); // desvincular
+    expect(c).toMatchObject({ proposalId: "", totalReais: "", monthlyReais: "", endsOn: "", termMonths: null });
+    const typed = applyProposalPrefill({ ...a, totalReais: "20.000,00", amountsFromProposal: false, endsOn: "2027-06-30", endsOnTouched: true }, annualFrac);
+    expect(typed).toMatchObject({ totalReais: "20.000,00", endsOn: "2027-06-30" });
   });
 });
 

@@ -18,6 +18,7 @@ import {
   CNPJ_LOOKUP_MAX_PER_WINDOW, lookupCnpjForCommercialClient, resetCnpjLookupLimiterForTests,
 } from "../../services/commercialCnpjLookup";
 import { buildProposalPdfMarkdown, renderProposalPdf, looksSynthetic, NOT_INFORMED } from "../../services/commercialProposalPdf";
+import { buildInstitutionalModel } from "../../services/documentConverter";
 
 describe("UX-10 — valor global da proposta (regra única)", () => {
   it("mensal × meses, com centavos exatos (R$ 1.500,50 × 12 = R$ 18.006,00)", () => {
@@ -51,7 +52,12 @@ describe("UX-10 — valor global da proposta (regra única)", () => {
       expect(proposalGlobalCents(input)).toBeNull();
       expect(proposalGlobalUnavailableReason(input)).toBeTruthy();
     }
-    expect(proposalGlobalCents({ amountCents: COMMERCIAL_AMOUNT_MAX_CENTS, billingPeriod: "monthly", termMonths: MAX_TERM_MONTHS })).toBe(COMMERCIAL_AMOUNT_MAX_CENTS * MAX_TERM_MONTHS);
+    // Teto do valor global = teto do valor total do contrato (o servidor recusaria um total acima dele).
+    expect(proposalGlobalCents({ amountCents: COMMERCIAL_AMOUNT_MAX_CENTS / 10, billingPeriod: "monthly", termMonths: 10 })).toBe(COMMERCIAL_AMOUNT_MAX_CENTS);
+    const over = { amountCents: COMMERCIAL_AMOUNT_MAX_CENTS, billingPeriod: "monthly", termMonths: 2 };
+    expect(proposalGlobalCents(over)).toBeNull();
+    expect(proposalGlobalUnavailableReason(over)).toMatch(/acima do limite/);
+    expect(proposalGlobalUnavailableReason({ amountCents: 100, billingPeriod: "weekly", termMonths: 12 })).toBe("Não calculado.");
   });
 });
 
@@ -227,6 +233,20 @@ describe("UX-11 — PDF da proposta (motor documental existente)", () => {
     expect(markdown).toMatch(/Valor global estimado:\*\* não calculado/);
     expect(markdown).toContain(`**CNPJ:** ${NOT_INFORMED}`);
     expect(looksSynthetic("Órgão Exemplo")).toBe(false);
+  });
+  it("escopo livre não some nem vira título/lista/código no PDF (indentação, cercas, setext, listas)", () => {
+    const scope = "Linha A\n---\nLinha C\n\n    indentado com 4 espacos\n\n\tparagrafo com tab\n\n~~~\nbloco cerca til\n~~~\nTexto ===\n===\nfim\n1. não é lista\n+ nem esta";
+    const { markdown } = buildProposalPdfMarkdown({ ...base, proposal: { ...base.proposal, scope } });
+    const model = buildInstitutionalModel(markdown, { documentTitle: "Proposta comercial", statusLabel: "RASCUNHO", isDraft: true, version: 1, exportedAtLabel: "09/12/2026" });
+    const text = (runs: Array<{ text: string }>) => runs.map((r) => r.text).join("");
+    const headings = model.blocks.filter((b) => b.kind === "heading").map((b) => text((b as { runs: Array<{ text: string }> }).runs));
+    expect(headings).not.toContain("Linha A");
+    expect(headings.some((h) => h.includes("Texto"))).toBe(false);
+    expect(model.blocks.some((b) => b.kind === "list" && JSON.stringify(b).includes("não é lista"))).toBe(false);
+    const all = model.blocks.map((b) => ("runs" in b ? text(b.runs as Array<{ text: string }>) : JSON.stringify(b))).join("\n");
+    for (const piece of ["Linha A", "Linha C", "indentado com 4 espacos", "paragrafo com tab", "bloco cerca til", "Texto ===", "fim", "1. não é lista", "+ nem esta"]) {
+      expect(all).toContain(piece);
+    }
   });
   it("gera PDF A4 válido, inclusive com escopo longo (várias páginas)", async () => {
     const long = Array.from({ length: 400 }, (_, i) => `Linha ${i + 1} do escopo complementar sintético com texto suficiente para quebrar a página.`).join("\n\n");

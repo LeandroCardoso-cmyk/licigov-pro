@@ -16620,8 +16620,8 @@
     "semantic_hash": ""
   },
   "server/routers/controlCenterRouter.ts": {
-    "mtime": 1796830136.4701674,
-    "ast_hash": "d24113dfcdae3668a2b7856a07c90963",
+    "mtime": 1796834890.3830934,
+    "ast_hash": "e20735b9f4ab087b3e24b363cd1b1cb2",
     "semantic_hash": ""
   },
   "server/services/moduleLicenseEnforcement.ts": {
@@ -16640,8 +16640,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/client-commercial/ClientContractsCard.tsx": {
-    "mtime": 1796830368.5624154,
-    "ast_hash": "170238784de549f63c61a8bcedca32bb",
+    "mtime": 1796834849.5226746,
+    "ast_hash": "5deee2aaab0ef1105aed610170195bb1",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/client-commercial/ClientInteractionsCard.tsx": {
@@ -16650,8 +16650,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/client-commercial/ClientProposalsCard.tsx": {
-    "mtime": 1796830310.6993778,
-    "ast_hash": "c4375c139169337a9c38176c1a6b8ab6",
+    "mtime": 1796834841.9482,
+    "ast_hash": "1f4e93ede8624a0cbb697e132f3b8e07",
     "semantic_hash": ""
   },
   "drizzle/0323_control_center_commercial.sql": {
@@ -16700,8 +16700,8 @@
     "semantic_hash": ""
   },
   "server/routers/controlCenterCommercialRouter.ts": {
-    "mtime": 1796830270.5016108,
-    "ast_hash": "8c5cfa1dcd1fa0c43b7ef7f680e5f861",
+    "mtime": 1796834890.378838,
+    "ast_hash": "9461a7202b2e54f26c7ba4ed722ce02d",
     "semantic_hash": ""
   },
   "server/services/governedUploadService.ts": {
@@ -16925,8 +16925,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/ClientStatusSuggestion.tsx": {
-    "mtime": 1796830205.640733,
-    "ast_hash": "2ac224c8f8951b7614e9d76593ee686e",
+    "mtime": 1796834853.5766578,
+    "ast_hash": "d4ef98ee2518c090cc166e7548d2a733",
     "semantic_hash": ""
   },
   "client/src/components/control-center/CnpjLookupPanel.tsx": {
@@ -16960,8 +16960,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center-ux-02.test.ts": {
-    "mtime": 1796830763.4007661,
-    "ast_hash": "7cbc0a8f447a1c1814892aba93f63511",
+    "mtime": 1796834865.8595314,
+    "ast_hash": "e6aa339c459bb9e887922efce518fe94",
     "semantic_hash": ""
   },
   "server/__tests__/integration/admin-ux-02-commercial-finance-mysql-smoke.test.ts": {
@@ -16970,8 +16970,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-ux-02-commercial-ux.test.ts": {
-    "mtime": 1796830727.084764,
-    "ast_hash": "e8a87c48684c92ea164a2bb48d652355",
+    "mtime": 1796834870.9516315,
+    "ast_hash": "5ce6a32706e6e9b7156e3b76c9d27b09",
     "semantic_hash": ""
   },
   "server/services/commercialCnpjLookup.ts": {
@@ -16980,8 +16980,8 @@
     "semantic_hash": ""
   },
   "server/services/commercialProposalPdf.ts": {
-    "mtime": 1796830262.4863615,
-    "ast_hash": "d7dbb7bee6a73898d6598df914aa8934",
+    "mtime": 1796834783.9003503,
+    "ast_hash": "33c20775a18666b66a9eb8d82dc1ceb7",
     "semantic_hash": ""
   },
   "shared/commercialClientStatus.ts": {
@@ -16990,8 +16990,8 @@
     "semantic_hash": ""
   },
   "shared/commercialTerms.ts": {
-    "mtime": 1796830015.9247217,
-    "ast_hash": "db4af79b8dec49fdf660dee244bebf64",
+    "mtime": 1796834849.5106747,
+    "ast_hash": "0f0bff5b4defe23dbfe094b2ecb1f597",
     "semantic_hash": ""
   },
   "shared/geo/brazilianStates.ts": {

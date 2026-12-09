@@ -51,7 +51,8 @@ export function proposalGlobalCents(input: ProposalValueInput): number | null {
     default:
       return null;
   }
-  return Number.isSafeInteger(total) && total <= COMMERCIAL_AMOUNT_MAX_CENTS * MAX_TERM_MONTHS ? total : null;
+  // Mesmo teto do valor total do contrato: um global acima dele seria recusado ao registrar o contrato.
+  return Number.isSafeInteger(total) && total <= COMMERCIAL_AMOUNT_MAX_CENTS ? total : null;
 }
 
 /** Motivo legível quando o valor global não é calculado (ou `null` quando é). */
@@ -60,8 +61,9 @@ export function proposalGlobalUnavailableReason(input: ProposalValueInput): stri
   if (typeof input.amountCents !== "number" || input.amountCents <= 0) return "Informe o valor para calcular.";
   if (input.billingPeriod === "one_time") return "Valor inválido.";
   if (!isPositiveTerm(input.termMonths)) return "Informe o prazo em meses para calcular.";
-  if (input.billingPeriod === "annual") return "Prazo não múltiplo de 12 meses: sem regra de proporcionalidade definida.";
-  return "Não calculado.";
+  if (input.billingPeriod !== "monthly" && input.billingPeriod !== "annual") return "Não calculado.";
+  if (input.billingPeriod === "annual" && input.termMonths % 12 !== 0) return "Prazo não múltiplo de 12 meses: sem regra de proporcionalidade definida.";
+  return "Valor global acima do limite aceito para contratos.";
 }
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;

@@ -51,13 +51,18 @@ export function looksSynthetic(...values: Array<string | null | undefined>): boo
   return values.some((v) => typeof v === "string" && /sint[eé]tic|fict[ií]ci|homologa[cç][aã]o/i.test(v));
 }
 
-function escapeMd(text: string): string {
-  // Conteúdo livre do usuário: neutraliza marcação que mudaria a estrutura (títulos, listas, tabelas, HTML).
+export function escapeMd(text: string): string {
+  // Conteúdo livre do usuário: neutraliza marcação que mudaria a estrutura (títulos, listas, tabelas, HTML,
+  // blocos de código indentados ou cercados e sublinhados setext), para que nenhum trecho suma do PDF.
   return text
     .normalize("NFC")
+    .replace(/\r\n?/g, "\n")
     .replace(/\\/g, "\\\\")
-    .replace(/([*_`#|<>[\]])/g, "\\$1")
-    .replace(/^(\s*)([-+]|\d+\.)\s/gm, "$1\\$2 ");
+    .replace(/([*_`#|<>[\]~])/g, "\\$1")
+    .split("\n")
+    .map((line) => line.replace(/^[ \t]+/, ""))
+    .map((line) => line.replace(/^([-+=])/, "\\$1").replace(/^(\d+)([.)])/, "$1\\$2"))
+    .join("\n");
 }
 
 function brDate(iso: string | null): string {
