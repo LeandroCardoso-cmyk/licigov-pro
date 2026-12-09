@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1796653717.3266902,
-    "ast_hash": "c58a04f7f8d96cb9068ef9f5b2766049",
+    "mtime": 1796835408.4953651,
+    "ast_hash": "f932dab815d848877b47449b20cdceee",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
