@@ -5266,6 +5266,13 @@ export const commercialProposalsTable = mysqlTable("commercial_proposals", {
   idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
   requestHash:     varchar("request_hash", { length: 64 }).notNull(),
   correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  // ADMIN-UX-03 (0327) — condições comerciais DESTA proposta (JSON; pré-preenchidas pelos padrões do fornecedor na criação,
+  // editáveis só em rascunho; NULL = proposta anterior às condições estruturadas — nunca preenchida retroativamente).
+  conditionsJson:  text("conditions_json"),
+  // ADMIN-UX-03 (0327) — identidade do fornecedor CONGELADA no envio (draft → sent) + impressão digital (SHA-256). NULL =
+  // proposta não enviada depois do cadastro empresarial: o PDF diz isso e nunca aplica os dados atuais retroativamente.
+  issuerSnapshotJson:   text("issuer_snapshot_json"),
+  issuerSnapshotSha256: varchar("issuer_snapshot_sha256", { length: 64 }),
   createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
   updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }),
 }, (table) => [
@@ -5273,6 +5280,43 @@ export const commercialProposalsTable = mysqlTable("commercial_proposals", {
   unique("commercial_proposals_idempotency_key").on(table.idempotencyKey),
   index("idx_cp_status").on(table.status),
 ]);
+
+/**
+ * ADMIN-UX-03 (0327) — identidade empresarial do FORNECEDOR (linha ÚNICA, id = 1): a empresa dona do LiciGov Pro, não o
+ * cliente comercial nem a organização institucional. Edição com CAS (`row_version`) e auditoria na mesma transação.
+ * Logotipo: objeto no storage com chave emitida pelo servidor + SHA-256; objetos anteriores nunca são apagados (propostas
+ * enviadas referenciam o logotipo congelado no snapshot).
+ */
+export const platformCompanyProfileTable = mysqlTable("platform_company_profile", {
+  id:                   int("id").primaryKey(),
+  legalName:            varchar("legal_name", { length: 200 }).notNull(),
+  tradeName:            varchar("trade_name", { length: 200 }),
+  cnpj:                 varchar("cnpj", { length: 14 }).notNull(),
+  legalRepName:         varchar("legal_rep_name", { length: 160 }),
+  legalRepRole:         varchar("legal_rep_role", { length: 120 }),
+  cep:                  varchar("cep", { length: 8 }),
+  street:               varchar("street", { length: 200 }),
+  streetNumber:         varchar("street_number", { length: 20 }),
+  complement:           varchar("complement", { length: 120 }),
+  district:             varchar("district", { length: 120 }),
+  city:                 varchar("city", { length: 120 }),
+  uf:                   varchar("uf", { length: 2 }),
+  commercialEmail:      varchar("commercial_email", { length: 254 }),
+  phone:                varchar("phone", { length: 11 }),
+  website:              varchar("website", { length: 254 }),
+  defaultConditionsJson: text("default_conditions_json"),
+  logoFileKey:          varchar("logo_file_key", { length: 255 }),
+  logoSha256:           varchar("logo_sha256", { length: 64 }),
+  logoMimeType:         varchar("logo_mime_type", { length: 32 }),
+  logoSize:             int("logo_size"),
+  logoUpdatedAt:        datetime("logo_updated_at", { mode: "string", fsp: 3 }),
+  rowVersion:           int("row_version").notNull().default(0),
+  updatedByUserId:      int("updated_by_user_id"),
+  correlationId:        varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:            datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:            datetime("updated_at", { mode: "string", fsp: 3 }),
+});
+export type PlatformCompanyProfileRow = typeof platformCompanyProfileTable.$inferSelect;
 
 /**
  * ADMIN-2 — contrato COMERCIAL do fornecedor com o cliente (licenciamento do LiciGov Pro). Distinto de `contracts`
@@ -7207,6 +7251,10 @@ export const aiUsageLedgerTable = mysqlTable("ai_usage_ledger", {
   usageReported:  tinyint("usage_reported").notNull().default(0),
   inputTokens:    int("input_tokens"),
   outputTokens:   int("output_tokens"),
+  // ADMIN-UX-03 (0327) — dimensões faturáveis à parte, NULL = não reportado (linhas anteriores ficam NULL; sem backfill).
+  // `output_tokens` continua sendo a saída FATURÁVEL (texto + raciocínio); `cached_input_tokens` ⊆ `input_tokens`.
+  reasoningTokens:   int("reasoning_tokens"),
+  cachedInputTokens: int("cached_input_tokens"),
   costMicroUsd:   bigint("cost_micro_usd", { mode: "number" }),
   priceVersion:   varchar("price_version", { length: 32 }),
   correlationId:  varchar("correlation_id", { length: 64 }),

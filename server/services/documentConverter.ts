@@ -12,6 +12,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // `any` inevitável ao consumir a AST não-tipada do `marked` e as opções do PDFKit.
 import PDFDocument from "pdfkit";
+import { inspectLogoImage } from "./logoImageSafety";
 import { Lexer } from "marked";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, Table, TableRow, TableCell, WidthType, Footer, PageNumber, TableLayoutType, TableBorders } from "docx";
 
@@ -353,6 +354,12 @@ export interface InstitutionalMeta {
    * emissão (replay-safe); minuta: identidade vigente. Ausente/vazio ⇒ rodapé como antes.
    */
   institutionalFooter?: string;
+  /**
+   * ADMIN-UX-03 — logotipo (PNG/JPEG já validado e com integridade conferida pelo chamador), centralizado no topo da 1ª
+   * página do PDF. Opcional: ausente ⇒ cabeçalho como antes (os demais documentos não mudam). Imagem que o PDFKit não
+   * consiga desenhar é omitida com aviso no próprio arquivo — nunca derruba a geração. O DOCX não desenha logotipo.
+   */
+  logo?: Buffer;
 }
 
 export interface InstitutionalModel {
@@ -795,7 +802,25 @@ export async function renderInstitutionalPDF(model: InstitutionalModel): Promise
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
     const pageWidth = doc.page.width - 112;
+    const renderNotices = [...(meta.notices ?? [])];
 
+    // ADMIN-UX-03 — imagem inspecionada de forma SÍNCRONA antes do PDFKit (a decodificação assíncrona do png-js lançaria
+    // fora deste try e derrubaria o processo). Inválida ⇒ arquivo sem logotipo e aviso explícito.
+    const logoCheck = meta.logo ? inspectLogoImage(meta.logo) : null;
+    if (logoCheck && !logoCheck.ok) {
+      renderNotices.unshift(`Logotipo cadastrado não pôde ser usado (${logoCheck.reason}) — arquivo gerado sem logotipo.`);
+    }
+    if (meta.logo && logoCheck?.ok) {
+      const box: [number, number] = [180, 60];
+      const top = doc.y;
+      try {
+        doc.image(meta.logo, 56 + (pageWidth - box[0]) / 2, top, { fit: box, align: "center", valign: "center" });
+        doc.y = top + box[1] + 8;
+      } catch {
+        doc.y = top;
+        renderNotices.unshift("Logotipo cadastrado não pôde ser desenhado (formato de imagem incompatível) — arquivo gerado sem logotipo.");
+      }
+    }
     if (meta.organizationName) doc.fontSize(14).font("Helvetica-Bold").text(meta.organizationName, { align: "center" });
     doc.fontSize(13).font("Helvetica-Bold").text(meta.documentTitle, { align: "center" }).moveDown(0.4);
     for (const ln of metaLines(meta)) {
@@ -805,7 +830,7 @@ export async function renderInstitutionalPDF(model: InstitutionalModel): Promise
     if (meta.isDraft) {
       doc.moveDown(0.3).fontSize(10).font("Helvetica-BoldOblique").fillColor("#b91c1c").text(draftNotice(meta)).fillColor("black");
     }
-    for (const n of meta.notices ?? []) {
+    for (const n of renderNotices) {
       doc.moveDown(0.3).fontSize(10).font("Helvetica-BoldOblique").fillColor("#92400e").text(n).fillColor("black");
     }
     doc.moveDown(0.4).moveTo(56, doc.y).lineTo(56 + pageWidth, doc.y).strokeColor("#1e40af").lineWidth(1.5).stroke().strokeColor("black").lineWidth(1).moveDown(0.6);

@@ -7,8 +7,9 @@
  * operar, mas o servidor revalida cada procedure.
  */
 import { Link, useLocation } from "wouter";
+import { confirmPendingLeave } from "@/lib/leaveGuard";
 import type { LucideIcon } from "lucide-react";
-import { Building2, ClipboardList, FileCheck2, Gauge, KeyRound, LockKeyhole, LogOut, ShieldCheck, Users, Briefcase, Loader2, Wallet } from "lucide-react";
+import { Building, Building2, ClipboardList, FileCheck2, Gauge, KeyRound, LockKeyhole, LogOut, ShieldCheck, Users, Briefcase, Loader2, Wallet } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { APP_LOGO } from "@/const";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -30,6 +31,7 @@ export const CONTROL_CENTER_NAV: readonly NavItem[] = [
   { label: "Clientes", path: "/admin/clientes", icon: Briefcase, capability: "commercial.manage" },
   { label: "Solicitações", path: "/admin/propostas", icon: ClipboardList, capability: "commercial.manage" },
   { label: "Licenças", path: "/admin/licencas", icon: KeyRound, capability: "licensing.manage" },
+  { label: "Dados da empresa", path: "/admin/empresa", icon: Building, capability: "commercial.manage" },
   { label: "Documentos da empresa", path: "/admin/documentos", icon: FileCheck2, capability: "commercial.manage" },
   { label: "Financeiro", path: "/admin/financeiro", icon: Wallet, capability: "finance.manage" },
   { label: "Organizações", path: "/admin/organizacoes", icon: Building2 },
@@ -74,6 +76,8 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             key={item.path}
             href={item.path}
             aria-current={active ? "page" : undefined}
+            // ADMIN-UX-03 — tela com edição pendente (ex.: Dados da empresa) confirma antes de trocar de rota pelo menu.
+            onClick={(e) => { if (!confirmPendingLeave()) e.preventDefault(); }}
             className={cn(
               "flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
               active ? "bg-emerald-500/15 text-emerald-300" : "text-slate-300 hover:bg-slate-800 hover:text-slate-50",

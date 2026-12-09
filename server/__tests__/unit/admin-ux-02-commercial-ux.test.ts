@@ -207,6 +207,9 @@ describe("UX-11 — PDF da proposta (motor documental existente)", () => {
       amountCents: 150_050, billingPeriod: "monthly", termMonths: 12, validUntil: "2026-12-31", displayState: "draft", rowVersion: 2,
     },
     client: { legalName: "Prefeitura Sintética de Teste", cnpj: "11222333000181", uf: "PR", municipio: "Curitiba" },
+    // ADMIN-UX-03 — sem cadastro da empresa e sem condições estruturadas: o comportamento "não informado" anterior.
+    issuer: { mode: "live" as const, profile: null },
+    conditions: null,
     syntheticEnvironment: false,
   };
   it("não inventa dados: empresa, pagamento, suporte e cláusulas 'não informado'; módulos do catálogo; valor global", () => {
@@ -217,7 +220,10 @@ describe("UX-11 — PDF da proposta (motor documental existente)", () => {
     expect(markdown).toContain("Contratos e Aditivos");
     expect(markdown).toContain("11.222.333/0001-81");
     expect(markdown).toContain("31/12/2026");
-    expect(markdown.match(new RegExp(NOT_INFORMED, "g"))!.length).toBeGreaterThanOrEqual(4);
+    // ADMIN-UX-03 — empresa sem cadastro e proposta sem condições estruturadas: lacunas explícitas, nada inventado.
+    expect(markdown.match(new RegExp(NOT_INFORMED, "g"))!.length).toBeGreaterThanOrEqual(2);
+    expect(markdown).toContain("dados da empresa ainda não cadastrados no Control Center");
+    expect(markdown).toContain("Condições comerciais não registradas nesta proposta");
     expect(markdown).toContain("Módulo ofertado não é módulo licenciado");
     expect(markdown).not.toMatch(/^# Escopo/m);
     expect(markdown).toContain("\\<script\\>");

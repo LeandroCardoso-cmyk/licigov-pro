@@ -3,7 +3,7 @@
  * notas `issued`, recebimentos `confirmed`, movimentos de empenho, contratos comerciais, licenças e o medidor de IA.
  * Nenhuma projeção, meta ou valor inventado; centavos inteiros; datas de calendário de São Paulo.
  */
-import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
   aiUsageLedgerTable,
   commercialClientsTable,
@@ -15,6 +15,7 @@ import {
   organizations,
 } from "../../drizzle/schema";
 import { requireControlCenterDb } from "./controlCenterShared";
+import { costMilliMicroUsd } from "../domain/aiCostMethodology";
 import { listPlatformLicensePairs } from "./licenseGovernance";
 import { calendarDateInSaoPaulo } from "../domain/licenseResolution";
 import { calendarDaysBetween, type AlertSnapshot } from "../domain/controlCenterAlerts";
@@ -194,48 +195,106 @@ export async function getAlertSnapshot(now: Date = new Date()): Promise<AlertSna
 
 /**
  * Custo de IA (medidor `ai_usage_ledger`) dos últimos `monthsBack` meses: por mês, por organização (mês corrente e
- * anterior) e por modelo. Separa chamadas SEM medição (provider não reportou tokens) e NÃO ESTIMADAS (modelo sem preço).
+ * anterior) e por modelo. Separa chamadas SEM medição (provider não reportou tokens) e NÃO ESTIMADAS (sem tarifa no
+ * registro).
+ *
+ * ADMIN-UX-03 — distingue, sem misturar: (1) custo REGISTRADO na chamada (soma do medidor); (2) estimativa RETROSPECTIVA
+ * explícita para chamadas gravadas sem preço cujo modelo hoje tem tarifa vigente NAQUELE instante (calculada só aqui, por
+ * hora cheia UTC — as vigências são sempre em hora cheia —, nunca gravada nem somada ao registrado); (3) custo
+ * DESCONHECIDO (sem tarifa nem retrospectiva). Cobertura em tokens para não apresentar subtotal como total.
  */
 export async function getAiUsageSummary(now: Date = new Date(), monthsBack = 6) {
   const db = await requireControlCenterDb();
   const today = calendarDateInSaoPaulo(now);
   const months = lastMonths(today, monthsBack);
   const since = `${months[0]}-01 00:00:00.000`;
-  const monthExpr = sql<string>`DATE_FORMAT(${aiUsageLedgerTable.createdAt}, '%Y-%m')`;
+  const L = aiUsageLedgerTable;
+  const monthExpr = sql<string>`DATE_FORMAT(${L.createdAt}, '%Y-%m')`;
   const agg = {
     calls: sql<string>`COUNT(*)`,
-    reported: sql<string>`COALESCE(SUM(${aiUsageLedgerTable.usageReported}), 0)`,
-    inputTokens: sql<string>`COALESCE(SUM(${aiUsageLedgerTable.inputTokens}), 0)`,
-    outputTokens: sql<string>`COALESCE(SUM(${aiUsageLedgerTable.outputTokens}), 0)`,
-    costMicroUsd: sql<string>`COALESCE(SUM(${aiUsageLedgerTable.costMicroUsd}), 0)`,
-    unpriced: sql<string>`COALESCE(SUM(CASE WHEN ${aiUsageLedgerTable.usageReported} = 1 AND ${aiUsageLedgerTable.costMicroUsd} IS NULL THEN 1 ELSE 0 END), 0)`,
+    reported: sql<string>`COALESCE(SUM(${L.usageReported}), 0)`,
+    inputTokens: sql<string>`COALESCE(SUM(${L.inputTokens}), 0)`,
+    outputTokens: sql<string>`COALESCE(SUM(${L.outputTokens}), 0)`,
+    reasoningTokens: sql<string>`COALESCE(SUM(${L.reasoningTokens}), 0)`,
+    cachedInputTokens: sql<string>`COALESCE(SUM(${L.cachedInputTokens}), 0)`,
+    costMicroUsd: sql<string>`COALESCE(SUM(${L.costMicroUsd}), 0)`,
+    pricedTokens: sql<string>`COALESCE(SUM(CASE WHEN ${L.costMicroUsd} IS NOT NULL THEN ${L.inputTokens} + ${L.outputTokens} ELSE 0 END), 0)`,
+    unpriced: sql<string>`COALESCE(SUM(CASE WHEN ${L.usageReported} = 1 AND ${L.costMicroUsd} IS NULL THEN 1 ELSE 0 END), 0)`,
   };
-  const shape = (r: { calls: string; reported: string; inputTokens: string; outputTokens: string; costMicroUsd: string; unpriced: string }) => ({
+  type AggRow = { [K in keyof typeof agg]: string };
+  const shape = (r: AggRow) => ({
     calls: num(r.calls), unmeteredCalls: num(r.calls) - num(r.reported), unpricedCalls: num(r.unpriced),
-    inputTokens: num(r.inputTokens), outputTokens: num(r.outputTokens), costMicroUsd: num(r.costMicroUsd),
+    inputTokens: num(r.inputTokens), outputTokens: num(r.outputTokens),
+    reasoningTokens: num(r.reasoningTokens), cachedInputTokens: num(r.cachedInputTokens),
+    costMicroUsd: num(r.costMicroUsd), pricedTokens: num(r.pricedTokens),
   });
-  const byMonthRows = await db.select({ month: monthExpr, ...agg }).from(aiUsageLedgerTable)
-    .where(gte(aiUsageLedgerTable.createdAt, since)).groupBy(monthExpr);
+
+  // Estimativa retrospectiva: chamadas medidas e gravadas sem preço, agrupadas por hora cheia UTC/modelo/organização.
+  const hourExpr = sql<string>`DATE_FORMAT(${L.createdAt}, '%Y-%m-%d %H:00:00')`;
+  const unpricedGroups = await db.select({
+    hour: hourExpr, provider: L.provider, model: L.model, organizationId: L.organizationId,
+    calls: sql<string>`COUNT(*)`,
+    inputTokens: sql<string>`COALESCE(SUM(${L.inputTokens}), 0)`,
+    outputTokens: sql<string>`COALESCE(SUM(${L.outputTokens}), 0)`,
+    cachedInputTokens: sql<string>`COALESCE(SUM(${L.cachedInputTokens}), 0)`,
+  }).from(L)
+    .where(and(gte(L.createdAt, since), eq(L.usageReported, 1), isNull(L.costMicroUsd)))
+    .groupBy(hourExpr, L.provider, L.model, L.organizationId);
+  type Retro = { calls: number; milli: number; tokens: number };
+  const retroBy = { month: new Map<string, Retro>(), org: new Map<string, Retro>(), model: new Map<string, Retro>() };
+  const bump = (m: Map<string, Retro>, k: string, calls: number, milli: number, tokens: number) => {
+    const cur = m.get(k) ?? { calls: 0, milli: 0, tokens: 0 };
+    m.set(k, { calls: cur.calls + calls, milli: cur.milli + milli, tokens: cur.tokens + tokens });
+  };
+  const recentWindowStart = months[Math.max(0, months.length - 2)];
+  const modelKey = (provider: string | null, model: string | null) => `${provider ?? "—"}\u0000${model ?? "—"}`;
+  for (const g of unpricedGroups) {
+    const at = new Date(`${String(g.hour).replace(" ", "T")}Z`);
+    const inTok = num(g.inputTokens), outTok = num(g.outputTokens), cached = num(g.cachedInputTokens);
+    const milli = costMilliMicroUsd({ model: g.model, at, inputTokens: inTok, outputTokens: outTok, cachedInputTokens: cached }, { provider: g.provider });
+    if (milli === null) continue; // segue "não estimado"
+    const calls = num(g.calls);
+    const month = String(g.hour).slice(0, 7);
+    bump(retroBy.month, month, calls, milli, inTok + outTok);
+    if (month >= recentWindowStart) bump(retroBy.org, String(g.organizationId ?? "null"), calls, milli, inTok + outTok);
+    bump(retroBy.model, modelKey(g.provider, g.model), calls, milli, inTok + outTok);
+  }
+  const retro = (r: Retro | undefined) => ({
+    retroCalls: r?.calls ?? 0, retroCostMicroUsd: r ? Math.ceil(r.milli / 1_000) : 0, retroTokens: r?.tokens ?? 0,
+  });
+  const withRetro = <T extends ReturnType<typeof shape>>(b: T, r: Retro | undefined) => {
+    const x = retro(r);
+    return { ...b, ...x, unknownCostCalls: b.unpricedCalls - x.retroCalls };
+  };
+
+  const byMonthRows = await db.select({ month: monthExpr, ...agg }).from(L)
+    .where(gte(L.createdAt, since)).groupBy(monthExpr);
   const byMonth = new Map(byMonthRows.map((r) => [r.month, shape(r)]));
-  const recentSince = `${months[Math.max(0, months.length - 2)]}-01 00:00:00.000`;
-  const byOrgRows = await db.select({ organizationId: aiUsageLedgerTable.organizationId, orgName: organizations.nome, ...agg })
-    .from(aiUsageLedgerTable).leftJoin(organizations, eq(organizations.id, aiUsageLedgerTable.organizationId))
-    .where(gte(aiUsageLedgerTable.createdAt, recentSince))
-    .groupBy(aiUsageLedgerTable.organizationId, organizations.nome)
-    .orderBy(desc(sql`COALESCE(SUM(${aiUsageLedgerTable.costMicroUsd}), 0)`), desc(sql`COUNT(*)`)).limit(50);
-  const byModelRows = await db.select({ provider: aiUsageLedgerTable.provider, model: aiUsageLedgerTable.model, ...agg })
-    .from(aiUsageLedgerTable).where(gte(aiUsageLedgerTable.createdAt, since))
-    .groupBy(aiUsageLedgerTable.provider, aiUsageLedgerTable.model);
-  const empty = { calls: 0, unmeteredCalls: 0, unpricedCalls: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
+  const recentSince = `${recentWindowStart}-01 00:00:00.000`;
+  const byOrgRows = await db.select({ organizationId: L.organizationId, orgName: organizations.nome, ...agg })
+    .from(L).leftJoin(organizations, eq(organizations.id, L.organizationId))
+    .where(gte(L.createdAt, recentSince))
+    .groupBy(L.organizationId, organizations.nome)
+    .orderBy(desc(sql`COALESCE(SUM(${L.costMicroUsd}), 0)`), desc(sql`COUNT(*)`)).limit(50);
+  const byModelRows = await db.select({ provider: L.provider, model: L.model, ...agg })
+    .from(L).where(gte(L.createdAt, since))
+    .groupBy(L.provider, L.model);
+  const byVersionRows = await db.select({
+    priceVersion: L.priceVersion, calls: sql<string>`COUNT(*)`, costMicroUsd: sql<string>`COALESCE(SUM(${L.costMicroUsd}), 0)`,
+  }).from(L).where(and(gte(L.createdAt, since), isNotNull(L.costMicroUsd))).groupBy(L.priceVersion);
+  const empty = shape({ calls: "0", reported: "0", inputTokens: "0", outputTokens: "0", reasoningTokens: "0", cachedInputTokens: "0", costMicroUsd: "0", pricedTokens: "0", unpriced: "0" });
   return {
-    months: months.map((m) => ({ month: m, ...(byMonth.get(m) ?? empty) })),
+    months: months.map((m) => ({ month: m, ...withRetro(byMonth.get(m) ?? empty, retroBy.month.get(m)) })),
     byOrganization: byOrgRows.map((r) => ({
       organizationId: r.organizationId ?? null,
       organizationName: r.organizationId === null ? "Sem organização (chamada de sistema)" : (r.orgName ?? `Organização ${r.organizationId}`),
-      ...shape(r),
+      ...withRetro(shape(r), retroBy.org.get(String(r.organizationId ?? "null"))),
     })),
-    byModel: byModelRows.map((r) => ({ provider: r.provider ?? "—", model: r.model ?? "—", ...shape(r) })),
+    byModel: byModelRows.map((r) => ({
+      provider: r.provider ?? "—", model: r.model ?? "—", ...withRetro(shape(r), retroBy.model.get(modelKey(r.provider, r.model))),
+    })),
+    byPriceVersion: byVersionRows.map((r) => ({ priceVersion: r.priceVersion ?? "—", calls: num(r.calls), costMicroUsd: num(r.costMicroUsd) })),
     windowStart: months[0],
-    recentWindowStart: months[Math.max(0, months.length - 2)],
+    recentWindowStart,
   };
 }

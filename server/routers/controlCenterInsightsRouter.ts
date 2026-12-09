@@ -15,7 +15,9 @@ import { getSessionCookieOptions } from "../_core/cookies";
 import { SESSION_TTL_MS } from "../config/auth";
 import { AI_CONFIG } from "../config/ai";
 import { getControlCenterPolicyConfig } from "../config/controlCenter";
-import { AI_COST_METHODOLOGY, AI_PRICE_TABLE, AI_PRICE_TABLE_VERSION, priceFor } from "../domain/aiCostMethodology";
+import {
+  AI_COST_METHODOLOGY, AI_PRICE_TABLE_HISTORY, AI_PRICE_TABLE_VERSION, nextPriceAfter, priceAt, priceEntryView, priceScheduleView, pricedModels,
+} from "../domain/aiCostMethodology";
 import { CONTROL_CENTER_ALERT_LABELS } from "../domain/controlCenterAlerts";
 import { hasPlatformCapability } from "../domain/platformCapabilities";
 import { getAiUsageSummary, getFinanceDashboard } from "../db/controlCenterInsights";
@@ -71,13 +73,25 @@ function reissueSession(
 export const controlCenterInsightsRouters = {
   dashboard: router({
     finance: finance.query(async () => getFinanceDashboard()),
-    aiUsage: finance.query(async () => ({
-      ...(await getAiUsageSummary()),
-      methodology: AI_COST_METHODOLOGY,
-      priceTableVersion: AI_PRICE_TABLE_VERSION,
-      pricedModels: Object.keys(AI_PRICE_TABLE),
-      configured: { provider: AI_CONFIG.provider, model: AI_CONFIG.model, priced: priceFor(AI_CONFIG.model) !== null },
-    })),
+    aiUsage: finance.query(async () => {
+      // ADMIN-UX-03 — tarifa vigente/próxima pelo relógio do SERVIDOR (nunca do navegador); só leitura do cronograma.
+      const now = new Date();
+      const current = priceAt(AI_CONFIG.model, now, { provider: AI_CONFIG.provider });
+      return {
+        ...(await getAiUsageSummary(now)),
+        methodology: AI_COST_METHODOLOGY,
+        priceTableVersion: AI_PRICE_TABLE_VERSION,
+        priceTableHistory: AI_PRICE_TABLE_HISTORY,
+        pricedModels: pricedModels(),
+        priceSchedule: priceScheduleView(),
+        serverNow: now.toISOString(),
+        configured: {
+          provider: AI_CONFIG.provider, model: AI_CONFIG.model, priced: current !== null,
+          currentPrice: priceEntryView(current),
+          nextPrice: priceEntryView(nextPriceAfter(AI_CONFIG.model, now, { provider: AI_CONFIG.provider })),
+        },
+      };
+    }),
   }),
 
   alerts: router({

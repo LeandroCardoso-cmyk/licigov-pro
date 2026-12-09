@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /**
  * ADMIN-2 — persistência da gestão comercial do Control Center: interações (CRM, append-only), propostas com valor
  * explícito, contratos comerciais do fornecedor e arquivos governados. Dados do FORNECEDOR, acessados só por procedures
@@ -47,6 +48,8 @@ import {
 } from "../domain/commercialRecords";
 import { calendarDateInSaoPaulo, parseCalendarDate } from "../domain/licenseResolution";
 import { ALL_BUSINESS_DOMAIN_CODES } from "../domain/businessDomain";
+import { normalizeConditions, parseConditionsJson, parseIssuerSnapshot, type SupplierConditionKey } from "@shared/supplierCompanyProfile";
+import { buildIssuerSnapshot, getDefaultConditions, getSupplierProfileRow } from "./supplierCompanyProfile";
 
 export class CommercialRecordError extends Error {
   constructor(
@@ -180,6 +183,11 @@ export interface ProposalFields {
   billingPeriod: BillingPeriod;
   termMonths?: number | null;
   validUntil?: string | null;
+  /**
+   * ADMIN-UX-03 — condições comerciais DESTA proposta. Na criação, ausente (`undefined`) ⇒ copia os padrões vigentes do
+   * fornecedor (sugestão, editável depois em rascunho); informado ⇒ usado como veio. Nunca sobrescrito pelos padrões.
+   */
+  conditions?: Partial<Record<SupplierConditionKey, string | null>> | null;
 }
 
 function cleanProposal(f: ProposalFields) {
@@ -206,9 +214,16 @@ function cleanProposal(f: ProposalFields) {
   };
 }
 
-function proposalView(p: ProposalRow, todayStr: string) {
+function proposalView(row: ProposalRow, todayStr: string) {
+  // ADMIN-UX-03 — o snapshot bruto (com a chave do storage do logotipo) não vai para a tela; só a evidência de que existe.
+  const { issuerSnapshotJson, conditionsJson, ...p } = row;
+  const snapshot = parseIssuerSnapshot(issuerSnapshotJson);
   return {
     ...p,
+    conditions: parseConditionsJson(conditionsJson),
+    issuerSnapshot: snapshot
+      ? { capturedAt: snapshot.capturedAt, registered: snapshot.profile !== null, sha256: row.issuerSnapshotSha256 }
+      : null,
     modules: p.modulesJson ? (JSON.parse(p.modulesJson) as string[]) : [],
     displayState: proposalDisplayState(p, todayStr),
     // ADMIN-UX-02 (UX-10): valor global pela MESMA regra pura usada na prévia da tela; null = "não calculado".
@@ -237,9 +252,24 @@ export async function getProposalView(id: number) {
   return row ? proposalView(row, today()) : null;
 }
 
+/** ADMIN-UX-03 — snapshot bruto da identidade do fornecedor (para o PDF; nunca enviado à tela). */
+export async function getProposalIssuerSnapshot(id: number) {
+  const db = await requireControlCenterDb();
+  const [row] = await db.select({ json: commercialProposalsTable.issuerSnapshotJson, sha256: commercialProposalsTable.issuerSnapshotSha256 })
+    .from(commercialProposalsTable).where(eq(commercialProposalsTable.id, id)).limit(1);
+  if (!row?.json) return null;
+  // ADMIN-UX-03 — a impressão digital é RECALCULADA: snapshot ilegível ou divergente é falha de integridade explícita,
+  // nunca confundido com proposta anterior ao cadastro.
+  const snapshot = parseIssuerSnapshot(row.json);
+  const actual = createHash("sha256").update(row.json).digest("hex");
+  if (!snapshot || !row.sha256 || actual !== row.sha256) return { integrity: false as const };
+  return { integrity: true as const, snapshot, sha256: row.sha256 };
+}
+
 export async function createProposal(input: ProposalFields & ControlCenterActor & { clientId: number; idempotencyKey: string }) {
   const fields = cleanProposal(input);
-  const requestHash = commercialRequestHash(["proposal.create", input.clientId, fields]);
+  const explicitConditions = input.conditions === undefined || input.conditions === null ? null : normalizeConditions(input.conditions);
+  const requestHash = commercialRequestHash(["proposal.create", input.clientId, fields, explicitConditions ?? "defaults"]);
   const db = await requireControlCenterDb();
   const replay = async () => {
     const [ex] = await db.select().from(commercialProposalsTable).where(eq(commercialProposalsTable.idempotencyKey, input.idempotencyKey)).limit(1);
@@ -255,13 +285,17 @@ export async function createProposal(input: ProposalFields & ControlCenterActor 
       const [mx] = await tx.select({ n: sql<number>`COALESCE(MAX(${commercialProposalsTable.sequenceNo}), 0)` })
         .from(commercialProposalsTable).where(eq(commercialProposalsTable.clientId, input.clientId));
       const sequenceNo = Number(mx?.n ?? 0) + 1;
+      // ADMIN-UX-03 — padrões do fornecedor pré-preenchem a proposta nova (cópia: mudanças posteriores no cadastro não a alteram).
+      const conditions = explicitConditions ?? (await getDefaultConditions(tx));
       const [ins] = await tx.insert(commercialProposalsTable).values({
         clientId: input.clientId, sequenceNo, ...fields, status: "draft",
+        conditionsJson: conditions ? JSON.stringify(conditions) : null,
         createdByUserId: input.actorUserId, idempotencyKey: input.idempotencyKey, requestHash, correlationId: corr(input),
       }).$returningId();
       await insertControlCenterAudit(tx, input, {
         event: "commercial_proposal_created", clientId: input.clientId, proposalId: ins.id, sequenceNo,
         after: proposalAuditView({ ...fields, status: "draft", rowVersion: 0 }),
+        conditionsSource: explicitConditions ? "explicit" : "supplier_defaults",
       });
       return ins.id;
     });
@@ -299,13 +333,15 @@ export async function updateProposal(input: Partial<ProposalFields> & ControlCen
       termMonths: input.termMonths !== undefined ? input.termMonths : before.termMonths,
       validUntil: input.validUntil !== undefined ? input.validUntil : before.validUntil,
     });
+    const conditionsJson = input.conditions === undefined ? before.conditionsJson : JSON.stringify(normalizeConditions(input.conditions));
     await insertControlCenterAudit(tx, input, {
       event: "commercial_proposal_updated", clientId: before.clientId, proposalId: before.id,
       before: proposalAuditView(before), after: proposalAuditView({ ...merged, status: before.status, rowVersion: before.rowVersion + 1 }),
       scopeChanged: (merged.scope ?? null) !== (before.scope ?? null),
+      conditionsChanged: (conditionsJson ?? null) !== (before.conditionsJson ?? null),
     });
     await tx.update(commercialProposalsTable).set({
-      ...merged, rowVersion: before.rowVersion + 1, updatedByUserId: input.actorUserId, updatedAt: nowSql,
+      ...merged, conditionsJson, rowVersion: before.rowVersion + 1, updatedByUserId: input.actorUserId, updatedAt: nowSql,
     }).where(eq(commercialProposalsTable.id, before.id));
   });
   return getProposalView(input.id);
@@ -324,11 +360,16 @@ export async function transitionProposal(input: ControlCenterActor & { id: numbe
       throw new CommercialRecordError("INVALID_TRANSITION", `Transição não permitida: ${from} → ${input.to}.`);
     }
     const t = today();
+    // ADMIN-UX-03 — no ENVIO, a identidade vigente do fornecedor é congelada na proposta (replay do PDF); depois disso,
+    // editar o cadastro da empresa não altera propostas enviadas/aceitas.
+    const issuer = input.to === "sent" ? buildIssuerSnapshot(await getSupplierProfileRow(tx)) : null;
     await insertControlCenterAudit(tx, input, {
       event: "commercial_proposal_status_changed", clientId: before.clientId, proposalId: before.id, from, to: input.to,
       reason, amountCents: before.amountCents, acceptedAfterValidity: input.to === "accepted" && proposalDisplayState(before, t) === "expired",
+      ...(issuer ? { issuerSnapshotSha256: issuer.sha256 } : {}),
     });
     await tx.update(commercialProposalsTable).set({
+      ...(issuer ? { issuerSnapshotJson: issuer.json, issuerSnapshotSha256: issuer.sha256 } : {}),
       status: input.to,
       statusReason: reason,
       ...(input.to === "sent" ? { sentAt: nowSql } : {}),

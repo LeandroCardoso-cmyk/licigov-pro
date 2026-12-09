@@ -190,6 +190,8 @@ export class GeminiProvider implements AIProvider {
             totalTokens: response.usageMetadata.totalTokenCount ?? 0,
             // ADMIN-4 — modelos com raciocínio reportam `thoughtsTokenCount` à parte (o tipo do SDK legado não o declara).
             reasoningTokens: thoughtsTokenCount(response.usageMetadata),
+            // ADMIN-UX-03 — parte da entrada lida do cache de contexto (já contida em `promptTokenCount`); faturada com tarifa própria.
+            cachedInputTokens: cachedContentTokenCount(response.usageMetadata),
           }
         : undefined,
       finishReason,
@@ -199,6 +201,11 @@ export class GeminiProvider implements AIProvider {
 
 function thoughtsTokenCount(usageMetadata: object): number | undefined {
   const value = (usageMetadata as { thoughtsTokenCount?: unknown }).thoughtsTokenCount;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+function cachedContentTokenCount(usageMetadata: object): number | undefined {
+  const value = (usageMetadata as { cachedContentTokenCount?: unknown }).cachedContentTokenCount;
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 

@@ -225,6 +225,14 @@ jobs:
       - name: Smoke — ADMIN-UX-02 comercial e financeiro do Control Center
         run: pnpm exec vitest run server/__tests__/integration/admin-ux-02-commercial-finance-mysql-smoke.test.ts
 
+      # ADMIN-UX-03 — identidade do FORNECEDOR (cadastro único com CAS e auditoria sem valores pessoais, logotipo com
+      # integridade e compensação do storage simulado, negação ao usuário institucional) reaproveitada na proposta:
+      # condições padrão copiadas na criação, snapshot congelado no envio (editar o cadastro não altera proposta enviada),
+      # proposta legada sem preenchimento retroativo; custo de IA com tarifa por vigência, tokens de raciocínio/cache,
+      # estimativa retrospectiva separada (sem UPDATE no medidor) e isolamento por organização. Dados 100% sintéticos.
+      - name: Smoke — ADMIN-UX-03 identidade do fornecedor e custos de IA
+        run: pnpm exec vitest run server/__tests__/integration/admin-ux-03-supplier-identity-ai-cost-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,
