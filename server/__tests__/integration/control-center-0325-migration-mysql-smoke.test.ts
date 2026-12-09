@@ -26,8 +26,9 @@ const IDX = 325;
 const JOURNAL: Array<{ idx: number; tag: string }> = JSON.parse(readFileSync(path.join(DRZ, "meta", "_journal.json"), "utf8")).entries;
 const NEW_TABLES = ["platform_user_mfa", "ai_usage_ledger"];
 /** Posterior 0326 (ADMIN-6): tabela nova de tíquetes + 1 coluna anulável em `commercial_contracts`. */
-const LATER_0326_TABLES = ["platform_security_tickets"];
-const LATER_0326_COLUMNS = new Set(["commercial_contracts.terminated_on"]);
+/** + 0327 (ADMIN-UX-03): tabela nova do cadastro da empresa e colunas anuláveis em `commercial_proposals` (a do ledger é tabela NOVA aqui). */
+const LATER_0326_TABLES = ["platform_security_tickets", "platform_company_profile"];
+const LATER_0326_COLUMNS = new Set(["commercial_contracts.terminated_on", "commercial_proposals.conditions_json", "commercial_proposals.issuer_snapshot_json", "commercial_proposals.issuer_snapshot_sha256"]);
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];

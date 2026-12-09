@@ -13690,8 +13690,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653346.832137,
-    "ast_hash": "3537261654a231c9ccb4424af78175a9",
+    "mtime": 1796852786.4213893,
+    "ast_hash": "271be2b41b139033bc1de5f797243331",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-integration-mysql-smoke.test.ts": {
@@ -14020,8 +14020,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653346.8325841,
-    "ast_hash": "8668ace95614cf2feeec3db12108c97f",
+    "mtime": 1796852818.9583948,
+    "ast_hash": "6d989106a61200ee7e4748cf5469b318",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-bll-e2e-mysql-smoke.test.ts": {
@@ -14865,8 +14865,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653361.9424026,
-    "ast_hash": "a2a16c6519e442527c9f75261512533a",
+    "mtime": 1796852731.1035583,
+    "ast_hash": "f8272a52adcaf3bbf3fc2bcb07eefb3d",
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-governance-v2-transition.test.ts": {
@@ -15915,8 +15915,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/proposal-requests-0320-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653351.9000463,
-    "ast_hash": "e9f3b94a413a27e947f510cad156a61a",
+    "mtime": 1796852585.545784,
+    "ast_hash": "0d94000630968b895f0356849b769086",
     "semantic_hash": ""
   },
   "docs/handoffs/LAUNCH_READY_FINAL_CLOSURE_HANDOFF.md": {
@@ -16320,8 +16320,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/contracting-subjects-0321-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653346.8272104,
-    "ast_hash": "db32fb2079b9cd5564d5d15d90b39bb5",
+    "mtime": 1796852436.746661,
+    "ast_hash": "35d8f0d8c5b6a3d35555dac522e2eb79",
     "semantic_hash": ""
   },
   "server/__tests__/integration/p15-1-direct-governance-mysql-smoke.test.ts": {
@@ -16565,8 +16565,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0322-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653346.82761,
-    "ast_hash": "00c7e21ccab5a91d265fddd6d1d348b5",
+    "mtime": 1796852436.7469091,
+    "ast_hash": "83df154954537ca1d031cbf58a869380",
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-1-control-center.test.ts": {
@@ -16670,8 +16670,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0323-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653346.8285246,
-    "ast_hash": "19a2eac647e3f70dbcb86cd7dbb3f134",
+    "mtime": 1796852436.7471366,
+    "ast_hash": "ca50f7ed4240e123153baa0550ecfd63",
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-2-control-center.test.ts": {
@@ -16735,8 +16735,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0324-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653479.9373617,
-    "ast_hash": "79a8b7c4cc76fe8c834a4d20f1a578f9",
+    "mtime": 1796852436.7474854,
+    "ast_hash": "29a692612b898713c0e57ded3e133e73",
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-3-control-center-finance.test.ts": {
@@ -16785,8 +16785,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0325-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653346.830918,
-    "ast_hash": "d2c134fb6d81906a2457c0cfefe24232",
+    "mtime": 1796852436.7476556,
+    "ast_hash": "711ad8c8d49689427de80a6f24dd275b",
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-4-control-center-pure.test.ts": {
@@ -16880,8 +16880,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0326-migration-mysql-smoke.test.ts": {
-    "mtime": 1796653406.6578624,
-    "ast_hash": "054fbdbf61158269fa3b2d0fd5b1d1ac",
+    "mtime": 1796852436.7478378,
+    "ast_hash": "a6ffa396ba7b053836f81bfd7c59a89d",
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-6-ai-usage-meter-timeout.test.ts": {
