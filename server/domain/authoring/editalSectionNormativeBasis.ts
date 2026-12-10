@@ -33,7 +33,7 @@ export const EDITAL_SECTION_NORMATIVE_BASIS: Readonly<Record<string, SectionNorm
   objeto: { lei14133: [6, 18, 25, 40], guidance: "art. 6º, XXIII, art. 40 (planejamento de compras) e art. 25" },
   participacao: { lei14133: [9, 14, 15, 16], lc123: range(42, 49), guidance: "arts. 9º, 14, 15 e 16 (impedimentos, consórcios, cooperativas) e LC 123/2006, arts. 42 a 49 (ME/EPP)" },
   apresentacao_proposta: { lei14133: [17, 55, 56, 63], guidance: "art. 17 (fases), art. 55 (prazos mínimos de propostas) e art. 63 (declarações)" },
-  modo_disputa: { lei14133: [56, 57, 58], guidance: "arts. 56 a 58 (modos de disputa, intervalo de lances, garantia de proposta)" },
+  modo_disputa: { lei14133: [56, 57, 58], guidance: "arts. 56 a 58 (modos de disputa, intervalo de lances, garantia de proposta); modo fechado ISOLADO vedado com menor preço ou maior desconto (art. 56, § 1º) e modo aberto vedado com técnica e preço (art. 56, § 2º)" },
   criterio_julgamento: { lei14133: [33, 34, 35, 36, 37, 38, 39, 59, 60, 61], lc123: [44, 45], guidance: "arts. 33 e 34 (critérios), art. 59 (desclassificação/exequibilidade), art. 60 (desempate), art. 61 (negociação); LC 123/2006, arts. 44 e 45 (empate ficto)" },
   habilitacao: { lei14133: range(62, 70), lc123: [42, 43], guidance: "arts. 62 a 70 (habilitação jurídica, técnica, fiscal/social/trabalhista e econômico-financeira); LC 123/2006, arts. 42 e 43 (regularidade fiscal tardia)" },
   recursos: { lei14133: range(165, 168), guidance: "arts. 165 a 168 (recursos, prazos em dias úteis, efeito suspensivo)" },

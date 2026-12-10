@@ -1795,8 +1795,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalWorkspace.tsx": {
-    "mtime": 1796922536.0979035,
-    "ast_hash": "9f620967a6c012e77ae74ef121d54db3",
+    "mtime": 1796945137.0269659,
+    "ast_hash": "7aabaf5a90715a6f78e38e23e8c6598f",
     "semantic_hash": ""
   },
   "client/src/components/procurement/GroundingNotice.tsx": {
@@ -7740,8 +7740,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalIntegration/canonicalLocator.ts": {
-    "mtime": 1796922536.5269399,
-    "ast_hash": "f67705b20a0781fe24e2c642d0cba677",
+    "mtime": 1796945137.086966,
+    "ast_hash": "e204d6803f7f47841a8fdafc926dd352",
     "semantic_hash": ""
   },
   "server/domain/institutionalIntegration/contextPackage.ts": {
@@ -9235,18 +9235,18 @@
     "semantic_hash": ""
   },
   "server/services/authoring/editalContext.ts": {
-    "mtime": 1796922536.5448358,
-    "ast_hash": "c79ac17b95d3fcc93cb0500fc76ea53d",
+    "mtime": 1796945137.086966,
+    "ast_hash": "7f03cafe6d4cb8ccb6c55341fc73e955",
     "semantic_hash": ""
   },
   "server/services/authoring/legalReferenceValidationService.ts": {
-    "mtime": 1796922536.5448358,
-    "ast_hash": "bf0c5f276125cd9b5b6b14e8195df694",
+    "mtime": 1796945137.086966,
+    "ast_hash": "7ab57e5bd04dc978b0a53662807e6b1b",
     "semantic_hash": ""
   },
   "server/services/authoring/structuredAuthoringService.ts": {
-    "mtime": 1796922536.5448358,
-    "ast_hash": "86e1c3da3eeb64d1997ea46ae1f5a1d4",
+    "mtime": 1796945137.086966,
+    "ast_hash": "04a1fc71f3b1bc3fb0ec70a7d9abc04f",
     "semantic_hash": ""
   },
   "server/services/autonomousWorkflowService.ts": {
@@ -12860,8 +12860,8 @@
     "semantic_hash": ""
   },
   "server/domain/draftRegeneration.ts": {
-    "mtime": 1796922536.5243433,
-    "ast_hash": "399aa6448b69aae85b83dcfae739b23d",
+    "mtime": 1796945137.086966,
+    "ast_hash": "0fa134f97520de56705444ed376373d3",
     "semantic_hash": ""
   },
   "server/domain/institutionalDecision.ts": {
@@ -15990,8 +15990,8 @@
     "semantic_hash": ""
   },
   "server/domain/directProcurementJustificationSuggestion.ts": {
-    "mtime": 1796922536.5243433,
-    "ast_hash": "e29ab4a6711fe34791cf757e2f6f0dba",
+    "mtime": 1796945137.086966,
+    "ast_hash": "5c918c8c5c3e99a8c5028c3d4f7b8346",
     "semantic_hash": ""
   },
   "shared/copilotAnalysis.ts": {
@@ -16070,8 +16070,8 @@
     "semantic_hash": ""
   },
   "server/domain/authoring/substantiveDraftingPolicy.ts": {
-    "mtime": 1796922536.521884,
-    "ast_hash": "2dab00ce048839bc8aae698a9da0e1c0",
+    "mtime": 1796945137.086966,
+    "ast_hash": "f4506a8e6ac655360b47876bfa0c0f5f",
     "semantic_hash": ""
   },
   "server/domain/contractItemIntelligence.ts": {
@@ -16085,8 +16085,8 @@
     "semantic_hash": ""
   },
   "shared/editalParameterSemantics.ts": {
-    "mtime": 1796922536.8245566,
-    "ast_hash": "7196e63c7a6786d4c5074cac4a1802a5",
+    "mtime": 1796945137.086966,
+    "ast_hash": "a16d19e3410dd28418a29fde1362d1f2",
     "semantic_hash": ""
   },
   "docs/audits/PROMPT11_PROCESSO_LICITATORIO_EVOLUTION.md": {
@@ -16170,8 +16170,8 @@
     "semantic_hash": ""
   },
   "server/domain/authoring/editalSectionNormativeBasis.ts": {
-    "mtime": 1796922536.521884,
-    "ast_hash": "84c4fd0074da07d7d5fcb34c5801a78d",
+    "mtime": 1796945137.086966,
+    "ast_hash": "ad4a212f6cb9462a0e35572957e79d85",
     "semantic_hash": ""
   },
   "server/domain/itemDescriptionProposalContract.ts": {
@@ -17082,6 +17082,11 @@
   "shared/supplierCompanyProfile.ts": {
     "mtime": 1796922536.824816,
     "ast_hash": "e049a42a10c47ae4d0d1ee661a0abc52",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/doc-qual-01-edital-normative-grounding.test.ts": {
+    "mtime": 1796945137.086966,
+    "ast_hash": "9609d1aceb616540273c41e4f017af08",
     "semantic_hash": ""
   },
   "client/src/access-ux-01.test.ts": {

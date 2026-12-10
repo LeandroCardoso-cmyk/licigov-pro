@@ -12,6 +12,7 @@
  * Nada aqui decide: é sugestão para revisão e aceite humano explícito (`acceptContractJustification`).
  */
 import { z } from "zod";
+import { expandArticleList } from "./institutionalIntegration/canonicalLocator";
 
 export const JUSTIFICATION_FIELD_KEYS = ["need", "publicInterest", "motivation", "legalFoundation", "benefits", "alternatives"] as const;
 export type JustificationFieldKey = (typeof JUSTIFICATION_FIELD_KEYS)[number];
@@ -243,6 +244,9 @@ export function canonicalizeCitationsForValidation(sentence: string, diplomaIds:
   return out;
 }
 
+/** Citação plural de artigos ("arts. 62 a 70", "artigos 9º, 14 e 15") — só a lista; o diploma citado permanece. */
+const PLURAL_CITATION_RE = /\b(?:arts\.?|artigos)\s*(\d+(?:-[A-Za-z])?[º°]?(?:(?:\s*,\s*|\s+(?:e|a|até|ao)\s+)\d+(?:-[A-Za-z])?[º°]?)*)/gi;
+
 /**
  * Remove do texto SOMENTE o localizador (artigo + §/inciso/alínea) das citações rejeitadas pela conferência do corpus.
  * O resto da frase é preservado; o diploma citado permanece visível para a revisão humana.
@@ -250,9 +254,17 @@ export function canonicalizeCitationsForValidation(sentence: string, diplomaIds:
 export function removeRejectedReferences(text: string, rejected: readonly { raw: string }[]): string {
   let out = text;
   const articles = new Set<string>();
+  const pluralArticles = new Set<string>();
   for (const r of rejected) {
+    // DOC-QUAL-01 (auditoria) — citação PLURAL rejeitada ("arts. 18 e 999 …"): sai a lista inteira (ver abaixo).
+    const plural = r.raw.match(/\b(?:arts\.?|artigos)\s*([\d][^;\n]*)/i);
+    if (plural) { for (const a of expandArticleList(plural[1])) pluralArticles.add(a); continue; }
     const m = r.raw.match(/(?:art\.?|artigo)\s*(\d+(?:-[A-Za-z])?)/i);
     if (m) articles.add(m[1]);
+  }
+  if (pluralArticles.size > 0) {
+    out = out.replace(PLURAL_CITATION_RE, (whole, list: string) =>
+      expandArticleList(list).some((a) => pluralArticles.has(a)) ? "[referência não verificada removida]" : whole);
   }
   for (const art of articles) {
     const re = new RegExp(`\\b(?:art\\.?|artigo)\\s*${art.replace(/-/g, "\\-")}(?![\\d-])(?:\\s?[º°])?(?:\\s*,?\\s*(?:§\\s*\\d+\\s*[º°]?|par[áa]grafo\\s+[úu]nico|inciso\\s+[IVXLCDM]+\\b|al[íi]nea\\s+["“']?[a-z]["”']?))*`, "gi");

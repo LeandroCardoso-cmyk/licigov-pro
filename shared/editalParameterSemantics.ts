@@ -24,6 +24,18 @@ export function assessExecutionRegimeValue(value: string | null | undefined): Ex
 }
 
 /**
+ * DOC-QUAL-01 — rótulo de APRESENTAÇÃO do valor gravado no campo de regime: "por item/lote/global" é forma de adjudicação/disputa
+ * e não é exibido como "regime". O valor gravado não muda (fato histórico preservado); só o rótulo corresponde ao que ele é.
+ */
+export function executionRegimeParameterLabel(value: string | null | undefined): string | null {
+  const v = (value ?? "").trim();
+  if (!v) return null;
+  return assessExecutionRegimeValue(v).kind === "adjudication_value"
+    ? `adjudicação/disputa: ${v} (informada no campo de regime)`
+    : `regime de execução: ${v}`;
+}
+
+/**
  * PROMPT 14 / 14.1 — natureza do objeto, só quando SUSTENTADA. Não há dado estruturado autoritativo da natureza no processo
  * (nem no workspace; a classificação confirmada dos itens guarda só o código), então a inferência é TEXTUAL e CONSERVADORA:
  *  1. considera só o NÚCLEO do objeto — a finalidade/destinatário ("para a Secretaria de Obras", "destinados à manutenção
@@ -171,4 +183,17 @@ export function judgmentCriterionOptions(modality: string | null | undefined, cu
   const i = canonical ? base.findIndex((c) => c === canonical) : -1;
   if (i >= 0) { base[i] = current as string; return base; }
   return [...base, current as string];
+}
+
+/**
+ * DOC-QUAL-01 — restrição LEGAL do modo de disputa conforme o critério de julgamento (Lei 14.133/2021, art. 56, §§ 1º e 2º).
+ * Menor preço / maior desconto: vedado o modo FECHADO isolado. Técnica e preço: vedado o modo ABERTO. Demais: sem restrição aqui.
+ * (O modelo institucional BLL já aplica a mesma vedação no enum `julgamento.modoDisputa`; isto cobre o caminho resumido.)
+ */
+export function disputeModeRestriction(criterion: JudgmentCriterion | null | undefined): string | null {
+  if (criterion === "menor preço" || criterion === "maior desconto") {
+    return "com critério de " + criterion + ", é vedada a utilização ISOLADA do modo fechado (art. 56, § 1º) — admitem-se o modo aberto ou a combinação aberto/fechado; não apresente o modo fechado isolado como alternativa.";
+  }
+  if (criterion === "técnica e preço") return "com critério de técnica e preço, é vedado o modo de disputa aberto (art. 56, § 2º).";
+  return null;
 }
