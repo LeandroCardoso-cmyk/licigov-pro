@@ -107,9 +107,13 @@ export function parseStructuralSegments(tailBeforeDiploma: string): { segments: 
 /** Normaliza uma citação de diploma no texto ("Lei 14.133/2021", "Lei nº 8.666/93") → normId-hint. */
 export function normalizeDiplomaHint(rawDiploma: string | undefined | null): string | null {
   if (!rawDiploma) return null;
-  const s = rawDiploma.toLowerCase().replace(/n[º°.]?\s*/g, "").replace(/\s+/g, " ").trim();
+  // DOC-QUAL-01 — só o marcador "nº"/"n." ANTES do número é removido (antes, todo "n" era apagado: "complementar" virava
+  // "compleme tar" e "in" virava "i", e citações corretas da LC 123/2006 e de IN ficavam sem diploma — não verificáveis).
+  // "Lei Federal nº X" ≡ "Lei nº X"; "Lei nº 14.133, de 1º de abril de 2021" ≡ "Lei nº 14.133/2021".
+  let s = rawDiploma.toLowerCase().replace(/\bfederal\b/g, " ").replace(/\bn(?:[º°.]|o\b)?\s*(?=\d)/g, "").replace(/\s+/g, " ").trim();
+  s = s.replace(/,?\s+de\s+(?:\d{1,2}\s*[º°]?\s+de\s+\S+\s+de\s+)?(\d{4})\s*$/, "/$1");
   let m: RegExpMatchArray | null;
-  if ((m = s.match(/lei\s+complementar\s+([\d.]+)\s*\/?\s*(\d{2,4})?/))) return `lc-${m[1].replace(/\./g, "")}-${expandYear(m[2])}`;
+  if ((m = s.match(/(?:lei\s+complementar|lc)\s+([\d.]+)\s*\/?\s*(\d{2,4})?/))) return `lc-${m[1].replace(/\./g, "")}-${expandYear(m[2])}`;
   if ((m = s.match(/(?:lei|l)\s+([\d.]+)\s*\/?\s*(\d{2,4})?/))) return `lei-${m[1].replace(/\./g, "")}-${expandYear(m[2])}`;
   if ((m = s.match(/decreto\s+([\d.]+)\s*\/?\s*(\d{2,4})?/))) return `decreto-${m[1].replace(/\./g, "")}-${expandYear(m[2])}`;
   if ((m = s.match(/(?:in|instru[çc][ãa]o normativa)\s+(?:seges\/?me\s+)?([\d.]+)\s*\/?\s*(\d{2,4})?/))) return `in-seges-${m[1].replace(/\./g, "")}-${expandYear(m[2])}`;
@@ -128,7 +132,40 @@ function expandYear(y: string | undefined): string {
  * apenas identifica "Art. N (da Lei X)" para posterior verificação de EXISTÊNCIA no corpus. A pista de
  * diploma vem da mesma sentença/parênteses quando presente.
  */
-const DIPLOMA_RE = /\b(?:da\s+|do\s+)?(lei\s+complementar\s+n?[º°.]?\s*[\d.]+(?:\/\d{2,4})?|lei\s+n?[º°.]?\s*[\d.]+(?:\/\d{2,4})?|decreto\s+n?[º°.]?\s*[\d.]+(?:\/\d{2,4})?|in\s+(?:seges\/?me\s+)?[\d.]+(?:\/\d{2,4})?)/i;
+/** Número do diploma + ano opcional ("/2021" ou ", de [1º de abril de] 2021"). */
+const DIPLOMA_NUM = String.raw`n?[º°.]?\s*[\d.]*\d(?:\/\d{2,4}|,?\s+de\s+(?:\d{1,2}\s*[º°]?\s+de\s+[a-zç]+\s+de\s+)?\d{4})?`;
+/** Alternativas de diploma reconhecidas (inclui "LC" e "Lei Federal" — DOC-QUAL-01). */
+const DIPLOMA_ALT = String.raw`(?:lei\s+complementar|lc)\s+(?:federal\s+)?${DIPLOMA_NUM}|lei\s+(?:federal\s+)?${DIPLOMA_NUM}|decreto\s+(?:federal\s+)?${DIPLOMA_NUM}|in\s+(?:seges\/?me\s+)?[\d.]*\d(?:\/\d{2,4})?`;
+const DIPLOMA_RE = new RegExp(String.raw`\b(?:da\s+|do\s+)?(${DIPLOMA_ALT})`, "i");
+/** Lista/intervalo de artigos de uma citação plural: "62 a 70", "9º, 14, 15 e 16", "33 e 34". */
+const ART_NUM = String.raw`\d+(?:-[A-Za-z])?[º°]?`;
+const ART_LIST = String.raw`${ART_NUM}(?:(?:\s*,\s*|\s+(?:e|a|até|ao)\s+)${ART_NUM})*`;
+/** Maior intervalo expandido artigo a artigo ("arts. 62 a 70" → 62..70); acima disso, só as extremidades. */
+const MAX_ARTICLE_RANGE = 15;
+
+/**
+ * DOC-QUAL-01 — expande a lista de uma citação PLURAL ("arts. 62 a 70", "arts. 9º, 14, 15 e 16") em artigos individuais.
+ * Antes, a forma plural não era reconhecida: a citação correta ficava fora da conferência e a seção era exibida como
+ * "sem referência normativa validada". Cada artigo expandido continua conferido contra o corpus (nada é presumido).
+ */
+export function expandArticleList(list: string): string[] {
+  const out: string[] = [];
+  const tokenRe = /(\d+(?:-[A-Za-z])?)[º°]?|(?:^|\s)(até|ao|a)(?=\s)/gi;
+  let rangeOpen = false;
+  let t: RegExpExecArray | null;
+  while ((t = tokenRe.exec(list)) !== null) {
+    if (t[2]) { rangeOpen = out.length > 0; continue; }
+    const art = t[1];
+    const prev = out[out.length - 1];
+    if (rangeOpen && prev && /^\d+$/.test(prev) && /^\d+$/.test(art)) {
+      const a = Number(prev), b = Number(art);
+      if (b > a && b - a <= MAX_ARTICLE_RANGE) for (let n = a + 1; n < b; n++) out.push(String(n));
+    }
+    rangeOpen = false;
+    if (!out.includes(art)) out.push(art);
+  }
+  return out;
+}
 
 export function parseLegalReferences(text: string): ParsedLegalReference[] {
   const out: ParsedLegalReference[] = [];
@@ -160,7 +197,7 @@ export function parseLegalReferences(text: string): ParsedLegalReference[] {
   }
   // ── 2ª passagem — forma DIPLOMA-FIRST: "Lei nº 14.133/2021, art. 18" | "Lei X, art. 999" ──────────
   // Não deixa uma citação falsa escapar apenas pela ordem sintática (diploma antes do artigo).
-  const reDip = /(lei\s+complementar\s+n?[º°.]?\s*[\d.]+(?:\/\d{2,4})?|lei\s+n?[º°.]?\s*[\d.]+(?:\/\d{2,4})?|decreto\s+n?[º°.]?\s*[\d.]+(?:\/\d{2,4})?|in\s+(?:seges\/?me\s+)?[\d.]+(?:\/\d{2,4})?)\s*,?\s*(?:art\.?|artigo)\s*(\d+(?:-[A-Za-z])?)\s*[º°]?([^;\n]{0,60})/gi;
+  const reDip = new RegExp(String.raw`(${DIPLOMA_ALT})\s*,?\s*(?:art\.?|artigo)\s*(\d+(?:-[A-Za-z])?)\s*[º°]?([^;\n]{0,60})`, "gi");
   let d: RegExpExecArray | null;
   while ((d = reDip.exec(text ?? "")) !== null) {
     const diplomaHint = normalizeDiplomaHint(d[1]);
@@ -174,6 +211,33 @@ export function parseLegalReferences(text: string): ParsedLegalReference[] {
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({ diplomaHint, article, identifier, segments, subLocatorPath: subSegs.join(":"), raw: d[0].trim() });
+  }
+  // ── 3ª passagem — forma PLURAL (DOC-QUAL-01): "arts. 62 a 70 da Lei nº 14.133/2021" | "LC 123/2006, arts. 42 a 49" ──
+  // Cada artigo da lista/intervalo vira uma referência no nível do ARTIGO (sem §/inciso: a forma plural não os
+  // individualiza). `raw` é a citação plural inteira: se algum artigo não existir, a citação toda sai da prosa.
+  const pushPlural = (diplomaHint: string | null, list: string, raw: string) => {
+    for (const article of expandArticleList(list)) {
+      const segments = [`art-${article.toLowerCase()}`];
+      const key = `${diplomaHint ?? ""}|${segments.join(":")}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ diplomaHint, article, identifier: `Art. ${article}`, segments, subLocatorPath: "", raw });
+    }
+  };
+  const rePlural = new RegExp(String.raw`\b(?:arts\.?|artigos)\s*(${ART_LIST})([^;\n]{0,80})`, "gi");
+  let p: RegExpExecArray | null;
+  while ((p = rePlural.exec(text ?? "")) !== null) {
+    const tail = p[2] ?? "";
+    const diplomaMatch = tail.match(DIPLOMA_RE);
+    const prefix = p[0].slice(0, p[0].length - tail.length);
+    const raw = (prefix + (diplomaMatch ? tail.slice(0, (diplomaMatch.index ?? 0) + diplomaMatch[0].length) : "")).trim();
+    pushPlural(normalizeDiplomaHint(diplomaMatch?.[1] ?? null), p[1], raw);
+  }
+  const reDipPlural = new RegExp(String.raw`(${DIPLOMA_ALT})\s*,?\s*(?:arts\.?|artigos)\s*(${ART_LIST})`, "gi");
+  while ((p = reDipPlural.exec(text ?? "")) !== null) {
+    const diplomaHint = normalizeDiplomaHint(p[1]);
+    if (!diplomaHint) continue;
+    pushPlural(diplomaHint, p[2], p[0].trim());
   }
   return out;
 }

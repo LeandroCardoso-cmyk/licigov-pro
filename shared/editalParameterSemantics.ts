@@ -24,6 +24,18 @@ export function assessExecutionRegimeValue(value: string | null | undefined): Ex
 }
 
 /**
+ * DOC-QUAL-01 — rótulo de APRESENTAÇÃO do valor gravado no campo de regime: "por item/lote/global" é forma de adjudicação/disputa
+ * e não é exibido como "regime". O valor gravado não muda (fato histórico preservado); só o rótulo corresponde ao que ele é.
+ */
+export function executionRegimeParameterLabel(value: string | null | undefined): string | null {
+  const v = (value ?? "").trim();
+  if (!v) return null;
+  return assessExecutionRegimeValue(v).kind === "adjudication_value"
+    ? `adjudicação/disputa: ${v} (informada no campo de regime)`
+    : `regime de execução: ${v}`;
+}
+
+/**
  * PROMPT 14 / 14.1 — natureza do objeto, só quando SUSTENTADA. Não há dado estruturado autoritativo da natureza no processo
  * (nem no workspace; a classificação confirmada dos itens guarda só o código), então a inferência é TEXTUAL e CONSERVADORA:
  *  1. considera só o NÚCLEO do objeto — a finalidade/destinatário ("para a Secretaria de Obras", "destinados à manutenção

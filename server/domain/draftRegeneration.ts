@@ -23,6 +23,7 @@
  */
 import { draftContentHash, type EditalForm, type EditalModality, type EditalPlatform } from "./generatedDocument";
 import { isCycleOpenFor, type LatestOfficial, type OpenVersionCycle } from "./officialVersionCycle";
+import { executionRegimeParameterLabel } from "@shared/editalParameterSemantics";
 
 /** Token estável da recusa (CONFLICT) — regenerar sobre conteúdo humano sem confirmação explícita. */
 export const HUMAN_EDIT_WOULD_BE_OVERWRITTEN = "HUMAN_EDIT_WOULD_BE_OVERWRITTEN";
@@ -232,7 +233,7 @@ export function describeEditalParameters(p: EditalParameters): string {
   const core = p.form === "eletronico" ? `${p.modality}/${p.form}/${p.platform ?? "sem plataforma"}` : `${p.modality}/${p.form}`;
   return core
     + (p.judgmentCriterion ? ` · critério de julgamento: ${p.judgmentCriterion}` : "")
-    + (p.executionRegime ? ` · regime de execução: ${p.executionRegime}` : "");
+    + (p.executionRegime ? ` · ${executionRegimeParameterLabel(p.executionRegime)}` : "");
 }
 
 /**

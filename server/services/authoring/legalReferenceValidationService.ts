@@ -156,6 +156,17 @@ export interface LegalReferenceValidationResult {
 }
 
 /**
+ * DOC-QUAL-01 — diploma citado SEM ano ("Lei nº 14.133", "Lei 14133") → o ÚNICO diploma do corpus com esse número
+ * (mesma regra de `canonicalizeCitationsForValidation` da Contratação Direta). Antes, a pista "lei-14133-" era REJEITADA
+ * como diploma ausente e a citação correta era removida da prosa. Ambíguo ou ausente ⇒ mantém a pista (rejeição normal).
+ */
+function resolveDiplomaId(index: CorpusLegalIndex, hint: string): string {
+  if (index.diplomas.has(hint) || !hint.endsWith("-")) return hint;
+  const hits = [...index.diplomas.keys()].filter((id) => id.startsWith(hint));
+  return hits.length === 1 ? hits[0] : hint;
+}
+
+/**
  * Valida as referências jurídicas CITADAS num texto contra o corpus, com GRANULARIDADE completa
  * (§/inciso/alínea/item). Só promove as comprovadas; rejeita as inexistentes/incompatíveis. Referência
  * sem diploma identificável é ignorada (não comprovável, mas não fabricada). Determinística, sem I/O.
@@ -164,9 +175,11 @@ export function validateCitedLegalReferences(index: CorpusLegalIndex, text: stri
   const valid: AuthoredLegalReference[] = [];
   const rejected: { raw: string; reason: string }[] = [];
   const seenValid = new Set<string>();
+  const validRaw = new Map<string, string>();
   for (const ref of parseLegalReferences(text)) {
     if (!ref.diplomaHint) continue; // sem diploma identificável → não comprovável (não fabricar, não rejeitar)
-    const diploma = index.diplomas.get(ref.diplomaHint);
+    const diplomaId = resolveDiplomaId(index, ref.diplomaHint);
+    const diploma = index.diplomas.get(diplomaId);
     if (!diploma) { rejected.push({ raw: ref.raw, reason: `diploma ausente/não-vigente no corpus: ${ref.diplomaHint}` }); continue; }
     if (!isNormativeCurrent(diploma.status)) { rejected.push({ raw: ref.raw, reason: `diploma com status incompatível (${diploma.status}): ${ref.diplomaHint}` }); continue; }
     const article = diploma.articles.get(articleKey(ref.article));
@@ -177,12 +190,17 @@ export function validateCitedLegalReferences(index: CorpusLegalIndex, text: stri
       rejected.push({ raw: ref.raw, reason: `sub-locator inexistente no ${ref.diplomaHint} Art. ${ref.article}: ${ref.subLocatorPath}` });
       continue;
     }
-    const locatorId = canonicalLocatorId(ref.diplomaHint, article.identifier, ...ref.identifier.split(",").slice(1).map((s) => s.trim()));
+    const locatorId = canonicalLocatorId(diplomaId, article.identifier, ...ref.identifier.split(",").slice(1).map((s) => s.trim()));
     if (seenValid.has(locatorId)) continue;
     seenValid.add(locatorId);
-    valid.push({ sourceId: ref.diplomaHint, locatorId, display: displayLocator(diploma.title, ref.identifier), status: diploma.status });
+    valid.push({ sourceId: diplomaId, locatorId, display: displayLocator(diploma.title, ref.identifier), status: diploma.status });
+    validRaw.set(locatorId, ref.raw);
   }
-  return { valid, rejected };
+  // DOC-QUAL-01 — citação PLURAL ("arts. 62 a 70") é uma só: se algum artigo dela não existe, ela inteira sai da prosa
+  // (sanitização pelo `raw`) e NENHUM artigo dela é promovido a referência validada; uma rejeição por citação.
+  const rejectedRaw = new Set(rejected.map((r) => r.raw));
+  const uniqueRejected = rejected.filter((r, i) => rejected.findIndex((x) => x.raw === r.raw) === i);
+  return { valid: valid.filter((v) => !rejectedRaw.has(validRaw.get(v.locatorId) ?? "")), rejected: uniqueRejected };
 }
 
 /**

@@ -385,7 +385,10 @@ export function missingSourceLabel(key: string): string {
 const missingSourcesText = (keys: readonly string[]): string => [...new Set(keys.map(missingSourceLabel))].join("; ");
 
 /** Registra proveniência FAILED de contrato de autoria (structured output inválido) — best-effort. */
-async function recordAuthoringContractFailure(input: StructuredAuthoringInput, err: unknown): Promise<void> {
+/** Identificação da execução que falhou (DOC-QUAL-01: o tipo documental é o REAL — "edital" não é registrado como "tr"). */
+type AuthoringFailureSubject = Pick<StructuredAuthoringInput, "organizationId" | "object" | "correlationId" | "actorUserId" | "businessDomain"> & { readonly kind: AuthoringKind };
+
+async function recordAuthoringContractFailure(input: AuthoringFailureSubject, err: unknown): Promise<void> {
   const replayHash = createHash("sha256").update(`authoring-contract:${input.organizationId}:${input.correlationId}:${input.kind}`).digest("hex").slice(0, 32);
   const executionId = createHash("sha256").update(`authoring-exec:${input.correlationId}:${replayHash}`).digest("hex").slice(0, 20);
   try {
@@ -645,7 +648,9 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
 
   // 1) Recuperação institucional REAL (RAG governado) → ContextPackage. Reusa o mesmo resolvedor do ETP/TR.
   const contextPackage = resolveInstitutionalContextPackage(corpus, {
-    tenantId: input.organizationId, businessDomain: DOMAIN, taskType: "tr",
+    // DOC-QUAL-01 — o tipo da tarefa é o documento REAL: antes "tr" (herdado do TR), o que fazia os eventos de recuperação
+    // e o ContextPackage da geração do Edital aparecerem como TR na observabilidade. O `taskType` não filtra a recuperação.
+    tenantId: input.organizationId, businessDomain: DOMAIN, taskType: kind,
     query: editalRetrievalQuery(input.object, input.modality), correlationId: input.correlationId,
     userContext: input.userContext, enableSourceScopeRouting: true,
   });
@@ -658,8 +663,8 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
   // 3) UMA chamada cognitiva → OUTPUT ESTRUTURADO do provider. Fail-closed em output inválido.
   const responseSchema = buildAuthoringResponseSchema(kind);
   const query = editalAuthoringQuery(input);
-  const semanticInput: StructuredAuthoringInput = {
-    organizationId: input.organizationId, kind: "tr", object: input.object,
+  const semanticInput: AuthoringFailureSubject = {
+    organizationId: input.organizationId, kind, object: input.object,
     correlationId: input.correlationId, actorUserId: input.actorUserId,
   };
   let rawProviderText = "";
