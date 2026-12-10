@@ -157,3 +157,35 @@ describe("DOC-QUAL-01 — rótulo do parâmetro gravado no campo de regime", () 
     expect(d).not.toContain("regime de execução: Por item");
   });
 });
+
+describe("DOC-QUAL-01 — achados da auditoria independente", () => {
+  it("P1: segunda citação (singular ou plural) na mesma janela também é conferida", () => {
+    const plural = validateCitedLegalReferences(index, "arts. 62 a 70 da Lei nº 14.133/2021 e arts. 900 a 902 da Lei nº 14.133/2021");
+    expect(plural.rejected.map((r) => r.raw)).toEqual(["arts. 900 a 902 da Lei nº 14.133/2021"]);
+    expect(plural.valid.map((v) => v.locatorId)).toContain("lei-14133-2021:art-62");
+    const singular = validateCitedLegalReferences(index, "art. 18 da Lei 14.133/2021 e art. 999 da Lei 14.133/2021");
+    expect(singular.valid.map((v) => v.locatorId)).toEqual(["lei-14133-2021:art-18"]);
+    expect(singular.rejected).toHaveLength(1);
+  });
+
+  it("P1: Contratação Direta remove de fato a citação plural rejeitada (mensagem de remoção é verdadeira)", async () => {
+    const { removeRejectedReferences } = await import("../../domain/directProcurementJustificationSuggestion");
+    const text = "Fundamento nos arts. 18 e 999 da Lei nº 14.133/2021 e no art. 72 da mesma Lei.";
+    const rejected = validateCitedLegalReferences(index, text).rejected;
+    expect(rejected).toHaveLength(1);
+    const out = removeRejectedReferences(text, rejected);
+    expect(out).not.toContain("arts. 18 e 999");
+    expect(out).toContain("[referência não verificada removida] da Lei nº 14.133/2021");
+    expect(out).toContain("art. 72"); // citação válida preservada
+  });
+
+  it("P2: 'n.º', 'no' e 'IN SEGES/ME nº' reconhecidos; regex sem crescimento quadrático em texto longo", () => {
+    expect(ids("Lei n.º 14.133/2021, arts. 62 a 64")).toEqual([62, 63, 64].map((n) => `lei-14133-2021:art-${n}`));
+    expect(ids("art. 5º da Lei no 14.133/2021")).toEqual(["lei-14133-2021:art-5"]);
+    expect(ids("art. 5º da IN SEGES/ME nº 65/2021")).toEqual(["in-seges-65-2021:art-5"]);
+    const long = "art. 1 da Lei" + " ".repeat(16000) + "x";
+    const t0 = Date.now();
+    validateCitedLegalReferences(index, long);
+    expect(Date.now() - t0).toBeLessThan(150);
+  });
+});

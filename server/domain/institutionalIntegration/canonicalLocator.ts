@@ -110,7 +110,7 @@ export function normalizeDiplomaHint(rawDiploma: string | undefined | null): str
   // DOC-QUAL-01 — só o marcador "nº"/"n." ANTES do número é removido (antes, todo "n" era apagado: "complementar" virava
   // "compleme tar" e "in" virava "i", e citações corretas da LC 123/2006 e de IN ficavam sem diploma — não verificáveis).
   // "Lei Federal nº X" ≡ "Lei nº X"; "Lei nº 14.133, de 1º de abril de 2021" ≡ "Lei nº 14.133/2021".
-  let s = rawDiploma.toLowerCase().replace(/\bfederal\b/g, " ").replace(/\bn(?:[º°.]|o\b)?\s*(?=\d)/g, "").replace(/\s+/g, " ").trim();
+  let s = rawDiploma.toLowerCase().replace(/\bfederal\b/g, " ").replace(/\bn(?:\.?[º°]|o\b|\.)?\s*(?=\d)/g, "").replace(/\s+/g, " ").trim();
   s = s.replace(/,?\s+de\s+(?:\d{1,2}\s*[º°]?\s+de\s+\S+\s+de\s+)?(\d{4})\s*$/, "/$1");
   let m: RegExpMatchArray | null;
   if ((m = s.match(/(?:lei\s+complementar|lc)\s+([\d.]+)\s*\/?\s*(\d{2,4})?/))) return `lc-${m[1].replace(/\./g, "")}-${expandYear(m[2])}`;
@@ -132,10 +132,12 @@ function expandYear(y: string | undefined): string {
  * apenas identifica "Art. N (da Lei X)" para posterior verificação de EXISTÊNCIA no corpus. A pista de
  * diploma vem da mesma sentença/parênteses quando presente.
  */
+/** Marcador opcional de número ("nº", "n.º", "n.", "no", "º") — sem sobreposição de espaços com o `\s+` anterior (sem backtracking quadrático). */
+const NUM_MARK = String.raw`(?:n(?:\.?[º°]|o|\.)?\s*|[º°]\s*)?`;
 /** Número do diploma + ano opcional ("/2021" ou ", de [1º de abril de] 2021"). */
-const DIPLOMA_NUM = String.raw`n?[º°.]?\s*[\d.]*\d(?:\/\d{2,4}|,?\s+de\s+(?:\d{1,2}\s*[º°]?\s+de\s+[a-zç]+\s+de\s+)?\d{4})?`;
-/** Alternativas de diploma reconhecidas (inclui "LC" e "Lei Federal" — DOC-QUAL-01). */
-const DIPLOMA_ALT = String.raw`(?:lei\s+complementar|lc)\s+(?:federal\s+)?${DIPLOMA_NUM}|lei\s+(?:federal\s+)?${DIPLOMA_NUM}|decreto\s+(?:federal\s+)?${DIPLOMA_NUM}|in\s+(?:seges\/?me\s+)?[\d.]*\d(?:\/\d{2,4})?`;
+const DIPLOMA_NUM = String.raw`${NUM_MARK}[\d.]*\d(?:\/\d{2,4}|,?\s+de\s+(?:\d{1,2}\s*[º°]?\s+de\s+[a-zç]+\s+de\s+)?\d{4})?`;
+/** Alternativas de diploma reconhecidas (inclui "LC", "Lei Federal" e "IN SEGES/ME nº" — DOC-QUAL-01). */
+const DIPLOMA_ALT = String.raw`(?:lei\s+complementar|lc)\s+(?:federal\s+)?${DIPLOMA_NUM}|lei\s+(?:federal\s+)?${DIPLOMA_NUM}|decreto\s+(?:federal\s+)?${DIPLOMA_NUM}|in\s+(?:seges\/?me\s+)?${NUM_MARK}[\d.]*\d(?:\/\d{2,4})?`;
 const DIPLOMA_RE = new RegExp(String.raw`\b(?:da\s+|do\s+)?(${DIPLOMA_ALT})`, "i");
 /** Lista/intervalo de artigos de uma citação plural: "62 a 70", "9º, 14, 15 e 16", "33 e 34". */
 const ART_NUM = String.raw`\d+(?:-[A-Za-z])?[º°]?`;
@@ -177,6 +179,9 @@ export function parseLegalReferences(text: string): ParsedLegalReference[] {
   while ((m = re.exec(text ?? "")) !== null) {
     const article = m[1].replace(/[º°]/g, "");
     const tail = m[2] ?? "";
+    // DOC-QUAL-01 (auditoria) — a cauda é só LEITURA: a busca segue logo após o número do artigo, para que uma 2ª citação
+    // dentro da mesma janela ("art. 18 da Lei X e art. 999 da Lei X") também seja conferida (antes escapava).
+    re.lastIndex = m.index + (m[0].length - tail.length);
     const diplomaMatch = tail.match(DIPLOMA_RE);
     const diplomaHint = normalizeDiplomaHint(diplomaMatch?.[1] ?? null);
     // Estrutura só do material ANTES do diploma (evita capturar números do diploma como inciso/item).
@@ -230,6 +235,7 @@ export function parseLegalReferences(text: string): ParsedLegalReference[] {
     const tail = p[2] ?? "";
     const diplomaMatch = tail.match(DIPLOMA_RE);
     const prefix = p[0].slice(0, p[0].length - tail.length);
+    rePlural.lastIndex = p.index + prefix.length; // idem: a cauda não esconde a próxima citação plural
     const raw = (prefix + (diplomaMatch ? tail.slice(0, (diplomaMatch.index ?? 0) + diplomaMatch[0].length) : "")).trim();
     pushPlural(normalizeDiplomaHint(diplomaMatch?.[1] ?? null), p[1], raw);
   }

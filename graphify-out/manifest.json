@@ -7740,8 +7740,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalIntegration/canonicalLocator.ts": {
-    "mtime": 1796930563.5059028,
-    "ast_hash": "3727971f6cad404aac50c6f585c9cb24",
+    "mtime": 1796930987.4528666,
+    "ast_hash": "e204d6803f7f47841a8fdafc926dd352",
     "semantic_hash": ""
   },
   "server/domain/institutionalIntegration/contextPackage.ts": {
@@ -15990,8 +15990,8 @@
     "semantic_hash": ""
   },
   "server/domain/directProcurementJustificationSuggestion.ts": {
-    "mtime": 1796922536.5243433,
-    "ast_hash": "e29ab4a6711fe34791cf757e2f6f0dba",
+    "mtime": 1796930996.8534658,
+    "ast_hash": "5c918c8c5c3e99a8c5028c3d4f7b8346",
     "semantic_hash": ""
   },
   "shared/copilotAnalysis.ts": {
@@ -17085,8 +17085,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-qual-01-edital-normative-grounding.test.ts": {
-    "mtime": 1796930570.005563,
-    "ast_hash": "fe53f800f3c33061cf023c8a0d248588",
+    "mtime": 1796930996.8534658,
+    "ast_hash": "01e2fc0b818e857d9ef11517d179d9e9",
     "semantic_hash": ""
   }
 }
