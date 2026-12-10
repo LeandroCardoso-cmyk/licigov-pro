@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { assessExecutionRegimeValue, executionRegimeState, judgmentCriterionOptions, judgmentCriteriaForModality, isJudgmentCriterionIncompatible } from "@shared/editalParameterSemantics";
+import { assessExecutionRegimeValue, executionRegimeParameterLabel, executionRegimeState, judgmentCriterionOptions, judgmentCriteriaForModality, isJudgmentCriterionIncompatible } from "@shared/editalParameterSemantics";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -220,7 +220,7 @@ export default function EditalWorkspace({
     [v.modality ? MODALITY_LABELS[v.modality] : "—", v.form ? FORM_LABELS[v.form] : "—",
       v.form === "eletronico" && v.platform ? PLATFORM_LABELS[v.platform] : null,
       t?.judgmentCriterion ? `critério: ${t.judgmentCriterion}` : null,
-      t?.executionRegime ? `regime: ${t.executionRegime}` : null].filter(Boolean).join(" / ");
+      executionRegimeParameterLabel(t?.executionRegime)].filter(Boolean).join(" / ");
   const effectiveText = {
     judgmentCriterion: textProposal.judgmentCriterion ?? persisted?.judgmentCriterion ?? null,
     executionRegime: textProposal.executionRegime ?? persisted?.executionRegime ?? null,

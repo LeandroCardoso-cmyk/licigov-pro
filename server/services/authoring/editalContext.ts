@@ -17,7 +17,7 @@
  */
 
 import { createHash } from "crypto";
-import { assessExecutionRegimeValue, assessJudgmentCriterion, executionRegimeState } from "@shared/editalParameterSemantics";
+import { assessExecutionRegimeValue, assessJudgmentCriterion, disputeModeRestriction, executionRegimeState } from "@shared/editalParameterSemantics";
 import { getProcess, listIntelligentItems } from "../../db/procurement";
 import { fictitiousPriceBlocker } from "../priceGovernanceService";
 import { authorityLabel, authorityMarker, resolveAuthoritativeUpstream, type AuthoritativeUpstream, type UpstreamAuthority } from "./upstreamAuthority";
@@ -185,6 +185,9 @@ export function buildEditalSourceContext(input: EditalSourceInputs): EditalSourc
   const jc = assessJudgmentCriterion(input.modality, input.criterioJulgamento);
   if (jc.kind === "valid") {
     lines.push(`- Critério de julgamento: ${input.criterioJulgamento!.trim()}`);
+    // DOC-QUAL-01 — restrição LEGAL do modo de disputa decorrente do critério (art. 56, §§ 1º e 2º): regra da Lei, não decisão.
+    const disputeRule = disputeModeRestriction(jc.canonical);
+    if (disputeRule) lines.push(`- Modo de disputa — restrição legal: ${disputeRule}`);
   } else if (jc.kind !== "empty") {
     // PROMPT 14.1 — valor LEGADO preservado (não reescrito), mas não validado para a modalidade: decisão humana pendente.
     lines.push(`- Critério de julgamento registrado: ${input.criterioJulgamento!.trim()} — [REVISAR: critério ${jc.kind === "incompatible" ? "incompatível com a modalidade" : "fora da lista do art. 33 ou sem mapeamento para a modalidade"}; decisão necessária]`);
