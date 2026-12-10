@@ -19,7 +19,7 @@
 export type SubstantiveKind = "etp" | "tr" | "edital";
 
 /** Versão da política (entra no texto do prompt ⇒ muda o fingerprint semântico quando a política muda). */
-export const SUBSTANTIVE_POLICY_VERSION = "p11.1";
+export const SUBSTANTIVE_POLICY_VERSION = "p11.2";
 
 const COMMON: readonly string[] = [
   `=== POLÍTICA DE REDAÇÃO SUBSTANTIVA (${SUBSTANTIVE_POLICY_VERSION}) ===`,
@@ -69,7 +69,7 @@ const BY_KIND: Readonly<Record<SubstantiveKind, readonly string[]>> = {
     "- contratação: convocação, prazo para assinatura, garantias quando decididas;",
     "- reajustamento: o Edital DEVE prever índice de reajuste com data-base vinculada à data do orçamento estimado (art. 25, § 7º); use o índice confirmado ou marque '[REVISAR: decisão necessária — índice de reajuste]';",
     "- anexos aplicáveis (TR, modelos de proposta e declarações, minuta de contrato/ata).",
-    "Separe SEMPRE estes parâmetros — nunca os confunda: (a) critério de julgamento (menor preço, maior desconto…; art. 33); (b) forma de adjudicação/disputa por item, por lote ou global; (c) parcelamento do objeto (art. 40, V, b); (d) forma de fornecimento (integral ou parcelada; art. 40, III); (e) regime de execução (art. 46) — só para obras e serviços (de engenharia), NÃO se aplica a fornecimento de bens; (f) modo de disputa (aberto, fechado ou combinado; art. 56); (g) Sistema de Registro de Preços (art. 82), quando adotado. Nunca escreva \"regime de execução por item\".",
+    "Separe SEMPRE estes parâmetros — nunca os confunda: (a) critério de julgamento (menor preço, maior desconto…; art. 33); (b) forma de adjudicação/disputa por item, por lote ou global; (c) parcelamento do objeto (art. 40, V, b); (d) forma de fornecimento (integral ou parcelada; art. 40, III); (e) regime de execução (art. 46) — só para obras e serviços (de engenharia), NÃO se aplica a fornecimento de bens; (f) modo de disputa (aberto, fechado ou combinado; art. 56 — fechado ISOLADO é vedado com menor preço ou maior desconto, § 1º; aberto é vedado com técnica e preço, § 2º); (g) Sistema de Registro de Preços (art. 82), quando adotado. Nunca escreva \"regime de execução por item\".",
   ],
 };
 

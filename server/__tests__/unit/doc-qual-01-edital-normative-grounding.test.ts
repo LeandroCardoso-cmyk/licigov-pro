@@ -189,3 +189,16 @@ describe("DOC-QUAL-01 — achados da auditoria independente", () => {
     expect(Date.now() - t0).toBeLessThan(150);
   });
 });
+
+describe("DOC-QUAL-01 — restrição legal do modo de disputa (art. 56, §§ 1º e 2º) no caminho resumido", () => {
+  it("menor preço / maior desconto vedam o fechado isolado; técnica e preço veda o aberto; demais sem regra", async () => {
+    const { disputeModeRestriction } = await import("@shared/editalParameterSemantics");
+    expect(disputeModeRestriction("menor preço")).toContain("art. 56, § 1º");
+    expect(disputeModeRestriction("maior desconto")).toContain("vedada a utilização ISOLADA do modo fechado");
+    expect(disputeModeRestriction("técnica e preço")).toContain("art. 56, § 2º");
+    expect(disputeModeRestriction("maior lance")).toBeNull();
+    // A orientação normativa por seção carrega a vedação; o dispositivo citado existe no corpus.
+    expect(EDITAL_SECTION_NORMATIVE_BASIS.modo_disputa.guidance).toContain("art. 56, § 1º");
+    expect(ids("art. 56, § 1º da Lei nº 14.133/2021")).toEqual(["lei-14133-2021:art-56:par-1"]);
+  });
+});

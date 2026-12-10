@@ -184,3 +184,16 @@ export function judgmentCriterionOptions(modality: string | null | undefined, cu
   if (i >= 0) { base[i] = current as string; return base; }
   return [...base, current as string];
 }
+
+/**
+ * DOC-QUAL-01 — restrição LEGAL do modo de disputa conforme o critério de julgamento (Lei 14.133/2021, art. 56, §§ 1º e 2º).
+ * Menor preço / maior desconto: vedado o modo FECHADO isolado. Técnica e preço: vedado o modo ABERTO. Demais: sem restrição aqui.
+ * (O modelo institucional BLL já aplica a mesma vedação no enum `julgamento.modoDisputa`; isto cobre o caminho resumido.)
+ */
+export function disputeModeRestriction(criterion: JudgmentCriterion | null | undefined): string | null {
+  if (criterion === "menor preço" || criterion === "maior desconto") {
+    return "com critério de " + criterion + ", é vedada a utilização ISOLADA do modo fechado (art. 56, § 1º) — admitem-se o modo aberto ou a combinação aberto/fechado; não apresente o modo fechado isolado como alternativa.";
+  }
+  if (criterion === "técnica e preço") return "com critério de técnica e preço, é vedado o modo de disputa aberto (art. 56, § 2º).";
+  return null;
+}
