@@ -19,6 +19,7 @@ import {
 import { SESSION_SCOPED_STORAGE_KEYS, clearSessionScopedState } from "./_core/sessionState";
 import { shouldSendOrganizationHeader } from "./lib/controlCenterRequests";
 import { SELECTED_ORGANIZATION_ID_STORAGE_KEY } from "./const";
+import { canSeeTemplatesFlagControl } from "./lib/featureFlags/templatesFlagSurface";
 
 function memStorage(init: Record<string, string> = {}) {
   const m = new Map(Object.entries(init));
@@ -129,5 +130,13 @@ describe("composição da interface", () => {
     expect(read("client/src/components/control-center/AdminLayout.tsx")).toMatch(/<ControlCenterWorkspaceSwitch /);
     const orgs = read("client/src/pages/AdminOrganizacoes.tsx");
     expect(orgs).toMatch(/applyTechnicalAccess\(browserStorage\(\), organizationId\)/);
+  });
+
+  it("autoridades separadas: controle de plataforma (flag de Modelos) não aparece no ambiente institucional", () => {
+    expect(canSeeTemplatesFlagControl("admin", false)).toBe(true);
+    expect(canSeeTemplatesFlagControl("admin", true)).toBe(false);
+    expect(canSeeTemplatesFlagControl("user", false)).toBe(false);
+    expect(read("client/src/components/institutionalTemplates/TemplateActivationCard.tsx"))
+      .toMatch(/canSeeTemplatesFlagControl\(user\?\.role, readActiveWorkspace\(browserStorage\(\)\)\.kind === "institutional"\)/);
   });
 });

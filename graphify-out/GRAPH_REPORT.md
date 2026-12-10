@@ -1,16 +1,16 @@
 # Graph Report - licigov-pro  (2026-12-10)
 
 ## Corpus Check
-- 3377 files · ~6,141,604 words
+- 3377 files · ~6,142,068 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 27256 nodes · 66766 edges · 1123 communities (974 shown, 149 thin omitted)
+- 27256 nodes · 66774 edges · 1122 communities (973 shown, 149 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 488 edges (avg confidence: 0.73)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c3a68840`
+- Built from commit: `aad27fae`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -44,7 +44,7 @@
 - badge.tsx
 - directProcurementService.ts
 - institutionalRequestService.ts
-- lib/workspaceContext.ts
+- FeatureFlagShadowDialog.tsx
 - procurement.ts
 - sprint34-pilot-readiness.test.ts
 - new003-lgpd-export-disabled.test.ts
@@ -94,7 +94,6 @@
 - rc45-legal-knowledge-foundation.test.ts
 - sprint40-ai-foundation.test.ts
 - integrationLayer.ts
-- FeatureFlagShadowDialog.tsx
 - institutionalDecisions.ts
 - aiExecutionEngine.ts
 - departmentOperationService.ts
@@ -1148,7 +1147,7 @@
 ## Import Cycles
 - 3-file cycle: `server/domain/institutionalTemplates/composer.ts -> server/domain/institutionalTemplates/composer2.ts -> server/domain/institutionalTemplates/composerShared.ts -> server/domain/institutionalTemplates/composer.ts`
 
-## Communities (1123 total, 149 thin omitted)
+## Communities (1122 total, 149 thin omitted)
 
 ### Community 0 - "schema.ts"
 Cohesion: 0.00
@@ -1266,9 +1265,9 @@ Nodes (99): findDirectPriceImport(), fromDb(), listDirectPriceImportItems(), lis
 Cohesion: 0.05
 Nodes (106): documentReferencesTable, institutionalRequestsTable, institutionalResponsesTable, requestAssignmentsTable, requestNotificationsTable, requestTimelinesTable, countTimeline(), fromDb() (+98 more)
 
-### Community 29 - "lib/workspaceContext.ts"
-Cohesion: 0.05
-Nodes (53): App(), WorkspaceGate(), ControlCenterWorkspaceSwitch(), useWorkspaceSwitch(), WORKSPACE_DESTINATION, ORG_ROLE_LABEL, useMyWorkspaces(), WorkspaceChooser() (+45 more)
+### Community 29 - "FeatureFlagShadowDialog.tsx"
+Cohesion: 0.03
+Nodes (87): App(), FeatureFlagShadowDialog(), PendingAction, Props, WorkspaceGate(), ControlCenterWorkspaceSwitch(), useWorkspaceSwitch(), WORKSPACE_DESTINATION (+79 more)
 
 ### Community 30 - "procurement.ts"
 Cohesion: 0.02
@@ -1465,10 +1464,6 @@ Nodes (59): approvePromptVersion(), computeChecksum(), createPromptVersion(), de
 ### Community 78 - "integrationLayer.ts"
 Cohesion: 0.09
 Nodes (41): conceptsForObject(), eventsForConcept(), IntegrationEdge, integrationFingerprint(), IntegrationNode, IntegrationValidation, legalCrossRef, linksByType() (+33 more)
-
-### Community 79 - "FeatureFlagShadowDialog.tsx"
-Cohesion: 0.11
-Nodes (34): FeatureFlagShadowDialog(), PendingAction, Props, TemplateActivationCard(), TemplateActivationCardProps, bll, h(), render() (+26 more)
 
 ### Community 80 - "institutionalDecisions.ts"
 Cohesion: 0.09
@@ -4986,7 +4981,7 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.048) - this node is a cross-community bridge._
 - **Why does `e()` connect `e` to `cognitiveProvenanceService.ts`, `contractService.ts`, `contractWorkspaceRouter.ts`, `departmentOperation.ts`, `ontologyValidation.ts`, `institutionalConsultationService.ts`, `knowledgeGraph.ts`, `homologation-e2e.ts`, `_core/index.ts`, `retrievalService.ts`, `r11-semantic-authority-guards.test.ts`, `procurementItemsService.ts`, `sprint32-production-hardening.test.ts`, `controlCenterInsightsRouter.ts`, `itemCatalogClassificationService.ts`, `p143-preliminary-tr-edital-mysql-smoke.test.ts`, `masterCompiler.ts`, `institutionalKnowledgeIntegration.ts`, `templates-edital-deferred-publication-mysql-smoke.test.ts`, `contextReuse.ts`, `departmentOperationService.ts`, `pdfParser.ts`, `semanticMemory.ts`, `lib/trpc.ts`, `domain/contractingSubject.ts`?**
   _High betweenness centrality (0.032) - this node is a cross-community bridge._
-- **Why does `cn()` connect `cn` to `App.tsx`, `Map.tsx`, `VersionHistoryDialog.tsx`, `ExportCard.tsx`, `lib/trpc.ts`, `DocumentIngestionLauncher.tsx`, `ClientContractsCard.tsx`, `badge.tsx`, `lib/workspaceContext.ts`, `OperationalDashboardPage.tsx`?**
+- **Why does `cn()` connect `cn` to `App.tsx`, `Map.tsx`, `VersionHistoryDialog.tsx`, `ExportCard.tsx`, `lib/trpc.ts`, `DocumentIngestionLauncher.tsx`, `ClientContractsCard.tsx`, `badge.tsx`, `FeatureFlagShadowDialog.tsx`, `OperationalDashboardPage.tsx`?**
   _High betweenness centrality (0.025) - this node is a cross-community bridge._
 - **Are the 7 inferred relationships involving `getDb()` (e.g. with `rag.f-emb1.test.ts` and `db-users-hardening.test.ts`) actually correct?**
   _`getDb()` has 7 INFERRED edges - model-reasoned connections that need verification._

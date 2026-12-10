@@ -503,7 +503,7 @@
       "_origin": "ast",
       "id": "client_src_app_app",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "app()"
     },
     {
@@ -591,7 +591,7 @@
       "_origin": "ast",
       "id": "client_src_core_sessionstate_test",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "sessionstate.test.ts"
     },
     {
@@ -602,7 +602,7 @@
       "_origin": "ast",
       "id": "client_src_core_sessionstate_test_fakestorage",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "fakestorage()"
     },
     {
@@ -613,7 +613,7 @@
       "_origin": "ast",
       "id": "client_src_core_sessionstate_test_read",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "read()"
     },
     {
@@ -624,7 +624,7 @@
       "_origin": "ast",
       "id": "client_src_core_sessionstate",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "sessionstate.ts"
     },
     {
@@ -635,7 +635,7 @@
       "_origin": "ast",
       "id": "client_src_core_sessionstate_session_scoped_storage_keys",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "session_scoped_storage_keys"
     },
     {
@@ -646,7 +646,7 @@
       "_origin": "ast",
       "id": "client_src_core_sessionstate_clearsessionscopedstate",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "clearsessionscopedstate()"
     },
     {
@@ -657,7 +657,7 @@
       "_origin": "ast",
       "id": "client_src_core_sessionstate_browserstorage",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "browserstorage()"
     },
     {
@@ -668,40 +668,40 @@
       "_origin": "ast",
       "id": "client_src_access_ux_01_test",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "access-ux-01.test.ts"
     },
     {
       "label": "memStorage()",
       "file_type": "code",
       "source_file": "client/src/access-ux-01.test.ts",
-      "source_location": "L23",
+      "source_location": "L24",
       "_origin": "ast",
       "id": "client_src_access_ux_01_test_memstorage",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "memstorage()"
     },
     {
       "label": "read()",
       "file_type": "code",
       "source_file": "client/src/access-ux-01.test.ts",
-      "source_location": "L33",
+      "source_location": "L34",
       "_origin": "ast",
       "id": "client_src_access_ux_01_test_read",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "read()"
     },
     {
       "label": "WS()",
       "file_type": "code",
       "source_file": "client/src/access-ux-01.test.ts",
-      "source_location": "L34",
+      "source_location": "L35",
       "_origin": "ast",
       "id": "client_src_access_ux_01_test_ws",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "ws()"
     },
     {
@@ -1251,7 +1251,7 @@
       "_origin": "ast",
       "id": "client_src_components_dashboardlayout_workspacegate",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "workspacegate()"
     },
     {
@@ -2570,7 +2570,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_admin_featureflagshadowdialog",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "featureflagshadowdialog.tsx"
     },
@@ -2581,7 +2581,7 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "client_src_components_admin_featureflagshadowdialog_props",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "props"
     },
@@ -2592,7 +2592,7 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "client_src_components_admin_featureflagshadowdialog_pendingaction",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "pendingaction"
     },
@@ -2603,7 +2603,7 @@
       "source_location": "L47",
       "_origin": "ast",
       "id": "client_src_components_admin_featureflagshadowdialog_featureflagshadowdialog",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "featureflagshadowdialog()"
     },
@@ -13648,7 +13648,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_controlcenterworkspaceswitch",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "controlcenterworkspaceswitch.tsx"
     },
     {
@@ -13659,7 +13659,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_controlcenterworkspaceswitch_controlcenterworkspaceswitch",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "controlcenterworkspaceswitch()"
     },
     {
@@ -13670,7 +13670,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_workspaceswitcher",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "workspaceswitcher.tsx"
     },
     {
@@ -13681,7 +13681,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_workspaceswitcher_org_role_label",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "org_role_label"
     },
     {
@@ -13692,7 +13692,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_workspaceswitcher_usemyworkspaces",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "usemyworkspaces()"
     },
     {
@@ -13714,7 +13714,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_workspaceswitcher_workspacemenuitems",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "workspacemenuitems()"
     },
     {
@@ -13725,7 +13725,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_workspaceswitcher_workspacechooser",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "workspacechooser()"
     },
     {
@@ -13736,7 +13736,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_useworkspaceswitch",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "useworkspaceswitch.ts"
     },
     {
@@ -13747,7 +13747,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_useworkspaceswitch_workspace_destination",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "workspace_destination"
     },
     {
@@ -13758,7 +13758,7 @@
       "_origin": "ast",
       "id": "client_src_components_environment_useworkspaceswitch_useworkspaceswitch",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "useworkspaceswitch()"
     },
     {
@@ -16991,7 +16991,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templateactivationcard",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templateactivationcard.tsx"
     },
@@ -16999,10 +16999,10 @@
       "label": "TemplateActivationCardProps",
       "file_type": "code",
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L22",
+      "source_location": "L24",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcardprops",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templateactivationcardprops"
     },
@@ -17010,10 +17010,10 @@
       "label": "TemplateActivationCard()",
       "file_type": "code",
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L29",
+      "source_location": "L31",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templateactivationcard()"
     },
@@ -17255,7 +17255,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templatefirstmodelops_test",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templatefirstmodelops.test.ts"
     },
@@ -17266,7 +17266,7 @@
       "source_location": "L17",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templatefirstmodelops_test_h",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "h()"
     },
@@ -17277,7 +17277,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templatefirstmodelops_test_bll",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "bll"
     },
@@ -17288,7 +17288,7 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templatefirstmodelops_test_filled",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "filled()"
     },
@@ -17299,7 +17299,7 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templatefirstmodelops_test_render",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "render()"
     },
@@ -17310,7 +17310,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templatefirstmodelops_test_read",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "read()"
     },
@@ -17321,7 +17321,7 @@
       "source_location": "L33",
       "_origin": "ast",
       "id": "client_src_components_institutionaltemplates_templatefirstmodelops_test_strip",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "strip()"
     },
@@ -21194,7 +21194,7 @@
       "_origin": "ast",
       "id": "client_src_components_module_selection_modulecard_modulecard",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "modulecard()"
     },
     {
@@ -34592,7 +34592,7 @@
       "_origin": "ast",
       "id": "client_src_components_ui_dropdown_menu_dropdownmenu",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "dropdownmenu()"
     },
     {
@@ -34614,7 +34614,7 @@
       "_origin": "ast",
       "id": "client_src_components_ui_dropdown_menu_dropdownmenutrigger",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "dropdownmenutrigger()"
     },
     {
@@ -34647,7 +34647,7 @@
       "_origin": "ast",
       "id": "client_src_components_ui_dropdown_menu_dropdownmenuitem",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "dropdownmenuitem()"
     },
     {
@@ -34691,7 +34691,7 @@
       "_origin": "ast",
       "id": "client_src_components_ui_dropdown_menu_dropdownmenulabel",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "dropdownmenulabel()"
     },
     {
@@ -38332,7 +38332,7 @@
       "_origin": "ast",
       "id": "client_src_const_selected_organization_id_storage_key",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "selected_organization_id_storage_key"
     },
     {
@@ -39773,7 +39773,7 @@
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "usenavigationhistory.ts"
     },
     {
@@ -39784,7 +39784,7 @@
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory_navigationhistoryitem",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "navigationhistoryitem"
     },
     {
@@ -39795,7 +39795,7 @@
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory_routelabels",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "routelabels"
     },
     {
@@ -39806,7 +39806,7 @@
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory_getroutelabel",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "getroutelabel()"
     },
     {
@@ -39817,7 +39817,7 @@
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory_usenavigationhistory",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "usenavigationhistory()"
     },
     {
@@ -40136,7 +40136,7 @@
       "_origin": "ast",
       "id": "client_src_lib_analytics",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "analytics.ts"
     },
     {
@@ -40147,7 +40147,7 @@
       "_origin": "ast",
       "id": "client_src_lib_analytics_measurement_id",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "measurement_id"
     },
     {
@@ -40158,7 +40158,7 @@
       "_origin": "ast",
       "id": "client_src_lib_analytics_initanalytics",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "initanalytics()"
     },
     {
@@ -40169,7 +40169,7 @@
       "_origin": "ast",
       "id": "client_src_lib_analytics_isanalyticsenabled",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "isanalyticsenabled()"
     },
     {
@@ -43083,7 +43083,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_test",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "shadowflagsurface.test.ts"
     },
@@ -43094,7 +43094,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "shadowflagsurface.ts"
     },
@@ -43105,7 +43105,7 @@
       "source_location": "L11",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_shadow_flag",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "shadow_flag"
     },
@@ -43116,7 +43116,7 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_backendenvironment",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "backendenvironment"
     },
@@ -43127,7 +43127,7 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_tenantflagviewlike",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "tenantflagviewlike"
     },
@@ -43138,7 +43138,7 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_environmentlabel",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "environmentlabel()"
     },
@@ -43149,7 +43149,7 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_canoperate",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "canoperate()"
     },
@@ -43160,7 +43160,7 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_production_write_blocked_message",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "production_write_blocked_message"
     },
@@ -43171,7 +43171,7 @@
       "source_location": "L46",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_activationinput",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "activationinput"
     },
@@ -43182,7 +43182,7 @@
       "source_location": "L52",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_validationresult",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "validationresult"
     },
@@ -43193,7 +43193,7 @@
       "source_location": "L57",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_parsefuture",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "parsefuture()"
     },
@@ -43204,7 +43204,7 @@
       "source_location": "L66",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_validateactivation",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "validateactivation()"
     },
@@ -43215,7 +43215,7 @@
       "source_location": "L81",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_validatedeactivation",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "validatedeactivation()"
     },
@@ -43226,7 +43226,7 @@
       "source_location": "L89",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_default_activation_reason",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "default_activation_reason"
     },
@@ -43237,7 +43237,7 @@
       "source_location": "L91",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_default_deactivation_reason",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "default_deactivation_reason"
     },
@@ -43248,7 +43248,7 @@
       "source_location": "L94",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_activation_notice",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "activation_notice"
     },
@@ -43259,7 +43259,7 @@
       "source_location": "L98",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_confirmationsummary",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "confirmationsummary"
     },
@@ -43270,7 +43270,7 @@
       "source_location": "L106",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_shadowflagsurface_buildconfirmationsummary",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "buildconfirmationsummary()"
     },
@@ -43281,7 +43281,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templatesflagsurface.ts"
     },
@@ -43292,7 +43292,7 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_templates_flag",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templates_flag"
     },
@@ -43303,7 +43303,7 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_templates_reason_min_length",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templates_reason_min_length"
     },
@@ -43314,7 +43314,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_templates_activation_notice",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templates_activation_notice"
     },
@@ -43325,7 +43325,7 @@
       "source_location": "L17",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_templates_enabled_message",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templates_enabled_message"
     },
@@ -43336,7 +43336,7 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_templates_disabled_message",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templates_disabled_message"
     },
@@ -43347,7 +43347,7 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_templates_write_blocked_message",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "templates_write_blocked_message"
     },
@@ -43358,7 +43358,7 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_validatetemplatesflagreason",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "validatetemplatesflagreason()"
     },
@@ -43366,10 +43366,10 @@
       "label": "canSeeTemplatesFlagControl()",
       "file_type": "code",
       "source_file": "client/src/lib/featureFlags/templatesFlagSurface.ts",
-      "source_location": "L29",
+      "source_location": "L34",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_canseetemplatesflagcontrol",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "canseetemplatesflagcontrol()"
     },
@@ -43377,10 +43377,10 @@
       "label": "canMutateTemplatesFlag()",
       "file_type": "code",
       "source_file": "client/src/lib/featureFlags/templatesFlagSurface.ts",
-      "source_location": "L32",
+      "source_location": "L38",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_canmutatetemplatesflag",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "canmutatetemplatesflag()"
     },
@@ -43388,10 +43388,10 @@
       "label": "buildTemplatesFlagRequest()",
       "file_type": "code",
       "source_file": "client/src/lib/featureFlags/templatesFlagSurface.ts",
-      "source_location": "L35",
+      "source_location": "L41",
       "_origin": "ast",
       "id": "client_src_lib_featureflags_templatesflagsurface_buildtemplatesflagrequest",
-      "community": 79,
+      "community": 29,
       "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "buildtemplatesflagrequest()"
     },
@@ -46593,7 +46593,7 @@
       "_origin": "ast",
       "id": "client_src_lib_mfaloginmodes",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "mfaloginmodes.ts"
     },
     {
@@ -46604,7 +46604,7 @@
       "_origin": "ast",
       "id": "client_src_lib_mfaloginmodes_mfaloginmode",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "mfaloginmode"
     },
     {
@@ -46615,7 +46615,7 @@
       "_origin": "ast",
       "id": "client_src_lib_mfaloginmodes_mfaloginmodecopy",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "mfaloginmodecopy"
     },
     {
@@ -46626,7 +46626,7 @@
       "_origin": "ast",
       "id": "client_src_lib_mfaloginmodes_mfa_login_modes",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "mfa_login_modes"
     },
     {
@@ -46637,7 +46637,7 @@
       "_origin": "ast",
       "id": "client_src_lib_mfaloginmodes_othermfaloginmode",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "othermfaloginmode()"
     },
     {
@@ -47132,7 +47132,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "lib/workspacecontext.ts"
     },
     {
@@ -47143,7 +47143,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_workspace_mode_storage_key",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "workspace_mode_storage_key"
     },
     {
@@ -47154,7 +47154,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_readstorage",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "readstorage"
     },
     {
@@ -47165,7 +47165,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_writestorage",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "writestorage"
     },
     {
@@ -47176,7 +47176,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_workspacetarget",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "workspacetarget"
     },
     {
@@ -47187,7 +47187,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_activeworkspace",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "activeworkspace"
     },
     {
@@ -47198,7 +47198,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_safeget",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "safeget()"
     },
     {
@@ -47209,7 +47209,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_parseorgid",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "parseorgid()"
     },
     {
@@ -47220,7 +47220,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_readactiveworkspace",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "readactiveworkspace()"
     },
     {
@@ -47231,7 +47231,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_applyworkspace",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "applyworkspace()"
     },
     {
@@ -47242,7 +47242,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_applytechnicalaccess",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "applytechnicalaccess()"
     },
     {
@@ -47253,7 +47253,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_rememberlastworkspace",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "rememberlastworkspace()"
     },
     {
@@ -47264,7 +47264,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_readlastworkspace",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "readlastworkspace()"
     },
     {
@@ -47275,7 +47275,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_myworkspaces",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "myworkspaces"
     },
     {
@@ -47286,7 +47286,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_initialworkspace",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "initialworkspace()"
     },
     {
@@ -47297,7 +47297,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_activeworkspacestillauthorized",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "activeworkspacestillauthorized()"
     },
     {
@@ -47308,7 +47308,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_needsworkspacechoice",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "needsworkspacechoice()"
     },
     {
@@ -47319,7 +47319,7 @@
       "_origin": "ast",
       "id": "client_src_lib_workspacecontext_workspacerequestheaders",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "workspacerequestheaders()"
     },
     {
@@ -47330,7 +47330,7 @@
       "_origin": "ast",
       "id": "client_src_main",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "main.tsx"
     },
     {
@@ -47341,7 +47341,7 @@
       "_origin": "ast",
       "id": "client_src_main_queryclient",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "queryclient"
     },
     {
@@ -47352,7 +47352,7 @@
       "_origin": "ast",
       "id": "client_src_main_redirecttologinifunauthorized",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "redirecttologinifunauthorized()"
     },
     {
@@ -47363,7 +47363,7 @@
       "_origin": "ast",
       "id": "client_src_main_trpcclient",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "trpcclient"
     },
     {
@@ -47506,7 +47506,7 @@
       "_origin": "ast",
       "id": "client_src_pages_adminorganizacoes_adminorganizacoes",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "adminorganizacoes()"
     },
     {
@@ -48320,7 +48320,7 @@
       "_origin": "ast",
       "id": "client_src_pages_login_login",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "login()"
     },
     {
@@ -48331,7 +48331,7 @@
       "_origin": "ast",
       "id": "client_src_pages_moduleselectiondashboard",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "moduleselectiondashboard.tsx"
     },
     {
@@ -48342,7 +48342,7 @@
       "_origin": "ast",
       "id": "client_src_pages_moduleselectiondashboard_base_modules",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "base_modules"
     },
     {
@@ -48353,7 +48353,7 @@
       "_origin": "ast",
       "id": "client_src_pages_moduleselectiondashboard_moduleselectiondashboard",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "moduleselectiondashboard()"
     },
     {
@@ -50718,7 +50718,7 @@
       "_origin": "ast",
       "id": "client_src_utils_safereturnto_test",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "safereturnto.test.ts"
     },
     {
@@ -50729,7 +50729,7 @@
       "_origin": "ast",
       "id": "client_src_utils_safereturnto",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "safereturnto.ts"
     },
     {
@@ -50740,7 +50740,7 @@
       "_origin": "ast",
       "id": "client_src_utils_safereturnto_issafereturnto",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "issafereturnto()"
     },
     {
@@ -50751,7 +50751,7 @@
       "_origin": "ast",
       "id": "client_src_utils_slugify_test",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "slugify.test.ts"
     },
     {
@@ -50762,7 +50762,7 @@
       "_origin": "ast",
       "id": "client_src_utils_slugify",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "slugify.ts"
     },
     {
@@ -50773,7 +50773,7 @@
       "_origin": "ast",
       "id": "client_src_utils_slugify_slugify",
       "community": 29,
-      "community_name": "lib/workspaceContext.ts",
+      "community_name": "FeatureFlagShadowDialog.tsx",
       "norm_label": "slugify()"
     },
     {
@@ -67687,7 +67687,7 @@
       "label": "makeCaller()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/access-ux-01-workspace-switch-mysql-smoke.test.ts",
-      "source_location": "L59",
+      "source_location": "L64",
       "_origin": "ast",
       "id": "server_tests_integration_access_ux_01_workspace_switch_mysql_smoke_test_makecaller",
       "community": 858,
@@ -302551,7 +302551,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L30",
+      "source_location": "L32",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
@@ -304237,6 +304237,18 @@
       "relation": "imports_from",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
+      "source_location": "L22",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_institutionaltemplates_templateactivationcard",
+      "target": "client_src_core_sessionstate",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "client/src/_core/sessionState.ts",
       "source_location": "L8",
       "weight": 1.0,
@@ -304426,6 +304438,30 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
+      "source_location": "L22",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_institutionaltemplates_templateactivationcard",
+      "target": "client_src_core_sessionstate_browserstorage",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
+      "source_location": "L33",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
+      "target": "client_src_core_sessionstate_browserstorage"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "client/src/main.tsx",
       "source_location": "L11",
       "weight": 1.0,
@@ -304486,7 +304522,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/access-ux-01.test.ts",
-      "source_location": "L23",
+      "source_location": "L24",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_access_ux_01_test",
@@ -304497,7 +304533,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/access-ux-01.test.ts",
-      "source_location": "L33",
+      "source_location": "L34",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_access_ux_01_test",
@@ -304508,7 +304544,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/access-ux-01.test.ts",
-      "source_location": "L34",
+      "source_location": "L35",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_access_ux_01_test",
@@ -304561,6 +304597,30 @@
       "_origin": "ast",
       "source": "client_src_access_ux_01_test",
       "target": "client_src_lib_controlcenterrequests_shouldsendorganizationheader",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "client/src/access-ux-01.test.ts",
+      "source_location": "L22",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_access_ux_01_test",
+      "target": "client_src_lib_featureflags_templatesflagsurface",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "client/src/access-ux-01.test.ts",
+      "source_location": "L22",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_access_ux_01_test",
+      "target": "client_src_lib_featureflags_templatesflagsurface_canseetemplatesflagcontrol",
       "confidence_score": 1.0
     },
     {
@@ -356559,7 +356619,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L29",
+      "source_location": "L31",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_institutionaltemplates_templateactivationcard",
@@ -356570,7 +356630,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L22",
+      "source_location": "L24",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_institutionaltemplates_templateactivationcard",
@@ -356917,6 +356977,30 @@
       "relation": "imports_from",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
+      "source_location": "L21",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_institutionaltemplates_templateactivationcard",
+      "target": "client_src_lib_workspacecontext",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
+      "source_location": "L21",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_institutionaltemplates_templateactivationcard",
+      "target": "client_src_lib_workspacecontext_readactiveworkspace",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "client/src/pages/InstitutionalTemplates.tsx",
       "source_location": "L16",
       "weight": 1.0,
@@ -356931,7 +357015,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L76",
+      "source_location": "L78",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
@@ -356943,7 +357027,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L60",
+      "source_location": "L62",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
@@ -356955,7 +357039,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L49",
+      "source_location": "L51",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
@@ -356967,7 +357051,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L31",
+      "source_location": "L33",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
@@ -356979,11 +357063,23 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
-      "source_location": "L54",
+      "source_location": "L56",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
       "target": "client_src_lib_featureflags_templatesflagsurface_validatetemplatesflagreason"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "client/src/components/institutionalTemplates/TemplateActivationCard.tsx",
+      "source_location": "L33",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_institutionaltemplates_templateactivationcard_templateactivationcard",
+      "target": "client_src_lib_workspacecontext_readactiveworkspace"
     },
     {
       "relation": "imports",
@@ -433557,7 +433653,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/lib/featureFlags/templatesFlagSurface.ts",
-      "source_location": "L32",
+      "source_location": "L38",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_lib_featureflags_templatesflagsurface_canmutatetemplatesflag",
@@ -433579,7 +433675,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/lib/featureFlags/templatesFlagSurface.ts",
-      "source_location": "L35",
+      "source_location": "L41",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_lib_featureflags_templatesflagsurface",
@@ -433590,7 +433686,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/lib/featureFlags/templatesFlagSurface.ts",
-      "source_location": "L32",
+      "source_location": "L38",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_lib_featureflags_templatesflagsurface",
@@ -433601,7 +433697,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/lib/featureFlags/templatesFlagSurface.ts",
-      "source_location": "L29",
+      "source_location": "L34",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_lib_featureflags_templatesflagsurface",
@@ -496467,7 +496563,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/access-ux-01-workspace-switch-mysql-smoke.test.ts",
-      "source_location": "L59",
+      "source_location": "L64",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_access_ux_01_workspace_switch_mysql_smoke_test",
@@ -496480,7 +496576,7 @@
       "deferred": true,
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/access-ux-01-workspace-switch-mysql-smoke.test.ts",
-      "source_location": "L60",
+      "source_location": "L65",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_access_ux_01_workspace_switch_mysql_smoke_test_makecaller",
@@ -1076842,5 +1076938,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "c3a68840c5aac459898a7237e5fa5a484143f112"
+  "built_at_commit": "aad27faec01506cc2447d910c25d9cf8b06b4674"
 }

@@ -12,6 +12,7 @@ const DB = process.env.DATABASE_URL;
 const ORG_A = 997401; // conta de plataforma é GESTORA (manager)
 const ORG_B = 997402; // conta de plataforma SEM vínculo
 const ORG_C = 997403; // conta de plataforma é VISUALIZADORA (viewer)
+const ORG_D = 997404; // conta de plataforma é TITULAR (owner — papel institucional máximo)
 
 describe.skipIf(!DB)("ACCESS-UX-01 — alternância de ambiente (MySQL real)", { timeout: 120000 }, () => {
   let conn: mysql.Connection;
@@ -20,7 +21,7 @@ describe.skipIf(!DB)("ACCESS-UX-01 — alternância de ambiente (MySQL real)", {
 
   beforeAll(async () => {
     conn = await mysql.createConnection(DB!);
-    for (const [id, tag] of [[ORG_A, "a"], [ORG_B, "b"], [ORG_C, "c"]] as const) {
+    for (const [id, tag] of [[ORG_A, "a"], [ORG_B, "b"], [ORG_C, "c"], [ORG_D, "d"]] as const) {
       await conn.execute(`INSERT INTO organizations (id, nome, slug, ativo) VALUES (?, ?, ?, 1)`, [id, `Org SINTÉTICA ACCESS-UX-01 ${tag} ${stamp}`, `ax01-${tag}-${stamp}`]);
     }
     const insertUser = async (tag: string, role: "user" | "admin") => {
@@ -34,18 +35,22 @@ describe.skipIf(!DB)("ACCESS-UX-01 — alternância de ambiente (MySQL real)", {
     await insertUser("platformNoOrg", "admin"); // conta de plataforma sem vínculo algum
     await insertUser("operatorA", "user");
     await insertUser("viewerB", "user");
+    await insertUser("operatorD", "user");
+    await insertUser("guestD", "user");
     const member = (org: number, user: number, role: string) =>
       conn.execute(`INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, ?, 1)`, [org, user, role]);
     await member(ORG_A, users.platform, "manager");
     await member(ORG_C, users.platform, "viewer");
     await member(ORG_A, users.operatorA, "operator");
     await member(ORG_B, users.viewerB, "viewer");
+    await member(ORG_D, users.platform, "owner");
+    await member(ORG_D, users.operatorD, "operator");
   });
 
   afterAll(async () => {
     if (!conn) return;
     const ids = Object.values(users);
-    const orgs = [ORG_A, ORG_B, ORG_C];
+    const orgs = [ORG_A, ORG_B, ORG_C, ORG_D];
     const ph = (a: unknown[]) => a.map(() => "?").join(",");
     const del = async (q: string, p: unknown[]) => { await conn.execute(q, p).catch(() => {}); };
     await del(`DELETE FROM audit_logs WHERE adminId IN (${ph(ids)})`, ids);
@@ -77,7 +82,7 @@ describe.skipIf(!DB)("ACCESS-UX-01 — alternância de ambiente (MySQL real)", {
     const cc = await makeCaller(users.platform, "admin");
     const ws = await cc.organizations.myWorkspaces();
     expect(ws.controlCenter).toBe(true);
-    expect(ws.organizations.map((o) => [o.id, o.role]).sort()).toEqual([[ORG_A, "manager"], [ORG_C, "viewer"]]);
+    expect(ws.organizations.map((o) => [o.id, o.role]).sort()).toEqual([[ORG_A, "manager"], [ORG_C, "viewer"], [ORG_D, "owner"]]);
 
     const sw = await cc.organizations.recordWorkspaceSwitch({ target: "institutional", organizationId: ORG_A });
     expect(sw).toEqual({ target: "institutional", organizationId: ORG_A, role: "manager" });
@@ -146,7 +151,7 @@ describe.skipIf(!DB)("ACCESS-UX-01 — alternância de ambiente (MySQL real)", {
       const c = await makeCaller(users.platform, "admin", inst(ORG_C));
       await expect(c.organizations.getCurrent()).rejects.toMatchObject({ code: "FORBIDDEN" });
       const ws = await (await makeCaller(users.platform, "admin")).organizations.myWorkspaces();
-      expect(ws.organizations.map((o) => o.id)).toEqual([ORG_A]);
+      expect(ws.organizations.map((o) => o.id).sort()).toEqual([ORG_A, ORG_D]);
       await expect((await makeCaller(users.platform, "admin")).organizations.recordWorkspaceSwitch({ target: "institutional", organizationId: ORG_C }))
         .rejects.toMatchObject({ code: "FORBIDDEN" });
     } finally {
@@ -196,6 +201,43 @@ describe.skipIf(!DB)("ACCESS-UX-01 — alternância de ambiente (MySQL real)", {
     } finally {
       await conn.execute(`UPDATE organizations SET ativo = 1 WHERE id = ?`, [ORG_A]);
     }
+  });
+
+  it("papel institucional MÁXIMO (owner): mesma identidade tem autoridade integral no órgão e no Control Center, sem mistura", async () => {
+    const d = await makeCaller(users.platform, "admin", inst(ORG_D));
+    expect((await d.organizations.getCurrent()).role).toBe("owner");
+    // Administração institucional (piso admin): membros, dados do órgão, papéis e vínculos — com o papel REAL.
+    expect((await d.organizations.listAllMembers()).length).toBeGreaterThanOrEqual(2);
+    await d.organizations.update({ municipio: "Município Sintético" });
+    await d.organizations.updateMemberRole({ userId: users.operatorD, role: "manager" });
+    await d.organizations.inviteMember({ email: `ax01-guestD-${stamp}@teste.local`, role: "viewer" });
+    const roles = await q(`SELECT userId, role FROM organization_members WHERE organizationId = ? ORDER BY userId`, [ORG_D]);
+    expect(roles.map((r) => [Number(r.userId), r.role])).toEqual(
+      [[users.platform, "owner"], [users.operatorD, "manager"], [users.guestD, "viewer"]].sort((x, y) => Number(x[0]) - Number(y[0])),
+    );
+    // Autoria: atos registrados com o usuário autenticado e o papel institucional real (não "admin" da plataforma).
+    const acts = await q(`SELECT userId, actorRole, action FROM activity_logs WHERE organizationId = ? ORDER BY id`, [ORG_D]);
+    expect(acts.length).toBe(3); // update + updateMemberRole + inviteMember
+    for (const a of acts) expect([Number(a.userId), a.actorRole]).toEqual([users.platform, "owner"]);
+    // O papel de titular não é alterável por esta API — nem pelo próprio titular (sem autoatribuição de papel).
+    await expect(d.organizations.updateMemberRole({ userId: users.platform, role: "admin" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("owner não pode ser alterado") });
+
+    // Autoridades separadas: o modo institucional não carrega privilégio de plataforma sobre o tenant (licenciamento).
+    await expect(d.moduleLicensing.deactivateModule({ code: "contratos" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // ...e a mesma identidade segue com autoridade integral no Control Center (procedures de plataforma, sem tenant).
+    const cc = await makeCaller(users.platform, "admin");
+    const me = await cc.controlCenter.me();
+    expect(me.authority).toMatchObject({ isPlatformAdmin: true });
+    expect(me.authority.capabilities).toEqual(expect.arrayContaining(["commercial.manage", "finance.manage", "licensing.manage", "tenant.support"]));
+
+    // Suporte técnico NÃO substitui o vínculo: conta de plataforma sem vínculo em D não pratica ato institucional.
+    const tech = await makeCaller(users.platformNoOrg, "admin", { "x-organization-id": String(ORG_D) });
+    await expect(tech.organizations.updateMemberRole({ userId: users.operatorD, role: "viewer" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("INSTITUTIONAL_AUTHORITY_REQUIRED") });
+    // Papel inferior em outro órgão permanece inferior (viewer em C).
+    const c = await makeCaller(users.platform, "admin", inst(ORG_C));
+    await expect(c.organizations.updateMemberRole({ userId: users.operatorA, role: "viewer" })).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("J — acesso técnico (tenant.support) do Control Center permanece como antes, distinto do ambiente institucional", async () => {

@@ -14330,8 +14330,8 @@
     "semantic_hash": ""
   },
   "client/src/components/institutionalTemplates/TemplateActivationCard.tsx": {
-    "mtime": 1796922536.094586,
-    "ast_hash": "2f572a3f2a656bf331c45a09054028d9",
+    "mtime": 1796945249.9785068,
+    "ast_hash": "e42ba765c4f6f45baec8981a8da8fddd",
     "semantic_hash": ""
   },
   "client/src/components/institutionalTemplates/templateFirstModelOps.test.ts": {
@@ -14340,8 +14340,8 @@
     "semantic_hash": ""
   },
   "client/src/lib/featureFlags/templatesFlagSurface.ts": {
-    "mtime": 1796922536.1076348,
-    "ast_hash": "f7be908e9ff83084aad89a33c0769085",
+    "mtime": 1796945530.9610398,
+    "ast_hash": "d83a12f2937712c0f7f89156dc880f14",
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalTemplateBridgeCard.tsx": {
@@ -17090,8 +17090,8 @@
     "semantic_hash": ""
   },
   "client/src/access-ux-01.test.ts": {
-    "mtime": 1796932334.4802685,
-    "ast_hash": "ab3058a944c34ecfafb10d04f5d93f87",
+    "mtime": 1796945249.9787123,
+    "ast_hash": "9ef70a8e57715afb8d9b9e79b76a47be",
     "semantic_hash": ""
   },
   "client/src/components/environment/ControlCenterWorkspaceSwitch.tsx": {
@@ -17115,8 +17115,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/access-ux-01-workspace-switch-mysql-smoke.test.ts": {
-    "mtime": 1796932751.9541056,
-    "ast_hash": "938c771092fbe6dc2f94a31f11dd6553",
+    "mtime": 1796945530.9606564,
+    "ast_hash": "d9027c93fad1177c458c357dee7ad0bc",
     "semantic_hash": ""
   },
   "server/__tests__/unit/access-ux-01-workspace-context.test.ts": {
