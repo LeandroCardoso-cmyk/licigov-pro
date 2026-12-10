@@ -233,6 +233,12 @@ jobs:
       - name: Smoke — ADMIN-UX-03 identidade do fornecedor e custos de IA
         run: pnpm exec vitest run server/__tests__/integration/admin-ux-03-supplier-identity-ai-cost-mysql-smoke.test.ts
 
+      # ACCESS-UX-01 — alternância Control Center × ambiente institucional: conta de plataforma só entra no órgão pela
+      # membership REAL (papel persistido, sem tenant.support), sem vínculo ⇒ FORBIDDEN, viewer segue viewer, revogação
+      # vale na requisição seguinte, MFA preservado e trilha da alternância em audit_logs. Dados 100% sintéticos.
+      - name: Smoke — ACCESS-UX-01 alternância de ambiente
+        run: pnpm exec vitest run server/__tests__/integration/access-ux-01-workspace-switch-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,

@@ -1,4 +1,5 @@
 import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { WORKSPACE_HEADER, isInstitutionalWorkspaceHeader } from '@shared/workspaceContext';
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
@@ -125,9 +126,13 @@ const resolveTenant = t.middleware(async opts => {
     throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
   }
 
+  // ACCESS-UX-01 — conta de plataforma no AMBIENTE INSTITUCIONAL: abre mão do acesso técnico e é resolvida pela
+  // membership REAL (mesmo caminho de qualquer servidor do órgão). O cabeçalho só reduz privilégio; nunca o amplia.
+  const institutionalWorkspace = ctx.user.role === 'admin' && isInstitutionalWorkspaceHeader(ctx.req.headers[WORKSPACE_HEADER]);
+
   // Admins de plataforma têm acesso cross-tenant — mas o tenant precisa ser
   // DELIBERADO: informado explicitamente e validado contra organizações reais.
-  if (ctx.user.role === 'admin') {
+  if (ctx.user.role === 'admin' && !institutionalWorkspace) {
     const organizationId = parsePlatformAdminOrganizationId(ctx.req.headers['x-organization-id']);
 
     if (organizationId === null) {
@@ -200,6 +205,7 @@ const resolveTenant = t.middleware(async opts => {
         user: ctx.user,
         organizationId,
         platformAdminAccess: true as boolean,
+        institutionalWorkspace: false as boolean,
         orgMembership: {
           id: 0,
           organizationId,
@@ -232,12 +238,24 @@ const resolveTenant = t.middleware(async opts => {
     type, path, userId: ctx.user.id, organizationId, correlationId: ctx.correlationId,
   });
 
+  if (institutionalWorkspace) {
+    // Trilha do contexto (sem PII): quem, em qual órgão, qual operação, com qual papel REAL e em qual ambiente.
+    structuredLog({
+      level: "info", service: "rbac", operation: "platform_account_institutional_workspace",
+      procedure: path, userId: ctx.user.id, organizationId, userRole: membership.role, correlationId: ctx.correlationId,
+    });
+  }
+
   return next({
     ctx: {
       ...ctx,
-      user: ctx.user,
+      // ACCESS-UX-01 — no ambiente institucional a conta de plataforma é SERVIDOR do órgão: o papel global é rebaixado
+      // para `user` dentro das procedures de tenant, para que nenhuma checagem `role === 'admin'` dos routers conceda
+      // privilégio de plataforma sobre dados do órgão. Identidade (id), sessão e MFA permanecem os mesmos.
+      user: institutionalWorkspace ? { ...ctx.user, role: 'user' as const } : ctx.user,
       organizationId,
       platformAdminAccess: false as boolean,
+      institutionalWorkspace,
       orgMembership: membership,
     },
   });

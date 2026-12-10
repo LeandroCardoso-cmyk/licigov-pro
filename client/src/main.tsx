@@ -7,7 +7,8 @@ import superjson from "superjson";
 import { shouldSendOrganizationHeader } from "./lib/controlCenterRequests";
 import App from "./App";
 import "./index.css";
-import { SELECTED_ORGANIZATION_ID_STORAGE_KEY } from "./const";
+import { workspaceRequestHeaders } from "./lib/workspaceContext";
+import { browserStorage } from "./_core/sessionState";
 import { initAnalytics } from "./lib/analytics";
 
 const queryClient = new QueryClient();
@@ -54,13 +55,12 @@ const trpcClient = trpc.createClient({
       // organização sintética padrão (id 1) para admins de plataforma.
       headers({ opList }) {
         // ADMIN-1 — lotes só de plataforma/sessão (Control Center) não carregam a organização selecionada.
-        const selected = shouldSendOrganizationHeader(opList.map((op) => op.path))
-          ? localStorage.getItem(SELECTED_ORGANIZATION_ID_STORAGE_KEY)
-          : null;
+        // ACCESS-UX-01 — organização + ambiente (institucional) lidos do estado da sessão; o servidor revalida tudo.
+        const headers: Record<string, string> = shouldSendOrganizationHeader(opList.map((op) => op.path))
+          ? workspaceRequestHeaders(browserStorage())
+          : {};
         // PR C.2B — correlationId ponta a ponta: cliente → tRPC → serviço → persistência/auditoria.
         // Gerado por request quando o browser suporta crypto.randomUUID; o backend também gera se ausente.
-        const headers: Record<string, string> = {};
-        if (selected) headers["x-organization-id"] = selected;
         try {
           if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
             headers["x-correlation-id"] = crypto.randomUUID();

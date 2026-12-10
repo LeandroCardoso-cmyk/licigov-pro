@@ -256,7 +256,7 @@ describe("estrutura — Control Center isolado do tenant e enforcement central",
 
   it("acesso técnico do admin a órgão exige tenant.support ANTES de revelar a organização; rebaixamento revoga concessões", () => {
     const trpc = read("server/_core/trpc.ts");
-    const branch = trpc.slice(trpc.indexOf("if (ctx.user.role === 'admin')"));
+    const branch = trpc.slice(trpc.indexOf("if (ctx.user.role === 'admin' && !institutionalWorkspace)"));
     expect(branch.indexOf('hasPlatformCapability(platformAuthority, "tenant.support")')).toBeGreaterThan(0);
     expect(branch.indexOf('hasPlatformCapability(platformAuthority, "tenant.support")')).toBeLessThan(branch.indexOf("db.getOrganizationById(organizationId)"));
     expect(read("server/db/admin.ts")).toMatch(/revokeAllActiveGrantsForDemotionInTx\(tx,/);

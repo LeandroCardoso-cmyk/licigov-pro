@@ -14,7 +14,8 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Building2, Loader2, Flag } from "lucide-react";
 import { translateAuthError } from "@/utils/authErrorMessages";
-import { SELECTED_ORGANIZATION_ID_STORAGE_KEY } from "@/const";
+import { applyTechnicalAccess } from "@/lib/workspaceContext";
+import { browserStorage } from "@/_core/sessionState";
 import { slugify } from "@/utils/slugify";
 import { FeatureFlagShadowDialog } from "@/components/admin/FeatureFlagShadowDialog";
 
@@ -108,7 +109,8 @@ export default function AdminOrganizacoes() {
   };
 
   const handleManageUsers = (organizationId: number) => {
-    localStorage.setItem(SELECTED_ORGANIZATION_ID_STORAGE_KEY, String(organizationId));
+    // ACCESS-UX-01 — "gerenciar" é ACESSO TÉCNICO (tenant.support, auditado): nunca o modo institucional.
+    applyTechnicalAccess(browserStorage(), organizationId);
     // M8 — trocar a organização ativa invalida tudo o que foi lido no tenant anterior (capabilities, membros, processos).
     queryClient.removeQueries();
     navigate("/usuarios");

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
+import { router, protectedProcedure, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
 import {
   getOrganizationById,
   getMembersOfOrg,
@@ -11,12 +11,15 @@ import {
   updateMemberRole,
   removeMemberFromOrg,
   getUserOrganizations,
+  getUserWorkspaceMemberships,
   updateOrganization,
   createOrganization,
   countActiveAdmins,
   setMemberAtivo,
 } from "../db/organizations";
-import { getUserByEmail } from "../db";
+import { createAuditLog, getUserByEmail } from "../db";
+import { getMembership } from "../services/tenantService";
+import { structuredLog } from "../services/observabilityService";
 import { platformAnyCapabilityProcedure, platformCapabilityProcedure } from "../_core/platformProcedures";
 import { logFromCtx, type TrpcAuditCtx } from "../services/activityLogService";
 import { LAST_TENANT_ADMIN, MEMBER_NOT_FOUND } from "../domain/authErrors";
@@ -42,6 +45,82 @@ async function assertNotLastActiveAdmin(organizationId: number, targetRole: stri
 }
 
 export const organizationsRouter = router({
+  // ─── ACCESS-UX-01 — ambientes que a PRÓPRIA conta pode abrir ─────────────
+  // `protectedProcedure` (não depende de tenant resolvido): lista só as memberships ATIVAS do usuário em órgãos ativos,
+  // lidas do banco. Uma conta de plataforma NÃO ganha órgãos aqui por ser admin — só os que tem vínculo real.
+  myWorkspaces: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await getUserWorkspaceMemberships(ctx.user.id);
+    return {
+      controlCenter: ctx.user.role === "admin",
+      organizations: rows
+        // Órgão desativado continua listado (somente leitura, LR-06) — o servidor recusa as mutações.
+        .map((r) => ({ id: r.id, nome: r.nome, role: r.role, readOnly: r.ativo === false }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    };
+  }),
+
+  // ─── ACCESS-UX-01 — registrar a alternância de ambiente (trilha) ─────────
+  // Não concede nada: a autorização de cada requisição continua no servidor (membership real por request). Valida o
+  // destino com a fonte autoritativa e registra QUEM alternou, PARA ONDE, com qual papel e correlationId. Para contas
+  // de plataforma, a trilha vai para o audit_logs e é FAIL-CLOSED (sem trilha ⇒ sem alternância).
+  recordWorkspaceSwitch: protectedProcedure
+    .input(z.discriminatedUnion("target", [
+      z.object({ target: z.literal("institutional"), organizationId: z.number().int().positive() }),
+      z.object({ target: z.literal("control_center") }),
+    ]))
+    .mutation(async ({ ctx, input }) => {
+      let role: string | null = null;
+      if (input.target === "institutional") {
+        const membership = await getMembership(ctx.user.id, input.organizationId);
+        const org = membership ? await getOrganizationById(input.organizationId) : null;
+        // Órgão desativado: entrada permitida (somente leitura, LR-06 — o resolveTenant recusa mutações).
+        if (!membership || !org) {
+          structuredLog({
+            level: "warn", service: "rbac", operation: "workspace_switch_denied",
+            userId: ctx.user.id, organizationId: input.organizationId, correlationId: ctx.correlationId,
+          });
+          throw new TRPCError({ code: "FORBIDDEN", message: "Sem acesso à organização solicitada." });
+        }
+        role = membership.role;
+      } else if (ctx.user.role !== "admin") {
+        structuredLog({
+          level: "warn", service: "rbac", operation: "workspace_switch_denied",
+          userId: ctx.user.id, target: "control_center", correlationId: ctx.correlationId,
+        });
+        throw new TRPCError({ code: "FORBIDDEN", message: "O Control Center é exclusivo da equipe da plataforma." });
+      }
+      const organizationId = input.target === "institutional" ? input.organizationId : null;
+      if (ctx.user.role === "admin") {
+        try {
+          await createAuditLog({
+            adminId: ctx.user.id,
+            targetUserId: null,
+            action: "other",
+            details: JSON.stringify({
+              event: "platform_account_workspace_switch",
+              target: input.target,
+              organizationId,
+              orgRole: role,
+              sessionAmr: ctx.sessionAmr ?? null,
+              correlationId: ctx.correlationId,
+            }),
+            ipAddress: typeof ctx.req.ip === "string" ? ctx.req.ip : undefined,
+          });
+        } catch {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Falha ao registrar a alternância de ambiente — operação bloqueada (fail-closed).",
+          });
+        }
+      }
+      structuredLog({
+        level: "info", service: "rbac", operation: "workspace_switch",
+        userId: ctx.user.id, target: input.target, organizationId: organizationId ?? undefined, userRole: role,
+        correlationId: ctx.correlationId,
+      });
+      return { target: input.target, organizationId, role };
+    }),
+
   // ─── Listar organizações do usuário autenticado ──────────────────────────
 
   listMine: tenantProcedure.query(async ({ ctx }) => {
