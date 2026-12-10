@@ -33,6 +33,9 @@ import { confirmPendingLeave } from "@/lib/leaveGuard";
 import { trpc } from "@/lib/trpc";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { Button } from "./ui/button";
+import { browserStorage } from "@/_core/sessionState";
+import { activeWorkspaceStillAuthorized, needsWorkspaceChoice, readActiveWorkspace, type ActiveWorkspace } from "@/lib/workspaceContext";
+import { WorkspaceChooser, WorkspaceMenuItems, activeWorkspaceLabel, useMyWorkspaces } from "./environment/WorkspaceSwitcher";
 
 // RC-1 — navegação principal consolidada (Business Domains conectados).
 // Caminhos alinhados ao registro canônico client/src/config/businessDomains.ts.
@@ -129,6 +132,39 @@ export default function DashboardLayout({
     );
   }
 
+  return <WorkspaceGate isPlatformAccount={user.role === "admin"} sidebarWidth={sidebarWidth} setSidebarWidth={setSidebarWidth}>{children}</WorkspaceGate>;
+}
+
+/**
+ * ACCESS-UX-01 — antes de montar o shell (e qualquer consulta de tenant), garante um ambiente válido: conta de plataforma
+ * sem órgão escolhido, servidor com vários vínculos sem escolha ou vínculo revogado ⇒ tela de escolha de ambiente.
+ */
+function WorkspaceGate({ isPlatformAccount, sidebarWidth, setSidebarWidth, children }: {
+  isPlatformAccount: boolean;
+  sidebarWidth: number;
+  setSidebarWidth: (width: number) => void;
+  children: React.ReactNode;
+}) {
+  const workspacesQuery = useMyWorkspaces();
+  const active = readActiveWorkspace(browserStorage());
+  const workspaces = workspacesQuery.data;
+
+  if (active.kind === "none" && isPlatformAccount) {
+    return <WorkspaceChooser workspaces={workspaces} loading={workspacesQuery.isLoading} isPlatformAccount />;
+  }
+  if (workspaces && needsWorkspaceChoice(active, workspaces, isPlatformAccount)) {
+    return <WorkspaceChooser workspaces={workspaces} loading={false} isPlatformAccount={isPlatformAccount} />;
+  }
+  if (workspaces && !activeWorkspaceStillAuthorized(active, workspaces, isPlatformAccount)) {
+    return <WorkspaceChooser workspaces={workspaces} loading={false} revoked isPlatformAccount={isPlatformAccount} />;
+  }
+  // Ambiente institucional de conta de plataforma: só monta o shell depois de confirmar o vínculo no servidor.
+  if (active.kind === "institutional" && !workspaces) {
+    return workspacesQuery.isError
+      ? <WorkspaceChooser workspaces={undefined} loading={false} isPlatformAccount={isPlatformAccount} />
+      : <DashboardLayoutSkeleton />;
+  }
+
   return (
     <SidebarProvider
       // Tablet (< 1024 px): começa recolhido em ícones para não consumir ~1/3 da largura; o usuário pode expandir.
@@ -139,7 +175,7 @@ export default function DashboardLayout({
         } as CSSProperties
       }
     >
-      <DashboardLayoutContent setSidebarWidth={setSidebarWidth}>
+      <DashboardLayoutContent setSidebarWidth={setSidebarWidth} active={active} isPlatformAccount={isPlatformAccount} workspaces={workspaces}>
         {children}
       </DashboardLayoutContent>
     </SidebarProvider>
@@ -149,12 +185,22 @@ export default function DashboardLayout({
 type DashboardLayoutContentProps = {
   children: React.ReactNode;
   setSidebarWidth: (width: number) => void;
+  active: ActiveWorkspace;
+  isPlatformAccount: boolean;
+  workspaces: ReturnType<typeof useMyWorkspaces>["data"];
 };
 
 function DashboardLayoutContent({
   children,
   setSidebarWidth,
+  active,
+  isPlatformAccount,
+  workspaces,
 }: DashboardLayoutContentProps) {
+  // ACCESS-UX-01 — no ambiente institucional a conta de plataforma é servidor do órgão: atalhos de plataforma somem do
+  // menu (o retorno ao Control Center fica no menu do usuário, com a trilha da alternância).
+  const showPlatformItems = isPlatformAccount && active.kind !== "institutional";
+  const workspaceLabel = activeWorkspaceLabel(active, isPlatformAccount);
   const { user, logout } = useAuth();
   const { canManageUsers, role: orgRole, organizationName } = useOrgRole();
   const templatesCaps = trpc.institutionalTemplates.getCapabilities.useQuery(undefined, { retry: false, staleTime: 5 * 60_000 });
@@ -254,7 +300,7 @@ function DashboardLayoutContent({
           <SidebarContent className="gap-0">
             <SidebarMenu className="px-2 py-1">
               {menuItems
-                .filter(item => !item.adminOnly || user?.role === "admin")
+                .filter(item => !item.adminOnly || showPlatformItems)
                 // PR A.1 — itens `requiresOrgAdmin` só para papel organizacional admin/owner.
                 .filter(item => !("requiresOrgAdmin" in item && item.requiresOrgAdmin) || canManageUsers)
                 .filter(item => !("requiresLicitacoesProfileGovern" in item && item.requiresLicitacoesProfileGovern) || canGovernLicitacoesProfile(orgRole))
@@ -309,10 +355,19 @@ function DashboardLayoutContent({
                         {organizationName}
                       </p>
                     )}
+                    {workspaceLabel && (
+                      <p
+                        className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${active.kind === "institutional" ? "bg-primary/10 text-primary" : "bg-amber-500/15 text-amber-700 dark:text-amber-300"}`}
+                        data-testid="active-workspace-label"
+                      >
+                        {workspaceLabel}
+                      </p>
+                    )}
                   </div>
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuContent align="end" className="w-64">
+                <WorkspaceMenuItems workspaces={workspaces} active={active} />
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                   Tema
                 </DropdownMenuLabel>

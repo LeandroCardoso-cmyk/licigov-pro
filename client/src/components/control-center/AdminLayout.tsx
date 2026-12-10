@@ -3,7 +3,8 @@
  *
  * Identidade visual PRÓPRIA (barra lateral escura, marca "Control Center") para nunca ser confundido com a área dos
  * órgãos. NÃO monta consultas de tenant (sem useOrgRole, sem capabilities do órgão, sem organização selecionada): só
- * `auth.me` (sessão) e `controlCenter.me` (autoridade de plataforma). A navegação esconde o que a conta não pode
+ * `auth.me` (sessão), `controlCenter.me` (autoridade de plataforma) e `organizations.myWorkspaces` (vínculos da própria
+ * conta, para a alternância ao ambiente institucional — ACCESS-UX-01). A navegação esconde o que a conta não pode
  * operar, mas o servidor revalida cada procedure.
  */
 import { Link, useLocation } from "wouter";
@@ -17,6 +18,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { cn } from "@/lib/utils";
 import { useControlCenterAuthority, type PlatformCapabilityCode } from "./useControlCenterAuthority";
 import { ControlCenterThemeToggle } from "./ControlCenterThemeToggle";
+import { ControlCenterWorkspaceSwitch } from "@/components/environment/ControlCenterWorkspaceSwitch";
 
 interface NavItem {
   label: string;
@@ -108,6 +110,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <p className="truncate text-sm font-medium">{user?.name || "Administrador"}</p>
           <p className="truncate text-xs text-slate-400">{user?.email}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">{authorityBadge}</div>
+          <ControlCenterWorkspaceSwitch className="mt-3" />
           <ControlCenterThemeToggle variant="sidebar" className="mt-3" />
           <Button
             variant="ghost"
@@ -124,6 +127,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <div className="min-w-0 text-xs text-muted-foreground">{user?.name}</div>
           <div className="flex items-center gap-2">
             {authorityBadge}
+            <ControlCenterWorkspaceSwitch className="w-44" />
             <ControlCenterThemeToggle variant="compact" />
             <Button variant="ghost" size="sm" onClick={() => { void logout(); }} aria-label="Sair">
               <LogOut className="h-4 w-4" />

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { APP_DESCRIPTION, APP_LOGO, APP_TITLE } from "@/const";
 import { isSafeReturnTo } from "@/utils/safeReturnTo";
 import { browserStorage, clearSessionScopedState } from "@/_core/sessionState";
+import { applyWorkspace, initialWorkspace, readLastWorkspace } from "@/lib/workspaceContext";
 import { MFA_LOGIN_MODES, otherMfaLoginMode, type MfaLoginMode } from "@/lib/mfaLoginModes";
 
 export default function Login() {
@@ -26,6 +27,7 @@ export default function Login() {
   const [mfaMode, setMfaMode] = useState<MfaLoginMode>("authenticator");
   const mfaCopy = MFA_LOGIN_MODES[mfaMode];
   const utils = trpc.useUtils();
+  const recordSwitch = trpc.organizations.recordWorkspaceSwitch.useMutation();
   const queryClient = useQueryClient();
   const registrationStatus = trpc.auth.registrationStatus.useQuery(undefined, { staleTime: 5 * 60_000, retry: false });
 
@@ -42,9 +44,24 @@ export default function Login() {
     // ADMIN-1 — admin de PLATAFORMA sem `returnTo` entra no LiciGov Control Center: a área dos órgãos exige escolher
     // uma organização (X-Organization-Id) e o back-office não depende de tenant. Demais contas seguem o destino padrão.
     const me = await utils.auth.me.fetch().catch(() => null);
-    if (!isSafeReturnTo(returnToParam) && me?.role === "admin") {
-      navigate("/admin");
-      return;
+    if (!isSafeReturnTo(returnToParam) && me) {
+      // ACCESS-UX-01 — ambiente inicial: o último ambiente aberto neste dispositivo, SE o servidor ainda o autoriza
+      // (vínculos reais devolvidos agora); senão, conta de plataforma ⇒ Control Center (comportamento anterior).
+      const storage = browserStorage();
+      const workspaces = await utils.organizations.myWorkspaces.fetch().catch(() => null);
+      const start = workspaces ? initialWorkspace(workspaces, readLastWorkspace(storage, me.id)) : null;
+      if (start?.target === "institutional") {
+        const recorded = await recordSwitch.mutateAsync(start).then(() => true, () => false);
+        if (recorded) {
+          applyWorkspace(storage, start);
+          navigate("/dashboard");
+          return;
+        }
+      }
+      if (me.role === "admin") {
+        navigate("/admin");
+        return;
+      }
     }
     navigate(destination);
   };

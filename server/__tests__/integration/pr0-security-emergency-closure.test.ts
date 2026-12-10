@@ -222,7 +222,7 @@ describe("PR 0 (correção final) — collaboration.getStageAssignments tenant-s
 
 describe("PR 0 (correção final) — auditoria privilegiada fail-closed", () => {
   it("resolveTenant não engole mais a falha de auditoria com console.warn + continuar", () => {
-    const adminBlockStart = TRPC_CORE.indexOf("if (ctx.user.role === 'admin')");
+    const adminBlockStart = TRPC_CORE.indexOf("if (ctx.user.role === 'admin' && !institutionalWorkspace)");
     const block = TRPC_CORE.slice(
       adminBlockStart,
       TRPC_CORE.indexOf("return next({", adminBlockStart)

@@ -8,8 +8,11 @@
  */
 const PLATFORM_OR_SESSION_PREFIXES = ["controlCenter.", "auth."] as const;
 
+/** ACCESS-UX-01 — procedures de SESSÃO fora de `auth.*` (não dependem de tenant; o seletor de ambiente as usa). */
+const SESSION_PATHS: ReadonlySet<string> = new Set(["organizations.myWorkspaces", "organizations.recordWorkspaceSwitch"]);
+
 export function isPlatformOrSessionPath(path: string): boolean {
-  return PLATFORM_OR_SESSION_PREFIXES.some((p) => path.startsWith(p));
+  return SESSION_PATHS.has(path) || PLATFORM_OR_SESSION_PREFIXES.some((p) => path.startsWith(p));
 }
 
 export function shouldSendOrganizationHeader(paths: readonly string[]): boolean {

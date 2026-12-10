@@ -247,6 +247,20 @@ export async function getUserOrganizations(userId: number) {
     ));
 }
 
+/**
+ * ACCESS-UX-01 — vínculos ATIVOS do usuário para o seletor de ambiente, INCLUINDO órgãos desativados (LR-06: o membro
+ * mantém acesso somente leitura; o servidor recusa mutações). Projeção mínima (sem CNPJ/dados do órgão).
+ */
+export async function getUserWorkspaceMemberships(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({ id: organizations.id, nome: organizations.nome, ativo: organizations.ativo, role: organizationMembers.role })
+    .from(organizationMembers)
+    .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
+    .where(and(eq(organizationMembers.userId, userId), eq(organizationMembers.ativo, true)));
+}
+
 /** Papel da membership ATIVA do usuário NESTA organização (tenant-scoped, somente leitura); sem membership ativa ⇒ `null`. */
 export async function getActiveMemberRole(organizationId: number, userId: number): Promise<OrgRole | null> {
   const db = await getDb();
