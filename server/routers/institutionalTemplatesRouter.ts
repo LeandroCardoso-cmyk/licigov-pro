@@ -27,6 +27,7 @@ import { TemplateCatalogService } from "../services/institutionalTemplates/catal
 import { TemplateGovernanceService } from "../services/institutionalTemplates/governanceService";
 import { MODEL_REGISTRATION_PRESETS, ModelRegistrationService } from "../services/institutionalTemplates/modelRegistrationService";
 import { TemplatePreviewDossierService } from "../services/institutionalTemplates/previewDossierService";
+import { TemplateRevisionReadingService } from "../services/institutionalTemplates/revisionReadingService";
 import { resolveAuthority } from "../services/institutionalTemplates/electronicAuthority";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
 import { TemplateDerivationService } from "../services/institutionalTemplates/templateDerivationService";
@@ -322,6 +323,9 @@ export const institutionalTemplatesRouter = router({
       .query(({ ctx, input }) => guarded(() => ctx.wf.listRevisions(ctx.wctx, input.identityId))),
     get: templatesProcedure("read").input(z.object({ revisionId: id }).strict())
       .query(({ ctx, input }) => guarded(() => ctx.wf.getRevision(ctx.wctx, input.revisionId))),
+    /** DOC-UX-01 — leitura documental da revisão EXATA (somente leitura; sem composição, valores, IA ou escolha de alternativas). */
+    reading: templatesProcedure("read").input(z.object({ revisionId: id }).strict())
+      .query(({ ctx, input }) => guarded(() => new TemplateRevisionReadingService(ctx.ports).read(ctx.wctx, input.revisionId))),
     createDraft: templatesProcedure("draft")
       .input(z.object({ identityId: id, ast: astInput.optional(), fromRevisionId: id.optional() }).strict())
       .mutation(({ ctx, input }) => guarded(() => ctx.wf.createDraft(ctx.wctx, input))),
