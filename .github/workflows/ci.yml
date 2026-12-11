@@ -239,6 +239,11 @@ jobs:
       - name: Smoke — ACCESS-UX-01 alternância de ambiente
         run: pnpm exec vitest run server/__tests__/integration/access-ux-01-workspace-switch-mysql-smoke.test.ts
 
+      # DOC-UX-01 — leitura documental da revisão de Modelo Institucional: DRAFT lida integralmente pelo AST persistido,
+      # sem nenhuma escrita, sem IA, isolamento entre órgãos e módulo desligado bloqueia. Dados 100% sintéticos.
+      - name: Smoke — DOC-UX-01 leitura da revisão de modelo
+        run: pnpm exec vitest run server/__tests__/integration/doc-ux-01-revision-reading-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,

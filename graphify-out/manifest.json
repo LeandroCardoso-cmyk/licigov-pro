@@ -90,7 +90,7 @@
     "semantic_hash": ""
   },
   "client/src/components/DashboardLayout.tsx": {
-    "mtime": 1796932998.3930101,
+    "mtime": 1797009703.083634,
     "ast_hash": "136ea7fcab42741b97feaf43f11a16f8",
     "semantic_hash": ""
   },
@@ -1795,7 +1795,7 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalWorkspace.tsx": {
-    "mtime": 1796945137.0269659,
+    "mtime": 1797009703.0876338,
     "ast_hash": "7aabaf5a90715a6f78e38e23e8c6598f",
     "semantic_hash": ""
   },
@@ -2975,7 +2975,7 @@
     "semantic_hash": ""
   },
   "client/src/main.tsx": {
-    "mtime": 1796932998.3930101,
+    "mtime": 1797009703.0876338,
     "ast_hash": "a5bbac537343866b993121e3eec4613f",
     "semantic_hash": ""
   },
@@ -2995,7 +2995,7 @@
     "semantic_hash": ""
   },
   "client/src/pages/AdminOrganizacoes.tsx": {
-    "mtime": 1796932998.3930101,
+    "mtime": 1797009703.0876338,
     "ast_hash": "c1083f5799b6c016c2afb506a3028ed9",
     "semantic_hash": ""
   },
@@ -3125,7 +3125,7 @@
     "semantic_hash": ""
   },
   "client/src/pages/Login.tsx": {
-    "mtime": 1796932998.39701,
+    "mtime": 1797009703.0916338,
     "ast_hash": "6355addb6cb2cf57f597c2fb159a5005",
     "semantic_hash": ""
   },
@@ -5980,7 +5980,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr0-security-emergency-closure.test.ts": {
-    "mtime": 1796932998.39701,
+    "mtime": 1797009703.731634,
     "ast_hash": "2faf822bccc332c7062cf9787939106c",
     "semantic_hash": ""
   },
@@ -6790,7 +6790,7 @@
     "semantic_hash": ""
   },
   "server/_core/trpc.ts": {
-    "mtime": 1796932998.39701,
+    "mtime": 1797009703.731634,
     "ast_hash": "59124789dcdd3a80d1862b79edb26b2a",
     "semantic_hash": ""
   },
@@ -7015,7 +7015,7 @@
     "semantic_hash": ""
   },
   "server/db/organizations.ts": {
-    "mtime": 1796932998.39701,
+    "mtime": 1797009703.731634,
     "ast_hash": "3122e4b09e4d8019672f6b39aeb9a7da",
     "semantic_hash": ""
   },
@@ -7740,7 +7740,7 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalIntegration/canonicalLocator.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.7356339,
     "ast_hash": "e204d6803f7f47841a8fdafc926dd352",
     "semantic_hash": ""
   },
@@ -8885,7 +8885,7 @@
     "semantic_hash": ""
   },
   "server/routers/organizationsRouter.ts": {
-    "mtime": 1796932998.39701,
+    "mtime": 1797009703.7356339,
     "ast_hash": "f613d6f9c91dbbe4f9b5b4b73f650f38",
     "semantic_hash": ""
   },
@@ -9235,17 +9235,17 @@
     "semantic_hash": ""
   },
   "server/services/authoring/editalContext.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.7356339,
     "ast_hash": "7f03cafe6d4cb8ccb6c55341fc73e955",
     "semantic_hash": ""
   },
   "server/services/authoring/legalReferenceValidationService.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.7356339,
     "ast_hash": "7ab57e5bd04dc978b0a53662807e6b1b",
     "semantic_hash": ""
   },
   "server/services/authoring/structuredAuthoringService.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.7356339,
     "ast_hash": "04a1fc71f3b1bc3fb0ec70a7d9abc04f",
     "semantic_hash": ""
   },
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1796932998.3930101,
-    "ast_hash": "b48f73364a0a50f862c78ee1f414405e",
+    "mtime": 1797010118.778863,
+    "ast_hash": "3553f4e82e6abca7f1b7f5463e2489dc",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -12860,7 +12860,7 @@
     "semantic_hash": ""
   },
   "server/domain/draftRegeneration.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.7356339,
     "ast_hash": "0fa134f97520de56705444ed376373d3",
     "semantic_hash": ""
   },
@@ -13635,8 +13635,8 @@
     "semantic_hash": ""
   },
   "client/src/components/institutionalTemplates/RevisionTable.tsx": {
-    "mtime": 1796922536.094586,
-    "ast_hash": "f35125b8d472284bfc477fdb3c5d3f54",
+    "mtime": 1797011074.4396086,
+    "ast_hash": "b64cd695c9efb3aa800c5086492b4ef9",
     "semantic_hash": ""
   },
   "client/src/components/institutionalTemplates/institutionalTemplates-components.test.ts": {
@@ -13655,8 +13655,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/InstitutionalTemplateDetail.tsx": {
-    "mtime": 1796922536.1088767,
-    "ast_hash": "a8936a21c3e7ac65db28b19aa0033d88",
+    "mtime": 1797011074.4421113,
+    "ast_hash": "34f0d3625640f68a673d66098dfb1266",
     "semantic_hash": ""
   },
   "client/src/pages/InstitutionalTemplates.tsx": {
@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1796922536.538966,
-    "ast_hash": "22a739d86693e62f0f049cb6bcda442b",
+    "mtime": 1797009872.6398628,
+    "ast_hash": "49fb7bd7f7ea00183fbd9a8eaf822385",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -14330,7 +14330,7 @@
     "semantic_hash": ""
   },
   "client/src/components/institutionalTemplates/TemplateActivationCard.tsx": {
-    "mtime": 1796945249.9785068,
+    "mtime": 1797009703.0876338,
     "ast_hash": "e42ba765c4f6f45baec8981a8da8fddd",
     "semantic_hash": ""
   },
@@ -14340,7 +14340,7 @@
     "semantic_hash": ""
   },
   "client/src/lib/featureFlags/templatesFlagSurface.ts": {
-    "mtime": 1796945530.9610398,
+    "mtime": 1797009703.0876338,
     "ast_hash": "d83a12f2937712c0f7f89156dc880f14",
     "semantic_hash": ""
   },
@@ -15415,7 +15415,7 @@
     "semantic_hash": ""
   },
   "client/src/_core/sessionState.ts": {
-    "mtime": 1796932998.3930101,
+    "mtime": 1797009703.083634,
     "ast_hash": "d2f32e017089842159004673d883cb3f",
     "semantic_hash": ""
   },
@@ -15990,7 +15990,7 @@
     "semantic_hash": ""
   },
   "server/domain/directProcurementJustificationSuggestion.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.7356339,
     "ast_hash": "5c918c8c5c3e99a8c5028c3d4f7b8346",
     "semantic_hash": ""
   },
@@ -16070,7 +16070,7 @@
     "semantic_hash": ""
   },
   "server/domain/authoring/substantiveDraftingPolicy.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.7356339,
     "ast_hash": "f4506a8e6ac655360b47876bfa0c0f5f",
     "semantic_hash": ""
   },
@@ -16085,7 +16085,7 @@
     "semantic_hash": ""
   },
   "shared/editalParameterSemantics.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.7396338,
     "ast_hash": "a16d19e3410dd28418a29fde1362d1f2",
     "semantic_hash": ""
   },
@@ -16170,7 +16170,7 @@
     "semantic_hash": ""
   },
   "server/domain/authoring/editalSectionNormativeBasis.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.731634,
     "ast_hash": "ad4a212f6cb9462a0e35572957e79d85",
     "semantic_hash": ""
   },
@@ -16490,7 +16490,7 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/AdminLayout.tsx": {
-    "mtime": 1796932998.3930101,
+    "mtime": 1797009703.083634,
     "ast_hash": "870515e49d67e76effe3d44058fa4fff",
     "semantic_hash": ""
   },
@@ -16515,7 +16515,7 @@
     "semantic_hash": ""
   },
   "client/src/lib/controlCenterRequests.ts": {
-    "mtime": 1796932998.3930101,
+    "mtime": 1797009703.0876338,
     "ast_hash": "1fdb14bafbce098aa72eb4515bc90de1",
     "semantic_hash": ""
   },
@@ -16570,7 +16570,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/admin-1-control-center.test.ts": {
-    "mtime": 1796932998.39701,
+    "mtime": 1797009703.731634,
     "ast_hash": "e0693e70873f92e0ab811db8fb7be47c",
     "semantic_hash": ""
   },
@@ -17085,48 +17085,83 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-qual-01-edital-normative-grounding.test.ts": {
-    "mtime": 1796945137.086966,
+    "mtime": 1797009703.731634,
     "ast_hash": "9609d1aceb616540273c41e4f017af08",
     "semantic_hash": ""
   },
   "client/src/access-ux-01.test.ts": {
-    "mtime": 1796945249.9787123,
+    "mtime": 1797009703.083634,
     "ast_hash": "9ef70a8e57715afb8d9b9e79b76a47be",
     "semantic_hash": ""
   },
   "client/src/components/environment/ControlCenterWorkspaceSwitch.tsx": {
-    "mtime": 1796932744.6870093,
+    "mtime": 1797009703.083634,
     "ast_hash": "ee6b5152376c83ed1287f8f1a553b5ec",
     "semantic_hash": ""
   },
   "client/src/components/environment/WorkspaceSwitcher.tsx": {
-    "mtime": 1796932744.6853955,
+    "mtime": 1797009703.0874054,
     "ast_hash": "3fe3d9ffcf28dfdcab8f21b9a8c07e2b",
     "semantic_hash": ""
   },
   "client/src/components/environment/useWorkspaceSwitch.ts": {
-    "mtime": 1796931233.773733,
+    "mtime": 1797009703.0876338,
     "ast_hash": "4143dae9f4920c759c125fe637e09f0e",
     "semantic_hash": ""
   },
   "client/src/lib/workspaceContext.ts": {
-    "mtime": 1796932744.6849213,
+    "mtime": 1797009703.0876338,
     "ast_hash": "23c83ad9825047a8fcef8580832e2bd0",
     "semantic_hash": ""
   },
   "server/__tests__/integration/access-ux-01-workspace-switch-mysql-smoke.test.ts": {
-    "mtime": 1796945530.9606564,
+    "mtime": 1797009703.727634,
     "ast_hash": "d9027c93fad1177c458c357dee7ad0bc",
     "semantic_hash": ""
   },
   "server/__tests__/unit/access-ux-01-workspace-context.test.ts": {
-    "mtime": 1796931412.9209158,
+    "mtime": 1797009703.731634,
     "ast_hash": "7e0f42349d0eff99e2a54e74d0ba1d58",
     "semantic_hash": ""
   },
   "shared/workspaceContext.ts": {
-    "mtime": 1796931083.3048964,
+    "mtime": 1797009703.7396338,
     "ast_hash": "9fa65507927f9af26e6d05956d6d3e04",
+    "semantic_hash": ""
+  },
+  "client/src/components/institutionalTemplates/RevisionReadingView.tsx": {
+    "mtime": 1797009920.0116467,
+    "ast_hash": "39813e5cf307c448e7718bd1b0a6fe23",
+    "semantic_hash": ""
+  },
+  "client/src/components/institutionalTemplates/doc-ux-01-reading.test.ts": {
+    "mtime": 1797010135.2276595,
+    "ast_hash": "18838432943ad69faecc6df327e43388",
+    "semantic_hash": ""
+  },
+  "client/src/lib/institutionalTemplatesReading.ts": {
+    "mtime": 1797009929.9021583,
+    "ast_hash": "c22a28c57a542f13bb80b9e7cdc49ece",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/doc-ux-01-revision-reading-mysql-smoke.test.ts": {
+    "mtime": 1797010106.3777993,
+    "ast_hash": "43d9242d70c9d158995743a54f2e1aca",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/doc-ux-01-template-reading-view.test.ts": {
+    "mtime": 1797010057.239655,
+    "ast_hash": "a337db3890ad11b369cf8caf37034420",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/readingView.ts": {
+    "mtime": 1797011116.0432086,
+    "ast_hash": "8473ee9d2f6cf6280927dac282e970ca",
+    "semantic_hash": ""
+  },
+  "server/services/institutionalTemplates/revisionReadingService.ts": {
+    "mtime": 1797009868.3116436,
+    "ast_hash": "388c8270b8341e576db7acdaf1334cb5",
     "semantic_hash": ""
   }
 }
