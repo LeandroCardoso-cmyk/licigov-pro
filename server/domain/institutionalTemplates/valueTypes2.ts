@@ -134,6 +134,34 @@ export function normalizeTableRows(columns: readonly TableColumnDef[], raw: unkn
   return good(rows);
 }
 
+/**
+ * HOM20-COMP-01 — variante da minuta PROGRESSIVA: célula OBRIGATÓRIA ausente não recusa a linha (a linha é preservada, nunca omitida) e
+ * é devolvida em `missing` (`coluna`) para receber marcador `[REVISAR: …]`. Tipo inválido, coluna fora do esquema e limites seguem recusando.
+ */
+export function normalizeTableRowsForDraft(columns: readonly TableColumnDef[], raw: unknown): { ok: true; value: readonly Readonly<Record<string, unknown>>[]; missing: readonly string[] } | { ok: false; reason: string } {
+  if (!Array.isArray(raw)) return { ok: false, reason: "esperada lista de linhas" };
+  if (raw.length > MAX_TABLE_ROWS) return { ok: false, reason: `tabela excede ${MAX_TABLE_ROWS} linhas` };
+  const rows: Record<string, unknown>[] = [];
+  const missing = new Set<string>();
+  for (let r = 0; r < raw.length; r++) {
+    const row = raw[r];
+    if (!isPlainObject(row)) return { ok: false, reason: `linha ${r + 1}: esperado objeto` };
+    const out: Record<string, unknown> = {};
+    for (const col of columns) {
+      const cell = Object.prototype.hasOwnProperty.call(row, col.key) ? row[col.key] : undefined;
+      if (cell === undefined || cell === null || cell === "") {
+        if (col.required !== false) missing.add(col.key);
+        continue;
+      }
+      const n = normalizeScalar(col.type, cell);
+      if (!n.ok) return { ok: false, reason: `linha ${r + 1}, coluna ${col.key}: ${n.reason}` };
+      out[col.key] = n.value;
+    }
+    rows.push(out);
+  }
+  return { ok: true, value: rows, missing: [...missing].sort() };
+}
+
 /** Normaliza o valor canônico de uma variável do catálogo v2 (já sabida PRESENTE). */
 export function normalizeValue2(def: VariableDef2, raw: unknown): NormalizeResult {
   switch (def.type) {

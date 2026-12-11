@@ -482,7 +482,7 @@ describe.skipIf(!DB)("Dados de publicação diferidos (MySQL real)", () => {
     // estado/Preparação da Revisão 1 = semântica congelada: dados de publicação CONTINUAM pendências do certame, sem diferidos, sem capability
     const before = await getState(p);
     const rb = buildEditalReadiness(before as never).counters;
-    expect(before.capabilities).toEqual({ governedDraftRecomposition: false });
+    expect(before.capabilities).toEqual({ governedDraftRecomposition: false, progressiveDraft: true });
     expect(before.publication?.deferredPolicy).toBe(false);
     expect(before.metrics.DEFERRED_PUBLICATION ?? 0).toBe(0);
     expect(rb.DEFERRED_PUBLICATION_TOTAL).toBe(0);
@@ -493,9 +493,10 @@ describe.skipIf(!DB)("Dados de publicação diferidos (MySQL real)", () => {
     const stFresh = await getState(fresh);
     expect(buildEditalReadiness(stFresh as never).counters.PROCESS_DECISIONS_TOTAL).toBe(13);          // semântica Revisão 1: 7 de publicação CONTAM
     expect(livePendingItems(stFresh, {}).map((i) => i.field.name)).toEqual(expect.arrayContaining(PUB_VARS));
-    const blocked = await preflight(fresh);
-    expect(blocked.status).toBe("BLOCKED");                                                           // sem número/cronograma a Revisão 1 NÃO compõe
-    expect(JSON.stringify(blocked.issues)).toContain("MISSING_REQUIRED");
+    // HOM20-COMP-01: sem número/cronograma a Revisão 1 compõe só a MINUTA, com lacunas explícitas (a emissão segue recusada pelos marcadores)
+    const draftable = await preflight(fresh);
+    expect(draftable.status).toBe("READY_FOR_COMPOSITION");
+    expect((draftable.draftGaps?.missingValues.length ?? 0) + (draftable.draftGaps?.pendingDecisions.length ?? 0)).toBeGreaterThan(0);
 
     // composição inicial continua; M1 sem o registro de diferidos (Revisão 1 não tem a chave)
     const a = await callGen(p);
@@ -534,14 +535,14 @@ describe.skipIf(!DB)("Dados de publicação diferidos (MySQL real)", () => {
     expect(await draftText(p)).toContain("7777");
     expect(await composeRows(p)).toBe(baseRows + 1);
     expect(await m1Count(p)).toBe(baseM1 + 1);
-    expect((await getState(p)).capabilities).toEqual({ governedDraftRecomposition: false });
+    expect((await getState(p)).capabilities).toEqual({ governedDraftRecomposition: false, progressiveDraft: true });
     METRICS.CAP_R1 = { capability: false, PROCESS_DECISIONS_TOTAL_REV1: 13, legacyConflictWithoutHash: true, sourceRefreshRecomposition: true };
   }, 300_000);
 
   it("CAP-R2 — Revisão 2: a capability é exposta pela preparação (derivada do catálogo) e habilita a recomposição; o cliente não consegue habilitá-la na Revisão 1 (servidor decide)", async () => {
     const p = await readyTenant("cap2");
     await fillTrueDecisions(p);
-    expect((await getState(p)).capabilities).toEqual({ governedDraftRecomposition: true });
+    expect((await getState(p)).capabilities).toEqual({ governedDraftRecomposition: true, progressiveDraft: true });
     const a = await callGen(p);
     const textA = (await draftText(p))!;
     await fillPublication(p, PUB_VARS);
@@ -759,7 +760,7 @@ describe.skipIf(!DB)("Dados de publicação diferidos (MySQL real)", () => {
     expect((await activeBindings(p)).map((b) => b.pinnedRevisionId)).toEqual([r1Id]);
     expect((await revisionsOf(p)).find((r) => r.id === r2Id)!.status).toBe("PUBLISHED");
     const stP2 = await getState(p2);
-    expect(stP2.capabilities).toEqual({ governedDraftRecomposition: false });                        // voltou a semântica da Revisão 1 (sem recomposição)
+    expect(stP2.capabilities).toEqual({ governedDraftRecomposition: false, progressiveDraft: true });                        // voltou a semântica da Revisão 1 (sem recomposição)
     const r1After = await getTemplateWorkflowPorts().repository.getRevision(p.org, r1Id);
     expect(r1After!.semanticHash).toBe(R1_HASH); expect(r1After!.status).toBe("PUBLISHED");
     expect(JSON.stringify(r1After!.ast)).toBe(JSON.stringify(r1Before!.ast));

@@ -1,5 +1,5 @@
 import type { PreflightView } from "@/lib/editalPreparation";
-import { SOURCE_TITLE } from "@/lib/editalPreparation";
+import { SOURCE_TITLE, draftGapsSummary } from "@/lib/editalPreparation";
 
 export interface EditalPreflightCardProps {
   preflight: PreflightView | undefined;
@@ -18,7 +18,8 @@ export default function EditalPreflightCard({ preflight, loading = false, hasTrP
         <button type="button" onClick={onRecheck} disabled={loading} className="rounded-lg border border-input px-3 py-1 text-xs">{loading ? "Verificando…" : "Verificar novamente"}</button>
       </div>
       {!hasTrPin && <p className="text-xs text-amber-600 dark:text-amber-400">Confirme o TR oficial exato para verificar a composição.</p>}
-      {preflight?.status === "READY_FOR_COMPOSITION" && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">Fontes prontas para a composição. O rascunho continuará exigindo revisão humana.</p>}
+      {preflight?.status === "READY_FOR_COMPOSITION" && !draftGapsSummary(preflight) && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">Fontes prontas para a composição. O rascunho continuará exigindo revisão humana.</p>}
+      {preflight?.status === "READY_FOR_COMPOSITION" && draftGapsSummary(preflight) && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{draftGapsSummary(preflight)}</p>}
       {preflight?.status === "BLOCKED" && (
         <div role="alert" className="space-y-1">
           <p className="text-xs text-destructive">

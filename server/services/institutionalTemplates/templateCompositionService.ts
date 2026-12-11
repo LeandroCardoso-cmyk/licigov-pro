@@ -28,7 +28,7 @@ import { getModelRulesForCatalog } from "./modelPackages";
 import { resolveCurrentTemplateBinding, resolveTemplateBinding, type BindingScope } from "../../domain/institutionalTemplates/binding";
 import {
   composeTemplate,
-  type AiNarrativeOutput, type ComposedDocument, type ComposeResult, type TemplateComposeRequest,
+  type AiNarrativeOutput, type ComposedDocument, type DraftGaps, type ComposeResult, type TemplateComposeRequest,
 } from "../../domain/institutionalTemplates/composer";
 import { manifestRevisionIssues, validateManifest, type GenerationManifest, type IssuanceManifest } from "../../domain/institutionalTemplates/manifest";
 import { issuanceDateOf } from "./compositionDate";
@@ -325,6 +325,9 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
     sources: canonical.sources, officialDocuments: canonical.officialDocuments, aiNarratives: params.aiNarratives ?? [],
     ...(Object.keys(canonical.preliminaryDocuments).length ? { preliminaryDocuments: canonical.preliminaryDocuments } : {}),
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId, createdAt: ports.clock.now(), purpose: "GENERATION",
+    // HOM20-COMP-01 — elaboração PROGRESSIVA da minuta (lacunas explícitas; decisões pendentes sem ramo escolhido). A emissão continua
+    // fail-closed: `UNRESOLVED_MARKERS`, referência preliminar não emissível e revalidação STRICT no hook de emissão.
+    draftMode: "PROGRESSIVE",
     ...rulesFor(t),
   };
   return { template: t, generatedDocumentId, composed: composeTemplate(request) };
@@ -339,7 +342,11 @@ export interface PreflightIssue {
   readonly message: string;
 }
 export type PreflightResult =
-  | { readonly status: "READY_FOR_COMPOSITION"; readonly templateRevisionId: string; readonly templateSemanticHash: string }
+  | {
+    readonly status: "READY_FOR_COMPOSITION"; readonly templateRevisionId: string; readonly templateSemanticHash: string;
+    /** HOM20-COMP-01 — a minuta compõe com lacunas explícitas; emissão bloqueada até resolvê-las nas fontes de origem. */
+    readonly draftGaps?: DraftGaps;
+  }
   | { readonly status: "BLOCKED"; readonly issues: readonly PreflightIssue[] };
 
 function trpcIssue(err: TRPCError): PreflightIssue {
@@ -360,7 +367,12 @@ export async function preflightTemplatedDocument(params: GenerateTemplatedDocume
       return blocked([{ code: "DOCUMENT_TYPE_INCOMPATIBLE", message: `Tipo oficial ${params.documentType} incompatível com o modelo ${params.documentKind}.` }]);
     }
     const prep = await prepareComposition(params, ports);
-    if (prep.composed.ok) return { status: "READY_FOR_COMPOSITION", templateRevisionId: prep.template.revision.id, templateSemanticHash: prep.template.revision.semanticHash };
+    if (prep.composed.ok) {
+      return {
+        status: "READY_FOR_COMPOSITION", templateRevisionId: prep.template.revision.id, templateSemanticHash: prep.template.revision.semanticHash,
+        ...(prep.composed.value.draftGaps ? { draftGaps: prep.composed.value.draftGaps } : {}),
+      };
+    }
     return blocked(prep.composed.issues.map((i) => {
       const def = findAnyVariable(prep.template.catalog, i.path);
       return { code: i.code, ...(def ? { source: def.source } : {}), path: i.path, message: i.message };
@@ -504,7 +516,11 @@ export interface PromotionTemplateIssuanceHook {
 }
 
 /** Recompõe com as fontes ATUAIS a mesma revisão/rascunho/narrativas do M1 (para a revalidação). */
-async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId: string, m1: GenerationManifest, t: LoadedTemplate, narratives: readonly AiNarrativeOutput[]): Promise<ComposeResult<ComposedDocument>> {
+/**
+ * `mode`: STRICT (padrão) na EMISSÃO — o hook exige as fontes completas (lacuna/decisão pendente ⇒ MISSING_REQUIRED, nunca texto digitado no
+ * lugar da lacuna). PROGRESSIVE só na INSPEÇÃO da revisão (HOM20-COMP-01): a mesma regra da geração, para detectar drift/fonte alterada.
+ */
+async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId: string, m1: GenerationManifest, t: LoadedTemplate, narratives: readonly AiNarrativeOutput[], mode: "STRICT" | "PROGRESSIVE" = "STRICT"): Promise<ComposeResult<ComposedDocument>> {
   // M1 com referência PRELIMINAR: recompõe com a MESMA minuta exata (minuta alterada ⇒ PRELIMINARY_PIN_MISMATCH = desatualizada); os demais
   // documentos seguem a autoridade atual. A emissão desse M1 é recusada antes (PRELIMINARY_REFERENCE_NOT_ISSUABLE); aqui é só inspeção.
   const prelim = preliminaryPinsOf(m1);
@@ -515,7 +531,7 @@ async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId:
     sources: canonical.sources, officialDocuments: canonical.officialDocuments, aiNarratives: narratives,
     ...(Object.keys(canonical.preliminaryDocuments).length ? { preliminaryDocuments: canonical.preliminaryDocuments } : {}),
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId: m1.generatedDocumentId, createdAt: m1.createdAt,
-    purpose: "REVALIDATION", ...rulesFor(t),
+    purpose: "REVALIDATION", draftMode: mode, ...rulesFor(t),
   });
 }
 
@@ -626,7 +642,7 @@ export async function inspectTemplateReview(
   }));
   let recomposition: ComposeResult<ComposedDocument>;
   try {
-    recomposition = await recompose(ports, input.organizationId, input.processId, m1, t, outputs);
+    recomposition = await recompose(ports, input.organizationId, input.processId, m1, t, outputs, "PROGRESSIVE");
   } catch (err) {
     if (err instanceof TemplateSourceUnavailableError) {
       // Minuta alterada (hash) OU parâmetros estruturados do TR divergentes da minuta (linhagem) ⇒ referência preliminar desatualizada.
@@ -656,8 +672,23 @@ export async function inspectTemplateReview(
       ...prelimIssues,
       ...(outcome.ok ? [] : outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message }))),
       ...coherenceIssues(recomposition),
+      ...draftGapIssues(recomposition),
     ]),
   };
+}
+
+/**
+ * HOM20-COMP-01 — lacunas da minuta progressiva (dado não informado / decisão pendente na ORIGEM) são pendência de EMISSÃO visível, mesmo
+ * que a pessoa tenha digitado um texto no lugar do marcador: a emissão recompõe em STRICT e recusaria. O motivo aponta a origem.
+ */
+function draftGapIssues(recomposition: ComposeResult<ComposedDocument>): { code: string; path: string; message: string }[] {
+  if (!recomposition.ok || !recomposition.value.draftGaps) return [];
+  const g = recomposition.value.draftGaps;
+  return [
+    ...g.missingValues.map((v) => ({ code: "DRAFT_GAP_MISSING_VALUE", path: v, message: `${v}: dado ainda não informado na origem; informe-o e recomponha antes de emitir.` })),
+    ...g.pendingDecisions.map((v) => ({ code: "DRAFT_GAP_PENDING_DECISION", path: v, message: `${v}: decisão ainda não registrada; registre-a e recomponha antes de emitir.` })),
+    ...g.missingTableCells.map((v) => ({ code: "DRAFT_GAP_TABLE_CELL", path: v, message: `${v}: coluna obrigatória incompleta na origem; complete-a e recomponha antes de emitir.` })),
+  ];
 }
 
 /** Mesma regra de coerência BUDGET × ITEMS do hook de emissão, como pendência visível (sem valores). */

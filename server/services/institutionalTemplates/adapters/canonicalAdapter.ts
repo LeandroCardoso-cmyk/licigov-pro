@@ -7,6 +7,7 @@
  *  DFD/ETP/TR (documentos) = pin OFICIAL: de GERAÇÃO é exato e escolhido por pessoa; de REVALIDAÇÃO lê a autoridade atual.
  */
 import { createHash } from "crypto";
+import { brasiliaDateIso } from "../../../domain/brazilianDateTime";
 import { getGeneratedDocumentByKind } from "../../../db/procurement";
 import { getContractingSubjectView } from "../../../db/contractingSubject";
 import { getLatestEmittedByOrigin, getOfficialDocument } from "../../../db/officialDocuments";
@@ -24,7 +25,8 @@ const OFFICIAL_TYPE: Partial<Record<DocRefKind2, "dfd" | "etp" | "tr">> = { DFD:
 const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 /** Hash do conteúdo de um documento oficial, exatamente como o pin o verifica (fonte única para listar e validar pins). */
 export const officialContentHash = (content: string | null | undefined): string => sha256(content ?? "");
-const today = (): string => new Date().toISOString().slice(0, 10);
+/** Data de referência normativa (NORMATIVE.asOfDate): calendário de Brasília, nunca UTC. */
+const today = (): string => brasiliaDateIso();
 
 function pinOf(organizationId: number, doc: { id: string; lineageId: string; version: number; content: string | null; title: string }): OfficialDocumentPin {
   return { organizationId, documentId: doc.id, lineageId: doc.lineageId, version: doc.version, contentHash: sha256(doc.content ?? ""), title: doc.title };

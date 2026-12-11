@@ -509,11 +509,29 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(f.displayValue).toBeUndefined();
     expect(f.reason).toMatch(/vencida/);
     expect(orgProfilePending(st).some((x) => /vencida/.test(x.reason))).toBe(true);
+    // HOM20-COMP-01: a minuta progressiva não bloqueia — o campo vira lacuna explícita ([REVISAR]) e o valor vencido NUNCA é usado;
+    // a emissão oficial segue bloqueada pelos marcadores (gate UNRESOLVED_MARKERS).
     const pf: any = await preflight(a);
-    expect(pf.status).toBe("BLOCKED");
-    expect(pf.issues.some((i: any) => i.code === "LICITACOES_PROFILE_INCOMPLETE")).toBe(true);
-    await expect(gen(a)).rejects.toThrow();
+    expect(pf.status).toBe("READY_FOR_COMPOSITION");
+    expect(pf.draftGaps?.missingValues).toContain("instituicao.autoridadeCompetenteNome");
+    expect(JSON.stringify(pf)).not.toContain(SYNTHETIC_ROLES.AUTORIDADE_COMPETENTE!.name);
     expect(await writes(a)).toEqual({ drafts: 0, m1: 0, official: 0 });
+    // minuta gerada: o nome do papel vencido não aparece; a lacuna é explícita; a emissão é recusada pelo backend
+    const g: any = await gen(a);
+    expect(g.generationMode).toBe("INSTITUTIONAL_TEMPLATE");
+    const txt = (await draftText(a))!;
+    expect(txt).not.toContain(SYNTHETIC_ROLES.AUTORIDADE_COMPETENTE!.name);
+    expect(txt).toMatch(/\[REVISAR: [^\]]*não informad[oa]\]/);
+    expect(await writes(a)).toEqual({ drafts: 1, m1: 1, official: 1 });   // registro do documento em rascunho (não emitido)
+    // estado de revisão: a lacuna na ORIGEM é pendência de emissão visível (não só o marcador no texto)
+    const rsGap: any = await proc(a.org).editalTemplateReviewState({ processId: a.w.processId });
+    expect(rsGap.revalidation.status).toBe("BLOCKED");
+    expect(rsGap.revalidation.issues.some((i: any) => i.code === "DRAFT_GAP_MISSING_VALUE" && i.path === "instituicao.autoridadeCompetenteNome")).toBe(true);
+    const promoErr = await proc(a.org, "manager", U_MANAGER).promoteOfficial({ processId: a.w.processId, kind: "edital", idempotencyKey: key("r3bpromo"), expectedContentHash: draftContentHash(txt), reason: "Tentativa de emissão com lacunas." } as any).then(() => null, (e: unknown) => e as Error);
+    expect(promoErr?.message).toMatch(/EMISSION_REVIEW_MARKERS|UNRESOLVED_MARKERS/);
+    expect(await writes(a)).toEqual({ drafts: 1, m1: 1, official: 1 });
+    const stBefore = (await rows("SELECT status FROM official_documents WHERE tenant_id = ? AND document_type = 'edital'", [a.org]))[0]?.status;
+    expect(stBefore).not.toMatch(/emitid|oficial|issued/i);
 
     // padrão institucional: inelegível (data do certame) e valor inválido são RECUSADOS na escrita
     const p2 = await profileState(a);

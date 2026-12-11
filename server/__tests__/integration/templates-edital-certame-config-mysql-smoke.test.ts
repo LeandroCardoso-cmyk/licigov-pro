@@ -260,9 +260,13 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     const before = await getState(p);
     // sem origens registradas: pendência NA ORIGEM, nunca campo do Edital
     expect(fieldOf(before, "julgamento.regimeParticipacao")).toMatchObject({ status: "PENDING_SOURCE", entry: "ITEMS" });
+    // HOM20-COMP-01: orçamento (BUDGET) e itens (ITEMS) são a substância da contratação e NUNCA viram lacuna da minuta — sem eles o
+    // preflight continua BLOQUEADO (fail-closed); perfil/políticas/TR, por outro lado, não aparecem como bloqueio (seriam lacunas).
     const prefBefore = await preflight(p);
     expect(prefBefore.status).toBe("BLOCKED");
-    expect(JSON.stringify(prefBefore.issues)).toContain("SOURCE_PENDING");
+    const missing = (prefBefore.issues as any[]).filter((i) => i.code === "MISSING_REQUIRED").map((i) => i.path);
+    expect(missing.length).toBeGreaterThan(0);
+    expect(missing.every((x: string) => /julgamento\.(valorEstimado|dataOrcamentoEstimado|regimeParticipacao)$/.test(x))).toBe(true);
     await setBudgetDisclosure(harnessOf(p));
     await setItemsParticipation(harnessOf(p));
 
@@ -347,11 +351,10 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     expect(st.upstream.sourcePending.map((x: any) => x.fix)).toEqual(expect.arrayContaining(["PLATFORM_PROFILE", "ITEMS", "PRICE_RESEARCH"]));
     expect(st.sections.flatMap((s: any) => s.fields).some((f: any) => f.editable && ["processo.enderecoEletronicoBll", "julgamento.regimeParticipacao", "controle.orcamentoSigilosoSimNao"].includes(f.name))).toBe(false);
     await fillTrueDecisions(p);
-    const blocked = await preflight(p);
-    expect(blocked.status).toBe("BLOCKED");
-    const codes = JSON.stringify(blocked.issues);
-    expect(codes).toContain("SOURCE_PENDING");
-    expect(codes).toContain("PLATFORM_PROFILE");
+    // HOM20-COMP-01: plataforma ausente (perfil) vira lacuna explícita da minuta; a pendência NA ORIGEM segue no estado de preparação
+    const draftable = await preflight(p);
+    expect(draftable.status).toBe("READY_FOR_COMPOSITION");
+    expect(draftable.draftGaps?.missingValues).toContain("processo.enderecoEletronicoBll");
     // resolve NA ORIGEM
     const prof = await profileState(p);
     await tpl(p.org).governed.recordLicitacoesProfile({ confirm: true, idempotencyKey: key("plat"), decision: decision(), expectedRevision: prof.revision, catalogVersion: prof.catalogVersion, platforms: SYNTHETIC_PLATFORMS });
@@ -485,7 +488,15 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     const r1 = buildEditalReadiness(s1 as never);
     expect(r1.steps.find((x) => x.key === "TR_OFFICIAL")!.done).toBe(true);
     expect(r1.blockingPrerequisites).toBe(true);
-    expect(generationCta(r1).primary).toBe("RESOLVE_PENDING");
+    // HOM20-COMP-01: com a minuta progressiva declarada pelo servidor, perfil/origens impedem só a EMISSÃO; a minuta pode ser gerada.
+    expect(s1.capabilities?.progressiveDraft).toBe(true);
+    expect(r1.draftBlocked).toBe(false);
+    expect(r1.steps.filter((x) => !x.done).every((x) => x.blocks === "EMISSAO")).toBe(true);
+    expect(generationCta(r1)).toMatchObject({ primary: "GENERATE", primaryLabel: "Gerar minuta do edital com pendências" });
+    expect(generationCta(r1).draftNotice).toContain("emissão oficial continua bloqueada");
+    // sem o TR exato, a elaboração continua impedida
+    expect(r0.draftBlocked).toBe(true);
+    expect(generationCta(r0).primary).toBe("RESOLVE_PENDING");
     // (3) tudo configurado nas origens: as decisões do certame abrem por padrão e o CTA assume a geração
     await completeProfile(harnessOf(p)); await fillTrStamped(p); await setBudgetDisclosure(harnessOf(p)); await setItemsParticipation(harnessOf(p));
     const s2 = await getState(p);

@@ -11,6 +11,7 @@
  */
 
 import { TRPCError } from "@trpc/server";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
 import { assertDirectInstructionWritable, assertDirectInstructionWritableTx, getDirectInstructionState, runUnderDirectInstruction, runWithDirectInstructionLock, withRatificationStillApplicable } from "./directInstructionGuard";
 import { DIRECT_INSTRUCTION_PROTECTED } from "../domain/directInstructionGovernance";
 import { findHypothesis, hypothesesFor, planChecklistSync, type DirectLegalHypothesis } from "../domain/directLegalBasisCatalog";
@@ -849,7 +850,8 @@ export async function getLegalBasisGuidance(workspaceId: string, organizationId:
   return { hypotheses: hypothesesFor(ws.procurementType), selected, normativeLimit, limitCheck };
 }
 
-const todayIso = (): string => new Date().toISOString().slice(0, 10);
+/** Data de referência normativa: calendário de Brasília (não UTC) — ver `brasiliaDateIso`. */
+const todayIso = (): string => brasiliaDateIso();
 
 /** Texto do parâmetro normativo verificado: valor, dispositivo, ato de origem, vigência e data de referência. */
 export function describeNormativeLimit(l: NormativeLimit): string {
