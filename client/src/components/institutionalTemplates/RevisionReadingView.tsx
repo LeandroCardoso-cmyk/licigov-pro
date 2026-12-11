@@ -158,8 +158,8 @@ export function RevisionReadingContent({ data }: { data: RevisionReadingResult }
         <nav aria-label="Sumário da revisão" className="text-xs lg:sticky lg:top-20 lg:max-h-[75vh] lg:overflow-y-auto">
           <p className="mb-1 font-medium">Sumário</p>
           <ol className="space-y-0.5">
-            {view.toc.map((t) => (
-              <li key={`${t.kind}-${t.anchor}`} style={{ paddingLeft: `${t.depth * 10}px` }}>
+            {view.toc.map((t, i) => (
+              <li key={`${i}-${t.kind}-${t.anchor}`} style={{ paddingLeft: `${t.depth * 10}px` }}>
                 <a href={`#${readingAnchorId(t.anchor)}`} className={`hover:underline ${t.kind === "annex" ? "font-medium" : ""}`}>{t.title}</a>
                 {t.conditional && <span className="ml-1 text-amber-700 dark:text-amber-300" title="Dentro de trecho condicionado ou alternativa">*</span>}
               </li>
