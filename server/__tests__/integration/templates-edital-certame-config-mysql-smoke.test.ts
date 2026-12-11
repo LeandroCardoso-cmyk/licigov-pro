@@ -260,9 +260,11 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     const before = await getState(p);
     // sem origens registradas: pendência NA ORIGEM, nunca campo do Edital
     expect(fieldOf(before, "julgamento.regimeParticipacao")).toMatchObject({ status: "PENDING_SOURCE", entry: "ITEMS" });
+    // HOM20-COMP-01: a MINUTA compõe com lacunas explícitas — o regime ausente fica na linha preservada (célula marcada) e a decisão de
+    // sigilo do orçamento fica PENDENTE (nenhuma alternativa escolhida); a pendência na origem continua no estado de preparação.
     const prefBefore = await preflight(p);
-    expect(prefBefore.status).toBe("BLOCKED");
-    expect(JSON.stringify(prefBefore.issues)).toContain("SOURCE_PENDING");
+    expect(prefBefore.status).toBe("READY_FOR_COMPOSITION");
+    expect(JSON.stringify(prefBefore.draftGaps)).toContain("regimeParticipacao");
     await setBudgetDisclosure(harnessOf(p));
     await setItemsParticipation(harnessOf(p));
 
@@ -485,7 +487,15 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     const r1 = buildEditalReadiness(s1 as never);
     expect(r1.steps.find((x) => x.key === "TR_OFFICIAL")!.done).toBe(true);
     expect(r1.blockingPrerequisites).toBe(true);
-    expect(generationCta(r1).primary).toBe("RESOLVE_PENDING");
+    // HOM20-COMP-01: com a minuta progressiva declarada pelo servidor, perfil/origens impedem só a EMISSÃO; a minuta pode ser gerada.
+    expect(s1.capabilities?.progressiveDraft).toBe(true);
+    expect(r1.draftBlocked).toBe(false);
+    expect(r1.steps.filter((x) => !x.done).every((x) => x.blocks === "EMISSAO")).toBe(true);
+    expect(generationCta(r1)).toMatchObject({ primary: "GENERATE", primaryLabel: "Gerar minuta do edital com pendências" });
+    expect(generationCta(r1).draftNotice).toContain("emissão oficial continua bloqueada");
+    // sem o TR exato, a elaboração continua impedida
+    expect(r0.draftBlocked).toBe(true);
+    expect(generationCta(r0).primary).toBe("RESOLVE_PENDING");
     // (3) tudo configurado nas origens: as decisões do certame abrem por padrão e o CTA assume a geração
     await completeProfile(harnessOf(p)); await fillTrStamped(p); await setBudgetDisclosure(harnessOf(p)); await setItemsParticipation(harnessOf(p));
     const s2 = await getState(p);

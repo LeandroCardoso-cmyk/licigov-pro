@@ -112,7 +112,8 @@ export interface PreparationStateView {
   /** PublicationReadiness + projeção do cronograma (não bloqueiam a geração). Ausente quando o modelo não tem dados de publicação. */
   publication?: PublicationView;
   /** Derivadas do catálogo da revisão vinculada (o servidor reaplica o gate). Ausente ⇒ sem capability. */
-  capabilities?: { governedDraftRecomposition: boolean };
+  /** `progressiveDraft` (HOM20-COMP-01, servidor): a minuta compõe com lacunas explícitas; perfil, origem e decisões bloqueiam só a emissão. */
+  capabilities?: { governedDraftRecomposition: boolean; progressiveDraft?: boolean };
 }
 
 export const DURATION_UNIT_LABEL: Record<string, string> = {
@@ -563,8 +564,25 @@ export const STALE_NOTICE = "Outra pessoa alterou estes dados antes do seu regis
 export interface PreflightIssueView { code: string; source?: string; path?: string; message: string }
 export type PreflightView =
   | { status: "NOT_APPLICABLE" }
-  | { status: "READY_FOR_COMPOSITION"; templateRevisionId: string; templateSemanticHash: string }
+  | {
+    status: "READY_FOR_COMPOSITION"; templateRevisionId: string; templateSemanticHash: string;
+    /** HOM20-COMP-01 — lacunas da minuta progressiva (o servidor compõe com marcações [REVISAR]; a emissão segue bloqueada). */
+    draftGaps?: { missingValues: readonly string[]; pendingDecisions: readonly string[]; missingTableCells: readonly string[] };
+  }
   | { status: "BLOCKED"; issues: readonly PreflightIssueView[]; pendingDecisions?: number };
+
+/** HOM20-COMP-01 — resumo das lacunas da minuta progressiva (texto curto para a pessoa; `null` sem lacunas). */
+export function draftGapsSummary(p: PreflightView | undefined): string | null {
+  if (p?.status !== "READY_FOR_COMPOSITION" || !p.draftGaps) return null;
+  const g = p.draftGaps;
+  const n = (k: number, one: string, many: string): string => `${k} ${k === 1 ? one : many}`;
+  const parts = [
+    g.missingValues.length ? n(g.missingValues.length, "dado a informar na origem", "dados a informar na origem") : "",
+    g.pendingDecisions.length ? n(g.pendingDecisions.length, "decisão pendente (nenhuma alternativa escolhida)", "decisões pendentes (nenhuma alternativa escolhida)") : "",
+    g.missingTableCells.length ? n(g.missingTableCells.length, "coluna incompleta no quadro de itens (linhas preservadas)", "colunas incompletas no quadro de itens (linhas preservadas)") : "",
+  ].filter(Boolean);
+  return parts.length ? `A minuta pode ser composta com marcações [REVISAR]: ${parts.join("; ")}. A emissão oficial fica bloqueada até resolvê-las.` : null;
+}
 
 /** O botão "Gerar edital com modelo institucional" só é operacional com BOUND + TR exato + preflight READY (o backend segue fail-closed). */
 export function generateReady(bound: boolean, hasTrPin: boolean, preflight: PreflightView | undefined): { ready: boolean; reason?: string } {

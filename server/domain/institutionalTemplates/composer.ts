@@ -144,6 +144,13 @@ export interface TemplateComposeRequest extends Omit<ComposeInput, "values" | "a
    * PREVIEW: pré-visualização de QUALQUER estado (nada é persistido, o manifest resultante é descartável).
    */
   readonly purpose?: "GENERATION" | "REVALIDATION" | "PREVIEW";
+  /**
+   * HOM20-COMP-01 — modo de elaboração (só `tpl-ast/2`; ignorado pelo v1). STRICT (padrão): toda obrigatória ausente ⇒ MISSING_REQUIRED.
+   * PROGRESSIVE: MINUTA estruturalmente completa com lacunas EXPLÍCITAS — ausência de dado puramente textual vira marcador `[REVISAR: …]`
+   * e decisão pendente que governa ramo NUNCA escolhe ramo (marcador no lugar do trecho afetado). Segurança, tenant, pin, tipo de valor,
+   * itens e referências seguem fail-closed. A recomposição do hook de EMISSÃO usa sempre STRICT (a emissão exige as fontes completas).
+   */
+  readonly draftMode?: "STRICT" | "PROGRESSIVE";
 }
 
 /** Fragmento canônico do texto composto (valor resolvido ou referência oficial) que a revalidação exige presente. */
@@ -168,6 +175,21 @@ export interface ComposedDocument {
   readonly structuralBlocks: readonly StructuralBlock[];
   /** Valores canônicos efetivamente usados (variáveis referenciadas pelo AST). */
   readonly values: Readonly<Record<string, unknown>>;
+  /**
+   * HOM20-COMP-01 — lacunas da minuta progressiva (ausente ⇒ composição STRICT ou minuta sem lacunas). Informativo: NÃO entra no M1
+   * (formato inalterado); o texto com os marcadores é selado pelo `composedOutputHash` e a emissão os recusa (`UNRESOLVED_MARKERS`).
+   */
+  readonly draftGaps?: DraftGaps;
+}
+
+/** HOM20-COMP-01 — lacunas de uma minuta composta em modo PROGRESSIVE (nomes de variáveis do catálogo, ordenados). */
+export interface DraftGaps {
+  /** Dado textual ausente representado por marcador (o valor deve ser informado na fonte de origem antes da emissão). */
+  readonly missingValues: readonly string[];
+  /** Decisão pendente que governa ramo/condição: nenhum ramo foi escolhido; o trecho afetado traz marcador de decisão pendente. */
+  readonly pendingDecisions: readonly string[];
+  /** Células obrigatórias ausentes em tabelas (`variável.coluna`), preservadas com marcador — nenhuma linha omitida. */
+  readonly missingTableCells: readonly string[];
 }
 
 // ─── Fontes canônicas → variáveis ───────────────────────────────────────────────────────────────────────────────────

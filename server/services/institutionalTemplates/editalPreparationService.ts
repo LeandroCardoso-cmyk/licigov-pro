@@ -246,7 +246,8 @@ export type EditalPreparationState =
      * Capabilities DERIVADAS do catálogo da revisão vinculada (informativo para a tela; o SERVIDOR reaplica o gate na composição).
      * `governedDraftRecomposition` = a revisão declara dados de publicação diferidos ⇒ preencher depois recompõe o rascunho (nova versão).
      */
-    readonly capabilities: { readonly governedDraftRecomposition: boolean };
+    /** `progressiveDraft` (HOM20-COMP-01): a minuta compõe com lacunas explícitas; perfil, origem e decisões bloqueiam só a EMISSÃO. */
+    readonly capabilities: { readonly governedDraftRecomposition: boolean; readonly progressiveDraft: boolean };
   };
 
 /** Descritor serializável da variável (a tela não tem segunda cópia do catálogo). */
@@ -708,7 +709,7 @@ export async function getEditalPreparationState(
     sections, facts, canonicalFields: canonicalFields.sort((a, b) => (a.name < b.name ? -1 : 1)), orgProfile: orgLineage,
     upstream: { trDigest: reuse.trDigest, trPending, profilePending, sourcePending, contentPending },
     summary: { groups, reusedAutomatically, pendingDecisions },
-    capabilities: { governedDraftRecomposition: supportsGovernedDraftRecomposition(catalog) },
+    capabilities: { governedDraftRecomposition: supportsGovernedDraftRecomposition(catalog), progressiveDraft: true },
     ...(hasPublicationVars ? (() => { const p = projectPublicationSchedule(publicationValues); return { publication: { deferredPolicy, schedule: p.schedule, readiness: p.readiness } }; })() : {}),
     metrics: {
       TOTAL_TEMPLATE_FIELDS: catalog.vars.length, AUTO_RESOLVED: m.AUTO, ORG_REUSED: m.ORG, TR_PROJECTED: m.TRP, DECIDED: m.DEC,

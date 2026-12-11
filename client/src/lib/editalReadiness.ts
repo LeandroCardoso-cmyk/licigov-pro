@@ -126,6 +126,8 @@ export interface EditalPreparationReadinessView {
   profile: ProfileReadiness;
   /** Existe pré-requisito (TR exato, configuração do órgão ou dado na origem) que bloqueia a composição. */
   blockingPrerequisites: boolean;
+  /** HOM20-COMP-01 — pendência que IMPEDE a elaboração da minuta (só o TR exato quando o servidor declara a minuta progressiva). */
+  draftBlocked: boolean;
   /** Primeiro passo ainda pendente (a progressão). `null` ⇒ tudo pronto, inclusive as decisões. */
   nextStep: ReadinessStepKey | null;
   decisionsDefaultOpen: boolean;
@@ -271,10 +273,15 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
     },
   ];
 
+  // HOM20-COMP-01 — o SERVIDOR declara a minuta progressiva: perfil, origem e decisões passam a impedir só a EMISSÃO (a minuta é composta com
+  // lacunas explícitas). O TR exato continua impedindo a elaboração. Sem a capability, o comportamento anterior é mantido.
+  const progressive = state.capabilities?.progressiveDraft === true;
+  if (progressive) for (const st of steps) if (st.key !== "TR_OFFICIAL") st.blocks = "EMISSAO";
   for (const st of steps) if (st.done) st.blocks = "NENHUM";
-  const elaboracao = steps.filter((st) => !st.done).reduce((n, st) => n + st.count, 0);
+  const countAt = (level: BlockingLevel): number => steps.filter((st) => !st.done && st.blocks === level).reduce((n, st) => n + st.count, 0);
   const pendingByLevel = ([
-    { level: "ELABORACAO", count: elaboracao },
+    { level: "ELABORACAO", count: countAt("ELABORACAO") },
+    { level: "EMISSAO", count: countAt("EMISSAO") },
     { level: "PUBLICACAO", count: DEFERRED_PUBLICATION_TOTAL },
   ] as const).filter((l) => l.count > 0).map((l) => ({ ...l, label: BLOCKING_LEVEL_LABEL[l.level] }));
   const blockingPrerequisites = steps.some((s) => s.key !== "PROCESS_DECISIONS" && !s.done);
@@ -297,6 +304,7 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
     originGroups: groups,
     profile,
     blockingPrerequisites,
+    draftBlocked: steps.some((st) => !st.done && st.blocks === "ELABORACAO"),
     nextStep,
     decisionsDefaultOpen: !blockingPrerequisites,
     sourcesReady: !blockingPrerequisites,
@@ -318,6 +326,8 @@ export interface GenerationCta {
   primaryLabel: string;
   /** Motivo claro do botão de geração desabilitado (ausente quando a geração está operacional). */
   generateDisabledReason?: string;
+  /** HOM20-COMP-01 — geração da MINUTA com pendências: aviso de que a emissão oficial segue bloqueada até resolvê-las na origem. */
+  draftNotice?: string;
 }
 
 /**
@@ -326,6 +336,17 @@ export interface GenerationCta {
  */
 export function generationCta(readiness: EditalPreparationReadinessView, generate: { ready: boolean; reason?: string } = { ready: true }): GenerationCta {
   const next = readiness.steps.find((s) => !s.done);
+  // HOM20-COMP-01 — minuta progressiva (declarada pelo servidor): só o TR exato impede a elaboração; as demais pendências viram marcações
+  // [REVISAR] na minuta e bloqueiam a EMISSÃO (o backend recusa a emissão — `UNRESOLVED_MARKERS`).
+  const progressive = readiness.steps.some((s) => s.blocks === "EMISSAO");
+  if (progressive && !readiness.draftBlocked && next) {
+    if (!generate.ready) return { primary: "GENERATE", primaryLabel: "Gerar minuta do edital com pendências", generateDisabledReason: generate.reason ?? "Aguardando a verificação das fontes." };
+    const pending = readiness.steps.filter((s) => !s.done).reduce((n, s) => n + s.count, 0);
+    return {
+      primary: "GENERATE", primaryLabel: "Gerar minuta do edital com pendências",
+      draftNotice: `A minuta será composta com ${plural(pending, "pendência marcada", "pendências marcadas")} como [REVISAR] e nenhuma alternativa escolhida por você. A emissão oficial continua bloqueada até resolvê-las na origem.`,
+    };
+  }
   if (readiness.blockingPrerequisites || readiness.counters.PROCESS_DECISIONS_TOTAL > 0) {
     const reason = !next ? generate.reason
       : next.key === "TR_OFFICIAL" ? TR_OFFICIAL_EXACT_MESSAGE
