@@ -493,9 +493,10 @@ describe.skipIf(!DB)("Dados de publicação diferidos (MySQL real)", () => {
     const stFresh = await getState(fresh);
     expect(buildEditalReadiness(stFresh as never).counters.PROCESS_DECISIONS_TOTAL).toBe(13);          // semântica Revisão 1: 7 de publicação CONTAM
     expect(livePendingItems(stFresh, {}).map((i) => i.field.name)).toEqual(expect.arrayContaining(PUB_VARS));
-    const blocked = await preflight(fresh);
-    expect(blocked.status).toBe("BLOCKED");                                                           // sem número/cronograma a Revisão 1 NÃO compõe
-    expect(JSON.stringify(blocked.issues)).toContain("MISSING_REQUIRED");
+    // HOM20-COMP-01: sem número/cronograma a Revisão 1 compõe só a MINUTA, com lacunas explícitas (a emissão segue recusada pelos marcadores)
+    const draftable = await preflight(fresh);
+    expect(draftable.status).toBe("READY_FOR_COMPOSITION");
+    expect((draftable.draftGaps?.missingValues.length ?? 0) + (draftable.draftGaps?.pendingDecisions.length ?? 0)).toBeGreaterThan(0);
 
     // composição inicial continua; M1 sem o registro de diferidos (Revisão 1 não tem a chave)
     const a = await callGen(p);

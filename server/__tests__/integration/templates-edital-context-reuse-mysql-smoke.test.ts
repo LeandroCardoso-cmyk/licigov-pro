@@ -523,6 +523,10 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(txt).not.toContain(SYNTHETIC_ROLES.AUTORIDADE_COMPETENTE!.name);
     expect(txt).toMatch(/\[REVISAR: [^\]]*não informad[oa]\]/);
     expect(await writes(a)).toEqual({ drafts: 1, m1: 1, official: 1 });   // registro do documento em rascunho (não emitido)
+    // estado de revisão: a lacuna na ORIGEM é pendência de emissão visível (não só o marcador no texto)
+    const rsGap: any = await proc(a.org).editalTemplateReviewState({ processId: a.w.processId });
+    expect(rsGap.revalidation.status).toBe("BLOCKED");
+    expect(rsGap.revalidation.issues.some((i: any) => i.code === "DRAFT_GAP_MISSING_VALUE" && i.path === "instituicao.autoridadeCompetenteNome")).toBe(true);
     const promoErr = await proc(a.org, "manager", U_MANAGER).promoteOfficial({ processId: a.w.processId, kind: "edital", idempotencyKey: key("r3bpromo"), expectedContentHash: draftContentHash(txt), reason: "Tentativa de emissão com lacunas." } as any).then(() => null, (e: unknown) => e as Error);
     expect(promoErr?.message).toMatch(/EMISSION_REVIEW_MARKERS|UNRESOLVED_MARKERS/);
     expect(await writes(a)).toEqual({ drafts: 1, m1: 1, official: 1 });

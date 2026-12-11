@@ -672,8 +672,23 @@ export async function inspectTemplateReview(
       ...prelimIssues,
       ...(outcome.ok ? [] : outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message }))),
       ...coherenceIssues(recomposition),
+      ...draftGapIssues(recomposition),
     ]),
   };
+}
+
+/**
+ * HOM20-COMP-01 — lacunas da minuta progressiva (dado não informado / decisão pendente na ORIGEM) são pendência de EMISSÃO visível, mesmo
+ * que a pessoa tenha digitado um texto no lugar do marcador: a emissão recompõe em STRICT e recusaria. O motivo aponta a origem.
+ */
+function draftGapIssues(recomposition: ComposeResult<ComposedDocument>): { code: string; path: string; message: string }[] {
+  if (!recomposition.ok || !recomposition.value.draftGaps) return [];
+  const g = recomposition.value.draftGaps;
+  return [
+    ...g.missingValues.map((v) => ({ code: "DRAFT_GAP_MISSING_VALUE", path: v, message: `${v}: dado ainda não informado na origem; informe-o e recomponha antes de emitir.` })),
+    ...g.pendingDecisions.map((v) => ({ code: "DRAFT_GAP_PENDING_DECISION", path: v, message: `${v}: decisão ainda não registrada; registre-a e recomponha antes de emitir.` })),
+    ...g.missingTableCells.map((v) => ({ code: "DRAFT_GAP_TABLE_CELL", path: v, message: `${v}: coluna obrigatória incompleta na origem; complete-a e recomponha antes de emitir.` })),
+  ];
 }
 
 /** Mesma regra de coerência BUDGET × ITEMS do hook de emissão, como pendência visível (sem valores). */

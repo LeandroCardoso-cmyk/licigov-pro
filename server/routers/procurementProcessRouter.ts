@@ -1119,7 +1119,7 @@ export const procurementProcessRouter = router({
         officialPins: input.officialPins?.TR ? { TR: input.officialPins.TR } : {},
         ...(input.preliminaryPins?.TR ? { preliminaryPins: { TR: input.preliminaryPins.TR } } : {}),
       }, deps.ports);
-      if (result.status === "READY_FOR_COMPOSITION") return { ...result, pendingDecisions: 0, resolution: resolution.status };
+      if (result.status === "READY_FOR_COMPOSITION") return { ...result, pendingDecisions: result.draftGaps?.pendingDecisions.length ?? 0, resolution: resolution.status };
       // Resumo para a pessoa (decisões humanas pendentes) + detalhes técnicos em `issues` (expansão na UI). A composição para no
       // primeiro erro de forma/tabela; as pendências governadas por fonte vêm do estado de preparação (mesma fonte da tela).
       const prep = await getEditalPreparationState(deps, orgId, input.processId, await editalBoundaryParams(orgId, input.processId, input), input.officialPins?.TR, input.preliminaryPins?.TR);

@@ -218,7 +218,7 @@ describe("UX — view-model de prontidão (puro)", () => {
     const txt = draftGapsSummary({ ...base, draftGaps: { missingValues: ["a", "b"], pendingDecisions: ["c"], missingTableCells: ["t.col"] } })!;
     expect(txt).toMatch(/2 dados a informar na origem/);
     expect(txt).toMatch(/1 decisão pendente \(nenhuma alternativa escolhida\)/);
-    expect(txt).toMatch(/1 coluna incompleta no quadro de itens/);
+    expect(txt).toMatch(/1 coluna obrigatória incompleta em tabela da minuta/);
     expect(txt).toMatch(/emissão oficial fica bloqueada/);
   });
 

@@ -8915,8 +8915,8 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1796922536.5417922,
-    "ast_hash": "cba56f11847f0abfc879051e3f536432",
+    "mtime": 1797023784.888505,
+    "ast_hash": "4c5dda20dd89ef0d803a7cba1946a491",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797022370.7149677,
-    "ast_hash": "746bae7a789f03a7e339c1c05e9cd220",
+    "mtime": 1797023760.8677778,
+    "ast_hash": "4a1d3b9f2d91929b5600cabea3160c0d",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14405,8 +14405,8 @@
     "semantic_hash": ""
   },
   "client/src/lib/editalPreparation.ts": {
-    "mtime": 1797022456.7226417,
-    "ast_hash": "624910557c866c562604b6dc8e01061b",
+    "mtime": 1797023784.8890219,
+    "ast_hash": "91a200dc8d600ba4e86cf032b206f9ef",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-operator-flow-mysql-smoke.test.ts": {
@@ -14495,8 +14495,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-context-reuse-mysql-smoke.test.ts": {
-    "mtime": 1797023290.6522398,
-    "ast_hash": "75fba3201f6fb22c9649b1d437011871",
+    "mtime": 1797023776.9729807,
+    "ast_hash": "d0e15e0054a616c50de97a04cb9a27c2",
     "semantic_hash": ""
   },
   "server/__tests__/unit/context-reuse-authority-matrix.test.ts": {
@@ -14550,8 +14550,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-certame-config-mysql-smoke.test.ts": {
-    "mtime": 1797023108.621395,
-    "ast_hash": "0cf717b54b58bb078666587922b8a698",
+    "mtime": 1797023865.683921,
+    "ast_hash": "ff0ce8b54ddde056273467b80c26935b",
     "semantic_hash": ""
   },
   "server/__tests__/unit/certame-config-authority.test.ts": {
@@ -14615,8 +14615,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/editalReadiness.test.ts": {
-    "mtime": 1797023366.164633,
-    "ast_hash": "5d40c04b801793e3aaf2f5f67d16ec62",
+    "mtime": 1797023784.889357,
+    "ast_hash": "02aff7cf1fce874d68d58856e550f6fd",
     "semantic_hash": ""
   },
   "client/src/components/procurement/useEditalPreparationState.ts": {
@@ -14640,8 +14640,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-deferred-publication-mysql-smoke.test.ts": {
-    "mtime": 1797023096.4001217,
-    "ast_hash": "4a7694f28859a599a152b97b01250712",
+    "mtime": 1797023865.6848302,
+    "ast_hash": "7bcc9cf239c91ea280a44ac3e7540a18",
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-deferred-publication.test.ts": {

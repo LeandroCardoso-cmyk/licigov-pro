@@ -579,7 +579,7 @@ export function draftGapsSummary(p: PreflightView | undefined): string | null {
   const parts = [
     g.missingValues.length ? n(g.missingValues.length, "dado a informar na origem", "dados a informar na origem") : "",
     g.pendingDecisions.length ? n(g.pendingDecisions.length, "decisão pendente (nenhuma alternativa escolhida)", "decisões pendentes (nenhuma alternativa escolhida)") : "",
-    g.missingTableCells.length ? n(g.missingTableCells.length, "coluna incompleta no quadro de itens (linhas preservadas)", "colunas incompletas no quadro de itens (linhas preservadas)") : "",
+    g.missingTableCells.length ? n(g.missingTableCells.length, "coluna obrigatória incompleta em tabela da minuta (linhas preservadas)", "colunas obrigatórias incompletas em tabelas da minuta (linhas preservadas)") : "",
   ].filter(Boolean);
   return parts.length ? `A minuta pode ser composta com marcações [REVISAR]: ${parts.join("; ")}. A emissão oficial fica bloqueada até resolvê-las.` : null;
 }
