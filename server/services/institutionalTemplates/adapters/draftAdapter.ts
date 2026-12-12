@@ -26,6 +26,9 @@ import { confirmPreliminaryReferencesTx } from "../preliminaryReferenceService";
 
 const KINDS: readonly string[] = ["dfd", "etp", "tr", "edital"];
 
+/** HOM20-PERSIST-01 — token estável: minuta legada presente e a composição chegou sem o hash visto (CAS) para adotá-la. */
+export const LEGACY_DRAFT_ADOPTION_REQUIRES_VIEWED_DRAFT = "LEGACY_DRAFT_ADOPTION_REQUIRES_VIEWED_DRAFT";
+
 function assertKind(documentType: string): DocumentKind {
   if (!KINDS.includes(documentType)) {
     throw new TemplatePersistenceError("INVALID_INPUT", `composição por modelo não tem rascunho canônico para o tipo ${documentType} (sem backing — falha fechada)`);
@@ -63,6 +66,11 @@ export function createTemplateDraftAdapter(): TemplateDraftPort {
           return relinkIdenticalDraft(tx, existing, draft, kind);   // replay (mesmo M1) ou só o vínculo do M1 novo
         }
         if (!draft.replace) {
+          // HOM20-PERSIST-01 — minuta de OUTRA origem (gerador legado): a adoção do modelo é uma NOVA versão governada, nunca descarte/reset.
+          // Sem o hash que a pessoa viu (CAS) nada é gravado; a mensagem diz o que fazer (a tela envia o hash automaticamente).
+          if (!parseSources(existing.sources).includes("origem:template")) {
+            throw new TemplatePersistenceError("CONFLICT", `${LEGACY_DRAFT_ADOPTION_REQUIRES_VIEWED_DRAFT}: já existe rascunho para este processo e tipo com outro conteúdo, gerado sem modelo institucional; recarregue a minuta e componha novamente — a minuta anterior fica preservada no histórico e nada foi sobrescrito`);
+          }
           throw new TemplatePersistenceError("CONFLICT", "já existe rascunho para este processo e tipo com outro conteúdo; descarte-o (reset governado) antes de compor por modelo — nada foi sobrescrito");
         }
         await recomposeExisting(tx, existing, draft, kind);
@@ -123,8 +131,11 @@ async function recomposeExisting(
 ): Promise<void> {
   const replace = draft.replace!;
   const sources = parseSources(existing.sources);
-  if (!sources.includes("origem:template")) {
-    throw new TemplatePersistenceError("CONFLICT", "só um rascunho composto por modelo pode ser recomposto; este rascunho tem outra origem — nada foi sobrescrito");
+  // HOM20-PERSIST-01 — rascunho de OUTRA origem (gerador legado) ⇒ ADOÇÃO do modelo (nova versão; mesmas garantias abaixo). Rascunho JÁ composto
+  // por modelo segue o gate de capability/R3 da composição: `legacyAdoption` (hash enviado só para adoção) não o recompõe — CONFLICT, nada sobrescrito.
+  const adoption = !sources.includes("origem:template");
+  if (!adoption && replace.legacyAdoption === true) {
+    throw new TemplatePersistenceError("CONFLICT", "já existe rascunho para este processo e tipo com outro conteúdo; descarte-o (reset governado) antes de compor por modelo — nada foi sobrescrito");
   }
   const kindLabel = kind as "etp" | "tr" | "edital";
   // documento aprovado ou com versão OFICIAL emitida: nunca recomposto (novo ciclo de versão governado)
@@ -157,8 +168,18 @@ async function recomposeExisting(
     // A chave é única POR RECOMPOSIÇÃO (M1 + última linha do ledger do rascunho, lida sob lock): voltar ao MESMO M1 (X → Y → X → Y…) é uma
     // mutação nova e legítima e nunca colide; o retry do mesmo pedido converge antes daqui (rascunho já vinculado ⇒ no-op).
     expectedState: { type: "present", contentHash: replace.expectedContentHash }, idempotencyKey: `tplc_${draft.generationManifestId}_e${last?.id ?? 0}`.slice(0, 64),
-    correlationId: draft.correlationId, reason: `Recomposição governada por modelo institucional (${draft.generationManifestId}); o conteúdo anterior permanece no histórico.`,
+    correlationId: draft.correlationId, reason: adoption
+      ? `Adoção do modelo institucional (${draft.generationManifestId}): nova versão composta pelo modelo; a minuta anterior (gerador legado) permanece no histórico.`
+      : `Recomposição governada por modelo institucional (${draft.generationManifestId}); o conteúdo anterior permanece no histórico.`,
   });
+  if (adoption) {
+    // Rastreabilidade da TRANSIÇÃO de origem (legado → modelo), na MESMA transação; o retry da mesma composição converge (chave por M1 + ledger).
+    await recordProcessEvent({
+      organizationId: draft.organizationId, processId: draft.subjectId, eventType: "change", actor: String(draft.actorUserId),
+      summary: `Minuta ${kind.toUpperCase()} passou a ser composta pelo modelo institucional (${draft.generationManifestId}); a minuta anterior, do gerador sem modelo, permanece no histórico — revise antes de emitir.`,
+      refId: existing.id, correlationId: draft.correlationId, idempotencyKey: `tpl-adopt:${draft.generationManifestId}@e${last?.id ?? 0}`,
+    }, tx);
+  }
 }
 
 function parseSources(raw: string | null): string[] {

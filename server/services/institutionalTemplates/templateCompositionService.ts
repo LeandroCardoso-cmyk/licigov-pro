@@ -402,8 +402,9 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
   // CAPABILITY-GATE (servidor é a autoridade): a recomposição governada existe se a revisão EXATA que acabou de ser composta declara a
   // capability no próprio catálogo (DEFERRED_PUBLICATION) OU — R3, para revisões sem ela (ex.: Revisão 1) — se a minuta ficou desatualizada pelas
   // FONTES do processo (mesma revisão exata; `sourceRefreshRecompositionAllowed`). Fora disso, `expectedContentHash`/`confirmReplace` são
-  // IGNORADOS e o comportamento legado permanece: rascunho existente com outro conteúdo ⇒ CONFLICT, nada sobrescrito.
-  let recompose = params.recompose && supportsGovernedDraftRecomposition(prep.template.catalog) ? params.recompose : undefined;
+  // válidos SÓ para adotar minuta de outra origem (HOM20-PERSIST-01, abaixo) e o comportamento legado permanece: rascunho composto por modelo com outro conteúdo ⇒ CONFLICT.
+  let recompose: (NonNullable<GenerateTemplatedDocumentParams["recompose"]> & { readonly legacyAdoption?: boolean }) | undefined =
+    params.recompose && supportsGovernedDraftRecomposition(prep.template.catalog) ? params.recompose : undefined;
   if (params.recompose && !recompose) {
     const previous = await ports.manifests.findGenerationManifestForDraft(params.organizationId, generatedDocumentId);
     if (sourceRefreshRecompositionAllowed(previous, m1)) {
@@ -413,7 +414,10 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
         changed: changedAuthorities(previous!, m1), correlationId: params.correlationId,
       });
     } else {
-      log.warn("template_recomposition_capability_absent", { organizationId: params.organizationId, templateRevisionId: m1.templateRevisionId, correlationId: params.correlationId });
+      // HOM20-PERSIST-01 — o hash visto segue SÓ para a ADOÇÃO do modelo sobre minuta de OUTRA origem (gerador legado): nova versão governada
+      // (CAS, edição humana, oficial), nunca descarte. O adapter recusa `legacyAdoption` num rascunho já composto por modelo (CONFLICT, como antes).
+      recompose = { ...params.recompose, legacyAdoption: true };
+      log.warn("template_recomposition_capability_absent", { organizationId: params.organizationId, templateRevisionId: m1.templateRevisionId, legacyAdoptionOnly: true, correlationId: params.correlationId });
     }
   }
 

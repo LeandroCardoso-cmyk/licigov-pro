@@ -22,7 +22,7 @@ import { buildEditalReadiness, generationCta, publicationPending } from "@/lib/e
 import { PublicationPendingNotice } from "./PublicationPendingNotice";
 import { BudgetPendingNotice } from "./BudgetPendingNotice";
 import EditalTemplateReviewPanel from "./EditalTemplateReviewPanel";
-import { canRecomposeDraft, generateReady, reviewReadiness, type PreflightView, type ReviewStateView } from "@/lib/editalPreparation";
+import { adoptsLegacyDraft, canRecomposeDraft, generateReady, reviewReadiness, type PreflightView, type ReviewStateView } from "@/lib/editalPreparation";
 import type { StageTarget } from "@/lib/editalPreparation";
 import {
   bridgeAllowsGeneration, composedTrCandidateId, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinOf, trPinsPayload, TR_DRAFT_SELECTION_PREFIX,
@@ -319,7 +319,9 @@ export default function EditalWorkspace({
   });
 
   // Recomposição governada: Revisão 2 (capability) ou, na Revisão 1, minuta desatualizada pelas fontes (R3). O servidor reaplica a regra.
-  const recomposeHash = canRecomposeDraft(preparationState, reviewQuery.data as ReviewStateView | undefined) ? draft?.contentHash : undefined;
+  // HOM20-PERSIST-01 — minuta do gerador anterior: o MESMO hash visto adota o modelo (nova versão; a anterior fica no histórico).
+  const recomposeHash = canRecomposeDraft(preparationState, reviewQuery.data as ReviewStateView | undefined)
+    || adoptsLegacyDraft(draft, reviewQuery.data as ReviewStateView | undefined) ? draft?.contentHash : undefined;
   const handleGenerate = (confirmed = false) => {
     if (!processId || !object.trim() || !paramsComplete) return;
     objectSent.current = object.trim();

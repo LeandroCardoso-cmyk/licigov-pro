@@ -603,6 +603,7 @@ jobs:
           server/__tests__/integration/fast-pr2-budget-allocation-mysql-smoke.test.ts \
           server/__tests__/integration/p143-preliminary-tr-edital-mysql-smoke.test.ts \
           server/__tests__/integration/hom20-faithful-progressive-draft-mysql-smoke.test.ts \
+          server/__tests__/integration/hom20-persist-legacy-adoption-mysql-smoke.test.ts \
           server/__tests__/integration/doc-models-art75-value-mysql-smoke.test.ts \
           server/__tests__/integration/doc-models-template-update-mysql-smoke.test.ts
 

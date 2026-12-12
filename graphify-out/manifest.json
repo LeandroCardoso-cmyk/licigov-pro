@@ -1795,8 +1795,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalWorkspace.tsx": {
-    "mtime": 1797021750.8838322,
-    "ast_hash": "7aabaf5a90715a6f78e38e23e8c6598f",
+    "mtime": 1797104372.4983048,
+    "ast_hash": "a15587a4d988a022b29afadf0b2102ae",
     "semantic_hash": ""
   },
   "client/src/components/procurement/GroundingNotice.tsx": {
@@ -8915,8 +8915,8 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1797035880.4832406,
-    "ast_hash": "4c5dda20dd89ef0d803a7cba1946a491",
+    "mtime": 1797104372.617037,
+    "ast_hash": "fc6b8b8236675abdfb323372c5a6040c",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797042348.0257561,
-    "ast_hash": "4e5a19b1a61f08e504e6f13bfe784918",
+    "mtime": 1797104383.2851079,
+    "ast_hash": "f6a53f08dc0e97fdfb8961e2ffaad00f",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -13820,8 +13820,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/draftAdapter.ts": {
-    "mtime": 1796922536.8162599,
-    "ast_hash": "1f6021330fa75d5645af60d631190369",
+    "mtime": 1797104372.617037,
+    "ast_hash": "2317cc2a443c50ad79684442d6e31af2",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/errors.ts": {
@@ -13885,8 +13885,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/ports.ts": {
-    "mtime": 1796922536.8179865,
-    "ast_hash": "06ac6a68c91005afc637aceed29c27f1",
+    "mtime": 1797104372.617037,
+    "ast_hash": "2a26dceee227c4ebd9fbb2dd1df8eefb",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/portsRegistry.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797035880.4857285,
-    "ast_hash": "4a1d3b9f2d91929b5600cabea3160c0d",
+    "mtime": 1797104372.617037,
+    "ast_hash": "3d479b129cede72ce34e1de17f7a4cf5",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14405,8 +14405,8 @@
     "semantic_hash": ""
   },
   "client/src/lib/editalPreparation.ts": {
-    "mtime": 1797036261.787326,
-    "ast_hash": "6a212b9fc7b26e06407de02b5019b9be",
+    "mtime": 1797104372.4983048,
+    "ast_hash": "ba226519f6c938ca6673cf9daecaf63e",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-operator-flow-mysql-smoke.test.ts": {
@@ -14635,8 +14635,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/editalDeferredPublication.test.ts": {
-    "mtime": 1796922536.0979035,
-    "ast_hash": "212566f898fa31f969ce4a98a33b7c35",
+    "mtime": 1797104372.4983048,
+    "ast_hash": "853b34a55835283ad6674223505e7bc5",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-deferred-publication-mysql-smoke.test.ts": {
@@ -17254,6 +17254,21 @@
     "ast_hash": "e0889e18052fb28269804c481f5719dd",
     "semantic_hash": ""
   },
+  "server/__tests__/integration/hom20-persist-legacy-adoption-mysql-smoke.test.ts": {
+    "mtime": 1797104372.617037,
+    "ast_hash": "92d0d75a3a160258514957e18eaacae1",
+    "semantic_hash": ""
+  },
+  "client/src/components/institutionalTemplates/AdoptionPlanPanel.tsx": {
+    "mtime": 1797042621.7034311,
+    "ast_hash": "439aba829bae6ed77d631ffc83a4a244",
+    "semantic_hash": ""
+  },
+  "client/src/lib/adoptionPlanView.ts": {
+    "mtime": 1797042572.2092452,
+    "ast_hash": "0e8df642f80a422393d6c6475ee2edb8",
+    "semantic_hash": ""
+  },
   "client/src/lib/art75Nature.ts": {
     "mtime": 1797041152.361135,
     "ast_hash": "06f27636963887deb0efca78ea39519a",
@@ -17269,19 +17284,14 @@
     "ast_hash": "56246f758bdbc11238c203d448225a0e",
     "semantic_hash": ""
   },
-  "server/__tests__/unit/doc-models-lc238-precision.test.ts": {
-    "mtime": 1797041703.2017102,
-    "ast_hash": "69b960da51680bef95403835bb0c688a",
-    "semantic_hash": ""
-  },
-  "server/domain/legalReference/art75ValueAssessment.ts": {
-    "mtime": 1797055161.7971365,
-    "ast_hash": "4f23f704d83a983f01c5e82121004e32",
-    "semantic_hash": ""
-  },
   "server/__tests__/integration/doc-models-template-update-mysql-smoke.test.ts": {
     "mtime": 1797055649.454451,
     "ast_hash": "4f6958c55633b0213bd9f3d17609b0d1",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/doc-models-lc238-precision.test.ts": {
+    "mtime": 1797041703.2017102,
+    "ast_hash": "69b960da51680bef95403835bb0c688a",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-template-merge3.test.ts": {
@@ -17289,29 +17299,24 @@
     "ast_hash": "8e4390314e8365ebe59692d26e7783cf",
     "semantic_hash": ""
   },
+  "server/db/adoptionSignals.ts": {
+    "mtime": 1797042492.926282,
+    "ast_hash": "5acab9d45b7bcbccd58d3c09e74be0ab",
+    "semantic_hash": ""
+  },
   "server/domain/institutionalTemplates/templateMerge3.ts": {
     "mtime": 1797055578.2720928,
     "ast_hash": "c0a1353d938b1c7bb0b2c1903807e144",
     "semantic_hash": ""
   },
+  "server/domain/legalReference/art75ValueAssessment.ts": {
+    "mtime": 1797055161.7971365,
+    "ast_hash": "4f23f704d83a983f01c5e82121004e32",
+    "semantic_hash": ""
+  },
   "server/services/institutionalTemplates/templateUpdateService.ts": {
     "mtime": 1797055601.0538177,
     "ast_hash": "00b5f869742d6955a72349757cfff0f7",
-    "semantic_hash": ""
-  },
-  "client/src/components/institutionalTemplates/AdoptionPlanPanel.tsx": {
-    "mtime": 1797042621.7034311,
-    "ast_hash": "439aba829bae6ed77d631ffc83a4a244",
-    "semantic_hash": ""
-  },
-  "client/src/lib/adoptionPlanView.ts": {
-    "mtime": 1797042572.2092452,
-    "ast_hash": "0e8df642f80a422393d6c6475ee2edb8",
-    "semantic_hash": ""
-  },
-  "server/db/adoptionSignals.ts": {
-    "mtime": 1797042492.926282,
-    "ast_hash": "5acab9d45b7bcbccd58d3c09e74be0ab",
     "semantic_hash": ""
   }
 }

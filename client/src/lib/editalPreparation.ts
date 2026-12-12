@@ -709,6 +709,15 @@ export function canRecomposeDraft(prep: Pick<PreparationStateView, "capabilities
   return !!review?.composedByTemplate && review.revalidation.status === "BLOCKED" && review.revalidation.issues.some((i) => i.code === "SOURCE_CHANGED");
 }
 
+/**
+ * HOM20-PERSIST-01 — a minuta vigente existe mas NÃO foi composta por modelo (gerador anterior): compor pelo modelo é ADOÇÃO, uma nova versão
+ * governada (a anterior fica no histórico). O hash que a pessoa vê segue no pedido (CAS); nenhuma confirmação extra — o servidor só pede
+ * confirmação se houver edição humana, e recusa se a minuta mudou ou já foi emitida.
+ */
+export function adoptsLegacyDraft(draft: { contentHash?: string | null } | null | undefined, review: Pick<ReviewStateView, "composedByTemplate"> | null | undefined): boolean {
+  return !!draft?.contentHash && !!review && !review.composedByTemplate;
+}
+
 /** Resumo de prontidão para emitir: nada além de informar — a autoridade final é a revalidação do backend na emissão. */
 export function reviewReadiness(r: ReviewStateView | undefined): { ready: boolean; blockers: string[]; technical: string[] } {
   if (!r || !r.composedByTemplate) return { ready: true, blockers: [], technical: [] };
