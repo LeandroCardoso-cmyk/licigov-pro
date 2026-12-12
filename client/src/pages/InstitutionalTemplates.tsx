@@ -22,6 +22,7 @@ import {
   catalogFilterOptions, DOCUMENT_KIND_LABEL, EMPTY_CATALOG_FILTER, effectiveDeriveSlug, effectiveRegisterIds, emptyDeriveForm, emptyPolicyForm, filterByOwnership, sha256HexOf, hasRoleAtLeast, makeIdempotencyKey, ownershipCounts, packageSourceOf,
   scopeFromForm, validateDeriveForm, validatePolicyForm, emptyRegisterForm, validateRegisterForm,
   type CatalogFilterState, type CatalogRowView, type DeriveFormState, type OwnershipFilter, type PolicyFormState, type PolicyView, type RegisterFormState, type RegistrationPresetView,
+  derivationOutcomeMessage,
 } from "@/lib/institutionalTemplatesView";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -127,7 +128,8 @@ export default function InstitutionalTemplates() {
   const openDerive = (d: NonNullable<typeof derive>, suggestedName: string) => { setDerive(d); setDerForm(emptyDeriveForm(suggestedName)); setDerKey(makeIdempotencyKey()); setDerErrors(false); };
   const deriveMut = trpc.institutionalTemplates.derivation.derive.useMutation({
     onSuccess: (r) => {
-      toast.success(r.replayed ? "Esta derivação já existia; nada foi duplicado." : "Modelo derivado criado como rascunho, com lineage registrado.");
+      const msg = derivationOutcomeMessage(r);
+      if (msg.tone === "warning") toast.warning(msg.text); else toast.success(msg.text);
       void utils.institutionalTemplates.catalog.list.invalidate(); setDerive(null);
     },
     onError: (e) => toast.error(e.message),

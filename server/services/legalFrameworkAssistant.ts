@@ -16,6 +16,10 @@ import * as db from "../db";
 import { validateLegalCitations } from "./legalValidation";
 import { z } from "zod";
 import { findUniqueLegalArticle } from "../domain/legalArticleLocator";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
+import {
+  decideLegacyDispensaValue, legacyDispensaLimitRule, legacyDispensaValueMessage, type LegacyDispensaValueCheck,
+} from "../domain/legalReference/legacyDispensaValue";
 
 /**
  * A3 — Validação ESTRITA (autoridade final) da resposta de DIRECT_PROCUREMENT_REASONING.
@@ -103,7 +107,7 @@ export async function suggestLegalArticle(
   meta: LegalFrameworkMeta
 ): Promise<GovernedLegalArticleSuggestion> {
   const { situation, object, estimatedValue, urgency, hasExclusiveSupplier } = params;
-  const asOfDate = params.asOfDate ?? new Date().toISOString().slice(0, 10);
+  const asOfDate = params.asOfDate ?? brasiliaDateIso();
 
   // Catálogo GOVERNADO vigente na data (fail-closed via readiness se set ausente/não aprovado).
   const catalog = await db.getGovernedCatalog(asOfDate);
@@ -223,7 +227,7 @@ export async function generateJustification(
   // Resolução de autoridade em DOMÍNIO ÚNICO (governado preferencial; legado como compatibilidade).
   let legal: ResolvedLegalContext;
   if (params.canonicalLocator) {
-    const asOfDate = params.asOfDate ?? new Date().toISOString().slice(0, 10);
+    const asOfDate = params.asOfDate ?? brasiliaDateIso();
     const resolved = await db.resolveGovernedReference(params.canonicalLocator, asOfDate);
     legal = {
       display: resolved.entry.canonicalDisplay,
@@ -332,7 +336,7 @@ export async function validateGovernedValue(params: {
   estimatedValue: number; // centavos
   asOfDate?: string;
 }): Promise<{ isValid: boolean; message: string; limitCents: number | null; referenceSetVersion: number }> {
-  const asOfDate = params.asOfDate ?? new Date().toISOString().slice(0, 10);
+  const asOfDate = params.asOfDate ?? brasiliaDateIso();
   const resolved = await db.resolveGovernedReference(params.canonicalLocator, asOfDate);
   const limitCents = resolved.valueCents;
 
@@ -406,53 +410,37 @@ export async function resolveNormativeLimit(canonicalLocator: string, asOfDate: 
 }
 
 /**
- * @legacy — Validação de valor com limites HARDCODED (Art. 75, I nominal de 2021).
- * Preservada APENAS para o consumidor legado `directContracts.assistant.validateValue`.
- * O fluxo governado (A3-RD1) NÃO usa esta função — o limite vigente é resolvido do value override
- * governado via `validateGovernedValue` / `resolveGovernedReference`. NÃO usar em código novo.
+ * Verificação de valor do caminho LEGADO de contratação direta (catálogo `direct_contract_legal_articles`).
+ * DOC-MODELS §4: sem limites hardcoded de 2021 e sem mapeamento por substring — o inciso é lido exatamente e o limite vigente vem do
+ * conjunto de referência governado (`resolveNormativeLimit`, data de Brasília). Indisponível ⇒ pendência explícita, nunca teto presumido.
  */
-export function validateValue(params: {
+export async function checkLegacyDispensaValue(
+  article: { readonly article: string; readonly inciso?: string | null },
+  valueCents: number,
+  asOfDate: string = brasiliaDateIso(),
+): Promise<LegacyDispensaValueCheck> {
+  const rule = legacyDispensaLimitRule(article);
+  const resolved = rule.kind === "GOVERNED_LIMIT" ? await resolveNormativeLimit(rule.canonicalLocator, asOfDate) : null;
+  return decideLegacyDispensaValue(rule, valueCents, resolved, asOfDate);
+}
+
+/**
+ * @legacy — consumidor `directContracts.assistant.validateValue`. Mantém o contrato de resposta ({ isValid, message, limit? }), mas o
+ * limite agora é o VIGENTE governado do inciso exato do artigo (ver `checkLegacyDispensaValue`); `category` não define mais o limite.
+ * Limite não verificado ⇒ `isValid: true` com mensagem de pendência (nenhum valor presumido); artigo irreconhecível ⇒ `isValid: false`.
+ */
+export async function validateValue(params: {
   articleId: number;
   articleType: "dispensa" | "inexigibilidade";
   estimatedValue: number;
   category: "obras" | "servicos" | "compras";
-}): {
-  isValid: boolean;
-  message: string;
-  limit?: number;
-} {
-  const { articleType, estimatedValue, category } = params;
-
-  // Inexigibilidade não tem limite de valor
-  if (articleType === "inexigibilidade") {
-    return {
-      isValid: true,
-      message: "Inexigibilidade não possui limite de valor.",
-    };
-  }
-
-  // Limites de dispensa (Art. 75, I da Lei 14.133/2021)
-  const limits = {
-    obras: 10000000, // R$ 100.000 em centavos
-    servicos: 5000000, // R$ 50.000 em centavos
-    compras: 5000000, // R$ 50.000 em centavos
-  };
-
-  const limit = limits[category];
-  const valueInReais = estimatedValue / 100;
-  const limitInReais = limit / 100;
-
-  if (estimatedValue > limit) {
-    return {
-      isValid: false,
-      message: `Valor estimado (R$ ${valueInReais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}) excede o limite legal para dispensa de ${category} (R$ ${limitInReais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}).`,
-      limit,
-    };
-  }
-
-  return {
-    isValid: true,
-    message: `Valor dentro do limite legal para dispensa de ${category}.`,
-    limit,
-  };
+  asOfDate?: string;
+}): Promise<{ isValid: boolean; message: string; limit?: number; check?: LegacyDispensaValueCheck }> {
+  if (params.articleType === "inexigibilidade") return { isValid: true, message: "Inexigibilidade não possui limite de valor." };
+  const article = await db.getLegalArticleById(params.articleId);
+  if (!article) return { isValid: false, message: "Artigo legal não encontrado." };
+  const check = await checkLegacyDispensaValue(article, params.estimatedValue, params.asOfDate ?? brasiliaDateIso());
+  const message = legacyDispensaValueMessage(check, params.estimatedValue);
+  const isValid = check.status !== "ACIMA_DO_LIMITE" && check.status !== "ARTIGO_NAO_RECONHECIDO";
+  return { isValid, message, ...("limitCents" in check ? { limit: check.limitCents } : {}), check };
 }

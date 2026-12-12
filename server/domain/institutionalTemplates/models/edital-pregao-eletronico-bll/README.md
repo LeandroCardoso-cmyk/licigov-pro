@@ -56,3 +56,11 @@ e checagem de divergência Edital×TR×Minuta. Cada uma precisa de regra governa
 O DOCX congelado (sha256 `5927f257…38fa9`) tem o Anexo II (bloco `SE_MENOR_PRECO`) quebrado: o par de "$" em "Preço unitário (R$)" / "Preço total (R$)" foi
 lido como matemática em linha (1 objeto OMML), sumiram os "$" e espaços ("Preçototal(R)") e a tabela virou texto com barras. O MD aprovado está íntegro.
 A AST declara "(R$)" nas colunas monetárias e o renderer do Document Engine gera tabela real (teste prova `<w:tbl>`, "(R$)" e valores "R$").
+
+## Correção de representação jurídica (DOC-MODELS §3, dez/2026)
+
+O rótulo `APROVADO_PELA_PROCURADORIA_EXTERNO_AO_SISTEMA` em `approvedPackage.json` é uma **declaração não comprovada**. Não há no
+repositório nenhum parecer, ato ou documento da Procuradoria que a sustente. O acervo-fonte diz o contrário: a 1.0.1-draft foi
+**congelada para revisão jurídica** (`FROZEN_FOR_LEGAL_REVIEW`). O arquivo foi mantido sem alteração, como registro histórico congelado.
+O estado efetivo passa a ser `PENDENTE_REVISAO_JURIDICA` em `legalReview.json`, e o tipo `legalReviewStatus.ts` exige evidência
+legítima para representar aprovação. As menções acima a "pacote juridicamente aprovado" devem ser lidas como "pacote-fonte congelado".

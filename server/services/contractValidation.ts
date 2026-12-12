@@ -9,7 +9,7 @@
  * - Item 4.4: Validação de apostilamentos contra índices oficiais - Prioridade 80/100
  */
 
-import { differenceInDays, differenceInYears, addYears, format } from 'date-fns';
+import { differenceInDays, addYears, format } from 'date-fns';
 
 /**
  * Validação de limite de aditivos de valor (Art. 125 da Lei 14.133/2021)
@@ -99,6 +99,8 @@ export function validateContractDuration(
 }
 
 /**
+ * @deprecated DOC-MODELS §4 — limites NOMINAIS de 2021, sem consumidor de produção (o caminho legado usa
+ * `checkLegacyDispensaValue`, com o limite vigente governado). Mantido só para testes históricos; NÃO usar.
  * Limites de valor para dispensas de licitação (Art. 75 da Lei 14.133/2021)
  */
 export const DISPENSA_LIMITS: Record<string, number> = {

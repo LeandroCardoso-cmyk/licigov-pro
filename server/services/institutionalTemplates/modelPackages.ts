@@ -13,12 +13,15 @@ import bllProvenance from "../../domain/institutionalTemplates/models/edital-pre
 import bllReport from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll/report.json";
 import bllRules from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll/rules.json";
 import bllApproval from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll/approvedPackage.json";
+import bllLegalReview from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll/legalReview.json";
+import type { LegalReviewRepresentation } from "../../domain/institutionalTemplates/legalReviewStatus";
 import type { ModelRules } from "../../domain/institutionalTemplates/modelRules";
 // Revisão 2 CANDIDATA (política de completude: dados de publicação diferidos). Mesma AST/mapeamento/fonte jurídica da Revisão 1; só o catálogo muda.
 import bllR2Catalog from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/catalog.v2.json";
 import bllR2Provenance from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/provenance.json";
 import bllR2Report from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/report.json";
 import bllR2Rules from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/rules.json";
+import bllR2LegalReview from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/legalReview.json";
 
 export interface ModelPackage {
   readonly modelKey: string;
@@ -41,8 +44,13 @@ export interface ModelPackage {
    * (só com autorização explícita do Owner). Nunca substitui a revisão publicada; não cria binding.
    */
   readonly candidate?: boolean;
-  /** Pacote JURIDICAMENTE aprovado (hashes do MD, DOCX e relatório de controle) — evidência/proveniência, nunca runtime. */
+  /**
+   * Pacote-FONTE congelado (hashes do MD, DOCX e relatório de controle) — identidade/proveniência da fonte, nunca runtime.
+   * O rótulo `status` registrado nele é uma DECLARAÇÃO não verificada: NÃO é evidência de aprovação jurídica (ver `legalReview`).
+   */
   readonly approvedPackage: Readonly<Record<string, unknown>>;
+  /** Estado de revisão jurídica PRÓPRIO desta versão (aprovação só com evidência legítima; ver `legalReviewStatus.ts`). */
+  readonly legalReview: LegalReviewRepresentation;
 }
 
 export const BLL_MODEL_KEY = "EDITAL_PREGAO_ELETRONICO_BLL";
@@ -54,6 +62,7 @@ export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
     ast: bllAst as unknown as TemplateAST2, catalog: bllCatalog as unknown as VariableCatalog2, mapping: bllMapping as unknown as MasterMapping,
     provenance: bllProvenance, report: bllReport as unknown as ModelPackage["report"],
     rules: bllRules as unknown as ModelRules, approvedPackage: bllApproval as Record<string, unknown>,
+    legalReview: bllLegalReview as unknown as LegalReviewRepresentation,
   }),
   // Revisão 2 CANDIDATA — 1.0.2-draft: dados de publicação diferidos (número do pregão e cronograma não bloqueiam a composição).
   Object.freeze({
@@ -62,6 +71,7 @@ export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
     ast: bllAst as unknown as TemplateAST2, catalog: bllR2Catalog as unknown as VariableCatalog2, mapping: bllMapping as unknown as MasterMapping,
     provenance: bllR2Provenance, report: bllR2Report as unknown as ModelPackage["report"],
     rules: bllR2Rules as unknown as ModelRules, approvedPackage: bllApproval as Record<string, unknown>, candidate: true,
+    legalReview: bllR2LegalReview as unknown as LegalReviewRepresentation,
   }),
 ]);
 

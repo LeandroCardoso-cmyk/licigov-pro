@@ -391,6 +391,14 @@ describe.skipIf(!DB)("Institutional Templates — T2 persistência / HD-26 (MySQ
       expect((await resolveBinding({ organizationId: ORG_A, documentKind: "edital", scope: { modality: "pregao", regime: "empreitada" }, asOf: "2026-10-05T00:00:00Z" })).status).toBe("NOT_BOUND");
       expect(await codeOf(ins(mk()))).toBe("NO_ERROR");
 
+      // DOC-MODELS §4 — desativação CONCORRENTE: o CAS no banco (active=1) lineariza; exatamente UM vencedor e UM evento, mesmo em lote
+      const bc = mk({ scope: { modality: "concorrencia" } });
+      expect((await ins(bc)).created).toBe(true);
+      const race = await Promise.all(Array.from({ length: 6 }, () => withTemplatesTransaction("t", w.ctx, (tx) => deactivateBinding(tx, w.ctx, bc.id))));
+      expect(race.filter((r) => r.changed).length).toBe(1);
+      const evs = (await conn.query<mysql.RowDataPacket[]>("SELECT COUNT(*) n FROM institutional_template_events WHERE organization_id = ? AND binding_id = ? AND event_type = 'BINDING_DEACTIVATED'", [ORG_A, bc.id]))[0];
+      expect(Number(evs[0].n)).toBe(1);
+
       // revisão depreciada com binding ativo: a resolução falha fechada (não resolve em silêncio)
       await withTemplatesTransaction("t", w.ctx, (tx) => transitionRevisionStatus(tx, w.ctx, { revisionId: w.revision.id, to: "DEPRECATED" }));
       const dep = await resolveBinding({ organizationId: ORG_A, documentKind: "edital", scope: { modality: "pregao", regime: "empreitada" }, asOf: "2026-10-05T00:00:00Z" });

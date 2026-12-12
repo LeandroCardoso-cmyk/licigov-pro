@@ -215,6 +215,26 @@ interface ECtx {
   readonly undecided: ReadonlySet<string>;
   /** Trechos substituídos por marcador de decisão pendente (só conta na expansão registrada). */
   readonly pending: { count: number };
+  /**
+   * DOC-MODELS §4 — âncoras (seção/parágrafo/anexo) que ficaram DENTRO de trecho suprimido por decisão pendente. Só remissões a ESTAS
+   * âncoras viram marcador; qualquer outra remissão a alvo não renderizado continua sendo erro estrutural (`XREF_TARGET_NOT_RENDERED`).
+   */
+  readonly suppressedAnchors: Set<string>;
+}
+
+/** Âncoras declaradas numa subárvore da AST (alvos possíveis de `xref`). */
+function collectAnchors(nodes: readonly TemplateNode2[], out: Set<string>): void {
+  for (const n of nodes) {
+    switch (n.t) {
+      case "section": out.add(n.key); collectAnchors(n.children, out); break;
+      case "paragraph": if (n.anchor) out.add(n.anchor); break;
+      case "annex": out.add(n.id); collectAnchors(n.children, out); break;
+      case "conditional": collectAnchors(n.then, out); collectAnchors(n.else ?? [], out); break;
+      case "choice": n.branches.forEach((b) => collectAnchors(b.children, out)); break;
+      case "list": n.items.forEach((it) => collectAnchors(it, out)); break;
+      default: break;
+    }
+  }
 }
 
 /** Decisões pendentes referenciadas por uma condição (vazio no modo STRICT). */
@@ -233,7 +253,7 @@ function pendingMarkFor(vars: readonly string[], nodePath: string, ctx: ECtx): s
 }
 
 function scratch(ctx: ECtx): ECtx {
-  return { ...ctx, record: false, issues: [], decisions: [], refs: new Map(ctx.refs), prelimRefs: new Map(ctx.prelimRefs), ai: [], fragments: [], blocks: [], annexes: [], lateBoundRefs: new Map() };
+  return { ...ctx, record: false, issues: [], decisions: [], refs: new Map(ctx.refs), prelimRefs: new Map(ctx.prelimRefs), ai: [], fragments: [], blocks: [], annexes: [], lateBoundRefs: new Map(), suppressedAnchors: new Set() };
 }
 
 function pushStr(out: RInline[], s: string): void {
@@ -440,6 +460,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
       if (pend.length) {
         // HOM20-COMP-01 — decisão pendente: NENHUM ramo é incluído nem presumido; o trecho afetado vira marcador verificável.
         const marker: RNode[] = [{ k: "paragraph", text: [pendingMarkFor(pend, path, ctx)], num: null }];
+        collectAnchors(n.then, ctx.suppressedAnchors); collectAnchors(n.else ?? [], ctx.suppressedAnchors);
         if (ctx.record) ctx.blocks.push({ blockId: path, includedAnchor: anchorOf(marker), excludedAnchor: null });
         return marker;
       }
@@ -458,6 +479,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
       const pend = [...new Set(n.branches.flatMap((b) => pendingOf(b.when, ctx)))].sort();
       if (pend.length) {
         // HOM20-COMP-01 — grupo excludente cuja decisão está pendente: alternativas PRESERVADAS no modelo, nenhuma escolhida; marcador na forma comum.
+        n.branches.forEach((b) => collectAnchors(b.children, ctx.suppressedAnchors));
         const included = expandNodes(pendingChoiceNodes(n.branches, pendingMarkFor(pend, path, ctx)), `${path}.pending`, ctx);
         if (ctx.record) ctx.blocks.push({ blockId: `${path}.pending`, includedAnchor: anchorOf(included), excludedAnchor: null });
         return included;
@@ -624,15 +646,18 @@ interface SCtx {
   readonly record: boolean;
   readonly fragments: ProtectedFragment[];
   readonly missingXrefs: Set<string>;
-  /** HOM20-COMP-01 — minuta progressiva com trecho suprimido por decisão pendente: remissão a alvo não numerado vira marcador. */
-  readonly tolerateMissingXrefs?: boolean;
+  /**
+   * HOM20-COMP-01 / DOC-MODELS §4 — minuta progressiva: SÓ a remissão a âncora que ficou dentro de trecho suprimido por decisão pendente
+   * vira marcador; remissão a qualquer outro alvo não renderizado continua sendo erro (nunca tolerância genérica).
+   */
+  readonly pendingXrefTargets?: ReadonlySet<string>;
 }
 
 function resolveInlines(xs: readonly RInline[], ctx: SCtx): string {
   return xs.map((x) => {
     if (typeof x === "string") return x;
     const label = ctx.labels.get(x.xref);
-    if (label === undefined && ctx.tolerateMissingXrefs) return pendingXrefMark();
+    if (label === undefined && ctx.pendingXrefTargets?.has(x.xref)) return pendingXrefMark();
     if (label === undefined) { ctx.missingXrefs.add(x.xref); return `[REF?:${x.xref}]`; }
     return label;
   }).join("");
@@ -770,7 +795,7 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
     coherence: assessBudgetItemsCoherence(resolved.value.values), narratives: pins.narratives, record: true,
     issues: [], decisions: [], refs: new Map(), ai: [], fragments: [], blocks: [], annexes: [],
     lateBound: new Set(resolved.value.lateBound), lateBoundRefs: new Map(),
-    gaps: new Set(resolved.value.gaps.missingValues), undecided: new Set(resolved.value.gaps.pendingDecisions), pending: { count: 0 },
+    gaps: new Set(resolved.value.gaps.missingValues), undecided: new Set(resolved.value.gaps.pendingDecisions), pending: { count: 0 }, suppressedAnchors: new Set(),
   };
   const tree = expandNodes(ast.root, "root", ectx);
   if (ectx.issues.length) return { ok: false, issues: ectx.issues };
@@ -792,7 +817,7 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
   annexes.forEach((a, i) => labels.set(a.id, toRoman(i + 1)));
   annexes.forEach((a) => assignNumbers(a.children, newScope(null), labels)); // cada anexo reinicia a numeração
 
-  const sctx: SCtx = { labels, record: true, fragments: ectx.fragments, missingXrefs: new Set(), tolerateMissingXrefs: ectx.pending.count > 0 };
+  const sctx: SCtx = { labels, record: true, fragments: ectx.fragments, missingXrefs: new Set(), pendingXrefTargets: ectx.suppressedAnchors };
   const body = serializeNodes(tree, sctx);
   const annexRefs: AnnexRef[] = [];
   const annexBlocks = annexes.flatMap((a, i) => {

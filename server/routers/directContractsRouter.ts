@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { TRPCError } from "@trpc/server";
-import { suggestLegalArticle, generateJustification, validateValue, validateGovernedValue } from "../services/legalFrameworkAssistant";
+import { suggestLegalArticle, generateJustification, validateValue, validateGovernedValue, checkLegacyDispensaValue } from "../services/legalFrameworkAssistant";
+import { legacyDispensaValueMessage, type LegacyDispensaValueCheck } from "../domain/legalReference/legacyDispensaValue";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
 import {
   generateTermoDispensa,
   generateTermoInexigibilidade,
@@ -147,8 +149,8 @@ export const directContractsRouter = router({
           category: z.enum(["obras", "servicos", "compras"]),
         })
       )
-      .query(({ input }) => {
-        return validateValue(input);
+      .query(async ({ input }) => {
+        return await validateValue(input);
       }),
   }),
 
@@ -233,7 +235,7 @@ export const directContractsRouter = router({
       let auditDetails: Record<string, unknown>;
 
       if (referenceMode === "governed") {
-        const asOfDate = input.asOfDate ?? new Date().toISOString().slice(0, 10);
+        const asOfDate = input.asOfDate ?? brasiliaDateIso();
         // Resolução GOVERNADA fail-closed: set ACTIVE aprovado + cobertura + temporal + value override.
         // Enquanto o set estiver DRAFT (fase atual), isto fail-closes corretamente (nenhum set ativo).
         let resolved: Awaited<ReturnType<typeof resolveGovernedReference>>;
@@ -277,12 +279,12 @@ export const directContractsRouter = router({
         if (!article) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Artigo legal não encontrado" });
         }
+        // DOC-MODELS §4: inciso EXATO + limite VIGENTE governado (data de Brasília); sem limites de 2021 e sem mapeamento por substring.
+        let legacyValueCheck: LegacyDispensaValueCheck | null = null;
         if (input.type === "dispensa") {
-          const { validateDispensaValue } = await import("../services/contractValidation");
-          const legalBasis = article.article.includes("75, I") ? "art75_i_a" : "art75_ii_outros";
-          const valueValidation = validateDispensaValue(input.value, legalBasis as "art75_i_a" | "art75_ii_outros");
-          if (!valueValidation.isValid) {
-            throw new TRPCError({ code: "BAD_REQUEST", message: valueValidation.error! });
+          legacyValueCheck = await checkLegacyDispensaValue(article, input.value, brasiliaDateIso());
+          if (legacyValueCheck.status === "ACIMA_DO_LIMITE" || legacyValueCheck.status === "ARTIGO_NAO_RECONHECIDO") {
+            throw new TRPCError({ code: "BAD_REQUEST", message: legacyDispensaValueMessage(legacyValueCheck, input.value) });
           }
         }
         insertData = {
@@ -298,6 +300,8 @@ export const directContractsRouter = router({
           // JURÍDICA — registrado na auditoria; nenhuma regra é corrigida por inferência.
           legalCatalogPolicy: legalPolicyMarker("SEM-010_DIRECT_CONTRACT_LEGAL_CATALOG"),
           legalArticleId: input.legalArticleId,
+          // resultado da verificação de valor (LIMITE_NAO_VERIFICADO fica registrado como pendência, nunca como limite presumido)
+          legacyValueCheck,
           type: input.type, number: input.number, year: input.year,
         };
       }

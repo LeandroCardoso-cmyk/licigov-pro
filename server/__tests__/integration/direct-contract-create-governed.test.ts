@@ -111,19 +111,43 @@ describe("A3-RD1 — create GOVERNADO", () => {
 });
 
 describe("A3-RD1 — create LEGADO", () => {
-  it("usa legalArticleId + validação legada; persiste governed = null; audita referenceMode=legacy", async () => {
+  it("usa legalArticleId + verificação do inciso exato com limite VIGENTE governado (DOC-MODELS §4); persiste governed = null; audita referenceMode=legacy", async () => {
     vi.mocked(db.getLegalArticleById).mockResolvedValue({ id: 7, article: "Art. 75, II", type: "dispensa" } as never);
-    vi.mocked(contractValidation.validateDispensaValue).mockReturnValue({ isValid: true, limit: 6549211, estimatedValue: base.value, legalBasis: "art75_ii_outros" } as never);
+    vi.mocked(assistant.checkLegacyDispensaValue).mockResolvedValue({ status: "DENTRO_DO_LIMITE", limitCents: 6549211, sourceIdentifier: "Decreto nº 12.807/2025", asOfDate: "2026-12-12" } as never);
 
     const caller = directContractsRouter.createCaller(makeContext(mockUser));
     await caller.create({ ...base, type: "dispensa", legalArticleId: 7 });
 
-    expect(db.resolveGovernedReference).not.toHaveBeenCalled(); // governado NUNCA consultado
+    expect(contractValidation.validateDispensaValue).not.toHaveBeenCalled(); // limites de 2021 NUNCA usados
+    expect(vi.mocked(assistant.checkLegacyDispensaValue).mock.calls[0][0]).toMatchObject({ article: "Art. 75, II" });
     const insert = vi.mocked(db.createDirectContract).mock.calls[0][0];
     expect(insert.legalArticleId).toBe(7);
     expect(insert.legalReferenceEntryId).toBeNull();
     const audit = vi.mocked(db.createDirectContractAuditLog).mock.calls[0][0];
     expect((audit.details as Record<string, unknown>).referenceMode).toBe("legacy");
+    expect((audit.details as Record<string, unknown>).legacyValueCheck).toMatchObject({ status: "DENTRO_DO_LIMITE" });
+  });
+  it("valor ACIMA do limite vigente ⇒ recusa, nada persistido", async () => {
+    vi.mocked(db.getLegalArticleById).mockResolvedValue({ id: 7, article: "Art. 75, II", type: "dispensa" } as never);
+    vi.mocked(assistant.checkLegacyDispensaValue).mockResolvedValue({ status: "ACIMA_DO_LIMITE", limitCents: 6549211, sourceIdentifier: "Decreto nº 12.807/2025", asOfDate: "2026-12-12" } as never);
+    const caller = directContractsRouter.createCaller(makeContext(mockUser));
+    await expect(caller.create({ ...base, type: "dispensa", legalArticleId: 7 })).rejects.toThrow(/excede o limite vigente/);
+    expect(db.createDirectContract).not.toHaveBeenCalled();
+  });
+  it("limite vigente NÃO verificado ⇒ cria o rascunho e registra a pendência na auditoria (nenhum teto presumido)", async () => {
+    vi.mocked(db.getLegalArticleById).mockResolvedValue({ id: 7, article: "Art. 75, I", type: "dispensa" } as never);
+    vi.mocked(assistant.checkLegacyDispensaValue).mockResolvedValue({ status: "LIMITE_NAO_VERIFICADO", reasonCode: "LEGAL_REFERENCE_SET_MISSING", reason: "x", asOfDate: "2026-12-12" } as never);
+    const caller = directContractsRouter.createCaller(makeContext(mockUser));
+    await caller.create({ ...base, type: "dispensa", legalArticleId: 7 });
+    const audit = vi.mocked(db.createDirectContractAuditLog).mock.calls[0][0];
+    expect((audit.details as Record<string, unknown>).legacyValueCheck).toMatchObject({ status: "LIMITE_NAO_VERIFICADO", reasonCode: "LEGAL_REFERENCE_SET_MISSING" });
+  });
+  it("artigo legado irreconhecível ⇒ recusa (fail-closed)", async () => {
+    vi.mocked(db.getLegalArticleById).mockResolvedValue({ id: 7, article: "Art. 75, I", type: "dispensa" } as never);
+    vi.mocked(assistant.checkLegacyDispensaValue).mockResolvedValue({ status: "ARTIGO_NAO_RECONHECIDO", reason: "inciso divergente" } as never);
+    const caller = directContractsRouter.createCaller(makeContext(mockUser));
+    await expect(caller.create({ ...base, type: "dispensa", legalArticleId: 7 })).rejects.toThrow(/não reconhecida/);
+    expect(db.createDirectContract).not.toHaveBeenCalled();
   });
 });
 

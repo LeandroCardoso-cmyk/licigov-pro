@@ -18,7 +18,9 @@ export type LegalReferenceCode =
   | "LEGAL_REFERENCE_TEMPORAL_OVERLAP"
   | "LEGAL_VALUE_OVERRIDE_MISSING"
   | "LEGAL_REFERENCE_SOURCE_UNVERIFIED"
-  | "LEGAL_REFERENCE_CONTENT_HASH_INVALID";
+  | "LEGAL_REFERENCE_CONTENT_HASH_INVALID"
+  /** DOC-MODELS §5 — a ativação substituiria conjuntos sem preservar suas vigências/valores (datas históricas deixariam de resolver). */
+  | "LEGAL_REFERENCE_HISTORY_GAP";
 
 /** Erro governado fail-closed carregando o código diagnóstico. */
 export class LegalReferenceError extends Error {

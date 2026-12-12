@@ -19,6 +19,7 @@ import {
   LegalReferenceError, resolveExactlyOne, isLocatorSupported, windowContains,
   type CoverageManifestShape,
 } from "../domain/legalReference/readiness";
+import { supersessionIssues } from "../domain/legalReference/referenceSetSupersession";
 
 const M = LEGAL_REFERENCE_V1_META;
 
@@ -275,11 +276,33 @@ export async function approveAndActivateReferenceSet(input: ApproveActivateInput
     throw new LegalReferenceError("LEGAL_REFERENCE_SOURCE_UNVERIFIED", `Set v${input.version}: source lineage incompleto.`);
   }
 
+  // DOC-MODELS §5 — a substituição NUNCA apaga o histórico: o novo conjunto precisa cobrir a vigência e conter, idênticos, os valores
+  // dos conjuntos ativos que vai substituir (a atualização anual entra como nova janela de override). Fail-closed antes de qualquer escrita.
+  const activesBefore = (await getReferenceSetsByLaw(law, jurisdiction)).filter((s) => s.status === "active" && s.id !== set.id);
+  const asWindow = (s: typeof set) => ({ version: s.version, effectiveFrom: s.effectiveFrom, effectiveTo: s.effectiveTo ?? null });
+  const asOverrides = async (id: number) => (await getReferenceOverrides(id)).map((o) => ({
+    canonicalLocator: o.canonicalLocator, valueCents: o.valueCents, effectiveFrom: o.effectiveFrom, effectiveTo: o.effectiveTo ?? null,
+    sourceIdentifier: o.sourceIdentifier, sourceUrl: o.sourceUrl,
+  }));
+  const history = supersessionIssues(
+    await Promise.all(activesBefore.map(async (s) => ({ set: asWindow(s), overrides: await asOverrides(s.id) }))),
+    { set: asWindow(set), overrides: await asOverrides(set.id) },
+  );
+  if (history.length) {
+    throw new LegalReferenceError("LEGAL_REFERENCE_HISTORY_GAP", `Set v${input.version} não preserva o histórico dos conjuntos que substituiria: ${history.map((i) => i.message).join("; ")}.`);
+  }
+
   await db.transaction(async (tx) => {
     // Supersede o(s) ativo(s) anterior(es) de mesma law/jurisdiction (mantém não-sobreposição).
     const actives = await tx.select().from(legalReferenceSets).where(and(
       eq(legalReferenceSets.law, law), eq(legalReferenceSets.jurisdiction, jurisdiction), eq(legalReferenceSets.status, "active"),
     ));
+    // Fecha a janela TOCTOU: os ativos substituídos precisam ser exatamente os que a guarda de histórico verificou.
+    const verified = new Set(activesBefore.map((s) => s.id));
+    const now = actives.filter((s) => s.id !== set.id);
+    if (now.length !== verified.size || now.some((s) => !verified.has(s.id))) {
+      throw new LegalReferenceError("LEGAL_REFERENCE_HISTORY_GAP", `Set v${input.version}: os conjuntos ativos mudaram durante a ativação; repita a operação.`);
+    }
     for (const prev of actives) {
       if (prev.id === set.id) continue;
       await tx.update(legalReferenceSets).set({ status: "superseded" }).where(eq(legalReferenceSets.id, prev.id));

@@ -16,6 +16,8 @@ import { describe, expect, it } from "vitest";
 import { composeTemplate } from "../../domain/institutionalTemplates/composer";
 import type { TemplateAST2 } from "../../domain/institutionalTemplates";
 import { BASE_SCENARIO, BLL_MODEL_DIR, bllCatalog, bllComposeRequest, bllSources } from "../helpers/institutionalTemplatesBllHarness";
+import { controlVariables2, isDeferrableGap } from "../../domain/institutionalTemplates/progressiveDraft";
+import { evaluateCondition2 } from "../../domain/institutionalTemplates/conditionalDsl2";
 
 const ast = JSON.parse(readFileSync(path.join(BLL_MODEL_DIR, "ast.json"), "utf8")) as TemplateAST2;
 const GATE = /\[REVISAR:[^\]\n]*\]/g;   // mesmo padrão do hook de emissão (UNRESOLVED_MARKERS)
@@ -93,6 +95,31 @@ describe("HOM20-COMP-01 — minuta progressiva com lacunas explícitas", () => {
     if (!r.ok) expect(r.issues.some((i) => i.code === "MISSING_REQUIRED")).toBe(true);
   });
 
+  it("orçamento não concluído (valor e data-base ausentes, orçamento público) vira lacuna explícita — nunca zero, nunca 'sigiloso'", () => {
+    const r = progressive({}, [...omit, "julgamento.valorEstimado", "julgamento.dataOrcamentoEstimado"]);
+    if (!r.ok) throw new Error(JSON.stringify(r.issues).slice(0, 800));
+    const g = r.value.draftGaps!;
+    expect(g.missingValues).toEqual(expect.arrayContaining(["julgamento.valorEstimado", "julgamento.dataOrcamentoEstimado"]));
+    const text = r.value.content.text;
+    expect(text).toMatch(/\[REVISAR: [^\]]*(valor|orçamento)[^\]]*não informad[oa]\]/i);
+    expect(text).not.toMatch(/R\$\s*0,00/);
+    expect(text).not.toMatch(/sigilos/i);   // sigilo NÃO declarado não aparece como sigiloso
+  });
+
+  it("regime de participação ainda não definido (derivado escalar de itens) vira lacuna; o quadro de itens é preservado", () => {
+    const r = progressive({}, [...omit, "julgamento.regimeParticipacao"]);
+    if (!r.ok) throw new Error(JSON.stringify(r.issues).slice(0, 800));
+    expect(r.value.draftGaps!.missingValues).toContain("julgamento.regimeParticipacao");
+    expect(r.value.content.text).toMatch(/Notebook — conforme TR/);
+  });
+
+  it("sigilo indeciso + orçamento ausente: decisão pendente, nenhum ramo escolhido, nenhum valor exibido", () => {
+    const r = progressive({}, [...omit, "controle.orcamentoSigilosoSimNao", "julgamento.valorEstimado"]);
+    if (!r.ok) throw new Error(JSON.stringify(r.issues).slice(0, 800));
+    expect(r.value.draftGaps!.pendingDecisions).toContain("controle.orcamentoSigilosoSimNao");
+    expect(r.value.content.text).not.toMatch(/R\$\s*0,00|9\.876,54/);
+  });
+
   it("tenant cruzado segue recusado no modo progressivo (CROSS_TENANT_REFERENCE)", () => {
     const sources = bllSources(SCENARIO, 975001, omit);
     const foreign = { ...sources, PROCESS: { ...sources.PROCESS!, organizationId: 999 } };
@@ -112,5 +139,49 @@ describe("HOM20-COMP-01 — minuta progressiva com lacunas explícitas", () => {
     if (!r.ok) throw new Error(JSON.stringify(r.issues).slice(0, 800));
     expect(r.value.draftGaps!.pendingDecisions).toContain("controle.orcamentoSigilosoSimNao");
     expect(r.value.content.text).not.toMatch(/9\.876,54/);
+  });
+});
+
+describe("DOC-MODELS §4 — remissão (xref) na minuta progressiva: tolerância SÓ para alvo suprimido por decisão pendente", () => {
+  const para = (anchor: string, text: string) => ({ t: "paragraph", numbered: true, anchor, inline: [{ t: "text", v: text }] });
+  const xrefPara = (target: string) => ({ t: "paragraph", inline: [{ t: "text", v: "Ver item " }, { t: "xref", target }, { t: "text", v: "." }] });
+  const withAppendix = (nodes: unknown[]): TemplateAST2 => ({ ...ast, root: [...ast.root, { t: "section", key: "secaoTesteXref", numbering: "auto", title: [{ t: "text", v: "Teste" }], children: nodes }] } as unknown as TemplateAST2);
+
+  it("alvo dentro de trecho suprimido por decisão PENDENTE ⇒ marcador de remissão pendente (composição segue)", () => {
+    const a = withAppendix([
+      { t: "conditional", when: { op: "eq", var: "decisao.subcontratacao", value: "admite" }, then: [para("ancoraPendente", "Subcontratação sintética.")] },
+      xrefPara("ancoraPendente"),
+    ]);
+    const r = composeTemplate(bllComposeRequest(a, SCENARIO, { draftMode: "PROGRESSIVE" }, omit));
+    if (!r.ok) throw new Error(JSON.stringify(r.issues).slice(0, 800));
+    expect(r.value.content.text).toMatch(/Ver item \[REVISAR:[^\]]+\]\./);
+  });
+
+  it("alvo excluído por condição DECIDIDA (falsa) ⇒ XREF_TARGET_NOT_RENDERED, mesmo havendo outras decisões pendentes (antes: tolerado)", () => {
+    const a = withAppendix([
+      { t: "conditional", when: { op: "eq", var: "decisao.subcontratacao", value: "admite" }, then: [para("ancoraPendente", "Subcontratação sintética.")] },
+      { t: "conditional", when: { op: "eq", var: "controle.utilizaSrp", value: true }, then: [para("ancoraExcluida", "Bloco SRP sintético.")] },
+      xrefPara("ancoraExcluida"),
+    ]);
+    const decidedSrp = omit.filter((v) => v !== "controle.utilizaSrp");
+    const r = composeTemplate(bllComposeRequest(a, { ...SCENARIO, "controle.utilizaSrp": false }, { draftMode: "PROGRESSIVE" }, decidedSrp));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.issues.map((i) => i.code)).toContain("XREF_TARGET_NOT_RENDERED");
+    expect(r.issues.find((i) => i.code === "XREF_TARGET_NOT_RENDERED")!.path).toBe("xref.ancoraExcluida");
+  });
+});
+
+describe("DOC-MODELS §4 — requiredWhen na minuta progressiva (reclassificação com evidência)", () => {
+  it("catálogo BLL: nenhuma condição é verdadeira com fatos ausentes, e toda variável condicional é lacuna diferível ou decisão (controle)", () => {
+    const controls = controlVariables2(ast, bllCatalog);
+    const conditional = bllCatalog.vars.filter((v) => v.requiredWhen);
+    expect(conditional.length).toBeGreaterThan(0);
+    for (const v of conditional) {
+      expect(evaluateCondition2(v.requiredWhen!, {}).result).toBe(false);
+      // exigência só POTENCIAL (condição sobre decisão pendente) nunca bloqueia: vira lacuna ([REVISAR]) ou decisão pendente;
+      // só tipos indispensáveis (itens, ciclo de vida, resultado, documento de referência) continuam estritos, por política.
+      expect(isDeferrableGap(v, controls) || controls.has(v.name)).toBe(true);
+    }
   });
 });

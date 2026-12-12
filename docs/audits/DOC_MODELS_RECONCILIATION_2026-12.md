@@ -13,6 +13,18 @@
 - Integridade: **68/68** arquivos conferem com o Anexo D do handoff (SHA-256).
 - As fontes **não são versionadas no repositório**: contêm timbre, nomes de agentes públicos, CNPJ e contatos de um órgão real.
   Apenas os hashes abaixo identificam a versão analisada.
+- Pacotes recuperados (SHA-256 do ZIP): `Modelos-Mestre` `16cc7e5af6f04de8be28ae75b064999d1f76cc4e13012d8cd1609313aae58b1d`;
+  `Modelos Contratuais` `9824a9c842e20d6982b6f80f8d9fcac648762594fa841da3fdda92fedfd5ebf2`. Ambos extraídos fora do repositório; os 68
+  arquivos conferem com o Anexo D.
+- Relatórios de controle consultados (14, cada um em MD e DOCX): 10 em `Modelos-Mestre` (concorrência eletrônica BLL, concorrência
+  eletrônica Compras.gov, concorrência presencial, contratação direta, DFD-ETP-TR, modelo-mestre 1.0.2 do pregão BLL, pesquisa de preços,
+  pregão eletrônico Compras.gov, pregão presencial, projeto básico) e 4 em `Modelos Contratuais` (aditivo/apostilamento/extinção, ata,
+  contratos, parecer).
+- Ferramenta de compilação: script descartável fora do repositório que chama as funções do próprio repositório
+  (`compileApprovedMaster` + `validateVariableCatalog2`) com mapeamento/catálogo SINTÉTICOS gerados só para a prova estrutural. Produziu
+  apenas relatórios técnicos locais (matriz, inventário de placeholders, conferência do Anexo D), **não versionados**. Nada além da
+  matriz abaixo foi incorporado ao repositório: a prova é **somente estrutural** (a fonte compila); não há mapeamento, catálogo nem
+  pacote governado novo.
 - Todas as fontes declaram estado `READY_FOR_LEGAL_REVIEW` (não aprovado). Vários itens dos relatórios de controle estão em
   `BLOCKED_FOR_LEGAL_REVIEW`.
 
@@ -49,22 +61,71 @@ Lacunas técnicas transversais para os modelos 7–20 (registradas, **não imple
 `TemplateDocumentKind` sem pesquisa de preços, projeto básico, contratação direta, ata, apostilamento e extinção; `VariableSource2`
 sem `CONTRACT`, `LEGAL_OPINION` e `PRICE_RESEARCH`; `DocRefKind2` sem `ATA`.
 
-## 3. Divergência de proveniência — BLL 1.0.2 (registro; sem promoção)
+## 3. Representação jurídica do BLL (1.0.1 e candidata 1.0.2) — corrigida sem reescrever o histórico
 
-- O pacote do repositório rotulado "1.0.2" declara como fonte o SHA da versão **1.0.1** (`6795b2ab…`); a alteração do repositório
-  limita-se ao catálogo (c2 → c3, `DEFERRED_PUBLICATION`).
-- A fonte 1.0.2 recebida (`c07ed529…`) compila para AST **idêntica** à do pacote (diferenças apenas em notas/cabeçalho).
-- O campo `approvedPackage` do pacote diz "APROVADO_PELA_PROCURADORIA", enquanto a fonte declara `READY_FOR_LEGAL_REVIEW`.
-  **Divergência a resolver por pessoa competente**; nenhuma correção automática foi feita e a candidata 1.0.2 **não** foi promovida.
+- **Origem do rótulo:** `approvedPackage.json` (pacote da Revisão 1, `1.0.1-draft`) registra `APROVADO_PELA_PROCURADORIA_EXTERNO_AO_SISTEMA`.
+  Não há no repositório nem no acervo parecer, ato ou documento da Procuradoria que o comprove. O acervo diz o contrário: a 1.0.1 foi
+  "congelada para revisão jurídica" (`FROZEN_FOR_LEGAL_REVIEW`), e a 1.0.2 está `READY_FOR_LEGAL_REVIEW`.
+- **Consumidores e influência:** o rótulo não é lido em runtime, não é persistido no banco e não aparece na UI. Seu único consumidor era a
+  verificação `SAME_APPROVED_PACKAGE` do registro de candidata, que comparava o mesmo objeto com ele mesmo (tautológica).
+- **Correção (não destrutiva):** `approvedPackage.json` foi mantido intacto (registro histórico congelado; o SHA fixado em teste segue
+  igual). Cada versão ganhou `legalReview.json` próprio, com estado efetivo `PENDENTE_REVISAO_JURIDICA`, `inSystemEvidence: null` e o
+  rótulo antigo marcado como declaração não verificada. A regra de domínio (`legalReviewStatus.ts`) só representa aprovação com evidência
+  legítima (tipo, referência e SHA-256 do documento comprobatório). A verificação da candidata passou a se chamar
+  `SAME_FROZEN_SOURCE_PACKAGE` (identidade de fonte, não aprovação). Ela agora também exige estado jurídico próprio, da mesma versão e sem
+  aprovação sem evidência (`LEGAL_REVIEW_OWN_NO_UNEVIDENCED_APPROVAL`).
+- A candidata 1.0.2 **não** foi promovida, registrada, publicada ou vinculada. AST da fonte 1.0.2 = AST do pacote (diferenças só em
+  notas/cabeçalho).
 
-## 4. Atualização normativa 2027 — estado
+## 4. Atualização normativa — LC 238/2026 sobre a LC 123/2006 (arts. 48 e 49)
 
-- **BLOQUEADA por fonte oficial:** o portal oficial da legislação federal não é acessível a partir do ambiente de execução; os valores
-  atualizados (art. 182 da Lei 14.133/2021, LC 123/2006 arts. 48/49 com a redação da LC 238/2026) **não foram inventados nem copiados
-  de material secundário**.
-- O motor já resolve limites por parâmetro normativo governado e versionado (`resolveNormativeLimit`), com vigência; a inclusão dos
-  valores 2027 é um ato de curadoria com fonte oficial.
-- Corrigido nesta missão: a data de referência normativa passou a usar o calendário de Brasília (`brasiliaDateIso`) em vez da data
-  UTC — antes, após as 21h de 31/12, o limite do exercício seguinte seria aplicado antecipadamente.
-- Débito registrado: o corpus `data/lc_123_2006.txt` não contém a redação da LC 238/2026; o caminho legado de contratos diretos
-  (`validateDispensaValue`/`DISPENSA_LIMITS`, sob revisão SEM-010) usa limites fixos de 2021.
+- **Fontes tentadas:**
+  - Planalto (LC 238 e Decreto 12.807/2025): sem resposta do servidor.
+  - Câmara, LC 238/2026: lida (texto oficial, DOU 21/10/2026, Ed. Extra-A).
+  - Câmara, LC 123/2006 consolidada: lida.
+  - gov.br, página de valores da Lei 14.133: lida; o ato vigente é o Decreto 12.807/2025, atualizado em 30/12/2025, e não há ato para 2027.
+  - DOU (in.gov.br): página carrega, mas o texto vem por script, então os valores não foram extraídos.
+  - Os valores de 2026 do conjunto governado V1 (curadoria anterior) **não foram reconferidos** no texto do decreto nesta rodada.
+- **Implementado (domínio puro + serviço):**
+  - `lc123Exclusivity.ts` separa regra, parâmetro monetário, vigência, fonte, aplicabilidade, data juridicamente relevante (declarada) e
+    revisão humana.
+  - Até 31/12/2026 vale a redação da LC 147/2014: art. 48, I com R$ 80.000,00 do próprio texto legal; o MEI não existe nesse regime.
+  - A partir de 01/01/2027 vale o art. 10, II da LC 238:
+    - art. 48, I: ME/EPP até o valor do art. 75, I;
+    - art. 48, IV: MEI facultativo até a metade do art. 75, II, comparado sem arredondamento;
+    - art. 49, III: nova redação, que inclui os MEI.
+  - O parâmetro vem do resolvedor governado (`lc123ExclusivityService.ts`). Valor só do exercício anterior conta como
+    `ANNUAL_UPDATE_NOT_CONFIRMED` (2026 ≠ 2027). Parâmetro ausente dá aplicabilidade `INDETERMINADA`, sem bloquear e sem presumir valor.
+  - Testes usam fixtures explicitamente SINTÉTICAS, não promovidas.
+- **Histórico preservado:**
+  - A ativação de um conjunto normativo substituía todos os ativos.
+  - Agora `referenceSetSupersession.ts` recusa (`LEGAL_REFERENCE_HISTORY_GAP`) um conjunto novo que não cubra a vigência e não contenha,
+    idênticos, os valores dos conjuntos substituídos.
+  - A atualização anual entra como nova janela de override: 2026 fechada em 31/12/2026, 2027 aberta.
+- **Contratação direta legada:**
+  - Antes, `article.includes("75, I")` casava também os incisos III e IV, e os limites eram nominais de 2021. Isso recusava casos
+    legítimos (ex.: emergência do inciso VIII limitada a R$ 50 mil) e aceitava valores acima do limite vigente.
+  - Agora o inciso é lido exatamente. Só os incisos I e II têm limite, sempre o vigente governado na data de Brasília.
+  - Limite indisponível gera pendência registrada na auditoria, nunca teto presumido. `DISPENSA_LIMITS` ficou sem consumidor de produção.
+- **Pendências oficiais (não inventadas):**
+  - valores do art. 75 para 2027, cujo ato do Poder Executivo não foi localizado;
+  - curadoria do conjunto V2 com as janelas 2026 e 2027;
+  - atualização do corpus `data/lc_123_2006.txt` com a redação da LC 238.
+- Nenhum dos 20 modelos precisa de alteração manual: o limite é parâmetro resolvido, não texto fixo.
+
+## 5. Adoção assistida pelos órgãos (onboarding, lote, atualização)
+
+- `institutionalTemplates.derivation.adoptionPlan` (somente leitura) indica, por pacote vigente da plataforma, a situação do órgão:
+  - adotar: deriva rascunho;
+  - atual: nada a fazer;
+  - atualização disponível sem customização: novo rascunho a partir da versão nova;
+  - atualização disponível com customização: revisão humana, nada é sobrescrito automaticamente.
+- Candidatos nunca entram no plano. A revisão jurídica pendente é sinalizada.
+- `institutionalTemplates.derivation.deriveBatch`: preparação em lote (até 20) pelo fluxo de derivação existente.
+  - É idempotente por item e uma falha não interrompe os demais.
+  - Nunca aprova, publica ou vincula.
+- **Não entregue nesta rodada:**
+  - fusão automática de 3 vias (base = pacote adotado; órgão = revisão atual; plataforma = pacote novo). A detecção existe; a fusão é
+    decisão humana;
+  - pacotes governados (mapeamento + catálogo) dos editais 2–6. A matriz de autoridade e as variáveis de plataforma são hoje
+    específicas da BLL (`certameAuthority.ts`, `editalContextReuse.ts`), e generalizá-las exige curadoria de catálogo por modelo.

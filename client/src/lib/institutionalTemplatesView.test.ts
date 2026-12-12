@@ -8,6 +8,7 @@ import {
   ACTION_COPY, AST_SNIPPETS, STATUS_EXPLANATION, STATUS_LABEL, STATUS_ORDER, appendSnippet, describeResolutionView, emptyDecisionForm,
   decisionPayload, formalDecisionUsed, formatIssues, hasRoleAtLeast, makeIdempotencyKey, nextLifecycleAction, outlineOf, revisionLabel,
   sampleValuesFromText, scopeLabel, validateDecisionForm, type ResolutionView,
+  derivationOutcomeMessage,
 } from "./institutionalTemplatesView";
 
 const FLOORS = { read: "viewer", draft: "operator", approve: "manager", publish: "manager", deprecate: "manager", bind: "manager", available: "manager" };
@@ -178,5 +179,19 @@ describe("contorno do AST e edição assistida (sem execução)", () => {
   it("valores de exemplo da prévia: nome=valor por linha, com erro explícito por linha inválida", () => {
     expect(sampleValuesFromText("processo.objeto=Limpeza\n\nparametros.valorEstimado = 1000")).toEqual({ values: { "processo.objeto": "Limpeza", "parametros.valorEstimado": "1000" }, errors: [] });
     expect(sampleValuesFromText("sem-igual").errors).toEqual(["Linha 1: use o formato nome=valor."]);
+  });
+});
+
+describe("derivationOutcomeMessage — fiel ao que o servidor registrou (DOC-MODELS §4)", () => {
+  it("procedência FAILED ⇒ aviso, nunca 'lineage registrado'", () => {
+    const m = derivationOutcomeMessage({ replayed: false, provenance: { status: "FAILED", message: "x" } });
+    expect(m.tone).toBe("warning");
+    expect(m.text).not.toMatch(/lineage registrado/);
+    expect(m.text).toMatch(/NÃO foi registrada/);
+  });
+  it("RECORDED ⇒ sucesso com lineage; replay que completa a procedência é dito explicitamente", () => {
+    expect(derivationOutcomeMessage({ replayed: false, provenance: { status: "RECORDED" } })).toEqual({ tone: "success", text: expect.stringMatching(/lineage registrado/) });
+    expect(derivationOutcomeMessage({ replayed: true, provenance: { status: "RECORDED" } }).text).toMatch(/completada/);
+    expect(derivationOutcomeMessage({ replayed: true, provenance: { status: "ALREADY_RECORDED" } }).text).toMatch(/nada foi duplicado/);
   });
 });

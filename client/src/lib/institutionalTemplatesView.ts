@@ -594,3 +594,15 @@ export const ORIGINAL_VERIFICATION_LABEL: Record<OriginalVerificationStatusKey, 
   VERIFIED: { label: "Original conferido", tone: "success" }, MISMATCH: { label: "Original NÃO confere", tone: "danger" }, MISSING: { label: "Original não encontrado", tone: "danger" },
   UNAVAILABLE: { label: "Armazenamento indisponível", tone: "warning" }, FORBIDDEN_KEY: { label: "Chave recusada", tone: "danger" },
 };
+
+/**
+ * Mensagem do resultado da derivação, FIEL ao que o servidor registrou (DOC-MODELS §4): nunca afirma "lineage registrado" quando a
+ * procedência falhou. A procedência é obrigatória; sem ela o rascunho existe, mas a origem não está comprovada.
+ */
+export function derivationOutcomeMessage(r: { replayed: boolean; provenance: { status: string; message?: string } }): { tone: "success" | "warning"; text: string } {
+  if (r.provenance.status === "FAILED") {
+    return { tone: "warning", text: "Rascunho criado, mas a procedência (lineage) NÃO foi registrada. Repita a derivação com o mesmo identificador para completá-la; sem ela o modelo não pode ser disponibilizado." };
+  }
+  if (r.replayed) return { tone: "success", text: r.provenance.status === "RECORDED" ? "Esta derivação já existia; a procedência pendente foi completada agora." : "Esta derivação já existia; nada foi duplicado." };
+  return { tone: "success", text: "Modelo derivado criado como rascunho, com lineage registrado." };
+}

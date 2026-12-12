@@ -87,7 +87,7 @@ export class TemplateDerivationService {
       organizationId: ctx.organizationId, identityId: identity.id, revisionId: revision.id, lineage: src.lineage.kind,
       fromRevisionId: src.lineage.kind === "TENANT_REVISION" ? src.lineage.revisionId : null, provenance: provenance.status, actorUserId: ctx.actor.userId, correlationId: ctx.correlationId,
     });
-    return { identity, revision, origin, provenance, replayed: false, notices: NOTICES };
+    return { identity, revision, origin, provenance, replayed: false, notices: derivationNotices(provenance) };
   }
 
   private async resolveSource(ctx: WorkflowContext, source: DeriveTemplateInput["source"]): Promise<ResolvedSource> {
@@ -159,16 +159,28 @@ export class TemplateDerivationService {
     const contentMatchesSource = !!first && (src.lineage.kind === "TENANT_REVISION" ? first.semanticHash === src.lineage.semanticHash : first.variableCatalogVersion === src.catalogVersion);
     const isSameDerivation = prov ? prov.origin?.ownership === "DERIVED" && sameSource(prov.origin.lineage) : (!!first && contentMatchesSource && existing.createdByUserId === ctx.actor.userId);
     if (!first || !isSameDerivation) throw new TemplateWorkflowError("CONFLICT", "já existe um modelo com este tipo documental e identificador (slug) nesta organização");
-    if (prov) return { identity: existing, revision: first, origin: prov.origin!, provenance: { status: "ALREADY_RECORDED" }, replayed: true, notices: NOTICES };
+    if (prov) return { identity: existing, revision: first, origin: prov.origin!, provenance: { status: "ALREADY_RECORDED" }, replayed: true, notices: derivationNotices({ status: "ALREADY_RECORDED" }) };
     const provenance = await this.recordProvenance(ctx, first.id, input, src, origin, scope);
-    return { identity: existing, revision: first, origin, provenance, replayed: true, notices: NOTICES };
+    return { identity: existing, revision: first, origin, provenance, replayed: true, notices: derivationNotices(provenance) };
   }
 }
 
 const REPLAY_SETTLE_ATTEMPTS = 20;
 const REPLAY_SETTLE_DELAY_MS = 50;
 
-const NOTICES = [
-  "A derivada nasceu como RASCUNHO, com versionamento independente do modelo de origem (que permanece imutável). O lineage está registrado.",
-  "Nenhum vínculo, publicação, documento ou processo foi tocado. Adapte o rascunho, valide a prontidão e disponibilize no catálogo conforme a política do órgão.",
-];
+const NOTICE_TAIL = "Nenhum vínculo, publicação, documento ou processo foi tocado. Adapte o rascunho, valide a prontidão e disponibilize no catálogo conforme a política do órgão.";
+/**
+ * Avisos coerentes com o RESULTADO REAL: a procedência (lineage) é OBRIGATÓRIA para a derivada. Se a gravação falhou, o rascunho existe mas
+ * NÃO tem comprovação de origem: o aviso diz isso (nunca "lineage registrado"), a disponibilização fica bloqueada pela prontidão
+ * (`SOURCE_PROVENANCE`) e repetir a derivação com o mesmo identificador completa a procedência (replay convergente).
+ */
+export function derivationNotices(provenance: DeriveTemplateResult["provenance"]): readonly string[] {
+  if (provenance.status === "FAILED") {
+    return [
+      "A derivada foi criada como RASCUNHO, mas a procedência (lineage) NÃO foi registrada: a origem do modelo ainda não está comprovada.",
+      "Repita a derivação com o mesmo identificador para completar a procedência. Sem ela, o modelo não pode ser disponibilizado no catálogo.",
+      NOTICE_TAIL,
+    ];
+  }
+  return ["A derivada nasceu como RASCUNHO, com versionamento independente do modelo de origem (que permanece imutável). O lineage está registrado.", NOTICE_TAIL];
+}
