@@ -20,6 +20,7 @@ import { loadContextReuse } from "./editalContextReuse";
 import { describeVariable } from "./editalPreparationService";
 import { isDeferredPublication } from "../../domain/institutionalTemplates/variableCatalog2";
 import { budgetAllocationView, equivalentBudgetDigests, renderBudgetAllocationBlock, type BudgetAllocationView } from "../../domain/institutionalTemplates/budgetAllocation";
+import { assessLc123ForProcessItems, type ProcessLc123State } from "../lc123ExclusivityService";
 import { projectPublicationSchedule, type PublicationReadiness, type PublicationScheduleProjection } from "../../domain/institutionalTemplates/publicationSchedule";
 import { resolveProcurementContext } from "../canonicalContextService";
 
@@ -100,12 +101,34 @@ export type ItemsParticipationState =
     readonly regimes: readonly string[];
     readonly lots: readonly { readonly code: string; readonly name: string }[];
     readonly itemCount: number;
+    /**
+     * LC 123, arts. 48/49 (redação da LC 147 ou da LC 238, pela data do cronograma) por item — APOIO à decisão: nada é decidido nem
+     * gravado; a exclusividade facultativa de MEI nunca é escolhida pelo sistema. null = avaliação indisponível (nunca bloqueia).
+     */
+    readonly lc123: ProcessLc123State | null;
     /** O que o Edital derivará disto. */
     readonly derived: {
       readonly formaJulgamento: { readonly state: "OK" | "EMPTY" | "AMBIGUOUS"; readonly value?: "item" | "lote"; readonly reason?: string };
       readonly regime: { readonly state: "OK" | "MISSING" | "INVALID"; readonly value?: string; readonly combined?: boolean; readonly reason?: string };
     };
   };
+
+/** Preço de referência só quando autoritativo (sem ambiguidade nem bloqueio); quantidade planejada canônica. Nada é presumido. */
+async function processLc123(
+  deps: BridgeDeps, organizationId: number, processId: string, params: EditalBoundaryParams,
+  ctx: Awaited<ReturnType<typeof resolveProcurementContext>>,
+): Promise<ProcessLc123State> {
+  const cfg = await getCertameConfigState(deps, organizationId, processId, params);
+  const schedule = cfg.status === "READY" ? cfg.publication.schedule : { dataDivulgacaoPrevista: null, dataSessao: null };
+  return assessLc123ForProcessItems({
+    schedule,
+    items: ctx.items.map((it) => ({
+      key: it.key, ordinal: it.ordinal, description: it.description.value ?? null,
+      unitPriceCents: it.priceContext.priceAmbiguous || it.priceContext.priceBlockedReason ? null : it.priceContext.unitReferencePriceCents,
+      quantity: it.plannedQuantity.value ?? null,
+    })),
+  });
+}
 
 export async function getItemsParticipationState(deps: BridgeDeps, organizationId: number, processId: string, params: EditalBoundaryParams): Promise<ItemsParticipationState> {
   const loaded = await loadEditalCatalog(deps, organizationId, params);
@@ -123,9 +146,10 @@ export async function getItemsParticipationState(deps: BridgeDeps, organizationI
   const regimes = (regimeDef.enumValues ?? []).filter((r) => !r.startsWith(COMBINATION_PREFIX));
   const forma = deriveFormaJulgamento(items);
   const reg = deriveRegimeParticipacao(processRec?.payload.participation, items, regimeDef.enumValues ?? []);
+  const lc123 = await processLc123(deps, organizationId, processId, params, ctx).catch(() => null);
   return {
     status: "READY", catalogVersion: catalog.version, revision: processRec?.revision ?? 0, participation: processRec?.payload.participation ?? null,
-    regimes, lots: ctx.lots.map((l) => ({ code: l.code, name: l.name })), itemCount: items.length,
+    regimes, lots: ctx.lots.map((l) => ({ code: l.code, name: l.name })), itemCount: items.length, lc123,
     derived: {
       formaJulgamento: forma.state === "OK" ? { state: "OK", value: forma.value } : forma.state === "AMBIGUOUS" ? { state: "AMBIGUOUS", reason: forma.reason } : { state: "EMPTY" },
       regime: reg.state === "OK" ? { state: "OK", value: reg.value, combined: reg.combined } : { state: reg.state, reason: reg.reason },

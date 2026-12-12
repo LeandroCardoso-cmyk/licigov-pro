@@ -18,6 +18,7 @@ import { RegisterModelForm } from "@/components/institutionalTemplates/RegisterM
 import { OwnershipTabs } from "@/components/institutionalTemplates/OwnershipTabs";
 import { TemplatePolicyCard } from "@/components/institutionalTemplates/TemplatePolicyCard";
 import { DeriveTemplateForm } from "@/components/institutionalTemplates/DeriveTemplateForm";
+import { AdoptionPlanPanel } from "@/components/institutionalTemplates/AdoptionPlanPanel";
 import {
   catalogFilterOptions, DOCUMENT_KIND_LABEL, EMPTY_CATALOG_FILTER, effectiveDeriveSlug, effectiveRegisterIds, emptyDeriveForm, emptyPolicyForm, filterByOwnership, sha256HexOf, hasRoleAtLeast, makeIdempotencyKey, ownershipCounts, packageSourceOf,
   scopeFromForm, validateDeriveForm, validatePolicyForm, emptyRegisterForm, validateRegisterForm,
@@ -178,6 +179,7 @@ export default function InstitutionalTemplates() {
               onOpen={() => { setPolForm(emptyPolicyForm(policy.policy)); setPolKey(makeIdempotencyKey()); }}
               onChange={setPolForm} onCancel={() => setPolForm(null)} onSubmit={submitPolicy} />
           )}
+          {canRegister && <AdoptionPlanPanel />}
           {canRegister && platformPresets.length > 0 && (
             <Card aria-label="Modelos da plataforma">
               <CardHeader>

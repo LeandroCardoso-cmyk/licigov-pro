@@ -1927,6 +1927,10 @@ III - em que se estabeleça cota de até 25% (vinte e cinco por cento) do objeto
 
 III - deverá estabelecer, em certames para aquisição de bens de natureza divisível, cota de até 25% (vinte e cinco por cento) do objeto para a contratação de microempresas e empresas de pequeno porte.               (Redação dada pela Lei Complementar nº 147, de 2014)
 
+I - deverá realizar processo licitatório destinado exclusivamente à participação de microempresas e empresas de pequeno porte nos itens de contratação cujo valor seja igual ou menor ao definido no art. 75, caput, inciso I, da Lei nº 14.133, de 1º de abril de 2021, atualizado conforme o disposto no art. 182 da referida Lei;               (Redação dada pela Lei Complementar nº 238, de 2026)        (Produção de efeitos a partir de 1º de janeiro de 2027 — LC 238/2026, art. 10, II)
+
+IV - poderá realizar processo licitatório destinado exclusivamente à participação de microempreendedores individuais nos itens de contratação cujo valor seja igual ou inferior à metade do definido no art. 75, caput, inciso II, da Lei nº 14.133, de 1º de abril de 2021, atualizado conforme o disposto no art. 182 da referida Lei.               (Incluído pela Lei Complementar nº 238, de 2026)        (Produção de efeitos a partir de 1º de janeiro de 2027 — LC 238/2026, art. 10, II)
+
 § 1o  O valor licitado por meio do disposto neste artigo não poderá exceder a 25% (vinte e cinco por cento) do total licitado em cada ano civil.
 
 § 1o  (Revogado).               (Redação dada pela Lei Complementar nº 147, de 2014)
@@ -1944,6 +1948,8 @@ I - (Revogado);                (Redação dada pela Lei Complement
 II - não houver um mínimo de 3 (três) fornecedores competitivos enquadrados como microempresas ou empresas de pequeno porte sediados local ou regionalmente e capazes de cumprir as exigências estabelecidas no instrumento convocatório;
 
 III - o tratamento diferenciado e simplificado para as microempresas e empresas de pequeno porte não for vantajoso para a administração pública ou representar prejuízo ao conjunto ou complexo do objeto a ser contratado;
+
+III - o tratamento diferenciado e simplificado para os microempreendedores, microempresas e empresas de pequeno porte não for vantajoso para a administração pública ou representar prejuízo ao conjunto ou complexo do objeto a ser contratado;               (Redação dada pela Lei Complementar nº 238, de 2026)        (Produção de efeitos a partir de 1º de janeiro de 2027 — LC 238/2026, art. 10, II)
 
 IV - a licitação for dispensável ou inexigível, nos termos dos arts. 24 e 25 da Lei nº 8.666, de 21 de junho de 1993.
 

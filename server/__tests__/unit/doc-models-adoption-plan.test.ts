@@ -26,3 +26,36 @@ describe("plano de adoção", () => {
     expect(planAdoption([PKG], [adopted({ adoptedPackageSemanticHash: null })])[0].action).toBe("REVIEW_UPDATE");
   });
 });
+
+import { recommendPackage } from "../../domain/institutionalTemplates/adoptionPlan";
+describe("recomendação por uso do órgão (§5)", () => {
+  const scope = { declaredScope: { modality: "pregao", form: "eletronica", platform: "bll" } };
+  it("mesma modalidade e plataforma ⇒ RECOMMENDED com evidência; só plataforma ⇒ POSSIBLE; sem sinal ⇒ NO_SIGNAL (nunca desaconselha)", () => {
+    expect(recommendPackage(scope, [{ modality: "pregao", platformSlug: "bll-compras", platformName: "BLL Compras", count: 3 }])).toMatchObject({ level: "RECOMMENDED", evidence: expect.stringMatching(/^3 processo/) });
+    expect(recommendPackage(scope, [{ modality: "concorrencia", platformSlug: "bll", platformName: null, count: 2 }]).level).toBe("POSSIBLE");
+    expect(recommendPackage(scope, [{ modality: "pregao", platformSlug: "compras-gov-br", platformName: "Compras.gov.br", count: 5 }]).level).toBe("POSSIBLE");
+    expect(recommendPackage(scope, []).level).toBe("NO_SIGNAL");
+  });
+  it("planAdoption só anexa recomendação quando os sinais são informados", () => {
+    expect(planAdoption([PKG], [])[0].recommendation).toBeUndefined();
+    expect(planAdoption([PKG], [], [])[0].recommendation).toMatchObject({ level: "NO_SIGNAL" });
+  });
+});
+
+import { batchOutcomeLabel, batchable, profileParamsFor, suggestedSelection, type AdoptionPlanItemView } from "../../../client/src/lib/adoptionPlanView";
+describe("apresentação do plano (cliente)", () => {
+  const item = (over: Partial<AdoptionPlanItemView>): AdoptionPlanItemView => ({
+    package: { modelKey: "M", displayName: "Modelo", documentKind: "edital", version: "1", declaredScope: { modality: "pregao", form: "eletronica", platform: "bll" }, legalReviewStatus: "PENDENTE" },
+    state: "NOT_ADOPTED", action: "DERIVE", adopted: [], notes: [], ...over,
+  });
+  it("seleção sugerida: recomendado não adotado e atualização sem customização; atualização customizada nunca vai em lote", () => {
+    expect(suggestedSelection([item({ recommendation: { level: "RECOMMENDED", evidence: "" } }), item({ package: { ...item({}).package, modelKey: "N" }, recommendation: { level: "NO_SIGNAL", evidence: "" } })])).toEqual(["M"]);
+    expect(suggestedSelection([item({ action: "DERIVE_UPDATE_DRAFT", state: "UPDATE_AVAILABLE" })])).toEqual(["M"]);
+    expect(batchable(item({ action: "REVIEW_UPDATE" }))).toBe(false);
+  });
+  it("escopo do pacote ⇒ parâmetros do Perfil (forma 'eletronica' ⇒ 'eletronico'); outro tipo ⇒ sem perfil", () => {
+    expect(profileParamsFor(item({}))).toEqual({ modality: "pregao", form: "eletronico", platform: "bll" });
+    expect(profileParamsFor(item({ package: { ...item({}).package, documentKind: "contrato" } }))).toBeNull();
+    expect(batchOutcomeLabel({ modelKey: "M", status: "FAILED", code: "MERGE_CONFLICT_UNRESOLVED", message: "2 conflito(s)" })).toMatch(/Conflitos a decidir/);
+  });
+});

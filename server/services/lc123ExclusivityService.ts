@@ -3,7 +3,7 @@
  * Só consulta o art. 75 quando o regime da data é o da LC 238 (a partir de 01/01/2027). Nunca usa constante monetária; nunca bloqueia
  * por parâmetro ausente — devolve INDETERMINADA com o motivo. Resultado é apoio à decisão humana registrada no processo.
  */
-import { assessLc123Exclusivity, lc123RegimeFor, type LegalDateKind, type Lc123ExclusivityAssessment, type ResolvedArt75Limit } from "../domain/legalReference/lc123Exclusivity";
+import { assessLc123Exclusivity, itemEstimatedCents, lc123LegalDateFrom, lc123RegimeFor, type LegalDateKind, type Lc123ExclusivityAssessment, type ResolvedArt75Limit } from "../domain/legalReference/lc123Exclusivity";
 import { resolveNormativeLimit, type NormativeLimit } from "./legalFrameworkAssistant";
 
 const toResolved = (l: NormativeLimit): ResolvedArt75Limit => l.status === "verificado"
@@ -21,4 +21,62 @@ export async function assessLc123ExclusivityForItem(
     ? await Promise.all([resolve("lei-14.133-2021/art-75/inc-I", input.legalDate), resolve("lei-14.133-2021/art-75/inc-II", input.legalDate)])
     : [null, null];
   return assessLc123Exclusivity({ ...input, art75I: i ? toResolved(i) : null, art75II: ii ? toResolved(ii) : null });
+}
+
+export interface ProcessItemForLc123 {
+  readonly key: string; readonly ordinal: number; readonly description: string | null;
+  readonly unitPriceCents: number | null; readonly quantity: number | null;
+}
+
+export interface ProcessLc123State {
+  readonly status: "AVALIADO" | "SEM_DATA";
+  readonly legalDate: string | null;
+  readonly legalDateKind: LegalDateKind | null;
+  readonly dateNote: string;
+  readonly regime: Lc123ExclusivityAssessment["regime"] | null;
+  readonly items: readonly {
+    readonly key: string; readonly ordinal: number; readonly description: string | null; readonly itemValueCents: number | null;
+    readonly meEpp: Lc123ExclusivityAssessment["meEpp"]["applicability"]; readonly mei: Lc123ExclusivityAssessment["mei"]["applicability"];
+    readonly reasons: readonly string[];
+  }[];
+  readonly parameters: { readonly meEpp: Lc123ExclusivityAssessment["meEpp"]["parameter"] | null; readonly mei: Lc123ExclusivityAssessment["mei"]["parameter"] };
+  readonly art49Exceptions: Lc123ExclusivityAssessment["art49Exceptions"];
+  readonly sources: Lc123ExclusivityAssessment["sources"];
+  readonly humanReview: "REQUIRED";
+}
+
+/**
+ * Avaliação por ITEM do processo (apoio à decisão; nada é gravado nem decidido). Parâmetros resolvidos uma vez por data.
+ */
+export async function assessLc123ForProcessItems(
+  input: { readonly schedule: { readonly dataDivulgacaoPrevista?: string | null; readonly dataSessao?: string | null }; readonly items: readonly ProcessItemForLc123[] },
+  resolve: (locator: string, asOfDate: string) => Promise<NormativeLimit> = resolveNormativeLimit,
+): Promise<ProcessLc123State> {
+  const legal = lc123LegalDateFrom(input.schedule);
+  if (!legal) {
+    return {
+      status: "SEM_DATA", legalDate: null, legalDateKind: null, regime: null,
+      dateNote: "Registre a data de divulgação (ou da sessão) no cronograma do certame: o regime da LC 123 (redação da LC 147 ou da LC 238) depende dela.",
+      items: [], parameters: { meEpp: null, mei: null }, art49Exceptions: [], sources: [], humanReview: "REQUIRED",
+    };
+  }
+  const memo = new Map<string, Promise<NormativeLimit>>();
+  const cached = (loc: string, d: string) => { const k = `${loc}@${d}`; if (!memo.has(k)) memo.set(k, resolve(loc, d)); return memo.get(k)!; };
+  const assessed = await Promise.all(input.items.map(async (it) => {
+    const value = itemEstimatedCents(it.unitPriceCents, it.quantity);
+    const a = await assessLc123ExclusivityForItem({ itemValueCents: value, legalDate: legal.date, legalDateKind: legal.kind }, cached);
+    const reasons: string[] = [];
+    if (a.itemValueIssue) reasons.push(a.itemValueIssue);
+    if (a.meEpp.parameter.status === "NAO_VERIFICADO") reasons.push(`Art. 48, I: ${a.meEpp.parameter.reason}`);
+    if (a.mei.parameter?.status === "NAO_VERIFICADO") reasons.push(`Art. 48, IV: ${a.mei.parameter.reason}`);
+    if (a.mei.applicability === "FACULTATIVA") reasons.push("Art. 48, IV: exclusividade para MEI é FACULDADE da administração — decisão humana, nunca automática.");
+    return { it, value, a, reasons };
+  }));
+  const first = assessed[0]?.a ?? (await assessLc123ExclusivityForItem({ itemValueCents: null, legalDate: legal.date, legalDateKind: legal.kind }, cached));
+  return {
+    status: "AVALIADO", legalDate: legal.date, legalDateKind: legal.kind, dateNote: legal.note, regime: first.regime,
+    items: assessed.map(({ it, value, a, reasons }) => ({ key: it.key, ordinal: it.ordinal, description: it.description, itemValueCents: value, meEpp: a.meEpp.applicability, mei: a.mei.applicability, reasons })),
+    parameters: { meEpp: first.meEpp.parameter, mei: first.mei.parameter },
+    art49Exceptions: first.art49Exceptions, sources: first.sources, humanReview: "REQUIRED",
+  };
 }
