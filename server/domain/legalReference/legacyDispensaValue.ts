@@ -18,16 +18,25 @@ export const ART75_VALUE_LOCATORS: Readonly<Record<Art75Inciso, string>> = Objec
 
 export type LegacyDispensaLimitRule =
   | { readonly kind: "VALUE_INCISO"; readonly inciso: Art75Inciso; readonly canonicalLocator: string }
+  /** Registro legado MISTO "Art. 75, I" (seed antigo, I+II): o inciso aplicável vem da natureza do objeto (I ou II). */
+  | { readonly kind: "VALUE_BY_NATURE" }
   | { readonly kind: "LEGACY_UNDER_REVIEW"; readonly inciso: string }
   | { readonly kind: "UNRECOGNIZED"; readonly reason: string };
 
-export function legacyDispensaLimitRule(article: { readonly article: string; readonly inciso?: string | null }): LegacyDispensaLimitRule {
+/** Prefixo do resumo do registro legado misto já corrigido na leitura. */
+export const ART75_MIXED_SUMMARY_PREFIX = "Dispensa em razão do valor — art. 75, I ou II conforme a natureza do objeto";
+/** Seed antigo: "Art. 75, I" cujo resumo não é o do inciso I corrigido ⇒ registro misto (I + II). */
+const isMixedLegacyArt75I = (article: { readonly summary?: string | null }) =>
+  typeof article.summary === "string" && (article.summary.startsWith(ART75_MIXED_SUMMARY_PREFIX) || !article.summary.startsWith("Dispensa em razão do valor"));
+
+export function legacyDispensaLimitRule(article: { readonly article: string; readonly inciso?: string | null; readonly summary?: string | null }): LegacyDispensaLimitRule {
   const loc = catalogArticleLocator(article);
   if (!loc || loc.article !== "75" || !loc.inciso) {
     return { kind: "UNRECOGNIZED", reason: `artigo "${article.article}" não é um inciso do art. 75 reconhecível` };
   }
   const declared = article.inciso?.trim().toUpperCase() || null;
   if (declared && declared !== loc.inciso) return { kind: "UNRECOGNIZED", reason: `inciso registrado (${declared}) diverge do artigo (${article.article})` };
+  if (loc.inciso === "I" && isMixedLegacyArt75I(article)) return { kind: "VALUE_BY_NATURE" };
   if (loc.inciso === "I" || loc.inciso === "II") return { kind: "VALUE_INCISO", inciso: loc.inciso, canonicalLocator: ART75_LOCATORS[loc.inciso] };
   return { kind: "LEGACY_UNDER_REVIEW", inciso: loc.inciso };
 }
@@ -51,25 +60,26 @@ export function legacyDispensaValueMessage(c: LegacyDispensaValueCheck, valueCen
   }
 }
 
-const ART75_I_CORRECTED = Object.freeze({
-  summary: "Dispensa em razão do valor — obras e serviços de engenharia ou serviços de manutenção de veículos automotores (valor inferior ao limite vigente)",
+const ART75_MIXED_CORRECTED = Object.freeze({
+  summary: `${ART75_MIXED_SUMMARY_PREFIX} (registro legado; valor inferior ao limite vigente do inciso aplicável)`,
   description: `Art. 75. É dispensável a licitação:
 
 I - para contratação que envolva valores inferiores a R$ 100.000,00 (cem mil reais), no caso de obras e serviços de engenharia ou de serviços de manutenção de veículos automotores;
 
-(Valor nominal da redação original; o limite aplicável é o vigente, atualizado por decreto — art. 182. Compras e outros serviços: art. 75, II.)`,
+II - para contratação que envolva valores inferiores a R$ 50.000,00 (cinquenta mil reais), no caso de outros serviços e compras;
+
+(Valores nominais da redação original; o limite aplicável é o vigente, atualizado por decreto — art. 182. O inciso é definido pela natureza do objeto.)`,
 });
 
 /**
  * Correção NA LEITURA dos registros legados já gravados (nenhuma escrita no banco; documentos históricos intactos):
- * "Art. 75, I" passa a ser apresentado só com o inciso I (o registro antigo misturava I e II, com valores invertidos) e sem teto
- * próprio (`valueLimit` null — o limite é o governado); os demais incisos do art. 75 do seed são sinalizados como sob revisão.
+ * o "Art. 75, I" misto do seed antigo passa a ser apresentado como dispensa por valor com inciso (I ou II) pela natureza do objeto — as
+ * bases já instaladas continuam com fundamento para compras e outros serviços — e sem teto próprio (`valueLimit` null — o limite é o
+ * governado); os demais incisos do art. 75 do seed são sinalizados como sob revisão.
  */
 export function correctLegacyLegalArticle<T extends { article: string; inciso?: string | null; summary: string; description: string; valueLimit?: number | null }>(row: T): T {
   const rule = legacyDispensaLimitRule(row);
-  if (rule.kind === "VALUE_INCISO" && rule.inciso === "I" && !row.summary.startsWith("Dispensa em razão do valor")) {
-    return { ...row, ...ART75_I_CORRECTED, valueLimit: null };
-  }
+  if (rule.kind === "VALUE_BY_NATURE") return { ...row, ...ART75_MIXED_CORRECTED, valueLimit: null };
   if (rule.kind === "VALUE_INCISO") return { ...row, valueLimit: null };
   if (rule.kind === "LEGACY_UNDER_REVIEW" && !row.summary.startsWith("[Sob revisão")) {
     return { ...row, summary: `[Sob revisão jurídica — diverge da Lei 14.133/2021] ${row.summary}` };

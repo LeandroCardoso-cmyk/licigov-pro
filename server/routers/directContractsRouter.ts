@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { TRPCError } from "@trpc/server";
 import { suggestLegalArticle, generateJustification, validateValue, validateGovernedValue, checkLegacyDispensaValue, assessArt75, governedArt75Inciso } from "../services/legalFrameworkAssistant";
-import { ART75_OBJECT_NATURES, ART75_QUALIFIED_ENTITIES, art75AssessmentMessage, type Art75Assessment } from "../domain/legalReference/art75ValueAssessment";
+import { ART75_OBJECT_NATURES, ART75_QUALIFIED_ENTITIES, art75AssessmentMessage, recordedNature, type Art75Assessment } from "../domain/legalReference/art75ValueAssessment";
 import { legacyCheckBlocks, legacyDispensaValueMessage, type LegacyDispensaValueCheck } from "../domain/legalReference/legacyDispensaValue";
 import { brasiliaDateIso } from "../domain/brazilianDateTime";
 import {
@@ -88,6 +88,45 @@ function fireDirectContractShadow(
 /**
  * Router para gerenciar contratações diretas (dispensas e inexigibilidades)
  */
+type DirectContractUpdateData = { readonly value?: number; readonly metadata?: unknown } & Record<string, unknown>;
+const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {});
+
+async function reassessArt75OnUpdate<T extends DirectContractUpdateData>(
+  existing: { readonly id: number; readonly type: string; readonly value: number; readonly metadata: unknown; readonly legalArticleId: number | null; readonly legalReferenceLocator: string | null },
+  data: T,
+  organizationId: number,
+): Promise<T> {
+  const prevArt75 = asRecord(existing.metadata).art75;
+  let out = data;
+  if (data.metadata !== undefined) {
+    const { art75: _ignored, ...rest } = asRecord(data.metadata); void _ignored;
+    out = { ...out, metadata: prevArt75 !== undefined ? { ...rest, art75: prevArt75 } : rest };
+  }
+  if (existing.type !== "dispensa" || data.value === undefined || data.value === existing.value) return out;
+  const prev = asRecord(prevArt75);
+  const qualified = typeof prev.qualifiedEntity === "string" && (ART75_QUALIFIED_ENTITIES as readonly string[]).includes(prev.qualifiedEntity) ? prev.qualifiedEntity as (typeof ART75_QUALIFIED_ENTITIES)[number] : null;
+  const art75Ctx = { nature: recordedNature(existing.metadata), qualifiedEntity: qualified, organizationId, excludeDirectContractId: existing.id };
+  const asOfDate = brasiliaDateIso();
+  let assessment: Art75Assessment | null = null;
+  const governedInciso = existing.legalReferenceLocator ? governedArt75Inciso(existing.legalReferenceLocator) : null;
+  if (governedInciso) {
+    assessment = await assessArt75(governedInciso, data.value, asOfDate, art75Ctx);
+    if (assessment.blocking) throw new TRPCError({ code: "BAD_REQUEST", message: art75AssessmentMessage(assessment, data.value) });
+  } else if (!existing.legalReferenceLocator && existing.legalArticleId != null) {
+    const article = await getLegalArticleById(existing.legalArticleId);
+    if (!article) throw new TRPCError({ code: "NOT_FOUND", message: "Artigo legal não encontrado" });
+    const check = await checkLegacyDispensaValue(article, data.value, asOfDate, art75Ctx);
+    if (legacyCheckBlocks(check)) throw new TRPCError({ code: "BAD_REQUEST", message: legacyDispensaValueMessage(check, data.value) });
+    assessment = check.status === "ART75_VALOR" ? check.assessment : null;
+  }
+  if (!assessment) return out;
+  const baseMeta = out.metadata !== undefined ? asRecord(out.metadata) : asRecord(existing.metadata);
+  return {
+    ...out,
+    metadata: { ...baseMeta, art75: { ...prev, objectNature: art75Ctx.nature, qualifiedEntity: qualified, status: assessment.status, applicableInciso: assessment.applicableInciso, asOfDate: assessment.asOfDate } },
+  };
+}
+
 export const directContractsRouter = router({
   // ========================================
   // ASSISTENTE DE ENQUADRAMENTO LEGAL (IA)
@@ -428,7 +467,10 @@ export const directContractsRouter = router({
         });
       }
       
-      const result = await updateDirectContractForOrganization(input.id, ctx.organizationId, input.data);
+      // DOC-MODELS (P1-6): `metadata.art75` é apurado pelo servidor — o cliente nunca o sobrescreve; mudar o VALOR de uma dispensa
+      // reavalia o art. 75 (inciso pela natureza registrada, limite vigente governado, somatório do § 1º sem contar o próprio registro).
+      const data = await reassessArt75OnUpdate(directContract, input.data, ctx.organizationId);
+      const result = await updateDirectContractForOrganization(input.id, ctx.organizationId, data);
 
       // Registrar auditoria
       if (result) {

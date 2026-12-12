@@ -271,3 +271,18 @@ Recomendação: ruleset para `staging` exigindo PR (sem push direto), histórico
 5. `Smoke MySQL + Isolamento (gate)`
 
 `Deploy (Preparação)` não deve ser exigido (é pulado em PR). Exigir “branch atualizada antes do merge” é opcional; recomenda-se ativar.
+
+## 10. Auditoria independente (somente leitura) e correções
+
+Sem achados P0. Achados P1 corrigidos na mesma rodada, com testes:
+
+| Achado | Correção | Evidência |
+|---|---|---|
+| P1-1 — sem natureza do objeto o valor não era confrontado com limite algum | Sem natureza, o limite verificado do inciso declarado serve de **teto**: valor igual/acima bloqueia; abaixo não enquadra positivamente (pendência). Em 2027, sem parâmetro publicado, permanece `LIMITE_NAO_VERIFICADO` não bloqueante — decisão do Owner de não travar rascunho seguro | smoke art75 (MySQL) |
+| P1-2 — bases instaladas só têm o registro legado misto "Art. 75, I"; apresentado como só inciso I, bloqueava compras | Registro misto passa a valer como **I ou II pela natureza do objeto** (correção na leitura, sem escrita no banco); seed passa a inserir só o que falta | unit legado + smoke art75 |
+| P1-3 — fusão duplicava conteúdo quando uma âncora era inserida/removida entre trechos sem chave | Recorte dos trechos sem chave só é confiável se o conteúdo for o mesmo de A; senão fusão por bloco inteiro (conflito `STRUCTURE_AMBIGUOUS` quando as duas partes mudaram) | unit merge3 (cenários A, B, C) |
+| P1-4 — trecho removido pelo órgão e alterado pela plataforma ia para o fim | Fica na posição da versão nova | unit merge3 |
+| P1-5 — lote reutilizava a chave de idempotência entre identidades do mesmo pacote; rascunho órfão (procedência não gravada) travava o CAS | Chave por identidade (hash de pacote + identidade); órfão reconhecido só quando é rascunho sem procedência com hash semântico idêntico ao da fusão recalculada | smoke atualização U7 |
+| P1-6 — `directContracts.update` mudava o valor sem reavaliar o art. 75 e o cliente podia sobrescrever `metadata.art75` | `metadata.art75` é apurado só pelo servidor; mudança de valor de dispensa reavalia (governado ou legado), excluindo o próprio registro do somatório | integração do router |
+
+Backlog P2 (não impeditivo): `validateGovernedValue` estrito para todos os locators; valor dobrado (§ 2º) em `resolvedValueOverrideCents`; coluna `year` × `asOfDate` no somatório; § 2º sem campo na tela; chave de `docRef` sem ordem; corrida CAS × `createDraft` com decisões diferentes; diálogo de atualização sem o texto dos trechos; identidades mistas (atual/desatualizada) no plano; recomendação por `includes` (falso positivo) e processos arquivados contados; ordenação/rotulagem de vigência no corpus.

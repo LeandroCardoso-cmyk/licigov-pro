@@ -83,9 +83,20 @@ describe.skipIf(!DB)("DOC-MODELS — art. 75, I/II (MySQL real)", () => {
     expect(b).toMatchObject({ status: "DENTRO_DO_LIMITE", aggregateCents: 6500000 });
   });
 
-  it("registro legado 'Art. 75, I' + compra ⇒ incompatível (nunca o limite de obras, R$ 130.984,20)", async () => {
-    const c = await checkLegacyDispensaValue({ article: "Art. 75, I", inciso: "I" }, 10000000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_A });
+  it("registro legado 'Art. 75, I' (seed novo, só inciso I) + compra ⇒ incompatível (nunca o limite de obras, R$ 130.984,20)", async () => {
+    const c = await checkLegacyDispensaValue({ article: "Art. 75, I", inciso: "I", summary: "Dispensa em razão do valor — obras" }, 10000000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_A });
     expect(c).toMatchObject({ status: "ART75_VALOR", assessment: { status: "INCISO_INCOMPATIVEL_COM_NATUREZA", blocking: true, applicableInciso: "II" } });
+  });
+
+  it("registro legado MISTO + compra ⇒ avaliado no inciso II pela natureza (bases instaladas continuam atendendo compras)", async () => {
+    const mixed = { article: "Art. 75, I", inciso: "I", summary: "Contratação de até R$ 50.000 (serviços e compras) ou R$ 100.000 (obras)" };
+    const ok = await checkLegacyDispensaValue(mixed, 100000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_B });
+    expect(ok).toMatchObject({ status: "ART75_VALOR", assessment: { applicableInciso: "II", limitCents: 6549211 } });
+    const over = await checkLegacyDispensaValue(mixed, 7000000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_B });
+    expect(over).toMatchObject({ assessment: { status: "ACIMA_DO_LIMITE", blocking: true } });
+    // sem natureza: teto do inciso I (o maior) — valor acima bloqueia, nunca enquadra positivamente
+    const noNature = await checkLegacyDispensaValue(mixed, 14000000, "2026-12-12", { nature: null, organizationId: ORG_B });
+    expect(noNature).toMatchObject({ assessment: { status: "ACIMA_DO_LIMITE", blocking: true } });
   });
 
   it("obra no inciso I: R$ 110 mil (+ R$ 15 mil do legado misto não classificado) ⇒ dentro; R$ 120 mil ⇒ pendência de somatório", async () => {

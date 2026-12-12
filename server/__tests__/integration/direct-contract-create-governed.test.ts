@@ -205,3 +205,55 @@ describe("A3-RD1 — refine estrito (exatamente-um domínio)", () => {
     expect(db.createDirectContract).not.toHaveBeenCalled();
   });
 });
+
+describe("DOC-MODELS P1-6 — update reavalia o art. 75 e protege metadata.art75", () => {
+  const existing = (o: Record<string, unknown> = {}) => ({
+    id: 77, organizationId: 1, createdBy: mockUser.id, status: "draft", type: "dispensa", value: 1000000,
+    legalArticleId: null, legalReferenceLocator: "lei-14.133-2021/art-75/inc-II",
+    metadata: { outro: 1, art75: { objectNature: "COMPRA", qualifiedEntity: null, status: "DENTRO_DO_LIMITE", applicableInciso: "II", asOfDate: "2026-12-01" } },
+    ...o,
+  });
+  beforeEach(() => {
+    vi.mocked(db.updateDirectContractForOrganization).mockResolvedValue({ id: 77 } as never);
+  });
+
+  it("cliente não sobrescreve metadata.art75 (sem mudança de valor, nada é reavaliado)", async () => {
+    vi.mocked(db.getDirectContractByIdForOrganization).mockResolvedValue(existing() as never);
+    const caller = directContractsRouter.createCaller(makeContext(mockUser));
+    await caller.update({ id: 77, data: { metadata: { outro: 2, art75: { status: "DENTRO_DO_LIMITE", objectNature: "OBRA_ENGENHARIA" } } } });
+    const data = vi.mocked(db.updateDirectContractForOrganization).mock.calls[0][2] as { metadata: { outro: number; art75: { objectNature: string } } };
+    expect(data.metadata.outro).toBe(2);
+    expect(data.metadata.art75.objectNature).toBe("COMPRA");
+    expect(assistant.assessArt75).not.toHaveBeenCalled();
+  });
+
+  it("valor novo acima do limite (governado) ⇒ recusa, nada persistido; somatório exclui o próprio registro", async () => {
+    vi.mocked(db.getDirectContractByIdForOrganization).mockResolvedValue(existing() as never);
+    vi.mocked(assistant.governedArt75Inciso).mockReturnValue("II");
+    vi.mocked(assistant.assessArt75).mockResolvedValue(art75({ valueCents: 7000000 }));
+    const caller = directContractsRouter.createCaller(makeContext(mockUser));
+    await expect(caller.update({ id: 77, data: { value: 7000000 } })).rejects.toThrow();
+    expect(db.updateDirectContractForOrganization).not.toHaveBeenCalled();
+    expect(vi.mocked(assistant.assessArt75).mock.calls[0][3]).toMatchObject({ nature: "COMPRA", organizationId: 1, excludeDirectContractId: 77 });
+  });
+
+  it("valor novo dentro do limite ⇒ atualiza e regrava a apuração do servidor", async () => {
+    vi.mocked(db.getDirectContractByIdForOrganization).mockResolvedValue(existing() as never);
+    vi.mocked(assistant.governedArt75Inciso).mockReturnValue("II");
+    vi.mocked(assistant.assessArt75).mockResolvedValue(art75({ valueCents: 2000000 }));
+    const caller = directContractsRouter.createCaller(makeContext(mockUser));
+    await caller.update({ id: 77, data: { value: 2000000 } });
+    const data = vi.mocked(db.updateDirectContractForOrganization).mock.calls[0][2] as { metadata: { outro: number; art75: { status: string; asOfDate: string } } };
+    expect(data.metadata.outro).toBe(1);
+    expect(data.metadata.art75).toMatchObject({ status: "DENTRO_DO_LIMITE", objectNature: "COMPRA", asOfDate: "2026-12-12" });
+  });
+
+  it("legado: valor novo reavaliado pelo registro do catálogo; bloqueio recusa", async () => {
+    vi.mocked(db.getDirectContractByIdForOrganization).mockResolvedValue(existing({ legalReferenceLocator: null, legalArticleId: 5 }) as never);
+    vi.mocked(db.getLegalArticleById).mockResolvedValue({ id: 5, article: "Art. 75, II", inciso: "II", summary: "Dispensa em razão do valor — compras" } as never);
+    vi.mocked(assistant.checkLegacyDispensaValue).mockResolvedValue({ status: "ART75_VALOR", assessment: art75({ valueCents: 7000000 }) });
+    const caller = directContractsRouter.createCaller(makeContext(mockUser));
+    await expect(caller.update({ id: 77, data: { value: 7000000 } })).rejects.toThrow();
+    expect(db.updateDirectContractForOrganization).not.toHaveBeenCalled();
+  });
+});

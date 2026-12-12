@@ -446,7 +446,9 @@ export async function assessArt75(declaredInciso: Art75Inciso, valueCents: numbe
   const nature = ctx.nature;
   const applicable = nature ? ART75_NATURE_INCISO[nature] : null;
   const resolveNeeded = applicable != null && applicable === declaredInciso;
-  const limit = resolveNeeded ? toArt75Parameter(await resolveNormativeLimit(ART75_LOCATORS[applicable!], asOfDate)) : null;
+  // sem natureza: o limite do inciso DECLARADO serve só de teto (bloqueia valor igual/acima; nunca enquadra positivamente)
+  const limitInciso: Art75Inciso | null = resolveNeeded ? applicable! : nature == null ? declaredInciso : null;
+  const limit = limitInciso ? toArt75Parameter(await resolveNormativeLimit(ART75_LOCATORS[limitInciso], asOfDate)) : null;
   const par7 = resolveNeeded && nature === "MANUTENCAO_VEICULOS" ? toArt75Parameter(await resolveNormativeLimit(ART75_LOCATORS.PAR7, asOfDate)) : null;
   let priorSameNatureCents: number | null = null;
   let priorUnclassifiedCents = 0;
@@ -478,7 +480,7 @@ export function governedArt75Inciso(canonicalLocator: string): Art75Inciso | nul
  * Inciso aplicável pela NATUREZA do objeto; limite vigente governado do exercício; somatório do § 1º; pendências não bloqueiam.
  */
 export async function checkLegacyDispensaValue(
-  article: { readonly article: string; readonly inciso?: string | null },
+  article: { readonly article: string; readonly inciso?: string | null; readonly summary?: string | null },
   valueCents: number,
   asOfDate: string = brasiliaDateIso(),
   ctx: Art75Context = { nature: null },
@@ -486,7 +488,9 @@ export async function checkLegacyDispensaValue(
   const rule = legacyDispensaLimitRule(article);
   if (rule.kind === "UNRECOGNIZED") return { status: "ARTIGO_NAO_RECONHECIDO", reason: rule.reason };
   if (rule.kind === "LEGACY_UNDER_REVIEW") return { status: "FUNDAMENTO_LEGADO_SOB_REVISAO", inciso: rule.inciso };
-  return { status: "ART75_VALOR", assessment: await assessArt75(rule.inciso, valueCents, asOfDate, ctx) };
+  // registro misto: inciso pela natureza; sem natureza, o teto é o do inciso I (o maior — nunca enquadra positivamente)
+  const declared: Art75Inciso = rule.kind === "VALUE_BY_NATURE" ? (ctx.nature ? ART75_NATURE_INCISO[ctx.nature] : "I") : rule.inciso;
+  return { status: "ART75_VALOR", assessment: await assessArt75(declared, valueCents, asOfDate, ctx) };
 }
 
 const CATEGORY_NATURE: Readonly<Record<"obras" | "servicos" | "compras", Art75ObjectNature | null>> = Object.freeze({

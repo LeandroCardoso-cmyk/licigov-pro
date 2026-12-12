@@ -163,6 +163,21 @@ describe.skipIf(!DB)("DOC-MODELS §6 — atualização de 3 vias (MySQL real)", 
     await expect(svc.prepare(ctxOf(org), { identityId, expectedOrgRevisionId: rev1, confirm: true, idempotencyKey: key("utd"), decision: neutral() })).rejects.toThrow(/já está na versão vigente/);
   }, 300_000);
 
+  it("U7 — rascunho órfão (criado, procedência não registrada): repetir o pedido completa a procedência no MESMO rascunho; órfão diferente ⇒ STALE_STATE", async () => {
+    const { org, identityId, rev1 } = await adopt("u7");
+    const svc = new TemplateUpdateService(wports(), sourceWith(C_PLATFORM_P1));
+    // simula a falha entre createDraft e o registro da procedência: o rascunho da fusão existe sem procedência
+    const orphan = await wf().createDraft(ctxOf(org), { identityId, ast: C_PLATFORM_P1.ast as any, catalogVersion: C_PLATFORM_P1.catalog.version });
+    const r = await svc.prepare(ctxOf(org), { identityId, expectedOrgRevisionId: rev1, confirm: true, idempotencyKey: key("orf"), decision: neutral() });
+    expect(r).toMatchObject({ replayed: true, revision: { id: orphan.id }, provenance: { status: "RECORDED" } });
+    expect(await revCount(org, identityId)).toBe(2);
+    // um rascunho do órgão com OUTRO conteúdo não é tomado como órfão
+    const other = await adopt("u7b");
+    const r1 = (await wports().repository.getRevision(other.org, other.rev1))!;
+    await wf().createDraft(ctxOf(other.org), { identityId: other.identityId, ast: editPara(r1.ast, P6, "Redação própria (sintético)."), catalogVersion: r1.variableCatalogVersion });
+    await expect(svc.prepare(ctxOf(other.org), { identityId: other.identityId, expectedOrgRevisionId: other.rev1, confirm: true, idempotencyKey: key("orf2"), decision: neutral() })).rejects.toThrow(/mudou desde a prévia/);
+  }, 300_000);
+
   it("U6 — sinais de uso da configuração assistida: só processos do próprio órgão; recomendação com evidência; nada gravado", async () => {
     const a = BASE_ORG + orgSeq++; ORGS.push(a); await seedWorld(conn, a, "u6a", { flagOn: true });
     const b = BASE_ORG + orgSeq++; ORGS.push(b); await seedWorld(conn, b, "u6b", { flagOn: true });

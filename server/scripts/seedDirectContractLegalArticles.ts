@@ -1,4 +1,5 @@
 import { drizzle } from "drizzle-orm/mysql2";
+import { and, eq } from "drizzle-orm";
 import { directContractLegalArticles } from "../../drizzle/schema";
 
 const db = drizzle(process.env.DATABASE_URL!);
@@ -270,12 +271,18 @@ async function seed() {
   console.info("🌱 Seeding direct contract legal articles...");
   
   try {
+    // Idempotente: insere só o que falta (mesmo tipo + artigo + inciso); nunca duplica nem sobrescreve registros já existentes.
+    let inserted = 0;
     for (const article of articles) {
+      const existing = await db.select({ id: directContractLegalArticles.id }).from(directContractLegalArticles)
+        .where(and(eq(directContractLegalArticles.type, article.type), eq(directContractLegalArticles.article, article.article))).limit(1);
+      if (existing.length) { console.info(`↷ Já existe: ${article.article}`); continue; }
       await db.insert(directContractLegalArticles).values(article);
+      inserted++;
       console.info(`✅ Inserted: ${article.article} - ${article.summary.substring(0, 50)}...`);
     }
     
-    console.info(`\n✅ Successfully seeded ${articles.length} legal articles!`);
+    console.info(`\n✅ ${inserted} registro(s) inserido(s); ${articles.length - inserted} já existiam.`);
     process.exit(0);
   } catch (error) {
     console.error("❌ Error seeding legal articles:", error);

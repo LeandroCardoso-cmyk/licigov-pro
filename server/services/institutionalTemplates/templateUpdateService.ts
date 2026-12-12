@@ -60,6 +60,8 @@ interface Loaded {
   /** Rascunho de atualização para a versão alvo já existente (preparado antes), se houver. */
   readonly pendingUpdateDraft: TemplateRevision | null;
   readonly orgRev: TemplateRevision;
+  readonly revisions: readonly TemplateRevision[];
+  readonly provs: ReadonlyMap<string, ImportProvenance | null>;
   readonly prov: ImportProvenance;
   readonly modelKey: string;
   readonly adopted: ModelPackage;
@@ -82,8 +84,8 @@ export class TemplateUpdateService {
   }): Promise<PrepareUpdateResult> {
     assertHumanActor(ctx.actor);
     if (input.confirm !== true) throw new TemplateWorkflowError("CONFIRMATION_REQUIRED", "confirmação humana explícita obrigatória para preparar a atualização (nada foi criado)");
-    const l = await this.load(ctx, input.identityId);
-    if (l.orgRev.id !== input.expectedOrgRevisionId) throw new TemplateWorkflowError("STALE_STATE", "o modelo do órgão mudou desde a prévia (outra revisão foi criada); recarregue a atualização");
+    let l = await this.load(ctx, input.identityId);
+    if (l.orgRev.id !== input.expectedOrgRevisionId) l = this.orphanReplay(l, input.expectedOrgRevisionId, input.resolutions ?? {});
     const { preview, ast } = this.compute(l, input.resolutions ?? {});
     if (preview.status === "UP_TO_DATE") throw new TemplateWorkflowError("VALIDATION_FAILED", "o modelo já está na versão vigente da plataforma; não há atualização a preparar");
     if (preview.unresolved.length) {
@@ -98,6 +100,22 @@ export class TemplateUpdateService {
     const wf = new InstitutionalTemplatesWorkflow(this.ports);
     const revision = await wf.createDraft(ctx, { identityId: l.identity.id, ast: ast!, sourceFormat: "NATIVE", catalogVersion: l.target.catalog.version, uniqueSemanticHash: true });
     return this.finish(ctx, l, preview, revision, input, before.has(revision.id));
+  }
+
+  /**
+   * P1-5: repetição do MESMO pedido depois de uma falha entre a criação do rascunho e o registro da procedência. O rascunho órfão
+   * (sem procedência) passa a ser a revisão mais nova e o CAS falharia para sempre. Só é reconhecido como replay quando a revisão
+   * esperada existe nesta identidade (escopo do tenant já aplicado por `load`), o órfão é RASCUNHO sem procedência e o seu hash
+   * semântico é EXATAMENTE o da fusão recalculada com a revisão esperada; qualquer outra divergência continua STALE_STATE.
+   */
+  private orphanReplay(l: Loaded, expectedOrgRevisionId: string, resolutions: Readonly<Record<string, MergeSide>>): Loaded {
+    const stale = () => new TemplateWorkflowError("STALE_STATE", "o modelo do órgão mudou desde a prévia (outra revisão foi criada); recarregue a atualização");
+    const expected = l.revisions.find((r) => r.id === expectedOrgRevisionId);
+    if (!expected || l.orgRev.status !== "DRAFT" || l.provs.get(l.orgRev.id) || expected.revision >= l.orgRev.revision || !isAstV2(expected.ast)) throw stale();
+    const alt: Loaded = { ...l, orgRev: expected };
+    const { ast } = this.compute(alt, resolutions);
+    if (!ast || l.orgRev.semanticHash !== revisionSemanticHash({ ast, variableCatalogVersion: l.target.catalog.version })) throw stale();
+    return alt;
   }
 
   private async finish(ctx: WorkflowContext, l: Loaded, preview: UpdatePreview, revision: TemplateRevision, input: { readonly idempotencyKey: string; readonly decision: DeclaredAuthority }, reused: boolean): Promise<PrepareUpdateResult> {
@@ -199,6 +217,6 @@ export class TemplateUpdateService {
     const adopted = this.packages.version(modelKey, adoptedVersion);
     if (!adopted) throw new TemplateWorkflowError("VALIDATION_FAILED", `a versão adotada (${adoptedVersion}) não está disponível no servidor: a comparação de 3 vias não é possível — revise a atualização manualmente`);
     if (!isAstV2(orgRev.ast) || !isAstV2(adopted.ast) || !isAstV2(target.ast)) throw new TemplateWorkflowError("VALIDATION_FAILED", "a atualização de 3 vias só se aplica a modelos tpl-ast/2");
-    return { identity, pendingUpdateDraft, orgRev, prov: adoptedProv, modelKey, adopted, target };
+    return { identity, pendingUpdateDraft, orgRev, prov: adoptedProv, modelKey, adopted, target, revisions, provs };
   }
 }

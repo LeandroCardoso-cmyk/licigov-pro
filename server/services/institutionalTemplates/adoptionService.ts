@@ -11,6 +11,11 @@ import type { TemplateAST2 } from "../../domain/institutionalTemplates";
 import { TemplateDerivationService, type DeriveTemplateResult } from "./templateDerivationService";
 import { TemplateWorkflowError } from "./errors";
 import { TemplateUpdateService } from "./templateUpdateService";
+import { createHash } from "node:crypto";
+
+/** Chave de idempotência da atualização POR IDENTIDADE (P1-5): várias adoções do mesmo pacote nunca compartilham a chave (≤ 128). */
+const updateKey = (key: string, modelKey: string, identityId: string) =>
+  `${key.slice(0, 80)}:upd:${createHash("sha256").update(`${modelKey}\u0000${identityId}`).digest("hex").slice(0, 40)}`;
 import type { TemplateWorkflowPorts, WorkflowContext } from "./ports";
 import type { DeclaredAuthority } from "./governanceService";
 
@@ -91,7 +96,7 @@ export class TemplateAdoptionService {
           try {
             const pv = await updater.preview(ctx, { identityId: a.identityId });
             if (pv.conflicts.length) { out.push({ modelKey, identityId: a.identityId, status: "FAILED" as const, code: "MERGE_CONFLICT_UNRESOLVED", message: `${pv.conflicts.length} conflito(s) entre as customizações do órgão e a versão nova: abra a prévia da atualização deste modelo` }); continue; }
-            const r = await updater.prepare(ctx, { identityId: a.identityId, expectedOrgRevisionId: pv.orgRevision.id, confirm: true, idempotencyKey: `${input.idempotencyKey}:${modelKey}`, decision: input.decision });
+            const r = await updater.prepare(ctx, { identityId: a.identityId, expectedOrgRevisionId: pv.orgRevision.id, confirm: true, idempotencyKey: updateKey(input.idempotencyKey, modelKey, a.identityId), decision: input.decision });
             out.push({ modelKey, identityId: a.identityId, status: r.replayed ? "UPDATE_REPLAYED" as const : "UPDATE_PREPARED" as const, revision: r.revision, provenance: r.provenance, notices: r.notices });
           } catch (err) {
             out.push({ modelKey, identityId: a.identityId, status: "FAILED" as const, code: err instanceof TemplateWorkflowError ? err.code : "INTERNAL", message: err instanceof Error ? err.message : "falha desconhecida" });

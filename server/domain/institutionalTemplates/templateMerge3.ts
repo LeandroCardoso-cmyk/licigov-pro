@@ -109,11 +109,16 @@ function conflict(acc: Acc, c: MergeConflict): readonly TemplateNode2[] {
 
 function mergeSeq(path: string, A: readonly TemplateNode2[], B: readonly TemplateNode2[], C: readonly TemplateNode2[], acc: Acc): TemplateNode2[] {
   const ua = units(A); let ub = units(B); let uc = units(C);
-  if (!ua || !ub || !uc) {
-    // chave repetida num mesmo nível: fusão por bloco inteiro
+  // P1-3: quando uma parte insere/remove unidade chaveada, os blocos sem chave são recortados de outra forma. Só se confia na
+  // identificação dos blocos se o CONTEÚDO dos blocos da parte for o mesmo de A (multiconjunto); senão a fusão é por bloco inteiro.
+  const skeleton = (us: Unit[]) => us.filter((u) => !u.id.startsWith("run@")).map((u) => u.id);
+  const runBag = (us: Unit[]) => us.filter((u) => u.id.startsWith("run@")).map((u) => canonicalJson(u.nodes)).sort();
+  const reliable = (us: Unit[] | null) => !!us && !!ua && (eq(skeleton(us), skeleton(ua)) || eq(runBag(us), runBag(ua)));
+  if (!ua || !ub || !uc || !reliable(ub) || !reliable(uc)) {
+    // chave repetida num mesmo nível, ou blocos sem chave recortados de forma diferente de A: fusão por bloco inteiro
     if (eq(A, B)) return [...C];
     if (eq(A, C) || eq(B, C)) return [...B];
-    return [...conflict(acc, { id: `${path}#bloco`, kind: "STRUCTURE_AMBIGUOUS", description: "estrutura sem chaves únicas alterada pelo órgão e pela plataforma", base: A, org: B, platform: C })];
+    return [...conflict(acc, { id: `${path}#bloco`, kind: "STRUCTURE_AMBIGUOUS", description: "trecho sem chaves estáveis (ou recortado de forma diferente) alterado pelo órgão e pela plataforma", base: A, org: B, platform: C })];
   }
   // blocos sem chave cujo vizinho chaveado mudou: re-casados com o bloco IDÊNTICO da base (conteúdo), nunca por posição
   const runsA = ua.filter((u) => u.id.startsWith("run@"));
@@ -175,12 +180,12 @@ function mergeSeq(path: string, A: readonly TemplateNode2[], B: readonly Templat
   const order: string[] = ub.map((u) => u.id);
   for (let i = 0; i < uc.length; i++) {
     const u = uc[i].id;
-    if (order.includes(u) || mA.has(u)) continue;
+    // inclui o trecho removido pelo órgão e alterado pela plataforma (P1-4) — na posição da versão nova, nunca no fim
+    if (order.includes(u) || (mA.has(u) && (mB.has(u) || eq(mA.get(u), mC.get(u))))) continue;
     let at = 0;
     for (let j = i - 1; j >= 0; j--) { const p = order.indexOf(uc[j].id); if (p >= 0) { at = p + 1; break; } }
     order.splice(at, 0, u);
   }
-  for (const u of ua) if (!order.includes(u.id) && mC.has(u.id)) order.push(u.id); // removido pelo órgão, alterado pela plataforma
   const orderedInC = uc.map((u) => u.id).filter((u) => mB.has(u));
   const orderedInB = ub.map((u) => u.id).filter((u) => mC.has(u));
   const orderedInA = ua.map((u) => u.id).filter((u) => mB.has(u) && mC.has(u));

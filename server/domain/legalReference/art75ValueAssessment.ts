@@ -58,7 +58,7 @@ export interface Art75Input {
   readonly valueCents: number;
   /** Data juridicamente relevante (AAAA-MM-DD). */
   readonly asOfDate: string;
-  /** Limite do inciso APLICÁVEL pela natureza (quando a natureza é conhecida). */
+  /** Limite do inciso APLICÁVEL pela natureza; sem natureza, o do inciso DECLARADO (só como teto — nunca enquadramento positivo). */
   readonly limit: Art75Parameter | null;
   /** Parâmetro do § 7º — só consultado para manutenção de veículos. */
   readonly par7: Art75Parameter | null;
@@ -116,6 +116,19 @@ export function assessArt75Value(i: Art75Input): Art75Assessment {
   if (!Number.isSafeInteger(i.valueCents) || i.valueCents <= 0) throw new Error("valueCents deve ser inteiro positivo (centavos)");
 
   if (i.nature == null) {
+    // Sem natureza: nenhum enquadramento positivo, MAS o limite verificado do inciso DECLARADO ainda é teto seguro — qualquer natureza ou
+    // cai nesse mesmo limite, ou é incompatível com o inciso (também bloqueante). Nada é presumido.
+    const declaredLim = currentYearParameter(i.limit, i.asOfDate);
+    if (declaredLim.ok) {
+      const cap = i.qualifiedEntity ? declaredLim.valueCents * 2 : declaredLim.valueCents;
+      if (i.valueCents >= cap) {
+        return {
+          ...base, status: "ACIMA_DO_LIMITE", blocking: true, positive: false, applicableInciso: null, limitCents: cap, limitSource: declaredLim.sourceIdentifier,
+          doubledBy: i.qualifiedEntity, summation: "NAO_APURADA", aggregateCents: i.valueCents,
+          pendencias: [`O valor precisa ser inferior ao limite vigente do art. 75, ${i.declaredInciso} (fundamento declarado).`, "Classifique também a natureza do objeto: o inciso aplicável depende dela."],
+        };
+      }
+    }
     return {
       ...base, status: "NATUREZA_NAO_CLASSIFICADA", blocking: false, positive: false, applicableInciso: null, limitCents: null, limitSource: null,
       doubledBy: null, summation: "NAO_APURADA", aggregateCents: null,

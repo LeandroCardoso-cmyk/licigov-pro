@@ -129,13 +129,16 @@ describe("caminho legado — leitura do catálogo", () => {
     expect(legacyCheckBlocks({ status: "ARTIGO_NAO_RECONHECIDO", reason: "x" })).toBe(true);
     expect(legacyDispensaValueMessage({ status: "FUNDAMENTO_LEGADO_SOB_REVISAO", inciso: "VIII" }, 1)).toMatch(/sob revisão jurídica/);
   });
-  it("correção NA LEITURA do registro misto 'Art. 75, I' (sem escrita no banco): só o inciso I, sem teto próprio", () => {
+  it("correção NA LEITURA do registro misto 'Art. 75, I' (sem escrita no banco): I ou II pela natureza, sem teto próprio", () => {
     const legacy = { id: 7, article: "Art. 75, I", inciso: "I", summary: "Contratação de até R$ 50.000 (serviços e compras) ou R$ 100.000 (obras e serviços de engenharia)", description: "…", valueLimit: 10000000 };
+    expect(legacyDispensaLimitRule(legacy)).toEqual({ kind: "VALUE_BY_NATURE" });
     const c = correctLegacyLegalArticle(legacy);
     expect(c).toMatchObject({ id: 7, article: "Art. 75, I", valueLimit: null });
-    expect(c.summary).toMatch(/obras e serviços de engenharia ou serviços de manutenção de veículos/);
-    expect(c.summary).not.toMatch(/compras/);
+    expect(c.summary).toMatch(/I ou II conforme a natureza do objeto/);
+    expect(legacyDispensaLimitRule(c)).toEqual({ kind: "VALUE_BY_NATURE" }); // idempotente na releitura
     expect(legacy.valueLimit).toBe(10000000); // original intacto
+    // registro novo do seed (inciso I próprio) permanece só inciso I
+    expect(legacyDispensaLimitRule({ article: "Art. 75, I", inciso: "I", summary: "Dispensa em razão do valor — obras e serviços de engenharia" })).toMatchObject({ kind: "VALUE_INCISO", inciso: "I" });
     expect(correctLegacyLegalArticle({ article: "Art. 75, VIII", inciso: "VIII", summary: "Imóvel", description: "", valueLimit: null }).summary).toMatch(/^\[Sob revisão jurídica/);
     expect(correctLegacyLegalArticle({ article: "Art. 74, I", inciso: "I", summary: "Exclusivo", description: "", valueLimit: null }).summary).toBe("Exclusivo");
   });

@@ -67,4 +67,54 @@ describe("fusão de 3 vias", () => {
   it("decisão para conflito inexistente é ignorada com aviso", () => {
     expect(mergeTemplates3({ base: A, org: A, platform: A, resolutions: { "x": "ORG" } }).notices.join(" ")).toMatch(/não corresponde/);
   });
+
+  describe("blocos sem chave com inserção/remoção de âncora (P1-3/P1-4) — nunca duplica conteúdo", () => {
+    const count = (m: { ast: TemplateAST2 }, v: string) => JSON.stringify(m.ast).split(v).length - 1;
+    it("A: plataforma remove a âncora p2 e o órgão altera Y ⇒ conflito de bloco, sem duplicar Y", () => {
+      const base = ast(p("p1", "um"), loose("X"), p("p2", "dois"), loose("Y"));
+      const org = ast(p("p1", "um"), loose("X"), p("p2", "dois"), loose("Y-órgão"));
+      const plat = ast(p("p1", "um"), loose("X"), loose("Y"));
+      const m = mergeTemplates3({ base, org, platform: plat });
+      expect(m.conflicts.map((c) => c.kind)).toEqual(["STRUCTURE_AMBIGUOUS"]);
+      expect(m.ast).toEqual(org); // sem decisão: versão do órgão
+      expect(count(m, '"Y"')).toBe(0);
+      const r = mergeTemplates3({ base, org, platform: plat, resolutions: { "#bloco": "PLATFORM" } });
+      expect(r.ast).toEqual(plat);
+    });
+    it("B: plataforma insere âncora entre blocos e o órgão altera X ⇒ sem duplicação", () => {
+      const base = ast(p("p1", "um"), loose("X"), loose("Y"));
+      const org = ast(p("p1", "um"), loose("X-órgão"), loose("Y"));
+      const plat = ast(p("p1", "um"), loose("X"), p("pn", "novo"), loose("Y"));
+      const m = mergeTemplates3({ base, org, platform: plat });
+      expect(count(m, '"Y"')).toBe(1);
+      expect(count(m, "X-órgão") + count(m, '"X"')).toBe(1);
+      expect(m.unresolved.length).toBe(1);
+    });
+    it("C: órgão remove p2 e a plataforma altera Y ⇒ conflito, sem duplicar", () => {
+      const base = ast(p("p1", "um"), loose("X"), p("p2", "dois"), loose("Y"));
+      const org = ast(p("p1", "um"), loose("X"), loose("Y"));
+      const plat = ast(p("p1", "um"), loose("X"), p("p2", "dois"), loose("Y-plataforma"));
+      const m = mergeTemplates3({ base, org, platform: plat });
+      expect(count(m, '"Y"') + count(m, "Y-plataforma")).toBe(1);
+      expect(m.unresolved.length).toBe(1);
+    });
+    it("remoção de âncora sem mudança de conteúdo dos blocos continua granular (re-casamento por conteúdo)", () => {
+      const base = ast(p("p1", "um"), loose("X"), p("p2", "dois"), loose("Y"));
+      const org = ast(p("p1", "um-órgão"), loose("X"), p("p2", "dois"), loose("Y"));
+      const plat = ast(loose("X"), p("p2", "dois-novo"), loose("Y"));
+      const m = mergeTemplates3({ base, org, platform: plat });
+      expect(m.conflicts.map((c) => c.kind)).toEqual(["ORG_CHANGED_PLATFORM_REMOVED"]);
+      expect(count(m, '"X"')).toBe(1);
+      expect(JSON.stringify(m.ast)).toContain("dois-novo");
+    });
+    it("P1-4: trecho removido pelo órgão e alterado pela plataforma fica na posição da versão nova, não no fim", () => {
+      const base = ast(p("p1", "um"), p("p2", "dois"), p("p3", "três"));
+      const org = ast(p("p1", "um"), p("p3", "três"));
+      const plat = ast(p("p1", "um"), p("p2", "dois-novo"), p("p3", "três"));
+      const m = mergeTemplates3({ base, org, platform: plat, resolutions: { "p:p2": "PLATFORM" } });
+      expect(m.conflicts.map((c) => c.kind)).toEqual(["PLATFORM_CHANGED_ORG_REMOVED"]);
+      expect(m.ast).toEqual(plat);
+      expect(mergeTemplates3({ base, org, platform: plat }).ast).toEqual(org);
+    });
+  });
 });
