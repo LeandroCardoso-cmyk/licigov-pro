@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1797042510.4066622,
-    "ast_hash": "6ccf0683b6866f48871f337c5e34c03c",
+    "mtime": 1797054992.9569738,
+    "ast_hash": "d590bb79da78ac39eab89d5e31fc8f83",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
