@@ -8,6 +8,7 @@ import {
   directContractChecklistProgress, InsertDirectContractChecklistProgress,
 } from "../../drizzle/schema";
 import { getDb } from "./connection";
+import { correctLegacyLegalArticle } from "../domain/legalReference/legacyDispensaValue";
 
 type DirectContractStatus = (typeof directContracts.$inferSelect)["status"];
 type DirectContractAuditAction = (typeof directContractAuditLogs.$inferSelect)["action"];
@@ -17,14 +18,14 @@ export async function getLegalArticles(type?: "dispensa" | "inexigibilidade") {
   if (!db) return [];
   const conditions: ReturnType<typeof eq>[] = [eq(directContractLegalArticles.isActive, true)];
   if (type) conditions.push(eq(directContractLegalArticles.type, type));
-  return await db.select().from(directContractLegalArticles).where(and(...conditions));
+  return (await db.select().from(directContractLegalArticles).where(and(...conditions))).map(correctLegacyLegalArticle);
 }
 
 export async function getLegalArticleById(id: number) {
   const db = await getDb();
   if (!db) return null;
   const result = await db.select().from(directContractLegalArticles).where(eq(directContractLegalArticles.id, id)).limit(1);
-  return result[0] || null;
+  return result[0] ? correctLegacyLegalArticle(result[0]) : null;
 }
 
 export async function createDirectContract(data: InsertDirectContract) {
@@ -414,4 +415,23 @@ export async function updateQuotationForOrganization(
     .limit(1);
   if (!rows.length) return null;
   return updateQuotation(id, data);
+}
+
+/**
+ * DOC-MODELS (pós-#389) — art. 75, § 1º: dispensas do EXERCÍCIO do órgão (tenant obrigatório), para o somatório por natureza.
+ * Só leitura; exclui canceladas e, opcionalmente, o próprio registro. O enquadramento (inciso/natureza) é interpretado no domínio.
+ */
+export async function listDispensasForExerciseYear(organizationId: number, year: number, excludeId?: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db
+    .select({
+      id: directContracts.id, value: directContracts.value, status: directContracts.status, metadata: directContracts.metadata,
+      legalReferenceLocator: directContracts.legalReferenceLocator,
+      legacyArticle: directContractLegalArticles.article, legacyInciso: directContractLegalArticles.inciso,
+    })
+    .from(directContracts)
+    .leftJoin(directContractLegalArticles, eq(directContracts.legalArticleId, directContractLegalArticles.id))
+    .where(and(eq(directContracts.organizationId, organizationId), eq(directContracts.year, year), eq(directContracts.type, "dispensa")));
+  return rows.filter((r) => r.status !== "cancelled" && r.id !== excludeId);
 }

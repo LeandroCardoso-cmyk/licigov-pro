@@ -105,27 +105,52 @@ IV - contratação de associação de portadores de deficiência física, sem fi
   // ========================================
   // ART. 75 - DISPENSA (Seleção dos principais)
   // ========================================
+  // DOC-MODELS (pós-#389): o registro anterior "Art. 75, I" misturava os incisos I e II com valores nominais invertidos
+  // (LEGAL_REFERENCE_MANIFEST_V1_2026: INCORRECT). Agora cada inciso tem seu registro; o LIMITE nunca vem daqui (valueLimit null):
+  // é o valor vigente do conjunto de referência governado, atualizado anualmente por decreto (art. 182).
   {
     type: "dispensa" as const,
     article: "Art. 75, I",
     inciso: "I",
-    summary: "Contratação de até R$ 50.000 (serviços e compras) ou R$ 100.000 (obras e serviços de engenharia)",
+    summary: "Dispensa em razão do valor — obras e serviços de engenharia ou serviços de manutenção de veículos automotores (valor inferior ao limite vigente)",
     description: `Art. 75. É dispensável a licitação:
 
-I - para contratação que envolva valores inferiores a R$ 50.000,00 (cinquenta mil reais), no caso de obras e serviços de engenharia ou de serviços de manutenção de veículos automotores;
+I - para contratação que envolva valores inferiores a R$ 100.000,00 (cem mil reais), no caso de obras e serviços de engenharia ou de serviços de manutenção de veículos automotores;
 
-II - para contratação que envolva valores inferiores a R$ 100.000,00 (cem mil reais), no caso de compras e demais serviços não incluídos no inciso I deste caput;`,
-    valueLimit: 10000000, // R$ 100.000 em centavos (limite maior)
+(Valor nominal da redação original; o limite aplicável é o vigente, atualizado por decreto — art. 182. Somatório do exercício: § 1º; manutenção de veículos até o valor do § 7º fora do somatório.)`,
+    valueLimit: null,
     examples: JSON.stringify([
-      "Compra de material de escritório no valor de R$ 30.000",
-      "Contratação de serviço de manutenção predial no valor de R$ 45.000",
-      "Aquisição de equipamentos de informática no valor de R$ 80.000"
+      "Pequena reforma de prédio público (serviço de engenharia)",
+      "Manutenção corretiva de veículos da frota, incluindo peças",
     ]),
     requiredDocuments: JSON.stringify([
-      "Três orçamentos de fornecedores distintos",
-      "Justificativa da escolha do fornecedor",
-      "Pesquisa de preço de mercado",
-      "DFD (Documento de Formalização da Demanda)"
+      "Estimativa de despesa (art. 23)",
+      "Justificativa de preço e razão da escolha do contratado",
+      "Demonstração do somatório do exercício para objetos de mesma natureza (art. 75, § 1º)",
+      "DFD (Documento de Formalização da Demanda)",
+    ]),
+    isActive: true,
+  },
+  {
+    type: "dispensa" as const,
+    article: "Art. 75, II",
+    inciso: "II",
+    summary: "Dispensa em razão do valor — compras e outros serviços (valor inferior ao limite vigente)",
+    description: `Art. 75. É dispensável a licitação:
+
+II - para contratação que envolva valores inferiores a R$ 50.000,00 (cinquenta mil reais), no caso de outros serviços e compras;
+
+(Valor nominal da redação original; o limite aplicável é o vigente, atualizado por decreto — art. 182. Somatório do exercício: § 1º.)`,
+    valueLimit: null,
+    examples: JSON.stringify([
+      "Compra de material de expediente",
+      "Contratação de serviço comum não de engenharia",
+    ]),
+    requiredDocuments: JSON.stringify([
+      "Estimativa de despesa (art. 23)",
+      "Justificativa de preço e razão da escolha do contratado",
+      "Demonstração do somatório do exercício para objetos de mesma natureza (art. 75, § 1º)",
+      "DFD (Documento de Formalização da Demanda)",
     ]),
     isActive: true,
   },
@@ -149,7 +174,7 @@ III - nos casos de guerra, estado de defesa, estado de sítio, intervenção fed
       "Proposta de preço",
       "Termo de Dispensa"
     ]),
-    isActive: true,
+    isActive: false, // DOC-MODELS: texto diverge da Lei 14.133/2021 (manifesto V1: INCORRECT) — fora do catálogo ativo até revisão jurídica
   },
   {
     type: "dispensa" as const,
@@ -171,7 +196,7 @@ IV - quando caracterizada situação de urgência de atendimento de situação q
       "Cronograma de execução (máximo 1 ano)",
       "Proposta de preço"
     ]),
-    isActive: true,
+    isActive: false, // DOC-MODELS: texto diverge da Lei 14.133/2021 (manifesto V1: INCORRECT) — fora do catálogo ativo até revisão jurídica
   },
   {
     type: "dispensa" as const,
@@ -193,7 +218,7 @@ VIII - para a aquisição ou locação de imóvel cujas características de inst
       "Laudo de vistoria técnica",
       "Proposta do proprietário"
     ]),
-    isActive: true,
+    isActive: false, // DOC-MODELS: texto diverge da Lei 14.133/2021 (manifesto V1: INCORRECT) — fora do catálogo ativo até revisão jurídica
   },
   {
     type: "dispensa" as const,
@@ -215,7 +240,7 @@ XII - para contratação de instituição brasileira incumbida regimental ou est
       "Comprovação de natureza sem fins lucrativos",
       "Proposta técnica e de preço"
     ]),
-    isActive: true,
+    isActive: false, // DOC-MODELS: texto diverge da Lei 14.133/2021 (manifesto V1: INCORRECT) — fora do catálogo ativo até revisão jurídica
   },
   {
     type: "dispensa" as const,
@@ -237,20 +262,20 @@ XIII - para contratação de associação ou cooperativa de catadores de materia
       "Comprovação de equipamentos adequados",
       "Proposta de preço"
     ]),
-    isActive: true,
+    isActive: false, // DOC-MODELS: texto diverge da Lei 14.133/2021 (manifesto V1: INCORRECT) — fora do catálogo ativo até revisão jurídica
   },
 ];
 
 async function seed() {
-  console.log("🌱 Seeding direct contract legal articles...");
+  console.info("🌱 Seeding direct contract legal articles...");
   
   try {
     for (const article of articles) {
       await db.insert(directContractLegalArticles).values(article);
-      console.log(`✅ Inserted: ${article.article} - ${article.summary.substring(0, 50)}...`);
+      console.info(`✅ Inserted: ${article.article} - ${article.summary.substring(0, 50)}...`);
     }
     
-    console.log(`\n✅ Successfully seeded ${articles.length} legal articles!`);
+    console.info(`\n✅ Successfully seeded ${articles.length} legal articles!`);
     process.exit(0);
   } catch (error) {
     console.error("❌ Error seeding legal articles:", error);

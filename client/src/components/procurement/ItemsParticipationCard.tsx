@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { trpc } from "../../lib/trpc";
 import DecisionFieldset from "./DecisionFieldset";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
+import { brlFromCents, lc123MeEppLabel, lc123MeiLabel, lc123RegimeLabel } from "@/lib/lc123View";
 import { decisionPayload, emptyDecisionForm, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
 
 const SELECT = "rounded-lg border border-input bg-background px-3 py-2 text-sm";
@@ -78,6 +79,25 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
         <li>Julgamento por item ou lote: {d.formaJulgamento.state === "OK" ? <strong>{d.formaJulgamento.value}</strong> : d.formaJulgamento.state === "AMBIGUOUS" ? <span className="text-destructive">ambíguo — {d.formaJulgamento.reason}</span> : "sem itens"}</li>
         <li>Regime de participação: {d.regime.state === "OK" ? <strong>{d.regime.value}{d.regime.combined ? " (regimes diferentes por item/lote)" : ""}</strong> : <span className="text-amber-700 dark:text-amber-300">{d.regime.reason}</span>}</li>
       </ul>
+      {data.lc123 && (
+        <details className="rounded-lg border border-border p-3 text-sm" aria-label="Tratamento diferenciado ME/EPP/MEI (LC 123)">
+          <summary className="cursor-pointer font-medium">Tratamento diferenciado ME/EPP/MEI (LC 123, arts. 48 e 49) — apoio à decisão</summary>
+          {data.lc123.status === "SEM_DATA" ? <p className="mt-2 text-muted-foreground">{data.lc123.dateNote}</p> : (
+            <div className="mt-2 space-y-2">
+              <p className="text-xs text-muted-foreground">{lc123RegimeLabel(data.lc123.regime)} · data considerada {data.lc123.legalDate} · {data.lc123.dateNote}</p>
+              <ul className="space-y-1" aria-label="Avaliação por item">
+                {data.lc123.items.map((it) => (
+                  <li key={it.key} className="text-xs">
+                    <strong>Item {it.ordinal}</strong>{it.description ? ` — ${it.description}` : ""} ({brlFromCents(it.itemValueCents)}): {lc123MeEppLabel(it.meEpp)}; {lc123MeiLabel(it.mei)}
+                    {it.reasons.length > 0 && <span className="block text-amber-700 dark:text-amber-300">{it.reasons.join(" ")}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">Exceções (art. 49, II, III e IV) e a opção pela exclusividade de MEI são decisões humanas fundamentadas no processo. Nada é aplicado automaticamente.</p>
+            </div>
+          )}
+        </details>
+      )}
       {notice && <p role={notice.kind === "ok" ? "status" : "alert"} className={`text-sm ${notice.kind === "ok" ? "text-emerald-700 dark:text-emerald-300" : "text-destructive"}`}>{notice.text}</p>}
       {dirty && !reviewing && <button type="button" className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onClick={() => setReviewing(true)}>Salvar regime de participação</button>}
       {reviewing && (
