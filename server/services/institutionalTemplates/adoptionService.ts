@@ -6,7 +6,7 @@ import { getModelPackageVersion, MODEL_PACKAGES, type ModelPackage } from "./mod
 import { revisionSemanticHash } from "../../domain/institutionalTemplates/semanticHash";
 import { effectiveLegalReviewStatus } from "../../domain/institutionalTemplates/legalReviewStatus";
 import { IMPORT_PROVENANCE_SUBJECT, decodeImportProvenance } from "../../domain/institutionalTemplates/governance/importProvenance";
-import { planAdoption, type AdoptedModelView, type AdoptionPlanItem, type PlatformPackageView } from "../../domain/institutionalTemplates/adoptionPlan";
+import { planAdoption, type UsageSignal, type AdoptedModelView, type AdoptionPlanItem, type PlatformPackageView } from "../../domain/institutionalTemplates/adoptionPlan";
 import type { TemplateAST2 } from "../../domain/institutionalTemplates";
 import { TemplateDerivationService, type DeriveTemplateResult } from "./templateDerivationService";
 import { TemplateWorkflowError } from "./errors";
@@ -30,7 +30,7 @@ export class TemplateAdoptionService {
   constructor(private readonly ports: TemplateWorkflowPorts) {}
 
   /** SOMENTE LEITURA. Tenant-scoped (identidades, revisões, procedência e vínculos do próprio órgão). */
-  async plan(ctx: WorkflowContext): Promise<readonly AdoptionPlanItem[]> {
+  async plan(ctx: WorkflowContext, usage?: readonly UsageSignal[]): Promise<readonly AdoptionPlanItem[]> {
     if (!this.ports.governance) throw new TemplateWorkflowError("PORTS_NOT_CONFIGURED", "registro de governança do modelo não está configurado (fail-closed)");
     const packages = adoptablePackages();
     const keys = new Set(packages.map((p) => p.modelKey));
@@ -59,7 +59,7 @@ export class TemplateAdoptionService {
         activelyBound: bindings.some((b) => b.identityId === identity.id && b.active),
       });
     }
-    return planAdoption(packages.map(viewOf), adopted);
+    return planAdoption(packages.map(viewOf), adopted, usage);
   }
 
   /**

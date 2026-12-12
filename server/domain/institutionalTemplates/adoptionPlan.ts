@@ -33,6 +33,8 @@ export type Customization = "NOT_CUSTOMIZED" | "CUSTOMIZED" | "UNKNOWN";
 
 export interface AdoptionPlanItem {
   readonly package: PlatformPackageView;
+  /** §5 — recomendação por uso do órgão (preenchida quando os sinais são informados). */
+  readonly recommendation?: Recommendation;
   readonly state: AdoptionState;
   readonly action: AdoptionAction;
   readonly adopted: readonly (AdoptedModelView & { readonly customization: Customization })[];
@@ -44,13 +46,21 @@ export function customizationOf(a: AdoptedModelView): Customization {
   return a.latestRevision.semanticHash === a.adoptedPackageSemanticHash ? "NOT_CUSTOMIZED" : "CUSTOMIZED";
 }
 
-export function planAdoption(packages: readonly PlatformPackageView[], adopted: readonly AdoptedModelView[]): readonly AdoptionPlanItem[] {
+export function planAdoption(packages: readonly PlatformPackageView[], adopted: readonly AdoptedModelView[], usage?: readonly UsageSignal[]): readonly AdoptionPlanItem[] {
+  const items = planAdoptionCore(packages, adopted);
+  return usage ? items.map((i) => ({ ...i, recommendation: recommendPackage(i.package, usage) })) : items;
+}
+
+function planAdoptionCore(packages: readonly PlatformPackageView[], adopted: readonly AdoptedModelView[]): readonly AdoptionPlanItem[] {
   return packages.map((pkg) => {
     const mine = adopted.filter((a) => a.modelKey === pkg.modelKey).map((a) => ({ ...a, customization: customizationOf(a) }));
     const notes: string[] = [];
     if (pkg.legalReviewStatus !== "APROVADO_COM_EVIDENCIA") notes.push("Modelo da plataforma com revisão jurídica pendente: a adoção cria rascunho do órgão; a aprovação é decisão do próprio órgão.");
     if (mine.length === 0) return { package: pkg, state: "NOT_ADOPTED" as const, action: "DERIVE" as const, adopted: mine, notes };
     const current = mine.some((a) => a.adoptedVersion === pkg.version);
+    if (current && mine.some((a) => a.adoptedVersion === pkg.version && a.latestRevision?.status === "DRAFT" && a.latestRevision.revision > 1)) {
+      notes.push("Há rascunho de atualização preparado para esta versão: leia, ajuste e siga o fluxo normal de aprovação e disponibilização.");
+    }
     if (current) return { package: pkg, state: "ADOPTED_CURRENT" as const, action: "NONE" as const, adopted: mine, notes };
     const anyCustom = mine.some((a) => a.customization !== "NOT_CUSTOMIZED");
     notes.push(anyCustom
@@ -60,4 +70,32 @@ export function planAdoption(packages: readonly PlatformPackageView[], adopted: 
     if (mine.some((a) => a.activelyBound)) notes.push("O vínculo vigente continua apontando para a revisão publicada atual até uma decisão humana trocar o vínculo.");
     return { package: pkg, state: "UPDATE_AVAILABLE" as const, action: anyCustom ? "REVIEW_UPDATE" as const : "DERIVE_UPDATE_DRAFT" as const, adopted: mine, notes };
   });
+}
+
+/**
+ * DOC-MODELS §5 — RECOMENDAÇÃO por perfil de uso do próprio órgão (configuração assistida). Puro e determinístico. Só recomenda com sinal
+ * real (processos do órgão na mesma modalidade/plataforma); sem sinal ⇒ NO_SIGNAL — nunca "não recomendado" por presunção. A escolha é
+ * sempre humana; a recomendação não cria nada.
+ */
+export interface UsageSignal { readonly modality: string | null; readonly platformSlug: string | null; readonly platformName: string | null; readonly count: number }
+export type Recommendation =
+  | { readonly level: "RECOMMENDED"; readonly evidence: string }
+  | { readonly level: "POSSIBLE"; readonly evidence: string }
+  | { readonly level: "NO_SIGNAL"; readonly evidence: string };
+
+const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+
+export function recommendPackage(pkg: Pick<PlatformPackageView, "declaredScope">, usage: readonly UsageSignal[]): Recommendation {
+  const platform = norm(pkg.declaredScope.platform);
+  const modality = norm(pkg.declaredScope.modality);
+  const samePlatform = (u: UsageSignal) => platform !== "" && (norm(u.platformSlug).includes(platform) || norm(u.platformName).includes(platform));
+  const sameModality = (u: UsageSignal) => modality !== "" && norm(u.modality).startsWith(modality);
+  const both = usage.filter((u) => samePlatform(u) && sameModality(u)).reduce((n, u) => n + u.count, 0);
+  if (both > 0) return { level: "RECOMMENDED", evidence: `${both} processo(s) do órgão nesta modalidade e plataforma.` };
+  const plat = usage.filter(samePlatform).reduce((n, u) => n + u.count, 0);
+  const mod = usage.filter(sameModality).reduce((n, u) => n + u.count, 0);
+  if (plat > 0) return { level: "POSSIBLE", evidence: `${plat} processo(s) do órgão nesta plataforma (outra modalidade).` };
+  if (mod > 0 && !platform) return { level: "POSSIBLE", evidence: `${mod} processo(s) do órgão nesta modalidade.` };
+  if (mod > 0) return { level: "POSSIBLE", evidence: `${mod} processo(s) do órgão nesta modalidade, sem a plataforma deste modelo registrada.` };
+  return { level: "NO_SIGNAL", evidence: "Sem processos do órgão que indiquem esta modalidade/plataforma: a escolha é do órgão." };
 }

@@ -15,6 +15,7 @@ import { createTemplateWorkflowPorts, createTemplateCompositionPorts } from "../
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts, getTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
 import { getModelPackageVersion, type ModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { IMPORT_PROVENANCE_SUBJECT, decodeImportProvenance } from "../../domain/institutionalTemplates/governance/importProvenance";
+import { listProcessUsageSignals } from "../../db/adoptionSignals";
 import { BLL, cleanupOrgs, ctxOf, decision, seedWorld } from "../helpers/institutionalTemplatesE2eWorld";
 
 const DB = process.env.DATABASE_URL;
@@ -137,6 +138,7 @@ describe.skipIf(!DB)("DOC-MODELS §6 — atualização de 3 vias (MySQL real)", 
     const req = () => svc.prepare(ctxOf(org), { identityId, expectedOrgRevisionId: custom.id, resolutions: { [cid]: "PLATFORM" }, confirm: true, idempotencyKey: k, decision: neutral() });
     const [a, b] = await Promise.all([req(), req()]);
     expect(a.revision.id).toBe(b.revision.id);
+    expect([a.provenance.status, b.provenance.status].sort()).toEqual(["ALREADY_RECORDED", "RECORDED"]);
     expect(await revCount(org, identityId)).toBe(before + 1);
     expect(JSON.stringify(a.revision.ast)).toContain("versão nova da plataforma (sintético)");
     // outra decisão para o mesmo conflito com rascunho de atualização pendente ⇒ recusa, nada criado
@@ -159,5 +161,19 @@ describe.skipIf(!DB)("DOC-MODELS §6 — atualização de 3 vias (MySQL real)", 
     const svc = new TemplateUpdateService(wports());
     expect((await svc.preview(ctxOf(org), { identityId })).status).toBe("UP_TO_DATE");
     await expect(svc.prepare(ctxOf(org), { identityId, expectedOrgRevisionId: rev1, confirm: true, idempotencyKey: key("utd"), decision: neutral() })).rejects.toThrow(/já está na versão vigente/);
+  }, 300_000);
+
+  it("U6 — sinais de uso da configuração assistida: só processos do próprio órgão; recomendação com evidência; nada gravado", async () => {
+    const a = BASE_ORG + orgSeq++; ORGS.push(a); await seedWorld(conn, a, "u6a", { flagOn: true });
+    const b = BASE_ORG + orgSeq++; ORGS.push(b); await seedWorld(conn, b, "u6b", { flagOn: true });
+    await conn.execute("UPDATE processes SET modality = 'pregao' WHERE organizationId = ?", [b]);
+    const sa = await listProcessUsageSignals(a);
+    const total = (xs: readonly { count: number }[]) => xs.reduce((n, x) => n + x.count, 0);
+    expect(total(sa)).toBe(await count("SELECT COUNT(*) n FROM processes WHERE organizationId = ?", [a]));
+    expect(total(await listProcessUsageSignals(b))).toBe(await count("SELECT COUNT(*) n FROM processes WHERE organizationId = ?", [b]));
+    const before = await count("SELECT COUNT(*) n FROM institutional_template_identities WHERE organization_id = ?", [a]);
+    const plan = await new TemplateAdoptionService(wports()).plan(ctxOf(a), sa);
+    expect(plan.every((i) => i.recommendation !== undefined)).toBe(true);
+    expect(await count("SELECT COUNT(*) n FROM institutional_template_identities WHERE organization_id = ?", [a])).toBe(before);
   }, 300_000);
 });

@@ -119,9 +119,16 @@ export class TemplateUpdateService {
         });
         provenance = { status: "RECORDED" };
       } catch (err) {
+        // corrida com pedido idêntico concorrente: se a procedência já está no ledger, não é falha
+        const now = await this.ports.governance!.listGovernanceDecisions(ctx.organizationId, IMPORT_PROVENANCE_SUBJECT, revision.id).catch(() => []);
+        const recorded = now.map(decodeImportProvenance).some((p) => p?.origin?.lineage?.kind === "PLATFORM_PACKAGE" && p.origin.lineage.packageVersion === l.target.provenance.sourceLogicalVersion);
         const message = err instanceof Error ? err.message : "falha desconhecida";
-        log.warn("template_update_provenance_failed", { organizationId: ctx.organizationId, revisionId: revision.id, correlationId: ctx.correlationId, message });
-        provenance = { status: "FAILED", message };
+        if (recorded) {
+          provenance = { status: "ALREADY_RECORDED" };
+        } else {
+          log.warn("template_update_provenance_failed", { organizationId: ctx.organizationId, revisionId: revision.id, correlationId: ctx.correlationId, message });
+          provenance = { status: "FAILED", message };
+        }
       }
     }
     log.info("template_update_prepared", {
