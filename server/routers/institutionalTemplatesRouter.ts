@@ -405,7 +405,7 @@ export const institutionalTemplatesRouter = router({
       .query(({ ctx }) => guarded(() => new TemplateAdoptionService(ctx.ports).plan(ctx.wctx))),
     /** DOC-MODELS §7 — preparação EM LOTE: deriva cada modelo como rascunho (idempotente por item); nunca aprova, publica ou vincula. */
     deriveBatch: templatesProcedure("register").input(z.object({
-      modelKeys: z.array(z.string().min(3).max(64)).min(1).max(MAX_BATCH_ITEMS), confirm: z.boolean(), idempotencyKey: z.string().min(8).max(100),
+      modelKeys: z.array(z.string().min(3).max(64)).min(1).max(MAX_BATCH_ITEMS), confirm: z.boolean(), idempotencyKey: z.string().min(8).max(60), // + ":" + modelKey(≤64) ≤ 128 (coluna idempotency_key)
       decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
     }).strict())
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateAdoptionService(ctx.ports).deriveBatch(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Preparação em lote de modelos", decision, note) }))),

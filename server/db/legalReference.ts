@@ -297,6 +297,12 @@ export async function approveAndActivateReferenceSet(input: ApproveActivateInput
     const actives = await tx.select().from(legalReferenceSets).where(and(
       eq(legalReferenceSets.law, law), eq(legalReferenceSets.jurisdiction, jurisdiction), eq(legalReferenceSets.status, "active"),
     ));
+    // Fecha a janela TOCTOU: os ativos substituídos precisam ser exatamente os que a guarda de histórico verificou.
+    const verified = new Set(activesBefore.map((s) => s.id));
+    const now = actives.filter((s) => s.id !== set.id);
+    if (now.length !== verified.size || now.some((s) => !verified.has(s.id))) {
+      throw new LegalReferenceError("LEGAL_REFERENCE_HISTORY_GAP", `Set v${input.version}: os conjuntos ativos mudaram durante a ativação; repita a operação.`);
+    }
     for (const prev of actives) {
       if (prev.id === set.id) continue;
       await tx.update(legalReferenceSets).set({ status: "superseded" }).where(eq(legalReferenceSets.id, prev.id));

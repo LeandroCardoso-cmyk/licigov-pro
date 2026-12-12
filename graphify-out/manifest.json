@@ -6995,8 +6995,8 @@
     "semantic_hash": ""
   },
   "server/db/legalReference.ts": {
-    "mtime": 1797037079.83333,
-    "ast_hash": "236b604b87dedc651665aec7a927736a",
+    "mtime": 1797037849.042482,
+    "ast_hash": "2daa5e398195c682b37410c2fa23247e",
     "semantic_hash": ""
   },
   "server/db/lgpd.ts": {
@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1797037381.9319096,
-    "ast_hash": "bde7fdd9b320872462a17c9387463af5",
+    "mtime": 1797037849.0414417,
+    "ast_hash": "5850f5312698210cde6ceed22da4cebf",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -17210,8 +17210,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/adoptionPlan.ts": {
-    "mtime": 1797037239.4640493,
-    "ast_hash": "29c7395d6a3c6482b1373e225f6b300b",
+    "mtime": 1797037849.0421124,
+    "ast_hash": "e23a0210e02bb8094be292822c5a560c",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/legalReviewStatus.ts": {

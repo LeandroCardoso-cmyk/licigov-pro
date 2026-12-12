@@ -55,7 +55,7 @@ export function planAdoption(packages: readonly PlatformPackageView[], adopted: 
     const anyCustom = mine.some((a) => a.customization !== "NOT_CUSTOMIZED");
     notes.push(anyCustom
       ? "Há versão nova do modelo e o órgão tem customizações (ou não foi possível compará-las): revise a atualização; nada é sobrescrito automaticamente."
-      : "Há versão nova do modelo e o modelo do órgão não foi customizado: a atualização pode entrar como novo rascunho a partir da versão nova.");
+      : "Há versão nova do modelo e o modelo do órgão não foi customizado: a atualização pode entrar como novo rascunho a partir da versão nova, por derivação individual com novo identificador (o lote não reutiliza o identificador da versão anterior).");
     if (mine.some((a) => a.activelyBound)) notes.push("O vínculo vigente continua apontando para a revisão publicada atual até uma decisão humana trocar o vínculo.");
     return { package: pkg, state: "UPDATE_AVAILABLE" as const, action: anyCustom ? "REVIEW_UPDATE" as const : "DERIVE_UPDATE_DRAFT" as const, adopted: mine, notes };
   });
