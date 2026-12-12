@@ -10,6 +10,7 @@ import { planAdoption, type AdoptedModelView, type AdoptionPlanItem, type Platfo
 import type { TemplateAST2 } from "../../domain/institutionalTemplates";
 import { TemplateDerivationService, type DeriveTemplateResult } from "./templateDerivationService";
 import { TemplateWorkflowError } from "./errors";
+import { TemplateUpdateService } from "./templateUpdateService";
 import type { TemplateWorkflowPorts, WorkflowContext } from "./ports";
 import type { DeclaredAuthority } from "./governanceService";
 
@@ -69,16 +70,35 @@ export class TemplateAdoptionService {
   async deriveBatch(ctx: WorkflowContext, input: {
     readonly modelKeys: readonly string[]; readonly confirm: boolean; readonly idempotencyKey: string; readonly decision: DeclaredAuthority;
   }): Promise<readonly ({ readonly modelKey: string; readonly status: "DERIVED" | "REPLAYED" } & Pick<DeriveTemplateResult, "identity" | "revision" | "provenance" | "notices">
-    | { readonly modelKey: string; readonly status: "FAILED"; readonly code: string; readonly message: string })[]> {
+    | { readonly modelKey: string; readonly status: "UPDATE_PREPARED" | "UPDATE_REPLAYED"; readonly identityId: string; readonly revision: DeriveTemplateResult["revision"]; readonly provenance: DeriveTemplateResult["provenance"]; readonly notices: readonly string[] }
+    | { readonly modelKey: string; readonly status: "ALREADY_CURRENT"; readonly identityIds: readonly string[]; readonly message: string }
+    | { readonly modelKey: string; readonly status: "FAILED"; readonly code: string; readonly message: string; readonly identityId?: string })[]> {
     if (input.confirm !== true) throw new TemplateWorkflowError("CONFIRMATION_REQUIRED", "confirmação humana explícita obrigatória para preparar os modelos (nada foi criado)");
     const keys = [...new Set(input.modelKeys)];
     if (keys.length === 0 || keys.length > MAX_BATCH_ITEMS) throw new TemplateWorkflowError("VALIDATION_FAILED", `informe de 1 a ${MAX_BATCH_ITEMS} modelos`);
     const available = new Map(adoptablePackages().map((p) => [p.modelKey, p]));
     const derivation = new TemplateDerivationService(this.ports);
+    const updater = new TemplateUpdateService(this.ports);
+    const plan = new Map((await this.plan(ctx)).map((i) => [i.package.modelKey, i]));
     const out = [];
     for (const modelKey of keys) {
       const pkg = available.get(modelKey);
       if (!pkg) { out.push({ modelKey, status: "FAILED" as const, code: "VALIDATION_FAILED", message: "pacote da plataforma desconhecido ou não adotável (candidatos não são oferecidos)" }); continue; }
+      const item = plan.get(modelKey);
+      if (item && item.state === "UPDATE_AVAILABLE") {
+        // ATUALIZAÇÃO na mesma identidade (nunca nova identidade). Conflito ⇒ o item falha e pede a prévia individual; nada é sobrescrito.
+        for (const a of item.adopted) {
+          try {
+            const pv = await updater.preview(ctx, { identityId: a.identityId });
+            if (pv.conflicts.length) { out.push({ modelKey, identityId: a.identityId, status: "FAILED" as const, code: "MERGE_CONFLICT_UNRESOLVED", message: `${pv.conflicts.length} conflito(s) entre as customizações do órgão e a versão nova: abra a prévia da atualização deste modelo` }); continue; }
+            const r = await updater.prepare(ctx, { identityId: a.identityId, expectedOrgRevisionId: pv.orgRevision.id, confirm: true, idempotencyKey: `${input.idempotencyKey}:${modelKey}`, decision: input.decision });
+            out.push({ modelKey, identityId: a.identityId, status: r.replayed ? "UPDATE_REPLAYED" as const : "UPDATE_PREPARED" as const, revision: r.revision, provenance: r.provenance, notices: r.notices });
+          } catch (err) {
+            out.push({ modelKey, identityId: a.identityId, status: "FAILED" as const, code: err instanceof TemplateWorkflowError ? err.code : "INTERNAL", message: err instanceof Error ? err.message : "falha desconhecida" });
+          }
+        }
+        continue;
+      }
       try {
         const r = await derivation.derive(ctx, {
           source: { kind: "PLATFORM_PACKAGE", modelKey }, slug: pkg.slug, displayName: pkg.displayName,
@@ -87,6 +107,11 @@ export class TemplateAdoptionService {
         out.push({ modelKey, status: r.replayed ? "REPLAYED" as const : "DERIVED" as const, identity: r.identity, revision: r.revision, provenance: r.provenance, notices: r.notices });
       } catch (err) {
         const code = err instanceof TemplateWorkflowError ? err.code : "INTERNAL";
+        if (code === "CONFLICT" && item?.state === "ADOPTED_CURRENT") {
+          // identidade já atualizada para a versão vigente (rascunho/revisão de atualização): nada a preparar, nada criado
+          out.push({ modelKey, status: "ALREADY_CURRENT" as const, identityIds: item.adopted.map((a) => a.identityId), message: "o modelo do órgão já está na versão vigente da plataforma" });
+          continue;
+        }
         out.push({ modelKey, status: "FAILED" as const, code, message: err instanceof Error ? err.message : "falha desconhecida" });
       }
     }

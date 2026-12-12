@@ -6,9 +6,9 @@
  * lineage PLATFORM_PACKAGE, ou registrados com o mesmo templateKey) e classifica:
  *  - NOT_ADOPTED       ⇒ ação DERIVE (rascunho idempotente, pelo fluxo de derivação existente);
  *  - ADOPTED_CURRENT   ⇒ nada a fazer;
- *  - UPDATE_AVAILABLE  ⇒ há versão mais nova do pacote. Se o órgão NÃO customizou (conteúdo idêntico ao pacote adotado), a ação é
- *    DERIVE_UPDATE_DRAFT (novo rascunho a partir da versão nova, revisão humana normal); se customizou, REVIEW_UPDATE — a fusão de 3 vias
- *    (base = pacote adotado, órgão = revisão atual, plataforma = pacote novo) é decisão humana: nada é sobrescrito automaticamente.
+ *  - UPDATE_AVAILABLE  ⇒ há versão mais nova do pacote. A atualização é um RASCUNHO NA MESMA IDENTIDADE do órgão (fusão de 3 vias:
+ *    base = pacote adotado, órgão = revisão atual, plataforma = pacote novo — `TemplateUpdateService`). Sem customização ⇒
+ *    DERIVE_UPDATE_DRAFT (o lote pode preparar); com customização ⇒ REVIEW_UPDATE (prévia individual; conflitos são decisão humana).
  */
 
 export interface PlatformPackageView {
@@ -55,7 +55,8 @@ export function planAdoption(packages: readonly PlatformPackageView[], adopted: 
     const anyCustom = mine.some((a) => a.customization !== "NOT_CUSTOMIZED");
     notes.push(anyCustom
       ? "Há versão nova do modelo e o órgão tem customizações (ou não foi possível compará-las): revise a atualização; nada é sobrescrito automaticamente."
-      : "Há versão nova do modelo e o modelo do órgão não foi customizado: a atualização pode entrar como novo rascunho a partir da versão nova, por derivação individual com novo identificador (o lote não reutiliza o identificador da versão anterior).");
+      : "Há versão nova do modelo e o modelo do órgão não foi customizado: a atualização entra como novo rascunho na MESMA identidade (pode ser preparada no lote), com revisão humana normal.");
+    if (anyCustom) notes.push("Abra a prévia da atualização: mudanças sem conflito são aproveitadas; cada conflito pede a escolha entre a versão do órgão e a da plataforma.");
     if (mine.some((a) => a.activelyBound)) notes.push("O vínculo vigente continua apontando para a revisão publicada atual até uma decisão humana trocar o vínculo.");
     return { package: pkg, state: "UPDATE_AVAILABLE" as const, action: anyCustom ? "REVIEW_UPDATE" as const : "DERIVE_UPDATE_DRAFT" as const, adopted: mine, notes };
   });

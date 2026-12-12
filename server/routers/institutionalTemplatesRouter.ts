@@ -31,6 +31,7 @@ import { TemplateRevisionReadingService } from "../services/institutionalTemplat
 import { resolveAuthority } from "../services/institutionalTemplates/electronicAuthority";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
 import { MAX_BATCH_ITEMS, TemplateAdoptionService } from "../services/institutionalTemplates/adoptionService";
+import { TemplateUpdateService } from "../services/institutionalTemplates/templateUpdateService";
 import { TemplateDerivationService } from "../services/institutionalTemplates/templateDerivationService";
 import { TemplateReadinessService } from "../services/institutionalTemplates/readinessService";
 import { INTEGRATED_CAPABILITIES } from "../domain/institutionalTemplates/governance/capabilities";
@@ -409,6 +410,19 @@ export const institutionalTemplatesRouter = router({
       decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
     }).strict())
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateAdoptionService(ctx.ports).deriveBatch(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Preparação em lote de modelos", decision, note) }))),
+    /** DOC-MODELS §6 — prévia da atualização de 3 vias (SOMENTE LEITURA): mudanças aproveitadas e conflitos a decidir. */
+    updatePreview: templatesProcedure("read").input(z.object({
+      identityId: z.string().min(1).max(24), resolutions: z.record(z.string().max(400), z.enum(["ORG", "PLATFORM"])).optional(),
+    }).strict())
+      .query(({ ctx, input }) => guarded(() => new TemplateUpdateService(ctx.ports).preview(ctx.wctx, input))),
+    /** DOC-MODELS §6 — prepara o RASCUNHO de atualização na MESMA identidade; nunca altera a revisão publicada nem o vínculo vigente. */
+    prepareUpdate: templatesProcedure("register").input(z.object({
+      identityId: z.string().min(1).max(24), expectedOrgRevisionId: z.string().min(1).max(24),
+      resolutions: z.record(z.string().max(400), z.enum(["ORG", "PLATFORM"])).optional(),
+      confirm: z.boolean(), idempotencyKey: z.string().min(8).max(128),
+      decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
+    }).strict())
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateUpdateService(ctx.ports).prepare(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Preparação de atualização de modelo", decision, note) }))),
   }),
 
   /** Matriz de prontidão (só leitura). Na publicação o servidor a RECALCULA e qualquer BLOCKED impede publicar. */

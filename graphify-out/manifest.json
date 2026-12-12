@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797041327.1785364,
-    "ast_hash": "da17ff17a02422a4e20cabd4c64cefb8",
+    "mtime": 1797042348.0257561,
+    "ast_hash": "4e5a19b1a61f08e504e6f13bfe784918",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1797037849.0414417,
-    "ast_hash": "5850f5312698210cde6ceed22da4cebf",
+    "mtime": 1797042228.6027856,
+    "ast_hash": "a4fcf660ab019711b75cf5df88d8a12f",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -17210,8 +17210,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/adoptionPlan.ts": {
-    "mtime": 1797037849.0421124,
-    "ast_hash": "e23a0210e02bb8094be292822c5a560c",
+    "mtime": 1797042180.0451963,
+    "ast_hash": "9f830e0e561c4aa55e7db0add55e1485",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/legalReviewStatus.ts": {
@@ -17245,8 +17245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adoptionService.ts": {
-    "mtime": 1797037417.1607726,
-    "ast_hash": "c2c455a4b215e448e8a658d98d3f01eb",
+    "mtime": 1797042192.6319072,
+    "ast_hash": "fd17095b2ff039f60e3adb00424c82b9",
     "semantic_hash": ""
   },
   "server/services/lc123ExclusivityService.ts": {
@@ -17277,6 +17277,26 @@
   "server/domain/legalReference/art75ValueAssessment.ts": {
     "mtime": 1797040924.1691215,
     "ast_hash": "2481378d3d645b7b5d061ba851dca969",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/doc-models-template-update-mysql-smoke.test.ts": {
+    "mtime": 1797042319.7706656,
+    "ast_hash": "e7f7f85f445090fff9c1fd65d6a8bbef",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/doc-models-template-merge3.test.ts": {
+    "mtime": 1797042131.261975,
+    "ast_hash": "f67c38b5c5db151b8bd835e4562d3ece",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/templateMerge3.ts": {
+    "mtime": 1797042150.587501,
+    "ast_hash": "646e6ff4f211b690f5579b595a643ce8",
+    "semantic_hash": ""
+  },
+  "server/services/institutionalTemplates/templateUpdateService.ts": {
+    "mtime": 1797042336.7639344,
+    "ast_hash": "7124fb2a1762cc9849f1243a72911868",
     "semantic_hash": ""
   }
 }
