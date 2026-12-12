@@ -10,9 +10,9 @@ import { assessArt75, checkLegacyDispensaValue } from "../../services/legalFrame
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 
 const DB = process.env.DATABASE_URL;
-const ORG_A = 997711;
-const ORG_B = 997712; // outro órgão: suas dispensas nunca entram no somatório de A
-const ORG_C = 997713; // unidade gestora e exercício financeiro (guardas do § 1º)
+const ORG_A = 997731;
+const ORG_B = 997732; // outro órgão: suas dispensas nunca entram no somatório de A
+const ORG_C = 997733; // unidade gestora e exercício financeiro (guardas do § 1º)
 const UG = "UG sintética";
 
 async function cleanReference(conn: mysql.Connection) {
