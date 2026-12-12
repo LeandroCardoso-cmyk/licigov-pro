@@ -7,7 +7,9 @@
  *  - § 1º: a aferição considera o somatório do exercício financeiro da RESPECTIVA UNIDADE GESTORA para objetos de mesma natureza
  *    (mesmo ramo de atividade). O sistema só apura INDÍCIO sobre as contratações registradas; o "mesmo ramo" é conferência humana — por
  *    isso o somatório nunca bloqueia sozinho: gera pendência de possível fracionamento. Tenant ≠ unidade gestora: sem a unidade gestora
- *    declarada não há enquadramento positivo do somatório (pendência). Um ramo pode atravessar classes de natureza do MESMO inciso
+ *    declarada não há enquadramento positivo do somatório (pendência). Não há cadastro AUTORITATIVO de unidade gestora: a unidade é
+ *    texto DECLARADO (preservado como evidência), nunca prova de identidade — por isso nenhum registro do órgão é EXCLUÍDO do somatório
+ *    por divergência de unidade (grafias diferentes podem ser a mesma unidade real); a soma é a do órgão inteiro (superconjunto seguro). Um ramo pode atravessar classes de natureza do MESMO inciso
  *    (ex.: fornecimento + instalação): se a soma do inciso inteiro atinge o limite, o enquadramento positivo também cede à pendência;
  *  - § 2º: limites DUPLICADOS para consórcio público e autarquia/fundação qualificadas como agência executiva (condição DECLARADA, não
  *    verificada pelo sistema — registrada como tal);
@@ -205,7 +207,7 @@ export function assessArt75Value(i: Art75Input): Art75Assessment {
   return {
     ...base, status: "DENTRO_DO_LIMITE", blocking: false, positive: true, applicableInciso: applicable, limitCents, limitSource: lim.sourceIdentifier,
     doubledBy: i.qualifiedEntity, summation: "APLICADA", aggregateCents: withUnclassified,
-    pendencias: [...pend, `Somatório apurado sobre as contratações registradas da unidade gestora "${managingUnit}" (e as sem unidade informada); despesas fora do LiciGov Pro e a identidade do ramo de atividade são conferência do responsável.`],
+    pendencias: [...pend, `Unidade gestora declarada: "${managingUnit}". Somatório apurado sobre TODAS as contratações registradas do órgão no exercício (a identidade das unidades gestoras não é verificada pelo sistema; nenhuma foi excluída); despesas fora do LiciGov Pro e a identidade do ramo de atividade são conferência do responsável.`],
   };
 }
 
@@ -239,20 +241,17 @@ export function recordedManagingUnit(metadata: unknown): string | null {
 }
 
 /**
- * Soma (inteira) dos registros anteriores — puro, para o serviço. Com unidade gestora declarada, registros de OUTRA unidade gestora
- * declarada ficam fora; registros sem unidade informada entram (conservador). Sem unidade declarada, entram todos (só indício).
+ * Soma (inteira) dos registros anteriores do órgão — puro, para o serviço. A unidade gestora DECLARADA nos registros é texto não
+ * verificado (sem cadastro autoritativo): nunca serve para excluir registro do somatório — "Sec. Saúde" e "Secretaria de Saúde" podem
+ * ser a mesma unidade real. Todos os registros do órgão no exercício entram (superconjunto seguro: só pode somar a mais).
  */
 export function priorSums(
   rows: readonly { readonly valueCents: number; readonly inciso: Art75Inciso | null; readonly nature: Art75ObjectNature | null; readonly managingUnit?: string | null }[],
   nature: Art75ObjectNature,
-  managingUnit: string | null = null,
 ): { readonly sameNatureCents: number; readonly unclassifiedCents: number; readonly sameIncisoOtherClassesCents: number } {
   const inciso = ART75_NATURE_INCISO[nature];
-  const ug = normalizeManagingUnit(managingUnit);
   let same = 0; let unclassified = 0; let otherClasses = 0;
   for (const r of rows) {
-    const rug = normalizeManagingUnit(r.managingUnit);
-    if (ug && rug && rug !== ug) continue;
     if (r.nature === nature) same += r.valueCents;
     else if (r.nature == null && (r.inciso === null || r.inciso === inciso)) unclassified += r.valueCents;
     else if (r.nature != null && ART75_NATURE_INCISO[r.nature] === inciso) otherClasses += r.valueCents;

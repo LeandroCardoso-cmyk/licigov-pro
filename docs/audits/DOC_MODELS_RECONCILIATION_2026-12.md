@@ -286,3 +286,17 @@ Sem achados P0. Achados P1 corrigidos na mesma rodada, com testes:
 | P1-6 — `directContracts.update` mudava o valor sem reavaliar o art. 75 e o cliente podia sobrescrever `metadata.art75` | `metadata.art75` é apurado só pelo servidor; mudança de valor de dispensa reavalia (governado ou legado), excluindo o próprio registro do somatório | integração do router |
 
 Backlog P2 (não impeditivo): `validateGovernedValue` estrito para todos os locators; valor dobrado (§ 2º) em `resolvedValueOverrideCents`; coluna `year` × `asOfDate` no somatório; § 2º sem campo na tela; chave de `docRef` sem ordem; corrida CAS × `createDraft` com decisões diferentes; diálogo de atualização sem o texto dos trechos; identidades mistas (atual/desatualizada) no plano; recomendação por `includes` (falso positivo) e processos arquivados contados; ordenação/rotulagem de vigência no corpus.
+
+## 11. Art. 75, § 1º — unidade gestora declarada e data da reavaliação (fechamento do PR #391)
+
+- **Achado 1 (P1, reproduzido):** com a unidade gestora em texto livre, uma contratação anterior de R$ 40.000 em "Sec. Saúde" era
+  excluída do somatório de uma nova de R$ 35.000 em "Secretaria de Saúde" ⇒ `DENTRO_DO_LIMITE` indevido. Não existe cadastro
+  autoritativo de unidade gestora no domínio (`department_permissions` é escopo de permissão; o CNPJ de `organizations` identifica o
+  tenant). Correção: a unidade declarada é preservada como evidência e continua exigida para o enquadramento positivo, mas **nunca
+  exclui** registro do somatório — a soma é a de todas as contratações registradas do órgão no exercício (superconjunto seguro).
+  Sem bloqueio da minuta; § 7º preservado.
+- **Achado 2 (P1, comprovado no código):** alterar só a unidade gestora reavaliava com a data de hoje, regravando `asOfDate` (outro
+  exercício e outros parâmetros) e apagando a avaliação anterior. Correção: mudar só a unidade reavalia na data juridicamente relevante
+  já registrada (ou na de criação, em Brasília); mudar o valor continua sendo nova avaliação na data corrente. Registram-se `evaluatedAt`
+  (execução), `reassessment.reason` e `previous` (avaliação anterior), também no histórico de auditoria. Parâmetro indisponível no
+  exercício pertinente ⇒ `LIMITE_NAO_VERIFICADO` (pendência), nenhum valor presumido.

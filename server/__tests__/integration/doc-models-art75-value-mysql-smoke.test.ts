@@ -126,14 +126,19 @@ describe.skipIf(!DB)("DOC-MODELS — art. 75, I/II (MySQL real)", () => {
     expect(a.pendencias.join(" ")).toMatch(/§ 7º, não verificado/);
   });
 
-  it("§ 1º por UNIDADE GESTORA: outra unidade declarada do mesmo órgão não entra; numeração de 2025 contratada em 2026 entra no exercício de 2026", async () => {
-    // Fundo: 30 mil + 10 mil (numeração 2025, contratação 2026) + 20 mil = 60 mil < 65.492,11 ⇒ dentro (a Administração direta não entra)
-    const fundo = await assessArt75("II", 2000000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_C, managingUnit: "FUNDO MUNICIPAL DE SAÚDE" });
-    expect(fundo).toMatchObject({ status: "DENTRO_DO_LIMITE", aggregateCents: 6000000 });
-    // sem a numeração de 2025 contada, seriam 50 mil: com 26 mil, 30+10+26 = 66 mil ⇒ pendência (prova de que o registro de 2025/2026 entrou)
-    expect(await assessArt75("II", 2600000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_C, managingUnit: "Fundo Municipal de Saúde" })).toMatchObject({ status: "SOMATORIO_PENDENTE" });
-    // sem unidade gestora: todo o órgão somado só como indício (30+30+10+20 = 90 mil) ⇒ pendência, nunca positivo
-    expect(await assessArt75("II", 2000000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_C })).toMatchObject({ status: "SOMATORIO_PENDENTE", positive: false, aggregateCents: 9000000 });
+  it("§ 1º e UNIDADE GESTORA declarada (texto, sem cadastro autoritativo): nenhum registro do órgão é excluído por grafia/unidade; numeração de 2025 contratada em 2026 entra em 2026", async () => {
+    // C: Fundo 30 mil + Administração direta 30 mil + numeração 2025/contratação 2026 10 mil = 70 mil — tudo entra, qualquer que seja a unidade declarada
+    const fundo = await assessArt75("II", 200000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_C, managingUnit: "FUNDO MUNICIPAL DE SAÚDE" });
+    expect(fundo).toMatchObject({ status: "SOMATORIO_PENDENTE", positive: false, blocking: false, aggregateCents: 7200000 });
+    // sem unidade gestora: mesma soma, pendência
+    expect(await assessArt75("II", 200000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_C })).toMatchObject({ status: "SOMATORIO_PENDENTE", positive: false, aggregateCents: 7200000 });
+    // o registro de numeração 2025 com avaliação em 2026 entra: sem ele seriam 62 mil (< limite) — logo a pendência prova a inclusão
+    expect(await assessArt75("II", 200000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_C, managingUnit: "Administração direta" })).toMatchObject({ aggregateCents: 7200000 });
+  });
+
+  it("isolamento entre tenants com a MESMA grafia de unidade: o órgão B não soma os registros do órgão C", async () => {
+    const b = await assessArt75("II", 100000, "2026-12-12", { nature: "COMPRA", organizationId: ORG_B, managingUnit: "Fundo Municipal de Saúde" });
+    expect(b).toMatchObject({ status: "DENTRO_DO_LIMITE", aggregateCents: 6100000 });
   });
 
   it("mesmo ramo em outra classe do inciso II (A: compra 40 mil + outro serviço 4 mil + não classificado 15 mil): R$ 7 mil ⇒ pendência", async () => {

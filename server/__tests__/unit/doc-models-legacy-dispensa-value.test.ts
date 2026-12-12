@@ -133,15 +133,31 @@ describe("guardas normativas do § 1º — unidade gestora, ramo entre classes e
     expect(a.pendencias.join(" ")).toMatch(/MESMO ramo de atividade em outra classe/);
     expect(assessArt75Value(input({ ...o, priorSameNatureCents: 3000000, priorSameIncisoOtherClassesCents: 500000 })).status).toBe("DENTRO_DO_LIMITE");
   });
-  it("priorSums com unidade gestora: exclui registros de OUTRA unidade declarada; registros sem unidade entram (conservador)", () => {
+  it("unidade gestora é texto DECLARADO, não identidade: nenhum registro do órgão é excluído por divergência de unidade", () => {
     const rows = [
-      { valueCents: 100, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: "Fundo Municipal de Saúde" },
-      { valueCents: 1000, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: "Prefeitura (administração direta)" },
-      { valueCents: 10, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: null },
-      { valueCents: 20, inciso: "II" as const, nature: "OUTRO_SERVICO" as const, managingUnit: "fundo  municipal de saude" },
+      { valueCents: 4000000, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: "Sec. Saúde" }, // mesma unidade real, outra grafia
+      { valueCents: 1000, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: "Administração direta" }, // outra unidade declarada (não verificada)
+      { valueCents: 10, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: null }, // histórico sem unidade
+      { valueCents: 20, inciso: "II" as const, nature: "OUTRO_SERVICO" as const, managingUnit: "SECRETARIA DE SAUDE" },
     ];
-    expect(priorSums(rows, "COMPRA", "FUNDO MUNICIPAL DE SAÚDE")).toEqual({ sameNatureCents: 110, unclassifiedCents: 0, sameIncisoOtherClassesCents: 20 });
-    expect(priorSums(rows, "COMPRA", null)).toEqual({ sameNatureCents: 1110, unclassifiedCents: 0, sameIncisoOtherClassesCents: 20 });
+    expect(priorSums(rows, "COMPRA")).toEqual({ sameNatureCents: 4001010, unclassifiedCents: 0, sameIncisoOtherClassesCents: 20 });
+  });
+  it("cenário do Owner: R$ 40 mil em 'Sec. Saúde' + R$ 35 mil em 'Secretaria de Saúde' = R$ 75 mil ⇒ pendência, nunca positivo", () => {
+    const sums = priorSums([{ valueCents: 4000000, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: "Sec. Saúde" }], "COMPRA");
+    const a = assessArt75Value(input({ valueCents: 3500000, priorSameNatureCents: sums.sameNatureCents, priorUnclassifiedCents: sums.unclassifiedCents,
+      priorSameIncisoOtherClassesCents: sums.sameIncisoOtherClassesCents, managingUnit: "Secretaria de Saúde" }));
+    expect(a).toMatchObject({ status: "SOMATORIO_PENDENTE", positive: false, blocking: false, aggregateCents: 7500000 });
+  });
+  it("fronteira do somatório (II = R$ 65.492,11): imediatamente inferior ⇒ dentro; igual ⇒ pendência; superior ⇒ pendência (nunca bloqueio pelo somatório)", () => {
+    const at = (prior: number) => assessArt75Value(input({ valueCents: 1000000, priorSameNatureCents: prior }));
+    expect(at(6549211 - 1000000 - 1)).toMatchObject({ status: "DENTRO_DO_LIMITE", positive: true, aggregateCents: 6549210 });
+    expect(at(6549211 - 1000000)).toMatchObject({ status: "SOMATORIO_PENDENTE", positive: false, blocking: false, aggregateCents: 6549211 });
+    expect(at(6549211 - 1000000 + 1)).toMatchObject({ status: "SOMATORIO_PENDENTE", positive: false, blocking: false });
+  });
+  it("unidade declarada mas não validada: a mensagem do positivo registra a declaração e que nenhuma unidade foi excluída", () => {
+    const a = assessArt75Value(input({ managingUnit: "Secretaria de Saúde" }));
+    expect(a.positive).toBe(true);
+    expect(a.pendencias.join(" ")).toMatch(/Unidade gestora declarada: "Secretaria de Saúde".*nenhuma foi excluída/);
   });
   it("sem natureza: nunca enquadramento positivo, abaixo do teto declarado inclusive (qualquer valor, § 2º, 2027, parâmetro indisponível)", () => {
     const cases: Partial<Art75Input>[] = [

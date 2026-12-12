@@ -35,6 +35,7 @@ import * as assistant from "../../services/legalFrameworkAssistant";
 import * as contractValidation from "../../services/contractValidation";
 import { makeContext, mockUser } from "../helpers/fixtures";
 import { assessArt75Value, type Art75Input } from "../../domain/legalReference/art75ValueAssessment";
+import { brasiliaDateIso } from "../../domain/brazilianDateTime";
 
 const P2026 = (valueCents: number) => ({ status: "verificado" as const, valueCents, effectiveFrom: "2026-01-01", sourceIdentifier: "Decreto nº 12.807/2025" });
 const art75 = (o: Partial<Art75Input>) => assessArt75Value({
@@ -267,5 +268,54 @@ describe("DOC-MODELS P1-6 — update reavalia o art. 75 e protege metadata.art75
     const data = vi.mocked(db.updateDirectContractForOrganization).mock.calls[0][2] as Record<string, unknown> & { metadata: { art75: { managingUnit: string } } };
     expect(data).not.toHaveProperty("managingUnit");
     expect(data.metadata.art75.managingUnit).toBe("Fundo Municipal de Saúde");
+  });
+
+  describe("data da reavaliação (achado 2): relevante × execução × evidência anterior", () => {
+    const today = brasiliaDateIso();
+    const withAsOf = (asOfDate: string | undefined, o: Record<string, unknown> = {}) => existing({
+      metadata: { art75: { objectNature: "COMPRA", qualifiedEntity: null, status: "DENTRO_DO_LIMITE", applicableInciso: "II", ...(asOfDate ? { asOfDate } : {}), managingUnit: "Sec. Saúde" } },
+      ...o,
+    });
+    const setup = (rec: unknown, assessment = art75({ valueCents: 1000000 })) => {
+      vi.mocked(db.getDirectContractByIdForOrganization).mockResolvedValue(rec as never);
+      vi.mocked(assistant.governedArt75Inciso).mockReturnValue("II");
+      vi.mocked(assistant.assessArt75).mockImplementation(async (_i, _v, asOfDate) => ({ ...assessment, asOfDate }));
+    };
+    const saved = () => (vi.mocked(db.updateDirectContractForOrganization).mock.calls[0][2] as { metadata: { art75: Record<string, unknown> } }).metadata.art75;
+
+    it("só a unidade muda (registro de 31/12/2025): reavalia em 2025-12-31, nunca com a data de hoje; anterior preservada; execução em evaluatedAt", async () => {
+      setup(withAsOf("2025-12-31"));
+      await directContractsRouter.createCaller(makeContext(mockUser)).update({ id: 77, data: { managingUnit: "Secretaria de Saúde" } });
+      expect(vi.mocked(assistant.assessArt75).mock.calls[0][2]).toBe("2025-12-31");
+      expect(saved()).toMatchObject({ asOfDate: "2025-12-31", evaluatedAt: today, managingUnit: "Secretaria de Saúde", reassessment: { reason: "MANAGING_UNIT_CHANGED" },
+        previous: { asOfDate: "2025-12-31", managingUnit: "Sec. Saúde", status: "DENTRO_DO_LIMITE" } });
+      const audit = vi.mocked(db.createDirectContractAuditLog).mock.calls.at(-1)![0] as { details: { art75Reassessment: Record<string, unknown> } };
+      expect(audit.details.art75Reassessment).toMatchObject({ reason: "MANAGING_UNIT_CHANGED", asOfDate: "2025-12-31", previous: { managingUnit: "Sec. Saúde" } });
+    });
+
+    it("fronteira: registro de 01/01/2026 reavaliado em 2026-01-01", async () => {
+      setup(withAsOf("2026-01-01"));
+      await directContractsRouter.createCaller(makeContext(mockUser)).update({ id: 77, data: { managingUnit: "Secretaria de Saúde" } });
+      expect(vi.mocked(assistant.assessArt75).mock.calls[0][2]).toBe("2026-01-01");
+    });
+
+    it("sem data registrada: usa a data de criação em Brasília (01/01 02:00 UTC ⇒ 31/12 do exercício anterior)", async () => {
+      setup(withAsOf(undefined, { createdAt: new Date("2026-01-01T02:00:00Z") }));
+      await directContractsRouter.createCaller(makeContext(mockUser)).update({ id: 77, data: { managingUnit: "Secretaria de Saúde" } });
+      expect(vi.mocked(assistant.assessArt75).mock.calls[0][2]).toBe("2025-12-31");
+    });
+
+    it("parâmetro oficial do exercício pertinente indisponível ⇒ pendência registrada, edição não bloqueada, nenhum valor presumido", async () => {
+      setup(withAsOf("2025-12-31"), art75({ limit: null }));
+      await directContractsRouter.createCaller(makeContext(mockUser)).update({ id: 77, data: { managingUnit: "Secretaria de Saúde" } });
+      expect(saved()).toMatchObject({ status: "LIMITE_NAO_VERIFICADO", asOfDate: "2025-12-31", previous: { status: "DENTRO_DO_LIMITE" } });
+    });
+
+    it("mudança de VALOR é nova avaliação na data corrente (comportamento mantido) com a anterior preservada", async () => {
+      setup(withAsOf("2025-12-31"));
+      await directContractsRouter.createCaller(makeContext(mockUser)).update({ id: 77, data: { value: 1200000 } });
+      expect(vi.mocked(assistant.assessArt75).mock.calls[0][2]).toBe(today);
+      expect(saved()).toMatchObject({ asOfDate: today, reassessment: { reason: "VALUE_CHANGED" }, previous: { asOfDate: "2025-12-31" } });
+    });
   });
 });

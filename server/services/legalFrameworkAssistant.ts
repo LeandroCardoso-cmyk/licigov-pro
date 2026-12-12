@@ -462,7 +462,7 @@ export async function assessArt75(declaredInciso: Art75Inciso, valueCents: numbe
         const inc = priorInciso(r);
         return inc === "NAO_VALOR" ? [] : [{ valueCents: r.value, inciso: inc, nature: recordedNature(r.metadata), managingUnit: recordedManagingUnit(r.metadata) }];
       });
-      const sums = priorSums(mapped, nature!, ctx.managingUnit ?? null);
+      const sums = priorSums(mapped, nature!); // unidade declarada não exclui registros (identidade textual não verificada)
       priorSameIncisoOtherClassesCents = sums.sameIncisoOtherClassesCents;
       priorSameNatureCents = sums.sameNatureCents;
       priorUnclassifiedCents = sums.unclassifiedCents;

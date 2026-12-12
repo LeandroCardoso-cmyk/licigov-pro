@@ -92,7 +92,7 @@ type DirectContractUpdateData = { readonly value?: number; readonly metadata?: u
 const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
 async function reassessArt75OnUpdate<T extends DirectContractUpdateData>(
-  existing: { readonly id: number; readonly type: string; readonly value: number; readonly metadata: unknown; readonly legalArticleId: number | null; readonly legalReferenceLocator: string | null },
+  existing: { readonly id: number; readonly type: string; readonly value: number; readonly metadata: unknown; readonly legalArticleId: number | null; readonly legalReferenceLocator: string | null; readonly createdAt?: Date | null },
   input: T,
   organizationId: number,
 ): Promise<Omit<T, "managingUnit">> {
@@ -107,12 +107,19 @@ async function reassessArt75OnUpdate<T extends DirectContractUpdateData>(
     out = { ...out, metadata: prevArt75 !== undefined ? { ...rest, art75: prevArt75 } : rest };
   }
   const value: number = typeof input.value === "number" ? input.value : existing.value;
-  if (existing.type !== "dispensa" || (!unitChanged && (input.value === undefined || input.value === existing.value))) return out;
+  const valueChanged = input.value !== undefined && input.value !== existing.value;
+  if (existing.type !== "dispensa" || (!unitChanged && !valueChanged)) return out;
   const prev = asRecord(prevArt75);
+  const evaluatedAt = brasiliaDateIso();
+  // Data JURIDICAMENTE RELEVANTE: mudar o valor é nova avaliação na data corrente (contratação ainda editável); mudar SÓ a unidade
+  // gestora não muda o exercício do registro — reavalia na data já registrada (ou na de criação), nunca com parâmetros de outro
+  // exercício. A data de execução da reavaliação fica em `evaluatedAt`; a avaliação anterior é preservada em `previous`.
+  const registeredAsOf = typeof prev.asOfDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(prev.asOfDate) ? prev.asOfDate : null;
+  const asOfDate = valueChanged ? evaluatedAt : registeredAsOf ?? (existing.createdAt ? brasiliaDateIso(existing.createdAt) : evaluatedAt);
+  const previous = prevArt75 === undefined ? null : (({ previous: _p, reassessment: _r, ...rest }) => { void _p; void _r; return rest; })(asRecord(asRecord(existing.metadata).art75));
   const qualified = typeof prev.qualifiedEntity === "string" && (ART75_QUALIFIED_ENTITIES as readonly string[]).includes(prev.qualifiedEntity) ? prev.qualifiedEntity as (typeof ART75_QUALIFIED_ENTITIES)[number] : null;
   const managingUnit = typeof prev.managingUnit === "string" && prev.managingUnit.trim() ? prev.managingUnit.trim() : null;
   const art75Ctx = { nature: recordedNature(existing.metadata), qualifiedEntity: qualified, organizationId, excludeDirectContractId: existing.id, managingUnit };
-  const asOfDate = brasiliaDateIso();
   let assessment: Art75Assessment | null = null;
   const governedInciso = existing.legalReferenceLocator ? governedArt75Inciso(existing.legalReferenceLocator) : null;
   if (governedInciso) {
@@ -129,7 +136,15 @@ async function reassessArt75OnUpdate<T extends DirectContractUpdateData>(
   const baseMeta = out.metadata !== undefined ? asRecord(out.metadata) : asRecord(existing.metadata);
   return {
     ...out,
-    metadata: { ...baseMeta, art75: { ...prev, objectNature: art75Ctx.nature, qualifiedEntity: qualified, managingUnit, status: assessment.status, applicableInciso: assessment.applicableInciso, asOfDate: assessment.asOfDate } },
+    metadata: {
+      ...baseMeta,
+      art75: {
+        ...prev, objectNature: art75Ctx.nature, qualifiedEntity: qualified, managingUnit, status: assessment.status, applicableInciso: assessment.applicableInciso,
+        asOfDate: assessment.asOfDate, evaluatedAt,
+        reassessment: { reason: valueChanged ? (unitChanged ? "VALUE_AND_MANAGING_UNIT_CHANGED" : "VALUE_CHANGED") : "MANAGING_UNIT_CHANGED" },
+        previous,
+      },
+    },
   };
 }
 
@@ -492,6 +507,10 @@ export const directContractsRouter = router({
           userName: ctx.user.name || undefined,
           details: {
             updatedFields: Object.keys(input.data),
+            // DOC-MODELS — reavaliação do art. 75 (natureza, data relevante e avaliação anterior) também no histórico de auditoria
+            ...(asRecord(asRecord(data.metadata).art75).reassessment
+              ? { art75Reassessment: { ...asRecord(asRecord(asRecord(data.metadata).art75).reassessment), status: asRecord(asRecord(data.metadata).art75).status, asOfDate: asRecord(asRecord(data.metadata).art75).asOfDate, previous: asRecord(asRecord(data.metadata).art75).previous ?? null } }
+              : {}),
           },
         });
       }

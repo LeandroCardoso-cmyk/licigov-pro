@@ -5510,8 +5510,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-contract-create-governed.test.ts": {
-    "mtime": 1797104896.2734182,
-    "ast_hash": "69c3d53887402848470931248e697bf1",
+    "mtime": 1797110624.6900375,
+    "ast_hash": "0cc78e35adc5342027351e2001c05527",
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-contract-governed-bridge-mysql-smoke.test.ts": {
@@ -8740,8 +8740,8 @@
     "semantic_hash": ""
   },
   "server/routers/directContractsRouter.ts": {
-    "mtime": 1797104741.0895898,
-    "ast_hash": "400abe994c3c3457e0db4068acf6d2ea",
+    "mtime": 1797110552.7121367,
+    "ast_hash": "db2d8e1da56dadfdffe645029c61c201",
     "semantic_hash": ""
   },
   "server/routers/directProcurementRouter.ts": {
@@ -9950,8 +9950,8 @@
     "semantic_hash": ""
   },
   "server/services/legalFrameworkAssistant.ts": {
-    "mtime": 1797104601.6204019,
-    "ast_hash": "4efaced74013f4ee157bc6d003028a7e",
+    "mtime": 1797110505.0260625,
+    "ast_hash": "1ca0338317804c3eef57fb3be7b8cd73",
     "semantic_hash": ""
   },
   "server/services/legalKnowledgeService.ts": {
@@ -17180,8 +17180,8 @@
     "semantic_hash": ""
   },
   "docs/audits/DOC_MODELS_RECONCILIATION_2026-12.md": {
-    "mtime": 1797055790.6779892,
-    "ast_hash": "2992274938baef809052ec1faf5d8651",
+    "mtime": 1797110710.8361702,
+    "ast_hash": "76b290c1821384f2da814de8b0e554b4",
     "semantic_hash": ""
   },
   "server/__tests__/integration/hom20-faithful-progressive-draft-mysql-smoke.test.ts": {
@@ -17200,8 +17200,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-legacy-dispensa-value.test.ts": {
-    "mtime": 1797104849.4738317,
-    "ast_hash": "caeadca115a2f1fcc691d2f1b51c4944",
+    "mtime": 1797110586.2439466,
+    "ast_hash": "3091f224121b938a866f6b82fc60df1c",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-legal-review-status.test.ts": {
@@ -17280,8 +17280,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-models-art75-value-mysql-smoke.test.ts": {
-    "mtime": 1797105817.1823907,
-    "ast_hash": "d3f97b520a24cc15afe2a6771c520b0b",
+    "mtime": 1797110586.2444189,
+    "ast_hash": "1975daba71b38f6012fa43a65382ba96",
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-models-template-update-mysql-smoke.test.ts": {
@@ -17310,8 +17310,8 @@
     "semantic_hash": ""
   },
   "server/domain/legalReference/art75ValueAssessment.ts": {
-    "mtime": 1797104601.6197267,
-    "ast_hash": "997df7b354164e6c5883fb90210fceb9",
+    "mtime": 1797110552.6958976,
+    "ast_hash": "18bbae2ffef5829a2f55cbdff040272c",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateUpdateService.ts": {
