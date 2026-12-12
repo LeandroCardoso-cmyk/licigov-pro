@@ -294,8 +294,11 @@ export interface TemplateDraftPort {
      * nova composição, sob lock, SÓ se o hash atual é o esperado, o documento não é aprovado/oficial e não há edição humana (ou há
      * `confirmReplace`). O conteúdo anterior fica no ledger append-only; o M1 anterior permanece imutável. Sem isto, rascunho existente
      * com outro conteúdo ⇒ CONFLICT (nunca sobrescreve).
+     * HOM20-PERSIST-01 — `legacyAdoption`: ADOÇÃO do modelo institucional sobre uma minuta de OUTRA origem (gerador legado), nunca antes
+     * composta por modelo. Mesmas garantias (lock, CAS do hash visto, sem aprovado/oficial, edição humana só com `confirmReplace`, conteúdo
+     * anterior no ledger); só vale para rascunho SEM origem `template` — num rascunho já composto por modelo é ignorada (CONFLICT).
      */
-    readonly replace?: { readonly expectedContentHash: string; readonly confirmReplace?: boolean };
+    readonly replace?: { readonly expectedContentHash: string; readonly confirmReplace?: boolean; readonly legacyAdoption?: boolean };
     /**
      * X → Y → X (gate do PR #342): a composição reproduziu um M1 que JÁ EXISTE. Rascunho já vinculado a ele ⇒ replay puro (nada muda);
      * vinculado a OUTRO M1 ⇒ o rascunho é ressincronizado pelas MESMAS regras (texto idêntico ⇒ só o vínculo; recomposição governada ⇒
