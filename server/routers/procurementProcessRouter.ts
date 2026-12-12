@@ -29,6 +29,7 @@ import { resolveProcurementContext, recordContextAssertions } from "../services/
 import { promoteOfficialDocument, getOfficialPromotionSummary, draftContentHash } from "../services/documentPromotionService";
 import { templateIssuanceHook } from "../services/institutionalTemplates/integration";
 import { generateTemplatedDocument, inspectTemplateReview, preflightTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
+import { isTemplatePersistenceError } from "../db/institutionalTemplates";
 import { getEditalPreparationState } from "../services/institutionalTemplates/editalPreparationService";
 import { getLicitacoesProfileState, type LicitacoesProfileContext } from "../services/institutionalTemplates/licitacoesProfileService";
 import { getBudgetDisclosureState, getCertameConfigState, getItemsParticipationState } from "../services/institutionalTemplates/certameConfigService";
@@ -226,6 +227,15 @@ export function profileIncompleteMessage(pending: ReadonlyArray<{ name: string; 
   const labels = pending.map((p) => p.description || p.name);
   const shown = labels.slice(0, 5).join("; ") + (labels.length > 5 ? `; e mais ${labels.length - 5}` : "");
   return `Perfil institucional de Licitações incompleto para este processo (${labels.length} campo(s): ${shown}): informe uma única vez no Perfil de Licitações (menu lateral)`;
+}
+
+/**
+ * HOM20-PERSIST-01 — conflito de NEGÓCIO da persistência da composição (rascunho existente com outro conteúdo, origem incompatível) chega à tela
+ * como CONFLICT com a mensagem governada (e o correlation id da requisição), nunca como INTERNAL_SERVER_ERROR genérico. Demais erros intactos.
+ */
+function templateConflictToTrpc(err: unknown): never {
+  if (isTemplatePersistenceError(err, "CONFLICT")) throw new TRPCError({ code: "CONFLICT", message: err.message, cause: err });
+  throw err;
 }
 
 export const procurementProcessRouter = router({
@@ -937,9 +947,10 @@ export const procurementProcessRouter = router({
         ...(input.preliminaryPins?.TR ? { preliminaryPins: { TR: input.preliminaryPins.TR } } : {}),
         institutional: (p) => generateTemplatedDocument(
           // RECOMPOSIÇÃO governada (nova versão do rascunho): só com o hash do rascunho que a pessoa viu (+ confirmação se houver edição humana).
+          // HOM20-PERSIST-01 — o mesmo hash permite ADOTAR o modelo sobre a minuta legada (nova versão; a anterior fica no histórico).
           { ...p, ...(input.expectedContentHash ? { recompose: { expectedContentHash: input.expectedContentHash, ...(input.confirmReplace ? { confirmReplace: true } : {}) } } : {}) },
           getTemplateCompositionPorts(),
-        ),
+        ).catch(templateConflictToTrpc),
         legacy: () => generateNotice({
           organizationId: orgId, processId: input.processId, object: input.object,
           modality: input.modality, form: input.form, platform: input.platform,
@@ -1146,7 +1157,9 @@ export const procurementProcessRouter = router({
       await requireProcess(input.processId, orgId);
       const deps = bridgeDeps();
       const draft = await getGeneratedDocumentByKind(input.processId, orgId, "edital");
-      if (!draft || !deps.ports) return { composedByTemplate: false as const, unresolvedMarkers: { count: 0, slots: [], samples: [] }, structuralDeviations: [], aiNarratives: [], revalidation: { status: "BLOCKED" as const, issues: [] } };
+      // HOM20-PERSIST-01 — o texto vigente de OUTRA origem (ex.: regerado pelo gerador legado depois de uma composição) não é revisado contra um
+      // M1 antigo do mesmo rascunho: a tela o trata como minuta a ADOTAR (envia o hash visto) em vez de ficar sem saída.
+      if (!draft || !deps.ports || !(draft.sources ?? []).includes("origem:template")) return { composedByTemplate: false as const, unresolvedMarkers: { count: 0, slots: [], samples: [] }, structuralDeviations: [], aiNarratives: [], revalidation: { status: "BLOCKED" as const, issues: [] } };
       return inspectTemplateReview(deps.ports, { organizationId: orgId, processId: input.processId, draftId: draft.id, content: draft.content });
     }),
 

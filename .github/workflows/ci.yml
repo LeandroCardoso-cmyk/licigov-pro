@@ -602,7 +602,8 @@ jobs:
           server/__tests__/integration/templates-fast-mysql-smoke.test.ts \
           server/__tests__/integration/fast-pr2-budget-allocation-mysql-smoke.test.ts \
           server/__tests__/integration/p143-preliminary-tr-edital-mysql-smoke.test.ts \
-          server/__tests__/integration/hom20-faithful-progressive-draft-mysql-smoke.test.ts
+          server/__tests__/integration/hom20-faithful-progressive-draft-mysql-smoke.test.ts \
+          server/__tests__/integration/hom20-persist-legacy-adoption-mysql-smoke.test.ts
 
   # ── GATE OBRIGATÓRIO 4: build de produção real (vite build + esbuild) ──
   build:
