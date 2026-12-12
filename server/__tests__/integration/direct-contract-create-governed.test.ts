@@ -39,7 +39,7 @@ import { assessArt75Value, type Art75Input } from "../../domain/legalReference/a
 const P2026 = (valueCents: number) => ({ status: "verificado" as const, valueCents, effectiveFrom: "2026-01-01", sourceIdentifier: "Decreto nº 12.807/2025" });
 const art75 = (o: Partial<Art75Input>) => assessArt75Value({
   declaredInciso: "II", nature: "COMPRA", valueCents: 1000000, asOfDate: "2026-12-12", limit: P2026(6549211), par7: null,
-  priorSameNatureCents: 0, priorUnclassifiedCents: 0, qualifiedEntity: null, ...o,
+  priorSameNatureCents: 0, priorUnclassifiedCents: 0, qualifiedEntity: null, managingUnit: "UG sintética", ...o,
 });
 
 const GOVERNED_ENTRY = {
@@ -91,7 +91,7 @@ describe("A3-RD1 — create GOVERNADO", () => {
     vi.mocked(assistant.assessArt75).mockResolvedValue(art75({ declaredInciso: "I", nature: "COMPRA", valueCents: 10000000 }));
     const caller = directContractsRouter.createCaller(makeContext(mockUser));
     await expect(caller.create({ ...base, type: "dispensa", canonicalLocator: "lei-14.133-2021/art-75/inc-I", objectNature: "COMPRA", asOfDate: "2026-06-01" })).rejects.toThrow(/art\. 75, II/);
-    expect(vi.mocked(assistant.assessArt75).mock.calls[0]).toEqual(["I", 10000000, "2026-06-01", { nature: "COMPRA", qualifiedEntity: null, organizationId: 1 }]);
+    expect(vi.mocked(assistant.assessArt75).mock.calls[0]).toEqual(["I", 10000000, "2026-06-01", { nature: "COMPRA", qualifiedEntity: null, organizationId: 1, managingUnit: null }]);
     expect(assistant.validateGovernedValue).not.toHaveBeenCalled();
     expect(db.createDirectContract).not.toHaveBeenCalled();
   });
@@ -255,5 +255,17 @@ describe("DOC-MODELS P1-6 — update reavalia o art. 75 e protege metadata.art75
     const caller = directContractsRouter.createCaller(makeContext(mockUser));
     await expect(caller.update({ id: 77, data: { value: 7000000 } })).rejects.toThrow();
     expect(db.updateDirectContractForOrganization).not.toHaveBeenCalled();
+  });
+
+  it("unidade gestora declarada na edição: gravada pelo servidor em metadata.art75 e reavaliada (nunca coluna avulsa)", async () => {
+    vi.mocked(db.getDirectContractByIdForOrganization).mockResolvedValue(existing() as never);
+    vi.mocked(assistant.governedArt75Inciso).mockReturnValue("II");
+    vi.mocked(assistant.assessArt75).mockResolvedValue(art75({ valueCents: 1000000 }));
+    const caller = directContractsRouter.createCaller(makeContext(mockUser));
+    await caller.update({ id: 77, data: { managingUnit: "  Fundo Municipal de Saúde " } });
+    expect(vi.mocked(assistant.assessArt75).mock.calls[0][3]).toMatchObject({ managingUnit: "Fundo Municipal de Saúde", excludeDirectContractId: 77 });
+    const data = vi.mocked(db.updateDirectContractForOrganization).mock.calls[0][2] as Record<string, unknown> & { metadata: { art75: { managingUnit: string } } };
+    expect(data).not.toHaveProperty("managingUnit");
+    expect(data.metadata.art75.managingUnit).toBe("Fundo Municipal de Saúde");
   });
 });

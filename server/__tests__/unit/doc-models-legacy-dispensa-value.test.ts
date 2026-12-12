@@ -19,7 +19,7 @@ const P7_2026 = p(1047874);
 
 const input = (o: Partial<Art75Input>): Art75Input => ({
   declaredInciso: "II", nature: "COMPRA", valueCents: 1000000, asOfDate: "2026-12-12", limit: II_2026, par7: null,
-  priorSameNatureCents: 0, priorUnclassifiedCents: 0, qualifiedEntity: null, ...o,
+  priorSameNatureCents: 0, priorUnclassifiedCents: 0, qualifiedEntity: null, managingUnit: "UG sintética", ...o,
 });
 
 describe("natureza do objeto ⇒ inciso (nunca o limite do inciso I para compras/serviços comuns)", () => {
@@ -107,9 +107,53 @@ describe("§ 1º somatório, § 2º duplicação e § 7º manutenção de veícu
       { valueCents: 300, inciso: null, nature: null },
       { valueCents: 400, inciso: "I" as const, nature: null },
     ];
-    expect(priorSums(rows, "COMPRA")).toEqual({ sameNatureCents: 100, unclassifiedCents: 300 });
+    expect(priorSums(rows, "COMPRA")).toEqual({ sameNatureCents: 100, unclassifiedCents: 300, sameIncisoOtherClassesCents: 200 });
     expect(recordedNature({ art75: { objectNature: "COMPRA" } })).toBe("COMPRA");
     expect(recordedNature({ art75: { objectNature: "X" } })).toBeNull();
+  });
+});
+
+describe("guardas normativas do § 1º — unidade gestora, ramo entre classes e ausência de natureza", () => {
+  const o = { nature: "COMPRA" as const, valueCents: 3000000 };
+  it("tenant ≠ unidade gestora: sem unidade gestora declarada não há enquadramento positivo (pendência, sem bloquear)", () => {
+    for (const managingUnit of [null, undefined, "   "]) {
+      const a = assessArt75Value(input({ ...o, managingUnit }));
+      expect(a).toMatchObject({ status: "SOMATORIO_PENDENTE", positive: false, blocking: false });
+      expect(a.pendencias.join(" ")).toMatch(/Unidade gestora não informada/);
+    }
+    expect(assessArt75Value(input({ ...o, managingUnit: "UG sintética" }))).toMatchObject({ status: "DENTRO_DO_LIMITE", positive: true });
+  });
+  it("§ 7º (manutenção de veículos até o valor do parágrafo) dispensa o somatório e não depende da unidade gestora", () => {
+    const a = assessArt75Value(input({ declaredInciso: "I", nature: "MANUTENCAO_VEICULOS", valueCents: 1000000, limit: I_2026, par7: P7_2026, managingUnit: null }));
+    expect(a).toMatchObject({ status: "DENTRO_DO_LIMITE", summation: "DISPENSADA_PAR7" });
+  });
+  it("mesmo ramo em outra classe do mesmo inciso: soma do inciso atingindo o limite ⇒ pendência (nunca positivo)", () => {
+    const a = assessArt75Value(input({ ...o, priorSameNatureCents: 3000000, priorUnclassifiedCents: 0, priorSameIncisoOtherClassesCents: 6000000 }));
+    expect(a).toMatchObject({ status: "SOMATORIO_PENDENTE", positive: false, blocking: false, aggregateCents: 12000000 });
+    expect(a.pendencias.join(" ")).toMatch(/MESMO ramo de atividade em outra classe/);
+    expect(assessArt75Value(input({ ...o, priorSameNatureCents: 3000000, priorSameIncisoOtherClassesCents: 500000 })).status).toBe("DENTRO_DO_LIMITE");
+  });
+  it("priorSums com unidade gestora: exclui registros de OUTRA unidade declarada; registros sem unidade entram (conservador)", () => {
+    const rows = [
+      { valueCents: 100, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: "Fundo Municipal de Saúde" },
+      { valueCents: 1000, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: "Prefeitura (administração direta)" },
+      { valueCents: 10, inciso: "II" as const, nature: "COMPRA" as const, managingUnit: null },
+      { valueCents: 20, inciso: "II" as const, nature: "OUTRO_SERVICO" as const, managingUnit: "fundo  municipal de saude" },
+    ];
+    expect(priorSums(rows, "COMPRA", "FUNDO MUNICIPAL DE SAÚDE")).toEqual({ sameNatureCents: 110, unclassifiedCents: 0, sameIncisoOtherClassesCents: 20 });
+    expect(priorSums(rows, "COMPRA", null)).toEqual({ sameNatureCents: 1110, unclassifiedCents: 0, sameIncisoOtherClassesCents: 20 });
+  });
+  it("sem natureza: nunca enquadramento positivo, abaixo do teto declarado inclusive (qualquer valor, § 2º, 2027, parâmetro indisponível)", () => {
+    const cases: Partial<Art75Input>[] = [
+      { valueCents: 1 }, { valueCents: 6549210 }, { valueCents: 13098419, qualifiedEntity: "CONSORCIO_PUBLICO" },
+      { asOfDate: "2027-01-10" }, { limit: null }, { priorSameNatureCents: 0, managingUnit: "UG sintética" },
+    ];
+    for (const c of cases) {
+      const a = assessArt75Value(input({ nature: null, ...c }));
+      expect(a.positive).toBe(false);
+      expect(a.status).toBe("NATUREZA_NAO_CLASSIFICADA");
+    }
+    expect(assessArt75Value(input({ nature: null, valueCents: 6549211 }))).toMatchObject({ status: "ACIMA_DO_LIMITE", blocking: true, positive: false });
   });
 });
 

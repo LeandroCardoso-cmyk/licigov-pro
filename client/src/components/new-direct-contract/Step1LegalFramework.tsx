@@ -34,13 +34,15 @@ interface Props {
   onSuggestArticle: () => void;
   objectNature?: Art75NatureValue | "";
   onObjectNatureChange?: (v: Art75NatureValue) => void;
+  managingUnit?: string;
+  onManagingUnitChange?: (v: string) => void;
 }
 
 export function Step1LegalFramework({
   type, selectedArticleId, situation, object, value,
   aiSuggestion, loadingAI, articles,
   onTypeChange, onSituationChange, onObjectChange, onValueChange,
-  onArticleChange, onSuggestArticle, objectNature, onObjectNatureChange,
+  onArticleChange, onSuggestArticle, objectNature, onObjectNatureChange, managingUnit, onManagingUnitChange,
 }: Props) {
   return (
     <div className="space-y-4">
@@ -70,6 +72,17 @@ export function Step1LegalFramework({
           </Select>
           <p className="text-xs text-muted-foreground mt-1">
             Na dispensa em razão do valor, a natureza define o inciso (I ou II) e o limite vigente. Sem ela, fica registrada uma pendência.
+          </p>
+        </div>
+      )}
+
+      {type === "dispensa" && onManagingUnitChange && (
+        <div>
+          <Label htmlFor="managingUnit">Unidade gestora (opcional)</Label>
+          <Input id="managingUnit" value={managingUnit ?? ""} maxLength={160} onChange={(e) => onManagingUnitChange(e.target.value)}
+            placeholder="Ex.: Fundo Municipal de Saúde" />
+          <p className="text-xs text-muted-foreground mt-1">
+            O somatório do exercício (art. 75, § 1º) é da unidade gestora. Sem ela, o somatório fica registrado como pendência.
           </p>
         </div>
       )}

@@ -88,42 +88,48 @@ function fireDirectContractShadow(
 /**
  * Router para gerenciar contratações diretas (dispensas e inexigibilidades)
  */
-type DirectContractUpdateData = { readonly value?: number; readonly metadata?: unknown } & Record<string, unknown>;
+type DirectContractUpdateData = { readonly value?: number; readonly metadata?: unknown; readonly managingUnit?: string } & Record<string, unknown>;
 const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
 async function reassessArt75OnUpdate<T extends DirectContractUpdateData>(
   existing: { readonly id: number; readonly type: string; readonly value: number; readonly metadata: unknown; readonly legalArticleId: number | null; readonly legalReferenceLocator: string | null },
-  data: T,
+  input: T,
   organizationId: number,
-): Promise<T> {
-  const prevArt75 = asRecord(existing.metadata).art75;
-  let out = data;
+): Promise<Omit<T, "managingUnit">> {
+  const { managingUnit: declaredUnit, ...data } = input;
+  let prevArt75 = asRecord(existing.metadata).art75;
+  const unitChanged = declaredUnit !== undefined && (declaredUnit.trim() || null) !== (asRecord(prevArt75).managingUnit ?? null);
+  if (unitChanged) prevArt75 = { ...asRecord(prevArt75), managingUnit: declaredUnit!.trim() || null };
+  let out = data as Omit<T, "managingUnit">;
+  if (unitChanged && data.metadata === undefined) out = { ...out, metadata: { ...asRecord(existing.metadata), art75: prevArt75 } };
   if (data.metadata !== undefined) {
     const { art75: _ignored, ...rest } = asRecord(data.metadata); void _ignored;
     out = { ...out, metadata: prevArt75 !== undefined ? { ...rest, art75: prevArt75 } : rest };
   }
-  if (existing.type !== "dispensa" || data.value === undefined || data.value === existing.value) return out;
+  const value: number = typeof input.value === "number" ? input.value : existing.value;
+  if (existing.type !== "dispensa" || (!unitChanged && (input.value === undefined || input.value === existing.value))) return out;
   const prev = asRecord(prevArt75);
   const qualified = typeof prev.qualifiedEntity === "string" && (ART75_QUALIFIED_ENTITIES as readonly string[]).includes(prev.qualifiedEntity) ? prev.qualifiedEntity as (typeof ART75_QUALIFIED_ENTITIES)[number] : null;
-  const art75Ctx = { nature: recordedNature(existing.metadata), qualifiedEntity: qualified, organizationId, excludeDirectContractId: existing.id };
+  const managingUnit = typeof prev.managingUnit === "string" && prev.managingUnit.trim() ? prev.managingUnit.trim() : null;
+  const art75Ctx = { nature: recordedNature(existing.metadata), qualifiedEntity: qualified, organizationId, excludeDirectContractId: existing.id, managingUnit };
   const asOfDate = brasiliaDateIso();
   let assessment: Art75Assessment | null = null;
   const governedInciso = existing.legalReferenceLocator ? governedArt75Inciso(existing.legalReferenceLocator) : null;
   if (governedInciso) {
-    assessment = await assessArt75(governedInciso, data.value, asOfDate, art75Ctx);
-    if (assessment.blocking) throw new TRPCError({ code: "BAD_REQUEST", message: art75AssessmentMessage(assessment, data.value) });
+    assessment = await assessArt75(governedInciso, value, asOfDate, art75Ctx);
+    if (assessment.blocking) throw new TRPCError({ code: "BAD_REQUEST", message: art75AssessmentMessage(assessment, value) });
   } else if (!existing.legalReferenceLocator && existing.legalArticleId != null) {
     const article = await getLegalArticleById(existing.legalArticleId);
     if (!article) throw new TRPCError({ code: "NOT_FOUND", message: "Artigo legal não encontrado" });
-    const check = await checkLegacyDispensaValue(article, data.value, asOfDate, art75Ctx);
-    if (legacyCheckBlocks(check)) throw new TRPCError({ code: "BAD_REQUEST", message: legacyDispensaValueMessage(check, data.value) });
+    const check = await checkLegacyDispensaValue(article, value, asOfDate, art75Ctx);
+    if (legacyCheckBlocks(check)) throw new TRPCError({ code: "BAD_REQUEST", message: legacyDispensaValueMessage(check, value) });
     assessment = check.status === "ART75_VALOR" ? check.assessment : null;
   }
   if (!assessment) return out;
   const baseMeta = out.metadata !== undefined ? asRecord(out.metadata) : asRecord(existing.metadata);
   return {
     ...out,
-    metadata: { ...baseMeta, art75: { ...prev, objectNature: art75Ctx.nature, qualifiedEntity: qualified, status: assessment.status, applicableInciso: assessment.applicableInciso, asOfDate: assessment.asOfDate } },
+    metadata: { ...baseMeta, art75: { ...prev, objectNature: art75Ctx.nature, qualifiedEntity: qualified, managingUnit, status: assessment.status, applicableInciso: assessment.applicableInciso, asOfDate: assessment.asOfDate } },
   };
 }
 
@@ -259,6 +265,8 @@ export const directContractsRouter = router({
       // Art. 75, I/II — natureza do objeto (define o inciso) e condição do § 2º (declarada). Opcionais: sem natureza ⇒ pendência.
       objectNature: z.enum(ART75_OBJECT_NATURES).optional(),
       qualifiedEntity: z.enum(ART75_QUALIFIED_ENTITIES).optional(),
+      // Art. 75, § 1º — unidade gestora DECLARADA (tenant ≠ unidade gestora). Opcional: sem ela o somatório fica pendente.
+      managingUnit: z.string().trim().max(160).optional(),
     }).refine(
       (d) => (d.legalArticleId != null) !== (d.canonicalLocator != null),
       { message: "Enquadramento inválido: informe legalArticleId (legado) OU canonicalLocator (governado) — nunca ambos, nunca nenhum." },
@@ -279,11 +287,12 @@ export const directContractsRouter = router({
       let insertData: Parameters<typeof createDirectContract>[0];
       let auditDetails: Record<string, unknown>;
       // Art. 75 (I/II): natureza registrada no próprio registro (base do somatório do § 1º nos exercícios seguintes).
-      const art75Ctx = { nature: input.objectNature ?? null, qualifiedEntity: input.qualifiedEntity ?? null, organizationId: ctx.organizationId };
+      const managingUnit = input.managingUnit?.trim() || null;
+      const art75Ctx = { nature: input.objectNature ?? null, qualifiedEntity: input.qualifiedEntity ?? null, organizationId: ctx.organizationId, managingUnit };
       const withArt75 = (a: Art75Assessment | null) => {
         if (!a) return commonInsert.metadata;
         const base = commonInsert.metadata && typeof commonInsert.metadata === "object" && !Array.isArray(commonInsert.metadata) ? commonInsert.metadata as Record<string, unknown> : {};
-        return { ...base, art75: { objectNature: input.objectNature ?? null, qualifiedEntity: input.qualifiedEntity ?? null, status: a.status, applicableInciso: a.applicableInciso, asOfDate: a.asOfDate } };
+        return { ...base, art75: { objectNature: input.objectNature ?? null, qualifiedEntity: input.qualifiedEntity ?? null, managingUnit, status: a.status, applicableInciso: a.applicableInciso, asOfDate: a.asOfDate } };
       };
 
       if (referenceMode === "governed") {
@@ -441,6 +450,8 @@ export const directContractsRouter = router({
         platformId: z.number().optional(),
         status: z.enum(["draft", "pending_approval", "approved", "published", "in_execution", "completed", "cancelled"]).optional(),
         metadata: z.any().optional(),
+        // Art. 75, § 1º — unidade gestora declarada (gravada em metadata.art75 pelo servidor; reavalia a dispensa por valor).
+        managingUnit: z.string().trim().max(160).optional(),
       }),
     }))
     .mutation(async ({ input, ctx }) => {

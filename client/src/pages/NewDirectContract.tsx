@@ -41,6 +41,7 @@ export default function NewDirectContract() {
   const [governedRef, setGovernedRef] = useState<{ canonicalLocator: string; referenceSetVersion: number; legalReferenceEntryId: number } | null>(null);
   const [situation, setSituation] = useState("");
   const [objectNature, setObjectNature] = useState<Art75NatureValue | "">("");
+  const [managingUnit, setManagingUnit] = useState("");
   const [urgency] = useState("");
   const [hasExclusiveSupplier] = useState(false);
 
@@ -191,6 +192,7 @@ export default function NewDirectContract() {
         supplierAddress: supplierAddress || undefined, supplierContact: supplierContact || undefined,
         mode, platformId,
         ...(type === "dispensa" && objectNature ? { objectNature } : {}),
+        ...(type === "dispensa" && managingUnit.trim() ? { managingUnit: managingUnit.trim() } : {}),
       };
       // A3-RD1: envia referência GOVERNADA quando presente; caso contrário, o vínculo LEGADO.
       // Nunca os dois (o backend também é fail-closed por refine estrito). Lógica pura compartilhada.
@@ -238,6 +240,7 @@ export default function NewDirectContract() {
                 onObjectChange={setObject} onValueChange={setValue}
                 onArticleChange={handleArticleChange} onSuggestArticle={handleSuggestArticle}
                 objectNature={objectNature} onObjectNatureChange={setObjectNature}
+                managingUnit={managingUnit} onManagingUnitChange={setManagingUnit}
               />
             )}
             {currentStep === 2 && (

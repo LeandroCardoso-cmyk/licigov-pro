@@ -21,7 +21,7 @@ import {
   legacyCheckBlocks, legacyDispensaLimitRule, legacyDispensaValueMessage, type LegacyDispensaValueCheck,
 } from "../domain/legalReference/legacyDispensaValue";
 import {
-  ART75_LOCATORS, ART75_NATURE_INCISO, assessArt75Value, priorSums, recordedNature,
+  ART75_LOCATORS, ART75_NATURE_INCISO, assessArt75Value, priorSums, recordedNature, recordedManagingUnit,
   type Art75Assessment, type Art75Inciso, type Art75ObjectNature, type Art75Parameter, type Art75QualifiedEntity,
 } from "../domain/legalReference/art75ValueAssessment";
 
@@ -426,6 +426,8 @@ export interface Art75Context {
   /** Tenant para o somatório do § 1º; sem ele o somatório fica NAO_APURADO (pendência). */
   readonly organizationId?: number | null;
   readonly excludeDirectContractId?: number;
+  /** Unidade gestora declarada (art. 75, § 1º). Sem ela não há enquadramento positivo do somatório. */
+  readonly managingUnit?: string | null;
 }
 
 /** Inciso efetivo (I/II) de um registro anterior, para o somatório: governado pelo locator; legado "Art. 75, I" misturava I e II ⇒ null. */
@@ -452,21 +454,23 @@ export async function assessArt75(declaredInciso: Art75Inciso, valueCents: numbe
   const par7 = resolveNeeded && nature === "MANUTENCAO_VEICULOS" ? toArt75Parameter(await resolveNormativeLimit(ART75_LOCATORS.PAR7, asOfDate)) : null;
   let priorSameNatureCents: number | null = null;
   let priorUnclassifiedCents = 0;
+  let priorSameIncisoOtherClassesCents = 0;
   if (resolveNeeded && ctx.organizationId != null) {
     const rows = await db.listDispensasForExerciseYear(ctx.organizationId, Number(asOfDate.slice(0, 4)), ctx.excludeDirectContractId);
     if (rows) {
       const mapped = rows.flatMap((r) => {
         const inc = priorInciso(r);
-        return inc === "NAO_VALOR" ? [] : [{ valueCents: r.value, inciso: inc, nature: recordedNature(r.metadata) }];
+        return inc === "NAO_VALOR" ? [] : [{ valueCents: r.value, inciso: inc, nature: recordedNature(r.metadata), managingUnit: recordedManagingUnit(r.metadata) }];
       });
-      const sums = priorSums(mapped, nature!);
+      const sums = priorSums(mapped, nature!, ctx.managingUnit ?? null);
+      priorSameIncisoOtherClassesCents = sums.sameIncisoOtherClassesCents;
       priorSameNatureCents = sums.sameNatureCents;
       priorUnclassifiedCents = sums.unclassifiedCents;
     }
   }
   return assessArt75Value({
     declaredInciso, nature, valueCents, asOfDate, limit, par7, priorSameNatureCents, priorUnclassifiedCents,
-    qualifiedEntity: ctx.qualifiedEntity ?? null,
+    qualifiedEntity: ctx.qualifiedEntity ?? null, priorSameIncisoOtherClassesCents, managingUnit: ctx.managingUnit ?? null,
   });
 }
 

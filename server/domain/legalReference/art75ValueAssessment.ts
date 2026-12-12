@@ -4,9 +4,11 @@
  * Regras (texto legal; valores SEMPRE do conjunto de referência governado, nunca de constante):
  *  - inciso I: valores INFERIORES ao limite, para obras e serviços de engenharia OU serviços de manutenção de veículos automotores;
  *  - inciso II: valores INFERIORES ao limite, para outros serviços e compras;
- *  - § 1º: a aferição considera o somatório do exercício financeiro da unidade gestora para objetos de mesma natureza (mesmo ramo de
- *    atividade). O sistema só apura INDÍCIO por classe de natureza; o "mesmo ramo" é conferência humana — por isso o somatório nunca
- *    bloqueia sozinho: gera pendência de possível fracionamento;
+ *  - § 1º: a aferição considera o somatório do exercício financeiro da RESPECTIVA UNIDADE GESTORA para objetos de mesma natureza
+ *    (mesmo ramo de atividade). O sistema só apura INDÍCIO sobre as contratações registradas; o "mesmo ramo" é conferência humana — por
+ *    isso o somatório nunca bloqueia sozinho: gera pendência de possível fracionamento. Tenant ≠ unidade gestora: sem a unidade gestora
+ *    declarada não há enquadramento positivo do somatório (pendência). Um ramo pode atravessar classes de natureza do MESMO inciso
+ *    (ex.: fornecimento + instalação): se a soma do inciso inteiro atinge o limite, o enquadramento positivo também cede à pendência;
  *  - § 2º: limites DUPLICADOS para consórcio público e autarquia/fundação qualificadas como agência executiva (condição DECLARADA, não
  *    verificada pelo sistema — registrada como tal);
  *  - § 7º: o somatório do § 1º NÃO se aplica a contratações de manutenção de veículos automotores ATÉ o valor do § 7º. Não é
@@ -67,6 +69,10 @@ export interface Art75Input {
   /** Soma das dispensas por valor do exercício sem natureza registrada (históricos). */
   readonly priorUnclassifiedCents: number;
   readonly qualifiedEntity: Art75QualifiedEntity | null;
+  /** Soma das dispensas por valor do exercício de OUTRAS classes de natureza do mesmo inciso (possível mesmo ramo; default 0). */
+  readonly priorSameIncisoOtherClassesCents?: number;
+  /** Unidade gestora DECLARADA (§ 1º). Ausente ⇒ o somatório não é atribuível à unidade gestora ⇒ sem enquadramento positivo. */
+  readonly managingUnit?: string | null;
 }
 
 export type Art75Status =
@@ -186,19 +192,20 @@ export function assessArt75Value(i: Art75Input): Art75Assessment {
   }
   const aggregate = i.valueCents + i.priorSameNatureCents;
   const withUnclassified = aggregate + i.priorUnclassifiedCents;
-  if (aggregate >= limitCents || withUnclassified >= limitCents) {
-    return {
-      ...base, status: "SOMATORIO_PENDENTE", blocking: false, positive: false, applicableInciso: applicable, limitCents, limitSource: lim.sourceIdentifier,
-      doubledBy: i.qualifiedEntity, summation: "APLICADA", aggregateCents: withUnclassified,
-      pendencias: [...pend, aggregate >= limitCents
-        ? "Possível fracionamento: o somatório do exercício para a mesma classe de natureza atinge o limite (art. 75, § 1º). Confira se os objetos são do mesmo ramo de atividade."
-        : "Há dispensas do exercício sem natureza registrada que, somadas, atingem o limite: confira o ramo de atividade (art. 75, § 1º)."],
-    };
-  }
+  const wholeInciso = withUnclassified + (i.priorSameIncisoOtherClassesCents ?? 0);
+  const managingUnit = i.managingUnit?.trim() ? i.managingUnit.trim() : null;
+  const pending = (aggregateCents: number, msg: string): Art75Assessment => ({
+    ...base, status: "SOMATORIO_PENDENTE", blocking: false, positive: false, applicableInciso: applicable, limitCents, limitSource: lim.sourceIdentifier,
+    doubledBy: i.qualifiedEntity, summation: "APLICADA", aggregateCents, pendencias: [...pend, msg],
+  });
+  if (aggregate >= limitCents) return pending(withUnclassified, "Possível fracionamento: o somatório do exercício para a mesma classe de natureza atinge o limite (art. 75, § 1º). Confira se os objetos são do mesmo ramo de atividade.");
+  if (withUnclassified >= limitCents) return pending(withUnclassified, "Há dispensas do exercício sem natureza registrada que, somadas, atingem o limite: confira o ramo de atividade (art. 75, § 1º).");
+  if (wholeInciso >= limitCents) return pending(wholeInciso, `Somadas às dispensas de outras classes do art. 75, ${applicable}, do exercício, o limite é atingido: confira se há objetos do MESMO ramo de atividade em outra classe (art. 75, § 1º).`);
+  if (!managingUnit) return pending(withUnclassified, "Unidade gestora não informada: o somatório do art. 75, § 1º, é da respectiva unidade gestora — informe-a (os registros do órgão foram somados só como indício).");
   return {
     ...base, status: "DENTRO_DO_LIMITE", blocking: false, positive: true, applicableInciso: applicable, limitCents, limitSource: lim.sourceIdentifier,
     doubledBy: i.qualifiedEntity, summation: "APLICADA", aggregateCents: withUnclassified,
-    pendencias: [...pend, "Somatório apurado por classe de natureza; a identidade do ramo de atividade é conferência do responsável."],
+    pendencias: [...pend, `Somatório apurado sobre as contratações registradas da unidade gestora "${managingUnit}" (e as sem unidade informada); despesas fora do LiciGov Pro e a identidade do ramo de atividade são conferência do responsável.`],
   };
 }
 
@@ -221,16 +228,34 @@ export function recordedNature(metadata: unknown): Art75ObjectNature | null {
   return typeof n === "string" && (ART75_OBJECT_NATURES as readonly string[]).includes(n) ? (n as Art75ObjectNature) : null;
 }
 
-/** Soma (inteira) dos registros anteriores por classe — puro, para o serviço. */
+/** Unidade gestora registrada num registro anterior (metadata.art75.managingUnit), normalizada para comparação. */
+export function normalizeManagingUnit(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const n = v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  return n || null;
+}
+export function recordedManagingUnit(metadata: unknown): string | null {
+  return normalizeManagingUnit((metadata as { art75?: { managingUnit?: unknown } } | null)?.art75?.managingUnit);
+}
+
+/**
+ * Soma (inteira) dos registros anteriores — puro, para o serviço. Com unidade gestora declarada, registros de OUTRA unidade gestora
+ * declarada ficam fora; registros sem unidade informada entram (conservador). Sem unidade declarada, entram todos (só indício).
+ */
 export function priorSums(
-  rows: readonly { readonly valueCents: number; readonly inciso: Art75Inciso | null; readonly nature: Art75ObjectNature | null }[],
+  rows: readonly { readonly valueCents: number; readonly inciso: Art75Inciso | null; readonly nature: Art75ObjectNature | null; readonly managingUnit?: string | null }[],
   nature: Art75ObjectNature,
-): { readonly sameNatureCents: number; readonly unclassifiedCents: number } {
+  managingUnit: string | null = null,
+): { readonly sameNatureCents: number; readonly unclassifiedCents: number; readonly sameIncisoOtherClassesCents: number } {
   const inciso = ART75_NATURE_INCISO[nature];
-  let same = 0; let unclassified = 0;
+  const ug = normalizeManagingUnit(managingUnit);
+  let same = 0; let unclassified = 0; let otherClasses = 0;
   for (const r of rows) {
+    const rug = normalizeManagingUnit(r.managingUnit);
+    if (ug && rug && rug !== ug) continue;
     if (r.nature === nature) same += r.valueCents;
     else if (r.nature == null && (r.inciso === null || r.inciso === inciso)) unclassified += r.valueCents;
+    else if (r.nature != null && ART75_NATURE_INCISO[r.nature] === inciso) otherClasses += r.valueCents;
   }
-  return { sameNatureCents: same, unclassifiedCents: unclassified };
+  return { sameNatureCents: same, unclassifiedCents: unclassified, sameIncisoOtherClassesCents: otherClasses };
 }

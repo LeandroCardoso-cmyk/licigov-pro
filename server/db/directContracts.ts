@@ -1,4 +1,4 @@
-import { eq, and, asc, desc, sql, type SQL } from "drizzle-orm";
+import { eq, and, or, gte, lt, asc, desc, sql, type SQL } from "drizzle-orm";
 import {
   directContractLegalArticles, directContracts, InsertDirectContract,
   directContractDocuments, InsertDirectContractDocument,
@@ -432,6 +432,18 @@ export async function listDispensasForExerciseYear(organizationId: number, year:
     })
     .from(directContracts)
     .leftJoin(directContractLegalArticles, eq(directContracts.legalArticleId, directContractLegalArticles.id))
-    .where(and(eq(directContracts.organizationId, organizationId), eq(directContracts.year, year), eq(directContracts.type, "dispensa")));
+    .where(and(
+      eq(directContracts.organizationId, organizationId),
+      eq(directContracts.type, "dispensa"),
+      // Exercício financeiro (art. 75, § 1º): a coluna `year` é o ano da NUMERAÇÃO informado pelo usuário e pode divergir do exercício
+      // da contratação. União conservadora (só pode somar a mais, nunca a menos): ano da numeração, data da avaliação registrada
+      // (`metadata.art75.asOfDate`), criação ou ratificação no exercício (com folga do fuso de Brasília na virada do ano).
+      or(
+        eq(directContracts.year, year),
+        sql`JSON_UNQUOTE(JSON_EXTRACT(${directContracts.metadata}, '$.art75.asOfDate')) LIKE ${`${year}-%`}`,
+        and(gte(directContracts.createdAt, new Date(Date.UTC(year, 0, 1, 0))), lt(directContracts.createdAt, new Date(Date.UTC(year + 1, 0, 1, 3)))),
+        and(gte(directContracts.ratifiedAt, new Date(Date.UTC(year, 0, 1, 0))), lt(directContracts.ratifiedAt, new Date(Date.UTC(year + 1, 0, 1, 3)))),
+      ),
+    ));
   return rows.filter((r) => r.status !== "cancelled" && r.id !== excludeId);
 }
