@@ -587,7 +587,7 @@ export function draftGapsSummary(p: PreflightView | undefined): string | null {
 /** O botão "Gerar edital com modelo institucional" só é operacional com BOUND + TR exato + preflight READY (o backend segue fail-closed). */
 export function generateReady(bound: boolean, hasTrPin: boolean, preflight: PreflightView | undefined): { ready: boolean; reason?: string } {
   if (!bound) return { ready: true };
-  if (!hasTrPin) return { ready: false, reason: "Confirme o TR oficial exato." };
+  if (!hasTrPin) return { ready: false, reason: "Confirme o TR exato (versão oficial emitida ou minuta exata do TR)." };
   if (!preflight) return { ready: false, reason: "Verificando se as fontes estão prontas…" };
   if (preflight.status !== "READY_FOR_COMPOSITION") return { ready: false, reason: "Há pendências nas fontes do Edital: complete a preparação e verifique novamente." };
   return { ready: true };

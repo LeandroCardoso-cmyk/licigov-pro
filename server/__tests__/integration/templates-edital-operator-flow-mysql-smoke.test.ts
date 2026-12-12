@@ -189,17 +189,14 @@ describe.skipIf(!DB)("Fluxo operacional do Edital institucional (MySQL real, rot
       const mine = s.fields.filter((f: any) => !f.name.startsWith("pos.")).map((f: any) => f.path).sort();
       for (const path of expected) expect(mine, `${s.source}:${path}`).toContain(path);
     }
-    // 2. preflight: BLOCKED com fontes ausentes visíveis; ZERO draft/M1/official
+    // 2. preflight (DOC-MODELS §2.2): sem preparo, a minuta é componível COM PENDÊNCIAS explícitas (orçamento, perfil, decisões);
+    // o preflight é somente leitura — ZERO draft/M1/official — e a emissão segue bloqueada pelos marcadores (provado no smoke HOM-20).
     const zero = await writes(p);
     const pf0 = await preflight(p);
-    expect(pf0.status).toBe("BLOCKED");
-    expect(pf0.issues.length).toBeGreaterThan(0);
-    expect(pf0.issues.some((i: any) => i.code === "GOVERNED_SOURCE_PENDING" && i.source)).toBe(true);
-    expect(await writes(p)).toEqual(zero);
-    expect(legacy.calls).toBe(0);
-    // geração BOUND sem preparo ⇒ falha fechada, sem legado, sem escrita
-    const blocked = await err(proc(p.org).generateNotice({ processId: p.w.processId, object: "x", ...WS, officialPins: pin(p.tr), idempotencyKey: key("gen0") } as any));
-    expect(blocked).not.toBeNull();
+    expect(pf0.status).toBe("READY_FOR_COMPOSITION");
+    const g0 = pf0.draftGaps;
+    expect(g0.missingValues.length + g0.pendingDecisions.length + g0.missingTableCells.length).toBeGreaterThan(0);
+    expect(pf0.pendingDecisions).toBe(g0.pendingDecisions.length);
     expect(await writes(p)).toEqual(zero);
     expect(legacy.calls).toBe(0);
 

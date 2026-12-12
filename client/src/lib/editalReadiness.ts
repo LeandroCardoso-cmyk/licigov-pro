@@ -33,7 +33,7 @@ export type ReadinessStepKey = "TR_OFFICIAL" | "ONE_TIME_CONFIG" | "ORIGIN" | "P
 
 /** Código estável (fail closed) do TR: o Edital institucional exige versão oficial EXATA — nunca latest, rascunho ou heurística. */
 export const TR_OFFICIAL_EXACT_REQUIRED = "TR_OFFICIAL_EXACT_REQUIRED";
-export const TR_OFFICIAL_EXACT_MESSAGE = "O Edital institucional exige uma versão oficial e exata do TR.";
+export const TR_OFFICIAL_EXACT_MESSAGE = "O Edital institucional exige um TR exato: a versão oficial emitida ou a minuta exata do TR (a minuta permite elaborar; a emissão exige o TR oficial).";
 /** Âncora (navegação interna, sem escrita) da seleção do TR oficial exato. */
 export const TR_SELECTION_ANCHOR = "edital-tr-oficial";
 export const READINESS_ANCHOR = "edital-prontidao";
@@ -247,9 +247,9 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
   const steps: ReadinessStep[] = [
     {
       blocks: "ELABORACAO", key: "TR_OFFICIAL", category: trRequired ? "BLOCKING_OFFICIAL_SOURCE_REQUIRED" : "READY", count: trRequired ? 1 : 0, done: !trRequired,
-      title: "TR oficial exato",
+      title: "TR exato (oficial ou minuta)",
       summary: trRequired
-        ? (state.trPin.state === "INVALID" ? "O TR selecionado não é mais válido: selecione novamente a versão oficial exata do TR." : "Selecione a versão oficial do TR.")
+        ? (state.trPin.state === "INVALID" ? "O TR selecionado não é mais válido: selecione novamente a versão exata do TR (oficial ou minuta)." : "Selecione o TR exato: a versão oficial emitida ou a minuta exata do TR.")
         : state.trPin.state === "PRELIMINARY"
           ? `Minuta do TR (versão ${state.trPin.ref.revision}) selecionada: a minuta do Edital pode ser composta; a emissão exigirá o TR oficial emitido.`
           : "TR oficial exato confirmado.",

@@ -255,7 +255,7 @@ describe("SSR dos controles e painéis apresentacionais", () => {
   it("preflight: BLOCKED lista fontes/pendências; READY informa; NOT_APPLICABLE não renderiza", () => {
     expect(render(Preflight, { preflight: { status: "BLOCKED", issues: [{ code: "GOVERNED_SOURCE_PENDING", source: "POLICY", message: "2 campo(s) obrigatório(s) pendente(s) na fonte POLICY" }] }, hasTrPin: true, onRecheck() {} })).toContain("Política do órgão");
     expect(render(Preflight, { preflight: { status: "READY_FOR_COMPOSITION", templateRevisionId: "r", templateSemanticHash: "h" }, hasTrPin: true, onRecheck() {} })).toContain("Fontes prontas");
-    expect(render(Preflight, { preflight: { status: "BLOCKED", issues: [] }, hasTrPin: false, onRecheck() {} })).toContain("Confirme o TR oficial exato");
+    expect(render(Preflight, { preflight: { status: "BLOCKED", issues: [] }, hasTrPin: false, onRecheck() {} })).toContain("Confirme o TR exato");
     expect(render(Preflight, { preflight: { status: "NOT_APPLICABLE" }, hasTrPin: false, onRecheck() {} })).toBe("");
   });
 });
@@ -311,10 +311,10 @@ describe("SSR da preparação orientada por exceções", () => {
   });
   it("TR exato: sem pin pede a seleção; pin obsoleto pede reseleção; dado do sistema incompleto fica fora do formulário", () => {
     const sel = html(base({ ...st, trPin: { state: "NOT_SELECTED" } }));
-    expect(sel).toContain("Selecione o TR oficial exato");
+    expect(sel).toContain("Selecione o TR exato");
     const stale = html(base({ ...st, trPin: { state: "INVALID", code: "OFFICIAL_PIN_STALE" } }));
     expect(stale).toContain("não é mais válido");
-    expect(stale).toContain("Selecione o TR oficial exato novamente");
+    expect(stale).toContain("Selecione novamente o TR exato");
     const blocked = mkState([mkSection("PROCESS", "PROCESS", [mkField({ name: "processo.secretariaRequisitante", path: "secretariaRequisitante", class: "CANONICAL", rule: "PROJECTION", status: "CANONICAL_UNRESOLVED", entry: "REQUESTING_UNIT", editable: false, description: "Unidade requisitante", origin: { label: "Contexto canônico" } })])]);
     const out = html(base(blocked, { onOpenStage: noop }));
     expect(out).toContain("Dados a resolver na origem");

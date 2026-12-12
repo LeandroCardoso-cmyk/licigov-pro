@@ -17,7 +17,7 @@ export default function EditalPreflightCard({ preflight, loading = false, hasTrP
         <p className="font-semibold text-foreground">Verificação das fontes (preflight)</p>
         <button type="button" onClick={onRecheck} disabled={loading} className="rounded-lg border border-input px-3 py-1 text-xs">{loading ? "Verificando…" : "Verificar novamente"}</button>
       </div>
-      {!hasTrPin && <p className="text-xs text-amber-600 dark:text-amber-400">Confirme o TR oficial exato para verificar a composição.</p>}
+      {!hasTrPin && <p className="text-xs text-amber-600 dark:text-amber-400">Confirme o TR exato (versão oficial emitida ou minuta exata do TR) para verificar a composição.</p>}
       {preflight?.status === "READY_FOR_COMPOSITION" && !draftGapsSummary(preflight) && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">Fontes prontas para a composição. O rascunho continuará exigindo revisão humana.</p>}
       {preflight?.status === "READY_FOR_COMPOSITION" && draftGapsSummary(preflight) && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{draftGapsSummary(preflight)}</p>}
       {preflight?.status === "BLOCKED" && (

@@ -7,9 +7,13 @@
  *  - VARIÁVEL DE CONTROLE (decisão): participa de condição (`when`, `conditional`, `choice`, coluna condicional), de `requiredWhen`,
  *    de regra governada do modelo, de `controlRef`, ou não é renderizável. Ausente e exigida ⇒ DECISÃO PENDENTE: nenhum ramo é
  *    escolhido (nunca há "padrão silencioso"); o trecho afetado recebe marcador explícito.
- *  - LACUNA TEXTUAL DIFERÍVEL: renderizável, sem papel de controle, fora das fontes que nunca são diferidas (itens, orçamento,
- *    ciclo de vida e resultado) e não-referência documental. Ausente ⇒ marcador `[REVISAR: <rótulo> não informado]`.
- *  - Qualquer outra ausência obrigatória continua MISSING_REQUIRED (fail-closed): itens, orçamento, referências, tenant, tipo de valor.
+ *  - LACUNA TEXTUAL DIFERÍVEL: renderizável, sem papel de controle, não-referência documental e fora do que nunca é diferido.
+ *    Ausente ⇒ marcador `[REVISAR: <rótulo> não informado]` — nunca zero, nunca "sigiloso", nunca valor presumido.
+ *  - NUNCA DIFERIDO (continua MISSING_REQUIRED, fail-closed): o QUADRO DE ITENS (tabela da fonte ITEMS — sem itens não há minuta e
+ *    nenhum item é omitido; células ausentes de itens existentes viram marcador), o CICLO DE VIDA e o RESULTADO (atos que só existem
+ *    após a emissão/adjudicação). Orçamento não concluído (valor/data-base) e derivados escalares de itens (ex.: regime de
+ *    participação ainda não definido) são lacunas explícitas: dados ainda não produzidos na origem, representáveis sem inventar.
+ *  - Tenant cruzado, referência corrompida e tipo de valor inválido continuam recusados antes desta política.
  *
  * Todo marcador começa por `[REVISAR:` — o gate de emissão (`UNRESOLVED_MARKERS`) recusa a emissão oficial enquanto existir; e a
  * revalidação da emissão recompõe em modo STRICT (a emissão exige as fontes completas, não texto digitado no lugar da lacuna).
@@ -21,8 +25,12 @@ import { ruleVariables } from "./modelRules";
 import type { VariableCatalog2, VariableDef2, VariableSource2 } from "./variableCatalog2";
 import { humanizeVariableName, parseCatalogDescription } from "./readingView";
 
-/** Fontes cuja ausência NUNCA é diferida na minuta: itens/orçamento (não omitir nem inventar quadro), ciclo de vida e resultado. */
-export const NEVER_DEFERRED_SOURCES: readonly VariableSource2[] = ["ITEMS", "BUDGET", "LIFECYCLE", "RESULT"];
+/** Fontes cuja ausência NUNCA é diferida na minuta: ciclo de vida e resultado (atos posteriores à emissão). */
+export const NEVER_DEFERRED_SOURCES: readonly VariableSource2[] = ["LIFECYCLE", "RESULT"];
+
+/** Nunca diferido: fontes acima e o quadro de itens (tabela da fonte ITEMS) — itens nunca são omitidos nem inventados. */
+export const isNeverDeferred = (def: VariableDef2): boolean =>
+  NEVER_DEFERRED_SOURCES.includes(def.source) || (def.source === "ITEMS" && def.type === "table");
 
 /** Variáveis que governam a forma do documento (condições, exigências condicionais, regras, controles). Pura e determinística. */
 export function controlVariables2(ast: TemplateAST2, catalog: VariableCatalog2, rules?: ModelRules): ReadonlySet<string> {
@@ -59,7 +67,7 @@ export function controlVariables2(ast: TemplateAST2, catalog: VariableCatalog2, 
 
 /** Ausência obrigatória representável como lacuna textual na minuta (ver cabeçalho). */
 export function isDeferrableGap(def: VariableDef2, controls: ReadonlySet<string>): boolean {
-  return def.renderable && !controls.has(def.name) && def.type !== "document_ref" && !NEVER_DEFERRED_SOURCES.includes(def.source);
+  return def.renderable && !controls.has(def.name) && def.type !== "document_ref" && !isNeverDeferred(def);
 }
 
 const clean = (s: string): string => s.replace(/[[\]\n\r]/g, " ").replace(/\s+/g, " ").trim();

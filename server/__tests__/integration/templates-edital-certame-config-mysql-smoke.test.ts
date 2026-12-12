@@ -260,13 +260,15 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     const before = await getState(p);
     // sem origens registradas: pendência NA ORIGEM, nunca campo do Edital
     expect(fieldOf(before, "julgamento.regimeParticipacao")).toMatchObject({ status: "PENDING_SOURCE", entry: "ITEMS" });
-    // HOM20-COMP-01: orçamento (BUDGET) e itens (ITEMS) são a substância da contratação e NUNCA viram lacuna da minuta — sem eles o
-    // preflight continua BLOQUEADO (fail-closed); perfil/políticas/TR, por outro lado, não aparecem como bloqueio (seriam lacunas).
+    // DOC-MODELS §2.2: orçamento NÃO concluído (valor, data-base, regime de participação) é LACUNA EXPLÍCITA da minuta — nunca zero,
+    // nunca "sigiloso" presumido, nenhum item omitido. O preflight compõe a minuta com pendências (somente leitura); a emissão continua
+    // bloqueada pelos marcadores (UNRESOLVED_MARKERS). A tabela de itens, o ciclo de vida e o resultado continuam nunca diferidos.
     const prefBefore = await preflight(p);
-    expect(prefBefore.status).toBe("BLOCKED");
-    const missing = (prefBefore.issues as any[]).filter((i) => i.code === "MISSING_REQUIRED").map((i) => i.path);
-    expect(missing.length).toBeGreaterThan(0);
-    expect(missing.every((x: string) => /julgamento\.(valorEstimado|dataOrcamentoEstimado|regimeParticipacao)$/.test(x))).toBe(true);
+    expect(prefBefore.status).toBe("READY_FOR_COMPOSITION");
+    const g = prefBefore.draftGaps;
+    const gapNames = [...g.missingValues, ...g.pendingDecisions, ...g.missingTableCells];
+    expect(gapNames.some((x: string) => /julgamento\.(valorEstimado|dataOrcamentoEstimado|regimeParticipacao)$|quadroItensContratacao\.regimeParticipacao$/.test(x)), JSON.stringify(g)).toBe(true);
+    expect(((prefBefore.issues ?? []) as any[]).filter((i) => i.code === "MISSING_REQUIRED")).toEqual([]);
     await setBudgetDisclosure(harnessOf(p));
     await setItemsParticipation(harnessOf(p));
 
@@ -769,9 +771,10 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     expect(f.displayValue).toBeUndefined();
     expect(st.sections.flatMap((s: any) => s.fields).some((x: any) => x.name === "julgamento.dataOrcamentoEstimado" && x.editable)).toBe(false);   // sem input no Edital
     await fillTrueDecisions(p);
+    // DOC-MODELS §2.2: sem data-base registrada, a data do orçamento é LACUNA da minuta (marcador), nunca a created_at da pesquisa
     const pf = await preflight(p);
-    expect(pf.status).toBe("BLOCKED");
-    expect(JSON.stringify(pf.issues)).toContain("Data-base do orçamento não registrada.");
+    expect(pf.status).toBe("READY_FOR_COMPOSITION");
+    expect(pf.draftGaps.missingValues).toContain("julgamento.dataOrcamentoEstimado");
     // a origem só OFERECE sugestão (created_at), com baseDate ainda nulo
     const origin: any = await proc(p.org).budgetDisclosure({ processId: p.w.processId, ...WS });
     expect(origin).toMatchObject({ enabled: true, baseDate: null });
