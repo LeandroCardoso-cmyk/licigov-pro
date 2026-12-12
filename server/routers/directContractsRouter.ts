@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { TRPCError } from "@trpc/server";
-import { suggestLegalArticle, generateJustification, validateValue, validateGovernedValue, checkLegacyDispensaValue } from "../services/legalFrameworkAssistant";
-import { legacyDispensaValueMessage, type LegacyDispensaValueCheck } from "../domain/legalReference/legacyDispensaValue";
+import { suggestLegalArticle, generateJustification, validateValue, validateGovernedValue, checkLegacyDispensaValue, assessArt75, governedArt75Inciso } from "../services/legalFrameworkAssistant";
+import { ART75_OBJECT_NATURES, ART75_QUALIFIED_ENTITIES, art75AssessmentMessage, recordedNature, type Art75Assessment } from "../domain/legalReference/art75ValueAssessment";
+import { legacyCheckBlocks, legacyDispensaValueMessage, type LegacyDispensaValueCheck } from "../domain/legalReference/legacyDispensaValue";
 import { brasiliaDateIso } from "../domain/brazilianDateTime";
 import {
   generateTermoDispensa,
@@ -87,6 +88,45 @@ function fireDirectContractShadow(
 /**
  * Router para gerenciar contratações diretas (dispensas e inexigibilidades)
  */
+type DirectContractUpdateData = { readonly value?: number; readonly metadata?: unknown } & Record<string, unknown>;
+const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {});
+
+async function reassessArt75OnUpdate<T extends DirectContractUpdateData>(
+  existing: { readonly id: number; readonly type: string; readonly value: number; readonly metadata: unknown; readonly legalArticleId: number | null; readonly legalReferenceLocator: string | null },
+  data: T,
+  organizationId: number,
+): Promise<T> {
+  const prevArt75 = asRecord(existing.metadata).art75;
+  let out = data;
+  if (data.metadata !== undefined) {
+    const { art75: _ignored, ...rest } = asRecord(data.metadata); void _ignored;
+    out = { ...out, metadata: prevArt75 !== undefined ? { ...rest, art75: prevArt75 } : rest };
+  }
+  if (existing.type !== "dispensa" || data.value === undefined || data.value === existing.value) return out;
+  const prev = asRecord(prevArt75);
+  const qualified = typeof prev.qualifiedEntity === "string" && (ART75_QUALIFIED_ENTITIES as readonly string[]).includes(prev.qualifiedEntity) ? prev.qualifiedEntity as (typeof ART75_QUALIFIED_ENTITIES)[number] : null;
+  const art75Ctx = { nature: recordedNature(existing.metadata), qualifiedEntity: qualified, organizationId, excludeDirectContractId: existing.id };
+  const asOfDate = brasiliaDateIso();
+  let assessment: Art75Assessment | null = null;
+  const governedInciso = existing.legalReferenceLocator ? governedArt75Inciso(existing.legalReferenceLocator) : null;
+  if (governedInciso) {
+    assessment = await assessArt75(governedInciso, data.value, asOfDate, art75Ctx);
+    if (assessment.blocking) throw new TRPCError({ code: "BAD_REQUEST", message: art75AssessmentMessage(assessment, data.value) });
+  } else if (!existing.legalReferenceLocator && existing.legalArticleId != null) {
+    const article = await getLegalArticleById(existing.legalArticleId);
+    if (!article) throw new TRPCError({ code: "NOT_FOUND", message: "Artigo legal não encontrado" });
+    const check = await checkLegacyDispensaValue(article, data.value, asOfDate, art75Ctx);
+    if (legacyCheckBlocks(check)) throw new TRPCError({ code: "BAD_REQUEST", message: legacyDispensaValueMessage(check, data.value) });
+    assessment = check.status === "ART75_VALOR" ? check.assessment : null;
+  }
+  if (!assessment) return out;
+  const baseMeta = out.metadata !== undefined ? asRecord(out.metadata) : asRecord(existing.metadata);
+  return {
+    ...out,
+    metadata: { ...baseMeta, art75: { ...prev, objectNature: art75Ctx.nature, qualifiedEntity: qualified, status: assessment.status, applicableInciso: assessment.applicableInciso, asOfDate: assessment.asOfDate } },
+  };
+}
+
 export const directContractsRouter = router({
   // ========================================
   // ASSISTENTE DE ENQUADRAMENTO LEGAL (IA)
@@ -147,10 +187,12 @@ export const directContractsRouter = router({
           articleType: z.enum(["dispensa", "inexigibilidade"]),
           estimatedValue: z.number(),
           category: z.enum(["obras", "servicos", "compras"]),
+          objectNature: z.enum(ART75_OBJECT_NATURES).optional(),
+          qualifiedEntity: z.enum(ART75_QUALIFIED_ENTITIES).optional(),
         })
       )
-      .query(async ({ input }) => {
-        return await validateValue(input);
+      .query(async ({ ctx, input }) => {
+        return await validateValue({ ...input, organizationId: ctx.organizationId });
       }),
   }),
 
@@ -200,7 +242,7 @@ export const directContractsRouter = router({
       type: z.enum(["dispensa", "inexigibilidade"]),
       object: z.string().min(10, "Objeto deve ter no mínimo 10 caracteres"),
       justification: z.string().min(20, "Justificativa deve ter no mínimo 20 caracteres"),
-      value: z.number().positive("Valor deve ser positivo"),
+      value: z.number().positive("Valor deve ser positivo").transform((v) => Math.round(v)), // centavos inteiros
       executionDeadline: z.number().optional(),
       supplierName: z.string().optional(),
       supplierCNPJ: z.string().optional(),
@@ -214,6 +256,9 @@ export const directContractsRouter = router({
       canonicalLocator: z.string().optional(),      // GOVERNADO
       referenceSetVersion: z.number().optional(),   // GOVERNADO — asserção da versão esperada (opcional)
       asOfDate: z.string().optional(),              // GOVERNADO — resolução temporal explícita (opcional)
+      // Art. 75, I/II — natureza do objeto (define o inciso) e condição do § 2º (declarada). Opcionais: sem natureza ⇒ pendência.
+      objectNature: z.enum(ART75_OBJECT_NATURES).optional(),
+      qualifiedEntity: z.enum(ART75_QUALIFIED_ENTITIES).optional(),
     }).refine(
       (d) => (d.legalArticleId != null) !== (d.canonicalLocator != null),
       { message: "Enquadramento inválido: informe legalArticleId (legado) OU canonicalLocator (governado) — nunca ambos, nunca nenhum." },
@@ -227,12 +272,19 @@ export const directContractsRouter = router({
         executionDeadline: input.executionDeadline,
         supplierName: input.supplierName, supplierCNPJ: input.supplierCNPJ,
         supplierAddress: input.supplierAddress, supplierContact: input.supplierContact,
-        mode: input.mode, platformId: input.platformId, metadata: input.metadata,
+        mode: input.mode, platformId: input.platformId, metadata: input.metadata as unknown,
         createdBy: ctx.user.id, organizationId: ctx.organizationId, status: "draft" as const,
       };
 
       let insertData: Parameters<typeof createDirectContract>[0];
       let auditDetails: Record<string, unknown>;
+      // Art. 75 (I/II): natureza registrada no próprio registro (base do somatório do § 1º nos exercícios seguintes).
+      const art75Ctx = { nature: input.objectNature ?? null, qualifiedEntity: input.qualifiedEntity ?? null, organizationId: ctx.organizationId };
+      const withArt75 = (a: Art75Assessment | null) => {
+        if (!a) return commonInsert.metadata;
+        const base = commonInsert.metadata && typeof commonInsert.metadata === "object" && !Array.isArray(commonInsert.metadata) ? commonInsert.metadata as Record<string, unknown> : {};
+        return { ...base, art75: { objectNature: input.objectNature ?? null, qualifiedEntity: input.qualifiedEntity ?? null, status: a.status, applicableInciso: a.applicableInciso, asOfDate: a.asOfDate } };
+      };
 
       if (referenceMode === "governed") {
         const asOfDate = input.asOfDate ?? brasiliaDateIso();
@@ -253,12 +305,24 @@ export const directContractsRouter = router({
           throw new TRPCError({ code: "BAD_REQUEST", message: `Tipo divergente do reference set para ${resolved.entry.canonicalDisplay}: informado="${input.type}" vs governado="${resolved.entry.procurementType}".` });
         }
         // Valor: SOMENTE via value override governado (PROIBIDO validateDispensaValue/DISPENSA_LIMITS aqui).
-        const valueCheck = await validateGovernedValue({ canonicalLocator: input.canonicalLocator!, estimatedValue: input.value, asOfDate });
-        if (!valueCheck.isValid) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: valueCheck.message });
+        // Art. 75, I/II: inciso pela natureza do objeto, exercício corrente, comparação estrita e somatório (§ 1º); demais: override governado.
+        const valueInciso = input.type === "dispensa" ? governedArt75Inciso(resolved.entry.canonicalLocator) : null;
+        let art75: Art75Assessment | null = null;
+        let resolvedValueOverrideCents: number | null;
+        if (valueInciso) {
+          art75 = await assessArt75(valueInciso, input.value, asOfDate, art75Ctx);
+          if (art75.blocking) throw new TRPCError({ code: "BAD_REQUEST", message: art75AssessmentMessage(art75, input.value) });
+          resolvedValueOverrideCents = art75.limitCents;
+        } else {
+          const valueCheck = await validateGovernedValue({ canonicalLocator: input.canonicalLocator!, estimatedValue: input.value, asOfDate });
+          if (!valueCheck.isValid) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: valueCheck.message });
+          }
+          resolvedValueOverrideCents = valueCheck.limitCents;
         }
         insertData = {
           ...commonInsert,
+          metadata: withArt75(art75),
           legalArticleId: null,
           legalReferenceEntryId: resolved.entry.id,
           legalReferenceSetVersion: resolved.referenceSetVersion,
@@ -270,7 +334,8 @@ export const directContractsRouter = router({
           canonicalLocator: resolved.entry.canonicalLocator,
           referenceSetVersion: resolved.referenceSetVersion,
           asOfDate,
-          resolvedValueOverrideCents: valueCheck.limitCents,
+          resolvedValueOverrideCents,
+          art75,
           type: input.type, number: input.number, year: input.year,
         };
       } else {
@@ -282,14 +347,15 @@ export const directContractsRouter = router({
         // DOC-MODELS §4: inciso EXATO + limite VIGENTE governado (data de Brasília); sem limites de 2021 e sem mapeamento por substring.
         let legacyValueCheck: LegacyDispensaValueCheck | null = null;
         if (input.type === "dispensa") {
-          legacyValueCheck = await checkLegacyDispensaValue(article, input.value, brasiliaDateIso());
-          if (legacyValueCheck.status === "ACIMA_DO_LIMITE" || legacyValueCheck.status === "ARTIGO_NAO_RECONHECIDO") {
+          legacyValueCheck = await checkLegacyDispensaValue(article, input.value, brasiliaDateIso(), art75Ctx);
+          if (legacyCheckBlocks(legacyValueCheck)) {
             throw new TRPCError({ code: "BAD_REQUEST", message: legacyDispensaValueMessage(legacyValueCheck, input.value) });
           }
         }
         insertData = {
           ...commonInsert,
           legalArticleId: input.legalArticleId!,
+          metadata: withArt75(legacyValueCheck?.status === "ART75_VALOR" ? legacyValueCheck.assessment : null),
           legalReferenceEntryId: null,
           legalReferenceSetVersion: null,
           legalReferenceLocator: null,
@@ -401,7 +467,10 @@ export const directContractsRouter = router({
         });
       }
       
-      const result = await updateDirectContractForOrganization(input.id, ctx.organizationId, input.data);
+      // DOC-MODELS (P1-6): `metadata.art75` é apurado pelo servidor — o cliente nunca o sobrescreve; mudar o VALOR de uma dispensa
+      // reavalia o art. 75 (inciso pela natureza registrada, limite vigente governado, somatório do § 1º sem contar o próprio registro).
+      const data = await reassessArt75OnUpdate(directContract, input.data, ctx.organizationId);
+      const result = await updateDirectContractForOrganization(input.id, ctx.organizationId, data);
 
       // Registrar auditoria
       if (result) {

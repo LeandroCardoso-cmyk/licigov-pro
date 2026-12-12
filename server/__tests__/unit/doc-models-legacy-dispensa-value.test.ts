@@ -1,42 +1,145 @@
 /**
- * DOC-MODELS §4 — contratação direta LEGADA: inciso exato + limite vigente governado, sem constantes de 2021 nem mapeamento por substring.
- * Casos reproduzidos do defeito: III/IV casavam "75, I"; VIII (emergência) era limitado a R$ 50 mil; compra de R$ 90 mil passava sob "Art. 75, I".
+ * DOC-MODELS (pós-#389) — dispensa em razão do valor (Lei 14.133/2021, art. 75, I e II), caminho legado e governado.
+ * Valores de 2026 do Decreto nº 12.807/2025 (fixture; o produto sempre os resolve do conjunto governado):
+ * art. 75, I = R$ 130.984,20; II = R$ 65.492,11; § 7º = R$ 10.478,74.
  */
 import { describe, expect, it } from "vitest";
-import { decideLegacyDispensaValue, legacyDispensaLimitRule, legacyDispensaValueMessage } from "../../domain/legalReference/legacyDispensaValue";
+import {
+  assessArt75Value, priorSums, recordedNature, ART75_NATURE_INCISO, type Art75Input, type Art75Parameter,
+} from "../../domain/legalReference/art75ValueAssessment";
+import {
+  correctLegacyLegalArticle, legacyCheckBlocks, legacyDispensaLimitRule, legacyDispensaValueMessage,
+} from "../../domain/legalReference/legacyDispensaValue";
 
-const V2026 = { status: "verificado" as const, valueCents: 13098420, sourceIdentifier: "Decreto nº 12.807/2025" };
-const V2026_II = { status: "verificado" as const, valueCents: 6549211, sourceIdentifier: "Decreto nº 12.807/2025" };
+const SRC = "Decreto nº 12.807/2025";
+const p = (valueCents: number, effectiveFrom = "2026-01-01"): Art75Parameter => ({ status: "verificado", valueCents, effectiveFrom, sourceIdentifier: SRC });
+const I_2026 = p(13098420);
+const II_2026 = p(6549211);
+const P7_2026 = p(1047874);
 
-describe("regra do inciso exato", () => {
-  it("I e II ⇒ limite governado com locator exato; III, IV, VIII, XII, XIII ⇒ sem teto de valor (antes: III/IV casavam '75, I')", () => {
-    expect(legacyDispensaLimitRule({ article: "Art. 75, I", inciso: "I" })).toEqual({ kind: "GOVERNED_LIMIT", inciso: "I", canonicalLocator: "lei-14.133-2021/art-75/inc-I" });
-    expect(legacyDispensaLimitRule({ article: "Art. 75, II" })).toEqual({ kind: "GOVERNED_LIMIT", inciso: "II", canonicalLocator: "lei-14.133-2021/art-75/inc-II" });
-    for (const inc of ["III", "IV", "VIII", "XII", "XIII"]) expect(legacyDispensaLimitRule({ article: `Art. 75, ${inc}`, inciso: inc })).toEqual({ kind: "NO_VALUE_LIMIT", inciso: inc });
+const input = (o: Partial<Art75Input>): Art75Input => ({
+  declaredInciso: "II", nature: "COMPRA", valueCents: 1000000, asOfDate: "2026-12-12", limit: II_2026, par7: null,
+  priorSameNatureCents: 0, priorUnclassifiedCents: 0, qualifiedEntity: null, ...o,
+});
+
+describe("natureza do objeto ⇒ inciso (nunca o limite do inciso I para compras/serviços comuns)", () => {
+  it("mapa legal: obras/serviços de engenharia e manutenção de veículos ⇒ I; compras e outros serviços ⇒ II", () => {
+    expect(ART75_NATURE_INCISO).toEqual({ OBRA_ENGENHARIA: "I", SERVICO_ENGENHARIA: "I", MANUTENCAO_VEICULOS: "I", COMPRA: "II", OUTRO_SERVICO: "II" });
   });
-  it("artigo fora do art. 75 ou inciso divergente ⇒ não reconhecido (fail-closed)", () => {
-    expect(legacyDispensaLimitRule({ article: "Art. 74, I" }).kind).toBe("UNRECOGNIZED");
-    expect(legacyDispensaLimitRule({ article: "Art. 75, I", inciso: "III" }).kind).toBe("UNRECOGNIZED");
-    expect(legacyDispensaLimitRule({ article: "Art. 75, I, a" }).kind).toBe("UNRECOGNIZED");
+  it("compra de R$ 100 mil sob o registro 'Art. 75, I' ⇒ INCISO_INCOMPATIVEL (antes: aceita pelo limite do inciso I, ~R$ 131 mil)", () => {
+    const a = assessArt75Value(input({ declaredInciso: "I", nature: "COMPRA", valueCents: 10000000, limit: I_2026 }));
+    expect(a).toMatchObject({ status: "INCISO_INCOMPATIVEL_COM_NATUREZA", blocking: true, positive: false, applicableInciso: "II" });
+    expect(a.pendencias[0]).toMatch(/art\. 75, II/);
+  });
+  it("outro serviço sob o inciso I ⇒ incompatível; serviço de engenharia sob o II ⇒ incompatível", () => {
+    expect(assessArt75Value(input({ declaredInciso: "I", nature: "OUTRO_SERVICO" })).status).toBe("INCISO_INCOMPATIVEL_COM_NATUREZA");
+    expect(assessArt75Value(input({ declaredInciso: "II", nature: "SERVICO_ENGENHARIA" })).status).toBe("INCISO_INCOMPATIVEL_COM_NATUREZA");
+  });
+  it("natureza não classificada ⇒ pendência sem enquadramento positivo e SEM bloquear a minuta", () => {
+    const a = assessArt75Value(input({ nature: null, limit: null }));
+    expect(a).toMatchObject({ status: "NATUREZA_NAO_CLASSIFICADA", blocking: false, positive: false, limitCents: null });
   });
 });
 
-describe("decisão com o limite vigente", () => {
-  const d = "2026-12-12";
-  it("obra de R$ 120 mil no inciso I (limite 2026 R$ 130.984,20) ⇒ dentro (antes recusada por R$ 100 mil)", () => {
-    expect(decideLegacyDispensaValue(legacyDispensaLimitRule({ article: "Art. 75, I" }), 12000000, V2026, d).status).toBe("DENTRO_DO_LIMITE");
+describe("fronteira — comparação ESTRITA ('valores inferiores a')", () => {
+  it("inciso II: 6.549.210 ⇒ dentro; 6.549.211 (igual) ⇒ acima; 6.549.212 ⇒ acima", () => {
+    expect(assessArt75Value(input({ valueCents: 6549210 })).status).toBe("DENTRO_DO_LIMITE");
+    expect(assessArt75Value(input({ valueCents: 6549211 }))).toMatchObject({ status: "ACIMA_DO_LIMITE", blocking: true });
+    expect(assessArt75Value(input({ valueCents: 6549212 })).status).toBe("ACIMA_DO_LIMITE");
   });
-  it("compra de R$ 70 mil no inciso II (limite R$ 65.492,11) ⇒ acima", () => {
-    const c = decideLegacyDispensaValue(legacyDispensaLimitRule({ article: "Art. 75, II" }), 7000000, V2026_II, d);
-    expect(c.status).toBe("ACIMA_DO_LIMITE");
-    expect(legacyDispensaValueMessage(c, 7000000)).toMatch(/excede o limite vigente em 2026-12-12/);
+  it("inciso I: obra de 13.098.419 ⇒ dentro; 13.098.420 ⇒ acima", () => {
+    const o = { declaredInciso: "I" as const, nature: "OBRA_ENGENHARIA" as const, limit: I_2026 };
+    expect(assessArt75Value(input({ ...o, valueCents: 13098419 })).status).toBe("DENTRO_DO_LIMITE");
+    expect(assessArt75Value(input({ ...o, valueCents: 13098420 })).status).toBe("ACIMA_DO_LIMITE");
   });
-  it("emergência (VIII) de R$ 500 mil ⇒ sem teto de valor (antes limitada a R$ 50 mil)", () => {
-    expect(decideLegacyDispensaValue(legacyDispensaLimitRule({ article: "Art. 75, VIII" }), 50000000, null, d).status).toBe("SEM_LIMITE_DE_VALOR");
+  it("valor não inteiro em centavos ⇒ erro (precisão determinística)", () => {
+    expect(() => assessArt75Value(input({ valueCents: 100.5 }))).toThrow(/centavos/);
   });
-  it("limite indisponível ⇒ pendência explícita, nunca teto presumido", () => {
-    const c = decideLegacyDispensaValue(legacyDispensaLimitRule({ article: "Art. 75, I" }), 12000000, { status: "indisponivel", reasonCode: "LEGAL_REFERENCE_SET_MISSING", reason: "sem conjunto ativo" }, d);
-    expect(c).toMatchObject({ status: "LIMITE_NAO_VERIFICADO", reasonCode: "LEGAL_REFERENCE_SET_MISSING" });
-    expect(legacyDispensaValueMessage(c, 12000000)).toMatch(/nenhum limite foi presumido/);
+});
+
+describe("vigência e ausência de parâmetro", () => {
+  it("2027 com valor de 2026 ⇒ LIMITE_NAO_VERIFICADO (nunca reutiliza exercício anterior em silêncio)", () => {
+    const a = assessArt75Value(input({ asOfDate: "2027-02-01", valueCents: 100 }));
+    expect(a).toMatchObject({ status: "LIMITE_NAO_VERIFICADO", blocking: false, positive: false });
+    expect(a.pendencias[0]).toMatch(/ANNUAL_UPDATE_NOT_CONFIRMED/);
+  });
+  it("conjunto indisponível ⇒ pendência sem limite presumido", () => {
+    const a = assessArt75Value(input({ limit: { status: "indisponivel", reasonCode: "LEGAL_REFERENCE_SET_MISSING", reason: "sem conjunto ativo" } }));
+    expect(a).toMatchObject({ status: "LIMITE_NAO_VERIFICADO", limitCents: null });
+    expect(a.pendencias[0]).toMatch(/Nenhum limite foi presumido/);
+  });
+});
+
+describe("§ 1º somatório, § 2º duplicação e § 7º manutenção de veículos", () => {
+  it("somatório da mesma natureza que atinge o limite ⇒ pendência de possível fracionamento (não bloqueia: 'mesmo ramo' é conferência humana)", () => {
+    const a = assessArt75Value(input({ valueCents: 3000000, priorSameNatureCents: 4000000 }));
+    expect(a).toMatchObject({ status: "SOMATORIO_PENDENTE", blocking: false, positive: false, summation: "APLICADA", aggregateCents: 7000000 });
+  });
+  it("dispensas do exercício sem natureza registrada que, somadas, atingem o limite ⇒ pendência", () => {
+    expect(assessArt75Value(input({ valueCents: 3000000, priorSameNatureCents: 0, priorUnclassifiedCents: 3600000 })).status).toBe("SOMATORIO_PENDENTE");
+  });
+  it("somatório não apurado ⇒ pendência", () => {
+    expect(assessArt75Value(input({ priorSameNatureCents: null }))).toMatchObject({ status: "SOMATORIO_PENDENTE", summation: "NAO_APURADA" });
+  });
+  it("§ 2º: limite duplicado pela condição DECLARADA de consórcio, registrada como a conferir", () => {
+    const a = assessArt75Value(input({ valueCents: 10000000, qualifiedEntity: "CONSORCIO_PUBLICO" }));
+    expect(a).toMatchObject({ status: "DENTRO_DO_LIMITE", limitCents: 13098422, doubledBy: "CONSORCIO_PUBLICO" });
+    expect(a.pendencias.join(" ")).toMatch(/DECLARADA/);
+  });
+  it("§ 7º: manutenção de veículos até R$ 10.478,74 fica fora do somatório, mas segue no inciso I e no seu limite", () => {
+    const o = { declaredInciso: "I" as const, nature: "MANUTENCAO_VEICULOS" as const, limit: I_2026, par7: P7_2026, priorSameNatureCents: 13000000 };
+    expect(assessArt75Value(input({ ...o, valueCents: 1047874 }))).toMatchObject({ status: "DENTRO_DO_LIMITE", summation: "DISPENSADA_PAR7" });
+    expect(assessArt75Value(input({ ...o, valueCents: 1047875 }))).toMatchObject({ status: "SOMATORIO_PENDENTE", summation: "APLICADA" });
+  });
+  it("§ 7º não é fundamento autônomo: compra até o valor do § 7º no inciso II não ganha exceção", () => {
+    const a = assessArt75Value(input({ nature: "COMPRA", valueCents: 500000, par7: P7_2026, priorSameNatureCents: 6100000 }));
+    expect(a).toMatchObject({ status: "SOMATORIO_PENDENTE", summation: "APLICADA" });
+  });
+  it("§ 7º indisponível ⇒ somatório aplicado normalmente, com pendência registrada", () => {
+    const a = assessArt75Value(input({ declaredInciso: "I", nature: "MANUTENCAO_VEICULOS", limit: I_2026, par7: { status: "indisponivel", reasonCode: "LEGAL_REFERENCE_UNSUPPORTED", reason: "fora da cobertura" }, valueCents: 500000 }));
+    expect(a).toMatchObject({ status: "DENTRO_DO_LIMITE", summation: "APLICADA" });
+    expect(a.pendencias.join(" ")).toMatch(/§ 7º, não verificado/);
+  });
+  it("priorSums soma por classe; históricos sem natureza do mesmo inciso (ou de registro legado misto) contam como não classificados", () => {
+    const rows = [
+      { valueCents: 100, inciso: "II" as const, nature: "COMPRA" as const },
+      { valueCents: 200, inciso: "II" as const, nature: "OUTRO_SERVICO" as const },
+      { valueCents: 300, inciso: null, nature: null },
+      { valueCents: 400, inciso: "I" as const, nature: null },
+    ];
+    expect(priorSums(rows, "COMPRA")).toEqual({ sameNatureCents: 100, unclassifiedCents: 300 });
+    expect(recordedNature({ art75: { objectNature: "COMPRA" } })).toBe("COMPRA");
+    expect(recordedNature({ art75: { objectNature: "X" } })).toBeNull();
+  });
+});
+
+describe("caminho legado — leitura do catálogo", () => {
+  it("I e II ⇒ incisos de valor (normalizador semântico); demais incisos do art. 75 ⇒ fundamento sob revisão (sem afirmar 'sem limite')", () => {
+    expect(legacyDispensaLimitRule({ article: "Art. 75, I", inciso: "I" })).toMatchObject({ kind: "VALUE_INCISO", inciso: "I" });
+    expect(legacyDispensaLimitRule({ article: "art 75 ii" })).toMatchObject({ kind: "VALUE_INCISO", inciso: "II" });
+    for (const inc of ["III", "IV", "VIII", "XII", "XIII"]) expect(legacyDispensaLimitRule({ article: `Art. 75, ${inc}`, inciso: inc })).toEqual({ kind: "LEGACY_UNDER_REVIEW", inciso: inc });
+    expect(legacyDispensaLimitRule({ article: "Art. 74, I" }).kind).toBe("UNRECOGNIZED");
+    expect(legacyDispensaLimitRule({ article: "Art. 75, I", inciso: "III" }).kind).toBe("UNRECOGNIZED");
+  });
+  it("bloqueio só para o comprovadamente incorreto; pendências não bloqueiam", () => {
+    const incompat = assessArt75Value(input({ declaredInciso: "I", nature: "COMPRA" }));
+    expect(legacyCheckBlocks({ status: "ART75_VALOR", assessment: incompat })).toBe(true);
+    expect(legacyCheckBlocks({ status: "ART75_VALOR", assessment: assessArt75Value(input({ nature: null })) })).toBe(false);
+    expect(legacyCheckBlocks({ status: "FUNDAMENTO_LEGADO_SOB_REVISAO", inciso: "VIII" })).toBe(false);
+    expect(legacyCheckBlocks({ status: "ARTIGO_NAO_RECONHECIDO", reason: "x" })).toBe(true);
+    expect(legacyDispensaValueMessage({ status: "FUNDAMENTO_LEGADO_SOB_REVISAO", inciso: "VIII" }, 1)).toMatch(/sob revisão jurídica/);
+  });
+  it("correção NA LEITURA do registro misto 'Art. 75, I' (sem escrita no banco): I ou II pela natureza, sem teto próprio", () => {
+    const legacy = { id: 7, article: "Art. 75, I", inciso: "I", summary: "Contratação de até R$ 50.000 (serviços e compras) ou R$ 100.000 (obras e serviços de engenharia)", description: "…", valueLimit: 10000000 };
+    expect(legacyDispensaLimitRule(legacy)).toEqual({ kind: "VALUE_BY_NATURE" });
+    const c = correctLegacyLegalArticle(legacy);
+    expect(c).toMatchObject({ id: 7, article: "Art. 75, I", valueLimit: null });
+    expect(c.summary).toMatch(/I ou II conforme a natureza do objeto/);
+    expect(legacyDispensaLimitRule(c)).toEqual({ kind: "VALUE_BY_NATURE" }); // idempotente na releitura
+    expect(legacy.valueLimit).toBe(10000000); // original intacto
+    // registro novo do seed (inciso I próprio) permanece só inciso I
+    expect(legacyDispensaLimitRule({ article: "Art. 75, I", inciso: "I", summary: "Dispensa em razão do valor — obras e serviços de engenharia" })).toMatchObject({ kind: "VALUE_INCISO", inciso: "I" });
+    expect(correctLegacyLegalArticle({ article: "Art. 75, VIII", inciso: "VIII", summary: "Imóvel", description: "", valueLimit: null }).summary).toMatch(/^\[Sob revisão jurídica/);
+    expect(correctLegacyLegalArticle({ article: "Art. 74, I", inciso: "I", summary: "Exclusivo", description: "", valueLimit: null }).summary).toBe("Exclusivo");
   });
 });

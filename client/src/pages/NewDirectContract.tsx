@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 import { buildLegalFramingInput } from "@/lib/directContractCreateInput";
+import type { Art75NatureValue } from "@/lib/art75Nature";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 import { toast } from "sonner";
@@ -39,6 +40,7 @@ export default function NewDirectContract() {
   // o vínculo LEGADO (selectedArticleId): escolher o dropdown legado limpa governedRef e vice-versa.
   const [governedRef, setGovernedRef] = useState<{ canonicalLocator: string; referenceSetVersion: number; legalReferenceEntryId: number } | null>(null);
   const [situation, setSituation] = useState("");
+  const [objectNature, setObjectNature] = useState<Art75NatureValue | "">("");
   const [urgency] = useState("");
   const [hasExclusiveSupplier] = useState(false);
 
@@ -183,11 +185,12 @@ export default function NewDirectContract() {
     try {
       const base = {
         number, year, type, object, justification,
-        value: parseFloat(value) * 100,
+        value: Math.round(parseFloat(value) * 100),
         executionDeadline: executionDeadline ? parseInt(executionDeadline) : undefined,
         supplierName: supplierName || undefined, supplierCNPJ: supplierCNPJ || undefined,
         supplierAddress: supplierAddress || undefined, supplierContact: supplierContact || undefined,
         mode, platformId,
+        ...(type === "dispensa" && objectNature ? { objectNature } : {}),
       };
       // A3-RD1: envia referência GOVERNADA quando presente; caso contrário, o vínculo LEGADO.
       // Nunca os dois (o backend também é fail-closed por refine estrito). Lógica pura compartilhada.
@@ -234,6 +237,7 @@ export default function NewDirectContract() {
                 onTypeChange={setType} onSituationChange={setSituation}
                 onObjectChange={setObject} onValueChange={setValue}
                 onArticleChange={handleArticleChange} onSuggestArticle={handleSuggestArticle}
+                objectNature={objectNature} onObjectNatureChange={setObjectNature}
               />
             )}
             {currentStep === 2 && (

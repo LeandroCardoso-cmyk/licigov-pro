@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Sparkles } from "lucide-react";
+import { ART75_NATURE_OPTIONS, isArt75Nature, type Art75NatureValue } from "@/lib/art75Nature";
 
 interface Article {
   id: number;
@@ -22,7 +23,7 @@ interface Props {
   situation: string;
   object: string;
   value: string;
-  aiSuggestion: any;
+  aiSuggestion: { articleNumber?: string; confidence?: number; reasoning?: string; warnings?: string[] } | null;
   loadingAI: boolean;
   articles: Article[] | undefined;
   onTypeChange: (v: "dispensa" | "inexigibilidade") => void;
@@ -31,19 +32,21 @@ interface Props {
   onValueChange: (v: string) => void;
   onArticleChange: (id: number) => void;
   onSuggestArticle: () => void;
+  objectNature?: Art75NatureValue | "";
+  onObjectNatureChange?: (v: Art75NatureValue) => void;
 }
 
 export function Step1LegalFramework({
   type, selectedArticleId, situation, object, value,
   aiSuggestion, loadingAI, articles,
   onTypeChange, onSituationChange, onObjectChange, onValueChange,
-  onArticleChange, onSuggestArticle,
+  onArticleChange, onSuggestArticle, objectNature, onObjectNatureChange,
 }: Props) {
   return (
     <div className="space-y-4">
       <div>
         <Label htmlFor="type">Tipo de Contratação *</Label>
-        <Select value={type} onValueChange={(v: any) => onTypeChange(v)}>
+        <Select value={type} onValueChange={(v: string) => onTypeChange(v === "inexigibilidade" ? "inexigibilidade" : "dispensa")}>
           <SelectTrigger>
             <SelectValue placeholder="Selecione o tipo" />
           </SelectTrigger>
@@ -53,6 +56,23 @@ export function Step1LegalFramework({
           </SelectContent>
         </Select>
       </div>
+
+      {type === "dispensa" && onObjectNatureChange && (
+        <div>
+          <Label htmlFor="objectNature">Natureza do objeto</Label>
+          <Select value={objectNature ?? ""} onValueChange={(v: string) => { if (isArt75Nature(v)) onObjectNatureChange(v); }}>
+            <SelectTrigger id="objectNature">
+              <SelectValue placeholder="Selecione a natureza (define o inciso da dispensa por valor)" />
+            </SelectTrigger>
+            <SelectContent>
+              {ART75_NATURE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground mt-1">
+            Na dispensa em razão do valor, a natureza define o inciso (I ou II) e o limite vigente. Sem ela, fica registrada uma pendência.
+          </p>
+        </div>
+      )}
 
       <Separator />
 
@@ -112,11 +132,11 @@ export function Step1LegalFramework({
               <div><strong>Artigo Sugerido:</strong> <Badge variant="outline">{aiSuggestion.articleNumber}</Badge></div>
               <div><strong>Confiança:</strong> {aiSuggestion.confidence}%</div>
               <div><strong>Explicação:</strong> {aiSuggestion.reasoning}</div>
-              {aiSuggestion.warnings?.length > 0 && (
+              {(aiSuggestion.warnings?.length ?? 0) > 0 && (
                 <div>
                   <strong>Alertas:</strong>
                   <ul className="list-disc list-inside mt-1">
-                    {aiSuggestion.warnings.map((w: string, i: number) => (
+                    {(aiSuggestion.warnings ?? []).map((w: string, i: number) => (
                       <li key={i} className="text-sm text-amber-700 dark:text-amber-400">{w}</li>
                     ))}
                   </ul>

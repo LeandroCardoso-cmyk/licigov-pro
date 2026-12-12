@@ -37,7 +37,7 @@ não serve aos demais (faltam placeholders/condições/âncoras).
 | # | Modelo | Versão fonte | SHA-256 (fonte) | Compila (estrutural) | `TemplateDocumentKind` | Consumidor atual | Classificação |
 |---|---|---|---|---|---|---|---|
 | 1 | edital-pregao-eletronico-bll | 1.0.2-draft | `c07ed529738cad2b5c24fd94f69328688354507ed7acedee033387cee52e9b2e` | sim (AST idêntica à do pacote do repo) | edital | `modelPackages.ts` → `editalBridgeService`/`templateCompositionService` | existente reaproveitável — **proveniência divergente** (§3) |
-| 2 | edital-pregao-eletronico-comprasgov | 1.0.0-draft | `d499a98d6139dd26e3b025064b7e017eaffce302fdd485ba10db8e595940bab7` | sim | edital | escopo aceito; sem pacote | apto p/ integração (+6 placeholders, +2 condições vs BLL) |
+| 2 | edital-pregao-eletronico-comprasgov | 1.0.0-draft | `d499a98d6139dd26e3b025064b7e017eaffce302fdd485ba10db8e595940bab7` | sim | edital | escopo aceito; sem pacote | apto p/ integração (diferença vs BLL: +6/−6 placeholders, +2/−2 condições — não é superconjunto) |
 | 3 | edital-pregao-presencial | 1.0.0-draft | `dcbf42bdb8d613fbc6169c29fdf61fc706d7873cda30c507422fd63750ecf3f9` | sim | edital | sem pacote | apto p/ integração |
 | 4 | edital-concorrencia-eletronica-bll | 1.0.1-draft | `bf24b8f013fb47cb6458bcd4f70054ac86dd0ab754e2319108a15ac556b3688b` | sim | edital | escopo aceito; sem pacote | apto p/ integração |
 | 5 | edital-concorrencia-eletronica-comprasgov | 1.0.1-draft | `41ea00abba4f1d5e06df0b106e43125084fae10ab98768fc7a87ac42fca30900` | sim | edital | escopo aceito; sem pacote | apto p/ integração |
@@ -109,8 +109,48 @@ sem `CONTRACT`, `LEGAL_OPINION` e `PRICE_RESEARCH`; `DocRefKind2` sem `ATA`.
   - Limite indisponível gera pendência registrada na auditoria, nunca teto presumido. `DISPENSA_LIMITS` ficou sem consumidor de produção.
 - **Pendências oficiais (não inventadas):**
   - valores do art. 75 para 2027, cujo ato do Poder Executivo não foi localizado;
-  - curadoria do conjunto V2 com as janelas 2026 e 2027;
-  - atualização do corpus `data/lc_123_2006.txt` com a redação da LC 238.
+  - curadoria do conjunto V2 com as janelas 2026 e 2027 (mecanismo descrito em §4.2 — **não criado sem o valor oficial**).
+- Corpus `data/lc_123_2006.txt` **atualizado** nesta continuidade (redação da LC 238 nos arts. 48, I e IV, e 49, III, anotada com a
+  produção de efeitos em 01/01/2027); versão do corpus `lc-123-2006` 1.0.0 → 1.1.0.
+
+### 4.1 Continuidade pós-PR #389 — dispensa por valor (art. 75, I/II) e consumidor real da LC 238
+
+- **Defeito corrigido (P1 — enquadramento indevido):** o catálogo legado “Art. 75, I” misturava o inciso I com compras/outros serviços,
+  e o caminho legado aceitava qualquer objeto sob o limite do inciso I. Agora (`art75ValueAssessment.ts`, domínio puro):
+  - a **natureza do objeto** (obras/serviços de engenharia, manutenção de veículos ⇒ inciso I; compras e outros serviços ⇒ inciso II)
+    define o inciso; inciso incompatível com a natureza é bloqueante;
+  - comparação **estrita** (valor *inferior* ao limite vigente; igual ao limite é recusado);
+  - **somatório do exercício** por natureza no mesmo órgão (§1º): dispensas do ano, exceto canceladas e art. 74; registros legados sem
+    natureza contam para os dois incisos (conservador) e geram pendência, sem bloquear rascunho;
+  - **§2º** (consórcio público/agência executiva): limite dobrado, registrado como declarado;
+  - **§7º** (manutenção de veículos até o valor próprio): só dispensa o somatório e **não é hipótese autônoma**; sem valor governado do
+    §7º, aplica-se o somatório com pendência;
+  - **limite só do exercício da data juridicamente relevante** (valor de 2026 nunca é reutilizado em 2027 ⇒ `LIMITE_NAO_VERIFICADO`);
+  - natureza não classificada ⇒ pendência, sem enquadramento positivo e sem bloquear o rascunho seguro.
+- **Caminho legado:** a leitura corrige o “Art. 75, I” misto (inciso I apenas), retira o `valueLimit` nominal dos incisos de valor e marca
+  “Sob revisão jurídica” os incisos III, IV, VIII, XII e XIII cujos textos divergem da Lei 14.133 (correção **na leitura**, sem escrita
+  no banco; documentos históricos preservados). O seed foi corrigido e esses incisos saem do catálogo ativo de instalações novas.
+- **Formulário:** a dispensa pede a natureza do objeto (uma escolha); a gravação registra `metadata.art75` (natureza, inciso aplicável,
+  situação, data).
+- **Exclusividade ≠ dispensa:** a LC 123 (arts. 48/49) é avaliada à parte (`lc123ExclusivityService.assessLc123ForProcessItems`), por
+  item do processo, a partir do cronograma do certame (divulgação ⇒ `PUBLICACAO_EDITAL`; senão sessão ⇒ `ABERTURA_PROPOSTAS`; nenhuma ⇒
+  `SEM_DATA`). Precisão monetária determinística: a metade do art. 75, II é comparada como `valor × 2 ≤ base` em centavos inteiros
+  (o meio centavo de bases ímpares nunca é arredondado a favor ou contra). Valor de item fracionário ⇒ `INDETERMINADA` com motivo.
+  Exceções do art. 49 (II, III e IV) são exibidas sempre como **decisão humana**; a exclusividade de MEI é **faculdade** e nunca é
+  decidida pelo sistema. Exibição no cartão “Participação por item” (apoio à decisão, nada gravado).
+- **Classificação:** P1 corrigido (enquadramento positivo indevido de compras sob o inciso I). Nenhum ato vinculante foi produzido pelo
+  defeito nesta base de testes; documentos emitidos anteriormente em tenants reais **não foram verificados** (sem acesso autorizado).
+
+### 4.2 Mecanismo versionado para o valor de 2027 (preparado, não executado)
+
+1. Publicado o ato oficial (decreto de atualização do art. 182), criar `manifestV2.ts` com as entradas do V1, a janela de 2026 **fechada**
+   em 31/12/2026 e os overrides de 2027 com fonte, identificador, data de publicação e URL oficiais.
+2. Generalizar o installer para o manifesto informado (hoje fixo no V1) e fixar os hashes do V2 em teste.
+3. Instalar como **draft** (installer nunca ativa). A ativação continua sendo `pnpm db:reference:approve`, ato humano, e a regra de
+   supersessão (`LEGAL_REFERENCE_HISTORY_GAP`) recusa um conjunto que não preserve, idênticos, os valores de 2026.
+4. Até lá, toda avaliação com data em 2027 resulta em `LIMITE_NAO_VERIFICADO` / `ANNUAL_UPDATE_NOT_CONFIRMED`, sem valor presumido.
+- Divergência registrada para decisão: no catálogo do Edital, `decisao.exclusivoMeEpp` tem fonte `ITEMS`, mas a matriz de autoridade
+  aponta `CERTAME_CONFIG`. Não alterado (mudança de contrato de autoridade fora do escopo); a avaliação LC 123 por item não grava nada.
 - Nenhum dos 20 modelos precisa de alteração manual: o limite é parâmetro resolvido, não texto fixo.
 
 ## 5. Adoção assistida pelos órgãos (onboarding, lote, atualização)
@@ -124,8 +164,125 @@ sem `CONTRACT`, `LEGAL_OPINION` e `PRICE_RESEARCH`; `DocRefKind2` sem `ATA`.
 - `institutionalTemplates.derivation.deriveBatch`: preparação em lote (até 20) pelo fluxo de derivação existente.
   - É idempotente por item e uma falha não interrompe os demais.
   - Nunca aprova, publica ou vincula.
-- **Não entregue nesta rodada:**
-  - fusão automática de 3 vias (base = pacote adotado; órgão = revisão atual; plataforma = pacote novo). A detecção existe; a fusão é
-    decisão humana;
-  - pacotes governados (mapeamento + catálogo) dos editais 2–6. A matriz de autoridade e as variáveis de plataforma são hoje
-    específicas da BLL (`certameAuthority.ts`, `editalContextReuse.ts`), e generalizá-las exige curadoria de catálogo por modelo.
+- **Continuidade pós-PR #389 — entregue:**
+  - **Atualização de 3 vias na MESMA identidade** (`templateMerge3.ts` puro + `TemplateUpdateService`; rotas
+    `derivation.updatePreview` e `derivation.prepareUpdate`). A = pacote adotado (procedência), B = revisão atual do órgão, C = pacote
+    vigente. Unidades de fusão são as chaves estáveis do AST (seção, anexo, âncora de parágrafo, escolha, tabela dinâmica, slot de IA,
+    referência documental); trechos sem chave são casados por conteúdo, nunca por posição. Mudanças de um lado só entram; conflitos
+    exigem decisão explícita (órgão ou plataforma) — sem decisão nada é criado. O rascunho nasce com `createDraft` exclusivo por hash
+    semântico (replay converge; concorrência idêntica gera um rascunho só), CAS na revisão do órgão (`STALE_STATE`), recusa de segundo
+    rascunho com outras decisões e procedência `DERIVED` com lineage `PLATFORM_PACKAGE` da versão nova. Revisão publicada e vínculo
+    vigente nunca mudam.
+  - **Lote** prepara também atualizações sem conflito (na mesma identidade) e devolve as conflitantes para a prévia individual; modelo
+    já atualizado retorna `ALREADY_CURRENT`.
+  - **Configuração assistida** (painel em Modelos Institucionais): recomendação pelo uso real do órgão (processos por modalidade e
+    plataforma; sem sinal ⇒ “sem sinal”, nunca desaconselhado), lacunas do Perfil de Licitações por modelo, seleção sugerida confirmada
+    pela pessoa, preparação em lote com uma confirmação, “Abrir” para a leitura individual completa e diálogo de atualização com decisão
+    por conflito. Publicação interna e vínculos continuam no fluxo existente, só com ato legítimo do órgão.
+  - Testes: fusão (7 casos), plano/recomendação/apresentação (7), smoke MySQL `doc-models-template-update-mysql-smoke` (6 cenários: sem
+    customização, customizado, conflito, replay, concorrência, estado obsoleto, segundo rascunho, publicada/vínculos intocados,
+    isolamento, sinais de uso tenant-scoped).
+- **Limitação conhecida:** só há hoje UMA versão vigente de pacote (BLL 1.0.1); a versão nova nos testes é fixture sintética injetada no
+  serviço. A troca do vínculo para a revisão atualizada continua sendo decisão humana pelo fluxo de bindings.
+- **Não entregue:** pacotes governados (mapeamento + catálogo) dos editais 2–6. A matriz de autoridade e as variáveis de plataforma são
+  hoje específicas da BLL (`certameAuthority.ts:18,44-46,247-261`, `editalContextReuse.ts:184,196`, `editalAuthorityMatrix` com cobertura
+  100% exigida, papel `numeroPregao` em `publicationSchedule`/`certameConfigService`, `candidateRegistrationService` só BLL). O
+  Compras.gov não é superconjunto da BLL (+6/−6 placeholders, +2/−2 condições): exige mapeamento e catálogo curados por modelo, com
+  revisão jurídica das condições — não é geração mecânica.
+
+## 6. Evidência por modelo (situação após a continuidade pós-PR #389)
+
+Legenda: ✅ existe e testado · ◐ parcial · ✖ inexistente. “Motor” = motor documental compartilhado (templates/revisões/bindings,
+catálogo, resolvedores, composição, revisão, exportação, versionamento, provenance/lineage, tenant). Nenhum modelo foi aprovado,
+publicado ou vinculado.
+
+| # | Modelo | Pacote | Catálogo | Leitura | Composição | Resolvedores | Exportação | Governança | Testes | Limitação / bloqueio individual |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Edital pregão eletrônico BLL | ✅ 1.0.1 (+1.0.2 candidata) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ adoção, lote, atualização 3 vias | ✅ smokes MySQL | revisão jurídica pendente; 1.0.2 não promovida |
+| 2 | Edital pregão eletrônico Compras.gov | ✖ | ✖ | ✖ | ✖ (escopo aceito) | ◐ (genéricos) | ✖ | ✖ | estrutural | mapeamento/catálogo próprios; generalizar papéis BLL |
+| 3 | Edital pregão presencial | ✖ | ✖ | ✖ | ✖ | ◐ | ✖ | ✖ | estrutural | idem + forma presencial sem plataforma |
+| 4 | Edital concorrência eletrônica BLL | ✖ | ✖ | ✖ | ✖ (escopo aceito) | ◐ | ✖ | ✖ | estrutural | mapeamento/catálogo próprios |
+| 5 | Edital concorrência eletrônica Compras.gov | ✖ | ✖ | ✖ | ✖ | ◐ | ✖ | ✖ | estrutural | idem |
+| 6 | Edital concorrência presencial | ✖ | ✖ | ✖ | ✖ | ◐ | ✖ | ✖ | estrutural | idem |
+| 7 | DFD | ✖ | ✖ | ✖ | legado IA | ◐ (canônico do processo) | legado | ✖ | estrutural | catálogo + ponte DFD no motor |
+| 8 | ETP | ✖ | ✖ | ✖ | legado IA | ◐ | legado | ✖ | estrutural | idem |
+| 9 | TR bens e serviços | ✖ | ✖ | ✖ | legado IA + bloco estruturado | ◐ (parâmetros do TR) | legado | ✖ | estrutural | idem |
+| 10 | Pesquisa de preços | ✖ | ✖ | ✖ | ✖ | ◐ (Price Research) | ✖ | ✖ | estrutural | ver §7 |
+| 11 | Projeto básico | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | estrutural | ver §7 |
+| 12 | Contratação direta | ✖ | ✖ | ✖ | workspace próprio | ◐ (art. 74/75 governado) | ✖ | ✖ | estrutural + art. 75 | ver §7 |
+| 13 | Contrato aquisição de bens | ✖ | ✖ | ✖ | Contract Workspace | ◐ | ◐ | ✖ | estrutural | fonte `CONTRACT` no catálogo |
+| 14 | Contrato obras/engenharia | ✖ | ✖ | ✖ | idem | ◐ | ◐ | ✖ | estrutural | idem |
+| 15 | Contrato prestação de serviços | ✖ | ✖ | ✖ | idem | ◐ | ◐ | ✖ | estrutural | idem |
+| 16 | Termo aditivo | ✖ | ✖ | ✖ | `generateAmendmentTerm` | ◐ | ◐ | ✖ | estrutural | idem |
+| 17 | Termo de apostilamento | ✖ | ✖ | ✖ | `generateApostilleTerm` | ◐ | ◐ | ✖ | estrutural | ver §7 |
+| 18 | Termo de extinção contratual | ✖ | ✖ | ✖ | `generateRescissionTerm` | ◐ | ◐ | ✖ | estrutural | ver §7 |
+| 19 | Parecer jurídico | ✖ | ✖ | ✖ | Legal Opinion Workspace | ◐ | ◐ | ✖ | estrutural | revisão jurídica + fonte `LEGAL_OPINION` |
+| 20 | Ata de registro de preços | ✖ | ✖ | ✖ | legado (`documentsRouter`) | ✖ | ✖ | ✖ | estrutural | **BLOCKED_FOR_LEGAL_REVIEW** + ver §7 |
+
+## 7. Os 6 tipos documentais ausentes — extensão mínima no motor compartilhado
+
+Restrição técnica comum: `document_kind` é `varchar(16)`. Os identificadores `contratacao_direta` (18), `ata_registro_precos` (19) e
+`extincao_contratual` (19) não cabem: usar identificadores curtos (`contr_direta`, `ata_rp`, `extincao`) **ou** migration versionada que
+amplie a coluna — o segundo caminho exige autorização específica (migration remota). `canonicalSources` hoje é ancorado em `processId`.
+
+| Tipo | Implementações reutilizáveis | Dados autoritativos | Extensão mínima | Dependências reais | Leitura/composição progressiva | Bloqueio específico |
+|---|---|---|---|---|---|---|
+| Pesquisa de preços (prontidão alta) | Price Research Workspace, sessões promovidas, itens governados, `canonicalSources` do processo | sessões de pesquisa promovidas e itens do processo | kind `pesquisa_precos` (16 ✔); fonte `PRICE_RESEARCH` no catálogo v2; `dataTable` de cotações | catálogo + pacote curado | sim (tabela dinâmica por sessão) | mapeamento do modelo-mestre; nenhuma fonte paralela de preço |
+| Projeto básico (média) | composição do TR, parâmetros estruturados do TR | não há dados estruturados próprios (obra/serviço de engenharia) | kind `projeto_basico`; reaproveitar fontes do TR; campos técnicos como pendência humana | decisão de produto sobre fluxo (obra ≠ TR) | sim, com pendências declaradas | sem fonte estruturada de engenharia — não inventar |
+| Contratação direta (média) | workspace de contratação direta, `art75ValueAssessment`, resolvedor normativo governado | contratação direta (sujeito do workspace), art. 74/75 governado | kind curto `contr_direta`; ancorar `canonicalSources` no sujeito da contratação (não em `processId`) | adaptação de `canonicalSources` | sim | identificador > 16 caracteres; âncora de sujeito |
+| Ata de registro de preços (baixa) | `documentsRouter` legado (tipo “ata”) | não há tabela de ata/registro de preços | kind curto `ata_rp`; `DocRefKind2` `ATA`; tabela própria (migration) | revisão jurídica (prática local contrato × ata) + migration | não antes da decisão jurídica | **BLOCKED_FOR_LEGAL_REVIEW** |
+| Apostilamento (média) | `createApostille` + `generateApostilleTerm`, Contract Workspace | contrato vigente e apostilamentos | kind `apostilamento` (13 ✔); fonte `CONTRACT` no catálogo v2 | fonte `CONTRACT` (compartilhada com 13–16) | sim | fonte `CONTRACT` inexistente no catálogo v2 |
+| Extinção contratual (média-baixa) | `generateRescissionTerm` | não há tabela de evento de extinção | kind curto `extincao`; fonte `CONTRACT`; evento de extinção registrado | fonte `CONTRACT` + registro de evento | sim, com pendências | sem evento estruturado de extinção |
+
+## 8. HOM-20 — correspondência de métricas (camadas distintas, nunca igualadas)
+
+Evidência da última execução (`hom20-faithful-progressive-draft-mysql-smoke`, manifesto `tplm1_0d5f865088146b18eb`), sem nova execução
+nesta rodada porque não houve mudança material no fluxo de composição do Edital:
+
+| Camada | Métrica | Valor | O que conta |
+|---|---|---|---|
+| Preparação (tela) | `pendingFieldsInPreparation` | 142 | campos da preparação sem valor e não resolvidos automaticamente (inclui campos que um único dado preenche em vários lugares) |
+| Composição (rascunho) | `draftGaps` | 73 valores / 16 decisões / 1 célula de tabela (90) | lacunas distintas que impedem a emissão oficial |
+| Texto composto | `markersInDraft` | 133 | marcadores `[REVISAR]`/pendência renderizados; uma lacuna pode aparecer em várias cláusulas |
+| Revisão | `reviewIssues` | 91 | apontamentos da inspeção de revisão (códigos), incluindo os que não são lacunas de dado |
+| Histórico do órgão | pendências históricas | 75 | lista operacional da homologação (camada humana/processual) |
+
+- As camadas medem coisas diferentes e **não devem ser forçadas a coincidir**. Explicações prováveis das diferenças, **não verificadas
+  item a item**: a preparação pode exibir um mesmo dado em mais de uma seção (142 > 90); o texto composto pode repetir a mesma lacuna em
+  várias cláusulas (133 > 90); a revisão inclui códigos que não são lacunas de dado (91 vs 90 não indica correspondência).
+- A correspondência **item a item** com as 75 pendências históricas exige a lista nominal dessas pendências, que não está no repositório
+  (vem da execução da HOM-20 por ChatGPT Work). Classificação: `BLOCKED` até essa lista ser fornecida; nenhuma igualdade artificial foi
+  declarada.
+- Nenhuma composição mutável foi executada em staging; a candidata BLL 1.0.2 não foi promovida; as declarações jurídicas não verificadas
+  seguem como tal.
+
+## 9. Proteção da branch `staging` — recomendação técnica (não aplicada)
+
+Estado observado: `staging` sem proteção (`protected: false`, regras `[]`; o endpoint de proteção responde 403 — o que **não** é
+evidência de proteção). O único ruleset existente é “Proteção da Branch Main”. Nada foi alterado.
+
+Recomendação: ruleset para `staging` exigindo PR (sem push direto), histórico linear (squash), bloqueio de force-push e exclusão, e os
+**5 checks reais** da CI, com estes nomes exatos:
+
+1. `Typecheck + Lint (gate)`
+2. `Auditoria de Dependências (gate de não-regressão)`
+3. `Testes Automatizados (gate)`
+4. `Build de Produção (gate)`
+5. `Smoke MySQL + Isolamento (gate)`
+
+`Deploy (Preparação)` não deve ser exigido (é pulado em PR). Exigir “branch atualizada antes do merge” é opcional; recomenda-se ativar.
+
+## 10. Auditoria independente (somente leitura) e correções
+
+Sem achados P0. Achados P1 corrigidos na mesma rodada, com testes:
+
+| Achado | Correção | Evidência |
+|---|---|---|
+| P1-1 — sem natureza do objeto o valor não era confrontado com limite algum | Sem natureza, o limite verificado do inciso declarado serve de **teto**: valor igual/acima bloqueia; abaixo não enquadra positivamente (pendência). Em 2027, sem parâmetro publicado, permanece `LIMITE_NAO_VERIFICADO` não bloqueante — decisão do Owner de não travar rascunho seguro | smoke art75 (MySQL) |
+| P1-2 — bases instaladas só têm o registro legado misto "Art. 75, I"; apresentado como só inciso I, bloqueava compras | Registro misto passa a valer como **I ou II pela natureza do objeto** (correção na leitura, sem escrita no banco); seed passa a inserir só o que falta | unit legado + smoke art75 |
+| P1-3 — fusão duplicava conteúdo quando uma âncora era inserida/removida entre trechos sem chave | Recorte dos trechos sem chave só é confiável se o conteúdo for o mesmo de A; senão fusão por bloco inteiro (conflito `STRUCTURE_AMBIGUOUS` quando as duas partes mudaram) | unit merge3 (cenários A, B, C) |
+| P1-4 — trecho removido pelo órgão e alterado pela plataforma ia para o fim | Fica na posição da versão nova | unit merge3 |
+| P1-5 — lote reutilizava a chave de idempotência entre identidades do mesmo pacote; rascunho órfão (procedência não gravada) travava o CAS | Chave por identidade (hash de pacote + identidade); órfão reconhecido só quando é rascunho sem procedência com hash semântico idêntico ao da fusão recalculada | smoke atualização U7 |
+| P1-6 — `directContracts.update` mudava o valor sem reavaliar o art. 75 e o cliente podia sobrescrever `metadata.art75` | `metadata.art75` é apurado só pelo servidor; mudança de valor de dispensa reavalia (governado ou legado), excluindo o próprio registro do somatório | integração do router |
+
+Backlog P2 (não impeditivo): `validateGovernedValue` estrito para todos os locators; valor dobrado (§ 2º) em `resolvedValueOverrideCents`; coluna `year` × `asOfDate` no somatório; § 2º sem campo na tela; chave de `docRef` sem ordem; corrida CAS × `createDraft` com decisões diferentes; diálogo de atualização sem o texto dos trechos; identidades mistas (atual/desatualizada) no plano; recomendação por `includes` (falso positivo) e processos arquivados contados; ordenação/rotulagem de vigência no corpus.
