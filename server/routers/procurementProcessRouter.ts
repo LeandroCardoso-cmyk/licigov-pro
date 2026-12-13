@@ -51,7 +51,7 @@ import { missingOfficialKinds, processIssueRefusalMessage } from "../domain/proc
 import { serviceLogger } from "../services/observabilityService";
 import { demonstrativePriceNotice } from "../services/priceGovernanceService";
 import { exportDocument as exportDocumentCore, formatBrazilianDateTime } from "../services/documentExportService";
-import { exportDraftSnapshot, SnapshotExportError } from "../services/draftSnapshotExportService";
+import { describeDraftExportTargets, exportDraftSnapshot, SnapshotExportError } from "../services/draftSnapshotExportService";
 import { logActivity } from "../services/activityLogService";
 import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, PROCUREMENT_PROCESS_ALREADY_EXISTS_MESSAGE, procurementCreateMismatches,
@@ -502,6 +502,19 @@ export const procurementProcessRouter = router({
    * CONSOLIDATED (peças referenciadas incorporadas — recusado se alguma estiver indisponível) e ZIP (artefatos separados, consolidado
    * quando completo, manifest.json e LEIA-ME). Mesmo RBAC da exportação existente (`tenantProcedure`, leitura): não amplia acesso.
    */
+  /**
+   * DOC-EXCELLENCE-01 (Frente A) — pins EXATOS das minutas do processo (documento, revisão, hash) para a tela de exportação.
+   * Somente leitura; tenant-scoped; nunca "latest" implícito: a tela devolve um destes pins a `exportDraftSnapshot`.
+   */
+  draftExportTargets: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      const kinds = (["dfd", "etp", "tr", "edital"] as const).filter((k) => { try { assertDocumentKindForSubject(input.subjectKind, k); return true; } catch { return false; } });
+      return { targets: await describeDraftExportTargets(orgId, input.processId, kinds) };
+    }),
+
   exportDraftSnapshot: tenantProcedure
     .input(z.object({
       processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT,

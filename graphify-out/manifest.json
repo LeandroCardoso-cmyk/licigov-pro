@@ -1830,8 +1830,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/ProcessOverview.tsx": {
-    "mtime": 1797043692.926192,
-    "ast_hash": "4f37bd8f69ba1634716f3831bc48379c",
+    "mtime": 1797183483.5362432,
+    "ast_hash": "71b539b454373e563f1476a7dd4f5f47",
     "semantic_hash": ""
   },
   "client/src/components/procurement/ProcessoLicitatorioHome.tsx": {
@@ -8915,8 +8915,8 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1797144251.0021923,
-    "ast_hash": "1a00a28562d9f8787407712030eebdaa",
+    "mtime": 1797183434.4677052,
+    "ast_hash": "b8ac1479e0ddd46067c7a26ca82b507a",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -17320,8 +17320,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-excellence-snapshot-export-mysql-smoke.test.ts": {
-    "mtime": 1797145092.0138175,
-    "ast_hash": "8ed6cde1c61647831cf1a49814f2ea17",
+    "mtime": 1797183548.888005,
+    "ast_hash": "5fe93a552a12d4a16743647b601118da",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-excellence-snapshot-package.test.ts": {
@@ -17340,8 +17340,23 @@
     "semantic_hash": ""
   },
   "server/services/draftSnapshotExportService.ts": {
-    "mtime": 1797145428.5377817,
-    "ast_hash": "7d2edb93e198229b4504ec9268110f1b",
+    "mtime": 1797183434.4654267,
+    "ast_hash": "badd5f07bd325f172da851d6ac7c93f7",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/DraftSnapshotExportDialog.tsx": {
+    "mtime": 1797183483.5355263,
+    "ast_hash": "7365ee7f15542240cf9bdc2e60ba9389",
+    "semantic_hash": ""
+  },
+  "client/src/lib/draftSnapshotExportView.ts": {
+    "mtime": 1797183454.173172,
+    "ast_hash": "49bb928ea773a64cfa06df6c5ac48530",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/doc-excellence-export-view.test.ts": {
+    "mtime": 1797183548.8725545,
+    "ast_hash": "b7d917a7f4b40ae165d1fd0376ef1c47",
     "semantic_hash": ""
   }
 }
