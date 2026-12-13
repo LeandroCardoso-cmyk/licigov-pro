@@ -54,12 +54,13 @@ describe("replay v1 — semântica de hash e composição INALTERADAS (goldens c
 });
 
 describe("catálogo v2", () => {
-  it("o catálogo de fixture é válido e cobre os 17 tipos e as 13 fontes", () => {
+  it("o catálogo de fixture é válido e cobre os 17 tipos e as 13 fontes originais (DOC-MODELS acrescentou 3 ao final)", () => {
     expect(validateVariableCatalog2(catalog2).ok).toBe(true);
     expect(new Set(catalog2.vars.map((v) => v.type))).toEqual(new Set(VARIABLE_TYPES_2));
-    expect(new Set(catalog2.vars.map((v) => v.source))).toEqual(new Set(VARIABLE_SOURCES_2));
+    expect(new Set(catalog2.vars.map((v) => v.source))).toEqual(new Set(VARIABLE_SOURCES_2.slice(0, 13)));
     expect(VARIABLE_TYPES_2).toHaveLength(17);
-    expect(VARIABLE_SOURCES_2).toHaveLength(13);
+    expect(VARIABLE_SOURCES_2).toHaveLength(16);
+    expect(VARIABLE_SOURCES_2.slice(13)).toEqual(["PRICE_RESEARCH", "CONTRACT", "LEGAL_OPINION"]);
   });
 
   it("recusa tipo/fonte desconhecidos, enum sem valores, tabela sem colunas, nome duplicado e path inválido", () => {

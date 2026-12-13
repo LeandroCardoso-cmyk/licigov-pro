@@ -27,6 +27,7 @@ import type { VariableSource2 } from "./variableCatalog2";
 export const CATALOG_SOURCE_TO_MANIFEST_KEY: Readonly<Record<VariableSource2, ManifestSourceKey | null>> = {
   PROCESS: "processo", DFD: "dfd", ETP: "etp", TR: "tr", ITEMS: "itens", PARAMS: "parametros", IDENTITY: null,
   BUDGET: "orcamento", CERTAME_CONFIG: "certame", POLICY: "politica", NORMATIVE: "normativo", RESULT: "resultado", LIFECYCLE: "ciclo",
+  PRICE_RESEARCH: "pesquisa", CONTRACT: "contrato", LEGAL_OPINION: "parecer",
 };
 
 const FORBIDDEN_PATH_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);

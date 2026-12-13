@@ -21,6 +21,8 @@ export const STATUS_EXPLANATION: Record<RevisionStatus, string> = {
 
 export const DOCUMENT_KIND_LABEL: Record<string, string> = {
   dfd: "DFD", etp: "ETP", tr: "Termo de Referência", edital: "Edital", parecer: "Parecer", contrato: "Contrato", aditivo: "Aditivo",
+  pesquisa_precos: "Pesquisa de preços", projeto_basico: "Projeto Básico", contr_direta: "Contratação direta",
+  ata_rp: "Ata de registro de preços", apostilamento: "Termo de apostilamento", extincao: "Termo de extinção contratual",
 };
 
 export function revisionLabel(r: { revision: number; semanticHash: string }): string {

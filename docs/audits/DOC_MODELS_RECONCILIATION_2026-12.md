@@ -60,6 +60,8 @@ não serve aos demais (faltam placeholders/condições/âncoras).
 Lacunas técnicas transversais para os modelos 7–20 (registradas, **não implementadas nesta missão**):
 `TemplateDocumentKind` sem pesquisa de preços, projeto básico, contratação direta, ata, apostilamento e extinção; `VariableSource2`
 sem `CONTRACT`, `LEGAL_OPINION` e `PRICE_RESEARCH`; `DocRefKind2` sem `ATA`.
+> **Atualização de 13/12/2026 (§12):** as extensões transversais acima foram implementadas no motor compartilhado, sem migration — ver a
+> matriz final por camada em §12.3.
 
 ## 3. Representação jurídica do BLL (1.0.1 e candidata 1.0.2) — corrigida sem reescrever o histórico
 
@@ -300,3 +302,104 @@ Backlog P2 (não impeditivo): `validateGovernedValue` estrito para todos os loca
   já registrada (ou na de criação, em Brasília); mudar o valor continua sendo nova avaliação na data corrente. Registram-se `evaluatedAt`
   (execução), `reassessment.reason` e `previous` (avaliação anterior), também no histórico de auditoria. Parâmetro indisponível no
   exercício pertinente ⇒ `LIMITE_NAO_VERIFICADO` (pendência), nenhum valor presumido.
+
+## 12. DOC-EXCELLENCE-01 e extensões transversais (13/12/2026)
+
+> Evidência: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`. Testes em MySQL 8 **descartável** com tenants sintéticos (996451/996452);
+> nenhum dado da organização 1, nenhuma escrita em tenant remoto, nenhuma migration nova, nenhuma chamada paga de IA. Nenhum modelo foi
+> promovido, derivado, publicado ou vinculado; a BLL 1.0.2 continua candidata.
+
+### 12.1 Exportação exata da minuta, pacote com anexos e manifesto (DOC-EXPORT / DOC-PACK / DOC-TRACE)
+
+- **Rota:** `procurementProcess.exportDraftSnapshot` (leitura do tenant, mesmo RBAC da exportação existente). Recebe o **pin exato** da
+  minuta (`documentId`, `revision`, `contentHash`) — nunca "a última". Modos: `INDIVIDUAL` (um arquivo), `CONSOLIDATED` (peças
+  referenciadas incorporadas no lugar exato da referência) e `ZIP` (pacote). Formatos DOCX e/ou PDF.
+- **Snapshot exato:** a revisão *k* é reconstruída do ledger append-only (`generated_document_edits.previous_content`) e conferida por
+  SHA-256; revisão atual = conteúdo vigente. Falhas fechadas: `DRAFT_HISTORY_NOT_VERIFIABLE`, `SNAPSHOT_REVISION_NOT_FOUND`,
+  `SNAPSHOT_CONTENT_UNAVAILABLE`, `SNAPSHOT_INTEGRITY_FAILURE`, `SNAPSHOT_PIN_MISMATCH`.
+- **Origem de composição:** o M1 (`GENERATION`) cuja saída composta corresponde à revisão (ou à revisão anterior mais próxima). Revisões
+  editadas depois da composição são marcadas `changedAfterComposition` com a `originRevision` — as referências seguem as do M1 de origem.
+- **Pacote ZIP:** `01_<principal>`, peças `NN_<tipo>_minuta_rN`, `00_<principal>_consolidado` (só quando completo), `manifest.json`
+  (formato `licigov-doc-package/1`, SHA-256 e tamanho de cada arquivo, modelo/revisão/catálogo/pacote de plataforma) e `LEIA-ME.txt`
+  com **COMPLETO/INCOMPLETO** e as pendências. Peça indisponível ⇒ pacote INCOMPLETO e consolidado recusado (`PACKAGE_INCOMPLETE`):
+  nada é reconstruído nem substituído pela versão vigente.
+- **Marca:** toda exportação de minuta leva "MINUTA — NÃO EMITIDA OFICIALMENTE"; revisão histórica é rotulada "REVISÃO HISTÓRICA".
+  Não é emissão, não grava rascunho, M1/M2 nem documento oficial; registra evento do processo e `activity_logs`
+  (`draft_snapshot_exported`).
+- **DOC-TRACE (hash de PDF divergente):** demonstrado que cada renderização gera bytes novos (data de criação gravada por pdfkit/docx):
+  mesmo conteúdo ⇒ mesmo `contentSha256` e mesmo `packageContentId`, mas `artifactHash` diferente (smoke S3/S4). Isso **explica** a
+  classe de divergência entre `e6010ef9…ff10` e `33081d73…6224`; a causa específica daquele par histórico é **NOT_VERIFIED** (os bytes
+  originais não foram reexaminados). O manifesto passa a separar hash do conteúdo e hash do arquivo.
+- **UI:** **PARTIAL** — API pronta e testada; o botão na tela do processo depende de expor o pin da minuta ao cliente (próximo incremento).
+
+### 12.2 Extensões transversais do motor (sem migration)
+
+- `TemplateDocumentKind` + `pesquisa_precos`, `projeto_basico`, `contr_direta`, `ata_rp`, `apostilamento`, `extincao` — todos ≤ 16
+  caracteres (`varchar(16)` atual). Composição desses tipos é **recusada** (sem tipo oficial alvo) até existir pacote curado.
+- `ata_rp`: vínculo recusado com `PUBLICATION_BLOCKED`/`BLOCKED_FOR_LEGAL_REVIEW` (`SRP_WITHOUT_ATA_LOCAL_PRACTICE`) — nada é gravado.
+- `VariableSource2` + `PRICE_RESEARCH` (resolvido do processo: Itens canônicos + preço de referência governado; orçamento sigiloso ⇒
+  nenhum valor; preço não autoritativo ⇒ `PENDENTE`), `CONTRACT` e `LEGAL_OPINION` (recusa `SUBJECT_NOT_SUPPORTED`: o sujeito não é o
+  processo — nunca omitidas em silêncio nem presumidas). Chaves do manifesto acrescentadas **ao final** (as 12 originais e a ordem
+  preservadas: hash/replay intactos).
+- `DocRefKind2` + `ATA` (rótulo "Ata de registro de preços").
+- Normativos: `LIMITE_NAO_VERIFICADO` e `ANNUAL_UPDATE_NOT_CONFIRMED` preservados; nenhum valor de 2027 foi consultado ou inventado.
+
+### 12.3 Matriz final dos 20 modelos (por camada)
+
+Estados: PASS · PARTIAL · BLOCKED · BLOCKED_FOR_LEGAL_REVIEW · NOT_RUN · NOT_APPLICABLE. "Revisão jurídica" é sempre
+`HUMAN_REVIEW_NOT_VERIFIED`: nenhuma fonte foi aprovada (todas `READY_FOR_LEGAL_REVIEW`).
+
+| # | Modelo | Tipo no motor | Fonte de dados | Pacote/catálogo governado | Composição | Export. exata/pacote | Estado geral | Bloqueio individual |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Edital pregão eletrônico BLL | PASS | PASS | PASS (1.0.1; 1.0.2 candidata) | PASS | PASS (smoke S1–S7) | PARTIAL | revisão jurídica; 1.0.2 não promovida |
+| 2 | Edital pregão eletrônico Compras.gov | PASS | PARTIAL | BLOCKED | BLOCKED | PASS (motor comum) | PARTIAL | mapeamento/catálogo curados próprios |
+| 3 | Edital pregão presencial | PASS | PARTIAL | BLOCKED | BLOCKED | PASS (motor comum) | PARTIAL | idem |
+| 4 | Edital concorrência eletrônica BLL | PASS | PARTIAL | BLOCKED | BLOCKED | PASS (motor comum) | PARTIAL | idem |
+| 5 | Edital concorrência eletrônica Compras.gov | PASS | PARTIAL | BLOCKED | BLOCKED | PASS (motor comum) | PARTIAL | idem |
+| 6 | Edital concorrência presencial | PASS | PARTIAL | BLOCKED | BLOCKED | PASS (motor comum) | PARTIAL | idem |
+| 7 | DFD | PASS | PARTIAL | NOT_RUN | PARTIAL (legado IA) | PASS (minuta DFD) | PARTIAL | catálogo + ponte DFD |
+| 8 | ETP | PASS | PARTIAL | NOT_RUN | PARTIAL (legado IA) | PASS (minuta ETP) | PARTIAL | idem |
+| 9 | TR bens e serviços | PASS | PARTIAL | NOT_RUN | PARTIAL (legado IA + bloco estruturado) | PASS (TR histórico v1 no smoke) | PARTIAL | idem |
+| 10 | Pesquisa de preços | PASS (`pesquisa_precos`) | PASS (`PRICE_RESEARCH`, smoke S8) | NOT_RUN | BLOCKED (sem alvo oficial) | NOT_APPLICABLE | PARTIAL | pacote curado + tipo oficial |
+| 11 | Projeto básico | PASS (`projeto_basico`) | BLOCKED (sem fonte de engenharia) | NOT_RUN | BLOCKED | NOT_APPLICABLE | PARTIAL | decisão de fluxo obra × TR |
+| 12 | Contratação direta | PASS (`contr_direta`) | PARTIAL (art. 75 governado) | NOT_RUN | BLOCKED (âncora de sujeito) | NOT_APPLICABLE | PARTIAL | `canonicalSources` ancorado no sujeito |
+| 13 | Contrato aquisição de bens | PASS | BLOCKED (`CONTRACT` recusa por sujeito) | NOT_RUN | BLOCKED | NOT_APPLICABLE | PARTIAL | resolvedor do contrato como sujeito |
+| 14 | Contrato obras/engenharia | PASS | BLOCKED | NOT_RUN | BLOCKED | NOT_APPLICABLE | PARTIAL | idem |
+| 15 | Contrato prestação de serviços | PASS | BLOCKED | NOT_RUN | BLOCKED | NOT_APPLICABLE | PARTIAL | idem |
+| 16 | Termo aditivo | PASS | BLOCKED | NOT_RUN | BLOCKED | NOT_APPLICABLE | PARTIAL | idem |
+| 17 | Termo de apostilamento | PASS (`apostilamento`) | BLOCKED | NOT_RUN | BLOCKED | NOT_APPLICABLE | PARTIAL | idem |
+| 18 | Termo de extinção contratual | PASS (`extincao`) | BLOCKED | NOT_RUN | BLOCKED | NOT_APPLICABLE | PARTIAL | + evento de extinção estruturado |
+| 19 | Parecer jurídico | PASS | BLOCKED (`LEGAL_OPINION` recusa por sujeito) | NOT_RUN | BLOCKED | NOT_APPLICABLE | BLOCKED_FOR_LEGAL_REVIEW | revisão jurídica + resolvedor do parecer |
+| 20 | Ata de registro de preços | PASS (`ata_rp`, vínculo recusado) | NOT_RUN | NOT_RUN | BLOCKED | NOT_APPLICABLE | BLOCKED_FOR_LEGAL_REVIEW | `SRP_WITHOUT_ATA_LOCAL_PRACTICE` |
+
+Por que os pacotes 2–20 não foram gerados nesta rodada: o mapeamento `tpl-master-mapping/2` e o catálogo de cada modelo são **curados**
+(o do BLL tem 160 entradas, 48 condições e 185 variáveis) — não há gerador mecânico confiável, e as fontes contêm dados de órgão real que
+não podem ser versionadas. Produzir um pacote "automático" seria apresentar como governado algo não revisado.
+
+### 12.4 Roteiro de homologação em staging (Work / pessoa real)
+
+Ambiente: staging, **tenant sintético identificado** (nunca a organização 1). Automação produz evidência `MECHANISM_ONLY`; as etapas de
+conferência de conteúdo exigem pessoa real (`BLOCKED_HUMAN_REVIEW` até lá).
+
+1. Processo sintético com TR em minuta e Edital BLL composto a partir da minuta exata do TR (fluxo P14.3 já homologado).
+2. Alterar o TR (gera a revisão 2). Exportar o Edital (`exportDraftSnapshot`, modo `CONSOLIDATED`, PDF): o Anexo I deve conter o TR da
+   **revisão 1** com a linha de integridade SHA-256 — nunca o TR vigente.
+3. Exportar em `ZIP`; conferir `LEIA-ME.txt` = COMPLETO e os SHA-256 do `manifest.json` contra os arquivos.
+4. Repetir a exportação: `packageContentId` igual, `artifactHash` diferente (DOC-TRACE).
+5. Pin com hash alterado ⇒ recusa `CONFLICT`; outro processo/tenant ⇒ `NOT_FOUND` (nenhuma substituição por "a última").
+6. Pessoa real: ler o PDF consolidado (marca de minuta em todas as páginas, paginação, cabeçalho institucional) — `BLOCKED_HUMAN_REVIEW`
+   até essa leitura.
+
+
+### 12.5 Auditoria independente (somente leitura) do delta DOC-EXCELLENCE-01
+
+- **P0:** nenhum (tenant, RBAC, pin exato, integridade, replay e fail-closed conferidos no código).
+- **P1 corrigido:** `PRICE_RESEARCH` com quantidade prevista ausente/em conflito produzia total R$ 0 como referência governada — agora
+  recusa `PLANNED_QUANTITY_MISSING` (mesma regra do quadro de itens).
+- **P2 corrigidos:** orçamento sem decisão de divulgação deixou de ser rotulado "sigiloso" (`SEM_DECISAO_DIVULGACAO`, sem valores);
+  chave de storage da exportação recebeu sufixo aleatório (sem sobrescrita em exportações simultâneas).
+- **P2 em backlog (fail-closed, sem conteúdo errado entregue):** consolidação com várias peças procura no texto já acumulado (deve
+  localizar no original e substituir de trás para frente); rótulo da referência oficial derivado do tipo oficial, não do `DocRefKind`
+  do composer (registrar `kind` na referência oficial de manifests futuros); `logActivity` sem `entityId`/`actorRole` de admin de
+  plataforma; leitura de rascunho e ledger fora de transação (falso `DRAFT_HISTORY_NOT_VERIFIABLE` sob edição concorrente); limite de
+  tamanho só no ZIP e após renderização; `findCompositionOrigin` não restringe M1 por data de gravação.

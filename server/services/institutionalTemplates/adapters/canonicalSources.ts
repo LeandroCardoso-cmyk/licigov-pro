@@ -28,7 +28,7 @@ import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTempl
 import {
   applyFieldsToData, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload,
 } from "../../../domain/institutionalTemplates/governedSources";
-import type { VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
+import { SUBJECT_BOUND_SOURCES_2, type VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
 import { canonicalDocumentItems, loadApprovedContextItems } from "../../authoring/authoringContext";
 import { resolveProcurementContext } from "../../canonicalContextService";
 import { snapshotInstitutionalIdentity } from "../../institutionalIdentityService";
@@ -214,6 +214,34 @@ async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | nu
   });
 }
 
+/** Linha do quadro da pesquisa de preços (valores em centavos; ausentes quando sigiloso ou não autoritativos). */
+export interface PriceResearchRow {
+  readonly item: string; readonly descricao: string; readonly unidade: string; readonly quantidade: number;
+  readonly precoReferenciaUnitario?: number; readonly valorTotalReferencia?: number;
+  /** REFERENCIA_GOVERNADA | SIGILOSO | SEM_DECISAO_DIVULGACAO (nenhum valor) | PENDENTE (preço não autoritativo — nunca vira preço válido). */
+  readonly situacaoPreco: "REFERENCIA_GOVERNADA" | "SIGILOSO" | "SEM_DECISAO_DIVULGACAO" | "PENDENTE";
+}
+
+async function priceResearchRows(rc: SourceReadContext, disclosure: BudgetDisclosure | null): Promise<PriceResearchRow[]> {
+  const ctx = await resolveProcurementContext({ organizationId: rc.organizationId, processId: rc.processId }).catch(() => {
+    throw unavailable("PRICE_RESEARCH", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
+  });
+  if (ctx.items.length === 0) throw unavailable("PRICE_RESEARCH", "CANONICAL_ITEMS_REQUIRED", "o processo não possui Itens da contratação canônicos");
+  const { approvedItems } = await loadApprovedContextItems({ organizationId: rc.organizationId, processId: rc.processId });
+  const { items, state } = canonicalDocumentItems(ctx, approvedItems);
+  // Mesma regra do quadro de itens: sem quantidade prevista canônica não há total (nunca R$ 0 presumido como referência governada).
+  if (state.missingPlannedQuantity.length > 0) {
+    throw unavailable("PRICE_RESEARCH", "PLANNED_QUANTITY_MISSING", `${state.missingPlannedQuantity.length} item(ns) sem quantidade prevista canônica (ou em conflito) — a quantidade nunca vem de cotação/IA`);
+  }
+  return items.map((it, i): PriceResearchRow => {
+    const base = { item: it.lotCode ? `Lote ${it.lotCode} — ${i + 1}` : String(i + 1), descricao: it.description, unidade: it.unit, quantidade: it.quantity };
+    if (disclosure === null) return { ...base, situacaoPreco: "SEM_DECISAO_DIVULGACAO" };
+    if (disclosure !== "publico") return { ...base, situacaoPreco: "SIGILOSO" };
+    if (it.priceBlockedReason || !(it.averagePriceCents > 0)) return { ...base, situacaoPreco: "PENDENTE" };
+    return { ...base, precoReferenciaUnitario: it.averagePriceCents, valorTotalReferencia: Math.round(it.averagePriceCents * it.quantity), situacaoPreco: "REFERENCIA_GOVERNADA" };
+  });
+}
+
 // ─── Dispatcher v2 ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -228,6 +256,9 @@ export async function resolveSourcesV2(
   const put = (source: VariableSource2, data: Record<string, unknown>) => { const d = present(data); if (d) out[source] = { organizationId: rc.organizationId, data: d }; };
 
   for (const source of [...new Set(sources)].sort()) {
+    // DOC-MODELS — fontes de sujeito próprio (ver `SUBJECT_BOUND_SOURCES_2`): recusa explícita, nunca omissão nem presunção.
+    const subjectBound = SUBJECT_BOUND_SOURCES_2[source];
+    if (subjectBound) throw unavailable(source, "SUBJECT_NOT_SUPPORTED", subjectBound);
     switch (source) {
       case "PROCESS": {
         // PROMPT 15 — sujeito tipado (registro de identidade; ambíguo/ausente ⇒ indisponível, falha fechada).
@@ -312,6 +343,15 @@ export async function resolveSourcesV2(
         if (rows.length !== 1) throw unavailable("LIFECYCLE", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
         const r = rows[0];
         put(source, await govern(rc, memo, source, { ciclo: { estado: r.lifecycleState, geracao: r.generationNo, revisao: r.lifecycleRevision } }, await processRecordOf(rc, memo)));
+        break;
+      }
+      case "PRICE_RESEARCH": {
+        // DOC-MODELS — pesquisa de preços como FONTE (reuso dos Itens canônicos + preço de referência GOVERNADO de cada item; nenhuma
+        // tabela paralela de preço). Sigiloso/sem decisão ⇒ nenhum valor; preço bloqueado (demonstrativo/ambíguo/sem lineage) ⇒ pendência.
+        const disclosure = await disclosureOf(rc, memo);
+        const data: Record<string, unknown> = {};
+        if (declares(rc.catalog, "PRICE_RESEARCH", "quadroPesquisaPrecos")) data.quadroPesquisaPrecos = await priceResearchRows(rc, disclosure);
+        put(source, await govern(rc, memo, source, data, await processRecordOf(rc, memo)));
         break;
       }
       case "RESULT": break; // sem autoridade: omitida (nunca inventada)

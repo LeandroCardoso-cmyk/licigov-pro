@@ -17,10 +17,13 @@ import { TEMPLATE_HASH_VERSION, fail, issue, isSha256, ok, type HashVersion, typ
 export type ManifestSourceKey =
   | "processo" | "dfd" | "etp" | "tr" | "itens" | "parametros"
   // tpl-catalog/2 — fontes explícitas (aditivas, ao FINAL da lista: a ordem dos manifests v1 nunca muda)
-  | "orcamento" | "certame" | "politica" | "normativo" | "resultado" | "ciclo";
+  | "orcamento" | "certame" | "politica" | "normativo" | "resultado" | "ciclo"
+  // DOC-MODELS (aditivas, ao FINAL)
+  | "pesquisa" | "contrato" | "parecer";
 export const MANIFEST_SOURCE_KEYS: readonly ManifestSourceKey[] = [
   "processo", "dfd", "etp", "tr", "itens", "parametros",
   "orcamento", "certame", "politica", "normativo", "resultado", "ciclo",
+  "pesquisa", "contrato", "parecer",
 ];
 
 export interface ManifestSourceRef {
