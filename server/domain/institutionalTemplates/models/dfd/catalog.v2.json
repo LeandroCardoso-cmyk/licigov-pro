@@ -1,0 +1,373 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "dfd/1.0.0-draft.c2",
+  "vars": [
+    {
+      "name": "decisao.dfdContratacoesVinculadas",
+      "source": "PROCESS",
+      "path": "decisoes.dfdContratacoesVinculadas",
+      "description": "Há contratações vinculadas (alimenta o item 11 do ETP) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.dfdEstimativaValor",
+      "source": "PROCESS",
+      "path": "decisoes.dfdEstimativaValor",
+      "description": "Incluir estimativa preliminar de valor (nasce desativado; nunca divulgada se o orçamento for sigiloso — art. 24) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.regulamentoMunicipalVerificado",
+      "source": "NORMATIVE",
+      "path": "decisoes.regulamentoMunicipalVerificado",
+      "description": "Regulamento municipal com texto integral conferido (nasce desativado: MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.situacaoPca",
+      "source": "PROCESS",
+      "path": "decisoes.situacaoPca",
+      "description": "Situação do plano de contratações anual do exercício (dado institucional do exercício) [decisão de composição]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "previsto",
+        "nao_previsto",
+        "nao_elaborado"
+      ]
+    },
+    {
+      "name": "dfd.alinhamentoPlanejamento",
+      "source": "PROCESS",
+      "path": "dfd.alinhamentoPlanejamento",
+      "description": "Alinhamento a PPA/LDO/LOA ou plano setorial (art. 18, caput) [Unidade requisitante — HUMAN_DECISION_REQUIRED; DFD_ALINHAMENTO_PLANEJAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.baseEstimativaQuantidade",
+      "source": "PROCESS",
+      "path": "dfd.baseEstimativaQuantidade",
+      "description": "Base da estimativa de quantidade [Unidade requisitante; DFD_BASE_ESTIMATIVA_QUANTIDADE]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.baseEstimativaValor",
+      "source": "PROCESS",
+      "path": "dfd.baseEstimativaValor",
+      "description": "Base da estimativa preliminar de valor [Unidade requisitante; DFD_BASE_ESTIMATIVA_VALOR]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.dfdEstimativaValor",
+        "value": true
+      }
+    },
+    {
+      "name": "dfd.consequenciasNaoAtendimento",
+      "source": "PROCESS",
+      "path": "dfd.consequenciasNaoAtendimento",
+      "description": "Consequências do não atendimento [Unidade requisitante; DFD_CONSEQUENCIAS_NAO_ATENDIMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.contratacoesVinculadas",
+      "source": "PROCESS",
+      "path": "dfd.contratacoesVinculadas",
+      "description": "Contratações vigentes ou planejadas relacionadas [Unidade requisitante; DFD_CONTRATACOES_VINCULADAS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.dfdContratacoesVinculadas",
+        "value": true
+      }
+    },
+    {
+      "name": "dfd.dataPretendida",
+      "source": "PROCESS",
+      "path": "dfd.dataPretendida",
+      "description": "Data pretendida para conclusão da contratação [Unidade requisitante; DFD_DATA_PRETENDIDA]",
+      "type": "date",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.estimativaPreliminarValor",
+      "source": "PROCESS",
+      "path": "dfd.estimativaPreliminarValor",
+      "description": "Estimativa preliminar de valor (não substitui a pesquisa de preços; art. 23) [Unidade requisitante; DFD_ESTIMATIVA_PRELIMINAR_VALOR]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.dfdEstimativaValor",
+        "value": true
+      }
+    },
+    {
+      "name": "dfd.grauPrioridade",
+      "source": "PROCESS",
+      "path": "dfd.grauPrioridade",
+      "description": "Grau de prioridade [Unidade requisitante; DFD_GRAU_PRIORIDADE]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "baixo",
+        "médio",
+        "alto"
+      ]
+    },
+    {
+      "name": "dfd.indicacaoEquipePlanejamento",
+      "source": "PROCESS",
+      "path": "dfd.indicacaoEquipePlanejamento",
+      "description": "Servidores indicados para a equipe de planejamento (indicação, não designação) [Unidade requisitante; DFD_INDICACAO_EQUIPE_PLANEJAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.indicacaoGestaoFiscalizacao",
+      "source": "PROCESS",
+      "path": "dfd.indicacaoGestaoFiscalizacao",
+      "description": "Servidores indicados para gestão e fiscalização (designação compete à autoridade) [Unidade requisitante; DFD_INDICACAO_GESTAO_FISCALIZACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.interessePublico",
+      "source": "PROCESS",
+      "path": "dfd.interessePublico",
+      "description": "Interesse público envolvido [Unidade requisitante; DFD_INTERESSE_PUBLICO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.justificativaDataPretendida",
+      "source": "PROCESS",
+      "path": "dfd.justificativaDataPretendida",
+      "description": "Motivos da data pretendida [Unidade requisitante; DFD_JUSTIFICATIVA_DATA_PRETENDIDA]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.justificativaForaPca",
+      "source": "PROCESS",
+      "path": "dfd.justificativaForaPca",
+      "description": "Razões da ausência no plano de contratações anual [Unidade requisitante; JUSTIFICATIVA_FORA_PCA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "nao_previsto"
+      }
+    },
+    {
+      "name": "dfd.justificativaNecessidade",
+      "source": "PROCESS",
+      "path": "dfd.justificativaNecessidade",
+      "description": "Problema a ser resolvido (necessidade, não solução; vazio bloqueia) [Unidade requisitante; DFD_JUSTIFICATIVA_NECESSIDADE]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.pcaItemReferencia",
+      "source": "PROCESS",
+      "path": "dfd.pcaItemReferencia",
+      "description": "Referência do item no plano de contratações anual [Unidade requisitante; PCA_ITEM_REFERENCIA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "previsto"
+      }
+    },
+    {
+      "name": "dfd.quantidadePreliminar",
+      "source": "PROCESS",
+      "path": "dfd.quantidadePreliminar",
+      "description": "Quantidade preliminar com unidade de medida [Unidade requisitante; DFD_QUANTIDADE_PRELIMINAR]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.responsavelCargo",
+      "source": "PROCESS",
+      "path": "dfd.responsavelCargo",
+      "description": "Responsável pela demanda — cargo [Processo — unidade requisitante; DFD_RESPONSAVEL_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.responsavelContato",
+      "source": "PROCESS",
+      "path": "dfd.responsavelContato",
+      "description": "Contato institucional do responsável [Processo — unidade requisitante; DFD_RESPONSAVEL_CONTATO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.responsavelNome",
+      "source": "PROCESS",
+      "path": "dfd.responsavelNome",
+      "description": "Responsável pela demanda — nome [Processo — unidade requisitante; DFD_RESPONSAVEL_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.titularUnidadeCargo",
+      "source": "PROCESS",
+      "path": "dfd.titularUnidadeCargo",
+      "description": "Titular da unidade requisitante — cargo [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.titularUnidadeNome",
+      "source": "PROCESS",
+      "path": "dfd.titularUnidadeNome",
+      "description": "Titular da unidade requisitante — nome [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "documento.dataEmissao",
+      "source": "LIFECYCLE",
+      "path": "dataEmissao",
+      "description": "Data de emissão [Ciclo de vida do documento oficial — atribuída na emissão; DATA_EMISSAO_DOCUMENTO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "documento.numeroDocumento",
+      "source": "LIFECYCLE",
+      "path": "numeroDocumento",
+      "description": "Número do DFD [Ciclo de vida do documento oficial — atribuído na emissão; NUMERO_DFD]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "instituicao.decretoMunicipalRegulamentador",
+      "source": "NORMATIVE",
+      "path": "decretoMunicipalRegulamentador",
+      "description": "Regulamento municipal da Lei 14.133 [Acervo normativo verificado; só com o bloco SE_REGULAMENTO_MUNICIPAL_VERIFICADO ativo; DECRETO_MUNICIPAL_REGULAMENTADOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Cadastro do órgão; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Cadastro do órgão — projeção; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; NUMERO/ANO do processo; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.naturezaObjeto",
+      "source": "PROCESS",
+      "path": "naturezaObjeto",
+      "description": "Natureza do objeto (classificação preliminar, confirmada no ETP e no TR/PB) [Processo — decisão humana; NATUREZA_OBJETO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "bem comum",
+        "bem especial",
+        "serviço comum",
+        "serviço comum de natureza continuada",
+        "serviço especial",
+        "serviço comum de engenharia",
+        "serviço especial de engenharia",
+        "obra"
+      ]
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo — projeção canônica; mesmo campo do ETP/TR/Edital; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.secretariaRequisitante",
+      "source": "PROCESS",
+      "path": "secretariaRequisitante",
+      "description": "Unidade requisitante [Contexto canônico — demand.requestingUnit; SECRETARIA_REQUISITANTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

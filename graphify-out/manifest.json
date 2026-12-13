@@ -8915,7 +8915,7 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1797183434.4677052,
+    "mtime": 1797183886.0101414,
     "ast_hash": "b8ac1479e0ddd46067c7a26ca82b507a",
     "semantic_hash": ""
   },
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797144905.0596128,
-    "ast_hash": "bb348a284dce79d8378a0bd43eb76be7",
+    "mtime": 1797184444.202994,
+    "ast_hash": "03a4f229754450ae7ca8a5e2ab7d1d17",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -13995,8 +13995,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/institutionalTemplatesE2eWorld.ts": {
-    "mtime": 1797043693.4080653,
-    "ast_hash": "a6d3bd775908b64470d9a332ac2d15e5",
+    "mtime": 1797184308.421223,
+    "ast_hash": "f295651db9349c769be92adafe5f955c",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/institutionalTemplatesGovernanceFakes.ts": {
@@ -14280,8 +14280,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/modelPackages.ts": {
-    "mtime": 1797043693.8085546,
-    "ast_hash": "cf99807c5571077517a5fa1d9f030966",
+    "mtime": 1797184180.6184366,
+    "ast_hash": "8c03c94efaae2c6ff15a78753ed3a5ec",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/modelRegistrationService.ts": {
@@ -14710,8 +14710,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-candidate-package.test.ts": {
-    "mtime": 1797043693.446031,
-    "ast_hash": "53f24810f02ebfb51c81b3b19eb046d7",
+    "mtime": 1797184416.2512553,
+    "ast_hash": "19c4eb0791c3f90b0e25313530a4a9a9",
     "semantic_hash": ""
   },
   "server/__tests__/unit/register-model-candidate-cli.test.ts": {
@@ -17320,7 +17320,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-excellence-snapshot-export-mysql-smoke.test.ts": {
-    "mtime": 1797183548.888005,
+    "mtime": 1797183885.7386842,
     "ast_hash": "5fe93a552a12d4a16743647b601118da",
     "semantic_hash": ""
   },
@@ -17340,7 +17340,7 @@
     "semantic_hash": ""
   },
   "server/services/draftSnapshotExportService.ts": {
-    "mtime": 1797183434.4654267,
+    "mtime": 1797183882.8360128,
     "ast_hash": "badd5f07bd325f172da851d6ac7c93f7",
     "semantic_hash": ""
   },
@@ -17357,6 +17357,66 @@
   "server/__tests__/unit/doc-excellence-export-view.test.ts": {
     "mtime": 1797183548.8725545,
     "ast_hash": "b7d917a7f4b40ae165d1fd0376ef1c47",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts": {
+    "mtime": 1797184394.658004,
+    "ast_hash": "b0b408f25991d9ea4e962fca5f3d13db",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/doc-models-candidate-packages.test.ts": {
+    "mtime": 1797184431.5532303,
+    "ast_hash": "59eaebec8d97325715dde283c4fb05c0",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/ast.json": {
+    "mtime": 1797184035.0932066,
+    "ast_hash": "7770282c9718bd582a3701766dc7df62",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/catalog.v2.json": {
+    "mtime": 1797184027.608963,
+    "ast_hash": "72f084ecda5b8aa7cfc5c0b89792f635",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/legalReview.json": {
+    "mtime": 1797184173.8176386,
+    "ast_hash": "6078c86e6aa0c6a770e2acb3d3748c96",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/mapping.json": {
+    "mtime": 1797184034.1972015,
+    "ast_hash": "b084026093aca257b80e99bda1622da1",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/provenance.json": {
+    "mtime": 1797184035.0932066,
+    "ast_hash": "7228159d99126455a41e9c31974bfa7e",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/report.json": {
+    "mtime": 1797184035.0932066,
+    "ast_hash": "b9d1ed75d1abaee81184a472afcd94e3",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/rules.json": {
+    "mtime": 1797184173.8189247,
+    "ast_hash": "b1ee7c001e58b9c46c753e47bd2f8672",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/sourcePackage.json": {
+    "mtime": 1797184173.8175344,
+    "ast_hash": "e507926a2f745d36f8ff92ae474fc300",
+    "semantic_hash": ""
+  },
+  "server/services/institutionalTemplates/candidateModelPackages.ts": {
+    "mtime": 1797184196.8561823,
+    "ast_hash": "a80f7727d8d29f00ef3bd00820e0f1e0",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/dfd/README.md": {
+    "mtime": 1797184272.3732207,
+    "ast_hash": "d29ac2212f5f8dfbf51aa8fa948ca76d",
     "semantic_hash": ""
   }
 }

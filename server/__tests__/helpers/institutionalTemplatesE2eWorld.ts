@@ -250,3 +250,35 @@ export async function publishBllModel(org: number, rev: 1 | 2, key: (p: string) 
   await wf.setBinding(ctxOf(org), { documentKind: "edital", scope: { ...BLL.declaredScope }, identityId: reg.identity.id, pinnedRevisionId: reg.revision.id, effectiveFrom: "2026-01-01T00:00:00Z", confirm: true });
   return { identityId: reg.identity.id, revisionId: reg.revision.id };
 }
+
+/**
+ * DOC-MODELS — registra → evidência SINTÉTICA → aprova → publica → vincula um pacote CANDIDATO qualquer (DFD, ETP, TR…) em um órgão
+ * SINTÉTICO de banco DESCARTÁVEL, pelos serviços governados reais. Mecanismo de teste apenas (MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED):
+ * não é revisão jurídica, não é promoção do candidato e nunca é usado contra órgão real (a API pública recusa candidatos).
+ */
+export async function publishCandidateModel(org: number, slug: string, key: (p: string) => string): Promise<{ identityId: string; revisionId: string; catalogVersion: string }> {
+  const { getTemplateWorkflowPorts } = await import("../../services/institutionalTemplates/portsRegistry");
+  const { ModelRegistrationService } = await import("../../services/institutionalTemplates/modelRegistrationService");
+  const { TemplateGovernanceService } = await import("../../services/institutionalTemplates/governanceService");
+  const { InstitutionalTemplatesWorkflow } = await import("../../services/institutionalTemplates/workflowService");
+  const { MODEL_PACKAGES } = await import("../../services/institutionalTemplates/modelPackages");
+  const pkg = MODEL_PACKAGES.find((p) => p.slug === slug && p.candidate);
+  if (!pkg) throw new Error(`pacote candidato inexistente: ${slug}`);
+  const neutral = (basisReference: string) => decision({ decidedByName: "Ator sintético de teste", decidedByRole: "Perfil sintético", basisReference, reason: "Registro sintético de teste automatizado (MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED)." });
+  const wports = getTemplateWorkflowPorts();
+  const reg = await new ModelRegistrationService(wports, { allowCandidatePackages: true }).register(ctxOf(org), {
+    target: { kind: "NEW_IDENTITY", documentKind: pkg.documentKind, slug: pkg.slug }, templateKey: pkg.modelKey, displayName: pkg.displayName,
+    declaredScope: { ...pkg.declaredScope }, source: { kind: "MODEL_PACKAGE", modelKey: pkg.modelKey, packageVersion: pkg.provenance.sourceLogicalVersion },
+    sourceLogicalVersion: pkg.provenance.sourceLogicalVersion, sourceSha256: pkg.provenance.sourceSha256,
+    confirm: true, idempotencyKey: key("reg"), decision: neutral("Registro sintético"),
+  });
+  await new TemplateGovernanceService(wports).recordLegalEvidence(ctxOf(org), {
+    revisionId: reg.revision.id, expectedVersion: 0, confirm: true, idempotencyKey: key("ev"), decision: neutral("Evidência sintética de teste — não é parecer"),
+    evidence: { sourceLogicalVersion: pkg.provenance.sourceLogicalVersion, sourceSha256: pkg.provenance.sourceSha256 },
+  });
+  const wf = new InstitutionalTemplatesWorkflow(wports);
+  await wf.approve(ctxOf(org), { revisionId: reg.revision.id, expectedStatus: "DRAFT", confirm: true, idempotencyKey: key("ap"), decision: neutral("Aprovação sintética de teste") });
+  await wf.publish(ctxOf(org), { revisionId: reg.revision.id, expectedStatus: "APPROVED", confirm: true, idempotencyKey: key("pb"), decision: neutral("Publicação sintética de teste") });
+  await wf.setBinding(ctxOf(org), { documentKind: pkg.documentKind, scope: { ...pkg.declaredScope }, identityId: reg.identity.id, pinnedRevisionId: reg.revision.id, effectiveFrom: "2026-01-01T00:00:00Z", confirm: true });
+  return { identityId: reg.identity.id, revisionId: reg.revision.id, catalogVersion: pkg.catalog.version };
+}

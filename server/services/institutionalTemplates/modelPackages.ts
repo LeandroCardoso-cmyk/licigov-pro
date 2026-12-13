@@ -16,6 +16,8 @@ import bllApproval from "../../domain/institutionalTemplates/models/edital-prega
 import bllLegalReview from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll/legalReview.json";
 import type { LegalReviewRepresentation } from "../../domain/institutionalTemplates/legalReviewStatus";
 import type { ModelRules } from "../../domain/institutionalTemplates/modelRules";
+import type { TemplateDocumentKind } from "../../domain/institutionalTemplates/types";
+import { CANDIDATE_MODEL_PACKAGES } from "./candidateModelPackages";
 // Revisão 2 CANDIDATA (política de completude: dados de publicação diferidos). Mesma AST/mapeamento/fonte jurídica da Revisão 1; só o catálogo muda.
 import bllR2Catalog from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/catalog.v2.json";
 import bllR2Provenance from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/provenance.json";
@@ -25,11 +27,12 @@ import bllR2LegalReview from "../../domain/institutionalTemplates/models/edital-
 
 export interface ModelPackage {
   readonly modelKey: string;
-  readonly documentKind: "edital";
+  /** Tipo documental do motor compartilhado (DOC-MODELS: qualquer `TemplateDocumentKind`, não só o Edital). */
+  readonly documentKind: TemplateDocumentKind;
   readonly slug: string;
   readonly displayName: string;
   /** Aplicabilidade DECLARADA (slugs exatos); a autoridade continua sendo o binding exato criado por decisão humana. */
-  readonly declaredScope: Readonly<{ modality: string; form: string; platform?: string }>;
+  readonly declaredScope: Readonly<{ modality?: string; form?: string; platform?: string }>;
   readonly ast: TemplateAST2;
   readonly catalog: VariableCatalog2;
   readonly mapping: MasterMapping;
@@ -73,6 +76,8 @@ export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
     rules: bllR2Rules as unknown as ModelRules, approvedPackage: bllApproval as Record<string, unknown>, candidate: true,
     legalReview: bllR2LegalReview as unknown as LegalReviewRepresentation,
   }),
+  // DOC-MODELS — pacotes CANDIDATOS curados dos demais modelos-mestre (draft; revisão jurídica pendente; nunca publicáveis pela API).
+  ...CANDIDATE_MODEL_PACKAGES,
 ]);
 
 /** Regras governadas do modelo cujo catálogo tem a versão informada (`null` = catálogo sem regras, ex.: v1). */

@@ -1,0 +1,227 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "DFD_FORMALIZACAO_DEMANDA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "dfd/1.0.0-draft.c2",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "DATA_EMISSAO_DOCUMENTO": {
+      "kind": "variable",
+      "var": "documento.dataEmissao"
+    },
+    "DECRETO_MUNICIPAL_REGULAMENTADOR": {
+      "kind": "variable",
+      "var": "instituicao.decretoMunicipalRegulamentador"
+    },
+    "DFD_ALINHAMENTO_PLANEJAMENTO": {
+      "kind": "variable",
+      "var": "dfd.alinhamentoPlanejamento"
+    },
+    "DFD_BASE_ESTIMATIVA_QUANTIDADE": {
+      "kind": "variable",
+      "var": "dfd.baseEstimativaQuantidade"
+    },
+    "DFD_BASE_ESTIMATIVA_VALOR": {
+      "kind": "variable",
+      "var": "dfd.baseEstimativaValor"
+    },
+    "DFD_CONSEQUENCIAS_NAO_ATENDIMENTO": {
+      "kind": "variable",
+      "var": "dfd.consequenciasNaoAtendimento"
+    },
+    "DFD_CONTRATACOES_VINCULADAS": {
+      "kind": "variable",
+      "var": "dfd.contratacoesVinculadas"
+    },
+    "DFD_DATA_PRETENDIDA": {
+      "kind": "variable",
+      "var": "dfd.dataPretendida"
+    },
+    "DFD_ESTIMATIVA_PRELIMINAR_VALOR": {
+      "kind": "variable",
+      "var": "dfd.estimativaPreliminarValor"
+    },
+    "DFD_GRAU_PRIORIDADE": {
+      "kind": "variable",
+      "var": "dfd.grauPrioridade"
+    },
+    "DFD_INDICACAO_EQUIPE_PLANEJAMENTO": {
+      "kind": "variable",
+      "var": "dfd.indicacaoEquipePlanejamento"
+    },
+    "DFD_INDICACAO_GESTAO_FISCALIZACAO": {
+      "kind": "variable",
+      "var": "dfd.indicacaoGestaoFiscalizacao"
+    },
+    "DFD_INTERESSE_PUBLICO": {
+      "kind": "variable",
+      "var": "dfd.interessePublico"
+    },
+    "DFD_JUSTIFICATIVA_DATA_PRETENDIDA": {
+      "kind": "variable",
+      "var": "dfd.justificativaDataPretendida"
+    },
+    "DFD_JUSTIFICATIVA_NECESSIDADE": {
+      "kind": "variable",
+      "var": "dfd.justificativaNecessidade"
+    },
+    "DFD_QUANTIDADE_PRELIMINAR": {
+      "kind": "variable",
+      "var": "dfd.quantidadePreliminar"
+    },
+    "DFD_RESPONSAVEL_CARGO": {
+      "kind": "variable",
+      "var": "dfd.responsavelCargo"
+    },
+    "DFD_RESPONSAVEL_CONTATO": {
+      "kind": "variable",
+      "var": "dfd.responsavelContato"
+    },
+    "DFD_RESPONSAVEL_NOME": {
+      "kind": "variable",
+      "var": "dfd.responsavelNome"
+    },
+    "JUSTIFICATIVA_FORA_PCA": {
+      "kind": "variable",
+      "var": "dfd.justificativaForaPca"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NATUREZA_OBJETO": {
+      "kind": "variable",
+      "var": "processo.naturezaObjeto"
+    },
+    "NUMERO_DFD": {
+      "kind": "variable",
+      "var": "documento.numeroDocumento"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "PCA_ITEM_REFERENCIA": {
+      "kind": "variable",
+      "var": "dfd.pcaItemReferencia"
+    },
+    "SECRETARIA_REQUISITANTE": {
+      "kind": "variable",
+      "var": "processo.secretariaRequisitante"
+    },
+    "TITULAR_UNIDADE_REQUISITANTE_CARGO": {
+      "kind": "variable",
+      "var": "dfd.titularUnidadeCargo"
+    },
+    "TITULAR_UNIDADE_REQUISITANTE_NOME": {
+      "kind": "variable",
+      "var": "dfd.titularUnidadeNome"
+    }
+  },
+  "conditions": {
+    "SE_OBRA_ENGENHARIA": {
+      "when": {
+        "op": "in",
+        "var": "processo.naturezaObjeto",
+        "values": [
+          "serviço comum de engenharia",
+          "serviço especial de engenharia",
+          "obra"
+        ]
+      }
+    },
+    "SE_REGULAMENTO_MUNICIPAL_VERIFICADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    "SE_DFD_ESTIMATIVA_VALOR": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.dfdEstimativaValor",
+        "value": true
+      }
+    },
+    "SE_PCA_PREVISTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "previsto"
+      },
+      "group": "pca"
+    },
+    "SE_PCA_NAO_PREVISTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "nao_previsto"
+      },
+      "group": "pca"
+    },
+    "SE_PCA_NAO_ELABORADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "nao_elaborado"
+      },
+      "group": "pca"
+    },
+    "SE_DFD_CONTRATACOES_VINCULADAS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.dfdContratacoesVinculadas",
+        "value": true
+      }
+    }
+  },
+  "exclusiveGroups": {
+    "pca": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PCA_PREVISTO",
+        "SE_PCA_NAO_PREVISTO",
+        "SE_PCA_NAO_ELABORADO"
+      ]
+    }
+  },
+  "anchors": [],
+  "annexes": [],
+  "crossReferences": [],
+  "externalCitations": [],
+  "guards": [],
+  "expectations": {
+    "inputs": 31,
+    "renderCapable": 31,
+    "controls": 0,
+    "conditionTypes": 7
+  },
+  "findings": []
+}

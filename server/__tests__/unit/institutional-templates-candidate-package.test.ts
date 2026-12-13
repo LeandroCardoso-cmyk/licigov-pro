@@ -28,7 +28,7 @@ describe("pacote candidato — Revisão 2 do BLL", () => {
   });
   it("o pacote vigente NÃO é candidato; só existe UM candidato e ele nunca é devolvido como pacote vigente", () => {
     expect(R1.candidate).not.toBe(true);
-    expect(MODEL_PACKAGES.filter((p) => p.candidate).map((p) => p.provenance.sourceLogicalVersion)).toEqual(["1.0.2-draft"]);
+    expect(MODEL_PACKAGES.filter((p) => p.candidate && p.modelKey === BLL_MODEL_KEY).map((p) => p.provenance.sourceLogicalVersion)).toEqual(["1.0.2-draft"]);
     expect(getModelPackage(BLL_MODEL_KEY)).toBe(R1);
   });
   it("hash/versão/SHA esperados errados ⇒ recusa", () => {
