@@ -13,10 +13,27 @@ export type Sha256 = string;
 export type HashVersion = "tpl-hash/1";
 export const TEMPLATE_HASH_VERSION: HashVersion = "tpl-hash/1";
 
-export type TemplateDocumentKind = "dfd" | "etp" | "tr" | "edital" | "parecer" | "contrato" | "aditivo";
+/**
+ * DOC-MODELS (dez/2026) — 6 tipos ADITIVOS para os Modelos-Mestre restantes, com identificadores CURTOS: a coluna `document_kind` é
+ * `varchar(16)` (identities/bindings), então nenhum exige migration. Nenhum valor anterior muda de significado.
+ */
+export type TemplateDocumentKind =
+  | "dfd" | "etp" | "tr" | "edital" | "parecer" | "contrato" | "aditivo"
+  | "pesquisa_precos" | "projeto_basico" | "contr_direta" | "ata_rp" | "apostilamento" | "extincao";
 export const TEMPLATE_DOCUMENT_KINDS: readonly TemplateDocumentKind[] = [
   "dfd", "etp", "tr", "edital", "parecer", "contrato", "aditivo",
+  "pesquisa_precos", "projeto_basico", "contr_direta", "ata_rp", "apostilamento", "extincao",
 ];
+/** Limite físico da coluna `document_kind` (identities/bindings). */
+export const TEMPLATE_DOCUMENT_KIND_MAX_LENGTH = 16;
+
+/**
+ * Tipos com BLOQUEIO JURÍDICO específico: o VÍNCULO (ativação para uso em documentos) é recusado até a decisão jurídica registrada.
+ * Ata de registro de preços: prática local contrato × ata (`SRP_WITHOUT_ATA_LOCAL_PRACTICE = BLOCKED_FOR_LEGAL_REVIEW`).
+ */
+export const LEGAL_REVIEW_BLOCKED_KINDS: Readonly<Partial<Record<TemplateDocumentKind, string>>> = Object.freeze({
+  ata_rp: "SRP_WITHOUT_ATA_LOCAL_PRACTICE",
+});
 
 export type TemplateIssueCode =
   | "ORGANIZATION_REQUIRED"

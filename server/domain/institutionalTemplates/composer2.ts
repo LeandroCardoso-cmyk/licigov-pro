@@ -48,9 +48,9 @@ import type { DraftGaps } from "./composer";
 import { findVariable2, isDeferredPublication, type VariableCatalog2, type VariableDef2, type VariableSource2 } from "./variableCatalog2";
 
 /** Nome institucional do tipo documental referenciado (apresentação do docRef). */
-const DOC_REF_KIND_LABEL: Readonly<Record<DocRefKind2, string>> = {
+export const DOC_REF_KIND_LABEL: Readonly<Record<DocRefKind2, string>> = {
   TR: "Termo de Referência", ETP: "Estudo Técnico Preliminar", DFD: "Documento de Formalização da Demanda", ANNEX: "Anexo",
-  EDITAL: "Edital", CONTRATO: "Contrato", PARECER: "Parecer jurídico",
+  EDITAL: "Edital", CONTRATO: "Contrato", PARECER: "Parecer jurídico", ATA: "Ata de registro de preços",
 };
 
 // ─── Resolução de variáveis (catálogo v2) ───────────────────────────────────────────────────────────────────────────

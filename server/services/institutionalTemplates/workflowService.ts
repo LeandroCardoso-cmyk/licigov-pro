@@ -17,7 +17,7 @@ import {
 } from "../../domain/institutionalDecision";
 import {
   createDraftRevision, resolveCurrentTemplateBinding, resolveTemplateBinding, REVISION_STATUSES, revisionSemanticHash, revisionUpdateIssues, sameScope,
-  TEMPLATE_DOCUMENT_KINDS, transitionRevision, validateTemplateIdentity,
+  TEMPLATE_DOCUMENT_KINDS, LEGAL_REVIEW_BLOCKED_KINDS, transitionRevision, validateTemplateIdentity,
   type BindingRequest, type BindingResolution, type BindingScope, type ComposeOutcome, type OrgId, type RevisionSourceFormat,
   type RevisionStatus, type TemplateBinding, type TemplateDocumentKind, type TemplateIdentity,
   type TemplateIssue, type TemplateRevision, validateTemplateRevision,
@@ -471,6 +471,11 @@ export class InstitutionalTemplatesWorkflow {
     assertHumanActor(ctx.actor);
     if (input.confirm !== true) throw new TemplateWorkflowError("CONFIRMATION_REQUIRED", "confirmação humana explícita obrigatória para vincular (nada foi alterado)");
     if (!TEMPLATE_DOCUMENT_KINDS.includes(input.documentKind)) throw new TemplateWorkflowError("VALIDATION_FAILED", "tipo documental fora do contrato");
+    const legalBlock = LEGAL_REVIEW_BLOCKED_KINDS[input.documentKind];
+    if (legalBlock) {
+      throw new TemplateWorkflowError("PUBLICATION_BLOCKED", "este tipo documental aguarda decisão jurídica: o vínculo (uso em documentos) não é permitido (nada foi alterado)",
+        [{ code: "BLOCKED_FOR_LEGAL_REVIEW", path: legalBlock, message: "decisão jurídica pendente" }]);
+    }
     if (!input.pinnedRevisionId) throw new TemplateWorkflowError("BINDING_NOT_PINNED", "o binding exige o id exato da revisão; 'última publicada' não é permitido");
     // Aplicabilidade EXPLÍCITA (Edital: modalidade, forma, regime, critério e — se eletrônica — plataforma). Nada é inferido.
     const scopeIssues = validateExplicitScope(input.documentKind, input.scope);

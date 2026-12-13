@@ -51,6 +51,8 @@ import { missingOfficialKinds, processIssueRefusalMessage } from "../domain/proc
 import { serviceLogger } from "../services/observabilityService";
 import { demonstrativePriceNotice } from "../services/priceGovernanceService";
 import { exportDocument as exportDocumentCore, formatBrazilianDateTime } from "../services/documentExportService";
+import { exportDraftSnapshot, SnapshotExportError } from "../services/draftSnapshotExportService";
+import { logActivity } from "../services/activityLogService";
 import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, PROCUREMENT_PROCESS_ALREADY_EXISTS_MESSAGE, procurementCreateMismatches,
 } from "../domain/processCreateContract";
@@ -492,6 +494,64 @@ export const procurementProcessRouter = router({
         refId: document.id, correlationId: ctx.correlationId,
       });
       return { url: exported.url, format: exported.format, fileName: exported.fileName };
+    }),
+
+  /**
+   * DOC-EXCELLENCE-01 (DOC-EXPORT-01 · DOC-PACK-01 · DOC-TRACE-01) — exporta uma MINUTA EXATA (id + revisão do ledger + sha256), sem
+   * recompor, sem IA, sem nova versão e sem alterar estado. Modos: INDIVIDUAL (a minuta, com as peças referenciadas identificadas),
+   * CONSOLIDATED (peças referenciadas incorporadas — recusado se alguma estiver indisponível) e ZIP (artefatos separados, consolidado
+   * quando completo, manifest.json e LEIA-ME). Mesmo RBAC da exportação existente (`tenantProcedure`, leitura): não amplia acesso.
+   */
+  exportDraftSnapshot: tenantProcedure
+    .input(z.object({
+      processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT,
+      kind: z.enum(["dfd", "etp", "tr", "edital"]),
+      pin: z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().regex(/^[0-9a-f]{64}$/) }).strict(),
+      mode: z.enum(["INDIVIDUAL", "CONSOLIDATED", "ZIP"]),
+      formats: z.array(z.enum(["pdf", "docx"])).min(1).max(2),
+      disposition: z.enum(["attachment", "inline"]).optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const process = await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      assertDocumentKindForSubject(input.subjectKind, input.kind);
+      const org = await getOrganizationById(orgId);
+      let result;
+      try {
+        result = await exportDraftSnapshot({
+          organizationId: orgId, processId: input.processId, kind: input.kind, pin: input.pin, mode: input.mode, formats: input.formats,
+          disposition: input.disposition,
+          presentation: {
+            organizationName: org?.nome || undefined, processNumber: process.processNumber, object: process.object,
+            notices: input.kind === "dfd" ? [] : [demonstrativePriceNotice(await listIntelligentItems(input.processId, orgId))].filter((n): n is string => !!n),
+          },
+          exportedAtLabel: formatBrazilianDateTime(new Date()),
+        });
+      } catch (err) {
+        if (err instanceof SnapshotExportError) throw new TRPCError({ code: err.code, message: `${err.reason}: ${err.message}` });
+        throw err;
+      }
+      const m = result.manifest;
+      await recordProcessEvent({
+        organizationId: orgId, processId: input.processId, eventType: "change", actor: String(ctx.user!.id),
+        summary: timelineSummaryForAccess(`Minuta ${input.kind.toUpperCase()} (revisão ${m.principal.revision}) exportada — ${input.mode === "ZIP" ? "pacote ZIP" : input.mode === "CONSOLIDATED" ? "consolidada" : "individual"}, ${m.completeness === "COMPLETE" ? "completa" : "com pendências"}.`, ctx.platformAdminAccess),
+        refId: m.principal.draftId, correlationId: ctx.correlationId,
+      });
+      await logActivity({
+        organizationId: orgId, userId: ctx.user!.id, action: "draft_snapshot_exported",
+        entityType: "generated_document", correlationId: ctx.correlationId,
+        details: {
+          processId: input.processId, draftId: m.principal.draftId, mode: input.mode, format: result.format, revision: m.principal.revision, contentSha256: m.principal.contentSha256,
+          artifactHash: result.artifactHash, packageContentId: m.packageContentId, completeness: m.completeness,
+          generationManifestId: m.principal.composition?.generationManifestId ?? null,
+          dependencies: m.dependencies.map((d) => ({ role: d.role, status: d.referenceStatus, documentId: d.documentId, revision: d.revision, contentHash: d.contentHash, availability: d.availability })),
+        },
+      });
+      return {
+        url: result.url, fileName: result.fileName, format: result.format, artifactHash: result.artifactHash,
+        completeness: m.completeness, pendingDependencies: m.pendingDependencies, packageContentId: m.packageContentId,
+        revision: m.principal.revision, currentRevision: m.principal.currentRevision,
+      };
     }),
 
   /** Carrega o DFD (rascunho) do processo, se existir. */

@@ -69,6 +69,25 @@ export async function listDraftEditHashes(organizationId: number, draftId: strin
 }
 
 /**
+ * DOC-EXPORT-01 — ledger COMPLETO (com o conteúdo anterior de cada alteração) para recuperar o snapshot exato de uma revisão.
+ * Somente leitura; tenant-scoped (outro órgão ≡ inexistente); ordem de inserção.
+ */
+export async function listDraftEditsWithContent(
+  organizationId: number, draftId: string,
+): Promise<Array<{ previousContentHash: string; newContentHash: string; previousContent: string | null }>> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    previousContentHash: generatedDocumentEditsTable.previousContentHash,
+    newContentHash: generatedDocumentEditsTable.newContentHash,
+    previousContent: generatedDocumentEditsTable.previousContent,
+  })
+    .from(generatedDocumentEditsTable)
+    .where(and(eq(generatedDocumentEditsTable.organizationId, organizationId), eq(generatedDocumentEditsTable.generatedDocumentId, draftId)))
+    .orderBy(asc(generatedDocumentEditsTable.id));
+}
+
+/**
  * PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: trava a minuta e lê o seu ledger DENTRO da transação que persiste a composição.
  *
  * O lock usa EXATAMENTE o caminho de acesso dos escritores da minuta (`applyDraftContentMutationTx`, recomposição/revinculação governadas):

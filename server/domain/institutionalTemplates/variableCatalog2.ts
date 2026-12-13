@@ -35,10 +35,22 @@ export const VARIABLE_TYPES_2: readonly VariableType2[] = [
 
 export type VariableSource2 =
   | "IDENTITY" | "PROCESS" | "ITEMS" | "TR" | "DFD" | "ETP" | "PARAMS"
-  | "BUDGET" | "CERTAME_CONFIG" | "POLICY" | "NORMATIVE" | "RESULT" | "LIFECYCLE";
+  | "BUDGET" | "CERTAME_CONFIG" | "POLICY" | "NORMATIVE" | "RESULT" | "LIFECYCLE"
+  // DOC-MODELS (aditivas): pesquisa de preços (processo), contrato e parecer (sujeitos próprios — ver `resolveSourcesV2`).
+  | "PRICE_RESEARCH" | "CONTRACT" | "LEGAL_OPINION";
 export const VARIABLE_SOURCES_2: readonly VariableSource2[] = [
   "IDENTITY", "PROCESS", "ITEMS", "TR", "DFD", "ETP", "PARAMS", "BUDGET", "CERTAME_CONFIG", "POLICY", "NORMATIVE", "RESULT", "LIFECYCLE",
+  "PRICE_RESEARCH", "CONTRACT", "LEGAL_OPINION",
 ];
+
+/**
+ * DOC-MODELS — fontes cujo sujeito documental NÃO é o processo (contrato, parecer). A composição ancorada em processo recusa (fail-closed)
+ * em vez de omitir em silêncio ou presumir dados; o resolvedor do sujeito próprio é a extensão pendente registrada na matriz.
+ */
+export const SUBJECT_BOUND_SOURCES_2: Readonly<Partial<Record<VariableSource2, string>>> = Object.freeze({
+  CONTRACT: "dados do contrato exigem o contrato como sujeito documental (ainda não suportado pela composição ancorada no processo)",
+  LEGAL_OPINION: "dados do parecer exigem o parecer como sujeito documental (ainda não suportado pela composição ancorada no processo)",
+});
 
 /** Tipos escalares aceitos como coluna de tabela e como item de lista. */
 export type ScalarType2 = "string" | "text" | "integer" | "number" | "boolean" | "money" | "percent" | "date" | "time" | "datetime" | "url" | "cnpj";
