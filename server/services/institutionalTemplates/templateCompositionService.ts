@@ -87,8 +87,9 @@ const KIND_TARGETS: Readonly<Record<TemplateDocumentKind, { readonly businessDom
   // DOC-MODELS — tipos novos SEM consumidor de composição ancorado em processo ainda: lista vazia ⇒ composição recusada (fail-closed).
   // Pesquisa de preços/Projeto básico/Contratação direta/Ata não têm tipo oficial próprio no Document Engine (nunca "TR renomeado");
   // apostilamento/extinção têm tipo oficial, mas o sujeito documental é o CONTRATO (não suportado pela composição ancorada em processo).
-  pesquisa_precos: { businessDomain: "processo_licitatorio", documentTypes: [] },
-  projeto_basico: { businessDomain: "processo_licitatorio", documentTypes: [] },
+  // DOC-MODELS — pesquisa de preços e projeto básico: tipos oficiais PRÓPRIOS do processo (nunca "TR renomeado").
+  pesquisa_precos: { businessDomain: "processo_licitatorio", documentTypes: ["pesquisa_precos"] },
+  projeto_basico: { businessDomain: "processo_licitatorio", documentTypes: ["projeto_basico"] },
   contr_direta: { businessDomain: "contratacao_direta", documentTypes: [] },
   ata_rp: { businessDomain: "contratos", documentTypes: [] },
   apostilamento: { businessDomain: "contratos", documentTypes: [] },

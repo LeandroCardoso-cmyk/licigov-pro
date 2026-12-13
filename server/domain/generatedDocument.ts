@@ -8,7 +8,8 @@
 
 import { createHash } from "crypto";
 
-export type DocumentKind = "dfd" | "etp" | "tr" | "edital";
+/** DOC-MODELS: pesquisa de preços e projeto básico — rascunhos compostos pelo motor compartilhado (sem gerador legado próprio). */
+export type DocumentKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico";
 
 export type DocumentStatus = "rascunho" | "em_revisao" | "aprovado";
 

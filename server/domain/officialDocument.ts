@@ -20,7 +20,7 @@ export type DocumentBusinessDomain =
 
 /** Tipos documentais oficiais suportados pelo pipeline único. */
 export type OfficialDocumentType =
-  | "dfd" | "etp" | "tr" | "edital"
+  | "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico"
   | "justificativa_contratacao" | "justificativa_preco" | "razao_escolha" | "ratificacao" | "aviso" | "extrato_contrato"
   | "parecer_inicial" | "parecer_final" | "despacho"
   | "contrato" | "aditivo" | "apostilamento" | "rescisao"

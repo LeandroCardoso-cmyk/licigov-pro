@@ -7505,8 +7505,8 @@
     "semantic_hash": ""
   },
   "server/domain/documentFormats.ts": {
-    "mtime": 1797043693.465799,
-    "ast_hash": "aa053d70def74eb0fd62ba694673938e",
+    "mtime": 1797184591.9019701,
+    "ast_hash": "51020ae4336f5bd39c4a00c56b4a3bed",
     "semantic_hash": ""
   },
   "server/domain/documentIntegrity.ts": {
@@ -7625,8 +7625,8 @@
     "semantic_hash": ""
   },
   "server/domain/generatedDocument.ts": {
-    "mtime": 1797043693.4677806,
-    "ast_hash": "df31a7ad61d8522ce97380cf939df616",
+    "mtime": 1797184591.8979516,
+    "ast_hash": "2157718785fcdbed1808ffad85dc8b6e",
     "semantic_hash": ""
   },
   "server/domain/governedLawCorpus.ts": {
@@ -8220,8 +8220,8 @@
     "semantic_hash": ""
   },
   "server/domain/officialDocument.ts": {
-    "mtime": 1797043693.4787471,
-    "ast_hash": "5f0b6d849da91db0c305f8f18ded3f8b",
+    "mtime": 1797184591.901076,
+    "ast_hash": "a3dba2365483ef532538aba03342035e",
     "semantic_hash": ""
   },
   "server/domain/operationRecord.ts": {
@@ -8750,8 +8750,8 @@
     "semantic_hash": ""
   },
   "server/routers/documentEngineRouter.ts": {
-    "mtime": 1797043693.483607,
-    "ast_hash": "1467275841f71eb5f8d0ccab8da7cd30",
+    "mtime": 1797184591.9035842,
+    "ast_hash": "3c6bad5e95f01ddee7059342384a8cc5",
     "semantic_hash": ""
   },
   "server/routers/documentReviewRouter.ts": {
@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1797143774.2334287,
-    "ast_hash": "d590bb79da78ac39eab89d5e31fc8f83",
+    "mtime": 1797184591.905282,
+    "ast_hash": "d098b70d3da29ebec643c6ea0e5a1de6",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -13820,8 +13820,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/draftAdapter.ts": {
-    "mtime": 1797143774.2374287,
-    "ast_hash": "2317cc2a443c50ad79684442d6e31af2",
+    "mtime": 1797184591.8994958,
+    "ast_hash": "0a25ebb04206b159e98304c4c7d66355",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/errors.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797144524.4580662,
-    "ast_hash": "b87acbfe773ccca19a4a48553af81055",
+    "mtime": 1797184591.9045026,
+    "ast_hash": "b86b3487564162b2bb4ecede1f795be6",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {

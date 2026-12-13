@@ -208,7 +208,7 @@ const budgetAllocationInput = z.object({
 }).strict();
 
 const generateInput = z.object({
-  processId: z.string().min(1).max(20), documentKind: z.enum(KINDS), documentType: z.enum(["dfd", "etp", "tr", "edital"]),
+  processId: z.string().min(1).max(20), documentKind: z.enum(KINDS), documentType: z.enum(["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico"]),
   scope, asOf: iso.optional(), title: z.string().min(1).max(500),
   /** Narrativas de IA entram SÓ por id de execução auditável (o texto nunca vem do cliente). */
   aiExecutionIds: z.array(z.string().min(1).max(20)).max(20).optional(),
