@@ -1,0 +1,999 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "contrato-prestacao-servicos/1.0.0-draft.c2",
+  "vars": [
+    {
+      "name": "contratacao.condicoesSubcontratacao",
+      "source": "TR",
+      "path": "condicoesSubcontratacao",
+      "description": "Limites e condições de subcontratação [TR; validação: Igual ao TR; CONDICOES_SUBCONTRATACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.subcontratacao",
+        "value": "admite"
+      }
+    },
+    {
+      "name": "contratacao.documentosLiquidacao",
+      "source": "TR",
+      "path": "documentosLiquidacao",
+      "description": "Documentos exigidos para a liquidação [TR / Política; espelho do Termo de Referência; DOCUMENTOS_LIQUIDACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.fiscalContrato",
+      "source": "PROCESS",
+      "path": "fiscalContrato",
+      "description": "Fiscal (cargo/ato) [Processo; validação: Designação ou remissão a ato; FISCAL_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.formaAssinaturaContrato",
+      "source": "POLICY",
+      "path": "formaAssinaturaContrato",
+      "description": "Forma de assinatura [Política; validação: —; FORMA_ASSINATURA_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.formaPagamento",
+      "source": "TR",
+      "path": "formaPagamento",
+      "description": "Condições de pagamento [TR; validação: Sem condição de repasse; sem antecipação; FORMA_PAGAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.gestorContrato",
+      "source": "PROCESS",
+      "path": "gestorContrato",
+      "description": "Gestor (cargo/ato) [Processo; validação: Designação ou remissão a ato; GESTOR_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.indiceAtualizacaoFinanceira",
+      "source": "POLICY",
+      "path": "indiceAtualizacaoFinanceira",
+      "description": "Índice de atualização por atraso [Política; validação: Índice oficial; INDICE_ATUALIZACAO_FINANCEIRA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.indiceReajuste",
+      "source": "PROCESS",
+      "path": "indiceReajuste",
+      "description": "Índice de reajuste [Processo; validação: Compatível com o objeto; INDICE_REAJUSTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.localEntrega",
+      "source": "TR",
+      "path": "localEntrega",
+      "description": "Local de execução/entrega [TR; validação: Igual ao TR; LOCAL_ENTREGA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.marcoInicialExecucao",
+      "source": "TR",
+      "path": "marcoInicialExecucao",
+      "description": "Marco inicial do prazo de execução [TR; validação: Igual ao TR; MARCO_INICIAL_EXECUCAO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.marcoInicialPagamento",
+      "source": "TR",
+      "path": "marcoInicialPagamento",
+      "description": "Marco inicial do prazo de pagamento [TR / Política; validação: Evento verificável; MARCO_INICIAL_PAGAMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.marcoInicialRecebimentoProvisorio",
+      "source": "TR",
+      "path": "marcoInicialRecebimentoProvisorio",
+      "description": "Marco do recebimento provisório [TR; validação: Igual ao TR; MARCO_INICIAL_RECEBIMENTO_PROVISORIO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.marcoInicialVigencia",
+      "source": "POLICY",
+      "path": "marcoInicialVigencia",
+      "description": "Marco inicial da vigência [Política / TR; validação: —; MARCO_INICIAL_VIGENCIA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.matrizRiscosContratual",
+      "source": "TR",
+      "path": "matrizRiscosContratual",
+      "description": "Matriz de alocação de riscos (art. 22) [Termo de Referência; relatório: TABLE — aqui texto porque o placeholder é inline; só com SE_MATRIZ_DE_RISCOS; MATRIZ_RISCOS_CONTRATUAL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.matrizDeRiscos",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.medidasGarantiaTrabalhista",
+      "source": "TR",
+      "path": "medidasGarantiaTrabalhista",
+      "description": "Medidas do art. 121, § 3º, adotadas (lista controlada no TR — HUMAN_DECISION_REQUIRED) [TR; só com SE_DEDICACAO_EXCLUSIVA_MAO_DE_OBRA; CT_MEDIDAS_GARANTIA_TRABALHISTA]",
+      "type": "list",
+      "renderable": true,
+      "required": false,
+      "itemType": "string",
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.dedicacaoExclusivaMaoDeObra",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.percentualGarantiaContratual",
+      "source": "PROCESS",
+      "path": "percentualGarantiaContratual",
+      "description": "Percentual da garantia [Processo; validação: Até 5%; até 10% com justificativa; PERCENTUAL_GARANTIA_CONTRATUAL]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.prazoComunicacaoIncidenteDados",
+      "source": "POLICY",
+      "path": "prazoComunicacaoIncidenteDados",
+      "description": "Prazo de comunicação de incidente [Política; validação: —; PRAZO_COMUNICACAO_INCIDENTE_DADOS]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.tratamentoDadosPessoais",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.prazoDecisaoAdministracao",
+      "source": "POLICY",
+      "path": "prazoDecisaoAdministracao",
+      "description": "Prazo de decisão sobre requerimentos [Política; validação: —; PRAZO_DECISAO_ADMINISTRACAO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoExecucao",
+      "source": "TR",
+      "path": "prazoExecucao",
+      "description": "Prazo de execução/entrega [TR; validação: Igual ao TR; PRAZO_EXECUCAO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoPagamento",
+      "source": "TR",
+      "path": "prazoPagamento",
+      "description": "Prazo de pagamento [TR / Política; validação: —; PRAZO_PAGAMENTO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoPrestacaoGarantia",
+      "source": "POLICY",
+      "path": "prazoPrestacaoGarantia",
+      "description": "Prazo para prestar a garantia [Política; validação: Mínimo legal do seguro-garantia; PRAZO_PRESTACAO_GARANTIA]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.prazoRecebimentoDefinitivo",
+      "source": "TR",
+      "path": "prazoRecebimentoDefinitivo",
+      "description": "Prazo do recebimento definitivo [TR; validação: Igual ao TR; PRAZO_RECEBIMENTO_DEFINITIVO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoRecebimentoProvisorio",
+      "source": "TR",
+      "path": "prazoRecebimentoProvisorio",
+      "description": "Prazo do recebimento provisório [TR; validação: Igual ao TR; PRAZO_RECEBIMENTO_PROVISORIO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoRespostaReequilibrio",
+      "source": "POLICY",
+      "path": "prazoRespostaReequilibrio",
+      "description": "Prazo de decisão do reequilíbrio [Política; validação: —; PRAZO_RESPOSTA_REEQUILIBRIO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoRespostaRepactuacao",
+      "source": "POLICY",
+      "path": "prazoRespostaRepactuacao",
+      "description": "Prazo de decisão da repactuação [Política; validação: —; PRAZO_RESPOSTA_REPACTUACAO]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.repactuacao",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.prazoSubstituicaoObjeto",
+      "source": "TR",
+      "path": "prazoSubstituicaoObjeto",
+      "description": "Prazo para substituir/corrigir [TR; validação: Igual ao TR; PRAZO_SUBSTITUICAO_OBJETO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoVigencia",
+      "source": "CONTRACT",
+      "path": "vigencia.prazo",
+      "description": "Vigência contratual [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); espelho do Termo de Referência; validação: cobre execução + recebimentos + pagamento; PRAZO_VIGENCIA]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.regraCustosMercadoRepactuacao",
+      "source": "TR",
+      "path": "regraCustosMercadoRepactuacao",
+      "description": "Tratamento dos custos de mercado [TR; validação: Revisão jurídica; REGRA_CUSTOS_MERCADO_REPACTUACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.repactuacao",
+        "value": true
+      }
+    },
+    {
+      "name": "contrato.atoAutorizacaoContratacao",
+      "source": "PROCESS",
+      "path": "contrato.atoAutorizacaoContratacao",
+      "description": "Ato que autorizou a lavratura (homologação ou autorização da contratação direta), com data [Processo; ATO_AUTORIZACAO_CONTRATACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contrato.origemResumo",
+      "source": "PROCESS",
+      "path": "contrato.origemResumo",
+      "description": "Origem da contratação em uma linha (ex.: modalidade/número ou forma/número/fundamento) [Relatório: Derivado do bloco de origem ativo — derivação automática AINDA NÃO EXISTE; hoje preenchido no processo; CT_ORIGEM_RESUMO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contrato.testemunha1",
+      "source": "CONTRACT",
+      "path": "testemunhas.testemunha1",
+      "description": "Testemunha 1 (nome; documento conforme política) [Contrato — sujeito próprio; relatório: Processo; só com SE_TESTEMUNHAS; CT_TESTEMUNHA_1]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.testemunhas",
+        "value": true
+      }
+    },
+    {
+      "name": "contrato.testemunha2",
+      "source": "CONTRACT",
+      "path": "testemunhas.testemunha2",
+      "description": "Testemunha 2 [Contrato — sujeito próprio; relatório: Processo; só com SE_TESTEMUNHAS; CT_TESTEMUNHA_2]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.testemunhas",
+        "value": true
+      }
+    },
+    {
+      "name": "controle.utilizaSrp",
+      "source": "PROCESS",
+      "path": "utilizaSrp",
+      "description": "Contrato decorrente de Ata de Registro de Preços (não exibido) [Processo; ativa SE_SRP_ATA; não é placeholder deste mestre; obrigatório só com origem licitação]",
+      "type": "boolean",
+      "required": false,
+      "renderable": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "licitacao"
+      }
+    },
+    {
+      "name": "decisao.assinaturaEletronica",
+      "type": "boolean",
+      "source": "POLICY",
+      "path": "decisoes.assinaturaEletronica",
+      "required": false,
+      "renderable": false,
+      "description": "Assinatura eletrônica do contrato (art. 91, § 3º; padrão ativo pela política institucional — HUMAN_DECISION_REQUIRED) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.contratoPorEscopo",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.contratoPorEscopo",
+      "required": false,
+      "renderable": false,
+      "description": "Prorrogação automática por escopo (natureza do objeto) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.dedicacaoExclusivaMaoDeObra",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.dedicacaoExclusivaMaoDeObra",
+      "required": false,
+      "renderable": false,
+      "description": "Serviço com dedicação exclusiva de mão de obra (art. 121, §§ 2º e 3º; exige SE_REPACTUACAO — HUMAN_DECISION_REQUIRED) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.exigeGarantiaContratual",
+      "type": "boolean",
+      "source": "PROCESS",
+      "path": "decisoes.exigeGarantiaContratual",
+      "required": false,
+      "renderable": false,
+      "description": "Garantia de execução contratual (justificativa no processo) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.forneceMateriais",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.forneceMateriais",
+      "required": false,
+      "renderable": false,
+      "description": "Serviço com fornecimento de materiais, equipamentos e utensílios (conforme TR) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.matrizDeRiscos",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.matrizDeRiscos",
+      "required": false,
+      "renderable": false,
+      "description": "TR com matriz de riscos [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.origemContratacao",
+      "type": "enum",
+      "source": "PROCESS",
+      "path": "decisoes.origemContratacao",
+      "required": true,
+      "renderable": false,
+      "description": "Origem do contrato: licitação homologada ou contratação direta autorizada (exatamente uma) [decisão de composição; não é placeholder do mestre]",
+      "enumValues": [
+        "licitacao",
+        "contratacao_direta"
+      ]
+    },
+    {
+      "name": "decisao.reformaEdificioEquipamento",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.reformaEdificioEquipamento",
+      "required": false,
+      "renderable": false,
+      "description": "Objeto é reforma de edifício ou de equipamento (limite de 50% para acréscimos, art. 125) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.regulamentoMunicipalVerificado",
+      "type": "boolean",
+      "source": "NORMATIVE",
+      "path": "decisoes.regulamentoMunicipalVerificado",
+      "required": false,
+      "renderable": false,
+      "description": "Regulamento municipal da Lei 14.133 com texto integral conferido pela Procuradoria (acervo normativo) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.repactuacao",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.repactuacao",
+      "required": true,
+      "renderable": false,
+      "description": "Repactuação (serviço contínuo com dedicação/predominância de mão de obra) × reajuste por índice — exatamente um (art. 92, § 4º) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.servicoOuFornecimentoContinuo",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.servicoOuFornecimentoContinuo",
+      "required": false,
+      "renderable": false,
+      "description": "Serviço ou fornecimento contínuo (natureza do objeto) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.subcontratacao",
+      "type": "enum",
+      "source": "TR",
+      "path": "decisoes.subcontratacao",
+      "required": true,
+      "renderable": false,
+      "description": "Subcontratação admitida ou vedada com justificativa, conforme TR [decisão de composição; não é placeholder do mestre]",
+      "enumValues": [
+        "admite",
+        "veda"
+      ]
+    },
+    {
+      "name": "decisao.testemunhas",
+      "type": "boolean",
+      "source": "POLICY",
+      "path": "decisoes.testemunhas",
+      "required": false,
+      "renderable": false,
+      "description": "Testemunhas na assinatura (desativado por padrão; LEGAL_REVIEW_REQUIRED) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.tratamentoDadosPessoais",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.tratamentoDadosPessoais",
+      "required": true,
+      "renderable": false,
+      "description": "TR indica tratamento de dados pessoais pelo contratado (padrão: não) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteCargo",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteCargo",
+      "description": "Cargo da autoridade superior [Tenant; validação: —; AUTORIDADE_COMPETENTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteNome",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteNome",
+      "description": "Nome da autoridade superior [Tenant (vigência); validação: Titular vigente na data; AUTORIDADE_COMPETENTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.decretoMunicipalRegulamentador",
+      "source": "NORMATIVE",
+      "path": "decretoMunicipalRegulamentador",
+      "description": "Regulamento municipal da Lei 14.133 [Acervo normativo verificado; validação: Texto integral conferido; DECRETO_MUNICIPAL_REGULAMENTADOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    {
+      "name": "instituicao.foroComarca",
+      "source": "IDENTITY",
+      "path": "foroComarca",
+      "description": "Foro competente [Tenant; validação: Igual ao cadastro; FORO_COMARCA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioCnpj",
+      "source": "IDENTITY",
+      "path": "municipioCnpj",
+      "description": "CNPJ do ente [Tenant; validação: Dígito verificador; MUNICIPIO_CNPJ]",
+      "type": "cnpj",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioEndereco",
+      "source": "IDENTITY",
+      "path": "municipioEndereco",
+      "description": "Endereço da sede [Tenant; validação: —; MUNICIPIO_ENDERECO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Tenant; validação: Igual ao cadastro; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Tenant; validação: —; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.baseIncidenciaDesconto",
+      "source": "TR",
+      "path": "baseIncidenciaDesconto",
+      "description": "Base de incidência do desconto [TR; validação: Preço de referência público; BASE_INCIDENCIA_DESCONTO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "julgamento.criterioJulgamento",
+        "value": "maior desconto"
+      }
+    },
+    {
+      "name": "julgamento.criterioJulgamento",
+      "source": "PROCESS",
+      "path": "criterioJulgamento",
+      "description": "Critério de julgamento da licitação de origem [Processo / TR; aqui só ativa SE_MAIOR_DESCONTO — não é placeholder do mestre; obrigatório só com origem licitação]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "menor preço",
+        "maior desconto"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "licitacao"
+      }
+    },
+    {
+      "name": "julgamento.dataOrcamentoEstimado",
+      "source": "BUDGET",
+      "path": "dataOrcamentoEstimado",
+      "description": "Data do orçamento estimado (data-base) [Orçamento; validação: Anterior à emissão; DATA_ORCAMENTO_ESTIMADO]",
+      "type": "date",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.dotacaoOrcamentaria",
+      "source": "PROCESS",
+      "path": "dotacaoOrcamentaria",
+      "description": "Dotação orçamentária [Processo (contabilidade); obrigatória no contrato (art. 92, VIII); DOTACAO_ORCAMENTARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.fonteRecursos",
+      "source": "PROCESS",
+      "path": "fonteRecursos",
+      "description": "Fonte de recursos [Processo (contabilidade); obrigatória no contrato; FONTE_RECURSOS]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.anoAta",
+      "source": "CONTRACT",
+      "path": "ata.ano",
+      "description": "Exercício da Ata de origem [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); só com SE_SRP_ATA; ANO_ATA]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.utilizaSrp",
+        "value": true
+      }
+    },
+    {
+      "name": "pos.anoContrato",
+      "source": "CONTRACT",
+      "path": "ano",
+      "description": "Exercício do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); ANO_CONTRATO]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.contratadoCnpj",
+      "source": "CONTRACT",
+      "path": "contratado.cnpj",
+      "description": "CNPJ do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); CONTRATADO_CNPJ]",
+      "type": "cnpj",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoEndereco",
+      "source": "CONTRACT",
+      "path": "contratado.endereco",
+      "description": "Endereço do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); CONTRATADO_ENDERECO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRazaoSocial",
+      "source": "CONTRACT",
+      "path": "contratado.razaoSocial",
+      "description": "Razão social do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); adjudicação ou proposta aceita; CONTRATADO_RAZAO_SOCIAL]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRepresentanteNome",
+      "source": "CONTRACT",
+      "path": "contratado.representanteNome",
+      "description": "Representante do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); só o necessário à identificação; CONTRATADO_REPRESENTANTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRepresentanteQualificacao",
+      "source": "CONTRACT",
+      "path": "contratado.representanteQualificacao",
+      "description": "Qualificação do representante [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); CONTRATADO_REPRESENTANTE_QUALIFICACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.dataAssinaturaContrato",
+      "source": "LIFECYCLE",
+      "path": "dataAssinaturaContrato",
+      "description": "Data de assinatura [Ciclo de vida; validação: —; DATA_ASSINATURA_CONTRATO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.numeroAta",
+      "source": "CONTRACT",
+      "path": "ata.numero",
+      "description": "Número da Ata de Registro de Preços de origem [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); só com SE_SRP_ATA; NUMERO_ATA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.utilizaSrp",
+        "value": true
+      }
+    },
+    {
+      "name": "pos.numeroContrato",
+      "source": "CONTRACT",
+      "path": "numero",
+      "description": "Número do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); validação: Único no exercício; NUMERO_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.percentualDescontoContratado",
+      "source": "CONTRACT",
+      "path": "percentualDesconto",
+      "description": "Desconto contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); validação: Igual ao lance final/proposta; PERCENTUAL_DESCONTO_CONTRATADO]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "julgamento.criterioJulgamento",
+        "value": "maior desconto"
+      }
+    },
+    {
+      "name": "pos.quadroItensContratados",
+      "source": "CONTRACT",
+      "path": "itensContratados",
+      "description": "Itens, quantidades e preços contratados [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); adjudicação ou proposta aceita; QUADRO_ITENS_CONTRATADOS]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "label": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "type": "number",
+          "label": "Quantidade"
+        },
+        {
+          "key": "marcaModelo",
+          "type": "string",
+          "label": "Marca/modelo (bens)",
+          "required": false
+        },
+        {
+          "key": "valorUnitario",
+          "type": "money",
+          "label": "Preço unitário (R$)"
+        },
+        {
+          "key": "valorTotal",
+          "type": "money",
+          "label": "Preço total (R$)"
+        }
+      ]
+    },
+    {
+      "name": "pos.valorContrato",
+      "source": "CONTRACT",
+      "path": "valorTotal",
+      "description": "Valor total do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); validação: Soma dos itens; VALOR_CONTRATO]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; validação: —; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.formaContratacaoDireta",
+      "source": "PROCESS",
+      "path": "formaContratacaoDireta",
+      "description": "Dispensa ou inexigibilidade [Relatório: derivado da hipótese do Termo de Contratação Direta — derivação pendente; valores da nota do modelo de Contratação Direta; só com SE_ORIGEM_CONTRATACAO_DIRETA; CD_FORMA_CONTRATACAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Dispensa de licitação",
+        "Inexigibilidade de licitação"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "contratacao_direta"
+      }
+    },
+    {
+      "name": "processo.fundamentoContratacaoDireta",
+      "source": "PROCESS",
+      "path": "fundamentoContratacaoDireta",
+      "description": "Artigo e inciso da contratação direta (ex.: art. 75, II) [Processo; mesmo campo do ETP/Contratação Direta — nome a alinhar; só com SE_ORIGEM_CONTRATACAO_DIRETA; FUNDAMENTO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "contratacao_direta"
+      }
+    },
+    {
+      "name": "processo.modalidadeLicitacao",
+      "source": "PROCESS",
+      "path": "modalidadeLicitacao",
+      "description": "Modalidade e forma da licitação de origem [Processo; valores controlados da nota do mestre; só com SE_ORIGEM_LICITACAO; MODALIDADE_LICITACAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Pregão Eletrônico",
+        "Pregão Presencial",
+        "Concorrência Eletrônica",
+        "Concorrência Presencial"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "licitacao"
+      }
+    },
+    {
+      "name": "processo.naturezaObjeto",
+      "source": "PROCESS",
+      "path": "naturezaObjeto",
+      "description": "Natureza do objeto (classificação preliminar, confirmada no ETP e no TR/PB) [Processo — decisão humana; NATUREZA_OBJETO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "bem comum",
+        "bem especial",
+        "serviço comum",
+        "serviço comum de natureza continuada",
+        "serviço especial",
+        "serviço comum de engenharia",
+        "serviço especial de engenharia",
+        "obra"
+      ]
+    },
+    {
+      "name": "processo.numeroContratacaoDireta",
+      "source": "PROCESS",
+      "path": "numeroContratacaoDireta",
+      "description": "Número da contratação direta [Processo (Termo de Contratação Direta); só com SE_ORIGEM_CONTRATACAO_DIRETA; NUMERO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "contratacao_direta"
+      }
+    },
+    {
+      "name": "processo.numeroLicitacao",
+      "source": "PROCESS",
+      "path": "numeroLicitacao",
+      "description": "Número da licitação de origem [Relatório: Ciclo de vida da licitação (não deste documento) — dado do processo; só com SE_ORIGEM_LICITACAO; NUMERO_LICITACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "licitacao"
+      }
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; validação: Único no exercício; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoCompleto",
+      "source": "TR",
+      "path": "objetoCompleto",
+      "description": "Objeto completo [TR; validação: Idêntico ao TR; OBJETO_COMPLETO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo / TR; validação: Consistência semântica com o TR; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "sancoes.autoridadeSancaoInidoneidade",
+      "source": "IDENTITY",
+      "path": "autoridadeSancaoInidoneidade",
+      "description": "Autoridade competente para a declaração de inidoneidade no Município (art. 156, § 6º) [Tenant / política — HUMAN_DECISION_REQUIRED; AUTORIDADE_SANCAO_INIDONEIDADE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "sancoes.baseCalculoMultaMora",
+      "source": "POLICY",
+      "path": "baseCalculoMultaMora",
+      "description": "Base de cálculo da mora [Política; validação: Parcela em atraso ou valor do contrato; BASE_CALCULO_MULTA_MORA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "sancoes.multaMoraPercentual",
+      "source": "POLICY",
+      "path": "multaMoraPercentual",
+      "description": "Multa de mora diária [Política; validação: Proporcional; MULTA_MORA_PERCENTUAL]",
+      "type": "percent",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "sancoes.multaTeto",
+      "source": "POLICY",
+      "path": "multaTeto",
+      "description": "Limite da multa de mora [Política; validação: Não superior a 30%; MULTA_TETO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "sancoes.tabelaMultas",
+      "source": "POLICY",
+      "path": "tabelaMultas",
+      "description": "Tabela institucional de multas [Política (aprovada pela Procuradoria); validação: 0,5% a 30%; idêntica nos três documentos; TABELA_MULTAS]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "infracao",
+          "type": "text",
+          "label": "Infração"
+        },
+        {
+          "key": "percentual",
+          "type": "percent",
+          "label": "Percentual"
+        },
+        {
+          "key": "baseCalculo",
+          "type": "string",
+          "label": "Base de cálculo"
+        }
+      ]
+    }
+  ]
+}

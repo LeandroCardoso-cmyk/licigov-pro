@@ -1,0 +1,2459 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "PARECER JURÍDICO Nº "
+        },
+        {
+          "t": "var",
+          "name": "parecer.numero"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Interessado"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.secretariaRequisitante"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Consulente"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "parecer.consulente"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Assunto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "parecer.assunto"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Valor estimado"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "parecer.valorReferencia"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "EMENTA:"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": " "
+        },
+        {
+          "t": "var",
+          "name": "parecer.ementa"
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "RELATÓRIO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Trata-se de "
+            },
+            {
+              "t": "var",
+              "name": "parecer.descricaoConsulta"
+            },
+            {
+              "t": "text",
+              "v": ", encaminhado a esta Procuradoria Jurídica por "
+            },
+            {
+              "t": "var",
+              "name": "parecer.consulente"
+            },
+            {
+              "t": "text",
+              "v": ", para o controle prévio de legalidade de que trata o art. 53 da Lei nº 14.133/2021."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Instruem o processo os seguintes documentos:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "inventario-documentos",
+          "source": "parecer.inventarioDocumentos",
+          "columns": [
+            {
+              "key": "documento",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Documento"
+                }
+              ]
+            },
+            {
+              "key": "numeroVersao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Número/versão"
+                }
+              ]
+            },
+            {
+              "key": "data",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Data"
+                }
+              ]
+            },
+            {
+              "key": "paginas",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Folhas ou páginas"
+                }
+              ]
+            },
+            {
+              "key": "hash",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Hash"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "É o relatório."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "FUNDAMENTAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "heading",
+          "level": 4,
+          "text": [
+            {
+              "t": "text",
+              "v": "A. Alcance desta manifestação"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Esta manifestação realiza o controle prévio de legalidade da contratação, nos termos do art. 53 da Lei nº 14.133/2021, e restringe-se aos aspectos jurídicos. Não alcança os aspectos técnicos, econômicos e financeiros, nem o juízo de conveniência e oportunidade, que são de responsabilidade das áreas competentes e da autoridade, presumindo-se a veracidade e a exatidão das informações técnicas e dos documentos juntados."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As especificações do objeto, os quantitativos, a pesquisa de preços e as demais definições técnicas foram elaboradas pelas áreas competentes, identificadas nos documentos do processo, às quais compete responder pela sua correção."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.criteriosPrioridadeParecer",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A análise observou os critérios objetivos de prioridade definidos em "
+                },
+                {
+                  "t": "var",
+                  "name": "normativo.atoCriteriosPrioridadeParecer"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "heading",
+          "level": 4,
+          "text": [
+            {
+              "t": "text",
+              "v": "B. Verificação dos requisitos legais"
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "consulta",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PJ_EDITAL",
+              "when": {
+                "op": "eq",
+                "var": "parecer.tipoConsulta",
+                "value": "edital"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Fase preparatória e edital."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Verificam-se os requisitos da fase preparatória e do edital:"
+                    }
+                  ]
+                },
+                {
+                  "t": "table",
+                  "header": [
+                    [
+                      {
+                        "t": "text",
+                        "v": "Nº"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Requisito"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Fundamento"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Situação"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Observação"
+                      }
+                    ]
+                  ],
+                  "rows": [
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "1"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Documento de formalização da demanda"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 12, VII; art. 18, caput"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao01Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao01Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "2"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Previsão no plano de contratações anual, ou justificativa da ausência"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 12, VII; art. 18, § 1º, II"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao02Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao02Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "3"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Estudo técnico preliminar com os elementos obrigatórios"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 18, I, e § 1º, I, IV, VI, VIII e XIII; § 2º"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao03Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao03Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "4"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Termo de referência ou projeto básico"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 6º, XXIII ou XXV; art. 18, II"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao04Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao04Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "5"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Orçamento estimado e pesquisa de preços na forma do art. 23"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 18, IV; art. 23"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao05Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao05Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "6"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Sigilo do orçamento, se adotado, justificado"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 24"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao06Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao06Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "7"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Modalidade e critério de julgamento adequados ao objeto"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Arts. 28 a 34"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao07Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao07Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "8"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Tratamento diferenciado a ME/EPP (exclusividade, cota, ou motivação do afastamento)"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "LC nº 123/2006, arts. 47 a 49; Lei nº 14.133/2021, art. 4º"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao08Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao08Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "9"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Exigências de habilitação limitadas às dos arts. 62 a 70 e justificadas"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Arts. 62 a 70"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao09Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao09Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "10"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Matriz de riscos, quando obrigatória"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 22, § 3º"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao10Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao10Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "11"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Designação do agente de contratação ou pregoeiro e da equipe de apoio"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 8º"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao11Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao11Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "12"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Disponibilidade orçamentária (ou indicação na contratação, no SRP)"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 150"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao12Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao12Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "13"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Minuta do edital com o conteúdo do art. 25"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 25"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao13Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao13Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "14"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Minuta de contrato com as cláusulas do art. 92"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 92"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao14Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao14Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "15"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Registro de preços: regulamento e conteúdo do art. 82"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Arts. 78, § 1º, e 82"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao15Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao15Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "16"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Prazos mínimos de divulgação compatíveis com o objeto e o critério"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 55"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao16Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao16Observacao"
+                        }
+                      ]
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PJ_CONTRATACAO_DIRETA",
+              "when": {
+                "op": "eq",
+                "var": "parecer.tipoConsulta",
+                "value": "contratacao_direta"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Contratação direta."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Verificam-se os documentos do art. 72 e o enquadramento na hipótese legal:"
+                    }
+                  ]
+                },
+                {
+                  "t": "table",
+                  "header": [
+                    [
+                      {
+                        "t": "text",
+                        "v": "Nº"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Requisito"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Fundamento"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Situação"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Observação"
+                      }
+                    ]
+                  ],
+                  "rows": [
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "1"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Documento de formalização da demanda; ETP, análise de riscos e TR ou projeto básico, quando for o caso"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, I"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao01Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao01Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "2"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Estimativa da despesa na forma do art. 23"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, II"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao02Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao02Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "3"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Pareceres técnicos, quando for o caso"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, III"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao03Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao03Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "4"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Compatibilidade da previsão de recursos orçamentários"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, IV"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao04Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao04Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "5"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Habilitação e qualificação mínima do contratado"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, V"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao05Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao05Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "6"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Razão da escolha do contratado"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, VI"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao06Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao06Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "7"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Justificativa de preço"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, VII; art. 23, § 4º"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao07Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao07Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "8"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Enquadramento na hipótese de "
+                        },
+                        {
+                          "t": "var",
+                          "name": "processo.fundamentoContratacaoDireta"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", com os requisitos próprios demonstrados"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Arts. 74 ou 75"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao08Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao08Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "9"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Dispensa por valor: limite atualizado e somatório no exercício"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 75, I e II, e § 1º; art. 182"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao09Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao09Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "10"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Minuta de contrato ou hipótese de instrumento equivalente"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Arts. 92 e 95"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao10Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao10Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "11"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Autorização da autoridade competente prevista na instrução"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, VIII"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao11Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao11Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "12"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Previsão de divulgação do ato que autoriza a contratação ou do extrato do contrato em sítio eletrônico oficial"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 72, parágrafo único"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao12Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao12Observacao"
+                        }
+                      ]
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PJ_ADITIVO",
+              "when": {
+                "op": "eq",
+                "var": "parecer.tipoConsulta",
+                "value": "aditivo"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Termo aditivo."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Verificam-se os requisitos da alteração contratual:"
+                    }
+                  ]
+                },
+                {
+                  "t": "table",
+                  "header": [
+                    [
+                      {
+                        "t": "text",
+                        "v": "Nº"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Requisito"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Fundamento"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Situação"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Observação"
+                      }
+                    ]
+                  ],
+                  "rows": [
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "1"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Contrato vigente na data prevista para a assinatura do aditivo"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Arts. 105 e 107"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao01Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao01Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "2"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Enquadramento da alteração nas hipóteses legais e justificativa técnica"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 124"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao02Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao02Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "3"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Limites de acréscimo e supressão, computados separadamente e acumulados"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 125"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao03Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao03Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "4"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Ausência de transfiguração do objeto"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 126"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao04Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao04Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "5"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Prorrogação de contrato contínuo: previsão, vantajosidade e concordância"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Arts. 106 e 107"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao05Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao05Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "6"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Reequilíbrio: evento, nexo, impacto, matriz de riscos, pedido tempestivo"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 124, II, \"d\"; arts. 103 e 131"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao06Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao06Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "7"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Preços unitários novos e manutenção do desconto global (obras)"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Arts. 127 e 128"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao07Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao07Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "8"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Equilíbrio restabelecido no mesmo aditivo, se alterados encargos"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 130"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao08Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao08Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "9"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Regularidade fiscal, CEIS, CNEP e certidões, na prorrogação"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 91, § 4º"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao09Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao09Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "10"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Disponibilidade orçamentária e complementação da garantia"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 150; art. 96"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao10Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao10Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "11"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Formalização prévia à execução, ou justificativa de antecipação de efeitos"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 132"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao11Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao11Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "12"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Matéria própria de apostila não incluída no aditivo"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 136"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao12Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao12Observacao"
+                        }
+                      ]
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PJ_ADESAO_ATA",
+              "when": {
+                "op": "eq",
+                "var": "parecer.tipoConsulta",
+                "value": "adesao_ata"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Adesão a ata de registro de preços."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Verificam-se os requisitos da adesão:"
+                    }
+                  ]
+                },
+                {
+                  "t": "table",
+                  "header": [
+                    [
+                      {
+                        "t": "text",
+                        "v": "Nº"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Requisito"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Fundamento"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Situação"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "text",
+                        "v": "Observação"
+                      }
+                    ]
+                  ],
+                  "rows": [
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "1"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Ata vigente e órgão gerenciador habilitado à adesão (federal, estadual ou distrital; municipal somente se o SRP tiver sido formalizado mediante licitação)"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 86, § 3º, I e II"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao01Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao01Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "2"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Justificativa da vantagem da adesão"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 86, § 2º, I"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao02Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao02Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "3"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Compatibilidade dos preços registrados com o mercado, na forma do art. 23"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 86, § 2º, II"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao03Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao03Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "4"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Consulta e aceitação prévias do órgão gerenciador e do fornecedor"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 86, § 2º, III"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao04Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao04Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "5"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Limite de 50% por órgão aderente e do dobro no total"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 86, §§ 4º e 5º"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao05Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao05Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "6"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Objeto da ata compatível com a necessidade (DFD, ETP e TR do aderente)"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 18; art. 72, I, por analogia"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao06Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao06Observacao"
+                        }
+                      ]
+                    ],
+                    [
+                      [
+                        {
+                          "t": "text",
+                          "v": "7"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Disponibilidade orçamentária e habilitação do fornecedor"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "text",
+                          "v": "Art. 150; art. 91, § 4º"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao07Situacao"
+                        }
+                      ],
+                      [
+                        {
+                          "t": "var",
+                          "name": "parecer.verificacao07Observacao"
+                        }
+                      ]
+                    ]
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "heading",
+          "level": 4,
+          "text": [
+            {
+              "t": "text",
+              "v": "C. Análise das minutas"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "var",
+              "name": "parecer.analiseMinutas"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.minutaPadraoParecer",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "As minutas utilizadas correspondem aos modelos-mestre institucionais "
+                },
+                {
+                  "t": "var",
+                  "name": "parecer.referenciaModelosPadrao"
+                },
+                {
+                  "t": "text",
+                  "v": ", aprovados por esta Procuradoria, com as adaptações destacadas no processo, que foram examinadas: "
+                },
+                {
+                  "t": "var",
+                  "name": "parecer.adaptacoesExaminadas"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "heading",
+          "level": 4,
+          "text": [
+            {
+              "t": "text",
+              "v": "D. Recomendações"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Recomenda-se, antes do prosseguimento:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "parecer.recomendacoes"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "CONCLUSÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "conclusao",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PJ_FAVORAVEL",
+              "when": {
+                "op": "eq",
+                "var": "parecer.tipoConclusao",
+                "value": "favoravel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Ante o exposto, esta Procuradoria Jurídica manifesta-se "
+                    },
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "FAVORAVELMENTE"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " ao prosseguimento "
+                    },
+                    {
+                      "t": "var",
+                      "name": "parecer.objetoConclusao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", por estarem atendidos os requisitos legais examinados."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PJ_FAVORAVEL_COM_RESSALVAS",
+              "when": {
+                "op": "eq",
+                "var": "parecer.tipoConclusao",
+                "value": "favoravel_com_ressalvas"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Ante o exposto, esta Procuradoria Jurídica manifesta-se "
+                    },
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "FAVORAVELMENTE"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " ao prosseguimento "
+                    },
+                    {
+                      "t": "var",
+                      "name": "parecer.objetoConclusao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", "
+                    },
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "CONDICIONADO"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " ao atendimento das recomendações da Seção D, cuja verificação compete à autoridade competente antes da "
+                    },
+                    {
+                      "t": "var",
+                      "name": "parecer.atoSubsequente"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". O não acolhimento de recomendação deverá ser motivado nos autos pela autoridade."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PJ_DESFAVORAVEL",
+              "when": {
+                "op": "eq",
+                "var": "parecer.tipoConclusao",
+                "value": "desfavoravel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Ante o exposto, esta Procuradoria Jurídica manifesta-se "
+                    },
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "DESFAVORAVELMENTE"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " ao prosseguimento "
+                    },
+                    {
+                      "t": "var",
+                      "name": "parecer.objetoConclusao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", pelos fundamentos da Seção B, em especial: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "parecer.fundamentoDesfavoravel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Esta manifestação tem natureza opinativa e não vincula a autoridade competente, a quem cabe a decisão, nos termos da lei."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "À consideração superior."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "parecer.data"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "parecer.pareceristaNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "parecer.pareceristaCargo"
+            },
+            {
+              "t": "text",
+              "v": " — OAB/"
+            },
+            {
+              "t": "var",
+              "name": "parecer.pareceristaOab"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

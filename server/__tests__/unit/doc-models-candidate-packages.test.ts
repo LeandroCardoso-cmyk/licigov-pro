@@ -19,6 +19,14 @@ import { adoptablePackages } from "../../services/institutionalTemplates/adoptio
 /** Referências institucionais REAIS conhecidas do acervo (organização 1): nunca podem chegar à AST de um modelo. */
 const REAL_MARKERS = [/Moreira Sales/i, /Decreto Municipal n[ºo°]\s*334/i, /cardosomsales/i];
 
+/** Todos os textos (valores string) da AST — o que pode chegar ao documento. */
+function stringsOf(node: unknown, out: string[] = []): string[] {
+  if (typeof node === "string") out.push(node);
+  else if (Array.isArray(node)) node.forEach((x) => stringsOf(x, out));
+  else if (node && typeof node === "object") Object.values(node).forEach((x) => stringsOf(x, out));
+  return out;
+}
+
 describe("DOC-MODELS — pacotes candidatos curados", () => {
   it("existem candidatos e todos estão no registro de pacotes", () => {
     expect(CANDIDATE_MODEL_PACKAGES.length).toBeGreaterThan(0);
@@ -54,9 +62,9 @@ describe("DOC-MODELS — pacotes candidatos curados", () => {
       });
 
       it("AST sem dado institucional real conhecido e sem marcação residual", () => {
-        const json = JSON.stringify(p.ast);
-        for (const re of REAL_MARKERS) expect(json, String(re)).not.toMatch(re);
-        expect(json).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
+        const text = stringsOf(p.ast).join("\n");
+        for (const re of REAL_MARKERS) expect(text, String(re)).not.toMatch(re);
+        expect(text).not.toMatch(/\{\{|\}\}|SYSTEM NOTE|NÃO EXPORTAR/);
       });
     });
   }

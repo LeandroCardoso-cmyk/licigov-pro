@@ -1,0 +1,25 @@
+{
+  "modelKey": "CT_CONTRATO_PRESTACAO_SERVICOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-contrato-prestacao-servicos-v1.0.0-draft.md",
+        "sha256": "e3b68d4d776ab9ae49aa1c12408deee48b9a213d16dcf5a4f22c8aabb9898672",
+        "bytes": 52837,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-contratos-v1.0.0-draft.md",
+        "sha256": "d0ab2addb964a1289d0815d54481160566ecff383da62dc2d75f999b3f44110c",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

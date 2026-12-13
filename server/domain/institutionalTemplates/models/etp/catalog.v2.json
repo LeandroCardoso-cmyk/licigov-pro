@@ -1,0 +1,1248 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "etp/1.0.0-draft.c2",
+  "vars": [
+    {
+      "name": "controle.orcamentoSigilosoSimNao",
+      "source": "PROCESS",
+      "path": "orcamentoSigilosoSimNao",
+      "description": "Controle do sigilo (não exibido) [Processo; validação: Justificativa se SIM; incompatível com maior desconto; ORCAMENTO_SIGILOSO_SIM_NAO]",
+      "type": "boolean",
+      "required": true,
+      "renderable": false
+    },
+    {
+      "name": "controle.utilizaSrp",
+      "source": "PROCESS",
+      "path": "utilizaSrp",
+      "description": "Controle do módulo SRP (não exibido) [Processo; validação: Ativa SE_SRP_ATA ou SE_SEM_SRP; UTILIZA_SRP]",
+      "type": "boolean",
+      "required": true,
+      "renderable": false
+    },
+    {
+      "name": "decisao.beneficioAfastado",
+      "type": "boolean",
+      "source": "ITEMS",
+      "path": "decisoes.beneficioAfastado",
+      "required": false,
+      "renderable": false,
+      "description": "Afastamento motivado da exclusividade/cota (art. 49 da LC 123/2006) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.bensConsumo",
+      "source": "PROCESS",
+      "path": "decisoes.bensConsumo",
+      "description": "Bens de consumo — declaração de qualidade comum, art. 20 (enquadramento de luxo depende de regulamento: MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.contratacaoDireta",
+      "source": "PROCESS",
+      "path": "decisoes.contratacaoDireta",
+      "description": "Sinaliza possibilidade de contratação direta (nasce desativado; o ETP não decide, apenas sinaliza — HUMAN_DECISION_REQUIRED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.dfdContratacoesVinculadas",
+      "source": "PROCESS",
+      "path": "decisoes.dfdContratacoesVinculadas",
+      "description": "Há contratações vinculadas (alimenta o item 11 do ETP) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.etpCompraOuLocacao",
+      "source": "PROCESS",
+      "path": "decisoes.etpCompraOuLocacao",
+      "description": "Bens com possibilidade de compra ou locação — comparação do art. 44 (nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.etpConclusao",
+      "source": "PROCESS",
+      "path": "decisoes.etpConclusao",
+      "description": "Seção 13: conclusão da equipe de planejamento (inviável bloqueia a criação do TR) [decisão de composição]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "viavel",
+        "inviavel"
+      ]
+    },
+    {
+      "name": "decisao.etpImpactosAmbientais",
+      "source": "PROCESS",
+      "path": "decisoes.etpImpactosAmbientais",
+      "description": "Seção 12 (impactos ambientais, XII) [decisão de composição; art. 18, § 2º]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "aplicavel",
+        "nao_aplicavel"
+      ]
+    },
+    {
+      "name": "decisao.etpLevantamentoMercado",
+      "source": "PROCESS",
+      "path": "decisoes.etpLevantamentoMercado",
+      "description": "Seção 5 (levantamento de mercado, V): aplicável ou não aplicável com justificativa (LEGAL_REVIEW_REQUIRED na não aplicação) [decisão de composição; art. 18, § 2º]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "aplicavel",
+        "nao_aplicavel"
+      ]
+    },
+    {
+      "name": "decisao.etpManutencaoAssistencia",
+      "source": "PROCESS",
+      "path": "decisoes.etpManutencaoAssistencia",
+      "description": "Objeto exige manutenção e assistência técnica (nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.etpParcelamento",
+      "source": "PROCESS",
+      "path": "decisoes.etpParcelamento",
+      "description": "Seção 8: parcelamento (regra) ou não parcelamento justificado — ampara o julgamento por lote do Edital (HUMAN_DECISION_REQUIRED) [decisão de composição]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "parcelado",
+        "nao_parcelado"
+      ]
+    },
+    {
+      "name": "decisao.etpProvidencias",
+      "source": "PROCESS",
+      "path": "decisoes.etpProvidencias",
+      "description": "Seção 10 (providências prévias, X) [decisão de composição; art. 18, § 2º]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "aplicavel",
+        "nao_aplicavel"
+      ]
+    },
+    {
+      "name": "decisao.etpRequisitos",
+      "source": "PROCESS",
+      "path": "decisoes.etpRequisitos",
+      "description": "Seção 3 (requisitos, art. 18, § 1º, III): aplicável ou não aplicável com justificativa — padrão descrito: aplicável [decisão de composição; art. 18, § 2º]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "aplicavel",
+        "nao_aplicavel"
+      ]
+    },
+    {
+      "name": "decisao.etpResultados",
+      "source": "PROCESS",
+      "path": "decisoes.etpResultados",
+      "description": "Seção 9 (resultados pretendidos, IX) [decisão de composição; art. 18, § 2º]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "aplicavel",
+        "nao_aplicavel"
+      ]
+    },
+    {
+      "name": "decisao.indicacaoMarca",
+      "source": "PROCESS",
+      "path": "decisoes.indicacaoMarca",
+      "description": "Indicação de marca ou modelo, art. 41, I (nasce desativado; mesmo estado no TR — HUMAN_DECISION_REQUIRED + LEGAL_REVIEW_REQUIRED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.regulamentoMunicipalVerificado",
+      "source": "NORMATIVE",
+      "path": "decisoes.regulamentoMunicipalVerificado",
+      "description": "Regulamento municipal com texto integral conferido (nasce desativado: MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.responsavelTecnicoHabilitado",
+      "source": "PROCESS",
+      "path": "decisoes.responsavelTecnicoHabilitado",
+      "description": "Estudo envolve atividade privativa de profissão regulamentada (nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.servicoOuFornecimentoContinuo",
+      "type": "boolean",
+      "source": "TR",
+      "path": "decisoes.servicoOuFornecimentoContinuo",
+      "required": false,
+      "renderable": false,
+      "description": "Serviço ou fornecimento contínuo (natureza do objeto) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "decisao.situacaoPca",
+      "source": "PROCESS",
+      "path": "decisoes.situacaoPca",
+      "description": "Situação do plano de contratações anual do exercício (dado institucional do exercício) [decisão de composição]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "previsto",
+        "nao_previsto",
+        "nao_elaborado"
+      ]
+    },
+    {
+      "name": "decisao.tratamentoRegional",
+      "type": "boolean",
+      "source": "PROCESS",
+      "path": "decisoes.tratamentoRegional",
+      "required": false,
+      "renderable": false,
+      "description": "Tratamento local ou regional (exige base legal, decisão, justificativa, critério e análise jurídica) [decisão de composição; não é placeholder do mestre]"
+    },
+    {
+      "name": "dfd.alinhamentoPlanejamento",
+      "source": "PROCESS",
+      "path": "dfd.alinhamentoPlanejamento",
+      "description": "Alinhamento a PPA/LDO/LOA ou plano setorial (art. 18, caput) [Unidade requisitante — HUMAN_DECISION_REQUIRED; DFD_ALINHAMENTO_PLANEJAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.consequenciasNaoAtendimento",
+      "source": "PROCESS",
+      "path": "dfd.consequenciasNaoAtendimento",
+      "description": "Consequências do não atendimento [Unidade requisitante; DFD_CONSEQUENCIAS_NAO_ATENDIMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.contratacoesVinculadas",
+      "source": "PROCESS",
+      "path": "dfd.contratacoesVinculadas",
+      "description": "Contratações vigentes ou planejadas relacionadas [Unidade requisitante; DFD_CONTRATACOES_VINCULADAS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.dfdContratacoesVinculadas",
+        "value": true
+      }
+    },
+    {
+      "name": "dfd.justificativaForaPca",
+      "source": "PROCESS",
+      "path": "dfd.justificativaForaPca",
+      "description": "Razões da ausência no plano de contratações anual [Unidade requisitante; JUSTIFICATIVA_FORA_PCA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "nao_previsto"
+      }
+    },
+    {
+      "name": "dfd.numeroDocumento",
+      "source": "LIFECYCLE",
+      "path": "dfd.numeroDocumento",
+      "description": "Número do DFD do processo (espelho; divergência bloqueia a emissão) [Ciclo de vida do DFD oficial — PENDENTE: sem resolvedor automático a partir do DFD emitido; NUMERO_DFD]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.pcaItemReferencia",
+      "source": "PROCESS",
+      "path": "dfd.pcaItemReferencia",
+      "description": "Referência do item no plano de contratações anual [Unidade requisitante; PCA_ITEM_REFERENCIA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "previsto"
+      }
+    },
+    {
+      "name": "dfd.titularUnidadeCargo",
+      "source": "PROCESS",
+      "path": "dfd.titularUnidadeCargo",
+      "description": "Titular da unidade requisitante — cargo [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.titularUnidadeNome",
+      "source": "PROCESS",
+      "path": "dfd.titularUnidadeNome",
+      "description": "Titular da unidade requisitante — nome [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "documento.dataEmissao",
+      "source": "LIFECYCLE",
+      "path": "dataEmissao",
+      "description": "Data de emissão [Ciclo de vida do documento oficial — atribuída na emissão; DATA_EMISSAO_DOCUMENTO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "documento.numeroDocumento",
+      "source": "LIFECYCLE",
+      "path": "numeroDocumento",
+      "description": "Número do ETP [Ciclo de vida do documento oficial — atribuído na emissão; NUMERO_ETP]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "etp.alternativasRecomendadas",
+      "source": "PROCESS",
+      "path": "etp.alternativasRecomendadas",
+      "description": "Alternativas recomendadas quando a contratação é inviável [Equipe de planejamento; ETP_ALTERNATIVAS_RECOMENDADAS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpConclusao",
+        "value": "inviavel"
+      }
+    },
+    {
+      "name": "etp.analiseCompraLocacao",
+      "source": "PROCESS",
+      "path": "etp.analiseCompraLocacao",
+      "description": "Comparação de custos e benefícios entre compra e locação (art. 44) [Equipe de planejamento; ETP_ANALISE_COMPRA_LOCACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.etpLevantamentoMercado",
+            "value": "aplicavel"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.etpCompraOuLocacao",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "etp.atoDesignacaoEquipe",
+      "source": "PROCESS",
+      "path": "etp.atoDesignacaoEquipe",
+      "description": "Ato de designação da equipe (portaria/despacho; sem equipe formal: \"elaborado pela unidade requisitante\" — HUMAN_DECISION_REQUIRED) [Processo; ATO_DESIGNACAO_EQUIPE_PLANEJAMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.capacitacaoGestaoFiscalizacao",
+      "source": "PROCESS",
+      "path": "etp.capacitacaoGestaoFiscalizacao",
+      "description": "Capacitação de servidores para gestão e fiscalização [Equipe de planejamento; ETP_CAPACITACAO_GESTAO_FISCALIZACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpProvidencias",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.cicloVidaObjeto",
+      "source": "PROCESS",
+      "path": "etp.cicloVidaObjeto",
+      "description": "Ciclo de vida do objeto (espelho no TR) [Equipe de planejamento; ETP_CICLO_VIDA_OBJETO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.criteriosSustentabilidade",
+      "source": "PROCESS",
+      "path": "etp.criteriosSustentabilidade",
+      "description": "Critérios de sustentabilidade ou razões da inexistência de critério pertinente (não aceita vazio; espelho no TR) [Equipe de planejamento; ETP_CRITERIOS_SUSTENTABILIDADE]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpRequisitos",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.decisaoArt18Par3",
+      "source": "PROCESS",
+      "path": "etp.decisaoArt18Par3",
+      "description": "Decisão e demonstração do art. 18, § 3º (obras e serviços comuns de engenharia — LEGAL_REVIEW_REQUIRED) [Equipe de planejamento; ETP_DECISAO_ART_18_PAR_3]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "in",
+        "var": "processo.naturezaObjeto",
+        "values": [
+          "serviço comum de engenharia",
+          "serviço especial de engenharia",
+          "obra"
+        ]
+      }
+    },
+    {
+      "name": "etp.descricaoNecessidade",
+      "source": "PROCESS",
+      "path": "etp.descricaoNecessidade",
+      "description": "Problema a ser resolvido sob a perspectiva do interesse público (art. 18, § 1º, I; necessidade, não solução; vazio bloqueia) [Equipe de planejamento; ETP_DESCRICAO_NECESSIDADE]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.descricaoSolucao",
+      "source": "PROCESS",
+      "path": "etp.descricaoSolucao",
+      "description": "Descrição da solução como um todo (VII; espelho no TR) [Equipe de planejamento; ETP_DESCRICAO_SOLUCAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.documentosSuporteQuantidades",
+      "source": "PROCESS",
+      "path": "etp.documentosSuporteQuantidades",
+      "description": "Documentos de suporte das quantidades [Equipe de planejamento; ETP_DOCUMENTOS_SUPORTE_QUANTIDADES]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.efeitosCorrelatas",
+      "source": "PROCESS",
+      "path": "etp.efeitosCorrelatas",
+      "description": "Efeitos das contratações correlatas sobre esta contratação (XI) [Equipe de planejamento; ETP_EFEITOS_CORRELATAS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.dfdContratacoesVinculadas",
+        "value": true
+      }
+    },
+    {
+      "name": "etp.equipePlanejamento",
+      "source": "PROCESS",
+      "path": "etp.equipePlanejamento",
+      "description": "Integrantes da equipe de planejamento (nome e cargo; indicar quem detém conhecimento técnico do objeto) — também alimenta as assinaturas [Processo; EQUIPE_PLANEJAMENTO, ASSINATURAS_EQUIPE_PLANEJAMENTO]",
+      "type": "list",
+      "renderable": true,
+      "required": true,
+      "itemType": "string"
+    },
+    {
+      "name": "etp.fontesLevantamentoMercado",
+      "source": "PROCESS",
+      "path": "etp.fontesLevantamentoMercado",
+      "description": "Fontes do levantamento de mercado [Equipe de planejamento; ETP_FONTES_LEVANTAMENTO_MERCADO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpLevantamentoMercado",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.formaAgrupamento",
+      "source": "PROCESS",
+      "path": "etp.formaAgrupamento",
+      "description": "Forma do agrupamento (lote ou global) [Equipe de planejamento; ETP_FORMA_AGRUPAMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpParcelamento",
+        "value": "nao_parcelado"
+      }
+    },
+    {
+      "name": "etp.formaParcelamento",
+      "source": "PROCESS",
+      "path": "etp.formaParcelamento",
+      "description": "Forma do parcelamento (ex.: por item) [Equipe de planejamento; ETP_FORMA_PARCELAMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpParcelamento",
+        "value": "parcelado"
+      }
+    },
+    {
+      "name": "etp.fundamentosConclusao",
+      "source": "PROCESS",
+      "path": "etp.fundamentosConclusao",
+      "description": "Fundamentos da conclusão, com remissão às Seções 1 a 12 (XIII; texto genérico é recusado) [Equipe de planejamento; ETP_FUNDAMENTOS_CONCLUSAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.impactosAmbientais",
+      "source": "PROCESS",
+      "path": "etp.impactosAmbientais",
+      "description": "Impactos ambientais possíveis (XII) [Equipe de planejamento; ETP_IMPACTOS_AMBIENTAIS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpImpactosAmbientais",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.interdependenciasEscala",
+      "source": "PROCESS",
+      "path": "etp.interdependenciasEscala",
+      "description": "Interdependências com outras contratações e economia de escala [Equipe de planejamento; ETP_INTERDEPENDENCIAS_ESCALA]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.justificativaArt49Lc123",
+      "source": "PROCESS",
+      "path": "etp.justificativaArt49Lc123",
+      "description": "Hipótese do art. 49 da LC 123/2006 e motivação específica do afastamento de benefício (o ETP é a origem; Edital/TR espelham — HUMAN_DECISION_REQUIRED) [Equipe de planejamento; JUSTIFICATIVA_ART_49_LC123]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.beneficioAfastado",
+        "value": true
+      }
+    },
+    {
+      "name": "etp.justificativaImpactosNaoAplicavel",
+      "source": "PROCESS",
+      "path": "etp.justificativaImpactosNaoAplicavel",
+      "description": "Justificativa da não aplicação — inciso XII [Equipe de planejamento; JUSTIFICATIVA_IMPACTOS_NAO_APLICAVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpImpactosAmbientais",
+        "value": "nao_aplicavel"
+      }
+    },
+    {
+      "name": "etp.justificativaIndicacaoMarca",
+      "source": "PROCESS",
+      "path": "etp.justificativaIndicacaoMarca",
+      "description": "Hipótese do art. 41, I, e razões técnicas da indicação de marca ou modelo (espelho no TR; LEGAL_REVIEW_REQUIRED) [Equipe de planejamento; JUSTIFICATIVA_INDICACAO_MARCA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.etpRequisitos",
+            "value": "aplicavel"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.indicacaoMarca",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "etp.justificativaLevantamentoNaoAplicavel",
+      "source": "PROCESS",
+      "path": "etp.justificativaLevantamentoNaoAplicavel",
+      "description": "Justificativa da não aplicação — inciso V (art. 18, § 2º; LEGAL_REVIEW_REQUIRED) [Equipe de planejamento; JUSTIFICATIVA_LEVANTAMENTO_NAO_APLICAVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpLevantamentoMercado",
+        "value": "nao_aplicavel"
+      }
+    },
+    {
+      "name": "etp.justificativaNaoParcelamento",
+      "source": "PROCESS",
+      "path": "etp.justificativaNaoParcelamento",
+      "description": "Razões técnicas e econômicas do não parcelamento [Equipe de planejamento; ETP_JUSTIFICATIVA_NAO_PARCELAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpParcelamento",
+        "value": "nao_parcelado"
+      }
+    },
+    {
+      "name": "etp.justificativaNaturezaContinuada",
+      "source": "PROCESS",
+      "path": "etp.justificativaNaturezaContinuada",
+      "description": "Razões da natureza continuada do serviço ou fornecimento [Equipe de planejamento; ETP_JUSTIFICATIVA_NATUREZA_CONTINUADA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.etpRequisitos",
+            "value": "aplicavel"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.servicoOuFornecimentoContinuo",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "etp.justificativaParcelamento",
+      "source": "PROCESS",
+      "path": "etp.justificativaParcelamento",
+      "description": "Razões do parcelamento (VIII) [Equipe de planejamento; ETP_JUSTIFICATIVA_PARCELAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpParcelamento",
+        "value": "parcelado"
+      }
+    },
+    {
+      "name": "etp.justificativaProvidenciasNaoAplicavel",
+      "source": "PROCESS",
+      "path": "etp.justificativaProvidenciasNaoAplicavel",
+      "description": "Justificativa da não aplicação — inciso X [Equipe de planejamento; JUSTIFICATIVA_PROVIDENCIAS_NAO_APLICAVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpProvidencias",
+        "value": "nao_aplicavel"
+      }
+    },
+    {
+      "name": "etp.justificativaRequisitosNaoAplicavel",
+      "source": "PROCESS",
+      "path": "etp.justificativaRequisitosNaoAplicavel",
+      "description": "Justificativa da não aplicação — inciso III (art. 18, § 2º) [Equipe de planejamento; JUSTIFICATIVA_REQUISITOS_NAO_APLICAVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpRequisitos",
+        "value": "nao_aplicavel"
+      }
+    },
+    {
+      "name": "etp.justificativaResultadosNaoAplicavel",
+      "source": "PROCESS",
+      "path": "etp.justificativaResultadosNaoAplicavel",
+      "description": "Justificativa da não aplicação — inciso IX (LEGAL_REVIEW_REQUIRED) [Equipe de planejamento; JUSTIFICATIVA_RESULTADOS_NAO_APLICAVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpResultados",
+        "value": "nao_aplicavel"
+      }
+    },
+    {
+      "name": "etp.justificativaSolucaoEscolhida",
+      "source": "PROCESS",
+      "path": "etp.justificativaSolucaoEscolhida",
+      "description": "Justificativa técnica e econômica da escolha do tipo de solução (V) [Equipe de planejamento; ETP_JUSTIFICATIVA_SOLUCAO_ESCOLHIDA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpLevantamentoMercado",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.justificativaTratamentoRegional",
+      "source": "PROCESS",
+      "path": "etp.justificativaTratamentoRegional",
+      "description": "Razões do tratamento local/regional e registro da verificação das ME/EPP aptas (LEGAL_REVIEW_REQUIRED) [Equipe de planejamento; ETP_JUSTIFICATIVA_TRATAMENTO_REGIONAL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.tratamentoRegional",
+        "value": true
+      }
+    },
+    {
+      "name": "etp.manutencaoAssistencia",
+      "source": "PROCESS",
+      "path": "etp.manutencaoAssistencia",
+      "description": "Exigências de manutenção e assistência técnica [Equipe de planejamento; ETP_MANUTENCAO_ASSISTENCIA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpManutencaoAssistencia",
+        "value": true
+      }
+    },
+    {
+      "name": "etp.mapaRiscos",
+      "source": "PROCESS",
+      "path": "etp.mapaRiscos",
+      "description": "Mapa de Riscos (art. 18, X; probabilidade e impacto em baixo | médio | alto; mínimo um risco por fase, salvo justificativa) [Equipe de planejamento; ETP_MAPA_RISCOS]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "numero",
+          "type": "string",
+          "label": "Nº"
+        },
+        {
+          "key": "risco",
+          "type": "text",
+          "label": "Risco"
+        },
+        {
+          "key": "fase",
+          "type": "string",
+          "label": "Fase (planejamento / seleção / execução)"
+        },
+        {
+          "key": "probabilidade",
+          "type": "string",
+          "label": "Probabilidade"
+        },
+        {
+          "key": "impacto",
+          "type": "string",
+          "label": "Impacto"
+        },
+        {
+          "key": "medidaPreventiva",
+          "type": "text",
+          "label": "Medida preventiva"
+        },
+        {
+          "key": "medidaContingencia",
+          "type": "text",
+          "label": "Medida de contingência"
+        },
+        {
+          "key": "responsavel",
+          "type": "string",
+          "label": "Responsável"
+        }
+      ]
+    },
+    {
+      "name": "etp.medidasMitigadoras",
+      "source": "PROCESS",
+      "path": "etp.medidasMitigadoras",
+      "description": "Medidas mitigadoras (dispositivo ambiental exato indicado pela área técnica) [Equipe de planejamento; ETP_MEDIDAS_MITIGADORAS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpImpactosAmbientais",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.memoriaCalculoQuantidades",
+      "source": "PROCESS",
+      "path": "etp.memoriaCalculoQuantidades",
+      "description": "Memória de cálculo reprodutível das quantidades (IV; vazia ou sem dados bloqueia) [Equipe de planejamento; ETP_MEMORIA_CALCULO_QUANTIDADES]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.normasTecnicasAplicaveis",
+      "source": "PROCESS",
+      "path": "etp.normasTecnicasAplicaveis",
+      "description": "Normas técnicas e legais aplicáveis ao objeto (espelho no TR) [Equipe de planejamento; ETP_NORMAS_TECNICAS_APLICAVEIS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpRequisitos",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.providenciasPrevias",
+      "source": "PROCESS",
+      "path": "etp.providenciasPrevias",
+      "description": "Providências prévias à celebração do contrato (X) [Equipe de planejamento; ETP_PROVIDENCIAS_PREVIAS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpProvidencias",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.publicoAtendido",
+      "source": "PROCESS",
+      "path": "etp.publicoAtendido",
+      "description": "Público ou unidades atendidos [Equipe de planejamento; ETP_PUBLICO_ATENDIDO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.quadroAlternativas",
+      "source": "PROCESS",
+      "path": "etp.quadroAlternativas",
+      "description": "Quadro de alternativas de mercado (V; ao menos duas, salvo justificativa; proibido fornecedor específico como critério) [Equipe de planejamento; ETP_QUADRO_ALTERNATIVAS]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpLevantamentoMercado",
+        "value": "aplicavel"
+      },
+      "columns": [
+        {
+          "key": "alternativa",
+          "type": "string",
+          "label": "Alternativa"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "vantagens",
+          "type": "text",
+          "label": "Vantagens"
+        },
+        {
+          "key": "desvantagens",
+          "type": "text",
+          "label": "Desvantagens"
+        },
+        {
+          "key": "custoEstimado",
+          "type": "text",
+          "label": "Custo estimado ou ordem de grandeza"
+        },
+        {
+          "key": "conclusao",
+          "type": "text",
+          "label": "Conclusão"
+        }
+      ]
+    },
+    {
+      "name": "etp.referenciaisEngenharia",
+      "source": "PROCESS",
+      "path": "etp.referenciaisEngenharia",
+      "description": "Sistemas de referência (art. 23, § 2º), composição de custos, BDI e encargos sociais [Equipe de planejamento; ETP_REFERENCIAIS_ENGENHARIA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "in",
+        "var": "processo.naturezaObjeto",
+        "values": [
+          "serviço comum de engenharia",
+          "serviço especial de engenharia",
+          "obra"
+        ]
+      }
+    },
+    {
+      "name": "etp.requisitosContratacao",
+      "source": "PROCESS",
+      "path": "etp.requisitosContratacao",
+      "description": "Requisitos indispensáveis e proporcionais à solução (III; fonte da especificação do TR) [Equipe de planejamento; ETP_REQUISITOS_CONTRATACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpRequisitos",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.resultadosPretendidos",
+      "source": "PROCESS",
+      "path": "etp.resultadosPretendidos",
+      "description": "Resultados pretendidos (IX; preferir indicadores mensuráveis; espelho no TR) [Equipe de planejamento; ETP_RESULTADOS_PRETENDIDOS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpResultados",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "etp.situacaoAtual",
+      "source": "PROCESS",
+      "path": "etp.situacaoAtual",
+      "description": "Situação atual [Equipe de planejamento; ETP_SITUACAO_ATUAL]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.decretoMunicipalRegulamentador",
+      "source": "NORMATIVE",
+      "path": "decretoMunicipalRegulamentador",
+      "description": "Regulamento municipal da Lei 14.133 [Acervo normativo verificado; só com o bloco SE_REGULAMENTO_MUNICIPAL_VERIFICADO ativo; DECRETO_MUNICIPAL_REGULAMENTADOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Cadastro do órgão; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Cadastro do órgão — projeção; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.dataOrcamentoEstimado",
+      "source": "BUDGET",
+      "path": "dataOrcamentoEstimado",
+      "description": "Data do orçamento estimado (data-base) [Orçamento; validação: Anterior à emissão; DATA_ORCAMENTO_ESTIMADO]",
+      "type": "date",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.momentoDivulgacaoOrcamento",
+      "source": "PROCESS",
+      "path": "momentoDivulgacaoOrcamento",
+      "description": "Momento de divulgação do orçamento sigiloso [Processo; validação: Momento definido e praticável; MOMENTO_DIVULGACAO_ORCAMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": true
+      }
+    },
+    {
+      "name": "julgamento.valorEstimado",
+      "source": "BUDGET",
+      "path": "valorEstimado",
+      "description": "Valor total estimado [Orçamento; validação: Soma dos itens; nunca exibido se sigiloso; VALOR_ESTIMADO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": false
+      }
+    },
+    {
+      "name": "participacao.baseLegalTratamentoRegional",
+      "source": "PROCESS",
+      "path": "baseLegalTratamentoRegional",
+      "description": "Fundamento do tratamento regional [Processo + Procuradoria; validação: Norma verificada; BASE_LEGAL_TRATAMENTO_REGIONAL]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.tratamentoRegional",
+        "value": true
+      }
+    },
+    {
+      "name": "participacao.criterioDelimitacaoRegiao",
+      "source": "PROCESS",
+      "path": "criterioDelimitacaoRegiao",
+      "description": "Delimitação objetiva do âmbito [Processo; validação: Prévio, impessoal, uniforme; CRITERIO_DELIMITACAO_REGIAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.tratamentoRegional",
+        "value": true
+      }
+    },
+    {
+      "name": "pesquisaPrecos.documentoOficial",
+      "source": "PRICE_RESEARCH",
+      "path": "documentoOficial",
+      "description": "Referência ao documento oficial de pesquisa de preços (pin: versão e hash; nunca texto livre) [Documento oficial — PENDENTE: sem tipo DocRef próprio nem resolvedor de pin; REFERENCIA_PESQUISA_PRECOS]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": true,
+      "documentKind": "ANNEX"
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; NUMERO/ANO do processo; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.fundamentoContratacaoDireta",
+      "source": "PROCESS",
+      "path": "fundamentoContratacaoDireta",
+      "description": "Artigo e inciso da contratação direta (ex.: forma \"art. 75, II\") [Processo — HUMAN_DECISION_REQUIRED; FUNDAMENTO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.contratacaoDireta",
+        "value": true
+      }
+    },
+    {
+      "name": "processo.justificativaSigiloOrcamento",
+      "source": "PROCESS",
+      "path": "justificativaSigiloOrcamento",
+      "description": "Razões do sigilo do orçamento (art. 24) [Processo; JUSTIFICATIVA_SIGILO_ORCAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": true
+      }
+    },
+    {
+      "name": "processo.naturezaObjeto",
+      "source": "PROCESS",
+      "path": "naturezaObjeto",
+      "description": "Natureza do objeto (classificação preliminar, confirmada no ETP e no TR/PB) [Processo — decisão humana; NATUREZA_OBJETO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "bem comum",
+        "bem especial",
+        "serviço comum",
+        "serviço comum de natureza continuada",
+        "serviço especial",
+        "serviço comum de engenharia",
+        "serviço especial de engenharia",
+        "obra"
+      ]
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo — projeção canônica; mesmo campo do ETP/TR/Edital; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.quadroItensContratacao",
+      "source": "ITEMS",
+      "path": "quadroItensContratacao",
+      "description": "Quadro de itens/lotes [Itens; validação: Igual ao TR; sem valores se sigiloso; QUADRO_ITENS_CONTRATACAO]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "codigoCatalogacao",
+          "type": "string",
+          "label": "Código de catalogação",
+          "required": false
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "label": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "type": "number",
+          "label": "Quantidade"
+        },
+        {
+          "key": "regimeParticipacao",
+          "type": "string",
+          "label": "Regime de participação"
+        },
+        {
+          "key": "valorUnitarioEstimado",
+          "type": "money",
+          "label": "Valor unitário estimado (R$)",
+          "required": false
+        },
+        {
+          "key": "valorTotalEstimado",
+          "type": "money",
+          "label": "Valor total estimado (R$)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "processo.responsavelTecnicoNome",
+      "source": "PROCESS",
+      "path": "responsavelTecnicoNome",
+      "description": "Profissional habilitado [Processo; RESPONSAVEL_TECNICO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.responsavelTecnicoHabilitado",
+        "value": true
+      }
+    },
+    {
+      "name": "processo.responsavelTecnicoRegistro",
+      "source": "PROCESS",
+      "path": "responsavelTecnicoRegistro",
+      "description": "Conselho e número de registro [Processo; RESPONSAVEL_TECNICO_REGISTRO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.responsavelTecnicoHabilitado",
+        "value": true
+      }
+    },
+    {
+      "name": "processo.secretariaRequisitante",
+      "source": "PROCESS",
+      "path": "secretariaRequisitante",
+      "description": "Unidade requisitante [Contexto canônico — demand.requestingUnit; SECRETARIA_REQUISITANTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+# ETP — Estudo Técnico Preliminar (pacote CANDIDATO `1.0.0-draft`)
+
+**Estado:** elaboração técnica assistida + validação técnica de fidelidade (atividades A e B). **Revisão jurídica: PENDENTE.**
+**Aprovação/ativação institucional: inexistente.** Pacote candidato — não registrável pela API, fora dos presets e da adoção, sem binding.
+Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
+
+- Tipo documental do motor: `etp`
+- Fonte: modelo-mestre `ETP_ESTUDO_TECNICO_PRELIMINAR` `1.0.0-draft` — SHA-256 `b016aaefe5289d59385e3e71283a5ffb7d713d437252d51e2e9fe927ac18b56a` (27034 bytes). A fonte **não** é versionada.
+- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `87c2a7418a4f95e009b7177e9f431610eae89121ba570c41692db5cbe0322008`.
+- Entradas: 74 (control 1, dataTable 4, variable 69); condições: 33; notas do sistema renderizadas: 0.
+- Catálogo `etp/1.0.0-draft.c2`: 92 variáveis por fonte — BUDGET 2, IDENTITY 2, ITEMS 2, LIFECYCLE 3, NORMATIVE 2, PRICE_RESEARCH 1, PROCESS 79, TR 1.
+- Regras governadas: 0.
+
+## Fontes que dependem de extensão ou decisão
+
+- **NORMATIVE** (2): acervo normativo governado (reference set ativo; regulamentos municipais só verificados).
+- **PRICE_RESEARCH** (1): pesquisa de preços governada (itens canônicos + preço de referência).
+
+## Decisões de composição (tomadas por pessoa no processo; nunca presumidas)
+
+- `decisao.beneficioAfastado`
+- `decisao.bensConsumo`
+- `decisao.contratacaoDireta`
+- `decisao.dfdContratacoesVinculadas`
+- `decisao.etpCompraOuLocacao`
+- `decisao.etpConclusao`
+- `decisao.etpImpactosAmbientais`
+- `decisao.etpLevantamentoMercado`
+- `decisao.etpManutencaoAssistencia`
+- `decisao.etpParcelamento`
+- `decisao.etpProvidencias`
+- `decisao.etpRequisitos`
+- `decisao.etpResultados`
+- `decisao.indicacaoMarca`
+- `decisao.regulamentoMunicipalVerificado`
+- `decisao.responsavelTecnicoHabilitado`
+- `decisao.servicoOuFornecimentoContinuo`
+- `decisao.situacaoPca`
+- `decisao.tratamentoRegional`
+
+## Pendências que exigem pessoa (não simuladas)
+
+- Revisão jurídica do texto-fonte (citações marcadas PARTIALLY_VERIFIED/LEGAL_REVIEW_REQUIRED nas notas da fonte).
+- Confirmação humana das escolhas de fonte de cada campo deste catálogo (curadoria técnica não é validação institucional).
+- Regulamentos municipais e normas locais citados apenas em notas da fonte: só entram após verificação do texto integral (NORMATIVE).

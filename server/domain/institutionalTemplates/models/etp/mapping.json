@@ -1,0 +1,843 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "ETP_ESTUDO_TECNICO_PRELIMINAR",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "etp/1.0.0-draft.c2",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "ASSINATURAS_EQUIPE_PLANEJAMENTO": {
+      "kind": "variable",
+      "var": "etp.equipePlanejamento"
+    },
+    "ATO_DESIGNACAO_EQUIPE_PLANEJAMENTO": {
+      "kind": "variable",
+      "var": "etp.atoDesignacaoEquipe"
+    },
+    "BASE_LEGAL_TRATAMENTO_REGIONAL": {
+      "kind": "variable",
+      "var": "participacao.baseLegalTratamentoRegional"
+    },
+    "CRITERIO_DELIMITACAO_REGIAO": {
+      "kind": "variable",
+      "var": "participacao.criterioDelimitacaoRegiao"
+    },
+    "DATA_EMISSAO_DOCUMENTO": {
+      "kind": "variable",
+      "var": "documento.dataEmissao"
+    },
+    "DATA_ORCAMENTO_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.dataOrcamentoEstimado"
+    },
+    "DECRETO_MUNICIPAL_REGULAMENTADOR": {
+      "kind": "variable",
+      "var": "instituicao.decretoMunicipalRegulamentador"
+    },
+    "DFD_ALINHAMENTO_PLANEJAMENTO": {
+      "kind": "variable",
+      "var": "dfd.alinhamentoPlanejamento"
+    },
+    "DFD_CONSEQUENCIAS_NAO_ATENDIMENTO": {
+      "kind": "variable",
+      "var": "dfd.consequenciasNaoAtendimento"
+    },
+    "DFD_CONTRATACOES_VINCULADAS": {
+      "kind": "variable",
+      "var": "dfd.contratacoesVinculadas"
+    },
+    "EQUIPE_PLANEJAMENTO": {
+      "kind": "variable",
+      "var": "etp.equipePlanejamento"
+    },
+    "ETP_ALTERNATIVAS_RECOMENDADAS": {
+      "kind": "variable",
+      "var": "etp.alternativasRecomendadas"
+    },
+    "ETP_ANALISE_COMPRA_LOCACAO": {
+      "kind": "variable",
+      "var": "etp.analiseCompraLocacao"
+    },
+    "ETP_CAPACITACAO_GESTAO_FISCALIZACAO": {
+      "kind": "variable",
+      "var": "etp.capacitacaoGestaoFiscalizacao"
+    },
+    "ETP_CICLO_VIDA_OBJETO": {
+      "kind": "variable",
+      "var": "etp.cicloVidaObjeto"
+    },
+    "ETP_CRITERIOS_SUSTENTABILIDADE": {
+      "kind": "variable",
+      "var": "etp.criteriosSustentabilidade"
+    },
+    "ETP_DECISAO_ART_18_PAR_3": {
+      "kind": "variable",
+      "var": "etp.decisaoArt18Par3"
+    },
+    "ETP_DESCRICAO_NECESSIDADE": {
+      "kind": "variable",
+      "var": "etp.descricaoNecessidade"
+    },
+    "ETP_DESCRICAO_SOLUCAO": {
+      "kind": "variable",
+      "var": "etp.descricaoSolucao"
+    },
+    "ETP_DOCUMENTOS_SUPORTE_QUANTIDADES": {
+      "kind": "variable",
+      "var": "etp.documentosSuporteQuantidades"
+    },
+    "ETP_EFEITOS_CORRELATAS": {
+      "kind": "variable",
+      "var": "etp.efeitosCorrelatas"
+    },
+    "ETP_FONTES_LEVANTAMENTO_MERCADO": {
+      "kind": "variable",
+      "var": "etp.fontesLevantamentoMercado"
+    },
+    "ETP_FORMA_AGRUPAMENTO": {
+      "kind": "variable",
+      "var": "etp.formaAgrupamento"
+    },
+    "ETP_FORMA_PARCELAMENTO": {
+      "kind": "variable",
+      "var": "etp.formaParcelamento"
+    },
+    "ETP_FUNDAMENTOS_CONCLUSAO": {
+      "kind": "variable",
+      "var": "etp.fundamentosConclusao"
+    },
+    "ETP_IMPACTOS_AMBIENTAIS": {
+      "kind": "variable",
+      "var": "etp.impactosAmbientais"
+    },
+    "ETP_INTERDEPENDENCIAS_ESCALA": {
+      "kind": "variable",
+      "var": "etp.interdependenciasEscala"
+    },
+    "ETP_JUSTIFICATIVA_NAO_PARCELAMENTO": {
+      "kind": "variable",
+      "var": "etp.justificativaNaoParcelamento"
+    },
+    "ETP_JUSTIFICATIVA_NATUREZA_CONTINUADA": {
+      "kind": "variable",
+      "var": "etp.justificativaNaturezaContinuada"
+    },
+    "ETP_JUSTIFICATIVA_PARCELAMENTO": {
+      "kind": "variable",
+      "var": "etp.justificativaParcelamento"
+    },
+    "ETP_JUSTIFICATIVA_SOLUCAO_ESCOLHIDA": {
+      "kind": "variable",
+      "var": "etp.justificativaSolucaoEscolhida"
+    },
+    "ETP_JUSTIFICATIVA_TRATAMENTO_REGIONAL": {
+      "kind": "variable",
+      "var": "etp.justificativaTratamentoRegional"
+    },
+    "ETP_MANUTENCAO_ASSISTENCIA": {
+      "kind": "variable",
+      "var": "etp.manutencaoAssistencia"
+    },
+    "ETP_MAPA_RISCOS": {
+      "kind": "dataTable",
+      "tableKey": "mapa-riscos",
+      "source": "etp.mapaRiscos",
+      "columns": [
+        {
+          "key": "numero",
+          "header": "Nº"
+        },
+        {
+          "key": "risco",
+          "header": "Risco"
+        },
+        {
+          "key": "fase",
+          "header": "Fase (planejamento / seleção / execução)"
+        },
+        {
+          "key": "probabilidade",
+          "header": "Probabilidade"
+        },
+        {
+          "key": "impacto",
+          "header": "Impacto"
+        },
+        {
+          "key": "medidaPreventiva",
+          "header": "Medida preventiva"
+        },
+        {
+          "key": "medidaContingencia",
+          "header": "Medida de contingência"
+        },
+        {
+          "key": "responsavel",
+          "header": "Responsável"
+        }
+      ]
+    },
+    "ETP_MEDIDAS_MITIGADORAS": {
+      "kind": "variable",
+      "var": "etp.medidasMitigadoras"
+    },
+    "ETP_MEMORIA_CALCULO_QUANTIDADES": {
+      "kind": "variable",
+      "var": "etp.memoriaCalculoQuantidades"
+    },
+    "ETP_NORMAS_TECNICAS_APLICAVEIS": {
+      "kind": "variable",
+      "var": "etp.normasTecnicasAplicaveis"
+    },
+    "ETP_PROVIDENCIAS_PREVIAS": {
+      "kind": "variable",
+      "var": "etp.providenciasPrevias"
+    },
+    "ETP_PUBLICO_ATENDIDO": {
+      "kind": "variable",
+      "var": "etp.publicoAtendido"
+    },
+    "ETP_QUADRO_ALTERNATIVAS": {
+      "kind": "dataTable",
+      "tableKey": "quadro-alternativas",
+      "source": "etp.quadroAlternativas",
+      "columns": [
+        {
+          "key": "alternativa",
+          "header": "Alternativa"
+        },
+        {
+          "key": "descricao",
+          "header": "Descrição"
+        },
+        {
+          "key": "vantagens",
+          "header": "Vantagens"
+        },
+        {
+          "key": "desvantagens",
+          "header": "Desvantagens"
+        },
+        {
+          "key": "custoEstimado",
+          "header": "Custo estimado ou ordem de grandeza"
+        },
+        {
+          "key": "conclusao",
+          "header": "Conclusão"
+        }
+      ]
+    },
+    "ETP_QUADRO_ENQUADRAMENTO_ME_EPP": {
+      "kind": "dataTable",
+      "tableKey": "quadro-enquadramento-me-epp",
+      "source": "processo.quadroItensContratacao",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item/Lote"
+        },
+        {
+          "key": "valorTotalEstimado",
+          "header": "Valor de referência (R$)",
+          "when": {
+            "op": "eq",
+            "var": "controle.orcamentoSigilosoSimNao",
+            "value": false
+          }
+        },
+        {
+          "key": "regimeParticipacao",
+          "header": "Enquadramento"
+        }
+      ]
+    },
+    "ETP_REFERENCIAIS_ENGENHARIA": {
+      "kind": "variable",
+      "var": "etp.referenciaisEngenharia"
+    },
+    "ETP_REQUISITOS_CONTRATACAO": {
+      "kind": "variable",
+      "var": "etp.requisitosContratacao"
+    },
+    "ETP_RESULTADOS_PRETENDIDOS": {
+      "kind": "variable",
+      "var": "etp.resultadosPretendidos"
+    },
+    "ETP_SITUACAO_ATUAL": {
+      "kind": "variable",
+      "var": "etp.situacaoAtual"
+    },
+    "FUNDAMENTO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "processo.fundamentoContratacaoDireta"
+    },
+    "JUSTIFICATIVA_ART_49_LC123": {
+      "kind": "variable",
+      "var": "etp.justificativaArt49Lc123"
+    },
+    "JUSTIFICATIVA_FORA_PCA": {
+      "kind": "variable",
+      "var": "dfd.justificativaForaPca"
+    },
+    "JUSTIFICATIVA_IMPACTOS_NAO_APLICAVEL": {
+      "kind": "variable",
+      "var": "etp.justificativaImpactosNaoAplicavel"
+    },
+    "JUSTIFICATIVA_INDICACAO_MARCA": {
+      "kind": "variable",
+      "var": "etp.justificativaIndicacaoMarca"
+    },
+    "JUSTIFICATIVA_LEVANTAMENTO_NAO_APLICAVEL": {
+      "kind": "variable",
+      "var": "etp.justificativaLevantamentoNaoAplicavel"
+    },
+    "JUSTIFICATIVA_PROVIDENCIAS_NAO_APLICAVEL": {
+      "kind": "variable",
+      "var": "etp.justificativaProvidenciasNaoAplicavel"
+    },
+    "JUSTIFICATIVA_REQUISITOS_NAO_APLICAVEL": {
+      "kind": "variable",
+      "var": "etp.justificativaRequisitosNaoAplicavel"
+    },
+    "JUSTIFICATIVA_RESULTADOS_NAO_APLICAVEL": {
+      "kind": "variable",
+      "var": "etp.justificativaResultadosNaoAplicavel"
+    },
+    "JUSTIFICATIVA_SIGILO_ORCAMENTO": {
+      "kind": "variable",
+      "var": "processo.justificativaSigiloOrcamento"
+    },
+    "MOMENTO_DIVULGACAO_ORCAMENTO": {
+      "kind": "variable",
+      "var": "julgamento.momentoDivulgacaoOrcamento"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NATUREZA_OBJETO": {
+      "kind": "variable",
+      "var": "processo.naturezaObjeto"
+    },
+    "NUMERO_DFD": {
+      "kind": "variable",
+      "var": "dfd.numeroDocumento"
+    },
+    "NUMERO_ETP": {
+      "kind": "variable",
+      "var": "documento.numeroDocumento"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "ORCAMENTO_SIGILOSO_SIM_NAO": {
+      "kind": "control",
+      "var": "controle.orcamentoSigilosoSimNao"
+    },
+    "PCA_ITEM_REFERENCIA": {
+      "kind": "variable",
+      "var": "dfd.pcaItemReferencia"
+    },
+    "QUADRO_ITENS_CONTRATACAO": {
+      "kind": "dataTable",
+      "tableKey": "quadro-itens-contratacao",
+      "source": "processo.quadroItensContratacao",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "header": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "header": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "header": "Quantidade"
+        }
+      ]
+    },
+    "REFERENCIA_PESQUISA_PRECOS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.documentoOficial"
+    },
+    "RESPONSAVEL_TECNICO_NOME": {
+      "kind": "variable",
+      "var": "processo.responsavelTecnicoNome"
+    },
+    "RESPONSAVEL_TECNICO_REGISTRO": {
+      "kind": "variable",
+      "var": "processo.responsavelTecnicoRegistro"
+    },
+    "SECRETARIA_REQUISITANTE": {
+      "kind": "variable",
+      "var": "processo.secretariaRequisitante"
+    },
+    "TITULAR_UNIDADE_REQUISITANTE_CARGO": {
+      "kind": "variable",
+      "var": "dfd.titularUnidadeCargo"
+    },
+    "TITULAR_UNIDADE_REQUISITANTE_NOME": {
+      "kind": "variable",
+      "var": "dfd.titularUnidadeNome"
+    },
+    "VALOR_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.valorEstimado"
+    }
+  },
+  "conditions": {
+    "SE_OBRA_ENGENHARIA": {
+      "when": {
+        "op": "in",
+        "var": "processo.naturezaObjeto",
+        "values": [
+          "serviço comum de engenharia",
+          "serviço especial de engenharia",
+          "obra"
+        ]
+      }
+    },
+    "SE_REGULAMENTO_MUNICIPAL_VERIFICADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    "SE_PCA_PREVISTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "previsto"
+      },
+      "group": "pca"
+    },
+    "SE_PCA_NAO_PREVISTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "nao_previsto"
+      },
+      "group": "pca"
+    },
+    "SE_PCA_NAO_ELABORADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.situacaoPca",
+        "value": "nao_elaborado"
+      },
+      "group": "pca"
+    },
+    "SE_REQUISITOS_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpRequisitos",
+        "value": "aplicavel"
+      },
+      "group": "requisitos"
+    },
+    "SE_REQUISITOS_NAO_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpRequisitos",
+        "value": "nao_aplicavel"
+      },
+      "group": "requisitos"
+    },
+    "SE_LEVANTAMENTO_MERCADO_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpLevantamentoMercado",
+        "value": "aplicavel"
+      },
+      "group": "levantamento_mercado"
+    },
+    "SE_LEVANTAMENTO_MERCADO_NAO_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpLevantamentoMercado",
+        "value": "nao_aplicavel"
+      },
+      "group": "levantamento_mercado"
+    },
+    "SE_RESULTADOS_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpResultados",
+        "value": "aplicavel"
+      },
+      "group": "resultados"
+    },
+    "SE_RESULTADOS_NAO_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpResultados",
+        "value": "nao_aplicavel"
+      },
+      "group": "resultados"
+    },
+    "SE_PROVIDENCIAS_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpProvidencias",
+        "value": "aplicavel"
+      },
+      "group": "providencias"
+    },
+    "SE_PROVIDENCIAS_NAO_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpProvidencias",
+        "value": "nao_aplicavel"
+      },
+      "group": "providencias"
+    },
+    "SE_IMPACTOS_AMBIENTAIS_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpImpactosAmbientais",
+        "value": "aplicavel"
+      },
+      "group": "impactos_ambientais"
+    },
+    "SE_IMPACTOS_AMBIENTAIS_NAO_APLICAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpImpactosAmbientais",
+        "value": "nao_aplicavel"
+      },
+      "group": "impactos_ambientais"
+    },
+    "SE_SERVICO_OU_FORNECIMENTO_CONTINUO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.servicoOuFornecimentoContinuo",
+        "value": true
+      }
+    },
+    "SE_BENS_CONSUMO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.bensConsumo",
+        "value": true
+      }
+    },
+    "SE_INDICACAO_MARCA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.indicacaoMarca",
+        "value": true
+      }
+    },
+    "SE_SRP_ATA": {
+      "when": {
+        "op": "eq",
+        "var": "controle.utilizaSrp",
+        "value": true
+      }
+    },
+    "SE_COMPRA_OU_LOCACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpCompraOuLocacao",
+        "value": true
+      }
+    },
+    "SE_ORCAMENTO_PUBLICO": {
+      "when": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": false
+      },
+      "group": "orcamento"
+    },
+    "SE_ORCAMENTO_SIGILOSO": {
+      "when": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": true
+      },
+      "group": "orcamento"
+    },
+    "SE_MANUTENCAO_ASSISTENCIA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpManutencaoAssistencia",
+        "value": true
+      }
+    },
+    "SE_PARCELAMENTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpParcelamento",
+        "value": "parcelado"
+      },
+      "group": "parcelamento"
+    },
+    "SE_NAO_PARCELAMENTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpParcelamento",
+        "value": "nao_parcelado"
+      },
+      "group": "parcelamento"
+    },
+    "SE_BENEFICIO_AFASTADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.beneficioAfastado",
+        "value": true
+      }
+    },
+    "SE_TRATAMENTO_REGIONAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.tratamentoRegional",
+        "value": true
+      }
+    },
+    "SE_CORRELATAS_EXISTENTES": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.dfdContratacoesVinculadas",
+        "value": true
+      },
+      "group": "correlatas"
+    },
+    "SE_CORRELATAS_INEXISTENTES": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.dfdContratacoesVinculadas",
+        "value": false
+      },
+      "group": "correlatas"
+    },
+    "SE_CONTRATACAO_VIAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpConclusao",
+        "value": "viavel"
+      },
+      "group": "conclusao"
+    },
+    "SE_CONTRATACAO_INVIAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpConclusao",
+        "value": "inviavel"
+      },
+      "group": "conclusao"
+    },
+    "SE_CONTRATACAO_DIRETA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.contratacaoDireta",
+        "value": true
+      }
+    },
+    "SE_RESPONSAVEL_TECNICO_HABILITADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.responsavelTecnicoHabilitado",
+        "value": true
+      }
+    }
+  },
+  "exclusiveGroups": {
+    "pca": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PCA_PREVISTO",
+        "SE_PCA_NAO_PREVISTO",
+        "SE_PCA_NAO_ELABORADO"
+      ]
+    },
+    "conclusao": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_CONTRATACAO_VIAVEL",
+        "SE_CONTRATACAO_INVIAVEL"
+      ]
+    },
+    "correlatas": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_CORRELATAS_EXISTENTES",
+        "SE_CORRELATAS_INEXISTENTES"
+      ]
+    },
+    "impactos_ambientais": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_IMPACTOS_AMBIENTAIS_APLICAVEL",
+        "SE_IMPACTOS_AMBIENTAIS_NAO_APLICAVEL"
+      ]
+    },
+    "levantamento_mercado": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_LEVANTAMENTO_MERCADO_APLICAVEL",
+        "SE_LEVANTAMENTO_MERCADO_NAO_APLICAVEL"
+      ]
+    },
+    "orcamento": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ORCAMENTO_PUBLICO",
+        "SE_ORCAMENTO_SIGILOSO"
+      ]
+    },
+    "parcelamento": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PARCELAMENTO",
+        "SE_NAO_PARCELAMENTO"
+      ]
+    },
+    "providencias": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PROVIDENCIAS_APLICAVEL",
+        "SE_PROVIDENCIAS_NAO_APLICAVEL"
+      ]
+    },
+    "requisitos": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_REQUISITOS_APLICAVEL",
+        "SE_REQUISITOS_NAO_APLICAVEL"
+      ]
+    },
+    "resultados": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_RESULTADOS_APLICAVEL",
+        "SE_RESULTADOS_NAO_APLICAVEL"
+      ]
+    }
+  },
+  "anchors": [
+    {
+      "key": "etp.secao.1",
+      "scope": "main",
+      "kind": "section",
+      "literal": "1"
+    },
+    {
+      "key": "etp.secao.13",
+      "scope": "main",
+      "kind": "section",
+      "literal": "13"
+    },
+    {
+      "key": "etp.item.6-1",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "6.1"
+    },
+    {
+      "key": "etp.item.8-2",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "8.2"
+    }
+  ],
+  "annexes": [
+    {
+      "id": "anexo-mapa-riscos",
+      "role": "mapa-riscos",
+      "order": 1,
+      "title": "MAPA DE RISCOS",
+      "headingMatch": "^ANEXO — MAPA DE RISCOS$"
+    }
+  ],
+  "crossReferences": [
+    {
+      "scope": "main",
+      "context": "Seções ⟦1⟧ a ⟦13⟧",
+      "targets": [
+        "etp.secao.1",
+        "etp.secao.13"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "Seção ⟦1⟧",
+      "targets": [
+        "etp.secao.1"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "item ⟦6.1⟧",
+      "targets": [
+        "etp.item.6-1"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "item ⟦8.2⟧",
+      "targets": [
+        "etp.item.8-2"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:ite(?:m|ns)|subite(?:m|ns))\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 74,
+    "renderCapable": 73,
+    "controls": 1,
+    "conditionTypes": 33
+  },
+  "findings": [
+    {
+      "id": "ETP-MAPA-RISCOS-CABECALHO-FIXO",
+      "description": "O Markdown traz, no Anexo — Mapa de Riscos, uma tabela Markdown só com cabeçalho (zero linhas) seguida de {{ETP_MAPA_RISCOS}}. A tabela vazia é conteúdo literal e entra na AST como tabela sem linhas; as linhas vêm do dataTable `mapa-riscos`, que repete os mesmos cabeçalhos. Resultado visual: cabeçalho duplicado. Correção sugerida na próxima revisão do mestre: remover a tabela vazia (o cabeçalho governado é o do dataTable). O snapshot não foi alterado."
+    },
+    {
+      "id": "ETP-ANEXO-ROTULO",
+      "description": "O corpo (item 14.1) cita \"Anexo — Mapa de Riscos\" sem numeral; o composer rotula o anexo como \"ANEXO I — MAPA DE RISCOS\". Texto mantido literal (não é remissão numerada); divergência editorial menor registrada."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "EDITAL_CONCORRENCIA_PRESENCIAL",
+  "sourceLogicalVersion": "1.0.1-draft",
+  "sourceSha256": "b44d17090297181aa03daf3f1390eccb25c7f780ccaa8d3e5e786095dffa81ab",
+  "sourceBytes": 176360,
+  "mappingSha256": "b2de598f2caa8a1bc010c0dc82c4c6e978abb69d967d5b13beaea319ea81302d",
+  "catalogVersion": "edital-concorrencia-presencial/1.0.1-draft.c2"
+}

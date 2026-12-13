@@ -1,0 +1,1436 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "controlRef",
+      "var": "controle.dataDivulgacaoPrevista"
+    },
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "RELATÓRIO DE PESQUISA DE PREÇOS Nº "
+        },
+        {
+          "t": "var",
+          "name": "documento.numeroDocumento"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 3,
+      "text": [
+        {
+          "t": "text",
+          "v": "QUADRO DE IDENTIFICAÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Órgão"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Unidade requisitante"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.secretariaRequisitante"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Natureza do objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.naturezaObjeto"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Documento de Formalização da Demanda"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "dfd.numeroDocumento"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Período da pesquisa"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.periodoPesquisa"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Data-base dos preços"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "julgamento.dataOrcamentoEstimado"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Responsável pela pesquisa"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.responsavelNome"
+            },
+            {
+              "t": "text",
+              "v": " — "
+            },
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.responsavelCargo"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "INTRODUÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "text",
+          "v": "Este Relatório documenta a pesquisa de preços realizada para a estimativa do valor da contratação, nos termos do art. 23 da Lei Federal nº 14.133, de 1º de abril de 2021"
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.regulamentoMunicipalVerificado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", e do "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.decretoMunicipalRegulamentador"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", com o objetivo de obter valor compatível com os praticados pelo mercado, considerados os preços constantes de bancos de dados públicos e as quantidades a serem contratadas, observadas a potencial economia de escala e as peculiaridades do local de execução do objeto."
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ITENS PESQUISADOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os itens pesquisados, com descrição, unidade de medida e quantidade, são os do quadro de itens da contratação, idênticos aos que constarão do Termo de Referência ou do Projeto Básico:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-itens-contratacao",
+          "source": "processo.quadroItensContratacao",
+          "columns": [
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item/Lote"
+                }
+              ]
+            },
+            {
+              "key": "descricao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Descrição"
+                }
+              ]
+            },
+            {
+              "key": "unidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Unidade"
+                }
+              ]
+            },
+            {
+              "key": "quantidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Quantidade"
+                }
+              ]
+            },
+            {
+              "key": "valorUnitarioEstimado",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Valor unitário estimado (R$)"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              }
+            },
+            {
+              "key": "valorTotalEstimado",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Valor total estimado (R$)"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A descrição pesquisada é a mesma que será licitada. Preço obtido para produto ou serviço com especificação diferente não foi considerado, salvo quando a diferença foi registrada e demonstrada como irrelevante para o preço."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "pp.secao.2",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "PARÂMETROS UTILIZADOS (ART. 23, § 1º)"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Foram examinados todos os parâmetros do art. 23, § 1º, da Lei nº 14.133/2021, adotados de forma combinada ou não, com o seguinte resultado:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-parametros",
+          "source": "pesquisaPrecos.quadroParametros",
+          "columns": [
+            {
+              "key": "inciso",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Inciso"
+                }
+              ]
+            },
+            {
+              "key": "parametro",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Parâmetro"
+                }
+              ]
+            },
+            {
+              "key": "utilizado",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Utilizado"
+                }
+              ]
+            },
+            {
+              "key": "fontesConsultadas",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Fontes consultadas"
+                }
+              ]
+            },
+            {
+              "key": "motivoNaoUso",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Motivo do não uso"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Justificativa da combinação adotada."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.justificativaParametros"
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "referencia_complementar",
+          "mode": "at-most-one",
+          "branches": [
+            {
+              "key": "SE_SISTEMA_CUSTOS_MUNICIPAL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.ppSistemaCustosMunicipal",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Por não envolver recursos da União, foi utilizado também o sistema de custos adotado pelo Município, nos termos do art. 23, § 3º, da Lei nº 14.133/2021: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "instituicao.sistemaCustosMunicipal"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_RECURSOS_UNIAO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.recursosUniao",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Por envolver recursos da União, a pesquisa observou também as normas federais aplicáveis à execução desses recursos: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pesquisaPrecos.normaFederalAplicavel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "FONTES CONSULTADAS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As fontes consultadas, com o preço obtido por item, a data e, quando eletrônica, a hora de acesso, constam do quadro abaixo. Cada linha corresponde a um documento de suporte juntado ao processo."
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-fontes",
+          "source": "pesquisaPrecos.quadroFontes",
+          "columns": [
+            {
+              "key": "numero",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Nº"
+                }
+              ]
+            },
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item"
+                }
+              ]
+            },
+            {
+              "key": "inciso",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Inciso do art. 23, § 1º"
+                }
+              ]
+            },
+            {
+              "key": "fonte",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CNPJ)"
+                }
+              ]
+            },
+            {
+              "key": "dataAcesso",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Data e hora de acesso ou data do orçamento"
+                }
+              ]
+            },
+            {
+              "key": "precoUnitario",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Preço unitário (R$)"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              }
+            },
+            {
+              "key": "documentoSuporte",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Documento de suporte (arquivo e hash)"
+                }
+              ]
+            },
+            {
+              "key": "situacao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Situação (válido / excluído — motivo)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A pesquisa não se restringiu a microempresas ou empresas de pequeno porte, nem a potenciais interessados em participar da licitação, inclusive quando a contratação for destinada exclusivamente a esses segmentos."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "PESQUISA DIRETA COM FORNECEDORES"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "pesquisa_direta",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PP_PESQUISA_DIRETA",
+              "when": {
+                "op": "eq",
+                "var": "decisao.ppPesquisaDireta",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Escolha dos fornecedores."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Os fornecedores consultados foram escolhidos pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pesquisaPrecos.justificativaEscolhaFornecedores"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Solicitação formal."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " A cotação foi solicitada formalmente a cada fornecedor, com a mesma descrição dos itens, as quantidades, o local de entrega ou de execução, as condições de fornecimento e o prazo para resposta, por meio de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pesquisaPrecos.meioSolicitacaoCotacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Resultado."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Foram consultados "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pesquisaPrecos.numeroFornecedoresConsultados"
+                    },
+                    {
+                      "t": "text",
+                      "v": " fornecedores, dos quais "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pesquisaPrecos.numeroRespostas"
+                    },
+                    {
+                      "t": "text",
+                      "v": " apresentaram orçamento. Os pedidos, as respostas e a ausência de resposta estão registrados no processo."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Cada orçamento identifica o fornecedor (razão social e CNPJ), a data, o responsável pela emissão, o preço unitário e o total por item, e as condições comerciais."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PP_SEM_PESQUISA_DIRETA",
+              "when": {
+                "op": "eq",
+                "var": "decisao.ppPesquisaDireta",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não foi realizada pesquisa direta com fornecedores, pois os parâmetros utilizados foram suficientes para a estimativa, conforme a Seção "
+                    },
+                    {
+                      "t": "xref",
+                      "target": "pp.secao.2"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0004",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "TRATAMENTO DOS PREÇOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Análise crítica."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " Os preços obtidos foram analisados criticamente, item a item, e excluídos os que se mostraram inexequíveis, excessivamente elevados, desatualizados ou referentes a objeto, quantidade ou condição de fornecimento não comparáveis, segundo os seguintes critérios: "
+            },
+            {
+              "t": "var",
+              "name": "politica.criteriosAnaliseCriticaPrecos"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Método de cálculo."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O preço de referência de cada item corresponde à "
+            },
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.metodoCalculo"
+            },
+            {
+              "t": "text",
+              "v": " dos preços válidos, pelas seguintes razões: "
+            },
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.justificativaMetodo"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.ppAtualizacaoPrecos",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Atualização."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Os preços de contratações anteriores foram atualizados até a data-base pelo índice "
+                },
+                {
+                  "t": "var",
+                  "name": "pesquisaPrecos.indiceAtualizacao"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Economia de escala e peculiaridades locais."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.analiseEscalaLocal"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "pp.secao.6",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "MAPA DE APURAÇÃO E VALOR ESTIMADO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A apuração do preço de referência, item a item, é a seguinte:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "mapa-apuracao",
+          "source": "pesquisaPrecos.quadroPesquisaPrecos",
+          "columns": [
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item"
+                }
+              ]
+            },
+            {
+              "key": "unidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Unidade"
+                }
+              ]
+            },
+            {
+              "key": "quantidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Quantidade"
+                }
+              ]
+            },
+            {
+              "key": "precoReferenciaUnitario",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Preço unitário de referência (R$)"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              }
+            },
+            {
+              "key": "valorTotalReferencia",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Valor total do item (R$)"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              }
+            },
+            {
+              "key": "situacaoPreco",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Situação do preço"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "orcamento",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_ORCAMENTO_PUBLICO",
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O valor total estimado da contratação é de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.valorEstimado"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", com data-base em "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.dataOrcamentoEstimado"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_ORCAMENTO_SIGILOSO",
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O valor total estimado e os preços de referência constam de anexo classificado deste Relatório, com sigilo preservado até "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.momentoDivulgacaoOrcamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", pelas razões registradas no processo: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.justificativaSigiloOrcamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". A versão pública deste Relatório traz as fontes e o método, sem os preços. O sigilo não prevalece perante os órgãos de controle interno e externo."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os valores estimados por item ou lote servem de base ao enquadramento das contratações destinadas a microempresas e empresas de pequeno porte, registrado no Estudo Técnico Preliminar."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0005",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "INSUFICIÊNCIA DE PREÇOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "suficiencia_precos",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PP_MENOS_DE_TRES_PRECOS",
+              "when": {
+                "op": "eq",
+                "var": "decisao.ppPrecosSuficientes",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Para os itens "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pesquisaPrecos.itensMenosDeTresPrecos"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", foram obtidos menos de três preços válidos, apesar das diligências descritas a seguir, e a estimativa foi mantida pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pesquisaPrecos.justificativaMenosDeTresPrecos"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PP_PRECOS_SUFICIENTES",
+              "when": {
+                "op": "eq",
+                "var": "decisao.ppPrecosSuficientes",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Todos os itens contam com pelo menos três preços válidos."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0006",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "CONTRATAÇÃO DIRETA E INSUMOS DE ENGENHARIA"
+        }
+      ],
+      "children": [
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.contratacaoDireta",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Contratação direta."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Tratando-se de contratação direta ("
+                },
+                {
+                  "t": "var",
+                  "name": "processo.fundamentoContratacaoDireta"
+                },
+                {
+                  "t": "text",
+                  "v": "), "
+                },
+                {
+                  "t": "when",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.ppPrecoContratacaoDireta",
+                    "value": "notas_fiscais"
+                  },
+                  "then": [
+                    {
+                      "t": "text",
+                      "v": "não foi possível estimar o valor na forma dos §§ 1º a 3º do art. 23, e o futuro contratado comprovou que os preços estão em conformidade com os praticados em contratações semelhantes de objetos de mesma natureza, por meio de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pesquisaPrecos.comprovacaoPrecoContratado"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", nos termos do art. 23, § 4º, da Lei nº 14.133/2021"
+                    }
+                  ]
+                },
+                {
+                  "t": "when",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.ppPrecoContratacaoDireta",
+                    "value": "parametros"
+                  },
+                  "then": [
+                    {
+                      "t": "text",
+                      "v": "o valor foi estimado com os parâmetros do art. 23, § 1º, conforme as Seções "
+                    },
+                    {
+                      "t": "xref",
+                      "target": "pp.secao.2"
+                    },
+                    {
+                      "t": "text",
+                      "v": " a "
+                    },
+                    {
+                      "t": "xref",
+                      "target": "pp.secao.6"
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "and",
+            "of": [
+              {
+                "op": "eq",
+                "var": "decisao.ppInsumosEngenharia",
+                "value": true
+              },
+              {
+                "op": "in",
+                "var": "processo.naturezaObjeto",
+                "values": [
+                  "serviço comum de engenharia",
+                  "serviço especial de engenharia",
+                  "obra"
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Insumos e serviços de engenharia."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Esta pesquisa complementa o orçamento de engenharia quanto aos insumos ou serviços sem referência nos sistemas do art. 23, § 2º, da Lei nº 14.133/2021: "
+                },
+                {
+                  "t": "var",
+                  "name": "pesquisaPrecos.insumosSemReferencia"
+                },
+                {
+                  "t": "text",
+                  "v": ". Os preços apurados integram as composições de custos do Projeto Básico."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0007",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "CONCLUSÃO E RESPONSÁVEIS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A estimativa apurada reflete os preços praticados pelo mercado para o objeto, nas quantidades e nas condições da contratação, e está apta a subsidiar o Estudo Técnico Preliminar, o "
+            },
+            {
+              "t": "var",
+              "name": "processo.documentoDefinicaoObjeto"
+            },
+            {
+              "t": "text",
+              "v": " e a definição do critério de aceitabilidade de preços."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O responsável pela pesquisa declara que não possui vínculo de parentesco, societário ou comercial com os fornecedores consultados e que todos os documentos de suporte estão juntados ao processo."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.responsavelNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.responsavelCargo"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "De acordo:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.titularUnidadeNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.titularUnidadeCargo"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

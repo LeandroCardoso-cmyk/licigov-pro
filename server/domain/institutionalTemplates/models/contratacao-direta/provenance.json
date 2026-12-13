@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2",
+  "sourceBytes": 23385,
+  "mappingSha256": "475b484b56a1eede4a0773a3ffc6d9b9a2f09f44a6dd68e72a1f840d92dbb227",
+  "catalogVersion": "contratacao-direta/1.0.0-draft.c2"
+}

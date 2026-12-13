@@ -1,0 +1,18 @@
+{
+  "modelKey": "EDITAL_CONCORRENCIA_PRESENCIAL",
+  "sourceLogicalVersion": "1.0.1-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-edital-concorrencia-presencial-v1.0.1-draft.md",
+        "sha256": "b44d17090297181aa03daf3f1390eccb25c7f780ccaa8d3e5e786095dffa81ab",
+        "bytes": 176360,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}
