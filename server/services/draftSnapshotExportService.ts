@@ -11,7 +11,7 @@
  * referência preliminar precisa ser do MESMO processo; a oficial, do mesmo processo e com hash/versão idênticos ao pin do M1. Falha de
  * integridade ⇒ recusa da peça (fail-closed), nunca substituição por "latest".
  */
-import { createHash } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import archiver from "archiver";
 import { getDraftById, listDraftEditsWithContent } from "../db/draftRevisions";
 import { listManifestsForGeneratedDocument } from "../db/institutionalTemplates/manifests";
@@ -286,7 +286,7 @@ export async function exportDraftSnapshot(input: SnapshotExportInput, ports: Sna
       packageContentId: packageContentId({ mode: input.mode, organizationId: input.organizationId, principal, dependencies: deps.map((d) => d.dep) }),
       artifacts: [artifact], exportedAt, notes,
     };
-    const key = `exports/minuta/${input.organizationId}/${ports.now().getTime()}_${fileName}`;
+    const key = `exports/minuta/${input.organizationId}/${ports.now().getTime()}_${randomBytes(4).toString("hex")}_${fileName}`;
     const url = await ports.store(key, buf, MIME[fmt], fileName, disposition);
     return { url, fileName, mode: input.mode, format: fmt, artifactHash: artifact.sha256, manifest };
   }
@@ -333,7 +333,7 @@ export async function exportDraftSnapshot(input: SnapshotExportInput, ports: Sna
   files.push({ path: "LEIA-ME.txt", data: Buffer.from(`${renderPackageReadme(manifest)}\n`, "utf8") });
   const zip = await zipBuffer(files);
   const fileName = `${baseName}_pacote.zip`;
-  const key = `exports/minuta/${input.organizationId}/${ports.now().getTime()}_${fileName}`;
+  const key = `exports/minuta/${input.organizationId}/${ports.now().getTime()}_${randomBytes(4).toString("hex")}_${fileName}`;
   const url = await ports.store(key, zip, MIME.zip, fileName, "attachment");
   return { url, fileName, mode: "ZIP", format: "zip", artifactHash: sha256Buf(zip), manifest };
 }

@@ -218,8 +218,8 @@ async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | nu
 export interface PriceResearchRow {
   readonly item: string; readonly descricao: string; readonly unidade: string; readonly quantidade: number;
   readonly precoReferenciaUnitario?: number; readonly valorTotalReferencia?: number;
-  /** REFERENCIA_GOVERNADA | SIGILOSO | PENDENTE (preço não autoritativo — nunca vira preço válido). */
-  readonly situacaoPreco: "REFERENCIA_GOVERNADA" | "SIGILOSO" | "PENDENTE";
+  /** REFERENCIA_GOVERNADA | SIGILOSO | SEM_DECISAO_DIVULGACAO (nenhum valor) | PENDENTE (preço não autoritativo — nunca vira preço válido). */
+  readonly situacaoPreco: "REFERENCIA_GOVERNADA" | "SIGILOSO" | "SEM_DECISAO_DIVULGACAO" | "PENDENTE";
 }
 
 async function priceResearchRows(rc: SourceReadContext, disclosure: BudgetDisclosure | null): Promise<PriceResearchRow[]> {
@@ -228,9 +228,14 @@ async function priceResearchRows(rc: SourceReadContext, disclosure: BudgetDisclo
   });
   if (ctx.items.length === 0) throw unavailable("PRICE_RESEARCH", "CANONICAL_ITEMS_REQUIRED", "o processo não possui Itens da contratação canônicos");
   const { approvedItems } = await loadApprovedContextItems({ organizationId: rc.organizationId, processId: rc.processId });
-  const { items } = canonicalDocumentItems(ctx, approvedItems);
+  const { items, state } = canonicalDocumentItems(ctx, approvedItems);
+  // Mesma regra do quadro de itens: sem quantidade prevista canônica não há total (nunca R$ 0 presumido como referência governada).
+  if (state.missingPlannedQuantity.length > 0) {
+    throw unavailable("PRICE_RESEARCH", "PLANNED_QUANTITY_MISSING", `${state.missingPlannedQuantity.length} item(ns) sem quantidade prevista canônica (ou em conflito) — a quantidade nunca vem de cotação/IA`);
+  }
   return items.map((it, i): PriceResearchRow => {
     const base = { item: it.lotCode ? `Lote ${it.lotCode} — ${i + 1}` : String(i + 1), descricao: it.description, unidade: it.unit, quantidade: it.quantity };
+    if (disclosure === null) return { ...base, situacaoPreco: "SEM_DECISAO_DIVULGACAO" };
     if (disclosure !== "publico") return { ...base, situacaoPreco: "SIGILOSO" };
     if (it.priceBlockedReason || !(it.averagePriceCents > 0)) return { ...base, situacaoPreco: "PENDENTE" };
     return { ...base, precoReferenciaUnitario: it.averagePriceCents, valorTotalReferencia: Math.round(it.averagePriceCents * it.quantity), situacaoPreco: "REFERENCIA_GOVERNADA" };

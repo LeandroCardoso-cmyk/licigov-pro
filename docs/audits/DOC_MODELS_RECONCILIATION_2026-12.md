@@ -390,3 +390,16 @@ conferência de conteúdo exigem pessoa real (`BLOCKED_HUMAN_REVIEW` até lá).
 6. Pessoa real: ler o PDF consolidado (marca de minuta em todas as páginas, paginação, cabeçalho institucional) — `BLOCKED_HUMAN_REVIEW`
    até essa leitura.
 
+
+### 12.5 Auditoria independente (somente leitura) do delta DOC-EXCELLENCE-01
+
+- **P0:** nenhum (tenant, RBAC, pin exato, integridade, replay e fail-closed conferidos no código).
+- **P1 corrigido:** `PRICE_RESEARCH` com quantidade prevista ausente/em conflito produzia total R$ 0 como referência governada — agora
+  recusa `PLANNED_QUANTITY_MISSING` (mesma regra do quadro de itens).
+- **P2 corrigidos:** orçamento sem decisão de divulgação deixou de ser rotulado "sigiloso" (`SEM_DECISAO_DIVULGACAO`, sem valores);
+  chave de storage da exportação recebeu sufixo aleatório (sem sobrescrita em exportações simultâneas).
+- **P2 em backlog (fail-closed, sem conteúdo errado entregue):** consolidação com várias peças procura no texto já acumulado (deve
+  localizar no original e substituir de trás para frente); rótulo da referência oficial derivado do tipo oficial, não do `DocRefKind`
+  do composer (registrar `kind` na referência oficial de manifests futuros); `logActivity` sem `entityId`/`actorRole` de admin de
+  plataforma; leitura de rascunho e ledger fora de transação (falso `DRAFT_HISTORY_NOT_VERIFIABLE` sob edição concorrente); limite de
+  tamanho só no ZIP e após renderização; `findCompositionOrigin` não restringe M1 por data de gravação.
