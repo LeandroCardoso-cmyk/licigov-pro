@@ -64,7 +64,7 @@ const norm = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").t
 export const isElectronicForm = (form: string | undefined): boolean => form !== undefined && /^ELETRONIC[AO]$/.test(norm(form));
 export const isPresentialForm = (form: string | undefined): boolean => form !== undefined && /^PRESENCIAL$/.test(norm(form));
 
-export interface ScopeIssue { readonly dimension: ScopeDimension | "scope"; readonly code: "REQUIRED" | "INVALID_TOKEN" | "PLATFORM_REQUIRED_FOR_ELECTRONIC"; readonly message: string }
+export interface ScopeIssue { readonly dimension: ScopeDimension | "scope"; readonly code: "REQUIRED" | "INVALID_TOKEN" | "PLATFORM_REQUIRED_FOR_ELECTRONIC" | "NATURE_NOT_APPLICABLE"; readonly message: string }
 
 /**
  * Regras de declaração do escopo. Para `edital`: modalidade e forma são obrigatórias; plataforma é
@@ -75,6 +75,12 @@ export function validateExplicitScope(documentKind: TemplateDocumentKind, scope:
   const issues: ScopeIssue[] = [];
   for (const d of scopeDimensionsInUse(v)) {
     if (v[d]!.length > 64 || !SCOPE_TOKEN_RE.test(v[d]!)) issues.push({ dimension: d, code: "INVALID_TOKEN", message: `${SCOPE_DIMENSION_LABEL[d]}: use um slug estável (minúsculas, números e hífens; sem espaços nem '|').` });
+  }
+  // OPERATIONAL-CLOSURE-01 (Frente A) — a natureza do objeto só escopa vínculos de CONTRATO (a geração a deriva do campo governado só
+  // para esse tipo). Em qualquer outro tipo ela tornaria o vínculo inalcançável pelos caminhos que resolvem sem natureza (ex.: ponte do
+  // Edital ⇒ NOT_BOUND ⇒ gerador legado): recusada na declaração, nunca gravada.
+  if (v.nature !== undefined && documentKind !== "contrato") {
+    issues.push({ dimension: "nature", code: "NATURE_NOT_APPLICABLE", message: `${SCOPE_DIMENSION_LABEL.nature}: só se aplica a modelos de contrato.` });
   }
   if (documentKind === "edital") {
     // Regime e critério NÃO são obrigatórios no Edital multi-modelo: o critério (menor preço/maior desconto) é uma DECISÃO DE

@@ -7,6 +7,7 @@ import {
   NATUREZA_OBJETO_TO_SCOPE, OBJECT_NATURE_SCOPES, decideNatureScope, natureScopeOf,
 } from "../../domain/institutionalTemplates/objectNature";
 import { BINDING_SCOPE_KEYS, scopeIssues } from "../../domain/institutionalTemplates/binding";
+import { validateExplicitScope } from "../../domain/institutionalTemplates/governance/scopeDimensions";
 import { CANDIDATE_MODEL_PACKAGES as MODEL_PACKAGES } from "../../services/institutionalTemplates/candidateModelPackages";
 
 describe("Frente A — natureza do objeto (escopo do binding)", () => {
@@ -36,6 +37,12 @@ describe("Frente A — natureza do objeto (escopo do binding)", () => {
     expect(scopeIssues({ nature: "obras-engenharia" })).toEqual([]);
     expect(scopeIssues({ nature: "bem comum" }).length).toBeGreaterThan(0);
     expect(scopeIssues({ nature: "imoveis" }).length).toBeGreaterThan(0);
+  });
+
+  it("a natureza só escopa vínculos de CONTRATO (Edital/TR/… recusam: ficariam inalcançáveis pela ponte do Edital)", () => {
+    expect(validateExplicitScope("contrato", { nature: "bens" })).toEqual([]);
+    expect(validateExplicitScope("edital", { modality: "pregao", form: "presencial", nature: "bens" }).map((i) => i.code)).toEqual(["NATURE_NOT_APPLICABLE"]);
+    expect(validateExplicitScope("tr", { nature: "servicos" }).map((i) => i.code)).toEqual(["NATURE_NOT_APPLICABLE"]);
   });
 
   it("os 3 pacotes candidatos de contrato declaram naturezas DISTINTAS (coexistem); os demais não declaram natureza", () => {

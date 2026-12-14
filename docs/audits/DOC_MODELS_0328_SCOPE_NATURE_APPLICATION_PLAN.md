@@ -17,6 +17,12 @@ escolhe o vínculo **só** pelo campo governado `processo.naturezaObjeto`, que �
 | Há vínculos por natureza, mas o processo não tem natureza confirmada | Falha fechada `OBJECT_NATURE_NOT_CONFIRMED`; nenhum modelo é escolhido. |
 | O cliente informa uma natureza diferente da registrada | `CONFLICT OBJECT_NATURE_MISMATCH`; a informação do cliente nunca prevalece. |
 | Natureza registrada | O vínculo da natureza correspondente é usado (8 valores do enum → 3 naturezas). |
+| Natureza corrigida **depois** da composição | A emissão é bloqueada com `OBJECT_NATURE_CHANGED`: é preciso recompor com o modelo vigente. Nunca emite em silêncio com o modelo da natureza anterior. |
+| Natureza declarada em vínculo que não é de contrato | Recusada na declaração (`NATURE_NOT_APPLICABLE`). Sem isso, a ponte do Edital, que resolve sem natureza, não alcançaria o vínculo. |
+
+Uma vez que o órgão vincule algum modelo de contrato por natureza, **todo** processo passa a exigir a natureza registrada
+para gerar contrato. É falha fechada, e o vínculo de contrato sem natureza deixa de ser usado. O órgão deve vincular as
+três naturezas que usa.
 
 ## 2. O que a migration faz (somente `institutional_template_bindings`)
 
@@ -67,7 +73,21 @@ escolhe o vínculo **só** pelo campo governado `processo.naturezaObjeto`, que �
    - As chaves existentes não mudaram: comparar o resultado com a pré-checagem.
 5. **Produção:** só depois de homologar em staging e com nova autorização (regra "staging antes de produção").
 
-## 5. Recuperação
+## 5. Auditoria independente (somente leitura)
+
+- P0: nenhum.
+- P1, corrigidos nesta PR e cobertos por testes:
+  - natureza fora de contrato;
+  - emissão após correção da natureza.
+- P2, no backlog:
+  - **Build anterior no deploy gradual.** Ele ignora `scope_nature`: os vínculos por natureza aparecem como
+    escopo vazio, e a geração dá AMBIGUOUS (falha fechada). Uma substituição feita por esse build poderia trocar um vínculo
+    por natureza por um sem natureza. Mitigação: não criar vínculos por natureza durante a janela do deploy.
+  - **Janela sem unicidade.** Há um intervalo curto entre `DROP INDEX` e `ADD CONSTRAINT` na própria migration.
+  - **Leituras duplicadas.** `listBindings` é lido duas vezes na geração. Numa troca concorrente, o efeito é só
+    NOT_BOUND transitório.
+
+## 6. Recuperação
 
 - **Rollback lógico.** A coluna é aditiva e tem DEFAULT. O build anterior ignora a coluna e continua gravando:
   provado no teste N2, inclusive com a unicidade preservada. Voltar ao build anterior não exige DDL.
@@ -76,7 +96,7 @@ escolhe o vínculo **só** pelo campo governado `processo.naturezaObjeto`, que �
   tenant, nunca simulado pela plataforma).
 - **Falha no meio da migration.** Reaplicar a mesma migration completa o estado (teste N3).
 
-## 6. Autorização necessária
+## 7. Autorização necessária
 
 - **Merge da PR-2 em `staging`**: aplica a 0328 no banco de staging pelo deploy automático. É uma *aplicação remota de
   migration nova*, explicitamente fora do escopo desta missão.

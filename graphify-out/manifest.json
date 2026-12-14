@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797242719.3874164,
-    "ast_hash": "a544e86494248548998917ffc1857824",
+    "mtime": 1797244141.1304264,
+    "ast_hash": "6ce042ba54d8d28121a7102bee06f63b",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14175,8 +14175,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/governance/scopeDimensions.ts": {
-    "mtime": 1797243635.0433347,
-    "ast_hash": "530b15dd844b21ada40a791d38b5bcce",
+    "mtime": 1797244093.2666883,
+    "ast_hash": "3e12e906fdb0b2eee6db00903deaf291",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/governance/sourceInventory.ts": {
@@ -17360,8 +17360,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts": {
-    "mtime": 1797242986.3857913,
-    "ast_hash": "6bfd98f53ba0787225c51ced4e2a67dc",
+    "mtime": 1797244173.6279526,
+    "ast_hash": "b68ae4dd8972f80e4e85e6555109fcf5",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-candidate-packages.test.ts": {
@@ -18265,8 +18265,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-object-nature-scope.test.ts": {
-    "mtime": 1797243562.3839319,
-    "ast_hash": "5b50b56c627e12bce00986a21c774277",
+    "mtime": 1797244173.6287787,
+    "ast_hash": "0821685ad279ee9343d11d154eb9a5d0",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/objectNature.ts": {
@@ -18280,8 +18280,8 @@
     "semantic_hash": ""
   },
   "docs/audits/DOC_MODELS_0328_SCOPE_NATURE_APPLICATION_PLAN.md": {
-    "mtime": 1797243953.1394897,
-    "ast_hash": "0973882986883bdefef226f09d58736c",
+    "mtime": 1797245225.7829573,
+    "ast_hash": "276d4723abe3eb6bc915cad9b1a5c0c4",
     "semantic_hash": ""
   }
 }

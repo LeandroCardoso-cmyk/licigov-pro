@@ -11,6 +11,7 @@
  *   C6  isolamento: outro órgão não compõe nem exporta o processo
  * Evidência: MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED.
  */
+import { createHash } from "node:crypto";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import mysql from "mysql2/promise";
 
@@ -28,7 +29,7 @@ import { draftContentHash } from "../../domain/generatedDocument";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../../services/institutionalTemplates/integration";
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts, getTemplateCompositionPorts } from "../../services/institutionalTemplates/portsRegistry";
-import { inspectTemplateReview } from "../../services/institutionalTemplates/templateCompositionService";
+import { createTemplateIssuanceHook, inspectTemplateReview } from "../../services/institutionalTemplates/templateCompositionService";
 import { installGovernedLegalReferenceV1, approveAndActivateReferenceSet } from "../../db/legalReference";
 import { computeManifestHashes, LEGAL_REFERENCE_V1_META } from "../../domain/legalReference/manifestV1";
 import { isCanonicalProjection } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
@@ -465,7 +466,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, ctr.slug])).length) await publishCandidateModel(ORG_A, ctr.slug, key);
     const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `multi-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
     orgRev = revs.orgRevision;
-    await recordNature(mgr, w.processId, "bem especial", revs.processRevision);
+    let natRev = await recordNature(mgr, w.processId, "bem especial", revs.processRevision);
     // Dois contratos REAIS do mesmo processo (serviço existente), identificados pelos próprios ids — nenhum identificador fictício.
     const n = Date.now() % 100000;
     const c1 = await createFromProcurement({ organizationId: ORG_A, processId: w.processId, contractNumber: `${String(n).padStart(5, "0")}/2026`, contractor: "Primeira Sintética Ltda", value: 1111.11, correlationId: `dmc-m1-${RUN}` });
@@ -510,6 +511,14 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       expect(st.composedByTemplate).toBe(true);
       expect(JSON.stringify(st.revalidation)).not.toMatch(/SUBJECT_PIN_REQUIRED/);
     }
+    // Frente A — natureza CORRIGIDA depois da composição: a emissão (hook de serviço; contrato ainda não é roteável em promoteOfficial)
+    // é bloqueada antes de qualquer outra checagem de conteúdo — nunca emite em silêncio com o modelo da natureza anterior.
+    natRev = await recordNature(mgr, w.processId, "obra", natRev);
+    const hook = createTemplateIssuanceHook(ports);
+    const issue = { organizationId: ORG_A, processId: w.processId, draftId: d1.id, content: d1.content, contentHash: createHash("sha256").update(d1.content).digest("hex"), actorUserId: U[`${ORG_A}:manager`], correlationId: `dmc-nat-${RUN}` };
+    expect((await err(hook.prepare(issue)))?.message).toMatch(/OBJECT_NATURE_CHANGED.*OBJECT_NATURE_MISMATCH/);
+    await recordNature(mgr, w.processId, "bem especial", natRev);
+    expect((await err(hook.prepare(issue)))?.message ?? "").not.toMatch(/OBJECT_NATURE/);   // natureza de volta: a guarda não interfere
     // Tenant cruzado: o contrato de A não existe para B.
     const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
     expect((await err(xmgr.institutionalTemplates.compose.generate(input(c1.id) as any)))?.code).toBe("NOT_FOUND");

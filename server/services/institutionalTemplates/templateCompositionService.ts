@@ -30,7 +30,7 @@ import { conditionVariables } from "../../domain/institutionalTemplates/conditio
 import { hasManifestSubjects, type ManifestSubjectPins } from "../../domain/institutionalTemplates/manifest";
 import type { ModelRules } from "../../domain/institutionalTemplates/modelRules";
 import { getModelRulesForCatalog } from "./modelPackages";
-import { OBJECT_NATURE_MISMATCH, OBJECT_NATURE_NOT_CONFIRMED, decideNatureScope } from "../../domain/institutionalTemplates/objectNature";
+import { OBJECT_NATURE_MISMATCH, OBJECT_NATURE_NOT_CONFIRMED, decideNatureScope, natureScopeOf } from "../../domain/institutionalTemplates/objectNature";
 import { readGovernedObjectNature } from "./objectNatureSource";
 import { resolveCurrentTemplateBinding, resolveTemplateBinding, type BindingScope } from "../../domain/institutionalTemplates/binding";
 import {
@@ -406,6 +406,22 @@ async function generationScope(ports: TemplatePorts, params: GenerateTemplatedDo
     throw new TRPCError({ code: "CONFLICT", message: `${OBJECT_NATURE_MISMATCH}: a natureza informada (${decision.requested}) diverge da registrada no processo (${decision.derived})` });
   }
   return decision.status === "DERIVED" ? { ...params.scope, nature: decision.nature } : params.scope;
+}
+
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente A) — na EMISSÃO, o modelo fixado no M1 tem de continuar correspondendo à natureza GOVERNADA atual do
+ * processo quando a identidade foi vinculada por natureza (o M1 não guarda o escopo). Natureza corrigida depois da composição ⇒ emissão
+ * bloqueada (recompor com o modelo da natureza registrada), nunca emitida em silêncio com o modelo da natureza anterior. Identidades sem
+ * vínculo por natureza: nada muda.
+ */
+async function natureDriftIssue(ports: TemplatePorts, organizationId: OrgId, processId: string, identityId: string): Promise<string | null> {
+  const natures = new Set((await ports.repository.listBindings(organizationId, {}))
+    .filter((b) => b.identityId === identityId && b.scope.nature !== undefined).map((b) => b.scope.nature!));
+  if (natures.size === 0) return null;
+  const current = natureScopeOf(await readGovernedObjectNature(organizationId, processId));
+  if (!current) return `${OBJECT_NATURE_NOT_CONFIRMED}: a natureza do objeto do processo não está registrada; o modelo foi vinculado por natureza (${[...natures].join(", ")})`;
+  if (!natures.has(current)) return `${OBJECT_NATURE_MISMATCH}: a minuta foi composta com o modelo de natureza ${[...natures].join(", ")} e a natureza registrada agora é ${current}; recomponha com o modelo vigente`;
+  return null;
 }
 
 async function prepareComposition(params: GenerateTemplatedDocumentParams, ports: TemplatePorts): Promise<PreparedComposition> {
@@ -851,6 +867,8 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
         throw blocked(m1Check.ok ? "MANIFEST_INVALID" : codesOf(m1Check.issues), "M1 inválido para este rascunho");
       }
       if (sha256Hex(input.content) !== input.contentHash) throw blocked("MANIFEST_HASH_MISMATCH", "hash do conteúdo a emitir não confere");
+      const drift = await natureDriftIssue(ports, input.organizationId, input.processId, m1.templateIdentityId);
+      if (drift) throw blocked("OBJECT_NATURE_CHANGED", drift);
       // PROMPT 14.3 — minuta composta com referência PRELIMINAR (ex.: TR ainda não emitido) NUNCA é emitida, nem com texto idêntico ao que a
       // versão oficial produziria: a pessoa recompõe com a referência OFICIAL exata (nova versão da minuta, novo M1) e só então emite.
       if ((m1.preliminaryDocRefs?.length ?? 0) > 0) {
