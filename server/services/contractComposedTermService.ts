@@ -21,7 +21,7 @@ import { getDb } from "../db/connection";
 import { getContractAddendumById, getContractWorkspace, lockContractWorkspaceForInstrument } from "../db/contractWorkspace";
 import { getDraftById } from "../db/draftRevisions";
 import { getLatestByLineage } from "../db/officialDocuments";
-import { recordProcessEvent } from "../db/procurement";
+import { recordProcessEvent, type ProcurementExecutor } from "../db/procurement";
 import { draftContentHash } from "../domain/generatedDocument";
 import { computeLineageId } from "../domain/officialDocument";
 import { timelineActor } from "../domain/timelineActor";
@@ -58,6 +58,8 @@ export interface AdoptComposedAddendumTermResult {
 }
 
 const OP = "contract.adoptComposedAddendumTerm";
+/** M1 do qual o M2 materializado DERIVA (o hook relê o M1; a proveniência segue o que foi de fato revalidado). */
+const generationManifestIdOf = (m: { issuanceManifest: { derivedFromManifestId: string } }): string => m.issuanceManifest.derivedFromManifestId;
 const FORMALIZED = "finalizado";
 
 export async function adoptComposedAddendumTerm(params: AdoptComposedAddendumTermParams): Promise<AdoptComposedAddendumTermResult> {
@@ -143,30 +145,31 @@ export async function adoptComposedAddendumTerm(params: AdoptComposedAddendumTer
           instrumentId: addendum.id, instrumentKind: "aditivo", sequence: addendum.sequence, lineageScope: "instrument", contractNumber: ws.contractNumber,
           clauseOrigin: "modelo_institucional",
           composedFrom: {
-            generatedDocumentId: draft.id, processId: draft.processId, contentHash, generationManifestId: m1.id,
+            generatedDocumentId: draft.id, processId: draft.processId, contentHash, generationManifestId: generationManifestIdOf(materialized),
             issuanceManifestId: materialized.issuanceManifest.id, templateIdentityId: m1.templateIdentityId, templateRevisionId: m1.templateRevisionId,
           },
-          templateGenerationManifestId: m1.id,
+          templateGenerationManifestId: generationManifestIdOf(materialized),
           templateIssuanceManifestId: materialized.issuanceManifest.id,
           templateManifestHash: materialized.issuanceManifest.manifestHash,
         },
       }, tx);
       await materialized.persist({ officialDocumentId: official.id, officialVersion: official.version }, tx);
+      // Trilha de auditoria na MESMA transação da versão (como a formalização): sem evento, sem versão.
+      await recordProcessEvent({
+        organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: timelineActor(params.actorUserId),
+        summary: `Termo aditivo nº ${addendum.sequence}: versão ${official.version} adotada da minuta composta por modelo institucional (rascunho revisável; não é formalização).`,
+        refId: official.id, correlationId: params.correlationId,
+      }, tx as unknown as ProcurementExecutor);
       const out: AdoptComposedAddendumTermResult = {
-        termDocument: { id: official.id, version: official.version, lineageId: official.lineageId }, generationManifestId: m1.id,
+        termDocument: { id: official.id, version: official.version, lineageId: official.lineageId }, generationManifestId: generationManifestIdOf(materialized),
         issuanceManifestId: materialized.issuanceManifest.id, replayed: false, resumed: false,
       };
       await saveIdempotencyResult(key, params.actorUserId, params.organizationId, out, tx);
       return out;
     }));
-    await recordProcessEvent({
-      organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: timelineActor(params.actorUserId),
-      summary: `Termo aditivo nº ${addendum.sequence}: versão ${result.termDocument.version} adotada da minuta composta por modelo institucional (rascunho revisável; não é formalização).`,
-      refId: result.termDocument.id, correlationId: params.correlationId,
-    });
     return result;
   } catch (err) {
-    await failIdempotencyKey(key, params.actorUserId, params.organizationId);
+    await failIdempotencyKey(key, params.actorUserId, params.organizationId).catch(() => {});
     throw err;
   }
 }

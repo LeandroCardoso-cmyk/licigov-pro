@@ -457,7 +457,6 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       expect((await err(adopt({ addendumId: ad2.id })))?.message).toMatch(/COMPOSED_TERM_SUBJECT_MISMATCH/);
       expect((await err((await caller(U[`${ORG_A}:operator`], ORG_A)).contractWorkspace.adoptComposedAddendumTerm({ contractId: ws.id, addendumId: ad1.id, generatedDocumentId: d1a.id, contentHash: draftContentHash(d1a.content), idempotencyKey: key("adopt-op") } as any)))?.code).toBe("FORBIDDEN");
       expect((await err((await caller(U[`${ORG_X}:manager`], ORG_X)).contractWorkspace.adoptComposedAddendumTerm({ contractId: ws.id, addendumId: ad1.id, generatedDocumentId: d1a.id, contentHash: draftContentHash(d1a.content), idempotencyKey: key("adopt-x") } as any)))?.code).toBe("NOT_FOUND");
-      // A minuta ainda tem marcadores pendentes (narrativas/campos a revisar por pessoa) ⇒ a revalidação STRICT bloqueia, sem efeito.
       // Pin exato e revalidação STRICT aprovados: nova versão "gerado" na linhagem do PRÓPRIO aditivo (não é formalização nem assinatura).
       const okKey = key("adopt-ok");
       const adopted = (await adopt({ idempotencyKey: okKey })) as any;
