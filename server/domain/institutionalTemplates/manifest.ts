@@ -106,6 +106,16 @@ export interface DeferredPublicationRef {
   readonly valueHash?: Sha256;
 }
 
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente B) — pin do SUJEITO documental (contrato e/ou parecer) da composição. Só os ids reais validados pelo
+ * resolvedor (tenant + vínculo com o processo). Ausente quando a composição não tem sujeito: hashes de manifests anteriores idênticos.
+ */
+export interface ManifestSubjectPins { readonly contractId?: string; readonly legalOpinionId?: string }
+const MANIFEST_SUBJECT_KEYS = ["contractId", "legalOpinionId"] as const;
+export function hasManifestSubjects(s: ManifestSubjectPins | undefined): s is ManifestSubjectPins {
+  return s !== undefined && MANIFEST_SUBJECT_KEYS.some((k) => s[k] !== undefined);
+}
+
 interface ManifestCore {
   readonly id: string;
   readonly organizationId: OrgId;
@@ -133,6 +143,8 @@ interface ManifestCore {
    * Ausente quando não há nenhuma (os hashes de manifests anteriores permanecem idênticos).
    */
   readonly preliminaryDocRefs?: readonly PreliminaryDocumentReference[];
+  /** Pin do sujeito documental (ver `ManifestSubjectPins`); ausente quando não há sujeito. */
+  readonly subjects?: ManifestSubjectPins;
   /** = `official_document_artifacts.identity_fingerprint`. */
   readonly identityFingerprint: string;
   readonly composedOutputHash: Sha256;
@@ -266,6 +278,13 @@ export function validateManifest(m: CompositionManifest): TemplateResult<Composi
     if (orders.has(r.order)) issues.push(issue("MANIFEST_INVALID", `preliminaryDocRefs[${i}].order`, "ordem de referência duplicada (oficial × preliminar)"));
     orders.add(r.order);
   });
+  if (m.subjects !== undefined) {
+    const extra = Object.keys(m.subjects).filter((k) => !(MANIFEST_SUBJECT_KEYS as readonly string[]).includes(k));
+    if (extra.length || !hasManifestSubjects(m.subjects)
+      || MANIFEST_SUBJECT_KEYS.some((k) => m.subjects![k] !== undefined && (typeof m.subjects![k] !== "string" || !m.subjects![k]!.trim() || m.subjects![k]!.length > 64))) {
+      issues.push(issue("MANIFEST_INVALID", "subjects", "pin do sujeito exige contractId/legalOpinionId não vazios (≤ 64) e nada além deles"));
+    }
+  }
   if (m.stage === "ISSUANCE" && (m.preliminaryDocRefs?.length ?? 0) > 0) {
     issues.push(issue("MANIFEST_INVALID", "preliminaryDocRefs", "documento emitido não referencia minuta preliminar: a emissão exige a referência oficial exata"));
   }

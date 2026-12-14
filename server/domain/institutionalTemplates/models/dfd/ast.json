@@ -842,20 +842,38 @@
           ]
         },
         {
-          "t": "paragraph",
-          "inline": [
+          "t": "conditional",
+          "when": {
+            "op": "present",
+            "var": "dfd.titularUnidadeNome"
+          },
+          "then": [
             {
-              "t": "var",
-              "name": "dfd.titularUnidadeNome"
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "dfd.titularUnidadeNome"
+                }
+              ]
             }
           ]
         },
         {
-          "t": "paragraph",
-          "inline": [
+          "t": "conditional",
+          "when": {
+            "op": "present",
+            "var": "dfd.titularUnidadeCargo"
+          },
+          "then": [
             {
-              "t": "var",
-              "name": "dfd.titularUnidadeCargo"
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "dfd.titularUnidadeCargo"
+                }
+              ]
             }
           ]
         }

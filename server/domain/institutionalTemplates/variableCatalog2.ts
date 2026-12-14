@@ -93,6 +93,12 @@ export interface VariableDef2 {
   readonly itemType?: ScalarType2;
   readonly columns?: readonly TableColumnDef[];
   readonly documentKind?: DocRefKind2;
+  /**
+   * OPERATIONAL-CLOSURE-01 (Frente D) — formato VERSIONADO da citação em linha de `document_ref`. Ausente ⇒ `title_version` (formato histórico:
+   * "<título>, versão N"), preservando byte a byte o texto e o replay das revisões existentes. `version_hash` ⇒ "versão N (SHA-256 <12 hex>)",
+   * para o texto-fonte que já nomeia o tipo do documento ("o Relatório de Pesquisa de Preços {{ref}}") — sem repetir o título.
+   */
+  readonly refFormat?: DocRefFormat2;
   /** Validação condicional: obrigatória quando esta condição (sobre outras variáveis) é verdadeira. */
   readonly requiredWhen?: Cond2;
   /**
@@ -105,6 +111,9 @@ export interface VariableDef2 {
   /** Documentação (não participa de hash de revisão). */
   readonly description?: string;
 }
+
+export const DOC_REF_FORMATS_2 = ["title_version", "version_hash"] as const;
+export type DocRefFormat2 = (typeof DOC_REF_FORMATS_2)[number];
 
 export interface VariableCatalog2 {
   readonly format: typeof CATALOG_FORMAT_2;
@@ -177,7 +186,11 @@ export function validateVariableCatalog2(catalog: VariableCatalog2): TemplateRes
     } else if (v.columns !== undefined) issues.push(issue("CATALOG_INVALID", `${p}.columns`, "columns só vale para tabela"));
     if (v.type === "document_ref") {
       if (!v.documentKind) issues.push(issue("CATALOG_INVALID", `${p}.documentKind`, "document_ref exige documentKind"));
-    } else if (v.documentKind !== undefined) issues.push(issue("CATALOG_INVALID", `${p}.documentKind`, "documentKind só vale para document_ref"));
+      if (v.refFormat !== undefined && !(DOC_REF_FORMATS_2 as readonly string[]).includes(v.refFormat)) issues.push(issue("CATALOG_INVALID", `${p}.refFormat`, `formato de citação inválido: ${String(v.refFormat)}`));
+    } else {
+      if (v.documentKind !== undefined) issues.push(issue("CATALOG_INVALID", `${p}.documentKind`, "documentKind só vale para document_ref"));
+      if (v.refFormat !== undefined) issues.push(issue("CATALOG_INVALID", `${p}.refFormat`, "refFormat só vale para document_ref"));
+    }
   });
   if (issues.length) return fail(issues);
 

@@ -1,6 +1,6 @@
 {
   "format": "tpl-catalog/2",
-  "version": "contratacao-direta/1.0.0-draft.c2",
+  "version": "contratacao-direta/1.0.0-draft.c3",
   "vars": [
     {
       "name": "cd.alineaServicoTecnico",
@@ -876,7 +876,8 @@
         "var": "decisao.etpElaborado",
         "value": true
       },
-      "documentKind": "ETP"
+      "documentKind": "ETP",
+      "refFormat": "version_hash"
     },
     {
       "name": "instituicao.agenteContratacaoNome",
@@ -1079,7 +1080,8 @@
       "type": "document_ref",
       "renderable": true,
       "required": true,
-      "documentKind": "PESQUISA"
+      "documentKind": "PESQUISA",
+      "refFormat": "version_hash"
     },
     {
       "name": "processo.ano",
@@ -1143,7 +1145,7 @@
       "name": "referencia.documentoDefinicaoObjeto",
       "source": "TR",
       "path": "referencia",
-      "description": "TR oficial EMITIDO do próprio sujeito (pin exato: id + versão + hash) [Documento oficial; DocRefKind2 não tem PROJETO_BASICO — ver notes.md; REFERENCIA_DOCUMENTO_DEFINICAO_OBJETO]",
+      "description": "TR oficial EMITIDO do próprio sujeito (pin exato: id + versão + hash) [Documento oficial; cita sempre o TR (formato com título, que identifica o documento citado); citar o Projeto Básico exige variante do catálogo — o motor já aceita PROJETO_BASICO; REFERENCIA_DOCUMENTO_DEFINICAO_OBJETO]",
       "type": "document_ref",
       "renderable": true,
       "required": true,

@@ -27,6 +27,7 @@ import {
   findAnyVariable, isCatalogV2, referencedVariablesAny, templateRequirementsAny, type AnyVariableCatalog,
 } from "../../domain/institutionalTemplates/astVersions";
 import { conditionVariables } from "../../domain/institutionalTemplates/conditionalDsl2";
+import { hasManifestSubjects, type ManifestSubjectPins } from "../../domain/institutionalTemplates/manifest";
 import type { ModelRules } from "../../domain/institutionalTemplates/modelRules";
 import { getModelRulesForCatalog } from "./modelPackages";
 import { resolveCurrentTemplateBinding, resolveTemplateBinding, type BindingScope } from "../../domain/institutionalTemplates/binding";
@@ -242,12 +243,47 @@ async function loadCanonicalInputs(
       : Promise.resolve({} as Partial<Record<DocRefKind2, PreliminaryDocumentPin>>),
     ports.canonical.identityFingerprint(organizationId),
   ]);
+  // OPERATIONAL-CLOSURE-01 (Frente C) — fonte de SUJEITO (contrato/parecer) alcançada SÓ por variáveis não obrigatórias (ex.: parecer na instrução
+  // da Direta, `requiredWhen` parecer "emitido") e sem pin informado: não é lida — os valores ficam AUSENTES e o composer aplica a regra
+  // vinculante (`requiredWhen` verdadeiro ⇒ MISSING_REQUIRED). Nunca se presume parecer nem dispensa; com pin, a fonte é lida e validada.
+  const conditionalSubjectSources = new Set((Object.entries(SUBJECT_SOURCE_PIN) as Array<[string, "contractId" | "legalOpinionId"]>)
+    .filter(([src, key]) => !subjects?.[key] && reached.some((d) => d.source === src)
+      && reached.filter((d) => d.source === src).every((d) => (d as { required?: boolean }).required !== true))
+    .map(([src]) => src));
   const sources = await ports.canonical.resolveSources(
-    organizationId, subjectId, requiredSources(t.revision, t.catalog), t.catalog, officialDocuments,
+    organizationId, subjectId, requiredSources(t.revision, t.catalog).filter((s) => !conditionalSubjectSources.has(s)), t.catalog, officialDocuments,
     { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}) },
   );
   return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
 }
+
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente B) — sujeito documental PRINCIPAL de cada tipo: contrato e seus termos são do CONTRATO; parecer, do
+ * PARECER. Define a identidade do rascunho e da linhagem oficial (um por sujeito; dois contratos do mesmo processo nunca se sobrepõem).
+ */
+const SUBJECT_PRIMARY: Readonly<Record<string, "contractId" | "legalOpinionId">> = {
+  contrato: "contractId", aditivo: "contractId", apostilamento: "contractId", rescisao: "contractId",
+  parecer_inicial: "legalOpinionId", parecer_final: "legalOpinionId",
+};
+/** Chave do sujeito (`contract:<id>` / `opinion:<id>`) ou `undefined` para tipos sem sujeito (identidade legada). Sem pin ⇒ falha fechada. */
+export function subjectKeyFor(documentType: string, subjects: DocumentSubjectPins | undefined): string | undefined {
+  const key = SUBJECT_PRIMARY[documentType];
+  if (!key) return undefined;
+  const id = subjects?.[key];
+  if (!id) {
+    throw new TemplateSourceUnavailableError(key === "contractId" ? "CONTRACT" : "LEGAL_OPINION", "SUBJECT_PIN_REQUIRED",
+      `informe o ${key === "contractId" ? "contrato" : "parecer"} (sujeito) da minuta: cada ${key === "contractId" ? "contrato" : "parecer"} tem rascunho e histórico próprios`);
+  }
+  return `${key === "contractId" ? "contract" : "opinion"}:${id}`;
+}
+/** Só os pins informados (nunca chave vazia): o M1 sem sujeito permanece byte a byte igual ao anterior. */
+function definedSubjects(s: DocumentSubjectPins | undefined): ManifestSubjectPins | undefined {
+  if (!s) return undefined;
+  const out = { ...(s.contractId ? { contractId: s.contractId } : {}), ...(s.legalOpinionId ? { legalOpinionId: s.legalOpinionId } : {}) };
+  return hasManifestSubjects(out) ? out : undefined;
+}
+
+const SUBJECT_SOURCE_PIN: Readonly<Record<string, "contractId" | "legalOpinionId">> = { CONTRACT: "contractId", LEGAL_OPINION: "legalOpinionId" };
 
 /** Pins preliminares registrados no M1 (para recompor/inspecionar a MESMA minuta exata — divergência ⇒ fonte indisponível/desatualizada). */
 function preliminaryPinsOf(m1: GenerationManifest): Partial<Record<DocRefKind2, RequestedPreliminaryPin>> | undefined {
@@ -342,6 +378,7 @@ export async function resolveBindingForGeneration(
 interface PreparedComposition {
   readonly template: LoadedTemplate;
   readonly generatedDocumentId: string;
+  readonly subjectKey: string | undefined;
   readonly composed: ComposeResult<ComposedDocument>;
 }
 
@@ -366,11 +403,13 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
   const t = await loadExactTemplate(ports, params.organizationId, resolution.binding.identityId, resolution.binding.pinnedRevisionId!);
   if (t.revision.semanticHash !== resolution.revision.semanticHash) throw preconditionFailed(TEMPLATE_BINDING_INVALID, "revisão fixada divergente entre leituras");
 
-  // 3. Fontes canônicas + rascunho de destino (leituras, fora da transação).
+  // 3. Fontes canônicas + rascunho de destino (leituras, fora da transação). Rascunho por SUJEITO quando o tipo tem sujeito (Frente B).
+  const subjectKey = subjectKeyFor(params.documentType, params.subjects);
   const [canonical, generatedDocumentId] = await Promise.all([
     loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins, params.subjects),
-    ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType),
+    ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType, subjectKey),
   ]);
+  const subjects = definedSubjects(params.subjects);
 
   // 4. Composição pura + M1 selado.
   const request: TemplateComposeRequest = {
@@ -379,12 +418,13 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
     sources: canonical.sources, officialDocuments: canonical.officialDocuments, aiNarratives: params.aiNarratives ?? [],
     ...(Object.keys(canonical.preliminaryDocuments).length ? { preliminaryDocuments: canonical.preliminaryDocuments } : {}),
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId, createdAt: ports.clock.now(), purpose: "GENERATION",
+    ...(subjects ? { subjects } : {}),
     // HOM20-COMP-01 — elaboração PROGRESSIVA da minuta (lacunas explícitas; decisões pendentes sem ramo escolhido). A emissão continua
     // fail-closed: `UNRESOLVED_MARKERS`, referência preliminar não emissível e revalidação STRICT no hook de emissão.
     draftMode: "PROGRESSIVE",
     ...rulesFor(t),
   };
-  return { template: t, generatedDocumentId, composed: composeTemplate(request) };
+  return { template: t, generatedDocumentId, subjectKey, composed: composeTemplate(request) };
 }
 
 export interface PreflightIssue {
@@ -450,7 +490,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
 
   // 1–4. Binding exato → revisão exata → fontes canônicas + pins → composição pura + M1 selado (passos COMPARTILHADOS com o preflight).
   const prep = await prepareComposition(params, ports).catch(sourceUnavailableToPrecondition);
-  const { composed, generatedDocumentId } = prep;
+  const { composed, generatedDocumentId, subjectKey } = prep;
   if (!composed.ok) throw preconditionFailed(TEMPLATE_COMPOSITION_FAILED, codesOf(composed.issues));
   const m1 = composed.value.manifest;
   // CAPABILITY-GATE (servidor é a autoridade): a recomposição governada existe se a revisão EXATA que acabou de ser composta declara a
@@ -501,7 +541,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
       const changed = await ports.drafts.writeDraft({
         id: generatedDocumentId, organizationId: params.organizationId, subjectId: params.subjectId, documentType: params.documentType,
         title: params.title, content: composed.value.content.text, actorUserId: params.actorUserId, correlationId: params.correlationId,
-        generationManifestId: m1.id, reuseExistingManifest: true,
+        generationManifestId: m1.id, reuseExistingManifest: true, ...(subjectKey ? { subjectKey } : {}),
         ...(recompose ? { replace: recompose } : {}),
       }, tx);
       // `replayed` = nada mudou; rascunho ressincronizado ao M1 existente ⇒ não é replay (nenhum M1/versão nova, mas a minuta mudou).
@@ -510,7 +550,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
     await ports.drafts.writeDraft({
       id: generatedDocumentId, organizationId: params.organizationId, subjectId: params.subjectId, documentType: params.documentType,
       title: params.title, content: composed.value.content.text, actorUserId: params.actorUserId, correlationId: params.correlationId,
-      generationManifestId: m1.id,
+      generationManifestId: m1.id, ...(subjectKey ? { subjectKey } : {}),
       ...(recompose ? { replace: recompose } : {}),
     }, tx);
     // M1 ANTES da versão `gerado`: o INSERT é convergente (o mesmo M1 concorrente/repetido ⇒ `created = false`) e só quem o
@@ -520,6 +560,9 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
     const official = await generateOfficialDocument({
       organizationId: params.organizationId, businessDomain: businessDomainFor(params.documentKind, params.subjectKind), documentType: params.documentType,
       origin: params.subjectId, title: params.title, content: composed.value.content.text, author: String(params.actorUserId),
+      // Frente B — linhagem POR SUJEITO (processo + contrato/parecer real): a versão `gerado` de um contrato nunca entra na linhagem de
+      // outro, nem na linhagem do workspace do contrato (origem = workspace, sem sujeito) — e o endpoint genérico (sem instrumentId) não a alcança.
+      ...(subjectKey ? { instrumentId: subjectKey } : {}),
       status: "gerado", correlationId: params.correlationId,
       metadata: {
         templateGenerationManifestId: m1.id, templateManifestHash: m1.manifestHash, templateRevisionId: m1.templateRevisionId,
@@ -587,13 +630,15 @@ async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId:
   // M1 com referência PRELIMINAR: recompõe com a MESMA minuta exata (minuta alterada ⇒ PRELIMINARY_PIN_MISMATCH = desatualizada); os demais
   // documentos seguem a autoridade atual. A emissão desse M1 é recusada antes (PRELIMINARY_REFERENCE_NOT_ISSUABLE); aqui é só inspeção.
   const prelim = preliminaryPinsOf(m1);
-  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t, undefined, prelim);
+  // Frente B — o sujeito pinado na composição vem do PRÓPRIO M1 (nunca "o contrato atual do processo"): revalidação sem SUBJECT_PIN_REQUIRED espúrio.
+  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t, undefined, prelim, m1.subjects);
   return composeTemplate({
     organizationId, identity: t.identity, revision: t.revision, catalog: t.catalog,
     pin: { identityId: m1.templateIdentityId, revisionId: m1.templateRevisionId, semanticHash: m1.templateSemanticHash },
     sources: canonical.sources, officialDocuments: canonical.officialDocuments, aiNarratives: narratives,
     ...(Object.keys(canonical.preliminaryDocuments).length ? { preliminaryDocuments: canonical.preliminaryDocuments } : {}),
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId: m1.generatedDocumentId, createdAt: m1.createdAt,
+    ...(m1.subjects ? { subjects: m1.subjects } : {}),
     purpose: "REVALIDATION", draftMode: mode, ...rulesFor(t),
   });
 }

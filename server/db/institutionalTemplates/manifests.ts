@@ -19,7 +19,7 @@ import {
   type DocumentCompositionManifestRow, type DocumentCompositionReferenceRow,
 } from "../../../drizzle/schema";
 import {
-  TEMPLATE_HASH_VERSION, TEMPLATE_ID_RE, manifestRevisionIssues, templateCanonicalJson, validateManifest,
+  TEMPLATE_HASH_VERSION, TEMPLATE_ID_RE, hasManifestSubjects, manifestRevisionIssues, type ManifestSubjectPins, templateCanonicalJson, validateManifest,
   type AiNarrativeRef, type AnnexRef, type CanonicalRevalidationRecord, type CompositionManifest, type ConditionalDecisionRef,
   type DeferredPublicationRef, type GenerationManifest, type HashVersion, type HumanEditRef, type IssuanceManifest, type LateBoundRef, type LifecycleBinding, type ManifestSourceRef, type OfficialDocumentReference,
   type SlotResolutionsRecord, type PreliminaryDocumentReference,
@@ -42,6 +42,7 @@ interface ManifestBody {
   readonly deferredPublication?: readonly DeferredPublicationRef[];
   /** PROMPT 14.3 — referências preliminares (só GENERATION; contrato disjunto das referências oficiais com FK). */
   readonly preliminaryDocRefs?: readonly PreliminaryDocumentReference[];
+  readonly subjects?: ManifestSubjectPins;
   readonly lifecycleBindings?: readonly LifecycleBinding[];
   /** E2 — registro versionado das resoluções humanas de slot (só ISSUANCE; ausente nos M2 anteriores). */
   readonly slotResolutions?: SlotResolutionsRecord;
@@ -65,6 +66,7 @@ export function bodyOf(m: CompositionManifest): ManifestBody {
     ...(m.lateBound && m.lateBound.length > 0 ? { lateBound: m.lateBound } : {}),
     ...(m.deferredPublication && m.deferredPublication.length > 0 ? { deferredPublication: m.deferredPublication } : {}),
     ...(m.preliminaryDocRefs && m.preliminaryDocRefs.length > 0 ? { preliminaryDocRefs: m.preliminaryDocRefs } : {}),
+    ...(hasManifestSubjects(m.subjects) ? { subjects: m.subjects } : {}),
   };
   return m.stage === "ISSUANCE"
     ? {
@@ -91,6 +93,7 @@ export function rowsToManifest(row: DocumentCompositionManifestRow, refRows: rea
     ...(body.lateBound && body.lateBound.length > 0 ? { lateBound: body.lateBound } : {}),
     ...(body.deferredPublication && body.deferredPublication.length > 0 ? { deferredPublication: body.deferredPublication } : {}),
     ...(body.preliminaryDocRefs && body.preliminaryDocRefs.length > 0 ? { preliminaryDocRefs: body.preliminaryDocRefs } : {}),
+    ...(hasManifestSubjects(body.subjects) ? { subjects: body.subjects } : {}),
     identityFingerprint: row.identityFingerprint, composedOutputHash: row.composedOutputHash, manifestHash: row.manifestHash,
     createdAt: row.manifestCreatedAtIso,
   };
@@ -194,6 +197,7 @@ function inheritedPart(m: CompositionManifest): string {
     ...(m.lateBound && m.lateBound.length > 0 ? { lateBound: m.lateBound } : {}),
     ...(m.deferredPublication && m.deferredPublication.length > 0 ? { deferredPublication: m.deferredPublication } : {}),
     ...(m.preliminaryDocRefs && m.preliminaryDocRefs.length > 0 ? { preliminaryDocRefs: m.preliminaryDocRefs } : {}),
+    ...(hasManifestSubjects(m.subjects) ? { subjects: m.subjects } : {}),
   });
 }
 

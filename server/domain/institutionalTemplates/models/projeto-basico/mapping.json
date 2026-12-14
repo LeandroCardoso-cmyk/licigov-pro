@@ -2,7 +2,7 @@
   "format": "tpl-master-mapping/2",
   "modelKey": "PB_PROJETO_BASICO_ENGENHARIA",
   "sourceLogicalVersion": "1.0.0-draft",
-  "catalogVersion": "projeto-basico/1.0.0-draft.c2",
+  "catalogVersion": "projeto-basico/1.0.0-draft.c3",
   "dialect": {
     "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
     "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",

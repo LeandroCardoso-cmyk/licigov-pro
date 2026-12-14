@@ -1,6 +1,6 @@
 {
   "format": "tpl-catalog/2",
-  "version": "tr-bens-servicos/1.0.0-draft.c2",
+  "version": "tr-bens-servicos/1.0.0-draft.c3",
   "vars": [
     {
       "name": "contratacao.canalComunicacaoContrato",
@@ -643,6 +643,7 @@
       "renderable": true,
       "required": false,
       "documentKind": "ETP",
+      "refFormat": "version_hash",
       "requiredWhen": {
         "op": "ne",
         "var": "decisao.fundamentacaoEtp",

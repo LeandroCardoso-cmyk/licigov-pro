@@ -36,30 +36,43 @@ function assertKind(documentType: string): DocumentKind {
   return documentType as DocumentKind;
 }
 
-export const templateDraftId = (organizationId: number, processId: string, kind: string): string =>
-  `gd${createHash("sha256").update(`tpl-draft:${organizationId}:${processId}:${kind}`).digest("hex").slice(0, 18)}`;
+/** Sem `subjectKey` a semente é EXATAMENTE a anterior (ids legados intactos); com ele, um rascunho por sujeito documental. */
+export const templateDraftId = (organizationId: number, processId: string, kind: string, subjectKey?: string): string =>
+  `gd${createHash("sha256").update(`tpl-draft:${organizationId}:${processId}:${kind}${subjectKey ? `:${subjectKey}` : ""}`).digest("hex").slice(0, 18)}`;
+
+/** OPERATIONAL-CLOSURE-01 (Frente B) — marcador do sujeito documental no rascunho (`generated_documents.sources`; sem DDL). */
+export const DRAFT_SUBJECT_MARK = "sujeito:";
+export function draftSubjectKeyOf(sources: readonly string[]): string | undefined {
+  return sources.find((x) => x.startsWith(DRAFT_SUBJECT_MARK))?.slice(DRAFT_SUBJECT_MARK.length);
+}
+/** O rascunho do sujeito pedido entre os do processo + tipo (sem sujeito ⇒ o rascunho sem marcador: o legado). */
+function pickDraftOfSubject<R extends { sources: string | null }>(rows: readonly R[], subjectKey: string | undefined): R | undefined {
+  return rows.find((r) => draftSubjectKeyOf(parseSources(r.sources)) === subjectKey);
+}
 
 export function createTemplateDraftAdapter(): TemplateDraftPort {
   return {
     // PROMPT 14.3.1 (Frente A) — ponto de consistência da referência preliminar, no MESMO `tx` da escrita da composição.
     confirmPreliminaryReferences: (organizationId, subjectId, refs, executor) => confirmPreliminaryReferencesTx(executor, organizationId, subjectId, refs),
-    async reserveDraftId(organizationId, subjectId, documentType) {
+    async reserveDraftId(organizationId, subjectId, documentType, subjectKey) {
       const kind = assertKind(documentType);
       const db = await getDb();
       if (!db) throw new TemplatePersistenceError("DB_UNAVAILABLE", "banco indisponível");
-      const rows = await db.select({ id: generatedDocumentsTable.id }).from(generatedDocumentsTable).where(and(
-        eq(generatedDocumentsTable.organizationId, organizationId), eq(generatedDocumentsTable.processId, subjectId), eq(generatedDocumentsTable.kind, kind))).limit(1);
-      return rows.length === 1 ? rows[0].id : templateDraftId(organizationId, subjectId, kind);
+      const rows = await db.select({ id: generatedDocumentsTable.id, sources: generatedDocumentsTable.sources }).from(generatedDocumentsTable).where(and(
+        eq(generatedDocumentsTable.organizationId, organizationId), eq(generatedDocumentsTable.processId, subjectId), eq(generatedDocumentsTable.kind, kind)));
+      return pickDraftOfSubject(rows, subjectKey)?.id ?? templateDraftId(organizationId, subjectId, kind, subjectKey);
     },
 
     async writeDraft(draft, executor) {
       const kind = assertKind(draft.documentType);
       const tx = executor as unknown as ProcurementExecutor;
+      // Trava TODOS os rascunhos do processo + tipo (ordem determinística) e escolhe o do sujeito: nenhum rascunho de outro contrato é lido
+      // como "o existente" nem sobrescrito.
       const rows = await tx.select().from(generatedDocumentsTable).where(and(
         eq(generatedDocumentsTable.organizationId, draft.organizationId), eq(generatedDocumentsTable.processId, draft.subjectId), eq(generatedDocumentsTable.kind, kind)))
-        .limit(1).for("update");
-      if (rows.length === 1) {
-        const existing = rows[0];
+        .orderBy(generatedDocumentsTable.id).for("update");
+      const existing = pickDraftOfSubject(rows, draft.subjectKey);
+      if (existing) {
         // M1 reproduzido já existente e rascunho JÁ vinculado a ele ⇒ replay puro (o conteúdo vigente — inclusive edição humana — fica intacto).
         if (draft.reuseExistingManifest && parseSources(existing.sources).includes(`tpl-m1:${draft.generationManifestId}`)) return false;
         if (existing.id === draft.id && draftContentHash(existing.content ?? "") === draftContentHash(draft.content)) {
@@ -79,13 +92,14 @@ export function createTemplateDraftAdapter(): TemplateDraftPort {
       const now = new Date().toISOString();
       const doc: GeneratedDocument = {
         id: draft.id, processId: draft.subjectId, organizationId: draft.organizationId, kind, title: draft.title, content: draft.content,
-        status: "rascunho", sources: ["origem:template", `tpl-m1:${draft.generationManifestId}`], modality: null, form: null, platform: null,
+        status: "rascunho", sources: ["origem:template", `tpl-m1:${draft.generationManifestId}`, ...(draft.subjectKey ? [`${DRAFT_SUBJECT_MARK}${draft.subjectKey}`] : [])], modality: null, form: null, platform: null,
         legalJustification: "", judgmentCriterion: null, executionRegime: null, authorUserId: draft.actorUserId,
         lastSubstantiveActorUserId: draft.actorUserId, lastSubstantiveAt: now, correlationId: draft.correlationId, createdAt: now, updatedAt: now,
       };
       await applyDraftContentMutationTx(tx, {
         organizationId: draft.organizationId, processId: draft.subjectId, kind, actorUserId: draft.actorUserId, doc, operation: "template_compose",
         expectedState: { type: "absent" }, idempotencyKey: `tplc_${draft.generationManifestId}`.slice(0, 64), correlationId: draft.correlationId,
+        ...(draft.subjectKey ? { targetById: true } : {}),
         reason: `Composição governada por modelo institucional (${draft.generationManifestId}).`, ledgerOnCreate: true,
       });
       return true;
@@ -149,14 +163,16 @@ async function recomposeExisting(
     id: generatedDocumentEditsTable.id, operation: generatedDocumentEditsTable.operation, actorUserId: generatedDocumentEditsTable.actorUserId,
     newContentHash: generatedDocumentEditsTable.newContentHash, createdAt: generatedDocumentEditsTable.createdAt,
   }).from(generatedDocumentEditsTable).where(and(
-    eq(generatedDocumentEditsTable.organizationId, draft.organizationId), eq(generatedDocumentEditsTable.processId, draft.subjectId), eq(generatedDocumentEditsTable.kind, kind)))
+    eq(generatedDocumentEditsTable.organizationId, draft.organizationId), eq(generatedDocumentEditsTable.processId, draft.subjectId), eq(generatedDocumentEditsTable.kind, kind),
+    // o ledger é do RASCUNHO (um por sujeito documental quando há vários do mesmo tipo no processo)
+    eq(generatedDocumentEditsTable.generatedDocumentId, existing.id)))
     .orderBy(desc(generatedDocumentEditsTable.id)).limit(1))[0];
   const refusal = humanEditRefusalMessage(kindLabel, classifyTemplateDraftHumanState({ content, sources }, last ? { ...last, createdAt: String(last.createdAt) } : null), replace.confirmReplace);
   if (refusal) throw new TRPCError({ code: "CONFLICT", message: refusal });
   const now = new Date().toISOString();
   const doc: GeneratedDocument = {
     id: existing.id, processId: draft.subjectId, organizationId: draft.organizationId, kind, title: draft.title, content: draft.content,
-    status: "rascunho", sources: ["origem:template", `tpl-m1:${draft.generationManifestId}`],
+    status: "rascunho", sources: ["origem:template", `tpl-m1:${draft.generationManifestId}`, ...sources.filter((x) => x.startsWith(DRAFT_SUBJECT_MARK))],
     modality: (existing.modality ?? null) as GeneratedDocument["modality"], form: (existing.form ?? null) as GeneratedDocument["form"],
     platform: (existing.platform ?? null) as GeneratedDocument["platform"], legalJustification: existing.legalJustification ?? "",
     judgmentCriterion: existing.judgmentCriterion ?? null, executionRegime: existing.executionRegime ?? null,
@@ -168,6 +184,7 @@ async function recomposeExisting(
     // A chave é única POR RECOMPOSIÇÃO (M1 + última linha do ledger do rascunho, lida sob lock): voltar ao MESMO M1 (X → Y → X → Y…) é uma
     // mutação nova e legítima e nunca colide; o retry do mesmo pedido converge antes daqui (rascunho já vinculado ⇒ no-op).
     expectedState: { type: "present", contentHash: replace.expectedContentHash }, idempotencyKey: `tplc_${draft.generationManifestId}_e${last?.id ?? 0}`.slice(0, 64),
+    ...(draftSubjectKeyOf(sources) ? { targetById: true } : {}),
     correlationId: draft.correlationId, reason: adoption
       ? `Adoção do modelo institucional (${draft.generationManifestId}): nova versão composta pelo modelo; a minuta anterior (gerador legado) permanece no histórico.`
       : `Recomposição governada por modelo institucional (${draft.generationManifestId}); o conteúdo anterior permanece no histórico.`,

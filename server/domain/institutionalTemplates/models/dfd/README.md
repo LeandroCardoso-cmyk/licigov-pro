@@ -7,7 +7,7 @@ sem binding. Evidência dos testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIE
 | Arquivo | Conteúdo |
 |---|---|
 | `mapping.json` | `tpl-master-mapping/2` curado: 31 placeholders → variáveis; 7 condições (grupo exatamente-um do PCA). |
-| `catalog.v2.json` | `tpl-catalog/2` (`dfd/1.0.0-draft.c2`): 31 variáveis renderizáveis + 4 decisões de composição. |
+| `catalog.v2.json` | `tpl-catalog/2` (`dfd/1.0.0-draft.c3`): 31 variáveis renderizáveis + 4 decisões de composição. |
 | `ast.json` / `report.json` / `provenance.json` | Compilados por `pnpm templates:compile-master` (gate de paridade PASS). |
 | `sourcePackage.json` | Identidade da fonte (SHA-256 do modelo-mestre e do relatório de controle). A fonte **não** é versionada. |
 | `legalReview.json` | `PENDENTE_REVISAO_JURIDICA` (o rótulo READY_FOR_LEGAL_REVIEW é declaração da fonte, não aprovação). |

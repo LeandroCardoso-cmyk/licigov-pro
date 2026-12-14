@@ -13,7 +13,7 @@
  */
 import { createHash, randomBytes } from "crypto";
 import archiver from "archiver";
-import { getDraftById, getDraftByProcessKind, listDraftEditsWithContent } from "../db/draftRevisions";
+import { getDraftById, listDraftEditsWithContent, listDraftsByProcessKind } from "../db/draftRevisions";
 import { listManifestsForGeneratedDocument } from "../db/institutionalTemplates/manifests";
 import { getOfficialDocument } from "../db/officialDocuments";
 import {
@@ -33,6 +33,7 @@ import type { InstitutionalMeta } from "./documentConverter";
 import { resolveInstitutionalIdentity } from "./institutionalIdentityService";
 import { assertStorageUsable, storagePut, storageSignedUrl } from "../storage";
 import { sanitizeExportBaseName } from "./documentExportService";
+import { draftSubjectKeyOf } from "./institutionalTemplates/adapters/draftAdapter";
 
 export type SnapshotKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico"
   // Frente E — demais macrogrupos do motor compartilhado (mesmo renderer institucional; nenhum renderer por tipo).
@@ -59,7 +60,7 @@ export const SNAPSHOT_KINDS: readonly SnapshotKind[] = Object.keys(SNAPSHOT_DOC_
 const STATUS_LABEL: Readonly<Record<string, string>> = { rascunho: "RASCUNHO", em_revisao: "EM REVISÃO", aprovado: "APROVADO", rejeitado: "REJEITADO" };
 /** Tipo oficial do Document Engine → rótulo institucional da referência (o mesmo que o composer usa no texto). */
 const OFFICIAL_TYPE_LABEL: Readonly<Record<string, string>> = {
-  tr: DOC_REF_KIND_LABEL.TR, etp: DOC_REF_KIND_LABEL.ETP, dfd: DOC_REF_KIND_LABEL.DFD, edital: DOC_REF_KIND_LABEL.EDITAL, pesquisa_precos: DOC_REF_KIND_LABEL.PESQUISA,
+  tr: DOC_REF_KIND_LABEL.TR, etp: DOC_REF_KIND_LABEL.ETP, dfd: DOC_REF_KIND_LABEL.DFD, edital: DOC_REF_KIND_LABEL.EDITAL, pesquisa_precos: DOC_REF_KIND_LABEL.PESQUISA, projeto_basico: DOC_REF_KIND_LABEL.PROJETO_BASICO,
   contrato: DOC_REF_KIND_LABEL.CONTRATO, parecer_inicial: DOC_REF_KIND_LABEL.PARECER, parecer_final: DOC_REF_KIND_LABEL.PARECER,
 };
 const MIME: Readonly<Record<SnapshotFormat | "zip", string>> = {
@@ -248,6 +249,7 @@ export async function exportDraftSnapshot(input: SnapshotExportInput, ports: Sna
       generationManifestId: m1.id, originRevision: origin.originRevision, changedAfterComposition: origin.changedAfterComposition,
       templateIdentityId: m1.templateIdentityId, templateRevisionId: m1.templateRevisionId, templateSemanticHash: m1.templateSemanticHash,
       catalogVersion: m1.catalogVersion, platformPackage: platformPackageOf(m1.catalogVersion), embeddedAnnexes: m1.annexes.map((a) => ({ id: a.id, contentHash: a.contentHash })),
+      ...(m1.subjects ? { subjects: m1.subjects } : {}),
     } : null,
   };
 
@@ -373,6 +375,8 @@ export interface DraftExportTarget {
   readonly currentRevision: number | null;
   readonly historyState: string;
   readonly revisions: readonly DraftExportRevision[];
+  /** OPERATIONAL-CLOSURE-01 (Frente B) — sujeito documental da minuta (`contract:<id>` / `opinion:<id>`); ausente nos tipos sem sujeito. */
+  readonly subject?: string;
 }
 
 /**
@@ -381,15 +385,15 @@ export interface DraftExportTarget {
  */
 export async function describeDraftExportTargets(organizationId: number, processId: string, kinds: readonly SnapshotKind[]): Promise<DraftExportTarget[]> {
   const out: DraftExportTarget[] = [];
-  for (const kind of kinds) {
-    const draft = await getDraftByProcessKind(organizationId, processId, kind);
-    if (!draft) continue;
+  for (const kind of kinds) for (const draft of await listDraftsByProcessKind(organizationId, processId, kind)) {
+    const subjectKey = draftSubjectKeyOf(draft.sources);
+    const subject = subjectKey ? { subject: subjectKey } : {};
     const entries = await listDraftEditsWithContent(organizationId, draft.id);
     const governedOrigin = draft.authorUserId !== null;
     const hashes = draftRevisionHashes(draft.content, entries, governedOrigin);
     if (!hashes) {
       const probe = resolveDraftSnapshot({ currentContent: draft.content, entries, governedOrigin, revision: 1 });
-      out.push({ kind, title: draft.title, documentId: draft.id, status: draft.status, currentRevision: null, historyState: probe.ok ? probe.snapshot.historyState : "NOT_VERIFIABLE", revisions: [] });
+      out.push({ kind, title: draft.title, documentId: draft.id, status: draft.status, currentRevision: null, historyState: probe.ok ? probe.snapshot.historyState : "NOT_VERIFIABLE", revisions: [], ...subject });
       continue;
     }
     const stored = await listManifestsForGeneratedDocument(organizationId, draft.id);
@@ -407,7 +411,7 @@ export async function describeDraftExportTargets(organizationId: number, process
       };
     });
     const head = resolveDraftSnapshot({ currentContent: draft.content, entries, governedOrigin, revision: current });
-    out.push({ kind, title: draft.title, documentId: draft.id, status: draft.status, currentRevision: current, historyState: head.ok ? head.snapshot.historyState : "NOT_VERIFIABLE", revisions: revisions.reverse() });
+    out.push({ kind, title: draft.title, documentId: draft.id, status: draft.status, currentRevision: current, historyState: head.ok ? head.snapshot.historyState : "NOT_VERIFIABLE", revisions: revisions.reverse(), ...subject });
   }
   return out;
 }

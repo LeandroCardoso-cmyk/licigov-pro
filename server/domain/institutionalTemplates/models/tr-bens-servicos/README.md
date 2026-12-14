@@ -6,9 +6,9 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 
 - Tipo documental do motor: `tr`
 - Fonte: modelo-mestre `TR_TERMO_REFERENCIA_BENS_SERVICOS` `1.0.0-draft` — SHA-256 `bd1d8b62210f417cc0ea2c660704e82ec38c17d0c8a14b1150eff830ea01fb1b` (29034 bytes). A fonte **não** é versionada.
-- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `ff24e0f3ba1f411e4540aad92a2a73668491bba33eaa4c28f8543ae2cbf8f915`.
+- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `65a6fa831265d4d691961b9fecdf446fe65fe87a9370b562312f3b85e6797b4c`.
 - Entradas: 98 (control 1, dataTable 1, variable 96); condições: 33; notas do sistema renderizadas: 0.
-- Catálogo `tr-bens-servicos/1.0.0-draft.c2`: 120 variáveis por fonte — BUDGET 2, ETP 1, IDENTITY 4, ITEMS 2, LIFECYCLE 2, POLICY 2, PRICE_RESEARCH 1, PROCESS 46, TR 60.
+- Catálogo `tr-bens-servicos/1.0.0-draft.c3`: 120 variáveis por fonte — BUDGET 2, ETP 1, IDENTITY 4, ITEMS 2, LIFECYCLE 2, POLICY 2, PRICE_RESEARCH 1, PROCESS 46, TR 60.
 - Regras governadas: 0.
 
 ## Fontes que dependem de extensão ou decisão

@@ -6,9 +6,9 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 
 - Tipo documental do motor: `apostilamento`
 - Fonte: modelo-mestre `AP_TERMO_APOSTILAMENTO` `1.0.0-draft` — SHA-256 `91d04bc39ce960ed6e8e6570582f4de12a09e751225f6a31869ee20cdd462bf2` (9439 bytes). A fonte **não** é versionada.
-- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `e3af43aa172cabbfe8703ce9053237b05eb1e50c5c38202f9d5042a2637871aa`.
+- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `2eb6b3ae5016bcb06330ab3874e8227b415671fad2af3d1e76ae53de38db4757`.
 - Entradas: 45 (dataTable 2, variable 43); condições: 7; notas do sistema renderizadas: 0.
-- Catálogo `termo-apostilamento/1.0.0-draft.c2`: 51 variáveis por fonte — CONTRACT 8, IDENTITY 4, LIFECYCLE 1, PROCESS 38.
+- Catálogo `termo-apostilamento/1.0.0-draft.c3`: 51 variáveis por fonte — CONTRACT 9, IDENTITY 4, LIFECYCLE 1, PROCESS 37.
 - Regras governadas: 0.
 
 ## Fontes que dependem de extensão ou decisão

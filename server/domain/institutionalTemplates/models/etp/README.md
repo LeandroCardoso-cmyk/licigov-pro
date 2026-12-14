@@ -6,9 +6,9 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 
 - Tipo documental do motor: `etp`
 - Fonte: modelo-mestre `ETP_ESTUDO_TECNICO_PRELIMINAR` `1.0.0-draft` — SHA-256 `b016aaefe5289d59385e3e71283a5ffb7d713d437252d51e2e9fe927ac18b56a` (27034 bytes). A fonte **não** é versionada.
-- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `6bf6aa7e2e080f273a37667d921a321809ad9bedebca4a80b0843a6254bd95bd`.
+- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `2761bb89eacf66c8c830087b98a8b8190b28b1f05030bef67c61ccebe05159f1`.
 - Entradas: 74 (control 1, dataTable 4, variable 69); condições: 33; notas do sistema renderizadas: 0.
-- Catálogo `etp/1.0.0-draft.c2`: 92 variáveis por fonte — BUDGET 2, IDENTITY 2, ITEMS 2, LIFECYCLE 3, NORMATIVE 2, PRICE_RESEARCH 1, PROCESS 79, TR 1.
+- Catálogo `etp/1.0.0-draft.c3`: 92 variáveis por fonte — BUDGET 2, IDENTITY 2, ITEMS 2, LIFECYCLE 3, NORMATIVE 2, PRICE_RESEARCH 1, PROCESS 79, TR 1.
 - Regras governadas: 0.
 
 ## Fontes que dependem de extensão ou decisão

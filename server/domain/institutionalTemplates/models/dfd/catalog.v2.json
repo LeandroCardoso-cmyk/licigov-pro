@@ -1,6 +1,6 @@
 {
   "format": "tpl-catalog/2",
-  "version": "dfd/1.0.0-draft.c2",
+  "version": "dfd/1.0.0-draft.c3",
   "vars": [
     {
       "name": "decisao.dfdContratacoesVinculadas",
@@ -248,19 +248,19 @@
       "name": "dfd.titularUnidadeCargo",
       "source": "PROCESS",
       "path": "dfd.titularUnidadeCargo",
-      "description": "Titular da unidade requisitante — cargo [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_CARGO]",
+      "description": "Titular da unidade requisitante — cargo [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_CARGO] — informar só quando o titular for pessoa distinta do responsável pela demanda (assinatura não duplicada)",
       "type": "string",
       "renderable": true,
-      "required": true
+      "required": false
     },
     {
       "name": "dfd.titularUnidadeNome",
       "source": "PROCESS",
       "path": "dfd.titularUnidadeNome",
-      "description": "Titular da unidade requisitante — nome [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_NOME]",
+      "description": "Titular da unidade requisitante — nome [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_NOME] — informar só quando o titular for pessoa distinta do responsável pela demanda (assinatura não duplicada)",
       "type": "string",
       "renderable": true,
-      "required": true
+      "required": false
     },
     {
       "name": "documento.dataEmissao",

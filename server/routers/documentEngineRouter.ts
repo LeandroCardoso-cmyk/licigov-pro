@@ -17,6 +17,7 @@ import {
 import { listOfficialDocumentArtifacts } from "../db/officialDocumentArtifacts";
 import { logActivity } from "../services/activityLogService";
 import { exportOfficialDocument } from "../services/officialDocumentExportAdapter";
+import { governedLineageOriginKind } from "../db/governedLineageOrigin";
 
 const DOMAINS = ["processo_licitatorio", "contratacao_direta", "parecer_juridico", "contratos"] as const;
 const DOC_TYPES = ["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "instrucao_direta", "justificativa_contratacao", "justificativa_preco", "ratificacao", "aviso", "extrato_contrato", "parecer_inicial", "parecer_final", "despacho", "contrato", "aditivo", "apostilamento", "rescisao", "outro"] as const;
@@ -35,6 +36,7 @@ export const GOVERNED_GENERIC_GENERATE_BLOCK: Readonly<Record<string, readonly s
   // ratificação) — então nenhum tipo do domínio é aceito aqui.
   contratacao_direta: DOC_TYPES,
 };
+const GOVERNED_SUBJECT_DOMAINS: ReadonlySet<string> = new Set(["contratos", "parecer_juridico"]);
 export function isGovernedLineage(businessDomain: string, documentType: string): boolean {
   return (GOVERNED_GENERIC_GENERATE_BLOCK[businessDomain] ?? []).includes(documentType);
 }
@@ -57,6 +59,12 @@ export const documentEngineRouter = router({
       const orgId = ctx.organizationId!;
       if (isGovernedLineage(input.businessDomain, input.documentType)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "GOVERNED_LINEAGE: este documento é gerado e emitido pelo seu fluxo governado (rascunho, revisão e emissão)." });
+      }
+      // OPERATIONAL-CLOSURE-01 (Frente E) — contrato/parecer: a linhagem cuja ORIGEM é um sujeito governado do próprio órgão (workspace do
+      // contrato, workspace do parecer ou processo com minuta composta por modelo) só é escrita pelo seu fluxo; a versão livre viraria a
+      // "última versão" lida pela formalização. Origem que não é sujeito governado segue aceita (sem bloqueio indiscriminado).
+      if (GOVERNED_SUBJECT_DOMAINS.has(input.businessDomain) && await governedLineageOriginKind(orgId, input.origin)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "GOVERNED_LINEAGE: este documento pertence a um contrato, parecer ou processo com fluxo próprio (geração, revisão, assinatura e formalização)." });
       }
       // Recusa rápida (sem abrir transação); a garantia é a checagem SOB o lock da linhagem, no ponto da escrita
       // (`refuseIfLineageHasEmitted`): uma emissão concluída depois desta leitura também é recusada.
