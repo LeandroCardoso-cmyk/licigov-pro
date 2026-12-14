@@ -16,6 +16,8 @@
  *  - Fail-closed: organização não habilitada, ports sem backing ou qualquer inconsistência ⇒ erro, sem fallback.
  * Sem publicação externa (PNCP/BLL/Diário), sem router e sem feature flag.
  */
+import { assertDirectInstructionWritableTx } from "../directInstructionGuard";
+import type { ProcurementExecutor } from "../../db/procurement";
 import type { ContractingSubjectKind } from "../../domain/contractingSubject";
 import type { DocumentSubjectPins } from "./adapters/canonicalSources";
 import { TRPCError } from "@trpc/server";
@@ -86,9 +88,8 @@ const KIND_TARGETS: Readonly<Record<TemplateDocumentKind, { readonly businessDom
   parecer: { businessDomain: "parecer_juridico", documentTypes: ["parecer_inicial", "parecer_final"] },
   contrato: { businessDomain: "contratos", documentTypes: ["contrato"] },
   aditivo: { businessDomain: "contratos", documentTypes: ["aditivo"] },
-  // DOC-MODELS — tipos novos SEM consumidor de composição ancorado em processo ainda: lista vazia ⇒ composição recusada (fail-closed).
-  // Pesquisa de preços/Projeto básico/Contratação direta/Ata não têm tipo oficial próprio no Document Engine (nunca "TR renomeado");
-  // apostilamento/extinção têm tipo oficial, mas o sujeito documental é o CONTRATO (não suportado pela composição ancorada em processo).
+  // DOC-MODELS — cada tipo novo tem tipo oficial PRÓPRIO (nunca "TR renomeado"); a Ata segue com lista vazia (composição recusada:
+  // SRP_WITHOUT_ATA_LOCAL_PRACTICE). Contrato/termos/parecer exigem o SUJEITO pinado (contrato/parecer) na composição.
   // DOC-MODELS — pesquisa de preços e projeto básico: tipos oficiais PRÓPRIOS do processo (nunca "TR renomeado").
   pesquisa_precos: { businessDomain: "processo_licitatorio", documentTypes: ["pesquisa_precos"] },
   projeto_basico: { businessDomain: "processo_licitatorio", documentTypes: ["projeto_basico"] },
@@ -219,10 +220,17 @@ async function loadCanonicalInputs(
   // Só a citação que o AST ALCANÇA exige pin: uma variável declarada no catálogo e não usada no texto (ex.: a autorreferência do
   // próprio Relatório de Pesquisa de Preços, presente apenas em nota do sistema) não cria dependência de documento oficial.
   const reached = referencedDefinitions(t.revision, t.catalog);
-  const inlineDocKinds: DocRefKind2[] = [...new Set(reached.flatMap((d): DocRefKind2[] =>
+  const inlineKindOf = (d: { readonly source: string; readonly path?: string }): DocRefKind2[] =>
     d.source === "DFD" || d.source === "ETP" ? [d.source] : d.source === "PRICE_RESEARCH" && d.path === "referencia" ? ["PESQUISA"]
-      : d.source === "TR" && d.path === "referencia" ? ["TR"] : []))];
-  const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])].filter((k) => !prelimKinds.includes(k));
+      : d.source === "TR" && d.path === "referencia" ? ["TR"] : [];
+  const inlineDocKinds: DocRefKind2[] = [...new Set(reached.flatMap(inlineKindOf))];
+  // Auditoria P1-1 — citação em linha INCONDICIONAL (obrigatória, sem `requiredWhen`) exige o pin; citação só em ramo condicional
+  // (ex.: ETP quando elaborado) é pinada SE informada — sem pin fica ausente e o composer recusa (MISSING_REQUIRED) se a condição valer.
+  const mandatoryInline = new Set<DocRefKind2>(reached.filter((d) => (d as { required?: boolean }).required === true
+    && !(d as { requiredWhen?: unknown }).requiredWhen).flatMap(inlineKindOf));
+  const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])]
+    .filter((k) => !prelimKinds.includes(k))
+    .filter((k) => officialPins === undefined || needs.docRefKinds.includes(k) || mandatoryInline.has(k) || officialPins[k] !== undefined);
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).
   const [officialDocuments, preliminaryDocuments, identityFingerprint] = await Promise.all([
@@ -469,6 +477,11 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
 
   // 5. Escrita atômica (rascunho + versão `gerado` + M1), repetida inteira em deadlock.
   const written = await ports.transactions.run("template.compose", params.organizationId, params.correlationId, async (tx: TemplateTxExecutor) => {
+    // Frente C (auditoria P0-1) — instrução da Contratação Direta protegida (ratificada/reaberta): a composição é escrita de material
+    // da instrução e passa pela MESMA guarda dos demais escritores, como primeira instrução da transação (trava a linha do workspace).
+    if (params.subjectKind === "direta") {
+      await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, params.organizationId, params.subjectId, "Composição por modelo institucional");
+    }
     // PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: antes de qualquer leitura/escrita, trava as minutas referenciadas e reconfirma a
     // referência exata do M1 (inclusive no replay/ressincronização). Mudou desde a validação ⇒ nada é gravado.
     if (m1.preliminaryDocRefs?.length) {

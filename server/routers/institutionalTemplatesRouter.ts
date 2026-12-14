@@ -228,9 +228,12 @@ const generateInput = z.object({
  * `contracting_subjects`) inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada
  * para um assunto alheio).
  */
-async function assertProcessInTenant(processId: string, organizationId: number): Promise<void> {
-  if (!(await getContractingSubjectView(organizationId, processId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<void> {
+  const subject = await getContractingSubjectView(organizationId, processId);
+  if (!subject || (opts.licitacaoOnly && subject.kind !== "licitacao")) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
 }
+/** Auditoria P1-2 — decisões do CERTAME não existem na Contratação Direta (sem certame): recusa indistinguível de inexistente. */
+const CERTAME_ONLY_SOURCES: ReadonlySet<string> = new Set(["CERTAME_CONFIG"]);
 
 /**
  * Frente C — âncora da COMPOSIÇÃO: a instrução da Contratação Direta (`contr_direta`) só se compõe sobre um workspace da Direta;
@@ -509,7 +512,7 @@ export const institutionalTemplatesRouter = router({
   governed: router({
     recordProcessFields: templatesProcedure("govern").input(processFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
+        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
       })),
     /** DOC-MODELS (Frente C) — dados do contrato (sujeito próprio). Contrato de outro órgão é indistinguível de inexistente. */
@@ -523,7 +526,7 @@ export const institutionalTemplatesRouter = router({
     /** CertameConfig: decisões tomadas UMA vez por processo (escrita semântica; o Edital apenas as consome). */
     recordCertameConfig: templatesProcedure("govern").input(processFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
+        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: true });
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordCertameConfig(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro das decisões do certame", decision, note) });
       })),
     /** Regime de participação dos Itens (item > lote > padrão): a configuração canônica da qual o Edital DERIVA o regime. */

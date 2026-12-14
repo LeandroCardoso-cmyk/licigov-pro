@@ -116,7 +116,7 @@ export default function DraftSnapshotExportDialog({
             type="button"
             onClick={submit}
             disabled={!selected || !selected.contentAvailable || exportSnapshot.isPending}
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
           >
             {exportSnapshot.isPending ? "Exportando…" : "Exportar"}
           </button>

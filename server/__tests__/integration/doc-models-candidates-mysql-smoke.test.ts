@@ -404,7 +404,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
   it("Frente C — Contratação Direta: Pesquisa → ETP → TR → instrução compostos e emitidos sobre o workspace REAL da Direta (sem DFD/licitação)", async () => {
     await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'manager', 1) ON DUPLICATE KEY UPDATE role = 'manager', ativo = 1", [ORG_A, U_MANAGER]);
     const ws = await createDirectProcurementWorkspaceWithInitialEvent(
-      createDirectProcurementWorkspace({ organizationId: ORG_A, processNumber: `2026/${String(9000 + (Date.now() % 1000)).padStart(4, "0")}`, object: "Aquisição sintética de material de expediente", procurementType: "dispensa", startOption: "criar_dfd", responsibleUser: U[`${ORG_A}:manager`], correlationId: `dmc-cd-${RUN}` }),
+      createDirectProcurementWorkspace({ organizationId: ORG_A, processNumber: `2026/${String(Date.now() % 1000000).padStart(6, "0")}`, object: "Aquisição sintética de material de expediente", procurementType: "dispensa", startOption: "criar_dfd", responsibleUser: U[`${ORG_A}:manager`], correlationId: `dmc-cd-${RUN}` }),
       { actor: "e2e", summary: "workspace sintético", correlationId: `dmc-cd-${RUN}` },
     );
     // Itens da Direta pelos MESMOS serviços (pesquisa manual → aprovação → Itens canônicos), ancorados no workspace da Direta.
@@ -462,8 +462,13 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
     expect((await err(xmgr.institutionalTemplates.compose.generate(inst.inp as any)))?.code).toBe("NOT_FOUND");
 
+    // Auditoria P1-1 — a citação do ETP está SÓ no ramo «ETP elaborado»: o pin não é exigido por ramo não tomado (com a decisão
+    // "elaborado" ativa e sem pin, o composer recusa com MISSING_REQUIRED — fail-closed).
+    // Aqui a decisão sintética é «ETP NÃO elaborado» (caso comum da dispensa): a instrução compõe SEM pin do ETP.
+    (inst.inp as any).officialPins = { PESQUISA: pesquisaPin, TR: trPin };
     const g = await inst.gen();
     expect(g.replayed).toBe(false);
+    expect(await contentOf("instrucao_direta")).toContain("Não foi elaborado Estudo Técnico Preliminar");
     const text = await contentOf("instrucao_direta");
     expect(text).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(text).not.toMatch(/Moreira Sales/i);
@@ -477,5 +482,23 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     expect(ibody).toContain(`Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);
     expect(ibody).not.toMatch(/\{\{/);
     expect(await rows("SELECT id FROM official_documents WHERE tenant_id = ? AND origin = ? AND document_type = 'instrucao_direta' AND business_domain = 'contratacao_direta' AND status = 'gerado'", [ORG_A, ws.id])).toHaveLength(1);
+
+    // Auditoria P0-1 — instrução PROTEGIDA (ato sintético de ratificação no banco descartável, mesmo padrão do smoke P15.1;
+    // MECHANISM_ONLY): composição por modelo e fontes governadas da Direta são recusadas pela guarda compartilhada.
+    const cur = await mgr.directProcurement.getRatificationDecision({ workspaceId: ws.id });
+    await mgr.directProcurement.ratify({
+      workspaceId: ws.id, decision: "ratificado", decidedByName: "Autoridade Sintética", decidedByRole: "Secretário(a)", decidedAt: "2026-12-01",
+      basisReference: "Despacho sintético", justification: "Registro sintético de teste.", expectedRevision: cur.currentRevision, idempotencyKey: key("cd-rat"),
+    } as any);
+    const before = await rows("SELECT id FROM generated_documents WHERE organization_id = ? AND process_id = ?", [ORG_A, ws.id]);
+    const blocked = await err(mgr.institutionalTemplates.compose.generate({ ...(inst.inp as any), title: "Outra instrução (sintética)" }));
+    expect(blocked?.message).toMatch(/ratificada|protegida/i);
+    const blockedEtp = await err(mgr.institutionalTemplates.compose.generate({ processId: ws.id, documentKind: "etp", documentType: "etp", scope: {}, title: "ETP (sintético)", officialPins: { PESQUISA: pesquisaPin } } as any));
+    expect(blockedEtp?.message).toMatch(/ratificada|protegida/i);
+    const blockedFields = await err(mgr.institutionalTemplates.governed.recordBudgetDisclosure({ processId: ws.id, disclosure: "sigiloso", expectedRevision: 1, confirm: true, idempotencyKey: key("cd-disc-after"), decision: decision() } as any));
+    expect(blockedFields?.message).toMatch(/ratificada|protegida/i);
+    expect(await rows("SELECT id FROM generated_documents WHERE organization_id = ? AND process_id = ?", [ORG_A, ws.id])).toHaveLength(before.length);
+    // Auditoria P1-2 — decisões do certame não existem na Direta.
+    expect((await err(mgr.institutionalTemplates.governed.recordCertameConfig({ processId: ws.id, source: "CERTAME_CONFIG", catalogVersion: MODEL_PACKAGES.find((x) => x.slug === "edital-pregao-eletronico-bll" && !x.candidate)!.catalog.version, fields: governedFieldsFor("CERTAME_CONFIG", { ...E2E_SCENARIO }), expectedRevision: 0, confirm: true, idempotencyKey: key("cd-certame"), decision: decision() } as any)))?.code).toBe("NOT_FOUND");
   }, 300_000);
 });

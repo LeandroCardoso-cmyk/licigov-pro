@@ -554,8 +554,8 @@ Sobre o achado da citação: a fonte pede "número, versão e hash", mas `format
 | CA-09 Governança | PASS | adoção/atualização genéricas testadas; nenhuma promoção indevida |
 | CA-10 Normativos | PASS | PR #391 preservado; `LIMITE_NAO_VERIFICADO` / `ANNUAL_UPDATE_NOT_CONFIRMED`; nenhum valor de 2027 |
 | CA-11 Homologação técnica | PASS (técnica) · BLOCKED_HUMAN_REVIEW (funcional) | macroblocos HOM-A/B/C/E validados em ambiente isolado; roteiro em 13.5 |
-| CA-12 Segurança | PASS | isolamento por órgão nos sujeitos, CAS por sujeito, trava de linha, replay idempotente; ver auditoria (13.7) |
-| CA-13 Entrega | ver 13.7 e relatório final | — |
+| CA-12 Segurança | PASS | isolamento por órgão nos sujeitos, CAS por sujeito, trava de linha, replay idempotente; P0/P1 da auditoria corrigidos e retestados (13.8) |
+| CA-13 Entrega | ver 13.8 e relatório final | — |
 
 ### 13.7 Backlog P2 (não impeditivo)
 
@@ -566,3 +566,20 @@ Sobre o achado da citação: a fonte pede "número, versão e hash", mas `format
 - **Fontes alcançadas só sob condição:** LEGAL_OPINION é exigida mesmo quando o parecer não se aplica (Direta sem parecer).
 - **Citação em linha:** formato versionado por catálogo ("número, versão e hash").
 - **Contratos:** um rascunho por processo e tipo; para vários contratos do mesmo processo, ancorar o rascunho no contrato.
+
+### 13.8 Auditoria independente (somente leitura) e correções
+
+Sem vazamento entre órgãos; Licitação legada sem registro de sujeito segue funcionando.
+
+| Achado | Severidade | Correção | Evidência |
+|---|---|---|---|
+| Composição e registro de fontes governadas (`source_fields`, `budget_disclosure`) na Direta não passavam pela guarda da instrução protegida/histórica: depois da ratificação ainda era possível criar rascunho ou mudar fonte | P0 | `assertDirectInstructionWritableTx` na MESMA transação da composição (`templateCompositionService`) e do registro de decisão (`decisionRecorder`); no-op na Licitação | smoke MySQL: Direta ratificada ⇒ compose da instrução e do ETP e `recordBudgetDisclosure` recusados, nenhum rascunho novo |
+| Citação em linha (DFD/ETP/Pesquisa/TR) alcançada só em ramo condicional exigia pin oficial (Direta sem ETP não compunha) | P1 | com `officialPins` informados, só exigem pin as citações obrigatórias incondicionais, os `docRef` e as pinadas | smoke: instrução da Direta com pins {PESQUISA, TR} compõe o ramo "Não foi elaborado Estudo Técnico Preliminar" |
+| `CERTAME_CONFIG` aceito em processo da Direta | P1 | `assertProcessInTenant(..., {licitacaoOnly})` em `recordProcessFields` (fonte CERTAME_CONFIG) e `recordCertameConfig` | smoke: `recordCertameConfig` na Direta ⇒ NOT_FOUND |
+| Pesquisa de Preços / Projeto Básico dispensavam o digest de autoria legado sem revalidação canônica garantida | P2 (corrigido) | emissão recusada quando `templateIssuance.prepare` não devolve revalidação (fail-closed) | integrações de emissão/promoção PASS |
+| Comentário desatualizado no mapa de consumidores | P2 (corrigido) | texto atualizado | — |
+| Botão do diálogo de exportação com fade `opacity-50` | P2 (corrigido) | token legível `disabled:bg-muted` | `darkmode-disabled.test.ts` PASS |
+
+P2 em backlog (não impeditivos): `businessDomainForLineageRead` resolvido mais de uma vez por chamada no `canonicalAdapter`; `ContractingSubjectUnresolvedError` não convertido em BLOCKED na inspeção de revisão; pin do sujeito ausente da exportação; revalidação de CONTRACT/LEGAL_OPINION sempre BLOCKED (minuta); bloqueio genérico das linhagens `contratos/*` e `parecer_juridico/*` no `documentEngine.generate` — **não aplicado** porque o Contract Workspace legado usa esse endpoint (teste `document-engine-generate-guard` o exige); custo O(R²) do diálogo de exportação; `resolveSlot` via `getProcess`; licença de contratos não exigida na composição.
+
+Matriz (13.2) atualizada pelo P1-1: a instrução da Direta compõe sem ETP elaborado (pins Pesquisa + TR).

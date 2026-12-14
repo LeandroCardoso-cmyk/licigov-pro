@@ -280,6 +280,11 @@ export async function promoteOfficialDocument(params: {
         contentHash, actorUserId: params.actorUserId, correlationId: params.correlationId,
       })
       : null;
+    // Auditoria P2-6 — Pesquisa de Preços e Projeto Básico dispensam o digest de autoria legado PORQUE só nascem pelo motor de templates;
+    // sem a revalidação canônica do hook (rascunho sem M1 ou hook ausente) não há verificação de fontes ⇒ emissão recusada (fail-closed).
+    if ((params.kind === "pesquisa_precos" || params.kind === "projeto_basico") && !templated) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Emissão recusada: este documento só é emitido a partir de composição por modelo institucional revalidada (EMISSION_TEMPLATE_REQUIRED)." });
+    }
 
     const db = await getDb();
     if (!db) {
