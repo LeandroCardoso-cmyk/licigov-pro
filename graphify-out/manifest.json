@@ -675,13 +675,13 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/AddendumWorkspace.tsx": {
-    "mtime": 1797269751.6363103,
-    "ast_hash": "8c57a2347fd631b080d267e02b002ab0",
+    "mtime": 1797273062.2102535,
+    "ast_hash": "f8d98c2d3882e502146437dd52470db1",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ApostilleWorkspace.tsx": {
-    "mtime": 1797268679.136641,
-    "ast_hash": "7ce6b41b33b1c1dcad04d8ee25a76a63",
+    "mtime": 1797273062.2154927,
+    "ast_hash": "140f71d64b22ae98e0455070b55155fd",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractEditor.tsx": {
@@ -8705,8 +8705,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractWorkspaceRouter.ts": {
-    "mtime": 1797269591.360848,
-    "ast_hash": "a4d76be0475073aefc1bc57428e62afb",
+    "mtime": 1797272931.8280306,
+    "ast_hash": "b916c532f05186bece35ca1aab5e5a2b",
     "semantic_hash": ""
   },
   "server/routers/contractsRouter.ts": {
@@ -12755,8 +12755,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/new006-contract-workspace-rbac.test.ts": {
-    "mtime": 1797270183.4546587,
-    "ast_hash": "06b885314e2b9359767f940207d3b44f",
+    "mtime": 1797272931.8289247,
+    "ast_hash": "0cdc3eafaec13464e3c54546b8c84bf9",
     "semantic_hash": ""
   },
   "server/__tests__/integration/new007-legal-opinion-assignment-authority.test.ts": {
@@ -12880,8 +12880,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractWorkspaceRbac.ts": {
-    "mtime": 1797269591.3611262,
-    "ast_hash": "f29af5736155628d97cee48df041ab0a",
+    "mtime": 1797272931.8285084,
+    "ast_hash": "9dc4bb750ced4578e5fa085a3bbb62c0",
     "semantic_hash": ""
   },
   "server/routers/directProcurementRbacMatrix.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797268679.9691274,
-    "ast_hash": "6df489aab1fb804a050d2842708dea00",
+    "mtime": 1797273597.1925285,
+    "ast_hash": "a84b31951c94ee35ab6df3e3c2c7d1ea",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14275,8 +14275,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedSourceService.ts": {
-    "mtime": 1797269231.674455,
-    "ast_hash": "ccd0598cbe5adefe040d1cfeff4747e8",
+    "mtime": 1797273597.1929162,
+    "ast_hash": "65812ca8baa58d5e1fa68dd81bd09d27",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/modelPackages.ts": {
@@ -18300,8 +18300,8 @@
     "semantic_hash": ""
   },
   "server/services/contractComposedTermService.ts": {
-    "mtime": 1797270177.6823952,
-    "ast_hash": "2e893fabead163ae58e99eb52d896457",
+    "mtime": 1797272864.407783,
+    "ast_hash": "1b3f447f30dc43dc00ec1824821e885c",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ComposedTermAdoption.tsx": {
@@ -18320,8 +18320,33 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts": {
-    "mtime": 1797269672.4571736,
-    "ast_hash": "4a731034d7495d3a8b654cc2e25f13b2",
+    "mtime": 1797273260.6251554,
+    "ast_hash": "52c4b4409e775c558f9183c25be22d6c",
+    "semantic_hash": ""
+  },
+  "client/src/components/contract-workspace/InstrumentFieldsPanel.tsx": {
+    "mtime": 1797273612.0196922,
+    "ast_hash": "83f789fdbd7e825b488779e954542cf9",
+    "semantic_hash": ""
+  },
+  "client/src/components/contract-workspace/instrumentFields.test.ts": {
+    "mtime": 1797273629.6999629,
+    "ast_hash": "08fcefbb62d026265ed3f2444f6445f8",
+    "semantic_hash": ""
+  },
+  "client/src/components/contract-workspace/instrumentFields.ts": {
+    "mtime": 1797273629.6996667,
+    "ast_hash": "efa90bf56d07343f8c48d4083b5ec01f",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/contractual-readiness-01-instrument-labels.test.ts": {
+    "mtime": 1797273656.2957299,
+    "ast_hash": "fc32953b74e12d84588d34f66ab659ae",
+    "semantic_hash": ""
+  },
+  "server/services/contractInstrumentFieldsService.ts": {
+    "mtime": 1797273656.2956026,
+    "ast_hash": "d7902fd734a8807eb99ba734a84eabdf",
     "semantic_hash": ""
   }
 }

@@ -2,6 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { APOSTILLE_KIND_LABELS } from "./labels";
+import InstrumentFieldsPanel from "./InstrumentFieldsPanel";
 
 /**
  * ApostilleWorkspace — REAL (tRPC).
@@ -59,6 +60,8 @@ export default function ApostilleWorkspace({ contractId, apostilles = [] }: Apos
             <li key={a.id} className="py-2 text-sm">
               <p className="font-medium text-foreground">Apostilamento {a.sequence} — {APOSTILLE_KIND_LABELS[a.kind] ?? a.kind}</p>
               <p className="line-clamp-1 text-xs text-muted-foreground">{a.description}</p>
+              {/* CONTRACTUAL-READINESS-01 — dados próprios do apostilamento e composição da minuta (sem formalização nesta etapa). */}
+              <InstrumentFieldsPanel contractId={contractId} kind="apostilamento" instrumentId={a.id} />
             </li>
           ))}
         </ul>

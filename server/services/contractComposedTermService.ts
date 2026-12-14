@@ -252,6 +252,39 @@ export interface AddendumComposedTermView {
   } | null;
 }
 
+/**
+ * CONTRACTUAL-READINESS-01 — minuta composta por modelo de UM termo (sujeito exato) e as pendências da MESMA revalidação da emissão.
+ * Leitura sem efeitos; nunca falha por causa da revalidação (vira pendência BLOQUEANTE visível). `processId` = processo de origem do contrato.
+ */
+export async function composedDraftState(organizationId: number, processId: string, subjectKey: string, kind: "aditivo" | "apostilamento"): Promise<{
+  draft: AddendumComposedTermView["draft"]; review: AddendumComposedTermView["review"];
+}> {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível." });
+  const candidates = await db.select({ id: generatedDocumentsTable.id, sources: generatedDocumentsTable.sources }).from(generatedDocumentsTable)
+    .where(and(eq(generatedDocumentsTable.organizationId, organizationId), eq(generatedDocumentsTable.processId, processId), eq(generatedDocumentsTable.kind, kind)));
+  const sourcesOf = (raw: unknown): string[] => { const v = parseMeta(raw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; };
+  const match = candidates.find((r) => draftSubjectKeyOf(sourcesOf(r.sources)) === subjectKey);
+  const draftRow = match ? await getDraftById(organizationId, match.id) : null;
+  if (!draftRow) return { draft: null, review: null };
+  const ports = getTemplateCompositionPorts();
+  // Leitura nunca falha por causa da revalidação (ex.: módulo de modelos desativado depois da composição): vira pendência BLOQUEANTE visível.
+  const state = await inspectTemplateReview(ports, { organizationId, processId, draftId: draftRow.id, content: draftRow.content })
+    .catch((e: unknown) => ({
+      composedByTemplate: false as const, generationManifestId: undefined, templateRevisionId: undefined, unresolvedMarkers: { count: 0, slots: [], samples: [] },
+      revalidation: { status: "BLOCKED" as const, issues: [{ code: "REVIEW_UNAVAILABLE", path: "", message: e instanceof Error ? e.message : "revalidação indisponível" }] },
+    }));
+  const [meta] = await db.select({ updatedAt: generatedDocumentsTable.updatedAt }).from(generatedDocumentsTable)
+    .where(and(eq(generatedDocumentsTable.id, draftRow.id), eq(generatedDocumentsTable.organizationId, organizationId))).limit(1);
+  return {
+    draft: {
+      id: draftRow.id, title: draftRow.title, contentHash: draftContentHash(draftRow.content), updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null,
+      generationManifestId: state.generationManifestId ?? null, templateRevisionId: state.templateRevisionId ?? null,
+    },
+    review: { status: state.composedByTemplate ? state.revalidation.status : "BLOCKED", issues: state.revalidation.issues.map((i) => ({ code: i.code, message: i.message })), unresolvedMarkers: state.unresolvedMarkers.count },
+  };
+}
+
 /** Leitura tenant/contrato-scoped: contrato ou aditivo de outro órgão/contrato ⇒ NOT_FOUND (indistinguível de inexistente). Sem efeitos. */
 export async function getAddendumComposedTerm(p: { organizationId: number; contractId: string; addendumId: string }): Promise<AddendumComposedTermView> {
   const ws = await getContractWorkspace(p.contractId, p.organizationId);
@@ -260,32 +293,7 @@ export async function getAddendumComposedTerm(p: { organizationId: number; contr
   if (!addendum) throw new TRPCError({ code: "NOT_FOUND", message: "Aditivo não encontrado neste contrato." });
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível." });
-  const subject = `contract:${ws.id}:addendum:${addendum.id}`;
-  const candidates = await db.select({ id: generatedDocumentsTable.id, sources: generatedDocumentsTable.sources }).from(generatedDocumentsTable)
-    .where(and(eq(generatedDocumentsTable.organizationId, p.organizationId), eq(generatedDocumentsTable.processId, ws.originProcess), eq(generatedDocumentsTable.kind, "aditivo")));
-  const sourcesOf = (raw: unknown): string[] => { const v = parseMeta(raw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; };
-  const match = candidates.find((r) => draftSubjectKeyOf(sourcesOf(r.sources)) === subject);
-  const draftRow = match ? await getDraftById(p.organizationId, match.id) : null;
-
-  let draft: AddendumComposedTermView["draft"] = null;
-  let review: AddendumComposedTermView["review"] = null;
-  if (draftRow) {
-    const ports = getTemplateCompositionPorts();
-    // Leitura nunca falha por causa da revalidação (ex.: módulo de modelos desativado depois da composição): vira pendência BLOQUEANTE visível.
-    const state = await inspectTemplateReview(ports, { organizationId: p.organizationId, processId: ws.originProcess, draftId: draftRow.id, content: draftRow.content })
-      .catch((e: unknown) => ({
-        composedByTemplate: false as const, generationManifestId: undefined, templateRevisionId: undefined, unresolvedMarkers: { count: 0, slots: [], samples: [] },
-        revalidation: { status: "BLOCKED" as const, issues: [{ code: "REVIEW_UNAVAILABLE", path: "", message: e instanceof Error ? e.message : "revalidação indisponível" }] },
-      }));
-    const [meta] = await db.select({ updatedAt: generatedDocumentsTable.updatedAt }).from(generatedDocumentsTable)
-      .where(and(eq(generatedDocumentsTable.id, draftRow.id), eq(generatedDocumentsTable.organizationId, p.organizationId))).limit(1);
-    draft = {
-      id: draftRow.id, title: draftRow.title, contentHash: draftContentHash(draftRow.content), updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null,
-      generationManifestId: state.generationManifestId ?? null, templateRevisionId: state.templateRevisionId ?? null,
-    };
-    review = { status: state.composedByTemplate ? state.revalidation.status : "BLOCKED", issues: state.revalidation.issues.map((i) => ({ code: i.code, message: i.message })), unresolvedMarkers: state.unresolvedMarkers.count };
-  }
-
+  const { draft, review } = await composedDraftState(p.organizationId, ws.originProcess, `contract:${ws.id}:addendum:${addendum.id}`, "aditivo");
   const lineageId = computeLineageId({ tenantId: p.organizationId, businessDomain: "contratos", documentType: "aditivo", origin: ws.id, instrumentId: addendum.id });
   const [latest] = await db.select({ id: officialDocumentsTable.id, version: officialDocumentsTable.version, status: officialDocumentsTable.status, metadata: officialDocumentsTable.metadata })
     .from(officialDocumentsTable).where(and(eq(officialDocumentsTable.lineageId, lineageId), eq(officialDocumentsTable.tenantId, p.organizationId)))

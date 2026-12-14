@@ -54,7 +54,7 @@ import type { VariableDef2 } from "../../domain/institutionalTemplates/variableC
 import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import {
-  cleanupOrgs, decision, governedFieldsFor, instrumentFieldsFor, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER,
+  cleanupOrgs, ctxOf, decision, governedFieldsFor, instrumentFieldsFor, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER,
 } from "../helpers/institutionalTemplatesE2eWorld";
 import { sampleValue } from "../helpers/institutionalTemplatesBllHarness";
 import { createAddendum, createApostille, createFromProcurement } from "../../services/contractService";
@@ -62,6 +62,9 @@ import { requestInstitutionalReview } from "../../services/institutionalRequestS
 import { openWorkspaceFromRequest } from "../../services/legalOpinionWorkspaceService";
 import { getDb } from "../../db/connection";
 import { applyDraftContentMutationTx } from "../../db/procurement";
+import { readGovernedRecord, GOVERNED_DECISION_TYPE, GOVERNED_OUTCOME, GOVERNED_SUBJECT_TYPE } from "../../services/institutionalTemplates/governedFieldsStore";
+import { recordHumanDecision } from "../../services/institutionalTemplates/decisionRecorder";
+import { encodeGovernedPayload, GOVERNED_FIELDS_SCHEMA } from "../../domain/institutionalTemplates/governedSources";
 
 const DB = process.env.DATABASE_URL;
 const RUN = Date.now().toString(36);
@@ -366,5 +369,151 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     // Termo formalizado é congelado: nenhuma adoção posterior; replay da adoção anterior segue devolvendo o resultado original.
     expect((await err(adopt({ id: d1.id, content: Q })))?.message).toMatch(/COMPOSED_TERM_FROZEN/);
     expect((await adopt({ id: d1.id, content: X }, kX)).replayed).toBe(true);
+  }, 300_000);
+
+  it("complemento operacional: registro dos dados do termo pela tela, CAS, RBAC, legado sem cópia, composição e adoções concorrentes de minutas diferentes", async () => {
+    const mgr = await caller(U[`${ORG}:manager`], ORG);
+    const opr = await caller(U[`${ORG}:operator`], ORG);
+    const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
+    const w = await seedExtraProcess(ORG, `cr01o-${RUN}`, 43);
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
+    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && x.candidate)!;
+    const apo = MODEL_PACKAGES.find((x) => x.slug === "termo-apostilamento" && x.candidate)!;
+    // CAS do registro do ÓRGÃO continua do cenário anterior (mesmo órgão sintético).
+    const orgRevision = await count("SELECT COALESCE(MAX(revision), 0) n FROM institutional_decisions WHERE organization_id = ? AND subject_type = 'institutional.policy'", [ORG]);
+    let revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `cr01oc-${RUN}`, orgRevision, scenario: { ...E2E_SCENARIO } });
+    for (const pkg of [adt, apo]) revs = await seedCandidateGoverned(w, pkg.catalog as any, { tag: `cr01o-${pkg.slug}-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } });
+    const ws = await createFromProcurement({ organizationId: ORG, processId: w.processId, contractNumber: `${String((Date.now() + 29) % 100000).padStart(5, "0")}/2026`, contractor: "Fornecedora Sintética Ltda", value: 80000, correlationId: `cr01o-ctr-${RUN}` });
+    await conn.execute("UPDATE contract_workspaces SET status = 'vigente' WHERE organization_id = ? AND id = ?", [ORG, ws.id]);
+    const cmd = { organizationId: ORG, contractId: ws.id, actorUserId: U[`${ORG}:manager`] };
+    const ad1 = (await createAddendum({ ...cmd, addendumType: "prazo", justification: "Justificativa sintética A", newTerm: "12 meses", correlationId: `cr01o-ad1-${RUN}`, idempotencyKey: key("o-ad1") })).addendum;
+    const ad2 = (await createAddendum({ ...cmd, addendumType: "prazo", justification: "Justificativa sintética B", newTerm: "6 meses", correlationId: `cr01o-ad2-${RUN}`, idempotencyKey: key("o-ad2") })).addendum;
+    const ap1 = await createApostille({ ...cmd, kind: "reajuste", description: "Registro sintético O1", correlationId: `cr01o-ap1-${RUN}`, idempotencyKey: key("o-ap1") });
+    // Legado: valor de termo no registro do PROCESSO, como gravavam as versões anteriores (mesmo ledger e mesmo codificador; o escritor atual
+    // o recusa). Ele NÃO pode ser usado nem copiado; a tela só aponta o campo (sem valor).
+    const procCur = await readGovernedRecord(ORG, "PROCESS", w.processId, adt.catalog as any);
+    const legacyPayload = { ...(procCur!.raw as object), sections: { ...(procCur!.raw.sections ?? {}), PROCESS: { ...(procCur!.raw.sections?.PROCESS ?? {}), "aditivo.finalidadeResumida": "Valor legado do processo (sintético)" } } };
+    await recordHumanDecision(ctxOf(ORG), {
+      subjectType: GOVERNED_SUBJECT_TYPE.PROCESS, decisionType: GOVERNED_DECISION_TYPE.PROCESS, outcome: GOVERNED_OUTCOME.PROCESS, mode: "revision",
+      subjectId: w.processId, evidence: encodeGovernedPayload(GOVERNED_FIELDS_SCHEMA, legacyPayload).evidence,
+      act: { confirm: true, idempotencyKey: key("legacy"), decision: decision() }, expectedRevision: procCur!.revision,
+    } as any);
+
+    // ── Estado do formulário (aditivo): só campos do PRÓPRIO tipo, rótulos operacionais, contexto somente leitura ───────────────────
+    const stateOf = async (pin: Record<string, string>, as = opr) => (await as.contractWorkspace.instrumentFieldsState({ contractId: ws.id, ...pin } as any)) as any;
+    const sA = await stateOf({ addendumId: ad1.id });
+    expect(sA.status).toBe("READY");
+    expect(sA.catalogVersion).toBe(adt.catalog.version);
+    const iPaths = sA.sections.instrument.fields.map((x: any) => x.path);
+    expect(iPaths.length).toBeGreaterThan(10);
+    expect(iPaths.every((p: string) => p.startsWith("aditivo.") || p.startsWith("decisoes.aditivo"))).toBe(true);
+    const finalidade = sA.sections.instrument.fields.find((x: any) => x.path === "aditivo.finalidadeResumida");
+    expect(finalidade.label).toBe("Finalidade do aditivo em uma frase");
+    expect(sA.sections.instrument.fields.every((x: any) => x.label && !x.label.startsWith("[") && !/TA_[A-Z_]+/.test(x.label))).toBe(true);
+    const cPaths = sA.sections.contract.fields.map((x: any) => x.path);
+    for (const owned of ["numero", "ano", "contratado.razaoSocial", "valorTotal", "instrumento.sequencia"]) expect(cPaths).not.toContain(owned);   // nunca redigitado
+    expect(sA.canonical.map((c: any) => c.label)).toEqual(expect.arrayContaining(["Contrato", "Contratado", "Termo aditivo nº"]));
+    expect(sA.sections.instrument.revision).toBe(0);
+    const sP = await stateOf({ apostilleId: ap1.id });
+    expect(sP.sections.instrument.fields.every((x: any) => x.path.startsWith("apostila.") || x.path.startsWith("decisoes.apostila"))).toBe(true);
+    // Pins inválidos, outro órgão.
+    expect((await err(opr.contractWorkspace.instrumentFieldsState({ contractId: ws.id } as any)))?.code).toBe("BAD_REQUEST");
+    expect((await err(opr.contractWorkspace.instrumentFieldsState({ contractId: ws.id, addendumId: ad1.id, apostilleId: ap1.id } as any)))?.code).toBe("BAD_REQUEST");
+    expect((await err(opr.contractWorkspace.instrumentFieldsState({ contractId: ws.id, addendumId: "adt_inexistente" } as any)))?.code).toBe("NOT_FOUND");
+    expect((await err(xmgr.contractWorkspace.instrumentFieldsState({ contractId: ws.id, addendumId: ad1.id } as any)))?.code).toBe("NOT_FOUND");
+
+    // ── Gravação como a tela faz (seção completa, revisão vista, sem `decision`: o servidor registra com o usuário autenticado) ──────────
+    const full = (state: any, sectionKey: "instrument" | "contract", edits: Record<string, unknown>) => {
+      const out: Record<string, unknown> = {};
+      for (const x of state.sections[sectionKey].fields) if (x.hasValue) out[x.path] = x.currentValue;
+      return { ...out, ...edits };
+    };
+    const screenSave = (as: any, pin: Record<string, string>, state: any, edits: Record<string, unknown>) => as.institutionalTemplates.governed.recordInstrumentFields({
+      contractId: ws.id, ...pin, source: "PROCESS", catalogVersion: state.catalogVersion, fields: full(state, "instrument", edits), expectedRevision: state.sections.instrument.revision, confirm: true, idempotencyKey: key("screen"),
+    } as any);
+    const factsA = instrumentFieldsFor("aditivo", { "aditivo.finalidadeResumida": "Finalidade sintética OA", "decisao.aditivoProrrogacaoVigencia": true }, adt.catalog as any);
+    // Operador vê, mas não registra (piso manager); outro órgão não alcança.
+    expect((await err(screenSave(opr, { addendumId: ad1.id }, sA, factsA)))?.code).toBe("FORBIDDEN");
+    expect((await err(screenSave(xmgr, { addendumId: ad1.id }, sA, factsA)))?.code).toBe("NOT_FOUND");
+    await screenSave(mgr, { addendumId: ad1.id }, sA, factsA);
+    const sA2 = await stateOf({ addendumId: ad1.id });
+    expect(sA2.sections.instrument.revision).toBe(1);
+    expect(sA2.facts["aditivo.finalidadeResumida"]).toBe("Finalidade sintética OA");
+    // CA-CRO05 — revisão velha (outra aba / outra pessoa): CONFLICT, nada sobrescrito.
+    const stale = await err(screenSave(mgr, { addendumId: ad1.id }, sA, { ...factsA, "aditivo.finalidadeResumida": "Sobrescrita indevida" }));
+    expect(stale?.code).toBe("CONFLICT");
+    expect((await stateOf({ addendumId: ad1.id })).facts["aditivo.finalidadeResumida"]).toBe("Finalidade sintética OA");
+    // CA-CRO03 — o outro aditivo segue sem os dados do primeiro.
+    const sB = await stateOf({ addendumId: ad2.id });
+    expect(sB.sections.instrument.revision).toBe(0);
+    expect(sB.facts["aditivo.finalidadeResumida"]).toBeUndefined();
+    await screenSave(mgr, { addendumId: ad2.id }, sB, instrumentFieldsFor("aditivo", { "aditivo.finalidadeResumida": "Finalidade sintética OB" }, adt.catalog as any));
+    await screenSave(mgr, { apostilleId: ap1.id }, sP, instrumentFieldsFor("apostilamento", { "apostila.listaRegistros": ["Registro sintético da apostila O1"] }, apo.catalog as any));
+    // Dados do CONTRATO pela mesma tela (seção própria, registro e CAS próprios), uma vez para todos os termos.
+    const cEdits: Record<string, unknown> = {};
+    for (const x of sA.sections.contract.fields) if (x.path.startsWith("contratado.") || x.required) cEdits[x.path] = x.path === "contratado.cnpj" ? syntheticCnpj(ORG + 9) : sampleValue((adt.catalog as any).vars.find((v: any) => v.path === x.path && v.source === "CONTRACT"));
+    await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: sA.catalogVersion, fields: full(sA, "contract", cEdits), expectedRevision: sA.sections.contract.revision, confirm: true, idempotencyKey: key("screen-ctr") } as any);
+    expect((await stateOf({ addendumId: ad2.id })).sections.contract.revision).toBe(sA.sections.contract.revision + 1);   // um registro, vale para os dois
+
+    // ── CA-CRO06 — compor e recompor pela rota da tela (sem pin de parecer: fonte condicional) ─────────────────────────────────────
+    const screenCompose = async (pin: Record<string, string>, kind: "aditivo" | "apostilamento", confirmReplace = false) => {
+      const st = await stateOf(pin);
+      return opr.institutionalTemplates.compose.generate({
+        processId: st.instrument.processId, documentKind: kind, documentType: kind, scope: {}, title: `Termo sintético nº ${st.instrument.sequence}`,
+        subjects: { contractId: ws.id, ...pin, ...(st.draftLegalOpinionId ? { legalOpinionId: st.draftLegalOpinionId } : {}) },
+        ...(st.draft ? { recompose: { expectedContentHash: st.draft.contentHash, ...(confirmReplace ? { confirmReplace: true } : {}) } } : {}),
+      } as any) as Promise<any>;
+    };
+    await screenCompose({ addendumId: ad1.id }, "aditivo");
+    await screenCompose({ addendumId: ad2.id }, "aditivo");
+    await screenCompose({ apostilleId: ap1.id }, "apostilamento");
+    const s1 = await stateOf({ addendumId: ad1.id });
+    expect(s1.draft).toBeTruthy();
+    const content = async (id: string) => (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE id = ? AND organization_id = ?", [id, ORG]))[0].content;
+    expect(await content(s1.draft.id)).toContain("Finalidade sintética OA");
+    expect(await content(s1.draft.id)).not.toContain("Finalidade sintética OB");
+    expect(await content((await stateOf({ apostilleId: ap1.id })).draft.id)).toContain("Registro sintético da apostila O1");
+    // CA-CRO07 — dado do termo alterado depois da composição: a tela aponta a minuta desatualizada (preservada) e a recomposição resolve.
+    await screenSave(mgr, { addendumId: ad1.id }, s1, { ...full(s1, "instrument", {}), "aditivo.finalidadeResumida": "Finalidade sintética OA revisada" });
+    const s1b = await stateOf({ addendumId: ad1.id });
+    expect(s1b.review.status).toBe("BLOCKED");
+    const before = await content(s1b.draft.id);
+    const re = await screenCompose({ addendumId: ad1.id }, "aditivo");
+    expect(re.replayed).toBe(false);
+    expect(await content(s1b.draft.id)).toContain("OA revisada");
+    expect(await count("SELECT COUNT(*) n FROM generated_document_edits WHERE organization_id = ? AND generated_document_id = ? AND previous_content = ?", [ORG, s1b.draft.id, before])).toBe(1); // histórico preservado
+    // Legado do PROCESSO: apontado na tela (rótulo, sem valor), nunca copiado para o termo nem usado na minuta.
+    const sLegacy = await stateOf({ addendumId: ad2.id });
+    expect(sLegacy.legacyProcessFields).toContain("Finalidade do aditivo em uma frase");
+    expect(JSON.stringify(sLegacy)).not.toContain("Valor legado do processo");
+    expect(sLegacy.facts["aditivo.finalidadeResumida"]).toBe("Finalidade sintética OB");
+    expect(await content(sLegacy.draft.id)).not.toContain("Valor legado do processo");
+
+    // ── CA-CR06 (D) — adoções CONCORRENTES de minutas DIFERENTES ────────────────────────────────────────────────────────────────────
+    const lineage = async (id: string) => rows<{ version: number; metadata: unknown }>("SELECT version, metadata FROM official_documents WHERE tenant_id = ? AND lineage_id = ? ORDER BY version",
+      [ORG, computeLineageId({ tenantId: ORG, businessDomain: "contratos", documentType: "aditivo", origin: ws.id, instrumentId: id })]);
+    const adopt = (addendumId: string, d: { id: string; contentHash: string }) => mgr.contractWorkspace.adoptComposedAddendumTerm({ contractId: ws.id, addendumId, generatedDocumentId: d.id, contentHash: d.contentHash, idempotencyKey: key("o-adopt") } as any) as Promise<any>;
+    const dA = (await stateOf({ addendumId: ad1.id })).draft;
+    const dB = (await stateOf({ addendumId: ad2.id })).draft;
+    const [l1, l2] = [(await lineage(ad1.id)).length, (await lineage(ad2.id)).length];
+    // (D1) minutas de termos DIFERENTES do mesmo contrato, ao mesmo tempo: ambas adotadas, serializadas pela trava do contrato, sem cruzamento.
+    const [rA, rB] = await Promise.all([adopt(ad1.id, dA), adopt(ad2.id, dB)]);
+    expect([(await lineage(ad1.id)).length, (await lineage(ad2.id)).length]).toEqual([l1 + 1, l2 + 1]);
+    expect(JSON.stringify((await lineage(ad1.id)).at(-1)!.metadata)).toContain(dA.contentHash);
+    expect(JSON.stringify((await lineage(ad2.id)).at(-1)!.metadata)).toContain(dB.contentHash);
+    expect(rA.termDocument.lineageId).not.toBe(rB.termDocument.lineageId);
+    // (D2) duas minutas DIFERENTES do MESMO termo ao mesmo tempo (a atual e uma conferência anterior com outro hash): só a atual é adotada.
+    await screenSave(mgr, { addendumId: ad1.id }, await stateOf({ addendumId: ad1.id }), { ...full(await stateOf({ addendumId: ad1.id }), "instrument", {}), "aditivo.finalidadeResumida": "Finalidade sintética OA v3" });
+    const old = (await stateOf({ addendumId: ad1.id })).draft;
+    await screenCompose({ addendumId: ad1.id }, "aditivo");
+    const cur = (await stateOf({ addendumId: ad1.id })).draft;
+    expect(cur.contentHash).not.toBe(old.contentHash);
+    const n0 = (await lineage(ad1.id)).length;
+    const race = await Promise.allSettled([adopt(ad1.id, cur), adopt(ad1.id, old)]);
+    expect(race[0].status).toBe("fulfilled");
+    expect(race[1].status).toBe("rejected");
+    expect(String((race[1] as PromiseRejectedResult).reason?.message)).toMatch(/COMPOSED_TERM_STALE/);
+    expect((await lineage(ad1.id)).length).toBe(n0 + 1);
+    expect(JSON.stringify((await lineage(ad1.id)).at(-1)!.metadata)).toContain(cur.contentHash);
   }, 300_000);
 });

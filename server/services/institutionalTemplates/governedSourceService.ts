@@ -100,6 +100,9 @@ export class GovernedSourceService {
       ...canonicalProjectedPaths(catalog.vars, input.source),
       // Autoridades DERIVADAS têm escritor próprio (ex.: data-base do orçamento): uma escrita genérica da seção nunca as apaga.
       ...catalog.vars.filter((v) => v.source === input.source && ALWAYS_DERIVED(v.name)).map((v) => v.path),
+      // A sequência do termo é canônica (linha do instrumento): valor legado no registro do contrato é preservado como história, nunca
+      // apagado por uma gravação que não o reenvia (a tela não o mostra como campo).
+      ...(scope === "CONTRACT" ? ["instrumento.sequencia"] : []),
     ]);
     // Caminhos de OUTRO dono (instrumento ≠ este registro) ficam fora da substituição: valores legados são preservados como história.
     const declared = new Set([...declaredPaths(catalog, input.source)].filter((p) => !canonicalPaths.has(p) && ownerOf(p) === instrument));
