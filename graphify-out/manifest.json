@@ -18228,5 +18228,10 @@
     "mtime": 1797206859.0014102,
     "ast_hash": "94343f2952d4248654bb4c77619a1d9c",
     "semantic_hash": ""
+  },
+  "server/__tests__/unit/doc-models-adoption-update-new-kinds.test.ts": {
+    "mtime": 1797211709.1207228,
+    "ast_hash": "afec19a4f891d4b0116d9fe7f0487fdf",
+    "semantic_hash": ""
   }
 }
