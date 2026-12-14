@@ -24,7 +24,7 @@ import { getLatestOfficialPromotion, type PromotionExecutor } from "../../../db/
 import type { TemplateDraftPort } from "../ports";
 import { confirmPreliminaryReferencesTx } from "../preliminaryReferenceService";
 
-const KINDS: readonly string[] = ["dfd", "etp", "tr", "edital"];
+const KINDS: readonly string[] = ["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "contrato", "aditivo", "apostilamento", "rescisao", "parecer_inicial", "instrucao_direta"];
 
 /** HOM20-PERSIST-01 — token estável: minuta legada presente e a composição chegou sem o hash visto (CAS) para adotá-la. */
 export const LEGACY_DRAFT_ADOPTION_REQUIRES_VIEWED_DRAFT = "LEGACY_DRAFT_ADOPTION_REQUIRES_VIEWED_DRAFT";

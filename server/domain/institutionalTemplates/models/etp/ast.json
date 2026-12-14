@@ -1,0 +1,2538 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "controlRef",
+      "var": "controle.orcamentoSigilosoSimNao"
+    },
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "ESTUDO TÉCNICO PRELIMINAR Nº "
+        },
+        {
+          "t": "var",
+          "name": "documento.numeroDocumento"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 3,
+      "text": [
+        {
+          "t": "text",
+          "v": "QUADRO DE IDENTIFICAÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Órgão"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Unidade requisitante"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.secretariaRequisitante"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Natureza do objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.naturezaObjeto"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Documento de formalização da demanda"
+            }
+          ],
+          [
+            {
+              "t": "text",
+              "v": "DFD nº "
+            },
+            {
+              "t": "var",
+              "name": "dfd.numeroDocumento"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Equipe de planejamento"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "etp.equipePlanejamento"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Ato de designação da equipe"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "etp.atoDesignacaoEquipe"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Data"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "INTRODUÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "text",
+          "v": "Este Estudo Técnico Preliminar evidencia o problema a ser resolvido e a melhor solução para atendê-lo, de modo a permitir a avaliação da viabilidade técnica e econômica da contratação, nos termos do art. 6º, inciso XX, e do art. 18, § 1º, da Lei Federal nº 14.133, de 1º de abril de 2021"
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.regulamentoMunicipalVerificado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", e do "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.decretoMunicipalRegulamentador"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ". As Seções "
+        },
+        {
+          "t": "xref",
+          "target": "etp.secao.1"
+        },
+        {
+          "t": "text",
+          "v": " a "
+        },
+        {
+          "t": "xref",
+          "target": "etp.secao.13"
+        },
+        {
+          "t": "text",
+          "v": " correspondem, na ordem, aos incisos I a XIII do art. 18, § 1º, da Lei."
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "etp.secao.1",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DESCRIÇÃO DA NECESSIDADE DA CONTRATAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Problema a ser resolvido, sob a perspectiva do interesse público."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.descricaoNecessidade"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Situação atual."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.situacaoAtual"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Público ou unidades atendidos."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.publicoAtendido"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Consequências do não atendimento."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "dfd.consequenciasNaoAtendimento"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "PREVISÃO NO PLANO DE CONTRATAÇÕES ANUAL"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "pca",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PCA_PREVISTO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.situacaoPca",
+                "value": "previsto"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação está prevista no plano de contratações anual do exercício de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.ano"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", sob a referência "
+                    },
+                    {
+                      "t": "var",
+                      "name": "dfd.pcaItemReferencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", o que demonstra o seu alinhamento com o planejamento da Administração."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PCA_NAO_PREVISTO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.situacaoPca",
+                "value": "nao_previsto"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação não consta do plano de contratações anual do exercício de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.ano"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "dfd.justificativaForaPca"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PCA_NAO_ELABORADO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.situacaoPca",
+                "value": "nao_elaborado"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O Município não elaborou plano de contratações anual para o exercício de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.ano"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A contratação é compatível com as leis orçamentárias e com o planejamento do Município: "
+            },
+            {
+              "t": "var",
+              "name": "dfd.alinhamentoPlanejamento"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "REQUISITOS DA CONTRATAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "requisitos",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_REQUISITOS_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpRequisitos",
+                "value": "aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Requisitos indispensáveis à solução."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " A solução deve atender aos seguintes requisitos, necessários e suficientes para resolver o problema descrito na Seção "
+                    },
+                    {
+                      "t": "xref",
+                      "target": "etp.secao.1"
+                    },
+                    {
+                      "t": "text",
+                      "v": ": "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.requisitosContratacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Normas técnicas e legais aplicáveis ao objeto."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.normasTecnicasAplicaveis"
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Critérios de sustentabilidade."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.criteriosSustentabilidade"
+                    }
+                  ]
+                },
+                {
+                  "t": "conditional",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.servicoOuFornecimentoContinuo",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "t": "paragraph",
+                      "numbered": true,
+                      "inline": [
+                        {
+                          "t": "strong",
+                          "v": [
+                            {
+                              "t": "text",
+                              "v": "Natureza continuada."
+                            }
+                          ]
+                        },
+                        {
+                          "t": "text",
+                          "v": " O serviço ou o fornecimento é contínuo, por se destinar à manutenção da atividade administrativa de forma permanente e contínua, pelas seguintes razões: "
+                        },
+                        {
+                          "t": "var",
+                          "name": "etp.justificativaNaturezaContinuada"
+                        },
+                        {
+                          "t": "text",
+                          "v": "."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "t": "conditional",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.bensConsumo",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "t": "paragraph",
+                      "numbered": true,
+                      "inline": [
+                        {
+                          "t": "strong",
+                          "v": [
+                            {
+                              "t": "text",
+                              "v": "Qualidade comum."
+                            }
+                          ]
+                        },
+                        {
+                          "t": "text",
+                          "v": " Os bens de consumo pretendidos são de qualidade comum, suficiente para o atendimento da necessidade, sem características de luxo, nos termos do art. 20 da Lei nº 14.133/2021."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "t": "conditional",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.indicacaoMarca",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "t": "paragraph",
+                      "numbered": true,
+                      "inline": [
+                        {
+                          "t": "strong",
+                          "v": [
+                            {
+                              "t": "text",
+                              "v": "Indicação de marca ou modelo."
+                            }
+                          ]
+                        },
+                        {
+                          "t": "text",
+                          "v": " A indicação de marca ou modelo é necessária pelas seguintes razões, enquadradas no art. 41, inciso I, da Lei nº 14.133/2021: "
+                        },
+                        {
+                          "t": "var",
+                          "name": "etp.justificativaIndicacaoMarca"
+                        },
+                        {
+                          "t": "text",
+                          "v": "."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_REQUISITOS_NAO_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpRequisitos",
+                "value": "nao_aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não foram definidos requisitos além da própria descrição do objeto, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.justificativaRequisitosNaoAplicavel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ESTIMATIVA DAS QUANTIDADES"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As quantidades estimadas para a contratação são as do quadro a seguir:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-itens-contratacao",
+          "source": "processo.quadroItensContratacao",
+          "columns": [
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item/Lote"
+                }
+              ]
+            },
+            {
+              "key": "descricao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Descrição"
+                }
+              ]
+            },
+            {
+              "key": "unidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Unidade"
+                }
+              ]
+            },
+            {
+              "key": "quantidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Quantidade"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Memória de cálculo."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.memoriaCalculoQuantidades"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Documentos de suporte."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.documentosSuporteQuantidades"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Interdependências e economia de escala."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.interdependenciasEscala"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "controle.utilizaSrp",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Por se tratar de registro de preços, as quantidades indicadas são máximas e estimativas, e a sua aquisição dependerá da necessidade efetiva durante a vigência da Ata."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0004",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "LEVANTAMENTO DE MERCADO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "levantamento_mercado",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_LEVANTAMENTO_MERCADO_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpLevantamentoMercado",
+                "value": "aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Alternativas analisadas."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Foram consideradas as seguintes soluções disponíveis no mercado, inclusive contratações similares de outros órgãos e entidades:"
+                    }
+                  ]
+                },
+                {
+                  "t": "dataTable",
+                  "tableKey": "quadro-alternativas",
+                  "source": "etp.quadroAlternativas",
+                  "columns": [
+                    {
+                      "key": "alternativa",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Alternativa"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "descricao",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Descrição"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "vantagens",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Vantagens"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "desvantagens",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Desvantagens"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "custoEstimado",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Custo estimado ou ordem de grandeza"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "conclusao",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Conclusão"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Fontes consultadas."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.fontesLevantamentoMercado"
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Justificativa técnica e econômica da escolha."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.justificativaSolucaoEscolhida"
+                    }
+                  ]
+                },
+                {
+                  "t": "conditional",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.etpCompraOuLocacao",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "t": "paragraph",
+                      "numbered": true,
+                      "inline": [
+                        {
+                          "t": "strong",
+                          "v": [
+                            {
+                              "t": "text",
+                              "v": "Compra ou locação."
+                            }
+                          ]
+                        },
+                        {
+                          "t": "text",
+                          "v": " Havendo possibilidade de compra ou de locação dos bens, foram comparados os custos e os benefícios de cada opção, com a seguinte conclusão: "
+                        },
+                        {
+                          "t": "var",
+                          "name": "etp.analiseCompraLocacao"
+                        },
+                        {
+                          "t": "text",
+                          "v": "."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_LEVANTAMENTO_MERCADO_NAO_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpLevantamentoMercado",
+                "value": "nao_aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não foi realizado levantamento de alternativas de mercado, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.justificativaLevantamentoNaoAplicavel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0005",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ESTIMATIVA DO VALOR DA CONTRATAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "anchor": "etp.item.6-1",
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Metodologia."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " A estimativa do valor foi elaborada na forma do art. 23 da Lei nº 14.133/2021, com os parâmetros e as fontes descritos no documento "
+            },
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.referencia"
+            },
+            {
+              "t": "text",
+              "v": ", que contém os preços unitários referenciais, as memórias de cálculo e os documentos que lhe dão suporte."
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "orcamento",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_ORCAMENTO_PUBLICO",
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O valor total estimado da contratação é de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.valorEstimado"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", com data-base em "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.dataOrcamentoEstimado"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". Os valores unitários e totais por item ou lote constam do documento indicado no item "
+                    },
+                    {
+                      "t": "xref",
+                      "target": "etp.item.6-1"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_ORCAMENTO_SIGILOSO",
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A estimativa do valor, com os preços unitários referenciais e as memórias de cálculo, consta de anexo classificado, com sigilo preservado até "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.momentoDivulgacaoOrcamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", pelas razões registradas no processo: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.justificativaSigiloOrcamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". O sigilo não prevalece perante os órgãos de controle interno e externo."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "in",
+            "var": "processo.naturezaObjeto",
+            "values": [
+              "serviço comum de engenharia",
+              "serviço especial de engenharia",
+              "obra"
+            ]
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Obras e serviços de engenharia."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " A estimativa adota os sistemas de referência indicados no art. 23, § 2º, da Lei nº 14.133/2021, com composição dos custos unitários, detalhamento das Bonificações e Despesas Indiretas (BDI) e dos encargos sociais: "
+                },
+                {
+                  "t": "var",
+                  "name": "etp.referenciaisEngenharia"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0006",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DESCRIÇÃO DA SOLUÇÃO COMO UM TODO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Solução escolhida."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.descricaoSolucao"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Ciclo de vida do objeto."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.cicloVidaObjeto"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.etpManutencaoAssistencia",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Manutenção e assistência técnica."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " "
+                },
+                {
+                  "t": "var",
+                  "name": "etp.manutencaoAssistencia"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0007",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "JUSTIFICATIVAS PARA O PARCELAMENTO OU NÃO DA CONTRATAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "parcelamento",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PARCELAMENTO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpParcelamento",
+                "value": "parcelado"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação será parcelada em "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.formaParcelamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", por ser técnica e economicamente viável, ampliar a competição e não acarretar perda de economia de escala, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.justificativaParcelamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_NAO_PARCELAMENTO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpParcelamento",
+                "value": "nao_parcelado"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação não será parcelada, sendo o objeto agrupado em "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.formaAgrupamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", pelas seguintes razões técnicas e econômicas: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.justificativaNaoParcelamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "anchor": "etp.item.8-2",
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Tratamento diferenciado de microempresas e empresas de pequeno porte."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O enquadramento de cada item ou lote quanto aos benefícios dos arts. 47 a 49 da Lei Complementar nº 123/2006 é o seguinte:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-enquadramento-me-epp",
+          "source": "processo.quadroItensContratacao",
+          "columns": [
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item/Lote"
+                }
+              ]
+            },
+            {
+              "key": "valorTotalEstimado",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Valor de referência (R$)"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              }
+            },
+            {
+              "key": "regimeParticipacao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Enquadramento"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.beneficioAfastado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Os benefícios de participação exclusiva ou de cota reservada não serão aplicados aos itens indicados no quadro do item "
+                },
+                {
+                  "t": "xref",
+                  "target": "etp.item.8-2"
+                },
+                {
+                  "t": "text",
+                  "v": ", com fundamento no art. 49 da Lei Complementar nº 123/2006, pelas seguintes razões: "
+                },
+                {
+                  "t": "var",
+                  "name": "etp.justificativaArt49Lc123"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.tratamentoRegional",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Tratamento local ou regional."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Aplica-se o tratamento local ou regional com fundamento em "
+                },
+                {
+                  "t": "var",
+                  "name": "participacao.baseLegalTratamentoRegional"
+                },
+                {
+                  "t": "text",
+                  "v": ", delimitado "
+                },
+                {
+                  "t": "var",
+                  "name": "participacao.criterioDelimitacaoRegiao"
+                },
+                {
+                  "t": "text",
+                  "v": ", pelas seguintes razões: "
+                },
+                {
+                  "t": "var",
+                  "name": "etp.justificativaTratamentoRegional"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0008",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "RESULTADOS PRETENDIDOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "resultados",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_RESULTADOS_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpResultados",
+                "value": "aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Com a contratação, pretendem-se os seguintes resultados, em termos de economicidade e de melhor aproveitamento dos recursos humanos, materiais e financeiros disponíveis: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.resultadosPretendidos"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_RESULTADOS_NAO_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpResultados",
+                "value": "nao_aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não foi elaborado demonstrativo de resultados pretendidos, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.justificativaResultadosNaoAplicavel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0009",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "PROVIDÊNCIAS PRÉVIAS À CELEBRAÇÃO DO CONTRATO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "providencias",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PROVIDENCIAS_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpProvidencias",
+                "value": "aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A Administração deverá adotar, antes da celebração do contrato, as seguintes providências: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.providenciasPrevias"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Capacitação para gestão e fiscalização."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.capacitacaoGestaoFiscalizacao"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PROVIDENCIAS_NAO_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpProvidencias",
+                "value": "nao_aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não há providências a serem adotadas pela Administração previamente à celebração do contrato, inclusive quanto à capacitação de servidores para a sua gestão e fiscalização, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.justificativaProvidenciasNaoAplicavel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0010",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "CONTRATAÇÕES CORRELATAS OU INTERDEPENDENTES"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "correlatas",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_CORRELATAS_EXISTENTES",
+              "when": {
+                "op": "eq",
+                "var": "decisao.dfdContratacoesVinculadas",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Identificam-se as seguintes contratações correlatas ou interdependentes: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "dfd.contratacoesVinculadas"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Efeitos sobre esta contratação."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.efeitosCorrelatas"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_CORRELATAS_INEXISTENTES",
+              "when": {
+                "op": "eq",
+                "var": "decisao.dfdContratacoesVinculadas",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não foram identificadas contratações correlatas ou interdependentes, considerados os contratos vigentes e as contratações planejadas da unidade requisitante."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0011",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "IMPACTOS AMBIENTAIS E MEDIDAS MITIGADORAS"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "impactos_ambientais",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_IMPACTOS_AMBIENTAIS_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpImpactosAmbientais",
+                "value": "aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Impactos ambientais possíveis."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.impactosAmbientais"
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Medidas mitigadoras."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.medidasMitigadoras"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", incluídos, quando aplicáveis, requisitos de baixo consumo de energia e de outros recursos e a logística reversa para desfazimento e reciclagem de bens e refugos."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_IMPACTOS_AMBIENTAIS_NAO_APLICAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpImpactosAmbientais",
+                "value": "nao_aplicavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não foram identificados impactos ambientais relevantes decorrentes da contratação, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.justificativaImpactosNaoAplicavel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "etp.secao.13",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "POSICIONAMENTO CONCLUSIVO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "conclusao",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_CONTRATACAO_VIAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpConclusao",
+                "value": "viavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Com base nos elementos deste Estudo, a equipe de planejamento conclui que a contratação é "
+                    },
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "adequada"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " ao atendimento da necessidade a que se destina e "
+                    },
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "viável"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " sob os aspectos técnico e econômico, recomendando o prosseguimento da fase preparatória com a elaboração do Termo de Referência"
+                    },
+                    {
+                      "t": "when",
+                      "when": {
+                        "op": "in",
+                        "var": "processo.naturezaObjeto",
+                        "values": [
+                          "serviço comum de engenharia",
+                          "serviço especial de engenharia",
+                          "obra"
+                        ]
+                      },
+                      "then": [
+                        {
+                          "t": "text",
+                          "v": " ou do projeto básico"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Fundamentos da conclusão."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.fundamentosConclusao"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_CONTRATACAO_INVIAVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpConclusao",
+                "value": "inviavel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Com base nos elementos deste Estudo, a equipe de planejamento conclui que a contratação, na forma estudada, "
+                    },
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "não é adequada"
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " ao atendimento da necessidade, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.fundamentosConclusao"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Alternativas recomendadas."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.alternativasRecomendadas"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0012",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ELEMENTOS COMPLEMENTARES DA FASE PREPARATÓRIA"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Análise de riscos."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " Os riscos que possam comprometer o sucesso da contratação e a boa execução contratual estão identificados no Anexo — Mapa de Riscos, nos termos do art. 18, inciso X, da Lei nº 14.133/2021."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "in",
+            "var": "processo.naturezaObjeto",
+            "values": [
+              "serviço comum de engenharia",
+              "serviço especial de engenharia",
+              "obra"
+            ]
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Especificação de obras e serviços comuns de engenharia."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " "
+                },
+                {
+                  "t": "var",
+                  "name": "etp.decisaoArt18Par3"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.contratacaoDireta",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Contratação direta."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " A equipe de planejamento identifica, de forma preliminar, a possibilidade de contratação direta com fundamento em "
+                },
+                {
+                  "t": "var",
+                  "name": "processo.fundamentoContratacaoDireta"
+                },
+                {
+                  "t": "text",
+                  "v": ", a ser instruída na forma do art. 72 da Lei nº 14.133/2021 e confirmada pela autoridade competente, após manifestação jurídica."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0013",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "RESPONSÁVEIS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Este Estudo foi elaborado pela equipe de planejamento identificada no quadro inicial, que se responsabiliza pelas informações técnicas nele contidas."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "etp.equipePlanejamento"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.responsavelTecnicoHabilitado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Responsável técnico: "
+                },
+                {
+                  "t": "var",
+                  "name": "processo.responsavelTecnicoNome"
+                },
+                {
+                  "t": "text",
+                  "v": " — "
+                },
+                {
+                  "t": "var",
+                  "name": "processo.responsavelTecnicoRegistro"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "De acordo:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.titularUnidadeNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.titularUnidadeCargo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "annex",
+      "id": "anexo-mapa-riscos",
+      "role": "mapa-riscos",
+      "order": 1,
+      "title": [
+        {
+          "t": "text",
+          "v": "MAPA DE RISCOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "table",
+          "header": [
+            [
+              {
+                "t": "text",
+                "v": "Nº"
+              }
+            ],
+            [
+              {
+                "t": "text",
+                "v": "Risco"
+              }
+            ],
+            [
+              {
+                "t": "text",
+                "v": "Fase (planejamento / seleção / execução)"
+              }
+            ],
+            [
+              {
+                "t": "text",
+                "v": "Probabilidade"
+              }
+            ],
+            [
+              {
+                "t": "text",
+                "v": "Impacto"
+              }
+            ],
+            [
+              {
+                "t": "text",
+                "v": "Medida preventiva"
+              }
+            ],
+            [
+              {
+                "t": "text",
+                "v": "Medida de contingência"
+              }
+            ],
+            [
+              {
+                "t": "text",
+                "v": "Responsável"
+              }
+            ]
+          ],
+          "rows": []
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "mapa-riscos",
+          "source": "etp.mapaRiscos",
+          "columns": [
+            {
+              "key": "numero",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Nº"
+                }
+              ]
+            },
+            {
+              "key": "risco",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Risco"
+                }
+              ]
+            },
+            {
+              "key": "fase",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Fase (planejamento / seleção / execução)"
+                }
+              ]
+            },
+            {
+              "key": "probabilidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Probabilidade"
+                }
+              ]
+            },
+            {
+              "key": "impacto",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Impacto"
+                }
+              ]
+            },
+            {
+              "key": "medidaPreventiva",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Medida preventiva"
+                }
+              ]
+            },
+            {
+              "key": "medidaContingencia",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Medida de contingência"
+                }
+              ]
+            },
+            {
+              "key": "responsavel",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Responsável"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

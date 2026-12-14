@@ -1,0 +1,1075 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "projeto-basico/1.0.0-draft.c2",
+  "vars": [
+    {
+      "name": "contratacao.condicoesSubcontratacao",
+      "source": "TR",
+      "path": "condicoesSubcontratacao",
+      "description": "Limites e condições de subcontratação [TR; validação: Igual ao TR; CONDICOES_SUBCONTRATACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.subcontratacao",
+        "value": "admite"
+      }
+    },
+    {
+      "name": "contratacao.criterioMedicao",
+      "source": "TR",
+      "path": "criterioMedicao",
+      "description": "Unidade, periodicidade e instrumento de medição [TR/PB — documento técnico-fonte; CRITERIO_MEDICAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.documentosLiquidacao",
+      "source": "TR",
+      "path": "documentosLiquidacao",
+      "description": "Documentos exigidos para a liquidação [TR/PB / Política; DOCUMENTOS_LIQUIDACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.fiscalContrato",
+      "source": "PROCESS",
+      "path": "fiscalContrato",
+      "description": "Fiscal (cargo/ato) [Processo; validação: Designação ou remissão a ato; FISCAL_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.formaPagamento",
+      "source": "TR",
+      "path": "formaPagamento",
+      "description": "Condições de pagamento [TR; validação: Sem condição de repasse; sem antecipação; FORMA_PAGAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.gestorContrato",
+      "source": "PROCESS",
+      "path": "gestorContrato",
+      "description": "Gestor (cargo/ato) [Processo; validação: Designação ou remissão a ato; GESTOR_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.indiceReajuste",
+      "source": "PROCESS",
+      "path": "indiceReajuste",
+      "description": "Índice de reajuste [Processo; validação: Compatível com o objeto; INDICE_REAJUSTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.justificativaGarantiaContratual",
+      "source": "TR",
+      "path": "justificativaGarantiaContratual",
+      "description": "Razões da exigência de garantia contratual (até 5%; até 10% com justificativa) [TR/PB; JUSTIFICATIVA_GARANTIA_CONTRATUAL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.justificativaVedacaoSubcontratacao",
+      "source": "TR",
+      "path": "justificativaVedacaoSubcontratacao",
+      "description": "Razões da vedação à subcontratação [TR/PB, fonte do Edital; JUSTIFICATIVA_VEDACAO_SUBCONTRATACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.subcontratacao",
+        "value": "veda"
+      }
+    },
+    {
+      "name": "contratacao.localEntrega",
+      "source": "TR",
+      "path": "localEntrega",
+      "description": "Local de execução/entrega [TR; validação: Igual ao TR; LOCAL_ENTREGA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.marcoInicialExecucao",
+      "source": "TR",
+      "path": "marcoInicialExecucao",
+      "description": "Marco inicial do prazo de execução [TR; validação: Igual ao TR; MARCO_INICIAL_EXECUCAO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.marcoInicialPagamento",
+      "source": "TR",
+      "path": "marcoInicialPagamento",
+      "description": "Marco inicial do prazo de pagamento [TR / Política; validação: Evento verificável; MARCO_INICIAL_PAGAMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.marcoInicialRecebimentoProvisorio",
+      "source": "TR",
+      "path": "marcoInicialRecebimentoProvisorio",
+      "description": "Marco do recebimento provisório [TR; validação: Igual ao TR; MARCO_INICIAL_RECEBIMENTO_PROVISORIO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.marcoInicialVigencia",
+      "source": "POLICY",
+      "path": "marcoInicialVigencia",
+      "description": "Marco inicial da vigência [Política / TR; validação: —; MARCO_INICIAL_VIGENCIA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.matrizRiscosContratual",
+      "source": "TR",
+      "path": "matrizRiscosContratual",
+      "description": "Matriz de alocação de riscos (art. 22) — texto (o mestre a usa em linha; relatório indica TABLE) [TR/PB, fonte da Minuta; só com SE_MATRIZ_DE_RISCOS; MATRIZ_RISCOS_CONTRATUAL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.matrizDeRiscos",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.obrigacoesEspecificasContratado",
+      "source": "TR",
+      "path": "obrigacoesEspecificasContratado",
+      "description": "Obrigações próprias do objeto — contratado (obrigatório; IA só propõe com revisão humana) [TR/PB, fonte da Minuta; OBRIGACOES_ESPECIFICAS_CONTRATADO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.obrigacoesEspecificasContratante",
+      "source": "TR",
+      "path": "obrigacoesEspecificasContratante",
+      "description": "Obrigações próprias do objeto — contratante (obrigatório; IA só propõe com revisão humana) [TR/PB, fonte da Minuta; OBRIGACOES_ESPECIFICAS_CONTRATANTE]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.percentualGarantiaContratual",
+      "source": "PROCESS",
+      "path": "percentualGarantiaContratual",
+      "description": "Percentual da garantia [Processo; validação: Até 5%; até 10% com justificativa; PERCENTUAL_GARANTIA_CONTRATUAL]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.prazoExecucao",
+      "source": "TR",
+      "path": "prazoExecucao",
+      "description": "Prazo de execução/entrega [TR; validação: Igual ao TR; PRAZO_EXECUCAO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoPagamento",
+      "source": "TR",
+      "path": "prazoPagamento",
+      "description": "Prazo de pagamento [TR / Política; validação: —; PRAZO_PAGAMENTO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoRecebimentoDefinitivo",
+      "source": "TR",
+      "path": "prazoRecebimentoDefinitivo",
+      "description": "Prazo do recebimento definitivo [TR; validação: Igual ao TR; PRAZO_RECEBIMENTO_DEFINITIVO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoRecebimentoProvisorio",
+      "source": "TR",
+      "path": "prazoRecebimentoProvisorio",
+      "description": "Prazo do recebimento provisório [TR; validação: Igual ao TR; PRAZO_RECEBIMENTO_PROVISORIO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoSubstituicaoObjeto",
+      "source": "TR",
+      "path": "prazoSubstituicaoObjeto",
+      "description": "Prazo para substituir/corrigir [TR; validação: Igual ao TR; PRAZO_SUBSTITUICAO_OBJETO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.prazoVigencia",
+      "source": "TR",
+      "path": "prazoVigencia",
+      "description": "Vigência contratual [TR; validação: Compatível com execução, recebimento e pagamento; PRAZO_VIGENCIA]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.regimeExecucao",
+      "source": "TR",
+      "path": "regimeExecucao",
+      "description": "Regime de execução (art. 46, I a IV); mesmo campo dos editais de concorrência [PB — documento técnico-fonte; REGIME_EXECUCAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "empreitada por preço unitário",
+        "empreitada por preço global",
+        "empreitada integral",
+        "contratação por tarefa"
+      ]
+    },
+    {
+      "name": "contratacao.rotinaFiscalizacao",
+      "source": "TR",
+      "path": "rotinaFiscalizacao",
+      "description": "Indicadores e rotina de fiscalização (periodicidade, documentos de controle, critérios de aceite) — humano; IA só propõe com revisão [TR/PB; ROTINA_FISCALIZACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "controle.orcamentoSigilosoSimNao",
+      "source": "PROCESS",
+      "path": "orcamentoSigilosoSimNao",
+      "description": "Controle do sigilo (não exibido) [Processo; validação: Justificativa se SIM; incompatível com maior desconto; ORCAMENTO_SIGILOSO_SIM_NAO]",
+      "type": "boolean",
+      "renderable": false,
+      "required": true
+    },
+    {
+      "name": "decisao.consorcio",
+      "source": "PROCESS",
+      "path": "decisoes.consorcio",
+      "description": "Consórcio admitido (regra legal) ou vedado com justificativa no processo [decisão de composição; não é placeholder do mestre]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "admite",
+        "veda"
+      ]
+    },
+    {
+      "name": "decisao.exigeBalanco",
+      "source": "PROCESS",
+      "path": "decisoes.exigeBalanco",
+      "description": "Demonstrações contábeis e índices (justificativa no processo) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.exigeGarantiaContratual",
+      "source": "PROCESS",
+      "path": "decisoes.exigeGarantiaContratual",
+      "description": "Garantia de execução contratual (justificativa no processo) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.indicacaoMarca",
+      "source": "PROCESS",
+      "path": "decisoes.indicacaoMarca",
+      "description": "Indicação de marca ou modelo (art. 41, I) — só com o mesmo bloco ativo no ETP [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.levantamentos",
+      "source": "PROCESS",
+      "path": "decisoes.levantamentos",
+      "description": "Levantamentos, estudos e dados técnicos: aplicável (padrão) ou não aplicável com justificativa técnica do responsável técnico [decisão de composição; não é placeholder do mestre]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "aplicavel",
+        "nao_aplicavel"
+      ]
+    },
+    {
+      "name": "decisao.matrizDeRiscos",
+      "source": "TR",
+      "path": "decisoes.matrizDeRiscos",
+      "description": "TR com matriz de riscos [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.pastaTecnica",
+      "source": "TR",
+      "path": "decisoes.pastaTecnica",
+      "description": "TR com peças técnicas complementares (pasta técnica) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.projetoExecutivoPosterior",
+      "source": "PROCESS",
+      "path": "decisoes.projetoExecutivoPosterior",
+      "description": "Projeto executivo não concluído na data do Edital (art. 46; HUMAN_DECISION_REQUIRED; LEGAL_REVIEW_REQUIRED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.regulamentoMunicipalVerificado",
+      "source": "NORMATIVE",
+      "path": "decisoes.regulamentoMunicipalVerificado",
+      "description": "Regulamento municipal da Lei 14.133 com texto integral conferido pela Procuradoria (acervo normativo) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.subcontratacao",
+      "source": "TR",
+      "path": "decisoes.subcontratacao",
+      "description": "Subcontratação admitida ou vedada com justificativa, conforme TR [decisão de composição; não é placeholder do mestre]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "admite",
+        "veda"
+      ]
+    },
+    {
+      "name": "decisao.visitaTecnicaFacultativa",
+      "source": "TR",
+      "path": "decisoes.visitaTecnicaFacultativa",
+      "description": "Vistoria facultativa e declaração substitutiva (justificativa no TR) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "dfd.titularUnidadeCargo",
+      "source": "PROCESS",
+      "path": "dfd.titularUnidadeCargo",
+      "description": "Titular da unidade requisitante — cargo [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.titularUnidadeNome",
+      "source": "PROCESS",
+      "path": "dfd.titularUnidadeNome",
+      "description": "Titular da unidade requisitante — nome [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "documento.dataEmissao",
+      "source": "LIFECYCLE",
+      "path": "dataEmissao",
+      "description": "Data de emissão [Ciclo de vida do documento oficial — atribuída na emissão; DATA_EMISSAO_DOCUMENTO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "documento.numeroDocumento",
+      "source": "LIFECYCLE",
+      "path": "numeroDocumento",
+      "description": "Número do DFD [Ciclo de vida do documento oficial — atribuído na emissão; NUMERO_DFD]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "etp.descricaoSolucao",
+      "source": "PROCESS",
+      "path": "etp.descricaoSolucao",
+      "description": "Descrição da solução como um todo — espelho do ETP (Seção 7); o TR detalha, não altera [ETP (espelho no TR/PB); ETP_DESCRICAO_SOLUCAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.justificativaRegimeExecucao",
+      "source": "PROCESS",
+      "path": "etp.justificativaRegimeExecucao",
+      "description": "Razões do regime de execução, conforme o ETP [ETP (espelho no PB); JUSTIFICATIVA_REGIME_EXECUCAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.normasTecnicasAplicaveis",
+      "source": "PROCESS",
+      "path": "etp.normasTecnicasAplicaveis",
+      "description": "Normas técnicas e legais aplicáveis ao objeto — espelho do ETP [ETP (espelho no TR/PB); ETP_NORMAS_TECNICAS_APLICAVEIS]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "etp.referencia",
+      "source": "ETP",
+      "path": "referencia",
+      "description": "Referência ao ETP oficial (pin exato: número/título, versão e hash) — obrigatória no PB [Documento oficial; PENDENTE: a fonte ETP ainda não resolve pin como variável; REFERENCIA_ETP]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": true,
+      "documentKind": "ETP"
+    },
+    {
+      "name": "etp.referenciaisEngenharia",
+      "source": "PROCESS",
+      "path": "etp.referenciaisEngenharia",
+      "description": "Sistemas de referência de custos (art. 23, § 2º) — espelho do ETP; campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [ETP (espelho no PB); ETP_REFERENCIAIS_ENGENHARIA]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "habilitacao.canalAgendamentoVisita",
+      "source": "TR",
+      "path": "canalAgendamentoVisita",
+      "description": "Canal de agendamento da vistoria [TR; validação: —; CANAL_AGENDAMENTO_VISITA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.visitaTecnicaFacultativa",
+        "value": true
+      }
+    },
+    {
+      "name": "habilitacao.indicesEconomicoFinanceiros",
+      "source": "PROCESS",
+      "path": "indicesEconomicoFinanceiros",
+      "description": "Índices e fórmulas exigidos [Processo; validação: Usuais; justificados; INDICES_ECONOMICO_FINANCEIROS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeBalanco",
+        "value": true
+      }
+    },
+    {
+      "name": "habilitacao.justificativaQualificacaoEconomica",
+      "source": "TR",
+      "path": "justificativaQualificacaoEconomica",
+      "description": "Motivação dos índices econômico-financeiros (art. 18, IX) [TR/PB; JUSTIFICATIVA_QUALIFICACAO_ECONOMICA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeBalanco",
+        "value": true
+      }
+    },
+    {
+      "name": "habilitacao.justificativaQualificacaoTecnica",
+      "source": "TR",
+      "path": "justificativaQualificacaoTecnica",
+      "description": "Motivação das exigências de qualificação técnica (art. 18, IX) — obrigatória quando houver exigência (sem decisão governada que o indique: PENDENTE) [TR/PB; JUSTIFICATIVA_QUALIFICACAO_TECNICA]",
+      "type": "text",
+      "renderable": true,
+      "required": false
+    },
+    {
+      "name": "habilitacao.justificativaVisitaTecnica",
+      "source": "TR",
+      "path": "justificativaVisitaTecnica",
+      "description": "Razões da vistoria facultativa [TR/PB; JUSTIFICATIVA_VISITA_TECNICA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.visitaTecnicaFacultativa",
+        "value": true
+      }
+    },
+    {
+      "name": "habilitacao.periodoVisitaTecnica",
+      "source": "TR",
+      "path": "periodoVisitaTecnica",
+      "description": "Período da vistoria [TR; validação: Encerra antes da abertura; PERIODO_VISITA_TECNICA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.visitaTecnicaFacultativa",
+        "value": true
+      }
+    },
+    {
+      "name": "habilitacao.requisitosQualificacaoTecnica",
+      "source": "TR",
+      "path": "requisitosQualificacaoTecnica",
+      "description": "Exigências de qualificação técnica [TR / decisão da autoridade; validação: Balizas do art. 67; justificativa; texto fixo se vazio; REQUISITOS_QUALIFICACAO_TECNICA]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteCargo",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteCargo",
+      "description": "Cargo da autoridade superior [Tenant; validação: —; AUTORIDADE_COMPETENTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteNome",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteNome",
+      "description": "Nome da autoridade superior [Tenant (vigência); validação: Titular vigente na data; AUTORIDADE_COMPETENTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.decretoMunicipalRegulamentador",
+      "source": "NORMATIVE",
+      "path": "decretoMunicipalRegulamentador",
+      "description": "Regulamento municipal da Lei 14.133 [Acervo normativo verificado; validação: Texto integral conferido; DECRETO_MUNICIPAL_REGULAMENTADOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Tenant; validação: Igual ao cadastro; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Tenant; validação: —; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.criterioJulgamento",
+      "source": "PROCESS",
+      "path": "criterioJulgamento",
+      "description": "Critério de julgamento [Processo / TR; validação: Coerente com blocos de critério; CRITERIO_JULGAMENTO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "menor preço",
+        "maior desconto"
+      ]
+    },
+    {
+      "name": "julgamento.dataOrcamentoEstimado",
+      "source": "BUDGET",
+      "path": "dataOrcamentoEstimado",
+      "description": "Data do orçamento estimado (data-base) [Orçamento; validação: Anterior à emissão; DATA_ORCAMENTO_ESTIMADO]",
+      "type": "date",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.formaSelecaoFornecedor",
+      "source": "TR",
+      "path": "formaSelecaoFornecedor",
+      "description": "Forma de seleção do fornecedor — valores controlados do mestre: licitação na modalidade pregão | concorrência | contratação direta por dispensa/inexigibilidade com o fundamento (PENDENTE: conjunto fechado) [TR/PB; FORMA_SELECAO_FORNECEDOR]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.justificativaCriterioJulgamento",
+      "source": "TR",
+      "path": "justificativaCriterioJulgamento",
+      "description": "Razões do critério de julgamento (art. 18, IX; obrigatório; IA só propõe com revisão) [TR/PB; JUSTIFICATIVA_CRITERIO_JULGAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.justificativaFormaSelecao",
+      "source": "TR",
+      "path": "justificativaFormaSelecao",
+      "description": "Razões da forma de seleção (obrigatório; IA só propõe com revisão) [TR/PB; JUSTIFICATIVA_FORMA_SELECAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.momentoDivulgacaoOrcamento",
+      "source": "PROCESS",
+      "path": "momentoDivulgacaoOrcamento",
+      "description": "Momento de divulgação do orçamento sigiloso [Processo; validação: Momento definido e praticável; MOMENTO_DIVULGACAO_ORCAMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": true
+      }
+    },
+    {
+      "name": "julgamento.valorEstimado",
+      "source": "BUDGET",
+      "path": "valorEstimado",
+      "description": "Valor total estimado [Orçamento; validação: Soma dos itens; nunca exibido se sigiloso; VALOR_ESTIMADO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": false
+      }
+    },
+    {
+      "name": "participacao.justificativaVedacaoConsorcio",
+      "source": "TR",
+      "path": "justificativaVedacaoConsorcio",
+      "description": "Razões da vedação a consórcio [TR/PB, fonte do Edital; JUSTIFICATIVA_VEDACAO_CONSORCIO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.consorcio",
+        "value": "veda"
+      }
+    },
+    {
+      "name": "pb.artRrtProjeto",
+      "source": "PROCESS",
+      "path": "pb.artRrtProjeto",
+      "description": "Número da ART (CREA) ou do RRT (CAU) do projeto; vazio bloqueia a emissão [PB — responsável técnico; ART_RRT_PROJETO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.bdiPercentual",
+      "source": "PROCESS",
+      "path": "pb.bdiPercentual",
+      "description": "BDI adotado (validação contra faixas referenciais do TCU — não implementada); campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_BDI_PERCENTUAL]",
+      "type": "percent",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.canteiroMobilizacao",
+      "source": "PROCESS",
+      "path": "pb.canteiroMobilizacao",
+      "description": "Canteiro de obras e mobilização; campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_CANTEIRO_MOBILIZACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.estrategiaSuprimentos",
+      "source": "PROCESS",
+      "path": "pb.estrategiaSuprimentos",
+      "description": "Estratégia de suprimentos (art. 6º, XXV, e); campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_ESTRATEGIA_SUPRIMENTOS]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.exigenciasArt45",
+      "source": "PROCESS",
+      "path": "pb.exigenciasArt45",
+      "description": "Tratamento de cada inciso do art. 45 (I a VI) com medida ou razão de não pertinência; campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_EXIGENCIAS_ART45]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.formaProjetoExecutivo",
+      "source": "PROCESS",
+      "path": "pb.formaProjetoExecutivo",
+      "description": "Quem desenvolve o projeto executivo e quando (Administração antes da ordem de serviço, ou contratado concomitantemente com aprovação da fiscalização) [PB — responsável técnico; FORMA_PROJETO_EXECUTIVO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.projetoExecutivoPosterior",
+        "value": true
+      }
+    },
+    {
+      "name": "pb.justificativaLevantamentosNaoAplicavel",
+      "source": "PROCESS",
+      "path": "pb.justificativaLevantamentosNaoAplicavel",
+      "description": "Razões técnicas da não aplicação dos levantamentos, firmadas pelo responsável técnico; campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; JUSTIFICATIVA_LEVANTAMENTOS_NAO_APLICAVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.levantamentos",
+        "value": "nao_aplicavel"
+      }
+    },
+    {
+      "name": "pb.levantamentosRealizados",
+      "source": "PROCESS",
+      "path": "pb.levantamentosRealizados",
+      "description": "Levantamentos, sondagens, ensaios e estudos realizados (art. 6º, XXV, a); campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_LEVANTAMENTOS_REALIZADOS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.levantamentos",
+        "value": "aplicavel"
+      }
+    },
+    {
+      "name": "pb.licencasAutorizacoes",
+      "source": "PROCESS",
+      "path": "pb.licencasAutorizacoes",
+      "description": "Licenças e autorizações (quem obtém e quando, ou 'não exigidas, pelas razões'); não aceita vazio; campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_LICENCAS_AUTORIZACOES]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.metodosConstrutivos",
+      "source": "PROCESS",
+      "path": "pb.metodosConstrutivos",
+      "description": "Métodos construtivos, instalações provisórias e organização da obra (art. 6º, XXV, d); campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_METODOS_CONSTRUTIVOS]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.parcelasMaiorRelevancia",
+      "source": "PROCESS",
+      "path": "pb.parcelasMaiorRelevancia",
+      "description": "Parcelas de maior relevância técnica e valor significativo (art. 67, §§ 1º e 2º) — texto (o mestre usa em linha; a nota descreve tabela); campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_PARCELAS_MAIOR_RELEVANCIA]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.periodicidadeMedicao",
+      "source": "PROCESS",
+      "path": "pb.periodicidadeMedicao",
+      "description": "Periodicidade das medições, coerente com o regime de execução [PB — responsável técnico; PERIODICIDADE_MEDICAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "mensalmente",
+        "por etapa concluída do cronograma"
+      ]
+    },
+    {
+      "name": "pb.referenciaComposicaoBdi",
+      "source": "PROCESS",
+      "path": "pb.referenciaComposicaoBdi",
+      "description": "Identificação da peça técnica: composição do BDI (arquivo, versão) [PB — responsável técnico; PB_REFERENCIA_COMPOSICAO_BDI]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.referenciaCronograma",
+      "source": "PROCESS",
+      "path": "pb.referenciaCronograma",
+      "description": "Identificação da peça técnica: cronograma físico-financeiro (arquivo, versão) [PB — responsável técnico; PB_REFERENCIA_CRONOGRAMA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.referenciaMemorialDescritivo",
+      "source": "PROCESS",
+      "path": "pb.referenciaMemorialDescritivo",
+      "description": "Identificação da peça técnica: memorial descritivo e especificações (arquivo, versão) [PB — responsável técnico; PB_REFERENCIA_MEMORIAL_DESCRITIVO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.referenciaPlanilhaOrcamentaria",
+      "source": "PROCESS",
+      "path": "pb.referenciaPlanilhaOrcamentaria",
+      "description": "Identificação da peça técnica: planilha orçamentária (arquivo, versão) [PB — responsável técnico; PB_REFERENCIA_PLANILHA_ORCAMENTARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pb.regimeEncargosSociais",
+      "source": "PROCESS",
+      "path": "pb.regimeEncargosSociais",
+      "description": "Regime de encargos sociais, coerente com o sistema de referência [PB — responsável técnico; PB_REGIME_ENCARGOS_SOCIAIS]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "desonerado",
+        "não desonerado"
+      ]
+    },
+    {
+      "name": "pb.relacaoPecasTecnicas",
+      "source": "PROCESS",
+      "path": "pb.relacaoPecasTecnicas",
+      "description": "Relação das peças técnicas (uma linha por peça; hash do arquivo no manifesto do Document Engine); campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_RELACAO_PECAS_TECNICAS]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "numero",
+          "type": "integer",
+          "label": "Nº"
+        },
+        {
+          "key": "peca",
+          "type": "string",
+          "label": "Peça"
+        },
+        {
+          "key": "identificacao",
+          "type": "string",
+          "label": "Identificação (arquivo, versão)"
+        },
+        {
+          "key": "responsavelTecnico",
+          "type": "string",
+          "label": "Responsável técnico"
+        },
+        {
+          "key": "artRrt",
+          "type": "string",
+          "label": "ART ou RRT"
+        }
+      ]
+    },
+    {
+      "name": "pb.solucoesTecnicas",
+      "source": "PROCESS",
+      "path": "pb.solucoesTecnicas",
+      "description": "Soluções técnicas globais e localizadas (art. 6º, XXV, b); campo técnico do responsável técnico habilitado (engenharia/arquitetura, com ART/RRT); o sistema não gera nem sugere conteúdo de engenharia [PB — responsável técnico; PB_SOLUCOES_TECNICAS]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; validação: —; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.descricaoPastaTecnica",
+      "source": "TR",
+      "path": "descricaoPastaTecnica",
+      "description": "Documentos técnicos complementares [TR; validação: Arquivos publicados; DESCRICAO_PASTA_TECNICA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.pastaTecnica",
+        "value": true
+      }
+    },
+    {
+      "name": "processo.naturezaObjeto",
+      "source": "PROCESS",
+      "path": "naturezaObjeto",
+      "description": "Natureza do objeto (classificação preliminar, confirmada no ETP e no TR/PB) [Processo — decisão humana; NATUREZA_OBJETO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "bem comum",
+        "bem especial",
+        "serviço comum",
+        "serviço comum de natureza continuada",
+        "serviço especial",
+        "serviço comum de engenharia",
+        "serviço especial de engenharia",
+        "obra"
+      ]
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; validação: Único no exercício; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoCompleto",
+      "source": "TR",
+      "path": "objetoCompleto",
+      "description": "Objeto completo [TR; validação: Idêntico ao TR; OBJETO_COMPLETO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo / TR; validação: Consistência semântica com o TR; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.quadroItensContratacao",
+      "source": "ITEMS",
+      "path": "quadroItensContratacao",
+      "description": "Quadro de itens/lotes [Itens; validação: Igual ao TR; sem valores se sigiloso; QUADRO_ITENS_CONTRATACAO]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "codigoCatalogacao",
+          "type": "string",
+          "label": "Código de catalogação",
+          "required": false
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "label": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "type": "number",
+          "label": "Quantidade"
+        },
+        {
+          "key": "regimeParticipacao",
+          "type": "string",
+          "label": "Regime de participação"
+        },
+        {
+          "key": "valorUnitarioEstimado",
+          "type": "money",
+          "label": "Valor unitário estimado (R$)",
+          "required": false
+        },
+        {
+          "key": "valorTotalEstimado",
+          "type": "money",
+          "label": "Valor total estimado (R$)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "processo.responsavelTecnicoNome",
+      "source": "PROCESS",
+      "path": "responsavelTecnicoNome",
+      "description": "Profissional legalmente habilitado responsável pelo documento técnico [Processo; RESPONSAVEL_TECNICO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.responsavelTecnicoRegistro",
+      "source": "PROCESS",
+      "path": "responsavelTecnicoRegistro",
+      "description": "Conselho e número de registro do responsável técnico [Processo; RESPONSAVEL_TECNICO_REGISTRO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.secretariaRequisitante",
+      "source": "PROCESS",
+      "path": "secretariaRequisitante",
+      "description": "Unidade requisitante [Processo; validação: Igual ao TR; SECRETARIA_REQUISITANTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

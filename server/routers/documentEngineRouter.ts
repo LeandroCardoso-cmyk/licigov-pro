@@ -19,7 +19,7 @@ import { logActivity } from "../services/activityLogService";
 import { exportOfficialDocument } from "../services/officialDocumentExportAdapter";
 
 const DOMAINS = ["processo_licitatorio", "contratacao_direta", "parecer_juridico", "contratos"] as const;
-const DOC_TYPES = ["dfd", "etp", "tr", "edital", "justificativa_contratacao", "justificativa_preco", "ratificacao", "aviso", "extrato_contrato", "parecer_inicial", "parecer_final", "despacho", "contrato", "aditivo", "apostilamento", "rescisao", "outro"] as const;
+const DOC_TYPES = ["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "instrucao_direta", "justificativa_contratacao", "justificativa_preco", "ratificacao", "aviso", "extrato_contrato", "parecer_inicial", "parecer_final", "despacho", "contrato", "aditivo", "apostilamento", "rescisao", "outro"] as const;
 const FORMATS = ["docx", "pdf"] as const;
 
 /**
@@ -28,7 +28,7 @@ const FORMATS = ["docx", "pdf"] as const;
  * emissão —, deslocando a numeração das versões oficiais.
  */
 export const GOVERNED_GENERIC_GENERATE_BLOCK: Readonly<Record<string, readonly string[]>> = {
-  processo_licitatorio: ["dfd", "etp", "tr", "edital"],
+  processo_licitatorio: ["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico"],
   // PROMPT 15.2 — TODA linhagem da Contratação Direta tem fluxo governado: DFD/ETP/TR pelo pipeline de emissão
   // (promoteOfficial); justificativas, razão da escolha, ratificação e aviso pelos serviços da instrução, sob a guarda
   // transacional da instrução protegida. A geração genérica contornaria essa guarda (anexar versão depois da

@@ -1,0 +1,1416 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "TERMO DE "
+        },
+        {
+          "t": "var",
+          "name": "extincao.tituloTermo"
+        },
+        {
+          "t": "text",
+          "v": " DO CONTRATO Nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.numeroContrato"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "pos.anoContrato"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contrato"
+            }
+          ],
+          [
+            {
+              "t": "text",
+              "v": "nº "
+            },
+            {
+              "t": "var",
+              "name": "pos.numeroContrato"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "pos.anoContrato"
+            },
+            {
+              "t": "text",
+              "v": ", assinado em "
+            },
+            {
+              "t": "var",
+              "name": "pos.dataAssinaturaContrato"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contratado"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            },
+            {
+              "t": "text",
+              "v": " — CNPJ nº "
+            },
+            {
+              "t": "var",
+              "name": "pos.contratadoCnpj"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Forma de extinção"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "extincao.formaExtincao"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Data de extinção"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "extincao.dataExtincao"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "text",
+          "v": "O "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", inscrito no CNPJ sob o nº "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.municipioCnpj"
+        },
+        {
+          "t": "text",
+          "v": ", neste ato representado por "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteNome"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteCargo"
+        },
+        {
+          "t": "text",
+          "v": ", doravante denominado "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "CONTRATANTE"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", tendo em vista o que consta do Processo Administrativo nº "
+        },
+        {
+          "t": "var",
+          "name": "processo.numeroProcesso"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        },
+        {
+          "t": "text",
+          "v": ", o relatório de execução "
+        },
+        {
+          "t": "var",
+          "name": "extincao.referenciaRelatorioExecucao"
+        },
+        {
+          "t": "text",
+          "v": " e o disposto nos arts. 137 a 139 da Lei nº 14.133, de 1º de abril de 2021, formaliza a extinção do Contrato nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.numeroContrato"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "pos.anoContrato"
+        },
+        {
+          "t": "text",
+          "v": ", celebrado com "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", doravante denominada "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "CONTRATADO"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", nos termos seguintes."
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA FORMA E DO FUNDAMENTO DA EXTINÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "normal"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O contrato está extinto pela "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.motivoExtincaoNormal"
+                },
+                {
+                  "t": "text",
+                  "v": ", conforme "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.referenciaComprovacaoNormal"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "unilateral"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O contrato é extinto por ato unilateral e escrito do CONTRATANTE, com fundamento no art. 137, "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.incisoArt137"
+                },
+                {
+                  "t": "text",
+                  "v": ", e no art. 138, I, da Lei nº 14.133/2021, em razão dos seguintes fatos: "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.fatosExtincaoUnilateral"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O CONTRATADO foi notificado em "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.dataNotificacao"
+                },
+                {
+                  "t": "text",
+                  "v": " e teve assegurados o contraditório e a ampla defesa, no prazo de "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.prazoDefesa"
+                },
+                {
+                  "t": "text",
+                  "v": ", tendo "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.situacaoDefesa"
+                },
+                {
+                  "t": "text",
+                  "v": ". A defesa foi analisada na decisão "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.referenciaDecisao"
+                },
+                {
+                  "t": "text",
+                  "v": ", que concluiu pela extinção pelos fundamentos nela expostos."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Os emitentes da garantia de execução foram notificados da instauração do processo em "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.dataNotificacaoGarantidor"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "consensual"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O contrato é extinto de forma consensual, por acordo entre as partes, com fundamento no art. 138, II, da Lei nº 14.133/2021, por haver interesse da Administração, assim demonstrado: "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.justificativaConsensual"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Não há, na data deste termo, processo de apuração de descumprimento contratual pendente que configure hipótese de extinção unilateral, nem penalidade pendente de aplicação, ressalvado o seguinte: "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.ressalvaApuracoes"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "conditional",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoDireitoContratado",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A extinção atende a pedido do CONTRATADO fundado no art. 137, § 2º, "
+                    },
+                    {
+                      "t": "var",
+                      "name": "extincao.incisoArt137Par2"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", da Lei nº 14.133/2021, reconhecido pelo CONTRATANTE."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "judicial ou arbitral"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O contrato é extinto em cumprimento à decisão "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.tipoDecisao"
+                },
+                {
+                  "t": "text",
+                  "v": " proferida em "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.referenciaDecisaoExterna"
+                },
+                {
+                  "t": "text",
+                  "v": ", com fundamento no art. 138, III, da Lei nº 14.133/2021."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "present",
+            "var": "extincao.dataAutorizacao"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A extinção foi autorizada pela autoridade competente em "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.dataAutorizacao"
+                },
+                {
+                  "t": "text",
+                  "v": ", por ato escrito e fundamentado juntado ao processo."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "extincao.secao.2",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA SITUAÇÃO DA EXECUÇÃO E DO BALANÇO FINANCEIRO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Situação da execução na data da extinção: "
+            },
+            {
+              "t": "var",
+              "name": "extincao.situacaoExecucao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Balanço financeiro do contrato:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-balanco-financeiro",
+          "source": "contrato.quadroBalancoFinanceiro",
+          "columns": [
+            {
+              "key": "rubrica",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Rubrica"
+                }
+              ]
+            },
+            {
+              "key": "valor",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Valor (R$)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoSaldoAPagar",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "O CONTRATANTE pagará ao CONTRATADO o saldo de "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.saldoAPagar"
+                },
+                {
+                  "t": "text",
+                  "v": ", referente às parcelas executadas e aceitas até a data da extinção, no prazo contratual, observada a ordem cronológica de pagamentos"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoSaldoAPagar",
+                "value": false
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "Não há saldo a pagar ao CONTRATADO"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.extincaoCulpaAdministracao",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Tendo a extinção decorrido de culpa exclusiva do CONTRATANTE, o CONTRATADO será ressarcido dos prejuízos regularmente comprovados, no valor de "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.valorRessarcimento"
+                },
+                {
+                  "t": "text",
+                  "v": ", e terá direito à devolução da garantia, aos pagamentos devidos pela execução até a data da extinção e ao pagamento do custo da desmobilização, de "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.custoDesmobilizacao"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS CONSEQUÊNCIAS DA EXTINÇÃO UNILATERAL"
+        }
+      ],
+      "children": [
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "unilateral"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Sem prejuízo das sanções aplicáveis, a extinção acarreta as seguintes consequências, nos termos do art. 139 da Lei nº 14.133/2021: "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.consequenciasArt139"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "conditional",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoExecucaoGarantia",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Fica executada a garantia contratual, no valor de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "extincao.valorGarantiaExecutada"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", para "
+                    },
+                    {
+                      "t": "var",
+                      "name": "extincao.destinacaoGarantia"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "conditional",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoRetencaoCreditos",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Ficam retidos os créditos do CONTRATADO decorrentes do contrato, no valor de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "extincao.valorRetido"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", até o limite dos prejuízos causados ao CONTRATANTE e das multas aplicadas."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "conditional",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoRemanescente",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Para a conclusão do objeto, o CONTRATANTE poderá convocar os licitantes remanescentes, na ordem de classificação, para a contratação do remanescente da obra, do serviço ou do fornecimento, nas condições ofertadas pelo licitante vencedor, ou adotar outra providência admitida em lei."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "ne",
+            "var": "extincao.formaExtincao",
+            "value": "unilateral"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Não se aplicam as consequências do art. 139 da Lei nº 14.133/2021."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "extincao.secao.4",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA GARANTIA DE EXECUÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "garantia",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_EXIGE_GARANTIA_CONTRATUAL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.exigeGarantiaContratual",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A garantia de execução, prestada na modalidade "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contrato.garantiaModalidade"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", no valor de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contrato.garantiaValor"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", "
+                    },
+                    {
+                      "t": "var",
+                      "name": "extincao.destinoGarantia"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_SEM_GARANTIA_CONTRATUAL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.exigeGarantiaContratual",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O contrato não exigiu garantia de execução."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS OBRIGAÇÕES QUE SUBSISTEM À EXTINÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "anchor": "extincao.item.5-1",
+          "inline": [
+            {
+              "t": "text",
+              "v": "A extinção não exime o CONTRATADO:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "da garantia do objeto e da assistência técnica, pelos prazos contratuais e legais;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "da responsabilidade civil pela solidez e pela segurança do objeto e da responsabilidade ético-profissional pela perfeita execução do contrato"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "in",
+                "var": "processo.naturezaObjeto",
+                "values": [
+                  "serviço comum de engenharia",
+                  "serviço especial de engenharia",
+                  "obra"
+                ]
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", inclusive, nas obras, da responsabilidade objetiva pelo prazo mínimo de 5 (cinco) anos, contado do recebimento definitivo"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": ";"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "das obrigações trabalhistas, previdenciárias e fiscais decorrentes da execução;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "das sanções aplicadas ou que venham a ser aplicadas em processo próprio, por fatos ocorridos durante a execução;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "do dever de sigilo e das obrigações relativas à proteção de dados pessoais, inclusive a devolução ou a eliminação dos dados tratados por conta do CONTRATANTE."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O CONTRATADO devolverá, no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "extincao.prazoDevolucaoBens"
+            },
+            {
+              "t": "text",
+              "v": ", os bens, os documentos, as credenciais e os acessos do CONTRATANTE que estejam em seu poder"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoTransicao",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", e prestará as informações necessárias à transição para o novo executor, nos termos do plano "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.referenciaPlanoTransicao"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0004",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO EQUILÍBRIO ECONÔMICO-FINANCEIRO E DA QUITAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoReequilibrioPendente",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "O pedido de restabelecimento do equilíbrio econômico-financeiro formulado pelo CONTRATADO em "
+                },
+                {
+                  "t": "var",
+                  "name": "extincao.dataPedidoReequilibrio"
+                },
+                {
+                  "t": "text",
+                  "v": ", durante a vigência, será decidido em processo próprio e, se reconhecido, será indenizado por meio de termo indenizatório"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.extincaoReequilibrioPendente",
+                "value": false
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "Não há pedido de restabelecimento do equilíbrio econômico-financeiro pendente de decisão"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Ressalvadas as obrigações do item "
+            },
+            {
+              "t": "xref",
+              "target": "extincao.item.5-1"
+            },
+            {
+              "t": "text",
+              "v": " e as pendências registradas neste termo, "
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "extincao.formaExtincao",
+                "value": "consensual"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "as partes dão-se mútua quitação"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "extincao.formaExtincao",
+                "value": "normal"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "o CONTRATANTE declara cumpridas as obrigações do contrato"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "extincao.formaExtincao",
+                "value": "unilateral"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "a quitação fica condicionada à conclusão das providências dos itens "
+                },
+                {
+                  "t": "xref",
+                  "target": "extincao.secao.2"
+                },
+                {
+                  "t": "text",
+                  "v": " a "
+                },
+                {
+                  "t": "xref",
+                  "target": "extincao.secao.4"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "extincao.formaExtincao",
+                "value": "judicial ou arbitral"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "a quitação observará os termos da decisão"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " quanto às obrigações pecuniárias do contrato."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0005",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS DISPOSIÇÕES FINAIS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Será elaborado relatório final da contratação, com as informações sobre a execução, a ser divulgado na forma da legislação."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O extrato deste termo será divulgado no sítio eletrônico oficial do CONTRATANTE e no Portal Nacional de Contratações Públicas (PNCP), e o CONTRATADO será dele notificado"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "extincao.formaExtincao",
+                "value": "unilateral"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", com a indicação do prazo de 3 (três) dias úteis para recurso, contado da intimação"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteCargo"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "CONTRATANTE"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "consensual"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "pos.contratadoRepresentanteNome"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "pos.contratadoRazaoSocial"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "CONTRATADO"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "normal"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "De acordo:"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "contratacao.gestorContrato"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Gestor do contrato"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

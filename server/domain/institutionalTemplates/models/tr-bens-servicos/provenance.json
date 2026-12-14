@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "TR_TERMO_REFERENCIA_BENS_SERVICOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "bd1d8b62210f417cc0ea2c660704e82ec38c17d0c8a14b1150eff830ea01fb1b",
+  "sourceBytes": 29034,
+  "mappingSha256": "e1e41ae8d07fd4039be4e3bded20c66c955eaff30929f92e527dcb1be2e688a6",
+  "catalogVersion": "tr-bens-servicos/1.0.0-draft.c2"
+}

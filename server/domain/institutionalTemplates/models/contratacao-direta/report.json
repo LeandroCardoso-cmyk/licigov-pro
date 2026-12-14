@@ -1,0 +1,67 @@
+{
+  "astSemanticHash": "a183f8bbca8f204d1bd323dcdabe181dc49bcb9763d5296c342b1f0c9f06ec05",
+  "report": {
+    "mappedInputs": 73,
+    "renderCapableInputs": 73,
+    "controlInputs": 0,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 83,
+      "systemNote": 19,
+      "condition": 0
+    },
+    "noteOnlyInputs": [],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 22,
+    "conditionTypesUsed": [
+      "SE_AVISO_DISPENSA",
+      "SE_DISPENSA_DESERTA_FRACASSADA",
+      "SE_DISPENSA_EMERGENCIAL",
+      "SE_DISPENSA_OUTRA_HIPOTESE",
+      "SE_DISPENSA_VALOR",
+      "SE_EMPRESARIO_EXCLUSIVO",
+      "SE_ETP_ELABORADO",
+      "SE_ETP_NAO_ELABORADO",
+      "SE_HABILITACAO_SIMPLIFICADA",
+      "SE_INEXIGIBILIDADE_ARTISTA",
+      "SE_INEXIGIBILIDADE_EXCLUSIVO",
+      "SE_INEXIGIBILIDADE_IMOVEL",
+      "SE_INEXIGIBILIDADE_NOTORIA_ESPECIALIZACAO",
+      "SE_INSTRUMENTO_EQUIVALENTE",
+      "SE_PARECER_JURIDICO",
+      "SE_PARECER_JURIDICO_DISPENSADO",
+      "SE_PARECER_TECNICO",
+      "SE_PRECO_ACIMA_ESTIMADO",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO",
+      "SE_RESSALVAS_PARECER",
+      "SE_SEM_AVISO_DISPENSA",
+      "SE_TERMO_DE_CONTRATO"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 22,
+    "inlineConditionBlocks": 3,
+    "balancedConditions": true,
+    "exclusiveGroups": 5,
+    "choicesBuilt": 5,
+    "systemNotes": 14,
+    "systemNotesRendered": 0,
+    "ignoredLines": 4,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 0,
+      "replaced": 0,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 0,
+      "attached": 0
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": []
+}

@@ -403,3 +403,183 @@ conferência de conteúdo exigem pessoa real (`BLOCKED_HUMAN_REVIEW` até lá).
   do composer (registrar `kind` na referência oficial de manifests futuros); `logActivity` sem `entityId`/`actorRole` de admin de
   plataforma; leitura de rascunho e ledger fora de transação (falso `DRAFT_HISTORY_NOT_VERIFIABLE` sob edição concorrente); limite de
   tamanho só no ZIP e após renderização; `findCompositionOrigin` não restringe M1 por data de gravação.
+
+## 13. Continuidade pós-PR #392 — integração real dos 20 modelos (14/12/2026)
+
+> Evidência: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
+> - Ambiente: MySQL 8 **descartável**, tenants sintéticos 996461/996462. Nenhum dado da organização 1 e nenhuma escrita em staging ou tenant remoto.
+> - Nenhuma migration, nenhuma chamada paga de IA.
+> - Nenhum candidato promovido, adotado ou vinculado em órgão real. A BLL 1.0.2 continua candidata e não há Edital v5.
+> - Os snapshots da HOM-20 estão intactos.
+> - As emissões "oficiais" do smoke são versões preparatórias **sintéticas** do banco descartável. Não são atos institucionais.
+
+### 13.1 O que mudou no motor compartilhado (nenhum motor por tipo)
+
+- **Sujeitos documentais pinados (Frente C).** As fontes `CONTRACT` e `LEGAL_OPINION` têm resolvedor real.
+  - A composição recebe `subjects.contractId` / `subjects.legalOpinionId` e lê a linha do workspace do próprio órgão. Número/ano, contratado e valor (em centavos) vêm do contrato e são caminhos de autoridade, recusados como escrita humana.
+  - Os campos governados de cada sujeito usam CAS, ledger e trava da linha (`contract.subject_fields`, `legal_opinion.subject_fields`).
+  - Falhas fechadas: sem pin ⇒ `SUBJECT_PIN_REQUIRED`, verificado antes de qualquer leitura; outro órgão ⇒ `SUBJECT_NOT_FOUND`; outro processo ⇒ `SUBJECT_NOT_LINKED`. O sujeito entra no digest da fonte.
+  - `SUBJECT_NOT_SUPPORTED` deixou de existir.
+- **Contratação Direta como sujeito.**
+  - A composição se ancora no sujeito de contratação tipado (`contracting_subjects`):
+    - `contr_direta` só sobre o workspace da Direta;
+    - DFD, ETP, TR, Pesquisa e Projeto Básico, sobre Licitação **ou** Direta;
+    - Edital, contratos, termos e parecer, só sobre a Licitação.
+  - A instrução da Direta tem tipo oficial próprio, `instrucao_direta` (domínio `contratacao_direta`).
+  - Os preparatórios da Direta gravam a linhagem `contratacao_direta`. Os pins oficiais leem o domínio pela regra única do sujeito (`businessDomainForLineageRead`) em vez do valor fixo da Licitação.
+  - A Direta não tem projeção `ciclo` (não existe essa máquina de estados nela); nada é traduzido.
+- **Citação em linha do TR pinado** (fonte `TR`, `referencia`), no mesmo padrão de DFD/ETP/Pesquisa. No catálogo da Direta, `referencia.documentoDefinicaoObjeto` deixou de ser campo PROCESS digitável.
+- **Cadeia oficial (026b2d0).** O pin em linha só é exigido para o que o AST alcança (fim da autorreferência da Pesquisa). Pesquisa e Projeto Básico passam a ser emitíveis e exportáveis.
+- **Exportação exata (Frente E).**
+  - Contrato, aditivo, apostilamento, rescisão, parecer inicial e instrução da Direta usam o **mesmo** renderer institucional.
+  - `SNAPSHOT_KINDS` é a fonte única da rota e da tela. A regra tipo × sujeito fica no guard compartilhado.
+- **Adoção e atualização (Frente F).** O mecanismo é genérico por tipo, com os candidatos excluídos por construção (`adoptablePackages`/`getModelPackage`). Testes cobrem o plano e o merge de 3 vias com os ASTs reais dos 19 pacotes.
+
+### 13.2 Matriz dos 20 modelos por camada
+
+Legenda: PASS · PARTIAL · BLOCKED · NOT_RUN · NOT_APPLICABLE · BLOCKED_FOR_LEGAL_REVIEW.
+
+Colunas:
+
+| Coluna | Significado |
+|---|---|
+| **Pacote** | Compilação com gate de paridade (`tpl-master-compiler/2`). |
+| **Fontes** | Resolvedores reais. |
+| **Composição** | `compose.generate` em MySQL real: binding → fontes → composição → rascunho + M1 + versão `gerado`. |
+| **Export.** | Exportação exata DOCX/PDF. |
+| **Emissão** | Versão `emitido` sintética. |
+| **Gov.** | Adoção/atualização. |
+| **Impl.** | Implantação institucional. |
+
+Em todas as linhas:
+
+- revisão humana = `HUMAN_REVIEW_NOT_VERIFIED`;
+- revisão jurídica = pendente (fontes `READY_FOR_LEGAL_REVIEW`);
+- implantação = NOT_APPLICABLE, porque o candidato não é registrável pela API, não tem binding real e não é promovido.
+
+| # | Modelo (modelKey · versão) | Fonte SHA-256 (12) | AST (hash) | Tipo | Pacote | Fontes | Composição | Export. | Emissão | Gov. | Bloqueio / limitação específica |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | EDITAL_PREGAO_ELETRONICO_BLL · 1.0.1 (vigente) | 6795b2abc858 | — (vigente) | edital | PASS | PASS | PASS (smokes CI) | PASS | PASS (HOM-20 histórica) | PASS | revisão jurídica; 1.0.2 candidata não promovida |
+| 2 | EDITAL_PREGAO_ELETRONICO_COMPRASGOV · 1.0.0-draft | d499a98d6139 | 4d02bd25…f3e0c7a9 | edital | PASS | PASS | PASS (cadeia, pins TR/ETP/Pesquisa) | PASS (motor comum) | NOT_RUN | PASS (candidato não adotável) | remissão condicional 17.1.8 (P2) |
+| 3 | EDITAL_PREGAO_PRESENCIAL · 1.0.0-draft | dcbf42bdb8d6 | 5250d692…c3959661 | edital | PASS | PASS | PASS | PASS (motor comum) | NOT_RUN | PASS | remissão 9.1.1 (P2) |
+| 4 | EDITAL_CONCORRENCIA_ELETRONICA_BLL · 1.0.1-draft | bf24b8f013fb | 9788e81b…ee675fcf | edital | PASS | PASS | PASS (bem comum recusado por regra legal) | PASS (motor comum) | NOT_RUN | PASS | 14.1 com inversão de fases (P2) |
+| 5 | EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV · 1.0.1-draft | 41ea00abba4f | 6ce2613c…266bb96b | edital | PASS | PASS | PASS | PASS (motor comum) | NOT_RUN | PASS | idem 14.1 (P2) |
+| 6 | EDITAL_CONCORRENCIA_PRESENCIAL · 1.0.1-draft | b44d17090297 | 579fbfbb…1b6364fc | edital | PASS | PASS | PASS | PASS (motor comum) | NOT_RUN | PASS | — |
+| 7 | DFD_FORMALIZACAO_DEMANDA · 1.0.0-draft | b59bde0bb503 | ver README | dfd | PASS | PASS | PASS | PASS (DOCX inspecionado) | NOT_RUN | PASS | assinatura duplicada no DFD (P2) |
+| 8 | ETP_ESTUDO_TECNICO_PRELIMINAR · 1.0.0-draft | b016aaefe528 | 6bf6aa7e…54bd95bd | etp | PASS | PASS | PASS (pin Pesquisa) | PASS | PASS (Licitação e Direta) | PASS | — |
+| 9 | TR_TERMO_REFERENCIA_BENS_SERVICOS · 1.0.0-draft | bd1d8b62210f | ff24e0f3…cbf8f915 | tr | PASS | PASS | PASS (pins ETP/Pesquisa) | PASS | PASS (Licitação e Direta) | PASS | — |
+| 10 | PP_PESQUISA_PRECOS · 1.0.0-draft | 7d413dd7fd56 | 053a0f95…e364b8da | pesquisa_precos | PASS | PASS (`PRICE_RESEARCH`, itens canônicos) | PASS | PASS (DOCX inspecionado) | PASS (Licitação e Direta) | PASS | — |
+| 11 | PB_PROJETO_BASICO_ENGENHARIA · 1.0.0-draft | db6413af5702 | dd0dbf90…f478c7f8 | projeto_basico | PASS | PARTIAL (dados de engenharia são campos governados; sem fonte de engenharia própria) | PASS (pin ETP) | PASS | NOT_RUN | PASS | `DocRefKind2` sem PROJETO_BASICO (a Direta cita o TR) |
+| 12 | CD_INSTRUCAO_CONTRATACAO_DIRETA · 1.0.0-draft | 873fab069548 | a183f8bb…9f06ec05 | contr_direta → `instrucao_direta` | PASS (recompilado) | PASS (sujeito Direta; parecer pinado) | PASS (workspace real da Direta, pins TR/ETP/Pesquisa) | PASS (DOCX inspecionado) | NOT_RUN | PASS | LEGAL_OPINION exigida estaticamente: Direta **sem** parecer não compõe (P2) |
+| 13 | CT_CONTRATO_AQUISICAO_BENS · 1.0.0-draft | a1742487ef54 | 8d8862a5…601b1557 | contrato | PASS | PASS (contrato pinado) | PASS | PASS (ZIP DOCX+PDF inspecionado) | NOT_RUN (*) | PASS | um vínculo `contrato` por escopo (ver 13.4) |
+| 14 | CT_CONTRATO_OBRAS_ENGENHARIA · 1.0.0-draft | 0b4e4d61789f | 3636e1ad…dd13ee94 | contrato | PASS | PASS | PASS | PASS (motor comum) | NOT_RUN (*) | PASS | idem; `periodicidadeMedicao` enum × string (P2) |
+| 15 | CT_CONTRATO_PRESTACAO_SERVICOS · 1.0.0-draft | e3b68d4d776a | 2b031a75…ae36a5f8 | contrato | PASS | PASS | PASS | PASS (motor comum) | NOT_RUN (*) | PASS | idem |
+| 16 | TA_TERMO_ADITIVO · 1.0.0-draft | e4436499fc39 | 8c9ab7eb…d3b13eb4 | aditivo | PASS | PASS (contrato + parecer pinados) | PASS | PASS (motor comum) | NOT_RUN (*) | PASS | parecer em todo aditivo × `addendumRequiresLegalOpinion`; base do art. 125 (revisão jurídica) |
+| 17 | AP_TERMO_APOSTILAMENTO · 1.0.0-draft | 91d04bc39ce9 | e3af43aa…637871aa | apostilamento | PASS | PARTIAL (percentual de reajuste sem série oficial do índice) | PASS (mecanismo) | PASS (motor comum) | NOT_RUN (*) | PASS | **produção bloqueada** até existir fonte do índice; `ApostilleKind` diverge |
+| 18 | EX_TERMO_EXTINCAO_CONTRATUAL · 1.0.0-draft | dd37bd92a942 | 20dcd889…3b1b23f9 | extincao → `rescisao` | PASS | PASS (forma de extinção é escolha humana; nenhum evento fictício) | PASS | PASS (motor comum) | NOT_RUN (*) | PASS | incisos dos arts. 137/139 só por numeral |
+| 19 | PJ_PARECER_JURIDICO_CONTRATACOES · 1.0.0-draft | a49e0574104c | eb5366d5…473cbdb4 | parecer → `parecer_inicial` | PASS | PASS (parecer pinado) | PASS | PASS (motor comum) | NOT_RUN | PASS | BLOCKED_FOR_LEGAL_REVIEW (conteúdo é ato do procurador) |
+| 20 | RP_ATA_REGISTRO_PRECOS · 1.0.0-draft | 8f9d131e9ca0 | 01f39afb…e1cab912 | ata_rp | PASS (estrutura técnica) | NOT_RUN | BLOCKED (vínculo recusado) | NOT_APPLICABLE | NOT_APPLICABLE | PASS | `SRP_WITHOUT_ATA_LOCAL_PRACTICE` / BLOCKED_FOR_LEGAL_REVIEW; concordância "do {{MODALIDADE}}"; assinatura por fornecedor |
+
+(*) A emissão de contratos, termos e parecer não passa por `promoteOfficial`: tem fluxo próprio (assinatura e controle jurídico). Por isso a
+revalidação de documento de sujeito não carrega o pin e falha fechada (`SUBJECT_PIN_REQUIRED`), em vez de emitir sem o sujeito.
+
+**Resumo honesto:** 19 dos 20 modelos são compostos pelo motor compartilhado sobre dados reais do banco descartável (sujeitos reais
+criados pelos serviços do produto). A Ata permanece bloqueada por decisão jurídica. Isso **não** é "integração 20/20":
+
+- revisão jurídica e homologação humana estão pendentes em todos;
+- a implantação institucional não se aplica a candidatos;
+- o apostilamento tem bloqueio de produção (série do índice).
+
+### 13.3 Artefatos sintéticos inspecionados (CA-07)
+
+Artefatos gerados pelo smoke (`DOC_MODELS_ARTIFACT_DIR`, fora do repositório; dados 100% sintéticos) e inspecionados visualmente
+(PDF → PNG). Esta é uma inspeção técnica do agente e **não** substitui leitura humana.
+
+| Artefato | Conferido | Achado |
+|---|---|---|
+| Pacote ZIP do contrato (DOCX + PDF de 9 páginas + `manifest.json` + `LEIA-ME.txt`, `dpk_8337add9…b978`) | cabeçalho institucional, marca "MINUTA — NÃO EMITIDA OFICIALMENTE" e paginação em todas as páginas; quadro-resumo; valor R$ 4.567,89 da linha do contrato; número no padrão `NNN/AAAA` | nenhum defeito de renderização |
+| DOCX da instrução da Direta (3 páginas após conversão) | Partes I–VIII do art. 72, quadros de habilitação e propostas, marca e paginação | citação em linha repete o tipo ("o Relatório de Pesquisa de Preços Relatório de Pesquisa de Preços (sintético), versão 2") |
+
+Sobre o achado da citação: a fonte pede "número, versão e hash", mas `formatValue2` renderiza o título. Mudar esse formato global alteraria o texto composto de documentos já existentes, inclusive os snapshots da HOM-20, e quebraria a revalidação. Fica como P2: formato de citação versionado por catálogo.
+
+### 13.4 Bloqueios específicos (sem simulação)
+
+1. **Coexistência de modelos de contrato no mesmo órgão.**
+   - Capacidade impedida: vincular ao mesmo tempo bens, obras e serviços para o tipo `contrato`.
+   - Dependência ausente: dimensão de escopo "natureza do objeto"; o escopo persistido tem apenas modalidade, forma, plataforma, regime e critério.
+   - Evidência: `BINDING_AMBIGUOUS` no smoke.
+   - Por que não é resolvível agora: exige coluna nova (migration remota não autorizada).
+   - Componente concluído: os 3 modelos são compostos por troca de vínculo.
+   - Decisão necessária: Owner autorizar a migration da dimensão.
+2. **Apostilamento — percentual de reajuste.**
+   - Capacidade impedida: apostilamento de reajuste em produção.
+   - Dependência ausente: série oficial do índice.
+   - Evidência: README do pacote.
+   - Por que não é resolvível agora: não se inventa valor oficial (CA-10).
+   - Componente concluído: composição do mecanismo.
+   - Decisão necessária: escolher a fonte oficial do índice.
+3. **Ata.**
+   - Capacidade impedida: composição e vínculo.
+   - Dependência ausente: decisão jurídica sobre a prática local de SRP (`SRP_WITHOUT_ATA_LOCAL_PRACTICE`).
+   - Componente concluído: estrutura técnica e recusa governada.
+   - Decisão necessária: revisão jurídica humana.
+4. **Revisão jurídica e homologação humana** de todos os modelos.
+   - São atos humanos (C e D da missão), não simuláveis.
+
+### 13.5 Roteiro HOM-A..E (homologação funcional posterior, staging, tenant sintético identificado; nada executado em staging)
+
+- **HOM-A (DFD → ETP → Pesquisa/Itens → TR ou PB → Edital).** Coberto em ambiente isolado pelo teste "cadeia Pesquisa → ETP → TR/PB → Edital" (5 editais) e pelo DFD.
+  - Em staging: repetir com pessoa real, conferir as citações exatas (título + versão emitida) e exportar o Edital consolidado.
+- **HOM-B (Contratação direta → controle jurídico).** Coberto em ambiente isolado pelo teste da Direta: workspace real, itens canônicos, Pesquisa/ETP/TR emitidos na linhagem `contratacao_direta`, parecer real vinculado, instrução composta e exportada.
+  - Em staging: procurador real abre o parecer; a pessoa responsável revisa a instrução.
+- **HOM-C (Ata → Contrato → Aditivo/Apostila → Extinção).** Ata BLOCKED_FOR_LEGAL_REVIEW. Contrato (3 naturezas), aditivo, apostilamento e extinção são compostos em ambiente isolado sobre contrato e parecer reais pinados.
+  - Em staging: conferir números, contratado e valor vindos do contrato e a recusa sem pin.
+- **HOM-D (gestão contratual, colaboração, Centro de Operações, sem Control Center).** Nenhuma alteração nesta rodada.
+  - O contrato composto é o mesmo `contract_workspaces` da gestão contratual, sem tabela paralela.
+  - Verificar em staging que o rascunho composto aparece no fluxo existente.
+- **HOM-E (adoção e atualização assistidas, sem alterar licenciamento).** Mecanismo validado com os ASTs reais (plano e merge de 3 vias). Os candidatos ficam fora da adoção até a promoção institucional.
+
+### 13.6 Critérios de aceite
+
+| CA | Estado | Evidência |
+|---|---|---|
+| CA-01 Preservação | PASS | HOM-20 e snapshots intactos; sem Edital v5; BLL 1.0.2 candidata; nenhuma migration |
+| CA-02 Pacotes | PASS | pacote ZIP com manifesto, também para os novos tipos (contrato) |
+| CA-03 Snapshots | PASS | exportação exata DOCX/PDF sem emissão, recomposição ou nova versão lógica (smokes) |
+| CA-04 Integridade | PASS | `packageContentId` × `artifactHash`; pins id + versão + hash; sujeito no digest da fonte |
+| CA-05 Fontes | PASS | reuso de `contract_workspaces`, `legal_opinion_workspaces`, `contracting_subjects`, itens canônicos e contexto canônico; nenhuma tabela nova |
+| CA-06 Coerência | PASS | citações exatas entre Pesquisa, ETP, TR, Edital e instrução; domínio da linhagem coerente com o sujeito |
+| CA-07 Excelência | PARTIAL | artefatos inspecionados (13.3); a citação duplicada exige formato versionado (P2) |
+| CA-08 Acervo | PARTIAL | 20/20 na matriz, 19 compostos; Ata bloqueada juridicamente; apostilamento com bloqueio de produção |
+| CA-09 Governança | PASS | adoção/atualização genéricas testadas; nenhuma promoção indevida |
+| CA-10 Normativos | PASS | PR #391 preservado; `LIMITE_NAO_VERIFICADO` / `ANNUAL_UPDATE_NOT_CONFIRMED`; nenhum valor de 2027 |
+| CA-11 Homologação técnica | PASS (técnica) · BLOCKED_HUMAN_REVIEW (funcional) | macroblocos HOM-A/B/C/E validados em ambiente isolado; roteiro em 13.5 |
+| CA-12 Segurança | PASS | isolamento por órgão nos sujeitos, CAS por sujeito, trava de linha, replay idempotente; P0/P1 da auditoria corrigidos e retestados (13.8) |
+| CA-13 Entrega | ver 13.8 e relatório final | — |
+
+### 13.7 Backlog P2 (não impeditivo)
+
+- **Remissões a itens condicionais:** 17.1.8 (Compras.gov), 9.1.1 (presencial), 14.1 com inversão de fases (concorrências e BLL vigente); `remissionScan` do BLL.
+- **DFD:** supressão da assinatura duplicada.
+- **Divergências de catálogo:** `periodicidadeMedicao` (enum × string), `modoDisputa` por plataforma, `quadroPrecosRegistrados` (9 × 5 colunas).
+- **Revalidação e emissão de documentos de sujeito:** carregar o pin do sujeito no M1 (hoje a falha é fechada).
+- **Fontes alcançadas só sob condição:** LEGAL_OPINION é exigida mesmo quando o parecer não se aplica (Direta sem parecer).
+- **Citação em linha:** formato versionado por catálogo ("número, versão e hash").
+- **Contratos:** um rascunho por processo e tipo; para vários contratos do mesmo processo, ancorar o rascunho no contrato.
+
+### 13.8 Auditoria independente (somente leitura) e correções
+
+Sem vazamento entre órgãos; Licitação legada sem registro de sujeito segue funcionando.
+
+| Achado | Severidade | Correção | Evidência |
+|---|---|---|---|
+| Composição e registro de fontes governadas (`source_fields`, `budget_disclosure`) na Direta não passavam pela guarda da instrução protegida/histórica: depois da ratificação ainda era possível criar rascunho ou mudar fonte | P0 | `assertDirectInstructionWritableTx` na MESMA transação da composição (`templateCompositionService`) e do registro de decisão (`decisionRecorder`); no-op na Licitação | smoke MySQL: Direta ratificada ⇒ compose da instrução e do ETP e `recordBudgetDisclosure` recusados, nenhum rascunho novo |
+| Citação em linha (DFD/ETP/Pesquisa/TR) alcançada só em ramo condicional exigia pin oficial (Direta sem ETP não compunha) | P1 | com `officialPins` informados, só exigem pin as citações obrigatórias incondicionais, os `docRef` e as pinadas | smoke: instrução da Direta com pins {PESQUISA, TR} compõe o ramo "Não foi elaborado Estudo Técnico Preliminar" |
+| `CERTAME_CONFIG` aceito em processo da Direta | P1 | `assertProcessInTenant(..., {licitacaoOnly})` em `recordProcessFields` (fonte CERTAME_CONFIG) e `recordCertameConfig` | smoke: `recordCertameConfig` na Direta ⇒ NOT_FOUND |
+| Pesquisa de Preços / Projeto Básico dispensavam o digest de autoria legado sem revalidação canônica garantida | P2 (corrigido) | emissão recusada quando `templateIssuance.prepare` não devolve revalidação (fail-closed) | integrações de emissão/promoção PASS |
+| Comentário desatualizado no mapa de consumidores | P2 (corrigido) | texto atualizado | — |
+| Botão do diálogo de exportação com fade `opacity-50` | P2 (corrigido) | token legível `disabled:bg-muted` | `darkmode-disabled.test.ts` PASS |
+
+P2 em backlog (não impeditivos): `businessDomainForLineageRead` resolvido mais de uma vez por chamada no `canonicalAdapter`; `ContractingSubjectUnresolvedError` não convertido em BLOCKED na inspeção de revisão; pin do sujeito ausente da exportação; revalidação de CONTRACT/LEGAL_OPINION sempre BLOCKED (minuta); bloqueio genérico das linhagens `contratos/*` e `parecer_juridico/*` no `documentEngine.generate` — **não aplicado** porque o Contract Workspace legado usa esse endpoint (teste `document-engine-generate-guard` o exige); custo O(R²) do diálogo de exportação; `resolveSlot` via `getProcess`; licença de contratos não exigida na composição.
+
+Matriz (13.2) atualizada pelo P1-1: a instrução da Direta compõe sem ETP elaborado (pins Pesquisa + TR).

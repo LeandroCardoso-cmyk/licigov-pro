@@ -86,6 +86,10 @@ export const DECISION_SUBJECT_TYPES = [
   "direct_procurement.legal_opinion",
   // PROMPT 16 — assunto = `<contractId>:<addendumId>`; lock da linha do CONTRATO (a mesma primeira trava da formalização do aditivo).
   "contract_addendum.legal_opinion",
+  // DOC-MODELS (Frente C) — campos governados do SUJEITO documental: assunto = id do Contract Workspace (lock da linha do contrato) /
+  // id do workspace do parecer (lock da linha do parecer). Mesmo ledger e mesmo CAS por revisão dos campos do processo.
+  "contract.subject_fields",
+  "legal_opinion.subject_fields",
 ] as const;
 export type DecisionSubjectType = (typeof DECISION_SUBJECT_TYPES)[number];
 

@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "CT_CONTRATO_OBRAS_ENGENHARIA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "0b4e4d61789f8122c3759d3ef656e84c887b2c06359ad1e7d3425efe3763a142",
+  "sourceBytes": 53431,
+  "mappingSha256": "d7245d5e423088007c1d50fc193371d177e30557fe473f2ef63b725fb2ebea6e",
+  "catalogVersion": "contrato-obras-engenharia/1.0.0-draft.c2"
+}

@@ -16,6 +16,10 @@
  *  - Fail-closed: organização não habilitada, ports sem backing ou qualquer inconsistência ⇒ erro, sem fallback.
  * Sem publicação externa (PNCP/BLL/Diário), sem router e sem feature flag.
  */
+import { assertDirectInstructionWritableTx } from "../directInstructionGuard";
+import type { ProcurementExecutor } from "../../db/procurement";
+import type { ContractingSubjectKind } from "../../domain/contractingSubject";
+import type { DocumentSubjectPins } from "./adapters/canonicalSources";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../../db/connection";
 import type { DocumentBusinessDomain, OfficialDocumentType } from "../../domain/officialDocument";
@@ -84,16 +88,25 @@ const KIND_TARGETS: Readonly<Record<TemplateDocumentKind, { readonly businessDom
   parecer: { businessDomain: "parecer_juridico", documentTypes: ["parecer_inicial", "parecer_final"] },
   contrato: { businessDomain: "contratos", documentTypes: ["contrato"] },
   aditivo: { businessDomain: "contratos", documentTypes: ["aditivo"] },
-  // DOC-MODELS — tipos novos SEM consumidor de composição ancorado em processo ainda: lista vazia ⇒ composição recusada (fail-closed).
-  // Pesquisa de preços/Projeto básico/Contratação direta/Ata não têm tipo oficial próprio no Document Engine (nunca "TR renomeado");
-  // apostilamento/extinção têm tipo oficial, mas o sujeito documental é o CONTRATO (não suportado pela composição ancorada em processo).
-  pesquisa_precos: { businessDomain: "processo_licitatorio", documentTypes: [] },
-  projeto_basico: { businessDomain: "processo_licitatorio", documentTypes: [] },
-  contr_direta: { businessDomain: "contratacao_direta", documentTypes: [] },
+  // DOC-MODELS — cada tipo novo tem tipo oficial PRÓPRIO (nunca "TR renomeado"); a Ata segue com lista vazia (composição recusada:
+  // SRP_WITHOUT_ATA_LOCAL_PRACTICE). Contrato/termos/parecer exigem o SUJEITO pinado (contrato/parecer) na composição.
+  // DOC-MODELS — pesquisa de preços e projeto básico: tipos oficiais PRÓPRIOS do processo (nunca "TR renomeado").
+  pesquisa_precos: { businessDomain: "processo_licitatorio", documentTypes: ["pesquisa_precos"] },
+  projeto_basico: { businessDomain: "processo_licitatorio", documentTypes: ["projeto_basico"] },
+  // Frente C — instrução da Contratação Direta: tipo oficial PRÓPRIO (nunca "justificativa renomeada"), ancorado no workspace da Direta.
+  contr_direta: { businessDomain: "contratacao_direta", documentTypes: ["instrucao_direta"] },
   ata_rp: { businessDomain: "contratos", documentTypes: [] },
-  apostilamento: { businessDomain: "contratos", documentTypes: [] },
-  extincao: { businessDomain: "contratos", documentTypes: [] },
+  apostilamento: { businessDomain: "contratos", documentTypes: ["apostilamento"] },
+  extincao: { businessDomain: "contratos", documentTypes: ["rescisao"] },
 };
+
+/** Tipos preparatórios que a Contratação Direta também elabora sobre o próprio workspace (Edital nunca se aplica à Direta). */
+export const DIRECT_PREPARATORY_KINDS: ReadonlySet<TemplateDocumentKind> = new Set<TemplateDocumentKind>(["dfd", "etp", "tr", "pesquisa_precos", "projeto_basico"]);
+
+/** Domínio da versão oficial: preparatório da Direta ⇒ `contratacao_direta`; demais ⇒ o do tipo documental. */
+function businessDomainFor(kind: TemplateDocumentKind, subjectKind: ContractingSubjectKind | undefined): DocumentBusinessDomain {
+  return subjectKind === "direta" && DIRECT_PREPARATORY_KINDS.has(kind) ? "contratacao_direta" : KIND_TARGETS[kind].businessDomain;
+}
 
 /** Fonte canônica indisponível/inconsistente ⇒ recusa governada (PRECONDITION_FAILED), sem nenhum efeito. */
 function sourceUnavailableToPrecondition(err: unknown): never {
@@ -131,7 +144,12 @@ async function assertEnabled(ports: TemplatePorts, organizationId: OrgId): Promi
  * condições `requiredWhen` das variáveis resolvidas (o composer as avalia).
  */
 function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog): VariableSource2[] {
-  const out = new Set<VariableSource2>();
+  return [...new Set(referencedDefinitions(revision, catalog).map((d) => d.source as VariableSource2))].sort();
+}
+
+/** Definições do catálogo alcançadas pelo AST (fecho das condições `requiredWhen` no v2) — só o que a composição realmente consulta. */
+function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableCatalog): Array<{ readonly source: string; readonly path?: string }> {
+  const out: Array<{ readonly source: string; readonly path?: string }> = [];
   const seen = new Set<string>();
   const work = [...referencedVariablesAny(revision.ast)];
   while (work.length) {
@@ -140,10 +158,10 @@ function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog
     seen.add(name);
     const def = findAnyVariable(catalog, name);
     if (!def) continue;
-    out.add(def.source as VariableSource2);
+    out.push(def as { readonly source: string; readonly path?: string });
     if (isCatalogV2(catalog) && "requiredWhen" in def && def.requiredWhen) work.push(...conditionVariables(def.requiredWhen));
   }
-  return [...out].sort();
+  return out;
 }
 
 /** Regras governadas do pacote do modelo (só catálogo v2). Valem na geração E na revalidação: o mesmo conjunto, o mesmo resultado. */
@@ -185,6 +203,7 @@ async function loadCanonicalInputs(
   ports: TemplatePorts, organizationId: OrgId, subjectId: string, t: LoadedTemplate,
   officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>,
   preliminaryPins?: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>,
+  subjects?: DocumentSubjectPins,
 ) {
   const needs = templateRequirementsAny(t.revision.ast);
   // PROMPT 14.3 — cada `docRef` tem UMA autoridade: a minuta EXATA (preliminar) quando a pessoa a escolheu, senão o documento oficial.
@@ -196,7 +215,22 @@ async function loadCanonicalInputs(
   if (prelimKinds.length && !ports.canonical.pinPreliminaryDocuments) {
     throw new TemplateSourceUnavailableError(`preliminary:${prelimKinds[0]}`, "PRELIMINARY_UNSUPPORTED", "referência preliminar indisponível neste ambiente");
   }
-  const officialKinds = needs.docRefKinds.filter((k) => !prelimKinds.includes(k));
+  // DOC-MODELS — citação EM LINHA de outro documento (variável das fontes DFD/ETP, ex.: "conforme o ETP …"): a mesma autoridade do docRef —
+  // o documento oficial EXATO pinado por pessoa (geração) ou a autoridade atual (revalidação); sem pin ⇒ falha fechada, nunca "o último".
+  // Só a citação que o AST ALCANÇA exige pin: uma variável declarada no catálogo e não usada no texto (ex.: a autorreferência do
+  // próprio Relatório de Pesquisa de Preços, presente apenas em nota do sistema) não cria dependência de documento oficial.
+  const reached = referencedDefinitions(t.revision, t.catalog);
+  const inlineKindOf = (d: { readonly source: string; readonly path?: string }): DocRefKind2[] =>
+    d.source === "DFD" || d.source === "ETP" ? [d.source] : d.source === "PRICE_RESEARCH" && d.path === "referencia" ? ["PESQUISA"]
+      : d.source === "TR" && d.path === "referencia" ? ["TR"] : [];
+  const inlineDocKinds: DocRefKind2[] = [...new Set(reached.flatMap(inlineKindOf))];
+  // Auditoria P1-1 — citação em linha INCONDICIONAL (obrigatória, sem `requiredWhen`) exige o pin; citação só em ramo condicional
+  // (ex.: ETP quando elaborado) é pinada SE informada — sem pin fica ausente e o composer recusa (MISSING_REQUIRED) se a condição valer.
+  const mandatoryInline = new Set<DocRefKind2>(reached.filter((d) => (d as { required?: boolean }).required === true
+    && !(d as { requiredWhen?: unknown }).requiredWhen).flatMap(inlineKindOf));
+  const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])]
+    .filter((k) => !prelimKinds.includes(k))
+    .filter((k) => officialPins === undefined || needs.docRefKinds.includes(k) || mandatoryInline.has(k) || officialPins[k] !== undefined);
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).
   const [officialDocuments, preliminaryDocuments, identityFingerprint] = await Promise.all([
@@ -210,7 +244,7 @@ async function loadCanonicalInputs(
   ]);
   const sources = await ports.canonical.resolveSources(
     organizationId, subjectId, requiredSources(t.revision, t.catalog), t.catalog, officialDocuments,
-    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}) },
+    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}) },
   );
   return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
 }
@@ -256,6 +290,17 @@ export interface GenerateTemplatedDocumentParams {
    * quando a revisão referencia documento oficial; ausente ⇒ TEMPLATE_SOURCE_UNAVAILABLE (OFFICIAL_PIN_REQUIRED).
    */
   readonly officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>;
+  /**
+   * DOC-MODELS (Frente C) — sujeitos documentais PINADOS por pessoa (contrato / parecer do órgão, vinculados ao processo). Fontes CONTRACT e
+   * LEGAL_OPINION só resolvem com o pin. A revalidação na emissão ainda não recebe o pin do sujeito ⇒ falha fechada (SUBJECT_PIN_REQUIRED).
+   */
+  readonly subjects?: DocumentSubjectPins;
+  /**
+   * Frente C — tipo do sujeito de contratação JÁ VALIDADO na fronteira (rota). Documentos preparatórios compostos sobre o
+   * workspace da Contratação Direta gravam a linhagem oficial no domínio `contratacao_direta` (nunca rotulados como Licitação).
+   * Ausente ⇒ comportamento anterior (Licitação).
+   */
+  readonly subjectKind?: ContractingSubjectKind;
   /**
    * PROMPT 14.3 — minuta EXATA (id + versão + hash do rascunho canônico) escolhida por pessoa para um `docRef` ainda não emitido.
    * Disjunto de `officialPins` por tipo. Permite compor/exportar a MINUTA; a emissão é recusada enquanto houver referência preliminar.
@@ -323,7 +368,7 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
 
   // 3. Fontes canônicas + rascunho de destino (leituras, fora da transação).
   const [canonical, generatedDocumentId] = await Promise.all([
-    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins),
+    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins, params.subjects),
     ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType),
   ]);
 
@@ -432,6 +477,11 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
 
   // 5. Escrita atômica (rascunho + versão `gerado` + M1), repetida inteira em deadlock.
   const written = await ports.transactions.run("template.compose", params.organizationId, params.correlationId, async (tx: TemplateTxExecutor) => {
+    // Frente C (auditoria P0-1) — instrução da Contratação Direta protegida (ratificada/reaberta): a composição é escrita de material
+    // da instrução e passa pela MESMA guarda dos demais escritores, como primeira instrução da transação (trava a linha do workspace).
+    if (params.subjectKind === "direta") {
+      await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, params.organizationId, params.subjectId, "Composição por modelo institucional");
+    }
     // PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: antes de qualquer leitura/escrita, trava as minutas referenciadas e reconfirma a
     // referência exata do M1 (inclusive no replay/ressincronização). Mudou desde a validação ⇒ nada é gravado.
     if (m1.preliminaryDocRefs?.length) {
@@ -468,7 +518,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
     const stored = await ports.manifests.insertGenerationManifest(m1, { actorUserId: params.actorUserId, correlationId: params.correlationId }, tx);
     if (!stored.created) return { official: null, replayed: true, manifest: m1 };
     const official = await generateOfficialDocument({
-      organizationId: params.organizationId, businessDomain: target.businessDomain, documentType: params.documentType,
+      organizationId: params.organizationId, businessDomain: businessDomainFor(params.documentKind, params.subjectKind), documentType: params.documentType,
       origin: params.subjectId, title: params.title, content: composed.value.content.text, author: String(params.actorUserId),
       status: "gerado", correlationId: params.correlationId,
       metadata: {

@@ -7,6 +7,7 @@ import {
 } from "../../lib/processDocumentStatus";
 import { formatCentsBRL } from "@/lib/money";
 import { DOC_SITUATION_LABELS, DOCUMENT_SEQUENCE, SEQUENCE_LABELS, operationalSummary } from "./processOverviewView";
+import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 
 /**
  * ProcessOverview — REAL (wired to tRPC).
@@ -52,6 +53,8 @@ export default function ProcessOverview({
 
   // Exportação DOCX/PDF via o núcleo comum (documentExportService) — abre a URL
   // assinada retornada. Reutilizável por outros módulos pelo mesmo padrão.
+  // DOC-EXCELLENCE-01 — exportação EXATA (revisão escolhida, consolidado com anexos, pacote ZIP).
+  const [snapshotKind, setSnapshotKind] = React.useState<"dfd" | "etp" | "tr" | "edital" | null>(null);
   const exportDoc = trpc.procurementProcess.exportDocument.useMutation({
     onSuccess: (r) => window.open(r.url, "_blank", "noopener,noreferrer"),
     onError: (e) => toast.error("Falha ao exportar: " + e.message),
@@ -258,6 +261,16 @@ export default function ProcessOverview({
                           {busy(fmt) ? "..." : fmt.toUpperCase()}
                         </button>
                       ))}
+                    {exportable && (
+                      <button
+                        type="button"
+                        onClick={() => setSnapshotKind(d.kind as "dfd" | "etp" | "tr" | "edital")}
+                        title="Exportar uma revisão exata, o documento consolidado com anexos ou o pacote ZIP"
+                        className="rounded-md border border-input px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Revisões e anexos…
+                      </button>
+                    )}
                   </div>
                 </li>
               );
@@ -265,6 +278,10 @@ export default function ProcessOverview({
           </ul>
         )}
       </div>
+
+      {snapshotKind && (
+        <DraftSnapshotExportDialog processId={processId} kind={snapshotKind} open onOpenChange={(o) => { if (!o) setSnapshotKind(null); }} />
+      )}
 
       {/* Eventos recentes */}
       <div className="rounded-xl border border-border bg-card p-5">

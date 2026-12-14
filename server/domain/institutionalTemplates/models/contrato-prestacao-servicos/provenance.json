@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "CT_CONTRATO_PRESTACAO_SERVICOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "e3b68d4d776ab9ae49aa1c12408deee48b9a213d16dcf5a4f22c8aabb9898672",
+  "sourceBytes": 52837,
+  "mappingSha256": "12004772049be450d3a9ef6592a4358f286a4ed74fc5013c753c317f2fa86231",
+  "catalogVersion": "contrato-prestacao-servicos/1.0.0-draft.c2"
+}

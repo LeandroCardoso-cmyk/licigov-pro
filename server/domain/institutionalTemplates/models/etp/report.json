@@ -1,0 +1,89 @@
+{
+  "astSemanticHash": "6bf6aa7e2e080f273a37667d921a321809ad9bedebca4a80b0843a6254bd95bd",
+  "report": {
+    "mappedInputs": 74,
+    "renderCapableInputs": 73,
+    "controlInputs": 1,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 80,
+      "systemNote": 23,
+      "condition": 0
+    },
+    "noteOnlyInputs": [
+      "ORCAMENTO_SIGILOSO_SIM_NAO"
+    ],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 33,
+    "conditionTypesUsed": [
+      "SE_BENEFICIO_AFASTADO",
+      "SE_BENS_CONSUMO",
+      "SE_COMPRA_OU_LOCACAO",
+      "SE_CONTRATACAO_DIRETA",
+      "SE_CONTRATACAO_INVIAVEL",
+      "SE_CONTRATACAO_VIAVEL",
+      "SE_CORRELATAS_EXISTENTES",
+      "SE_CORRELATAS_INEXISTENTES",
+      "SE_IMPACTOS_AMBIENTAIS_APLICAVEL",
+      "SE_IMPACTOS_AMBIENTAIS_NAO_APLICAVEL",
+      "SE_INDICACAO_MARCA",
+      "SE_LEVANTAMENTO_MERCADO_APLICAVEL",
+      "SE_LEVANTAMENTO_MERCADO_NAO_APLICAVEL",
+      "SE_MANUTENCAO_ASSISTENCIA",
+      "SE_NAO_PARCELAMENTO",
+      "SE_OBRA_ENGENHARIA",
+      "SE_ORCAMENTO_PUBLICO",
+      "SE_ORCAMENTO_SIGILOSO",
+      "SE_PARCELAMENTO",
+      "SE_PCA_NAO_ELABORADO",
+      "SE_PCA_NAO_PREVISTO",
+      "SE_PCA_PREVISTO",
+      "SE_PROVIDENCIAS_APLICAVEL",
+      "SE_PROVIDENCIAS_NAO_APLICAVEL",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO",
+      "SE_REQUISITOS_APLICAVEL",
+      "SE_REQUISITOS_NAO_APLICAVEL",
+      "SE_RESPONSAVEL_TECNICO_HABILITADO",
+      "SE_RESULTADOS_APLICAVEL",
+      "SE_RESULTADOS_NAO_APLICAVEL",
+      "SE_SERVICO_OU_FORNECIMENTO_CONTINUO",
+      "SE_SRP_ATA",
+      "SE_TRATAMENTO_REGIONAL"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 35,
+    "inlineConditionBlocks": 2,
+    "balancedConditions": true,
+    "exclusiveGroups": 10,
+    "choicesBuilt": 10,
+    "systemNotes": 19,
+    "systemNotesRendered": 0,
+    "ignoredLines": 4,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 4,
+      "replaced": 5,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 4,
+      "attached": 4
+    },
+    "annexes": 1,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": [
+    {
+      "id": "ETP-MAPA-RISCOS-CABECALHO-FIXO",
+      "description": "O Markdown traz, no Anexo — Mapa de Riscos, uma tabela Markdown só com cabeçalho (zero linhas) seguida de {{ETP_MAPA_RISCOS}}. A tabela vazia é conteúdo literal e entra na AST como tabela sem linhas; as linhas vêm do dataTable `mapa-riscos`, que repete os mesmos cabeçalhos. Resultado visual: cabeçalho duplicado. Correção sugerida na próxima revisão do mestre: remover a tabela vazia (o cabeçalho governado é o do dataTable). O snapshot não foi alterado."
+    },
+    {
+      "id": "ETP-ANEXO-ROTULO",
+      "description": "O corpo (item 14.1) cita \"Anexo — Mapa de Riscos\" sem numeral; o composer rotula o anexo como \"ANEXO I — MAPA DE RISCOS\". Texto mantido literal (não é remissão numerada); divergência editorial menor registrada."
+    }
+  ]
+}

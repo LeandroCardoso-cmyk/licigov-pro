@@ -1,0 +1,52 @@
+{
+  "astSemanticHash": "c25c131cd862a59a1b56c54dcc4b218be541cdac73b0c2fec772624c2aec4a62",
+  "report": {
+    "mappedInputs": 31,
+    "renderCapableInputs": 31,
+    "controlInputs": 0,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 38,
+      "systemNote": 6,
+      "condition": 0
+    },
+    "noteOnlyInputs": [],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 7,
+    "conditionTypesUsed": [
+      "SE_DFD_CONTRATACOES_VINCULADAS",
+      "SE_DFD_ESTIMATIVA_VALOR",
+      "SE_OBRA_ENGENHARIA",
+      "SE_PCA_NAO_ELABORADO",
+      "SE_PCA_NAO_PREVISTO",
+      "SE_PCA_PREVISTO",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 8,
+    "inlineConditionBlocks": 3,
+    "balancedConditions": true,
+    "exclusiveGroups": 1,
+    "choicesBuilt": 1,
+    "systemNotes": 12,
+    "systemNotesRendered": 0,
+    "ignoredLines": 2,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 0,
+      "replaced": 0,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 0,
+      "attached": 0
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": []
+}

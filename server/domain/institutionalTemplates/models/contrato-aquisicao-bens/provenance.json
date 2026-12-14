@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "CT_CONTRATO_AQUISICAO_BENS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "a1742487ef544577efea54e06cdd1c4298abb8679de96e2dc4d40166405d08b2",
+  "sourceBytes": 49367,
+  "mappingSha256": "6f297a5dd88527729075c7c415131b1114f40ca30e96aa6961b734eba0b54b72",
+  "catalogVersion": "contrato-aquisicao-bens/1.0.0-draft.c2"
+}

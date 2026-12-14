@@ -1,0 +1,25 @@
+{
+  "modelKey": "TR_TERMO_REFERENCIA_BENS_SERVICOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-tr-bens-servicos-v1.0.0-draft.md",
+        "sha256": "bd1d8b62210f417cc0ea2c660704e82ec38c17d0c8a14b1150eff830ea01fb1b",
+        "bytes": 29034,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-dfd-etp-tr-v1.0.0-draft.md",
+        "sha256": "1e6870a3f250ea35e1a7e310619573d0932d3d62b870bf3380ab9dfeb60f1232",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

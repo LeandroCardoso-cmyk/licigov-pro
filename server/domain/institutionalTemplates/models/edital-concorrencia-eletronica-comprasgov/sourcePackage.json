@@ -1,0 +1,18 @@
+{
+  "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV",
+  "sourceLogicalVersion": "1.0.1-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-edital-concorrencia-eletronica-comprasgov-v1.0.1-draft.md",
+        "sha256": "41ea00abba4f1d5e06df0b106e43125084fae10ab98768fc7a87ac42fca30900",
+        "bytes": 170938,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

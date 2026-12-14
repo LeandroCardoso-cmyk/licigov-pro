@@ -9,7 +9,7 @@
 import { createHash } from "crypto";
 import { brasiliaDateIso } from "../../../domain/brazilianDateTime";
 import { getGeneratedDocumentByKind } from "../../../db/procurement";
-import { getContractingSubjectView } from "../../../db/contractingSubject";
+import { businessDomainForLineageRead, getContractingSubjectView } from "../../../db/contractingSubject";
 import { getLatestEmittedByOrigin, getOfficialDocument } from "../../../db/officialDocuments";
 import { snapshotInstitutionalIdentity } from "../../institutionalIdentityService";
 import { pinPreliminaryDocuments } from "../preliminaryReferenceService";
@@ -20,8 +20,12 @@ import type { VariableSource2 } from "../../../domain/institutionalTemplates/var
 import { TemplateSourceUnavailableError, type CanonicalReferencePort, type RequestedOfficialPin } from "../ports";
 import { resolveSourcesV2 } from "./canonicalSources";
 
-const DOMAIN = "processo_licitatorio";
-const OFFICIAL_TYPE: Partial<Record<DocRefKind2, "dfd" | "etp" | "tr">> = { DFD: "dfd", ETP: "etp", TR: "tr" };
+/**
+ * Frente C — domínio da LINHAGEM oficial do sujeito (Licitação ou Contratação Direta), lido pela regra única do sujeito de
+ * contratação (`businessDomainForLineageRead`: estrito no próprio órgão; nunca lê outro tenant). Antes era fixo na Licitação.
+ */
+const domainOf = (organizationId: number, subjectId: string) => businessDomainForLineageRead(organizationId, subjectId);
+const OFFICIAL_TYPE: Partial<Record<DocRefKind2, "dfd" | "etp" | "tr" | "pesquisa_precos">> = { DFD: "dfd", ETP: "etp", TR: "tr", PESQUISA: "pesquisa_precos" };
 const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 /** Hash do conteúdo de um documento oficial, exatamente como o pin o verifica (fonte única para listar e validar pins). */
 export const officialContentHash = (content: string | null | undefined): string => sha256(content ?? "");
@@ -35,7 +39,7 @@ function pinOf(organizationId: number, doc: { id: string; lineageId: string; ver
 export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
   return {
     async resolveSources(organizationId, subjectId, sources, catalog, official, opts) {
-      if (isCatalogV2(catalog)) return resolveSourcesV2({ organizationId, processId: subjectId, catalog, asOfDate: today(), ...(official ? { official } : {}), ...(opts?.pinned ? { pinned: true } : {}), ...(opts?.preliminary ? { preliminary: opts.preliminary } : {}) }, sources);
+      if (isCatalogV2(catalog)) return resolveSourcesV2({ organizationId, processId: subjectId, catalog, asOfDate: today(), ...(official ? { official } : {}), ...(opts?.pinned ? { pinned: true } : {}), ...(opts?.preliminary ? { preliminary: opts.preliminary } : {}), ...(opts?.subjects ? { subjects: opts.subjects } : {}) }, sources);
       const out: Partial<Record<VariableSource2, CanonicalSourceSnapshot>> = {};
       for (const source of sources) {
         switch (source) {
@@ -51,7 +55,7 @@ export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
             break;
           }
           case "DFD": case "ETP": case "TR": {
-            const doc = await getLatestEmittedByOrigin(organizationId, DOMAIN, subjectId, OFFICIAL_TYPE[source]!);
+            const doc = await getLatestEmittedByOrigin(organizationId, await domainOf(organizationId, subjectId), subjectId, OFFICIAL_TYPE[source]!);
             if (doc) out[source] = { organizationId, data: { title: doc.title, version: doc.version, content: doc.content } };
             break;
           }
@@ -77,7 +81,7 @@ export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
       for (const kind of kinds) {
         const type = OFFICIAL_TYPE[kind];
         if (!type) continue; // ANNEX etc.: sem backing ⇒ ausente (o composer recusa se for exigido)
-        const doc = await getLatestEmittedByOrigin(organizationId, DOMAIN, subjectId, type);
+        const doc = await getLatestEmittedByOrigin(organizationId, await domainOf(organizationId, subjectId), subjectId, type);
         if (doc) out[kind] = pinOf(organizationId, doc);
       }
       return out;
@@ -92,13 +96,13 @@ export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
         if (!req) throw new TemplateSourceUnavailableError(`official:${kind}`, "OFFICIAL_PIN_REQUIRED", "informe o documento oficial EXATO (id + versão + hash); o servidor não escolhe \"o último\"");
         // Tenant-scoped por construção: documento de outro tenant é indistinguível de inexistente.
         const doc = await getOfficialDocument(req.documentId, organizationId);
-        if (!doc || doc.documentType !== type || doc.businessDomain !== DOMAIN || doc.origin !== subjectId || doc.status !== "emitido") {
+        if (!doc || doc.documentType !== type || doc.businessDomain !== await domainOf(organizationId, subjectId) || doc.origin !== subjectId || doc.status !== "emitido") {
           throw new TemplateSourceUnavailableError(`official:${kind}`, "OFFICIAL_PIN_NOT_FOUND", "documento oficial emitido não encontrado para este processo e tipo");
         }
         if (doc.version !== req.version || sha256(doc.content ?? "") !== req.contentHash) {
           throw new TemplateSourceUnavailableError(`official:${kind}`, "OFFICIAL_PIN_MISMATCH", "versão/hash informados não correspondem ao documento oficial persistido");
         }
-        const latest = await getLatestEmittedByOrigin(organizationId, DOMAIN, subjectId, type);
+        const latest = await getLatestEmittedByOrigin(organizationId, await domainOf(organizationId, subjectId), subjectId, type);
         if (!latest || latest.id !== doc.id) {
           throw new TemplateSourceUnavailableError(`official:${kind}`, "OFFICIAL_PIN_STALE", "existe versão oficial mais recente deste tipo; fixe a versão vigente");
         }

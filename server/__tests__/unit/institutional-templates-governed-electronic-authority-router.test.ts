@@ -34,6 +34,11 @@ vi.mock("../../db", async (importOriginal) => ({
   getOrganizationById: vi.fn(async (id: number) => ({ id, nome: "Órgão Sintético" })),
   createAuditLog: vi.fn(async () => undefined),
 }));
+// Frente C — o assunto governado é o SUJEITO DE CONTRATAÇÃO tipado (Licitação ou Direta); fora do órgão ⇒ inexistente.
+vi.mock("../../db/contractingSubject", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../db/contractingSubject")>()),
+  getContractingSubjectView: vi.fn(async (organizationId: number, processId: string) => (processId === "P1" && organizationId === 1 ? { id: "P1", organizationId: 1, kind: "licitacao" } : null)),
+}));
 vi.mock("../../db/procurement", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getProcess: vi.fn(async (processId: string, organizationId: number) => (processId === "P1" && organizationId === 1 ? { id: "P1", organizationId: 1 } : null)),

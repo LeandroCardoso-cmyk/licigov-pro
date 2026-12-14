@@ -1,0 +1,25 @@
+{
+  "modelKey": "PP_PESQUISA_PRECOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-pesquisa-precos-v1.0.0-draft.md",
+        "sha256": "7d413dd7fd567cf2785e0962ce93122700fbd949a7322dfe423ace83847f3e1d",
+        "bytes": 18391,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-pesquisa-precos-v1.0.0-draft.md",
+        "sha256": "e031ff72076034099ebabc200b361eb270133c4c88d39010c78a7524e7d7bbbc",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

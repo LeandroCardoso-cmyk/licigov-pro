@@ -13,7 +13,7 @@
  */
 import { createHash, randomBytes } from "crypto";
 import archiver from "archiver";
-import { getDraftById, listDraftEditsWithContent } from "../db/draftRevisions";
+import { getDraftById, getDraftByProcessKind, listDraftEditsWithContent } from "../db/draftRevisions";
 import { listManifestsForGeneratedDocument } from "../db/institutionalTemplates/manifests";
 import { getOfficialDocument } from "../db/officialDocuments";
 import {
@@ -34,7 +34,9 @@ import { resolveInstitutionalIdentity } from "./institutionalIdentityService";
 import { assertStorageUsable, storagePut, storageSignedUrl } from "../storage";
 import { sanitizeExportBaseName } from "./documentExportService";
 
-export type SnapshotKind = "dfd" | "etp" | "tr" | "edital";
+export type SnapshotKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico"
+  // Frente E — demais macrogrupos do motor compartilhado (mesmo renderer institucional; nenhum renderer por tipo).
+  | "contrato" | "aditivo" | "apostilamento" | "rescisao" | "parecer_inicial" | "instrucao_direta";
 export type SnapshotMode = "INDIVIDUAL" | "CONSOLIDATED" | "ZIP";
 export type SnapshotFormat = "pdf" | "docx";
 
@@ -43,11 +45,21 @@ export const SNAPSHOT_DOC_TITLES: Readonly<Record<SnapshotKind, string>> = {
   etp: "ETP — Estudo Técnico Preliminar",
   tr: "TR — Termo de Referência",
   edital: "Edital",
+  pesquisa_precos: "Relatório de Pesquisa de Preços",
+  projeto_basico: "Projeto Básico",
+  contrato: "Contrato",
+  aditivo: "Termo Aditivo",
+  apostilamento: "Termo de Apostilamento",
+  rescisao: "Termo de Extinção Contratual",
+  parecer_inicial: "Parecer Jurídico",
+  instrucao_direta: "Instrução da Contratação Direta",
 };
+/** Tipos exportáveis em ordem de apresentação (fonte única para a rota e a tela). */
+export const SNAPSHOT_KINDS: readonly SnapshotKind[] = Object.keys(SNAPSHOT_DOC_TITLES) as SnapshotKind[];
 const STATUS_LABEL: Readonly<Record<string, string>> = { rascunho: "RASCUNHO", em_revisao: "EM REVISÃO", aprovado: "APROVADO", rejeitado: "REJEITADO" };
 /** Tipo oficial do Document Engine → rótulo institucional da referência (o mesmo que o composer usa no texto). */
 const OFFICIAL_TYPE_LABEL: Readonly<Record<string, string>> = {
-  tr: DOC_REF_KIND_LABEL.TR, etp: DOC_REF_KIND_LABEL.ETP, dfd: DOC_REF_KIND_LABEL.DFD, edital: DOC_REF_KIND_LABEL.EDITAL,
+  tr: DOC_REF_KIND_LABEL.TR, etp: DOC_REF_KIND_LABEL.ETP, dfd: DOC_REF_KIND_LABEL.DFD, edital: DOC_REF_KIND_LABEL.EDITAL, pesquisa_precos: DOC_REF_KIND_LABEL.PESQUISA,
   contrato: DOC_REF_KIND_LABEL.CONTRATO, parecer_inicial: DOC_REF_KIND_LABEL.PARECER, parecer_final: DOC_REF_KIND_LABEL.PARECER,
 };
 const MIME: Readonly<Record<SnapshotFormat | "zip", string>> = {
@@ -337,3 +349,66 @@ export async function exportDraftSnapshot(input: SnapshotExportInput, ports: Sna
   const url = await ports.store(key, zip, MIME.zip, fileName, "attachment");
   return { url, fileName, mode: "ZIP", format: "zip", artifactHash: sha256Buf(zip), manifest };
 }
+
+// ─── Alvos de exportação (leitura para a tela: pin exato de cada revisão) ────────────────────────────────────────────
+
+export interface DraftExportRevision {
+  readonly revision: number;
+  readonly contentHash: string;
+  readonly isCurrent: boolean;
+  /** O conteúdo EXATO desta revisão está preservado e confere com o hash do ledger (exportável). */
+  readonly contentAvailable: boolean;
+  /** Peças que a composição de origem desta revisão referencia (0 ⇒ consolidado não se aplica). */
+  readonly referenceCount: number;
+  /** A revisão foi alterada depois da composição de origem (as referências seguem as do M1 de origem). */
+  readonly changedAfterComposition: boolean;
+}
+
+export interface DraftExportTarget {
+  readonly kind: SnapshotKind;
+  readonly title: string;
+  readonly documentId: string;
+  readonly status: string;
+  /** `null` ⇒ histórico não verificável: nenhuma revisão é atribuída por presunção e a exportação exata é recusada. */
+  readonly currentRevision: number | null;
+  readonly historyState: string;
+  readonly revisions: readonly DraftExportRevision[];
+}
+
+/**
+ * Pins EXATOS (documento, revisão, hash) das minutas do processo para a tela de exportação. Somente leitura; tenant-scoped; o rascunho
+ * é o canônico do processo+tipo. Não recompõe, não grava, não chama IA. A tela envia de volta exatamente um destes pins.
+ */
+export async function describeDraftExportTargets(organizationId: number, processId: string, kinds: readonly SnapshotKind[]): Promise<DraftExportTarget[]> {
+  const out: DraftExportTarget[] = [];
+  for (const kind of kinds) {
+    const draft = await getDraftByProcessKind(organizationId, processId, kind);
+    if (!draft) continue;
+    const entries = await listDraftEditsWithContent(organizationId, draft.id);
+    const governedOrigin = draft.authorUserId !== null;
+    const hashes = draftRevisionHashes(draft.content, entries, governedOrigin);
+    if (!hashes) {
+      const probe = resolveDraftSnapshot({ currentContent: draft.content, entries, governedOrigin, revision: 1 });
+      out.push({ kind, title: draft.title, documentId: draft.id, status: draft.status, currentRevision: null, historyState: probe.ok ? probe.snapshot.historyState : "NOT_VERIFIABLE", revisions: [] });
+      continue;
+    }
+    const stored = await listManifestsForGeneratedDocument(organizationId, draft.id);
+    const digests = stored.map((s) => ({ id: s.manifest.id, stage: s.manifest.stage, composedOutputHash: s.manifest.composedOutputHash, m: s.manifest }));
+    const current = hashes.length;
+    const revisions: DraftExportRevision[] = hashes.map((contentHash, i) => {
+      const revision = i + 1;
+      const snap = resolveDraftSnapshot({ currentContent: draft.content, entries, governedOrigin, revision, expectedContentHash: contentHash });
+      const origin = findCompositionOrigin(hashes, revision, digests);
+      const m = origin?.manifest.m;
+      return {
+        revision, contentHash, isCurrent: revision === current, contentAvailable: snap.ok,
+        referenceCount: m ? (m.preliminaryDocRefs?.length ?? 0) + m.officialDocRefs.length : 0,
+        changedAfterComposition: origin?.changedAfterComposition ?? false,
+      };
+    });
+    const head = resolveDraftSnapshot({ currentContent: draft.content, entries, governedOrigin, revision: current });
+    out.push({ kind, title: draft.title, documentId: draft.id, status: draft.status, currentRevision: current, historyState: head.ok ? head.snapshot.historyState : "NOT_VERIFIABLE", revisions: revisions.reverse() });
+  }
+  return out;
+}
+

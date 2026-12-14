@@ -1,0 +1,616 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "contratacao-direta/1.0.0-draft.c2",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph"
+  },
+  "inputs": {
+    "AGENTE_CONTRATACAO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.agenteContratacaoNome"
+    },
+    "AGENTE_CONTRATACAO_PORTARIA": {
+      "kind": "variable",
+      "var": "instituicao.agenteContratacaoPortaria"
+    },
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "ATO_ATUALIZACAO_LIMITES": {
+      "kind": "variable",
+      "var": "normativo.atoAtualizacaoLimites"
+    },
+    "ATO_DISPENSA_PARECER_JURIDICO": {
+      "kind": "variable",
+      "var": "normativo.atoDispensaParecerJuridico"
+    },
+    "AUTORIDADE_COMPETENTE_CARGO": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteCargo"
+    },
+    "AUTORIDADE_COMPETENTE_NOME": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteNome"
+    },
+    "CD_ALINEA_SERVICO_TECNICO": {
+      "kind": "variable",
+      "var": "cd.alineaServicoTecnico"
+    },
+    "CD_ANALISE_RISCOS_SIMPLIFICADA": {
+      "kind": "variable",
+      "var": "cd.analiseRiscosSimplificada"
+    },
+    "CD_ATENDIMENTO_RESSALVAS": {
+      "kind": "variable",
+      "var": "cd.atendimentoRessalvas"
+    },
+    "CD_AVALIACAO_IMOVEL": {
+      "kind": "variable",
+      "var": "cd.avaliacaoImovel"
+    },
+    "CD_CERTIFICACAO_IMOVEIS_PUBLICOS": {
+      "kind": "variable",
+      "var": "cd.certificacaoImoveisPublicos"
+    },
+    "CD_COMPROVACAO_CONSAGRACAO": {
+      "kind": "variable",
+      "var": "cd.comprovacaoConsagracao"
+    },
+    "CD_COMPROVACAO_NOTORIA_ESPECIALIZACAO": {
+      "kind": "variable",
+      "var": "cd.comprovacaoNotoriaEspecializacao"
+    },
+    "CD_CONTRATADO_DOCUMENTO": {
+      "kind": "variable",
+      "var": "cd.contratadoDocumento"
+    },
+    "CD_CONTRATADO_RAZAO_SOCIAL": {
+      "kind": "variable",
+      "var": "cd.contratadoRazaoSocial"
+    },
+    "CD_DATA_AVISO_DISPENSA": {
+      "kind": "variable",
+      "var": "cd.dataAvisoDispensa"
+    },
+    "CD_DATA_OCORRENCIA_EMERGENCIA": {
+      "kind": "variable",
+      "var": "cd.dataOcorrenciaEmergencia"
+    },
+    "CD_DEMONSTRACAO_REQUISITOS": {
+      "kind": "variable",
+      "var": "cd.demonstracaoRequisitos"
+    },
+    "CD_DOCUMENTOS_DISPENSADOS": {
+      "kind": "variable",
+      "var": "cd.documentosDispensados"
+    },
+    "CD_DOCUMENTO_EMPRESARIO_EXCLUSIVO": {
+      "kind": "variable",
+      "var": "cd.documentoEmpresarioExclusivo"
+    },
+    "CD_DOCUMENTO_EXCLUSIVIDADE": {
+      "kind": "variable",
+      "var": "cd.documentoExclusividade"
+    },
+    "CD_FATO_EMERGENCIAL": {
+      "kind": "variable",
+      "var": "cd.fatoEmergencial"
+    },
+    "CD_FORMA_CONTRATACAO": {
+      "kind": "variable",
+      "var": "cd.formaContratacao"
+    },
+    "CD_HIPOTESE_DISPENSA_PARECER": {
+      "kind": "variable",
+      "var": "cd.hipoteseDispensaParecer"
+    },
+    "CD_HIPOTESE_HABILITACAO_SIMPLIFICADA": {
+      "kind": "variable",
+      "var": "cd.hipoteseHabilitacaoSimplificada"
+    },
+    "CD_IDENTIFICACAO_IMOVEL": {
+      "kind": "variable",
+      "var": "cd.identificacaoImovel"
+    },
+    "CD_INCISO_DISPENSA_VALOR": {
+      "kind": "variable",
+      "var": "cd.incisoDispensaValor"
+    },
+    "CD_JUSTIFICATIVA_PRECO": {
+      "kind": "variable",
+      "var": "cd.justificativaPreco"
+    },
+    "CD_JUSTIFICATIVA_PRECO_ACIMA_ESTIMADO": {
+      "kind": "variable",
+      "var": "cd.justificativaPrecoAcimaEstimado"
+    },
+    "CD_JUSTIFICATIVA_SEM_AVISO": {
+      "kind": "variable",
+      "var": "cd.justificativaSemAviso"
+    },
+    "CD_JUSTIFICATIVA_SEM_ETP": {
+      "kind": "variable",
+      "var": "cd.justificativaSemEtp"
+    },
+    "CD_LICITACAO_ANTERIOR": {
+      "kind": "variable",
+      "var": "cd.licitacaoAnterior"
+    },
+    "CD_NOME_ARTISTA": {
+      "kind": "variable",
+      "var": "cd.nomeArtista"
+    },
+    "CD_PARECER_TECNICO_REFERENCIA": {
+      "kind": "variable",
+      "var": "cd.parecerTecnicoReferencia"
+    },
+    "CD_PERCENTUAL_ACIMA_ESTIMADO": {
+      "kind": "variable",
+      "var": "cd.percentualAcimaEstimado"
+    },
+    "CD_PRAZO_AVISO_DISPENSA": {
+      "kind": "variable",
+      "var": "cd.prazoAvisoDispensa"
+    },
+    "CD_PROFISSIONAIS_INDICADOS": {
+      "kind": "variable",
+      "var": "cd.profissionaisIndicados"
+    },
+    "CD_PROVIDENCIAS_LICITACAO": {
+      "kind": "variable",
+      "var": "cd.providenciasLicitacao"
+    },
+    "CD_QUADRO_HABILITACAO": {
+      "kind": "dataTable",
+      "tableKey": "quadro-habilitacao-contratado",
+      "source": "cd.quadroHabilitacao",
+      "columns": [
+        {
+          "key": "documento",
+          "header": "Documento"
+        },
+        {
+          "key": "emissor",
+          "header": "Emissor"
+        },
+        {
+          "key": "numeroVerificacao",
+          "header": "Número ou código de verificação"
+        },
+        {
+          "key": "emissao",
+          "header": "Emissão"
+        },
+        {
+          "key": "validade",
+          "header": "Validade"
+        },
+        {
+          "key": "situacao",
+          "header": "Situação"
+        }
+      ]
+    },
+    "CD_QUADRO_PROPOSTAS_RECEBIDAS": {
+      "kind": "dataTable",
+      "tableKey": "quadro-propostas-recebidas",
+      "source": "cd.quadroPropostasRecebidas",
+      "columns": [
+        {
+          "key": "fornecedor",
+          "header": "Fornecedor"
+        },
+        {
+          "key": "cnpj",
+          "header": "CNPJ"
+        },
+        {
+          "key": "data",
+          "header": "Data"
+        },
+        {
+          "key": "valor",
+          "header": "Valor (R$)"
+        },
+        {
+          "key": "situacao",
+          "header": "Situação"
+        }
+      ]
+    },
+    "CD_RAZAO_ESCOLHA_CONTRATADO": {
+      "kind": "variable",
+      "var": "cd.razaoEscolhaContratado"
+    },
+    "CD_REFERENCIA_DISPONIBILIDADE_ORCAMENTARIA": {
+      "kind": "variable",
+      "var": "cd.referenciaDisponibilidadeOrcamentaria"
+    },
+    "CD_RESULTADO_LICITACAO_ANTERIOR": {
+      "kind": "variable",
+      "var": "cd.resultadoLicitacaoAnterior"
+    },
+    "CD_RISCO_EMERGENCIAL": {
+      "kind": "variable",
+      "var": "cd.riscoEmergencial"
+    },
+    "CD_SINGULARIDADE_IMOVEL": {
+      "kind": "variable",
+      "var": "cd.singularidadeImovel"
+    },
+    "CD_SOMATORIO_EXERCICIO": {
+      "kind": "variable",
+      "var": "cd.somatorioExercicio"
+    },
+    "CD_TOTAL_EXERCICIO_COM_CONTRATACAO": {
+      "kind": "variable",
+      "var": "cd.totalExercicioComContratacao"
+    },
+    "CD_VALOR_CONTRATACAO": {
+      "kind": "variable",
+      "var": "cd.valorContratacao"
+    },
+    "DATA_EMISSAO_DOCUMENTO": {
+      "kind": "variable",
+      "var": "documento.dataEmissao"
+    },
+    "DATA_ORCAMENTO_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.dataOrcamentoEstimado"
+    },
+    "DECRETO_MUNICIPAL_REGULAMENTADOR": {
+      "kind": "variable",
+      "var": "instituicao.decretoMunicipalRegulamentador"
+    },
+    "DOCUMENTO_DEFINICAO_OBJETO": {
+      "kind": "variable",
+      "var": "processo.documentoDefinicaoObjeto"
+    },
+    "DOTACAO_ORCAMENTARIA": {
+      "kind": "variable",
+      "var": "julgamento.dotacaoOrcamentaria"
+    },
+    "FONTE_RECURSOS": {
+      "kind": "variable",
+      "var": "julgamento.fonteRecursos"
+    },
+    "FUNDAMENTO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "processo.fundamentoContratacaoDireta"
+    },
+    "INSTRUMENTO_EQUIVALENTE_TIPO": {
+      "kind": "variable",
+      "var": "contratacao.instrumentoEquivalenteTipo"
+    },
+    "LIMITE_DISPENSA_APLICAVEL": {
+      "kind": "variable",
+      "var": "normativo.limiteDispensaAplicavel"
+    },
+    "MARCO_INICIAL_VIGENCIA": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialVigencia"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NUMERO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "documento.numeroDocumento"
+    },
+    "NUMERO_DFD": {
+      "kind": "variable",
+      "var": "referencia.numeroDfd"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "PARECER_JURIDICO_CONCLUSAO": {
+      "kind": "variable",
+      "var": "parecer.conclusao"
+    },
+    "PARECER_JURIDICO_REFERENCIA": {
+      "kind": "variable",
+      "var": "parecer.referencia"
+    },
+    "PRAZO_VIGENCIA": {
+      "kind": "variable",
+      "var": "contratacao.prazoVigencia"
+    },
+    "REFERENCIA_DOCUMENTO_DEFINICAO_OBJETO": {
+      "kind": "variable",
+      "var": "referencia.documentoDefinicaoObjeto"
+    },
+    "REFERENCIA_ETP": {
+      "kind": "variable",
+      "var": "etp.referencia"
+    },
+    "REFERENCIA_PESQUISA_PRECOS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.referencia"
+    },
+    "SECRETARIA_REQUISITANTE": {
+      "kind": "variable",
+      "var": "processo.secretariaRequisitante"
+    },
+    "VALOR_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.valorEstimado"
+    }
+  },
+  "conditions": {
+    "SE_REGULAMENTO_MUNICIPAL_VERIFICADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    "SE_ETP_ELABORADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpElaborado",
+        "value": true
+      },
+      "group": "etp"
+    },
+    "SE_ETP_NAO_ELABORADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.etpElaborado",
+        "value": false
+      },
+      "group": "etp"
+    },
+    "SE_PARECER_JURIDICO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.parecerJuridico",
+        "value": "emitido"
+      },
+      "group": "parecer_juridico"
+    },
+    "SE_PARECER_JURIDICO_DISPENSADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.parecerJuridico",
+        "value": "dispensado"
+      },
+      "group": "parecer_juridico"
+    },
+    "SE_PARECER_TECNICO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.parecerTecnico",
+        "value": true
+      }
+    },
+    "SE_HABILITACAO_SIMPLIFICADA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.habilitacaoSimplificada",
+        "value": true
+      }
+    },
+    "SE_AVISO_DISPENSA": {
+      "when": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.hipoteseContratacaoDireta",
+            "value": "dispensa_valor"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.avisoDispensa",
+            "value": "realizado"
+          }
+        ]
+      },
+      "group": "aviso_dispensa"
+    },
+    "SE_SEM_AVISO_DISPENSA": {
+      "when": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.hipoteseContratacaoDireta",
+            "value": "dispensa_valor"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.avisoDispensa",
+            "value": "nao_realizado"
+          }
+        ]
+      },
+      "group": "aviso_dispensa"
+    },
+    "SE_PRECO_ACIMA_ESTIMADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.precoAcimaEstimado",
+        "value": true
+      }
+    },
+    "SE_RESSALVAS_PARECER": {
+      "when": {
+        "op": "eq",
+        "var": "parecer.tipoConclusao",
+        "value": "favoravel_com_ressalvas"
+      }
+    },
+    "SE_DISPENSA_VALOR": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_valor"
+      },
+      "group": "hipotese"
+    },
+    "SE_DISPENSA_DESERTA_FRACASSADA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_deserta_fracassada"
+      },
+      "group": "hipotese"
+    },
+    "SE_DISPENSA_EMERGENCIAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_emergencial"
+      },
+      "group": "hipotese"
+    },
+    "SE_DISPENSA_OUTRA_HIPOTESE": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_outra_hipotese"
+      },
+      "group": "hipotese"
+    },
+    "SE_INEXIGIBILIDADE_EXCLUSIVO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_exclusivo"
+      },
+      "group": "hipotese"
+    },
+    "SE_INEXIGIBILIDADE_ARTISTA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_artista"
+      },
+      "group": "hipotese"
+    },
+    "SE_INEXIGIBILIDADE_NOTORIA_ESPECIALIZACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_notoria_especializacao"
+      },
+      "group": "hipotese"
+    },
+    "SE_INEXIGIBILIDADE_IMOVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_imovel"
+      },
+      "group": "hipotese"
+    },
+    "SE_EMPRESARIO_EXCLUSIVO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.empresarioExclusivo",
+        "value": true
+      }
+    },
+    "SE_TERMO_DE_CONTRATO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.instrumentoContratual",
+        "value": "termo"
+      },
+      "group": "instrumento"
+    },
+    "SE_INSTRUMENTO_EQUIVALENTE": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.instrumentoContratual",
+        "value": "equivalente"
+      },
+      "group": "instrumento"
+    }
+  },
+  "exclusiveGroups": {
+    "etp": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ETP_ELABORADO",
+        "SE_ETP_NAO_ELABORADO"
+      ]
+    },
+    "parecer_juridico": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PARECER_JURIDICO",
+        "SE_PARECER_JURIDICO_DISPENSADO"
+      ]
+    },
+    "aviso_dispensa": {
+      "mode": "at-most-one",
+      "branches": [
+        "SE_AVISO_DISPENSA",
+        "SE_SEM_AVISO_DISPENSA"
+      ]
+    },
+    "hipotese": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_DISPENSA_VALOR",
+        "SE_DISPENSA_DESERTA_FRACASSADA",
+        "SE_DISPENSA_EMERGENCIAL",
+        "SE_DISPENSA_OUTRA_HIPOTESE",
+        "SE_INEXIGIBILIDADE_EXCLUSIVO",
+        "SE_INEXIGIBILIDADE_ARTISTA",
+        "SE_INEXIGIBILIDADE_NOTORIA_ESPECIALIZACAO",
+        "SE_INEXIGIBILIDADE_IMOVEL"
+      ]
+    },
+    "instrumento": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_TERMO_DE_CONTRATO",
+        "SE_INSTRUMENTO_EQUIVALENTE"
+      ]
+    }
+  },
+  "anchors": [],
+  "annexes": [],
+  "crossReferences": [],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:itens?|subitens?)\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bCláusulas?\\s+[A-Z]|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 73,
+    "renderCapable": 73,
+    "controls": 0,
+    "conditionTypes": 22
+  },
+  "findings": []
+}

@@ -28,7 +28,16 @@ export async function requireContractingSubject(
 
 /** O Edital é instrumento do Processo Licitatório: a Contratação Direta compartilha só DFD/ETP/TR (nunca simula licitação). */
 export function assertDocumentKindForSubject(kind: ContractingSubjectKind | undefined, documentKind: string): void {
-  if ((kind ?? "licitacao") === "direta" && documentKind === "edital") {
+  const subject = kind ?? "licitacao";
+  if (subject === "direta" && documentKind === "edital") {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Edital não se aplica à Contratação Direta." });
+  }
+  // Frente C/E — a instrução da Direta só existe no workspace da Direta; contrato, termos e parecer compostos pelo motor documental
+  // são ancorados no Processo Licitatório (os contratos da Direta seguem o fluxo próprio do workspace de contratos diretos).
+  if (subject === "licitacao" && documentKind === "instrucao_direta") {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "A instrução da Contratação Direta não se aplica ao Processo Licitatório." });
+  }
+  if (subject === "direta" && ["contrato", "aditivo", "apostilamento", "rescisao", "parecer_inicial"].includes(documentKind)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Este documento é ancorado no Processo Licitatório." });
   }
 }

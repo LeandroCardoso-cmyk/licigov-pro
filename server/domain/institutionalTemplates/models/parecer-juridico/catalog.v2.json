@@ -1,0 +1,871 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "parecer-juridico/1.0.0-draft.c2",
+  "vars": [
+    {
+      "name": "decisao.criteriosPrioridadeParecer",
+      "source": "NORMATIVE",
+      "path": "decisoes.criteriosPrioridadeParecer",
+      "description": "Ato da Procuradoria com critérios de prioridade verificado (nasce desativado: MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.minutaPadraoParecer",
+      "source": "LEGAL_OPINION",
+      "path": "decisoes.minutaPadraoParecer",
+      "description": "Minutas geradas de modelos-mestre em estado APROVADO (nasce desativado) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Cadastro do órgão — projeção; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "normativo.atoCriteriosPrioridadeParecer",
+      "source": "NORMATIVE",
+      "path": "atoCriteriosPrioridadeParecer",
+      "description": "Ato da Procuradoria que fixa critérios objetivos de prioridade (art. 53, § 1º, I) [Acervo normativo verificado — MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED; PJ_ATO_CRITERIOS_PRIORIDADE]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.criteriosPrioridadeParecer",
+        "value": true
+      }
+    },
+    {
+      "name": "parecer.adaptacoesExaminadas",
+      "source": "LEGAL_OPINION",
+      "path": "adaptacoesExaminadas",
+      "description": "Adaptações destacadas e examinadas (minuta de modelo-mestre aprovado) [Parecer; PJ_ADAPTACOES_EXAMINADAS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.minutaPadraoParecer",
+        "value": true
+      }
+    },
+    {
+      "name": "parecer.analiseMinutas",
+      "source": "LEGAL_OPINION",
+      "path": "analiseMinutas",
+      "description": "Análise das minutas — redação do parecerista; nunca IA, nunca padrão [Parecer; PJ_ANALISE_MINUTAS]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.assunto",
+      "source": "LEGAL_OPINION",
+      "path": "assunto",
+      "description": "Assunto — deve corresponder ao tipo de consulta (derivação/coerência com parecer.tipoConsulta pendente de regra governada) [Parecer; PJ_ASSUNTO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Análise prévia de edital de licitação e minutas",
+        "Análise de contratação direta",
+        "Análise de termo aditivo",
+        "Análise de adesão a ata de registro de preços"
+      ]
+    },
+    {
+      "name": "parecer.atoSubsequente",
+      "source": "LEGAL_OPINION",
+      "path": "atoSubsequente",
+      "description": "Ato subsequente condicionado às ressalvas (lista controlada; derivação pelo tipo de consulta pendente) [Parecer; PJ_ATO_SUBSEQUENTE]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "publicação do edital",
+        "autorização da contratação",
+        "assinatura do termo aditivo",
+        "autorização da adesão"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConclusao",
+        "value": "favoravel_com_ressalvas"
+      }
+    },
+    {
+      "name": "parecer.consulente",
+      "source": "LEGAL_OPINION",
+      "path": "consulente",
+      "description": "Autoridade ou agente que submeteu o processo (solicitação de parecer) [Parecer / solicitação; PJ_CONSULENTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.data",
+      "source": "LEGAL_OPINION",
+      "path": "data",
+      "description": "Data do parecer (dado do PARECER, não do processo — diverge de documento.dataEmissao do DFD por instrução do curador) [Parecer — atribuída na emissão; DATA_EMISSAO_DOCUMENTO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "parecer.descricaoConsulta",
+      "source": "LEGAL_OPINION",
+      "path": "descricaoConsulta",
+      "description": "Descrição do que foi submetido (relatório: IA \"Propõe\"; obrigatório ⇒ campo humano, não aiSlot) [Parecer; PJ_DESCRICAO_CONSULTA]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.ementa",
+      "source": "LEGAL_OPINION",
+      "path": "ementa",
+      "description": "Ementa (palavras-chave + conclusão em uma frase) — redigida pelo parecerista; nunca IA, nunca padrão [Parecer; PJ_EMENTA]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.fundamentoDesfavoravel",
+      "source": "LEGAL_OPINION",
+      "path": "fundamentoDesfavoravel",
+      "description": "Fundamentos da conclusão desfavorável — texto humano do parecerista; nunca IA, nunca padrão [Parecer; PJ_FUNDAMENTO_DESFAVORAVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConclusao",
+        "value": "desfavoravel"
+      }
+    },
+    {
+      "name": "parecer.inventarioDocumentos",
+      "source": "LEGAL_OPINION",
+      "path": "inventarioDocumentos",
+      "description": "Inventário de documentos do processo (do manifesto; a IA pode montar, o parecerista confere — resolvedor pendente) [Parecer; PJ_INVENTARIO_DOCUMENTOS]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "documento",
+          "type": "string",
+          "label": "Documento"
+        },
+        {
+          "key": "numeroVersao",
+          "type": "string",
+          "label": "Número/versão"
+        },
+        {
+          "key": "data",
+          "type": "date",
+          "label": "Data"
+        },
+        {
+          "key": "paginas",
+          "type": "string",
+          "label": "Folhas ou páginas"
+        },
+        {
+          "key": "hash",
+          "type": "string",
+          "label": "Hash"
+        }
+      ]
+    },
+    {
+      "name": "parecer.numero",
+      "source": "LEGAL_OPINION",
+      "path": "numero",
+      "description": "Número do parecer [Parecer — Procuradoria; atribuído na emissão; PJ_NUMERO_PARECER]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "parecer.objetoConclusao",
+      "source": "LEGAL_OPINION",
+      "path": "objetoConclusao",
+      "description": "Objeto da conclusão — deve corresponder ao tipo de consulta (derivação pendente) [Parecer; PJ_OBJETO_CONCLUSAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "do certame, com a publicação do edital",
+        "da contratação direta",
+        "da celebração do termo aditivo",
+        "da adesão à ata"
+      ]
+    },
+    {
+      "name": "parecer.pareceristaCargo",
+      "source": "LEGAL_OPINION",
+      "path": "pareceristaCargo",
+      "description": "Cargo do procurador [Parecer; PJ_PARECERISTA_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.pareceristaNome",
+      "source": "LEGAL_OPINION",
+      "path": "pareceristaNome",
+      "description": "Procurador responsável (cadastro de procuradores do tenant; nunca IA) [Parecer; PJ_PARECERISTA_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.pareceristaOab",
+      "source": "LEGAL_OPINION",
+      "path": "pareceristaOab",
+      "description": "UF e número de inscrição na OAB (nunca IA) [Parecer; PJ_PARECERISTA_OAB]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.recomendacoes",
+      "source": "LEGAL_OPINION",
+      "path": "recomendacoes",
+      "description": "Recomendações numeradas (requisito da Seção B, providência, responsável), ou o item único \"Não há recomendações.\" — parecerista [Parecer; PJ_RECOMENDACOES]",
+      "type": "list",
+      "renderable": true,
+      "required": true,
+      "itemType": "text"
+    },
+    {
+      "name": "parecer.referenciaModelosPadrao",
+      "source": "LEGAL_OPINION",
+      "path": "referenciaModelosPadrao",
+      "description": "Modelos-mestre aprovados utilizados (versão e hash) — o relatório indica \"Sistema\": resolvedor pendente [Parecer; PJ_REFERENCIA_MODELOS_PADRAO]",
+      "type": "list",
+      "renderable": true,
+      "required": false,
+      "itemType": "string",
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.minutaPadraoParecer",
+        "value": true
+      }
+    },
+    {
+      "name": "parecer.tipoConclusao",
+      "source": "LEGAL_OPINION",
+      "path": "tipoConclusao",
+      "description": "Tipo de conclusão do parecer jurídico (escolha exclusiva do parecerista; a IA nunca ativa) [Parecer; controla o grupo conclusao; mesma variável do modelo contratacao-direta]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "favoravel",
+        "favoravel_com_ressalvas",
+        "desfavoravel"
+      ]
+    },
+    {
+      "name": "parecer.tipoConsulta",
+      "source": "LEGAL_OPINION",
+      "path": "tipoConsulta",
+      "description": "Tipo de consulta (um por parecer) [Parecer; controla o grupo consulta; decisão de composição]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "edital",
+        "contratacao_direta",
+        "aditivo",
+        "adesao_ata"
+      ]
+    },
+    {
+      "name": "parecer.valorReferencia",
+      "source": "BUDGET",
+      "path": "valorReferenciaParecer",
+      "description": "Valor estimado formatado, ou \"sigiloso (art. 24)\" quando o orçamento for sigiloso — projeção a partir de julgamento.valorEstimado + decisão procurement.budget_disclosure PENDENTE (hoje ausente ⇒ falha fechada) [Orçamento / pesquisa; PJ_VALOR_REFERENCIA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.verificacao01Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao01Observacao",
+      "description": "Observação do requisito 1, com remissão ao documento e à página — parecerista [Parecer; PJ_O_01]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.verificacao01Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao01Situacao",
+      "description": "Situação do requisito 1 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_01]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ]
+    },
+    {
+      "name": "parecer.verificacao02Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao02Observacao",
+      "description": "Observação do requisito 2, com remissão ao documento e à página — parecerista [Parecer; PJ_O_02]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.verificacao02Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao02Situacao",
+      "description": "Situação do requisito 2 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_02]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ]
+    },
+    {
+      "name": "parecer.verificacao03Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao03Observacao",
+      "description": "Observação do requisito 3, com remissão ao documento e à página — parecerista [Parecer; PJ_O_03]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.verificacao03Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao03Situacao",
+      "description": "Situação do requisito 3 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_03]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ]
+    },
+    {
+      "name": "parecer.verificacao04Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao04Observacao",
+      "description": "Observação do requisito 4, com remissão ao documento e à página — parecerista [Parecer; PJ_O_04]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.verificacao04Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao04Situacao",
+      "description": "Situação do requisito 4 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_04]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ]
+    },
+    {
+      "name": "parecer.verificacao05Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao05Observacao",
+      "description": "Observação do requisito 5, com remissão ao documento e à página — parecerista [Parecer; PJ_O_05]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.verificacao05Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao05Situacao",
+      "description": "Situação do requisito 5 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_05]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ]
+    },
+    {
+      "name": "parecer.verificacao06Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao06Observacao",
+      "description": "Observação do requisito 6, com remissão ao documento e à página — parecerista [Parecer; PJ_O_06]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.verificacao06Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao06Situacao",
+      "description": "Situação do requisito 6 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_06]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ]
+    },
+    {
+      "name": "parecer.verificacao07Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao07Observacao",
+      "description": "Observação do requisito 7, com remissão ao documento e à página — parecerista [Parecer; PJ_O_07]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "parecer.verificacao07Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao07Situacao",
+      "description": "Situação do requisito 7 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_07]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ]
+    },
+    {
+      "name": "parecer.verificacao08Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao08Observacao",
+      "description": "Observação do requisito 8, com remissão ao documento e à página — parecerista [Parecer; PJ_O_08]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao08Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao08Situacao",
+      "description": "Situação do requisito 8 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_08]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao09Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao09Observacao",
+      "description": "Observação do requisito 9, com remissão ao documento e à página — parecerista [Parecer; PJ_O_09]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao09Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao09Situacao",
+      "description": "Situação do requisito 9 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_09]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao10Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao10Observacao",
+      "description": "Observação do requisito 10, com remissão ao documento e à página — parecerista [Parecer; PJ_O_10]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao10Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao10Situacao",
+      "description": "Situação do requisito 10 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_10]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao11Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao11Observacao",
+      "description": "Observação do requisito 11, com remissão ao documento e à página — parecerista [Parecer; PJ_O_11]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao11Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao11Situacao",
+      "description": "Situação do requisito 11 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_11]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao12Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao12Observacao",
+      "description": "Observação do requisito 12, com remissão ao documento e à página — parecerista [Parecer; PJ_O_12]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao12Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao12Situacao",
+      "description": "Situação do requisito 12 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_12]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "in",
+        "var": "parecer.tipoConsulta",
+        "values": [
+          "edital",
+          "contratacao_direta",
+          "aditivo"
+        ]
+      }
+    },
+    {
+      "name": "parecer.verificacao13Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao13Observacao",
+      "description": "Observação do requisito 13, com remissão ao documento e à página — parecerista [Parecer; PJ_O_13]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      }
+    },
+    {
+      "name": "parecer.verificacao13Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao13Situacao",
+      "description": "Situação do requisito 13 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_13]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      }
+    },
+    {
+      "name": "parecer.verificacao14Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao14Observacao",
+      "description": "Observação do requisito 14, com remissão ao documento e à página — parecerista [Parecer; PJ_O_14]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      }
+    },
+    {
+      "name": "parecer.verificacao14Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao14Situacao",
+      "description": "Situação do requisito 14 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_14]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      }
+    },
+    {
+      "name": "parecer.verificacao15Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao15Observacao",
+      "description": "Observação do requisito 15, com remissão ao documento e à página — parecerista [Parecer; PJ_O_15]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      }
+    },
+    {
+      "name": "parecer.verificacao15Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao15Situacao",
+      "description": "Situação do requisito 15 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_15]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      }
+    },
+    {
+      "name": "parecer.verificacao16Observacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao16Observacao",
+      "description": "Observação do requisito 16, com remissão ao documento e à página — parecerista [Parecer; PJ_O_16]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      }
+    },
+    {
+      "name": "parecer.verificacao16Situacao",
+      "source": "LEGAL_OPINION",
+      "path": "verificacao16Situacao",
+      "description": "Situação do requisito 16 da lista de verificação do tipo de consulta ativo — juízo do parecerista (a IA só pré-preenche situação documental fora do template) [Parecer; PJ_V_16]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "Atendido",
+        "Atendido com ressalva",
+        "Não atendido",
+        "Não se aplica"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      }
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; NUMERO/ANO do processo — no mestre o mesmo ANO também compõe o nº do parecer (ver notes.md); ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.fundamentoContratacaoDireta",
+      "source": "PROCESS",
+      "path": "fundamentoContratacaoDireta",
+      "description": "Fundamento legal da contratação direta (texto canônico de `directLegalBasisCatalog`, ex.: \"Art. 75, II\") [Processo — enquadramento é DECISÃO HUMANA; só na lista SE_PJ_CONTRATACAO_DIRETA; FUNDAMENTO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "contratacao_direta"
+      }
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo — projeção canônica; mesmo campo do ETP/TR/Edital; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.secretariaRequisitante",
+      "source": "PROCESS",
+      "path": "secretariaRequisitante",
+      "description": "Unidade requisitante [Contexto canônico — demand.requestingUnit; SECRETARIA_REQUISITANTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

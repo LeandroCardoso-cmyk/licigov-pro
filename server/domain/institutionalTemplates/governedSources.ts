@@ -33,7 +33,13 @@ export const PROCESS_SCOPE_SOURCES = ["PROCESS", "TR", "ITEMS", "CERTAME_CONFIG"
 export const ORG_SCOPE_SOURCES = ["POLICY", "IDENTITY"] as const;
 export type ProcessScopeSource = (typeof PROCESS_SCOPE_SOURCES)[number];
 export type OrgScopeSource = (typeof ORG_SCOPE_SOURCES)[number];
-export type GovernedScope = "PROCESS" | "ORG";
+/**
+ * DOC-MODELS (Frente C) — fontes de SUJEITO documental próprio: os fatos do CONTRATO (assunto = id do Contract Workspace) e do PARECER
+ * (assunto = id do workspace do parecer). Cada sujeito tem o seu registro governado — nunca o registro do processo, nunca presunção.
+ */
+export const CONTRACT_SCOPE_SOURCES = ["CONTRACT"] as const;
+export const LEGAL_OPINION_SCOPE_SOURCES = ["LEGAL_OPINION"] as const;
+export type GovernedScope = "PROCESS" | "ORG" | "CONTRACT" | "LEGAL_OPINION";
 
 /**
  * Caminhos cuja AUTORIDADE é um dado canônico do domínio (nunca decisão humana). Chaves = `fonte` → caminhos do catálogo.
@@ -45,6 +51,8 @@ export const AUTHORITY_OWNED_PATHS: Readonly<Partial<Record<VariableSource2, rea
   IDENTITY: ["municipioNome", "municipioCnpj", "municipioEndereco", "municipioTelefone", "municipioSite"],
   ITEMS: ["quadroItensContratacao"],
   BUDGET: ["valorEstimado"],
+  // DOC-MODELS (Frente C) — projetados da linha do Contract Workspace (o número oficial e o contratado nunca são digitados no modelo).
+  CONTRACT: ["numero", "ano", "contratado.razaoSocial", "valorTotal"],
 });
 
 const MAX_FIELDS_PER_SECTION = 400;
@@ -75,7 +83,7 @@ export interface GovernedPayload {
 }
 
 export function allowedSources(scope: GovernedScope): readonly VariableSource2[] {
-  return scope === "PROCESS" ? PROCESS_SCOPE_SOURCES : ORG_SCOPE_SOURCES;
+  return scope === "PROCESS" ? PROCESS_SCOPE_SOURCES : scope === "ORG" ? ORG_SCOPE_SOURCES : scope === "CONTRACT" ? CONTRACT_SCOPE_SOURCES : LEGAL_OPINION_SCOPE_SOURCES;
 }
 
 /** Valida UMA seção contra o catálogo v2 (tipos e caminhos). Devolve os campos normalizados. */

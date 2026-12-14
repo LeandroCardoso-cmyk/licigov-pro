@@ -1,0 +1,68 @@
+{
+  "astSemanticHash": "dd0dbf9080391b409778a245aabdbfaeff69e95154b928695df12511f478c7f8",
+  "report": {
+    "mappedInputs": 84,
+    "renderCapableInputs": 84,
+    "controlInputs": 0,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 90,
+      "systemNote": 24,
+      "condition": 0
+    },
+    "noteOnlyInputs": [
+      "DESCRICAO_PASTA_TECNICA"
+    ],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 16,
+    "conditionTypesUsed": [
+      "SE_ADMITE_SUBCONTRATACAO",
+      "SE_EXIGE_BALANCO",
+      "SE_EXIGE_GARANTIA_CONTRATUAL",
+      "SE_INDICACAO_MARCA",
+      "SE_LEVANTAMENTOS_APLICAVEL",
+      "SE_LEVANTAMENTOS_NAO_APLICAVEL",
+      "SE_MAIOR_DESCONTO",
+      "SE_MATRIZ_DE_RISCOS",
+      "SE_ORCAMENTO_PUBLICO",
+      "SE_ORCAMENTO_SIGILOSO",
+      "SE_PARTICIPACAO_CONSORCIO",
+      "SE_PROJETO_EXECUTIVO_POSTERIOR",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO",
+      "SE_VEDACAO_CONSORCIO",
+      "SE_VEDA_SUBCONTRATACAO",
+      "SE_VISITA_TECNICA_FACULTATIVA"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 17,
+    "inlineConditionBlocks": 4,
+    "balancedConditions": true,
+    "exclusiveGroups": 4,
+    "choicesBuilt": 4,
+    "systemNotes": 15,
+    "systemNotesRendered": 0,
+    "ignoredLines": 5,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 0,
+      "replaced": 0,
+      "externalCitations": 1,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 0,
+      "attached": 0
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": [
+    {
+      "id": "PB-BDI-VERSAO-PUBLICA",
+      "description": "A nota da Seção 6 diz que, com orçamento sigiloso, VALOR_ESTIMADO e PB_BDI_PERCENTUAL não aparecem na versão pública; no texto do mestre o item 6.3 (BDI) NÃO está em bloco condicional. A AST reproduz o mestre (6.3 sempre renderizado); a supressão do BDI na versão pública depende de decisão humana/jurídica e de regra governada própria — não foi inferida da nota."
+    }
+  ]
+}

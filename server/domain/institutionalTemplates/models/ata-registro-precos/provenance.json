@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "RP_ATA_REGISTRO_PRECOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "8f9d131e9ca0a4f6b1620155f32eafc348820a009f42926703b1e108c2e08068",
+  "sourceBytes": 19295,
+  "mappingSha256": "52d4e1d914fd4479c21dc4e286a2eeaff906c850463d080677bd4a926d383557",
+  "catalogVersion": "ata-registro-precos/1.0.0-draft.c2"
+}

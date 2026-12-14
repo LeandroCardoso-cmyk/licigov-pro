@@ -73,15 +73,15 @@ describe("fontes e referências", () => {
     const r = validateVariableCatalog2(catalog);
     const sourceIssues = r.ok ? [] : r.issues.filter((i) => /source/i.test(i.path) || /fonte/i.test(i.message));
     expect(sourceIssues).toEqual([]);
-    expect(INTEGRATED_CAPABILITIES.sources).toMatchObject({ PRICE_RESEARCH: true, CONTRACT: false, LEGAL_OPINION: false });
+    expect(INTEGRATED_CAPABILITIES.sources).toMatchObject({ PRICE_RESEARCH: true, CONTRACT: true, LEGAL_OPINION: true });
     expect(BASELINE_CAPABILITIES_D4BB209.sources).toMatchObject({ PRICE_RESEARCH: false, CONTRACT: false, LEGAL_OPINION: false });
   });
 
-  it("CONTRACT e LEGAL_OPINION recusam com SUBJECT_NOT_SUPPORTED (nunca omitidas em silêncio nem presumidas)", async () => {
+  it("CONTRACT e LEGAL_OPINION sem pin do sujeito recusam com SUBJECT_PIN_REQUIRED (nunca omitidas em silêncio nem presumidas)", async () => {
     const rc = { organizationId: 11, processId: "p1", catalog: { format: "tpl-catalog/2", version: "x", vars: [] }, asOfDate: "2026-12-13" } as unknown as Parameters<typeof resolveSourcesV2>[0];
     for (const s of ["CONTRACT", "LEGAL_OPINION"] as const) {
       const err = await resolveSourcesV2(rc, [s]).then(() => null, (e: unknown) => e as { reason?: string; source?: string });
-      expect(err, s).toMatchObject({ reason: "SUBJECT_NOT_SUPPORTED", source: s });
+      expect(err, s).toMatchObject({ reason: "SUBJECT_PIN_REQUIRED", source: s });
     }
   });
 

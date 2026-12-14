@@ -6,12 +6,14 @@
  */
 import { z } from "zod";
 import { getProcess } from "../db/procurement";
+import { getContractingSubjectView } from "../db/contractingSubject";
+import type { ContractingSubjectKind } from "../domain/contractingSubject";
 import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { translatePersistenceError } from "../services/institutionalTemplates/adapters/errors";
 import { TemplateReviewService } from "../services/institutionalTemplates/reviewService";
 import { TemplateSlotResolutionService } from "../services/institutionalTemplates/slotResolutionService";
 import { GovernedSourceService } from "../services/institutionalTemplates/governedSourceService";
-import { generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
+import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { TRPCError } from "@trpc/server";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
 import { TEMPLATE_DOCUMENT_KINDS, type TemplateDocumentKind } from "../domain/institutionalTemplates";
@@ -195,6 +197,9 @@ const expectedRevision = z.number().int().min(0).max(1_000_000);
 const actBase = { confirm: z.boolean(), idempotencyKey: z.string().min(8).max(128), decision: decisionSchema.optional(), note: z.string().max(2000).optional(), expectedRevision };
 const governedFieldsBase = { catalogVersion: z.string().min(3).max(120), fields: z.record(z.string().min(1).max(200), z.unknown()), participation: z.unknown().optional(), ...actBase };
 const processFieldsInput = z.object({ processId: z.string().min(1).max(20), source: z.enum(["PROCESS", "TR", "ITEMS", "CERTAME_CONFIG", "NORMATIVE", "BUDGET", "LIFECYCLE"]), ...governedFieldsBase }).strict();
+/** DOC-MODELS (Frente C) — campos governados do SUJEITO documental (contrato / parecer), sempre o id exato do sujeito do órgão. */
+const contractFieldsInput = z.object({ contractId: z.string().min(1).max(20), source: z.literal("CONTRACT"), ...governedFieldsBase }).strict();
+const legalOpinionFieldsInput = z.object({ legalOpinionId: z.string().min(1).max(20), source: z.literal("LEGAL_OPINION"), ...governedFieldsBase }).strict();
 const orgFieldsInput = z.object({ source: z.enum(["POLICY", "IDENTITY"]), ...governedFieldsBase }).strict();
 const profileInput = z.object({ catalogVersion: z.string().min(3).max(120), roles: z.unknown().optional(), defaults: z.unknown().optional(), platforms: z.unknown().optional(), ...actBase }).strict();
 const baseDateInput = z.object({ processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), baseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), ...actBase }).strict();
@@ -208,17 +213,39 @@ const budgetAllocationInput = z.object({
 }).strict();
 
 const generateInput = z.object({
-  processId: z.string().min(1).max(20), documentKind: z.enum(KINDS), documentType: z.enum(["dfd", "etp", "tr", "edital"]),
+  processId: z.string().min(1).max(20), documentKind: z.enum(KINDS), documentType: z.enum(["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "contrato", "aditivo", "apostilamento", "rescisao", "parecer_inicial", "instrucao_direta"]),
   scope, asOf: iso.optional(), title: z.string().min(1).max(500),
   /** Narrativas de IA entram SÓ por id de execução auditável (o texto nunca vem do cliente). */
   aiExecutionIds: z.array(z.string().min(1).max(20)).max(20).optional(),
   /** Documento(s) oficial(is) EXATO(S) (id + versão + hash) escolhido(s) por pessoa para cada docRef — nunca "o último". */
-  officialPins: z.object({ TR: officialPin.optional(), ETP: officialPin.optional(), DFD: officialPin.optional() }).strict().optional(),
+  officialPins: z.object({ TR: officialPin.optional(), ETP: officialPin.optional(), DFD: officialPin.optional(), PESQUISA: officialPin.optional() }).strict().optional(),
+  /** DOC-MODELS (Frente C) — sujeito documental EXATO (contrato / parecer do órgão, vinculado ao processo) escolhido por pessoa. */
+  subjects: z.object({ contractId: id.optional(), legalOpinionId: id.optional() }).strict().optional(),
 }).strict();
 
-/** Processo inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada para um assunto alheio). */
-async function assertProcessInTenant(processId: string, organizationId: number): Promise<void> {
-  if (!(await getProcess(processId, organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+/**
+ * Sujeito de contratação (Processo Licitatório OU workspace da Contratação Direta — identidade tipada única em
+ * `contracting_subjects`) inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada
+ * para um assunto alheio).
+ */
+async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<void> {
+  const subject = await getContractingSubjectView(organizationId, processId);
+  if (!subject || (opts.licitacaoOnly && subject.kind !== "licitacao")) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+}
+/** Auditoria P1-2 — decisões do CERTAME não existem na Contratação Direta (sem certame): recusa indistinguível de inexistente. */
+const CERTAME_ONLY_SOURCES: ReadonlySet<string> = new Set(["CERTAME_CONFIG"]);
+
+/**
+ * Frente C — âncora da COMPOSIÇÃO: a instrução da Contratação Direta (`contr_direta`) só se compõe sobre um workspace da Direta;
+ * os preparatórios (DFD, ETP, TR, Pesquisa, Projeto Básico) sobre Licitação OU Direta;
+ * os demais (Edital, contrato, termos, parecer), só sobre um Processo Licitatório (comportamento anterior). Tipo incoerente é
+ * indistinguível de inexistente (fail-closed, sem enumeração).
+ */
+async function assertCompositionAnchor(processId: string, organizationId: number, documentKind: TemplateDocumentKind): Promise<ContractingSubjectKind> {
+  const subject = await getContractingSubjectView(organizationId, processId);
+  const admits = (k: ContractingSubjectKind) => documentKind === "contr_direta" ? k === "direta" : k === "licitacao" || DIRECT_PREPARATORY_KINDS.has(documentKind);
+  if (!subject || !admits(subject.kind)) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+  return subject.kind;
 }
 
 function trpcCode(code: TemplateWorkflowErrorCode): TRPCError["code"] {
@@ -485,13 +512,21 @@ export const institutionalTemplatesRouter = router({
   governed: router({
     recordProcessFields: templatesProcedure("govern").input(processFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
+        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
       })),
+    /** DOC-MODELS (Frente C) — dados do contrato (sujeito próprio). Contrato de outro órgão é indistinguível de inexistente. */
+    recordContractFields: templatesProcedure("govern").input(contractFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
+        new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do contrato", decision, note) }))),
+    /** DOC-MODELS (Frente C) — dados do parecer (sujeito próprio). Elaboração documental: não é a conclusão jurídica nem a assinatura do parecer. */
+    recordLegalOpinionFields: templatesProcedure("govern").input(legalOpinionFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
+        new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordLegalOpinionFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do parecer", decision, note) }))),
     /** CertameConfig: decisões tomadas UMA vez por processo (escrita semântica; o Edital apenas as consome). */
     recordCertameConfig: templatesProcedure("govern").input(processFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
+        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: true });
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordCertameConfig(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro das decisões do certame", decision, note) });
       })),
     /** Regime de participação dos Itens (item > lote > padrão): a configuração canônica da qual o Edital DERIVA o regime. */
@@ -531,7 +566,7 @@ export const institutionalTemplatesRouter = router({
   compose: router({
     generate: templatesProcedure("generate").input(generateInput)
       .mutation(({ ctx, input }) => guarded(async () => {
-        if (!(await getProcess(input.processId, ctx.wctx.organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+        const subjectKind = await assertCompositionAnchor(input.processId, ctx.wctx.organizationId, input.documentKind);
         const ports = getTemplateCompositionPorts();
         const outputs = input.aiExecutionIds?.length ? await ports.review.loadAiOutputs(ctx.wctx.organizationId, input.aiExecutionIds) : [];
         if (outputs.length !== (input.aiExecutionIds?.length ?? 0)) {
@@ -540,7 +575,7 @@ export const institutionalTemplatesRouter = router({
         const result = await generateTemplatedDocument({
           organizationId: ctx.wctx.organizationId, subjectId: input.processId, documentKind: input.documentKind, documentType: input.documentType,
           scope: input.scope, ...(input.asOf ? { asOf: input.asOf } : {}), title: input.title, actorUserId: ctx.wctx.actor.userId, correlationId: ctx.wctx.correlationId,
-          aiNarratives: outputs, ...(input.officialPins ? { officialPins: input.officialPins } : {}),
+          aiNarratives: outputs, ...(input.officialPins ? { officialPins: input.officialPins } : {}), ...(input.subjects ? { subjects: input.subjects } : {}), subjectKind,
         }, ports);
         return {
           generationManifestId: result.generationManifest.id, generatedDocumentId: result.generatedDocumentId, replayed: result.replayed,

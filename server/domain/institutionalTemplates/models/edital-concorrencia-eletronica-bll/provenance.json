@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_BLL",
+  "sourceLogicalVersion": "1.0.1-draft",
+  "sourceSha256": "bf24b8f013fb47cb6458bcd4f70054ac86dd0ab754e2319108a15ac556b3688b",
+  "sourceBytes": 167551,
+  "mappingSha256": "3c666b93a34412818c36e52cde017695cb8305ebcbaaefe1e2282a4273c9ae8a",
+  "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2"
+}

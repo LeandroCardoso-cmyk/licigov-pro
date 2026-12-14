@@ -7,7 +7,7 @@
 import { createHash } from "crypto";
 import { getOrganizationById } from "../../db/organizations";
 import { getOfficialDocument } from "../../db/officialDocuments";
-import { getProcess } from "../../db/procurement";
+import { getContractingSubjectView } from "../../db/contractingSubject";
 import { getDraftById } from "../../db/draftRevisions";
 import type { PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
 import type { DocRefKind2 } from "../../domain/institutionalTemplates/ast2";
@@ -62,7 +62,8 @@ export async function resolveEditalProjections(
   };
 
   if (wanted.has("PROCESS_OBJECT")) {
-    const p = await getProcess(processId, organizationId).catch(() => null);
+    // Frente C — sujeito de contratação tipado (Licitação OU Contratação Direta): o objeto vem do próprio sujeito, nunca de outro domínio.
+    const p = await getContractingSubjectView(organizationId, processId).catch(() => null);
     put("PROCESS_OBJECT", clean(p?.object), { processId, processNumber: p?.processNumber ?? "" });
   }
   if (wanted.has("REQUESTING_UNIT")) {
@@ -92,7 +93,7 @@ export async function resolveEditalProjections(
     if (!draft || draft.processId !== processId || draft.kind !== "tr" || contentHashOf(draft.content) !== pin.contentHash) {
       throw new TemplateSourceUnavailableError("preliminary:TR", "PRELIMINARY_PIN_MISMATCH", "a minuta do TR projetada não corresponde à referência exata informada");
     }
-    const p = await getProcess(processId, organizationId).catch(() => null);
+    const p = await getContractingSubjectView(organizationId, processId).catch(() => null);
     const name = wanted.get("TR_OBJECT");
     const value = clean(p?.object);
     if (name && value) out.set(name, { value, origin: "TR (minuta preliminar)", ref: { draftId: pin.documentId, revision: pin.revision, contentHash: pin.contentHash, referenceStatus: "PRELIMINARY" } });

@@ -1,0 +1,25 @@
+{
+  "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-contratacao-direta-v1.0.0-draft.md",
+        "sha256": "873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2",
+        "bytes": 23385,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-contratacao-direta-v1.0.0-draft.md",
+        "sha256": "a1131d235c12163378d2af7420ad905c28525f9968369c5f5ce2446e41ed0586",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

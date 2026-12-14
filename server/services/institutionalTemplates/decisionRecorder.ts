@@ -11,6 +11,8 @@ import {
   type DecisionRequest, type DecisionSubjectType, type InstitutionalDecision, type InstitutionalDecisionType,
 } from "../../domain/institutionalDecision";
 import { TemplateWorkflowError } from "./errors";
+import { assertDirectInstructionWritableTx } from "../directInstructionGuard";
+import type { ProcurementExecutor } from "../../db/procurement";
 import type { WorkflowContext } from "./ports";
 
 export interface DecisionActInput {
@@ -64,6 +66,11 @@ export function assertDecisionRequestValid(request: DecisionRequest): void {
  * por uma transação JÁ ABERTA que precise gravar a decisão junto com outro efeito (E2: edição do rascunho + resolução, tudo-ou-nada).
  */
 export async function recordDecisionInTx(tx: TemplatesTx, ctx: WorkflowContext, spec: RecordDecisionSpec, request: DecisionRequest): Promise<RecordedDecision> {
+  // Frente C (auditoria P0-1) — fontes governadas do sujeito podem ser de um workspace da Contratação Direta: com a instrução protegida
+  // (ratificada) nenhuma fonte muda. Guarda compartilhada como PRIMEIRA leitura (FOR UPDATE); no-op para a Licitação.
+  if (spec.subjectType === "procurement.source_fields" || spec.subjectType === "procurement.budget_disclosure") {
+    await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, ctx.organizationId, spec.subjectId, "Registro de fonte governada");
+  }
   const exists = await lockDecisionSubject(tx, ctx.organizationId, spec.subjectType, spec.subjectId);
   if (!exists) throw new TemplatePersistenceError("NOT_FOUND", "assunto inexistente neste tenant");
   const [byKey, current] = await Promise.all([

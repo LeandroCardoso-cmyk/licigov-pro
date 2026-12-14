@@ -5,6 +5,7 @@
  * consequência do fluxo. tenantProcedure, multi-tenant, timeline auditável.
  * Todo acesso ao Kernel ocorre via kernelAccessService (nos serviços).
  */
+import type { PromotableKind } from "../services/documentPromotionService";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { displayLateBoundForDraft } from "../domain/institutionalTemplates/lifecycleLateBound";
 import { z } from "zod";
@@ -51,7 +52,7 @@ import { missingOfficialKinds, processIssueRefusalMessage } from "../domain/proc
 import { serviceLogger } from "../services/observabilityService";
 import { demonstrativePriceNotice } from "../services/priceGovernanceService";
 import { exportDocument as exportDocumentCore, formatBrazilianDateTime } from "../services/documentExportService";
-import { exportDraftSnapshot, SnapshotExportError } from "../services/draftSnapshotExportService";
+import { describeDraftExportTargets, exportDraftSnapshot, SnapshotExportError, SNAPSHOT_KINDS, type SnapshotKind } from "../services/draftSnapshotExportService";
 import { logActivity } from "../services/activityLogService";
 import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, PROCUREMENT_PROCESS_ALREADY_EXISTS_MESSAGE, procurementCreateMismatches,
@@ -113,7 +114,7 @@ const REGENERATION_GUARD_FIELDS = {
  * (`requireProcess`, geração ativa) e sujeito `processo_licitatorio`. Direta: `requireContractingSubject` + recusa do Edital
  * (`assertDocumentKindForSubject`); o domínio gravado é `contratacao_direta` (linhagem oficial própria, nunca rotulada como Licitação).
  */
-async function requireEmissionSubject(processId: string, orgId: number, subjectKind: ContractingSubjectKind | undefined, kind: "dfd" | "etp" | "tr" | "edital") {
+async function requireEmissionSubject(processId: string, orgId: number, subjectKind: ContractingSubjectKind | undefined, kind: PromotableKind) {
   if ((subjectKind ?? "licitacao") === "licitacao") {
     const p = await requireProcess(processId, orgId);
     return { businessDomain: "processo_licitatorio" as const, processNumber: p.processNumber, object: p.object };
@@ -502,10 +503,23 @@ export const procurementProcessRouter = router({
    * CONSOLIDATED (peças referenciadas incorporadas — recusado se alguma estiver indisponível) e ZIP (artefatos separados, consolidado
    * quando completo, manifest.json e LEIA-ME). Mesmo RBAC da exportação existente (`tenantProcedure`, leitura): não amplia acesso.
    */
+  /**
+   * DOC-EXCELLENCE-01 (Frente A) — pins EXATOS das minutas do processo (documento, revisão, hash) para a tela de exportação.
+   * Somente leitura; tenant-scoped; nunca "latest" implícito: a tela devolve um destes pins a `exportDraftSnapshot`.
+   */
+  draftExportTargets: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      const kinds = SNAPSHOT_KINDS.filter((k) => { try { assertDocumentKindForSubject(input.subjectKind, k); return true; } catch { return false; } });
+      return { targets: await describeDraftExportTargets(orgId, input.processId, kinds) };
+    }),
+
   exportDraftSnapshot: tenantProcedure
     .input(z.object({
       processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT,
-      kind: z.enum(["dfd", "etp", "tr", "edital"]),
+      kind: z.enum(SNAPSHOT_KINDS as [SnapshotKind, ...SnapshotKind[]]),
       pin: z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().regex(/^[0-9a-f]{64}$/) }).strict(),
       mode: z.enum(["INDIVIDUAL", "CONSOLIDATED", "ZIP"]),
       formats: z.array(z.enum(["pdf", "docx"])).min(1).max(2),
@@ -1382,7 +1396,7 @@ export const procurementProcessRouter = router({
    * × última versão OFICIAL emitida. Permite à UI mostrar a versão emitida e sinalizar divergência.
    */
   officialSummary: tenantProcedure
-    .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, kind: z.enum(["dfd", "etp", "tr", "edital"]) }))
+    .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, kind: z.enum(["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico"]) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const subject = await requireEmissionSubject(input.processId, orgId, input.subjectKind, input.kind);
@@ -1400,7 +1414,7 @@ export const procurementProcessRouter = router({
       processId: z.string().min(1),
       /** PROMPT 15.1 — sujeito tipado: Contratação Direta emite ETP/TR pelo MESMO pipeline (Edital recusado). */
       subjectKind: SUBJECT_KIND_INPUT,
-      kind: z.enum(["dfd", "etp", "tr", "edital"]),
+      kind: z.enum(["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico"]),
       idempotencyKey: z.string().trim().min(1),
       /** OBRIGATÓRIO — hash do rascunho que o emissor revisou/confirmou (integridade da emissão). */
       expectedContentHash: z.string().trim().min(1),

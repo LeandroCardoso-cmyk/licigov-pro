@@ -368,6 +368,27 @@ describe.skipIf(!DB)("DOC-EXCELLENCE-01 — snapshot exato, pacote com anexos e 
     evidence.S7 = { originRevision: 1, changedAfterComposition: true };
   }, 300_000);
 
+  it("S9 — alvos de exportação (tela): pins exatos por revisão, histórica identificada, referências, nenhuma escrita; outro órgão não enxerga", async () => {
+    const before = await writeCounts(ORG_A);
+    const { targets } = (await ctx.op.procurementProcess.draftExportTargets({ processId: ctx.pid })) as any;
+    const tr = targets.find((t: any) => t.kind === "tr");
+    const ed = targets.find((t: any) => t.kind === "edital");
+    expect(tr.currentRevision).toBeGreaterThanOrEqual(2);
+    const trR1 = tr.revisions.find((r: any) => r.revision === 1);
+    expect(trR1).toMatchObject({ isCurrent: false, contentAvailable: true });
+    expect(trR1.contentHash).toBe(ctx.tr.contentHash ?? trR1.contentHash);
+    const edCur = ed.revisions.find((r: any) => r.isCurrent);
+    expect(edCur.referenceCount).toBeGreaterThanOrEqual(1);
+    expect(ed.revisions.find((r: any) => r.revision === 1).contentHash).toBe(ctx.editalPin.contentHash);
+    // O pin devolvido pela tela é aceito exatamente pela exportação.
+    const r = (await ctx.op.procurementProcess.exportDraftSnapshot({ processId: ctx.pid, kind: "tr", pin: { documentId: tr.documentId, revision: 1, contentHash: trR1.contentHash }, mode: "INDIVIDUAL", formats: ["docx"] })) as any;
+    expect(r).toMatchObject({ revision: 1 });
+    const after = await writeCounts(ORG_A);
+    expect(after).toEqual(before);
+    const xop = await caller(U[`${ORG_X}:operator`], ORG_X);
+    await expect(xop.procurementProcess.draftExportTargets({ processId: ctx.pid })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  }, 120_000);
+
   it("S8 — fonte PRICE_RESEARCH: quadro da pesquisa a partir dos Itens canônicos + preço governado; tenant isolado; sujeito contrato/parecer recusado", async () => {
     const catalog = { format: "tpl-catalog/2", version: "dex-price/1", vars: [
       { name: "pesquisa.quadro", type: "table", source: "PRICE_RESEARCH", path: "quadroPesquisaPrecos", required: false, renderable: true, columns: [] },
@@ -384,7 +405,7 @@ describe.skipIf(!DB)("DOC-EXCELLENCE-01 — snapshot exato, pacote com anexos e 
     }
     expect(await writeCounts(ORG_A)).toEqual(before); // leitura pura
     await expect(resolveSourcesV2({ ...rc, organizationId: ORG_X }, ["PRICE_RESEARCH"])).rejects.toMatchObject({ source: "PRICE_RESEARCH" });
-    for (const s of ["CONTRACT", "LEGAL_OPINION"] as const) await expect(resolveSourcesV2(rc, [s])).rejects.toMatchObject({ reason: "SUBJECT_NOT_SUPPORTED" });
+    for (const s of ["CONTRACT", "LEGAL_OPINION"] as const) await expect(resolveSourcesV2(rc, [s])).rejects.toMatchObject({ reason: "SUBJECT_PIN_REQUIRED" });
     evidence.S8 = { rows: quadro.length, situacoes: quadro.map((r) => r.situacaoPreco) };
   }, 120_000);
 });

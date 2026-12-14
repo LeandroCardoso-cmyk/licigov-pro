@@ -1,0 +1,381 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "PJ_PARECER_JURIDICO_CONTRATACOES",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "parecer-juridico/1.0.0-draft.c2",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*|[IVX]+)(?:\\.|\\s+—)\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "DATA_EMISSAO_DOCUMENTO": {
+      "kind": "variable",
+      "var": "parecer.data"
+    },
+    "FUNDAMENTO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "processo.fundamentoContratacaoDireta"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "PJ_ADAPTACOES_EXAMINADAS": {
+      "kind": "variable",
+      "var": "parecer.adaptacoesExaminadas"
+    },
+    "PJ_ANALISE_MINUTAS": {
+      "kind": "variable",
+      "var": "parecer.analiseMinutas"
+    },
+    "PJ_ASSUNTO": {
+      "kind": "variable",
+      "var": "parecer.assunto"
+    },
+    "PJ_ATO_CRITERIOS_PRIORIDADE": {
+      "kind": "variable",
+      "var": "normativo.atoCriteriosPrioridadeParecer"
+    },
+    "PJ_ATO_SUBSEQUENTE": {
+      "kind": "variable",
+      "var": "parecer.atoSubsequente"
+    },
+    "PJ_CONSULENTE": {
+      "kind": "variable",
+      "var": "parecer.consulente"
+    },
+    "PJ_DESCRICAO_CONSULTA": {
+      "kind": "variable",
+      "var": "parecer.descricaoConsulta"
+    },
+    "PJ_EMENTA": {
+      "kind": "variable",
+      "var": "parecer.ementa"
+    },
+    "PJ_FUNDAMENTO_DESFAVORAVEL": {
+      "kind": "variable",
+      "var": "parecer.fundamentoDesfavoravel"
+    },
+    "PJ_INVENTARIO_DOCUMENTOS": {
+      "kind": "dataTable",
+      "tableKey": "inventario-documentos",
+      "source": "parecer.inventarioDocumentos",
+      "columns": [
+        {
+          "key": "documento",
+          "header": "Documento"
+        },
+        {
+          "key": "numeroVersao",
+          "header": "Número/versão"
+        },
+        {
+          "key": "data",
+          "header": "Data"
+        },
+        {
+          "key": "paginas",
+          "header": "Folhas ou páginas"
+        },
+        {
+          "key": "hash",
+          "header": "Hash"
+        }
+      ]
+    },
+    "PJ_NUMERO_PARECER": {
+      "kind": "variable",
+      "var": "parecer.numero"
+    },
+    "PJ_OBJETO_CONCLUSAO": {
+      "kind": "variable",
+      "var": "parecer.objetoConclusao"
+    },
+    "PJ_O_01": {
+      "kind": "variable",
+      "var": "parecer.verificacao01Observacao"
+    },
+    "PJ_O_02": {
+      "kind": "variable",
+      "var": "parecer.verificacao02Observacao"
+    },
+    "PJ_O_03": {
+      "kind": "variable",
+      "var": "parecer.verificacao03Observacao"
+    },
+    "PJ_O_04": {
+      "kind": "variable",
+      "var": "parecer.verificacao04Observacao"
+    },
+    "PJ_O_05": {
+      "kind": "variable",
+      "var": "parecer.verificacao05Observacao"
+    },
+    "PJ_O_06": {
+      "kind": "variable",
+      "var": "parecer.verificacao06Observacao"
+    },
+    "PJ_O_07": {
+      "kind": "variable",
+      "var": "parecer.verificacao07Observacao"
+    },
+    "PJ_O_08": {
+      "kind": "variable",
+      "var": "parecer.verificacao08Observacao"
+    },
+    "PJ_O_09": {
+      "kind": "variable",
+      "var": "parecer.verificacao09Observacao"
+    },
+    "PJ_O_10": {
+      "kind": "variable",
+      "var": "parecer.verificacao10Observacao"
+    },
+    "PJ_O_11": {
+      "kind": "variable",
+      "var": "parecer.verificacao11Observacao"
+    },
+    "PJ_O_12": {
+      "kind": "variable",
+      "var": "parecer.verificacao12Observacao"
+    },
+    "PJ_O_13": {
+      "kind": "variable",
+      "var": "parecer.verificacao13Observacao"
+    },
+    "PJ_O_14": {
+      "kind": "variable",
+      "var": "parecer.verificacao14Observacao"
+    },
+    "PJ_O_15": {
+      "kind": "variable",
+      "var": "parecer.verificacao15Observacao"
+    },
+    "PJ_O_16": {
+      "kind": "variable",
+      "var": "parecer.verificacao16Observacao"
+    },
+    "PJ_PARECERISTA_CARGO": {
+      "kind": "variable",
+      "var": "parecer.pareceristaCargo"
+    },
+    "PJ_PARECERISTA_NOME": {
+      "kind": "variable",
+      "var": "parecer.pareceristaNome"
+    },
+    "PJ_PARECERISTA_OAB": {
+      "kind": "variable",
+      "var": "parecer.pareceristaOab"
+    },
+    "PJ_RECOMENDACOES": {
+      "kind": "variable",
+      "var": "parecer.recomendacoes"
+    },
+    "PJ_REFERENCIA_MODELOS_PADRAO": {
+      "kind": "variable",
+      "var": "parecer.referenciaModelosPadrao"
+    },
+    "PJ_VALOR_REFERENCIA": {
+      "kind": "variable",
+      "var": "parecer.valorReferencia"
+    },
+    "PJ_V_01": {
+      "kind": "variable",
+      "var": "parecer.verificacao01Situacao"
+    },
+    "PJ_V_02": {
+      "kind": "variable",
+      "var": "parecer.verificacao02Situacao"
+    },
+    "PJ_V_03": {
+      "kind": "variable",
+      "var": "parecer.verificacao03Situacao"
+    },
+    "PJ_V_04": {
+      "kind": "variable",
+      "var": "parecer.verificacao04Situacao"
+    },
+    "PJ_V_05": {
+      "kind": "variable",
+      "var": "parecer.verificacao05Situacao"
+    },
+    "PJ_V_06": {
+      "kind": "variable",
+      "var": "parecer.verificacao06Situacao"
+    },
+    "PJ_V_07": {
+      "kind": "variable",
+      "var": "parecer.verificacao07Situacao"
+    },
+    "PJ_V_08": {
+      "kind": "variable",
+      "var": "parecer.verificacao08Situacao"
+    },
+    "PJ_V_09": {
+      "kind": "variable",
+      "var": "parecer.verificacao09Situacao"
+    },
+    "PJ_V_10": {
+      "kind": "variable",
+      "var": "parecer.verificacao10Situacao"
+    },
+    "PJ_V_11": {
+      "kind": "variable",
+      "var": "parecer.verificacao11Situacao"
+    },
+    "PJ_V_12": {
+      "kind": "variable",
+      "var": "parecer.verificacao12Situacao"
+    },
+    "PJ_V_13": {
+      "kind": "variable",
+      "var": "parecer.verificacao13Situacao"
+    },
+    "PJ_V_14": {
+      "kind": "variable",
+      "var": "parecer.verificacao14Situacao"
+    },
+    "PJ_V_15": {
+      "kind": "variable",
+      "var": "parecer.verificacao15Situacao"
+    },
+    "PJ_V_16": {
+      "kind": "variable",
+      "var": "parecer.verificacao16Situacao"
+    },
+    "SECRETARIA_REQUISITANTE": {
+      "kind": "variable",
+      "var": "processo.secretariaRequisitante"
+    }
+  },
+  "conditions": {
+    "SE_PJ_PRIORIDADE": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.criteriosPrioridadeParecer",
+        "value": true
+      }
+    },
+    "SE_PJ_EDITAL": {
+      "when": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "edital"
+      },
+      "group": "consulta"
+    },
+    "SE_PJ_CONTRATACAO_DIRETA": {
+      "when": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "contratacao_direta"
+      },
+      "group": "consulta"
+    },
+    "SE_PJ_ADITIVO": {
+      "when": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "aditivo"
+      },
+      "group": "consulta"
+    },
+    "SE_PJ_ADESAO_ATA": {
+      "when": {
+        "op": "eq",
+        "var": "parecer.tipoConsulta",
+        "value": "adesao_ata"
+      },
+      "group": "consulta"
+    },
+    "SE_PJ_MINUTA_PADRAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.minutaPadraoParecer",
+        "value": true
+      }
+    },
+    "SE_PJ_FAVORAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "parecer.tipoConclusao",
+        "value": "favoravel"
+      },
+      "group": "conclusao"
+    },
+    "SE_PJ_FAVORAVEL_COM_RESSALVAS": {
+      "when": {
+        "op": "eq",
+        "var": "parecer.tipoConclusao",
+        "value": "favoravel_com_ressalvas"
+      },
+      "group": "conclusao"
+    },
+    "SE_PJ_DESFAVORAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "parecer.tipoConclusao",
+        "value": "desfavoravel"
+      },
+      "group": "conclusao"
+    }
+  },
+  "exclusiveGroups": {
+    "consulta": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PJ_EDITAL",
+        "SE_PJ_CONTRATACAO_DIRETA",
+        "SE_PJ_ADITIVO",
+        "SE_PJ_ADESAO_ATA"
+      ]
+    },
+    "conclusao": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PJ_FAVORAVEL",
+        "SE_PJ_FAVORAVEL_COM_RESSALVAS",
+        "SE_PJ_DESFAVORAVEL"
+      ]
+    }
+  },
+  "anchors": [],
+  "annexes": [],
+  "crossReferences": [],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:itens?|subitens?)\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bCláusulas?\\s+[A-Z]|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 57,
+    "renderCapable": 57,
+    "controls": 0,
+    "conditionTypes": 9
+  },
+  "findings": []
+}

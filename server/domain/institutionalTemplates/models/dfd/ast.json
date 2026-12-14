@@ -1,0 +1,865 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "DOCUMENTO DE FORMALIZAÇÃO DA DEMANDA Nº "
+        },
+        {
+          "t": "var",
+          "name": "documento.numeroDocumento"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 3,
+      "text": [
+        {
+          "t": "text",
+          "v": "QUADRO DE IDENTIFICAÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Órgão"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Unidade requisitante"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.secretariaRequisitante"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Responsável pela demanda"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "dfd.responsavelNome"
+            },
+            {
+              "t": "text",
+              "v": " — "
+            },
+            {
+              "t": "var",
+              "name": "dfd.responsavelCargo"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contato do responsável"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "dfd.responsavelContato"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Natureza do objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.naturezaObjeto"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Data"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "FUNDAMENTO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Este documento formaliza a demanda da unidade requisitante e dá início à fase preparatória da contratação, nos termos do art. 18 e do art. 72, inciso I, da Lei Federal nº 14.133, de 1º de abril de 2021"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.regulamentoMunicipalVerificado",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", e do "
+                },
+                {
+                  "t": "var",
+                  "name": "instituicao.decretoMunicipalRegulamentador"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As informações aqui prestadas são preliminares. Serão aprofundadas no Estudo Técnico Preliminar e no Termo de Referência"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "in",
+                "var": "processo.naturezaObjeto",
+                "values": [
+                  "serviço comum de engenharia",
+                  "serviço especial de engenharia",
+                  "obra"
+                ]
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " ou no projeto básico"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": ", que poderão ajustá-las de forma motivada."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "OBJETO DA DEMANDA"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A demanda tem por objeto: "
+            },
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "JUSTIFICATIVA DA NECESSIDADE"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Problema a ser resolvido."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "dfd.justificativaNecessidade"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Interesse público envolvido."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "dfd.interessePublico"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Consequências do não atendimento."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "dfd.consequenciasNaoAtendimento"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0004",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "QUANTIDADE ESTIMADA"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A quantidade preliminarmente estimada é a seguinte: "
+            },
+            {
+              "t": "var",
+              "name": "dfd.quantidadePreliminar"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Base da estimativa."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "dfd.baseEstimativaQuantidade"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.dfdEstimativaValor",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0005",
+          "numbering": "auto",
+          "title": [
+            {
+              "t": "text",
+              "v": "ESTIMATIVA PRELIMINAR DE VALOR"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O valor preliminarmente estimado da demanda é de "
+                },
+                {
+                  "t": "var",
+                  "name": "dfd.estimativaPreliminarValor"
+                },
+                {
+                  "t": "text",
+                  "v": ", obtido por "
+                },
+                {
+                  "t": "var",
+                  "name": "dfd.baseEstimativaValor"
+                },
+                {
+                  "t": "text",
+                  "v": ", sem prejuízo da estimativa definitiva elaborada na forma do art. 23 da Lei nº 14.133/2021."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0006",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "PRAZO PRETENDIDO E GRAU DE PRIORIDADE"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A contratação deve estar concluída até "
+            },
+            {
+              "t": "var",
+              "name": "dfd.dataPretendida"
+            },
+            {
+              "t": "text",
+              "v": ", pelos seguintes motivos: "
+            },
+            {
+              "t": "var",
+              "name": "dfd.justificativaDataPretendida"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Grau de prioridade atribuído pela unidade requisitante: "
+            },
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "var",
+                  "name": "dfd.grauPrioridade"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0007",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ALINHAMENTO AO PLANEJAMENTO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "pca",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PCA_PREVISTO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.situacaoPca",
+                "value": "previsto"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A demanda está prevista no plano de contratações anual do exercício de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.ano"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", sob a referência "
+                    },
+                    {
+                      "t": "var",
+                      "name": "dfd.pcaItemReferencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PCA_NAO_PREVISTO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.situacaoPca",
+                "value": "nao_previsto"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A demanda não está prevista no plano de contratações anual do exercício de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.ano"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "dfd.justificativaForaPca"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". A unidade requisitante solicita a sua inclusão ou a autorização para prosseguir, conforme o rito institucional."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PCA_NAO_ELABORADO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.situacaoPca",
+                "value": "nao_elaborado"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O Município não elaborou plano de contratações anual para o exercício de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.ano"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". O alinhamento da demanda ao planejamento da Administração é demonstrado no item 7.2."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A demanda está alinhada aos instrumentos de planejamento e orçamento do Município: "
+            },
+            {
+              "t": "var",
+              "name": "dfd.alinhamentoPlanejamento"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.dfdContratacoesVinculadas",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0008",
+          "numbering": "auto",
+          "title": [
+            {
+              "t": "text",
+              "v": "CONTRATAÇÕES CORRELATAS OU INTERDEPENDENTES"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A demanda relaciona-se com as seguintes contratações, vigentes ou planejadas: "
+                },
+                {
+                  "t": "var",
+                  "name": "dfd.contratacoesVinculadas"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0009",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "INDICAÇÃO DE SERVIDORES PARA A FASE PREPARATÓRIA"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A unidade requisitante indica, para compor a equipe de planejamento da contratação e elaborar o Estudo Técnico Preliminar e o Termo de Referência"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "in",
+                "var": "processo.naturezaObjeto",
+                "values": [
+                  "serviço comum de engenharia",
+                  "serviço especial de engenharia",
+                  "obra"
+                ]
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " ou o projeto básico"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": ", os seguintes servidores: "
+            },
+            {
+              "t": "var",
+              "name": "dfd.indicacaoEquipePlanejamento"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A unidade requisitante indica, para a gestão e a fiscalização do futuro contrato, os seguintes servidores, cuja designação compete à autoridade: "
+            },
+            {
+              "t": "var",
+              "name": "dfd.indicacaoGestaoFiscalizacao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0010",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ENCAMINHAMENTO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Diante do exposto, a unidade requisitante solicita à autoridade competente autorização para o início da fase preparatória da contratação."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A unidade requisitante declara que as informações deste documento são verdadeiras e correspondem à necessidade da Administração, e assume a responsabilidade pelo seu conteúdo."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.responsavelNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.responsavelCargo"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.titularUnidadeNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.titularUnidadeCargo"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

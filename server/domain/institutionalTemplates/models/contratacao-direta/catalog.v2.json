@@ -1,0 +1,1162 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "contratacao-direta/1.0.0-draft.c2",
+  "vars": [
+    {
+      "name": "cd.alineaServicoTecnico",
+      "source": "PROCESS",
+      "path": "cd.alineaServicoTecnico",
+      "description": "Alínea do art. 74, III (lista controlada) [Processo; CD_ALINEA_SERVICO_TECNICO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_notoria_especializacao"
+      }
+    },
+    {
+      "name": "cd.analiseRiscosSimplificada",
+      "source": "PROCESS",
+      "path": "cd.analiseRiscosSimplificada",
+      "description": "Análise de riscos simplificada (não aceita vazio) [Processo; CD_ANALISE_RISCOS_SIMPLIFICADA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpElaborado",
+        "value": false
+      }
+    },
+    {
+      "name": "cd.atendimentoRessalvas",
+      "source": "PROCESS",
+      "path": "cd.atendimentoRessalvas",
+      "description": "Providências da autoridade quanto às ressalvas do parecer jurídico [Autoridade competente; CD_ATENDIMENTO_RESSALVAS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "parecer.tipoConclusao",
+        "value": "favoravel_com_ressalvas"
+      }
+    },
+    {
+      "name": "cd.avaliacaoImovel",
+      "source": "PROCESS",
+      "path": "cd.avaliacaoImovel",
+      "description": "Avaliação prévia (laudo com responsável técnico) [Área técnica; CD_AVALIACAO_IMOVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_imovel"
+      }
+    },
+    {
+      "name": "cd.certificacaoImoveisPublicos",
+      "source": "PROCESS",
+      "path": "cd.certificacaoImoveisPublicos",
+      "description": "Certificação de inexistência de imóvel público vago e disponível [Patrimônio; CD_CERTIFICACAO_IMOVEIS_PUBLICOS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_imovel"
+      }
+    },
+    {
+      "name": "cd.comprovacaoConsagracao",
+      "source": "PROCESS",
+      "path": "cd.comprovacaoConsagracao",
+      "description": "Comprovação da consagração pela crítica ou opinião pública [Processo; CD_COMPROVACAO_CONSAGRACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_artista"
+      }
+    },
+    {
+      "name": "cd.comprovacaoNotoriaEspecializacao",
+      "source": "PROCESS",
+      "path": "cd.comprovacaoNotoriaEspecializacao",
+      "description": "Comprovação da notória especialização (art. 74, § 3º) [Processo; CD_COMPROVACAO_NOTORIA_ESPECIALIZACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_notoria_especializacao"
+      }
+    },
+    {
+      "name": "cd.contratadoDocumento",
+      "source": "PROCESS",
+      "path": "cd.contratadoDocumento",
+      "description": "CNPJ ou CPF do contratado (pessoa física: exibição conforme a política de proteção de dados) [Proposta aceita / cadastro; CD_CONTRATADO_DOCUMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "cd.contratadoRazaoSocial",
+      "source": "PROCESS",
+      "path": "cd.contratadoRazaoSocial",
+      "description": "Contratado (nome/razão social) [Proposta aceita / cadastro; antes do contrato — não é fonte CONTRACT; CD_CONTRATADO_RAZAO_SOCIAL]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "cd.dataAvisoDispensa",
+      "source": "PROCESS",
+      "path": "cd.dataAvisoDispensa",
+      "description": "Data do aviso de dispensa (art. 75, § 3º) [Processo; CD_DATA_AVISO_DISPENSA]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.hipoteseContratacaoDireta",
+            "value": "dispensa_valor"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.avisoDispensa",
+            "value": "realizado"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cd.dataOcorrenciaEmergencia",
+      "source": "PROCESS",
+      "path": "cd.dataOcorrenciaEmergencia",
+      "description": "Data da ocorrência (início do prazo de 1 ano; vigência validada contra ela — regra pendente) [Processo; CD_DATA_OCORRENCIA_EMERGENCIA]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_emergencial"
+      }
+    },
+    {
+      "name": "cd.demonstracaoRequisitos",
+      "source": "PROCESS",
+      "path": "cd.demonstracaoRequisitos",
+      "description": "Demonstração, requisito a requisito, de outra hipótese do art. 75 (IV a XVI) [Processo — LEGAL_REVIEW_REQUIRED; CD_DEMONSTRACAO_REQUISITOS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_outra_hipotese"
+      }
+    },
+    {
+      "name": "cd.documentoEmpresarioExclusivo",
+      "source": "PROCESS",
+      "path": "cd.documentoEmpresarioExclusivo",
+      "description": "Contrato/declaração de exclusividade permanente e contínua (art. 74, § 2º) [Contratado; CD_DOCUMENTO_EMPRESARIO_EXCLUSIVO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.hipoteseContratacaoDireta",
+            "value": "inexigibilidade_artista"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.empresarioExclusivo",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "cd.documentoExclusividade",
+      "source": "PROCESS",
+      "path": "cd.documentoExclusividade",
+      "description": "Documento de exclusividade e confirmação (art. 74, § 1º) [Contratado / entidade emissora; CD_DOCUMENTO_EXCLUSIVIDADE]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_exclusivo"
+      }
+    },
+    {
+      "name": "cd.documentosDispensados",
+      "source": "PROCESS",
+      "path": "cd.documentosDispensados",
+      "description": "Documentos de habilitação dispensados [Processo; CD_DOCUMENTOS_DISPENSADOS]",
+      "type": "list",
+      "renderable": true,
+      "required": false,
+      "itemType": "string",
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.habilitacaoSimplificada",
+        "value": true
+      }
+    },
+    {
+      "name": "cd.fatoEmergencial",
+      "source": "PROCESS",
+      "path": "cd.fatoEmergencial",
+      "description": "Fato que caracteriza a emergência ou calamidade [Processo — HUMAN_DECISION_REQUIRED; CD_FATO_EMERGENCIAL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_emergencial"
+      }
+    },
+    {
+      "name": "cd.formaContratacao",
+      "source": "PROCESS",
+      "path": "cd.formaContratacao",
+      "description": "Forma de contratação (deve corresponder ao bloco ativo da Parte II — derivação/coerência pendente de regra governada) [Processo; CD_FORMA_CONTRATACAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Dispensa de licitação",
+        "Inexigibilidade de licitação"
+      ]
+    },
+    {
+      "name": "cd.hipoteseDispensaParecer",
+      "source": "PROCESS",
+      "path": "cd.hipoteseDispensaParecer",
+      "description": "Hipótese do ato que dispensa o parecer [Processo; CD_HIPOTESE_DISPENSA_PARECER]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.parecerJuridico",
+        "value": "dispensado"
+      }
+    },
+    {
+      "name": "cd.hipoteseHabilitacaoSimplificada",
+      "source": "PROCESS",
+      "path": "cd.hipoteseHabilitacaoSimplificada",
+      "description": "Hipótese do art. 70, III [Processo — HUMAN_DECISION_REQUIRED; CD_HIPOTESE_HABILITACAO_SIMPLIFICADA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.habilitacaoSimplificada",
+        "value": true
+      }
+    },
+    {
+      "name": "cd.identificacaoImovel",
+      "source": "PROCESS",
+      "path": "cd.identificacaoImovel",
+      "description": "Imóvel (endereço, matrícula) [Processo; CD_IDENTIFICACAO_IMOVEL]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_imovel"
+      }
+    },
+    {
+      "name": "cd.incisoDispensaValor",
+      "source": "PROCESS",
+      "path": "cd.incisoDispensaValor",
+      "description": "Inciso do art. 75 da dispensa por valor (deveria derivar da natureza — `ART75_NATURE_INCISO`; coerência validada por `assessArt75Value`) [Processo; CD_INCISO_DISPENSA_VALOR]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "I",
+        "II"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_valor"
+      }
+    },
+    {
+      "name": "cd.justificativaPreco",
+      "source": "PROCESS",
+      "path": "cd.justificativaPreco",
+      "description": "Justificativa do preço (art. 72, VII) [Pesquisa de preços / processo — campo humano obrigatório; relatório: IA \"Propõe\", mas vazio não é aceitável ⇒ não é aiSlot; CD_JUSTIFICATIVA_PRECO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "cd.justificativaPrecoAcimaEstimado",
+      "source": "PROCESS",
+      "path": "cd.justificativaPrecoAcimaEstimado",
+      "description": "Razões do preço acima do estimado [Processo — HUMAN_DECISION_REQUIRED; CD_JUSTIFICATIVA_PRECO_ACIMA_ESTIMADO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.precoAcimaEstimado",
+        "value": true
+      }
+    },
+    {
+      "name": "cd.justificativaSemAviso",
+      "source": "PROCESS",
+      "path": "cd.justificativaSemAviso",
+      "description": "Razões da não realização do aviso (art. 75, § 3º) [Processo — HUMAN_DECISION_REQUIRED; CD_JUSTIFICATIVA_SEM_AVISO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.hipoteseContratacaoDireta",
+            "value": "dispensa_valor"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.avisoDispensa",
+            "value": "nao_realizado"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cd.justificativaSemEtp",
+      "source": "PROCESS",
+      "path": "cd.justificativaSemEtp",
+      "description": "Razões da não elaboração do ETP [Processo — LEGAL_REVIEW_REQUIRED; CD_JUSTIFICATIVA_SEM_ETP]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpElaborado",
+        "value": false
+      }
+    },
+    {
+      "name": "cd.licitacaoAnterior",
+      "source": "PROCESS",
+      "path": "cd.licitacaoAnterior",
+      "description": "Licitação anterior (modalidade, número e data) [Processo; CD_LICITACAO_ANTERIOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_deserta_fracassada"
+      }
+    },
+    {
+      "name": "cd.nomeArtista",
+      "source": "PROCESS",
+      "path": "cd.nomeArtista",
+      "description": "Artista contratado [Processo; CD_NOME_ARTISTA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_artista"
+      }
+    },
+    {
+      "name": "cd.parecerTecnicoReferencia",
+      "source": "PROCESS",
+      "path": "cd.parecerTecnicoReferencia",
+      "description": "Parecer técnico (referência e conclusão) [Área técnica; obrigatório no art. 74, III e V — regra de validação pendente; CD_PARECER_TECNICO_REFERENCIA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.parecerTecnico",
+        "value": true
+      }
+    },
+    {
+      "name": "cd.percentualAcimaEstimado",
+      "source": "PROCESS",
+      "path": "cd.percentualAcimaEstimado",
+      "description": "Diferença do preço sobre o estimado (o mestre prevê cálculo pelo sistema — resolvedor pendente) [Sistema (cálculo); CD_PERCENTUAL_ACIMA_ESTIMADO]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.precoAcimaEstimado",
+        "value": true
+      }
+    },
+    {
+      "name": "cd.prazoAvisoDispensa",
+      "source": "PROCESS",
+      "path": "cd.prazoAvisoDispensa",
+      "description": "Prazo do aviso (mínimo legal de 3 dias úteis — validação pendente) [Processo; CD_PRAZO_AVISO_DISPENSA]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.hipoteseContratacaoDireta",
+            "value": "dispensa_valor"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.avisoDispensa",
+            "value": "realizado"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cd.profissionaisIndicados",
+      "source": "PROCESS",
+      "path": "cd.profissionaisIndicados",
+      "description": "Profissionais que justificaram a inexigibilidade (art. 74, § 4º) [Processo; CD_PROFISSIONAIS_INDICADOS]",
+      "type": "list",
+      "renderable": true,
+      "required": false,
+      "itemType": "string",
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_notoria_especializacao"
+      }
+    },
+    {
+      "name": "cd.providenciasLicitacao",
+      "source": "PROCESS",
+      "path": "cd.providenciasLicitacao",
+      "description": "Providências para a conclusão do processo licitatório (art. 75, § 6º) [Processo; CD_PROVIDENCIAS_LICITACAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_emergencial"
+      }
+    },
+    {
+      "name": "cd.quadroHabilitacao",
+      "source": "PROCESS",
+      "path": "cd.quadroHabilitacao",
+      "description": "Documentos de habilitação do contratado, com validade conferida na data do Termo [Contratado / sistema; CD_QUADRO_HABILITACAO]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "documento",
+          "type": "string",
+          "label": "Documento"
+        },
+        {
+          "key": "emissor",
+          "type": "string",
+          "label": "Emissor"
+        },
+        {
+          "key": "numeroVerificacao",
+          "type": "string",
+          "label": "Número ou código de verificação"
+        },
+        {
+          "key": "emissao",
+          "type": "date",
+          "label": "Emissão"
+        },
+        {
+          "key": "validade",
+          "type": "date",
+          "label": "Validade"
+        },
+        {
+          "key": "situacao",
+          "type": "string",
+          "label": "Situação"
+        }
+      ]
+    },
+    {
+      "name": "cd.quadroPropostasRecebidas",
+      "source": "PROCESS",
+      "path": "cd.quadroPropostasRecebidas",
+      "description": "Propostas recebidas no aviso de dispensa [Processo; só no bloco SE_AVISO_DISPENSA; CD_QUADRO_PROPOSTAS_RECEBIDAS]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.hipoteseContratacaoDireta",
+            "value": "dispensa_valor"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.avisoDispensa",
+            "value": "realizado"
+          }
+        ]
+      },
+      "columns": [
+        {
+          "key": "fornecedor",
+          "type": "string",
+          "label": "Fornecedor"
+        },
+        {
+          "key": "cnpj",
+          "type": "cnpj",
+          "label": "CNPJ"
+        },
+        {
+          "key": "data",
+          "type": "date",
+          "label": "Data"
+        },
+        {
+          "key": "valor",
+          "type": "money",
+          "label": "Valor (R$)"
+        },
+        {
+          "key": "situacao",
+          "type": "string",
+          "label": "Situação (aceita / desclassificada — motivo)"
+        }
+      ]
+    },
+    {
+      "name": "cd.razaoEscolhaContratado",
+      "source": "PROCESS",
+      "path": "cd.razaoEscolhaContratado",
+      "description": "Razão objetiva da escolha do contratado (art. 72, VI) [Processo — campo humano obrigatório; relatório: IA \"Propõe\", mas vazio não é aceitável ⇒ não é aiSlot; CD_RAZAO_ESCOLHA_CONTRATADO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "cd.referenciaDisponibilidadeOrcamentaria",
+      "source": "PROCESS",
+      "path": "cd.referenciaDisponibilidadeOrcamentaria",
+      "description": "Documento da contabilidade (declaração de disponibilidade ou reserva) [Contabilidade; CD_REFERENCIA_DISPONIBILIDADE_ORCAMENTARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "cd.resultadoLicitacaoAnterior",
+      "source": "PROCESS",
+      "path": "cd.resultadoLicitacaoAnterior",
+      "description": "Resultado da licitação anterior (art. 75, III, \"a\" ou \"b\"; literais do enum a confirmar) [Processo; CD_RESULTADO_LICITACAO_ANTERIOR]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "foi deserta",
+        "foi fracassada"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_deserta_fracassada"
+      }
+    },
+    {
+      "name": "cd.riscoEmergencial",
+      "source": "PROCESS",
+      "path": "cd.riscoEmergencial",
+      "description": "Risco concreto que exige atendimento urgente [Processo; CD_RISCO_EMERGENCIAL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_emergencial"
+      }
+    },
+    {
+      "name": "cd.singularidadeImovel",
+      "source": "PROCESS",
+      "path": "cd.singularidadeImovel",
+      "description": "Singularidade do imóvel e vantagem para a Administração [Processo; CD_SINGULARIDADE_IMOVEL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "inexigibilidade_imovel"
+      }
+    },
+    {
+      "name": "cd.somatorioExercicio",
+      "source": "PROCESS",
+      "path": "cd.somatorioExercicio",
+      "description": "Despendido no exercício pela unidade gestora com objetos de mesma natureza (art. 75, § 1º; o mestre prevê cálculo pelo sistema — resolvedor a partir de `assessArt75Value` pendente) [Sistema (contratações registradas); CD_SOMATORIO_EXERCICIO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_valor"
+      }
+    },
+    {
+      "name": "cd.totalExercicioComContratacao",
+      "source": "PROCESS",
+      "path": "cd.totalExercicioComContratacao",
+      "description": "Somatório do exercício acrescido desta contratação (`assessArt75Value.aggregateCents`; resolvedor pendente) [Sistema (cálculo); CD_TOTAL_EXERCICIO_COM_CONTRATACAO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_valor"
+      }
+    },
+    {
+      "name": "cd.valorContratacao",
+      "source": "PROCESS",
+      "path": "cd.valorContratacao",
+      "description": "Valor da proposta aceita [Proposta; CD_VALOR_CONTRATACAO]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.instrumentoEquivalenteTipo",
+      "source": "PROCESS",
+      "path": "instrumentoEquivalenteTipo",
+      "description": "Instrumento substitutivo do contrato [Processo; validação: Hipótese do art. 95; INSTRUMENTO_EQUIVALENTE_TIPO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "nota de empenho de despesa",
+        "autorização de compra",
+        "ordem de execução de serviço",
+        "carta-contrato"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.instrumentoContratual",
+        "value": "equivalente"
+      }
+    },
+    {
+      "name": "contratacao.marcoInicialVigencia",
+      "source": "POLICY",
+      "path": "marcoInicialVigencia",
+      "description": "Marco inicial da vigência [Política / TR; só no bloco SE_TERMO_DE_CONTRATO; MARCO_INICIAL_VIGENCIA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.instrumentoContratual",
+        "value": "termo"
+      }
+    },
+    {
+      "name": "contratacao.prazoVigencia",
+      "source": "TR",
+      "path": "prazoVigencia",
+      "description": "Vigência contratual [TR; validação: Compatível com execução, recebimento e pagamento; PRAZO_VIGENCIA]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "decisao.avisoDispensa",
+      "source": "PROCESS",
+      "path": "decisoes.avisoDispensa",
+      "description": "Aviso de dispensa (art. 75, § 3º) realizado ou não — só na dispensa por valor (REGRA INSTITUCIONAL: aviso como padrão) [decisão de composição; não é placeholder do mestre]",
+      "type": "enum",
+      "renderable": false,
+      "required": false,
+      "enumValues": [
+        "realizado",
+        "nao_realizado"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_valor"
+      }
+    },
+    {
+      "name": "decisao.empresarioExclusivo",
+      "source": "PROCESS",
+      "path": "decisoes.empresarioExclusivo",
+      "description": "Artista contratado por empresário exclusivo (só dentro de SE_INEXIGIBILIDADE_ARTISTA) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.etpElaborado",
+      "source": "PROCESS",
+      "path": "decisoes.etpElaborado",
+      "description": "ETP elaborado (padrão: sim; não elaboração depende de hipótese admitida — LEGAL_REVIEW_REQUIRED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": true
+    },
+    {
+      "name": "decisao.habilitacaoSimplificada",
+      "source": "PROCESS",
+      "path": "decisoes.habilitacaoSimplificada",
+      "description": "Habilitação simplificada do art. 70, III (nasce desativado; HUMAN_DECISION_REQUIRED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.hipoteseContratacaoDireta",
+      "source": "PROCESS",
+      "path": "decisoes.hipoteseContratacaoDireta",
+      "description": "Hipótese legal da contratação direta — DECISÃO HUMANA (enquadramento; coerente com FUNDAMENTO_CONTRATACAO_DIRETA — validação pendente) [decisão de composição; não é placeholder do mestre]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "dispensa_valor",
+        "dispensa_deserta_fracassada",
+        "dispensa_emergencial",
+        "dispensa_outra_hipotese",
+        "inexigibilidade_exclusivo",
+        "inexigibilidade_artista",
+        "inexigibilidade_notoria_especializacao",
+        "inexigibilidade_imovel"
+      ]
+    },
+    {
+      "name": "decisao.instrumentoContratual",
+      "type": "enum",
+      "source": "PROCESS",
+      "path": "decisoes.instrumentoContratual",
+      "required": true,
+      "renderable": false,
+      "description": "Formalização por termo de contrato ou instrumento equivalente (art. 95) [decisão de composição; não é placeholder do mestre]",
+      "enumValues": [
+        "termo",
+        "equivalente"
+      ]
+    },
+    {
+      "name": "decisao.parecerJuridico",
+      "source": "PROCESS",
+      "path": "decisoes.parecerJuridico",
+      "description": "Parecer jurídico emitido ou dispensado (art. 53, § 5º; dispensa só com ato verificado) [decisão de composição; não é placeholder do mestre]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "emitido",
+        "dispensado"
+      ]
+    },
+    {
+      "name": "decisao.parecerTecnico",
+      "source": "PROCESS",
+      "path": "decisoes.parecerTecnico",
+      "description": "Há parecer técnico (obrigatório no art. 74, III e V — validação pendente) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.precoAcimaEstimado",
+      "source": "PROCESS",
+      "path": "decisoes.precoAcimaEstimado",
+      "description": "Preço contratado acima do estimado (o mestre prevê ativação AUTOMÁTICA quando CD_VALOR_CONTRATACAO > VALOR_ESTIMADO — a DSL não compara duas variáveis; regra governada pendente) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.regulamentoMunicipalVerificado",
+      "source": "NORMATIVE",
+      "path": "decisoes.regulamentoMunicipalVerificado",
+      "description": "Regulamento municipal com texto integral conferido (nasce desativado: MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "documento.dataEmissao",
+      "source": "LIFECYCLE",
+      "path": "dataEmissao",
+      "description": "Data de emissão [Ciclo de vida do documento oficial — atribuída na emissão; DATA_EMISSAO_DOCUMENTO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "documento.numeroDocumento",
+      "source": "LIFECYCLE",
+      "path": "numeroDocumento",
+      "description": "Número do Termo de Instrução da contratação direta [Ciclo de vida do documento oficial — atribuído na emissão; NUMERO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "etp.referencia",
+      "source": "ETP",
+      "path": "referencia",
+      "description": "Estudo Técnico Preliminar OFICIAL citado (pin exato: título, versão; id e hash no M1) [Documento oficial `etp`; REFERENCIA_ETP]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpElaborado",
+        "value": true
+      },
+      "documentKind": "ETP"
+    },
+    {
+      "name": "instituicao.agenteContratacaoNome",
+      "source": "IDENTITY",
+      "path": "agenteContratacaoNome",
+      "description": "Agente de Contratação que instrui [Tenant / Processo; validação: designação vigente; AGENTE_CONTRATACAO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.agenteContratacaoPortaria",
+      "source": "IDENTITY",
+      "path": "agenteContratacaoPortaria",
+      "description": "Ato de designação do Agente de Contratação [Tenant; validação: ato vigente; AGENTE_CONTRATACAO_PORTARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteCargo",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteCargo",
+      "description": "Cargo da autoridade superior [Tenant; validação: —; AUTORIDADE_COMPETENTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteNome",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteNome",
+      "description": "Nome da autoridade superior [Tenant (vigência); validação: Titular vigente na data; AUTORIDADE_COMPETENTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.decretoMunicipalRegulamentador",
+      "source": "NORMATIVE",
+      "path": "decretoMunicipalRegulamentador",
+      "description": "Regulamento municipal da Lei 14.133 [Acervo normativo verificado; só com o bloco SE_REGULAMENTO_MUNICIPAL_VERIFICADO ativo; DECRETO_MUNICIPAL_REGULAMENTADOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Cadastro do órgão; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Cadastro do órgão — projeção; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.dataOrcamentoEstimado",
+      "source": "BUDGET",
+      "path": "dataOrcamentoEstimado",
+      "description": "Data do orçamento estimado (data-base) [Orçamento; validação: Anterior à emissão; DATA_ORCAMENTO_ESTIMADO]",
+      "type": "date",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.dotacaoOrcamentaria",
+      "source": "PROCESS",
+      "path": "dotacaoOrcamentaria",
+      "description": "Dotação orçamentária [Processo (contabilidade); na contratação direta sempre exigida (art. 72, IV); DOTACAO_ORCAMENTARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.fonteRecursos",
+      "source": "PROCESS",
+      "path": "fonteRecursos",
+      "description": "Fonte de recursos [Processo (contabilidade); na contratação direta sempre exigida (art. 72, IV); FONTE_RECURSOS]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.valorEstimado",
+      "source": "BUDGET",
+      "path": "valorEstimado",
+      "description": "Valor total estimado [Orçamento / pesquisa de preços; na contratação direta o orçamento sigiloso não é usado neste modelo (nota da Seção 2) — sigiloso/sem decisão ⇒ ausente ⇒ falha fechada; VALOR_ESTIMADO]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "normativo.atoAtualizacaoLimites",
+      "source": "NORMATIVE",
+      "path": "atoAtualizacaoLimites",
+      "description": "Ato federal de atualização anual dos valores (art. 182) — `sourceIdentifier` do parâmetro verificado [Acervo normativo verificado; ATO_ATUALIZACAO_LIMITES]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_valor"
+      }
+    },
+    {
+      "name": "normativo.atoDispensaParecerJuridico",
+      "source": "NORMATIVE",
+      "path": "atoDispensaParecerJuridico",
+      "description": "Ato da autoridade jurídica máxima que define as hipóteses de dispensa do parecer (art. 53, § 5º) [Acervo normativo verificado — MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED; ATO_DISPENSA_PARECER_JURIDICO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.parecerJuridico",
+        "value": "dispensado"
+      }
+    },
+    {
+      "name": "normativo.limiteDispensaAplicavel",
+      "source": "NORMATIVE",
+      "path": "limiteDispensaAplicavel",
+      "description": "Limite vigente do art. 75, I/II, do exercício da data relevante (reference set governado, locators lei-14.133-2021/art-75/inc-I|inc-II; nunca constante; sem parâmetro do exercício ⇒ LIMITE_NAO_VERIFICADO ⇒ ausente ⇒ pendência, nenhum limite presumido) [Acervo normativo verificado; LIMITE_DISPENSA_APLICAVEL]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.hipoteseContratacaoDireta",
+        "value": "dispensa_valor"
+      }
+    },
+    {
+      "name": "parecer.conclusao",
+      "source": "LEGAL_OPINION",
+      "path": "conclusao",
+      "description": "Conclusão do parecer jurídico, como redigida pelo parecerista (nunca IA, nunca padrão) [Parecer; só no bloco SE_PARECER_JURIDICO; PARECER_JURIDICO_CONCLUSAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.parecerJuridico",
+        "value": "emitido"
+      }
+    },
+    {
+      "name": "parecer.referencia",
+      "source": "LEGAL_OPINION",
+      "path": "referencia",
+      "description": "Número e data do parecer jurídico [Parecer (sujeito próprio — exige pin legalOpinionId na composição); só no bloco SE_PARECER_JURIDICO; PARECER_JURIDICO_REFERENCIA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.parecerJuridico",
+        "value": "emitido"
+      }
+    },
+    {
+      "name": "parecer.tipoConclusao",
+      "source": "LEGAL_OPINION",
+      "path": "tipoConclusao",
+      "description": "Tipo de conclusão do parecer jurídico (escolha exclusiva do parecerista; a IA nunca ativa) [Parecer; controla SE_RESSALVAS_PARECER; mesma variável do modelo parecer-juridico]",
+      "type": "enum",
+      "renderable": false,
+      "required": false,
+      "enumValues": [
+        "favoravel",
+        "favoravel_com_ressalvas",
+        "desfavoravel"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.parecerJuridico",
+        "value": "emitido"
+      }
+    },
+    {
+      "name": "pesquisaPrecos.referencia",
+      "source": "PRICE_RESEARCH",
+      "path": "referencia",
+      "description": "Relatório de Pesquisa de Preços OFICIAL citado (pin exato: título, versão; id e hash no M1) [Documento oficial `pesquisa_precos`; REFERENCIA_PESQUISA_PRECOS]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": true,
+      "documentKind": "PESQUISA"
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; NUMERO/ANO do processo; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.documentoDefinicaoObjeto",
+      "source": "PROCESS",
+      "path": "documentoDefinicaoObjeto",
+      "description": "Documento de definição do objeto (derivado da natureza do objeto; caixa normal neste documento) [Processo; DOCUMENTO_DEFINICAO_OBJETO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Termo de Referência",
+        "Projeto Básico"
+      ]
+    },
+    {
+      "name": "processo.fundamentoContratacaoDireta",
+      "source": "PROCESS",
+      "path": "fundamentoContratacaoDireta",
+      "description": "Fundamento legal da contratação direta (artigo, inciso e alínea; texto canônico de `directLegalBasisCatalog` — legal_basis, ex.: \"Art. 75, II\") [Processo — enquadramento é DECISÃO HUMANA; mesmo campo do ETP; FUNDAMENTO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo — projeção canônica; mesmo campo do ETP/TR/Edital; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.secretariaRequisitante",
+      "source": "PROCESS",
+      "path": "secretariaRequisitante",
+      "description": "Unidade requisitante [Contexto canônico — demand.requestingUnit; SECRETARIA_REQUISITANTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "referencia.documentoDefinicaoObjeto",
+      "source": "TR",
+      "path": "referencia",
+      "description": "TR oficial EMITIDO do próprio sujeito (pin exato: id + versão + hash) [Documento oficial; DocRefKind2 não tem PROJETO_BASICO — ver notes.md; REFERENCIA_DOCUMENTO_DEFINICAO_OBJETO]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": true,
+      "documentKind": "TR"
+    },
+    {
+      "name": "referencia.numeroDfd",
+      "source": "LIFECYCLE",
+      "path": "numeroDfd",
+      "description": "Número do DFD oficial do processo (referência a outro documento; ≠ número deste Termo) [Ciclo de vida — DFD oficial; resolvedor pelo pin do DFD pendente; NUMERO_DFD]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

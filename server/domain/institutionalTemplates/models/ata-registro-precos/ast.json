@@ -1,0 +1,1353 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "ATA DE REGISTRO DE PREÇOS Nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.numeroAta"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "pos.anoAta"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Origem"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "ata.origemResumo"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto"
+            }
+          ],
+          [
+            {
+              "t": "text",
+              "v": "Registro de preços para eventual "
+            },
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Órgão gerenciador"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "srp.orgaoGerenciadorSrp"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Órgãos participantes"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "srp.orgaosParticipantesSrp"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Vigência"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "srp.prazoVigenciaAta"
+            },
+            {
+              "t": "text",
+              "v": ", contada de "
+            },
+            {
+              "t": "var",
+              "name": "srp.marcoInicialVigenciaAta"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "text",
+          "v": "O "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", pessoa jurídica de direito público interno, inscrito no CNPJ sob o nº "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.municipioCnpj"
+        },
+        {
+          "t": "text",
+          "v": ", com sede em "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.municipioEndereco"
+        },
+        {
+          "t": "text",
+          "v": ", neste ato representado por "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteNome"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteCargo"
+        },
+        {
+          "t": "text",
+          "v": ", na qualidade de "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "ÓRGÃO GERENCIADOR"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", considerando o resultado "
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.origemAta",
+            "value": "licitacao"
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": "do "
+            },
+            {
+              "t": "var",
+              "name": "processo.modalidadeLicitacao"
+            },
+            {
+              "t": "text",
+              "v": " nº "
+            },
+            {
+              "t": "var",
+              "name": "referencia.numeroLicitacao"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            },
+            {
+              "t": "text",
+              "v": ", homologado em "
+            },
+            {
+              "t": "var",
+              "name": "ata.dataHomologacao"
+            }
+          ]
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.origemAta",
+            "value": "contratacao_direta"
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": "da "
+            },
+            {
+              "t": "var",
+              "name": "cd.formaContratacao"
+            },
+            {
+              "t": "text",
+              "v": " nº "
+            },
+            {
+              "t": "var",
+              "name": "referencia.numeroContratacaoDireta"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            },
+            {
+              "t": "text",
+              "v": ", com fundamento no "
+            },
+            {
+              "t": "var",
+              "name": "processo.fundamentoContratacaoDireta"
+            },
+            {
+              "t": "text",
+              "v": " e no art. 82, § 6º, da Lei nº 14.133/2021"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", Processo Administrativo nº "
+        },
+        {
+          "t": "var",
+          "name": "processo.numeroProcesso"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "RESOLVE"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": " registrar os preços dos fornecedores indicados nesta Ata, de acordo com a classificação por eles alcançada e nas quantidades cotadas, atendidas as condições do "
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.origemAta",
+            "value": "licitacao"
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": "edital e do "
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": "Termo de Referência, sujeitando-se as partes às normas da Lei nº 14.133, de 1º de abril de 2021"
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.regulamentoMunicipalVerificado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", e do "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.decretoMunicipalRegulamentador"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", e às cláusulas a seguir."
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO OBJETO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Esta Ata tem por objeto o registro de preços para eventual "
+            },
+            {
+              "t": "var",
+              "name": "processo.objetoCompleto"
+            },
+            {
+              "t": "text",
+              "v": ", conforme as especificações do Termo de Referência, que a integra independentemente de transcrição."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A existência de preços registrados implica compromisso de fornecimento nas condições estabelecidas, mas não obriga a Administração a contratar, facultada a realização de licitação específica para a aquisição pretendida, desde que devidamente motivada."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DOS PREÇOS, DOS QUANTITATIVOS E DOS FORNECEDORES REGISTRADOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "anchor": "ata.item.2-1",
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os preços registrados, as especificações, as quantidades máximas, os fornecedores e as demais condições ofertadas são os seguintes:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-precos-registrados",
+          "source": "pos.quadroPrecosRegistrados",
+          "columns": [
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item/Lote"
+                }
+              ]
+            },
+            {
+              "key": "descricao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Descrição"
+                }
+              ]
+            },
+            {
+              "key": "marcaModelo",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Marca/modelo"
+                }
+              ]
+            },
+            {
+              "key": "unidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Unidade"
+                }
+              ]
+            },
+            {
+              "key": "quantidadeMaxima",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Quantidade máxima"
+                }
+              ]
+            },
+            {
+              "key": "quantidadeMinima",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Quantidade mínima por contratação"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "decisao.quantidadeMinimaAta",
+                "value": true
+              }
+            },
+            {
+              "key": "valorUnitario",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Preço unitário registrado (R$)"
+                }
+              ]
+            },
+            {
+              "key": "fornecedorRazaoSocial",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Fornecedor"
+                }
+              ]
+            },
+            {
+              "key": "fornecedorCnpj",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "CNPJ"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As quantidades registradas são máximas e estimativas e serão contratadas conforme a necessidade, não constituindo obrigação de aquisição."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.quantidadeMinimaAta",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A quantidade mínima por contratação é a indicada no quadro do item "
+                },
+                {
+                  "t": "xref",
+                  "target": "ata.item.2-1"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.semQuantitativoTotal",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O registro foi realizado sem indicação do total a ser adquirido, nos termos do art. 82, § 3º, da Lei nº 14.133/2021, em razão de "
+                },
+                {
+                  "t": "var",
+                  "name": "ata.hipoteseSemQuantitativo"
+                },
+                {
+                  "t": "text",
+                  "v": ", observado o valor máximo da despesa de "
+                },
+                {
+                  "t": "var",
+                  "name": "ata.valorMaximoDespesa"
+                },
+                {
+                  "t": "text",
+                  "v": ". Nesta hipótese, não é admitida a participação de outro órgão ou entidade nesta Ata."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO ÓRGÃO GERENCIADOR E DOS PARTICIPANTES"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Órgão gerenciador: "
+            },
+            {
+              "t": "var",
+              "name": "srp.orgaoGerenciadorSrp"
+            },
+            {
+              "t": "text",
+              "v": ", a quem compete a gestão desta Ata, inclusive o controle dos quantitativos e dos saldos, a condução das alterações de preços, a aplicação de sanções relativas ao descumprimento da Ata e o cancelamento de registros."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Órgãos ou entidades participantes: "
+            },
+            {
+              "t": "var",
+              "name": "srp.orgaosParticipantesSrp"
+            },
+            {
+              "t": "text",
+              "v": ", que se responsabilizam pelas contratações que realizarem, pela fiscalização dos respectivos contratos e pela comunicação ao órgão gerenciador das ocorrências que possam ensejar sanção."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0004",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO CADASTRO DE RESERVA"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Integram o cadastro de reserva, anexo a esta Ata, na ordem de classificação do certame, primeiro os licitantes que aceitaram cotar o objeto em preço igual ao do fornecedor registrado e, em seguida, os que mantiveram a sua proposta original:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-cadastro-reserva",
+          "source": "pos.quadroCadastroReserva",
+          "columns": [
+            {
+              "key": "classificacao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Classificação"
+                }
+              ]
+            },
+            {
+              "key": "razaoSocial",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Razão social"
+                }
+              ]
+            },
+            {
+              "key": "cnpj",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "CNPJ"
+                }
+              ]
+            },
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item/Lote"
+                }
+              ]
+            },
+            {
+              "key": "valor",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Preço (R$)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O cadastro de reserva será utilizado, na ordem de classificação, quando o fornecedor registrado não assinar a Ata ou o contrato dela decorrente no prazo e nas condições estabelecidos, ou quando houver o cancelamento do seu registro, e a habilitação do integrante do cadastro de reserva será verificada no momento da convocação."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0005",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA ASSINATURA E DA VIGÊNCIA"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O fornecedor convocado assinará esta Ata no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "srp.prazoAssinaturaAta"
+            },
+            {
+              "t": "text",
+              "v": ", contado da convocação, prorrogável uma vez, por igual período, mediante solicitação justificada apresentada durante o seu transcurso e aceita pela Administração. A recusa injustificada caracteriza o descumprimento total da obrigação assumida e sujeita o fornecedor às sanções cabíveis."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Esta Ata terá vigência de "
+            },
+            {
+              "t": "var",
+              "name": "srp.prazoVigenciaAta"
+            },
+            {
+              "t": "text",
+              "v": ", contada de "
+            },
+            {
+              "t": "var",
+              "name": "srp.marcoInicialVigenciaAta"
+            },
+            {
+              "t": "text",
+              "v": ", podendo ser prorrogada por igual período, desde que comprovado que o preço registrado permanece vantajoso."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "É vedado efetuar acréscimos nos quantitativos registrados nesta Ata, inclusive na sua prorrogação."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0006",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS CONTRATAÇÕES DECORRENTES"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As contratações decorrentes desta Ata serão formalizadas por termo de contrato ou por instrumento equivalente, nas hipóteses do art. 95 da Lei nº 14.133/2021, mediante convocação do fornecedor registrado, que deverá atendê-la no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoAssinaturaContrato"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As contratações somente poderão ser formalizadas durante a vigência desta Ata. A vigência dos contratos dela decorrentes será a estabelecida no Termo de Referência e no instrumento contratual, e estes poderão ser alterados na forma do art. 124 da Lei nº 14.133/2021."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A disponibilidade orçamentária será indicada em cada contratação."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O fornecedor registrado manterá, durante a vigência da Ata, todas as condições de habilitação exigidas, que serão verificadas a cada contratação, com as consultas do art. 91, § 4º, da Lei nº 14.133/2021."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0007",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA ALTERAÇÃO E DA ATUALIZAÇÃO DOS PREÇOS REGISTRADOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os preços registrados poderão ser alterados ou atualizados nas seguintes condições: "
+            },
+            {
+              "t": "var",
+              "name": "srp.condicoesAlteracaoPrecosRegistrados"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Quando o preço registrado se tornar superior ao preço praticado no mercado, o órgão gerenciador convocará o fornecedor para negociar a sua redução. Frustrada a negociação, o fornecedor será liberado do compromisso assumido, sem aplicação de penalidade, e serão convocados os integrantes do cadastro de reserva, na ordem de classificação, para negociação."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "anchor": "ata.item.7-3",
+          "inline": [
+            {
+              "t": "text",
+              "v": "Quando o preço de mercado se tornar superior ao preço registrado e o fornecedor, mediante requerimento devidamente comprovado, demonstrar a impossibilidade de cumprir o compromisso por fato superveniente, o órgão gerenciador poderá, comprovada a procedência do pedido, atualizar o preço registrado, ou, não comprovada, indeferi-lo, mantido o compromisso, sob pena de cancelamento do registro e de aplicação das sanções cabíveis."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Frustradas as negociações com o fornecedor registrado e com o cadastro de reserva, o órgão gerenciador cancelará o registro do item, total ou parcialmente."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A alteração dos preços registrados será comunicada aos órgãos participantes que tenham contratos em execução, para a avaliação da necessidade de alteração dos respectivos contratos."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0008",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO CANCELAMENTO DO REGISTRO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O registro do fornecedor será cancelado pelo órgão gerenciador, assegurados o contraditório e a ampla defesa, quando o fornecedor:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "descumprir as condições desta Ata, sem motivo justificado;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "não assinar o contrato, não aceitar ou não retirar o instrumento equivalente no prazo estabelecido, sem justificativa razoável;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "não aceitar manter o preço registrado, na hipótese do item "
+            },
+            {
+              "t": "xref",
+              "target": "ata.item.7-3"
+            },
+            {
+              "t": "text",
+              "v": ", quando indeferido o pedido de atualização;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "sofrer sanção de impedimento de licitar e contratar ou de declaração de inidoneidade que o alcance."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os preços registrados poderão ainda ser cancelados, total ou parcialmente, por razão de interesse público, por fato superveniente devidamente comprovado, ou a pedido do fornecedor, em decorrência de caso fortuito ou força maior que prejudique o cumprimento da Ata, devidamente comprovados e justificados."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O cancelamento será formalizado por despacho fundamentado do órgão gerenciador, com a convocação dos integrantes do cadastro de reserva, quando houver."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0009",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA ADESÃO À ATA"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "adesao_ata",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_ADMITE_ADESAO_ATA",
+              "when": {
+                "op": "eq",
+                "var": "decisao.adesaoAta",
+                "value": "admite"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Durante a sua vigência, esta Ata poderá ser utilizada por órgãos e entidades da Administração Pública municipal que não tenham participado do procedimento, na condição de não participantes, desde que: justifiquem a vantagem da adesão, inclusive em situações de provável desabastecimento ou descontinuidade de serviço público; demonstrem que os valores registrados estão compatíveis com os valores praticados pelo mercado; e obtenham prévia anuência do órgão gerenciador e aceitação do fornecedor."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "As aquisições ou as contratações adicionais não poderão exceder, por órgão ou entidade aderente, a 50% (cinquenta por cento) dos quantitativos dos itens registrados nesta Ata, e o total das adesões não poderá exceder, na totalidade, ao dobro do quantitativo de cada item registrado, independentemente do número de órgãos não participantes que aderirem. Limite fixado pelo edital: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "srp.limiteAdesaoAta"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Autorizada a adesão, o órgão aderente efetivará a contratação no prazo de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "srp.prazoEfetivacaoAdesao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", observada a vigência desta Ata."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "É vedada a adesão a esta Ata por órgãos e entidades da Administração Pública federal."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_VEDA_ADESAO_ATA",
+              "when": {
+                "op": "eq",
+                "var": "decisao.adesaoAta",
+                "value": "veda"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não é admitida a adesão a esta Ata por órgãos e entidades não participantes."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0010",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS SANÇÕES"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O descumprimento desta Ata sujeita o fornecedor às infrações e às sanções dos arts. 155 a 163 da Lei nº 14.133/2021, na forma do edital, observados o contraditório, a ampla defesa e a dosimetria legal."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As multas observarão os seguintes percentuais e bases de cálculo:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "tabela-multas",
+          "source": "sancoes.tabelaMultas",
+          "columns": [
+            {
+              "key": "infracao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Infração"
+                }
+              ]
+            },
+            {
+              "key": "percentual",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Percentual"
+                }
+              ]
+            },
+            {
+              "key": "baseCalculo",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Base de cálculo"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Compete ao órgão gerenciador aplicar as sanções decorrentes do descumprimento do pactuado nesta Ata e, aos órgãos participantes, as relativas aos contratos que celebrarem, comunicando-as ao órgão gerenciador."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0011",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA PUBLICIDADE"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Esta Ata, os preços registrados e os fornecedores serão divulgados no Portal Nacional de Contratações Públicas (PNCP) e no sítio eletrônico oficial do órgão gerenciador e permanecerão disponíveis durante a sua vigência."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0012",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO FORO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Fica eleito o foro da "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.foroComarca"
+            },
+            {
+              "t": "text",
+              "v": " para dirimir as questões decorrentes desta Ata que não possam ser resolvidas na esfera administrativa."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "pos.dataAssinaturaAta"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteCargo"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "ÓRGÃO GERENCIADOR"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pos.assinaturasFornecedores"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

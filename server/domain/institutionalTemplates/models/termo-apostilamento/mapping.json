@@ -1,0 +1,319 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "AP_TERMO_APOSTILAMENTO",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "termo-apostilamento/1.0.0-draft.c2",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?:(?<num>\\d+(?:\\.\\d+)*)\\.\\s+)?(?<title>[A-ZÀ-Ý][^{}]*)$",
+    "decimalParagraph": "^(?<num>\\d+)(?:\\.\\d+)+\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "ANO_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.anoContrato"
+    },
+    "AP_DATA_ANUALIDADE": {
+      "kind": "variable",
+      "var": "apostila.dataAnualidade"
+    },
+    "AP_DATA_APOSTILA": {
+      "kind": "variable",
+      "var": "documento.dataEmissao"
+    },
+    "AP_DATA_BASE_REAJUSTE": {
+      "kind": "variable",
+      "var": "contrato.dataBaseReajuste"
+    },
+    "AP_DATA_EFEITOS_REPACTUACAO": {
+      "kind": "variable",
+      "var": "apostila.dataEfeitosRepactuacao"
+    },
+    "AP_DATA_FIM_SUSPENSAO": {
+      "kind": "variable",
+      "var": "apostila.dataFimSuspensao"
+    },
+    "AP_DATA_INICIO_SUSPENSAO": {
+      "kind": "variable",
+      "var": "apostila.dataInicioSuspensao"
+    },
+    "AP_DATA_PEDIDO_REPACTUACAO": {
+      "kind": "variable",
+      "var": "apostila.dataPedidoRepactuacao"
+    },
+    "AP_DOCUMENTO_ALTERACAO_SOCIETARIA": {
+      "kind": "variable",
+      "var": "apostila.documentoAlteracaoSocietaria"
+    },
+    "AP_EXERCICIO": {
+      "kind": "variable",
+      "var": "apostila.exercicio"
+    },
+    "AP_FUNDAMENTO_REPACTUACAO": {
+      "kind": "variable",
+      "var": "apostila.fundamentoRepactuacao"
+    },
+    "AP_LISTA_REGISTROS": {
+      "kind": "variable",
+      "var": "apostila.listaRegistros"
+    },
+    "AP_NOVO_TERMINO_EXECUCAO": {
+      "kind": "variable",
+      "var": "apostila.novoTerminoExecucao"
+    },
+    "AP_NUMERO_APOSTILA": {
+      "kind": "variable",
+      "var": "contrato.sequenciaInstrumento"
+    },
+    "AP_NUMERO_EMPENHO": {
+      "kind": "variable",
+      "var": "apostila.numeroEmpenho"
+    },
+    "AP_PERCENTUAL_REAJUSTE": {
+      "kind": "variable",
+      "var": "apostila.percentualReajuste"
+    },
+    "AP_PERIODO_APURACAO_INDICE": {
+      "kind": "variable",
+      "var": "apostila.periodoApuracaoIndice"
+    },
+    "AP_PERIODO_SUSPENSAO": {
+      "kind": "variable",
+      "var": "apostila.periodoSuspensao"
+    },
+    "AP_QUADRO_PRECOS_REAJUSTADOS": {
+      "kind": "dataTable",
+      "tableKey": "quadro-precos-reajustados",
+      "source": "apostila.quadroPrecosReajustados",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item"
+        },
+        {
+          "key": "precoVigente",
+          "header": "Preço vigente (R$)"
+        },
+        {
+          "key": "indice",
+          "header": "Índice"
+        },
+        {
+          "key": "precoReajustado",
+          "header": "Preço reajustado (R$)"
+        },
+        {
+          "key": "quantidadeAExecutar",
+          "header": "Quantidade a executar"
+        },
+        {
+          "key": "valor",
+          "header": "Valor (R$)"
+        }
+      ]
+    },
+    "AP_QUADRO_PRECOS_REPACTUADOS": {
+      "kind": "dataTable",
+      "tableKey": "quadro-precos-repactuados",
+      "source": "apostila.quadroPrecosRepactuados",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item"
+        },
+        {
+          "key": "precoVigente",
+          "header": "Preço vigente (R$)"
+        },
+        {
+          "key": "precoRepactuado",
+          "header": "Preço repactuado (R$)"
+        }
+      ]
+    },
+    "AP_RAZAO_SOCIAL_ANTERIOR": {
+      "kind": "variable",
+      "var": "pos.contratadoRazaoSocial"
+    },
+    "AP_RAZAO_SOCIAL_NOVA": {
+      "kind": "variable",
+      "var": "apostila.razaoSocialNova"
+    },
+    "AP_REFERENCIA_ANALISE_REPACTUACAO": {
+      "kind": "variable",
+      "var": "apostila.referenciaAnaliseRepactuacao"
+    },
+    "AP_REFERENCIA_MEMORIA_FINANCEIRA": {
+      "kind": "variable",
+      "var": "apostila.referenciaMemoriaFinanceira"
+    },
+    "AP_REFERENCIA_ORDEM_SUSPENSAO": {
+      "kind": "variable",
+      "var": "apostila.referenciaOrdemSuspensao"
+    },
+    "AP_TIPO_INTERRUPCAO": {
+      "kind": "variable",
+      "var": "apostila.tipoInterrupcao"
+    },
+    "AP_TIPO_REGISTRO_FINANCEIRO": {
+      "kind": "variable",
+      "var": "apostila.tipoRegistroFinanceiro"
+    },
+    "AP_VALOR_ANTERIOR": {
+      "kind": "variable",
+      "var": "contrato.valorAtual"
+    },
+    "AP_VALOR_EMPENHO": {
+      "kind": "variable",
+      "var": "apostila.valorEmpenho"
+    },
+    "AP_VALOR_POSTERIOR": {
+      "kind": "variable",
+      "var": "apostila.valorPosterior"
+    },
+    "AP_VALOR_REGISTRO_FINANCEIRO": {
+      "kind": "variable",
+      "var": "apostila.valorRegistroFinanceiro"
+    },
+    "AUTORIDADE_COMPETENTE_CARGO": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteCargo"
+    },
+    "AUTORIDADE_COMPETENTE_NOME": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteNome"
+    },
+    "CONTRATADO_CNPJ": {
+      "kind": "variable",
+      "var": "pos.contratadoCnpj"
+    },
+    "CONTRATADO_RAZAO_SOCIAL": {
+      "kind": "variable",
+      "var": "pos.contratadoRazaoSocial"
+    },
+    "CONTRATADO_REPRESENTANTE_NOME": {
+      "kind": "variable",
+      "var": "pos.contratadoRepresentanteNome"
+    },
+    "DOTACAO_ORCAMENTARIA": {
+      "kind": "variable",
+      "var": "apostila.dotacaoOrcamentaria"
+    },
+    "FONTE_RECURSOS": {
+      "kind": "variable",
+      "var": "apostila.fonteRecursos"
+    },
+    "INDICE_REAJUSTE": {
+      "kind": "variable",
+      "var": "contratacao.indiceReajuste"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NUMERO_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.numeroContrato"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    }
+  },
+  "conditions": {
+    "SE_AP_REAJUSTE": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaReajuste",
+        "value": true
+      }
+    },
+    "SE_AP_REPACTUACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaRepactuacao",
+        "value": true
+      }
+    },
+    "SE_AP_COMPENSACAO_FINANCEIRA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaCompensacaoFinanceira",
+        "value": true
+      }
+    },
+    "SE_AP_ALTERACAO_RAZAO_SOCIAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaAlteracaoRazaoSocial",
+        "value": true
+      }
+    },
+    "SE_AP_EMPENHO_DOTACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaEmpenhoDotacao",
+        "value": true
+      }
+    },
+    "SE_AP_PRORROGACAO_CRONOGRAMA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaProrrogacaoCronograma",
+        "value": true
+      }
+    },
+    "SE_AP_CIENCIA_CONTRATADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaCienciaContratado",
+        "value": true
+      }
+    }
+  },
+  "exclusiveGroups": {},
+  "anchors": [],
+  "annexes": [],
+  "crossReferences": [],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:itens?|subitens?)\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bCláusulas?\\s+[A-Z]|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 45,
+    "renderCapable": 45,
+    "controls": 0,
+    "conditionTypes": 7,
+    "conditionBlocks": 7
+  },
+  "findings": [
+    {
+      "id": "AP-F1-NUMERACAO-FECHO",
+      "description": "Itens 7.1/7.2 (fecho sem título) são renderizados como itens de nível 1 na sequência dos registros ativos (ex.: '3.' e '4.' com dois registros), não como '3.1/3.2'; os títulos de registro passam a exibir número ('1. REAJUSTE'). Confirmação curatorial do layout."
+    }
+  ]
+}
