@@ -32,7 +32,17 @@ três naturezas que usa.
 - O `UNIQUE (organization_id, active_scope_key)` é recriado com o mesmo nome (`uq_itb_active_scope`).
 - Sem FK nova, alterada ou removida (HD-26). Sem `UPDATE`/`DELETE`/`INSERT` de dados. Nada é inferido.
 - Cada passo é guardado por `INFORMATION_SCHEMA`: reaplicar não muda nada, e um estado parcial converge.
-- Alterar a coluna gerada reconstrói a tabela (ALGORITHM=COPY). A tabela é pequena (vínculos por órgão).
+- Alterar a coluna gerada reconstrói a tabela. A tabela é pequena (vínculos por órgão).
+- **Unicidade contínua (CONTRACTUAL-CLOSURE-01).** No caminho normal (coluna ausente e UNIQUE presente) tudo acontece
+  num **único `ALTER TABLE`**: `ADD COLUMN scope_nature`, `DROP INDEX uq_itb_active_scope`, `MODIFY COLUMN active_scope_key`
+  e `ADD CONSTRAINT uq_itb_active_scope`, com `ALGORITHM=COPY, LOCK=SHARED`. O MySQL troca a tabela atomicamente: leituras
+  continuam, escritas esperam e não há instante sem o UNIQUE. Os ramos de estado parcial (guardados por `INFORMATION_SCHEMA`)
+  também agrupam DROP/MODIFY/ADD num único ALTER.
+- **Evidência do release (somente leitura).** Dentro do lock, antes e depois de aplicar as migrations, o predeploy registra
+  `[evidência antes|depois]` com: linhas do ledger, `created_at` da última migration, total e ativos de vínculos, presença de
+  `scope_nature`, duplicidades da chave ativa e `fingerprint_chaves=sha256:…` (hash de `id` + chave, sem dado de conteúdo).
+  O fingerprint igual antes e depois prova que as chaves existentes não mudaram. Falha de leitura vira "indisponível" e não
+  bloqueia o release (`server/db/releaseEvidence.ts`).
 
 ## 3. Evidência local (MySQL descartável)
 
@@ -45,6 +55,13 @@ três naturezas que usa.
     - a reaplicação não muda nada.
   - **N3** — estado parcial converge.
   - **N4** — coexistência, conflito e injetividade.
+  - **N0** também verifica que o caminho normal é um único ALTER, na ordem ADD COLUMN → DROP INDEX → MODIFY → ADD CONSTRAINT,
+    com `ALGORITHM=COPY, LOCK=SHARED`. **N2** confere a evidência do release (fingerprint antes = depois, zero duplicidades,
+    nenhuma credencial no log).
+  - **N3b** — estados parciais sem UNIQUE (chave nova sem UQ; expressão antiga sem UQ) convergem.
+  - **N5** — 3000 vínculos e um writer concorrente tentando 400 duplicatas durante o upgrade: todas recusadas com
+    `ER_DUP_ENTRY`, zero duplicidades, chaves iguais.
+- Executado em MySQL 8.4 (igual à CI) e em **MySQL 9.7.4**, a mesma versão do banco de staging.
 - Os smokes das migrations 0317–0327 foram ajustados para desconsiderar as duas colunas da 0328 e estão verdes.
 - `doc-models-candidates-mysql-smoke`: os três vínculos `contrato` ficam **ativos ao mesmo tempo**, e a natureza
   governada seleciona o modelo. Cobre `NOT_CONFIRMED` e `MISMATCH`.
@@ -63,6 +80,9 @@ três naturezas que usa.
    ```sql
    SELECT COUNT(*) FROM institutional_template_bindings;
    ```
+
+   Sem ferramenta de SQL somente leitura no staging, essas contagens ficam registradas pela linha `[evidência antes]` do
+   próprio predeploy, antes de qualquer DDL e sob o lock.
 
 2. **Backup lógico** da tabela, ou snapshot do banco de staging, conforme o runbook de backup (`db-backup.yml`).
 3. **Merge da PR em `staging`.** O predeploy aplica a 0328 sob lock consultivo (`migrateWithAdvisoryLock`). Nenhum SQL manual.
@@ -83,7 +103,7 @@ três naturezas que usa.
   - **Build anterior no deploy gradual.** Ele ignora `scope_nature`: os vínculos por natureza aparecem como
     escopo vazio, e a geração dá AMBIGUOUS (falha fechada). Uma substituição feita por esse build poderia trocar um vínculo
     por natureza por um sem natureza. Mitigação: não criar vínculos por natureza durante a janela do deploy.
-  - **Janela sem unicidade.** Há um intervalo curto entre `DROP INDEX` e `ADD CONSTRAINT` na própria migration.
+  - ~~Janela sem unicidade~~ — **resolvido** (CONTRACTUAL-CLOSURE-01): ALTER único com `LOCK=SHARED`, provado no N5.
   - **Leituras duplicadas.** `listBindings` é lido duas vezes na geração. Numa troca concorrente, o efeito é só
     NOT_BOUND transitório.
 
@@ -98,7 +118,7 @@ três naturezas que usa.
 
 ## 7. Autorização necessária
 
-- **Merge da PR-2 em `staging`**: aplica a 0328 no banco de staging pelo deploy automático. É uma *aplicação remota de
-  migration nova*, explicitamente fora do escopo desta missão.
+- **Merge da PR-2 em `staging`**: aplica a 0328 no banco de staging pelo deploy automático. Autorizado na missão
+  CONTRACTUAL-CLOSURE-01, só em staging e só pelo predeploy canônico. Produção exige nova autorização.
 - **Vínculos por natureza nos órgãos**: governança do tenant. Cada prefeitura decide os seus. A plataforma não cria
   vínculos reais.

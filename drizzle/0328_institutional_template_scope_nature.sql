@@ -15,8 +15,12 @@
 --  Nenhuma linha é reescrita por regra de negócio; nada é inferido (natureza dos bindings existentes permanece '').
 --
 -- HD-26: nenhuma FK criada/alterada/removida. Nenhum CASCADE.
--- REPLAY-SAFE: cada passo é guardado por INFORMATION_SCHEMA (reaplicar = no-op); estado parcial é completado pela reaplicação.
--- Alterar a coluna GERADA reconstrói a tabela (ALGORITHM=COPY); a tabela é pequena.
+-- UNICIDADE CONTÍNUA (CONTRACTUAL-CLOSURE-01): coluna, chave gerada e UNIQUE mudam num ÚNICO `ALTER TABLE` (DDL atômico do
+-- MySQL 8+/9): não existe janela em que a tabela fique sem `uq_itb_active_scope`. `ALGORITHM=COPY, LOCK=SHARED` explícitos: a cópia
+-- bloqueia ESCRITAS concorrentes da aplicação durante a reconstrução (leituras seguem) e falha em vez de degradar se o servidor não
+-- puder honrar o bloqueio. A tabela é pequena (vínculos por órgão).
+-- REPLAY-SAFE: guardado por INFORMATION_SCHEMA (reaplicar = no-op). Estados parciais (só alcançáveis por intervenção manual, pois
+-- o ALTER é atômico) são completados por ramos específicos, cada um também num único ALTER.
 -- ROLLBACK lógico: coluna aditiva com DEFAULT; o build anterior a ignora. Reverter a expressão só é seguro se nenhum binding ativo
 -- diferir apenas pela natureza (consulta de verificação no plano de aplicação).
 --> statement-breakpoint
@@ -24,18 +28,42 @@ DROP PROCEDURE IF EXISTS `_itpl0328_apply`
 --> statement-breakpoint
 CREATE PROCEDURE `_itpl0328_apply`()
 BEGIN
-  IF (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'institutional_template_bindings' AND COLUMN_NAME = 'scope_nature') = 0 THEN
-    ALTER TABLE `institutional_template_bindings` ADD COLUMN `scope_nature` varchar(64) NOT NULL DEFAULT '' AFTER `scope_criterion`;
-  END IF;
-  IF (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'institutional_template_bindings' AND COLUMN_NAME = 'active_scope_key' AND GENERATION_EXPRESSION LIKE '%scope_nature%') = 0 THEN
-    IF (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'institutional_template_bindings' AND INDEX_NAME = 'uq_itb_active_scope') > 0 THEN
-      ALTER TABLE `institutional_template_bindings` DROP INDEX `uq_itb_active_scope`;
-    END IF;
+  DECLARE has_col INT DEFAULT 0;
+  DECLARE new_expr INT DEFAULT 0;
+  DECLARE has_uq INT DEFAULT 0;
+  SELECT COUNT(*) INTO has_col FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'institutional_template_bindings' AND COLUMN_NAME = 'scope_nature';
+  SELECT COUNT(*) INTO new_expr FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'institutional_template_bindings' AND COLUMN_NAME = 'active_scope_key' AND GENERATION_EXPRESSION LIKE '%scope_nature%';
+  SELECT COUNT(*) INTO has_uq FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'institutional_template_bindings' AND INDEX_NAME = 'uq_itb_active_scope';
+  IF has_col = 0 AND has_uq > 0 THEN
+    -- Caminho normal (0327 → 0328): tudo num único ALTER atômico.
+    ALTER TABLE `institutional_template_bindings`
+      ADD COLUMN `scope_nature` varchar(64) NOT NULL DEFAULT '' AFTER `scope_criterion`,
+      DROP INDEX `uq_itb_active_scope`,
+      MODIFY COLUMN `active_scope_key` varchar(420) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin
+        GENERATED ALWAYS AS (if((`active` = 1),concat(concat_ws('|',`document_kind`,`scope_modality`,`scope_form`,`scope_platform`,`scope_regime`,`scope_criterion`),if((`scope_nature` = ''),'',concat('|n:',`scope_nature`))),NULL)) STORED,
+      ADD CONSTRAINT `uq_itb_active_scope` UNIQUE (`organization_id`, `active_scope_key`),
+      ALGORITHM=COPY, LOCK=SHARED;
+  ELSEIF has_col = 0 THEN
+    ALTER TABLE `institutional_template_bindings`
+      ADD COLUMN `scope_nature` varchar(64) NOT NULL DEFAULT '' AFTER `scope_criterion`,
+      MODIFY COLUMN `active_scope_key` varchar(420) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin
+        GENERATED ALWAYS AS (if((`active` = 1),concat(concat_ws('|',`document_kind`,`scope_modality`,`scope_form`,`scope_platform`,`scope_regime`,`scope_criterion`),if((`scope_nature` = ''),'',concat('|n:',`scope_nature`))),NULL)) STORED,
+      ADD CONSTRAINT `uq_itb_active_scope` UNIQUE (`organization_id`, `active_scope_key`),
+      ALGORITHM=COPY, LOCK=SHARED;
+  ELSEIF new_expr = 0 AND has_uq > 0 THEN
+    ALTER TABLE `institutional_template_bindings`
+      DROP INDEX `uq_itb_active_scope`,
+      MODIFY COLUMN `active_scope_key` varchar(420) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin
+        GENERATED ALWAYS AS (if((`active` = 1),concat(concat_ws('|',`document_kind`,`scope_modality`,`scope_form`,`scope_platform`,`scope_regime`,`scope_criterion`),if((`scope_nature` = ''),'',concat('|n:',`scope_nature`))),NULL)) STORED,
+      ADD CONSTRAINT `uq_itb_active_scope` UNIQUE (`organization_id`, `active_scope_key`),
+      ALGORITHM=COPY, LOCK=SHARED;
+  ELSEIF new_expr = 0 THEN
     ALTER TABLE `institutional_template_bindings`
       MODIFY COLUMN `active_scope_key` varchar(420) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin
-        GENERATED ALWAYS AS (if((`active` = 1),concat(concat_ws('|',`document_kind`,`scope_modality`,`scope_form`,`scope_platform`,`scope_regime`,`scope_criterion`),if((`scope_nature` = ''),'',concat('|n:',`scope_nature`))),NULL)) STORED;
-  END IF;
-  IF (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'institutional_template_bindings' AND INDEX_NAME = 'uq_itb_active_scope') = 0 THEN
+        GENERATED ALWAYS AS (if((`active` = 1),concat(concat_ws('|',`document_kind`,`scope_modality`,`scope_form`,`scope_platform`,`scope_regime`,`scope_criterion`),if((`scope_nature` = ''),'',concat('|n:',`scope_nature`))),NULL)) STORED,
+      ADD CONSTRAINT `uq_itb_active_scope` UNIQUE (`organization_id`, `active_scope_key`),
+      ALGORITHM=COPY, LOCK=SHARED;
+  ELSEIF has_uq = 0 THEN
     ALTER TABLE `institutional_template_bindings` ADD CONSTRAINT `uq_itb_active_scope` UNIQUE (`organization_id`, `active_scope_key`);
   END IF;
 END

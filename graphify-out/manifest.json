@@ -7055,8 +7055,8 @@
     "semantic_hash": ""
   },
   "server/db/releaseMigrate.ts": {
-    "mtime": 1797043693.459721,
-    "ast_hash": "6e8256be895da90c78c7bca5e3a794a8",
+    "mtime": 1797255371.5284142,
+    "ast_hash": "2f41ba710715e6077e2442bf2db230f4",
     "semantic_hash": ""
   },
   "server/db/tasks.ts": {
@@ -17360,7 +17360,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts": {
-    "mtime": 1797244173.6279526,
+    "mtime": 1797245443.7465696,
     "ast_hash": "b68ae4dd8972f80e4e85e6555109fcf5",
     "semantic_hash": ""
   },
@@ -18250,8 +18250,8 @@
     "semantic_hash": ""
   },
   "drizzle/0328_institutional_template_scope_nature.sql": {
-    "mtime": 1797242777.5423174,
-    "ast_hash": "d8f498fee21f7cf33de7b0ba9961d8a8",
+    "mtime": 1797255102.7402527,
+    "ast_hash": "98e2152d6afeebe71fdb9e947d13bf0d",
     "semantic_hash": ""
   },
   "drizzle/meta/0328_snapshot.json": {
@@ -18260,8 +18260,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts": {
-    "mtime": 1797243292.9514506,
-    "ast_hash": "c5e3ad2b4e97d00271085caed0189879",
+    "mtime": 1797255380.7084656,
+    "ast_hash": "bad63f570433e6c14f36635b0475c868",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-object-nature-scope.test.ts": {
@@ -18280,8 +18280,18 @@
     "semantic_hash": ""
   },
   "docs/audits/DOC_MODELS_0328_SCOPE_NATURE_APPLICATION_PLAN.md": {
-    "mtime": 1797245225.7829573,
-    "ast_hash": "276d4723abe3eb6bc915cad9b1a5c0c4",
+    "mtime": 1797255532.8391323,
+    "ast_hash": "e724ae16c9450461760eb90338106220",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/release-evidence.test.ts": {
+    "mtime": 1797255417.2310658,
+    "ast_hash": "67f006830a40b5af18dd5893db697b65",
+    "semantic_hash": ""
+  },
+  "server/db/releaseEvidence.ts": {
+    "mtime": 1797255367.5752451,
+    "ast_hash": "3abd7be6d61eeb73bbe9c78a6d5f4b2d",
     "semantic_hash": ""
   }
 }

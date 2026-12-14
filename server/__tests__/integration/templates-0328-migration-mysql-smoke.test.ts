@@ -8,6 +8,8 @@
  *      (que não conhece a coluna) segue gravando e respeitando a unicidade; reaplicação manual = no-op
  *  N3  ESTADO PARCIAL: só a coluna / sem o UNIQUE ⇒ a reaplicação converge
  *  N4  COEXISTÊNCIA: os 3 modelos de contrato (bens/serviços/obras) no MESMO escopo coexistem; mesma natureza ⇒ conflito; injetividade
+ *  N5  UNICIDADE CONTÍNUA (CONTRACTUAL-CLOSURE-01): o upgrade é UM ALTER atômico (ALGORITHM=COPY, LOCK=SHARED); escritas concorrentes
+ *      da aplicação durante a migration nunca produzem chave ativa duplicada (esperam o ALTER e esbarram no UNIQUE)
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import mysql from "mysql2/promise";
@@ -63,7 +65,7 @@ const bindNature = (c: mysql.Connection, id: string, org: number, tag: string, n
 
 describe.skipIf(!DB)("Frente A — migration 0328 natureza do objeto (MySQL real, bancos dedicados)", () => {
   const stamp = Date.now();
-  const dbs = { fresh: `t2_0328_fresh_${stamp}`, up: `t2_0328_up_${stamp}`, partial: `t2_0328_part_${stamp}` };
+  const dbs = { fresh: `t2_0328_fresh_${stamp}`, up: `t2_0328_up_${stamp}`, partial: `t2_0328_part_${stamp}`, partial2: `t2_0328_part2_${stamp}`, conc: `t2_0328_conc_${stamp}` };
   let admin: mysql.Connection;
   let pre = "";
   const prefixMigrate = async (c: mysql.Connection) => migrate(drizzle(c), { migrationsFolder: pre });
@@ -96,6 +98,10 @@ describe.skipIf(!DB)("Frente A — migration 0328 natureza do objeto (MySQL real
     expect(sql).not.toMatch(/\b(DROP\s+(TABLE|COLUMN|FOREIGN)|DELETE\s+FROM|TRUNCATE|INSERT\s+INTO|UPDATE\s+`)\b/i);
     expect(sql).not.toMatch(/FOREIGN\s+KEY|ON\s+(DELETE|UPDATE)\s+CASCADE|SET\s+NULL/i);
     expect(sql).toMatch(/information_schema/i);
+    // caminho normal = UM ALTER com coluna + troca do UNIQUE + chave gerada; cópia com bloqueio de escrita explícito
+    const normal = sql.slice(sql.indexOf("IF has_col = 0 AND has_uq > 0"), sql.indexOf("ELSEIF"));
+    expect(normal.match(/ALTER TABLE/g)).toHaveLength(1);
+    expect(normal).toMatch(/ADD COLUMN[\s\S]*DROP INDEX[\s\S]*MODIFY COLUMN[\s\S]*ADD CONSTRAINT `uq_itb_active_scope` UNIQUE[\s\S]*ALGORITHM=COPY, LOCK=SHARED/);
   });
 
   it("N1 — FRESH: coluna, chave gerada ampliada e UNIQUE de mesmo nome; FKs HD-26 intactas; schema válido; rerun no-op", async () => {
@@ -134,9 +140,18 @@ describe.skipIf(!DB)("Frente A — migration 0328 natureza do objeto (MySQL real
       const othersBefore = await othersSignature(c);
       const l0 = await ledger(c);
 
-      await migrateWithAdvisoryLock(c);
+      const lines: string[] = [];
+      await migrateWithAdvisoryLock(c, (m) => lines.push(m));
       expect(await ledger(c)).toBe(l0 + FROM_COUNT);
-      expect(await keys(c)).toBe(before);                                   // chaves antigas BYTE A BYTE iguais (natureza '' não entra)
+      expect(await keys(c)).toBe(before);
+      // Evidência SOMENTE LEITURA do release (a mesma que o Pre-Deploy do Railway registra): fingerprint idêntico antes/depois,
+      // `scope_nature` ausente → presente, zero duplicidades.
+      const ev = (phase: string) => lines.find((l) => l.startsWith(`[evidência ${phase}]`))!;
+      const fp = (l: string) => /fingerprint_chaves=sha256:([0-9a-f]{64})/.exec(l)![1];
+      expect(fp(ev("antes"))).toBe(fp(ev("depois")));
+      expect(ev("antes")).toMatch(/bindings_total=4 bindings_ativos=3 scope_nature=ausente duplicidades_chave_ativa=0/);
+      expect(ev("depois")).toMatch(/bindings_total=4 bindings_ativos=3 scope_nature=presente duplicidades_chave_ativa=0/);
+      expect(lines.join("\n")).not.toMatch(/mysql:\/\/|password/i);                                   // chaves antigas BYTE A BYTE iguais (natureza '' não entra)
       expect(await othersSignature(c)).toBe(othersBefore);                  // nenhuma outra tabela mudou
       expect((await rows(c, `SELECT DISTINCT scope_nature n FROM ${T}`)).map((r) => r.n)).toEqual([""]);   // nada inferido
       expect(await collectSchemaProblems(c)).toEqual([]);
@@ -169,6 +184,56 @@ describe.skipIf(!DB)("Frente A — migration 0328 natureza do objeto (MySQL real
       expect(await sqlCode(bindOld(c, "tb-p2", 1, "P", { m: "pregao" }))).toBe("ER_DUP_ENTRY");
       expect(await sqlCode(bindNature(c, "tb-p3", 1, "P", "bens", { m: "pregao" }))).toBe("NO_ERROR");
     } finally { await c.end(); }
+  }, 300_000);
+
+  it("N3b — ESTADO PARCIAL: chave nova sem UNIQUE / coluna sem chave nova e sem UNIQUE ⇒ convergem", async () => {
+    const c = await mysql.createConnection(urlFor(dbs.partial2));
+    try {
+      await migrateWithAdvisoryLock(c);
+      await seedParents(c, 1, "Q");
+      await bindNature(c, "q1", 1, "Q", "bens");
+      await c.query(`ALTER TABLE ${T} DROP INDEX uq_itb_active_scope`);
+      for (const s of STATEMENTS) await c.query(s);
+      expect(await collectSchemaProblems(c)).toEqual([]);
+      expect(await sqlCode(bindNature(c, "q2", 1, "Q", "bens"))).toBe("ER_DUP_ENTRY");
+      // volta a expressão antiga sem UNIQUE (coluna mantida) ⇒ ramo MODIFY + UNIQUE
+      await c.query(`ALTER TABLE ${T} DROP INDEX uq_itb_active_scope`);
+      await c.query(`ALTER TABLE ${T} MODIFY COLUMN active_scope_key varchar(352) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (if((active = 1),concat_ws('|',document_kind,scope_modality,scope_form,scope_platform,scope_regime,scope_criterion),NULL)) STORED`);
+      await c.query(`DELETE FROM ${T} WHERE id = 'q1'`);
+      for (const s of STATEMENTS) await c.query(s);
+      expect(await collectSchemaProblems(c)).toEqual([]);
+      expect(String((await rows(c, `SELECT GENERATION_EXPRESSION g FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'active_scope_key'`, [T]))[0].g)).toContain("scope_nature");
+    } finally { await c.end(); }
+  }, 300_000);
+
+  it("N5 — UNICIDADE CONTÍNUA: escritas concorrentes durante o upgrade nunca geram chave ativa duplicada", async () => {
+    const c = await mysql.createConnection(urlFor(dbs.conc));
+    const w = await mysql.createConnection(urlFor(dbs.conc));
+    try {
+      await prefixMigrate(c);
+      await seedParents(c, 1, "C");
+      // volume para alongar a cópia da tabela e abrir espaço para a concorrência
+      const vals = Array.from({ length: 3000 }, (_, i) => `('c-${i}', 1, 'contrato', 'mod-${i}', '', '', '', '', 'ti-C', 'tr-C', 1, '2026-10-01T00:00:00Z')`).join(",");
+      await c.query(`INSERT INTO ${T} (id, organization_id, document_kind, scope_modality, scope_form, scope_platform, scope_regime, scope_criterion, identity_id, pinned_revision_id, active, effective_from_iso) VALUES ${vals}`);
+      const before = await keys(c);
+      let stop = false;
+      const outcomes: string[] = [];
+      const writer = (async () => {
+        for (let i = 0; !stop && i < 400; i++) {
+          // duplicata EXATA de uma chave ativa existente (o build anterior escrevendo durante o deploy)
+          outcomes.push(await sqlCode(bindOld(w, `dup-${i}`, 1, "C", { m: `mod-${i % 3000}` })));
+        }
+      })();
+      await migrateWithAdvisoryLock(c);
+      stop = true;
+      await writer;
+      expect(outcomes.length).toBeGreaterThan(0);
+      expect(outcomes.every((o) => o === "ER_DUP_ENTRY")).toBe(true);           // nenhuma duplicata entrou, antes, durante ou depois
+      const dups = await rows(c, `SELECT organization_id, active_scope_key, COUNT(*) n FROM ${T} WHERE active_scope_key IS NOT NULL GROUP BY organization_id, active_scope_key HAVING n > 1`);
+      expect(dups).toEqual([]);
+      expect(await keys(c)).toBe(before);                                          // chaves antigas byte a byte iguais
+      expect(await collectSchemaProblems(c)).toEqual([]);
+    } finally { await w.end(); await c.end(); }
   }, 300_000);
 
   it("N4 — COEXISTÊNCIA: bens/serviços/obras no mesmo escopo coexistem; mesma natureza ⇒ conflito; sem natureza ≠ com natureza; injetividade", async () => {
