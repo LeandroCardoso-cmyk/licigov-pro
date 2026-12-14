@@ -129,6 +129,13 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
   }, 120_000);
 
   afterAll(async () => {
+    // Inspeção técnica dos artefatos (CA-07): só com DOC_MODELS_ARTIFACT_DIR definido, fora do repositório. Dados 100% sintéticos.
+    const dir = process.env.DOC_MODELS_ARTIFACT_DIR;
+    if (dir) {
+      const fs = await import("node:fs");
+      fs.mkdirSync(dir, { recursive: true });
+      for (const [k, v] of STORED) fs.writeFileSync(`${dir}/${k.replace(/[^\w.-]+/g, "_")}`, v);
+    }
     if (!conn) return;
     await cleanupOrgs(conn, ORGS);
     if (installedReferenceSet) await conn.execute("DELETE FROM legal_reference_sets WHERE approval_source = 'dmc-synthetic'").catch(() => undefined);
@@ -311,8 +318,8 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     expect((await err(mgr.institutionalTemplates.compose.generate(input() as any)))?.message).toMatch(/SUBJECT_PIN_REQUIRED/);
 
     // Contrato REAL do processo (serviço existente: nascimento a partir do Processo Licitatório) — dados sintéticos.
-    const ws = await createFromProcurement({ organizationId: ORG_A, processId: w.processId, contractNumber: `015/2026-${RUN}`.slice(0, 40), contractor: "Fornecedora Sintética Ltda", value: 4567.89, correlationId: `dmc-ctr-${RUN}` });
-    const wsOther = await createFromProcurement({ organizationId: ORG_A, processId: other.processId, contractNumber: `016/2026-${RUN}`.slice(0, 40), contractor: "Outra Sintética Ltda", value: 10, correlationId: `dmc-ctr2-${RUN}` });
+    const ws = await createFromProcurement({ organizationId: ORG_A, processId: w.processId, contractNumber: `${String(Date.now() % 100000).padStart(5, "0")}/2026`, contractor: "Fornecedora Sintética Ltda", value: 4567.89, correlationId: `dmc-ctr-${RUN}` });
+    const wsOther = await createFromProcurement({ organizationId: ORG_A, processId: other.processId, contractNumber: `${String((Date.now() + 7) % 100000).padStart(5, "0")}/2026`, contractor: "Outra Sintética Ltda", value: 10, correlationId: `dmc-ctr2-${RUN}` });
     expect((await err(mgr.institutionalTemplates.compose.generate(input({ contractId: wsOther.id }) as any)))?.message).toMatch(/SUBJECT_NOT_LINKED/);
     expect((await err(mgr.institutionalTemplates.compose.generate(input({ contractId: "ctr_inexistente" }) as any)))?.message).toMatch(/SUBJECT_NOT_FOUND/);
 
