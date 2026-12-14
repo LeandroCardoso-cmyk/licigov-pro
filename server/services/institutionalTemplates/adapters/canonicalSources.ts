@@ -31,7 +31,7 @@ import { resolveActiveReferenceSet } from "../../../db/legalReference";
 import type { VariableCatalog2 } from "../../../domain/institutionalTemplates";
 import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTemplates/composer";
 import {
-  applyFieldsToData, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload,
+  applyFieldsToData, instrumentKindOfPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
 } from "../../../domain/institutionalTemplates/governedSources";
 import { SUBJECT_BOUND_SOURCES_2, type VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
 import { canonicalDocumentItems, loadApprovedContextItems } from "../../authoring/authoringContext";
@@ -93,6 +93,8 @@ interface Memo {
   orgRecord?: GovernedRecord | null;
   projections?: Map<string, ProjectedValue>;
   reuse?: ContextReuse;
+  /** CONTRACTUAL-READINESS-01 — instrumento pinado já validado (contrato do órgão + do processo; termo do contrato). `null` = sem pin. */
+  instrument?: { kind: InstrumentKind; id: string; subjectId: string } | null;
 }
 
 /** Projeções determinísticas (ZERO_REENTRY) das variáveis da fonte: base sobre a qual a decisão humana registrada prevalece. */
@@ -294,6 +296,38 @@ async function pinnedInstrument(rc: SourceReadContext, contractId: string): Prom
   return undefined;
 }
 
+/**
+ * CONTRACTUAL-READINESS-01 (Frente A) — instrumento pinado para a fonte PROCESS: o contrato pinado tem de existir NO ÓRGÃO e pertencer AO
+ * PROCESSO, e o termo, ao contrato (mesmas recusas fail-closed da fonte CONTRACT). Sem pin de termo ⇒ `null` (comportamento anterior).
+ */
+async function pinnedInstrumentSubject(rc: SourceReadContext, m: Memo): Promise<{ kind: InstrumentKind; id: string; subjectId: string } | null> {
+  if (m.instrument !== undefined) return m.instrument;
+  if (!rc.subjects?.addendumId && !rc.subjects?.apostilleId) return (m.instrument = null);
+  const contractId = rc.subjects?.contractId;
+  if (!contractId) throw unavailable("PROCESS", "SUBJECT_PIN_REQUIRED", "o termo exige o contrato EXATO (o servidor não escolhe \"o último\")");
+  const db = await getDb();
+  if (!db) throw unavailable("PROCESS", "DB_UNAVAILABLE", "persistência indisponível");
+  const [ws] = await db.select({ id: contractWorkspacesTable.id, originProcess: contractWorkspacesTable.originProcess }).from(contractWorkspacesTable)
+    .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+  if (!ws) throw unavailable("PROCESS", "SUBJECT_NOT_FOUND", "contrato inexistente nesta organização");
+  if (ws.originProcess !== rc.processId) throw unavailable("PROCESS", "SUBJECT_NOT_LINKED", "o contrato informado não pertence a este processo");
+  const instrument = await pinnedInstrument(rc, ws.id);
+  if (!instrument) return (m.instrument = null);
+  return (m.instrument = { kind: instrument.key, id: instrument.id, subjectId: `${ws.id}:${instrument.key === "aditivo" ? "addendum" : "apostille"}:${instrument.id}` });
+}
+
+/** Remove um caminho pontilhado (projeção eventual) sem tocar irmãos. */
+function deleteNested(data: Record<string, unknown>, path: string): void {
+  const parts = path.split(".");
+  let cur: Record<string, unknown> | undefined = data;
+  for (const part of parts.slice(0, -1)) {
+    const next: unknown = cur?.[part];
+    if (typeof next !== "object" || next === null) return;
+    cur = next as Record<string, unknown>;
+  }
+  if (cur) delete cur[parts[parts.length - 1]];
+}
+
 async function subjectSource(rc: SourceReadContext, source: "CONTRACT" | "LEGAL_OPINION"): Promise<Record<string, unknown>> {
   // O pin é verificado ANTES de qualquer leitura: sem o sujeito exato a falha é sempre SUBJECT_PIN_REQUIRED (fail-closed).
   const pinned = source === "CONTRACT" ? rc.subjects?.contractId : rc.subjects?.legalOpinionId;
@@ -380,7 +414,22 @@ export async function resolveSourcesV2(
           // O sigilo do orçamento é DERIVADO da decisão de divulgação (nunca digitado): fonte única da verdade.
           ...(declares(rc.catalog, "PROCESS", "orcamentoSigilosoSimNao") && disclosure ? { orcamentoSigilosoSimNao: disclosure === "sigiloso" } : {}),
         });
-        put(source, await govern(rc, memo, source, data, await processRecordOf(rc, memo), await shadowedPaths(rc, memo, "PROCESS")));
+        // CONTRACTUAL-READINESS-01 (Frente A) — termo pinado: os fatos do termo (`aditivo.*`, `apostila.*`, `decisoes.aditivo*|apostila*`)
+        // vêm SÓ do registro do PRÓPRIO instrumento; o registro do processo nunca os alimenta (valor legado lá fica como história, ignorado).
+        const instrument = await pinnedInstrumentSubject(rc, memo);
+        const skip = new Set(await shadowedPaths(rc, memo, "PROCESS"));
+        const instrumentPaths = rc.catalog.vars.filter((v) => v.source === "PROCESS" && instrumentKindOfPath(v.path) !== undefined).map((v) => v.path);
+        if (instrument) for (const path of instrumentPaths) { skip.add(path); deleteNested(data, path); }
+        const governed = await govern(rc, memo, source, data, await processRecordOf(rc, memo), skip);
+        if (instrument) {
+          const own = new Set(instrumentPaths.filter((path) => instrumentKindOfPath(path) === instrument.kind));
+          const record = await readGovernedRecord(rc.organizationId, "INSTRUMENT", instrument.subjectId, rc.catalog);
+          const section = Object.fromEntries(Object.entries(record?.payload.sections.PROCESS ?? {}).filter(([path]) => own.has(path)));
+          try { applyFieldsToData(governed, section); } catch (e) { throw unavailable(source, "GOVERNED_FIELD_CONFLICT", e instanceof Error ? e.message : "conflito de campos governados"); }
+          // A fonte EFETIVA entra no snapshot (digest do M1/M2): trocar o termo pinado é sempre mudança de fonte, nunca replay.
+          governed["instrumento"] = { [instrument.kind]: instrument.id };
+        }
+        put(source, governed);
         break;
       }
       case "IDENTITY": {

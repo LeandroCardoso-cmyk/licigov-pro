@@ -36,7 +36,7 @@ import { isCanonicalProjection } from "../../domain/institutionalTemplates/canon
 import type { VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { MODEL_PACKAGES, type ModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
-import { cleanupOrgs, decision, governedFieldsFor, seedCanonicalItems, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
+import { cleanupOrgs, decision, governedFieldsFor, instrumentFieldsFor, seedCanonicalItems, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
 import { createAddendum, createApostille, createFromProcurement } from "../../services/contractService";
 import { computeLineageId } from "../../domain/officialDocument";
 import { requestInstitutionalReview } from "../../services/institutionalRequestService";
@@ -504,6 +504,10 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       }
       if (Object.keys(cFields).length) {
         await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: pkgO!.catalog.version, fields: cFields, expectedRevision: ctrRev++, confirm: true, idempotencyKey: key(`ctr-${slug}`), decision: decision() } as any);
+      }
+      // CONTRACTUAL-READINESS-01 (Frente A) — fatos de CADA termo no registro do PRÓPRIO instrumento (nunca no do processo).
+      for (const [i, term] of (TERM_PINS[type] ?? []).entries()) {
+        await mgr.institutionalTemplates.governed.recordInstrumentFields({ contractId: ws.id, ...term.pin, source: "PROCESS", catalogVersion: pkgO!.catalog.version, fields: instrumentFieldsFor(type === "aditivo" ? "aditivo" : "apostilamento", {}, pkgO!.catalog as any), expectedRevision: 0, confirm: true, idempotencyKey: key(`inst-${slug}-${i}`), decision: decision() } as any);
       }
       // Banco DESCARTÁVEL: o rascunho por sujeito tem id determinístico — o histórico de revisões do rascunho retirado sai junto (senão
       // a exportação exata recusaria corretamente o histórico como INCONSISTENT).

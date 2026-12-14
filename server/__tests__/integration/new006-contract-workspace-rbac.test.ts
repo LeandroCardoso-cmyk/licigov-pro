@@ -67,6 +67,13 @@ vi.mock("../../services/contractService", () => {
 // CONTRACTUAL-CLOSURE-01 — adoção da minuta composta: mockada (aqui só importa o piso de papel).
 vi.mock("../../services/contractComposedTermService", () => ({
   adoptComposedAddendumTerm: vi.fn(async () => ({ termDocument: { id: "od", version: 2, lineageId: "l" }, generationManifestId: "m1", issuanceManifestId: "m2", replayed: false, resumed: false })),
+  // CONTRACTUAL-READINESS-01 — leitura da minuta composta / versão vigente do termo (sem efeitos).
+  getAddendumComposedTerm: vi.fn(async () => ({ addendum: { id: "adt-1", sequence: 1, status: "minuta" }, formalized: false, draft: null, review: null, currentTerm: null })),
+}));
+
+// CONTRACTUAL-READINESS-01 (complemento) — estado dos campos do termo: mockado (aqui só importa o piso de papel).
+vi.mock("../../services/contractInstrumentFieldsService", () => ({
+  getInstrumentFieldsState: vi.fn(async () => ({ status: "UNAVAILABLE", instrument: { kind: "aditivo", id: "adt-1", sequence: 1, status: "minuta", contractId: "c", contractNumber: "1/2026" }, reason: "sintético" })),
 }));
 
 // PROMPT 16 — registro de parecer externo do aditivo: mockado (aqui só importa o piso de papel).
@@ -139,6 +146,8 @@ const VALID_INPUT: Record<ContractWorkspaceProcedureName, unknown> = {
   updateContract: { contractId: DRAFT, contractor: "Novo Fornecedor", expectedUpdatedAt: REV },
   generateDocuments: { contractId: CID, kind: "contrato" },
   createAddendum: { contractId: CID, addendumType: "prazo", justification: "prorrogação", idempotencyKey: "new006-cmd-add" },
+  addendumComposedTerm: { contractId: CID, addendumId: "adt-1" },
+  instrumentFieldsState: { contractId: CID, addendumId: "adt-1" },
   adoptComposedAddendumTerm: { contractId: CID, addendumId: "adt-1", generatedDocumentId: "gd-1", contentHash: "a".repeat(64), idempotencyKey: "new006-cmd-adopt" },
   formalizeAddendum: { contractId: CID, addendumId: "adt-1", signedOn: "2026-11-20", formalizationReference: "Termo assinado", idempotencyKey: "new006-cmd-form" },
   createApostille: { contractId: CID, kind: "reajuste", idempotencyKey: "new006-cmd-apo" },
@@ -204,7 +213,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
 
   it("a matriz cobre EXATAMENTE as procedures do router (nova procedure ⇒ atualizar a matriz deliberadamente)", () => {
     expect(Object.keys(CONTRACT_WORKSPACE_RBAC_MATRIX).sort()).toEqual(procedures);
-    expect(procedures).toHaveLength(22); // CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
+    expect(procedures).toHaveLength(24); // CONTRACTUAL-READINESS-01 — + addendumComposedTerm e instrumentFieldsState (leituras); CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
   });
 
   it("o builder declarado no código-fonte confere com a matriz, procedure a procedure", () => {
@@ -216,7 +225,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
     }
     // Nenhuma mutation ficou em tenantProcedure.
     const tenantDecls = [...src.matchAll(/\n  (\w+): tenantProcedure\b/g)].map(m => m[1]).sort();
-    expect(tenantDecls).toEqual(["getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getLegalOpinion", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance"]);
+    expect(tenantDecls).toEqual(["addendumComposedTerm", "getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getLegalOpinion", "instrumentFieldsState", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance"]);
   });
 
   it("todas as mutations exigem pelo menos operator; as leituras seguem tenantProcedure", () => {

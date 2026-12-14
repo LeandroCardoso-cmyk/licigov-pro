@@ -201,6 +201,9 @@ const governedFieldsBase = { catalogVersion: z.string().min(3).max(120), fields:
 const processFieldsInput = z.object({ processId: z.string().min(1).max(20), source: z.enum(["PROCESS", "TR", "ITEMS", "CERTAME_CONFIG", "NORMATIVE", "BUDGET", "LIFECYCLE"]), ...governedFieldsBase }).strict();
 /** DOC-MODELS (Frente C) — campos governados do SUJEITO documental (contrato / parecer), sempre o id exato do sujeito do órgão. */
 const contractFieldsInput = z.object({ contractId: z.string().min(1).max(20), source: z.literal("CONTRACT"), ...governedFieldsBase }).strict();
+/** CONTRACTUAL-READINESS-01 (Frente A) — fatos do termo aditivo OU apostilamento EXATO (seção PROCESS do catálogo do termo). */
+const instrumentFieldsInput = z.object({ contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20).optional(), apostilleId: z.string().min(1).max(20).optional(), source: z.literal("PROCESS"), ...governedFieldsBase }).strict()
+  .refine((v) => !v.addendumId !== !v.apostilleId, { message: "informe o termo aditivo OU o apostilamento exato (exatamente um)" });
 const legalOpinionFieldsInput = z.object({ legalOpinionId: z.string().min(1).max(20), source: z.literal("LEGAL_OPINION"), ...governedFieldsBase }).strict();
 const orgFieldsInput = z.object({ source: z.enum(["POLICY", "IDENTITY"]), ...governedFieldsBase }).strict();
 const profileInput = z.object({ catalogVersion: z.string().min(3).max(120), roles: z.unknown().optional(), defaults: z.unknown().optional(), platforms: z.unknown().optional(), ...actBase }).strict();
@@ -223,6 +226,11 @@ const generateInput = z.object({
   officialPins: z.object({ TR: officialPin.optional(), ETP: officialPin.optional(), DFD: officialPin.optional(), PESQUISA: officialPin.optional(), PROJETO_BASICO: officialPin.optional() }).strict().optional(),
   /** DOC-MODELS (Frente C) — sujeito documental EXATO (contrato / parecer do órgão, vinculado ao processo) escolhido por pessoa. */
   subjects: z.object({ contractId: id.optional(), legalOpinionId: id.optional(), addendumId: id.optional(), apostilleId: id.optional() }).strict().optional(),
+  /**
+   * CONTRACTUAL-READINESS-01 — RECOMPOSIÇÃO governada da minuta existente do MESMO sujeito (ex.: fatos do termo alterados): só com o hash da
+   * minuta que a pessoa viu (CAS) e confirmação se houver edição humana. O gate de capability/atualização de fontes do motor decide (inalterado).
+   */
+  recompose: z.object({ expectedContentHash: z.string().regex(/^[0-9a-f]{64}$/), confirmReplace: z.boolean().optional() }).strict().optional(),
 }).strict();
 
 /**
@@ -521,6 +529,13 @@ export const institutionalTemplatesRouter = router({
     recordContractFields: templatesProcedure("govern").input(contractFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
         new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do contrato", decision, note) }))),
+    /**
+     * CONTRACTUAL-READINESS-01 (Frente A) — dados do termo aditivo / apostilamento EXATO (registro próprio do instrumento; nunca do processo).
+     * Instrumento de outro contrato ou órgão é indistinguível de inexistente (lock do ledger: contrato → instrumento, tenant-scoped).
+     */
+    recordInstrumentFields: templatesProcedure("govern").input(instrumentFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
+        new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordInstrumentFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, rest.addendumId ? "Registro de dados do termo aditivo" : "Registro de dados do apostilamento", decision, note) }))),
     /** DOC-MODELS (Frente C) — dados do parecer (sujeito próprio). Elaboração documental: não é a conclusão jurídica nem a assinatura do parecer. */
     recordLegalOpinionFields: templatesProcedure("govern").input(legalOpinionFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
@@ -578,6 +593,7 @@ export const institutionalTemplatesRouter = router({
           organizationId: ctx.wctx.organizationId, subjectId: input.processId, documentKind: input.documentKind, documentType: input.documentType,
           scope: input.scope, ...(input.asOf ? { asOf: input.asOf } : {}), title: input.title, actorUserId: ctx.wctx.actor.userId, correlationId: ctx.wctx.correlationId,
           aiNarratives: outputs, ...(input.officialPins ? { officialPins: input.officialPins } : {}), ...(input.subjects ? { subjects: input.subjects } : {}), subjectKind,
+          ...(input.recompose ? { recompose: { expectedContentHash: input.recompose.expectedContentHash, ...(input.recompose.confirmReplace ? { confirmReplace: true } : {}) } } : {}),
         }, ports);
         return {
           generationManifestId: result.generationManifest.id, generatedDocumentId: result.generatedDocumentId, replayed: result.replayed,

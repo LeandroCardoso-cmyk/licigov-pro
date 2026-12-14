@@ -438,6 +438,23 @@ async function generationScope(ports: TemplatePorts, params: GenerateTemplatedDo
 }
 
 /**
+ * CONTRACTUAL-READINESS-01 (complemento) — revisão e catálogo EXATOS que a composição usaria agora para o tipo e o processo (mesmo vínculo,
+ * mesma natureza governada, mesma revisão fixada). Leitura pura para telas de preparação: nenhuma segunda regra de escolha de modelo.
+ */
+export async function resolveBoundTemplateForSubject(
+  ports: TemplatePorts, organizationId: OrgId, subjectId: string, documentKind: TemplateDocumentKind, scope: BindingScope = {},
+): Promise<{ readonly revisionId: string; readonly catalog: LoadedTemplate["catalog"] }> {
+  await assertEnabled(ports, organizationId);
+  const resolution = await resolveBindingForGeneration(ports, organizationId, documentKind,
+    await generationScope(ports, { organizationId, subjectId, documentKind, scope } as GenerateTemplatedDocumentParams));
+  if (resolution.status === "NOT_BOUND") throw preconditionFailed(TEMPLATE_NOT_BOUND, "nenhum modelo vigente vinculado a este tipo/escopo");
+  if (resolution.status === "AMBIGUOUS") throw new TRPCError({ code: "CONFLICT", message: `${TEMPLATE_BINDING_AMBIGUOUS}: mais de um vínculo vigente — nenhum é escolhido automaticamente` });
+  if (resolution.status === "INVALID") throw preconditionFailed(TEMPLATE_BINDING_INVALID, codesOf(resolution.issues));
+  const t = await loadExactTemplate(ports, organizationId, resolution.binding.identityId, resolution.binding.pinnedRevisionId!);
+  return { revisionId: t.revision.id, catalog: t.catalog };
+}
+
+/**
  * OPERATIONAL-CLOSURE-01 (Frente A) — na EMISSÃO, o modelo fixado no M1 tem de continuar correspondendo à natureza GOVERNADA atual do
  * processo quando a identidade foi vinculada por natureza (o M1 não guarda o escopo). Natureza corrigida depois da composição ⇒ emissão
  * bloqueada (recompor com o modelo da natureza registrada), nunca emitida em silêncio com o modelo da natureza anterior. Identidades sem
