@@ -18325,8 +18325,8 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/InstrumentFieldsPanel.tsx": {
-    "mtime": 1797275387.3848495,
-    "ast_hash": "f5ba45596bdb90e8f4838519e83434b0",
+    "mtime": 1797276189.2539127,
+    "ast_hash": "1004b6f90c0294d036c5c0d516281c6e",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/instrumentFields.test.ts": {

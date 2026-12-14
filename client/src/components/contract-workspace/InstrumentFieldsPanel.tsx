@@ -167,7 +167,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
       )}
       {canCompose && (
         <button type="button" disabled={compose.isPending} onClick={() => void doCompose(false)}
-          className="w-full rounded-md border border-indigo-400 px-3 py-1.5 text-[11px] font-medium text-indigo-800 hover:bg-indigo-50 disabled:pointer-events-none disabled:opacity-50 dark:text-indigo-200 dark:hover:bg-indigo-950">
+          className="w-full rounded-md border border-indigo-400 px-3 py-1.5 text-[11px] font-medium text-indigo-800 hover:bg-indigo-50 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground dark:text-indigo-200 dark:hover:bg-indigo-950">
           {compose.isPending ? "Compondo…" : state.draft ? "Recompor a minuta com os dados registrados" : "Compor a minuta com os dados registrados"}
         </button>
       )}
