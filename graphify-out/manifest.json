@@ -8915,8 +8915,8 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1797183886.0101414,
-    "ast_hash": "b8ac1479e0ddd46067c7a26ca82b507a",
+    "mtime": 1797207213.5438576,
+    "ast_hash": "91a953f0f44350c6948234586289844d",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -9555,8 +9555,8 @@
     "semantic_hash": ""
   },
   "server/services/documentPromotionService.ts": {
-    "mtime": 1797043693.4980311,
-    "ast_hash": "b222ba784eb1170d74d6e26e3fd38de4",
+    "mtime": 1797207213.5444148,
+    "ast_hash": "c6c7232651ab887a5acbb5e1544af716",
     "semantic_hash": ""
   },
   "server/services/documentRenderService.ts": {
@@ -13405,8 +13405,8 @@
     "semantic_hash": ""
   },
   "server/domain/emissionPreconditions.ts": {
-    "mtime": 1797043693.466031,
-    "ast_hash": "3257cba243e9306a1615783a6f8629ed",
+    "mtime": 1797207225.4195457,
+    "ast_hash": "0c392f04b1786326835f0e3c4ed23b98",
     "semantic_hash": ""
   },
   "server/domain/humanEditMarker.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797206466.8249567,
-    "ast_hash": "617e6d944c490467dba3b5c69f7ab56c",
+    "mtime": 1797208239.4183989,
+    "ast_hash": "f155107aad12601a2e736a8179fc6a65",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -13990,13 +13990,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/institutionalTemplatesBllHarness.ts": {
-    "mtime": 1797043693.4080653,
-    "ast_hash": "2574abb76066f8b8a4ce622f458aa7d0",
+    "mtime": 1797207074.1237292,
+    "ast_hash": "9aa6583aca904994ffced24bfc7b3929",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/institutionalTemplatesE2eWorld.ts": {
-    "mtime": 1797184308.421223,
-    "ast_hash": "f295651db9349c769be92adafe5f955c",
+    "mtime": 1797207435.7173998,
+    "ast_hash": "0c2d115b1321fef5bd1c48866454cfb6",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/institutionalTemplatesGovernanceFakes.ts": {
@@ -17340,8 +17340,8 @@
     "semantic_hash": ""
   },
   "server/services/draftSnapshotExportService.ts": {
-    "mtime": 1797183882.8360128,
-    "ast_hash": "badd5f07bd325f172da851d6ac7c93f7",
+    "mtime": 1797207171.0881205,
+    "ast_hash": "9798467ad1a70fd8af3d0899eb66b812",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DraftSnapshotExportDialog.tsx": {
@@ -17360,8 +17360,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts": {
-    "mtime": 1797184394.658004,
-    "ast_hash": "b0b408f25991d9ea4e962fca5f3d13db",
+    "mtime": 1797208250.7136946,
+    "ast_hash": "bde4eb2b8511a4a8af3937de76f42599",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-candidate-packages.test.ts": {
@@ -17580,13 +17580,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/ast.json": {
-    "mtime": 1797206170.0883934,
+    "mtime": 1797208135.6445103,
     "ast_hash": "a4d5e6b9850d40ff7c5f1140bb8dedbe",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/catalog.v2.json": {
-    "mtime": 1797206169.2542558,
-    "ast_hash": "002fa56786a0dcc08255353fb7eac9a9",
+    "mtime": 1797208134.8501403,
+    "ast_hash": "44168e36e4eef6d865fedbecf6ce8c92",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/legalReview.json": {
@@ -17600,18 +17600,18 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/provenance.json": {
-    "mtime": 1797206170.0883934,
+    "mtime": 1797208135.6485102,
     "ast_hash": "54fbced2d362d52736a9342de8f6f978",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/report.json": {
-    "mtime": 1797206170.0883934,
+    "mtime": 1797208135.6485102,
     "ast_hash": "510b26daddd6c56189cc90a3c75b2bdf",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/rules.json": {
-    "mtime": 1797206169.2806027,
-    "ast_hash": "aa1a728f3363d134f2847c8d145363cb",
+    "mtime": 1797208134.8509455,
+    "ast_hash": "99127172c9472ddfbd21fd89477c3275",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/sourcePackage.json": {
@@ -17620,13 +17620,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/ast.json": {
-    "mtime": 1797206171.0163934,
+    "mtime": 1797208136.4765103,
     "ast_hash": "9db1637a3f6f0a9fb9b3d5cde985f9c1",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/catalog.v2.json": {
-    "mtime": 1797206170.1879234,
-    "ast_hash": "525ca69eae2e2fcd924b7f76a5c16eca",
+    "mtime": 1797208134.8527973,
+    "ast_hash": "b92d5eb4057831ae0c04155c48147bdd",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/legalReview.json": {
@@ -17640,18 +17640,18 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/provenance.json": {
-    "mtime": 1797206171.0163934,
+    "mtime": 1797208136.4765103,
     "ast_hash": "e870dd3c63648a45808664d36f2fe97a",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/report.json": {
-    "mtime": 1797206171.0163934,
+    "mtime": 1797208136.4765103,
     "ast_hash": "6030f0dc45e00fb91944d9227b35fa33",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/rules.json": {
-    "mtime": 1797206170.212345,
-    "ast_hash": "0363479ce53da01a3b33a4acc057ad83",
+    "mtime": 1797208134.8536172,
+    "ast_hash": "e4853e721964772a74ed0998342a453b",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/sourcePackage.json": {
@@ -17660,13 +17660,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/ast.json": {
-    "mtime": 1797206171.8923936,
+    "mtime": 1797208137.2845104,
     "ast_hash": "9b368f3f18792e1fea2b3ac9a68df287",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/catalog.v2.json": {
-    "mtime": 1797206171.0985174,
-    "ast_hash": "f16c87d3bd28893a110d71883924b455",
+    "mtime": 1797208134.855572,
+    "ast_hash": "196595dd60581fa57c2f4efa7f8d765a",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/legalReview.json": {
@@ -17680,18 +17680,18 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/provenance.json": {
-    "mtime": 1797206171.8923936,
+    "mtime": 1797208137.2885103,
     "ast_hash": "40d66be75708ce5781dd7d2653343324",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/report.json": {
-    "mtime": 1797206171.8923936,
+    "mtime": 1797208137.2885103,
     "ast_hash": "a5f19ec3dfa6ceca255a1b5d06eeb73e",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/rules.json": {
-    "mtime": 1797206171.1219037,
-    "ast_hash": "b40a7f5d8d11efc601aa9da736fb8d98",
+    "mtime": 1797208134.856321,
+    "ast_hash": "b131d32a22d325676675c6f1a6346013",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/sourcePackage.json": {
@@ -18000,13 +18000,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/README.md": {
-    "mtime": 1797206858.9879317,
-    "ast_hash": "929e114ca02b18e27f1c93d7ef8473b0",
+    "mtime": 1797208011.5826406,
+    "ast_hash": "b0b44b91231bc93381af0cd0bd335f8c",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/README.md": {
-    "mtime": 1797206858.9896688,
-    "ast_hash": "2b9ee9de3a3b0af23700c95dac3395b9",
+    "mtime": 1797208011.5826406,
+    "ast_hash": "7f7f5777d1492e4e3df57d4a9cd0c811",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/README.md": {
@@ -18015,13 +18015,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-pregao-eletronico-comprasgov/README.md": {
-    "mtime": 1797206858.9844506,
-    "ast_hash": "c494b11eff91ae87a68ce003dfdb921c",
+    "mtime": 1797208011.5826406,
+    "ast_hash": "f827567951e28d1342220e2030d2d4df",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-pregao-presencial/README.md": {
-    "mtime": 1797206858.9862306,
-    "ast_hash": "ae86a38ba3de18f24029541eb79c5629",
+    "mtime": 1797208011.5826406,
+    "ast_hash": "888d4c781a0c7f3ed813c5ca5eee927e",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/README.md": {

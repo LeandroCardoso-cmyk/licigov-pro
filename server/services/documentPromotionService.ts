@@ -67,8 +67,9 @@ const domainOf = (subject: EmissionSubject | undefined): EmissionSubject["busine
 /** Papel mínimo para EMITIR (autoridade institucional) — mesma exigência de aprovação da C.2B. */
 const MIN_EMIT_ROLE: OrgRole = "manager";
 
-export type PromotableKind = "dfd" | "etp" | "tr" | "edital";
-const PROMOTABLE_KINDS: readonly PromotableKind[] = ["dfd", "etp", "tr", "edital"];
+/** DOC-MODELS — Relatório de Pesquisa de Preços e Projeto Básico pelo MESMO pipeline de emissão (rascunho → versão imutável `emitido`). */
+export type PromotableKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico";
+const PROMOTABLE_KINDS: readonly PromotableKind[] = ["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico"];
 
 /** Marcador gravado pela importação documental (`documentIntakeService`/`importDFD`). */
 const IMPORTED_SOURCE = "origem:import";
@@ -129,7 +130,9 @@ async function resolveEmissionPreconditions(params: {
     params.kind === "edital"
       ? getEditalSourceState({ organizationId: params.organizationId, processId: params.processId, object })
       // PROMPT 15.2 — o DFD é a raiz da cadeia: nenhum documento a montante cuja mudança o invalide.
-      : params.kind === "dfd"
+      // DOC-MODELS — Pesquisa de Preços e Projeto Básico só nascem pelo motor de templates: a defasagem das fontes é verificada pela
+      // REVALIDAÇÃO CANÔNICA do hook de emissão (`templateIssuance`), não pelo digest de autoria legado do ETP/TR.
+      : params.kind === "dfd" || params.kind === "pesquisa_precos" || params.kind === "projeto_basico"
         ? Promise.resolve({ state: "current" as const, changedSources: [] as Array<{ key: string; label: string }> })
         : getAuthoringSourceState({ organizationId: params.organizationId, processId: params.processId, kind: params.kind, object }),
     getLatestOfficialPromotion(params.organizationId, params.processId, params.kind),

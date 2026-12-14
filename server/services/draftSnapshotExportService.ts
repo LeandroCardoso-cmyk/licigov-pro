@@ -34,7 +34,7 @@ import { resolveInstitutionalIdentity } from "./institutionalIdentityService";
 import { assertStorageUsable, storagePut, storageSignedUrl } from "../storage";
 import { sanitizeExportBaseName } from "./documentExportService";
 
-export type SnapshotKind = "dfd" | "etp" | "tr" | "edital";
+export type SnapshotKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico";
 export type SnapshotMode = "INDIVIDUAL" | "CONSOLIDATED" | "ZIP";
 export type SnapshotFormat = "pdf" | "docx";
 
@@ -43,11 +43,13 @@ export const SNAPSHOT_DOC_TITLES: Readonly<Record<SnapshotKind, string>> = {
   etp: "ETP — Estudo Técnico Preliminar",
   tr: "TR — Termo de Referência",
   edital: "Edital",
+  pesquisa_precos: "Relatório de Pesquisa de Preços",
+  projeto_basico: "Projeto Básico",
 };
 const STATUS_LABEL: Readonly<Record<string, string>> = { rascunho: "RASCUNHO", em_revisao: "EM REVISÃO", aprovado: "APROVADO", rejeitado: "REJEITADO" };
 /** Tipo oficial do Document Engine → rótulo institucional da referência (o mesmo que o composer usa no texto). */
 const OFFICIAL_TYPE_LABEL: Readonly<Record<string, string>> = {
-  tr: DOC_REF_KIND_LABEL.TR, etp: DOC_REF_KIND_LABEL.ETP, dfd: DOC_REF_KIND_LABEL.DFD, edital: DOC_REF_KIND_LABEL.EDITAL,
+  tr: DOC_REF_KIND_LABEL.TR, etp: DOC_REF_KIND_LABEL.ETP, dfd: DOC_REF_KIND_LABEL.DFD, edital: DOC_REF_KIND_LABEL.EDITAL, pesquisa_precos: DOC_REF_KIND_LABEL.PESQUISA,
   contrato: DOC_REF_KIND_LABEL.CONTRATO, parecer_inicial: DOC_REF_KIND_LABEL.PARECER, parecer_final: DOC_REF_KIND_LABEL.PARECER,
 };
 const MIME: Readonly<Record<SnapshotFormat | "zip", string>> = {

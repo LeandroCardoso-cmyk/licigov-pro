@@ -21,7 +21,7 @@ import { AUTHORITY_OWNED_PATHS, ORG_SCOPE_SOURCES, PROCESS_SCOPE_SOURCES } from 
 import { isCanonicalProjection } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAuthority";
 import { recordContextAssertions } from "../../services/canonicalContextService";
-import type { VariableSource2 } from "../../domain/institutionalTemplates/variableCatalog2";
+import type { VariableDef2, VariableSource2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import type { WorkflowContext } from "../../services/institutionalTemplates/ports";
 import { confirmCanonicalItemsFromResearch } from "./canonicalItems";
 import { BASE_SCENARIO, sampleValue, type Scenario } from "./institutionalTemplatesBllHarness";
@@ -64,10 +64,10 @@ export const E2E_SCENARIO: Scenario = {
 };
 
 /** Campos governados de UMA fonte, a partir do catálogo: valor do cenário quando houver; senão amostra sintética por tipo. */
-export function governedFieldsFor(source: VariableSource2, scenario: Scenario = E2E_SCENARIO): Record<string, unknown> {
+export function governedFieldsFor(source: VariableSource2, scenario: Scenario = E2E_SCENARIO, catalog: { vars: readonly VariableDef2[] } = BLL_CATALOG): Record<string, unknown> {
   const owned = new Set(AUTHORITY_OWNED_PATHS[source] ?? []);
   const out: Record<string, unknown> = {};
-  for (const def of BLL_CATALOG.vars) {
+  for (const def of catalog.vars) {
     if (def.source !== source || owned.has(def.path) || def.type === "document_ref") continue;
     if (isCanonicalProjection(def.name)) continue;       // autoridade canônica (projeção): nunca é decisão humana
     if (ALWAYS_DERIVED(def.name)) continue;              // PR #288: plataforma/itens/orçamento/ciclo de vida: derivados da origem, nunca gravados no Edital
@@ -158,6 +158,46 @@ export async function seedGoverned(w: World, scenario: Scenario = E2E_SCENARIO, 
   }
 }
 
+/**
+ * DOC-MODELS — campos governados de um pacote CANDIDATO (catálogo próprio): divulgação e data-base do orçamento (origem BUDGET),
+ * campos humanos por fonte de processo e por fonte de órgão. Mesmas autoridades e o mesmo ledger do Edital; MECHANISM_ONLY.
+ * Devolve a próxima revisão do registro do ÓRGÃO (vários candidatos no mesmo órgão encadeiam o CAS).
+ */
+export async function seedCandidateGoverned(
+  w: World, catalog: { version: string; vars: readonly VariableDef2[] },
+  opts: { scenario?: Scenario; tag?: string; orgRevision?: number; processRevision?: number } = {},
+): Promise<{ orgRevision: number; processRevision: number }> {
+  const gov = new GovernedSourceService(createVariableCatalogPort());
+  const ctx = ctxOf(w.org);
+  const tag = opts.tag ?? "c";
+  const act = (k: string) => ({ confirm: true, idempotencyKey: `e2e-${tag}-${k}-${w.org}-${w.processId}`.slice(0, 120), decision: decision() });
+  let rev = opts.processRevision ?? 0;
+  if (rev === 0) {
+    // Orçamento: decisões registradas UMA vez na origem (BUDGET) — o próximo catálogo do mesmo processo reaproveita.
+    await gov.recordBudgetDisclosure(ctx, { ...act("disclosure"), processId: w.processId, disclosure: "publico", expectedRevision: 0 });
+    await gov.recordBudgetBaseDate(ctx, { ...act("basedate"), catalogVersion: catalog.version, processId: w.processId, baseDate: E2E_BUDGET_BASE_DATE, expectedRevision: 0 });
+    rev = 1;
+    // Regime de participação dos ITENS (origem): coluna obrigatória do quadro canônico de itens. As opções válidas vêm do catálogo que
+    // declara `julgamento.regimeParticipacao` (o do Edital vigente); o fato é do processo, não do documento que o cita.
+    if (catalog.vars.some((v) => v.source === "ITEMS" && v.path === "quadroItensContratacao")) {
+      await gov.recordItemsParticipation(ctx, { ...act("participation"), catalogVersion: BLL_CATALOG.version, processId: w.processId, expectedRevision: rev++, participation: { default: "Ampla participação, com os benefícios da LC nº 123/2006" } });
+    }
+  }
+  for (const source of PROCESS_SCOPE_SOURCES) {
+    const fields = governedFieldsFor(source, opts.scenario ?? {}, catalog);
+    if (source === "PROCESS") { delete fields.numeroProcesso; delete fields.ano; }
+    if (Object.keys(fields).length === 0) continue;
+    await gov.recordProcessFields(ctx, { ...act(source), catalogVersion: catalog.version, expectedRevision: rev++, processId: w.processId, source, fields });
+  }
+  let orev = opts.orgRevision ?? 0;
+  for (const source of ORG_SCOPE_SOURCES) {
+    const fields = governedFieldsFor(source, opts.scenario ?? {}, catalog);
+    if (Object.keys(fields).length === 0) continue;
+    await gov.recordOrganizationFields(ctx, { ...act(`o-${source}`), catalogVersion: catalog.version, expectedRevision: orev++, source, fields });
+  }
+  return { orgRevision: orev, processRevision: rev };
+}
+
 /** TR oficial EMITIDO do processo (linha sintética em `official_documents`) — devolve o pin exato (id + versão + hash do conteúdo). */
 export async function seedOfficialTr(conn: mysql.Connection, w: World, version = 1, content = "TERMO DE REFERÊNCIA — conteúdo sintético v1", metadata?: Record<string, unknown>): Promise<{ documentId: string; version: number; contentHash: string }> {
   const id = createHash("sha256").update(`tr:${w.org}:${w.processId}:${version}`).digest("hex").slice(0, 20);
@@ -193,6 +233,7 @@ export async function cleanupOrgs(conn: mysql.Connection, orgs: number[]): Promi
     `DELETE FROM institutional_decisions WHERE organization_id IN (${q})`,
     `DELETE FROM generated_document_edits WHERE organization_id IN (${q})`,
     `DELETE FROM generated_documents WHERE organization_id IN (${q})`,
+    `DELETE FROM official_document_promotions WHERE organization_id IN (${q})`,
     `DELETE FROM official_document_artifacts WHERE tenant_id IN (${q})`,
     `DELETE FROM official_documents WHERE tenant_id IN (${q})`,
     `DELETE FROM ai_orchestrations WHERE organization_id IN (${q})`,

@@ -57,3 +57,9 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 - Revisão jurídica do texto-fonte (citações marcadas PARTIALLY_VERIFIED/LEGAL_REVIEW_REQUIRED nas notas da fonte).
 - Confirmação humana das escolhas de fonte de cada campo deste catálogo (curadoria técnica não é validação institucional).
 - Regulamentos municipais e normas locais citados apenas em notas da fonte: só entram após verificação do texto integral (NORMATIVE).
+
+## Achado editorial do mestre — remissão a item condicional
+
+O motor falha **fechado** (`XREF_TARGET_NOT_RENDERED`) quando a decisão suprime o alvo: o item 14.1 só existe sem inversão de fases e recebe remissões incondicionais. Correção editorial do
+modelo-mestre (proteger a remissão com a mesma condição do alvo) é decisão de quem mantém o conteúdo; nada é suprimido nem reescrito
+automaticamente. O mesmo padrão do item 14.1 existe no Edital BLL vigente (backlog P2, sem alteração no pacote congelado).

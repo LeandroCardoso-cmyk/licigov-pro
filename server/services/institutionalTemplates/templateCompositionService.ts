@@ -132,7 +132,12 @@ async function assertEnabled(ports: TemplatePorts, organizationId: OrgId): Promi
  * condições `requiredWhen` das variáveis resolvidas (o composer as avalia).
  */
 function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog): VariableSource2[] {
-  const out = new Set<VariableSource2>();
+  return [...new Set(referencedDefinitions(revision, catalog).map((d) => d.source as VariableSource2))].sort();
+}
+
+/** Definições do catálogo alcançadas pelo AST (fecho das condições `requiredWhen` no v2) — só o que a composição realmente consulta. */
+function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableCatalog): Array<{ readonly source: string; readonly path?: string }> {
+  const out: Array<{ readonly source: string; readonly path?: string }> = [];
   const seen = new Set<string>();
   const work = [...referencedVariablesAny(revision.ast)];
   while (work.length) {
@@ -141,10 +146,10 @@ function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog
     seen.add(name);
     const def = findAnyVariable(catalog, name);
     if (!def) continue;
-    out.add(def.source as VariableSource2);
+    out.push(def as { readonly source: string; readonly path?: string });
     if (isCatalogV2(catalog) && "requiredWhen" in def && def.requiredWhen) work.push(...conditionVariables(def.requiredWhen));
   }
-  return [...out].sort();
+  return out;
 }
 
 /** Regras governadas do pacote do modelo (só catálogo v2). Valem na geração E na revalidação: o mesmo conjunto, o mesmo resultado. */
@@ -199,9 +204,11 @@ async function loadCanonicalInputs(
   }
   // DOC-MODELS — citação EM LINHA de outro documento (variável das fontes DFD/ETP, ex.: "conforme o ETP …"): a mesma autoridade do docRef —
   // o documento oficial EXATO pinado por pessoa (geração) ou a autoridade atual (revalidação); sem pin ⇒ falha fechada, nunca "o último".
-  const declaresRef = (source: string) => isCatalogV2(t.catalog) && t.catalog.vars.some((v) => v.source === source && v.path === "referencia");
-  const inlineDocKinds: DocRefKind2[] = requiredSources(t.revision, t.catalog).flatMap((s): DocRefKind2[] =>
-    s === "DFD" || s === "ETP" ? [s] : s === "PRICE_RESEARCH" && declaresRef(s) ? ["PESQUISA"] : []);
+  // Só a citação que o AST ALCANÇA exige pin: uma variável declarada no catálogo e não usada no texto (ex.: a autorreferência do
+  // próprio Relatório de Pesquisa de Preços, presente apenas em nota do sistema) não cria dependência de documento oficial.
+  const reached = referencedDefinitions(t.revision, t.catalog);
+  const inlineDocKinds: DocRefKind2[] = [...new Set(reached.flatMap((d): DocRefKind2[] =>
+    d.source === "DFD" || d.source === "ETP" ? [d.source] : d.source === "PRICE_RESEARCH" && d.path === "referencia" ? ["PESQUISA"] : []))];
   const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])].filter((k) => !prelimKinds.includes(k));
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).

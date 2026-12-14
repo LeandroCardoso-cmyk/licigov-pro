@@ -50,6 +50,8 @@ export function sampleValue(def: VariableDef2): unknown {
         case "money": return 2550 * n;
         case "percent": return 1.5 * n;
         case "cnpj": return "11222333000181";
+        case "boolean": return n === 1;
+        case "date": return "2026-11-05";
         default: return `${c.key}${n}`;
       }
     })()])));

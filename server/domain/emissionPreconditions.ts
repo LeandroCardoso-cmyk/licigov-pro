@@ -21,7 +21,7 @@ export interface EmissionBlocker {
 }
 
 export interface EmissionPreconditionInput {
-  readonly kind: "dfd" | "etp" | "tr" | "edital";
+  readonly kind: "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico";
   readonly content: string;
   readonly contentHash: string;
   /** Estado das fontes do rascunho frente às atuais (`source_changed` bloqueia). */

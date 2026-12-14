@@ -356,8 +356,8 @@
       "renderable": false,
       "required": true,
       "enumValues": [
-        "TERMO DE REFERÊNCIA",
-        "PROJETO BÁSICO"
+        "Termo de Referência",
+        "Projeto Básico"
       ]
     },
     {

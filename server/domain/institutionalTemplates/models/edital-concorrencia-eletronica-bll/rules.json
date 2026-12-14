@@ -201,7 +201,7 @@
           {
             "op": "eq",
             "var": "controle.documentoDefinicaoObjeto",
-            "value": "PROJETO BÁSICO"
+            "value": "Projeto Básico"
           }
         ]
       },
@@ -224,7 +224,7 @@
           {
             "op": "eq",
             "var": "controle.documentoDefinicaoObjeto",
-            "value": "TERMO DE REFERÊNCIA"
+            "value": "Termo de Referência"
           }
         ]
       },
@@ -244,7 +244,7 @@
           {
             "op": "eq",
             "var": "controle.documentoDefinicaoObjeto",
-            "value": "TERMO DE REFERÊNCIA"
+            "value": "Termo de Referência"
           }
         ]
       },
