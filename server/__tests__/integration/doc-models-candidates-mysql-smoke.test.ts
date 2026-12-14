@@ -27,7 +27,8 @@ import { runMigrations } from "../../bootstrap";
 import { draftContentHash } from "../../domain/generatedDocument";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../../services/institutionalTemplates/integration";
-import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts, getTemplateCompositionPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { inspectTemplateReview } from "../../services/institutionalTemplates/templateCompositionService";
 import { installGovernedLegalReferenceV1, approveAndActivateReferenceSet } from "../../db/legalReference";
 import { computeManifestHashes, LEGAL_REFERENCE_V1_META } from "../../domain/legalReference/manifestV1";
 import { isCanonicalProjection } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
@@ -112,6 +113,24 @@ const docxText = async (b: Buffer) => (await mammoth.extractRawText({ buffer: b 
 
 useGlobalFixtureLock("legal_reference");
 
+/** OPERATIONAL-CLOSURE-01 (Frente D) — citação em linha no formato versionado `version_hash` dos candidatos: "versão N (SHA-256 <12 hex>)". */
+const cite = (p: { version: number; contentHash: string }): string => `versão ${p.version} (SHA-256 ${p.contentHash.slice(0, 12)})`;
+
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente D) — artefatos sintéticos por macrogrupo para inspeção HUMANA (DOCX + PDF + manifesto, pelo MESMO
+ * exportador exato). Só com DOC_MODELS_ARTIFACT_DIR (fora do repositório): na CI nada é exportado a mais.
+ */
+const ARTIFACT_INDEX: Record<string, string> = {};
+async function exportArtifact(label: string, processId: string, kind: string, documentId: string, subjectKind?: "direta"): Promise<void> {
+  if (!process.env.DOC_MODELS_ARTIFACT_DIR) return;
+  const opr = await caller(U[`${ORG_A}:operator`], ORG_A);
+  const t = ((await opr.procurementProcess.draftExportTargets({ processId, ...(subjectKind ? { subjectKind } : {}) } as any)) as any).targets.find((x: any) => x.documentId === documentId);
+  const d = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE id = ?", [documentId]))[0];
+  const ex = (await opr.procurementProcess.exportDraftSnapshot({ processId, ...(subjectKind ? { subjectKind } : {}), kind, pin: { documentId, revision: t?.currentRevision ?? 1, contentHash: draftContentHash(d.content) }, mode: "ZIP", formats: ["docx", "pdf"] } as any)) as any;
+  ARTIFACT_INDEX[label] = String(ex.url).replace(/^memory:\/\//, "");
+}
+const draftIdOf = async (processId: string, kind: string): Promise<string> => (await rows<{ id: string }>("SELECT id FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ? ORDER BY id LIMIT 1", [ORG_A, processId, kind]))[0].id;
+
 describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor compartilhado (MySQL real, tenant sintético)", () => {
   beforeAll(async () => {
     conn = await mysql.createConnection(DB!);
@@ -135,6 +154,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       const fs = await import("node:fs");
       fs.mkdirSync(dir, { recursive: true });
       for (const [k, v] of STORED) fs.writeFileSync(`${dir}/${k.replace(/[^\w.-]+/g, "_")}`, v);
+      fs.writeFileSync(`${dir}/artifact-index.json`, JSON.stringify(Object.fromEntries(Object.entries(ARTIFACT_INDEX).map(([l, k]) => [l, k.replace(/[^\w.-]+/g, "_")])), null, 1));
     }
     if (!conn) return;
     await cleanupOrgs(conn, ORGS);
@@ -191,6 +211,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       const body = await docxText(stored);
       expect(body).toContain(OBJ);
       expect(body).not.toMatch(/\{\{/);
+      await exportArtifact(`A-licitacao/01-${target.slug}`, pid, target.documentType, draft.id);
 
       // C6 — outro órgão.
       const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
@@ -222,6 +243,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const exp = (await op.procurementProcess.exportDraftSnapshot({ processId: w.processId, kind: "pesquisa_precos", pin, mode: "INDIVIDUAL", formats: ["docx"] } as any)) as any;
     const body = await docxText(STORED.get(String(exp.url).replace(/^memory:\/\//, ""))!);
     expect(body).toContain("Papel sulfite A4 75g");
+    await exportArtifact("A-licitacao/01b-pesquisa-precos", w.processId, "pesquisa_precos", draft.id);
     const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
     expect((await err(xmgr.institutionalTemplates.compose.generate(input as any)))?.code).toBe("NOT_FOUND");
 
@@ -250,17 +272,22 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     await (await compose("etp", "etp", { PESQUISA: pesquisaPin })).gen();
     const etpText = await contentOf("etp");
     expect(etpText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
-    expect(etpText).toContain(`Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);   // pin EXATO (título + versão emitida)
+    // Pin EXATO. Auditoria OPERATIONAL-CLOSURE-01 (P2): o texto do ETP diz só "no documento" ⇒ a citação mantém o TÍTULO (formato histórico).
+    expect(etpText).toContain(`no documento Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);
+    expect(etpText).not.toContain(cite(pesquisaPin));
     expect(etpText).toContain("Papel sulfite A4 75g");
+    await exportArtifact("A-licitacao/02-etp", w.processId, "etp", await draftIdOf(w.processId, "etp"));
     const etpPin = await emit("etp");
     await (await compose("tr-bens-servicos", "tr", { ETP: etpPin, PESQUISA: pesquisaPin })).gen();
+    await exportArtifact("A-licitacao/03-tr", w.processId, "tr", await draftIdOf(w.processId, "tr"));
     const trText = await contentOf("tr");
     expect(trText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
-    expect(trText).toContain(`Estudo Técnico Preliminar (sintético), versão ${etpPin.version}`);
+    expect(trText).toContain(`Estudo Técnico Preliminar ${cite(etpPin)}`);
     await (await compose("projeto-basico", "projeto_basico", { ETP: etpPin })).gen();
     const pbText = await contentOf("projeto_basico");
     expect(pbText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
-    expect(pbText).toContain(`Estudo Técnico Preliminar (sintético), versão ${etpPin.version}`);
+    expect(pbText).toContain(cite(etpPin));
+    await exportArtifact("A-licitacao/03b-projeto-basico", w.processId, "projeto_basico", await draftIdOf(w.processId, "projeto_basico"));
 
     // Edital candidato (Pregão Eletrônico — Compras.gov.br): docRef do TR EMITIDO, aplicabilidade pelo escopo declarado.
     const trPin = await emit("tr");
@@ -272,6 +299,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const edText = await contentOf("edital");
     expect(edText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(edText).toContain(`Termo de Referência`);
+    await exportArtifact("A-licitacao/04-edital-pregao-eletronico-comprasgov", w.processId, "edital", await draftIdOf(w.processId, "edital"));
 
     // Demais editais candidatos: o MESMO processo e as MESMAS fontes; a aplicabilidade (modalidade/forma/plataforma) escolhe o modelo.
     for (const [slug, scope] of [
@@ -339,6 +367,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     expect(text).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(text).toContain("Fornecedora Sintética Ltda");                 // contratado = linha do contrato
     expect(text).toContain("4.567,89");                                    // valor = linha do contrato (centavos exatos)
+    await exportArtifact("C-contratos/contrato-aquisicao-bens", w.processId, "contrato", await draftIdOf(w.processId, "contrato"));
     expect(text).not.toMatch(/Moreira Sales/i);
     expect((await mgr.institutionalTemplates.compose.generate(input({ contractId: ws.id }) as any) as any).replayed).toBe(true);
     // Frente E — exportação EXATA da minuta do contrato pelo MESMO renderer institucional (DOCX + PDF, pacote ZIP com manifesto).
@@ -366,6 +395,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const parText = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'parecer_inicial'", [ORG_A, w.processId]))[0].content;
     expect(parText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(parText).not.toMatch(/Moreira Sales/i);
+    await exportArtifact("D-parecer/parecer-juridico", w.processId, "parecer_inicial", await draftIdOf(w.processId, "parecer_inicial"));
     // Demais modelos do macrogrupo contratual sobre o MESMO contrato real pinado (um rascunho por processo e tipo: o rascunho
     // `contrato` anterior é descartado no banco descartável antes do próximo modelo do mesmo tipo).
     const others: Array<[string, string, string]> = [["contrato-obras-engenharia", "contrato", "contrato"], ["contrato-prestacao-servicos", "contrato", "contrato"], ["termo-aditivo", "aditivo", "aditivo"], ["termo-apostilamento", "apostilamento", "apostilamento"], ["termo-extincao-contratual", "extincao", "rescisao"]];
@@ -389,17 +419,89 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       if (Object.keys(cFields).length) {
         await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: pkgO!.catalog.version, fields: cFields, expectedRevision: ctrRev++, confirm: true, idempotencyKey: key(`ctr-${slug}`), decision: decision() } as any);
       }
+      // Banco DESCARTÁVEL: o rascunho por sujeito tem id determinístico — o histórico de revisões do rascunho retirado sai junto (senão
+      // a exportação exata recusaria corretamente o histórico como INCONSISTENT).
+      await conn.execute("DELETE FROM generated_document_edits WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, type]);
       await conn.execute("DELETE FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, type]);
       await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: kind, documentType: type, scope: {}, title: `${pkgO!.displayName} (sintético)`, subjects: { contractId: ws.id, legalOpinionId: op.id } } as any)
         .catch((x: any) => { throw new Error(`${slug}: ${x?.message}`); });
       const t = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, type]))[0].content;
       expect(t, slug).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
       expect(t, slug).toContain("Fornecedora Sintética Ltda");
+      await exportArtifact(`C-contratos/${slug}`, w.processId, type, await draftIdOf(w.processId, type));
       composedOthers.push(slug);
     }
     expect(composedOthers).toHaveLength(5);
 
   }, 240_000);
+
+  it("OPERATIONAL-CLOSURE-01 Frente B — dois contratos do MESMO processo: identidade documental por sujeito (rascunho, linhagem, M1, revalidação, exportação)", async () => {
+    await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'manager', 1) ON DUPLICATE KEY UPDATE role = 'manager', ativo = 1", [ORG_A, U_MANAGER]);
+    const w = await seedExtraProcess(ORG_A, `dmc-multi-${RUN}`, 37);
+    const mgr = await caller(U[`${ORG_A}:manager`], ORG_A);
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
+    if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, ctr.slug])).length) await publishCandidateModel(ORG_A, ctr.slug, key);
+    const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `multi-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
+    orgRev = revs.orgRevision;
+    // Dois contratos REAIS do mesmo processo (serviço existente), identificados pelos próprios ids — nenhum identificador fictício.
+    const n = Date.now() % 100000;
+    const c1 = await createFromProcurement({ organizationId: ORG_A, processId: w.processId, contractNumber: `${String(n).padStart(5, "0")}/2026`, contractor: "Primeira Sintética Ltda", value: 1111.11, correlationId: `dmc-m1-${RUN}` });
+    const c2 = await createFromProcurement({ organizationId: ORG_A, processId: w.processId, contractNumber: `${String((n + 3) % 100000).padStart(5, "0")}/2026`, contractor: "Segunda Sintética Ltda", value: 2222.22, correlationId: `dmc-m2-${RUN}` });
+    expect(c1.id).not.toBe(c2.id);
+    const fields = governedFieldsFor("CONTRACT", {}, ctr.catalog as any);
+    for (const c of [c1, c2]) await mgr.institutionalTemplates.governed.recordContractFields({ contractId: c.id, source: "CONTRACT", catalogVersion: ctr.catalog.version, fields, expectedRevision: 0, confirm: true, idempotencyKey: key(`multi-f-${c.id}`), decision: decision() } as any);
+    // CAS: revisão esperada desatualizada é recusada (nada sobrescrito).
+    expect((await err(mgr.institutionalTemplates.governed.recordContractFields({ contractId: c1.id, source: "CONTRACT", catalogVersion: ctr.catalog.version, fields, expectedRevision: 0, confirm: true, idempotencyKey: key("multi-f-stale"), decision: decision() } as any)))?.code).toBe("CONFLICT");
+    const input = (contractId: string) => ({ processId: w.processId, documentKind: "contrato", documentType: "contrato", scope: {}, title: "Minuta de contrato (sintética)", subjects: { contractId } });
+
+    // Sem pin ⇒ SUBJECT_PIN_REQUIRED (o servidor nunca escolhe "o último contrato"); composição CONCORRENTE dos dois sujeitos.
+    expect((await err(mgr.institutionalTemplates.compose.generate({ ...input(c1.id), subjects: undefined } as any)))?.message).toMatch(/SUBJECT_PIN_REQUIRED/);
+    const [g1, g2] = (await Promise.all([mgr.institutionalTemplates.compose.generate(input(c1.id) as any), mgr.institutionalTemplates.compose.generate(input(c2.id) as any)])) as any[];
+    expect(g1.replayed).toBe(false);
+    expect(g2.replayed).toBe(false);
+    const drafts = await rows<{ id: string; content: string; sources: unknown }>("SELECT id, content, sources FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'contrato' ORDER BY id", [ORG_A, w.processId]);
+    expect(drafts).toHaveLength(2);                                              // um rascunho por sujeito
+    const byContractor = (name: string) => drafts.find((d) => d.content.includes(name))!;
+    const d1 = byContractor("Primeira Sintética Ltda");
+    const d2 = byContractor("Segunda Sintética Ltda");
+    expect(d1.id).not.toBe(d2.id);
+    expect(d1.content).toContain("1.111,11");
+    expect(d2.content).toContain("2.222,22");
+    expect(d1.content).not.toContain("Segunda Sintética Ltda");
+    expect(JSON.stringify(d1.sources)).toContain(`sujeito:contract:${c1.id}`);
+    expect(JSON.stringify(d2.sources)).toContain(`sujeito:contract:${c2.id}`);
+    // Replay por sujeito (inclusive concorrente) — nenhum rascunho ou versão nova.
+    const replays = (await Promise.all([mgr.institutionalTemplates.compose.generate(input(c1.id) as any), mgr.institutionalTemplates.compose.generate(input(c1.id) as any), mgr.institutionalTemplates.compose.generate(input(c2.id) as any)])) as any[];
+    expect(replays.every((r) => r.replayed === true)).toBe(true);
+    expect(await rows("SELECT id FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'contrato'", [ORG_A, w.processId])).toHaveLength(2);
+    // Linhagens oficiais DISTINTAS (instrumento = sujeito), uma versão 'gerado' cada.
+    const lineages = await rows<{ lineage_id: string }>("SELECT lineage_id FROM official_documents WHERE tenant_id = ? AND origin = ? AND document_type = 'contrato' AND status = 'gerado'", [ORG_A, w.processId]);
+    expect(lineages).toHaveLength(2);
+    expect(new Set(lineages.map((l) => l.lineage_id)).size).toBe(2);
+    // M1 pina o sujeito; revalidação (recomposição PROGRESSIVE) do rascunho NÃO cai em SUBJECT_PIN_REQUIRED.
+    const ports = getTemplateCompositionPorts();
+    for (const [d, c] of [[d1, c1], [d2, c2]] as const) {
+      const m1 = await ports.manifests.findGenerationManifestForDraft(ORG_A, d.id);
+      expect(m1?.subjects).toEqual({ contractId: c.id });
+      const st = await inspectTemplateReview(ports, { organizationId: ORG_A, processId: w.processId, draftId: d.id, content: d.content });
+      expect(st.composedByTemplate).toBe(true);
+      expect(JSON.stringify(st.revalidation)).not.toMatch(/SUBJECT_PIN_REQUIRED/);
+    }
+    // Tenant cruzado: o contrato de A não existe para B.
+    const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
+    expect((await err(xmgr.institutionalTemplates.compose.generate(input(c1.id) as any)))?.code).toBe("NOT_FOUND");
+    // Exportação: um alvo POR rascunho, com o sujeito; snapshot exato de cada um, com o sujeito no manifesto do pacote.
+    const opr = await caller(U[`${ORG_A}:operator`], ORG_A);
+    const targets = ((await opr.procurementProcess.draftExportTargets({ processId: w.processId } as any)) as any).targets.filter((t: any) => t.kind === "contrato");
+    expect(targets).toHaveLength(2);
+    expect(new Set(targets.map((t: any) => t.subject))).toEqual(new Set([`contract:${c1.id}`, `contract:${c2.id}`]));
+    for (const d of [d1, d2]) {
+      const ex = (await opr.procurementProcess.exportDraftSnapshot({ processId: w.processId, kind: "contrato", pin: { documentId: d.id, revision: 1, contentHash: draftContentHash(d.content) }, mode: "INDIVIDUAL", formats: ["docx"] } as any)) as any;
+      const body = await docxText(STORED.get(String(ex.url).replace(/^memory:\/\//, ""))!);
+      expect(body).toContain(d === d1 ? "Primeira Sintética Ltda" : "Segunda Sintética Ltda");
+      await exportArtifact(`C-contratos/multiplos-contratos-${d === d1 ? "1" : "2"}`, w.processId, "contrato", d.id);
+    }
+  }, 300_000);
 
   it("Frente C — Contratação Direta: Pesquisa → ETP → TR → instrução compostos e emitidos sobre o workspace REAL da Direta (sem DFD/licitação)", async () => {
     await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'manager', 1) ON DUPLICATE KEY UPDATE role = 'manager', ativo = 1", [ORG_A, U_MANAGER]);
@@ -450,7 +552,6 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // Âncora coerente: instrução da Direta nunca sobre processo licitatório; Edital nunca sobre a Direta; outro órgão ⇒ inexistente.
     const inst = await compose("contratacao-direta", "contr_direta", { ETP: etpPin, PESQUISA: pesquisaPin, TR: trPin });
     // Parecer da Direta (art. 72, III): pedido institucional real do domínio da Direta → workspace do procurador (MECHANISM_ONLY).
-    expect((await err(inst.gen()))?.message).toMatch(/SUBJECT_PIN_REQUIRED/);
     const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "contratacao_direta", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: ws.id, title: "Parecer sintético da Direta", requestedBy: U[`${ORG_A}:manager`], correlationId: `dmc-cd-par-${RUN}` } as any);
     const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG_A, lawyerId: U[`${ORG_A}:manager`], correlationId: `dmc-cd-par-ws-${RUN}` });
     const instCatalog = MODEL_PACKAGES.find((x) => x.slug === "contratacao-direta" && x.candidate)!.catalog as any;
@@ -472,16 +573,24 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const text = await contentOf("instrucao_direta");
     expect(text).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(text).not.toMatch(/Moreira Sales/i);
-    expect(text).toContain(`Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);
+    expect(text).toContain(`Relatório de Pesquisa de Preços ${cite(pesquisaPin)}`);
     expect((await inst.gen()).replayed).toBe(true);
     // Frente E — exportação EXATA da instrução da Direta (sujeito tipado `direta`) pelo renderer institucional compartilhado.
     const instDraft = (await rows<{ id: string; content: string }>("SELECT id, content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'instrucao_direta'", [ORG_A, ws.id]))[0];
     const opr = await caller(U[`${ORG_A}:operator`], ORG_A);
     const ie = (await opr.procurementProcess.exportDraftSnapshot({ processId: ws.id, subjectKind: "direta", kind: "instrucao_direta", pin: { documentId: instDraft.id, revision: 1, contentHash: draftContentHash(instDraft.content) }, mode: "INDIVIDUAL", formats: ["docx"] } as any)) as any;
     const ibody = await docxText(STORED.get(String(ie.url).replace(/^memory:\/\//, ""))!);
-    expect(ibody).toContain(`Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);
+    expect(ibody).toContain(`Relatório de Pesquisa de Preços ${cite(pesquisaPin)}`);
     expect(ibody).not.toMatch(/\{\{/);
+    await exportArtifact("B-direta/instrucao-contratacao-direta", ws.id, "instrucao_direta", instDraft.id, "direta");
     expect(await rows("SELECT id FROM official_documents WHERE tenant_id = ? AND origin = ? AND document_type = 'instrucao_direta' AND business_domain = 'contratacao_direta' AND status = 'gerado'", [ORG_A, ws.id])).toHaveLength(1);
+    // OPERATIONAL-CLOSURE-01 (Frente C) — o parecer é fonte CONDICIONAL (`requiredWhen decisao.parecerJuridico == "emitido"`): sem o pin
+    // do parecer a composição NÃO é recusada estaticamente por SUBJECT_PIN_REQUIRED — o composer avalia a condição e marca a pendência
+    // ([REVISAR]); nada é inferido nem fabricado. Aqui o rascunho já existe com o parecer pinado ⇒ o conteúdo diverge ⇒ CONFLICT, nada gravado.
+    const noOpinion = await err(mgr.institutionalTemplates.compose.generate({ ...(inst.inp as any), subjects: undefined }));
+    expect(noOpinion?.message).not.toMatch(/SUBJECT_PIN_REQUIRED/);
+    expect(noOpinion?.message).toMatch(/CONFLICT|rascunho/);
+    expect(await rows("SELECT id FROM official_documents WHERE tenant_id = ? AND origin = ? AND document_type = 'instrucao_direta' AND status = 'gerado'", [ORG_A, ws.id])).toHaveLength(1);
 
     // Auditoria P0-1 — instrução PROTEGIDA (ato sintético de ratificação no banco descartável, mesmo padrão do smoke P15.1;
     // MECHANISM_ONLY): composição por modelo e fontes governadas da Direta são recusadas pela guarda compartilhada.

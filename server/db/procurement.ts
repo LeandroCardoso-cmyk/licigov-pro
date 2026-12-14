@@ -816,6 +816,11 @@ export interface DraftMutationInput {
   organizationId: number;
   processId: string;
   kind: string;
+  /**
+   * OPERATIONAL-CLOSURE-01 (Frente B) — rascunho identificado pelo `doc.id` (além de org + processo + tipo): vários rascunhos do MESMO tipo
+   * no processo, um por sujeito documental (ex.: um contrato cada). Ausente ⇒ o rascunho único do processo + tipo (comportamento anterior).
+   */
+  targetById?: boolean;
   actorUserId: number;
   /** Conteúdo/estado alvo. Em criação é o documento completo (author = actor). Em atualização o
    *  conteúdo é aplicado e o originador é PRESERVADO (o author do `doc` é ignorado). */
@@ -876,6 +881,7 @@ export async function applyDraftContentMutationTx(
       eq(generatedDocumentsTable.processId, processId),
       eq(generatedDocumentsTable.organizationId, organizationId),
       eq(generatedDocumentsTable.kind, kind),
+      ...(input.targetById ? [eq(generatedDocumentsTable.id, doc.id)] : []),
     )).for("update").limit(1);
 
   const now = new Date().toISOString();

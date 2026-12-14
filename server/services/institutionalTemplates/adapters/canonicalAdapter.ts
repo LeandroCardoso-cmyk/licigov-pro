@@ -25,7 +25,9 @@ import { resolveSourcesV2 } from "./canonicalSources";
  * contratação (`businessDomainForLineageRead`: estrito no próprio órgão; nunca lê outro tenant). Antes era fixo na Licitação.
  */
 const domainOf = (organizationId: number, subjectId: string) => businessDomainForLineageRead(organizationId, subjectId);
-const OFFICIAL_TYPE: Partial<Record<DocRefKind2, "dfd" | "etp" | "tr" | "pesquisa_precos">> = { DFD: "dfd", ETP: "etp", TR: "tr", PESQUISA: "pesquisa_precos" };
+const OFFICIAL_TYPE: Partial<Record<DocRefKind2, "dfd" | "etp" | "tr" | "pesquisa_precos" | "projeto_basico">> = {
+  DFD: "dfd", ETP: "etp", TR: "tr", PESQUISA: "pesquisa_precos", PROJETO_BASICO: "projeto_basico",
+};
 const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 /** Hash do conteúdo de um documento oficial, exatamente como o pin o verifica (fonte única para listar e validar pins). */
 export const officialContentHash = (content: string | null | undefined): string => sha256(content ?? "");

@@ -274,6 +274,8 @@ export interface PackagePrincipal {
     readonly catalogVersion: string;
     readonly platformPackage: null | { readonly modelKey: string; readonly sourceLogicalVersion: string; readonly sourceSha256: string; readonly candidate: boolean };
     readonly embeddedAnnexes: readonly { readonly id: string; readonly contentHash: string }[];
+    /** OPERATIONAL-CLOSURE-01 (Frente B) — sujeito documental pinado no M1 (contrato/parecer); chave ausente nas minutas sem sujeito. */
+    readonly subjects?: { readonly contractId?: string; readonly legalOpinionId?: string };
   };
 }
 

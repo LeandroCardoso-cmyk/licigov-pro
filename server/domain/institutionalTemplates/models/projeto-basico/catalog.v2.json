@@ -1,6 +1,6 @@
 {
   "format": "tpl-catalog/2",
-  "version": "projeto-basico/1.0.0-draft.c2",
+  "version": "projeto-basico/1.0.0-draft.c3",
   "vars": [
     {
       "name": "contratacao.condicoesSubcontratacao",
@@ -460,7 +460,8 @@
       "type": "document_ref",
       "renderable": true,
       "required": true,
-      "documentKind": "ETP"
+      "documentKind": "ETP",
+      "refFormat": "version_hash"
     },
     {
       "name": "etp.referenciaisEngenharia",

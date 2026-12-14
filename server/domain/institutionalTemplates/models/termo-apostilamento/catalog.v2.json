@@ -1,6 +1,6 @@
 {
   "format": "tpl-catalog/2",
-  "version": "termo-apostilamento/1.0.0-draft.c2",
+  "version": "termo-apostilamento/1.0.0-draft.c3",
   "vars": [
     {
       "name": "apostila.dataAnualidade",
@@ -447,9 +447,9 @@
     },
     {
       "name": "contratacao.indiceReajuste",
-      "source": "PROCESS",
-      "path": "indiceReajuste",
-      "description": "Índice de reajuste [Processo; validação: Compatível com o objeto; INDICE_REAJUSTE]",
+      "source": "CONTRACT",
+      "path": "reajuste.indice",
+      "description": "Índice de reajuste PACTUADO no contrato (cláusula de reajuste do contrato apostilado) [Contrato — campo governado do sujeito, declarado por pessoa com CAS e ledger; nunca escolhido pela IA nem pelo sistema]. Série oficial e cálculo seguem PENDENTES (sem integração com fonte oficial).",
       "type": "string",
       "renderable": true,
       "required": true

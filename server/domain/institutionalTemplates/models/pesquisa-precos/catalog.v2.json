@@ -1,6 +1,6 @@
 {
   "format": "tpl-catalog/2",
-  "version": "pesquisa-precos/1.0.0-draft.c2",
+  "version": "pesquisa-precos/1.0.0-draft.c3",
   "vars": [
     {
       "name": "controle.dataDivulgacaoPrevista",
@@ -607,7 +607,8 @@
       "type": "document_ref",
       "renderable": true,
       "required": true,
-      "documentKind": "PESQUISA"
+      "documentKind": "PESQUISA",
+      "refFormat": "version_hash"
     },
     {
       "name": "pesquisaPrecos.responsavelCargo",

@@ -583,3 +583,81 @@ Sem vazamento entre órgãos; Licitação legada sem registro de sujeito segue f
 P2 em backlog (não impeditivos): `businessDomainForLineageRead` resolvido mais de uma vez por chamada no `canonicalAdapter`; `ContractingSubjectUnresolvedError` não convertido em BLOCKED na inspeção de revisão; pin do sujeito ausente da exportação; revalidação de CONTRACT/LEGAL_OPINION sempre BLOCKED (minuta); bloqueio genérico das linhagens `contratos/*` e `parecer_juridico/*` no `documentEngine.generate` — **não aplicado** porque o Contract Workspace legado usa esse endpoint (teste `document-engine-generate-guard` o exige); custo O(R²) do diálogo de exportação; `resolveSlot` via `getProcess`; licença de contratos não exigida na composição.
 
 Matriz (13.2) atualizada pelo P1-1: a instrução da Direta compõe sem ETP elaborado (pins Pesquisa + TR).
+
+## 14. OPERATIONAL-CLOSURE-01 — fechamento operacional (14/12/2026)
+
+Base: `staging` `dabcc1a` (PR #393). Evidência: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`. Preservados: HOM-20, Edital institucional v4,
+TR preliminar v2, históricos, BLL 1.0.1 vigente e BLL 1.0.2 candidata. Nenhum Edital v5, nenhuma promoção, nenhum Control Center.
+Pacote de revisão (Frente F): [`DOC_MODELS_LEGAL_REVIEW_PACKAGE_2026-12.md`](DOC_MODELS_LEGAL_REVIEW_PACKAGE_2026-12.md).
+
+### 14.1 Correções não destrutivas da matriz 13.2 (o texto de 13.2 fica como registro histórico; valem estas correções)
+
+| # | Afirmação em 13.2 | Correção |
+|---|---|---|
+| 1 | Linha 1 — "Gov. PASS" da BLL 1.0.1 | a BLL 1.0.1 tem **adoção histórica na organização sintética 3** (homologação); não há adoção em órgão real |
+| 2 | Coluna "Gov. PASS (candidato não adotável)" nas linhas 2–20 | os **19 candidatos não são adotáveis**: PASS ali significa apenas que o mecanismo genérico de adoção/atualização foi testado com os ASTs |
+| 3 | Linha 1 — "Emissão PASS (HOM-20 histórica)" | a HOM-20 **não comprovou emissão oficial do Edital v4**; comprovou composição, revisão e exportação no mecanismo (`MECHANISM_ONLY`) |
+| 4 | Coluna "Export. PASS (motor comum)" | PASS de exportação ≠ **inspeção individual**: só os artefatos listados em 13.3 e no pacote F §5 foram abertos e inspecionados |
+| 5 | Coluna "Composição PASS" | composição em banco descartável ≠ **disponibilidade institucional** (exige etapas 3–6 do pacote F §1) |
+| 6 | Roteiro HOM-D ("nenhuma alteração") | HOM-D **exige validação funcional** em staging com pessoa real; nada foi validado funcionalmente |
+| 7 | Linha 17 — apostilamento "PARTIAL (percentual de reajuste…)" | bloqueio **explícito**: o índice passa a vir do contrato (`reajuste.indice`, fonte CONTRACT), que hoje não o registra; sem série oficial integrada. Produção bloqueada |
+| 8 | Linha 12 — "LEGAL_OPINION exigida estaticamente" | **corrigido** (Frente C): o parecer é fonte condicional; sem pin, a composição marca a pendência (`[REVISAR]`) e nunca infere dispensa |
+| 9 | Linha 11 — "`DocRefKind2` sem PROJETO_BASICO" | **corrigido** no motor (`PROJETO_BASICO` em `DocRefKind2`, pin oficial `projeto_basico`); o catálogo da Direta ainda cita o TR (variante do catálogo pendente) |
+| 10 | (*) — "revalidação de documento de sujeito falha fechada" | **corrigido** (Frente B): o M1 pina o sujeito; revalidação e recomposição carregam o pin |
+
+### 14.2 O que mudou (sem migration; motor compartilhado)
+
+- **Frente B — identidade documental por sujeito:** rascunho com id determinístico por (órgão, processo, tipo, sujeito) e marcador
+  `sujeito:<chave>` em `sources`; reserva/escrita escolhem o rascunho do sujeito sob `FOR UPDATE`; linhagem oficial com `instrumentId` = sujeito;
+  M1 com `subjects` (validado, selado, herdado na recomposição); exportação com um alvo por rascunho e o sujeito no manifesto.
+  Documentos sem sujeito (DFD/ETP/TR/Edital) mantêm o id e o comportamento anteriores (replay preservado). Contrato/parecer **não** passam
+  por `promoteOfficial` (ciclo próprio de assinatura/formalização preservado).
+- **Frente C — fontes condicionais:** fonte de sujeito sem pin cujas variáveis só são exigidas sob `requiredWhen` deixa de ser exigida
+  estaticamente; o composer avalia a condição. `PROJETO_BASICO` em `DocRefKind2`. Apostilamento: índice do contrato.
+- **Frente D — excelência versionada:** `refFormat: "version_hash"` opt-in por catálogo (formato antigo intacto byte a byte; Edital vigente
+  inalterado); DFD sem assinatura duplicada (guarda de presença). 7 catálogos avançados para `.c3` com recompilação PASS (paridade).
+- **Frente E — segurança:** `documentEngine.generate` recusa (`GOVERNED_LINEAGE`) versões livres em `contratos`/`parecer_juridico` cuja
+  origem é sujeito governado do órgão (workspace de contrato/parecer ou processo) — bypass reproduzido: a versão livre virava a "última
+  versão" lida pela formalização. Origem livre segue aceita (sem bloqueio indiscriminado; sem consumidor cliente afetado).
+  **Licença de contratos na composição:** não reproduzido como bypass — a composição exige o workspace do sujeito, criado sob
+  `requireModuleLicense`; a política vigente declara que continuação de trabalho existente não é gated. Licenciamento inalterado.
+
+### 14.3 Critérios de aceite
+
+| CA | Estado | Evidência |
+|---|---|---|
+| CA-OP01 Preservação | PASS | HOM-20/v4/TR v2/BLL intactos; sem Edital v5; sem promoção; testes de pacotes e de publicação diferida PASS |
+| CA-OP02 Coexistência dos contratos (Frente A) | **PREPARADO — depende de migration remota** | PR separado com migration 0328 (`scope_nature`), plano de aplicação/recuperação e smoke MySQL; **não mergeado** |
+| CA-OP03 Identidade por sujeito (Frente B) | PASS | smoke MySQL "dois contratos do MESMO processo": rascunhos, linhagens, replay concorrente, CAS, tenant cruzado, M1, revalidação, exportação |
+| CA-OP04 Fontes condicionais (Frente C) | PASS · índice BLOCKED (fonte externa) | Direta sem pin de parecer compõe com `[REVISAR]`; `PROJETO_BASICO`; índice do contrato |
+| CA-OP05 Excelência (Frente D) | PASS (técnica) | `refFormat`, DFD, `.c3`, artefatos por macrogrupo com hashes (pacote F §5) |
+| CA-OP06 Segurança (Frente E) | PASS | guard `GOVERNED_LINEAGE` com teste; licença documentada |
+| CA-OP07 Pacote de revisão (Frente F) | PASS | 20 fichas, 7 etapas, questão da Ata |
+| CA-OP08 Matriz corrigida (§10) | PASS | 14.1 |
+| CA-OP09 Revisão jurídica / aprovação institucional | **BLOCKED_HUMAN_REVIEW** | ato humano; nada simulado |
+| CA-OP10 Entrega (PR/CI/merge/deploy) | ver relatório final | — |
+
+### 14.4 Bloqueios (sem simulação)
+
+1. **Natureza do objeto autoritativa** — a dimensão é derivada do campo governado `processo.naturezaObjeto` (decisão humana); sem
+   natureza confirmada não há escolha (NOT_BOUND). Aplicação remota da migration 0328 exige autorização específica do Owner.
+2. **Índice de reajuste** — o contrato não registra índice/data-base e não há série oficial integrada (IBGE/BCB fora do allowlist).
+   Decisão necessária: fonte oficial e registro do índice no contrato (campo governado).
+3. **Emissão de contrato/parecer compostos** — ciclo próprio (assinatura/formalização); ponte do rascunho composto com o workspace
+   (ativação da minuta) pendente de definição jurídica (já registrada no roadmap).
+4. **Ata** — `SRP_WITHOUT_ATA_LOCAL_PRACTICE` (pacote F §2).
+5. **Revisão jurídica e homologação humana** de todos os modelos.
+
+### 14.5 Auditoria independente (somente leitura) do delta e correções
+
+Nenhum P0: todas as consultas novas filtram por órgão; CAS e `expectedState` preservados; rascunhos e M1 de documentos **sem** sujeito
+(DFD/ETP/TR/Edital) mantêm id e hash anteriores (replay preservado).
+
+| Achado | Severidade | Tratamento |
+|---|---|---|
+| Citação versionada escondia o documento citado onde o texto não o nomeia (ETP/TR "no documento"; Direta "o {{documento de definição}}" com TR × Projeto Básico) | P1 (corrigido) | essas 3 variáveis mantêm o formato com título; teste unitário fixa a lista; smoke atualizado |
+| Aditivo/apostilamento identificados pelo contrato, não pelo instrumento: um 2º termo do mesmo contrato disputa o rascunho do 1º | P1 **preexistente** (antes era pior: um rascunho por processo e tipo) | limitação registrada; próximo passo: pin do instrumento (aditivo/apostila) vindo de pessoa — backlog |
+| Rascunhos de contrato/parecer compostos antes deste delta (sem o marcador `sujeito:`) não são adotados pela nova chave | P1 de dados legados | nenhum cliente envia `subjects` (só API/testes sintéticos); sem backfill; o descarte governado continua disponível |
+| Testes do modo artefato: histórico de revisões órfão após descarte no banco descartável | P2 (corrigido no teste) | o laço retira também `generated_document_edits` do rascunho descartado |
+| READMEs com hash de AST antigo (o hash semântico inclui a versão do catálogo) e contagens do apostilamento | P2 (corrigido) | hashes e contagens atualizados |
+| `subjects` selado no M1 mesmo em tipos sem sujeito; N+1 em `listDraftsByProcessKind`; catálogos `.c2` retirados do registro em código | P2 | backlog (nenhum candidato `.c2` registrado em órgão real) |

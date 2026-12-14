@@ -12,7 +12,7 @@ import { SOURCE_DIGEST_PREFIX } from "../sourceDigests";
 import type {
   AiNarrativeOutput, CanonicalSourceSnapshot, ComposeIssue, ComposeResult, OfficialDocumentPin, TemplateComposeRequest,
 } from "./composer";
-import {
+import { hasManifestSubjects,
   MANIFEST_SOURCE_KEYS, manifestRevisionIssues, sealGenerationManifest,
   type AiNarrativeRef, type AnnexRef, type ConditionalDecisionRef, type DeferredPublicationRef, type GenerationManifest, type ManifestSourceKey,
   type ManifestSourceRef, type OfficialDocumentReference,
@@ -211,6 +211,7 @@ export function sealComposedManifest(
     ...(parts.lateBound && parts.lateBound.length > 0 ? { lateBound: parts.lateBound } : {}),
     ...(parts.deferredPublication && parts.deferredPublication.length > 0 ? { deferredPublication: parts.deferredPublication } : {}),
     ...(parts.preliminaryDocRefs && parts.preliminaryDocRefs.length > 0 ? { preliminaryDocRefs: parts.preliminaryDocRefs } : {}),
+    ...(hasManifestSubjects(req.subjects) ? { subjects: req.subjects } : {}),
     identityFingerprint: req.identityFingerprint,
     composedOutputHash: parts.composedOutputHash,
     createdAt: req.createdAt,

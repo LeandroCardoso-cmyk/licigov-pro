@@ -257,7 +257,9 @@ export function formatValue2(def: VariableDef2, v: unknown): string {
     case "enum": return inlineText(v as string);
     case "duration": return formatDuration(v as DurationValue);
     case "document_ref": {
-      const d = v as { title: string; version: number };
+      const d = v as { title: string; version: number; contentHash: string };
+      // Formato histórico (ausente) preservado byte a byte; `version_hash` é opt-in por catálogo (nova versão, sem efeito retroativo).
+      if (def.refFormat === "version_hash") return `versão ${d.version} (SHA-256 ${d.contentHash.slice(0, 12)})`;
       return `${inlineText(d.title)}, versão ${d.version}`;
     }
     case "list": return (v as unknown[]).map((x) => formatScalar(def.itemType ?? "string", x)).join("; ");

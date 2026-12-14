@@ -288,11 +288,17 @@ export class TemplateSourceUnavailableError extends Error {
 /** Rascunho operacional (`generated_documents`) que recebe o conteúdo composto. */
 export interface TemplateDraftPort {
   /** Id do rascunho do (sujeito, tipo) — existente ou reservado — ANTES da transação (entra no M1). */
-  reserveDraftId(organizationId: OrgId, subjectId: string, documentType: string): Promise<string>;
+  /**
+   * OPERATIONAL-CLOSURE-01 (Frente B) — `subjectKey` (ex.: `contract:<id>`): identidade do rascunho POR SUJEITO documental (dois contratos do
+   * mesmo processo nunca disputam o mesmo rascunho). Ausente ⇒ identidade legada (processo + tipo), byte a byte.
+   */
+  reserveDraftId(organizationId: OrgId, subjectId: string, documentType: string, subjectKey?: string): Promise<string>;
   writeDraft(draft: {
     readonly id: string; readonly organizationId: OrgId; readonly subjectId: string; readonly documentType: string;
     readonly title: string; readonly content: string; readonly actorUserId: number; readonly correlationId: string;
     readonly generationManifestId: string;
+    /** Identidade por sujeito documental (ver `reserveDraftId`); ausente ⇒ rascunho legado do processo + tipo. */
+    readonly subjectKey?: string;
     /**
      * RECOMPOSIÇÃO governada (ex.: dados de publicação preenchidos depois): substitui o rascunho EXISTENTE de origem `template` por uma
      * nova composição, sob lock, SÓ se o hash atual é o esperado, o documento não é aprovado/oficial e não há edição humana (ou há

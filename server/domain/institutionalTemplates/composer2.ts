@@ -51,6 +51,7 @@ import { findVariable2, isDeferredPublication, type VariableCatalog2, type Varia
 export const DOC_REF_KIND_LABEL: Readonly<Record<DocRefKind2, string>> = {
   TR: "Termo de Referência", ETP: "Estudo Técnico Preliminar", DFD: "Documento de Formalização da Demanda", ANNEX: "Anexo",
   EDITAL: "Edital", CONTRATO: "Contrato", PARECER: "Parecer jurídico", ATA: "Ata de registro de preços", PESQUISA: "Relatório de Pesquisa de Preços",
+  PROJETO_BASICO: "Projeto Básico",
 };
 
 // ─── Resolução de variáveis (catálogo v2) ───────────────────────────────────────────────────────────────────────────

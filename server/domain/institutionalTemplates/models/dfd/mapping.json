@@ -2,7 +2,7 @@
   "format": "tpl-master-mapping/2",
   "modelKey": "DFD_FORMALIZACAO_DEMANDA",
   "sourceLogicalVersion": "1.0.0-draft",
-  "catalogVersion": "dfd/1.0.0-draft.c2",
+  "catalogVersion": "dfd/1.0.0-draft.c3",
   "dialect": {
     "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
     "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
@@ -216,7 +216,16 @@
   "annexes": [],
   "crossReferences": [],
   "externalCitations": [],
-  "guards": [],
+  "guards": [
+    {
+      "placeholder": "TITULAR_UNIDADE_REQUISITANTE_NOME",
+      "rationale": "Fonte (nota do sistema, seção 10): quando o responsável pela demanda é o próprio titular da unidade, a assinatura duplicada é suprimida. O titular só é informado quando for pessoa distinta; ausente, sua linha de assinatura não é composta (nunca [REVISAR] para dado não aplicável)."
+    },
+    {
+      "placeholder": "TITULAR_UNIDADE_REQUISITANTE_CARGO",
+      "rationale": "Fonte (nota do sistema, seção 10): quando o responsável pela demanda é o próprio titular da unidade, a assinatura duplicada é suprimida. O titular só é informado quando for pessoa distinta; ausente, sua linha de assinatura não é composta (nunca [REVISAR] para dado não aplicável)."
+    }
+  ],
   "expectations": {
     "inputs": 31,
     "renderCapable": 31,

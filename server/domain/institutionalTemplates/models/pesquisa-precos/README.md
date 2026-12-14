@@ -6,9 +6,9 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 
 - Tipo documental do motor: `pesquisa_precos`
 - Fonte: modelo-mestre `PP_PESQUISA_PRECOS` `1.0.0-draft` — SHA-256 `7d413dd7fd567cf2785e0962ce93122700fbd949a7322dfe423ace83847f3e1d` (18391 bytes). A fonte **não** é versionada.
-- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `053a0f954a7d08d3200a0cbca8c2e8733e27efb4128f5b64b87d158de364b8da`.
+- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `ccb35851bf8af9157f9e79ec776de47d3fc29f6171b10acd7baedb42f3a1c967`.
 - Entradas: 44 (control 1, dataTable 4, variable 39); condições: 14; notas do sistema renderizadas: 0.
-- Catálogo `pesquisa-precos/1.0.0-draft.c2`: 54 variáveis por fonte — BUDGET 2, IDENTITY 2, ITEMS 1, LIFECYCLE 3, NORMATIVE 4, POLICY 1, PRICE_RESEARCH 2, PROCESS 39.
+- Catálogo `pesquisa-precos/1.0.0-draft.c3`: 54 variáveis por fonte — BUDGET 2, IDENTITY 2, ITEMS 1, LIFECYCLE 3, NORMATIVE 4, POLICY 1, PRICE_RESEARCH 2, PROCESS 39.
 - Regras governadas: 0.
 
 ## Fontes que dependem de extensão ou decisão

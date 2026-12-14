@@ -33,7 +33,7 @@ import {
 import type { ComposedContent, ComposeInput } from "./composerContract";
 import { evaluateCondition } from "./conditionalDsl";
 import type {
-  AiNarrativeRef, AnnexRef, ConditionalDecisionRef, GenerationManifest, OfficialDocumentReference,
+  AiNarrativeRef, AnnexRef, ConditionalDecisionRef, GenerationManifest, ManifestSubjectPins, OfficialDocumentReference,
 } from "./manifest";
 import { validateTemplateRevision, type TemplateIdentity } from "./revision";
 import { templateHash } from "./semanticHash";
@@ -136,6 +136,8 @@ export interface TemplateComposeRequest extends Omit<ComposeInput, "values" | "a
   readonly identityFingerprint: string;
   /** `generated_documents.id` do rascunho que receberá o conteúdo composto. */
   readonly generatedDocumentId: string;
+  /** OPERATIONAL-CLOSURE-01 (Frente B) — pin do sujeito documental, registrado no M1 (recomposição/revalidação sem perder o sujeito). */
+  readonly subjects?: ManifestSubjectPins;
   /** Metadado operacional (fora do hash). */
   readonly createdAt: string;
   /**

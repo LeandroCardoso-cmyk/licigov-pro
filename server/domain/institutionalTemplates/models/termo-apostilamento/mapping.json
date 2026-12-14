@@ -2,7 +2,7 @@
   "format": "tpl-master-mapping/2",
   "modelKey": "AP_TERMO_APOSTILAMENTO",
   "sourceLogicalVersion": "1.0.0-draft",
-  "catalogVersion": "termo-apostilamento/1.0.0-draft.c2",
+  "catalogVersion": "termo-apostilamento/1.0.0-draft.c3",
   "dialect": {
     "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
     "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",

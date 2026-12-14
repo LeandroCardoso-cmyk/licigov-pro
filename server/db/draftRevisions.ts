@@ -58,6 +58,21 @@ export async function getDraftByProcessKind(organizationId: number, processId: s
   return rows.length ? getDraftById(organizationId, rows[0].id) : null;
 }
 
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente B) — TODOS os rascunhos do processo + tipo (um por sujeito documental quando o tipo tem sujeito, ex.: um
+ * por contrato), em ordem determinística. Para os tipos sem sujeito há no máximo um (o canônico).
+ */
+export async function listDraftsByProcessKind(organizationId: number, processId: string, kind: string): Promise<DraftSnapshotRow[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select({ id: generatedDocumentsTable.id }).from(generatedDocumentsTable)
+    .where(and(eq(generatedDocumentsTable.organizationId, organizationId), eq(generatedDocumentsTable.processId, processId), eq(generatedDocumentsTable.kind, kind)))
+    .orderBy(generatedDocumentsTable.id);
+  const out: DraftSnapshotRow[] = [];
+  for (const r of rows) { const d = await getDraftById(organizationId, r.id); if (d) out.push(d); }
+  return out;
+}
+
 /** Hashes do ledger append-only do rascunho, na ordem de inserção (para a revisão ordinal). */
 export async function listDraftEditHashes(organizationId: number, draftId: string): Promise<Array<{ previousContentHash: string; newContentHash: string }>> {
   const db = await getDb();
