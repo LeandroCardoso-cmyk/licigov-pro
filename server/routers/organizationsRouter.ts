@@ -139,7 +139,10 @@ export const organizationsRouter = router({
     // Pré-flight da homologação M8: projeção somente leitura do PRÓPRIO tenant, decidida no serviço de governança de preços
     // (sem consulta extra; nunca a lista configurada; null abaixo de manager). O router só repassa.
     const priceGovernance = priceGovernancePreflight({ id: org.id, slug: org.slug ?? null }, role);
-    return { org, role, priceGovernance };
+    // CONTRACTUAL-READINESS-RELEASE-01 — o papel é vínculo REAL com o órgão? (falso na projeção técnica do administrador da plataforma,
+    // que nunca pratica ato institucional — `requireInstitutionalAuthority` recusa). Só orienta a TELA; o backend segue a autoridade.
+    const institutionalAuthority = ctx.platformAdminAccess === false;   // fechado por padrão: sem a marca explícita ⇒ false
+    return { org, role, priceGovernance, institutionalAuthority };
   }),
 
   // ─── Atualizar dados da organização (admin/owner) ────────────────────────

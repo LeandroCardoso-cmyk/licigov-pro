@@ -26,8 +26,9 @@ const KIND_LABEL: Record<Kind, string> = { aditivo: "termo aditivo", apostilamen
 export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, defaultOpen = false }: { contractId: string; kind: Kind; instrumentId: string; defaultOpen?: boolean }) {
   const utils = trpc.useUtils();
   const [open, setOpen] = React.useState(defaultOpen);
-  const { hasRole } = useOrgRole();
-  const canRecord = hasRole("manager");
+  const { hasRole, hasInstitutionalRole } = useOrgRole();
+  // Registrar dados é ato institucional (vínculo real); compor a minuta não (piso operador).
+  const canRecord = hasInstitutionalRole("manager");
   const canCompose = hasRole("operator");
   const pin = kind === "aditivo" ? { addendumId: instrumentId } : { apostilleId: instrumentId };
   const query = trpc.contractWorkspace.instrumentFieldsState.useQuery({ contractId, ...pin }, { enabled: open });

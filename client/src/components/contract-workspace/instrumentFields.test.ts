@@ -48,7 +48,7 @@ describe("instrumentFields — condicionais ao vivo e pendências (mesma DSL da 
   });
 });
 
-const st = vi.hoisted(() => ({ data: undefined as unknown, role: "manager" as string }));
+const st = vi.hoisted(() => ({ platformAdmin: false, data: undefined as unknown, role: "manager" as string }));
 const mutation = vi.hoisted(() => () => ({ mutateAsync: async () => ({}), isPending: false }));
 vi.mock("../../lib/trpc", () => ({
   trpc: {
@@ -57,7 +57,7 @@ vi.mock("../../lib/trpc", () => ({
     institutionalTemplates: { governed: { recordInstrumentFields: { useMutation: mutation }, recordContractFields: { useMutation: mutation } }, compose: { generate: { useMutation: mutation } } },
   },
 }));
-vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasRole: (min: string) => st.role === min || (min === "operator" && st.role === "manager") }) }));
+vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasInstitutionalRole: (min: string) => !st.platformAdmin && (st.role === min || st.role === "owner" || (min === "operator" && st.role === "manager")), hasRole: (min: string) => st.role === min || st.role === "owner" || (min === "operator" && st.role === "manager") }) }));
 (globalThis as { React?: typeof React }).React = React;
 import InstrumentFieldsPanel from "./InstrumentFieldsPanel";
 
@@ -71,7 +71,14 @@ const READY = {
 const render = () => renderToStaticMarkup(createElement(InstrumentFieldsPanel, { contractId: "c1", kind: "aditivo", instrumentId: "ad1", defaultOpen: true }));
 
 describe("InstrumentFieldsPanel — linguagem do servidor público, contexto somente leitura e papéis", () => {
-  beforeEach(() => { st.data = READY; st.role = "manager"; });
+  beforeEach(() => { st.data = READY; st.role = "manager"; st.platformAdmin = false; });
+  it("administrador da plataforma (owner projetado, sem vínculo real): não vê o registro institucional; pode compor", () => {
+    st.role = "owner"; st.platformAdmin = true;
+    const html = render();
+    expect(html).not.toContain("Registrar dados do termo aditivo</button>");
+    expect(html).toContain("feito por gestor(a) do órgão");
+    expect(html).toContain("Compor a minuta");
+  });
   it("mostra o contexto conhecido (sem redigitação), as pendências por rótulo e o botão com a ação exata", () => {
     const html = render();
     expect(html).toContain("00001/2026");

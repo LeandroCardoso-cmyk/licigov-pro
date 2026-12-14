@@ -13,7 +13,7 @@ import { adoptionState, shortHash } from "./composedTermAdoption";
 export default function ComposedTermAdoption({ contractId, addendumId, defaultOpen = false }: { contractId: string; addendumId: string; defaultOpen?: boolean }) {
   const utils = trpc.useUtils();
   const [open, setOpen] = React.useState(defaultOpen);
-  const { hasRole } = useOrgRole();
+  const { hasInstitutionalRole } = useOrgRole();
   const view = trpc.contractWorkspace.addendumComposedTerm.useQuery({ contractId, addendumId }, { enabled: open });
   const { key, rotate } = useIdempotencyKey();
   const pinnedHash = view.data?.draft?.contentHash;
@@ -35,7 +35,7 @@ export default function ComposedTermAdoption({ contractId, addendumId, defaultOp
   if (view.error) return <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">{view.error.message}</p>;
   const data = view.data;
   if (!data) return null;
-  const state = adoptionState(data, hasRole("manager"));
+  const state = adoptionState(data, hasInstitutionalRole("manager"));
 
   return (
     <div className="mt-1 w-80 space-y-1 rounded-md border border-border p-2 text-left text-[11px]" data-testid="composed-term-adoption">

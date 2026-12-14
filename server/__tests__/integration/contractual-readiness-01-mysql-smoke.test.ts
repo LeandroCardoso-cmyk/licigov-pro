@@ -449,11 +449,21 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     expect(sB.facts["aditivo.finalidadeResumida"]).toBeUndefined();
     await screenSave(mgr, { addendumId: ad2.id }, sB, instrumentFieldsFor("aditivo", { "aditivo.finalidadeResumida": "Finalidade sintética OB" }, adt.catalog as any));
     await screenSave(mgr, { apostilleId: ap1.id }, sP, instrumentFieldsFor("apostilamento", { "apostila.listaRegistros": ["Registro sintético da apostila O1"] }, apo.catalog as any));
+    // RELEASE-01 (C) — dados do CONTRATO usados por OUTRO modelo (minuta do contrato) registrados antes: a tela do termo não pode apagá-los.
+    const ctrOnly = (ctr.catalog.vars as readonly VariableDef2[]).filter((v) => v.source === "CONTRACT" && !CONTRACT_ROW_PATHS.includes(v.path) && !v.name.startsWith("pos.")
+      && v.type !== "document_ref" && !(adt.catalog.vars as readonly VariableDef2[]).some((a) => a.source === "CONTRACT" && a.path === v.path));
+    expect(ctrOnly.length).toBeGreaterThan(0);
+    const ctrFields = governedFieldsFor("CONTRACT", {}, ctr.catalog as any);
+    await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: ctr.catalog.version, fields: ctrFields, expectedRevision: sA.sections.contract.revision, confirm: true, idempotencyKey: key("ctr-other-model") } as any);
+    const sAc = await stateOf({ addendumId: ad1.id });
     // Dados do CONTRATO pela mesma tela (seção própria, registro e CAS próprios), uma vez para todos os termos.
     const cEdits: Record<string, unknown> = {};
     for (const x of sA.sections.contract.fields) if (x.path.startsWith("contratado.") || x.required) cEdits[x.path] = x.path === "contratado.cnpj" ? syntheticCnpj(ORG + 9) : sampleValue((adt.catalog as any).vars.find((v: any) => v.path === x.path && v.source === "CONTRACT"));
-    await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: sA.catalogVersion, fields: full(sA, "contract", cEdits), expectedRevision: sA.sections.contract.revision, confirm: true, idempotencyKey: key("screen-ctr") } as any);
-    expect((await stateOf({ addendumId: ad2.id })).sections.contract.revision).toBe(sA.sections.contract.revision + 1);   // um registro, vale para os dois
+    await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: sAc.catalogVersion, fields: full(sAc, "contract", cEdits), expectedRevision: sAc.sections.contract.revision, confirm: true, idempotencyKey: key("screen-ctr") } as any);
+    expect((await stateOf({ addendumId: ad2.id })).sections.contract.revision).toBe(sAc.sections.contract.revision + 1);   // um registro, vale para os dois
+    // Os dados do OUTRO modelo continuam intactos depois das gravações do termo (instrumento e contrato) — nada removido nem sobrescrito.
+    const ctrRecord = await readGovernedRecord(ORG, "CONTRACT", ws.id, ctr.catalog as any);
+    for (const v of ctrOnly) expect((ctrRecord!.payload.sections.CONTRACT as Record<string, unknown>)[v.path], v.name).toEqual(ctrFields[v.path]);
 
     // ── CA-CRO06 — compor e recompor pela rota da tela (sem pin de parecer: fonte condicional) ─────────────────────────────────────
     const screenCompose = async (pin: Record<string, string>, kind: "aditivo" | "apostilamento", confirmReplace = false) => {
@@ -502,7 +512,13 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     expect(JSON.stringify((await lineage(ad1.id)).at(-1)!.metadata)).toContain(dA.contentHash);
     expect(JSON.stringify((await lineage(ad2.id)).at(-1)!.metadata)).toContain(dB.contentHash);
     expect(rA.termDocument.lineageId).not.toBe(rB.termDocument.lineageId);
-    // (D2) duas minutas DIFERENTES do MESMO termo ao mesmo tempo (a atual e uma conferência anterior com outro hash): só a atual é adotada.
+    // (D2) RELEASE-01 — duas candidatas SIMULTANEAMENTE válidas para o MESMO termo são estruturalmente impossíveis: o rascunho por sujeito tem
+    // id determinístico (um por órgão + processo + tipo + termo) e um só conteúdo; o pin exige id + hash ATUAIS. Invariante demonstrada abaixo
+    // (recomposições sucessivas mantêm UM rascunho do termo); o único concorrível — a MESMA minuta — está provado no cenário C (cria + retoma).
+    // A disputa atual × conferência anterior abaixo é só CAS por hash (falharia também em série): NÃO é prova de serialização. D2 = NOT_APPLICABLE.
+    const draftsOfAd1 = async () => (await rows<{ sources: unknown }>("SELECT sources FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'aditivo'", [ORG, w.processId]))
+      .filter((r) => JSON.stringify(r.sources).includes(`addendum:${ad1.id}`)).length;
+    expect(await draftsOfAd1()).toBe(1);
     await screenSave(mgr, { addendumId: ad1.id }, await stateOf({ addendumId: ad1.id }), { ...full(await stateOf({ addendumId: ad1.id }), "instrument", {}), "aditivo.finalidadeResumida": "Finalidade sintética OA v3" });
     const old = (await stateOf({ addendumId: ad1.id })).draft;
     await screenCompose({ addendumId: ad1.id }, "aditivo");
@@ -515,5 +531,7 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     expect(String((race[1] as PromiseRejectedResult).reason?.message)).toMatch(/COMPOSED_TERM_STALE/);
     expect((await lineage(ad1.id)).length).toBe(n0 + 1);
     expect(JSON.stringify((await lineage(ad1.id)).at(-1)!.metadata)).toContain(cur.contentHash);
+    expect(await draftsOfAd1()).toBe(1);                                                                   // após 3 composições do mesmo termo neste cenário
+    expect(cur.id).toBe(old.id);                                                                            // mesmo rascunho, outro conteúdo
   }, 300_000);
 });

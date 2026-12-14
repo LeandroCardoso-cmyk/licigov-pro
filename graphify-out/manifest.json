@@ -25,8 +25,8 @@
     "semantic_hash": ""
   },
   "client/src/_core/hooks/useOrgRole.ts": {
-    "mtime": 1797268679.1325479,
-    "ast_hash": "65c99664e9bd1923f8edfeff98e4a078",
+    "mtime": 1797275387.3845704,
+    "ast_hash": "1612d0fc861303f002339899faeae2f7",
     "semantic_hash": ""
   },
   "client/src/app-public-surface.test.ts": {
@@ -8885,8 +8885,8 @@
     "semantic_hash": ""
   },
   "server/routers/organizationsRouter.ts": {
-    "mtime": 1797268679.6540272,
-    "ast_hash": "f613d6f9c91dbbe4f9b5b4b73f650f38",
+    "mtime": 1797275670.7796943,
+    "ast_hash": "dd8f8414600ca104fa87e274eb0665b6",
     "semantic_hash": ""
   },
   "server/routers/passwordResetRouter.ts": {
@@ -15485,8 +15485,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/m8-homologation-preflight.test.ts": {
-    "mtime": 1797268679.5815287,
-    "ast_hash": "59002c71dae26d52fdc2838eb89d695d",
+    "mtime": 1797275420.683708,
+    "ast_hash": "68e95df4aa08b71f0a2e5a3fd898dc26",
     "semantic_hash": ""
   },
   "client/src/components/procurement/GenerationFollowUpNotice.tsx": {
@@ -18305,13 +18305,13 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ComposedTermAdoption.tsx": {
-    "mtime": 1797269786.277475,
-    "ast_hash": "dea54ec954ca2e5a3fc15ac483876b15",
+    "mtime": 1797275387.385478,
+    "ast_hash": "13840711d8f89a8d9dea01e9a004c6c5",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/composedTermAdoption.test.ts": {
-    "mtime": 1797270177.6828444,
-    "ast_hash": "2128002ffe9cc652c7f076f0d9a30545",
+    "mtime": 1797275396.497088,
+    "ast_hash": "de3be9be03460d43a548ac7265ed764e",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/composedTermAdoption.ts": {
@@ -18320,18 +18320,18 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts": {
-    "mtime": 1797273260.6251554,
-    "ast_hash": "52c4b4409e775c558f9183c25be22d6c",
+    "mtime": 1797275670.780346,
+    "ast_hash": "828ec5222edf0940b6df16f24bc9ef91",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/InstrumentFieldsPanel.tsx": {
-    "mtime": 1797273612.0196922,
-    "ast_hash": "83f789fdbd7e825b488779e954542cf9",
+    "mtime": 1797275387.3848495,
+    "ast_hash": "f5ba45596bdb90e8f4838519e83434b0",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/instrumentFields.test.ts": {
-    "mtime": 1797273629.6999629,
-    "ast_hash": "08fcefbb62d026265ed3f2444f6445f8",
+    "mtime": 1797275396.4967744,
+    "ast_hash": "9a76257a84e9c422f1ca65ac48b71aed",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/instrumentFields.ts": {

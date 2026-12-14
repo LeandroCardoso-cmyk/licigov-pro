@@ -7,7 +7,7 @@ import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { adoptionState, type ComposedTermViewLike } from "./composedTermAdoption";
 
-const st = vi.hoisted(() => ({ view: undefined as unknown, role: "manager" as string | null, mutate: vi.fn() }));
+const st = vi.hoisted(() => ({ platformAdmin: false, view: undefined as unknown, role: "manager" as string | null, mutate: vi.fn() }));
 vi.mock("../../lib/trpc", () => ({
   trpc: {
     useUtils: () => ({ contractWorkspace: { loadContract: { invalidate: () => {} }, listAddendumLegalOpinions: { invalidate: () => {} } } }),
@@ -17,7 +17,7 @@ vi.mock("../../lib/trpc", () => ({
     },
   },
 }));
-vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasRole: (min: string) => st.role === "owner" || st.role === min || (min === "operator" && st.role === "manager") }) }));
+vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasInstitutionalRole: (min: string) => !st.platformAdmin && (st.role === min || st.role === "owner" || (min === "operator" && st.role === "manager")), hasRole: (min: string) => st.role === "owner" || st.role === min || (min === "operator" && st.role === "manager") }) }));
 (globalThis as { React?: typeof React }).React = React;
 import ComposedTermAdoption from "./ComposedTermAdoption";
 
@@ -51,7 +51,11 @@ describe("adoptionState — só a revalidação bloqueada impede; informativo n�
 });
 
 describe("ComposedTermAdoption — referência exata, versão vigente e texto da ação", () => {
-  beforeEach(() => { st.view = base(); st.role = "manager"; });
+  beforeEach(() => { st.view = base(); st.role = "manager"; st.platformAdmin = false; });
+  it("administrador da plataforma (owner projetado, sem vínculo real): sem botão de adoção", () => {
+    st.role = "owner"; st.platformAdmin = true;
+    expect(render()).not.toContain("como nova versão do termo</button>");
+  });
   it("mostra hash e revisão da minuta, a versão vigente e o botão que diz exatamente o que faz", () => {
     const html = render();
     expect(html).toContain("Termo vigente: versão 1");
