@@ -112,6 +112,11 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
     rationale: "PROMPT 08 / D-2 — PREPARATÓRIO: registra o aditivo em minuta (ou aguardando parecer) e gera o termo; NÃO muda status, vigência, valores nem alertas do contrato (efeitos só em formalizeAddendum). Piso manager mantido (sem afrouxar o piso vigente).",
     sideEffects: ["contract_addenda (minuta/aguardando_parecer)", "AI (minuta do aditivo)", "contract_ws_documents", "official_documents", "process_timeline", "idempotency_keys"],
   },
+  adoptComposedAddendumTerm: {
+    classes: ["INSTRUMENT_CREATION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "CONTRACTUAL-CLOSURE-01 (Frente C) — PREPARATÓRIO: adota a minuta EXATA composta por modelo institucional (pin rascunho + hash, M1 do MESMO aditivo, revalidação STRICT da emissão) como nova versão 'gerado' do termo do aditivo. NÃO formaliza, não assina e não muda status/vigência/valores; mesmo piso de createAddendum/formalizeAddendum.",
+    sideEffects: ["official_documents (status gerado, linhagem do instrumento)", "template_manifests (M2)", "process_timeline", "idempotency_keys"],
+  },
   formalizeAddendum: {
     classes: ["STATE_CHANGE", "OFFICIAL_DECISION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
     rationale: "PROMPT 08 / D-2 — REGISTRO da formalização (termo assinado fora do sistema: data + referência; parecer governado quando exigido; termo gerado). Único ponto que aplica efeitos: contrato → 'aditado' (máquina de estados) e, no prazo, vencimento/alertas. CAS do aditivo e do status, idempotente, auditado.",

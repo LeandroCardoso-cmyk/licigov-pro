@@ -156,6 +156,8 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     updateContract: { contractId, contractor: "Fornecedor Alterado", expectedUpdatedAt: ANY_REV },
     generateDocuments: { contractId, kind: "contrato" },
     createAddendum: { contractId, addendumType: "prazo", justification: "prorrogação", idempotencyKey: `new006-add-${contractId}` },
+    // CONTRACTUAL-CLOSURE-01 (Frente C) — adoção da minuta composta (manager; membership real).
+    adoptComposedAddendumTerm: { contractId, addendumId: "add-inexistente", generatedDocumentId: "gd-inexistente", contentHash: "a".repeat(64), idempotencyKey: `new006-adopt-${contractId}` },
     createApostille: { contractId, kind: "reajuste", description: "reajuste anual", idempotencyKey: `new006-apo-${contractId}` },
     registerOccurrence: { contractId, description: "atraso na entrega" },
     requestLegalOpinion: { contractId },
@@ -187,9 +189,9 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     expect(logs[0]).toMatchObject({ procedure, requiredRole, userId: users[userTag], organizationId: ORG_A, correlationId: corr });
   }
 
-  it("matriz: 13 mutations protegidas (9 operator, 4 manager — inclui formalizeAddendum, PROMPT 08 / D-2, e o parecer externo do aditivo, PROMPT 16)", () => {
-    expect(MUTATIONS).toHaveLength(13);
-    expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["createAddendum", "createApostille", "formalizeAddendum", "registerInForceContract"]);
+  it("matriz: 14 mutations protegidas (9 operator, 5 manager — inclui formalizeAddendum, PROMPT 08 / D-2, o parecer externo do aditivo, PROMPT 16, e a adoção da minuta composta, CONTRACTUAL-CLOSURE-01)", () => {
+    expect(MUTATIONS).toHaveLength(14);
+    expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["adoptComposedAddendumTerm", "createAddendum", "createApostille", "formalizeAddendum", "registerInForceContract"]);
   });
 
   it("viewer: FORBIDDEN em TODAS as mutations, zero escrita em qualquer tabela, zero IA, log com correlationId", async () => {

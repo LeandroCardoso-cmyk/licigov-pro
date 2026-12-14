@@ -267,8 +267,27 @@ const SUBJECT_PRIMARY: Readonly<Record<string, "contractId" | "legalOpinionId">>
   contrato: "contractId", aditivo: "contractId", apostilamento: "contractId", rescisao: "contractId",
   parecer_inicial: "legalOpinionId", parecer_final: "legalOpinionId",
 };
-/** Chave do sujeito (`contract:<id>` / `opinion:<id>`) ou `undefined` para tipos sem sujeito (identidade legada). Sem pin ⇒ falha fechada. */
+/**
+ * CONTRACTUAL-CLOSURE-01 (Frente B) — termos com registro PRÓPRIO no Contract Workspace: cada aditivo e cada apostilamento é um
+ * instrumento individual (vários por contrato), com rascunho, M1 e linhagem próprios. A extinção (rescisao) não tem registro próprio no
+ * workspace (é transição de status do contrato) e continua identificada pelo contrato.
+ */
+const INSTRUMENT_PIN: Readonly<Record<string, { pin: "addendumId" | "apostilleId"; tag: string; label: string }>> = {
+  aditivo: { pin: "addendumId", tag: "addendum", label: "o termo aditivo" },
+  apostilamento: { pin: "apostilleId", tag: "apostille", label: "o apostilamento" },
+};
+/**
+ * Chave do sujeito (`contract:<id>`, `contract:<id>:addendum:<id>`, `contract:<id>:apostille:<id>` / `opinion:<id>`) ou `undefined` para
+ * tipos sem sujeito (identidade legada). Sem pin ⇒ falha fechada; pin de termo em tipo que não o usa ⇒ recusado (nunca ignorado).
+ */
 export function subjectKeyFor(documentType: string, subjects: DocumentSubjectPins | undefined): string | undefined {
+  const instrument = INSTRUMENT_PIN[documentType];
+  for (const pin of ["addendumId", "apostilleId"] as const) {
+    if (subjects?.[pin] && instrument?.pin !== pin) {
+      throw new TemplateSourceUnavailableError("CONTRACT", "SUBJECT_PIN_NOT_APPLICABLE",
+        `${pin === "addendumId" ? "termo aditivo" : "apostilamento"} informado para ${documentType}: o pin só identifica o próprio tipo de termo`);
+    }
+  }
   const key = SUBJECT_PRIMARY[documentType];
   if (!key) return undefined;
   const id = subjects?.[key];
@@ -276,12 +295,22 @@ export function subjectKeyFor(documentType: string, subjects: DocumentSubjectPin
     throw new TemplateSourceUnavailableError(key === "contractId" ? "CONTRACT" : "LEGAL_OPINION", "SUBJECT_PIN_REQUIRED",
       `informe o ${key === "contractId" ? "contrato" : "parecer"} (sujeito) da minuta: cada ${key === "contractId" ? "contrato" : "parecer"} tem rascunho e histórico próprios`);
   }
-  return `${key === "contractId" ? "contract" : "opinion"}:${id}`;
+  const base = `${key === "contractId" ? "contract" : "opinion"}:${id}`;
+  if (!instrument) return base;
+  const termId = subjects?.[instrument.pin];
+  if (!termId) {
+    throw new TemplateSourceUnavailableError("CONTRACT", "SUBJECT_PIN_REQUIRED",
+      `informe ${instrument.label} EXATO: cada termo do contrato tem rascunho e histórico próprios (o servidor não escolhe "o último")`);
+  }
+  return `${base}:${instrument.tag}:${termId}`;
 }
-/** Só os pins informados (nunca chave vazia): o M1 sem sujeito permanece byte a byte igual ao anterior. */
+/** Só os pins informados (nunca chave vazia): o M1 sem sujeito (ou sem termo) permanece byte a byte igual ao anterior. */
 function definedSubjects(s: DocumentSubjectPins | undefined): ManifestSubjectPins | undefined {
   if (!s) return undefined;
-  const out = { ...(s.contractId ? { contractId: s.contractId } : {}), ...(s.legalOpinionId ? { legalOpinionId: s.legalOpinionId } : {}) };
+  const out = {
+    ...(s.contractId ? { contractId: s.contractId } : {}), ...(s.legalOpinionId ? { legalOpinionId: s.legalOpinionId } : {}),
+    ...(s.addendumId ? { addendumId: s.addendumId } : {}), ...(s.apostilleId ? { apostilleId: s.apostilleId } : {}),
+  };
   return hasManifestSubjects(out) ? out : undefined;
 }
 

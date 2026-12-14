@@ -8705,8 +8705,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractWorkspaceRouter.ts": {
-    "mtime": 1797043693.483607,
-    "ast_hash": "9adc9c8105c8ca09ba4ed6e76b7531ad",
+    "mtime": 1797257962.1019225,
+    "ast_hash": "2428d9fa4e962c3b76de55f8cc8d14bd",
     "semantic_hash": ""
   },
   "server/routers/contractsRouter.ts": {
@@ -12750,13 +12750,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/new006-contract-workspace-rbac-mysql-smoke.test.ts": {
-    "mtime": 1797043693.418031,
-    "ast_hash": "c42ec131cd4942a22bd631c84c71c021",
+    "mtime": 1797258414.0972078,
+    "ast_hash": "d1e94f161edd7d6aaa2dc57731aa8540",
     "semantic_hash": ""
   },
   "server/__tests__/integration/new006-contract-workspace-rbac.test.ts": {
-    "mtime": 1797043693.418031,
-    "ast_hash": "8f10a39828892e4b2d2cc46b1307d121",
+    "mtime": 1797258369.1901596,
+    "ast_hash": "0c63951c37ed4ae0d13e435b6b78b374",
     "semantic_hash": ""
   },
   "server/__tests__/integration/new007-legal-opinion-assignment-authority.test.ts": {
@@ -12880,8 +12880,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractWorkspaceRbac.ts": {
-    "mtime": 1797043693.483607,
-    "ast_hash": "1ec126f349b1e1cc2977da51a96d89a9",
+    "mtime": 1797258365.4514282,
+    "ast_hash": "db6635cf3a80d1cadce232d75582720a",
     "semantic_hash": ""
   },
   "server/routers/directProcurementRbacMatrix.ts": {
@@ -13565,8 +13565,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/manifest.ts": {
-    "mtime": 1797240079.14247,
-    "ast_hash": "6b120d8ec5d545feac89c207ba48884c",
+    "mtime": 1797257603.6263657,
+    "ast_hash": "eaff8e029e3dd28a3147d65f19a35765",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/revision.ts": {
@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1797242719.3874164,
-    "ast_hash": "660a5afaa1953718b2a00702f4920c5a",
+    "mtime": 1797257598.5147884,
+    "ast_hash": "467bb3d79d7ee63ed8c3e74507e614bf",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797244141.1304264,
-    "ast_hash": "6ce042ba54d8d28121a7102bee06f63b",
+    "mtime": 1797257598.5113146,
+    "ast_hash": "6df489aab1fb804a050d2842708dea00",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14245,8 +14245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalSources.ts": {
-    "mtime": 1797210650.4767401,
-    "ast_hash": "bf7ccedbd3d95327dfcd28c74ddc24f8",
+    "mtime": 1797257577.277138,
+    "ast_hash": "ff278df8e4f1aca85dbcac45eb36c7c4",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/governanceAdapter.ts": {
@@ -17360,8 +17360,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts": {
-    "mtime": 1797245443.7465696,
-    "ast_hash": "b68ae4dd8972f80e4e85e6555109fcf5",
+    "mtime": 1797258265.8343098,
+    "ast_hash": "e86fa8b79efded043a995fbd69cb5a46",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-candidate-packages.test.ts": {
@@ -18292,6 +18292,16 @@
   "server/db/releaseEvidence.ts": {
     "mtime": 1797255367.5752451,
     "ast_hash": "3abd7be6d61eeb73bbe9c78a6d5f4b2d",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/contract-instrument-subject-pins.test.ts": {
+    "mtime": 1797258414.0977147,
+    "ast_hash": "ae68490bc531a4251d9730807258becb",
+    "semantic_hash": ""
+  },
+  "server/services/contractComposedTermService.ts": {
+    "mtime": 1797257942.2833374,
+    "ast_hash": "b519385ac4f6dc054ada8ecf6db645fd",
     "semantic_hash": ""
   }
 }

@@ -110,8 +110,14 @@ export interface DeferredPublicationRef {
  * OPERATIONAL-CLOSURE-01 (Frente B) — pin do SUJEITO documental (contrato e/ou parecer) da composição. Só os ids reais validados pelo
  * resolvedor (tenant + vínculo com o processo). Ausente quando a composição não tem sujeito: hashes de manifests anteriores idênticos.
  */
-export interface ManifestSubjectPins { readonly contractId?: string; readonly legalOpinionId?: string }
-const MANIFEST_SUBJECT_KEYS = ["contractId", "legalOpinionId"] as const;
+export interface ManifestSubjectPins {
+  readonly contractId?: string;
+  readonly legalOpinionId?: string;
+  /** CONTRACTUAL-CLOSURE-01 — termo aditivo / apostilamento exato do contrato pinado (acrescentados ao final; ausentes ⇒ hash anterior). */
+  readonly addendumId?: string;
+  readonly apostilleId?: string;
+}
+const MANIFEST_SUBJECT_KEYS = ["contractId", "legalOpinionId", "addendumId", "apostilleId"] as const;
 export function hasManifestSubjects(s: ManifestSubjectPins | undefined): s is ManifestSubjectPins {
   return s !== undefined && MANIFEST_SUBJECT_KEYS.some((k) => s[k] !== undefined);
 }
@@ -282,7 +288,14 @@ export function validateManifest(m: CompositionManifest): TemplateResult<Composi
     const extra = Object.keys(m.subjects).filter((k) => !(MANIFEST_SUBJECT_KEYS as readonly string[]).includes(k));
     if (extra.length || !hasManifestSubjects(m.subjects)
       || MANIFEST_SUBJECT_KEYS.some((k) => m.subjects![k] !== undefined && (typeof m.subjects![k] !== "string" || !m.subjects![k]!.trim() || m.subjects![k]!.length > 64))) {
-      issues.push(issue("MANIFEST_INVALID", "subjects", "pin do sujeito exige contractId/legalOpinionId não vazios (≤ 64) e nada além deles"));
+      issues.push(issue("MANIFEST_INVALID", "subjects", "pin do sujeito exige contractId/legalOpinionId/addendumId/apostilleId não vazios (≤ 64) e nada além deles"));
+    }
+    // Termo só existe dentro do contrato pinado; aditivo e apostilamento juntos são ambíguos.
+    if ((m.subjects.addendumId !== undefined || m.subjects.apostilleId !== undefined) && m.subjects.contractId === undefined) {
+      issues.push(issue("MANIFEST_INVALID", "subjects", "termo aditivo/apostilamento exige o contrato pinado"));
+    }
+    if (m.subjects.addendumId !== undefined && m.subjects.apostilleId !== undefined) {
+      issues.push(issue("MANIFEST_INVALID", "subjects", "informe o termo aditivo OU o apostilamento, nunca os dois"));
     }
   }
   if (m.stage === "ISSUANCE" && (m.preliminaryDocRefs?.length ?? 0) > 0) {
