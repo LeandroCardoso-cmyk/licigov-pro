@@ -34,7 +34,9 @@ const LATER_TABLES = "'contracting_subjects', 'commercial_clients', 'licensed_mo
   + "'commercial_commitments', 'commercial_commitment_movements', 'commercial_invoices', 'commercial_receipts', "
   // 0325 (ADMIN-4): 2 tabelas NOVAS (MFA da equipe e medidor de IA); 0326 (ADMIN-6): tabela NOVA de tíquetes de segurança.
   + "'platform_user_mfa', 'ai_usage_ledger', 'platform_security_tickets', 'platform_company_profile'";
-const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
+// 0328 (OPERATIONAL-CLOSURE-01 — natureza do objeto): coluna nova + chave gerada ampliada em `institutional_template_bindings`.
+const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'institutional_template_bindings' AND COLUMN_NAME IN ('scope_nature', 'active_scope_key'))"
+  + " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
   + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')"
   // 0323 (ADMIN-2 — Control Center comercial): só colunas NOVAS anuláveis em `company_documents`.
   + " AND NOT (TABLE_NAME = 'company_documents' AND COLUMN_NAME IN ('file_sha256', 'valid_until', 'version_key', 'upload_idempotency_key', 'archived_at', 'archived_by_user_id', 'archive_reason', 'correlation_id'))";

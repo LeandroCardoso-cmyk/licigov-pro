@@ -28,6 +28,7 @@ const NEW_COLUMNS = new Set([
   "ai_usage_ledger.reasoning_tokens", "ai_usage_ledger.cached_input_tokens",
   "commercial_proposals.conditions_json", "commercial_proposals.issuer_snapshot_json", "commercial_proposals.issuer_snapshot_sha256",
 ]);
+const LATER_COLUMNS = new Set(["institutional_template_bindings.scope_nature", "institutional_template_bindings.active_scope_key"]);
 const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname = `/${dbName}`; return u.toString(); };
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
@@ -119,7 +120,9 @@ describe.skipIf(!DB)("migration 0327 — identidade do fornecedor e dimensões d
 
       await migrateWithAdvisoryLock(c);
 
-      expect((await columns(c)).filter((r) => !NEW_TABLES.includes(r.t) && !NEW_COLUMNS.has(`${r.t}.${r.c}`))).toEqual(beforeCols);
+      // Colunas de migrations POSTERIORES (0328 — natureza do objeto no binding: coluna nova + a chave gerada ampliada) ficam fora.
+      const later = (r: Row) => LATER_COLUMNS.has(`${r.t}.${r.c}`);
+      expect((await columns(c)).filter((r) => !NEW_TABLES.includes(r.t) && !NEW_COLUMNS.has(`${r.t}.${r.c}`) && !later(r))).toEqual(beforeCols.filter((r) => !later(r)));
       expect((await indexes(c)).filter((r) => !NEW_TABLES.includes(r.t))).toEqual(beforeIdx);
       const strip = (r: Row, keys: string[]) => Object.fromEntries(Object.entries(r).filter(([k]) => !keys.includes(k)));
       const proposalsAfter = await rows(c, "SELECT * FROM commercial_proposals ORDER BY id");

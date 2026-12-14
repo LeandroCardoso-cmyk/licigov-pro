@@ -96,6 +96,8 @@ const CRITICAL_COLUMNS: ReadonlyArray<readonly [string, string]> = [
   // Institutional Templates (0317): o código lê/grava forma, plataforma e rótulo — sem eles o módulo falharia em runtime.
   ["institutional_template_bindings", "scope_form"], ["institutional_template_bindings", "scope_platform"],
   ["institutional_template_identities", "display_name"],
+  // OPERATIONAL-CLOSURE-01 (0328): natureza do objeto no escopo do binding.
+  ["institutional_template_bindings", "scope_nature"],
 ];
 
 export type SchemaValidationLevel = "ok" | "warn" | "fail";

@@ -16,6 +16,7 @@ import type mysql from "mysql2/promise";
 import type { RowDataPacket } from "mysql2";
 import { drizzle } from "drizzle-orm/mysql2";
 import { migrate } from "drizzle-orm/mysql2/migrator";
+import { logReleaseEvidence } from "./releaseEvidence";
 
 /** process.cwd() é a raiz do projeto no Railway e no dev local (independente do bundling). */
 export const MIGRATIONS_FOLDER = path.join(process.cwd(), "drizzle");
@@ -52,9 +53,12 @@ export async function migrateWithAdvisoryLock(
   }
   try {
     log("Lock obtido. Aplicando migrations versionadas…");
+    // Evidência SOMENTE LEITURA antes/depois (best-effort; nunca bloqueia): ledger e fingerprint das chaves dos vínculos.
+    await logReleaseEvidence(connection, "antes", log);
     const db = drizzle(connection);
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
     log("Migrations aplicadas (ou já em dia).");
+    await logReleaseEvidence(connection, "depois", log);
   } finally {
     // Liberação garantida — mesmo em erro. RELEASE_LOCK é seguro mesmo se o lock já caiu.
     await connection.query("SELECT RELEASE_LOCK(?) AS released", [MIGRATION_LOCK_NAME]);

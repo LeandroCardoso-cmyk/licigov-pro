@@ -32,7 +32,7 @@ export interface ModelPackage {
   readonly slug: string;
   readonly displayName: string;
   /** Aplicabilidade DECLARADA (slugs exatos); a autoridade continua sendo o binding exato criado por decisão humana. */
-  readonly declaredScope: Readonly<{ modality?: string; form?: string; platform?: string }>;
+  readonly declaredScope: Readonly<{ modality?: string; form?: string; platform?: string; nature?: string }>;
   readonly ast: TemplateAST2;
   readonly catalog: VariableCatalog2;
   readonly mapping: MasterMapping;
