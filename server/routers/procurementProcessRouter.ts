@@ -52,7 +52,7 @@ import { missingOfficialKinds, processIssueRefusalMessage } from "../domain/proc
 import { serviceLogger } from "../services/observabilityService";
 import { demonstrativePriceNotice } from "../services/priceGovernanceService";
 import { exportDocument as exportDocumentCore, formatBrazilianDateTime } from "../services/documentExportService";
-import { describeDraftExportTargets, exportDraftSnapshot, SnapshotExportError } from "../services/draftSnapshotExportService";
+import { describeDraftExportTargets, exportDraftSnapshot, SnapshotExportError, SNAPSHOT_KINDS, type SnapshotKind } from "../services/draftSnapshotExportService";
 import { logActivity } from "../services/activityLogService";
 import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, PROCUREMENT_PROCESS_ALREADY_EXISTS_MESSAGE, procurementCreateMismatches,
@@ -512,14 +512,14 @@ export const procurementProcessRouter = router({
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireContractingSubject(input.processId, orgId, input.subjectKind);
-      const kinds = (["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico"] as const).filter((k) => { try { assertDocumentKindForSubject(input.subjectKind, k); return true; } catch { return false; } });
+      const kinds = SNAPSHOT_KINDS.filter((k) => { try { assertDocumentKindForSubject(input.subjectKind, k); return true; } catch { return false; } });
       return { targets: await describeDraftExportTargets(orgId, input.processId, kinds) };
     }),
 
   exportDraftSnapshot: tenantProcedure
     .input(z.object({
       processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT,
-      kind: z.enum(["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico"]),
+      kind: z.enum(SNAPSHOT_KINDS as [SnapshotKind, ...SnapshotKind[]]),
       pin: z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().regex(/^[0-9a-f]{64}$/) }).strict(),
       mode: z.enum(["INDIVIDUAL", "CONSOLIDATED", "ZIP"]),
       formats: z.array(z.enum(["pdf", "docx"])).min(1).max(2),

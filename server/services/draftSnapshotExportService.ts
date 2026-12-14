@@ -34,7 +34,9 @@ import { resolveInstitutionalIdentity } from "./institutionalIdentityService";
 import { assertStorageUsable, storagePut, storageSignedUrl } from "../storage";
 import { sanitizeExportBaseName } from "./documentExportService";
 
-export type SnapshotKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico";
+export type SnapshotKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico"
+  // Frente E — demais macrogrupos do motor compartilhado (mesmo renderer institucional; nenhum renderer por tipo).
+  | "contrato" | "aditivo" | "apostilamento" | "rescisao" | "parecer_inicial" | "instrucao_direta";
 export type SnapshotMode = "INDIVIDUAL" | "CONSOLIDATED" | "ZIP";
 export type SnapshotFormat = "pdf" | "docx";
 
@@ -45,7 +47,15 @@ export const SNAPSHOT_DOC_TITLES: Readonly<Record<SnapshotKind, string>> = {
   edital: "Edital",
   pesquisa_precos: "Relatório de Pesquisa de Preços",
   projeto_basico: "Projeto Básico",
+  contrato: "Contrato",
+  aditivo: "Termo Aditivo",
+  apostilamento: "Termo de Apostilamento",
+  rescisao: "Termo de Extinção Contratual",
+  parecer_inicial: "Parecer Jurídico",
+  instrucao_direta: "Instrução da Contratação Direta",
 };
+/** Tipos exportáveis em ordem de apresentação (fonte única para a rota e a tela). */
+export const SNAPSHOT_KINDS: readonly SnapshotKind[] = Object.keys(SNAPSHOT_DOC_TITLES) as SnapshotKind[];
 const STATUS_LABEL: Readonly<Record<string, string>> = { rascunho: "RASCUNHO", em_revisao: "EM REVISÃO", aprovado: "APROVADO", rejeitado: "REJEITADO" };
 /** Tipo oficial do Document Engine → rótulo institucional da referência (o mesmo que o composer usa no texto). */
 const OFFICIAL_TYPE_LABEL: Readonly<Record<string, string>> = {

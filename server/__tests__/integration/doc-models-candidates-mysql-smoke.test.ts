@@ -332,6 +332,15 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     expect(text).toContain("4.567,89");                                    // valor = linha do contrato (centavos exatos)
     expect(text).not.toMatch(/Moreira Sales/i);
     expect((await mgr.institutionalTemplates.compose.generate(input({ contractId: ws.id }) as any) as any).replayed).toBe(true);
+    // Frente E — exportação EXATA da minuta do contrato pelo MESMO renderer institucional (DOCX + PDF, pacote ZIP com manifesto).
+    const ctrDraft = (await rows<{ id: string; content: string }>("SELECT id, content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'contrato'", [ORG_A, w.processId]))[0];
+    const opr = await caller(U[`${ORG_A}:operator`], ORG_A);
+    const ctrExp = (await opr.procurementProcess.exportDraftSnapshot({ processId: w.processId, kind: "contrato", pin: { documentId: ctrDraft.id, revision: 1, contentHash: draftContentHash(ctrDraft.content) }, mode: "ZIP", formats: ["docx", "pdf"] } as any)) as any;
+    const zip = STORED.get(String(ctrExp.url).replace(/^memory:\/\//, ""))!;
+    expect(zip.subarray(0, 2).toString("latin1")).toBe("PK");
+    expect(((await opr.procurementProcess.draftExportTargets({ processId: w.processId } as any)) as any).targets.map((t: any) => t.kind)).toEqual(expect.arrayContaining(["contrato"]));
+    // A instrução da Direta não se exporta como documento de Processo Licitatório (tipo × sujeito).
+    expect((await err(opr.procurementProcess.exportDraftSnapshot({ processId: w.processId, kind: "instrucao_direta", pin: { documentId: ctrDraft.id, revision: 1, contentHash: draftContentHash(ctrDraft.content) }, mode: "INDIVIDUAL", formats: ["docx"] } as any)))?.code).toBe("BAD_REQUEST");
     expect(gen.generationManifestId).toBeTruthy();
 
     // PARECER — pedido institucional real ao domínio Parecer Jurídico e recebimento pelo procurador (workspace real; MECHANISM_ONLY).
@@ -417,6 +426,13 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     expect(text).not.toMatch(/Moreira Sales/i);
     expect(text).toContain(`Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);
     expect((await inst.gen()).replayed).toBe(true);
+    // Frente E — exportação EXATA da instrução da Direta (sujeito tipado `direta`) pelo renderer institucional compartilhado.
+    const instDraft = (await rows<{ id: string; content: string }>("SELECT id, content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'instrucao_direta'", [ORG_A, ws.id]))[0];
+    const opr = await caller(U[`${ORG_A}:operator`], ORG_A);
+    const ie = (await opr.procurementProcess.exportDraftSnapshot({ processId: ws.id, subjectKind: "direta", kind: "instrucao_direta", pin: { documentId: instDraft.id, revision: 1, contentHash: draftContentHash(instDraft.content) }, mode: "INDIVIDUAL", formats: ["docx"] } as any)) as any;
+    const ibody = await docxText(STORED.get(String(ie.url).replace(/^memory:\/\//, ""))!);
+    expect(ibody).toContain(`Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);
+    expect(ibody).not.toMatch(/\{\{/);
     expect(await rows("SELECT id FROM official_documents WHERE tenant_id = ? AND origin = ? AND document_type = 'instrucao_direta' AND business_domain = 'contratacao_direta' AND status = 'gerado'", [ORG_A, ws.id])).toHaveLength(1);
   }, 300_000);
 });
