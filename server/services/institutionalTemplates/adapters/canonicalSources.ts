@@ -369,7 +369,17 @@ export async function resolveSourcesV2(
         put(source, data);
         break;
       }
-      case "TR": put(source, await govern(rc, memo, source, await projectedFor(rc, memo, "TR"), await processRecordOf(rc, memo), await shadowedPaths(rc, memo, "TR"))); break;
+      case "TR": {
+        const data = await projectedFor(rc, memo, "TR");
+        // Frente C — citação em linha do TR (ou documento de definição do objeto) OFICIAL exato: a mesma identidade do pin validado
+        // (id + versão + hash + título); sem pin ⇒ ausente (falha fechada). Mesmo padrão de DFD/ETP/Pesquisa.
+        const pin = rc.official?.TR;
+        if (pin && declares(rc.catalog, "TR", "referencia")) {
+          data.referencia = { documentId: pin.documentId, lineageId: pin.lineageId, version: pin.version, contentHash: pin.contentHash, title: pin.title };
+        }
+        put(source, await govern(rc, memo, source, data, await processRecordOf(rc, memo), await shadowedPaths(rc, memo, "TR")));
+        break;
+      }
       case "CERTAME_CONFIG": put(source, await govern(rc, memo, source, {}, await processRecordOf(rc, memo))); break;
       case "ITEMS": {
         const record = await processRecordOf(rc, memo);
@@ -410,7 +420,14 @@ export async function resolveSourcesV2(
         const rows = await db.select({
           generationNo: procurementProcessesTable.generationNo, lifecycleState: procurementProcessesTable.lifecycleState, lifecycleRevision: procurementProcessesTable.lifecycleRevision,
         }).from(procurementProcessesTable).where(and(eq(procurementProcessesTable.id, rc.processId), eq(procurementProcessesTable.organizationId, rc.organizationId))).limit(1);
-        if (rows.length !== 1) throw unavailable("LIFECYCLE", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
+        if (rows.length !== 1) {
+          // Frente C — workspace da Contratação Direta: não há máquina de ciclo da Licitação ⇒ nenhuma projeção `ciclo` (nunca
+          // traduzida/inventada); valem só os campos governados do próprio sujeito. Outro órgão/inexistente ⇒ PROCESS_NOT_FOUND.
+          const subject = await getContractingSubjectView(rc.organizationId, rc.processId);
+          if (subject?.kind !== "direta") throw unavailable("LIFECYCLE", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
+          put(source, await govern(rc, memo, source, {}, await processRecordOf(rc, memo)));
+          break;
+        }
         const r = rows[0];
         put(source, await govern(rc, memo, source, { ciclo: { estado: r.lifecycleState, geracao: r.generationNo, revisao: r.lifecycleRevision } }, await processRecordOf(rc, memo)));
         break;

@@ -1141,9 +1141,9 @@
     },
     {
       "name": "referencia.documentoDefinicaoObjeto",
-      "source": "PROCESS",
-      "path": "referencias.documentoDefinicaoObjeto",
-      "description": "TR ou Projeto Básico oficial aprovado (pin exato: id + versão + hash) [Documento oficial; DocRefKind2 não tem PROJETO_BASICO — ver notes.md; REFERENCIA_DOCUMENTO_DEFINICAO_OBJETO]",
+      "source": "TR",
+      "path": "referencia",
+      "description": "TR oficial EMITIDO do próprio sujeito (pin exato: id + versão + hash) [Documento oficial; DocRefKind2 não tem PROJETO_BASICO — ver notes.md; REFERENCIA_DOCUMENTO_DEFINICAO_OBJETO]",
       "type": "document_ref",
       "renderable": true,
       "required": true,

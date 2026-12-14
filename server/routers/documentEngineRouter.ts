@@ -19,7 +19,7 @@ import { logActivity } from "../services/activityLogService";
 import { exportOfficialDocument } from "../services/officialDocumentExportAdapter";
 
 const DOMAINS = ["processo_licitatorio", "contratacao_direta", "parecer_juridico", "contratos"] as const;
-const DOC_TYPES = ["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "justificativa_contratacao", "justificativa_preco", "ratificacao", "aviso", "extrato_contrato", "parecer_inicial", "parecer_final", "despacho", "contrato", "aditivo", "apostilamento", "rescisao", "outro"] as const;
+const DOC_TYPES = ["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "instrucao_direta", "justificativa_contratacao", "justificativa_preco", "ratificacao", "aviso", "extrato_contrato", "parecer_inicial", "parecer_final", "despacho", "contrato", "aditivo", "apostilamento", "rescisao", "outro"] as const;
 const FORMATS = ["docx", "pdf"] as const;
 
 /**

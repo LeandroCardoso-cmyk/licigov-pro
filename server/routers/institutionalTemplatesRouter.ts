@@ -6,12 +6,14 @@
  */
 import { z } from "zod";
 import { getProcess } from "../db/procurement";
+import { getContractingSubjectView } from "../db/contractingSubject";
+import type { ContractingSubjectKind } from "../domain/contractingSubject";
 import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { translatePersistenceError } from "../services/institutionalTemplates/adapters/errors";
 import { TemplateReviewService } from "../services/institutionalTemplates/reviewService";
 import { TemplateSlotResolutionService } from "../services/institutionalTemplates/slotResolutionService";
 import { GovernedSourceService } from "../services/institutionalTemplates/governedSourceService";
-import { generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
+import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { TRPCError } from "@trpc/server";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
 import { TEMPLATE_DOCUMENT_KINDS, type TemplateDocumentKind } from "../domain/institutionalTemplates";
@@ -211,7 +213,7 @@ const budgetAllocationInput = z.object({
 }).strict();
 
 const generateInput = z.object({
-  processId: z.string().min(1).max(20), documentKind: z.enum(KINDS), documentType: z.enum(["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "contrato", "aditivo", "apostilamento", "rescisao", "parecer_inicial"]),
+  processId: z.string().min(1).max(20), documentKind: z.enum(KINDS), documentType: z.enum(["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "contrato", "aditivo", "apostilamento", "rescisao", "parecer_inicial", "instrucao_direta"]),
   scope, asOf: iso.optional(), title: z.string().min(1).max(500),
   /** Narrativas de IA entram SÓ por id de execução auditável (o texto nunca vem do cliente). */
   aiExecutionIds: z.array(z.string().min(1).max(20)).max(20).optional(),
@@ -221,9 +223,26 @@ const generateInput = z.object({
   subjects: z.object({ contractId: id.optional(), legalOpinionId: id.optional() }).strict().optional(),
 }).strict();
 
-/** Processo inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada para um assunto alheio). */
+/**
+ * Sujeito de contratação (Processo Licitatório OU workspace da Contratação Direta — identidade tipada única em
+ * `contracting_subjects`) inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada
+ * para um assunto alheio).
+ */
 async function assertProcessInTenant(processId: string, organizationId: number): Promise<void> {
-  if (!(await getProcess(processId, organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+  if (!(await getContractingSubjectView(organizationId, processId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+}
+
+/**
+ * Frente C — âncora da COMPOSIÇÃO: a instrução da Contratação Direta (`contr_direta`) só se compõe sobre um workspace da Direta;
+ * os preparatórios (DFD, ETP, TR, Pesquisa, Projeto Básico) sobre Licitação OU Direta;
+ * os demais (Edital, contrato, termos, parecer), só sobre um Processo Licitatório (comportamento anterior). Tipo incoerente é
+ * indistinguível de inexistente (fail-closed, sem enumeração).
+ */
+async function assertCompositionAnchor(processId: string, organizationId: number, documentKind: TemplateDocumentKind): Promise<ContractingSubjectKind> {
+  const subject = await getContractingSubjectView(organizationId, processId);
+  const admits = (k: ContractingSubjectKind) => documentKind === "contr_direta" ? k === "direta" : k === "licitacao" || DIRECT_PREPARATORY_KINDS.has(documentKind);
+  if (!subject || !admits(subject.kind)) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+  return subject.kind;
 }
 
 function trpcCode(code: TemplateWorkflowErrorCode): TRPCError["code"] {
@@ -544,7 +563,7 @@ export const institutionalTemplatesRouter = router({
   compose: router({
     generate: templatesProcedure("generate").input(generateInput)
       .mutation(({ ctx, input }) => guarded(async () => {
-        if (!(await getProcess(input.processId, ctx.wctx.organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+        const subjectKind = await assertCompositionAnchor(input.processId, ctx.wctx.organizationId, input.documentKind);
         const ports = getTemplateCompositionPorts();
         const outputs = input.aiExecutionIds?.length ? await ports.review.loadAiOutputs(ctx.wctx.organizationId, input.aiExecutionIds) : [];
         if (outputs.length !== (input.aiExecutionIds?.length ?? 0)) {
@@ -553,7 +572,7 @@ export const institutionalTemplatesRouter = router({
         const result = await generateTemplatedDocument({
           organizationId: ctx.wctx.organizationId, subjectId: input.processId, documentKind: input.documentKind, documentType: input.documentType,
           scope: input.scope, ...(input.asOf ? { asOf: input.asOf } : {}), title: input.title, actorUserId: ctx.wctx.actor.userId, correlationId: ctx.wctx.correlationId,
-          aiNarratives: outputs, ...(input.officialPins ? { officialPins: input.officialPins } : {}), ...(input.subjects ? { subjects: input.subjects } : {}),
+          aiNarratives: outputs, ...(input.officialPins ? { officialPins: input.officialPins } : {}), ...(input.subjects ? { subjects: input.subjects } : {}), subjectKind,
         }, ports);
         return {
           generationManifestId: result.generationManifest.id, generatedDocumentId: result.generatedDocumentId, replayed: result.replayed,

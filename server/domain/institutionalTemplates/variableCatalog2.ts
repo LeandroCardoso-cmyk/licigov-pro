@@ -48,8 +48,8 @@ export const VARIABLE_SOURCES_2: readonly VariableSource2[] = [
  * em vez de omitir em silêncio ou presumir dados; o resolvedor do sujeito próprio é a extensão pendente registrada na matriz.
  */
 export const SUBJECT_BOUND_SOURCES_2: Readonly<Partial<Record<VariableSource2, string>>> = Object.freeze({
-  CONTRACT: "dados do contrato exigem o contrato como sujeito documental (ainda não suportado pela composição ancorada no processo)",
-  LEGAL_OPINION: "dados do parecer exigem o parecer como sujeito documental (ainda não suportado pela composição ancorada no processo)",
+  CONTRACT: "dados do contrato exigem o contrato EXATO como sujeito documental (pin `subjects.contractId`, vinculado ao processo)",
+  LEGAL_OPINION: "dados do parecer exigem o parecer EXATO como sujeito documental (pin `subjects.legalOpinionId`, vinculado ao processo)",
 });
 
 /** Tipos escalares aceitos como coluna de tabela e como item de lista. */

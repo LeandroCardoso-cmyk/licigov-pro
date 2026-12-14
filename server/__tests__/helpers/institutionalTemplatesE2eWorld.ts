@@ -112,20 +112,28 @@ async function seedProcessWithItems(org: number, label: string, processNumber: s
     organizationId: org, processId: ws.id, correlationId: `e2e-unit-${label}`,
     facts: [{ path: "demand.requestingUnit", value: "Secretaria Municipal de Administração", sourceType: "process", sourceId: ws.id, sourceVersion: "create", status: "confirmed", actorUserId: U_AUTHOR, basisValueHash: null }],
   });
+  return { org, processId: ws.id, items: await seedCanonicalItems(org, ws.id, label, `${org}-${processNumber}`, items) };
+}
+
+/**
+ * Pesquisa manual sintética → itens aprovados → Itens canônicos confirmados, pelos serviços reais, para QUALQUER sujeito de
+ * contratação (Licitação ou workspace da Contratação Direta).
+ */
+export async function seedCanonicalItems(org: number, subjectId: string, label: string, idemTag: string, items?: Array<{ description: string; unit: string; planned: number; price: string }>): Promise<string[]> {
   const rows = items ?? [
     { description: "Papel sulfite A4 75g", unit: "resma", planned: 120, price: "25,50" },
     { description: "Caneta esferográfica azul", unit: "un", planned: 400, price: "1,75" },
   ];
   const text = rows.flatMap((r) => [`${r.description};${r.planned};${r.unit};R$ ${r.price};Fornecedor A`, `${r.description};${r.planned};${r.unit};R$ ${r.price};Fornecedor B`]).join("\n");
-  await importManualPriceResearch({ organizationId: org, processId: ws.id, source: "colar", text, actorUserId: U_AUTHOR, correlationId: `e2e-res-${label}` });
-  for (const it of await listIntelligentItems(ws.id, org)) {
+  await importManualPriceResearch({ organizationId: org, processId: subjectId, source: "colar", text, actorUserId: U_AUTHOR, correlationId: `e2e-res-${label}` });
+  for (const it of await listIntelligentItems(subjectId, org)) {
     await transitionItemStatusCAS({ id: it.id, orgId: org, fromStatuses: ["pendente", "em_analise"], toStatus: "aprovado", approvedBy: U_MANAGER, updatedAt: new Date().toISOString() });
   }
   await confirmCanonicalItemsFromResearch({
-    organizationId: org, processId: ws.id, actorUserId: U_AUTHOR, idempotencyKey: `e2e-items-${org}-${processNumber}`,
+    organizationId: org, processId: subjectId, actorUserId: U_AUTHOR, idempotencyKey: `e2e-items-${idemTag}`,
     planned: Object.fromEntries(rows.map((r) => [r.description, r.planned])),
   });
-  return { org, processId: ws.id, items: rows.map((r) => r.description) };
+  return rows.map((r) => r.description);
 }
 
 

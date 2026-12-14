@@ -34,10 +34,13 @@ import { isCanonicalProjection } from "../../domain/institutionalTemplates/canon
 import type { VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { MODEL_PACKAGES, type ModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
-import { cleanupOrgs, decision, governedFieldsFor, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
+import { cleanupOrgs, decision, governedFieldsFor, seedCanonicalItems, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
 import { createFromProcurement } from "../../services/contractService";
 import { requestInstitutionalReview } from "../../services/institutionalRequestService";
 import { openWorkspaceFromRequest } from "../../services/legalOpinionWorkspaceService";
+import { createDirectProcurementWorkspace } from "../../domain/directProcurementWorkspace";
+import { createDirectProcurementWorkspaceWithInitialEvent } from "../../db/directProcurement";
+import { recordContextAssertions } from "../../services/canonicalContextService";
 import { sampleValue } from "../helpers/institutionalTemplatesBllHarness";
 
 const DB = process.env.DATABASE_URL;
@@ -334,7 +337,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // PARECER — pedido institucional real ao domínio Parecer Jurídico e recebimento pelo procurador (workspace real; MECHANISM_ONLY).
     const par = MODEL_PACKAGES.find((x) => x.slug === "parecer-juridico" && x.candidate)!;
     await publishCandidateModel(ORG_A, par.slug, key);
-    await seedCandidateGoverned(w, par.catalog as any, { tag: `par-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } });
+    orgRev = (await seedCandidateGoverned(w, par.catalog as any, { tag: `par-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } })).orgRevision;
     const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "processo_licitatorio", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: w.processId, title: "Parecer sintético", requestedBy: U[`${ORG_A}:manager`], correlationId: `dmc-par-${RUN}` } as any);
     const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG_A, lawyerId: U[`${ORG_A}:manager`], correlationId: `dmc-par-ws-${RUN}` });
     await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: par.catalog.version, fields: governedFieldsFor("LEGAL_OPINION", {}, par.catalog as any), expectedRevision: 0, confirm: true, idempotencyKey: key("par-ok"), decision: decision() } as any);
@@ -345,4 +348,75 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     expect(parText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(parText).not.toMatch(/Moreira Sales/i);
   }, 240_000);
+
+  it("Frente C — Contratação Direta: Pesquisa → ETP → TR → instrução compostos e emitidos sobre o workspace REAL da Direta (sem DFD/licitação)", async () => {
+    await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'manager', 1) ON DUPLICATE KEY UPDATE role = 'manager', ativo = 1", [ORG_A, U_MANAGER]);
+    const ws = await createDirectProcurementWorkspaceWithInitialEvent(
+      createDirectProcurementWorkspace({ organizationId: ORG_A, processNumber: `2026/${String(9000 + (Date.now() % 1000)).padStart(4, "0")}`, object: "Aquisição sintética de material de expediente", procurementType: "dispensa", startOption: "criar_dfd", responsibleUser: U[`${ORG_A}:manager`], correlationId: `dmc-cd-${RUN}` }),
+      { actor: "e2e", summary: "workspace sintético", correlationId: `dmc-cd-${RUN}` },
+    );
+    // Itens da Direta pelos MESMOS serviços (pesquisa manual → aprovação → Itens canônicos), ancorados no workspace da Direta.
+    await seedCanonicalItems(ORG_A, ws.id, `cd-${RUN}`, `cd-${RUN}`);
+    // Unidade requisitante: fato canônico informado (fonte = sujeito), pelo MESMO serviço de contexto da Licitação/DFD.
+    await recordContextAssertions({
+      organizationId: ORG_A, processId: ws.id, correlationId: `dmc-cd-unit-${RUN}`,
+      facts: [{ path: "demand.requestingUnit", value: "Secretaria Municipal de Administração", sourceType: "process", sourceId: ws.id, sourceVersion: "create", status: "confirmed", actorUserId: U[`${ORG_A}:manager`], basisValueHash: null }],
+    });
+    const w = { org: ORG_A, processId: ws.id } as Parameters<typeof seedCandidateGoverned>[0];
+    const mgr = await caller(U[`${ORG_A}:manager`], ORG_A);
+    let revs = { orgRevision: orgRev, processRevision: 0 };
+    const seeded = new Set<string>();
+    const compose = async (slug: string, kind: string, pins?: Record<string, unknown>) => {
+      const p = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate)!;
+      if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, slug])).length) await publishCandidateModel(ORG_A, slug, key);
+      if (!seeded.has(slug)) {
+        seeded.add(slug);
+        revs = await seedCandidateGoverned(w, p.catalog as any, { tag: `cd-${slug}-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } });
+        orgRev = revs.orgRevision;
+      }
+      const type = kind === "contr_direta" ? "instrucao_direta" : kind;
+      const inp = { processId: ws.id, documentKind: kind, documentType: type, scope: {}, title: `${p.displayName} (sintético)`, ...(pins ? { officialPins: pins } : {}) };
+      return { inp, gen: () => (mgr.institutionalTemplates.compose.generate(inp as any) as Promise<any>).catch((x: any) => { throw new Error(`${slug}: ${x?.message}`); }) };
+    };
+    const contentOf = async (kind: string) => (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, ws.id, kind]))[0].content;
+    // Emissão pelo MESMO pipeline da Licitação, com o sujeito tipado da Direta (linhagem `contratacao_direta`; MECHANISM_ONLY).
+    const emit = async (kind: string) => {
+      const r = (await mgr.procurementProcess.promoteOfficial({ processId: ws.id, subjectKind: "direta", kind, idempotencyKey: key(`cd-emit-${kind}`), expectedContentHash: draftContentHash(await contentOf(kind)), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
+      return { documentId: r.officialDocument.id as string, version: r.officialDocument.version as number, contentHash: r.officialDocument.contentHash as string };
+    };
+
+    await (await compose("pesquisa-precos", "pesquisa_precos")).gen();
+    const pesquisaPin = await emit("pesquisa_precos");
+    await (await compose("etp", "etp", { PESQUISA: pesquisaPin })).gen();
+    expect(await contentOf("etp")).toContain(`Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);
+    const etpPin = await emit("etp");
+    await (await compose("tr-bens-servicos", "tr", { ETP: etpPin, PESQUISA: pesquisaPin })).gen();
+    const trPin = await emit("tr");
+    const domains = await rows<{ business_domain: string; document_type: string }>("SELECT business_domain, document_type FROM official_documents WHERE tenant_id = ? AND origin = ? AND status = 'emitido'", [ORG_A, ws.id]);
+    expect(new Set(domains.map((d) => d.business_domain))).toEqual(new Set(["contratacao_direta"]));   // nunca rotulado como Licitação
+
+    // Âncora coerente: instrução da Direta nunca sobre processo licitatório; Edital nunca sobre a Direta; outro órgão ⇒ inexistente.
+    const inst = await compose("contratacao-direta", "contr_direta", { ETP: etpPin, PESQUISA: pesquisaPin, TR: trPin });
+    // Parecer da Direta (art. 72, III): pedido institucional real do domínio da Direta → workspace do procurador (MECHANISM_ONLY).
+    expect((await err(inst.gen()))?.message).toMatch(/SUBJECT_PIN_REQUIRED/);
+    const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "contratacao_direta", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: ws.id, title: "Parecer sintético da Direta", requestedBy: U[`${ORG_A}:manager`], correlationId: `dmc-cd-par-${RUN}` } as any);
+    const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG_A, lawyerId: U[`${ORG_A}:manager`], correlationId: `dmc-cd-par-ws-${RUN}` });
+    const instCatalog = MODEL_PACKAGES.find((x) => x.slug === "contratacao-direta" && x.candidate)!.catalog as any;
+    await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: instCatalog.version, fields: governedFieldsFor("LEGAL_OPINION", {}, instCatalog), expectedRevision: 0, confirm: true, idempotencyKey: key("cd-par"), decision: decision() } as any);
+    (inst.inp as any).subjects = { legalOpinionId: op.id };
+    const lic = await seedExtraProcess(ORG_A, `dmc-cdlic-${RUN}`, 31);
+    expect((await err(mgr.institutionalTemplates.compose.generate({ ...inst.inp, processId: lic.processId } as any)))?.code).toBe("NOT_FOUND");
+    expect((await err(mgr.institutionalTemplates.compose.generate({ ...inst.inp, documentKind: "edital", documentType: "edital" } as any)))?.code).toBe("NOT_FOUND");
+    const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
+    expect((await err(xmgr.institutionalTemplates.compose.generate(inst.inp as any)))?.code).toBe("NOT_FOUND");
+
+    const g = await inst.gen();
+    expect(g.replayed).toBe(false);
+    const text = await contentOf("instrucao_direta");
+    expect(text).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
+    expect(text).not.toMatch(/Moreira Sales/i);
+    expect(text).toContain(`Relatório de Pesquisa de Preços (sintético), versão ${pesquisaPin.version}`);
+    expect((await inst.gen()).replayed).toBe(true);
+    expect(await rows("SELECT id FROM official_documents WHERE tenant_id = ? AND origin = ? AND document_type = 'instrucao_direta' AND business_domain = 'contratacao_direta' AND status = 'gerado'", [ORG_A, ws.id])).toHaveLength(1);
+  }, 300_000);
 });

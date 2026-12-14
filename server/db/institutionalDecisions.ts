@@ -96,7 +96,13 @@ export async function lockDecisionSubject(
     const rows = await tx.select({ id: procurementProcessesTable.id }).from(procurementProcessesTable)
       .where(and(eq(procurementProcessesTable.id, subjectId), eq(procurementProcessesTable.organizationId, organizationId)))
       .for("update");
-    return rows.length === 1;
+    if (rows.length === 1) return true;
+    // Frente C — o sujeito de contratação pode ser o workspace da Contratação Direta (ids globalmente únicos por
+    // `contracting_subjects`): mesma trava tenant-scoped da linha-pai; outro órgão ⇒ inexistente.
+    const direct = await tx.select({ id: directProcurementWorkspacesTable.id }).from(directProcurementWorkspacesTable)
+      .where(and(eq(directProcurementWorkspacesTable.id, subjectId), eq(directProcurementWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return direct.length === 1;
   }
   if (subjectType === "institutional.policy") {
     // A política é do ÓRGÃO: serializa as decisões do órgão pelo lock da linha da própria organização.

@@ -16,6 +16,7 @@
  *  - Fail-closed: organização não habilitada, ports sem backing ou qualquer inconsistência ⇒ erro, sem fallback.
  * Sem publicação externa (PNCP/BLL/Diário), sem router e sem feature flag.
  */
+import type { ContractingSubjectKind } from "../../domain/contractingSubject";
 import type { DocumentSubjectPins } from "./adapters/canonicalSources";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../../db/connection";
@@ -91,11 +92,20 @@ const KIND_TARGETS: Readonly<Record<TemplateDocumentKind, { readonly businessDom
   // DOC-MODELS — pesquisa de preços e projeto básico: tipos oficiais PRÓPRIOS do processo (nunca "TR renomeado").
   pesquisa_precos: { businessDomain: "processo_licitatorio", documentTypes: ["pesquisa_precos"] },
   projeto_basico: { businessDomain: "processo_licitatorio", documentTypes: ["projeto_basico"] },
-  contr_direta: { businessDomain: "contratacao_direta", documentTypes: [] },
+  // Frente C — instrução da Contratação Direta: tipo oficial PRÓPRIO (nunca "justificativa renomeada"), ancorado no workspace da Direta.
+  contr_direta: { businessDomain: "contratacao_direta", documentTypes: ["instrucao_direta"] },
   ata_rp: { businessDomain: "contratos", documentTypes: [] },
   apostilamento: { businessDomain: "contratos", documentTypes: ["apostilamento"] },
   extincao: { businessDomain: "contratos", documentTypes: ["rescisao"] },
 };
+
+/** Tipos preparatórios que a Contratação Direta também elabora sobre o próprio workspace (Edital nunca se aplica à Direta). */
+export const DIRECT_PREPARATORY_KINDS: ReadonlySet<TemplateDocumentKind> = new Set<TemplateDocumentKind>(["dfd", "etp", "tr", "pesquisa_precos", "projeto_basico"]);
+
+/** Domínio da versão oficial: preparatório da Direta ⇒ `contratacao_direta`; demais ⇒ o do tipo documental. */
+function businessDomainFor(kind: TemplateDocumentKind, subjectKind: ContractingSubjectKind | undefined): DocumentBusinessDomain {
+  return subjectKind === "direta" && DIRECT_PREPARATORY_KINDS.has(kind) ? "contratacao_direta" : KIND_TARGETS[kind].businessDomain;
+}
 
 /** Fonte canônica indisponível/inconsistente ⇒ recusa governada (PRECONDITION_FAILED), sem nenhum efeito. */
 function sourceUnavailableToPrecondition(err: unknown): never {
@@ -210,7 +220,8 @@ async function loadCanonicalInputs(
   // próprio Relatório de Pesquisa de Preços, presente apenas em nota do sistema) não cria dependência de documento oficial.
   const reached = referencedDefinitions(t.revision, t.catalog);
   const inlineDocKinds: DocRefKind2[] = [...new Set(reached.flatMap((d): DocRefKind2[] =>
-    d.source === "DFD" || d.source === "ETP" ? [d.source] : d.source === "PRICE_RESEARCH" && d.path === "referencia" ? ["PESQUISA"] : []))];
+    d.source === "DFD" || d.source === "ETP" ? [d.source] : d.source === "PRICE_RESEARCH" && d.path === "referencia" ? ["PESQUISA"]
+      : d.source === "TR" && d.path === "referencia" ? ["TR"] : []))];
   const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])].filter((k) => !prelimKinds.includes(k));
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).
@@ -276,6 +287,12 @@ export interface GenerateTemplatedDocumentParams {
    * LEGAL_OPINION só resolvem com o pin. A revalidação na emissão ainda não recebe o pin do sujeito ⇒ falha fechada (SUBJECT_PIN_REQUIRED).
    */
   readonly subjects?: DocumentSubjectPins;
+  /**
+   * Frente C — tipo do sujeito de contratação JÁ VALIDADO na fronteira (rota). Documentos preparatórios compostos sobre o
+   * workspace da Contratação Direta gravam a linhagem oficial no domínio `contratacao_direta` (nunca rotulados como Licitação).
+   * Ausente ⇒ comportamento anterior (Licitação).
+   */
+  readonly subjectKind?: ContractingSubjectKind;
   /**
    * PROMPT 14.3 — minuta EXATA (id + versão + hash do rascunho canônico) escolhida por pessoa para um `docRef` ainda não emitido.
    * Disjunto de `officialPins` por tipo. Permite compor/exportar a MINUTA; a emissão é recusada enquanto houver referência preliminar.
@@ -488,7 +505,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
     const stored = await ports.manifests.insertGenerationManifest(m1, { actorUserId: params.actorUserId, correlationId: params.correlationId }, tx);
     if (!stored.created) return { official: null, replayed: true, manifest: m1 };
     const official = await generateOfficialDocument({
-      organizationId: params.organizationId, businessDomain: target.businessDomain, documentType: params.documentType,
+      organizationId: params.organizationId, businessDomain: businessDomainFor(params.documentKind, params.subjectKind), documentType: params.documentType,
       origin: params.subjectId, title: params.title, content: composed.value.content.text, author: String(params.actorUserId),
       status: "gerado", correlationId: params.correlationId,
       metadata: {
