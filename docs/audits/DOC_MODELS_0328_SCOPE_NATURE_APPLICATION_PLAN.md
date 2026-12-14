@@ -1,0 +1,84 @@
+# DOC-MODELS — Migration 0328 (natureza do objeto no escopo do vínculo) — plano de aplicação
+
+> OPERATIONAL-CLOSURE-01, Frente A. **Preparada e testada só em MySQL descartável.** A aplicação remota (staging e,
+> depois, produção) **depende de autorização específica do Owner**, que esta missão não concedeu. Esta PR **não deve ser
+> mergeada** sem essa autorização: o deploy automático da `staging` executa `migrateWithAdvisoryLock` no predeploy.
+
+## 1. O que resolve
+
+Hoje os três modelos de contrato do acervo (aquisição de bens, obras/serviços de engenharia e prestação de serviços)
+disputam **o mesmo vínculo** `contrato`: vincular um desativa o outro. A 0328 acrescenta a dimensão de escopo
+**natureza do objeto** (`bens` | `servicos` | `obras-engenharia`). Assim os três vínculos coexistem, e a geração
+escolhe o vínculo **só** pelo campo governado `processo.naturezaObjeto`, que é decisão humana registrada no ledger do processo.
+
+| Situação | Comportamento |
+|---|---|
+| Nenhum vínculo ativo do tipo usa natureza | Idêntico ao anterior (`NOT_APPLICABLE`). Edital, TR, ETP etc. não mudam. |
+| Há vínculos por natureza, mas o processo não tem natureza confirmada | Falha fechada `OBJECT_NATURE_NOT_CONFIRMED`; nenhum modelo é escolhido. |
+| O cliente informa uma natureza diferente da registrada | `CONFLICT OBJECT_NATURE_MISMATCH`; a informação do cliente nunca prevalece. |
+| Natureza registrada | O vínculo da natureza correspondente é usado (8 valores do enum → 3 naturezas). |
+
+## 2. O que a migration faz (somente `institutional_template_bindings`)
+
+- `scope_nature varchar(64) NOT NULL DEFAULT ''`. O valor `''` significa "não especificado", como nas demais dimensões.
+- `active_scope_key` (gerada, STORED, colação binária) passa a ter tamanho 420 (era 352) e acrescenta `|n:<natureza>`
+  **só quando há natureza**. Por isso as chaves de todas as linhas existentes ficam **byte a byte iguais**.
+- O `UNIQUE (organization_id, active_scope_key)` é recriado com o mesmo nome (`uq_itb_active_scope`).
+- Sem FK nova, alterada ou removida (HD-26). Sem `UPDATE`/`DELETE`/`INSERT` de dados. Nada é inferido.
+- Cada passo é guardado por `INFORMATION_SCHEMA`: reaplicar não muda nada, e um estado parcial converge.
+- Alterar a coluna gerada reconstrói a tabela (ALGORITHM=COPY). A tabela é pequena (vínculos por órgão).
+
+## 3. Evidência local (MySQL descartável)
+
+- `server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts`:
+  - **N0** — journal e SQL aditivo.
+  - **N1** — instalação limpa (FRESH) e rerun sem efeito.
+  - **N2** — upgrade 0327→0328 com dados:
+    - chaves antigas idênticas e demais tabelas idênticas;
+    - o build anterior continua gravando;
+    - a reaplicação não muda nada.
+  - **N3** — estado parcial converge.
+  - **N4** — coexistência, conflito e injetividade.
+- Os smokes das migrations 0317–0327 foram ajustados para desconsiderar as duas colunas da 0328 e estão verdes.
+- `doc-models-candidates-mysql-smoke`: os três vínculos `contrato` ficam **ativos ao mesmo tempo**, e a natureza
+  governada seleciona o modelo. Cobre `NOT_CONFIRMED` e `MISMATCH`.
+- Unitário: `doc-models-object-nature-scope.test.ts`.
+
+## 4. Plano de aplicação (somente com autorização específica)
+
+1. **Pré-checagem, somente leitura, no ambiente-alvo.** O resultado esperado é zero, porque nada usa natureza ainda:
+
+   ```sql
+   SELECT COUNT(*) FROM institutional_template_bindings WHERE active = 1 AND active_scope_key LIKE '%|n:%';
+   ```
+
+   Registrar também o tamanho da tabela:
+
+   ```sql
+   SELECT COUNT(*) FROM institutional_template_bindings;
+   ```
+
+2. **Backup lógico** da tabela, ou snapshot do banco de staging, conforme o runbook de backup (`db-backup.yml`).
+3. **Merge da PR em `staging`.** O predeploy aplica a 0328 sob lock consultivo (`migrateWithAdvisoryLock`). Nenhum SQL manual.
+4. **Verificação pós-deploy, somente leitura:**
+   - `/health` e `/readyz` OK. O boot valida a coluna crítica `institutional_template_bindings.scope_nature`.
+   - `SHOW CREATE TABLE institutional_template_bindings` mostra `scope_nature`, a expressão nova e o `uq_itb_active_scope`.
+   - O ledger `__drizzle_migrations` tem a 0328.
+   - As chaves existentes não mudaram: comparar o resultado com a pré-checagem.
+5. **Produção:** só depois de homologar em staging e com nova autorização (regra "staging antes de produção").
+
+## 5. Recuperação
+
+- **Rollback lógico.** A coluna é aditiva e tem DEFAULT. O build anterior ignora a coluna e continua gravando:
+  provado no teste N2, inclusive com a unicidade preservada. Voltar ao build anterior não exige DDL.
+- **Reverter a expressão da chave.** Só é seguro se nenhum vínculo ativo diferir apenas pela natureza; a consulta do
+  passo 1 deve dar 0. Se houver vínculos por natureza, primeiro o órgão desativa os excedentes (ato de governança do
+  tenant, nunca simulado pela plataforma).
+- **Falha no meio da migration.** Reaplicar a mesma migration completa o estado (teste N3).
+
+## 6. Autorização necessária
+
+- **Merge da PR-2 em `staging`**: aplica a 0328 no banco de staging pelo deploy automático. É uma *aplicação remota de
+  migration nova*, explicitamente fora do escopo desta missão.
+- **Vínculos por natureza nos órgãos**: governança do tenant. Cada prefeitura decide os seus. A plataforma não cria
+  vínculos reais.

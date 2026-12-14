@@ -24,8 +24,8 @@ const resolve = (scope: BindingScope, bindings: TemplateBinding[], org = ORG_A) 
   resolveTemplateBinding({ organizationId: org, documentKind: "edital", scope, asOf: ASOF }, bindings, [rev]);
 
 describe("escopo multi-modelo — resolução EXATA, determinística e fail-closed", () => {
-  it("o escopo tem 5 chaves canônicas, em ordem fixa", () => {
-    expect([...BINDING_SCOPE_KEYS]).toEqual(["modality", "form", "platform", "regime", "criterion"]);
+  it("o escopo tem 6 chaves canônicas, em ordem fixa (natureza do objeto por último — OPERATIONAL-CLOSURE-01)", () => {
+    expect([...BINDING_SCOPE_KEYS]).toEqual(["modality", "form", "platform", "regime", "criterion", "nature"]);
   });
 
   it("a mesma revisão PUBLISHED atende vários bindings exatos (formas/plataformas distintas) sem ambiguidade", () => {

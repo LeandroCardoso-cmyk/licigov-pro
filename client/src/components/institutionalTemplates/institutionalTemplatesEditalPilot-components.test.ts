@@ -76,15 +76,15 @@ describe("CatalogFilters", () => {
 });
 
 describe("ScopeFields", () => {
-  it("5 dimensões explícitas com sugestões (não fechadas); erros só após a tentativa; dimensão não persistida é sinalizada", () => {
+  it("6 dimensões explícitas (inclui natureza do objeto) com sugestões (não fechadas); erros só após a tentativa; dimensão não persistida é sinalizada", () => {
     const base = { idPrefix: "t", documentKind: "edital", value: V.emptyScopeForm(), onChange: () => undefined, suggestions: { form: { eletronica: "Eletrônica" } } };
     const quiet = h(M.ScopeFields, base);
-    for (const l of ["Modalidade", "Forma", "Plataforma", "Regime de contratação", "Critério de julgamento"]) expect(quiet).toContain(l);
+    for (const l of ["Modalidade", "Forma", "Plataforma", "Regime de contratação", "Critério de julgamento", "Natureza do objeto"]) expect(quiet).toContain(l);
     expect(quiet).toContain('<option value="eletronica">Eletrônica</option>');
     expect(quiet).not.toContain("declare explicitamente");
     expect(h(M.ScopeFields, { ...base, showErrors: true })).toContain("declare explicitamente");
     const unsupported = h(M.ScopeFields, { ...base, persistedDimensions: ["modality", "regime", "criterion"] });
-    expect(unsupported.match(/ainda não é gravada pela persistência atual/g)).toHaveLength(2);
+    expect(unsupported.match(/ainda não é gravada pela persistência atual/g)).toHaveLength(3);   // forma, plataforma e natureza
   });
 });
 

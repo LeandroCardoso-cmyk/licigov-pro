@@ -242,17 +242,17 @@ export const CANDIDATE_MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
     sourcePackage: contratacaoDiretaSource, legalReview: contratacaoDiretaLegalReview,
   }),
   candidate({
-    documentKind: "contrato", slug: "contrato-aquisicao-bens", displayName: "Contrato — Aquisição de bens", declaredScope: {  },
+    documentKind: "contrato", slug: "contrato-aquisicao-bens", displayName: "Contrato — Aquisição de bens", declaredScope: { nature: "bens" },
     ast: contratoAquisicaoBensAst, catalog: contratoAquisicaoBensCatalog, mapping: contratoAquisicaoBensMapping, provenance: contratoAquisicaoBensProvenance, report: contratoAquisicaoBensReport, rules: contratoAquisicaoBensRules,
     sourcePackage: contratoAquisicaoBensSource, legalReview: contratoAquisicaoBensLegalReview,
   }),
   candidate({
-    documentKind: "contrato", slug: "contrato-obras-engenharia", displayName: "Contrato — Obras e serviços de engenharia", declaredScope: {  },
+    documentKind: "contrato", slug: "contrato-obras-engenharia", displayName: "Contrato — Obras e serviços de engenharia", declaredScope: { nature: "obras-engenharia" },
     ast: contratoObrasEngenhariaAst, catalog: contratoObrasEngenhariaCatalog, mapping: contratoObrasEngenhariaMapping, provenance: contratoObrasEngenhariaProvenance, report: contratoObrasEngenhariaReport, rules: contratoObrasEngenhariaRules,
     sourcePackage: contratoObrasEngenhariaSource, legalReview: contratoObrasEngenhariaLegalReview,
   }),
   candidate({
-    documentKind: "contrato", slug: "contrato-prestacao-servicos", displayName: "Contrato — Prestação de serviços", declaredScope: {  },
+    documentKind: "contrato", slug: "contrato-prestacao-servicos", displayName: "Contrato — Prestação de serviços", declaredScope: { nature: "servicos" },
     ast: contratoPrestacaoServicosAst, catalog: contratoPrestacaoServicosCatalog, mapping: contratoPrestacaoServicosMapping, provenance: contratoPrestacaoServicosProvenance, report: contratoPrestacaoServicosReport, rules: contratoPrestacaoServicosRules,
     sourcePackage: contratoPrestacaoServicosSource, legalReview: contratoPrestacaoServicosLegalReview,
   }),

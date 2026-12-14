@@ -73,6 +73,17 @@ let seq = 0;
 let orgRev = 0;
 const U: Record<string, number> = {};
 const key = (p: string) => `dmc-${p}-${RUN}-${++seq}`.slice(0, 120);
+/**
+ * OPERATIONAL-CLOSURE-01 Frente A — natureza do objeto GOVERNADA do processo (campo humano `processo.naturezaObjeto`, declarado no
+ * catálogo do DFD). Os modelos de contrato coexistem por natureza: a geração deriva o vínculo SÓ deste registro. Devolve a próxima revisão.
+ */
+async function recordNature(mgr: any, processId: string, naturezaObjeto: string, expectedRevision: number): Promise<number> {
+  const dfd = MODEL_PACKAGES.find((x) => x.slug === "dfd" && x.candidate)!;
+  const fields = governedFieldsFor("PROCESS", { ...E2E_SCENARIO, "processo.naturezaObjeto": naturezaObjeto }, dfd.catalog as any);
+  delete fields.numeroProcesso; delete fields.ano;
+  await mgr.institutionalTemplates.governed.recordProcessFields({ processId, source: "PROCESS", catalogVersion: dfd.catalog.version, fields, expectedRevision, confirm: true, idempotencyKey: key(`nat-${naturezaObjeto}`), decision: decision() } as any);
+  return expectedRevision + 1;
+}
 const rows = async <T = any>(sql: string, p: unknown[] = []): Promise<T[]> => ((await conn.execute<mysql.RowDataPacket[]>(sql, p as never))[0]) as unknown as T[];
 const n = async (sql: string, p: unknown[] = []) => Number((await rows<{ n: number }>(sql, p))[0].n);
 async function err(p: Promise<unknown>): Promise<{ code: string; message: string } | null> {
@@ -340,9 +351,16 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
     await publishCandidateModel(ORG_A, ctr.slug, key);
     const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `ctr-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
-    let revsCur = revs;
     orgRev = revs.orgRevision;
     const input = (subjects?: Record<string, string>) => ({ processId: w.processId, documentKind: "contrato", documentType: "contrato", scope: {}, title: "Minuta de contrato (sintética)", ...(subjects ? { subjects } : {}) });
+
+    // Frente A — vínculos por natureza do objeto: sem a natureza GOVERNADA do processo, nenhum modelo é escolhido (falha fechada);
+    // a natureza informada pelo cliente nunca prevalece sobre a registrada.
+    expect((await err(mgr.institutionalTemplates.compose.generate(input() as any)))?.message).toMatch(/OBJECT_NATURE_NOT_CONFIRMED/);
+    let revsCur = { ...revs, processRevision: await recordNature(mgr, w.processId, "bem comum", revs.processRevision) };
+    const mismatch = await err(mgr.institutionalTemplates.compose.generate({ ...input(), scope: { nature: "servicos" } } as any));
+    expect(mismatch?.code).toBe("CONFLICT");
+    expect(mismatch?.message).toMatch(/OBJECT_NATURE_MISMATCH/);
 
     // Sem o contrato EXATO ⇒ falha fechada (o servidor nunca escolhe "o último contrato").
     expect((await err(mgr.institutionalTemplates.compose.generate(input() as any)))?.message).toMatch(/SUBJECT_PIN_REQUIRED/);
@@ -400,17 +418,18 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // `contrato` anterior é descartado no banco descartável antes do próximo modelo do mesmo tipo).
     const others: Array<[string, string, string]> = [["contrato-obras-engenharia", "contrato", "contrato"], ["contrato-prestacao-servicos", "contrato", "contrato"], ["termo-aditivo", "aditivo", "aditivo"], ["termo-apostilamento", "apostilamento", "apostilamento"], ["termo-extincao-contratual", "extincao", "rescisao"]];
     const composedOthers: string[] = [];
+    const NATURE_OF: Record<string, string> = { "contrato-obras-engenharia": "obra", "contrato-prestacao-servicos": "serviço comum" };
     let ctrRev = 1;
     let parRev = 1;   // idem para o parecer   // revisão CAS do registro governado do contrato (1 após o primeiro registro acima)
     for (const [slug, kind, type] of others) {
       const pkgO = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate);
       expect(pkgO, slug).toBeTruthy();
-      // Sem dimensão de escopo "natureza do objeto", bens/obras/serviços disputam o MESMO vínculo `contrato`: troca de modelo
-      // (o vínculo anterior é desativado no banco descartável — equivalente à substituição governada pelo órgão).
-      if (kind === "contrato") await conn.execute("UPDATE institutional_template_bindings SET active = 0 WHERE organization_id = ? AND document_kind = 'contrato'", [ORG_A]);
+      // Frente A — bens/obras/serviços COEXISTEM como vínculos `contrato` distintos (dimensão natureza do objeto): nenhum vínculo é
+      // desativado; o modelo é escolhido pela natureza GOVERNADA do processo (decisão humana registrada, aqui alterada no banco descartável).
       if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, slug])).length) await publishCandidateModel(ORG_A, slug, key);
       const r = await seedCandidateGoverned(w, pkgO!.catalog as any, { tag: `${slug}-${RUN}`, orgRevision: orgRev, processRevision: revsCur.processRevision, scenario: { ...E2E_SCENARIO } });
       orgRev = r.orgRevision; revsCur = r;
+      if (NATURE_OF[slug]) revsCur = { ...revsCur, processRevision: await recordNature(mgr, w.processId, NATURE_OF[slug], revsCur.processRevision) };
       const cFields = governedFieldsFor("CONTRACT", {}, pkgO!.catalog as any);
       const lFields = governedFieldsFor("LEGAL_OPINION", {}, pkgO!.catalog as any);
       if (Object.keys(lFields).length) {
@@ -432,6 +451,9 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       composedOthers.push(slug);
     }
     expect(composedOthers).toHaveLength(5);
+    // Os 3 modelos de contrato coexistem: 3 vínculos `contrato` ATIVOS no órgão, um por natureza, nenhum desativado.
+    const ctrBindings = await rows<{ scope_nature: string }>("SELECT scope_nature FROM institutional_template_bindings WHERE organization_id = ? AND document_kind = 'contrato' AND active = 1", [ORG_A]);
+    expect(ctrBindings.map((b) => b.scope_nature).sort()).toEqual(["bens", "obras-engenharia", "servicos"]);
 
   }, 240_000);
 
@@ -443,6 +465,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, ctr.slug])).length) await publishCandidateModel(ORG_A, ctr.slug, key);
     const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `multi-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
     orgRev = revs.orgRevision;
+    await recordNature(mgr, w.processId, "bem especial", revs.processRevision);
     // Dois contratos REAIS do mesmo processo (serviço existente), identificados pelos próprios ids — nenhum identificador fictício.
     const n = Date.now() % 100000;
     const c1 = await createFromProcurement({ organizationId: ORG_A, processId: w.processId, contractNumber: `${String(n).padStart(5, "0")}/2026`, contractor: "Primeira Sintética Ltda", value: 1111.11, correlationId: `dmc-m1-${RUN}` });

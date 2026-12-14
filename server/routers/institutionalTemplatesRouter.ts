@@ -59,6 +59,8 @@ const scope = z.object({
   platform: scopeSlug.optional(),
   regime: z.string().min(1).max(100).optional(),
   criterion: z.string().min(1).max(100).optional(),
+  /** OPERATIONAL-CLOSURE-01 (0328) — natureza do objeto; na geração o servidor a deriva do campo governado (nunca prevalece a informada). */
+  nature: scopeSlug.optional(),
 }).strict();
 
 const MAX_AST_JSON_CHARS = 2 * 1024 * 1024;

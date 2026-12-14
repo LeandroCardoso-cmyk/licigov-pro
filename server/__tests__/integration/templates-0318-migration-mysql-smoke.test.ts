@@ -33,7 +33,9 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
  *  - 0319 — proveniência das cotações (coluna nova, aditiva, anulável, sem índice/FK);
  *  - 0320 — LR-02 LAUNCH-READY: `proposal_requests.planSlug/planName/planPrice` só perdem NOT NULL (sem índice/FK, sem dado alterado).
  */
-const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'price_research_items' AND COLUMN_NAME = 'provenance_kind')"
+// 0328 (OPERATIONAL-CLOSURE-01 — natureza do objeto): coluna nova + chave gerada ampliada em `institutional_template_bindings`.
+const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'institutional_template_bindings' AND COLUMN_NAME IN ('scope_nature', 'active_scope_key'))"
+  + " AND NOT (TABLE_NAME = 'price_research_items' AND COLUMN_NAME = 'provenance_kind')"
   + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME IN ('planSlug', 'planName', 'planPrice'))"
   // 0322 (ADMIN-1 — Control Center): só colunas NOVAS anuláveis/com default em `licensed_modules` e `proposal_requests`.
   + " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"

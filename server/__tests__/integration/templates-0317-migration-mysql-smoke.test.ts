@@ -144,7 +144,8 @@ describe.skipIf(!DB)("Lane A — migration 0317 multi-modelo (MySQL real, bancos
       for (const n of ["scope_form", "scope_platform"]) expect(await col("institutional_template_bindings", n), n).toMatchObject({ ty: "varchar(64)", nul: "NO", d: "" });
       expect(await col("institutional_template_identities", "display_name")).toMatchObject({ ty: "varchar(160)", nul: "NO", d: "" });
       const key = await col("institutional_template_bindings", "active_scope_key");
-      expect(key).toMatchObject({ ty: "varchar(352)", k: "utf8mb4_bin" });
+      // 0328 (natureza do objeto) amplia a MESMA chave para 420 e acrescenta `scope_nature` só quando informada (chaves antigas idênticas).
+      expect(key).toMatchObject({ ty: JOURNAL.some((x) => x.idx === 328) ? "varchar(420)" : "varchar(352)", k: "utf8mb4_bin" });
       expect(String(key.e)).toMatch(/STORED GENERATED/i);
       for (const part of ["scope_modality", "scope_form", "scope_platform", "scope_regime", "scope_criterion", "document_kind"]) expect(String(key.g), part).toContain(part);
       const uq = await rows(c, `SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c FROM INFORMATION_SCHEMA.STATISTICS

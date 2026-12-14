@@ -7053,12 +7053,14 @@ export const institutionalTemplateBindingsTable = mysqlTable("institutional_temp
   scopePlatform:    varchar("scope_platform", { length: 64 }).notNull().default(""),
   scopeRegime:      varchar("scope_regime", { length: 64 }).notNull().default(""),
   scopeCriterion:   varchar("scope_criterion", { length: 64 }).notNull().default(""),
+  /** OPERATIONAL-CLOSURE-01 (0328) — natureza do objeto ('' = não especificada); entra na chave SÓ quando informada (chaves antigas intactas). */
+  scopeNature:      varchar("scope_nature", { length: 64 }).notNull().default(""),
   identityId:       varchar("identity_id", { length: 24 }).notNull(),
   pinnedRevisionId: varchar("pinned_revision_id", { length: 24 }).notNull(),
   active:           tinyint("active").notNull().default(1),
   effectiveFromIso: varchar("effective_from_iso", { length: 40 }).notNull(),
   /** No máximo UM binding ATIVO por (organização, tipo, escopo): ambiguidade estrutural impossível. */
-  activeScopeKey:   varchar("active_scope_key", { length: 352 }).generatedAlwaysAs(sql`if((\`active\` = 1),concat_ws('|',\`document_kind\`,\`scope_modality\`,\`scope_form\`,\`scope_platform\`,\`scope_regime\`,\`scope_criterion\`),NULL)`, { mode: "stored" }),
+  activeScopeKey:   varchar("active_scope_key", { length: 420 }).generatedAlwaysAs(sql`if((\`active\` = 1),concat(concat_ws('|',\`document_kind\`,\`scope_modality\`,\`scope_form\`,\`scope_platform\`,\`scope_regime\`,\`scope_criterion\`),if((\`scope_nature\` = ''),'',concat('|n:',\`scope_nature\`))),NULL)`, { mode: "stored" }),
   recordedAt:       datetime("recorded_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
 }, (table) => [
   unique("uq_itb_org_id").on(table.organizationId, table.id),

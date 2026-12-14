@@ -30,6 +30,8 @@ import { conditionVariables } from "../../domain/institutionalTemplates/conditio
 import { hasManifestSubjects, type ManifestSubjectPins } from "../../domain/institutionalTemplates/manifest";
 import type { ModelRules } from "../../domain/institutionalTemplates/modelRules";
 import { getModelRulesForCatalog } from "./modelPackages";
+import { OBJECT_NATURE_MISMATCH, OBJECT_NATURE_NOT_CONFIRMED, decideNatureScope } from "../../domain/institutionalTemplates/objectNature";
+import { readGovernedObjectNature } from "./objectNatureSource";
 import { resolveCurrentTemplateBinding, resolveTemplateBinding, type BindingScope } from "../../domain/institutionalTemplates/binding";
 import {
   composeTemplate,
@@ -387,9 +389,28 @@ interface PreparedComposition {
  * canônicas + pins exatos e composição pura. Usado pela geração E pelo preflight — a mesma revisão, as mesmas fontes, o mesmo
  * composer. Fonte indisponível propaga como `TemplateSourceUnavailableError`; falha da composição vem em `composed`.
  */
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente A) — escopo de GERAÇÃO com a natureza do objeto AUTORITATIVA. Só quando algum vínculo ativo do tipo
+ * usa a dimensão (sem isso o escopo segue exatamente o informado — legado intacto). A natureza vem do campo governado do processo;
+ * não confirmada ⇒ falha fechada (nenhum modelo escolhido); a informada pelo cliente nunca prevalece sobre a governada.
+ */
+async function generationScope(ports: TemplatePorts, params: GenerateTemplatedDocumentParams): Promise<BindingScope> {
+  const bindings = await ports.repository.listBindings(params.organizationId, { documentKind: params.documentKind, activeOnly: true });
+  const usesNature = bindings.some((b) => b.scope.nature !== undefined);
+  if (!usesNature) return params.scope;
+  const decision = decideNatureScope(true, await readGovernedObjectNature(params.organizationId, params.subjectId), params.scope.nature);
+  if (decision.status === "NOT_CONFIRMED") {
+    throw preconditionFailed(OBJECT_NATURE_NOT_CONFIRMED, "o órgão vincula modelos por natureza do objeto e a natureza deste processo não foi registrada (campo governado «Natureza do objeto»); nenhum modelo é escolhido automaticamente");
+  }
+  if (decision.status === "MISMATCH") {
+    throw new TRPCError({ code: "CONFLICT", message: `${OBJECT_NATURE_MISMATCH}: a natureza informada (${decision.requested}) diverge da registrada no processo (${decision.derived})` });
+  }
+  return decision.status === "DERIVED" ? { ...params.scope, nature: decision.nature } : params.scope;
+}
+
 async function prepareComposition(params: GenerateTemplatedDocumentParams, ports: TemplatePorts): Promise<PreparedComposition> {
-  // 1. Binding determinístico (regra pura do T1): ambíguo/sem pin/não publicado ⇒ falha fechada.
-  const resolution = await resolveBindingForGeneration(ports, params.organizationId, params.documentKind, params.scope, params.asOf);
+  // 1. Binding determinístico (regra pura do T1): ambíguo/sem pin/não publicado ⇒ falha fechada. Natureza do objeto: autoritativa (Frente A).
+  const resolution = await resolveBindingForGeneration(ports, params.organizationId, params.documentKind, await generationScope(ports, params), params.asOf);
   if (resolution.status === "NOT_BOUND") throw preconditionFailed(TEMPLATE_NOT_BOUND, "nenhum modelo vigente vinculado a este tipo/escopo");
   if (resolution.status === "AMBIGUOUS") {
     throw new TRPCError({ code: "CONFLICT", message: `${TEMPLATE_BINDING_AMBIGUOUS}: mais de um vínculo vigente (${resolution.bindingIds.join(", ")}) — nenhum é escolhido automaticamente` });
