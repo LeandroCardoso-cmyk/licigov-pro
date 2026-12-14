@@ -41,7 +41,9 @@ três naturezas que usa.
 - **Evidência do release (somente leitura).** Dentro do lock, antes e depois de aplicar as migrations, o predeploy registra
   `[evidência antes|depois]` com: linhas do ledger, `created_at` da última migration, total e ativos de vínculos, presença de
   `scope_nature`, duplicidades da chave ativa e `fingerprint_chaves=sha256:…` (hash de `id` + chave, sem dado de conteúdo).
-  O fingerprint igual antes e depois prova que as chaves existentes não mudaram. Falha de leitura vira "indisponível" e não
+  O fingerprint igual antes e depois prova que as chaves existentes não mudaram. Um fingerprint diferente **não** é, por si,
+  prova de alteração: o build anterior pode gravar um vínculo entre a leitura "antes" e o ALTER (o `LOCK=SHARED` só bloqueia
+  escritas durante a cópia); nesse caso compara-se pelo total de vínculos e pelas duplicidades. Falha de leitura vira "indisponível" e não
   bloqueia o release (`server/db/releaseEvidence.ts`).
 
 ## 3. Evidência local (MySQL descartável)
@@ -104,6 +106,8 @@ três naturezas que usa.
     escopo vazio, e a geração dá AMBIGUOUS (falha fechada). Uma substituição feita por esse build poderia trocar um vínculo
     por natureza por um sem natureza. Mitigação: não criar vínculos por natureza durante a janela do deploy.
   - ~~Janela sem unicidade~~ — **resolvido** (CONTRACTUAL-CLOSURE-01): ALTER único com `LOCK=SHARED`, provado no N5.
+  - **`lock_wait_timeout` do predeploy** (preexistente, vale para toda DDL): sem um valor curto na sessão, uma transação longa
+    do build anterior faria o ALTER esperar o MDL com o lock consultivo preso. Transações da aplicação são curtas; backlog.
   - **Leituras duplicadas.** `listBindings` é lido duas vezes na geração. Numa troca concorrente, o efeito é só
     NOT_BOUND transitório.
 

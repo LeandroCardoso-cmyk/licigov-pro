@@ -18260,8 +18260,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts": {
-    "mtime": 1797255380.7084656,
-    "ast_hash": "bad63f570433e6c14f36635b0475c868",
+    "mtime": 1797256049.1014297,
+    "ast_hash": "3b95f99666c588fec2cc1abaf70576ef",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-object-nature-scope.test.ts": {
@@ -18280,13 +18280,13 @@
     "semantic_hash": ""
   },
   "docs/audits/DOC_MODELS_0328_SCOPE_NATURE_APPLICATION_PLAN.md": {
-    "mtime": 1797255532.8391323,
-    "ast_hash": "e724ae16c9450461760eb90338106220",
+    "mtime": 1797256045.1571095,
+    "ast_hash": "f0f5186f0a675fb9e679a0396d9bb324",
     "semantic_hash": ""
   },
   "server/__tests__/unit/release-evidence.test.ts": {
-    "mtime": 1797255417.2310658,
-    "ast_hash": "67f006830a40b5af18dd5893db697b65",
+    "mtime": 1797256045.1567614,
+    "ast_hash": "7a7fb0faad77f12f125e19aec6787dff",
     "semantic_hash": ""
   },
   "server/db/releaseEvidence.ts": {

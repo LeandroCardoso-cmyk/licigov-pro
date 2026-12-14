@@ -13,9 +13,13 @@ describe("evidência do release de migrations", () => {
 
   it("só emite SELECT", async () => {
     const seen: string[] = [];
-    const conn = { query: async (sql: string) => { seen.push(sql); return [[{ n: 0, last: null }]]; } } as unknown as mysql.Connection;
-    await logReleaseEvidence(conn, "depois", () => undefined);
-    expect(seen.length).toBeGreaterThan(0);
+    // n: 1 ⇒ a tabela de vínculos "existe" e TODAS as consultas do ramo de vínculos são exercitadas
+    const conn = { query: async (sql: string) => { seen.push(sql); return [[{ n: 1, last: null, id: "b1", active: 1, k: "contrato|x" }]]; } } as unknown as mysql.Connection;
+    const lines: string[] = [];
+    await logReleaseEvidence(conn, "depois", (m) => lines.push(m));
+    expect(seen.length).toBe(5);
+    expect(lines[0]).toMatch(/fingerprint_chaves=sha256:[0-9a-f]{64}/);
+    expect(lines[0]).not.toContain("b1");
     for (const s of seen) expect(s.trim()).toMatch(/^SELECT\b/i);
   });
 });

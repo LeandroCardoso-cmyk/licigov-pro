@@ -151,7 +151,7 @@ describe.skipIf(!DB)("Frente A — migration 0328 natureza do objeto (MySQL real
       expect(fp(ev("antes"))).toBe(fp(ev("depois")));
       expect(ev("antes")).toMatch(/bindings_total=4 bindings_ativos=3 scope_nature=ausente duplicidades_chave_ativa=0/);
       expect(ev("depois")).toMatch(/bindings_total=4 bindings_ativos=3 scope_nature=presente duplicidades_chave_ativa=0/);
-      expect(lines.join("\n")).not.toMatch(/mysql:\/\/|password/i);                                   // chaves antigas BYTE A BYTE iguais (natureza '' não entra)
+      expect(lines.join("\n")).not.toMatch(/mysql:\/\/|password/i);   // nenhuma credencial no log do release
       expect(await othersSignature(c)).toBe(othersBefore);                  // nenhuma outra tabela mudou
       expect((await rows(c, `SELECT DISTINCT scope_nature n FROM ${T}`)).map((r) => r.n)).toEqual([""]);   // nada inferido
       expect(await collectSchemaProblems(c)).toEqual([]);
@@ -218,16 +218,27 @@ describe.skipIf(!DB)("Frente A — migration 0328 natureza do objeto (MySQL real
       const before = await keys(c);
       let stop = false;
       const outcomes: string[] = [];
+      // O writer roda SEM PARAR desde antes do início até depois do fim da migration: a janela do ALTER fica
+      // necessariamente coberta. Conta-se quantas escritas foram emitidas com a migration em andamento.
+      let migrating = false;
+      let duringMigration = 0;
+      let started!: () => void;
+      const firstWrite = new Promise<void>((r) => { started = r; });
       const writer = (async () => {
-        for (let i = 0; !stop && i < 400; i++) {
+        for (let i = 0; !stop && i < 100_000; i++) {
+          if (migrating) duringMigration++;
           // duplicata EXATA de uma chave ativa existente (o build anterior escrevendo durante o deploy)
           outcomes.push(await sqlCode(bindOld(w, `dup-${i}`, 1, "C", { m: `mod-${i % 3000}` })));
+          if (i === 0) started();
         }
       })();
+      await firstWrite;
+      migrating = true;
       await migrateWithAdvisoryLock(c);
+      migrating = false;
       stop = true;
       await writer;
-      expect(outcomes.length).toBeGreaterThan(0);
+      expect(duringMigration).toBeGreaterThan(0);                                  // houve escrita concorrente de fato
       expect(outcomes.every((o) => o === "ER_DUP_ENTRY")).toBe(true);           // nenhuma duplicata entrou, antes, durante ou depois
       const dups = await rows(c, `SELECT organization_id, active_scope_key, COUNT(*) n FROM ${T} WHERE active_scope_key IS NOT NULL GROUP BY organization_id, active_scope_key HAVING n > 1`);
       expect(dups).toEqual([]);
