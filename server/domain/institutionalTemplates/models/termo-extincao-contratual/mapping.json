@@ -1,0 +1,446 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "EX_TERMO_EXTINCAO_CONTRATUAL",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "termo-extincao-contratual/1.0.0-draft.c2",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph",
+    "alphaParagraph": "^(?<letter>[a-z])\\)\\s+(?<text>.+)$"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "ANO_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.anoContrato"
+    },
+    "AUTORIDADE_COMPETENTE_CARGO": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteCargo"
+    },
+    "AUTORIDADE_COMPETENTE_NOME": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteNome"
+    },
+    "CONTRATADO_CNPJ": {
+      "kind": "variable",
+      "var": "pos.contratadoCnpj"
+    },
+    "CONTRATADO_RAZAO_SOCIAL": {
+      "kind": "variable",
+      "var": "pos.contratadoRazaoSocial"
+    },
+    "CONTRATADO_REPRESENTANTE_NOME": {
+      "kind": "variable",
+      "var": "pos.contratadoRepresentanteNome"
+    },
+    "DATA_ASSINATURA_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.dataAssinaturaContrato"
+    },
+    "EX_CONSEQUENCIAS_ART139": {
+      "kind": "variable",
+      "var": "extincao.consequenciasArt139"
+    },
+    "EX_CUSTO_DESMOBILIZACAO": {
+      "kind": "variable",
+      "var": "extincao.custoDesmobilizacao"
+    },
+    "EX_DATA_AUTORIZACAO": {
+      "kind": "variable",
+      "var": "extincao.dataAutorizacao"
+    },
+    "EX_DATA_EXTINCAO": {
+      "kind": "variable",
+      "var": "extincao.dataExtincao"
+    },
+    "EX_DATA_NOTIFICACAO": {
+      "kind": "variable",
+      "var": "extincao.dataNotificacao"
+    },
+    "EX_DATA_NOTIFICACAO_GARANTIDOR": {
+      "kind": "variable",
+      "var": "extincao.dataNotificacaoGarantidor"
+    },
+    "EX_DATA_PEDIDO_REEQUILIBRIO": {
+      "kind": "variable",
+      "var": "extincao.dataPedidoReequilibrio"
+    },
+    "EX_DATA_TERMO": {
+      "kind": "variable",
+      "var": "documento.dataEmissao"
+    },
+    "EX_DESTINACAO_GARANTIA": {
+      "kind": "variable",
+      "var": "extincao.destinacaoGarantia"
+    },
+    "EX_DESTINO_GARANTIA": {
+      "kind": "variable",
+      "var": "extincao.destinoGarantia"
+    },
+    "EX_FATOS_EXTINCAO_UNILATERAL": {
+      "kind": "variable",
+      "var": "extincao.fatosExtincaoUnilateral"
+    },
+    "EX_FORMA_EXTINCAO": {
+      "kind": "variable",
+      "var": "extincao.formaExtincao"
+    },
+    "EX_GARANTIA_MODALIDADE": {
+      "kind": "variable",
+      "var": "contrato.garantiaModalidade"
+    },
+    "EX_GARANTIA_VALOR": {
+      "kind": "variable",
+      "var": "contrato.garantiaValor"
+    },
+    "EX_INCISO_ART137": {
+      "kind": "variable",
+      "var": "extincao.incisoArt137"
+    },
+    "EX_INCISO_ART137_PAR2": {
+      "kind": "variable",
+      "var": "extincao.incisoArt137Par2"
+    },
+    "EX_JUSTIFICATIVA_CONSENSUAL": {
+      "kind": "variable",
+      "var": "extincao.justificativaConsensual"
+    },
+    "EX_MOTIVO_EXTINCAO_NORMAL": {
+      "kind": "variable",
+      "var": "extincao.motivoExtincaoNormal"
+    },
+    "EX_PRAZO_DEFESA": {
+      "kind": "variable",
+      "var": "extincao.prazoDefesa"
+    },
+    "EX_PRAZO_DEVOLUCAO_BENS": {
+      "kind": "variable",
+      "var": "extincao.prazoDevolucaoBens"
+    },
+    "EX_QUADRO_BALANCO_FINANCEIRO": {
+      "kind": "dataTable",
+      "tableKey": "quadro-balanco-financeiro",
+      "source": "contrato.quadroBalancoFinanceiro",
+      "columns": [
+        {
+          "key": "rubrica",
+          "header": "Rubrica"
+        },
+        {
+          "key": "valor",
+          "header": "Valor (R$)"
+        }
+      ]
+    },
+    "EX_REFERENCIA_COMPROVACAO_NORMAL": {
+      "kind": "variable",
+      "var": "extincao.referenciaComprovacaoNormal"
+    },
+    "EX_REFERENCIA_DECISAO": {
+      "kind": "variable",
+      "var": "extincao.referenciaDecisao"
+    },
+    "EX_REFERENCIA_DECISAO_EXTERNA": {
+      "kind": "variable",
+      "var": "extincao.referenciaDecisaoExterna"
+    },
+    "EX_REFERENCIA_PLANO_TRANSICAO": {
+      "kind": "variable",
+      "var": "extincao.referenciaPlanoTransicao"
+    },
+    "EX_REFERENCIA_RELATORIO_EXECUCAO": {
+      "kind": "variable",
+      "var": "extincao.referenciaRelatorioExecucao"
+    },
+    "EX_RESSALVA_APURACOES": {
+      "kind": "variable",
+      "var": "extincao.ressalvaApuracoes"
+    },
+    "EX_SALDO_A_PAGAR": {
+      "kind": "variable",
+      "var": "extincao.saldoAPagar"
+    },
+    "EX_SITUACAO_DEFESA": {
+      "kind": "variable",
+      "var": "extincao.situacaoDefesa"
+    },
+    "EX_SITUACAO_EXECUCAO": {
+      "kind": "variable",
+      "var": "extincao.situacaoExecucao"
+    },
+    "EX_TIPO_DECISAO": {
+      "kind": "variable",
+      "var": "extincao.tipoDecisao"
+    },
+    "EX_TITULO_TERMO": {
+      "kind": "variable",
+      "var": "extincao.tituloTermo"
+    },
+    "EX_VALOR_GARANTIA_EXECUTADA": {
+      "kind": "variable",
+      "var": "extincao.valorGarantiaExecutada"
+    },
+    "EX_VALOR_RESSARCIMENTO": {
+      "kind": "variable",
+      "var": "extincao.valorRessarcimento"
+    },
+    "EX_VALOR_RETIDO": {
+      "kind": "variable",
+      "var": "extincao.valorRetido"
+    },
+    "GESTOR_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.gestorContrato"
+    },
+    "MUNICIPIO_CNPJ": {
+      "kind": "variable",
+      "var": "instituicao.municipioCnpj"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NUMERO_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.numeroContrato"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    }
+  },
+  "conditions": {
+    "SE_EX_NORMAL": {
+      "when": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "normal"
+      }
+    },
+    "SE_EX_UNILATERAL": {
+      "when": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    "SE_EX_CONSENSUAL": {
+      "when": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "consensual"
+      }
+    },
+    "SE_EX_JUDICIAL_ARBITRAL": {
+      "when": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "judicial ou arbitral"
+      }
+    },
+    "SE_EX_DIREITO_CONTRATADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoDireitoContratado",
+        "value": true
+      }
+    },
+    "SE_EX_SALDO_A_PAGAR": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoSaldoAPagar",
+        "value": true
+      }
+    },
+    "SE_EX_SEM_SALDO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoSaldoAPagar",
+        "value": false
+      }
+    },
+    "SE_EX_CULPA_ADMINISTRACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoCulpaAdministracao",
+        "value": true
+      }
+    },
+    "SE_EX_EXECUCAO_GARANTIA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoExecucaoGarantia",
+        "value": true
+      }
+    },
+    "SE_EX_RETENCAO_CREDITOS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoRetencaoCreditos",
+        "value": true
+      }
+    },
+    "SE_EX_REMANESCENTE": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoRemanescente",
+        "value": true
+      }
+    },
+    "SE_EX_SEM_CONSEQUENCIAS_UNILATERAIS": {
+      "when": {
+        "op": "ne",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    "SE_EXIGE_GARANTIA_CONTRATUAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      },
+      "group": "garantia"
+    },
+    "SE_SEM_GARANTIA_CONTRATUAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": false
+      },
+      "group": "garantia"
+    },
+    "SE_OBRA_ENGENHARIA": {
+      "when": {
+        "op": "in",
+        "var": "processo.naturezaObjeto",
+        "values": [
+          "serviço comum de engenharia",
+          "serviço especial de engenharia",
+          "obra"
+        ]
+      }
+    },
+    "SE_EX_TRANSICAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoTransicao",
+        "value": true
+      }
+    },
+    "SE_EX_REEQUILIBRIO_PENDENTE": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoReequilibrioPendente",
+        "value": true
+      }
+    },
+    "SE_EX_SEM_REEQUILIBRIO_PENDENTE": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.extincaoReequilibrioPendente",
+        "value": false
+      }
+    }
+  },
+  "exclusiveGroups": {
+    "garantia": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_EXIGE_GARANTIA_CONTRATUAL",
+        "SE_SEM_GARANTIA_CONTRATUAL"
+      ]
+    }
+  },
+  "anchors": [
+    {
+      "key": "extincao.secao.2",
+      "scope": "main",
+      "kind": "section",
+      "literal": "2"
+    },
+    {
+      "key": "extincao.secao.4",
+      "scope": "main",
+      "kind": "section",
+      "literal": "4"
+    },
+    {
+      "key": "extincao.item.5-1",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "5.1"
+    }
+  ],
+  "annexes": [],
+  "crossReferences": [
+    {
+      "scope": "main",
+      "context": "item ⟦5.1⟧",
+      "targets": [
+        "extincao.item.5-1"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "itens ⟦2⟧ a ⟦4⟧",
+      "targets": [
+        "extincao.secao.2",
+        "extincao.secao.4"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:itens?|subitens?)\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bCláusulas?\\s+[A-Z]|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [
+    {
+      "placeholder": "EX_DATA_AUTORIZACAO",
+      "rationale": "Nota do mestre: '1.4 não se aplica à extinção normal (o Document Engine suprime)'. A regra entra por mapeamento governado: o item 1.4 só é renderizado quando a data de autorização está presente; o catálogo a exige (requiredWhen) fora da forma 'normal'."
+    }
+  ],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 50,
+    "renderCapable": 50,
+    "controls": 0,
+    "conditionTypes": 18,
+    "conditionBlocks": 26
+  },
+  "findings": [
+    {
+      "id": "EX-F1-GRUPO-FORMA",
+      "description": "Forma de extinção (SE_EX_NORMAL/UNILATERAL/CONSENSUAL/JUDICIAL_ARBITRAL) NÃO é declarada como exclusiveGroup: os blocos de assinatura (SE_EX_CONSENSUAL seguido de SE_EX_NORMAL) são adjacentes e parciais, o que o compilador recusa (EXCLUSIVE_GROUP_INCOMPLETE). A exclusividade é garantida por construção: os quatro ramos leem a MESMA variável enum obrigatória extincao.formaExtincao."
+    },
+    {
+      "id": "EX-F2-ENUM-COM-REMISSAO",
+      "description": "Um valor do enum EX_DESTINO_GARANTIA ('foi executada na forma do item 3.2') contém remissão literal que não vira xref; correta enquanto a seção 3 e o item 3.2 (SE_EX_EXECUCAO_GARANTIA) mantiverem a posição — e exige coerência com decisao.extincaoExecucaoGarantia (validação pendente)."
+    }
+  ]
+}

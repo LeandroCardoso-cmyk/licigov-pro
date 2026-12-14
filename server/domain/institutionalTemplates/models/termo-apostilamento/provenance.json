@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "AP_TERMO_APOSTILAMENTO",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "91d04bc39ce960ed6e8e6570582f4de12a09e751225f6a31869ee20cdd462bf2",
+  "sourceBytes": 9439,
+  "mappingSha256": "a26433de145812b006203435e2fffcd7a04901e024142f006a2a4df82662ece1",
+  "catalogVersion": "termo-apostilamento/1.0.0-draft.c2"
+}

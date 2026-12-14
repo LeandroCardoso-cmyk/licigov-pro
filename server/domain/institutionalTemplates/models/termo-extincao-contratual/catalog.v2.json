@@ -1,0 +1,803 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "termo-extincao-contratual/1.0.0-draft.c2",
+  "vars": [
+    {
+      "name": "contratacao.gestorContrato",
+      "source": "PROCESS",
+      "path": "gestorContrato",
+      "description": "Gestor (cargo/ato) [Processo; validação: Designação ou remissão a ato; GESTOR_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contrato.garantiaModalidade",
+      "source": "CONTRACT",
+      "path": "garantia.modalidade",
+      "description": "Modalidade da garantia prestada (art. 96, § 1º; lista controlada pendente de curadoria) [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); TA_GARANTIA_MODALIDADE_ANTERIOR / EX_GARANTIA_MODALIDADE]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "contrato.garantiaValor",
+      "source": "CONTRACT",
+      "path": "garantia.valor",
+      "description": "Valor da garantia prestada [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); EX_GARANTIA_VALOR]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "contrato.quadroBalancoFinanceiro",
+      "source": "CONTRACT",
+      "path": "historico.quadroBalancoFinanceiro",
+      "description": "Balanço financeiro do contrato (valor inicial; alterações; valor atualizado; executado e aceito; pago; a pagar; multas; retenções; garantia executada; saldo final) [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); calculado pelo sistema/contabilidade — calculadora pendente; EX_QUADRO_BALANCO_FINANCEIRO]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "rubrica",
+          "type": "string",
+          "label": "Rubrica"
+        },
+        {
+          "key": "valor",
+          "type": "money",
+          "label": "Valor"
+        }
+      ]
+    },
+    {
+      "name": "decisao.exigeGarantiaContratual",
+      "source": "PROCESS",
+      "path": "decisoes.exigeGarantiaContratual",
+      "description": "Garantia de execução contratual (justificativa no processo) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.extincaoCulpaAdministracao",
+      "source": "PROCESS",
+      "path": "decisoes.extincaoCulpaAdministracao",
+      "description": "Culpa exclusiva da Administração reconhecida expressamente na decisão (art. 138, § 2º; nasce desativado; LEGAL_REVIEW_REQUIRED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.extincaoDireitoContratado",
+      "source": "PROCESS",
+      "path": "decisoes.extincaoDireitoContratado",
+      "description": "Extinção consensual a pedido do contratado com base no art. 137, § 2º (nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.extincaoExecucaoGarantia",
+      "source": "PROCESS",
+      "path": "decisoes.extincaoExecucaoGarantia",
+      "description": "Execução da garantia (art. 139, III; nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.extincaoReequilibrioPendente",
+      "source": "PROCESS",
+      "path": "decisoes.extincaoReequilibrioPendente",
+      "description": "Há pedido de reequilíbrio formulado na vigência e pendente de decisão (art. 131) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": true
+    },
+    {
+      "name": "decisao.extincaoRemanescente",
+      "source": "PROCESS",
+      "path": "decisoes.extincaoRemanescente",
+      "description": "Contratação do remanescente (art. 90, § 7º; nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.extincaoRetencaoCreditos",
+      "source": "PROCESS",
+      "path": "decisoes.extincaoRetencaoCreditos",
+      "description": "Retenção de créditos (art. 139, IV; nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.extincaoSaldoAPagar",
+      "source": "PROCESS",
+      "path": "decisoes.extincaoSaldoAPagar",
+      "description": "Há saldo a pagar ao contratado (o mestre prevê definição pelo balanço calculado — PENDÊNCIA) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": true
+    },
+    {
+      "name": "decisao.extincaoTransicao",
+      "source": "PROCESS",
+      "path": "decisoes.extincaoTransicao",
+      "description": "Transição para novo executor (serviço contínuo; nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "documento.dataEmissao",
+      "source": "LIFECYCLE",
+      "path": "dataEmissao",
+      "description": "Data do termo [Ciclo de vida do documento oficial — atribuída na emissão/assinatura]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "extincao.consequenciasArt139",
+      "source": "PROCESS",
+      "path": "extincao.consequenciasArt139",
+      "description": "[Ato — preenchido/decidido por pessoa; incisos do art. 139 aplicados, com a respectiva providência (lista controlada a curar); EX_CONSEQUENCIAS_ART139]",
+      "type": "list",
+      "renderable": true,
+      "required": false,
+      "itemType": "text",
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    {
+      "name": "extincao.custoDesmobilizacao",
+      "source": "PROCESS",
+      "path": "extincao.custoDesmobilizacao",
+      "description": "[Ato — preenchido/decidido por pessoa; custo da desmobilização (análise); EX_CUSTO_DESMOBILIZACAO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.extincaoCulpaAdministracao",
+        "value": true
+      }
+    },
+    {
+      "name": "extincao.dataAutorizacao",
+      "source": "PROCESS",
+      "path": "extincao.dataAutorizacao",
+      "description": "[Ato — preenchido/decidido por pessoa; data da autorização escrita e fundamentada da autoridade (art. 138, § 1º); o item 1.4 só é renderizado com o valor presente (guard) e é obrigatório fora da extinção normal; EX_DATA_AUTORIZACAO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "ne",
+        "var": "extincao.formaExtincao",
+        "value": "normal"
+      }
+    },
+    {
+      "name": "extincao.dataExtincao",
+      "source": "PROCESS",
+      "path": "extincao.dataExtincao",
+      "description": "[Ato — preenchido/decidido por pessoa; data da extinção conforme a forma (nota do mestre); EX_DATA_EXTINCAO]",
+      "type": "date",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "extincao.dataNotificacao",
+      "source": "PROCESS",
+      "path": "extincao.dataNotificacao",
+      "description": "[Ato — preenchido/decidido por pessoa; data da notificação do contratado; EX_DATA_NOTIFICACAO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    {
+      "name": "extincao.dataNotificacaoGarantidor",
+      "source": "PROCESS",
+      "path": "extincao.dataNotificacaoGarantidor",
+      "description": "[Ato — preenchido/decidido por pessoa; notificação do emitente da garantia (art. 137, § 4º); EX_DATA_NOTIFICACAO_GARANTIDOR]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "unilateral"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.exigeGarantiaContratual",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "extincao.dataPedidoReequilibrio",
+      "source": "PROCESS",
+      "path": "extincao.dataPedidoReequilibrio",
+      "description": "[Ato — preenchido/decidido por pessoa; data do pedido de reequilíbrio pendente (formulado na vigência); EX_DATA_PEDIDO_REEQUILIBRIO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.extincaoReequilibrioPendente",
+        "value": true
+      }
+    },
+    {
+      "name": "extincao.destinacaoGarantia",
+      "source": "PROCESS",
+      "path": "extincao.destinacaoGarantia",
+      "description": "[Ato — preenchido/decidido por pessoa; destinação da garantia executada; EX_DESTINACAO_GARANTIA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "unilateral"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.extincaoExecucaoGarantia",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "extincao.destinoGarantia",
+      "source": "PROCESS",
+      "path": "extincao.destinoGarantia",
+      "description": "[Ato — preenchido/decidido por pessoa; liberação ou execução da garantia (lista da nota; contém remissão literal 'item 3.2' no valor); EX_DESTINO_GARANTIA]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "será liberada após a assinatura deste termo, atualizada monetariamente quando prestada em dinheiro",
+        "foi executada na forma do item 3.2",
+        "será liberada após a comprovação do pagamento das verbas rescisórias dos empregados alocados na execução"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "extincao.fatosExtincaoUnilateral",
+      "source": "PROCESS",
+      "path": "extincao.fatosExtincaoUnilateral",
+      "description": "[Ato — preenchido/decidido por pessoa; fatos que fundamentam a extinção unilateral (processo de apuração); EX_FATOS_EXTINCAO_UNILATERAL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    {
+      "name": "extincao.formaExtincao",
+      "source": "PROCESS",
+      "path": "extincao.formaExtincao",
+      "description": "[Ato — preenchido/decidido por pessoa; forma de extinção — decisão humana; NUNCA presumida pelo sistema nem pela IA; exibida no quadro e controla os blocos SE_EX_*; EX_FORMA_EXTINCAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "normal",
+        "unilateral",
+        "consensual",
+        "judicial ou arbitral"
+      ]
+    },
+    {
+      "name": "extincao.incisoArt137",
+      "source": "PROCESS",
+      "path": "extincao.incisoArt137",
+      "description": "[Ato — preenchido/decidido por pessoa; inciso do art. 137 (lista controlada I a IX; descrições a curar juridicamente; VIII exige justificativa da autoridade máxima); EX_INCISO_ART137]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "I",
+        "II",
+        "III",
+        "IV",
+        "V",
+        "VI",
+        "VII",
+        "VIII",
+        "IX"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    {
+      "name": "extincao.incisoArt137Par2",
+      "source": "PROCESS",
+      "path": "extincao.incisoArt137Par2",
+      "description": "[Ato — preenchido/decidido por pessoa; inciso do art. 137, § 2º, invocado pelo contratado; EX_INCISO_ART137_PAR2]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "I",
+        "II",
+        "III",
+        "IV",
+        "V"
+      ],
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "consensual"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.extincaoDireitoContratado",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "extincao.justificativaConsensual",
+      "source": "PROCESS",
+      "path": "extincao.justificativaConsensual",
+      "description": "[Ato — preenchido/decidido por pessoa; interesse da Administração na extinção consensual; EX_JUSTIFICATIVA_CONSENSUAL]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "consensual"
+      }
+    },
+    {
+      "name": "extincao.motivoExtincaoNormal",
+      "source": "PROCESS",
+      "path": "extincao.motivoExtincaoNormal",
+      "description": "[Ato — preenchido/decidido por pessoa; motivo da extinção normal; EX_MOTIVO_EXTINCAO_NORMAL]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "conclusão do objeto, com recebimento definitivo e pagamento integral",
+        "término do prazo de vigência"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "normal"
+      }
+    },
+    {
+      "name": "extincao.prazoDefesa",
+      "source": "PROCESS",
+      "path": "extincao.prazoDefesa",
+      "description": "[Ato — preenchido/decidido por pessoa; prazo concedido para defesa; EX_PRAZO_DEFESA]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    {
+      "name": "extincao.prazoDevolucaoBens",
+      "source": "PROCESS",
+      "path": "extincao.prazoDevolucaoBens",
+      "description": "[Ato — preenchido/decidido por pessoa; prazo de devolução de bens, documentos, credenciais e acessos (HUMAN_DECISION_REQUIRED — relatório G.1); EX_PRAZO_DEVOLUCAO_BENS]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "extincao.referenciaComprovacaoNormal",
+      "source": "PROCESS",
+      "path": "extincao.referenciaComprovacaoNormal",
+      "description": "[Ato — preenchido/decidido por pessoa; termo de recebimento definitivo / último pagamento; EX_REFERENCIA_COMPROVACAO_NORMAL]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "normal"
+      }
+    },
+    {
+      "name": "extincao.referenciaDecisao",
+      "source": "PROCESS",
+      "path": "extincao.referenciaDecisao",
+      "description": "[Ato — preenchido/decidido por pessoa; decisão motivada da autoridade; EX_REFERENCIA_DECISAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    {
+      "name": "extincao.referenciaDecisaoExterna",
+      "source": "PROCESS",
+      "path": "extincao.referenciaDecisaoExterna",
+      "description": "[Ato — preenchido/decidido por pessoa; processo judicial/arbitral e data da decisão (Procuradoria); EX_REFERENCIA_DECISAO_EXTERNA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "judicial ou arbitral"
+      }
+    },
+    {
+      "name": "extincao.referenciaPlanoTransicao",
+      "source": "PROCESS",
+      "path": "extincao.referenciaPlanoTransicao",
+      "description": "[Ato — preenchido/decidido por pessoa; plano de transição contratual; EX_REFERENCIA_PLANO_TRANSICAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.extincaoTransicao",
+        "value": true
+      }
+    },
+    {
+      "name": "extincao.referenciaRelatorioExecucao",
+      "source": "PROCESS",
+      "path": "extincao.referenciaRelatorioExecucao",
+      "description": "[Ato — preenchido/decidido por pessoa; relatório de execução do gestor ou fiscal; EX_REFERENCIA_RELATORIO_EXECUCAO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "extincao.ressalvaApuracoes",
+      "source": "PROCESS",
+      "path": "extincao.ressalvaApuracoes",
+      "description": "[Ato — preenchido/decidido por pessoa; apurações ou sanções pendentes, ou \"nenhuma\"; EX_RESSALVA_APURACOES]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "consensual"
+      }
+    },
+    {
+      "name": "extincao.saldoAPagar",
+      "source": "PROCESS",
+      "path": "extincao.saldoAPagar",
+      "description": "[Ato — preenchido/decidido por pessoa; saldo devido ao contratado — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); EX_SALDO_A_PAGAR]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.extincaoSaldoAPagar",
+        "value": true
+      }
+    },
+    {
+      "name": "extincao.situacaoDefesa",
+      "source": "PROCESS",
+      "path": "extincao.situacaoDefesa",
+      "description": "[Ato — preenchido/decidido por pessoa; situação da defesa; EX_SITUACAO_DEFESA]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "apresentado defesa",
+        "deixado transcorrer o prazo sem manifestação"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "unilateral"
+      }
+    },
+    {
+      "name": "extincao.situacaoExecucao",
+      "source": "PROCESS",
+      "path": "extincao.situacaoExecucao",
+      "description": "[Ato — preenchido/decidido por pessoa; situação física da execução na data da extinção (gestão do contrato); EX_SITUACAO_EXECUCAO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "extincao.tipoDecisao",
+      "source": "PROCESS",
+      "path": "extincao.tipoDecisao",
+      "description": "[Ato — preenchido/decidido por pessoa; natureza da decisão externa; EX_TIPO_DECISAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "judicial",
+        "arbitral"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "extincao.formaExtincao",
+        "value": "judicial ou arbitral"
+      }
+    },
+    {
+      "name": "extincao.tituloTermo",
+      "source": "PROCESS",
+      "path": "extincao.tituloTermo",
+      "description": "[Ato — preenchido/decidido por pessoa; título do termo (ENCERRAMENTO na extinção normal; EXTINÇÃO nas demais) — o mestre prevê DERIVAÇÃO automática dos blocos ativos; derivação inexistente hoje: informado por pessoa (PENDÊNCIA); EX_TITULO_TERMO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "ENCERRAMENTO",
+        "EXTINÇÃO"
+      ]
+    },
+    {
+      "name": "extincao.valorGarantiaExecutada",
+      "source": "PROCESS",
+      "path": "extincao.valorGarantiaExecutada",
+      "description": "[Ato — preenchido/decidido por pessoa; valor da garantia executada — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); EX_VALOR_GARANTIA_EXECUTADA]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "unilateral"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.extincaoExecucaoGarantia",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "extincao.valorRessarcimento",
+      "source": "PROCESS",
+      "path": "extincao.valorRessarcimento",
+      "description": "[Ato — preenchido/decidido por pessoa; prejuízos comprovados a ressarcir (análise); EX_VALOR_RESSARCIMENTO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.extincaoCulpaAdministracao",
+        "value": true
+      }
+    },
+    {
+      "name": "extincao.valorRetido",
+      "source": "PROCESS",
+      "path": "extincao.valorRetido",
+      "description": "[Ato — preenchido/decidido por pessoa; créditos retidos — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); EX_VALOR_RETIDO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "extincao.formaExtincao",
+            "value": "unilateral"
+          },
+          {
+            "op": "eq",
+            "var": "decisao.extincaoRetencaoCreditos",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteCargo",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteCargo",
+      "description": "Cargo da autoridade superior [Tenant; validação: —; AUTORIDADE_COMPETENTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteNome",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteNome",
+      "description": "Nome da autoridade superior [Tenant (vigência); validação: Titular vigente na data; AUTORIDADE_COMPETENTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioCnpj",
+      "source": "IDENTITY",
+      "path": "municipioCnpj",
+      "description": "CNPJ do ente [Tenant; validação: Dígito verificador; MUNICIPIO_CNPJ]",
+      "type": "cnpj",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Tenant; validação: Igual ao cadastro; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Tenant; validação: —; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.anoContrato",
+      "source": "CONTRACT",
+      "path": "ano",
+      "description": "Exercício do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); ANO_CONTRATO]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.contratadoCnpj",
+      "source": "CONTRACT",
+      "path": "contratado.cnpj",
+      "description": "CNPJ do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); CONTRATADO_CNPJ]",
+      "type": "cnpj",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRazaoSocial",
+      "source": "CONTRACT",
+      "path": "contratado.razaoSocial",
+      "description": "Razão social do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); adjudicação ou proposta aceita; CONTRATADO_RAZAO_SOCIAL]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRepresentanteNome",
+      "source": "CONTRACT",
+      "path": "contratado.representanteNome",
+      "description": "Representante do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); só o necessário à identificação; CONTRATADO_REPRESENTANTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.dataAssinaturaContrato",
+      "source": "LIFECYCLE",
+      "path": "dataAssinaturaContrato",
+      "description": "Data de assinatura [Ciclo de vida; validação: —; DATA_ASSINATURA_CONTRATO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.numeroContrato",
+      "source": "CONTRACT",
+      "path": "numero",
+      "description": "Número do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); validação: Único no exercício; NUMERO_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; validação: —; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.naturezaObjeto",
+      "source": "PROCESS",
+      "path": "naturezaObjeto",
+      "description": "Natureza do objeto (classificação preliminar, confirmada no ETP e no TR/PB) [Processo — decisão humana; NATUREZA_OBJETO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "bem comum",
+        "bem especial",
+        "serviço comum",
+        "serviço comum de natureza continuada",
+        "serviço especial",
+        "serviço comum de engenharia",
+        "serviço especial de engenharia",
+        "obra"
+      ]
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; validação: Único no exercício; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo / TR; validação: Consistência semântica com o TR; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

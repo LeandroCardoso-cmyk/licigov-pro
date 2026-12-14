@@ -133,6 +133,38 @@ import parecerJuridicoReport from "../../domain/institutionalTemplates/models/pa
 import parecerJuridicoRules from "../../domain/institutionalTemplates/models/parecer-juridico/rules.json";
 import parecerJuridicoSource from "../../domain/institutionalTemplates/models/parecer-juridico/sourcePackage.json";
 import parecerJuridicoLegalReview from "../../domain/institutionalTemplates/models/parecer-juridico/legalReview.json";
+import ataRegistroPrecosAst from "../../domain/institutionalTemplates/models/ata-registro-precos/ast.json";
+import ataRegistroPrecosCatalog from "../../domain/institutionalTemplates/models/ata-registro-precos/catalog.v2.json";
+import ataRegistroPrecosMapping from "../../domain/institutionalTemplates/models/ata-registro-precos/mapping.json";
+import ataRegistroPrecosProvenance from "../../domain/institutionalTemplates/models/ata-registro-precos/provenance.json";
+import ataRegistroPrecosReport from "../../domain/institutionalTemplates/models/ata-registro-precos/report.json";
+import ataRegistroPrecosRules from "../../domain/institutionalTemplates/models/ata-registro-precos/rules.json";
+import ataRegistroPrecosSource from "../../domain/institutionalTemplates/models/ata-registro-precos/sourcePackage.json";
+import ataRegistroPrecosLegalReview from "../../domain/institutionalTemplates/models/ata-registro-precos/legalReview.json";
+import termoAditivoAst from "../../domain/institutionalTemplates/models/termo-aditivo/ast.json";
+import termoAditivoCatalog from "../../domain/institutionalTemplates/models/termo-aditivo/catalog.v2.json";
+import termoAditivoMapping from "../../domain/institutionalTemplates/models/termo-aditivo/mapping.json";
+import termoAditivoProvenance from "../../domain/institutionalTemplates/models/termo-aditivo/provenance.json";
+import termoAditivoReport from "../../domain/institutionalTemplates/models/termo-aditivo/report.json";
+import termoAditivoRules from "../../domain/institutionalTemplates/models/termo-aditivo/rules.json";
+import termoAditivoSource from "../../domain/institutionalTemplates/models/termo-aditivo/sourcePackage.json";
+import termoAditivoLegalReview from "../../domain/institutionalTemplates/models/termo-aditivo/legalReview.json";
+import termoApostilamentoAst from "../../domain/institutionalTemplates/models/termo-apostilamento/ast.json";
+import termoApostilamentoCatalog from "../../domain/institutionalTemplates/models/termo-apostilamento/catalog.v2.json";
+import termoApostilamentoMapping from "../../domain/institutionalTemplates/models/termo-apostilamento/mapping.json";
+import termoApostilamentoProvenance from "../../domain/institutionalTemplates/models/termo-apostilamento/provenance.json";
+import termoApostilamentoReport from "../../domain/institutionalTemplates/models/termo-apostilamento/report.json";
+import termoApostilamentoRules from "../../domain/institutionalTemplates/models/termo-apostilamento/rules.json";
+import termoApostilamentoSource from "../../domain/institutionalTemplates/models/termo-apostilamento/sourcePackage.json";
+import termoApostilamentoLegalReview from "../../domain/institutionalTemplates/models/termo-apostilamento/legalReview.json";
+import termoExtincaoContratualAst from "../../domain/institutionalTemplates/models/termo-extincao-contratual/ast.json";
+import termoExtincaoContratualCatalog from "../../domain/institutionalTemplates/models/termo-extincao-contratual/catalog.v2.json";
+import termoExtincaoContratualMapping from "../../domain/institutionalTemplates/models/termo-extincao-contratual/mapping.json";
+import termoExtincaoContratualProvenance from "../../domain/institutionalTemplates/models/termo-extincao-contratual/provenance.json";
+import termoExtincaoContratualReport from "../../domain/institutionalTemplates/models/termo-extincao-contratual/report.json";
+import termoExtincaoContratualRules from "../../domain/institutionalTemplates/models/termo-extincao-contratual/rules.json";
+import termoExtincaoContratualSource from "../../domain/institutionalTemplates/models/termo-extincao-contratual/sourcePackage.json";
+import termoExtincaoContratualLegalReview from "../../domain/institutionalTemplates/models/termo-extincao-contratual/legalReview.json";
 
 interface CandidateFiles {
   readonly documentKind: TemplateDocumentKind; readonly slug: string; readonly displayName: string;
@@ -228,5 +260,25 @@ export const CANDIDATE_MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
     documentKind: "parecer", slug: "parecer-juridico", displayName: "Parecer Jurídico — contratações", declaredScope: {  },
     ast: parecerJuridicoAst, catalog: parecerJuridicoCatalog, mapping: parecerJuridicoMapping, provenance: parecerJuridicoProvenance, report: parecerJuridicoReport, rules: parecerJuridicoRules,
     sourcePackage: parecerJuridicoSource, legalReview: parecerJuridicoLegalReview,
+  }),
+  candidate({
+    documentKind: "ata_rp", slug: "ata-registro-precos", displayName: "Ata de Registro de Preços (candidata técnica — bloqueada para revisão jurídica)", declaredScope: {  },
+    ast: ataRegistroPrecosAst, catalog: ataRegistroPrecosCatalog, mapping: ataRegistroPrecosMapping, provenance: ataRegistroPrecosProvenance, report: ataRegistroPrecosReport, rules: ataRegistroPrecosRules,
+    sourcePackage: ataRegistroPrecosSource, legalReview: ataRegistroPrecosLegalReview,
+  }),
+  candidate({
+    documentKind: "aditivo", slug: "termo-aditivo", displayName: "Termo Aditivo", declaredScope: {  },
+    ast: termoAditivoAst, catalog: termoAditivoCatalog, mapping: termoAditivoMapping, provenance: termoAditivoProvenance, report: termoAditivoReport, rules: termoAditivoRules,
+    sourcePackage: termoAditivoSource, legalReview: termoAditivoLegalReview,
+  }),
+  candidate({
+    documentKind: "apostilamento", slug: "termo-apostilamento", displayName: "Termo de Apostilamento", declaredScope: {  },
+    ast: termoApostilamentoAst, catalog: termoApostilamentoCatalog, mapping: termoApostilamentoMapping, provenance: termoApostilamentoProvenance, report: termoApostilamentoReport, rules: termoApostilamentoRules,
+    sourcePackage: termoApostilamentoSource, legalReview: termoApostilamentoLegalReview,
+  }),
+  candidate({
+    documentKind: "extincao", slug: "termo-extincao-contratual", displayName: "Termo de Extinção Contratual", declaredScope: {  },
+    ast: termoExtincaoContratualAst, catalog: termoExtincaoContratualCatalog, mapping: termoExtincaoContratualMapping, provenance: termoExtincaoContratualProvenance, report: termoExtincaoContratualReport, rules: termoExtincaoContratualRules,
+    sourcePackage: termoExtincaoContratualSource, legalReview: termoExtincaoContratualLegalReview,
   }),
 ]);

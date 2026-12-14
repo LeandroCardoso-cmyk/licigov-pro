@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "EX_TERMO_EXTINCAO_CONTRATUAL",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "dd37bd92a9424a1c59a11714568dfea25ae80c3dfc7ee7ee36ccba836cf98f73",
+  "sourceBytes": 15152,
+  "mappingSha256": "9d8d292ec54cb5b6a9a484a814455bee3600f265017a83498da458caa9eeefea",
+  "catalogVersion": "termo-extincao-contratual/1.0.0-draft.c2"
+}

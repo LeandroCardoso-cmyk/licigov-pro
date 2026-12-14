@@ -1,0 +1,74 @@
+{
+  "astSemanticHash": "20dcd8892891fddc5fd9882a33d9e14e5c5395d41af8f9cb359729153b1b23f9",
+  "report": {
+    "mappedInputs": 50,
+    "renderCapableInputs": 50,
+    "controlInputs": 0,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 60,
+      "systemNote": 10,
+      "condition": 0
+    },
+    "noteOnlyInputs": [],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 18,
+    "conditionTypesUsed": [
+      "SE_EXIGE_GARANTIA_CONTRATUAL",
+      "SE_EX_CONSENSUAL",
+      "SE_EX_CULPA_ADMINISTRACAO",
+      "SE_EX_DIREITO_CONTRATADO",
+      "SE_EX_EXECUCAO_GARANTIA",
+      "SE_EX_JUDICIAL_ARBITRAL",
+      "SE_EX_NORMAL",
+      "SE_EX_REEQUILIBRIO_PENDENTE",
+      "SE_EX_REMANESCENTE",
+      "SE_EX_RETENCAO_CREDITOS",
+      "SE_EX_SALDO_A_PAGAR",
+      "SE_EX_SEM_CONSEQUENCIAS_UNILATERAIS",
+      "SE_EX_SEM_REEQUILIBRIO_PENDENTE",
+      "SE_EX_SEM_SALDO",
+      "SE_EX_TRANSICAO",
+      "SE_EX_UNILATERAL",
+      "SE_OBRA_ENGENHARIA",
+      "SE_SEM_GARANTIA_CONTRATUAL"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 26,
+    "inlineConditionBlocks": 11,
+    "balancedConditions": true,
+    "exclusiveGroups": 1,
+    "choicesBuilt": 1,
+    "systemNotes": 8,
+    "systemNotesRendered": 0,
+    "ignoredLines": 1,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 2,
+      "replaced": 3,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 3,
+      "attached": 3
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": [
+      "processo.naturezaObjeto"
+    ]
+  },
+  "findings": [
+    {
+      "id": "EX-F1-GRUPO-FORMA",
+      "description": "Forma de extinção (SE_EX_NORMAL/UNILATERAL/CONSENSUAL/JUDICIAL_ARBITRAL) NÃO é declarada como exclusiveGroup: os blocos de assinatura (SE_EX_CONSENSUAL seguido de SE_EX_NORMAL) são adjacentes e parciais, o que o compilador recusa (EXCLUSIVE_GROUP_INCOMPLETE). A exclusividade é garantida por construção: os quatro ramos leem a MESMA variável enum obrigatória extincao.formaExtincao."
+    },
+    {
+      "id": "EX-F2-ENUM-COM-REMISSAO",
+      "description": "Um valor do enum EX_DESTINO_GARANTIA ('foi executada na forma do item 3.2') contém remissão literal que não vira xref; correta enquanto a seção 3 e o item 3.2 (SE_EX_EXECUCAO_GARANTIA) mantiverem a posição — e exige coerência com decisao.extincaoExecucaoGarantia (validação pendente)."
+    }
+  ]
+}

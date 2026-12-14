@@ -17410,8 +17410,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/candidateModelPackages.ts": {
-    "mtime": 1797206558.4578943,
-    "ast_hash": "6d855ca25f023af2dfd51d4f2e9b294a",
+    "mtime": 1797206858.9454885,
+    "ast_hash": "72b81b812cb1980c787470dc275b7bd1",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/dfd/README.md": {
@@ -17980,73 +17980,253 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/README.md": {
-    "mtime": 1797206571.7108672,
+    "mtime": 1797206858.9923844,
     "ast_hash": "76af2ca4967884ce216c092a7a31bb75",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/README.md": {
-    "mtime": 1797206571.7117918,
+    "mtime": 1797206858.9933083,
     "ast_hash": "342bf6d4b550b521e6c29aa3c4067086",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/README.md": {
-    "mtime": 1797206571.7126849,
+    "mtime": 1797206858.996454,
     "ast_hash": "082ec40e073edefa54e27a1a2f9042e9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/README.md": {
-    "mtime": 1797206571.7135484,
+    "mtime": 1797206858.9976091,
     "ast_hash": "481a5efbb25183465abc7dee4d596ffd",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/README.md": {
-    "mtime": 1797206571.7063117,
+    "mtime": 1797206858.9879317,
     "ast_hash": "929e114ca02b18e27f1c93d7ef8473b0",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/README.md": {
-    "mtime": 1797206571.7081366,
+    "mtime": 1797206858.9896688,
     "ast_hash": "2b9ee9de3a3b0af23700c95dac3395b9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/README.md": {
-    "mtime": 1797206571.7098882,
+    "mtime": 1797206858.9914296,
     "ast_hash": "0c7ab5112ed59e079285b5b34e2c8715",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-pregao-eletronico-comprasgov/README.md": {
-    "mtime": 1797206571.702193,
+    "mtime": 1797206858.9844506,
     "ast_hash": "c494b11eff91ae87a68ce003dfdb921c",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-pregao-presencial/README.md": {
-    "mtime": 1797206571.7044177,
+    "mtime": 1797206858.9862306,
     "ast_hash": "ae86a38ba3de18f24029541eb79c5629",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/README.md": {
-    "mtime": 1797206571.6968567,
+    "mtime": 1797206858.9791696,
     "ast_hash": "05160b8984da1754fa2c945f62b17cfc",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/parecer-juridico/README.md": {
-    "mtime": 1797206571.7142746,
+    "mtime": 1797206858.9984443,
     "ast_hash": "5770f9082edca3bc22f0ec672fae0a3f",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/pesquisa-precos/README.md": {
-    "mtime": 1797206571.6979165,
+    "mtime": 1797206858.9803092,
     "ast_hash": "e1d284f2c8d5ee67a1caff46daeba681",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/projeto-basico/README.md": {
-    "mtime": 1797206571.7003472,
+    "mtime": 1797206858.9825099,
     "ast_hash": "e1328427b9fa1ff0cb9518ad2c9d5c2d",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/README.md": {
-    "mtime": 1797206571.6991744,
+    "mtime": 1797206858.9814265,
     "ast_hash": "1eafb942a750bc7d07f12d32606e4592",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/ast.json": {
+    "mtime": 1797206802.340431,
+    "ast_hash": "3e58e8593471e6078f0c4a965ed5fba5",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/catalog.v2.json": {
+    "mtime": 1797206801.4783018,
+    "ast_hash": "4de820dc5f3b8b129bd20ec36cfffc75",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/legalReview.json": {
+    "mtime": 1797206802.4023435,
+    "ast_hash": "a328486af42a54979c6c4f5f6ee6d3d4",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/mapping.json": {
+    "mtime": 1797206801.4782453,
+    "ast_hash": "7f9206b0f51fe81a9ed3d9834546e8c1",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/provenance.json": {
+    "mtime": 1797206802.340431,
+    "ast_hash": "46b247ab9c2169f6495ab3fa42be8d78",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/report.json": {
+    "mtime": 1797206802.340431,
+    "ast_hash": "ec7dbccfe84274ae5dcb26ae75653502",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/rules.json": {
+    "mtime": 1797206802.402466,
+    "ast_hash": "2478fd0a73888563e6fbd654d3f96153",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/sourcePackage.json": {
+    "mtime": 1797206802.4019482,
+    "ast_hash": "83aa9a8f33e3e76e70021c56db2d21b6",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/ast.json": {
+    "mtime": 1797206849.5844338,
+    "ast_hash": "415a3a5d3bb7deab7062ad1d963ef593",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/catalog.v2.json": {
+    "mtime": 1797206848.7729464,
+    "ast_hash": "b7addc21a8310480392b1ce345d48d22",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/legalReview.json": {
+    "mtime": 1797206851.2957184,
+    "ast_hash": "6f792d651f1f4cb258e3689241fa8d20",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/mapping.json": {
+    "mtime": 1797206848.7728999,
+    "ast_hash": "bf0be022cd5c106dcbf3018051aee7f8",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/provenance.json": {
+    "mtime": 1797206849.5844338,
+    "ast_hash": "53fe4cc011fe93d14f2f0691571ef606",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/report.json": {
+    "mtime": 1797206849.5844338,
+    "ast_hash": "1fd79a0d4cdbe3c71ab4659419070845",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/rules.json": {
+    "mtime": 1797206851.2957945,
+    "ast_hash": "c2113b4acc81f0f1ae11f3118ba878de",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/sourcePackage.json": {
+    "mtime": 1797206851.2955978,
+    "ast_hash": "45eeea2eb6d2f373e4e1d27b7487b484",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/ast.json": {
+    "mtime": 1797206850.428434,
+    "ast_hash": "3d0a1b4a345d17eb217e372b6af69c71",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/catalog.v2.json": {
+    "mtime": 1797206848.776067,
+    "ast_hash": "80b1f5e385bb2f0d3227165fdca9134f",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/legalReview.json": {
+    "mtime": 1797206851.3221476,
+    "ast_hash": "d57cf75defe24a0538ec51ee03ddd0cb",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/mapping.json": {
+    "mtime": 1797206848.7759998,
+    "ast_hash": "7acf5ae1c4534bd1557f1db33d7ad167",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/provenance.json": {
+    "mtime": 1797206850.428434,
+    "ast_hash": "c28552ba833bca4856608c71b34e6491",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/report.json": {
+    "mtime": 1797206850.428434,
+    "ast_hash": "75105ba52cef3817db38fc2bc7eab07b",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/rules.json": {
+    "mtime": 1797206851.3222828,
+    "ast_hash": "9accc8a56df60c447667d805ad7ca6a3",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/sourcePackage.json": {
+    "mtime": 1797206851.3216562,
+    "ast_hash": "e1cc67c431ffb95d060fc6f543b3ea83",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/ast.json": {
+    "mtime": 1797206851.236434,
+    "ast_hash": "48d54cc51ba72f438a96fdc0d67a3ec3",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/catalog.v2.json": {
+    "mtime": 1797206848.7793264,
+    "ast_hash": "8bccd5c6a2196ed42555d7a05eec758a",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/legalReview.json": {
+    "mtime": 1797206851.3471875,
+    "ast_hash": "c0365d42332a81d5a5dd99bf8d83f604",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/mapping.json": {
+    "mtime": 1797206848.7792704,
+    "ast_hash": "588cdcc5ea82b7cf2773579eb6ffb617",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/provenance.json": {
+    "mtime": 1797206851.236434,
+    "ast_hash": "0031121e3ddda4799fefca35fc45b0c1",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/report.json": {
+    "mtime": 1797206851.236434,
+    "ast_hash": "c21f0d48fe6c919cdf6db6d07fff79f9",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/rules.json": {
+    "mtime": 1797206851.3472812,
+    "ast_hash": "7f7972b57c3017d60a9a4c0ba852b8c2",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/sourcePackage.json": {
+    "mtime": 1797206851.3470864,
+    "ast_hash": "d5ba441f652db5acfbc83a7996218322",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/ata-registro-precos/README.md": {
+    "mtime": 1797206859.0044343,
+    "ast_hash": "aced271f7d9a6330f4381b33ad856a96",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-aditivo/README.md": {
+    "mtime": 1797206859.0003054,
+    "ast_hash": "9b3abeef36e703cf12bd5ee138f02be2",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-apostilamento/README.md": {
+    "mtime": 1797206859.000851,
+    "ast_hash": "18c93f46cfc140db7040294ffb161b93",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/models/termo-extincao-contratual/README.md": {
+    "mtime": 1797206859.0014102,
+    "ast_hash": "94343f2952d4248654bb4c77619a1d9c",
     "semantic_hash": ""
   }
 }

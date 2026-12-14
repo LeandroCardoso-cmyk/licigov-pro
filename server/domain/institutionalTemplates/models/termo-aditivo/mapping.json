@@ -1,0 +1,676 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "TA_TERMO_ADITIVO",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "termo-aditivo/1.0.0-draft.c2",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph",
+    "ordinalHeading": "^(?<prefix>CLÁUSULA)(?:\\s+(?<ordinal>[A-ZÀ-Ý]+(?: [A-ZÀ-Ý]+)*?))?\\s+—\\s+(?<title>.+)$"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "ANO_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.anoContrato"
+    },
+    "AUTORIDADE_COMPETENTE_CARGO": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteCargo"
+    },
+    "AUTORIDADE_COMPETENTE_NOME": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteNome"
+    },
+    "CD_REFERENCIA_DISPONIBILIDADE_ORCAMENTARIA": {
+      "kind": "variable",
+      "var": "aditivo.referenciaDisponibilidadeOrcamentaria"
+    },
+    "CONTRATADO_CNPJ": {
+      "kind": "variable",
+      "var": "pos.contratadoCnpj"
+    },
+    "CONTRATADO_ENDERECO": {
+      "kind": "variable",
+      "var": "pos.contratadoEndereco"
+    },
+    "CONTRATADO_RAZAO_SOCIAL": {
+      "kind": "variable",
+      "var": "pos.contratadoRazaoSocial"
+    },
+    "CONTRATADO_REPRESENTANTE_NOME": {
+      "kind": "variable",
+      "var": "pos.contratadoRepresentanteNome"
+    },
+    "CONTRATADO_REPRESENTANTE_QUALIFICACAO": {
+      "kind": "variable",
+      "var": "pos.contratadoRepresentanteQualificacao"
+    },
+    "CT_SEGURADORA_RAZAO_SOCIAL": {
+      "kind": "variable",
+      "var": "contrato.seguradoraRazaoSocial"
+    },
+    "CT_SEGURADORA_REPRESENTANTE": {
+      "kind": "variable",
+      "var": "aditivo.seguradoraRepresentante"
+    },
+    "DATA_ASSINATURA_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.dataAssinaturaContrato"
+    },
+    "DECRETO_MUNICIPAL_REGULAMENTADOR": {
+      "kind": "variable",
+      "var": "instituicao.decretoMunicipalRegulamentador"
+    },
+    "DOTACAO_ORCAMENTARIA": {
+      "kind": "variable",
+      "var": "aditivo.dotacaoOrcamentaria"
+    },
+    "FONTE_RECURSOS": {
+      "kind": "variable",
+      "var": "aditivo.fonteRecursos"
+    },
+    "FORMA_ASSINATURA_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.formaAssinaturaContrato"
+    },
+    "MUNICIPIO_CNPJ": {
+      "kind": "variable",
+      "var": "instituicao.municipioCnpj"
+    },
+    "MUNICIPIO_ENDERECO": {
+      "kind": "variable",
+      "var": "instituicao.municipioEndereco"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NUMERO_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.numeroContrato"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "PARECER_JURIDICO_REFERENCIA": {
+      "kind": "variable",
+      "var": "parecer.referencia"
+    },
+    "PERCENTUAL_DESCONTO_CONTRATADO": {
+      "kind": "variable",
+      "var": "pos.percentualDescontoContratado"
+    },
+    "PERCENTUAL_GARANTIA_CONTRATUAL": {
+      "kind": "variable",
+      "var": "contratacao.percentualGarantiaContratual"
+    },
+    "TA_ADITIVOS_ANTERIORES": {
+      "kind": "variable",
+      "var": "contrato.instrumentosAnteriores"
+    },
+    "TA_DATA_ASSINATURA": {
+      "kind": "variable",
+      "var": "documento.dataEmissao"
+    },
+    "TA_DATA_EFEITOS_REEQUILIBRIO": {
+      "kind": "variable",
+      "var": "aditivo.dataEfeitosReequilibrio"
+    },
+    "TA_DATA_FIM_NOVO_PERIODO": {
+      "kind": "variable",
+      "var": "aditivo.dataFimNovoPeriodo"
+    },
+    "TA_DATA_INICIO_NOVO_PERIODO": {
+      "kind": "variable",
+      "var": "aditivo.dataInicioNovoPeriodo"
+    },
+    "TA_DATA_PEDIDO_REEQUILIBRIO": {
+      "kind": "variable",
+      "var": "aditivo.dataPedidoReequilibrio"
+    },
+    "TA_DEMONSTRACAO_VANTAJOSIDADE": {
+      "kind": "variable",
+      "var": "aditivo.demonstracaoVantajosidade"
+    },
+    "TA_DESCRICAO_ALTERACAO_QUALITATIVA": {
+      "kind": "variable",
+      "var": "aditivo.descricaoAlteracaoQualitativa"
+    },
+    "TA_ELEMENTO_ALTERADO": {
+      "kind": "variable",
+      "var": "aditivo.elementoAlterado"
+    },
+    "TA_ELEMENTO_REGIME": {
+      "kind": "variable",
+      "var": "aditivo.elementoRegime"
+    },
+    "TA_EVENTO_REEQUILIBRIO": {
+      "kind": "variable",
+      "var": "aditivo.eventoReequilibrio"
+    },
+    "TA_FINALIDADE_RESUMIDA": {
+      "kind": "variable",
+      "var": "aditivo.finalidadeResumida"
+    },
+    "TA_GARANTIA_DOCUMENTO": {
+      "kind": "variable",
+      "var": "aditivo.garantiaDocumento"
+    },
+    "TA_GARANTIA_MODALIDADE_ANTERIOR": {
+      "kind": "variable",
+      "var": "contrato.garantiaModalidade"
+    },
+    "TA_GARANTIA_MODALIDADE_NOVA": {
+      "kind": "variable",
+      "var": "aditivo.garantiaModalidadeNova"
+    },
+    "TA_GARANTIA_VALIDADE": {
+      "kind": "variable",
+      "var": "aditivo.garantiaValidade"
+    },
+    "TA_GARANTIA_VALOR": {
+      "kind": "variable",
+      "var": "aditivo.garantiaValor"
+    },
+    "TA_JUSTIFICATIVA_ACRESCIMO": {
+      "kind": "variable",
+      "var": "aditivo.justificativaAcrescimo"
+    },
+    "TA_JUSTIFICATIVA_PAGAMENTO": {
+      "kind": "variable",
+      "var": "aditivo.justificativaPagamento"
+    },
+    "TA_JUSTIFICATIVA_QUALITATIVA": {
+      "kind": "variable",
+      "var": "aditivo.justificativaQualitativa"
+    },
+    "TA_JUSTIFICATIVA_REGIME": {
+      "kind": "variable",
+      "var": "aditivo.justificativaRegime"
+    },
+    "TA_JUSTIFICATIVA_SUPRESSAO": {
+      "kind": "variable",
+      "var": "aditivo.justificativaSupressao"
+    },
+    "TA_LISTA_ALTERACOES": {
+      "kind": "variable",
+      "var": "aditivo.listaAlteracoes"
+    },
+    "TA_MATERIAIS_ADQUIRIDOS_SUPRESSAO": {
+      "kind": "variable",
+      "var": "aditivo.materiaisAdquiridosSupressao"
+    },
+    "TA_MOTIVO_PRORROGACAO_ESCOPO": {
+      "kind": "variable",
+      "var": "aditivo.motivoProrrogacaoEscopo"
+    },
+    "TA_NOVA_FORMA_PAGAMENTO": {
+      "kind": "variable",
+      "var": "aditivo.novaFormaPagamento"
+    },
+    "TA_NUMERO_ADITIVO": {
+      "kind": "variable",
+      "var": "contrato.sequenciaInstrumento"
+    },
+    "TA_PERCENTUAL_ACRESCIMO": {
+      "kind": "variable",
+      "var": "aditivo.percentualAcrescimo"
+    },
+    "TA_PERCENTUAL_SUPRESSAO": {
+      "kind": "variable",
+      "var": "aditivo.percentualSupressao"
+    },
+    "TA_PERIODO_PRORROGACAO": {
+      "kind": "variable",
+      "var": "aditivo.periodoProrrogacao"
+    },
+    "TA_PRAZO_PRORROGADO_TIPO": {
+      "kind": "variable",
+      "var": "aditivo.prazoProrrogadoTipo"
+    },
+    "TA_QUADRO_ACRESCIMOS": {
+      "kind": "dataTable",
+      "tableKey": "quadro-acrescimos",
+      "source": "aditivo.quadroAcrescimos",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item"
+        },
+        {
+          "key": "descricao",
+          "header": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "header": "Unidade"
+        },
+        {
+          "key": "quantidadeOriginal",
+          "header": "Quantidade original"
+        },
+        {
+          "key": "quantidadeAlterada",
+          "header": "Quantidade alterada"
+        },
+        {
+          "key": "precoUnitario",
+          "header": "Preço unitário (R$)"
+        },
+        {
+          "key": "valor",
+          "header": "Valor (R$)"
+        }
+      ]
+    },
+    "TA_QUADRO_LIMITES_ART125": {
+      "kind": "dataTable",
+      "tableKey": "quadro-limites-art125",
+      "source": "contrato.quadroLimitesArt125",
+      "columns": [
+        {
+          "key": "rubrica",
+          "header": "Rubrica"
+        },
+        {
+          "key": "valor",
+          "header": "Valor (R$)"
+        },
+        {
+          "key": "percentual",
+          "header": "Percentual (%)"
+        }
+      ]
+    },
+    "TA_QUADRO_REEQUILIBRIO": {
+      "kind": "dataTable",
+      "tableKey": "quadro-reequilibrio",
+      "source": "aditivo.quadroReequilibrio",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item"
+        },
+        {
+          "key": "precoVigente",
+          "header": "Preço vigente (R$)"
+        },
+        {
+          "key": "precoReequilibrado",
+          "header": "Preço reequilibrado (R$)"
+        },
+        {
+          "key": "variacao",
+          "header": "Variação (%)"
+        },
+        {
+          "key": "fonteComprovacao",
+          "header": "Fonte de comprovação"
+        }
+      ]
+    },
+    "TA_QUADRO_SUPRESSOES": {
+      "kind": "dataTable",
+      "tableKey": "quadro-supressoes",
+      "source": "aditivo.quadroSupressoes",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item"
+        },
+        {
+          "key": "descricao",
+          "header": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "header": "Unidade"
+        },
+        {
+          "key": "quantidadeOriginal",
+          "header": "Quantidade original"
+        },
+        {
+          "key": "quantidadeAlterada",
+          "header": "Quantidade alterada"
+        },
+        {
+          "key": "precoUnitario",
+          "header": "Preço unitário (R$)"
+        },
+        {
+          "key": "valor",
+          "header": "Valor (R$)"
+        }
+      ]
+    },
+    "TA_REFERENCIA_ANALISE_REEQUILIBRIO": {
+      "kind": "variable",
+      "var": "aditivo.referenciaAnaliseReequilibrio"
+    },
+    "TA_REFERENCIA_ANUENCIA_CONTRATADO": {
+      "kind": "variable",
+      "var": "aditivo.referenciaAnuenciaContratado"
+    },
+    "TA_REFERENCIA_APURACAO_FALHA_PROJETO": {
+      "kind": "variable",
+      "var": "aditivo.referenciaApuracaoFalhaProjeto"
+    },
+    "TA_REFERENCIA_AUTORIZACAO": {
+      "kind": "variable",
+      "var": "aditivo.referenciaAutorizacao"
+    },
+    "TA_REFERENCIA_JUSTIFICATIVA": {
+      "kind": "variable",
+      "var": "aditivo.referenciaJustificativa"
+    },
+    "TA_REFERENCIA_MEMORIA_NOVOS_PRECOS": {
+      "kind": "variable",
+      "var": "aditivo.referenciaMemoriaNovosPrecos"
+    },
+    "TA_REFLEXO_FINANCEIRO_QUALITATIVA": {
+      "kind": "variable",
+      "var": "aditivo.reflexoFinanceiroQualitativa"
+    },
+    "TA_REGIME_ANTERIOR": {
+      "kind": "variable",
+      "var": "aditivo.regimeAnterior"
+    },
+    "TA_REGIME_NOVO": {
+      "kind": "variable",
+      "var": "aditivo.regimeNovo"
+    },
+    "TA_VALOR_ACRESCIMO": {
+      "kind": "variable",
+      "var": "aditivo.valorAcrescimo"
+    },
+    "TA_VALOR_ATUALIZADO_ANTERIOR": {
+      "kind": "variable",
+      "var": "contrato.valorInicialAtualizado"
+    },
+    "TA_VALOR_ATUALIZADO_POSTERIOR": {
+      "kind": "variable",
+      "var": "aditivo.valorAtualizadoPosterior"
+    },
+    "TA_VALOR_INICIAL_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.valorContrato"
+    },
+    "TA_VALOR_SUPRESSAO": {
+      "kind": "variable",
+      "var": "aditivo.valorSupressao"
+    },
+    "TA_VIGENCIA_POSTERIOR": {
+      "kind": "variable",
+      "var": "aditivo.vigenciaPosterior"
+    },
+    "TA_VIGENCIA_TOTAL_ACUMULADA": {
+      "kind": "variable",
+      "var": "aditivo.vigenciaTotalAcumulada"
+    }
+  },
+  "conditions": {
+    "SE_PARECER_JURIDICO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoParecerJuridico",
+        "value": true
+      }
+    },
+    "SE_REGULAMENTO_MUNICIPAL_VERIFICADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    "SE_TA_PRORROGACAO_VIGENCIA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoProrrogacaoVigencia",
+        "value": true
+      }
+    },
+    "SE_TA_PRORROGACAO_CONTINUO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoTipoProrrogacao",
+        "value": "continuo"
+      },
+      "group": "tipoProrrogacao"
+    },
+    "SE_TA_PRORROGACAO_ESCOPO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoTipoProrrogacao",
+        "value": "escopo"
+      },
+      "group": "tipoProrrogacao"
+    },
+    "SE_TA_ATRASO_CONTRATADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAtrasoContratado",
+        "value": true
+      }
+    },
+    "SE_TA_ACRESCIMO_QUANTITATIVO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAcrescimoQuantitativo",
+        "value": true
+      }
+    },
+    "SE_TA_NOVOS_PRECOS_UNITARIOS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoNovosPrecosUnitarios",
+        "value": true
+      }
+    },
+    "SE_TA_SUPRESSAO_QUANTITATIVA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoSupressaoQuantitativa",
+        "value": true
+      }
+    },
+    "SE_TA_SUPRESSAO_ACIMA_25_CONSENSUAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoSupressaoAcima25Consensual",
+        "value": true
+      }
+    },
+    "SE_TA_ALTERACAO_QUALITATIVA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoQualitativa",
+        "value": true
+      }
+    },
+    "SE_TA_FALHA_PROJETO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoFalhaProjeto",
+        "value": true
+      }
+    },
+    "SE_TA_REEQUILIBRIO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoReequilibrio",
+        "value": true
+      }
+    },
+    "SE_TA_SUBSTITUICAO_GARANTIA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoSubstituicaoGarantia",
+        "value": true
+      }
+    },
+    "SE_TA_ALTERACAO_REGIME_FORNECIMENTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoRegimeFornecimento",
+        "value": true
+      }
+    },
+    "SE_TA_ALTERACAO_FORMA_PAGAMENTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoFormaPagamento",
+        "value": true
+      }
+    },
+    "SE_TA_QUADRO_LIMITES": {
+      "when": {
+        "op": "or",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoAcrescimoQuantitativo",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoSupressaoQuantitativa",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoAlteracaoQualitativa",
+            "value": true
+          }
+        ]
+      }
+    },
+    "SE_TA_SEM_REFLEXO_FINANCEIRO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoReflexoFinanceiro",
+        "value": false
+      },
+      "group": "reflexoFinanceiro"
+    },
+    "SE_TA_COM_REFLEXO_FINANCEIRO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoReflexoFinanceiro",
+        "value": true
+      },
+      "group": "reflexoFinanceiro"
+    },
+    "SE_EXIGE_GARANTIA_CONTRATUAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    "SE_MAIOR_DESCONTO": {
+      "when": {
+        "op": "eq",
+        "var": "julgamento.criterioJulgamento",
+        "value": "maior desconto"
+      }
+    },
+    "SE_ASSINATURA_ELETRONICA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.assinaturaEletronica",
+        "value": true
+      }
+    },
+    "SE_GARANTIA_SEGURO_RETOMADA": {
+      "when": {
+        "op": "eq",
+        "var": "contrato.seguroGarantiaComRetomada",
+        "value": true
+      }
+    }
+  },
+  "exclusiveGroups": {
+    "tipoProrrogacao": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_TA_PRORROGACAO_CONTINUO",
+        "SE_TA_PRORROGACAO_ESCOPO"
+      ]
+    },
+    "reflexoFinanceiro": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_TA_SEM_REFLEXO_FINANCEIRO",
+        "SE_TA_COM_REFLEXO_FINANCEIRO"
+      ]
+    }
+  },
+  "anchors": [
+    {
+      "key": "aditivo.item.2-3",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "2.3"
+    }
+  ],
+  "annexes": [],
+  "crossReferences": [
+    {
+      "scope": "main",
+      "context": "item ⟦2.3⟧",
+      "targets": [
+        "aditivo.item.2-3"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:itens?|subitens?)\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bCláusulas?\\s+[A-Z]|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 78,
+    "renderCapable": 78,
+    "controls": 0,
+    "conditionTypes": 23,
+    "conditionBlocks": 24
+  },
+  "findings": [
+    {
+      "id": "TA-F1-VALOR-BASE-ART125",
+      "description": "TA_VALOR_ATUALIZADO_ANTERIOR é definido pela nota como 'valor inicial atualizado' (base do art. 125: inicial + reajustes/repactuações/reequilíbrios), mas o item 10.1 e o quadro-resumo o usam como valor vigente do contrato antes do termo; divergem quando houver acréscimos/supressões anteriores. Mapeado para contrato.valorInicialAtualizado (definição da nota) — confirmação jurídica/curatorial."
+    },
+    {
+      "id": "TA-F2-PARECER-DOMINIO",
+      "description": "O mestre torna o parecer jurídico prévio PADRÃO em todo aditivo (art. 53, § 4º); a regra pré-existente do domínio (contractService.addendumRequiresLegalOpinion) só exige parecer para aditivos de valor/quantitativo. Divergência a decidir antes de integrar."
+    }
+  ]
+}
