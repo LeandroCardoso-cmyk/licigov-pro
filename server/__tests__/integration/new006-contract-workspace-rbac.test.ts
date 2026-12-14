@@ -64,6 +64,11 @@ vi.mock("../../services/contractService", () => {
   };
 });
 
+// CONTRACTUAL-CLOSURE-01 — adoção da minuta composta: mockada (aqui só importa o piso de papel).
+vi.mock("../../services/contractComposedTermService", () => ({
+  adoptComposedAddendumTerm: vi.fn(async () => ({ termDocument: { id: "od", version: 2, lineageId: "l" }, generationManifestId: "m1", issuanceManifestId: "m2", replayed: false, resumed: false })),
+}));
+
 // PROMPT 16 — registro de parecer externo do aditivo: mockado (aqui só importa o piso de papel).
 vi.mock("../../services/externalLegalOpinionService", () => ({
   recordAddendumExternalLegalOpinion: vi.fn(async () => ({ decision: null, replayed: false })),
@@ -106,6 +111,7 @@ import { contractWorkspaceRouter } from "../../routers/contractWorkspaceRouter";
 import { CONTRACT_WORKSPACE_RBAC_MATRIX, type ContractWorkspaceProcedureName } from "../../routers/contractWorkspaceRbac";
 import * as contractService from "../../services/contractService";
 import * as externalLegal from "../../services/externalLegalOpinionService";
+import * as composedTerm from "../../services/contractComposedTermService";
 import * as contractDb from "../../db/contractWorkspace";
 import * as idem from "../../services/idempotencyService";
 
@@ -133,6 +139,7 @@ const VALID_INPUT: Record<ContractWorkspaceProcedureName, unknown> = {
   updateContract: { contractId: DRAFT, contractor: "Novo Fornecedor", expectedUpdatedAt: REV },
   generateDocuments: { contractId: CID, kind: "contrato" },
   createAddendum: { contractId: CID, addendumType: "prazo", justification: "prorrogação", idempotencyKey: "new006-cmd-add" },
+  adoptComposedAddendumTerm: { contractId: CID, addendumId: "adt-1", generatedDocumentId: "gd-1", contentHash: "a".repeat(64), idempotencyKey: "new006-cmd-adopt" },
   formalizeAddendum: { contractId: CID, addendumId: "adt-1", signedOn: "2026-11-20", formalizationReference: "Termo assinado", idempotencyKey: "new006-cmd-form" },
   createApostille: { contractId: CID, kind: "reajuste", idempotencyKey: "new006-cmd-apo" },
   registerOccurrence: { contractId: CID, description: "atraso na entrega" },
@@ -150,7 +157,7 @@ const EFFECT_MOCKS = () => [
   contractService.createFromProcurement, contractService.createFromDirectProcurement, contractService.importExternalContract,
   contractService.createManualContract, contractService.registerInForceLegacyContract, contractService.generateContractDocument, contractService.createAddendum, contractService.formalizeAddendum,
   contractService.createApostille, contractService.registerOccurrence, contractService.requestContractLegalOpinion,
-  externalLegal.recordAddendumExternalLegalOpinion,
+  externalLegal.recordAddendumExternalLegalOpinion, composedTerm.adoptComposedAddendumTerm,
   contractDb.insertContractWorkspace, idem.checkIdempotency, idem.saveIdempotencyResult, idem.failIdempotencyKey,
   h.cas, h.recordProcessEvent,
 ].map(f => vi.mocked(f));
@@ -197,7 +204,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
 
   it("a matriz cobre EXATAMENTE as procedures do router (nova procedure ⇒ atualizar a matriz deliberadamente)", () => {
     expect(Object.keys(CONTRACT_WORKSPACE_RBAC_MATRIX).sort()).toEqual(procedures);
-    expect(procedures).toHaveLength(21); // PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
+    expect(procedures).toHaveLength(22); // CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
   });
 
   it("o builder declarado no código-fonte confere com a matriz, procedure a procedure", () => {
@@ -269,16 +276,16 @@ describe("NEW-006 — comportamento por papel (router real, serviços mockados)"
     }
   }
 
-  it("viewer é recusado em TODAS as 13 mutations e aceito nas 8 leituras", () => {
+  it("viewer é recusado em TODAS as 14 mutations e aceito nas 8 leituras", () => {
     const denied = names.filter(n => !allowed("viewer", n));
     expect(denied.sort()).toEqual([
-      "createAddendum", "createApostille", "createFromDirectProcurement", "createFromProcurement", "createManual", "formalizeAddendum",
+      "adoptComposedAddendumTerm", "createAddendum", "createApostille", "createFromDirectProcurement", "createFromProcurement", "createManual", "formalizeAddendum",
       "generateDocuments", "importExternalContract", "recordAddendumExternalLegalOpinion", "registerInForceContract", "registerOccurrence", "requestLegalOpinion", "updateContract",
     ]);
   });
 
-  it("operator é recusado exatamente em createAddendum, createApostille, formalizeAddendum e registerInForceContract", () => {
-    expect(names.filter(n => !allowed("operator", n)).sort()).toEqual(["createAddendum", "createApostille", "formalizeAddendum", "registerInForceContract"]);
+  it("operator é recusado exatamente em adoptComposedAddendumTerm, createAddendum, createApostille, formalizeAddendum e registerInForceContract", () => {
+    expect(names.filter(n => !allowed("operator", n)).sort()).toEqual(["adoptComposedAddendumTerm", "createAddendum", "createApostille", "formalizeAddendum", "registerInForceContract"]);
   });
 });
 

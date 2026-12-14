@@ -37,7 +37,8 @@ import type { VariableDef2 } from "../../domain/institutionalTemplates/variableC
 import { MODEL_PACKAGES, type ModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { cleanupOrgs, decision, governedFieldsFor, seedCanonicalItems, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
-import { createFromProcurement } from "../../services/contractService";
+import { createAddendum, createApostille, createFromProcurement } from "../../services/contractService";
+import { computeLineageId } from "../../domain/officialDocument";
 import { requestInstitutionalReview } from "../../services/institutionalRequestService";
 import { openWorkspaceFromRequest } from "../../services/legalOpinionWorkspaceService";
 import { createDirectProcurementWorkspace } from "../../domain/directProcurementWorkspace";
@@ -419,9 +420,67 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // `contrato` anterior é descartado no banco descartável antes do próximo modelo do mesmo tipo).
     const others: Array<[string, string, string]> = [["contrato-obras-engenharia", "contrato", "contrato"], ["contrato-prestacao-servicos", "contrato", "contrato"], ["termo-aditivo", "aditivo", "aditivo"], ["termo-apostilamento", "apostilamento", "apostilamento"], ["termo-extincao-contratual", "extincao", "rescisao"]];
     const composedOthers: string[] = [];
+    // CONTRACTUAL-CLOSURE-01 (Frente B) — VÁRIOS aditivos e apostilamentos do MESMO contrato, criados pelos MESMOS comandos do Contract
+    // Workspace (sequência alocada sob lock, idempotência). Fixture do banco DESCARTÁVEL: o contrato é posto em vigência por UPDATE — a
+    // ativação real da minuta continua decisão humana/jurídica pendente (nada aqui a simula como ato).
+    await conn.execute("UPDATE contract_workspaces SET status = 'vigente' WHERE organization_id = ? AND id = ?", [ORG_A, ws.id]);
+    const cmd = { organizationId: ORG_A, contractId: ws.id, actorUserId: U[`${ORG_A}:manager`] };
+    const ad1 = (await createAddendum({ ...cmd, addendumType: "prazo", justification: "Justificativa sintética 1", newTerm: "12 meses", correlationId: `dmc-ad1-${RUN}`, idempotencyKey: key("ad1") })).addendum;
+    const ad2 = (await createAddendum({ ...cmd, addendumType: "valor", justification: "Justificativa sintética 2", newValue: 100, correlationId: `dmc-ad2-${RUN}`, idempotencyKey: key("ad2") })).addendum;
+    const ap1 = await createApostille({ ...cmd, kind: "reajuste", description: "Registro sintético 1", correlationId: `dmc-ap1-${RUN}`, idempotencyKey: key("ap1") });
+    const ap2 = await createApostille({ ...cmd, kind: "reajuste", description: "Registro sintético 2", correlationId: `dmc-ap2-${RUN}`, idempotencyKey: key("ap2") });
+    expect([ad1.sequence, ad2.sequence, ap1.sequence, ap2.sequence]).toEqual([1, 2, 1, 2]);
+    const CONTRACT_ROW_PATHS = ["numero", "ano", "contratado.razaoSocial", "valorTotal"] as const;   // vêm da linha do contrato
+    const TERM_PINS: Record<string, Array<{ pin: Record<string, string>; key: string }>> = {
+      aditivo: [{ pin: { addendumId: ad1.id }, key: `addendum:${ad1.id}` }, { pin: { addendumId: ad2.id }, key: `addendum:${ad2.id}` }],
+      apostilamento: [{ pin: { apostilleId: ap1.id }, key: `apostille:${ap1.id}` }, { pin: { apostilleId: ap2.id }, key: `apostille:${ap2.id}` }],
+    };
     const NATURE_OF: Record<string, string> = { "contrato-obras-engenharia": "obra", "contrato-prestacao-servicos": "serviço comum" };
     let ctrRev = 1;
     let parRev = 1;   // idem para o parecer   // revisão CAS do registro governado do contrato (1 após o primeiro registro acima)
+    const frenteC = async () => {
+      // CONTRACTUAL-CLOSURE-01 (Frente C) — ponte minuta composta → termo do PRÓPRIO aditivo (pin exato; mesma revalidação da emissão).
+      const adDrafts = await rows<{ id: string; content: string; sources: unknown }>("SELECT id, content, sources FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'aditivo'", [ORG_A, w.processId]);
+      const draftOf = (a: { id: string }) => adDrafts.find((d) => JSON.stringify(d.sources).includes(`addendum:${a.id}`))!;
+      const d1a = draftOf(ad1);
+      const d2a = draftOf(ad2);
+      const adopt = (over: Record<string, unknown> = {}) => mgr.contractWorkspace.adoptComposedAddendumTerm({
+        contractId: ws.id, addendumId: ad1.id, generatedDocumentId: d1a.id, contentHash: draftContentHash(d1a.content), idempotencyKey: key(`adopt-${JSON.stringify(over).length}-${Math.random()}`), ...over,
+      } as any);
+      const lineageOf = async (a: { id: string }) => rows<{ version: number; metadata: unknown }>("SELECT version, metadata FROM official_documents WHERE tenant_id = ? AND lineage_id = ? ORDER BY version",
+        [ORG_A, computeLineageId({ tenantId: ORG_A, businessDomain: "contratos", documentType: "aditivo", origin: ws.id, instrumentId: a.id })]);
+      const before1 = await lineageOf(ad1);
+      expect(before1.length).toBeGreaterThanOrEqual(1);                                   // termo gerado na criação do aditivo (fluxo existente)
+      // Minuta de OUTRO aditivo, hash divergente (versão livre/posterior), operador sem papel e outro órgão ⇒ recusados, nada gravado.
+      expect((await err(adopt({ generatedDocumentId: d2a.id, contentHash: draftContentHash(d2a.content) })))?.message).toMatch(/COMPOSED_TERM_SUBJECT_MISMATCH/);
+      expect((await err(adopt({ contentHash: "0".repeat(64) })))?.message).toMatch(/COMPOSED_TERM_STALE/);
+      expect((await err(adopt({ addendumId: ad2.id })))?.message).toMatch(/COMPOSED_TERM_SUBJECT_MISMATCH/);
+      expect((await err((await caller(U[`${ORG_A}:operator`], ORG_A)).contractWorkspace.adoptComposedAddendumTerm({ contractId: ws.id, addendumId: ad1.id, generatedDocumentId: d1a.id, contentHash: draftContentHash(d1a.content), idempotencyKey: key("adopt-op") } as any)))?.code).toBe("FORBIDDEN");
+      expect((await err((await caller(U[`${ORG_X}:manager`], ORG_X)).contractWorkspace.adoptComposedAddendumTerm({ contractId: ws.id, addendumId: ad1.id, generatedDocumentId: d1a.id, contentHash: draftContentHash(d1a.content), idempotencyKey: key("adopt-x") } as any)))?.code).toBe("NOT_FOUND");
+      // Pin exato e revalidação STRICT aprovados: nova versão "gerado" na linhagem do PRÓPRIO aditivo (não é formalização nem assinatura).
+      const okKey = key("adopt-ok");
+      const adopted = (await adopt({ idempotencyKey: okKey })) as any;
+      expect(adopted.replayed).toBe(false);
+      const after = await lineageOf(ad1);
+      expect(after.length).toBe(before1.length + 1);
+      expect(adopted.termDocument.version).toBe(after.at(-1)!.version);
+      const meta = JSON.stringify(after.at(-1)!.metadata);
+      expect(meta).toContain(d1a.id);                                                    // proveniência: rascunho + hash + M1/M2
+      expect(meta).toContain(draftContentHash(d1a.content));
+      expect(meta).toContain(adopted.issuanceManifestId);
+      expect((await lineageOf(ad2)).length).toBe(1);                                     // o outro aditivo não é tocado
+      // Replay da mesma chave e nova tentativa com a mesma minuta: nenhuma versão nova.
+      expect(((await adopt({ idempotencyKey: okKey })) as any).replayed).toBe(true);
+      expect(((await adopt({ idempotencyKey: key("adopt-again") })) as any).resumed).toBe(true);
+      expect((await lineageOf(ad1)).length).toBe(after.length);
+      // A formalização (fluxo PRÓPRIO, inalterado) recai sobre a versão adotada. MECHANISM_ONLY — banco descartável; não é assinatura real.
+      const f = (await mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad1.id, signedOn: new Date().toISOString().slice(0, 10), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("formalize-ad1") } as any)) as any;
+      expect(f.termDocument).toEqual({ id: adopted.termDocument.id, version: adopted.termDocument.version });
+      // Termo formalizado é congelado: nenhuma adoção posterior.
+      expect((await err(adopt({ idempotencyKey: key("adopt-frozen") })))?.message).toMatch(/COMPOSED_TERM_FROZEN/);
+      return { adopt, d2a, lineageOf };
+    };
+    let adoption: Awaited<ReturnType<typeof frenteC>> | undefined;
     for (const [slug, kind, type] of others) {
       const pkgO = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate);
       expect(pkgO, slug).toBeTruthy();
@@ -432,6 +491,13 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       orgRev = r.orgRevision; revsCur = r;
       if (NATURE_OF[slug]) revsCur = { ...revsCur, processRevision: await recordNature(mgr, w.processId, NATURE_OF[slug], revsCur.processRevision) };
       const cFields = governedFieldsFor("CONTRACT", {}, pkgO!.catalog as any);
+      // Termos: os dados do contratado (fatos do contrato pós-homologação, não declaração de revisão) são informados pelo campo governado
+      // do CONTRATO (CAS) — sem eles o termo carrega [REVISAR] e a adoção (Frente C) é bloqueada, corretamente.
+      if (TERM_PINS[type]) {
+        for (const v of (pkgO!.catalog as { vars: readonly VariableDef2[] }).vars) {
+          if (v.source === "CONTRACT" && v.name.startsWith("pos.") && !(CONTRACT_ROW_PATHS as readonly string[]).includes(v.path)) cFields[v.path] = v.path === "contratado.cnpj" ? syntheticCnpj(ORG_A + 7) : sampleValue(v);
+        }
+      }
       const lFields = governedFieldsFor("LEGAL_OPINION", {}, pkgO!.catalog as any);
       if (Object.keys(lFields).length) {
         await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: pkgO!.catalog.version, fields: lFields, expectedRevision: parRev++, confirm: true, idempotencyKey: key(`par-${slug}`), decision: decision() } as any);
@@ -443,15 +509,60 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       // a exportação exata recusaria corretamente o histórico como INCONSISTENT).
       await conn.execute("DELETE FROM generated_document_edits WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, type]);
       await conn.execute("DELETE FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, type]);
-      await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: kind, documentType: type, scope: {}, title: `${pkgO!.displayName} (sintético)`, subjects: { contractId: ws.id, legalOpinionId: op.id } } as any)
-        .catch((x: any) => { throw new Error(`${slug}: ${x?.message}`); });
-      const t = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, type]))[0].content;
-      expect(t, slug).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
-      expect(t, slug).toContain("Fornecedora Sintética Ltda");
-      await exportArtifact(`C-contratos/${slug}`, w.processId, type, await draftIdOf(w.processId, type));
+      const terms = TERM_PINS[type];
+      const base = { processId: w.processId, documentKind: kind, documentType: type, scope: {}, title: `${pkgO!.displayName} (sintético)` };
+      if (terms) {
+        // Termo sem o instrumento EXATO ⇒ falha fechada (o servidor nunca escolhe "o último aditivo").
+        expect((await err(mgr.institutionalTemplates.compose.generate({ ...base, subjects: { contractId: ws.id, legalOpinionId: op.id } } as any)))?.message, slug).toMatch(/SUBJECT_PIN_REQUIRED/);
+      }
+      for (const term of terms ?? [{ pin: {}, key: "" }]) {
+        await mgr.institutionalTemplates.compose.generate({ ...base, subjects: { contractId: ws.id, legalOpinionId: op.id, ...term.pin } } as any)
+          .catch((x: any) => { throw new Error(`${slug}: ${x?.message}`); });
+      }
+      const docs = await rows<{ id: string; content: string; sources: unknown }>("SELECT id, content, sources FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ? ORDER BY id", [ORG_A, w.processId, type]);
+      expect(docs, slug).toHaveLength(terms?.length ?? 1);                           // um rascunho POR termo
+      for (const d of docs) {
+        expect(d.content, slug).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
+        expect(d.content, slug).toContain("Fornecedora Sintética Ltda");
+      }
+      if (terms) {
+        for (const [i, term] of terms.entries()) {
+          const d = docs.find((x) => JSON.stringify(x.sources).includes(`sujeito:contract:${ws.id}:${term.key}`));
+          expect(d, `${slug} ${term.key}`).toBeTruthy();
+          const m1 = await getTemplateCompositionPorts().manifests.findGenerationManifestForDraft(ORG_A, d!.id);
+          expect(m1?.subjects).toEqual({ contractId: ws.id, legalOpinionId: op.id, ...term.pin });
+          await exportArtifact(`C-contratos/${slug}-${i + 1}`, w.processId, type, d!.id);
+        }
+        // Replay por termo: nenhum rascunho novo.
+        const again = (await mgr.institutionalTemplates.compose.generate({ ...base, subjects: { contractId: ws.id, legalOpinionId: op.id, ...terms[0].pin } } as any)) as any;
+        expect(again.replayed, slug).toBe(true);
+        // Linhagens oficiais distintas por termo (instrumento = contrato + termo).
+        const lin = await rows<{ lineage_id: string }>("SELECT DISTINCT lineage_id FROM official_documents WHERE tenant_id = ? AND origin = ? AND document_type = ? AND status = 'gerado'", [ORG_A, w.processId, type]);
+        expect(lin, slug).toHaveLength(2);
+      } else {
+        await exportArtifact(`C-contratos/${slug}`, w.processId, type, docs[0].id);
+      }
+      if (type === "aditivo") adoption = await frenteC();           // logo após a composição: as fontes ainda são as da minuta
       composedOthers.push(slug);
     }
     expect(composedOthers).toHaveLength(5);
+    // Fonte alterada DEPOIS da composição (os campos governados do contrato foram regravados pelos modelos seguintes): a minuta do aditivo 2
+    // não é adotada — a revalidação recompõe com as fontes atuais e bloqueia (nunca adota texto que as fontes já não sustentam).
+    const drifted = await err(adoption!.adopt({ addendumId: ad2.id, generatedDocumentId: adoption!.d2a.id, contentHash: draftContentHash(adoption!.d2a.content) }));
+    expect(drifted?.message).toMatch(/TEMPLATE_ISSUANCE_BLOCKED/);
+    expect((await adoption!.lineageOf(ad2)).length).toBe(1);
+    // Pins incoerentes são RECUSADOS (nunca ignorados): termo de outro contrato, termo em tipo que não o usa, aditivo + apostilamento.
+    const termBase = { processId: w.processId, documentKind: "aditivo", documentType: "aditivo", scope: {}, title: "Termo aditivo (sintético)" };
+    await conn.execute("UPDATE contract_workspaces SET status = 'vigente' WHERE organization_id = ? AND id = ?", [ORG_A, wsOther.id]);
+    const ad3 = (await createAddendum({ organizationId: ORG_A, contractId: wsOther.id, actorUserId: U[`${ORG_A}:manager`], addendumType: "prazo", justification: "Outro contrato", newTerm: "6 meses", correlationId: `dmc-ad3-${RUN}`, idempotencyKey: key("ad3") })).addendum;
+    expect((await err(mgr.institutionalTemplates.compose.generate({ ...termBase, subjects: { contractId: ws.id, legalOpinionId: op.id, addendumId: ad3.id } } as any)))?.message).toMatch(/SUBJECT_NOT_FOUND/);
+    expect((await err(mgr.institutionalTemplates.compose.generate({ ...termBase, subjects: { contractId: ws.id, legalOpinionId: op.id, addendumId: "adt_inexistente" } } as any)))?.message).toMatch(/SUBJECT_NOT_FOUND/);
+    expect((await err(mgr.institutionalTemplates.compose.generate({ ...termBase, subjects: { contractId: ws.id, legalOpinionId: op.id, apostilleId: ap1.id } } as any)))?.message).toMatch(/SUBJECT_PIN_NOT_APPLICABLE/);
+    expect((await err(mgr.institutionalTemplates.compose.generate({ ...termBase, subjects: { contractId: ws.id, legalOpinionId: op.id, addendumId: ad1.id, apostilleId: ap1.id } } as any)))?.message).toMatch(/SUBJECT_PIN_NOT_APPLICABLE/);
+    expect((await err(mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: "contrato", documentType: "contrato", scope: {}, title: "Contrato", subjects: { contractId: ws.id, addendumId: ad1.id } } as any)))?.message).toMatch(/SUBJECT_PIN_NOT_APPLICABLE/);
+
+    // Tenant cruzado: o termo de A não existe para B (o contrato já não existe).
+    expect((await err((await caller(U[`${ORG_X}:manager`], ORG_X)).institutionalTemplates.compose.generate({ ...termBase, subjects: { contractId: ws.id, addendumId: ad1.id } } as any)))?.code).toBe("NOT_FOUND");
     // Os 3 modelos de contrato coexistem: 3 vínculos `contrato` ATIVOS no órgão, um por natureza, nenhum desativado.
     const ctrBindings = await rows<{ scope_nature: string }>("SELECT scope_nature FROM institutional_template_bindings WHERE organization_id = ? AND document_kind = 'contrato' AND active = 1", [ORG_A]);
     expect(ctrBindings.map((b) => b.scope_nature).sort()).toEqual(["bens", "obras-engenharia", "servicos"]);

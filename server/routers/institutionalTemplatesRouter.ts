@@ -222,7 +222,7 @@ const generateInput = z.object({
   /** Documento(s) oficial(is) EXATO(S) (id + versão + hash) escolhido(s) por pessoa para cada docRef — nunca "o último". */
   officialPins: z.object({ TR: officialPin.optional(), ETP: officialPin.optional(), DFD: officialPin.optional(), PESQUISA: officialPin.optional(), PROJETO_BASICO: officialPin.optional() }).strict().optional(),
   /** DOC-MODELS (Frente C) — sujeito documental EXATO (contrato / parecer do órgão, vinculado ao processo) escolhido por pessoa. */
-  subjects: z.object({ contractId: id.optional(), legalOpinionId: id.optional() }).strict().optional(),
+  subjects: z.object({ contractId: id.optional(), legalOpinionId: id.optional(), addendumId: id.optional(), apostilleId: id.optional() }).strict().optional(),
 }).strict();
 
 /**

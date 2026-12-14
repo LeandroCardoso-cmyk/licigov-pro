@@ -52,6 +52,7 @@ import { assertExpectedContractRevision, saveGovernedContractEdit } from "../ser
 import { ContractApostilleAssignmentInvalidError } from "../domain/contractWorkspace";
 // SEM-062 (SW-C1) — proposta de herança (contratado/valor) com procedência (import isolado).
 import { proposeContractInheritance } from "../services/contractInheritanceService";
+import { adoptComposedAddendumTerm } from "../services/contractComposedTermService";
 
 const DOC_KINDS = ["contrato", "aditivo", "apostilamento", "rescisao", "anexo"] as const;
 const ADDENDUM_TYPES = ["prazo", "valor", "quantitativo", "qualitativo"] as const;
@@ -344,6 +345,26 @@ export const contractWorkspaceRouter = router({
       await requireContract(input.contractId, orgId);
       return createAddendum({ organizationId: orgId, contractId: input.contractId, addendumType: input.addendumType, justification: input.justification, newValue: input.newValue, newTerm: input.newTerm, newEndDate: input.newEndDate, requestOrigin: input.requestOrigin, actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey })
         .catch(mapInstrumentStatusError);
+    }),
+
+  /**
+   * CONTRACTUAL-CLOSURE-01 (Frente C) — adota a minuta EXATA composta por modelo institucional (pin: rascunho + hash) como nova versão do
+   * termo deste aditivo, após a revalidação canônica STRICT da emissão. Não formaliza, não assina e não aprova: a formalização continua em
+   * `formalizeAddendum`, sobre a versão vigente do termo.
+   */
+  adoptComposedAddendumTerm: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20),
+      generatedDocumentId: z.string().min(1).max(64), contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return adoptComposedAddendumTerm({
+        organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId, generatedDocumentId: input.generatedDocumentId,
+        contentHash: input.contentHash, actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      });
     }),
 
   /**

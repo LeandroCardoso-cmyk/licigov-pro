@@ -26,6 +26,7 @@ import { contractWorkspacesTable, legalOpinionWorkspacesTable, procurementProces
 import { getDb } from "../../../db/connection";
 import { getCurrentDecision } from "../../../db/institutionalDecisions";
 import { getContractingSubjectView } from "../../../db/contractingSubject";
+import { getContractAddendumById, getContractApostilleById } from "../../../db/contractWorkspace";
 import { resolveActiveReferenceSet } from "../../../db/legalReference";
 import type { VariableCatalog2 } from "../../../domain/institutionalTemplates";
 import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTemplates/composer";
@@ -77,7 +78,14 @@ export interface SourceReadContext {
 }
 
 /** DOC-MODELS (Frente C) — ids EXATOS dos sujeitos documentais próprios (Contract Workspace / workspace do parecer) do órgão. */
-export interface DocumentSubjectPins { readonly contractId?: string; readonly legalOpinionId?: string }
+export interface DocumentSubjectPins {
+  readonly contractId?: string;
+  readonly legalOpinionId?: string;
+  /** CONTRACTUAL-CLOSURE-01 (Frente B) — termo aditivo EXATO do contrato pinado (cada aditivo tem rascunho e histórico próprios). */
+  readonly addendumId?: string;
+  /** CONTRACTUAL-CLOSURE-01 (Frente B) — apostilamento EXATO do contrato pinado. */
+  readonly apostilleId?: string;
+}
 
 interface Memo {
   disclosure?: BudgetDisclosure | null;
@@ -264,6 +272,28 @@ function contractNumberParts(raw: string): { numero?: string; ano?: number } {
   return m ? { numero: m[1], ano: Number(m[2]) } : { numero: t };
 }
 
+/**
+ * CONTRACTUAL-CLOSURE-01 (Frente B) — termo pinado (aditivo OU apostilamento) do contrato pinado. Termo de outro contrato ou de outro
+ * órgão é indistinguível de inexistente (SUBJECT_NOT_FOUND); os dois pins juntos são ambíguos (SUBJECT_PIN_CONFLICT). Nada é escolhido
+ * pelo servidor ("o último termo"): sem pin, não há instrumento.
+ */
+async function pinnedInstrument(rc: SourceReadContext, contractId: string): Promise<{ key: "aditivo" | "apostilamento"; id: string; sequence: number } | undefined> {
+  const addendumId = rc.subjects?.addendumId;
+  const apostilleId = rc.subjects?.apostilleId;
+  if (addendumId && apostilleId) throw unavailable("CONTRACT", "SUBJECT_PIN_CONFLICT", "informe o termo aditivo OU o apostilamento, nunca os dois");
+  if (addendumId) {
+    const a = await getContractAddendumById(addendumId, contractId, rc.organizationId);
+    if (!a) throw unavailable("CONTRACT", "SUBJECT_NOT_FOUND", "termo aditivo inexistente neste contrato");
+    return { key: "aditivo", id: a.id, sequence: a.sequence };
+  }
+  if (apostilleId) {
+    const a = await getContractApostilleById(apostilleId, contractId, rc.organizationId);
+    if (!a) throw unavailable("CONTRACT", "SUBJECT_NOT_FOUND", "apostilamento inexistente neste contrato");
+    return { key: "apostilamento", id: a.id, sequence: a.sequence };
+  }
+  return undefined;
+}
+
 async function subjectSource(rc: SourceReadContext, source: "CONTRACT" | "LEGAL_OPINION"): Promise<Record<string, unknown>> {
   // O pin é verificado ANTES de qualquer leitura: sem o sujeito exato a falha é sempre SUBJECT_PIN_REQUIRED (fail-closed).
   const pinned = source === "CONTRACT" ? rc.subjects?.contractId : rc.subjects?.legalOpinionId;
@@ -289,10 +319,17 @@ async function subjectSource(rc: SourceReadContext, source: "CONTRACT" | "LEGAL_
     if (has("contratado.razaoSocial") && ws.contractor.trim()) setNestedIfAbsent(data, "contratado.razaoSocial", ws.contractor.trim());
     const cents = Math.round(Number(ws.value) * 100);
     if (has("valorTotal") && Number.isSafeInteger(cents) && cents > 0) data["valorTotal"] = cents;
+    // Frente B — instrumento EXATO (aditivo/apostilamento) do MESMO contrato e órgão; sua sequência é canônica (nunca digitada).
+    const instrument = await pinnedInstrument(rc, ws.id);
+    if (instrument) {
+      owned.add("instrumento.sequencia");
+      if (has("instrumento.sequencia")) setNestedIfAbsent(data, "instrumento.sequencia", instrument.sequence);
+    }
     const record = await readGovernedRecord(rc.organizationId, "CONTRACT", id, rc.catalog);
     withGoverned("CONTRACT", data, record, owned);
-    // O sujeito entra no digest da fonte: trocar o contrato pinado é SEMPRE mudança de fonte (replay/drift detectáveis).
-    data["sujeito"] = { contrato: ws.id };
+    // O sujeito entra no digest da fonte: trocar o contrato (ou o termo) pinado é SEMPRE mudança de fonte (replay/drift detectáveis).
+    // Sem instrumento pinado o digest é byte a byte o anterior.
+    data["sujeito"] = instrument ? { contrato: ws.id, [instrument.key]: instrument.id } : { contrato: ws.id };
     return data;
   }
   const id = pinned;
