@@ -351,12 +351,25 @@ export async function resolveSourcesV2(
         const disclosure = await disclosureOf(rc, memo);
         const data: Record<string, unknown> = {};
         if (declares(rc.catalog, "PRICE_RESEARCH", "quadroPesquisaPrecos")) data.quadroPesquisaPrecos = await priceResearchRows(rc, disclosure);
+        // Citação do Relatório de Pesquisa de Preços OFICIAL exato (pin validado); sem pin ⇒ ausente (falha fechada).
+        const pin = rc.official?.PESQUISA;
+        if (pin && declares(rc.catalog, "PRICE_RESEARCH", "referencia")) {
+          data.referencia = { documentId: pin.documentId, lineageId: pin.lineageId, version: pin.version, contentHash: pin.contentHash, title: pin.title };
+        }
         put(source, await govern(rc, memo, source, data, await processRecordOf(rc, memo)));
         break;
       }
       case "RESULT": break; // sem autoridade: omitida (nunca inventada)
       case "PARAMS": throw unavailable("PARAMS", "UNSUPPORTED_IN_V2", "PARAMS não existe no catálogo v2: cada variável aponta para a fonte real");
-      case "DFD": case "ETP": break; // documentos oficiais entram por docRef/pin, não por dados
+      case "DFD": case "ETP": {
+        // Documentos oficiais entram por docRef/pin, não por dados. DOC-MODELS: a citação em linha (`referencia`, document_ref) é a
+        // identidade do MESMO documento oficial exato já validado pelo pin (id + versão + hash + título); sem pin ⇒ ausente (falha fechada).
+        const pin = rc.official?.[source];
+        if (pin && declares(rc.catalog, source, "referencia")) {
+          put(source, { referencia: { documentId: pin.documentId, lineageId: pin.lineageId, version: pin.version, contentHash: pin.contentHash, title: pin.title } });
+        }
+        break;
+      }
       default: throw unavailable(String(source), "UNKNOWN_SOURCE", "fonte fora do contrato");
     }
   }

@@ -314,7 +314,7 @@
     },
     "REFERENCIA_PESQUISA_PRECOS": {
       "kind": "variable",
-      "var": "pesquisaPrecos.documentoOficial"
+      "var": "pesquisaPrecos.referencia"
     },
     "SECRETARIA_REQUISITANTE": {
       "kind": "variable",

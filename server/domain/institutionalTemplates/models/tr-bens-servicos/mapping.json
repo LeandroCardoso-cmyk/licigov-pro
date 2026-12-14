@@ -398,7 +398,7 @@
     },
     "REFERENCIA_PESQUISA_PRECOS": {
       "kind": "variable",
-      "var": "pesquisaPrecos.referenciaDocumento"
+      "var": "pesquisaPrecos.referencia"
     },
     "REGRA_CUSTOS_MERCADO_REPACTUACAO": {
       "kind": "variable",

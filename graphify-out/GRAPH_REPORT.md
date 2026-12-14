@@ -1,16 +1,16 @@
-# Graph Report - licigov-pro  (2026-12-13)
+# Graph Report - licigov-pro  (2026-12-14)
 
 ## Corpus Check
-- 3561 files · ~6,538,839 words
+- 3561 files · ~6,539,072 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 27845 nodes · 68473 edges · 1141 communities (1001 shown, 140 thin omitted)
+- 27845 nodes · 68474 edges · 1141 communities (1001 shown, 140 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 503 edges (avg confidence: 0.73)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f7a74214`
+- Built from commit: `0e4ee9f5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -62,7 +62,7 @@
 - dependencies
 - governanceService.ts
 - ProcurementItemPanel.tsx
-- editalBridgeService.ts
+- preliminaryReferenceService.ts
 - sprint35-pilot-execution.test.ts
 - connection.ts
 - rc462-knowledge-binding-framework.test.ts
@@ -1177,8 +1177,8 @@ Cohesion: 0.01
 Nodes (305): Router(), AiAssistantPanel(), Props, Result, Tab, TAB_CONFIG, AIChatBox(), AIChatBoxProps (+297 more)
 
 ### Community 2 - "composer2.ts"
-Cohesion: 0.03
-Nodes (175): ManifestBody, DocumentExcerpt, sha256Hex(), Inline2, DocRefKind, TemplateNode, assessBudgetItemsCoherence(), BUDGET_ITEMS_DIVERGENT (+167 more)
+Cohesion: 0.02
+Nodes (224): ManifestBody, PersistedManifest, StoredManifest, DocumentExcerpt, sha256Hex(), Inline2, DocRefKind, TemplateNode (+216 more)
 
 ### Community 3 - "dfdPrefill.ts"
 Cohesion: 0.03
@@ -1265,8 +1265,8 @@ Cohesion: 0.09
 Nodes (49): ExtractionActionsPanel(), ExtractionActionsProps, ExtractionObservationsPanel(), ExtractionWarning, ItemCardProps, PriceResearchItemCard(), PriceResearchQuoteRow(), QuoteRowProps (+41 more)
 
 ### Community 24 - "variableCatalog2.ts"
-Cohesion: 0.04
-Nodes (135): arg(), main(), addAnchor(), Anchor, AnchorKind, AST_SCHEMA_2, BranchMark, checkAiSlot() (+127 more)
+Cohesion: 0.03
+Nodes (140): arg(), main(), addAnchor(), Anchor, AnchorKind, AST_SCHEMA_2, BranchMark, checkAiSlot() (+132 more)
 
 ### Community 25 - "prompt11-6-spreadsheet-sandbox.test.ts"
 Cohesion: 0.05
@@ -1350,15 +1350,15 @@ Nodes (77): archiver, @aws-sdk/client-s3, @aws-sdk/lib-storage, busboy, cookie, 
 
 ### Community 45 - "governanceService.ts"
 Cohesion: 0.02
-Nodes (217): InstitutionalDecision, PackageCheck, CandidateProvenanceReport, CandidateProvenanceState, diffImportProvenance(), evaluateCandidateProvenance(), ExpectedCandidateProvenance, ProvenanceDiff (+209 more)
+Nodes (206): InstitutionalDecision, PackageCheck, CandidateProvenanceReport, CandidateProvenanceState, diffImportProvenance(), evaluateCandidateProvenance(), ExpectedCandidateProvenance, ProvenanceDiff (+198 more)
 
 ### Community 46 - "ProcurementItemPanel.tsx"
 Cohesion: 0.05
 Nodes (60): confirmGate, CurrentCatmatDecisionUI, currentDecisionText(), DECISION_LABEL, isPastSuggestion(), SUGGESTION_STATE_LABEL, SuggestionStateUI, CatmatDecisionPayload (+52 more)
 
-### Community 47 - "editalBridgeService.ts"
-Cohesion: 0.04
-Nodes (84): DraftSnapshotRow, getDraftById(), getDraftByProcessKind(), listDraftEditHashes(), lockDraftForReference(), LockingExecutor, observeDraftForReferenceTx(), parseArr() (+76 more)
+### Community 47 - "preliminaryReferenceService.ts"
+Cohesion: 0.07
+Nodes (44): DraftSnapshotRow, getDraftById(), getDraftByProcessKind(), listDraftEditHashes(), lockDraftForReference(), LockingExecutor, observeDraftForReferenceTx(), parseArr() (+36 more)
 
 ### Community 48 - "sprint35-pilot-execution.test.ts"
 Cohesion: 0.05
@@ -1374,7 +1374,7 @@ Nodes (57): b(), BindingExplanation, explainBinding(), TYPE_REASON, BindingGraph
 
 ### Community 51 - "domain/institutionalTemplates/index.ts"
 Cohesion: 0.02
-Nodes (193): TemplateNode2, composeTemplate(), anchorLookup(), AnchorMapping, AnnexMapping, compileAndVerifyMaster(), compileApprovedMaster(), CompiledMaster (+185 more)
+Nodes (201): TemplateNode2, composeTemplate(), anchorLookup(), AnchorMapping, AnnexMapping, compileAndVerifyMaster(), compileApprovedMaster(), CompiledMaster (+193 more)
 
 ### Community 52 - "direct-procurement-rbac-contract.test.ts"
 Cohesion: 0.12
@@ -1466,7 +1466,7 @@ Nodes (46): InsertLawChunk, LawChunk, LegalReferenceEntry, legalReferenceSetEven
 
 ### Community 74 - "institutional-templates-edital-pilot-services.test.ts"
 Cohesion: 0.04
-Nodes (94): arg(), dryRun(), formatReport(), has(), main(), parseConfirm(), staging(), PersistedManifest (+86 more)
+Nodes (98): arg(), dryRun(), formatReport(), has(), main(), parseConfirm(), staging(), BASELINE_CAPABILITIES_D4BB209 (+90 more)
 
 ### Community 75 - "authoringContext.ts"
 Cohesion: 0.03
@@ -1654,7 +1654,7 @@ Nodes (34): ActionClassification, assessHallucinationRisk(), BLOCKED_ACTIONS, bu
 
 ### Community 121 - "templateCompositionService.ts"
 Cohesion: 0.02
-Nodes (163): PersistedBinding, TemplatePersistenceErrorCode, PersistedIdentity, PersistedRevision, RevisionStepResult, DECISION_OUTCOMES, DECISION_SUBJECT_TYPES, DocRefKind2 (+155 more)
+Nodes (140): TemplatePersistenceErrorCode, listEmittedByOrigin(), DECISION_OUTCOMES, DECISION_SUBJECT_TYPES, DocRefKind2, AnyVariableCatalog, findAnyVariable(), isCatalogV2() (+132 more)
 
 ### Community 122 - "templates-persistence-mysql-smoke.test.ts"
 Cohesion: 0.03
@@ -1705,8 +1705,8 @@ Cohesion: 0.06
 Nodes (32): build, client/src/**/*, dist, dom, dom.iterable, esnext, node, node_modules (+24 more)
 
 ### Community 134 - "workflowService.ts"
-Cohesion: 0.05
-Nodes (69): RevisionStepInput, referencedVariables2(), Inline, referencedVariables(), findAnyVariable(), isAstV2(), referencedVariablesAny(), BindingResolution (+61 more)
+Cohesion: 0.03
+Nodes (95): PersistedBinding, PersistedIdentity, PersistedRevision, RevisionStepInput, RevisionStepResult, referencedVariables2(), referencedVariables(), isAstV2() (+87 more)
 
 ### Community 135 - "tenantOnboardingService.ts"
 Cohesion: 0.09
@@ -1845,8 +1845,8 @@ Cohesion: 0.04
 Nodes (132): RFC-4648, users, ConfigError, main(), getPlatformMfaKeyConfig(), MfaKeySetting, parseKey(), PLATFORM_MFA_KEY_MIN_LENGTH (+124 more)
 
 ### Community 169 - "institutional-templates-lane-b-service.test.ts"
-Cohesion: 0.06
-Nodes (53): BINDING_SCOPE_KEYS, BINDING_SCOPE_SLUG_KEYS, BindingScopeKey, CurrentBindingRequest, normalizeScopeSlug(), resolveCurrentTemplateBinding(), resolveTemplateBinding(), resolveWithVigencia() (+45 more)
+Cohesion: 0.09
+Nodes (35): TEMPLATE_REVIEW_NOTICE, ast, canonicalSources(), catalog, composeRequest(), draftRevision(), H(), identity (+27 more)
 
 ### Community 170 - "instrumentTerms.ts"
 Cohesion: 0.15
@@ -5108,9 +5108,9 @@ Nodes (7): assessPreflightTarget(), LOCAL_HOSTS, main(), PREFLIGHT_EXIT, PREFLIG
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `getDb()` connect `getDb` to `schema.ts`, `dfdPrefill.ts`, `ingestionRouter.ts`, `integration.ts`, `licenseGovernance.ts`, `contractService.ts`, `contractWorkspaceRouter.ts`, `legalOpinionWorkspaceService.ts`, `catmatGovernanceService.ts`, `directProcurementService.ts`, `sprint50-workspace.test.ts`, `procurementProcessRouter.ts`, `draftSnapshotExportService.ts`, `itemMaterializationService.ts`, `institutionalRequestService.ts`, `new016-official-document-immutability-mysql-smoke.test.ts`, `procurement.ts`, `new003-lgpd-export-disabled.test.ts`, `procurementItemsService.ts`, `templates-edital-bll-e2e-mysql-smoke.test.ts`, `admin-ux-03-supplier-identity-ai-cost.test.ts`, `editalBridgeService.ts`, `connection.ts`, `contractInheritanceService.ts`, `sprint25-hardening.test.ts`, `externalLegalOpinionService.ts`, `processLifecycleService.ts`, `p143-preliminary-tr-edital-mysql-smoke.test.ts`, `directContractsRouter.ts`, `procurementProcessService.ts`, `governedLawCorpusMaterializer.ts`, `authoringContext.ts`, `contractsRouter.ts`, `importPromotionService.ts`, `aiExecutionEngine.ts`, `departmentOperationService.ts`, `officialDocuments.ts`, `controlCenterRouter.ts`, `productionMonitoringService.ts`, `directInstructionGuard.ts`, `embeddingReindex.ts`, `importStagingService.ts`, `documentEngineService.ts`, `sprint49-copilots.test.ts`, `embeddings.ts`, `operationRecordScheduleBackfill.ts`, `templateCompositionService.ts`, `templates-persistence-mysql-smoke.test.ts`, `invitationService.ts`, `tenantOnboardingService.ts`, `fileIngestionService.ts`, `contractingSubjectReconciliationService.ts`, `operationRecordService.ts`, `editalPreparationService.ts`, `priceResearchReviewGroups.ts`, `db/legalOpinionWorkspace.ts`, `featureFlagAdminService.ts`, `departmentOperation.ts`, `requireControlCenterDb`, `services/gemini.ts`, `sprint5op-department-operation.test.ts`, `emailDispatcher.ts`, `legalOpinionAuthorityService.ts`, `sprint501-business-domains.test.ts`, `sem043-official-artifact-ledger-mysql-smoke.test.ts`, `documentIntakeService.ts`, `documentPromotionService.ts`, `operation-record-lifecycle-mysql-smoke.test.ts`, `slotResolutionService.ts`, `directProcurementRouter.ts`, `institutionalConsultationService.ts`, `knowledgeGraph.ts`, `itemCatalogClassificationService.ts`, `operationalCalendarSources.ts`, `aiResilience.ts`, `sdk.ts`, `routers.ts`, `p15-1-direct-governance-mysql-smoke.test.ts`, `f2-edital-consolidated-export-mysql-smoke.test.ts`, `document-engine-generate-race-mysql-smoke.test.ts`, `r2-leg005-legacy-items-catmat-disabled.test.ts`, `prompt12-cognitive-evidence-integrity.test.ts`, `getDirectProcurementWorkspace`, `workspaceRiskService.ts`?**
+- **Why does `getDb()` connect `getDb` to `schema.ts`, `dfdPrefill.ts`, `ingestionRouter.ts`, `integration.ts`, `licenseGovernance.ts`, `contractService.ts`, `contractWorkspaceRouter.ts`, `legalOpinionWorkspaceService.ts`, `catmatGovernanceService.ts`, `directProcurementService.ts`, `sprint50-workspace.test.ts`, `procurementProcessRouter.ts`, `draftSnapshotExportService.ts`, `itemMaterializationService.ts`, `institutionalRequestService.ts`, `new016-official-document-immutability-mysql-smoke.test.ts`, `procurement.ts`, `new003-lgpd-export-disabled.test.ts`, `procurementItemsService.ts`, `templates-edital-bll-e2e-mysql-smoke.test.ts`, `admin-ux-03-supplier-identity-ai-cost.test.ts`, `preliminaryReferenceService.ts`, `connection.ts`, `contractInheritanceService.ts`, `sprint25-hardening.test.ts`, `externalLegalOpinionService.ts`, `processLifecycleService.ts`, `p143-preliminary-tr-edital-mysql-smoke.test.ts`, `directContractsRouter.ts`, `procurementProcessService.ts`, `governedLawCorpusMaterializer.ts`, `authoringContext.ts`, `contractsRouter.ts`, `importPromotionService.ts`, `aiExecutionEngine.ts`, `departmentOperationService.ts`, `officialDocuments.ts`, `controlCenterRouter.ts`, `productionMonitoringService.ts`, `directInstructionGuard.ts`, `embeddingReindex.ts`, `importStagingService.ts`, `documentEngineService.ts`, `sprint49-copilots.test.ts`, `embeddings.ts`, `operationRecordScheduleBackfill.ts`, `templateCompositionService.ts`, `templates-persistence-mysql-smoke.test.ts`, `invitationService.ts`, `tenantOnboardingService.ts`, `fileIngestionService.ts`, `contractingSubjectReconciliationService.ts`, `operationRecordService.ts`, `editalPreparationService.ts`, `priceResearchReviewGroups.ts`, `db/legalOpinionWorkspace.ts`, `featureFlagAdminService.ts`, `departmentOperation.ts`, `requireControlCenterDb`, `services/gemini.ts`, `sprint5op-department-operation.test.ts`, `emailDispatcher.ts`, `legalOpinionAuthorityService.ts`, `sprint501-business-domains.test.ts`, `sem043-official-artifact-ledger-mysql-smoke.test.ts`, `documentIntakeService.ts`, `documentPromotionService.ts`, `operation-record-lifecycle-mysql-smoke.test.ts`, `slotResolutionService.ts`, `directProcurementRouter.ts`, `institutionalConsultationService.ts`, `knowledgeGraph.ts`, `itemCatalogClassificationService.ts`, `operationalCalendarSources.ts`, `aiResilience.ts`, `sdk.ts`, `routers.ts`, `p15-1-direct-governance-mysql-smoke.test.ts`, `f2-edital-consolidated-export-mysql-smoke.test.ts`, `document-engine-generate-race-mysql-smoke.test.ts`, `r2-leg005-legacy-items-catmat-disabled.test.ts`, `prompt12-cognitive-evidence-integrity.test.ts`, `getDirectProcurementWorkspace`, `workspaceRiskService.ts`?**
   _High betweenness centrality (0.050) - this node is a cross-community bridge._
-- **Why does `e()` connect `e` to `f2-edital-consolidated-export-mysql-smoke.test.ts`, `contractingSubjectReconciliationService.ts`, `contractWorkspaceRouter.ts`, `contractService.ts`, `operationRecordService.ts`, `tabularExtraction.ts`, `prompt12-cognitive-evidence-integrity.test.ts`, `institutionalConsultationService.ts`, `itemMaterializationService.ts`, `homologation-e2e.ts`, `r11-semantic-authority-guards.test.ts`, `procurementItemsService.ts`, `label.tsx`, `admin-ux-03-supplier-identity-ai-cost.test.ts`, `ontologyValidation.ts`, `itemCatalogClassificationService.ts`, `editalBridgeService.ts`, `source-scope-router-001.test.ts`, `templates-edital-context-reuse-mysql-smoke.test.ts`, `contextReuse.ts`, `aiExecutionEngine.ts`, `departmentOperationService.ts`, `catalogIntegrationService.ts`, `retrievalService.ts`, `semanticMemory.ts`, `_core/index.ts`?**
+- **Why does `e()` connect `e` to `f2-edital-consolidated-export-mysql-smoke.test.ts`, `contractingSubjectReconciliationService.ts`, `contractWorkspaceRouter.ts`, `contractService.ts`, `operationRecordService.ts`, `tabularExtraction.ts`, `prompt12-cognitive-evidence-integrity.test.ts`, `institutionalConsultationService.ts`, `itemMaterializationService.ts`, `homologation-e2e.ts`, `r11-semantic-authority-guards.test.ts`, `procurementItemsService.ts`, `label.tsx`, `admin-ux-03-supplier-identity-ai-cost.test.ts`, `ontologyValidation.ts`, `itemCatalogClassificationService.ts`, `preliminaryReferenceService.ts`, `source-scope-router-001.test.ts`, `templates-edital-context-reuse-mysql-smoke.test.ts`, `contextReuse.ts`, `aiExecutionEngine.ts`, `departmentOperationService.ts`, `catalogIntegrationService.ts`, `retrievalService.ts`, `semanticMemory.ts`, `_core/index.ts`?**
   _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Why does `d()` connect `ontologyValidation.ts` to `source-scope-router-001.test.ts`, `label.tsx`, `rcx2-institutional-bootstrap-framework.test.ts`, `authoringContext.ts`, `rc45-legal-knowledge-foundation.test.ts`, `governanceService.ts`, `contextReuse.ts`, `directProcurementRouter.ts`, `rc47-institutional-knowledge-framework.test.ts`, `packageAuthority.ts`, `promptBuilders.ts`, `variableCatalog2.ts`, `institutionalConsultationService.ts`, `sprint501-business-domains.test.ts`?**
   _High betweenness centrality (0.020) - this node is a cross-community bridge._

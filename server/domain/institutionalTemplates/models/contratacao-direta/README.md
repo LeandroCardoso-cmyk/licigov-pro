@@ -6,13 +6,14 @@ Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 
 - Tipo documental do motor: `contr_direta`
 - Fonte: modelo-mestre `CD_INSTRUCAO_CONTRATACAO_DIRETA` `1.0.0-draft` — SHA-256 `873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2` (23385 bytes). A fonte **não** é versionada.
-- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `524cff982395d97c9c403f7521df3b9c1b631d99c3f64b58698b6bf15ce0241f`.
+- Compilação: `tpl-master-compiler/2`, gate de paridade PASS; hash semântico da AST `a183f8bbca8f204d1bd323dcdabe181dc49bcb9763d5296c342b1f0c9f06ec05`.
 - Entradas: 73 (dataTable 2, variable 71); condições: 22; notas do sistema renderizadas: 0.
-- Catálogo `contratacao-direta/1.0.0-draft.c2`: 84 variáveis por fonte — BUDGET 2, IDENTITY 6, LEGAL_OPINION 3, LIFECYCLE 3, NORMATIVE 5, POLICY 1, PRICE_RESEARCH 1, PROCESS 62, TR 1.
+- Catálogo `contratacao-direta/1.0.0-draft.c2`: 84 variáveis por fonte — BUDGET 2, ETP 1, IDENTITY 6, LEGAL_OPINION 3, LIFECYCLE 3, NORMATIVE 5, POLICY 1, PRICE_RESEARCH 1, PROCESS 61, TR 1.
 - Regras governadas: 0.
 
 ## Fontes que dependem de extensão ou decisão
 
+- **ETP** (1): documento oficial do ETP (por referência exata, não por dados).
 - **LEGAL_OPINION** (3): dados do PARECER (sujeito documental próprio).
 - **NORMATIVE** (5): acervo normativo governado (reference set ativo; regulamentos municipais só verificados).
 - **PRICE_RESEARCH** (1): pesquisa de preços governada (itens canônicos + preço de referência).

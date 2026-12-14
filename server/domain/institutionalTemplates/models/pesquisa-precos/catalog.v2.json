@@ -274,16 +274,6 @@
       }
     },
     {
-      "name": "pesquisaPrecos.documentoOficial",
-      "source": "PRICE_RESEARCH",
-      "path": "documentoOficial",
-      "description": "Referência ao documento oficial de pesquisa de preços (pin: versão e hash; nunca texto livre) [Documento oficial — PENDENTE: sem tipo DocRef próprio nem resolvedor de pin; REFERENCIA_PESQUISA_PRECOS]",
-      "type": "document_ref",
-      "renderable": true,
-      "required": true,
-      "documentKind": "ANNEX"
-    },
-    {
       "name": "pesquisaPrecos.indiceAtualizacao",
       "source": "PROCESS",
       "path": "pesquisaPrecos.indiceAtualizacao",
@@ -608,6 +598,16 @@
           "label": "Situação do preço"
         }
       ]
+    },
+    {
+      "name": "pesquisaPrecos.referencia",
+      "source": "PRICE_RESEARCH",
+      "path": "referencia",
+      "description": "Relatório de Pesquisa de Preços OFICIAL citado (pin exato: título, versão; id e hash no M1) [Documento oficial `pesquisa_precos`; REFERENCIA_PESQUISA_PRECOS]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": true,
+      "documentKind": "PESQUISA"
     },
     {
       "name": "pesquisaPrecos.responsavelCargo",

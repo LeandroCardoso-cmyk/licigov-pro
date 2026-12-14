@@ -197,7 +197,12 @@ async function loadCanonicalInputs(
   if (prelimKinds.length && !ports.canonical.pinPreliminaryDocuments) {
     throw new TemplateSourceUnavailableError(`preliminary:${prelimKinds[0]}`, "PRELIMINARY_UNSUPPORTED", "referência preliminar indisponível neste ambiente");
   }
-  const officialKinds = needs.docRefKinds.filter((k) => !prelimKinds.includes(k));
+  // DOC-MODELS — citação EM LINHA de outro documento (variável das fontes DFD/ETP, ex.: "conforme o ETP …"): a mesma autoridade do docRef —
+  // o documento oficial EXATO pinado por pessoa (geração) ou a autoridade atual (revalidação); sem pin ⇒ falha fechada, nunca "o último".
+  const declaresRef = (source: string) => isCatalogV2(t.catalog) && t.catalog.vars.some((v) => v.source === source && v.path === "referencia");
+  const inlineDocKinds: DocRefKind2[] = requiredSources(t.revision, t.catalog).flatMap((s): DocRefKind2[] =>
+    s === "DFD" || s === "ETP" ? [s] : s === "PRICE_RESEARCH" && declaresRef(s) ? ["PESQUISA"] : []);
+  const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])].filter((k) => !prelimKinds.includes(k));
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).
   const [officialDocuments, preliminaryDocuments, identityFingerprint] = await Promise.all([

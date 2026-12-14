@@ -864,6 +864,21 @@
       "absentText": "a preencher"
     },
     {
+      "name": "etp.referencia",
+      "source": "ETP",
+      "path": "referencia",
+      "description": "Estudo Técnico Preliminar OFICIAL citado (pin exato: título, versão; id e hash no M1) [Documento oficial `etp`; REFERENCIA_ETP]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.etpElaborado",
+        "value": true
+      },
+      "documentKind": "ETP"
+    },
+    {
       "name": "instituicao.agenteContratacaoNome",
       "source": "IDENTITY",
       "path": "agenteContratacaoNome",
@@ -1057,6 +1072,16 @@
       }
     },
     {
+      "name": "pesquisaPrecos.referencia",
+      "source": "PRICE_RESEARCH",
+      "path": "referencia",
+      "description": "Relatório de Pesquisa de Preços OFICIAL citado (pin exato: título, versão; id e hash no M1) [Documento oficial `pesquisa_precos`; REFERENCIA_PESQUISA_PRECOS]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": true,
+      "documentKind": "PESQUISA"
+    },
+    {
       "name": "processo.ano",
       "source": "PROCESS",
       "path": "ano",
@@ -1125,34 +1150,10 @@
       "documentKind": "TR"
     },
     {
-      "name": "referencia.etp",
-      "source": "PROCESS",
-      "path": "referencias.etp",
-      "description": "ETP oficial (pin exato) [Documento oficial; só no bloco SE_ETP_ELABORADO; REFERENCIA_ETP]",
-      "type": "document_ref",
-      "renderable": true,
-      "required": false,
-      "documentKind": "ETP",
-      "requiredWhen": {
-        "op": "eq",
-        "var": "decisao.etpElaborado",
-        "value": true
-      }
-    },
-    {
       "name": "referencia.numeroDfd",
       "source": "LIFECYCLE",
       "path": "numeroDfd",
       "description": "Número do DFD oficial do processo (referência a outro documento; ≠ número deste Termo) [Ciclo de vida — DFD oficial; resolvedor pelo pin do DFD pendente; NUMERO_DFD]",
-      "type": "string",
-      "renderable": true,
-      "required": true
-    },
-    {
-      "name": "referencia.pesquisaPrecos",
-      "source": "PRICE_RESEARCH",
-      "path": "referenciaRelatorio",
-      "description": "Relatório de Pesquisa de Preços oficial (número, versão e hash) [Pesquisa de preços (documento dono); DocRefKind2 não tem PESQUISA_PRECOS — campo governado pendente; REFERENCIA_PESQUISA_PRECOS]",
       "type": "string",
       "renderable": true,
       "required": true

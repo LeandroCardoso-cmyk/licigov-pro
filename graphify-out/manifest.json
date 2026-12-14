@@ -13810,13 +13810,13 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1797184591.905282,
-    "ast_hash": "d098b70d3da29ebec643c6ea0e5a1de6",
+    "mtime": 1797206504.6753411,
+    "ast_hash": "dc9e989140a8f8cd43b2214a24a14594",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
-    "mtime": 1797043693.8085003,
-    "ast_hash": "823b11161fccac8a1e466a35456e2760",
+    "mtime": 1797206466.8244154,
+    "ast_hash": "754a835921801173140b769d3501aa04",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/draftAdapter.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797184591.9045026,
-    "ast_hash": "b86b3487564162b2bb4ecede1f795be6",
+    "mtime": 1797206466.8249567,
+    "ast_hash": "617e6d944c490467dba3b5c69f7ab56c",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14105,8 +14105,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/ast2.ts": {
-    "mtime": 1797144524.460048,
-    "ast_hash": "b0328b14691cc94c288e7b0e9de0037d",
+    "mtime": 1797206466.8240178,
+    "ast_hash": "60483600a45eb82e240ff1f30c72709f",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/astVersions.ts": {
@@ -14115,8 +14115,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer2.ts": {
-    "mtime": 1797144524.4605021,
-    "ast_hash": "926c5dd38b8fd300d40e9b7cb83123ce",
+    "mtime": 1797206504.6726015,
+    "ast_hash": "75c01e87cfe64c444e492b93ef84002d",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composerRequirements.ts": {
@@ -14245,8 +14245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalSources.ts": {
-    "mtime": 1797145425.963905,
-    "ast_hash": "125718e8828cc97b1bb23026e86f418f",
+    "mtime": 1797206466.82534,
+    "ast_hash": "adf741114d5a87a232fd2914c721a5d3",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/governanceAdapter.ts": {
@@ -17410,7 +17410,7 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/candidateModelPackages.ts": {
-    "mtime": 1797206183.385734,
+    "mtime": 1797206558.4578943,
     "ast_hash": "6d855ca25f023af2dfd51d4f2e9b294a",
     "semantic_hash": ""
   },
@@ -17420,13 +17420,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/ast.json": {
-    "mtime": 1797206163.980393,
-    "ast_hash": "4905f42368caa3c63ba960b9f248f8db",
+    "mtime": 1797206571.6444173,
+    "ast_hash": "32d86c7d9d122d164c19755d63e203aa",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/catalog.v2.json": {
-    "mtime": 1797206163.196697,
-    "ast_hash": "7520a15b99c2201b527946e98e48a19b",
+    "mtime": 1797206567.6674817,
+    "ast_hash": "e0c4f118dcc8fcc1289acb57e272662f",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/legalReview.json": {
@@ -17435,18 +17435,18 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/mapping.json": {
-    "mtime": 1797206163.19494,
-    "ast_hash": "ceaf0c35c80bf0d4f266a92c212edcf9",
+    "mtime": 1797206547.9689298,
+    "ast_hash": "a6777772aa934204e1fcf31bb64bc64a",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/provenance.json": {
-    "mtime": 1797206163.980393,
-    "ast_hash": "0de51fb8c8c317fa760cf3a423c97edf",
+    "mtime": 1797206571.6444173,
+    "ast_hash": "2f4f21567c613e7baca5d105a58aa0ef",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/report.json": {
-    "mtime": 1797206163.980393,
-    "ast_hash": "3ef9c2b4b06a3455e2135374dc1ac527",
+    "mtime": 1797206571.6444173,
+    "ast_hash": "b2739f2957cad0cb27caea597f7c182c",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/rules.json": {
@@ -17780,13 +17780,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/ast.json": {
-    "mtime": 1797206160.5523927,
-    "ast_hash": "1afbfa3b4e193fa5b9a9ed9fb06dd2dc",
+    "mtime": 1797206568.472417,
+    "ast_hash": "6564cfb8400b128d9b461ecee166ab8e",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/catalog.v2.json": {
-    "mtime": 1797206159.7445078,
-    "ast_hash": "13276a481784ee9850ded88b28f0750b",
+    "mtime": 1797206567.6609824,
+    "ast_hash": "ad3398c3df67aa745f2608c6cd6eff7f",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/legalReview.json": {
@@ -17795,18 +17795,18 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/mapping.json": {
-    "mtime": 1797206159.7431061,
-    "ast_hash": "c06a8873375e3db33d990e23e18d1cf7",
+    "mtime": 1797206547.9579885,
+    "ast_hash": "1ab636028dd940dfb3bb68ddc4c774c7",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/provenance.json": {
-    "mtime": 1797206160.5523927,
-    "ast_hash": "0088a14e774adb69c1c1ae1e4900b06f",
+    "mtime": 1797206568.472417,
+    "ast_hash": "497ed6fdb55e94a7f03f692ca1519fdd",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/report.json": {
-    "mtime": 1797206160.5523927,
-    "ast_hash": "10efc569ae17d67cb72cf20272dc4687",
+    "mtime": 1797206568.472417,
+    "ast_hash": "5f2efe24190f8aba8e0fe3a0c8e4f6e1",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/rules.json": {
@@ -17860,13 +17860,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/pesquisa-precos/ast.json": {
-    "mtime": 1797206162.2483928,
+    "mtime": 1797206569.256417,
     "ast_hash": "1a02df4fcb086a85303c792a6bafdc03",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/pesquisa-precos/catalog.v2.json": {
-    "mtime": 1797206161.4783812,
-    "ast_hash": "401bfd1627fe50531da46eb29de5ed4a",
+    "mtime": 1797206567.6626463,
+    "ast_hash": "59a8a2874d8c1f38f4b12c95842a3dd5",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/pesquisa-precos/legalReview.json": {
@@ -17875,17 +17875,17 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/pesquisa-precos/mapping.json": {
-    "mtime": 1797206161.4769802,
-    "ast_hash": "0cffd14638535d7e77b7e60f90a54c01",
+    "mtime": 1797206547.9608028,
+    "ast_hash": "3de23ff8a4d0b0b3f4ed548dfff5eb12",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/pesquisa-precos/provenance.json": {
-    "mtime": 1797206162.2483928,
-    "ast_hash": "9bd23af948ffbe8e84eaa8777c89bbce",
+    "mtime": 1797206569.2604172,
+    "ast_hash": "109397d84bc2cdc7272f2e3a809534de",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/pesquisa-precos/report.json": {
-    "mtime": 1797206162.2483928,
+    "mtime": 1797206569.2604172,
     "ast_hash": "cb8dda17e4483d8d18eddd309b6247ed",
     "semantic_hash": ""
   },
@@ -17900,12 +17900,12 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/projeto-basico/ast.json": {
-    "mtime": 1797206163.120393,
+    "mtime": 1797206570.8924172,
     "ast_hash": "b22fe7694b23322db1ddf78fd6c65e09",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/projeto-basico/catalog.v2.json": {
-    "mtime": 1797206162.3315895,
+    "mtime": 1797206567.6659083,
     "ast_hash": "1f33c64e667a3f6d3f50a3862ce5379d",
     "semantic_hash": ""
   },
@@ -17915,17 +17915,17 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/projeto-basico/mapping.json": {
-    "mtime": 1797206162.3296704,
+    "mtime": 1797206547.966103,
     "ast_hash": "6f37c4fd9155bbc48fe984538609c46f",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/projeto-basico/provenance.json": {
-    "mtime": 1797206163.120393,
+    "mtime": 1797206570.8924172,
     "ast_hash": "fdd933ec49adf65e4975081863cf1973",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/projeto-basico/report.json": {
-    "mtime": 1797206163.120393,
+    "mtime": 1797206570.8924172,
     "ast_hash": "bbfade4de2bd499c61f01a2fca7036d7",
     "semantic_hash": ""
   },
@@ -17940,13 +17940,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/ast.json": {
-    "mtime": 1797206161.3923929,
-    "ast_hash": "54ac7774d0dc0cade00cbfea2046b4a8",
+    "mtime": 1797206570.068417,
+    "ast_hash": "2197a727d1266439a46ba8a2284aa340",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/catalog.v2.json": {
-    "mtime": 1797206160.6396472,
-    "ast_hash": "b65c7b9d0acfda3ad25a6ff61466f181",
+    "mtime": 1797206567.6644995,
+    "ast_hash": "1073dbb028950f35cf8f9f65e7182e0d",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/legalReview.json": {
@@ -17955,18 +17955,18 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/mapping.json": {
-    "mtime": 1797206160.6381989,
-    "ast_hash": "17b01c4f60f8ecc16cee8a36eb776d1a",
+    "mtime": 1797206547.9635127,
+    "ast_hash": "ed40449cade8bd10b8fb499b7c922ed3",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/provenance.json": {
-    "mtime": 1797206161.3923929,
-    "ast_hash": "98d3bb17c8ef942f7a9c8587db40ae3f",
+    "mtime": 1797206570.0724173,
+    "ast_hash": "e5e510b11b1ba4275142ebaa773509da",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/report.json": {
-    "mtime": 1797206161.3923929,
-    "ast_hash": "c82378181635ae5fbc848f512cd8d1c2",
+    "mtime": 1797206570.0724173,
+    "ast_hash": "1342e7999232ae4ef5ab2a7428ae5a63",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/rules.json": {
@@ -17980,73 +17980,73 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contratacao-direta/README.md": {
-    "mtime": 1797206252.0003283,
-    "ast_hash": "3abd6bd74707ae749ea15676b8f756de",
+    "mtime": 1797206571.7108672,
+    "ast_hash": "76af2ca4967884ce216c092a7a31bb75",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/README.md": {
-    "mtime": 1797206252.0012577,
+    "mtime": 1797206571.7117918,
     "ast_hash": "342bf6d4b550b521e6c29aa3c4067086",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/README.md": {
-    "mtime": 1797206252.0019999,
+    "mtime": 1797206571.7126849,
     "ast_hash": "082ec40e073edefa54e27a1a2f9042e9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/README.md": {
-    "mtime": 1797206252.0027523,
+    "mtime": 1797206571.7135484,
     "ast_hash": "481a5efbb25183465abc7dee4d596ffd",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/README.md": {
-    "mtime": 1797206251.9959586,
+    "mtime": 1797206571.7063117,
     "ast_hash": "929e114ca02b18e27f1c93d7ef8473b0",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-comprasgov/README.md": {
-    "mtime": 1797206251.9978383,
+    "mtime": 1797206571.7081366,
     "ast_hash": "2b9ee9de3a3b0af23700c95dac3395b9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-presencial/README.md": {
-    "mtime": 1797206251.9995449,
+    "mtime": 1797206571.7098882,
     "ast_hash": "0c7ab5112ed59e079285b5b34e2c8715",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-pregao-eletronico-comprasgov/README.md": {
-    "mtime": 1797206251.9911094,
+    "mtime": 1797206571.702193,
     "ast_hash": "c494b11eff91ae87a68ce003dfdb921c",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-pregao-presencial/README.md": {
-    "mtime": 1797206251.9931395,
+    "mtime": 1797206571.7044177,
     "ast_hash": "ae86a38ba3de18f24029541eb79c5629",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/etp/README.md": {
-    "mtime": 1797206251.9865804,
-    "ast_hash": "aeed13fe69c6acfd094624afb74fe163",
+    "mtime": 1797206571.6968567,
+    "ast_hash": "05160b8984da1754fa2c945f62b17cfc",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/parecer-juridico/README.md": {
-    "mtime": 1797206252.003511,
+    "mtime": 1797206571.7142746,
     "ast_hash": "5770f9082edca3bc22f0ec672fae0a3f",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/pesquisa-precos/README.md": {
-    "mtime": 1797206251.9873447,
+    "mtime": 1797206571.6979165,
     "ast_hash": "e1d284f2c8d5ee67a1caff46daeba681",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/projeto-basico/README.md": {
-    "mtime": 1797206251.9889705,
+    "mtime": 1797206571.7003472,
     "ast_hash": "e1328427b9fa1ff0cb9518ad2c9d5c2d",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/tr-bens-servicos/README.md": {
-    "mtime": 1797206251.9882464,
-    "ast_hash": "0ac99beba627c52bb1dac427d97653b6",
+    "mtime": 1797206571.6991744,
+    "ast_hash": "1eafb942a750bc7d07f12d32606e4592",
     "semantic_hash": ""
   }
 }

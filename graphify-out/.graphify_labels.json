@@ -46,7 +46,7 @@
   "44": "dependencies",
   "45": "governanceService.ts",
   "46": "ProcurementItemPanel.tsx",
-  "47": "editalBridgeService.ts",
+  "47": "preliminaryReferenceService.ts",
   "48": "sprint35-pilot-execution.test.ts",
   "49": "connection.ts",
   "50": "rc462-knowledge-binding-framework.test.ts",

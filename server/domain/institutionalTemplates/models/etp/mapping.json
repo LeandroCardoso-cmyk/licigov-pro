@@ -390,7 +390,7 @@
     },
     "REFERENCIA_PESQUISA_PRECOS": {
       "kind": "variable",
-      "var": "pesquisaPrecos.documentoOficial"
+      "var": "pesquisaPrecos.referencia"
     },
     "RESPONSAVEL_TECNICO_NOME": {
       "kind": "variable",

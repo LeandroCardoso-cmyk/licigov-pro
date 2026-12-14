@@ -2421,7 +2421,7 @@
             },
             {
               "t": "var",
-              "name": "pesquisaPrecos.referenciaDocumento"
+              "name": "pesquisaPrecos.referencia"
             },
             {
               "t": "text",

@@ -347,11 +347,11 @@
     },
     "REFERENCIA_ETP": {
       "kind": "variable",
-      "var": "referencia.etp"
+      "var": "etp.referencia"
     },
     "REFERENCIA_PESQUISA_PRECOS": {
       "kind": "variable",
-      "var": "referencia.pesquisaPrecos"
+      "var": "pesquisaPrecos.referencia"
     },
     "SECRETARIA_REQUISITANTE": {
       "kind": "variable",

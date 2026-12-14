@@ -1044,13 +1044,14 @@
       }
     },
     {
-      "name": "pesquisaPrecos.referenciaDocumento",
+      "name": "pesquisaPrecos.referencia",
       "source": "PRICE_RESEARCH",
-      "path": "referenciaDocumento",
-      "description": "Identificação do documento oficial de pesquisa de preços (número, versão) [Pesquisa de preços; não há DocRefKind para pesquisa de preços — PENDENTE virar pin; REFERENCIA_PESQUISA_PRECOS]",
-      "type": "string",
+      "path": "referencia",
+      "description": "Relatório de Pesquisa de Preços OFICIAL citado (pin exato: título, versão; id e hash no M1) [Documento oficial `pesquisa_precos`; REFERENCIA_PESQUISA_PRECOS]",
+      "type": "document_ref",
       "renderable": true,
-      "required": true
+      "required": true,
+      "documentKind": "PESQUISA"
     },
     {
       "name": "processo.ano",

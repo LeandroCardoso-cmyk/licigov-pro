@@ -313,7 +313,7 @@
                     },
                     {
                       "t": "var",
-                      "name": "referencia.etp"
+                      "name": "etp.referencia"
                     },
                     {
                       "t": "text",
@@ -384,7 +384,7 @@
             },
             {
               "t": "var",
-              "name": "referencia.pesquisaPrecos"
+              "name": "pesquisaPrecos.referencia"
             },
             {
               "t": "text",

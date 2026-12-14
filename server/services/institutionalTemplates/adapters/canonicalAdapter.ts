@@ -21,7 +21,7 @@ import { TemplateSourceUnavailableError, type CanonicalReferencePort, type Reque
 import { resolveSourcesV2 } from "./canonicalSources";
 
 const DOMAIN = "processo_licitatorio";
-const OFFICIAL_TYPE: Partial<Record<DocRefKind2, "dfd" | "etp" | "tr">> = { DFD: "dfd", ETP: "etp", TR: "tr" };
+const OFFICIAL_TYPE: Partial<Record<DocRefKind2, "dfd" | "etp" | "tr" | "pesquisa_precos">> = { DFD: "dfd", ETP: "etp", TR: "tr", PESQUISA: "pesquisa_precos" };
 const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 /** Hash do conteúdo de um documento oficial, exatamente como o pin o verifica (fonte única para listar e validar pins). */
 export const officialContentHash = (content: string | null | undefined): string => sha256(content ?? "");

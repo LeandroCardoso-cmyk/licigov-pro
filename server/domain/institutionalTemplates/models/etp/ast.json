@@ -1151,7 +1151,7 @@
             },
             {
               "t": "var",
-              "name": "pesquisaPrecos.documentoOficial"
+              "name": "pesquisaPrecos.referencia"
             },
             {
               "t": "text",
