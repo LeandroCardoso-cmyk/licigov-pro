@@ -312,6 +312,8 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
     await publishCandidateModel(ORG_A, ctr.slug, key);
     const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `ctr-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
+    let revsCur = revs;
+    orgRev = revs.orgRevision;
     const input = (subjects?: Record<string, string>) => ({ processId: w.processId, documentKind: "contrato", documentType: "contrato", scope: {}, title: "Minuta de contrato (sintética)", ...(subjects ? { subjects } : {}) });
 
     // Sem o contrato EXATO ⇒ falha fechada (o servidor nunca escolhe "o último contrato").
@@ -353,7 +355,8 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // PARECER — pedido institucional real ao domínio Parecer Jurídico e recebimento pelo procurador (workspace real; MECHANISM_ONLY).
     const par = MODEL_PACKAGES.find((x) => x.slug === "parecer-juridico" && x.candidate)!;
     await publishCandidateModel(ORG_A, par.slug, key);
-    orgRev = (await seedCandidateGoverned(w, par.catalog as any, { tag: `par-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } })).orgRevision;
+    revsCur = await seedCandidateGoverned(w, par.catalog as any, { tag: `par-${RUN}`, ...revsCur, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
+    orgRev = revsCur.orgRevision;
     const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "processo_licitatorio", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: w.processId, title: "Parecer sintético", requestedBy: U[`${ORG_A}:manager`], correlationId: `dmc-par-${RUN}` } as any);
     const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG_A, lawyerId: U[`${ORG_A}:manager`], correlationId: `dmc-par-ws-${RUN}` });
     await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: par.catalog.version, fields: governedFieldsFor("LEGAL_OPINION", {}, par.catalog as any), expectedRevision: 0, confirm: true, idempotencyKey: key("par-ok"), decision: decision() } as any);
@@ -363,6 +366,39 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const parText = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'parecer_inicial'", [ORG_A, w.processId]))[0].content;
     expect(parText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(parText).not.toMatch(/Moreira Sales/i);
+    // Demais modelos do macrogrupo contratual sobre o MESMO contrato real pinado (um rascunho por processo e tipo: o rascunho
+    // `contrato` anterior é descartado no banco descartável antes do próximo modelo do mesmo tipo).
+    const others: Array<[string, string, string]> = [["contrato-obras-engenharia", "contrato", "contrato"], ["contrato-prestacao-servicos", "contrato", "contrato"], ["termo-aditivo", "aditivo", "aditivo"], ["termo-apostilamento", "apostilamento", "apostilamento"], ["termo-extincao-contratual", "extincao", "rescisao"]];
+    const composedOthers: string[] = [];
+    let ctrRev = 1;
+    let parRev = 1;   // idem para o parecer   // revisão CAS do registro governado do contrato (1 após o primeiro registro acima)
+    for (const [slug, kind, type] of others) {
+      const pkgO = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate);
+      expect(pkgO, slug).toBeTruthy();
+      // Sem dimensão de escopo "natureza do objeto", bens/obras/serviços disputam o MESMO vínculo `contrato`: troca de modelo
+      // (o vínculo anterior é desativado no banco descartável — equivalente à substituição governada pelo órgão).
+      if (kind === "contrato") await conn.execute("UPDATE institutional_template_bindings SET active = 0 WHERE organization_id = ? AND document_kind = 'contrato'", [ORG_A]);
+      if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, slug])).length) await publishCandidateModel(ORG_A, slug, key);
+      const r = await seedCandidateGoverned(w, pkgO!.catalog as any, { tag: `${slug}-${RUN}`, orgRevision: orgRev, processRevision: revsCur.processRevision, scenario: { ...E2E_SCENARIO } });
+      orgRev = r.orgRevision; revsCur = r;
+      const cFields = governedFieldsFor("CONTRACT", {}, pkgO!.catalog as any);
+      const lFields = governedFieldsFor("LEGAL_OPINION", {}, pkgO!.catalog as any);
+      if (Object.keys(lFields).length) {
+        await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: pkgO!.catalog.version, fields: lFields, expectedRevision: parRev++, confirm: true, idempotencyKey: key(`par-${slug}`), decision: decision() } as any);
+      }
+      if (Object.keys(cFields).length) {
+        await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: pkgO!.catalog.version, fields: cFields, expectedRevision: ctrRev++, confirm: true, idempotencyKey: key(`ctr-${slug}`), decision: decision() } as any);
+      }
+      await conn.execute("DELETE FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, type]);
+      await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: kind, documentType: type, scope: {}, title: `${pkgO!.displayName} (sintético)`, subjects: { contractId: ws.id, legalOpinionId: op.id } } as any)
+        .catch((x: any) => { throw new Error(`${slug}: ${x?.message}`); });
+      const t = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, type]))[0].content;
+      expect(t, slug).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
+      expect(t, slug).toContain("Fornecedora Sintética Ltda");
+      composedOthers.push(slug);
+    }
+    expect(composedOthers).toHaveLength(5);
+
   }, 240_000);
 
   it("Frente C — Contratação Direta: Pesquisa → ETP → TR → instrução compostos e emitidos sobre o workspace REAL da Direta (sem DFD/licitação)", async () => {
