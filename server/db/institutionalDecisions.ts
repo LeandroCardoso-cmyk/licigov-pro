@@ -10,7 +10,7 @@ import { and, asc, desc, eq, like } from "drizzle-orm";
 import { getDb } from "./connection";
 import {
   institutionalDecisionsTable, directProcurementWorkspacesTable, institutionalTemplateRevisionsTable, documentCompositionManifestsTable,
-  procurementProcessesTable, organizations, contractWorkspacesTable, contractAddendaTable, legalOpinionWorkspacesTable,
+  procurementProcessesTable, organizations, contractWorkspacesTable, contractAddendaTable, legalOpinionWorkspacesTable, contractWsApostillesTable,
 } from "../../drizzle/schema";
 import { isDuplicateKeyError, type ProcurementExecutor } from "./procurement";
 import type { DecisionSubjectType, InstitutionalDecision, InstitutionalDecisionType, AuthorityValidation } from "../domain/institutionalDecision";
@@ -71,6 +71,21 @@ export async function lockDecisionSubject(
   if (subjectType === "contract.subject_fields") {
     const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
       .where(and(eq(contractWorkspacesTable.id, subjectId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
+  }
+  // CONTRACTUAL-READINESS-01 (Frente A) — fatos do INSTRUMENTO: `<contractId>:addendum:<id>` | `<contractId>:apostille:<id>`. Primeira trava = linha
+  // do CONTRATO, depois a do instrumento (ordem da formalização/adoção); instrumento de outro contrato/órgão é indistinguível de inexistente.
+  if (subjectType === "contract.instrument_fields") {
+    const [contractId, tag, instrumentId, extra] = subjectId.split(":");
+    if (!contractId || !instrumentId || extra !== undefined || (tag !== "addendum" && tag !== "apostille")) return false;
+    const ws = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    if (ws.length !== 1) return false;
+    const t = tag === "addendum" ? contractAddendaTable : contractWsApostillesTable;
+    const rows = await tx.select({ id: t.id }).from(t)
+      .where(and(eq(t.id, instrumentId), eq(t.contractId, contractId), eq(t.organizationId, organizationId)))
       .for("update");
     return rows.length === 1;
   }

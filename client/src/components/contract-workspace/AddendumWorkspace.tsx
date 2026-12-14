@@ -3,6 +3,7 @@ import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { ADDENDUM_TYPE_LABELS } from "./labels";
 import ExternalLegalOpinionCard from "../direct-procurement/ExternalLegalOpinionCard";
+import ComposedTermAdoption from "./ComposedTermAdoption";
 
 /**
  * AddendumWorkspace — REAL (tRPC).
@@ -200,6 +201,7 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{ADDENDUM_STATUS_LABELS[a.status] ?? a.status}</span>
+                {(a.status === "minuta" || a.status === "aguardando_parecer") && <ComposedTermAdoption contractId={contractId} addendumId={a.id} />}
                 {(a.status === "minuta" || a.status === "aguardando_parecer") && <FormalizeAddendumForm contractId={contractId} addendum={a} />}
                 {a.status === "finalizado" && a.documentReference && <p className="max-w-xs text-right text-[11px] text-muted-foreground">{a.documentReference}</p>}
               </div>

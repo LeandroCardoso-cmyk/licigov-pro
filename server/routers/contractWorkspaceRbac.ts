@@ -141,6 +141,10 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
     classes: ["READ"], oldBuilder: "tenantProcedure", minRole: null,
     rationale: "Leitura escopada por organização.", sideEffects: [],
   },
+  addendumComposedTerm: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "CONTRACTUAL-READINESS-01 (Frente D) — leitura da minuta composta EXATA do aditivo (id, hash, revisão do modelo), das pendências da MESMA revalidação da emissão e da versão vigente do termo; escopo do tenant e do contrato; sem efeitos.", sideEffects: [],
+  },
   listAddendumLegalOpinions: {
     classes: ["READ"], oldBuilder: "tenantProcedure", minRole: null,
     rationale: "PROMPT 09 — leitura dos pareceres solicitados para um aditivo (seleção na formalização); escopo do tenant e do contrato.", sideEffects: [],

@@ -17,7 +17,7 @@ import { GovernedSourceService } from "../../services/institutionalTemplates/gov
 import { createVariableCatalogPort } from "../../services/institutionalTemplates/catalogRegistry";
 import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
 import { FF_INSTITUTIONAL_TEMPLATES_V1 } from "../../services/institutionalTemplates/portsRegistry";
-import { AUTHORITY_OWNED_PATHS, ORG_SCOPE_SOURCES, PROCESS_SCOPE_SOURCES } from "../../domain/institutionalTemplates/governedSources";
+import { AUTHORITY_OWNED_PATHS, ORG_SCOPE_SOURCES, PROCESS_SCOPE_SOURCES, instrumentKindOfPath, type InstrumentKind } from "../../domain/institutionalTemplates/governedSources";
 import { isCanonicalProjection } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAuthority";
 import { recordContextAssertions } from "../../services/canonicalContextService";
@@ -72,6 +72,19 @@ export function governedFieldsFor(source: VariableSource2, scenario: Scenario = 
     if (isCanonicalProjection(def.name)) continue;       // autoridade canônica (projeção): nunca é decisão humana
     if (ALWAYS_DERIVED(def.name)) continue;              // PR #288: plataforma/itens/orçamento/ciclo de vida: derivados da origem, nunca gravados no Edital
     if (def.name.startsWith("pos.")) continue;          // pós-homologação: NUNCA preenchido no pré-certame ("a preencher")
+    // CONTRACTUAL-READINESS-01 — fatos de termo (aditivo/apostilamento) são do PRÓPRIO instrumento (`instrumentFieldsFor`), nunca do processo.
+    if (source === "PROCESS" && instrumentKindOfPath(def.path)) continue;
+    const value = Object.prototype.hasOwnProperty.call(scenario, def.name) ? scenario[def.name] : sampleValue(def);
+    if (value !== undefined) out[def.path] = value;
+  }
+  return out;
+}
+
+/** CONTRACTUAL-READINESS-01 — fatos SINTÉTICOS de UM instrumento (seção PROCESS do catálogo do termo, caminhos do tipo informado). */
+export function instrumentFieldsFor(kind: InstrumentKind, scenario: Scenario = {}, catalog: { vars: readonly VariableDef2[] }): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const def of catalog.vars) {
+    if (def.source !== "PROCESS" || instrumentKindOfPath(def.path) !== kind || def.type === "document_ref") continue;
     const value = Object.prototype.hasOwnProperty.call(scenario, def.name) ? scenario[def.name] : sampleValue(def);
     if (value !== undefined) out[def.path] = value;
   }

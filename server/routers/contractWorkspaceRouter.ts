@@ -52,7 +52,7 @@ import { assertExpectedContractRevision, saveGovernedContractEdit } from "../ser
 import { ContractApostilleAssignmentInvalidError } from "../domain/contractWorkspace";
 // SEM-062 (SW-C1) — proposta de herança (contratado/valor) com procedência (import isolado).
 import { proposeContractInheritance } from "../services/contractInheritanceService";
-import { adoptComposedAddendumTerm } from "../services/contractComposedTermService";
+import { adoptComposedAddendumTerm, getAddendumComposedTerm } from "../services/contractComposedTermService";
 
 const DOC_KINDS = ["contrato", "aditivo", "apostilamento", "rescisao", "anexo"] as const;
 const ADDENDUM_TYPES = ["prazo", "valor", "quantitativo", "qualitativo"] as const;
@@ -434,6 +434,18 @@ export const contractWorkspaceRouter = router({
       await requireContract(input.contractId, orgId);
       const { requestId } = await requestContractLegalOpinion({ organizationId: orgId, contractId: input.contractId, requestType: input.requestType ?? "LEGAL_OPINION_INITIAL", requestedBy: ctx.user.id, documents: input.addendumId ? undefined : input.documents, addendumId: input.addendumId, correlationId: ctx.correlationId });
       return { requestId, status: "aguardando_parecer" as const };
+    }),
+
+  /**
+   * CONTRACTUAL-READINESS-01 (Frente D) — leitura da minuta composta EXATA do aditivo (id + hash + revisão do modelo), das pendências da MESMA
+   * revalidação da emissão e da versão VIGENTE do termo (base da formalização e do parecer correspondente). Sem efeitos.
+   */
+  addendumComposedTerm: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getAddendumComposedTerm({ organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId });
     }),
 
   listAddendumLegalOpinions: tenantProcedure

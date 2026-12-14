@@ -608,7 +608,8 @@ jobs:
           server/__tests__/integration/doc-models-art75-value-mysql-smoke.test.ts \
           server/__tests__/integration/doc-models-template-update-mysql-smoke.test.ts \
           server/__tests__/integration/doc-excellence-snapshot-export-mysql-smoke.test.ts \
-          server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts
+          server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts \
+          server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts
 
   # ── GATE OBRIGATÓRIO 4: build de produção real (vite build + esbuild) ──
   build:

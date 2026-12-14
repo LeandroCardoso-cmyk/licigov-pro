@@ -39,7 +39,29 @@ export type OrgScopeSource = (typeof ORG_SCOPE_SOURCES)[number];
  */
 export const CONTRACT_SCOPE_SOURCES = ["CONTRACT"] as const;
 export const LEGAL_OPINION_SCOPE_SOURCES = ["LEGAL_OPINION"] as const;
-export type GovernedScope = "PROCESS" | "ORG" | "CONTRACT" | "LEGAL_OPINION";
+/**
+ * CONTRACTUAL-READINESS-01 (Frente A) — fatos POR INSTRUMENTO (termo aditivo / apostilamento EXATO de um contrato). Os catálogos dos termos
+ * declaram esses fatos na fonte PROCESS (caminhos `aditivo.*`, `apostila.*`, `decisoes.aditivo*`, `decisoes.apostila*`); o registro governado,
+ * porém, é do PRÓPRIO instrumento (assunto `<contrato>:addendum|apostille:<id>`), nunca do processo: dois aditivos do mesmo contrato não
+ * compartilham valores, justificativas nem decisões. O escopo aceita só a seção PROCESS e só os caminhos reservados ao tipo do instrumento.
+ */
+export const INSTRUMENT_SCOPE_SOURCES = ["PROCESS"] as const;
+export type GovernedScope = "PROCESS" | "ORG" | "CONTRACT" | "LEGAL_OPINION" | "INSTRUMENT";
+export type InstrumentKind = "aditivo" | "apostilamento";
+/** Prefixos de caminho (fonte PROCESS) cuja autoridade é o registro do instrumento — nunca o registro do processo. */
+export const INSTRUMENT_PATH_PREFIXES: Readonly<Record<InstrumentKind, readonly string[]>> = Object.freeze({
+  aditivo: ["aditivo.", "decisoes.aditivo"],
+  apostilamento: ["apostila.", "decisoes.apostila"],
+});
+/** Tipo de instrumento dono do caminho da fonte PROCESS (`undefined` = fato do processo). */
+export function instrumentKindOfPath(path: string): InstrumentKind | undefined {
+  for (const kind of Object.keys(INSTRUMENT_PATH_PREFIXES) as InstrumentKind[]) {
+    if (INSTRUMENT_PATH_PREFIXES[kind].some((prefix) => path.startsWith(prefix))) return kind;
+  }
+  return undefined;
+}
+/** Recusa estável: fato de instrumento gravado no registro do PROCESSO (ou de outro tipo de instrumento). */
+export const INSTRUMENT_FIELD_OWNED = "INSTRUMENT_FIELD_OWNED";
 
 /**
  * Caminhos cuja AUTORIDADE é um dado canônico do domínio (nunca decisão humana). Chaves = `fonte` → caminhos do catálogo.
@@ -83,7 +105,8 @@ export interface GovernedPayload {
 }
 
 export function allowedSources(scope: GovernedScope): readonly VariableSource2[] {
-  return scope === "PROCESS" ? PROCESS_SCOPE_SOURCES : scope === "ORG" ? ORG_SCOPE_SOURCES : scope === "CONTRACT" ? CONTRACT_SCOPE_SOURCES : LEGAL_OPINION_SCOPE_SOURCES;
+  return scope === "PROCESS" ? PROCESS_SCOPE_SOURCES : scope === "ORG" ? ORG_SCOPE_SOURCES : scope === "CONTRACT" ? CONTRACT_SCOPE_SOURCES
+    : scope === "INSTRUMENT" ? INSTRUMENT_SCOPE_SOURCES : LEGAL_OPINION_SCOPE_SOURCES;
 }
 
 /** Valida UMA seção contra o catálogo v2 (tipos e caminhos). Devolve os campos normalizados. */

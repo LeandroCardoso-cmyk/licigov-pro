@@ -90,6 +90,9 @@ export const DECISION_SUBJECT_TYPES = [
   // id do workspace do parecer (lock da linha do parecer). Mesmo ledger e mesmo CAS por revisão dos campos do processo.
   "contract.subject_fields",
   "legal_opinion.subject_fields",
+  // CONTRACTUAL-READINESS-01 (Frente A) — fatos do INSTRUMENTO: assunto = `<contractId>:addendum:<id>` | `<contractId>:apostille:<id>`; lock da
+  // linha do CONTRATO e depois da linha do instrumento (mesma ordem da formalização/adoção do termo). Mesmo ledger e CAS por revisão.
+  "contract.instrument_fields",
 ] as const;
 export type DecisionSubjectType = (typeof DECISION_SUBJECT_TYPES)[number];
 

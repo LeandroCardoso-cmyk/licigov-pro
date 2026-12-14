@@ -8,8 +8,8 @@
  */
 import type { TemplateIssue } from "../../domain/institutionalTemplates";
 import {
-  BUDGET_DISCLOSURES, GOVERNED_FIELDS_SCHEMA, allowedSources, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
-  type BudgetDisclosure, type GovernedPayload, type GovernedScope,
+  BUDGET_DISCLOSURES, GOVERNED_FIELDS_SCHEMA, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
+  type BudgetDisclosure, type GovernedPayload, type GovernedScope, type InstrumentKind,
 } from "../../domain/institutionalTemplates/governedSources";
 import { ALWAYS_DERIVED, DERIVED_VARIABLES } from "../../domain/institutionalTemplates/certameAuthority";
 import { normalizeValue2 } from "../../domain/institutionalTemplates/valueTypes2";
@@ -44,6 +44,16 @@ export interface RecordFieldsInput extends DecisionActInput {
   readonly participation?: unknown;
 }
 
+/** Assunto do registro do instrumento: exatamente UM pin (aditivo OU apostilamento) — nunca escolhido pelo servidor. */
+export function instrumentSubject(p: { contractId: string; addendumId?: string; apostilleId?: string }): { subjectId: string; kind: InstrumentKind } {
+  const ids = [p.contractId, p.addendumId, p.apostilleId].filter((x): x is string => typeof x === "string");
+  if (ids.some((x) => !/^[A-Za-z0-9_-]{1,20}$/.test(x))) throw new TemplateWorkflowError("VALIDATION_FAILED", "identificador de contrato/instrumento inválido");
+  if (!p.addendumId === !p.apostilleId) throw new TemplateWorkflowError("VALIDATION_FAILED", "informe o termo aditivo OU o apostilamento exato (exatamente um)");
+  return p.addendumId
+    ? { subjectId: `${p.contractId}:addendum:${p.addendumId}`, kind: "aditivo" }
+    : { subjectId: `${p.contractId}:apostille:${p.apostilleId}`, kind: "apostilamento" };
+}
+
 export class GovernedSourceService {
   constructor(private readonly catalogs: VariableCatalogPort) {}
 
@@ -53,12 +63,24 @@ export class GovernedSourceService {
     return c;
   }
 
-  private async record(ctx: WorkflowContext, scope: GovernedScope, subjectId: string, input: RecordFieldsInput, what: string): Promise<RecordedDecision> {
+  private async record(ctx: WorkflowContext, scope: GovernedScope, subjectId: string, input: RecordFieldsInput, what: string, instrument?: InstrumentKind): Promise<RecordedDecision> {
     assertHumanActor(ctx.actor);
     requireConfirmed(input, what);
     const catalog = this.catalog(input.catalogVersion);
     if (!(allowedSources(scope) as readonly string[]).includes(input.source)) {
       throw new TemplateWorkflowError("VALIDATION_FAILED", `a fonte ${input.source} não aceita campos governados neste escopo`);
+    }
+    // CONTRACTUAL-READINESS-01 (Frente A) — o fato de um termo (aditivo/apostilamento) pertence ao PRÓPRIO instrumento: nunca ao registro do
+    // processo (seria compartilhado por todos os termos) nem ao de outro tipo de instrumento. Recusa explícita, nada gravado.
+    const ownerOf = (path: string): InstrumentKind | undefined => (input.source === "PROCESS" ? instrumentKindOfPath(path) : undefined);
+    if (input.fields && typeof input.fields === "object" && !Array.isArray(input.fields)) {
+      const misplaced = Object.keys(input.fields).filter((path) => ownerOf(path) !== instrument);
+      if (misplaced.length) {
+        throw new TemplateWorkflowError("VALIDATION_FAILED", instrument
+          ? `${INSTRUMENT_FIELD_OWNED}: este registro aceita só os fatos do ${instrument === "aditivo" ? "termo aditivo" : "apostilamento"} informado`
+          : `${INSTRUMENT_FIELD_OWNED}: fatos de termo aditivo/apostilamento são registrados no PRÓPRIO instrumento, não no processo`,
+          misplaced.slice(0, 20).map((path) => ({ code: INSTRUMENT_FIELD_OWNED, path: `${input.source}.${path}`, message: "caminho reservado ao registro do instrumento" })));
+      }
     }
     const section = validateGovernedSection(catalog, scope, input.source, input.fields, "write");
     if (!section.ok) throw new TemplateWorkflowError("VALIDATION_FAILED", "campos governados inválidos", toIssues(section.issues));
@@ -79,7 +101,8 @@ export class GovernedSourceService {
       // Autoridades DERIVADAS têm escritor próprio (ex.: data-base do orçamento): uma escrita genérica da seção nunca as apaga.
       ...catalog.vars.filter((v) => v.source === input.source && ALWAYS_DERIVED(v.name)).map((v) => v.path),
     ]);
-    const declared = new Set([...declaredPaths(catalog, input.source)].filter((p) => !canonicalPaths.has(p)));
+    // Caminhos de OUTRO dono (instrumento ≠ este registro) ficam fora da substituição: valores legados são preservados como história.
+    const declared = new Set([...declaredPaths(catalog, input.source)].filter((p) => !canonicalPaths.has(p) && ownerOf(p) === instrument));
     const foreign = Object.fromEntries(Object.entries(current?.raw.sections?.[input.source] ?? {}).filter(([p]) => !declared.has(p)));
     const merged: GovernedPayload = {
       sections: { ...((current?.raw.sections ?? {}) as GovernedPayload["sections"]), [input.source]: { ...foreign, ...(section.ok ? section.value : {}) } },
@@ -111,6 +134,16 @@ export class GovernedSourceService {
    */
   recordContractFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string }): Promise<RecordedDecision> {
     return this.record(ctx, "CONTRACT", input.contractId, input, "registrar os dados do contrato");
+  }
+
+  /**
+   * CONTRACTUAL-READINESS-01 (Frente A) — fatos do INSTRUMENTO exato (termo aditivo OU apostilamento de um contrato do órgão): valores,
+   * justificativas e decisões do termo. Assunto = `<contratoId>:addendum|apostille:<id>`; o lock do ledger valida contrato + instrumento no
+   * órgão (outro órgão/contrato ⇒ NOT_FOUND). A sequência do termo segue canônica (`instrumento.sequencia`, nunca digitada).
+   */
+  recordInstrumentFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string; addendumId?: string; apostilleId?: string }): Promise<RecordedDecision> {
+    const { subjectId, kind } = instrumentSubject(input);
+    return this.record(ctx, "INSTRUMENT", subjectId, input, `registrar os dados do ${kind === "aditivo" ? "termo aditivo" : "apostilamento"}`, kind);
   }
 
   /** DOC-MODELS (Frente C) — fatos do PARECER como sujeito documental próprio (assunto = id do workspace do parecer do órgão). */

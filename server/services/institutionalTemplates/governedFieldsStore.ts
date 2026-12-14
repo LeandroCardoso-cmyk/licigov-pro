@@ -18,9 +18,11 @@ export const GOVERNED_SUBJECT_TYPE = {
   PROCESS: "procurement.source_fields", ORG: "institutional.policy",
   // DOC-MODELS (Frente C) — sujeitos documentais próprios: assunto = id do Contract Workspace / do workspace do parecer.
   CONTRACT: "contract.subject_fields", LEGAL_OPINION: "legal_opinion.subject_fields",
+  // CONTRACTUAL-READINESS-01 (Frente A) — fatos do INSTRUMENTO exato: assunto = `<contratoId>:addendum|apostille:<id>` (lock contrato → instrumento).
+  INSTRUMENT: "contract.instrument_fields",
 } as const;
-export const GOVERNED_DECISION_TYPE = { PROCESS: "source_fields_declared", ORG: "institutional_policy", CONTRACT: "source_fields_declared", LEGAL_OPINION: "source_fields_declared" } as const;
-export const GOVERNED_OUTCOME = { PROCESS: "declarado", ORG: "estabelecida", CONTRACT: "declarado", LEGAL_OPINION: "declarado" } as const;
+export const GOVERNED_DECISION_TYPE = { PROCESS: "source_fields_declared", ORG: "institutional_policy", CONTRACT: "source_fields_declared", LEGAL_OPINION: "source_fields_declared", INSTRUMENT: "source_fields_declared" } as const;
+export const GOVERNED_OUTCOME = { PROCESS: "declarado", ORG: "estabelecida", CONTRACT: "declarado", LEGAL_OPINION: "declarado", INSTRUMENT: "declarado" } as const;
 
 export interface GovernedRecord { readonly payload: GovernedPayload; /** Payload decodificado COMPLETO (inclui campos de outros modelos; só para preservá-los ao regravar). */ readonly raw: { sections?: Record<string, Record<string, unknown>>; roles?: Record<string, unknown>; defaults?: Record<string, unknown>; platforms?: Record<string, unknown> }; readonly hash: string; readonly revision: number; readonly decision: InstitutionalDecision }
 
