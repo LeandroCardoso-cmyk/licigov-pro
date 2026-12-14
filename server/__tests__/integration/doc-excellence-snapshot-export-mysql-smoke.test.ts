@@ -405,7 +405,7 @@ describe.skipIf(!DB)("DOC-EXCELLENCE-01 — snapshot exato, pacote com anexos e 
     }
     expect(await writeCounts(ORG_A)).toEqual(before); // leitura pura
     await expect(resolveSourcesV2({ ...rc, organizationId: ORG_X }, ["PRICE_RESEARCH"])).rejects.toMatchObject({ source: "PRICE_RESEARCH" });
-    for (const s of ["CONTRACT", "LEGAL_OPINION"] as const) await expect(resolveSourcesV2(rc, [s])).rejects.toMatchObject({ reason: "SUBJECT_NOT_SUPPORTED" });
+    for (const s of ["CONTRACT", "LEGAL_OPINION"] as const) await expect(resolveSourcesV2(rc, [s])).rejects.toMatchObject({ reason: "SUBJECT_PIN_REQUIRED" });
     evidence.S8 = { rows: quadro.length, situacoes: quadro.map((r) => r.situacaoPreco) };
   }, 120_000);
 });

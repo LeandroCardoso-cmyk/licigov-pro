@@ -9,7 +9,9 @@
 import { createHash } from "crypto";
 
 /** DOC-MODELS: pesquisa de preços e projeto básico — rascunhos compostos pelo motor compartilhado (sem gerador legado próprio). */
-export type DocumentKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico";
+/** DOC-MODELS (Frente C) — contrato, aditivo, apostilamento, rescisão e parecer: minutas compostas por modelo, ancoradas no processo, com o
+ * sujeito documental (contrato/parecer) pinado na composição. Uma minuta por processo e tipo (o rascunho canônico do motor). */
+export type DocumentKind = "dfd" | "etp" | "tr" | "edital" | "pesquisa_precos" | "projeto_basico" | "contrato" | "aditivo" | "apostilamento" | "rescisao" | "parecer_inicial";
 
 export type DocumentStatus = "rascunho" | "em_revisao" | "aprovado";
 

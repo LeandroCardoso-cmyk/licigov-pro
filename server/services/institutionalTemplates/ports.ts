@@ -245,7 +245,11 @@ export interface CanonicalReferencePort {
     official?: Partial<Record<DocRefKind2, OfficialDocumentPin>>,
     /** `pinned` = `official` veio de pin EXATO escolhido por pessoa (geração/preflight): ativa a checagem de lineage dos parâmetros do TR.
      *  `preliminary` = pins PRELIMINARES validados (minuta exata) para os tipos sem pin oficial: base das projeções preliminares. */
-    opts?: { readonly pinned?: boolean; readonly preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>> },
+    opts?: {
+      readonly pinned?: boolean; readonly preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>>;
+      /** DOC-MODELS (Frente C) — sujeitos documentais pinados (contrato / parecer); ausente ⇒ as fontes CONTRACT/LEGAL_OPINION falham fechadas. */
+      readonly subjects?: { readonly contractId?: string; readonly legalOpinionId?: string };
+    },
   ): Promise<Partial<Record<VariableSource2, CanonicalSourceSnapshot>>>;
   /**
    * AUTORIDADE ATUAL: pin exato (documento + linhagem + versão + hash) da versão oficial EMITIDA mais recente de cada tipo.

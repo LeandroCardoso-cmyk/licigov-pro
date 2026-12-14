@@ -1042,7 +1042,7 @@
       "name": "parecer.referencia",
       "source": "LEGAL_OPINION",
       "path": "referencia",
-      "description": "Número e data do parecer jurídico [Parecer (sujeito próprio — SUBJECT_NOT_SUPPORTED até existir o resolvedor); só no bloco SE_PARECER_JURIDICO; PARECER_JURIDICO_REFERENCIA]",
+      "description": "Número e data do parecer jurídico [Parecer (sujeito próprio — exige pin legalOpinionId na composição); só no bloco SE_PARECER_JURIDICO; PARECER_JURIDICO_REFERENCIA]",
       "type": "string",
       "renderable": true,
       "required": false,

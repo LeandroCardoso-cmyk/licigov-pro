@@ -32,9 +32,10 @@ export const INTEGRATED_CAPABILITIES: TemplateCapabilities = Object.freeze({
   sources: Object.freeze({
     PROCESS: true, DFD: true, ETP: true, TR: true, PARAMS: true, IDENTITY: true, ITEMS: true, CERTAME_CONFIG: true,
     POLICY: true, BUDGET: true, NORMATIVE: true, LIFECYCLE: true, RESULT: "OPTIONAL_ONLY",
-    // DOC-MODELS — pesquisa de preços: resolvedor real ancorado no processo (Itens canônicos + preço governado). Contrato e parecer:
-    // sujeito documental próprio ainda inexistente na composição ⇒ BLOCKED na matriz (nunca "assumido").
-    PRICE_RESEARCH: true, CONTRACT: false, LEGAL_OPINION: false,
+    // DOC-MODELS — pesquisa de preços: resolvedor real ancorado no processo (Itens canônicos + preço governado). Contrato e parecer
+    // (Frente C): sujeito documental PINADO na composição (`subjects.contractId`/`legalOpinionId`) — linha real do workspace + campos
+    // governados do próprio sujeito; sem pin ⇒ SUBJECT_PIN_REQUIRED (o servidor nunca escolhe "o último contrato").
+    PRICE_RESEARCH: true, CONTRACT: true, LEGAL_OPINION: true,
   }) as Readonly<Record<CapabilitySource, SourceCapability>>,
   trExactPin: true,
   aiNarrativeProducer: false,

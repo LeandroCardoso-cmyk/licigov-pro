@@ -10,7 +10,7 @@ import { and, asc, desc, eq, like } from "drizzle-orm";
 import { getDb } from "./connection";
 import {
   institutionalDecisionsTable, directProcurementWorkspacesTable, institutionalTemplateRevisionsTable, documentCompositionManifestsTable,
-  procurementProcessesTable, organizations, contractWorkspacesTable, contractAddendaTable,
+  procurementProcessesTable, organizations, contractWorkspacesTable, contractAddendaTable, legalOpinionWorkspacesTable,
 } from "../../drizzle/schema";
 import { isDuplicateKeyError, type ProcurementExecutor } from "./procurement";
 import type { DecisionSubjectType, InstitutionalDecision, InstitutionalDecisionType, AuthorityValidation } from "../domain/institutionalDecision";
@@ -66,6 +66,19 @@ export async function lockDecisionSubject(
       .where(and(eq(contractAddendaTable.id, addendumId), eq(contractAddendaTable.contractId, contractId), eq(contractAddendaTable.organizationId, organizationId)))
       .for("update");
     return ad.length === 1;
+  }
+  // DOC-MODELS (Frente C) — campos governados do sujeito documental: lock da linha do PRÓPRIO sujeito (contrato / parecer), tenant-scoped.
+  if (subjectType === "contract.subject_fields") {
+    const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, subjectId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
+  }
+  if (subjectType === "legal_opinion.subject_fields") {
+    const rows = await tx.select({ id: legalOpinionWorkspacesTable.id }).from(legalOpinionWorkspacesTable)
+      .where(and(eq(legalOpinionWorkspacesTable.id, subjectId), eq(legalOpinionWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
   }
   // Modelos Institucionais — o assunto é a REVISÃO EXATA (aprovação/publicação/depreciação). Lock da linha-pai da revisão,
   // tenant-scoped; revisão de outro tenant é indistinguível de inexistente (anti-enumeração, fail-closed).

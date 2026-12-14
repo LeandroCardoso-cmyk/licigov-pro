@@ -290,9 +290,14 @@ describe("LEGAL — a composição não depende de parecer/autorização jurídi
     return statSync(full).isDirectory() ? files(full) : /\.ts$/.test(f) ? [full] : [];
   });
   it("nenhum módulo da composição/preparação importa serviços, rotas ou tabelas de parecer jurídico", () => {
-    const offenders = roots.flatMap(files).filter((f) => /from\s+["'][^"']*(legalOpinion|legal_opinion|directProcurement|legalReference)[^"']*["']/i.test(readFileSync(f, "utf8")));
-    // `legalReference` (base normativa Lei 14.133) é insumo de conteúdo, não gate; só o módulo de parecer é proibido
-    expect(offenders.filter((f) => /legalOpinion|legal_opinion/i.test(readFileSync(f, "utf8")))).toEqual([]);
+    // `legalReference` (base normativa Lei 14.133) é insumo de conteúdo, não gate; só o módulo de parecer é proibido.
+    const all = roots.flatMap(files);
+    expect(all.filter((f) => /from\s+["'][^"']*(legalOpinion|legal_opinion)[^"']*["']/i.test(readFileSync(f, "utf8")))).toEqual([]);
+    // Frente C: a TABELA do workspace de parecer só é lida pelo resolvedor do SUJEITO documental do próprio Parecer (fonte
+    // LEGAL_OPINION, exige pin `legalOpinionId`) — nunca como condição/gate de outro documento (o catálogo do Edital não a declara).
+    expect(all.filter((f) => /legalOpinionWorkspacesTable/.test(readFileSync(f, "utf8"))).map((f) => path.relative(process.cwd(), f)))
+      .toEqual(["server/services/institutionalTemplates/adapters/canonicalSources.ts"]);
+    expect(readFileSync(path.resolve("server/services/institutionalTemplates/adapters/canonicalSources.ts"), "utf8")).toMatch(/SUBJECT_PIN_REQUIRED/);
   });
   it("o catálogo da Revisão 2 não tem variável de parecer jurídico e nenhuma condição depende dele", () => {
     expect(r2Catalog.vars.filter((v) => /legalOpinion|parecerJuridico|parecer\./i.test(v.name))).toEqual([]);

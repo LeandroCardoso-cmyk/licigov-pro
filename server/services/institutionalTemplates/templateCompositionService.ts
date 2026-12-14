@@ -16,6 +16,7 @@
  *  - Fail-closed: organização não habilitada, ports sem backing ou qualquer inconsistência ⇒ erro, sem fallback.
  * Sem publicação externa (PNCP/BLL/Diário), sem router e sem feature flag.
  */
+import type { DocumentSubjectPins } from "./adapters/canonicalSources";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../../db/connection";
 import type { DocumentBusinessDomain, OfficialDocumentType } from "../../domain/officialDocument";
@@ -92,8 +93,8 @@ const KIND_TARGETS: Readonly<Record<TemplateDocumentKind, { readonly businessDom
   projeto_basico: { businessDomain: "processo_licitatorio", documentTypes: ["projeto_basico"] },
   contr_direta: { businessDomain: "contratacao_direta", documentTypes: [] },
   ata_rp: { businessDomain: "contratos", documentTypes: [] },
-  apostilamento: { businessDomain: "contratos", documentTypes: [] },
-  extincao: { businessDomain: "contratos", documentTypes: [] },
+  apostilamento: { businessDomain: "contratos", documentTypes: ["apostilamento"] },
+  extincao: { businessDomain: "contratos", documentTypes: ["rescisao"] },
 };
 
 /** Fonte canônica indisponível/inconsistente ⇒ recusa governada (PRECONDITION_FAILED), sem nenhum efeito. */
@@ -191,6 +192,7 @@ async function loadCanonicalInputs(
   ports: TemplatePorts, organizationId: OrgId, subjectId: string, t: LoadedTemplate,
   officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>,
   preliminaryPins?: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>,
+  subjects?: DocumentSubjectPins,
 ) {
   const needs = templateRequirementsAny(t.revision.ast);
   // PROMPT 14.3 — cada `docRef` tem UMA autoridade: a minuta EXATA (preliminar) quando a pessoa a escolheu, senão o documento oficial.
@@ -223,7 +225,7 @@ async function loadCanonicalInputs(
   ]);
   const sources = await ports.canonical.resolveSources(
     organizationId, subjectId, requiredSources(t.revision, t.catalog), t.catalog, officialDocuments,
-    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}) },
+    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}) },
   );
   return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
 }
@@ -269,6 +271,11 @@ export interface GenerateTemplatedDocumentParams {
    * quando a revisão referencia documento oficial; ausente ⇒ TEMPLATE_SOURCE_UNAVAILABLE (OFFICIAL_PIN_REQUIRED).
    */
   readonly officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>;
+  /**
+   * DOC-MODELS (Frente C) — sujeitos documentais PINADOS por pessoa (contrato / parecer do órgão, vinculados ao processo). Fontes CONTRACT e
+   * LEGAL_OPINION só resolvem com o pin. A revalidação na emissão ainda não recebe o pin do sujeito ⇒ falha fechada (SUBJECT_PIN_REQUIRED).
+   */
+  readonly subjects?: DocumentSubjectPins;
   /**
    * PROMPT 14.3 — minuta EXATA (id + versão + hash do rascunho canônico) escolhida por pessoa para um `docRef` ainda não emitido.
    * Disjunto de `officialPins` por tipo. Permite compor/exportar a MINUTA; a emissão é recusada enquanto houver referência preliminar.
@@ -336,7 +343,7 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
 
   // 3. Fontes canônicas + rascunho de destino (leituras, fora da transação).
   const [canonical, generatedDocumentId] = await Promise.all([
-    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins),
+    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins, params.subjects),
     ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType),
   ]);
 

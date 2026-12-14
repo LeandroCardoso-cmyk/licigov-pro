@@ -106,6 +106,19 @@ export class GovernedSourceService {
   }
 
   /**
+   * DOC-MODELS (Frente C) — fatos do CONTRATO como sujeito documental próprio (assunto = id do Contract Workspace do órgão). Dados com
+   * autoridade canônica na linha do contrato (número, contratado, valor) não são escritos aqui: a composição os projeta da própria linha.
+   */
+  recordContractFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string }): Promise<RecordedDecision> {
+    return this.record(ctx, "CONTRACT", input.contractId, input, "registrar os dados do contrato");
+  }
+
+  /** DOC-MODELS (Frente C) — fatos do PARECER como sujeito documental próprio (assunto = id do workspace do parecer do órgão). */
+  recordLegalOpinionFields(ctx: WorkflowContext, input: RecordFieldsInput & { legalOpinionId: string }): Promise<RecordedDecision> {
+    return this.record(ctx, "LEGAL_OPINION", input.legalOpinionId, input, "registrar os dados do parecer");
+  }
+
+  /**
    * CONFIGURAÇÃO DO CERTAME (CertameConfig): a escrita SEMÂNTICA das decisões tomadas UMA vez por processo (e do cronograma
    * independente). Mesmo ledger/registro do processo (CAS por registro inteiro); a diferença é o CONTRATO: só variáveis das classes
    * CERTAME_CONFIG / CERTAME_SCHEDULE (e condicionais cuja entrada é a CertameConfig) podem ser NOVAS ou ALTERADAS por aqui — nunca

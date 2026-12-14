@@ -34,7 +34,10 @@ import { isCanonicalProjection } from "../../domain/institutionalTemplates/canon
 import type { VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { MODEL_PACKAGES, type ModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
-import { cleanupOrgs, decision, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
+import { cleanupOrgs, decision, governedFieldsFor, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
+import { createFromProcurement } from "../../services/contractService";
+import { requestInstitutionalReview } from "../../services/institutionalRequestService";
+import { openWorkspaceFromRequest } from "../../services/legalOpinionWorkspaceService";
 import { sampleValue } from "../helpers/institutionalTemplatesBllHarness";
 
 const DB = process.env.DATABASE_URL;
@@ -62,7 +65,8 @@ const COMPOSABLE: ReadonlyArray<{ slug: string; documentType: "dfd" | "etp" | "t
 let conn: mysql.Connection;
 let installedReferenceSet = false;
 let seq = 0;
-const orgRev = 0;
+// Revisão ORG_SCOPE corrente do órgão sintético (CAS): avança a cada teste que registra campos do órgão.
+let orgRev = 0;
 const U: Record<string, number> = {};
 const key = (p: string) => `dmc-${p}-${RUN}-${++seq}`.slice(0, 120);
 const rows = async <T = any>(sql: string, p: unknown[] = []): Promise<T[]> => ((await conn.execute<mysql.RowDataPacket[]>(sql, p as never))[0]) as unknown as T[];
@@ -287,5 +291,58 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       expect(t, slug).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
       expect(t, slug).not.toMatch(/Moreira Sales/i);
     }
+    orgRev = revs.orgRevision;
+  }, 240_000);
+
+  it("Frente C — contrato e parecer como sujeitos documentais PINADOS: dados da própria linha + campos governados do sujeito", async () => {
+    await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'manager', 1) ON DUPLICATE KEY UPDATE role = 'manager', ativo = 1", [ORG_A, U_MANAGER]);
+    const w = await seedExtraProcess(ORG_A, `dmc-ctr-${RUN}`, 23);
+    const other = await seedExtraProcess(ORG_A, `dmc-ctr2-${RUN}`, 29);
+    const mgr = await caller(U[`${ORG_A}:manager`], ORG_A);
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
+    await publishCandidateModel(ORG_A, ctr.slug, key);
+    const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `ctr-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
+    const input = (subjects?: Record<string, string>) => ({ processId: w.processId, documentKind: "contrato", documentType: "contrato", scope: {}, title: "Minuta de contrato (sintética)", ...(subjects ? { subjects } : {}) });
+
+    // Sem o contrato EXATO ⇒ falha fechada (o servidor nunca escolhe "o último contrato").
+    expect((await err(mgr.institutionalTemplates.compose.generate(input() as any)))?.message).toMatch(/SUBJECT_PIN_REQUIRED/);
+
+    // Contrato REAL do processo (serviço existente: nascimento a partir do Processo Licitatório) — dados sintéticos.
+    const ws = await createFromProcurement({ organizationId: ORG_A, processId: w.processId, contractNumber: `015/2026-${RUN}`.slice(0, 40), contractor: "Fornecedora Sintética Ltda", value: 4567.89, correlationId: `dmc-ctr-${RUN}` });
+    const wsOther = await createFromProcurement({ organizationId: ORG_A, processId: other.processId, contractNumber: `016/2026-${RUN}`.slice(0, 40), contractor: "Outra Sintética Ltda", value: 10, correlationId: `dmc-ctr2-${RUN}` });
+    expect((await err(mgr.institutionalTemplates.compose.generate(input({ contractId: wsOther.id }) as any)))?.message).toMatch(/SUBJECT_NOT_LINKED/);
+    expect((await err(mgr.institutionalTemplates.compose.generate(input({ contractId: "ctr_inexistente" }) as any)))?.message).toMatch(/SUBJECT_NOT_FOUND/);
+
+    // Campos governados do CONTRATO (sujeito próprio); número/contratado/valor vêm da LINHA do contrato e são recusados como escrita humana.
+    const contractFields = governedFieldsFor("CONTRACT", {}, ctr.catalog as any);
+    expect(Object.keys(contractFields)).not.toContain("numero");
+    const refused = await err(mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: ctr.catalog.version, fields: { ...contractFields, valorTotal: 1 }, expectedRevision: 0, confirm: true, idempotencyKey: key("ctr-bad"), decision: decision() } as any));
+    expect(refused?.code).toBe("BAD_REQUEST");
+    await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: ctr.catalog.version, fields: contractFields, expectedRevision: 0, confirm: true, idempotencyKey: key("ctr-ok"), decision: decision() } as any);
+    const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
+    expect((await err(xmgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: ctr.catalog.version, fields: contractFields, expectedRevision: 0, confirm: true, idempotencyKey: key("ctr-x"), decision: decision() } as any)))?.code).toBe("NOT_FOUND");
+
+    const gen = (await mgr.institutionalTemplates.compose.generate(input({ contractId: ws.id }) as any)) as any;
+    const text = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'contrato'", [ORG_A, w.processId]))[0].content;
+    expect(text).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
+    expect(text).toContain("Fornecedora Sintética Ltda");                 // contratado = linha do contrato
+    expect(text).toContain("4.567,89");                                    // valor = linha do contrato (centavos exatos)
+    expect(text).not.toMatch(/Moreira Sales/i);
+    expect((await mgr.institutionalTemplates.compose.generate(input({ contractId: ws.id }) as any) as any).replayed).toBe(true);
+    expect(gen.generationManifestId).toBeTruthy();
+
+    // PARECER — pedido institucional real ao domínio Parecer Jurídico e recebimento pelo procurador (workspace real; MECHANISM_ONLY).
+    const par = MODEL_PACKAGES.find((x) => x.slug === "parecer-juridico" && x.candidate)!;
+    await publishCandidateModel(ORG_A, par.slug, key);
+    await seedCandidateGoverned(w, par.catalog as any, { tag: `par-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } });
+    const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "processo_licitatorio", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: w.processId, title: "Parecer sintético", requestedBy: U[`${ORG_A}:manager`], correlationId: `dmc-par-${RUN}` } as any);
+    const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG_A, lawyerId: U[`${ORG_A}:manager`], correlationId: `dmc-par-ws-${RUN}` });
+    await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: par.catalog.version, fields: governedFieldsFor("LEGAL_OPINION", {}, par.catalog as any), expectedRevision: 0, confirm: true, idempotencyKey: key("par-ok"), decision: decision() } as any);
+    const pin = { processId: w.processId, documentKind: "parecer", documentType: "parecer_inicial", scope: {}, title: "Parecer jurídico (sintético)" };
+    expect((await err(mgr.institutionalTemplates.compose.generate(pin as any)))?.message).toMatch(/SUBJECT_PIN_REQUIRED/);
+    await mgr.institutionalTemplates.compose.generate({ ...pin, subjects: { legalOpinionId: op.id } } as any);
+    const parText = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'parecer_inicial'", [ORG_A, w.processId]))[0].content;
+    expect(parText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
+    expect(parText).not.toMatch(/Moreira Sales/i);
   }, 240_000);
 });

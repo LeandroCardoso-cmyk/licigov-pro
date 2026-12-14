@@ -14,11 +14,15 @@
  *  NORMATIVE       reference set normativo GOVERNADO e VERIFICADO (gate: sem set verificado ⇒ falha fechada) + campos governados
  *  LIFECYCLE       projeção do ciclo de vida do processo (0313) + campos governados
  *  RESULT          sem autoridade no pré-certame ⇒ OMITIDA (campos pós-homologação renderizam o texto governado "a preencher")
+ *  CONTRACT        DOC-MODELS (Frente C) — o CONTRATO pinado (Contract Workspace do órgão, vinculado a ESTE processo): número/ano, contratado e
+ *                  valor projetados da própria linha + campos governados do contrato. Sem pin ⇒ falha fechada (nunca "o último contrato").
+ *  LEGAL_OPINION   DOC-MODELS (Frente C) — o PARECER pinado (workspace do órgão que referencia ESTE processo ou um contrato dele) +
+ *                  campos governados do parecer. Elaboração documental: não é a conclusão jurídica nem a assinatura.
  */
 import { processNumberParts } from "../../../domain/institutionalTemplates/processYear";
 import { createHash } from "crypto";
 import { and, eq } from "drizzle-orm";
-import { procurementProcessesTable } from "../../../../drizzle/schema";
+import { contractWorkspacesTable, legalOpinionWorkspacesTable, procurementProcessesTable } from "../../../../drizzle/schema";
 import { getDb } from "../../../db/connection";
 import { getCurrentDecision } from "../../../db/institutionalDecisions";
 import { getContractingSubjectView } from "../../../db/contractingSubject";
@@ -68,7 +72,12 @@ export interface SourceReadContext {
   readonly pinned?: boolean;
   /** PROMPT 14.3 — pins PRELIMINARES validados (minuta exata) para tipos sem pin oficial: base das projeções preliminares. */
   readonly preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>>;
+  /** DOC-MODELS (Frente C) — sujeitos documentais PINADOS por pessoa (id exato do contrato / do parecer). Ausente ⇒ fonte recusada. */
+  readonly subjects?: DocumentSubjectPins;
 }
+
+/** DOC-MODELS (Frente C) — ids EXATOS dos sujeitos documentais próprios (Contract Workspace / workspace do parecer) do órgão. */
+export interface DocumentSubjectPins { readonly contractId?: string; readonly legalOpinionId?: string }
 
 interface Memo {
   disclosure?: BudgetDisclosure | null;
@@ -242,6 +251,68 @@ async function priceResearchRows(rc: SourceReadContext, disclosure: BudgetDisclo
   });
 }
 
+// ─── Sujeitos documentais próprios (DOC-MODELS, Frente C) ──────────────────────────────────────────────────────────
+
+/** Caminhos do CONTRATO cuja autoridade é a própria linha do Contract Workspace (nunca decisão humana nos campos governados). */
+export const CONTRACT_CANONICAL_PATHS = ["numero", "ano", "contratado.razaoSocial", "valorTotal"] as const;
+
+/** "NNN/AAAA" ⇒ { numero, ano }; qualquer outro formato ⇒ só o número como está (nunca um ano presumido). */
+function contractNumberParts(raw: string): { numero?: string; ano?: number } {
+  const t = raw.trim();
+  if (!t) return {};
+  const m = /^(.+?)\s*\/\s*(\d{4})$/u.exec(t);
+  return m ? { numero: m[1], ano: Number(m[2]) } : { numero: t };
+}
+
+async function subjectSource(rc: SourceReadContext, source: "CONTRACT" | "LEGAL_OPINION"): Promise<Record<string, unknown>> {
+  // O pin é verificado ANTES de qualquer leitura: sem o sujeito exato a falha é sempre SUBJECT_PIN_REQUIRED (fail-closed).
+  const pinned = source === "CONTRACT" ? rc.subjects?.contractId : rc.subjects?.legalOpinionId;
+  if (!pinned) {
+    const what = source === "CONTRACT" ? "o contrato" : "o parecer";
+    throw unavailable(source, "SUBJECT_PIN_REQUIRED", `${SUBJECT_BOUND_SOURCES_2[source]}: informe ${what} EXATO (o servidor não escolhe "o último")`);
+  }
+  const db = await getDb();
+  if (!db) throw unavailable(source, "DB_UNAVAILABLE", "persistência indisponível");
+  if (source === "CONTRACT") {
+    const id = pinned;
+    const [ws] = await db.select().from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, id), eq(contractWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+    // Contrato de outro órgão é indistinguível de inexistente; contrato de OUTRO processo nunca alimenta este documento.
+    if (!ws) throw unavailable(source, "SUBJECT_NOT_FOUND", "contrato inexistente nesta organização");
+    if (ws.originProcess !== rc.processId) throw unavailable(source, "SUBJECT_NOT_LINKED", "o contrato informado não pertence a este processo");
+    const owned = new Set<string>(CONTRACT_CANONICAL_PATHS);
+    const data: Record<string, unknown> = {};
+    const has = (path: string) => declares(rc.catalog, "CONTRACT", path);
+    const n = contractNumberParts(ws.contractNumber ?? "");
+    if (has("numero") && n.numero) data["numero"] = n.numero;
+    if (has("ano") && n.ano) data["ano"] = n.ano;
+    if (has("contratado.razaoSocial") && ws.contractor.trim()) setNestedIfAbsent(data, "contratado.razaoSocial", ws.contractor.trim());
+    const cents = Math.round(Number(ws.value) * 100);
+    if (has("valorTotal") && Number.isSafeInteger(cents) && cents > 0) data["valorTotal"] = cents;
+    const record = await readGovernedRecord(rc.organizationId, "CONTRACT", id, rc.catalog);
+    withGoverned("CONTRACT", data, record, owned);
+    // O sujeito entra no digest da fonte: trocar o contrato pinado é SEMPRE mudança de fonte (replay/drift detectáveis).
+    data["sujeito"] = { contrato: ws.id };
+    return data;
+  }
+  const id = pinned;
+  const [op] = await db.select().from(legalOpinionWorkspacesTable)
+    .where(and(eq(legalOpinionWorkspacesTable.id, id), eq(legalOpinionWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+  if (!op) throw unavailable(source, "SUBJECT_NOT_FOUND", "parecer inexistente nesta organização");
+  let linked = op.referenceProcessId === rc.processId;
+  if (!linked && op.referenceProcessId) {
+    // Parecer sobre um CONTRATO deste processo (ex.: aditivo): o vínculo é verificado pela linha do contrato, no mesmo órgão.
+    const [c] = await db.select({ originProcess: contractWorkspacesTable.originProcess }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, op.referenceProcessId), eq(contractWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+    linked = c?.originProcess === rc.processId;
+  }
+  if (!linked) throw unavailable(source, "SUBJECT_NOT_LINKED", "o parecer informado não se refere a este processo");
+  const data: Record<string, unknown> = {};
+  withGoverned("LEGAL_OPINION", data, await readGovernedRecord(rc.organizationId, "LEGAL_OPINION", id, rc.catalog));
+  data["sujeito"] = { parecer: op.id };
+  return data;
+}
+
 // ─── Dispatcher v2 ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -256,9 +327,8 @@ export async function resolveSourcesV2(
   const put = (source: VariableSource2, data: Record<string, unknown>) => { const d = present(data); if (d) out[source] = { organizationId: rc.organizationId, data: d }; };
 
   for (const source of [...new Set(sources)].sort()) {
-    // DOC-MODELS — fontes de sujeito próprio (ver `SUBJECT_BOUND_SOURCES_2`): recusa explícita, nunca omissão nem presunção.
-    const subjectBound = SUBJECT_BOUND_SOURCES_2[source];
-    if (subjectBound) throw unavailable(source, "SUBJECT_NOT_SUPPORTED", subjectBound);
+    // DOC-MODELS — fontes de sujeito próprio (ver `SUBJECT_BOUND_SOURCES_2`): só com o sujeito PINADO; sem pin, recusa explícita.
+    if (source === "CONTRACT" || source === "LEGAL_OPINION") { put(source, await subjectSource(rc, source)); continue; }
     switch (source) {
       case "PROCESS": {
         // PROMPT 15 — sujeito tipado (registro de identidade; ambíguo/ausente ⇒ indisponível, falha fechada).
