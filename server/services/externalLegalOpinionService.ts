@@ -16,7 +16,8 @@
 import { TRPCError } from "@trpc/server";
 import { createHash, randomInt } from "crypto";
 import { and, eq } from "drizzle-orm";
-import { contractAddendaTable } from "../../drizzle/schema";
+import { contractAddendaTable, contractWorkspacesTable } from "../../drizzle/schema";
+import { CONTRACT_BINDING_VERSION, CONTRACT_LEGAL_RECORD_SUBJECT, contractTermBindingSource } from "../domain/contractLifecycle";
 import { getDb } from "../db/connection";
 import type { ProcurementExecutor } from "../db/procurement";
 import { recordProcessEvent } from "../db/procurement";
@@ -256,6 +257,59 @@ export async function recordAddendumExternalLegalOpinion(p: ExternalLegalRecordF
         : { ok: false, code: "PRECONDITION_FAILED", message: `O aditivo ${addendum.sequence} está em "${status}"; o parecer só pode ser registrado antes da formalização. Nada foi registrado (${EXTERNAL_LEGAL_ADDENDUM_CLOSED}).` };
     },
   });
+}
+
+// ─── CONTRACTUAL-OPERATIONAL-FINAL-01 — controle jurídico EXTERNO da minuta do CONTRATO (versão exata) ─────────────────────────
+
+/** Versão VIGENTE da minuta do contrato (linhagem `contratos/contrato` do Contract Workspace). */
+export async function contractTerm(organizationId: number, contractId: string) {
+  const lineageId = computeLineageId({ tenantId: organizationId, businessDomain: "contratos", documentType: "contrato", origin: contractId });
+  return getLatestByLineage(lineageId, organizationId);
+}
+
+/**
+ * Parecer jurídico externo (anexado/referenciado) ou dispensa fundamentada da análise SOBRE A VERSÃO EXATA da minuta do contrato (ACT-D06/D07):
+ * o vínculo `contract-term:<id>:v<n>` é gravado no registro — a minuta examinada NÃO é alterada para citar o parecer. Só com o contrato em minuta.
+ */
+export async function recordContractExternalLegalOpinion(p: ExternalLegalRecordFields & { organizationId: number; contractId: string }) {
+  const ws = await getContractWorkspace(p.contractId, p.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const term = await contractTerm(p.organizationId, ws.id);
+  if (!term) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Gere a minuta do contrato antes de registrar o controle jurídico sobre ela. Nada foi registrado." });
+  return recordExternalLegalCore({
+    ...p, subjectType: CONTRACT_LEGAL_RECORD_SUBJECT, subjectId: ws.id, timelineProcessId: ws.id,
+    storageKey: (name) => `${CONTRACT_KEY_PREFIX}/${ws.id}/${Date.now()}${String(randomInt(0, 1_000_000)).padStart(6, "0")}-${name}`,
+    binding: async () => ({ originDomain: "contratos", version: CONTRACT_BINDING_VERSION, materialSource: contractTermBindingSource(term.id, term.version) }),
+    guard: async (tx) => {
+      const rows = await tx.select({ status: contractWorkspacesTable.status }).from(contractWorkspacesTable)
+        .where(and(eq(contractWorkspacesTable.id, ws.id), eq(contractWorkspacesTable.organizationId, p.organizationId))).limit(1);
+      return rows[0]?.status === "minuta" ? { ok: true }
+        : { ok: false, code: "PRECONDITION_FAILED", message: `O contrato está em "${rows[0]?.status}"; o controle jurídico da minuta é registrado antes da formalização. Nada foi registrado.` };
+    },
+  });
+}
+
+export interface ContractExternalLegalState {
+  readonly current: (InstitutionalDecision & { view: ExternalLegalRecordView; correspondence: ExternalBindingCorrespondence }) | null;
+  readonly currentRevision: number;
+  readonly termVersion: number | null;
+}
+export async function getContractExternalLegalOpinion(p: { organizationId: number; contractId: string }): Promise<ContractExternalLegalState> {
+  const ws = await getContractWorkspace(p.contractId, p.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const [history, term] = await Promise.all([listDecisions(p.organizationId, CONTRACT_LEGAL_RECORD_SUBJECT, ws.id), contractTerm(p.organizationId, ws.id)]);
+  const last = history.length ? history[history.length - 1] : null;
+  const view = last ? parseExternalLegalEvidence(last.outcome, last.evidence) : null;
+  const correspondence: ExternalBindingCorrespondence = view && term
+    ? assessExternalBinding(view, "contratos", new Map([[CONTRACT_BINDING_VERSION, contractTermBindingSource(term.id, term.version)]]))
+    : "nao_verificavel";
+  return { current: last && view ? { ...last, view, correspondence } : null, currentRevision: last?.revision ?? 0, termVersion: term?.version ?? null };
+}
+
+export async function getContractExternalLegalOpinionDownload(p: { organizationId: number; contractId: string; decisionId: string }) {
+  const ws = await getContractWorkspace(p.contractId, p.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  return downloadOf(p.organizationId, CONTRACT_LEGAL_RECORD_SUBJECT, ws.id, p.decisionId, (key) => contractKeyIssued(key, ws.id));
 }
 
 export interface AddendumExternalLegalState {

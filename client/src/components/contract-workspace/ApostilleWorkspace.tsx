@@ -3,6 +3,42 @@ import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { APOSTILLE_KIND_LABELS } from "./labels";
 import InstrumentFieldsPanel from "./InstrumentFieldsPanel";
+import { useOrgRole } from "@/_core/hooks/useOrgRole";
+
+/**
+ * CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D11) — formalização do apostilamento (art. 136) sobre a versão EXATA do seu termo. Uma confirmação:
+ * o botão diz o que registra. Reajuste sem valor registrado é recusado pelo servidor (nada é calculado nem presumido).
+ */
+function ApostilleFormalizeForm({ contractId, apostilleId }: { contractId: string; apostilleId: string }) {
+  const { hasInstitutionalRole } = useOrgRole();
+  const [open, setOpen] = React.useState(false);
+  const state = trpc.contractWorkspace.contractLifecycleState.useQuery({ contractId }, { enabled: open });
+  const [f, setF] = React.useState({ signedOn: "", actReference: "", authorityName: "", authorityRole: "" });
+  const key = React.useRef<string>(crypto.randomUUID());
+  const formalize = trpc.contractWorkspace.formalizeApostille.useMutation({ onSuccess: () => { key.current = crypto.randomUUID(); void state.refetch(); } });
+  if (!hasInstitutionalRole("manager")) return null;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-[11px] font-medium text-indigo-700 underline dark:text-indigo-300">Formalizar apostilamento</button>;
+  const entry = state.data?.apostilleTerms.find((a) => a.apostilleId === apostilleId);
+  if (!entry) return <p className="text-[11px] text-muted-foreground">Carregando…</p>;
+  if (entry.formalized) return <p className="text-[11px] text-emerald-700 dark:text-emerald-300">Apostilamento formalizado.</p>;
+  if (!entry.term) return <p className="text-[11px] text-amber-700 dark:text-amber-300">Gere o termo do apostilamento antes de formalizá-lo.</p>;
+  const term = entry.term;
+  const INPUT = "w-full rounded-md border border-border bg-background px-2 py-1 text-[11px]";
+  return (
+    <div className="mt-1 grid grid-cols-2 gap-2 rounded-md border border-border p-2 text-[11px]" data-testid="apostille-formalize">
+      <p className="col-span-2 text-muted-foreground">Termo versão {term.version} (hash {term.contentHash.slice(0, 12)}).</p>
+      <label>Data do registro<input type="date" className={INPUT} value={f.signedOn} onChange={(e) => setF({ ...f, signedOn: e.target.value })} /></label>
+      <label>Registro assinado (nº)<input className={INPUT} value={f.actReference} onChange={(e) => setF({ ...f, actReference: e.target.value })} /></label>
+      <label>Autoridade<input className={INPUT} value={f.authorityName} onChange={(e) => setF({ ...f, authorityName: e.target.value })} /></label>
+      <label>Cargo<input className={INPUT} value={f.authorityRole} onChange={(e) => setF({ ...f, authorityRole: e.target.value })} /></label>
+      <button type="button" disabled={formalize.isPending} onClick={() => formalize.mutate({ contractId, apostilleId, ...f, termPin: term, idempotencyKey: key.current })}
+        className="col-span-2 rounded-md bg-indigo-600 px-3 py-1 font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+        Registrar formalização do apostilamento (termo v{term.version})
+      </button>
+      {formalize.error && <p role="alert" className="col-span-2 text-red-700 dark:text-red-300">{formalize.error.message}</p>}
+    </div>
+  );
+}
 
 /**
  * ApostilleWorkspace — REAL (tRPC).
@@ -62,6 +98,7 @@ export default function ApostilleWorkspace({ contractId, apostilles = [] }: Apos
               <p className="line-clamp-1 text-xs text-muted-foreground">{a.description}</p>
               {/* CONTRACTUAL-READINESS-01 — dados próprios do apostilamento e composição da minuta (sem formalização nesta etapa). */}
               <InstrumentFieldsPanel contractId={contractId} kind="apostilamento" instrumentId={a.id} />
+              <ApostilleFormalizeForm contractId={contractId} apostilleId={a.id} />
             </li>
           ))}
         </ul>

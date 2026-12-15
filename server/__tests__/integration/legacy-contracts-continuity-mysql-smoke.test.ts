@@ -23,6 +23,7 @@ vi.mock("../../storage", async (orig) => ({
 }));
 
 import { runMigrations } from "../../bootstrap";
+import { registerSyntheticAddendumDispensa } from "../helpers/addendumLegalControl";
 
 const DB = process.env.DATABASE_URL;
 const ORG = 996701;
@@ -201,6 +202,8 @@ describe.skipIf(!DB)("Jornada integrada — legado, contratos, aditivos, monitor
     // 4b) FORMALIZAÇÃO — único ponto que aplica efeitos. Recusas antes de qualquer efeito.
     // Assinatura "ontem" (UTC) — nunca futura no fuso do órgão (o servidor compara com a data de Brasília).
     const form = { contractId: cid, addendumId: ad.addendum.id, signedOn: plusDays(-1), formalizationReference: "Termo Aditivo nº 3 assinado (sintético)" };
+    // CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D06) — prazo também exige controle jurídico: dispensa fundamentada SINTÉTICA (MECHANISM_ONLY).
+    await registerSyntheticAddendumDispensa({ organizationId: ORG, contractId: cid, addendumId: ad.addendum.id, actorUserId: U.manager, tag: "lc-j5" });
     expect((await err(op.contractWorkspace.formalizeAddendum({ ...form, idempotencyKey: `lc-j5-f-op-${RUN}` })))?.code).toBe("FORBIDDEN");
     expect((await err((await caller(U.viewer)).contractWorkspace.formalizeAddendum({ ...form, idempotencyKey: `lc-j5-f-vw-${RUN}` })))?.code).toBe("FORBIDDEN");
     expect((await err(mgr.contractWorkspace.formalizeAddendum({ ...form, signedOn: plusDays(3), idempotencyKey: `lc-j5-f-fut-${RUN}` })))?.code).toBe("BAD_REQUEST");
@@ -244,6 +247,7 @@ describe.skipIf(!DB)("Jornada integrada — legado, contratos, aditivos, monitor
     const end2 = plusDays(150);
     const ad2 = await mgr.contractWorkspace.createAddendum({ idempotencyKey: `lc-j5-ad2-${RUN}`, contractId: cid, addendumType: "prazo", justification: "Nova prorrogação (sintético).", newTerm: "36 meses", newEndDate: end2 });
     const f2 = { contractId: cid, addendumId: ad2.addendum.id, signedOn: plusDays(-1), formalizationReference: "Termo Aditivo nº 5 assinado (sintético)" };
+    await registerSyntheticAddendumDispensa({ organizationId: ORG, contractId: cid, addendumId: ad2.addendum.id, actorUserId: U.manager, tag: "lc-j5b" });
     const results = await Promise.allSettled([
       mgr.contractWorkspace.formalizeAddendum({ ...f2, idempotencyKey: `lc-j5-c1-${RUN}` }),
       mgr.contractWorkspace.formalizeAddendum({ ...f2, idempotencyKey: `lc-j5-c2-${RUN}` }),
@@ -288,6 +292,8 @@ describe.skipIf(!DB)("Jornada integrada — legado, contratos, aditivos, monitor
     const op = await caller(U.operator);
     const contract = (await rows<{ id: string }>("SELECT id FROM contract_workspaces WHERE organization_id = ? AND contract_number = ?", [ORG, `CT-J5-${RUN}`]))[0];
     const reqsBefore = await n("SELECT COUNT(*) n FROM institutional_requests WHERE organization_id = ?", [ORG]);
+    // O pedido de parecer não cria decisão institucional (as dispensas sintéticas da J5 já estão no ledger e não contam aqui).
+    const decisionsBefore = await n("SELECT COUNT(*) n FROM institutional_decisions WHERE organization_id = ?", [ORG]);
     const opinionDocsBefore = await n("SELECT COUNT(*) n FROM official_documents WHERE tenant_id = ? AND document_type LIKE '%parecer%'", [ORG]);
     const out = await op.contractWorkspace.requestLegalOpinion({ contractId: contract.id, requestType: "LEGAL_OPINION_INITIAL" });
     expect(out.status).toBe("aguardando_parecer");
@@ -296,7 +302,7 @@ describe.skipIf(!DB)("Jornada integrada — legado, contratos, aditivos, monitor
     const result = await mgr.contractWorkspace.getLegalOpinion({ requestId: out.requestId });
     expect((result as any).response ?? null).toBeNull();
     expect(await n("SELECT COUNT(*) n FROM official_documents WHERE tenant_id = ? AND document_type LIKE '%parecer%'", [ORG])).toBe(opinionDocsBefore);
-    expect(await n("SELECT COUNT(*) n FROM institutional_decisions WHERE organization_id = ?", [ORG])).toBe(0);
+    expect(await n("SELECT COUNT(*) n FROM institutional_decisions WHERE organization_id = ?", [ORG])).toBe(decisionsBefore);
     // Tenant: o outro órgão não lê a solicitação.
     expect(await (await caller(U.managerB, ORG_B)).contractWorkspace.getLegalOpinion({ requestId: out.requestId })).toEqual({
       response: null, institutionalResponse: null, documents: [], legalOpinion: { status: "NOT_GOVERNED", reason: "REQUEST_NOT_FOUND" },

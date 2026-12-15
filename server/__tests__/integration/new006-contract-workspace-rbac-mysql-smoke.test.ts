@@ -189,9 +189,9 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     expect(logs[0]).toMatchObject({ procedure, requiredRole, userId: users[userTag], organizationId: ORG_A, correlationId: corr });
   }
 
-  it("matriz: 14 mutations protegidas (9 operator, 5 manager — inclui formalizeAddendum, PROMPT 08 / D-2, o parecer externo do aditivo, PROMPT 16, e a adoção da minuta composta, CONTRACTUAL-CLOSURE-01)", () => {
-    expect(MUTATIONS).toHaveLength(14);
-    expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["adoptComposedAddendumTerm", "createAddendum", "createApostille", "formalizeAddendum", "registerInForceContract"]);
+  it("matriz: 19 mutations protegidas (10 operator, 9 manager — inclui o ciclo de vida governado da CONTRACTUAL-OPERATIONAL-FINAL-01)", () => {
+    expect(MUTATIONS).toHaveLength(19);
+    expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["activateContract", "adoptComposedAddendumTerm", "createAddendum", "createApostille", "extinguishContract", "formalizeAddendum", "formalizeApostille", "registerContractPublication", "registerInForceContract"]);
   });
 
   it("viewer: FORBIDDEN em TODAS as mutations, zero escrita em qualquer tabela, zero IA, log com correlationId", async () => {
@@ -217,8 +217,19 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     }
   }, 30_000);
 
-  it("operator: updateContract mudando status (vigente → rescindido/encerrado/arquivado) ⇒ FORBIDDEN, nada gravado", async () => {
-    for (const to of ["rescindido", "encerrado", "arquivado"]) {
+  it("CONTRACTUAL-OPERATIONAL-FINAL-01 — updateContract → rescindido/encerrado ⇒ FORBIDDEN (extinção governada) para operator E manager, nada gravado", async () => {
+    for (const tag of ["operatorA", "managerA"]) {
+      for (const to of ["rescindido", "encerrado"]) {
+        const before = await snapshot();
+        await expect(call(tag, "updateContract", { contractId: CT_OP, status: to, expectedUpdatedAt: await rev(CT_OP) }))
+          .rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION") });
+        expect(await snapshot()).toBe(before);
+      }
+    }
+  });
+
+  it("operator: updateContract mudando status (vigente → arquivado) ⇒ FORBIDDEN, nada gravado", async () => {
+    for (const to of ["arquivado"]) {
       await expectDeniedWithoutEffects("operatorA", "updateContract", { contractId: CT_OP, status: to, expectedUpdatedAt: await rev(CT_OP) },
         "contractWorkspace.updateContract#status", "manager");
       warn.mockClear();
@@ -271,8 +282,8 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     expect(ap.apostille.contractId).toBe(CT_MGR);
     const [[ct]] = await conn.query<mysql.RowDataPacket[]>(`SELECT status FROM contract_workspaces WHERE id = ? AND organization_id = ?`, [CT_MGR, ORG_A]);
     expect(ct.status).toBe("apostilado");
-    const upd = await call("managerA", "updateContract", { contractId: CT_MGR, status: "encerrado", expectedUpdatedAt: await rev(CT_MGR) }) as { workspace: { status: string } };
-    expect(upd.workspace.status).toBe("encerrado");
+    const upd = await call("managerA", "updateContract", { contractId: CT_MGR, status: "arquivado", expectedUpdatedAt: await rev(CT_MGR) }) as { workspace: { status: string } };
+    expect(upd.workspace.status).toBe("arquivado");
     expect(denialLogs()).toHaveLength(0);
   }, 60_000);
 

@@ -25,6 +25,7 @@ vi.mock("../../storage", async (orig) => ({
 
 import * as mammoth from "mammoth";
 import { runMigrations } from "../../bootstrap";
+import { registerSyntheticAddendumDispensa, todaySaoPaulo } from "../helpers/addendumLegalControl";
 import { draftContentHash } from "../../domain/generatedDocument";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../../services/institutionalTemplates/integration";
@@ -474,7 +475,9 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       expect(((await adopt({ idempotencyKey: key("adopt-again") })) as any).resumed).toBe(true);
       expect((await lineageOf(ad1)).length).toBe(after.length);
       // A formalização (fluxo PRÓPRIO, inalterado) recai sobre a versão adotada. MECHANISM_ONLY — banco descartável; não é assinatura real.
-      const f = (await mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad1.id, signedOn: new Date().toISOString().slice(0, 10), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("formalize-ad1") } as any)) as any;
+      // CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D06) — o aditivo de prazo também exige controle jurídico: dispensa SINTÉTICA sobre a versão adotada.
+      await registerSyntheticAddendumDispensa({ organizationId: ORG_A, contractId: ws.id, addendumId: ad1.id, actorUserId: U[`${ORG_A}:manager`], tag: "dmc" });
+      const f = (await mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad1.id, signedOn: todaySaoPaulo(), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("formalize-ad1") } as any)) as any;
       expect(f.termDocument).toEqual({ id: adopted.termDocument.id, version: adopted.termDocument.version });
       // Termo formalizado é congelado: nenhuma adoção posterior.
       expect((await err(adopt({ idempotencyKey: key("adopt-frozen") })))?.message).toMatch(/COMPOSED_TERM_FROZEN/);

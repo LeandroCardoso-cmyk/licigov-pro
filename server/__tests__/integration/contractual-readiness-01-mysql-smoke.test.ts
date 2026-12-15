@@ -62,6 +62,7 @@ import { requestInstitutionalReview } from "../../services/institutionalRequestS
 import { openWorkspaceFromRequest } from "../../services/legalOpinionWorkspaceService";
 import { getDb } from "../../db/connection";
 import { applyDraftContentMutationTx } from "../../db/procurement";
+import { registerSyntheticAddendumDispensa, todaySaoPaulo } from "../helpers/addendumLegalControl";
 import { readGovernedRecord, GOVERNED_DECISION_TYPE, GOVERNED_OUTCOME, GOVERNED_SUBJECT_TYPE } from "../../services/institutionalTemplates/governedFieldsStore";
 import { recordHumanDecision } from "../../services/institutionalTemplates/decisionRecorder";
 import { encodeGovernedPayload, GOVERNED_FIELDS_SCHEMA } from "../../domain/institutionalTemplates/governedSources";
@@ -341,7 +342,7 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     await compose("aditivo", { addendumId: ad2.id }, { expectedContentHash: draftContentHash(d2c.content) });
     const aPost = await adopt(await draftOf(`addendum:${ad2.id}`), key("adopt-post"), ad2.id);
     expect(aPost.termDocument.version).toBe(v2Before + 1);
-    const formalize = await err(mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad2.id, signedOn: new Date().toISOString().slice(0, 10), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("form") } as any));
+    const formalize = await err(mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad2.id, signedOn: todaySaoPaulo(), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("form") } as any));
     expect(formalize?.message).toMatch(/ADDENDUM_LEGAL_OPINION_STALE_TERM|outra versão do termo/);
     expect((await rows<{ status: string }>("SELECT status FROM contract_addenda WHERE id = ? AND organization_id = ?", [ad2.id, ORG]))[0].status).not.toBe("finalizado");
 
@@ -349,10 +350,13 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     const d1d = await draftOf(`addendum:${ad1.id}`);
     const Q = `${d1d.content}\n\nTrecho sintético Q (edição de teste).`;
     await edit(d1.id, d1d.content, Q);
+    // CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D06) — o aditivo de prazo exige controle jurídico DA VERSÃO: dispensa sintética sobre a versão vigente
+    // (a formalização concorrente chega à trava e vê o termo mudar ⇒ recusa; o retry exige o controle sobre a versão adotada).
+    await registerSyntheticAddendumDispensa({ organizationId: ORG, contractId: ws.id, addendumId: ad1.id, actorUserId: U[`${ORG}:manager`], tag: "cr01g" });
     order.length = 0;
     let formalized: any;
     INTERLEAVE.during = () => {
-      concurrent = mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad1.id, signedOn: new Date().toISOString().slice(0, 10), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("form-g") } as any)
+      concurrent = mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad1.id, signedOn: todaySaoPaulo(), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("form-g") } as any)
         .then((r) => { formalized = r; order.push("formalizacao"); }, (e) => order.push(`formalizacao-erro:${e?.message}`));
     };
     const aQ = await adopt({ id: d1.id, content: Q }).then((r) => { order.push("adocao"); return r; });
@@ -364,7 +368,9 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     expect(order[1]).toMatch(/^formalizacao-erro:ADDENDUM_FORMALIZATION_CONFLICT/);
     expect(formalized).toBeUndefined();
     expect((await rows<{ status: string }>("SELECT status FROM contract_addenda WHERE id = ? AND organization_id = ?", [ad1.id, ORG]))[0].status).not.toBe("finalizado");
-    formalized = await mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad1.id, signedOn: new Date().toISOString().slice(0, 10), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("form-g2") } as any);
+    expect((await err(mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad1.id, signedOn: todaySaoPaulo(), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("form-g1") } as any)))?.message).toMatch(/ADDENDUM_LEGAL_OPINION_STALE_TERM/);
+    await registerSyntheticAddendumDispensa({ organizationId: ORG, contractId: ws.id, addendumId: ad1.id, actorUserId: U[`${ORG}:manager`], tag: "cr01g2" });
+    formalized = await mgr.contractWorkspace.formalizeAddendum({ contractId: ws.id, addendumId: ad1.id, signedOn: todaySaoPaulo(), formalizationReference: "Referência sintética (MECHANISM_ONLY)", idempotencyKey: key("form-g2") } as any);
     expect(formalized.termDocument).toEqual({ id: aQ.termDocument.id, version: aQ.termDocument.version });
     // Termo formalizado é congelado: nenhuma adoção posterior; replay da adoção anterior segue devolvendo o resultado original.
     expect((await err(adopt({ id: d1.id, content: Q })))?.message).toMatch(/COMPOSED_TERM_FROZEN/);

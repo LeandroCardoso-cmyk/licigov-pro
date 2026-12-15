@@ -811,9 +811,14 @@ async function createAddendumInstrument(params: {
   return updated;
 }
 
-/** Adaptive Process Engine (regra PRÉ-EXISTENTE): valor/quantitativo exigem parecer; prazo/qualitativo não. */
-function addendumRequiresLegalOpinion(type: string): boolean {
-  return type === "valor" || type === "quantitativo";
+/**
+ * CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D06) — controle jurídico na FORMALIZAÇÃO de TODO termo aditivo (art. 53, § 4º): parecer favorável
+ * vinculado à versão exata do termo, ou DISPENSA fundamentada registrada (art. 53, § 5º — ato da autoridade jurídica, fundamento e alcance).
+ * A regra anterior presumia prazo/qualitativo como dispensados sem ato algum — removida (nenhuma dispensa é inventada). A classificação de
+ * criação (aguardando parecer por tipo) é só orientação de fluxo e foi preservada.
+ */
+function addendumRequiresLegalOpinion(_type: string): boolean {
+  return true;
 }
 
 // ─── SEM084-B — replay do COMANDO de criação de instrumento ───────────────────
@@ -1068,7 +1073,7 @@ export async function formalizeAddendum(params: {
     if (opinionRequired && !legalOpinionRequestId) {
       const ext = (await getAddendumExternalLegalOpinion({ organizationId: params.organizationId, contractId: ws.id, addendumId: current.id })).current;
       if (!ext) {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_REQUIRED}: aditivo de ${current.addendumType} exige parecer jurídico antes da formalização. Vincule o parecer produzido internamente (solicitação ao Parecer Jurídico) ou externamente (registro do parecer), sobre a versão vigente do termo.` });
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_REQUIRED}: o aditivo de ${current.addendumType} exige controle jurídico antes da formalização (art. 53, § 4º). Vincule o parecer produzido internamente (solicitação ao Parecer Jurídico) ou externamente (registro do parecer), ou registre a dispensa fundamentada (art. 53, § 5º), sobre a versão vigente do termo.` });
       }
       // Vínculo comparado com o termo CARREGADO por esta formalização (o mesmo revalidado sob lock), não com uma releitura.
       const sameTerm = assessExternalBinding(ext.view, "contratos", new Map([[ADDENDUM_BINDING_VERSION, addendumTermBindingSource(term.id, term.version)]]));

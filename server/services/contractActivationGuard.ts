@@ -30,8 +30,18 @@ export const CONTRACT_ACTIVATION_REQUIRES_GOVERNED_ACTION = "CONTRACT_ACTIVATION
 
 /** Mensagem pública (pt-BR), idêntica para qualquer ator. */
 export const CONTRACT_ACTIVATION_REQUIRES_GOVERNED_ACTION_MESSAGE =
-  "A ativação do contrato (minuta → vigente) não pode ser feita pela edição genérica: ela exige uma ação " +
-  `governada própria, ainda não disponível. Nenhuma alteração foi gravada (${CONTRACT_ACTIVATION_REQUIRES_GOVERNED_ACTION}).`;
+  "A ativação do contrato (minuta → vigente) não pode ser feita pela edição genérica: ela exige a ação " +
+  `governada "Formalizar contrato". Nenhuma alteração foi gravada (${CONTRACT_ACTIVATION_REQUIRES_GOVERNED_ACTION}).`;
+
+/**
+ * CONTRACTUAL-OPERATIONAL-FINAL-01 (CA-COF11) — a EXTINÇÃO (→ encerrado/rescindido) também não passa pelo editor genérico: exige a ação
+ * governada "Registrar extinção" (hipótese, fundamento, autoridade, referências; arts. 137 a 139). Arquivamento segue no editor.
+ */
+export const CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION = "CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION";
+export const CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION_MESSAGE =
+  "A extinção do contrato (encerramento ou rescisão) não pode ser feita pela edição genérica: ela exige a ação governada " +
+  `"Registrar extinção". Nenhuma alteração foi gravada (${CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION}).`;
+const GOVERNED_ONLY_TARGETS: ReadonlySet<string> = new Set(["encerrado", "rescindido"]);
 
 const log = serviceLogger("contractActivationGuard");
 
@@ -54,9 +64,13 @@ export async function assertNoGenericContractActivation(
   organizationId: number,
   ctx?: GenericActivationCallContext | null,
 ): Promise<void> {
-  if (input.status !== "vigente") return;
+  if (input.status !== "vigente" && !GOVERNED_ONLY_TARGETS.has(input.status ?? "")) return;
   const ws = await getContractWorkspace(input.contractId, organizationId);
   if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado nesta organização." });
+  if (GOVERNED_ONLY_TARGETS.has(input.status ?? "") && ws.status !== input.status) {
+    log.warn("contract_generic_extinction_refused", { actorUserId: ctx?.user?.id ?? null, organizationId, contractId: input.contractId, correlationId: ctx?.correlationId ?? null });
+    throw new TRPCError({ code: "FORBIDDEN", message: CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION_MESSAGE });
+  }
   if (!isGenericContractActivation(ws.status, input.status)) return;
   log.warn("contract_generic_activation_refused", {
     actorUserId: ctx?.user?.id ?? null,

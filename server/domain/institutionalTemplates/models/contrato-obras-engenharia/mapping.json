@@ -2,7 +2,7 @@
   "format": "tpl-master-mapping/2",
   "modelKey": "CT_CONTRATO_OBRAS_ENGENHARIA",
   "sourceLogicalVersion": "1.0.0-draft",
-  "catalogVersion": "contrato-obras-engenharia/1.0.0-draft.c2",
+  "catalogVersion": "contrato-obras-engenharia/1.0.0-draft.c3",
   "dialect": {
     "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
     "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",

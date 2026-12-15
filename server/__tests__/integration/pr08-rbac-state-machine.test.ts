@@ -363,11 +363,12 @@ describe("SEM-025 — transições válidas: instrumento + status + evento na ME
     }
   });
 
-  it("aditivo que NÃO exige parecer (prazo/qualitativo) também nasce em minuta — efeitos só na formalização", async () => {
+  it("aditivo de prazo/qualitativo nasce em minuta (efeitos só na formalização) e, desde o ACT-D06, sinaliza controle jurídico exigido", async () => {
     for (const addendumType of ["prazo", "qualitativo"] as const) {
       vi.clearAllMocks();
       const res = await createAddendum({ idempotencyKey: cmdKey(), actorUserId: 7, organizationId: 1, contractId: "c1", addendumType, justification: "j", correlationId: "c" });
-      expect(res.requiresLegalOpinion).toBe(false);
+      // ACT-D06: o controle jurídico é exigido na FORMALIZAÇÃO de todo aditivo; o status de criação (minuta) não muda.
+      expect(res.requiresLegalOpinion).toBe(true);
       expect(res.addendum?.status).toBe("minuta");
       expect(cw.compareAndSetContractWorkspaceStatus).toHaveBeenCalledWith(expect.objectContaining({ fromStatus: "vigente", toStatus: "vigente" }), { __tx: true });
     }
