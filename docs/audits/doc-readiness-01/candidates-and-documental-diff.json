@@ -71,12 +71,12 @@
       "candidate": {
         "sourceLogicalVersion": "1.0.0-draft.dr01",
         "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01",
-        "semanticHash": "0719e06ebe5e73c4328667b4f19ff74529b97dd3948ab5d5ec6092df3f9f81f6",
+        "semanticHash": "35b4b4e9bdf389c62a05796a68dc41114fc57864bf1ffc9f376977c6c987d9af",
         "mappingSha256": "8a8a43a63c4882deb620c9bf0446ccbe8fffb8dbb007c2684168a7fbd421bde3",
         "legalReview": "PENDENTE_REVISAO_JURIDICA"
       },
       "patchSetId": "DOC-READINESS-01/edital-pregao-eletronico-comprasgov",
-      "patchSetSha256": "48326ea29b815b6206aaa7e8d2b34df6103aa9813ba6d68916f75873e44c2182",
+      "patchSetSha256": "1225ded5739e4fe6d465e408d84f8e2ae912c010968eb54e5ed983302e949743",
       "diff": [
         {
           "finding": "D06",
@@ -109,6 +109,14 @@
           "target": "ast",
           "before": "Os benefícios não se aplicam ao item ou lote cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte.",
           "after": "Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021)."
+        },
+        {
+          "finding": "VER01-Q13",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "Seção 17 — remissão ao item 17.1.8 (registro cadastral), protegida por decisao.aceitaRegistroCadastral",
+          "target": "ast",
+          "before": "O credenciamento no SICAF não constitui requisito de habilitação. Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção [→edital.secao.17], na forma do item [→edital.item.17-1-8], quando este estiver previsto.",
+          "after": "O credenciamento no SICAF não constitui requisito de habilitação. Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção [→edital.secao.17]{se {\"op\":\"eq\",\"var\":\"decisao.aceitaRegistroCadastral\",\"value\":true}}, na forma do item [→edital.item.17-1-8]{/se}."
         }
       ]
     },
@@ -125,12 +133,12 @@
       "candidate": {
         "sourceLogicalVersion": "1.0.0-draft.dr01",
         "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2.dr01",
-        "semanticHash": "5e55812276cbc60fc3915535079e4ebe3e6a0478c1c943ca4361e4eda6c71e8e",
+        "semanticHash": "16f374a0f6580fff36590fbea7103159bd62a9dc6b66aa3da1795c8d8412f8e9",
         "mappingSha256": "2a505af8c862ca167559fa7061304f930c631719ba084e7afe1464abb8c684ac",
         "legalReview": "PENDENTE_REVISAO_JURIDICA"
       },
       "patchSetId": "DOC-READINESS-01/edital-pregao-presencial",
-      "patchSetSha256": "f03da481da3337e57f8cca62c857e6e76f15a29445122881bd34c40536708e82",
+      "patchSetSha256": "cf7bb592d1056ba5b7c1be27e8401ab4c3995b350b40de45a56c93eb90e26813",
       "diff": [
         {
           "finding": "D06",
@@ -163,6 +171,14 @@
           "target": "ast",
           "before": "Os benefícios não se aplicam ao item ou lote cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte.",
           "after": "Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021)."
+        },
+        {
+          "finding": "VER01-Q13",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "Seção 9 — ressalva do protocolo antecipado (item 9.1.1), protegida por decisao.protocoloAntecipado",
+          "target": "ast",
+          "before": "A proposta e os documentos de habilitação serão apresentados exclusivamente nos envelopes do item [→edital.item.9-1]. Não serão considerados propostas ou documentos encaminhados por correio eletrônico, por via postal ou por qualquer outro meio, ressalvado o protocolo antecipado do item [→edital.item.9-1-1], quando previsto.",
+          "after": "A proposta e os documentos de habilitação serão apresentados exclusivamente nos envelopes do item [→edital.item.9-1]. Não serão considerados propostas ou documentos encaminhados por correio eletrônico, por via postal ou por qualquer outro meio{se {\"op\":\"eq\",\"var\":\"decisao.protocoloAntecipado\",\"value\":true}}, ressalvado o protocolo antecipado do item [→edital.item.9-1-1]{/se}."
         }
       ]
     },
@@ -471,12 +487,12 @@
       "candidate": {
         "sourceLogicalVersion": "1.0.0-draft.dr01",
         "catalogVersion": "contratacao-direta/1.0.0-draft.c3.dr01",
-        "semanticHash": "a265e6da3d688306d7889f20800e93dadd8a5e4f5d57a17cbfb1e319f7ee1bb4",
+        "semanticHash": "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62",
         "mappingSha256": "409c98c866c4b7f449a940566a6f36da426bf93df9688213fcc67f4d7b7a9294",
         "legalReview": "PENDENTE_REVISAO_JURIDICA"
       },
       "patchSetId": "DOC-READINESS-01/contratacao-direta",
-      "patchSetSha256": "cc6c2f873a3ace2c6d0691ad021140936fdbf4a8f89957ec3e17cc114d48a8d1",
+      "patchSetSha256": "e1dea65d6568c46c03ee6cad57ea4dd476bdc453af2b0ef63e159d89fe9ab46c",
       "diff": [
         {
           "finding": "D12",
@@ -484,7 +500,7 @@
           "locus": "§ 9.1 — dispensa por emergência ou calamidade (art. 75, VIII)",
           "target": "ast",
           "before": ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação da mesma empresa com base nessa hipótese. As providências para a conclusão do processo licitatório são as seguintes: ",
-          "after": ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação de empresa já contratada com base nesta hipótese para a mesma situação emergencial ou calamitosa além desse prazo máximo, nos termos da interpretação fixada pelo Supremo Tribunal Federal na ADI 6890; a vedação não impede, por si só, a contratação da mesma empresa em razão de situação emergencial distinta, desde que demonstrados, nesta instrução, os pressupostos legais próprios. As providências para a conclusão do processo licitatório são as seguintes: "
+          "after": ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação de empresa já contratada com base nesta hipótese para a mesma situação emergencial ou calamitosa além desse prazo máximo, nos termos da interpretação fixada pelo Supremo Tribunal Federal na ADI 6890; a vedação não impede a participação da empresa em licitação posterior nem sua contratação por fundamento legal distinto, inclusive outra situação emergencial ou calamitosa efetivamente caracterizada, observados, na instrução correspondente, os pressupostos legais próprios, sem prejuízo do controle de abusos e ilegalidades. As providências para a conclusão do processo licitatório são as seguintes: "
         }
       ]
     }

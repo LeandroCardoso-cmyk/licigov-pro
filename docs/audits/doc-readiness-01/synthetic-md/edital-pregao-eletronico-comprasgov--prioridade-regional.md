@@ -174,7 +174,7 @@ d) não havendo nova proposta na forma das alíneas anteriores, permanecerá a c
 
 8.5. O Município não cobra qualquer valor pela participação nesta licitação.
 
-8.6. O credenciamento no SICAF não constitui requisito de habilitação. Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção 16, na forma do item 16.1.8, quando este estiver previsto.
+8.6. O credenciamento no SICAF não constitui requisito de habilitação. Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção 16, na forma do item 16.1.8.
 
 8.7. Cabe ao licitante manter os seus dados cadastrais atualizados no SICAF e comunicar ao órgão gestor do sistema qualquer irregularidade ou uso indevido de suas credenciais.
 

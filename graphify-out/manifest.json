@@ -18350,13 +18350,13 @@
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/candidates-and-documental-diff.json": {
-    "mtime": 1797296077.803329,
-    "ast_hash": "a2f22118ce7f9da555c18a2993caf920",
+    "mtime": 1797297523.767295,
+    "ast_hash": "9c4b6c4366f399d0507923e5841b3989",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-artifacts-manifest.json": {
-    "mtime": 1797296082.6025443,
-    "ast_hash": "7c76685d18f06fb8b3670acfc631a307",
+    "mtime": 1797297523.1451042,
+    "ast_hash": "81290f4e4746696024f4713170dab588",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/docReadiness01Harness.ts": {
@@ -18365,77 +18365,77 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-readiness-01-candidates.test.ts": {
-    "mtime": 1797296034.3954668,
-    "ast_hash": "089e5c78f18da4a263e18ce32f406c5c",
+    "mtime": 1797297476.3080654,
+    "ast_hash": "1e3de02233e8bd73a58a597fcd5b1192",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/candidateDerivation.ts": {
-    "mtime": 1797279638.6930113,
-    "ast_hash": "c4ebe8dbb123c09401200e49caa047fb",
+    "mtime": 1797297468.370753,
+    "ast_hash": "43e87238d0bee02fb2d6d2048f004cd8",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/docReadiness01Candidates.ts": {
-    "mtime": 1797295985.0761826,
-    "ast_hash": "4be3ea99a6037c1a1e25f6009852dbca",
+    "mtime": 1797297468.37043,
+    "ast_hash": "572a8ffea51abf51a1b3f88475d3c92f",
     "semantic_hash": ""
   },
   "docs/audits/DOC_READINESS_01_LEGAL_REVIEW_PACKAGE.md": {
-    "mtime": 1797296096.8357735,
-    "ast_hash": "860d2bab2991a1e1efbd635faaa24347",
+    "mtime": 1797297532.1469278,
+    "ast_hash": "ae06a48409edc1812cb2d3d24b856fe9",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/contratacao-direta--emergencial.md": {
-    "mtime": 1797296082.6099243,
-    "ast_hash": "6d17045fdda8050eab0e08a0243a920b",
+    "mtime": 1797297523.1471658,
+    "ast_hash": "b3734ff216ee937e0c0d4efdb69fbf71",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/edital-concorrencia-eletronica-bll--exclusividade-regional.md": {
-    "mtime": 1797296082.609966,
+    "mtime": 1797297198.4457247,
     "ast_hash": "1906b5dce41e7efb87b49d9c3aaeba1c",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/edital-concorrencia-eletronica-bll--prioridade-regional.md": {
-    "mtime": 1797296082.6100283,
+    "mtime": 1797297198.4459364,
     "ast_hash": "c968faf3edbbef744b0376976c491262",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/edital-concorrencia-eletronica-comprasgov--prioridade-regional.md": {
-    "mtime": 1797296082.6101136,
+    "mtime": 1797297198.4461048,
     "ast_hash": "e7562e04b4f224490a0bf9d571c69994",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/edital-concorrencia-presencial--prioridade-regional.md": {
-    "mtime": 1797296082.6101685,
+    "mtime": 1797297198.4463627,
     "ast_hash": "2572e519e873c0dcccd2348614e7bf4d",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/edital-pregao-eletronico-bll--prioridade-regional.md": {
-    "mtime": 1797296082.61027,
+    "mtime": 1797297198.446575,
     "ast_hash": "8a878555dec904608e14ecfc48188df1",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/edital-pregao-eletronico-comprasgov--prioridade-regional.md": {
-    "mtime": 1797296082.6103408,
-    "ast_hash": "11b430f543cd33202ea28185502b2ffe",
+    "mtime": 1797297198.4469352,
+    "ast_hash": "157df95161e7ee3db0b31e59bc01be92",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/edital-pregao-presencial--prioridade-regional.md": {
-    "mtime": 1797296082.61043,
-    "ast_hash": "a88f17927480dbd3cff4c9a0158897e8",
+    "mtime": 1797297198.4471326,
+    "ast_hash": "6ed715f323a26eaf854e163bc17fa3e0",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/pesquisa-precos--pesquisa-direta.md": {
-    "mtime": 1797296082.6104708,
+    "mtime": 1797297198.4473047,
     "ast_hash": "9e76ad22584391d9f3fa867c1f1e51e4",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/projeto-basico--executivo-posterior.md": {
-    "mtime": 1797296082.6105158,
+    "mtime": 1797297198.447485,
     "ast_hash": "0ba7ab2381de16155f38ecf85dee333f",
     "semantic_hash": ""
   },
   "docs/audits/doc-readiness-01/synthetic-md/tr-bens-servicos--nao-continuo.md": {
-    "mtime": 1797296082.6105645,
+    "mtime": 1797297198.4476128,
     "ast_hash": "4b9327465ef3cd5bf0595154928ca6a3",
     "semantic_hash": ""
   }

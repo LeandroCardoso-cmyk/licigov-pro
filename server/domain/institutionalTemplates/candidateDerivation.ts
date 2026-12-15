@@ -28,6 +28,8 @@ export type PatchOp =
   | { readonly op: "replaceString"; readonly target: PatchTarget; readonly before: string; readonly after: string }
   /** Remove da AST o parágrafo cujo texto achatado é IGUAL a `flatText` (exatamente uma ocorrência). */
   | { readonly op: "removeParagraph"; readonly flatText: string }
+  /** Substitui o `inline` do parágrafo cujo texto achatado é IGUAL a `flatText` (exatamente uma ocorrência). */
+  | { readonly op: "replaceInline"; readonly flatText: string; readonly inline: readonly Inline2[] }
   /** Acrescenta `node` ao fim do ramo `branchKey` da escolha `groupKey` (escolha única na AST). */
   | { readonly op: "appendToChoiceBranch"; readonly groupKey: string; readonly branchKey: string; readonly node: TemplateNode2 };
 
@@ -66,6 +68,15 @@ export function flattenInline(inline: readonly Inline2[]): string {
   }).join("");
 }
 
+/** Texto para REVISÃO HUMANA: como `flattenInline`, mas explicita trechos condicionais como `{se <condição>}…{/se}`. */
+export function inlineForReview(inline: readonly Inline2[]): string {
+  return inline.map((x): string => {
+    if (x.t === "when") return `{se ${JSON.stringify(x.when)}}${inlineForReview(x.then)}{/se}`;
+    if (x.t === "strong" || x.t === "em") return inlineForReview(x.v);
+    return flattenInline([x]);
+  }).join("");
+}
+
 /** Visita todas as posições (container, chave) que guardam um valor string. */
 function stringSlots(node: unknown, out: { holder: Record<string, unknown> | unknown[]; key: string | number }[] = []) {
   if (Array.isArray(node)) node.forEach((v, i) => (typeof v === "string" ? out.push({ holder: node, key: i }) : stringSlots(v, out)));
@@ -98,13 +109,15 @@ function applyOp(docs: Record<PatchTarget, unknown>, op: PatchOp): string | null
     return null;
   }
   const ast = docs.ast as TemplateAST2;
-  if (op.op === "removeParagraph") {
+  if (op.op === "removeParagraph" || op.op === "replaceInline") {
     const hits = nodeSlots(ast).filter(({ arr, i }) => {
       const n = arr[i] as TemplateNode2;
       return n.t === "paragraph" && flattenInline(n.inline) === op.flatText;
     });
-    if (hits.length !== 1) return `ast: parágrafo a remover encontrado ${hits.length} vez(es) (exige exatamente 1): "${op.flatText.slice(0, 90)}…"`;
-    hits[0].arr.splice(hits[0].i, 1);
+    if (hits.length !== 1) return `ast: parágrafo-alvo encontrado ${hits.length} vez(es) (exige exatamente 1): "${op.flatText.slice(0, 90)}…"`;
+    if (op.op === "replaceInline" && JSON.stringify((hits[0].arr[hits[0].i] as { inline: unknown }).inline) === JSON.stringify(op.inline)) return "inline proposto idêntico ao anterior (patch inócuo)";
+    if (op.op === "removeParagraph") hits[0].arr.splice(hits[0].i, 1);
+    else (hits[0].arr[hits[0].i] as { inline: Inline2[] }).inline = deepCopy(op.inline) as Inline2[];
     return null;
   }
   const choices = nodeSlots(ast).map(({ arr, i }) => arr[i] as TemplateNode2).filter((n) => n.t === "choice" && n.groupKey === op.groupKey);
@@ -146,6 +159,7 @@ export function documentalDiff(ps: PatchSet): readonly DocumentalDiffEntry[] {
     const base = { finding: p.finding, kind: p.kind, locus: p.locus };
     if (op.op === "replaceString") return { ...base, target: op.target, before: op.before, after: op.after };
     if (op.op === "removeParagraph") return { ...base, target: "ast", before: op.flatText, after: null };
+    if (op.op === "replaceInline") return { ...base, target: "ast", before: op.flatText, after: inlineForReview(op.inline) };
     const n = op.node;
     return { ...base, target: "ast", before: null, after: `[${op.groupKey} › ${op.branchKey}] ${n.t === "paragraph" ? flattenInline(n.inline) : n.t}` };
   }));

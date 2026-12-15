@@ -147,7 +147,7 @@ const PB_PATCHES: readonly CandidatePatch[] = [
 const D12_BEFORE =
   ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação da mesma empresa com base nessa hipótese. As providências para a conclusão do processo licitatório são as seguintes: ";
 export const D12_AFTER =
-  ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação de empresa já contratada com base nesta hipótese para a mesma situação emergencial ou calamitosa além desse prazo máximo, nos termos da interpretação fixada pelo Supremo Tribunal Federal na ADI 6890; a vedação não impede, por si só, a contratação da mesma empresa em razão de situação emergencial distinta, desde que demonstrados, nesta instrução, os pressupostos legais próprios. As providências para a conclusão do processo licitatório são as seguintes: ";
+  ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação de empresa já contratada com base nesta hipótese para a mesma situação emergencial ou calamitosa além desse prazo máximo, nos termos da interpretação fixada pelo Supremo Tribunal Federal na ADI 6890; a vedação não impede a participação da empresa em licitação posterior nem sua contratação por fundamento legal distinto, inclusive outra situação emergencial ou calamitosa efetivamente caracterizada, observados, na instrução correspondente, os pressupostos legais próprios, sem prejuízo do controle de abusos e ilegalidades. As providências para a conclusão do processo licitatório são as seguintes: ";
 
 const CD_PATCHES: readonly CandidatePatch[] = [
   {
@@ -155,6 +155,37 @@ const CD_PATCHES: readonly CandidatePatch[] = [
     ops: [{ op: "replaceString", target: "ast", before: D12_BEFORE, after: D12_AFTER }],
   },
 ];
+
+// ───────────────── VER-01/Q13 — remissões a itens condicionais (correção editorial inequívoca) ─────────────────
+// O próprio texto já qualifica a remissão ("quando este estiver previsto" / "quando previsto"): a correção apenas protege o trecho com a
+// MESMA condição do alvo (`when` inline), sem decisão jurídica nova. Sem a decisão, o trecho some; com ela, a remissão é renderizada.
+
+const Q13_COMPRASGOV_BEFORE =
+  "O credenciamento no SICAF não constitui requisito de habilitação. Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção [→edital.secao.17], na forma do item [→edital.item.17-1-8], quando este estiver previsto.";
+const Q13_PRESENCIAL_BEFORE =
+  "A proposta e os documentos de habilitação serão apresentados exclusivamente nos envelopes do item [→edital.item.9-1]. Não serão considerados propostas ou documentos encaminhados por correio eletrônico, por via postal ou por qualquer outro meio, ressalvado o protocolo antecipado do item [→edital.item.9-1-1], quando previsto.";
+
+const Q13_PATCHES: Readonly<Record<string, readonly CandidatePatch[]>> = {
+  "edital-pregao-eletronico-comprasgov": [{
+    finding: "VER01-Q13", kind: "C_REGRA_CONDICIONAL", locus: "Seção 17 — remissão ao item 17.1.8 (registro cadastral), protegida por decisao.aceitaRegistroCadastral",
+    ops: [{ op: "replaceInline", flatText: Q13_COMPRASGOV_BEFORE, inline: [
+      { t: "text", v: "O credenciamento no SICAF não constitui requisito de habilitação. Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção " },
+      { t: "xref", target: "edital.secao.17" },
+      { t: "when", when: { op: "eq", var: "decisao.aceitaRegistroCadastral", value: true }, then: [{ t: "text", v: ", na forma do item " }, { t: "xref", target: "edital.item.17-1-8" }] },
+      { t: "text", v: "." },
+    ] }],
+  }],
+  "edital-pregao-presencial": [{
+    finding: "VER01-Q13", kind: "C_REGRA_CONDICIONAL", locus: "Seção 9 — ressalva do protocolo antecipado (item 9.1.1), protegida por decisao.protocoloAntecipado",
+    ops: [{ op: "replaceInline", flatText: Q13_PRESENCIAL_BEFORE, inline: [
+      { t: "text", v: "A proposta e os documentos de habilitação serão apresentados exclusivamente nos envelopes do item " },
+      { t: "xref", target: "edital.item.9-1" },
+      { t: "text", v: ". Não serão considerados propostas ou documentos encaminhados por correio eletrônico, por via postal ou por qualquer outro meio" },
+      { t: "when", when: { op: "eq", var: "decisao.protocoloAntecipado", value: true }, then: [{ t: "text", v: ", ressalvado o protocolo antecipado do item " }, { t: "xref", target: "edital.item.9-1-1" }] },
+      { t: "text", v: "." },
+    ] }],
+  }],
+};
 
 // ───────────────────────────── derivação ─────────────────────────────
 
@@ -176,7 +207,7 @@ const EDITAIS: readonly [string, string, string, EditalForm][] = [
 
 /** Alvos da missão. A BLL deriva da candidata 1.0.2 (não promovida): promover a DR01 implicaria aceitar também o delta da 1.0.2. */
 export const DR01_TARGETS: readonly Dr01Target[] = Object.freeze([
-  ...EDITAIS.map(([slug, modelKey, v, f]) => ({ slug, modelKey, baseSourceLogicalVersion: v, patches: editalSharedCorePatches(f) })),
+  ...EDITAIS.map(([slug, modelKey, v, f]) => ({ slug, modelKey, baseSourceLogicalVersion: v, patches: [...editalSharedCorePatches(f), ...(Q13_PATCHES[slug] ?? [])] })),
   { slug: "pesquisa-precos", modelKey: "PP_PESQUISA_PRECOS", baseSourceLogicalVersion: "1.0.0-draft", patches: PESQUISA_PATCHES },
   { slug: "tr-bens-servicos", modelKey: "TR_TERMO_REFERENCIA_BENS_SERVICOS", baseSourceLogicalVersion: "1.0.0-draft", patches: TR_PATCHES },
   { slug: "projeto-basico", modelKey: "PB_PROJETO_BASICO_ENGENHARIA", baseSourceLogicalVersion: "1.0.0-draft", patches: PB_PATCHES },

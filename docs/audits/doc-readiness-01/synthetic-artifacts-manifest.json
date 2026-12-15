@@ -52,13 +52,14 @@
       "modelKey": "EDITAL_PREGAO_ELETRONICO_COMPRASGOV",
       "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
       "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01",
-      "candidateSemanticHash": "0719e06ebe5e73c4328667b4f19ff74529b97dd3948ab5d5ec6092df3f9f81f6",
+      "candidateSemanticHash": "35b4b4e9bdf389c62a05796a68dc41114fc57864bf1ffc9f376977c6c987d9af",
       "baseSourceLogicalVersion": "1.0.0-draft",
       "baseSemanticHash": "4d02bd254f56b241b156172c19194181753d78dd5007ecb460595fccf3e0c7a9",
-      "patchSetSha256": "48326ea29b815b6206aaa7e8d2b34df6103aa9813ba6d68916f75873e44c2182",
+      "patchSetSha256": "1225ded5739e4fe6d465e408d84f8e2ae912c010968eb54e5ed983302e949743",
       "findings": [
         "D06",
-        "D07"
+        "D07",
+        "VER01-Q13"
       ],
       "scenario": {
         "decisao.consorcio": "veda",
@@ -73,20 +74,21 @@
       "files": {
         "md": {
           "name": "edital-pregao-eletronico-comprasgov--prioridade-regional.md",
-          "sha256": "96b80e20d0d420343b83b12fe0788a03e4a69f62bab2109b296934dc77d5e603",
-          "bytes": 84707
+          "sha256": "d1ed8359655d30ff57b9a8bfab587c6a501415a15fd8367a6ec29f97f203699e",
+          "bytes": 84677
         },
         "docx": {
           "name": "edital-pregao-eletronico-comprasgov--prioridade-regional.docx",
-          "sha256": "226c1a9c8a5062f45c25474975f6fbab19e15856a8632ff7086e1deb8b107528",
-          "bytes": 41172
+          "sha256": "2d12490b48321d72331aada14359ef3a4d4cdf67381585b029ea465e9f5e8c29",
+          "bytes": 41164
         },
         "pdf": {
           "name": "edital-pregao-eletronico-comprasgov--prioridade-regional.pdf",
-          "sha256": "48b2cefb0753f1daf2154cc996e2776704a390af42d8c0ff8df3b46c493402bb",
-          "bytes": 96096
+          "sha256": "c8776a9ad61a43502802332a4a642a0636dbfeaff8f60f338662065cd41d3e00",
+          "bytes": 96037
         }
-      }
+      },
+      "regeneratedIn": "DOC-READINESS-RELEASE-01"
     },
     {
       "artifactId": "DR01-SYN-edital-pregao-presencial--prioridade-regional",
@@ -94,13 +96,14 @@
       "modelKey": "EDITAL_PREGAO_PRESENCIAL",
       "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
       "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2.dr01",
-      "candidateSemanticHash": "5e55812276cbc60fc3915535079e4ebe3e6a0478c1c943ca4361e4eda6c71e8e",
+      "candidateSemanticHash": "16f374a0f6580fff36590fbea7103159bd62a9dc6b66aa3da1795c8d8412f8e9",
       "baseSourceLogicalVersion": "1.0.0-draft",
       "baseSemanticHash": "5250d692ae117ecf6b00b0d9bd064bf1b3c9b94f8642c22eafabf112c3959661",
-      "patchSetSha256": "f03da481da3337e57f8cca62c857e6e76f15a29445122881bd34c40536708e82",
+      "patchSetSha256": "cf7bb592d1056ba5b7c1be27e8401ab4c3995b350b40de45a56c93eb90e26813",
       "findings": [
         "D06",
-        "D07"
+        "D07",
+        "VER01-Q13"
       ],
       "scenario": {
         "decisao.consorcio": "veda",
@@ -115,20 +118,21 @@
       "files": {
         "md": {
           "name": "edital-pregao-presencial--prioridade-regional.md",
-          "sha256": "5734919657e1098569fdd1288cb2159922d5cdd3685620308a1c60ae6a7c6ce3",
-          "bytes": 88255
+          "sha256": "248fa78371ca41de34b4ea82138a2100bc235702ca74894e7fc1387e52a6d485",
+          "bytes": 88238
         },
         "docx": {
           "name": "edital-pregao-presencial--prioridade-regional.docx",
-          "sha256": "2ba7582d02138ec73c60946fd58d79e91b7f5d52407a00e0fe9ee60f0244ca3c",
+          "sha256": "8b694f6bcc0355c950a55425ec921316a696a83b3322214e7f2b4b3d8eb5eab5",
           "bytes": 41916
         },
         "pdf": {
           "name": "edital-pregao-presencial--prioridade-regional.pdf",
-          "sha256": "34aafff00a3e4a0a89a6030e4cd5cd1018368e6c47b73ce7931ec908e95a47bf",
-          "bytes": 99033
+          "sha256": "5ea4533f803196dafb8d687c77ae51c75cd1f3f73df7d65e2a70574d833bde34",
+          "bytes": 99023
         }
-      }
+      },
+      "regeneratedIn": "DOC-READINESS-RELEASE-01"
     },
     {
       "artifactId": "DR01-SYN-edital-concorrencia-eletronica-bll--prioridade-regional",
@@ -351,8 +355,8 @@
       "baseSemanticHash": "65a6fa831265d4d691961b9fecdf446fe65fe87a9370b562312f3b85e6797b4c",
       "patchSetSha256": "000503d53ef9e207b7a133dd7699da1648d0bd032ab1636ba9ca305c8cff732b",
       "findings": [
-        "D03",
-        "D04"
+        "D04",
+        "D03"
       ],
       "scenario": {
         "decisao.servicoOuFornecimentoContinuo": false
@@ -415,10 +419,10 @@
       "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
       "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
       "catalogVersion": "contratacao-direta/1.0.0-draft.c3.dr01",
-      "candidateSemanticHash": "a265e6da3d688306d7889f20800e93dadd8a5e4f5d57a17cbfb1e319f7ee1bb4",
+      "candidateSemanticHash": "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62",
       "baseSourceLogicalVersion": "1.0.0-draft",
       "baseSemanticHash": "8ba77b4635e614b7cb2ba43b06d845f5a7929b3c810faa7b93ab69e9ba87a48c",
-      "patchSetSha256": "cc6c2f873a3ace2c6d0691ad021140936fdbf4a8f89957ec3e17cc114d48a8d1",
+      "patchSetSha256": "e1dea65d6568c46c03ee6cad57ea4dd476bdc453af2b0ef63e159d89fe9ab46c",
       "findings": [
         "D12"
       ],
@@ -428,20 +432,22 @@
       "files": {
         "md": {
           "name": "contratacao-direta--emergencial.md",
-          "sha256": "aa152e290c91c4504268ec3651fab2ea821a27c77790c7a1db18136bd02143aa",
-          "bytes": 6801
+          "sha256": "c6a3cf7caacd0c58035f17a6f8bfa5390a7aaf817a6b3421d772a90ec34bf867",
+          "bytes": 6948
         },
         "docx": {
           "name": "contratacao-direta--emergencial.docx",
-          "sha256": "9d881e84bdba430a3f4c317ef7eb9586b2228539d1ac6faa30dff0cb3243e3a1",
-          "bytes": 12708
+          "sha256": "ebef98f36f17da1c36c63684e289ec85d20d8f24e8649fa349a95becad2a9571",
+          "bytes": 12760
         },
         "pdf": {
           "name": "contratacao-direta--emergencial.pdf",
-          "sha256": "58d5b6647e1388a58d81cc0f6bae6d5883a7dfb4a74c3df1e0b455268ea19b28",
-          "bytes": 10156
+          "sha256": "d4611fffe54e49bb4ede300a2b1146683e983760efb023bccd12711b942d7410",
+          "bytes": 10267
         }
-      }
+      },
+      "regeneratedIn": "DOC-READINESS-RELEASE-01"
     }
-  ]
+  ],
+  "release": "DOC-READINESS-RELEASE-01: regenerados somente os artefatos afetados — Compras.gov e Presencial (VER01-Q13) e Contratação Direta (D12); os demais 8 mantêm bytes e hashes da entrega DOC-READINESS-01. findings lidos da proveniência da candidata."
 }

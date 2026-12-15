@@ -65,9 +65,9 @@ const BLL_R2_SEMANTIC_HASH_PREFIX = "33ee30bc";
 
 /** Pinos dourados (prefixo do hash semântico) fixados após a auditoria independente; alterar exige nova revisão do pacote. */
 const GOLDEN_SEMANTIC_PREFIXES: Record<string, string> = {
-  "edital-pregao-eletronico-bll": "aa9d22e3d65c", "edital-pregao-eletronico-comprasgov": "0719e06ebe5e", "edital-pregao-presencial": "5e55812276cb",
+  "edital-pregao-eletronico-bll": "aa9d22e3d65c", "edital-pregao-eletronico-comprasgov": "35b4b4e9bdf3", "edital-pregao-presencial": "16f374a0f658",
   "edital-concorrencia-eletronica-bll": "912e7e5536d2", "edital-concorrencia-eletronica-comprasgov": "fde45d72523c", "edital-concorrencia-presencial": "350243016914",
-  "pesquisa-precos": "c9a759c93071", "tr-bens-servicos": "e78c12a38f16", "projeto-basico": "d13577ddf2f4", "contratacao-direta": "a265e6da3d68",
+  "pesquisa-precos": "c9a759c93071", "tr-bens-servicos": "e78c12a38f16", "projeto-basico": "d13577ddf2f4", "contratacao-direta": "1856aad26d7a",
 };
 
 const EDITAL_SLUGS = DR01_TARGETS.filter((t) => t.slug.startsWith("edital-")).map((t) => t.slug);
@@ -84,7 +84,8 @@ const CONCORRENCIA_BASE = {
 /**
  * VER-01/Q13 reproduzido (pré-existente, fora dos oito achados): remissões incondicionais a itens condicionais — Compras.gov pregão 17.1.8
  * (alvo só com `decisao.aceitaRegistroCadastral`) e pregão presencial 9.1.1 (alvo só com `decisao.protocoloAntecipado`). O motor falha
- * FECHADO (`XREF_TARGET_NOT_RENDERED`); os cenários de composição usam o ramo em que o alvo existe, e o bloqueio é provado abaixo.
+ * FECHADO (`XREF_TARGET_NOT_RENDERED`) na BASE (preservada); as candidatas DR01 corrigem as duas remissões (VER01-Q13). Os cenários usam o ramo
+ * em que o alvo existe para que a base também componha nas comparações; o bloqueio da base e a composição da candidata são provados abaixo.
  */
 const XREF_BRANCH: Record<string, Record<string, unknown>> = {
   "edital-pregao-eletronico-comprasgov": { "decisao.aceitaRegistroCadastral": true },
@@ -150,7 +151,9 @@ describe("DOC-READINESS-01 — integridade das candidatas", () => {
           "pesquisa-precos": 1, "tr-bens-servicos": 1, "projeto-basico": 1, "contratacao-direta": 1,
         };
         // editais: −1 (sede genérico) +2 (sede por ramo) e 1 substituição (D07)
-        if (t.slug.startsWith("edital-")) { expect(removed).toHaveLength(2); expect(added).toHaveLength(3); }
+        // editais: −1 (sede genérico) +2 (sede por ramo) e 1 substituição (D07); +1 substituição Q13 nos dois editais afetados
+        const q13 = ["edital-pregao-eletronico-comprasgov", "edital-pregao-presencial"].includes(t.slug) ? 1 : 0;
+        if (t.slug.startsWith("edital-")) { expect(removed).toHaveLength(2 + q13); expect(added).toHaveLength(3 + q13); }
         else { expect(removed).toHaveLength(expected[t.slug]); expect(added).toHaveLength(expected[t.slug]); }
         // os textos adicionados são exatamente os declarados nos patches (nenhum outro)
         const declared = documentalDiff(patchSetFor(t, baseOf(p))).filter((d) => d.target === "ast").map((d) => d.after ?? "");
@@ -223,6 +226,13 @@ describe("DOC-READINESS-01 — derivação fail-closed", () => {
       patches: [{ finding: "T", kind: "C_REGRA_CONDICIONAL" as const, locus: "-", ops: ops as never }] });
     const node = { t: "paragraph", inline: [{ t: "text", v: "N" }] };
     expect(applyPatchSet({ ast, catalog: {}, mapping: {} }, ps([{ op: "removeParagraph", flatText: "P" }])).ok).toBe(false);
+    expect(applyPatchSet({ ast, catalog: {}, mapping: {} }, ps([{ op: "replaceInline", flatText: "P", inline: [{ t: "text", v: "Q" }] }])).ok).toBe(false);
+    expect(applyPatchSet({ ast, catalog: {}, mapping: {} }, ps([{ op: "replaceInline", flatText: "inexistente", inline: [{ t: "text", v: "Q" }] }])).ok).toBe(false);
+    const single = { schema: "tpl-ast/2", root: [{ t: "paragraph", inline: [{ t: "text", v: "U" }] }] } as unknown as TemplateAST2;
+    expect(applyPatchSet({ ast: single, catalog: {}, mapping: {} }, ps([{ op: "replaceInline", flatText: "U", inline: [{ t: "text", v: "U" }] }])).ok).toBe(false); // inócuo
+    const ok = applyPatchSet({ ast: single, catalog: {}, mapping: {} }, ps([{ op: "replaceInline", flatText: "U", inline: [{ t: "text", v: "V" }] }]));
+    expect(ok.ok).toBe(true);
+    expect(JSON.stringify(single)).toContain("\"U\""); // base intacta
     expect(applyPatchSet({ ast, catalog: {}, mapping: {} }, ps([{ op: "appendToChoiceBranch", groupKey: "zz", branchKey: "A", node }])).ok).toBe(false);
     expect(applyPatchSet({ ast, catalog: {}, mapping: {} }, ps([{ op: "appendToChoiceBranch", groupKey: "g", branchKey: "B", node }])).ok).toBe(false);
     expect(JSON.stringify(ast)).not.toContain("\"N\"");
@@ -237,7 +247,7 @@ describe("DOC-READINESS-01 — derivação fail-closed", () => {
 
   it("diff documental lista texto anterior e proposto de cada operação", () => {
     const d = documentalDiff(patchSetFor(t, base));
-    expect(d.map((x) => x.finding)).toEqual(["D06", "D06", "D06", "D07"]);
+    expect(d.map((x) => x.finding)).toEqual(["D06", "D06", "D06", "D07", "VER01-Q13"]);
     expect(d[3].before).toMatch(/item ou lote/);
     expect(d[3].after).toBe(D07_AFTER);
   });
@@ -279,7 +289,9 @@ describe("DOC-READINESS-01 — composição sintética dos cenários (HOM-A/HOM-
   it("A10 núcleo comum: os seis editais recebem exatamente o mesmo delta (só a frase de cadastro difere entre eletrônico e presencial)", () => {
     const deltas = EDITAL_SLUGS.map((s) => {
       const p = dr01(s);
-      return JSON.stringify(multisetDiff(paragraphs(baseOf(p).ast), paragraphs(p.ast)))
+      const q13 = (x: string) => /SICAF poderão ser utilizados|envelopes do item/.test(x);
+      const d = multisetDiff(paragraphs(baseOf(p).ast), paragraphs(p.ast));
+      return JSON.stringify({ added: d.added.filter((x) => !q13(x)), removed: d.removed.filter((x) => !q13(x)) })
         .replace(/Os dados cadastrais da plataforma e de cadastros públicos/g, "§CAD").replace(/Os dados de cadastros públicos/g, "§CAD");
     });
     expect(new Set(deltas).size).toBe(1);
@@ -318,15 +330,44 @@ describe("DOC-READINESS-01 — composição sintética dos cenários (HOM-A/HOM-
     });
   }
 
-  it("VER-01/Q13: remissão a item condicional ausente bloqueia a composição na base E na candidata (fail-closed; não corrigido às cegas)", () => {
+  it("VER-01/Q13: a BASE continua bloqueando (fail-closed preservado); a CANDIDATA compõe nos dois ramos, com a remissão só quando o alvo existe", () => {
+    const SEM_REMISSAO: Record<string, RegExp> = {
+      "edital-pregao-eletronico-comprasgov": /verificação dos documentos da Seção \d+\./, "edital-pregao-presencial": /por via postal ou por qualquer outro meio\./,
+    };
+    const REMISSAO: Record<string, RegExp> = {
+      "edital-pregao-eletronico-comprasgov": /documentos da Seção \d+, na forma do item \d+(?:\.\d+)+\./, "edital-pregao-presencial": /ressalvado o protocolo antecipado do item \d+(?:\.\d+)+\./,
+    };
     for (const [slug, branch] of Object.entries(XREF_BRANCH)) {
       const off = Object.fromEntries(Object.keys(branch).map((k) => [k, false]));
-      for (const p of [dr01(slug), baseOf(dr01(slug))]) {
-        const r = composeSynthetic(p, { ...editalScenario(slug), ...off });
-        expect(r.ok).toBe(false);
-        if (!r.ok) expect(r.issues.map((i) => i.code)).toContain("XREF_TARGET_NOT_RENDERED");
-      }
+      const base = composeSynthetic(baseOf(dr01(slug)), { ...editalScenario(slug), ...off });
+      expect(base.ok).toBe(false);
+      if (!base.ok) expect(base.issues.map((i) => i.code)).toContain("XREF_TARGET_NOT_RENDERED");
+      const offText = composedText(dr01(slug), { ...editalScenario(slug), ...off });
+      expect(offText).not.toMatch(REMISSAO[slug]);
+      expect(offText).toMatch(SEM_REMISSAO[slug]);
+      expect(composedText(dr01(slug), editalScenario(slug))).toMatch(REMISSAO[slug]);
     }
+  });
+
+  it("D07 não mistura institutos: limites de aplicação (Lei 14.133, art. 4º) × exclusividade (LC 123, art. 48, I) — esta fica intocada", () => {
+    expect(D07_AFTER).toMatch(/art\. 4º, §§ 1º a 3º/);
+    expect(D07_AFTER).not.toMatch(/exclusiv|art\. 48|80\.000/i);
+    for (const slug of EDITAL_SLUGS) {
+      const p = dr01(slug);
+      const excl = (ast: unknown) => paragraphs(ast).filter((x) => /exclusiv/i.test(x) && /ME\/EPP|microempresa/i.test(x) && !/localização da sede/.test(x));
+      expect(excl(p.ast)).toEqual(excl(baseOf(p).ast));
+    }
+  });
+
+  it("BLL: linhagem explícita DR01 ← 1.0.2 (candidata) ← 1.0.1 (vigente); DR01 não substitui nem promove a 1.0.2", () => {
+    const p = dr01("edital-pregao-eletronico-bll");
+    const df = (p.provenance as unknown as { derivedFrom: { sourceLogicalVersion: string; baseDerivedFrom: { sourceLogicalVersion: string } } }).derivedFrom;
+    expect(df.sourceLogicalVersion).toBe("1.0.2-draft");
+    expect(df.baseDerivedFrom.sourceLogicalVersion).toBe("1.0.1-draft");
+    const r2 = getModelPackageVersion("EDITAL_PREGAO_ELETRONICO_BLL", "1.0.2-draft")!;
+    expect(r2.candidate).toBe(true);
+    expect(getModelPackage("EDITAL_PREGAO_ELETRONICO_BLL")!.provenance.sourceLogicalVersion).toBe("1.0.1-draft");
+    expect(MODEL_REGISTRATION_PRESETS.filter((x) => x.presetId === "EDITAL_PREGAO_ELETRONICO_BLL").map((x) => x.sourceLogicalVersion)).toEqual(["1.0.1-draft"]);
   });
 
   it("A04 pesquisa: identificação por CPF ou CNPJ conforme a natureza do fornecedor (PF não é excluída por definição)", () => {
@@ -417,7 +458,7 @@ describe("DOC-READINESS-01 — exportação sintética das candidatas (MD/DOCX/P
       entries.push({
         artifactId: `DR01-SYN-${s.id}`, slug: p.slug, modelKey: p.modelKey, candidateSourceLogicalVersion: p.provenance.sourceLogicalVersion,
         catalogVersion: p.catalog.version, candidateSemanticHash: p.report.astSemanticHash, baseSourceLogicalVersion: df.sourceLogicalVersion,
-        baseSemanticHash: df.semanticHash, patchSetSha256: df.patchSetSha256, findings: s.findings, scenario: s.scenario,
+        baseSemanticHash: df.semanticHash, patchSetSha256: df.patchSetSha256, findings: (p.provenance as unknown as { derivedFrom: { findings: string[] } }).derivedFrom.findings, scenario: s.scenario,
         files: { md: { name: `${s.id}.md`, sha256: sha(text), bytes: Buffer.byteLength(text) }, docx: { name: `${s.id}.docx`, sha256: sha(docx), bytes: docx.length }, pdf: { name: `${s.id}.pdf`, sha256: sha(pdf), bytes: pdf.length } },
       });
       if (dir) {

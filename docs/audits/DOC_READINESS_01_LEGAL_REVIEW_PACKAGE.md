@@ -15,15 +15,15 @@ Mecanismo: candidata = AST do pacote-base + **conjunto de patches** declarado (t
 | Modelo | Base (preservada) | Candidata | Hash semântico (candidata) | patchSetSha256 | Achados |
 |---|---|---|---|---|---|
 | Edital Pregão Eletrônico BLL | 1.0.2-draft (candidata, **não promovida**) | 1.0.2-draft.dr01 | `aa9d22e3d65c…` | `c1b1cb197046…` | D06, D07 |
-| Edital Pregão Eletrônico Compras.gov | 1.0.0-draft | 1.0.0-draft.dr01 | `0719e06ebe5e…` | `48326ea29b81…` | D06, D07 |
-| Edital Pregão Presencial | 1.0.0-draft | 1.0.0-draft.dr01 | `5e55812276cb…` | `f03da481da33…` | D06, D07 |
+| Edital Pregão Eletrônico Compras.gov | 1.0.0-draft | 1.0.0-draft.dr01 | `35b4b4e9bdf3…` | `1225ded5739e…` | D06, D07, VER01-Q13 |
+| Edital Pregão Presencial | 1.0.0-draft | 1.0.0-draft.dr01 | `16f374a0f658…` | `cf7bb592d105…` | D06, D07, VER01-Q13 |
 | Edital Concorrência Eletrônica BLL | 1.0.1-draft | 1.0.1-draft.dr01 | `912e7e5536d2…` | `e1f97d703651…` | D06, D07 |
 | Edital Concorrência Eletrônica Compras.gov | 1.0.1-draft | 1.0.1-draft.dr01 | `fde45d72523c…` | `3b34b208a674…` | D06, D07 |
 | Edital Concorrência Presencial | 1.0.1-draft | 1.0.1-draft.dr01 | `350243016914…` | `ab3e852e2684…` | D06, D07 |
 | Pesquisa de Preços | 1.0.0-draft | 1.0.0-draft.dr01 | `c9a759c93071…` | `a8c4942ae58b…` | D02 |
 | TR Bens e Serviços | 1.0.0-draft | 1.0.0-draft.dr01 | `e78c12a38f16…` | `000503d53ef9…` | D03 (catálogo), D04 |
 | Projeto Básico | 1.0.0-draft | 1.0.0-draft.dr01 | `d13577ddf2f4…` | `5d6265d69fa6…` | D05 |
-| Contratação Direta | 1.0.0-draft | 1.0.0-draft.dr01 | `a265e6da3d68…` | `cc6c2f873a3a…` | D12 |
+| Contratação Direta | 1.0.0-draft | 1.0.0-draft.dr01 | `1856aad26d7a…` | `e1dea65d6568…` | D12 |
 
 Hashes completos, texto anterior/proposto de **cada operação** e versões: [`doc-readiness-01/candidates-and-documental-diff.json`](doc-readiness-01/candidates-and-documental-diff.json) (gerado do próprio código).
 
@@ -97,28 +97,34 @@ Fundamentos conferidos contra o texto oficial local (`data/lei_14133_2021.txt`, 
 - **Proposto:** “Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021).”
 - **Fundamento:** art. 4º, § 1º, I e II; § 2º; § 3º (texto oficial local).
 - **Backend (verificado antes de alterar mecanismo):** não há cálculo do limite do art. 4º no backend; o único cálculo existente é o do art. 48, I, da LC 123 (`server/domain/legalReference/lc123Exclusivity.ts`), corretamente **por item** e coberto por testes (`doc-models-lc238-*`). **Nenhuma correção técnica (E) necessária**; o erro era textual. `ANNUAL_UPDATE_NOT_CONFIRMED` preservado.
+- **Institutos não misturados (DOC-READINESS-RELEASE-01, verificação B):** o texto candidato trata **somente** dos limites de aplicação dos benefícios (Lei 14.133, art. 4º, §§ 1º a 3º). A **exclusividade de participação** (LC 123, art. 48, I) continua em cláusula própria, intocada nos seis editais (teste compara base × candidata). O teste do cálculo por item cobre apenas o art. 48, I — **não** comprova os requisitos do art. 4º, que não têm cálculo no backend.
+- **Cenários ainda NÃO verificados para HOM-A (D07):** (1) engenharia multilotes com valor da licitação acima do limite e lotes individualmente abaixo; (2) contratação plurianual — aplicação do valor anual (§ 3º) ao limite do item/licitação e ao limite do ano-calendário (§ 2º); (3) lote de bens/serviços (inciso I fala em item); (4) declaração do § 2º no anexo de declarações em cada edital; (5) interação com o regime da LC 238/2026 a partir de 01/01/2027 (`ANNUAL_UPDATE_NOT_CONFIRMED`).
 - **Decisão pendente:** jurídico/curador — (a) se “lote” de bens/serviços deve ser tratado como item para fins do inciso I; (b) redação única × condicional por natureza do objeto.
 
-### D12 — Recontratação emergencial e ADI 6890 · classe **B**
+### D12 — Recontratação emergencial e ADI 6890 · classe **B** (redação ajustada na DOC-READINESS-RELEASE-01)
 - **Documento:** Contratação Direta §9.1, ramo `dispensa_emergencial`.
-- **Anterior:** “…vedadas a prorrogação do contrato e a recontratação da mesma empresa com base nessa hipótese.”
-- **Proposto:** “…vedadas a prorrogação do contrato e a recontratação de empresa já contratada com base nesta hipótese para a mesma situação emergencial ou calamitosa além desse prazo máximo, nos termos da interpretação fixada pelo Supremo Tribunal Federal na ADI 6890; a vedação não impede, por si só, a contratação da mesma empresa em razão de situação emergencial distinta, desde que demonstrados, nesta instrução, os pressupostos legais próprios.”
-- **Fundamento:** art. 75, VIII (texto oficial local, com a marcação “Vide ADI 6890”); tese conforme Informativo STF 1149 citado pela DOC-REVIEW-FAST-01. **Inteiro teor do acórdão não lido** — a redação exata da tese (especialmente quanto à prorrogação) deve ser conferida pelo jurídico.
+- **Anterior (base):** “…vedadas a prorrogação do contrato e a recontratação da mesma empresa com base nessa hipótese.”
+- **Proposto:** “…vedadas a prorrogação do contrato e a recontratação de empresa já contratada com base nesta hipótese para a mesma situação emergencial ou calamitosa além desse prazo máximo, nos termos da interpretação fixada pelo Supremo Tribunal Federal na ADI 6890; a vedação não impede a participação da empresa em licitação posterior nem sua contratação por fundamento legal distinto, inclusive outra situação emergencial ou calamitosa efetivamente caracterizada, observados, na instrução correspondente, os pressupostos legais próprios, sem prejuízo do controle de abusos e ilegalidades.”
+- **Fundamento:** art. 75, VIII (texto oficial local, “Vide ADI 6890”). Tese conforme o enunciado comunicado pelo Owner no mandato DOC-READINESS-RELEASE-01 (conferida em fonte oficial por outro assistente): a vedação incide sobre a **mesma** situação emergencial ou calamitosa quando extrapolado o prazo máximo legal de 1 (um) ano; não impede participação em licitação posterior nem contratação por fundamento legal distinto, inclusive outra emergência efetivamente caracterizada, preservado o controle de abusos. Referências oficiais: [STF — processo ADI 6890](https://portal.stf.jus.br/processos/detalhe.asp?incidente=6201037) · [Informativo STF 1149](https://www.stf.jus.br/arquivo/informativo/documento/informativo1149.htm). **Este integrador não conseguiu abrir essas páginas** (hosts fora da rede da sessão); a conferência literal da tese e do trecho sobre prorrogação continua com o jurídico.
 - **Comportamento (B02):** ramo emergencial com a nova redação; outros ramos inalterados. Nenhuma contratação executada.
-- **Decisão pendente (JUR-05):** jurídico — conferência da tese no inteiro teor.
+- **Decisão pendente (JUR-05):** jurídico — aceitar/ajustar a redação à vista do inteiro teor.
 
 ---
 
 ## 3. Artefatos sintéticos novos
 
 11 exportações (MD/DOCX/PDF) das candidatas, tenant **sintético 975101**, minuta marcada “NÃO EMITIDA OFICIALMENTE — CANDIDATA PENDENTE DE REVISÃO COMPETENTE”. Manifesto com SHA-256 de cada arquivo: [`doc-readiness-01/synthetic-artifacts-manifest.json`](doc-readiness-01/synthetic-artifacts-manifest.json). Inclui os **dois previews** de D06 (prioridade e exclusividade) na Concorrência BLL.
-**Não são** recuperação dos artefatos históricos de 14/12/2026, nem Edital v5, nem TR preliminar v2. Hash de bytes (DOCX/PDF) ≠ hash do conteúdo (MD) ≠ hash semântico da AST. O MD é reproduzível byte a byte (conferido em duas exportações); DOCX/PDF embutem data de geração e seus SHA-256 identificam a exportação entregue. MD versionados em [`doc-readiness-01/synthetic-md/`](doc-readiness-01/synthetic-md/); DOCX/PDF entregues fora do repositório no ZIP `DOC_READINESS_01_artefatos_sinteticos.zip` (SHA-256 `1fb6f154ccbcff7bfde9a131e9ce0493249a45a057e2abb0bb7ca008bab81809`), conferíveis pelo manifesto. Reprodução: `DR01_EVIDENCE_DIR=<dir> pnpm vitest run server/__tests__/unit/doc-readiness-01-candidates.test.ts`.
+**Não são** recuperação dos artefatos históricos de 14/12/2026, nem Edital v5, nem TR preliminar v2. Hash de bytes (DOCX/PDF) ≠ hash do conteúdo (MD) ≠ hash semântico da AST. O MD é reproduzível byte a byte (conferido em duas exportações); DOCX/PDF embutem data de geração e seus SHA-256 identificam a exportação entregue. MD versionados em [`doc-readiness-01/synthetic-md/`](doc-readiness-01/synthetic-md/); DOCX/PDF entregues fora do repositório no ZIP `DOC_READINESS_01_artefatos_sinteticos.zip` (SHA-256 `d5a58bbe57fdd9c8f5b164c1354f3a12655008bfa1a6936865529c29a60bf8fc`), conferíveis pelo manifesto. Na DOC-READINESS-RELEASE-01 foram regenerados **somente** os 3 artefatos afetados (Compras.gov e Presencial por VER01-Q13; Contratação Direta por D12) — marcados `regeneratedIn` no manifesto; os outros 8 mantêm bytes e hashes da entrega anterior. Reprodução: `DR01_EVIDENCE_DIR=<dir> pnpm vitest run server/__tests__/unit/doc-readiness-01-candidates.test.ts`.
 
 ---
 
-## 4. Achado reproduzido fora dos oito (VER-01/Q13 — não corrigido)
+## 4. VER-01/Q13 — remissões condicionais reproduzidas: **CORRIGIDAS** (DOC-READINESS-RELEASE-01)
 
-Remissões incondicionais a itens condicionais: **Pregão Compras.gov 17.1.8** (alvo só com `decisao.aceitaRegistroCadastral = true`) e **Pregão Presencial 9.1.1** (alvo só com `decisao.protocoloAntecipado = true`). Com a decisão desligada, o motor **falha fechado** (`XREF_TARGET_NOT_RENDERED`) — nenhum documento errado é produzido, mas a composição fica bloqueada nesse ramo, na base **e** na candidata. Correção é editorial da fonte (proteger a remissão com a condição do alvo) — **P2/backlog**, pertence ao VER-01; não foi feita por substituição cega.
+Remissões incondicionais a itens condicionais, já autoqualificadas no próprio texto (“quando este estiver previsto” / “quando previsto”):
+- **Pregão Compras.gov, Seção 17** — anterior: “Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção [17], na forma do item [17.1.8], quando este estiver previsto.” · proposto: “…documentos da Seção [17]**{se `decisao.aceitaRegistroCadastral`}, na forma do item [17.1.8]{/se}**.”
+- **Pregão Presencial, Seção 9** — anterior: “…por qualquer outro meio, ressalvado o protocolo antecipado do item [9.1.1], quando previsto.” · proposto: “…por qualquer outro meio**{se `decisao.protocoloAntecipado`}, ressalvado o protocolo antecipado do item [9.1.1]{/se}**.”
+
+Classe **C**, correção editorial inequívoca (mesma condição do alvo; nenhuma decisão jurídica nova), aplicada **somente** nas candidatas DR01 desses dois editais (operação `replaceInline`, fail-closed). Teste: a **base** continua falhando fechado (`XREF_TARGET_NOT_RENDERED`); a **candidata** compõe nos dois ramos, com a remissão renderizada só quando o alvo existe. O motor de remissões não foi alterado. Os dois cenários **deixam de ser BLOCKED** na candidata (continuam BLOCKED na base, preservada).
 
 ---
 
@@ -135,7 +141,7 @@ Remissões incondicionais a itens condicionais: **Pregão Compras.gov 17.1.8** (
 | OWN | Promover a DR01 da BLL implica aceitar o delta da 1.0.2 | Owner | Promoção (fora deste mandato) |
 | OWN | Registro das candidatas (`allowCandidatePackages`), publicação interna e binding | Owner, pelo fluxo governado | Disponibilização governada |
 
-**HOM-A (planejamento/editais)** — pronto para *preparação*: candidatas compiláveis e exportáveis; cenários A03–A11 cobertos por teste mecânico. Para homologar: decisões JUR-05/JUR-01 + registro autorizado das candidatas em tenant sintético de staging + jornada funcional real (não executada). Q13 reproduzido limita dois ramos (P2).
+**HOM-A (planejamento/editais)** — pronto para *preparação*: candidatas compiláveis e exportáveis; cenários A03–A11 cobertos por teste mecânico. Para homologar: decisões JUR-05/JUR-01 + registro autorizado das candidatas em tenant sintético de staging + jornada funcional real (não executada). Q13 corrigido nas candidatas (base preservada fail-closed).
 **HOM-B (Direta)** — pronto para *preparação* do ramo emergencial (B02 mecânico). Para homologar: conferência D12-tese, B01/B03/B04 (fora deste delta) e jornada funcional em staging.
 
 Preservados sem alteração: `SRP_WITHOUT_ATA_LOCAL_PRACTICE`, `GOVERNED_LINEAGE`, `LIMITE_NAO_VERIFICADO`, `ANNUAL_UPDATE_NOT_CONFIRMED`. D08–D11 e D13 fora do escopo (missão contratual / Ata).
@@ -152,6 +158,21 @@ Corrigidos na própria rodada (P2 do escopo): “previr” (D04); D06-exclusivid
 1. Levar o `patchSetSha256` ao manifesto de exportação de rascunho (`draftSnapshotExportService.platformPackageOf`).
 2. Restringir a resolução `byVersion` de catálogos de candidatas a fluxos autorizados (padrão já existente para os candidatos DOC-MODELS).
 3. Derivação no carregamento do módulo: corrigir uma base num trecho com patch exige revisar o conjunto de patches (os testes detectam antes do deploy).
-4. VER-01/Q13 (seção 4).
+4. ~~VER-01/Q13~~ — corrigido na DOC-READINESS-RELEASE-01 (seção 4).
 5. Pesquisa de preços: a fonte não lista endereço e telefone do proponente (IN 65, art. 5º, § 2º, II, “c”) — preexistente, decisão de âmbito.
 6. Ramo de exclusividade regional (preexistente): a LC 123, art. 48, § 3º, prevê prioridade; a exclusividade depende do fundamento informado — JUR-01.
+
+---
+
+## 7. DOC-READINESS-RELEASE-01 — verificações residuais
+
+| Verificação | Resultado |
+|---|---|
+| A. D12 / ADI 6890 | Redação ajustada ao enunciado da tese (mesma situação além do teto; licitação posterior e fundamento distinto, inclusive outra emergência; controle de abusos). Referências oficiais incorporadas; leitura direta impossível nesta sessão. Revisão competente **não** presumida. |
+| B. D07 / ME/EPP | Texto candidato restrito ao art. 4º, §§ 1º–3º; exclusividade do art. 48, I, intocada (teste). Backend inalterado (sem defeito comprovado). Cenários não verificados listados em D07. |
+| C. BLL | 1.0.1 vigente e intacta; 1.0.2 candidata intacta; DR01 com linhagem explícita `derivedFrom` 1.0.2 → `baseDerivedFrom` 1.0.1 (teste). DR01 fora dos presets, não adotável, recusada pelo registro sem `allowCandidatePackages` e pela ferramenta controlada (sem pino). Nenhum delta BLL novo. |
+| D. Remissões 17.1.8 / 9.1.1 | Corrigidas nas candidatas (seção 4); base preservada fail-closed. |
+
+**Auditoria independente do delta do release (somente leitura): nenhum P0/P1.** Confirmou `replaceInline` fail-closed e sem mutação, condições idênticas às dos alvos, composição nos dois ramos (inclusive com inversão de fases), ausência de outras remissões desprotegidas nesses dois editais, coerência de D12 com o art. 75, VIII, e coerência de hashes entre código, pacote, diff e manifesto. P2 corrigidos: D12 (“observados, na instrução correspondente, …” — a participação em licitação posterior não se demonstra na instrução atual); recusa de `replaceInline` inócuo; testes de `replaceInline` ambíguo/inexistente; verificação positiva do texto no ramo sem remissão; `findings` do manifesto lidos da proveniência; diff documental passa a explicitar trechos condicionais como `{se …}…{/se}`.
+
+**Backlog (fora do escopo, não ampliado):** nas Concorrências Compras.gov e Presencial, o período equivalente traz os números como texto fixo (“item 17.1.8, quando este estiver previsto” / “item 9.1.1, quando previsto”), sem remissão estrutural — o número pode não conferir com a numeração efetiva (ex.: “Seção 16, na forma do item 17.1.8” no artefato sintético da Concorrência Compras.gov). Correção editorial futura do VER-01.

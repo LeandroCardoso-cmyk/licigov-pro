@@ -224,7 +224,7 @@ c) a identificação do licitante e os seus dados de contato.
 
 9.6. A proposta deverá ser firme e precisa, limitada ao objeto desta licitação, sem alternativas de preço ou qualquer outra condição que induza o julgamento a ter mais de um resultado. Não será admitida proposta alternativa.
 
-9.7. A proposta e os documentos de habilitação serão apresentados exclusivamente nos envelopes do item 9.1. Não serão considerados propostas ou documentos encaminhados por correio eletrônico, por via postal ou por qualquer outro meio, ressalvado o protocolo antecipado do item 9.1.1, quando previsto.
+9.7. A proposta e os documentos de habilitação serão apresentados exclusivamente nos envelopes do item 9.1. Não serão considerados propostas ou documentos encaminhados por correio eletrônico, por via postal ou por qualquer outro meio, ressalvado o protocolo antecipado do item 9.1.1.
 
 9.8. O Envelope nº 2 conterá os documentos de habilitação relacionados na Seção 16.
 
