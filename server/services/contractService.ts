@@ -17,6 +17,13 @@ import { assertKernelAccess } from "./kernelAccessService";
 import { serviceLogger } from "./observabilityService";
 import { generateOfficialDocument } from "./documentEngineService";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
+// AI-COST-ENFORCEMENT-01 — orçamento vinculante da geração contratual (3 copilotos) — controle preventivo antes da IA.
+import {
+  openCognitiveBudget, assertBudgetFeasible, isCognitiveBudgetRefusal,
+  COGNITIVE_OPERATION_BUDGETS_USD, COGNITIVE_BUDGET_EXCEEDED,
+} from "./cognitiveCostBudget";
+import { plannedOutputCostFloorMicroUsd } from "./aiExecutionEngine";
+import { COPILOT_TASK } from "./copilotReasoningService";
 import { copilotAnalysisLabel, type CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 import { requestInstitutionalReview, readLegalOpinionForConsumer, type LegalOpinionReadResult } from "./institutionalRequestService";
 import { listProcessTimeline, recordProcessEvent } from "../db/procurement";
@@ -502,13 +509,36 @@ export async function generateContractDocument(params: {
   assertKernelAccess(DOMAIN, "institutional_rag");
   assertKernelAccess(DOMAIN, "copilot_infrastructure");
 
+  // AI-COST-ENFORCEMENT-01 — orçamento VINCULANTE da operação (todas as execuções e tentativas dos 3 copilotos). Com o
+  // pipeline oficial (sem seam `invoke`), a operação inviável é recusada ANTES da 1ª chamada (piso só de saída) e cada
+  // execução reserva seu teto antes de chamar o provedor; recusa ⇒ nenhuma minuta é gerada.
+  const costBudget = params.invoke ? undefined : openCognitiveBudget({
+    tenantId: params.organizationId, operation: `contract_document_generation:${params.kind}`,
+    correlationId: params.correlationId, limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation,
+  });
+  if (costBudget) {
+    try {
+      assertBudgetFeasible(costBudget, plannedOutputCostFloorMicroUsd(CONTRACT_DOMAIN_COPILOTS.map((c) => COPILOT_TASK[c])), "contract_document_generation");
+    } catch (err) {
+      if (isCognitiveBudgetRefusal(err)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Geração não iniciada: ${err.message}. Nenhuma chamada de IA foi feita.` });
+      throw err;
+    }
+  }
+
   const orchestration = await orchestrateMultiCopilot({
     organizationId: params.organizationId,
     request: `Elaborar minuta de ${params.kind} para o contrato ${ws.contractNumber} (objeto: "${ws.object}"), com cláusulas obrigatórias e facultativas conforme a Lei 14.133/2021.`,
     copilotTypes: CONTRACT_DOMAIN_COPILOTS,
     correlationId: params.correlationId,
     invoke: params.invoke,
+    costBudget,
   });
+  // Uma recusa de orçamento em qualquer copiloto NÃO vira minuta "parcial": nada é gerado (as chamadas já feitas ficaram
+  // dentro do orçamento reservado).
+  if (costBudget && costBudget.refusals.length > 0) {
+    const code = costBudget.refusals[0]?.code ?? COGNITIVE_BUDGET_EXCEEDED;
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Minuta não gerada: ${code} — orçamento de IA da operação insuficiente para todos os copilotos.` });
+  }
 
   const aiCompleted = orchestration.consolidated.analysis.state === "completed" || orchestration.consolidated.analysis.state === "partial";
   const contractHeader = { contractNumber: ws.contractNumber, contractor: ws.contractor ?? "", object: ws.object ?? "", term: ws.term ?? "" };

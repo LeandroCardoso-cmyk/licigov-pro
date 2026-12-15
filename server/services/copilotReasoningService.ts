@@ -24,6 +24,7 @@ import type { CopilotRecommendation } from "../domain/copilotRecommendation";
 import { buildCopilotContext, renderContextBlock, type CopilotContext } from "./copilotContextEngineService";
 import { buildRecommendation } from "./copilotRecommendationService";
 import type { ContextPackage } from "../domain/institutionalIntegration/contextPackage";
+import type { CognitiveCostBudget } from "./cognitiveCostBudget";
 
 export interface ReasoningInput {
   organizationId: number;
@@ -44,6 +45,8 @@ export interface ReasoningInput {
   maxOutputTokens?: number;
   /** Ator humano que solicitou (proveniência da execução cognitiva); ausente ⇒ "system". */
   actorUserId?: number;
+  /** AI-COST-ENFORCEMENT-01 — orçamento vinculante da operação (compartilhado entre copilotos paralelos). */
+  costBudget?: CognitiveCostBudget;
 }
 
 /**
@@ -91,7 +94,7 @@ export function buildGroundedPrompt(copilotType: CopilotType, context: CopilotCo
  * Mapeia cada copiloto especialista → a Cognitive Task que o AIExecutionEngine executa.
  * O copiloto define O QUE precisa; a Task carrega policy/grounding/prompt builder.
  */
-const COPILOT_TASK: Record<CopilotType, CognitiveTaskId> = {
+export const COPILOT_TASK: Readonly<Record<CopilotType, CognitiveTaskId>> = {
   agente_contratacao: "GENERATE_DOCUMENT",
   pregoeiro: "PROCUREMENT_REASONING",
   planejamento: "PROCUREMENT_REASONING",
@@ -154,6 +157,7 @@ export async function runCopilotReasoning(input: ReasoningInput): Promise<Reason
         contextPackage: input.contextPackage,
         responseSchema: input.responseSchema,
         maxOutputTokens: input.maxOutputTokens,
+        costBudget: input.costBudget,
       });
       reasoningText = exec.response.content ?? "";
       executionId = exec.context.id;

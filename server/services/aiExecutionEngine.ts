@@ -19,7 +19,11 @@ import { assertKernelAccess } from "./kernelAccessService";
 import { getExecutionPolicy, type AITaskId, type AIExecutionPolicy } from "../_core/ai/executionPolicy";
 import { selectProvider, type ProviderResolution } from "../_core/ai/providerAdapter";
 // PR D / AI-014 — timeout + retry controlado em volta da chamada ao provider (sem tocar na seleção).
-import { resilientAiCall } from "../_core/ai/aiResilience";
+import { resilientAiCall, buildAiRetryPolicy } from "../_core/ai/aiResilience";
+// AI-COST-ENFORCEMENT-01 — teto conservador + orçamento vinculante por operação (controle PREVENTIVO).
+import { computeExecutionCostCeiling, type CostCeilingResult } from "../domain/aiCostCeiling";
+import { reserveExecution, settleExecution, type CognitiveCostBudget, type CognitiveReservation } from "./cognitiveCostBudget";
+import { shouldDisableThinking } from "../_core/ai/gemini";
 // RC-4.0 — fundação cognitiva
 import {
   getCognitiveTask, isBusinessDomainAllowed, type CognitiveTaskId,
@@ -51,7 +55,7 @@ import { buildReasoningPlan, splitAlternatives, type InstitutionalReasoningPlan 
 import type { ContextPackage } from "../domain/institutionalIntegration/contextPackage";
 
 // ADMIN-4 — medidor de uso de IA (melhor esforço; nunca altera a resposta).
-import { recordAiUsage } from "./aiUsageMeter";
+import { recordAiUsage, aiUsageRow } from "./aiUsageMeter";
 
 export type PipelineStageName =
   | "task" | "policy" | "prompt" | "grounding" | "knowledge_graph"
@@ -252,6 +256,13 @@ export interface CognitiveTaskInput {
    * revalida o output; o provider apenas PREENCHE a estrutura permitida. Opcional (ausência = texto).
    */
   readonly responseSchema?: { name: string; schema: Record<string, unknown> };
+  /**
+   * AI-COST-ENFORCEMENT-01 — orçamento VINCULANTE da operação. Presente ⇒ antes de chamar o provedor o engine calcula o
+   * teto conservador (modelo/tarifa efetivos, entrada delimitada, saída, todas as tentativas) e o reserva; não
+   * demonstrável ou acima do saldo ⇒ `CognitiveBudgetRefusedError` SEM chamada ao provedor. Ausente ⇒ comportamento
+   * anterior inalterado (o teto ainda é calculado e exposto em `CognitiveExecution.costGuard`, sem bloquear).
+   */
+  readonly costBudget?: CognitiveCostBudget;
 }
 
 export interface CognitiveExecution {
@@ -265,6 +276,20 @@ export interface CognitiveExecution {
   readonly institutionalContextRef?: string;
   /** A1 — true quando este resultado veio de um REPLAY (provider NÃO foi chamado nesta requisição). */
   readonly replayed?: boolean;
+  /** AI-COST-ENFORCEMENT-01 — teto conservador calculado ANTES da chamada (µUSD) e a reserva liquidada, quando houve orçamento. */
+  readonly costGuard?: CognitiveCostGuardOutcome;
+}
+
+/** AI-COST-ENFORCEMENT-01 — resultado do guarda de custo de UMA execução (sem conteúdo/PII). */
+export interface CognitiveCostGuardOutcome {
+  readonly ceiling: CostCeilingResult;
+  readonly enforced: boolean;
+  readonly attemptsStarted: number;
+  readonly reservedMicroUsd: number | null;
+  readonly consumedConservativeMicroUsd: number | null;
+  readonly estimatedMicroUsd: number | null;
+  /** Fatura do provedor: não integrada — sempre null. */
+  readonly confirmedMicroUsd: null;
 }
 
 /** A1 — snapshot cacheado (idempotência) de uma execução cognitiva: resultado autoritativo + lineage. */
@@ -290,6 +315,30 @@ function deterministicConfidence(replayHash: string): number {
  * NÃO fabrica chave a partir de prompt/replayHash. Sem chave (consultas sem side-effect) → segue direto
  * (sem replay de request), mas AINDA persiste proveniência. Não cria um segundo sistema de idempotência.
  */
+/**
+ * AI-COST-ENFORCEMENT-01 — piso conservador (só SAÍDA, todas as tentativas) de N execuções cognitivas planejadas, com o
+ * provider/modelo EFETIVOS resolvidos pelo Provider Adapter (a decisão de provider continua só aqui). Permite que uma
+ * operação com várias execuções (ex.: 3 copilotos) seja recusada ANTES da primeira chamada quando já for inviável.
+ * `null` = não demonstrável (fail-closed no chamador).
+ */
+export function plannedOutputCostFloorMicroUsd(tasks: readonly CognitiveTaskId[], maxOutputTokens?: number): number | null {
+  const retryPolicy = buildAiRetryPolicy();
+  let total = 0;
+  for (const t of tasks) {
+    const policy = getCognitiveTask(t).policy;
+    const resolution = selectProvider(policy.preferredProvider, policy.fallbackProvider);
+    const c = computeExecutionCostCeiling({
+      provider: resolution.provider.name, model: resolution.provider.modelId, at: new Date(), messages: [],
+      maxOutputTokens: maxOutputTokens ?? policy.maxContext, maxAttempts: retryPolicy.maxAttempts,
+      windowMs: retryPolicy.maxAttempts * retryPolicy.hardTimeoutMs + Math.max(0, retryPolicy.maxAttempts - 1) * retryPolicy.maxDelayMs,
+      reasoning: "within_max_output",
+    });
+    if (!c.provable) return null;
+    total += c.executionMicroUsd;
+  }
+  return total;
+}
+
 export async function executeCognitiveTask(input: CognitiveTaskInput): Promise<CognitiveExecution> {
   const key = input.idempotencyKey;
   const actor = input.actorUserId;
@@ -445,21 +494,45 @@ async function executeCognitiveCore(input: CognitiveTaskInput): Promise<Cognitiv
     query: input.query, documentRefs: input.documentRefs, lawRefs: input.lawRefs,
   };
 
+  // Cost Guard (AI-COST-ENFORCEMENT-01) — teto conservador ANTES de qualquer chamada paga (exposto em `costGuard`, sem
+  // novo estágio: a ordem oficial das etapas do pipeline é preservada). Com orçamento
+  // vinculante, a reserva é SÍNCRONA (sem await até o início da chamada) e a recusa acontece sem chamar o provedor.
+  const providerMessages = [
+    { role: "system" as const, content: prompt.system },
+    { role: "user" as const, content: prompt.user },
+  ];
+  // Teto de SAÍDA (custo/tamanho). Default preserva o comportamento anterior (policy.maxContext).
+  const maxOutputTokens = input.maxOutputTokens ?? policy.maxContext;
+  const retryPolicy = buildAiRetryPolicy();
+  const ceiling = computeExecutionCostCeiling({
+    provider: resolution.provider.name, model: resolution.provider.modelId, at: new Date(),
+    messages: providerMessages, responseSchema: input.responseSchema, maxOutputTokens,
+    maxAttempts: retryPolicy.maxAttempts,
+    windowMs: retryPolicy.maxAttempts * retryPolicy.hardTimeoutMs + Math.max(0, retryPolicy.maxAttempts - 1) * retryPolicy.maxDelayMs,
+    reasoning: resolution.provider.name === "gemini" && resolution.provider.modelId && shouldDisableThinking(resolution.provider.modelId)
+      ? "disabled" : "within_max_output",
+  });
+  let reservation: CognitiveReservation | null = null;
+  if (input.costBudget) {
+    reservation = reserveExecution(input.costBudget, { tenantId: input.tenantId, task: String(input.task), ceiling });
+  }
+
   // Stage: LLM (com timeout + retry controlado — AI-014)
   const startedAt = Date.now();
+  let attemptsStarted = 0;
   let generated: Awaited<ReturnType<typeof resolution.provider.generate>>;
   try {
     generated = await resilientAiCall(
-      () => resolution.provider.generate({
-        messages: [
-          { role: "system", content: prompt.system },
-          { role: "user", content: prompt.user },
-        ],
-        // Teto de SAÍDA (custo/tamanho). Default preserva o comportamento anterior (policy.maxContext).
-        maxTokens: input.maxOutputTokens ?? policy.maxContext,
-        // A2 (fechamento) — structured output: o provider conforma ao JSON Schema quando fornecido.
-        responseSchema: input.responseSchema,
-      }),
+      () => {
+        // Toda tentativa INICIADA é potencialmente faturável (inclusive timeout/resposta perdida).
+        attemptsStarted++;
+        return resolution.provider.generate({
+          messages: providerMessages,
+          maxTokens: maxOutputTokens,
+          // A2 (fechamento) — structured output: o provider conforma ao JSON Schema quando fornecido.
+          responseSchema: input.responseSchema,
+        });
+      },
       {
         provider: resolution.provider.name,
         model: policy.model,
@@ -469,6 +542,8 @@ async function executeCognitiveCore(input: CognitiveTaskInput): Promise<Cognitiv
       },
     );
   } catch (err) {
+    // AI-COST-ENFORCEMENT-01 — falha NÃO devolve saldo das tentativas iniciadas (cobrança não presumida ausente).
+    if (input.costBudget && reservation) settleExecution(input.costBudget, reservation, { attemptsStarted });
     // PR C — Governança: persiste a FALHA de execução (status + erro estruturado) antes de
     // propagar. Fire-and-forget; não altera o erro nem o fluxo do caller.
     recordCognitiveFailure({
@@ -501,6 +576,20 @@ async function executeCognitiveCore(input: CognitiveTaskInput): Promise<Cognitiv
   const pkg = input.contextPackage;
   const documentsUsed = [...new Set([...(input.documentRefs ?? []), ...(pkg?.documents.map(d => d.documentId) ?? [])])];
   const lawsUsed = [...new Set([...(input.lawRefs ?? []), ...(pkg?.citations.map(c => c.reference) ?? [])])];
+  // AI-COST-ENFORCEMENT-01 — liquidação conservadora ANTES do medidor (falha/timeout do medidor não libera saldo).
+  // Estimado = mesmo cálculo do medidor (tokens reportados × tarifa vigente); a premissa de teto é verificada aqui.
+  const usageRow = aiUsageRow({ source: "cognitive_task", provider: resolution.provider.name, model: resolution.provider.modelId ?? null, usage: generated.usage });
+  if (input.costBudget && reservation) {
+    settleExecution(input.costBudget, reservation, {
+      attemptsStarted, estimatedMicroUsd: usageRow.costMicroUsd,
+      reportedBillableOutputTokens: usageRow.outputTokens, outputTokensBound: ceiling.provable ? ceiling.outputTokensBound : undefined,
+    });
+  }
+  const costGuard: CognitiveCostGuardOutcome = {
+    ceiling, enforced: Boolean(input.costBudget), attemptsStarted,
+    reservedMicroUsd: reservation?.reservedMicroUsd ?? null, consumedConservativeMicroUsd: reservation?.consumedMicroUsd ?? null,
+    estimatedMicroUsd: usageRow.costMicroUsd, confirmedMicroUsd: null,
+  };
   await recordAiUsage({
     source: "cognitive_task", organizationId: input.tenantId, userId: Number(input.userId) || null, task: String(input.task),
     provider: resolution.provider.name, model: resolution.provider.modelId ?? null, usage: generated.usage, correlationId: input.correlationId,
@@ -587,5 +676,5 @@ async function executeCognitiveCore(input: CognitiveTaskInput): Promise<Cognitiv
   });
   push("result", "applied", `Resultado consolidado (ctx=${context.id}, replay=${replayHash.slice(0, 8)}).`);
 
-  return { response, context, observability, validation, reasoningPlan, stages, institutionalContextRef: pkg?.replayHash };
+  return { response, context, observability, validation, reasoningPlan, stages, institutionalContextRef: pkg?.replayHash, costGuard };
 }
