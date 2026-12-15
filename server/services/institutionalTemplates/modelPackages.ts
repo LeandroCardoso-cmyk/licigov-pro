@@ -18,6 +18,7 @@ import type { LegalReviewRepresentation } from "../../domain/institutionalTempla
 import type { ModelRules } from "../../domain/institutionalTemplates/modelRules";
 import type { TemplateDocumentKind } from "../../domain/institutionalTemplates/types";
 import { CANDIDATE_MODEL_PACKAGES } from "./candidateModelPackages";
+import { deriveDr01Candidates } from "./docReadiness01Candidates";
 // Revisão 2 CANDIDATA (política de completude: dados de publicação diferidos). Mesma AST/mapeamento/fonte jurídica da Revisão 1; só o catálogo muda.
 import bllR2Catalog from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/catalog.v2.json";
 import bllR2Provenance from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/provenance.json";
@@ -58,7 +59,7 @@ export interface ModelPackage {
 
 export const BLL_MODEL_KEY = "EDITAL_PREGAO_ELETRONICO_BLL";
 
-export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
+const BASE_MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
   Object.freeze({
     modelKey: BLL_MODEL_KEY, documentKind: "edital" as const, slug: "edital-pregao-eletronico-bll", displayName: "Edital — Pregão Eletrônico — BLL",
     declaredScope: Object.freeze({ modality: "pregao", form: "eletronica", platform: "bll" }),
@@ -79,6 +80,12 @@ export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
   // DOC-MODELS — pacotes CANDIDATOS curados dos demais modelos-mestre (draft; revisão jurídica pendente; nunca publicáveis pela API).
   ...CANDIDATE_MODEL_PACKAGES,
 ]);
+
+/**
+ * Registro completo: pacotes-base + revisões CANDIDATAS DOC-READINESS-01 derivadas deles por conjunto de patches versionado
+ * (propostas de redação pendentes de revisão competente; candidatas — nunca presets, adoção ou revisão vigente; bases intactas).
+ */
+export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([...BASE_MODEL_PACKAGES, ...deriveDr01Candidates(BASE_MODEL_PACKAGES)]);
 
 /** Regras governadas do modelo cujo catálogo tem a versão informada (`null` = catálogo sem regras, ex.: v1). */
 export function getModelRulesForCatalog(catalogVersion: string): ModelRules | null {

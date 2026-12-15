@@ -148,7 +148,8 @@ describe("R2 — Revisão 2 CANDIDATA (1.0.2-draft)", () => {
     expect(getModelPackage(BLL_MODEL_KEY)!.provenance.sourceLogicalVersion).toBe("1.0.1-draft");
     expect(getModelPackage(BLL_MODEL_KEY)!.candidate).toBeUndefined();
     expect(MODEL_REGISTRATION_PRESETS.map((p) => p.sourceLogicalVersion)).toEqual(["1.0.1-draft"]);
-    expect(MODEL_PACKAGES.filter((p) => p.modelKey === BLL_MODEL_KEY)).toHaveLength(2);
+    // Revisão 1 (vigente), Revisão 2 candidata (1.0.2) e a candidata DOC-READINESS-01 derivada da 1.0.2 (proposta pendente; não promovida).
+    expect(MODEL_PACKAGES.filter((p) => p.modelKey === BLL_MODEL_KEY).map((p) => p.provenance.sourceLogicalVersion)).toEqual(["1.0.1-draft", "1.0.2-draft", "1.0.2-draft.dr01"]);
     const port = createVariableCatalogPort();
     expect(port.byVersion(bllCatalog.version)).not.toBeNull();
     expect(port.byVersion(r2Catalog.version)).not.toBeNull();
