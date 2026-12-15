@@ -1,0 +1,152 @@
+/**
+ * DOC-READINESS-01 — derivação PURA de uma revisão CANDIDATA a partir de um pacote de modelo existente e de um CONJUNTO DE PATCHES
+ * versionado (Domain Layer, sem IO, sem relógio, sem rede).
+ *
+ * Por que existe: o Markdown-fonte dos Modelos-Mestre NÃO é versionado no repositório (pode conter referências institucionais reais) e as
+ * fontes históricas são congeladas. Uma correção jurídico-documental proposta precisa, então, de uma identidade própria e rastreável sem
+ * reescrever a fonte nem a revisão anterior: candidata = AST da base + patches declarados (texto anterior EXATO → texto proposto),
+ * com hash do conjunto de patches, versão lógica e versão de catálogo próprias e revisão jurídica PENDENTE.
+ *
+ * Fail-closed: cada operação exige que o alvo exista EXATAMENTE UMA vez no documento como ele está no momento da aplicação. Nada é
+ * substituído "onde couber", nenhuma remissão é reescrita às cegas, e a base nunca é mutada (cópia profunda).
+ */
+import { canonicalJson, sha256Hex } from "../canonicalJson";
+import type { Inline2, TemplateAST2, TemplateNode2 } from "./ast2";
+
+/** Classificação exigida pelo mandato (DOC-READINESS-01 §6). */
+export type CorrectionKind =
+  | "A_NOTA_INTERNA"          // nota/controle da fonte — não chega ao documento exportado
+  | "B_TEXTO_EXPORTAVEL"      // texto que aparece na minuta exportada
+  | "C_REGRA_CONDICIONAL"     // estrutura condicional/escolha da AST
+  | "D_CATALOGO_MAPEAMENTO"   // descrição/rótulo de catálogo ou mapeamento
+  | "E_CORRECAO_TECNICA";     // código
+
+export type PatchTarget = "ast" | "catalog" | "mapping";
+
+export type PatchOp =
+  /** Substitui um valor-string do documento-alvo que seja IGUAL a `before` (exatamente uma ocorrência). */
+  | { readonly op: "replaceString"; readonly target: PatchTarget; readonly before: string; readonly after: string }
+  /** Remove da AST o parágrafo cujo texto achatado é IGUAL a `flatText` (exatamente uma ocorrência). */
+  | { readonly op: "removeParagraph"; readonly flatText: string }
+  /** Acrescenta `node` ao fim do ramo `branchKey` da escolha `groupKey` (escolha única na AST). */
+  | { readonly op: "appendToChoiceBranch"; readonly groupKey: string; readonly branchKey: string; readonly node: TemplateNode2 };
+
+export interface CandidatePatch {
+  /** Achado de origem (DOC-REVIEW-FAST-01), ex.: "D06". */
+  readonly finding: string;
+  readonly kind: CorrectionKind;
+  /** Localização legível para a revisão humana (cláusula/seção). */
+  readonly locus: string;
+  readonly ops: readonly PatchOp[];
+}
+
+export interface PatchSet {
+  readonly patchSetId: string;
+  readonly baseModelKey: string;
+  readonly baseSourceLogicalVersion: string;
+  readonly baseSemanticHash: string;
+  readonly patches: readonly CandidatePatch[];
+}
+
+export type DeriveResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly issues: readonly string[] };
+
+const deepCopy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/** Texto achatado de um parágrafo (variáveis como `{{nome}}`, remissões como `[→alvo]`) — mesma convenção do diff documental. */
+export function flattenInline(inline: readonly Inline2[]): string {
+  return inline.map((x): string => {
+    switch (x.t) {
+      case "text": return x.v;
+      case "strong": case "em": return flattenInline(x.v);
+      case "var": return `{{${x.name}}}`;
+      case "xref": return `[→${x.target}]`;
+      case "when": return flattenInline(x.then);
+      default: return `<${x.t}>`;
+    }
+  }).join("");
+}
+
+/** Visita todas as posições (container, chave) que guardam um valor string. */
+function stringSlots(node: unknown, out: { holder: Record<string, unknown> | unknown[]; key: string | number }[] = []) {
+  if (Array.isArray(node)) node.forEach((v, i) => (typeof v === "string" ? out.push({ holder: node, key: i }) : stringSlots(v, out)));
+  else if (node && typeof node === "object") {
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (typeof v === "string") out.push({ holder: node as Record<string, unknown>, key: k });
+      else stringSlots(v, out);
+    }
+  }
+  return out;
+}
+
+/** Visita os arrays de nós (filhos) da AST, devolvendo (array, índice) de cada nó. */
+function nodeSlots(node: unknown, out: { arr: unknown[]; i: number }[] = []) {
+  if (Array.isArray(node)) {
+    node.forEach((v, i) => {
+      if (v && typeof v === "object" && typeof (v as { t?: unknown }).t === "string") out.push({ arr: node, i });
+      nodeSlots(v, out);
+    });
+  } else if (node && typeof node === "object") Object.values(node as Record<string, unknown>).forEach((v) => nodeSlots(v, out));
+  return out;
+}
+
+function applyOp(docs: Record<PatchTarget, unknown>, op: PatchOp): string | null {
+  if (op.op === "replaceString") {
+    if (op.before === op.after) return "before = after (patch inócuo)";
+    const hits = stringSlots(docs[op.target]).filter((s) => (s.holder as Record<string | number, unknown>)[s.key] === op.before);
+    if (hits.length !== 1) return `${op.target}: texto anterior encontrado ${hits.length} vez(es) (exige exatamente 1): "${op.before.slice(0, 90)}…"`;
+    (hits[0].holder as Record<string | number, unknown>)[hits[0].key] = op.after;
+    return null;
+  }
+  const ast = docs.ast as TemplateAST2;
+  if (op.op === "removeParagraph") {
+    const hits = nodeSlots(ast).filter(({ arr, i }) => {
+      const n = arr[i] as TemplateNode2;
+      return n.t === "paragraph" && flattenInline(n.inline) === op.flatText;
+    });
+    if (hits.length !== 1) return `ast: parágrafo a remover encontrado ${hits.length} vez(es) (exige exatamente 1): "${op.flatText.slice(0, 90)}…"`;
+    hits[0].arr.splice(hits[0].i, 1);
+    return null;
+  }
+  const choices = nodeSlots(ast).map(({ arr, i }) => arr[i] as TemplateNode2).filter((n) => n.t === "choice" && n.groupKey === op.groupKey);
+  if (choices.length !== 1) return `ast: escolha "${op.groupKey}" encontrada ${choices.length} vez(es) (exige exatamente 1)`;
+  const choice = choices[0] as Extract<TemplateNode2, { t: "choice" }>;
+  const branch = choice.branches.find((b) => b.key === op.branchKey);
+  if (!branch) return `ast: ramo "${op.branchKey}" ausente na escolha "${op.groupKey}"`;
+  (branch.children as TemplateNode2[]).push(deepCopy(op.node));
+  return null;
+}
+
+/** SHA-256 do conteúdo canônico do conjunto de patches (identidade do delta proposto). */
+export const patchSetSha256 = (ps: PatchSet): string => sha256Hex(canonicalJson(ps as never));
+
+/**
+ * Aplica o conjunto de patches, em ordem, a CÓPIAS da AST/catálogo/mapeamento da base. Qualquer operação inaplicável recusa o conjunto
+ * inteiro (nada parcial). A base informada nunca é alterada.
+ */
+export function applyPatchSet<A, C, M>(base: { readonly ast: A; readonly catalog: C; readonly mapping: M }, ps: PatchSet):
+  DeriveResult<{ readonly ast: A; readonly catalog: C; readonly mapping: M }> {
+  const docs: Record<PatchTarget, unknown> = { ast: deepCopy(base.ast), catalog: deepCopy(base.catalog), mapping: deepCopy(base.mapping) };
+  const issues: string[] = [];
+  ps.patches.forEach((p) => p.ops.forEach((op, i) => {
+    const e = applyOp(docs, op);
+    if (e) issues.push(`${p.finding} op#${i + 1} (${op.op}): ${e}`);
+  }));
+  if (issues.length) return { ok: false, issues };
+  return { ok: true, value: { ast: docs.ast as A, catalog: docs.catalog as C, mapping: docs.mapping as M } };
+}
+
+/** Linha do diff documental (texto anterior → proposto) de cada operação, para o pacote de revisão humana. */
+export interface DocumentalDiffEntry {
+  readonly finding: string; readonly kind: CorrectionKind; readonly locus: string; readonly target: PatchTarget;
+  readonly before: string | null; readonly after: string | null;
+}
+
+export function documentalDiff(ps: PatchSet): readonly DocumentalDiffEntry[] {
+  return ps.patches.flatMap((p) => p.ops.map((op): DocumentalDiffEntry => {
+    const base = { finding: p.finding, kind: p.kind, locus: p.locus };
+    if (op.op === "replaceString") return { ...base, target: op.target, before: op.before, after: op.after };
+    if (op.op === "removeParagraph") return { ...base, target: "ast", before: op.flatText, after: null };
+    const n = op.node;
+    return { ...base, target: "ast", before: null, after: `[${op.groupKey} › ${op.branchKey}] ${n.t === "paragraph" ? flattenInline(n.inline) : n.t}` };
+  }));
+}
