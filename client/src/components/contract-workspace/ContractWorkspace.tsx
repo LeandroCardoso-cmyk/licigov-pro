@@ -3,6 +3,7 @@ import { trpc } from "../../lib/trpc";
 import ContractEditor from "./ContractEditor";
 import AddendumWorkspace from "./AddendumWorkspace";
 import ApostilleWorkspace from "./ApostilleWorkspace";
+import ContractLifecyclePanel from "./ContractLifecyclePanel";
 import OccurrenceWorkspace from "./OccurrenceWorkspace";
 import DocumentsWorkspace from "./DocumentsWorkspace";
 import TimelinePanel from "./TimelinePanel";
@@ -70,6 +71,7 @@ export default function ContractWorkspace({ contractId, onBack }: ContractWorksp
       {tab === "contrato" && (
         <div className="space-y-4">
           <ContractEditor contract={ws} />
+          <ContractLifecyclePanel contractId={contractId} />
           <div className="rounded-lg border border-border bg-card p-4">
             <h3 className="mb-2 text-sm font-semibold text-foreground">Parecer Jurídico</h3>
             <p className="mb-2 text-xs text-muted-foreground">Enviado ao setor jurídico (Parecer Jurídico) — uma única solicitação, sem duplicação.</p>

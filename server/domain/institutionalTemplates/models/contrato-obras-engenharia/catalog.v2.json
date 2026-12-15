@@ -1,6 +1,6 @@
 {
   "format": "tpl-catalog/2",
-  "version": "contrato-obras-engenharia/1.0.0-draft.c2",
+  "version": "contrato-obras-engenharia/1.0.0-draft.c3",
   "vars": [
     {
       "name": "contratacao.condicoesSubcontratacao",

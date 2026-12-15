@@ -1,6 +1,6 @@
 {
   "format": "tpl-catalog/2",
-  "version": "termo-aditivo/1.0.0-draft.c2",
+  "version": "termo-aditivo/1.0.0-draft.c3",
   "vars": [
     {
       "name": "aditivo.dataEfeitosReequilibrio",
@@ -946,10 +946,19 @@
       "required": true
     },
     {
+      "name": "contrato.valorAtual",
+      "source": "CONTRACT",
+      "path": "valorAtual",
+      "description": "Valor do contrato vigente antes deste termo (inclui acréscimos e supressões anteriores) — não é a base do art. 125 [Contrato — sujeito documental; informado e conferido por pessoa; TA_VALOR_ATUALIZADO_ANTERIOR]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
       "name": "contrato.valorInicialAtualizado",
       "source": "CONTRACT",
       "path": "historico.valorInicialAtualizado",
-      "description": "Valor inicial atualizado antes deste termo = valor inicial + reajustes, repactuações e reequilíbrios registrados (base do art. 125, conforme nota do mestre) [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); cálculo do histórico pendente; TA_VALOR_ATUALIZADO_ANTERIOR]",
+      "description": "Valor inicial atualizado = valor inicial + reajustes, repactuações e reequilíbrios registrados — BASE dos limites do art. 125 (não é o valor vigente antes do termo) [Contrato — sujeito documental; informado e conferido por pessoa; cálculo do histórico pendente]",
       "type": "money",
       "renderable": true,
       "required": true
@@ -1232,20 +1241,6 @@
         "op": "eq",
         "var": "decisao.origemContratacao",
         "value": "licitacao"
-      }
-    },
-    {
-      "name": "parecer.referencia",
-      "source": "LEGAL_OPINION",
-      "path": "referencia",
-      "description": "Número e data do parecer jurídico prévio sobre este aditivo [Parecer — sujeito documental; resolvedor LEGAL_OPINION pendente; PARECER_JURIDICO_REFERENCIA]",
-      "type": "string",
-      "renderable": true,
-      "required": false,
-      "requiredWhen": {
-        "op": "eq",
-        "var": "decisao.aditivoParecerJuridico",
-        "value": true
       }
     },
     {

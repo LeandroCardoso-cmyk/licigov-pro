@@ -278,10 +278,14 @@ describe("PR-12 · contractWorkspace.updateContract — CAS + campos econômicos
     expect(event().mock.calls[0][0].summary).toContain('inspector: "Bruno" → "Davi"');
   });
 
-  it("transição de status não é atalho: vigente → encerrado com gestor trocado ⇒ recusa, zero escritas", async () => {
+  it("transição de status não é atalho: vigente → arquivado com gestor trocado ⇒ recusa, zero escritas", async () => {
     getWs().mockResolvedValue(contract("vigente"));
-    await expect(caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "encerrado", manager: "Carla" }))
+    await expect(caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "arquivado", manager: "Carla" }))
       .rejects.toThrow(CONTRACT_ASSIGNMENT_REQUIRES_GOVERNED_ACTION);
+    expectNoWrites();
+    // CONTRACTUAL-OPERATIONAL-FINAL-01 — encerrado/rescindido nem chegam ao editor: extinção governada.
+    await expect(caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "encerrado", manager: "Carla" }))
+      .rejects.toThrow("CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION");
     expectNoWrites();
   });
 
@@ -318,14 +322,14 @@ describe("PR-12 · contractWorkspace.updateContract — CAS + campos econômicos
     vi.clearAllMocks();
     cas().mockResolvedValue(true);
     getWs().mockResolvedValue(contract("vigente"));
-    const { workspace } = await caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "encerrado" });
-    expect(workspace).toMatchObject({ status: "encerrado" });
+    const { workspace } = await caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "arquivado" });
+    expect(workspace).toMatchObject({ status: "arquivado" });
     expect(Date.parse(workspace.updatedAt)).toBeGreaterThan(Date.parse(REV));
-    expect(cas().mock.calls[0][0]).toMatchObject({ status: "encerrado" });
+    expect(cas().mock.calls[0][0]).toMatchObject({ status: "arquivado" });
 
     vi.clearAllMocks();
     getWs().mockResolvedValue(contract("minuta"));
-    await expect(caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "encerrado" })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Transição de contrato inválida: minuta → encerrado" });
+    await expect(caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "aditado" })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Transição de contrato inválida: minuta → aditado" });
     expectNoWrites();
   });
 });

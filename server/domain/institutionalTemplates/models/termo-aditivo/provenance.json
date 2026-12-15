@@ -4,6 +4,24 @@
   "sourceLogicalVersion": "1.0.0-draft",
   "sourceSha256": "e4436499fc39efd771594f463e7954850ffda1bb7481d563039ea7bd6419dc7b",
   "sourceBytes": 21490,
-  "mappingSha256": "05dd8c87fb4521dbe39ac02dfd14882f34f861400c4a91501eaad0008ab01194",
-  "catalogVersion": "termo-aditivo/1.0.0-draft.c2"
+  "mappingSha256": "76beb7f0ffc33e770d521153cc25790b792533cf8e8a7861ce87d642644a6d50",
+  "catalogVersion": "termo-aditivo/1.0.0-draft.c3",
+  "curatedEdits": [
+    {
+      "id": "ACT-D07",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Preâmbulo não embute o número do parecer: o vínculo do parecer com a versão examinada é registrado na formalização (a versão examinada não muda para citar o próprio parecer)."
+    },
+    {
+      "id": "DOC-D08",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Divulgação do contrato/aditamento no PNCP como condição de eficácia (art. 94), não restrita ao extrato; sítio oficial (art. 91) preservado."
+    },
+    {
+      "id": "DOC-D11",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Base dos limites do art. 125 (valor inicial atualizado) distinta do valor vigente antes do termo (contrato.valorAtual) e do valor resultante."
+    }
+  ],
+  "curatedEditsNote": "Edições curadas APÓS a compilação, sobre a AST/catálogo/mapeamento versionados (a fonte Markdown não é versionada): a AST da c3 NÃO é reproduzível apenas a partir de sourceSha256. Revisão jurídica PENDENTE; candidato não promovido."
 }

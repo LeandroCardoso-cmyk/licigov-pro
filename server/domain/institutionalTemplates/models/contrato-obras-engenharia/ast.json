@@ -800,7 +800,7 @@
           "inline": [
             {
               "t": "text",
-              "v": "Havendo divergência entre os documentos, prevalecem, nesta ordem: este contrato; o Projeto Básico; "
+              "v": "Integram este contrato, independentemente de transcrição, "
             },
             {
               "t": "when",
@@ -812,13 +812,31 @@
               "then": [
                 {
                   "t": "text",
-                  "v": "o edital; "
+                  "v": "o edital e seus anexos, "
                 }
               ]
             },
             {
               "t": "text",
-              "v": "a proposta do CONTRATADO."
+              "v": "o Projeto Básico e a proposta do CONTRATADO, aos quais este instrumento se vincula (art. 92, II, da Lei nº 14.133/2021). Os documentos interpretam-se de forma harmônica e sistemática; nenhuma disposição deste contrato inova ou contraria as condições "
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "licitacao"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "do edital e de seus anexos, "
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "do Projeto Básico e da proposta que o fundamentaram."
             }
           ]
         }
@@ -1417,7 +1435,7 @@
           "inline": [
             {
               "t": "text",
-              "v": "O pagamento será efetuado no prazo de "
+              "v": "A liquidação da despesa será realizada pela fiscalização e pela gestão do contrato após o recebimento do objeto e a apresentação do documento fiscal, nos prazos definidos nos documentos da contratação ou em regulamento do CONTRATANTE. O pagamento será efetuado no prazo de "
             },
             {
               "t": "var",
@@ -1433,7 +1451,7 @@
             },
             {
               "t": "text",
-              "v": ", mediante a apresentação do documento fiscal e após a liquidação da despesa pelo fiscal do contrato."
+              "v": ", condicionado à prévia liquidação da despesa."
             }
           ]
         },
@@ -1499,7 +1517,7 @@
           "inline": [
             {
               "t": "text",
-              "v": "Constatado erro ou circunstância que impeça a liquidação, o documento fiscal será devolvido ao CONTRATADO para regularização, e o prazo de pagamento terá início com a sua reapresentação. Havendo controvérsia sobre a execução quanto à dimensão, à qualidade ou à quantidade, a parcela incontroversa será liberada no prazo."
+              "v": "Constatado erro ou circunstância que impeça a liquidação, o documento fiscal será devolvido ao CONTRATADO para regularização, e os prazos de liquidação e de pagamento terão início com a sua reapresentação. Havendo controvérsia sobre a execução quanto à dimensão, à qualidade ou à quantidade, a parcela incontroversa será liberada no prazo."
             }
           ]
         },
@@ -3523,7 +3541,7 @@
           "inline": [
             {
               "t": "text",
-              "v": "O extrato deste contrato e de seus aditamentos será divulgado no Portal Nacional de Contratações Públicas (PNCP), como condição de eficácia, no prazo de "
+              "v": "Este contrato e seus aditamentos serão divulgados no Portal Nacional de Contratações Públicas (PNCP), condição indispensável para a sua eficácia (art. 94 da Lei nº 14.133/2021), no prazo de "
             },
             {
               "t": "when",
@@ -3555,7 +3573,7 @@
             },
             {
               "t": "text",
-              "v": ", contado da assinatura, e mantido à disposição do público no sítio eletrônico oficial do CONTRATANTE."
+              "v": ", contados da data de sua assinatura, sem prejuízo de sua manutenção à disposição do público no sítio eletrônico oficial do CONTRATANTE (art. 91)."
             }
           ]
         }

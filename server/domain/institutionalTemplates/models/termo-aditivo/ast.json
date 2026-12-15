@@ -202,13 +202,27 @@
           [
             {
               "t": "text",
-              "v": "Valor atualizado antes deste termo"
+              "v": "Valor inicial atualizado (base dos limites do art. 125)"
             }
           ],
           [
             {
               "t": "var",
               "name": "contrato.valorInicialAtualizado"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Valor do contrato vigente antes deste termo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contrato.valorAtual"
             }
           ]
         ],
@@ -423,11 +437,7 @@
           "then": [
             {
               "t": "text",
-              "v": ", o parecer jurídico "
-            },
-            {
-              "t": "var",
-              "name": "parecer.referencia"
+              "v": ", o parecer jurídico prévio sobre esta minuta (art. 53, § 4º, da Lei nº 14.133/2021), cuja identificação e vínculo com a versão examinada constam do registro de formalização deste termo"
             }
           ]
         },
@@ -1670,7 +1680,7 @@
                     },
                     {
                       "t": "var",
-                      "name": "contrato.valorInicialAtualizado"
+                      "name": "contrato.valorAtual"
                     },
                     {
                       "t": "text",
@@ -1698,7 +1708,7 @@
                     },
                     {
                       "t": "var",
-                      "name": "contrato.valorInicialAtualizado"
+                      "name": "contrato.valorAtual"
                     },
                     {
                       "t": "text",
@@ -1880,7 +1890,7 @@
           "inline": [
             {
               "t": "text",
-              "v": "O extrato deste termo aditivo será divulgado no Portal Nacional de Contratações Públicas (PNCP), como condição de eficácia, e mantido à disposição do público no sítio eletrônico oficial do CONTRATANTE."
+              "v": "Este termo aditivo será divulgado no Portal Nacional de Contratações Públicas (PNCP), condição indispensável para a sua eficácia (art. 94 da Lei nº 14.133/2021), e mantido à disposição do público no sítio eletrônico oficial do CONTRATANTE (art. 91)."
             }
           ]
         },

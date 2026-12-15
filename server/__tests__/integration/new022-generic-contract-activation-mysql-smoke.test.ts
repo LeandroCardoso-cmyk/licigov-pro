@@ -154,12 +154,17 @@ describe.skipIf(!DB)("NEW-022 — ativação genérica de contrato bloqueada (My
     expect(JSON.parse(await row(id))).toMatchObject({ status: "minuta", contractor: "NOVA RAZÃO LTDA" });
   }, 30_000);
 
-  it("transições que NÃO são ativação seguem a máquina: vigente → encerrado grava", async () => {
+  it("CONTRACTUAL-OPERATIONAL-FINAL-01 — extinção pelo editor genérico é recusada (ação governada própria); arquivamento segue a máquina", async () => {
     const id = contracts.vigente;
     const c = await caller("owner", ORG_A);
-    const res = await c.contractWorkspace.updateContract({ contractId: id, status: "encerrado", expectedUpdatedAt: await rev(id) });
-    expect(res.workspace.status).toBe("encerrado");
-    expect(JSON.parse(await row(id)).status).toBe("encerrado");
+    const before = await row(id);
+    const refused = await errOf(async () => c.contractWorkspace.updateContract({ contractId: id, status: "encerrado", expectedUpdatedAt: await rev(id) }));
+    expect(refused.code).toBe("FORBIDDEN");
+    expect(refused.message).toContain("CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION");
+    expect(await row(id)).toBe(before);
+    const res = await c.contractWorkspace.updateContract({ contractId: id, status: "arquivado", expectedUpdatedAt: await rev(id) });
+    expect(res.workspace.status).toBe("arquivado");
+    expect(JSON.parse(await row(id)).status).toBe("arquivado");
   }, 30_000);
 
   it("status terminal não reabre: arquivado → vigente ⇒ BAD_REQUEST (máquina), nada gravado", async () => {

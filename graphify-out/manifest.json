@@ -675,13 +675,13 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/AddendumWorkspace.tsx": {
-    "mtime": 1797273062.2102535,
-    "ast_hash": "f8d98c2d3882e502146437dd52470db1",
+    "mtime": 1797297265.752618,
+    "ast_hash": "6af3802a05a2ee2ea72f4c65e21a4fd6",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ApostilleWorkspace.tsx": {
-    "mtime": 1797273062.2154927,
-    "ast_hash": "140f71d64b22ae98e0455070b55155fd",
+    "mtime": 1797296569.8764544,
+    "ast_hash": "dd7aa0f31a0ba2d78d72a105f69d3503",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractEditor.tsx": {
@@ -695,8 +695,8 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractWorkspace.tsx": {
-    "mtime": 1797268679.136641,
-    "ast_hash": "fbe362f46c748542a21706094a3e96c7",
+    "mtime": 1797296569.8761563,
+    "ast_hash": "1eeb9f49bd2a1155caadde7f28708d6c",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractsHome.tsx": {
@@ -5825,13 +5825,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/new022-generic-contract-activation-mysql-smoke.test.ts": {
-    "mtime": 1797268679.5815287,
-    "ast_hash": "597ca4f87d9d50670e9b7839c18741c3",
+    "mtime": 1797296710.831459,
+    "ast_hash": "5343713eb83afec12b5ea5a0e22180c8",
     "semantic_hash": ""
   },
   "server/__tests__/integration/new022-generic-contract-activation.test.ts": {
-    "mtime": 1797268679.5815287,
-    "ast_hash": "5f914caa016062f873740a7cb2f1bd81",
+    "mtime": 1797295985.994997,
+    "ast_hash": "3fa309e57ac315ce8c374e64376ab979",
     "semantic_hash": ""
   },
   "server/__tests__/integration/no-dead-gemini-models.test.ts": {
@@ -8705,8 +8705,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractWorkspaceRouter.ts": {
-    "mtime": 1797272931.8280306,
-    "ast_hash": "b916c532f05186bece35ca1aab5e5a2b",
+    "mtime": 1797295874.5729237,
+    "ast_hash": "a105efeb82673e2fa3503634c030e307",
     "semantic_hash": ""
   },
   "server/routers/contractsRouter.ts": {
@@ -9360,8 +9360,8 @@
     "semantic_hash": ""
   },
   "server/services/contractActivationGuard.ts": {
-    "mtime": 1797268679.6630986,
-    "ast_hash": "fe3b145671d2951bb9200ff84be1e1f7",
+    "mtime": 1797295838.2082639,
+    "ast_hash": "6cb18d2ab0573c65e4e42751773c99b2",
     "semantic_hash": ""
   },
   "server/services/contractDocuments.ts": {
@@ -9385,8 +9385,8 @@
     "semantic_hash": ""
   },
   "server/services/contractService.ts": {
-    "mtime": 1797268679.6630986,
-    "ast_hash": "5bf3e5b361357a4cdbc6cc22912b0e08",
+    "mtime": 1797295838.209389,
+    "ast_hash": "5690d0cf0c42932927ac732d25020186",
     "semantic_hash": ""
   },
   "server/services/contractValidation.ts": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797270177.6832225,
-    "ast_hash": "0b6f7a86a0ef9ba86e056383914ebe74",
+    "mtime": 1797296829.8675718,
+    "ast_hash": "ae321fdc774a38244f9a13323b3dbdd7",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -12750,13 +12750,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/new006-contract-workspace-rbac-mysql-smoke.test.ts": {
-    "mtime": 1797268679.5815287,
-    "ast_hash": "d1e94f161edd7d6aaa2dc57731aa8540",
+    "mtime": 1797296703.050493,
+    "ast_hash": "be69c77848de37e17184c211afa89fa7",
     "semantic_hash": ""
   },
   "server/__tests__/integration/new006-contract-workspace-rbac.test.ts": {
-    "mtime": 1797272931.8289247,
-    "ast_hash": "0cdc3eafaec13464e3c54546b8c84bf9",
+    "mtime": 1797295985.9945276,
+    "ast_hash": "fe23387db61456d920ee542f70fbef97",
     "semantic_hash": ""
   },
   "server/__tests__/integration/new007-legal-opinion-assignment-authority.test.ts": {
@@ -12800,8 +12800,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr12-contract-governed-change.test.ts": {
-    "mtime": 1797268679.5855286,
-    "ast_hash": "dc091af4d13e0e7330b90bd886a94819",
+    "mtime": 1797295985.995308,
+    "ast_hash": "afb545fc51d29613b8edec01c005afd5",
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr16-required-document-evidence-mysql-smoke.test.ts": {
@@ -12840,8 +12840,8 @@
     "semantic_hash": ""
   },
   "server/db/institutionalDecisions.ts": {
-    "mtime": 1797269212.3135462,
-    "ast_hash": "eb100cada333fd4fe3406e217e06af3b",
+    "mtime": 1797295568.2291274,
+    "ast_hash": "9b542847a71a324ae0504a8a75dc57a5",
     "semantic_hash": ""
   },
   "server/db/legalOpinionAssignment.ts": {
@@ -12865,8 +12865,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalDecision.ts": {
-    "mtime": 1797269204.494694,
-    "ast_hash": "e50d532de6db16773a2de7b2f3d02708",
+    "mtime": 1797295568.2285929,
+    "ast_hash": "6dd6b549e09ed5b757821fe95c1a9ab2",
     "semantic_hash": ""
   },
   "server/domain/processLifecycle.ts": {
@@ -12880,8 +12880,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractWorkspaceRbac.ts": {
-    "mtime": 1797272931.8285084,
-    "ast_hash": "9dc4bb750ced4578e5fa085a3bbb62c0",
+    "mtime": 1797295923.467653,
+    "ast_hash": "dc65c5af3104b65ac3991e077cb65f5b",
     "semantic_hash": ""
   },
   "server/routers/directProcurementRbacMatrix.ts": {
@@ -13070,8 +13070,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr08-rbac-state-machine.test.ts": {
-    "mtime": 1797268679.5855286,
-    "ast_hash": "d59363b32f93546e6cd8cc4d2cd7f74c",
+    "mtime": 1797297265.7529962,
+    "ast_hash": "a5a0c2a3ac6494c483769d0975ec5b84",
     "semantic_hash": ""
   },
   "server/__tests__/integration/pr14-money-formatter-mysql-smoke.test.ts": {
@@ -14940,8 +14940,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/legacy-contracts-continuity-mysql-smoke.test.ts": {
-    "mtime": 1797268679.5815287,
-    "ast_hash": "117368703140988fc8b507dbc7a73165",
+    "mtime": 1797296804.5746708,
+    "ast_hash": "01f57d11dbcfc304a35ae53ab299061b",
     "semantic_hash": ""
   },
   "server/__tests__/unit/legacy-contract-continuity.test.ts": {
@@ -15965,8 +15965,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/prompt09-addendum-integrity-mysql-smoke.test.ts": {
-    "mtime": 1797268679.5895286,
-    "ast_hash": "887a4cd7b8cdb8f910544e3e335d2af0",
+    "mtime": 1797296672.9538715,
+    "ast_hash": "207b19a9281d56bfade63ee304585f84",
     "semantic_hash": ""
   },
   "server/services/taskAttachmentStorageService.ts": {
@@ -16465,8 +16465,8 @@
     "semantic_hash": ""
   },
   "server/services/externalLegalOpinionService.ts": {
-    "mtime": 1797268679.6714926,
-    "ast_hash": "c0bca8bbec8fdc7f5fb825ad8dac75bc",
+    "mtime": 1797295650.998415,
+    "ast_hash": "949c8b7aef5f355f23be89b6ad497ec7",
     "semantic_hash": ""
   },
   "docs/audits/PROMPT16_LICIGOV_MODULAR_AND_PRECOMMERCIAL_READINESS.md": {
@@ -17360,8 +17360,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts": {
-    "mtime": 1797269407.0215547,
-    "ast_hash": "a3cdae78e05634217126261cbdc61a2a",
+    "mtime": 1797296672.9552488,
+    "ast_hash": "296cc97cd46cee48076f136712d1e07b",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-candidate-packages.test.ts": {
@@ -17460,13 +17460,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/ast.json": {
-    "mtime": 1797268679.632353,
-    "ast_hash": "7887f21cf46a0f2fa27cfd72ea78a126",
+    "mtime": 1797296103.977793,
+    "ast_hash": "77098dd140f0788cdfd091c4383ce3b6",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/catalog.v2.json": {
-    "mtime": 1797268679.632353,
-    "ast_hash": "900bd25e983a2d569236a83cdaa200f9",
+    "mtime": 1797296103.987808,
+    "ast_hash": "e0bd7101d33c0434eed83d586a9773f9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/legalReview.json": {
@@ -17475,23 +17475,23 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/mapping.json": {
-    "mtime": 1797268679.632353,
-    "ast_hash": "46c64fe433551fdd068ed3455674017d",
+    "mtime": 1797296103.9892912,
+    "ast_hash": "b86366f0d5c3c47573578ec740e9ed93",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/provenance.json": {
-    "mtime": 1797268679.632353,
-    "ast_hash": "19f1586663bbf1cb0c0994666a2f84dc",
+    "mtime": 1797296116.1554239,
+    "ast_hash": "6ae634af47614ccaf11a62c3c1101d10",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/report.json": {
-    "mtime": 1797268679.632353,
-    "ast_hash": "c8cf20028125ee1f3199ec76eddbbb7f",
+    "mtime": 1797296116.1554239,
+    "ast_hash": "640d01d7543f17bfa564a5cbfe4fa05b",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/rules.json": {
-    "mtime": 1797268679.632353,
-    "ast_hash": "6599d984bed379f60ef32cf195c1419b",
+    "mtime": 1797296103.9896631,
+    "ast_hash": "c11bf08a9dee10d1f823ee8a47b9c1eb",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/sourcePackage.json": {
@@ -17500,13 +17500,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/ast.json": {
-    "mtime": 1797268679.6328316,
-    "ast_hash": "20fa7e49eed60baeefbb8c09263363ca",
+    "mtime": 1797296103.9831645,
+    "ast_hash": "b686416c68404dc6952f2d3149485e7e",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/catalog.v2.json": {
-    "mtime": 1797268679.6328316,
-    "ast_hash": "839179468e900ba78c73cccde9e629b6",
+    "mtime": 1797296103.9923065,
+    "ast_hash": "696c10ae19000cf74d0560ec44b237c4",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/legalReview.json": {
@@ -17515,23 +17515,23 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/mapping.json": {
-    "mtime": 1797268679.6328316,
-    "ast_hash": "20edd3ffae0ad20ab790aa285f84ada7",
+    "mtime": 1797296103.9928968,
+    "ast_hash": "39c71d4c365550b14ac7066faccaee18",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/provenance.json": {
-    "mtime": 1797268679.6328316,
-    "ast_hash": "84b29811ba358a75911d0669f620ae07",
+    "mtime": 1797296116.1674237,
+    "ast_hash": "6b72c7ebc03549027f0995c511045331",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/report.json": {
-    "mtime": 1797268679.6328316,
-    "ast_hash": "79b59d612daac4e3eec14eddf5384a8e",
+    "mtime": 1797296116.1674237,
+    "ast_hash": "8774cc63f679442c9ceea03bc691202d",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/rules.json": {
-    "mtime": 1797268679.6328316,
-    "ast_hash": "810a0d0d159482b6e7c7995e7656be20",
+    "mtime": 1797296103.9931562,
+    "ast_hash": "fedb0864efb309241763ae97588010c4",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/sourcePackage.json": {
@@ -17540,13 +17540,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/ast.json": {
-    "mtime": 1797268679.6333156,
-    "ast_hash": "4912a7dd80d1b20831652df22bab1d54",
+    "mtime": 1797296103.979423,
+    "ast_hash": "b5ac76e8ef52c4fbf2a2cdf8e539bfba",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/catalog.v2.json": {
-    "mtime": 1797268679.6333156,
-    "ast_hash": "25ad1e2c5d04ecd578916c63988eb5d3",
+    "mtime": 1797296103.9906404,
+    "ast_hash": "981debdd1a4f7fbcbd5bb2034bf6cf17",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/legalReview.json": {
@@ -17555,23 +17555,23 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/mapping.json": {
-    "mtime": 1797268679.6333156,
-    "ast_hash": "d095c483433b7f66c87ba7a1fa3f4a17",
+    "mtime": 1797296103.9911935,
+    "ast_hash": "20350d8cf233619dbabcf2d8e7ff1a52",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/provenance.json": {
-    "mtime": 1797268679.6333156,
-    "ast_hash": "539827c999005ef0d444d4fef5f09174",
+    "mtime": 1797296116.1594238,
+    "ast_hash": "dfa934c785a25a4289a14c5b97031f15",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/report.json": {
-    "mtime": 1797268679.6333156,
-    "ast_hash": "b943f063873acfa900c0a66b94f541f2",
+    "mtime": 1797296116.1594238,
+    "ast_hash": "e0ebe6d3ca751e6e5bccc9a84db926fb",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/rules.json": {
-    "mtime": 1797268679.6333156,
-    "ast_hash": "ee1b2c78d70c7d42a03c62c55af5dead",
+    "mtime": 1797296103.9914186,
+    "ast_hash": "6902cf9f8a6ce5a8b9d545df031f5dc3",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/sourcePackage.json": {
@@ -17985,18 +17985,18 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-aquisicao-bens/README.md": {
-    "mtime": 1797268679.6318655,
-    "ast_hash": "342bf6d4b550b521e6c29aa3c4067086",
+    "mtime": 1797296130.402853,
+    "ast_hash": "5243c2af7da0bce324eba182b2640e49",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-obras-engenharia/README.md": {
-    "mtime": 1797268679.632353,
-    "ast_hash": "082ec40e073edefa54e27a1a2f9042e9",
+    "mtime": 1797296130.5478356,
+    "ast_hash": "21db0a63116f65010a6aef4dbf2f313a",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/contrato-prestacao-servicos/README.md": {
-    "mtime": 1797268679.6328316,
-    "ast_hash": "481a5efbb25183465abc7dee4d596ffd",
+    "mtime": 1797296130.4785194,
+    "ast_hash": "6dbbb0e3fb2bd47d9ca20a5e30c44090",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/edital-concorrencia-eletronica-bll/README.md": {
@@ -18090,13 +18090,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/ast.json": {
-    "mtime": 1797268679.6388447,
-    "ast_hash": "415a3a5d3bb7deab7062ad1d963ef593",
+    "mtime": 1797296103.9844081,
+    "ast_hash": "468e8b1d024e4d4364b80da70ae3a690",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/catalog.v2.json": {
-    "mtime": 1797268679.6388447,
-    "ast_hash": "b7addc21a8310480392b1ce345d48d22",
+    "mtime": 1797296103.9941468,
+    "ast_hash": "72982f8d2b13f0ad5e541f028de0cc2a",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/legalReview.json": {
@@ -18105,23 +18105,23 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/mapping.json": {
-    "mtime": 1797268679.6388447,
-    "ast_hash": "bf0be022cd5c106dcbf3018051aee7f8",
+    "mtime": 1797296103.9947855,
+    "ast_hash": "65075462d312585602f694044d78ee79",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/provenance.json": {
-    "mtime": 1797268679.6388447,
-    "ast_hash": "53fe4cc011fe93d14f2f0691571ef606",
+    "mtime": 1797296116.1714237,
+    "ast_hash": "3b95557ddf09db8ef5ecdfab35c15c2d",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/report.json": {
-    "mtime": 1797268679.6388447,
-    "ast_hash": "1fd79a0d4cdbe3c71ab4659419070845",
+    "mtime": 1797296116.1674237,
+    "ast_hash": "76c7a9fe5e9a4613952ebd3902be849e",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/rules.json": {
-    "mtime": 1797268679.6388447,
-    "ast_hash": "c2113b4acc81f0f1ae11f3118ba878de",
+    "mtime": 1797296103.9950151,
+    "ast_hash": "cd21617c45cf916333c3656cc8f8d434",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/sourcePackage.json": {
@@ -18215,8 +18215,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-aditivo/README.md": {
-    "mtime": 1797268679.6384964,
-    "ast_hash": "9b3abeef36e703cf12bd5ee138f02be2",
+    "mtime": 1797296130.6109135,
+    "ast_hash": "13fcab6d56c22b782dad2248d71b1705",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/models/termo-apostilamento/README.md": {
@@ -18320,8 +18320,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts": {
-    "mtime": 1797275670.780346,
-    "ast_hash": "828ec5222edf0940b6df16f24bc9ef91",
+    "mtime": 1797296686.4969873,
+    "ast_hash": "9078de5c47847d710b5fcc703fac63e9",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/InstrumentFieldsPanel.tsx": {
@@ -18347,6 +18347,46 @@
   "server/services/contractInstrumentFieldsService.ts": {
     "mtime": 1797273656.2956026,
     "ast_hash": "d7902fd734a8807eb99ba734a84eabdf",
+    "semantic_hash": ""
+  },
+  "client/src/components/contract-workspace/ContractLifecyclePanel.tsx": {
+    "mtime": 1797296555.29545,
+    "ast_hash": "e520950f6cf2e14d6b1c127592a7fcb3",
+    "semantic_hash": ""
+  },
+  "client/src/components/contract-workspace/contractLifecycle.test.ts": {
+    "mtime": 1797296604.8315768,
+    "ast_hash": "33f7d8e587c6da6e4c24808fef85a8ff",
+    "semantic_hash": ""
+  },
+  "client/src/components/contract-workspace/contractLifecycle.ts": {
+    "mtime": 1797296494.5554461,
+    "ast_hash": "8327323d593469d603c6c95b4edf82a1",
+    "semantic_hash": ""
+  },
+  "server/__tests__/helpers/addendumLegalControl.ts": {
+    "mtime": 1797296652.9027808,
+    "ast_hash": "4088528359405b284317717d252b9f1b",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/contractual-operational-final-01-mysql-smoke.test.ts": {
+    "mtime": 1797296839.2633731,
+    "ast_hash": "2bb42d789e2cd49f896b0087a2b1e61c",
+    "semantic_hash": ""
+  },
+  "server/domain/contractLifecycle.ts": {
+    "mtime": 1797295626.0113947,
+    "ast_hash": "6eef01bef93675b63b757df2837395c6",
+    "semantic_hash": ""
+  },
+  "server/services/contractLifecycleService.ts": {
+    "mtime": 1797297265.7522352,
+    "ast_hash": "c912a72dfeca89e2d926996b9e2eb8f4",
+    "semantic_hash": ""
+  },
+  "docs/audits/CONTRACTUAL_OPERATIONAL_FINAL_01_REVIEW_PACKAGE.md": {
+    "mtime": 1797297354.8714974,
+    "ast_hash": "95f73ad4329460b803a1c7ecb45dda86",
     "semantic_hash": ""
   }
 }
