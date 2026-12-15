@@ -695,8 +695,8 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractWorkspace.tsx": {
-    "mtime": 1797326866.984722,
-    "ast_hash": "1eeb9f49bd2a1155caadde7f28708d6c",
+    "mtime": 1797328406.2978122,
+    "ast_hash": "e16b80129011d2d798469bad46c1c2bc",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractsHome.tsx": {
@@ -18350,13 +18350,13 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractLifecyclePanel.tsx": {
-    "mtime": 1797327527.6795583,
-    "ast_hash": "d1757b71656b824409bd77ef5a5e653d",
+    "mtime": 1797328406.297485,
+    "ast_hash": "0189fd75690c21ea33fcf966c6b27e48",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/contractLifecycle.test.ts": {
-    "mtime": 1797328002.0801377,
-    "ast_hash": "4bc9205ca6a021f9b83609b6b878db3d",
+    "mtime": 1797328406.2980247,
+    "ast_hash": "516b0793010c5a40664c82eaf8e6d877",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/contractLifecycle.ts": {

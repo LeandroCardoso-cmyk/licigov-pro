@@ -62,11 +62,14 @@ describe("ContractLifecyclePanel — jornadas sem chamada técnica", () => {
     st.data = { ...base, internalOpinions: [
       { requestId: "req-ok", requestedAt: "2026-12-10T12:00:00.000Z", status: "COMPLETED", conclusion: "favoravel", governed: true, termVersion: 2, binding: "corresponde", eligible: true },
       { requestId: "req-old", requestedAt: "2026-12-09T12:00:00.000Z", status: "COMPLETED", conclusion: "favoravel", governed: true, termVersion: 1, binding: "outra_versao", eligible: false },
+      { requestId: "req-nohash", requestedAt: "2026-12-11T01:30:00.000Z", status: "COMPLETED", conclusion: "favoravel", governed: true, termVersion: 2, binding: "sem_vinculo", eligible: false },
     ] };
     const html = render();
     expect(html).toContain("Solicitar parecer jurídico interno sobre a versão 2");
-    expect(html).toMatch(/<option value="req-ok">[^<]*v2 — favoravel<\/option>/);
+    expect(html).toMatch(/<option value="req-ok">Solicitação de 10\/12\/2026 — v2 — favoravel<\/option>/);
     expect(html).toMatch(/<option value="req-old" disabled="">[^<]*\(outra versão da minuta\)<\/option>/);
+    // 01:30 UTC de 11/12 = 22:30 de 10/12 em Brasília (data civil, não o recorte UTC); sem hash ≠ outra versão
+    expect(html).toMatch(/<option value="req-nohash" disabled="">Solicitação de 10\/12\/2026 — v2 — favoravel \(sem vínculo verificável com a versão\)<\/option>/);
     expect(html).not.toContain("nº da solicitação"); // sem digitar identificador técnico
   });
   it("administrador da plataforma (owner projetado, sem vínculo real): não vê a formalização", () => {

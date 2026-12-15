@@ -16,6 +16,8 @@ import {
 const INPUT = "w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:border-indigo-400 focus:outline-none";
 const BTN = "w-full rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+/** Data civil de Brasília de um instante (nunca o recorte UTC do ISO). */
+const brDate = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 const newKey = () => crypto.randomUUID();
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -130,7 +132,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
                   <option value="">— usar o controle jurídico registrado acima —</option>
                   {s.internalOpinions.map((o) => (
                     <option key={o.requestId} value={o.requestId} disabled={!o.eligible}>
-                      {`Solicitação de ${o.requestedAt.slice(0, 10)} — v${o.termVersion ?? "?"} — ${o.conclusion ?? "aguardando parecer"}${o.eligible ? "" : o.binding !== "corresponde" ? " (outra versão da minuta)" : o.governed ? " (conclusão não permite formalizar)" : ""}`}
+                      {`Solicitação de ${brDate(o.requestedAt)} — v${o.termVersion ?? "?"} — ${o.conclusion ?? "aguardando parecer"}${o.eligible ? "" : o.binding === "outra_versao" ? " (outra versão da minuta)" : o.binding === "sem_vinculo" ? " (sem vínculo verificável com a versão)" : o.governed ? " (conclusão não permite formalizar)" : ""}`}
                     </option>
                   ))}
                 </select></Field>
