@@ -18350,8 +18350,8 @@
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ContractLifecyclePanel.tsx": {
-    "mtime": 1797328406.297485,
-    "ast_hash": "0189fd75690c21ea33fcf966c6b27e48",
+    "mtime": 1797328837.3203363,
+    "ast_hash": "dc3dcc49503663668068b276ff56ae2e",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/contractLifecycle.test.ts": {

@@ -97,7 +97,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
             <p className="text-[11px] text-muted-foreground">{s.legalControl.current ? `Registrado: ${s.legalControl.current.reference} — ${s.legalControl.current.correspondence === "corresponde" ? "vinculado à versão vigente" : "refere-se a OUTRA versão (registre sobre a vigente)"}.` : "Nenhum parecer ou dispensa registrado para a minuta."}</p>
             {canRecordOpinion && s.term && (
               <div className="flex items-center gap-2">
-                <button type="button" className="rounded-md border border-indigo-300 px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-300 dark:hover:bg-indigo-950"
+                <button type="button" className="rounded-md border border-indigo-300 px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground dark:text-indigo-300 dark:hover:bg-indigo-950"
                   disabled={requestOpinion.isPending} onClick={() => requestOpinion.mutate({ contractId })}>Solicitar parecer jurídico interno sobre a versão {s.term.version}</button>
                 <Result error={requestOpinion.error} ok={requestOpinion.data ? `Solicitação enviada ao Parecer Jurídico, vinculada à versão ${s.term.version}.` : null} />
               </div>
