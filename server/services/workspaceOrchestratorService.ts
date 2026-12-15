@@ -10,6 +10,7 @@
  *        Resolução de conflitos → Consolidação → Validação → Recomendação.
  */
 
+import type { CognitiveCostBudget } from "./cognitiveCostBudget";
 import type { CopilotType } from "../domain/institutionalCopilot";
 import { rankCopilots } from "./copilotOrchestratorService";
 import { runCopilotReasoning } from "./copilotReasoningService";
@@ -99,6 +100,8 @@ export async function orchestrateMultiCopilot(params: {
   maxOutputTokens?: number;
   /** Ator humano solicitante (proveniência da execução cognitiva). */
   actorUserId?: number;
+  /** AI-COST-ENFORCEMENT-01 — orçamento vinculante da operação, compartilhado (reserva síncrona) entre os copilotos paralelos. */
+  costBudget?: CognitiveCostBudget;
 }): Promise<MultiCopilotResult> {
   const { organizationId: orgId, request, correlationId } = params;
 
@@ -138,6 +141,7 @@ export async function orchestrateMultiCopilot(params: {
         responseSchema: params.responseSchema,
         maxOutputTokens: params.maxOutputTokens,
         actorUserId: params.actorUserId,
+        costBudget: params.costBudget,
       }).then(r => ({ copilotType, r })),
     ),
   );

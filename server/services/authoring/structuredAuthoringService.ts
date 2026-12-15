@@ -44,6 +44,8 @@ import { isNormativeCurrent } from "../../domain/institutionalIntegration/eviden
 import { getAuthoringCorpus } from "./authoringCorpus";
 import type { EditalSourceContext } from "./editalContext";
 import type { DocumentAuthoringContext } from "./authoringContext";
+import { TRPCError } from "@trpc/server";
+import { openCognitiveBudget, isCognitiveBudgetRefusal, COGNITIVE_OPERATION_BUDGETS_USD, type CognitiveCostBudget } from "../cognitiveCostBudget";
 
 const DOMAIN = "processo_licitatorio";
 const REVIEW_NOTICE = "Rascunho fundamentado gerado com apoio de IA supervisionada. Revisão OBRIGATÓRIA pelo servidor competente — não constitui documento aprovado nem juízo definitivo de legalidade.";
@@ -58,6 +60,11 @@ export interface StructuredAuthoringInput {
   readonly corpus?: OfficialCorpusBuildResult;
   /** Seam determinístico (testes/legado): fornece o OUTPUT ESTRUTURADO do provider (JSON) sem chamar o Engine. */
   readonly invoke?: (prompt: string) => Promise<string>;
+  /**
+   * AI-COST-ENFORCEMENT-01 — orçamento vinculante da operação. Ausente (pipeline oficial) ⇒ abre o orçamento de uma
+   * geração documental (`COGNITIVE_OPERATION_BUDGETS_USD.document_authoring`): teto acima do saldo ⇒ recusa ANTES da IA.
+   */
+  readonly costBudget?: CognitiveCostBudget;
   /**
    * P0 piloto — CONTEXTO REAL do processo (DFD/ETP/itens aprovados/cotações/classificação confirmada),
    * montado por authoringContext.ts. Ausente ⇒ comportamento anterior (só objeto), por compatibilidade.
@@ -445,11 +452,19 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
         lawRefs: contextPackage.citations.map((c) => c.reference),
         evidences: grounding.evidences, evidenceComplete: preEstimate.evidenceComplete,
         responseSchema,
+        costBudget: input.costBudget ?? openCognitiveBudget({
+          tenantId: input.organizationId, operation: `document_authoring:${input.kind}`,
+          correlationId: input.correlationId, limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.document_authoring,
+        }),
       });
       rawProviderText = execution.response.content ?? "";
     }
   } catch (err) {
     if (err instanceof AuthoringContractError) await recordAuthoringContractFailure(input, err);
+    // AI-COST-ENFORCEMENT-01 — recusa PREVENTIVA (nenhuma chamada ao provedor): erro governado, não 500.
+    if (isCognitiveBudgetRefusal(err)) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Geração não iniciada: ${err.message}. Nenhuma chamada de IA foi feita.` });
+    }
     throw err;
   }
 
