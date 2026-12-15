@@ -6815,8 +6815,8 @@
     "semantic_hash": ""
   },
   "server/config/ai.ts": {
-    "mtime": 1797268673.6800835,
-    "ast_hash": "7ff53fc2049583b9e366b68358c6de20",
+    "mtime": 1797364209.0613542,
+    "ast_hash": "a271413ff419b7caa32377c480ae1cb2",
     "semantic_hash": ""
   },
   "server/config/app.ts": {
@@ -9200,8 +9200,8 @@
     "semantic_hash": ""
   },
   "server/services/aiExecutionEngine.ts": {
-    "mtime": 1797363749.1678438,
-    "ast_hash": "d70b9b44a117bd574cc4ae34e81461e1",
+    "mtime": 1797364209.0637884,
+    "ast_hash": "969ded02cde74592b8ca958457a8e918",
     "semantic_hash": ""
   },
   "server/services/aiOutputValidation.ts": {
@@ -9385,8 +9385,8 @@
     "semantic_hash": ""
   },
   "server/services/contractService.ts": {
-    "mtime": 1797363749.1701128,
-    "ast_hash": "35328f4d5d0a968a6e4e86328355eb7f",
+    "mtime": 1797364209.0648136,
+    "ast_hash": "0239a67ffa83cdebc4519346c9251f89",
     "semantic_hash": ""
   },
   "server/services/contractValidation.ts": {
@@ -18490,8 +18490,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/ai-cost-enforcement-01.test.ts": {
-    "mtime": 1797363749.1742523,
-    "ast_hash": "e8e8755a8622ebc66d52e2f289cac1d2",
+    "mtime": 1797364232.9125643,
+    "ast_hash": "e43df1bd13e3de2d7aac33ece14d37f5",
     "semantic_hash": ""
   },
   "server/domain/aiCostCeiling.ts": {
@@ -18500,13 +18500,13 @@
     "semantic_hash": ""
   },
   "server/services/cognitiveCostBudget.ts": {
-    "mtime": 1797363284.1269987,
-    "ast_hash": "de172ef8be9d79356661c608a732470c",
+    "mtime": 1797364209.06179,
+    "ast_hash": "f42dc4466fbbb66fe3e5d1c8780abe5f",
     "semantic_hash": ""
   },
   "docs/architecture/AI_COST_ENFORCEMENT.md": {
-    "mtime": 1797364075.197865,
-    "ast_hash": "063a0849eb543fdbb934faba75f05348",
+    "mtime": 1797364358.6458752,
+    "ast_hash": "2d13f3cc722d186533ecdd90c19dffc3",
     "semantic_hash": ""
   }
 }

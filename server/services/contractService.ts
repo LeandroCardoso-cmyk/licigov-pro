@@ -20,7 +20,7 @@ import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
 // AI-COST-ENFORCEMENT-01 — orçamento vinculante da geração contratual (3 copilotos) — controle preventivo antes da IA.
 import {
   openCognitiveBudget, assertBudgetFeasible, isCognitiveBudgetRefusal,
-  COGNITIVE_OPERATION_BUDGETS_USD, COGNITIVE_BUDGET_EXCEEDED,
+  COGNITIVE_OPERATION_BUDGETS_USD, COGNITIVE_BUDGET_EXCEEDED, COGNITIVE_BUDGET_BREACHED,
 } from "./cognitiveCostBudget";
 import { plannedOutputCostFloorMicroUsd } from "./aiExecutionEngine";
 import { COPILOT_TASK } from "./copilotReasoningService";
@@ -535,9 +535,9 @@ export async function generateContractDocument(params: {
   });
   // Uma recusa de orçamento em qualquer copiloto NÃO vira minuta "parcial": nada é gerado (as chamadas já feitas ficaram
   // dentro do orçamento reservado).
-  if (costBudget && costBudget.refusals.length > 0) {
-    const code = costBudget.refusals[0]?.code ?? COGNITIVE_BUDGET_EXCEEDED;
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Minuta não gerada: ${code} — orçamento de IA da operação insuficiente para todos os copilotos.` });
+  if (costBudget && (costBudget.refusals.length > 0 || costBudget.breached)) {
+    const code = costBudget.refusals[0]?.code ?? (costBudget.breached ? COGNITIVE_BUDGET_BREACHED : COGNITIVE_BUDGET_EXCEEDED);
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Minuta não gerada: ${code} — orçamento de IA da operação insuficiente ou teto violado; nenhuma minuta parcial é gravada.` });
   }
 
   const aiCompleted = orchestration.consolidated.analysis.state === "completed" || orchestration.consolidated.analysis.state === "partial";

@@ -35,3 +35,25 @@ As operações autorizadas na HOM-FAST-01 somam US$ 0,50 + 0,50 + 1,00 = **US$ 2
 
 - Políticas (`maxCost`, `maxContext`, modelos) inalteradas. A ordem oficial das etapas do pipeline também é preservada (não há estágio novo).
 - Outros consumidores cognitivos, sem `costBudget`, seguem como antes. Aplicar `maxCost` globalmente mudaria esse comportamento: com `AI_MAX_ATTEMPTS ≥ 5`, toda GENERATE_DOCUMENT seria recusada, e o mesmo aconteceria com qualquer `AI_MODEL` fora do cronograma. Por isso a aplicação global fica no backlog, como decisão explícita.
+
+## Auditoria independente (achado P1-1) e decisão pendente
+
+Os valores **já cadastrados** no cronograma dobram a tarifa do `gemini-3.8-flash` a partir de 01/01/2027. Com `maxOutputTokens = 32.000` e 2 tentativas, o teto por execução passa a ≈ US$ 0,55 (ETP). Com isso, os orçamentos padrão recusam ETP, TR e Contrato antes de qualquer chamada. A recusa é governada: `PRECONDITION_FAILED`, sem cobrança.
+
+O teto de saída **não** foi reduzido silenciosamente, porque isso poderia afetar a qualidade documental. Em vez disso, os orçamentos passaram a ser configuráveis em `server/config/ai.ts`:
+
+- `AI_BUDGET_DOCUMENT_AUTHORING_USD`
+- `AI_BUDGET_CONTRACT_GENERATION_USD`
+
+Os defaults continuam os da HOM-FAST-01. Antes de 01/01/2027, o Owner precisa decidir entre duas opções:
+
+- **(a)** elevar os orçamentos por ENV;
+- **(b)** definir um `maxOutputTokens` por operação, validado quanto à qualidade.
+
+**Backlog (P2):**
+- reserva em duas fases dos 3 copilotos, para não haver gasto com recusa parcial;
+- recusa registrada também na proveniência cognitiva (hoje só em log estruturado);
+- `costGuard` do replay marcado como pertencente à execução original;
+- teto agregado por tenant/dia (exige persistência própria);
+- `idempotencyKey` na rota de geração contratual;
+- evidência de staging da premissa de raciocínio do Gemini 3.8.

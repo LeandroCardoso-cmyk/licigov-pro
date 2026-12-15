@@ -270,3 +270,31 @@ export const AI_CONFIG = {
   timeoutMs: AI_TIMEOUT_MS,
   maxAttempts: AI_MAX_ATTEMPTS,
 };
+
+/**
+ * AI-COST-ENFORCEMENT-01 — ORÇAMENTO VINCULANTE (USD) de cada operação cognitiva governada (todas as execuções e
+ * tentativas da operação). Defaults = orçamento de referência da HOM-FAST-01 (ETP 0,50 + TR 0,50 + Contrato 1,00 =
+ * US$ 2,00). Sobrescrevíveis por ENV para uma decisão EXPLÍCITA (ex.: tarifa do gemini-3.8-flash dobra em 01/01/2027 e
+ * os tetos padrão passam a exceder estes valores ⇒ as operações são RECUSADAS antes da IA até a decisão ser tomada).
+ * Valor inválido/ausente ⇒ default; teto defensivo de US$ 10 por operação.
+ */
+export const DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD = { document_authoring: 0.5, contract_document_generation: 1.0 } as const;
+const MAX_COGNITIVE_OPERATION_BUDGET_USD = 10;
+function budgetOrDefault(raw: string | undefined, fallback: number): number {
+  const t = (raw ?? "").trim();
+  if (!/^\d+(\.\d{1,6})?$/.test(t)) return fallback;
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 && n <= MAX_COGNITIVE_OPERATION_BUDGET_USD ? n : fallback;
+}
+export function resolveCognitiveOperationBudgetsUsd(env: { AI_BUDGET_DOCUMENT_AUTHORING_USD?: string; AI_BUDGET_CONTRACT_GENERATION_USD?: string }): {
+  document_authoring: number; contract_document_generation: number;
+} {
+  return {
+    document_authoring: budgetOrDefault(env.AI_BUDGET_DOCUMENT_AUTHORING_USD, DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.document_authoring),
+    contract_document_generation: budgetOrDefault(env.AI_BUDGET_CONTRACT_GENERATION_USD, DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation),
+  };
+}
+export const COGNITIVE_OPERATION_BUDGETS_USD = resolveCognitiveOperationBudgetsUsd({
+  AI_BUDGET_DOCUMENT_AUTHORING_USD: process.env.AI_BUDGET_DOCUMENT_AUTHORING_USD,
+  AI_BUDGET_CONTRACT_GENERATION_USD: process.env.AI_BUDGET_CONTRACT_GENERATION_USD,
+});

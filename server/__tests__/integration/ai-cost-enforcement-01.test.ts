@@ -394,3 +394,36 @@ describe("CA-AIC09/10 — motor existente preservado; sem orçamento o comportam
     expect(usdToMicroUsd(total)).toBe(2_000_000);
   });
 });
+
+// ─── Auditoria P1-1 — tarifa anunciada de 01/01/2027 e orçamentos configuráveis ─────────────
+import { resolveCognitiveOperationBudgetsUsd, DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD } from "../../config/ai";
+describe("Auditoria P1-1 — mudança de tarifa (01/01/2027) é recusada antes da IA e o orçamento é decisão explícita", () => {
+  const etpLike = { ...BASE, maxOutputTokens: 32_000, maxAttempts: 2, messages: [{ content: "x".repeat(24_000) }] };
+  it("com a tarifa de 2027 e o orçamento padrão (US$ 0,50) o ETP é recusado ANTES da chamada (nunca subestimado)", () => {
+    const c = computeExecutionCostCeiling({ ...etpLike, at: new Date("2027-01-02T12:00:00Z") });
+    if (!c.provable) throw new Error("esperado demonstrável");
+    expect(c.priceVersionEntry).toMatchObject({ inputMicroUsdPerKTok: 1500, outputMicroUsdPerKTok: 7500 });
+    const b = openCognitiveBudget({ tenantId: 3, operation: "document_authoring:etp", correlationId: "c", limitUsd: DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.document_authoring });
+    expect(() => reserveExecution(b, { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling: c })).toThrow(COGNITIVE_BUDGET_EXCEEDED);
+    const raised = openCognitiveBudget({ tenantId: 3, operation: "document_authoring:etp", correlationId: "c", limitUsd: 1 });
+    expect(() => reserveExecution(raised, { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling: c })).not.toThrow();
+  });
+  it("orçamentos: defaults da HOM-FAST-01; ENV válido sobrescreve; inválido/negativo/acima de US$ 10 ⇒ default", () => {
+    expect(resolveCognitiveOperationBudgetsUsd({})).toEqual({ document_authoring: 0.5, contract_document_generation: 1 });
+    expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_DOCUMENT_AUTHORING_USD: "1.2", AI_BUDGET_CONTRACT_GENERATION_USD: "2.5" }))
+      .toEqual({ document_authoring: 1.2, contract_document_generation: 2.5 });
+    for (const bad of ["abc", "-1", "0", "11", "1e3", " "]) {
+      expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_DOCUMENT_AUTHORING_USD: bad }).document_authoring).toBe(0.5);
+    }
+    expect(COGNITIVE_OPERATION_BUDGETS_USD).toEqual(resolveCognitiveOperationBudgetsUsd({
+      AI_BUDGET_DOCUMENT_AUTHORING_USD: process.env.AI_BUDGET_DOCUMENT_AUTHORING_USD,
+      AI_BUDGET_CONTRACT_GENERATION_USD: process.env.AI_BUDGET_CONTRACT_GENERATION_USD,
+    }));
+  });
+  it("piso planejado usa o provider EFETIVO do adapter: Gemini tarifado ⇒ positivo; mock offline (só dev/test) ⇒ zero", () => {
+    setActiveProvider({ name: "gemini", modelId: "gemini-3.8-flash", generateText: async () => "", generate: async () => { throw new Error("x"); } });
+    expect(plannedOutputCostFloorMicroUsd(["CONTRACT_REASONING"])).toBeGreaterThan(0);
+    setActiveProvider(null);
+    expect(plannedOutputCostFloorMicroUsd(["CONTRACT_REASONING"])).toBe(0);
+  });
+});

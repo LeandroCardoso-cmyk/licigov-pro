@@ -305,17 +305,6 @@ function deterministicConfidence(replayHash: string): number {
 }
 
 /**
- * A1 — ENTRYPOINT CANÔNICO da execução cognitiva. Governa o CONTRATO DE REPLAY no boundary REAL:
- * quando o pedido traz uma Idempotency-Key válida (+ ator), reutiliza o idempotencyService canônico —
- *   - completed + mesmo payload → REPLAY: NÃO chama o provider; devolve o resultado ORIGINAL
- *     autoritativo (replayed=true) e registra um marcador do PEDIDO ATUAL referenciando a original;
- *   - completed + payload diferente → CONFLICT (fail-closed, sem provider);
- *   - processing → CONFLICT;
- *   - new/failed → executa a cognição UMA vez (provider ≤ 1x) e cacheia o snapshot autoritativo.
- * NÃO fabrica chave a partir de prompt/replayHash. Sem chave (consultas sem side-effect) → segue direto
- * (sem replay de request), mas AINDA persiste proveniência. Não cria um segundo sistema de idempotência.
- */
-/**
  * AI-COST-ENFORCEMENT-01 — piso conservador (só SAÍDA, todas as tentativas) de N execuções cognitivas planejadas, com o
  * provider/modelo EFETIVOS resolvidos pelo Provider Adapter (a decisão de provider continua só aqui). Permite que uma
  * operação com várias execuções (ex.: 3 copilotos) seja recusada ANTES da primeira chamada quando já for inviável.
@@ -326,7 +315,12 @@ export function plannedOutputCostFloorMicroUsd(tasks: readonly CognitiveTaskId[]
   let total = 0;
   for (const t of tasks) {
     const policy = getCognitiveTask(t).policy;
-    const resolution = selectProvider(policy.preferredProvider, policy.fallbackProvider);
+    let resolution: ProviderResolution;
+    try {
+      resolution = selectProvider(policy.preferredProvider, policy.fallbackProvider);
+    } catch {
+      return null; // provedor indisponível (fail-closed AI-015) ⇒ teto não demonstrável ⇒ recusa governada no chamador
+    }
     const c = computeExecutionCostCeiling({
       provider: resolution.provider.name, model: resolution.provider.modelId, at: new Date(), messages: [],
       maxOutputTokens: maxOutputTokens ?? policy.maxContext, maxAttempts: retryPolicy.maxAttempts,
@@ -339,6 +333,17 @@ export function plannedOutputCostFloorMicroUsd(tasks: readonly CognitiveTaskId[]
   return total;
 }
 
+/**
+ * A1 — ENTRYPOINT CANÔNICO da execução cognitiva. Governa o CONTRATO DE REPLAY no boundary REAL:
+ * quando o pedido traz uma Idempotency-Key válida (+ ator), reutiliza o idempotencyService canônico —
+ *   - completed + mesmo payload → REPLAY: NÃO chama o provider; devolve o resultado ORIGINAL
+ *     autoritativo (replayed=true) e registra um marcador do PEDIDO ATUAL referenciando a original;
+ *   - completed + payload diferente → CONFLICT (fail-closed, sem provider);
+ *   - processing → CONFLICT;
+ *   - new/failed → executa a cognição UMA vez (provider ≤ 1x) e cacheia o snapshot autoritativo.
+ * NÃO fabrica chave a partir de prompt/replayHash. Sem chave (consultas sem side-effect) → segue direto
+ * (sem replay de request), mas AINDA persiste proveniência. Não cria um segundo sistema de idempotência.
+ */
 export async function executeCognitiveTask(input: CognitiveTaskInput): Promise<CognitiveExecution> {
   const key = input.idempotencyKey;
   const actor = input.actorUserId;

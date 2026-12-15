@@ -28,6 +28,7 @@ import { createHash } from "crypto";
 import { structuredLog } from "./observabilityService";
 import type { CostCeilingResult } from "../domain/aiCostCeiling";
 import { formatUsd, usdToMicroUsd } from "../domain/aiCostCeiling";
+import { COGNITIVE_OPERATION_BUDGETS_USD as AI_OPERATION_BUDGETS_USD } from "../config/ai";
 
 export const COGNITIVE_BUDGET_EXCEEDED = "COGNITIVE_BUDGET_EXCEEDED";
 export const COGNITIVE_COST_UNPROVABLE = "COGNITIVE_COST_UNPROVABLE";
@@ -50,16 +51,11 @@ export function isCognitiveBudgetRefusal(err: unknown): err is CognitiveBudgetRe
 }
 
 /**
- * Orçamentos vinculantes das operações cognitivas da homologação (USD, todas as execuções e tentativas da operação).
+ * Orçamentos vinculantes das operações cognitivas (USD, todas as execuções e tentativas da operação) — fonte única em
+ * `config/ai` (defaults da HOM-FAST-01: ETP 0,50 + TR 0,50 + Contrato 1,00 = US$ 2,00; ENV só por decisão explícita).
  * Valores de OPERAÇÃO — não alteram as políticas de execução (`maxCost` das políticas segue declarativo).
- * Soma das operações autorizadas na HOM-FAST-01 (ETP + TR + Contrato) = US$ 2,00.
  */
-export const COGNITIVE_OPERATION_BUDGETS_USD = {
-  /** Uma geração estruturada de ETP ou TR (1 execução GENERATE_DOCUMENT). */
-  document_authoring: 0.5,
-  /** Uma geração de minuta contratual (3 copilotos: jurídico, contratos, agente de contratação). */
-  contract_document_generation: 1.0,
-} as const;
+export const COGNITIVE_OPERATION_BUDGETS_USD = AI_OPERATION_BUDGETS_USD;
 export type CognitiveOperationKind = keyof typeof COGNITIVE_OPERATION_BUDGETS_USD;
 
 export interface CognitiveReservation {
