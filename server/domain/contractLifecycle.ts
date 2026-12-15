@@ -23,6 +23,34 @@ export const apostilleFormalizationSubjectId = (contractId: string, apostilleId:
 export const CONTRACT_BINDING_VERSION = 1;
 export const contractTermBindingSource = (termId: string, version: number): string => `contract-term:${termId}:v${version}`;
 
+/**
+ * OPERATIONAL-STABILIZATION-01 — parecer jurídico INTERNO (Parecer Jurídico governado) sobre a minuta do contrato, vinculado à versão EXATA.
+ * Mecanismo reutilizado: a referência documental da solicitação (`document_references`: id + versão + snapshot recomputável). O servidor fixa,
+ * ao solicitar, a versão vigente da minuta e o hash SHA-256 do seu conteúdo (mesma regra dos pins de documento oficial); a minuta NÃO é
+ * alterada para citar o parecer. Na formalização, o vínculo é RECOMPUTADO contra a versão vigente: outra versão, outro conteúdo, mais de uma
+ * referência ou referência sem o hash (solicitação antiga ou documentos informados pelo cliente) não satisfazem o controle jurídico.
+ */
+export const CONTRACT_TERM_SNAPSHOT_PREFIX = "contract-term-content:v1:";
+export const contractTermSnapshotSource = (contentHash: string): string => `${CONTRACT_TERM_SNAPSHOT_PREFIX}${contentHash.toLowerCase()}`;
+/** Hash do conteúdo de uma versão oficial (SHA-256 do conteúdo) — a MESMA regra do pin da formalização. */
+export const officialContentHash = (content: string | null | undefined): string => createHash("sha256").update(content ?? "").digest("hex");
+/** Domínio de origem gravado nas referências do parecer pedido por Contratos (entra no snapshot). */
+export const CONTRACT_OPINION_ORIGIN_DOMAIN = "contratos" as const;
+
+export type InternalOpinionBinding = "corresponde" | "outra_versao" | "sem_vinculo";
+export interface OpinionDocumentRef { readonly documentId: string; readonly version: number; readonly snapshot: string }
+
+/** Puro: o parecer interno examinou EXATAMENTE esta versão (id + versão + conteúdo) da minuta? */
+export function assessInternalOpinionBinding(
+  refs: readonly OpinionDocumentRef[], term: { readonly id: string; readonly version: number; readonly contentHash: string },
+  snapshotOf: (documentId: string, version: number, source: string) => string,
+): InternalOpinionBinding {
+  if (refs.length !== 1) return "sem_vinculo";
+  const r = refs[0];
+  if (r.documentId !== term.id || r.version !== term.version) return "outra_versao";
+  return r.snapshot === snapshotOf(term.id, term.version, contractTermSnapshotSource(term.contentHash)) ? "corresponde" : "sem_vinculo";
+}
+
 // ─── tokens estáveis ─────────────────────────────────────────────────────────────────────────────────────────────
 export const CONTRACT_ACTIVATION_EVIDENCE_REQUIRED = "CONTRACT_ACTIVATION_EVIDENCE_REQUIRED";
 export const CONTRACT_ACTIVATION_FIELDS_REQUIRED = "CONTRACT_ACTIVATION_FIELDS_REQUIRED";

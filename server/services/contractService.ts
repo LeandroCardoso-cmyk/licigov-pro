@@ -11,6 +11,8 @@
  */
 
 import { TRPCError } from "@trpc/server";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
+import { contractTermSnapshotSource, officialContentHash } from "../domain/contractLifecycle";
 import { assertKernelAccess } from "./kernelAccessService";
 import { serviceLogger } from "./observabilityService";
 import { generateOfficialDocument } from "./documentEngineService";
@@ -978,7 +980,8 @@ export const ADDENDUM_TERM_REDUCTION_UNCONFIRMED = "ADDENDUM_TERM_REDUCTION_UNCO
 export const ADDENDUM_END_DATE_BEFORE_SIGNATURE = "ADDENDUM_END_DATE_BEFORE_SIGNATURE";
 export const ADDENDUM_TERM_FROZEN = "ADDENDUM_TERM_FROZEN";
 
-const todayLocalIso = (): string => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+/** Data CIVIL de Brasília (nunca a data do instante UTC): após as 21h a data UTC já é o dia seguinte — mecanismo único `brasiliaDateIso`. */
+const todayLocalIso = (): string => brasiliaDateIso();
 
 /** Referência gravada no aditivo: o REGISTRO declarado do instrumento assinado (o sistema não assina nem presume assinatura). */
 export function composeFormalizationReference(signedOn: string, reference: string): string {
@@ -1316,7 +1319,7 @@ export async function requestContractLegalOpinion(params: {
 }): Promise<{ requestId: string }> {
   const ws = await requireContract(params.contractId, params.organizationId);
   let referenceDocumentId: string | undefined;
-  let documents = params.documents;
+  let documents: Array<{ documentId: string; title?: string; version?: number; snapshotSource?: string }> | undefined = params.documents;
   let title = `Parecer — Contrato ${ws.contractNumber}`;
   let description = `Análise jurídica do contrato "${ws.object}".`;
   if (params.addendumId) {
@@ -1332,13 +1335,25 @@ export async function requestContractLegalOpinion(params: {
     documents = [{ documentId: term.id, version: term.version, title: term.title }];
     title = `Parecer — Aditivo nº ${addendum.sequence} (${addendum.addendumType}) — Contrato ${ws.contractNumber}`;
     description = `Análise jurídica do aditivo nº ${addendum.sequence} (${addendum.addendumType}) ao contrato "${ws.object}" — termo v${term.version}.`;
+  } else {
+    // OPERATIONAL-STABILIZATION-01 — havendo minuta do contrato, o parecer é pedido PARA a versão VIGENTE dela, resolvida pelo servidor
+    // (documentos informados pelo cliente são ignorados): referência documental id + versão + snapshot do hash do conteúdo, e
+    // `referenceDocumentId` = o próprio contrato (instrumento examinado; solicitação imutável quanto ao vínculo). É esse vínculo que a
+    // formalização (controle jurídico da ativação) recomputa. Sem minuta (ex.: contrato legado/externo), o pedido segue no nível do processo.
+    const term = await getLatestByLineage(computeLineageId({ tenantId: params.organizationId, businessDomain: "contratos", documentType: "contrato", origin: ws.id }), params.organizationId);
+    if (term) {
+      referenceDocumentId = ws.id;
+      documents = [{ documentId: term.id, version: term.version, title: term.title, snapshotSource: contractTermSnapshotSource(officialContentHash(term.content)) }];
+      title = `Parecer — Minuta do Contrato ${ws.contractNumber} (v${term.version})`;
+      description = `Análise jurídica da minuta do contrato "${ws.object}" — versão ${term.version}.`;
+    }
   }
   const result = await requestInstitutionalReview({
     organizationId: params.organizationId, sourceDomain: "contratos", destinationDomain: "parecer_juridico",
     requestType: params.requestType, referenceProcessId: ws.id, referenceDocumentId,
     title, description, priority: "alta", requestedBy: params.requestedBy, documents, correlationId: params.correlationId,
   });
-  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: String(params.requestedBy), summary: `Parecer jurídico solicitado (${params.requestType})${referenceDocumentId ? ` para o aditivo ${referenceDocumentId} (${documents?.[0] ? `termo v${documents[0].version}` : ""})` : ""}.`, refId: result.request.id, correlationId: params.correlationId });
+  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: String(params.requestedBy), summary: `Parecer jurídico solicitado (${params.requestType})${referenceDocumentId === ws.id ? ` para a minuta do contrato (v${documents?.[0]?.version ?? "?"})` : referenceDocumentId ? ` para o aditivo ${referenceDocumentId} (${documents?.[0] ? `termo v${documents[0].version}` : ""})` : ""}.`, refId: result.request.id, correlationId: params.correlationId });
   return { requestId: result.request.id };
 }
 

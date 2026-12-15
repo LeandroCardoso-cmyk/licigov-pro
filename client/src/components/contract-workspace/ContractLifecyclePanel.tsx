@@ -16,6 +16,8 @@ import {
 const INPUT = "w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:border-indigo-400 focus:outline-none";
 const BTN = "w-full rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+/** Data civil de Brasília de um instante (nunca o recorte UTC do ISO). */
+const brDate = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 const newKey = () => crypto.randomUUID();
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -64,6 +66,8 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
   const [extinction, setExtinction] = React.useState<{ hypothesis: ExtinctionHypothesis; effectiveOn: string; reason: string; authorityName: string; authorityRole: string; refs: Partial<Record<ExtinctionRef, string>> }>({ hypothesis: "termino_vigencia", effectiveOn: "", reason: "", authorityName: "", authorityRole: "", refs: {} });
 
   const recordLegal = trpc.contractWorkspace.recordContractExternalLegalOpinion.useMutation({ onSuccess: done("legal") });
+  // OPERATIONAL-STABILIZATION-01 — o servidor vincula a solicitação à versão vigente da minuta (id + versão + hash); a minuta não é alterada.
+  const requestOpinion = trpc.contractWorkspace.requestLegalOpinion.useMutation({ onSuccess: refresh });
   const activate = trpc.contractWorkspace.activateContract.useMutation({ onSuccess: done("activate") });
   const publication = trpc.contractWorkspace.registerContractPublication.useMutation({ onSuccess: done("pub") });
   const extinguish = trpc.contractWorkspace.extinguishContract.useMutation({ onSuccess: done("ext") });
@@ -92,6 +96,13 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
             <p className="text-[11px] font-medium text-foreground">Controle jurídico da minuta (versão exata)</p>
             <p className="text-[11px] text-muted-foreground">{s.legalControl.current ? `Registrado: ${s.legalControl.current.reference} — ${s.legalControl.current.correspondence === "corresponde" ? "vinculado à versão vigente" : "refere-se a OUTRA versão (registre sobre a vigente)"}.` : "Nenhum parecer ou dispensa registrado para a minuta."}</p>
             {canRecordOpinion && s.term && (
+              <div className="flex items-center gap-2">
+                <button type="button" className="rounded-md border border-indigo-300 px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground dark:text-indigo-300 dark:hover:bg-indigo-950"
+                  disabled={requestOpinion.isPending} onClick={() => requestOpinion.mutate({ contractId })}>Solicitar parecer jurídico interno sobre a versão {s.term.version}</button>
+                <Result error={requestOpinion.error} ok={requestOpinion.data ? `Solicitação enviada ao Parecer Jurídico, vinculada à versão ${s.term.version}.` : null} />
+              </div>
+            )}
+            {canRecordOpinion && s.term && (
               <div className="grid grid-cols-2 gap-2">
                 <Field label="Tipo"><select className={INPUT} value={legal.outcome} onChange={(e) => setLegal({ ...legal, outcome: e.target.value })}>
                   <option value="parecer_externo_referenciado">Parecer jurídico (referência)</option>
@@ -117,7 +128,14 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
             <div className="space-y-2 rounded-md border border-border p-2">
               <SignatureFields v={sig} set={(p) => setSig({ ...sig, ...p })} />
               <div className="grid grid-cols-2 gap-2">
-                <Field label="Parecer interno (nº da solicitação, se houver)"><input className={INPUT} value={internalOpinion.requestId} onChange={(e) => setInternalOpinion({ ...internalOpinion, requestId: e.target.value })} /></Field>
+                <Field label="Parecer interno sobre esta versão (se houver)"><select className={INPUT} value={internalOpinion.requestId} onChange={(e) => setInternalOpinion({ ...internalOpinion, requestId: e.target.value })} data-testid="contract-internal-opinion">
+                  <option value="">— usar o controle jurídico registrado acima —</option>
+                  {s.internalOpinions.map((o) => (
+                    <option key={o.requestId} value={o.requestId} disabled={!o.eligible}>
+                      {`Solicitação de ${brDate(o.requestedAt)} — v${o.termVersion ?? "?"} — ${o.conclusion ?? "aguardando parecer"}${o.eligible ? "" : o.binding === "outra_versao" ? " (outra versão da minuta)" : o.binding === "sem_vinculo" ? " (sem vínculo verificável com a versão)" : o.governed ? " (conclusão não permite formalizar)" : ""}`}
+                    </option>
+                  ))}
+                </select></Field>
                 <Field label="Ressalvas atendidas (se o parecer tiver ressalvas)"><input className={INPUT} value={internalOpinion.reservations} onChange={(e) => setInternalOpinion({ ...internalOpinion, reservations: e.target.value })} /></Field>
               </div>
               {gaps.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-300">Falta: {gaps.join("; ")}.</p>}

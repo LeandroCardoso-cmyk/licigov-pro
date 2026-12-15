@@ -45,13 +45,15 @@ import { cleanupOrgs, decision, publishBllModel, setFlag, syntheticCnpj } from "
 import { completeProfile, fillTrParams, scenarioValueByName, setBudgetDisclosure, setItemsParticipation, type ReuseHarness } from "../helpers/contextReuseHelpers";
 import { buildSavePlan, executeSavePlan, isStaleSave, livePendingItems, toFormValue, type PlannedWrite } from "../../../client/src/lib/editalPreparation";
 import { processNumberParts } from "../../domain/institutionalTemplates/processYear";
+import { todaySaoPaulo } from "../helpers/addendumLegalControl";
 
 const DB = process.env.DATABASE_URL;
 const ORG = 996401;
 const ORG_B = 996402;
 const RUN = Date.now().toString(36);
 const OBJ = "Aquisição de material de expediente (sintético)";
-const TODAY = new Date().toISOString().slice(0, 10);
+// OPERATIONAL-STABILIZATION-01 — data civil de Brasília (semântica do domínio), não a data do instante UTC.
+const TODAY = todaySaoPaulo();
 const plusDays = (d: number) => { const t = new Date(`${TODAY}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
 
 let conn: mysql.Connection;

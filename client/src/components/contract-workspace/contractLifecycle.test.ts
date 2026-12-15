@@ -31,7 +31,7 @@ vi.mock("../../lib/trpc", () => ({
     contractWorkspace: {
       contractLifecycleState: { useQuery: () => ({ data: st.data, isLoading: false, error: null, refetch: () => {} }) },
       recordContractExternalLegalOpinion: { useMutation: mutation }, activateContract: { useMutation: mutation },
-      registerContractPublication: { useMutation: mutation }, extinguishContract: { useMutation: mutation },
+      registerContractPublication: { useMutation: mutation }, extinguishContract: { useMutation: mutation }, requestLegalOpinion: { useMutation: mutation },
     },
   },
 }));
@@ -45,7 +45,7 @@ import ContractLifecyclePanel from "./ContractLifecyclePanel";
 const base = {
   contractId: "c1", status: "minuta", originType: "processo_licitatorio", updatedAt: "2026-12-01T00:00:00.000Z", mode: "interno",
   term: { documentId: "od1", version: 2, contentHash: "ab".repeat(32) }, missingFields: [], legalControl: { current: null, revision: 0 },
-  activation: null, publication: null, extinction: null, effectiveness: "SEM_FORMALIZACAO", publicationDeadline: "20 dias úteis", apostilleFormalizations: [], apostilleTerms: [],
+  activation: null, publication: null, extinction: null, effectiveness: "SEM_FORMALIZACAO", publicationDeadline: "20 dias úteis", apostilleFormalizations: [], apostilleTerms: [], internalOpinions: [] as unknown[],
 };
 const render = () => renderToStaticMarkup(createElement(ContractLifecyclePanel, { contractId: "c1" }));
 
@@ -57,6 +57,20 @@ describe("ContractLifecyclePanel — jornadas sem chamada técnica", () => {
     expect(html).toContain("Registrar parecer sobre esta versão da minuta");
     expect(html).toContain("Registrar formalização do contrato (versão 2)");
     expect(html).not.toMatch(/Confirmo|aprova(ç|c)ão/i);
+  });
+  it("OPERATIONAL-STABILIZATION-01 — parecer interno: pedido sobre a versão vigente e seleção só do parecer vinculado e conclusivo", () => {
+    st.data = { ...base, internalOpinions: [
+      { requestId: "req-ok", requestedAt: "2026-12-10T12:00:00.000Z", status: "COMPLETED", conclusion: "favoravel", governed: true, termVersion: 2, binding: "corresponde", eligible: true },
+      { requestId: "req-old", requestedAt: "2026-12-09T12:00:00.000Z", status: "COMPLETED", conclusion: "favoravel", governed: true, termVersion: 1, binding: "outra_versao", eligible: false },
+      { requestId: "req-nohash", requestedAt: "2026-12-11T01:30:00.000Z", status: "COMPLETED", conclusion: "favoravel", governed: true, termVersion: 2, binding: "sem_vinculo", eligible: false },
+    ] };
+    const html = render();
+    expect(html).toContain("Solicitar parecer jurídico interno sobre a versão 2");
+    expect(html).toMatch(/<option value="req-ok">Solicitação de 10\/12\/2026 — v2 — favoravel<\/option>/);
+    expect(html).toMatch(/<option value="req-old" disabled="">[^<]*\(outra versão da minuta\)<\/option>/);
+    // 01:30 UTC de 11/12 = 22:30 de 10/12 em Brasília (data civil, não o recorte UTC); sem hash ≠ outra versão
+    expect(html).toMatch(/<option value="req-nohash" disabled="">Solicitação de 10\/12\/2026 — v2 — favoravel \(sem vínculo verificável com a versão\)<\/option>/);
+    expect(html).not.toContain("nº da solicitação"); // sem digitar identificador técnico
   });
   it("administrador da plataforma (owner projetado, sem vínculo real): não vê a formalização", () => {
     st.role = "owner"; st.platformAdmin = true;

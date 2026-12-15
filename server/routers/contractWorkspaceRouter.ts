@@ -432,6 +432,8 @@ export const contractWorkspaceRouter = router({
       contractId: z.string().min(1), requestType: z.enum(OPINION_TYPES).optional(),
       documents: z.array(z.object({ documentId: z.string(), title: z.string().optional(), version: z.number().optional() })).optional(),
       // PROMPT 09 — parecer sobre UM aditivo: o servidor vincula o aditivo e a versão vigente do termo (documents ignorado).
+      // OPERATIONAL-STABILIZATION-01 — sem aditivo e com minuta do contrato: o servidor vincula a versão vigente da minuta (id + versão + hash;
+      // documents ignorado). `documents` só vale para contrato sem minuta (pedido no nível do processo; nunca satisfaz a formalização).
       addendumId: z.string().min(1).max(20).optional(),
     }))
     .mutation(async ({ input, ctx }) => {

@@ -38,7 +38,7 @@ export default function ContractWorkspace({ contractId, onBack }: ContractWorksp
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.contractWorkspace.loadContract.useQuery({ contractId }, { enabled: contractId.length > 0 });
   const requestOpinion = trpc.contractWorkspace.requestLegalOpinion.useMutation({
-    onSuccess: () => void utils.contractWorkspace.loadContract.invalidate({ contractId }),
+    onSuccess: () => { void utils.contractWorkspace.loadContract.invalidate({ contractId }); void utils.contractWorkspace.contractLifecycleState.invalidate({ contractId }); },
   });
 
   const ws = data?.workspace;
