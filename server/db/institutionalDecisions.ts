@@ -89,6 +89,25 @@ export async function lockDecisionSubject(
       .for("update");
     return rows.length === 1;
   }
+  // CONTRACTUAL-OPERATIONAL-FINAL-01 — atos do ciclo de vida do CONTRATO: lock da linha do contrato (mesma primeira trava dos instrumentos).
+  if (subjectType === "contract.legal_opinion" || subjectType === "contract.activation" || subjectType === "contract.publication"
+    || subjectType === "contract.extinction") {
+    const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, subjectId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
+  }
+  if (subjectType === "contract_apostille.formalization") {
+    const [contractId, apostilleId, extra] = subjectId.split(":");
+    if (!contractId || !apostilleId || extra !== undefined) return false;
+    const ws = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, organizationId))).for("update");
+    if (ws.length !== 1) return false;
+    const ap = await tx.select({ id: contractWsApostillesTable.id }).from(contractWsApostillesTable)
+      .where(and(eq(contractWsApostillesTable.id, apostilleId), eq(contractWsApostillesTable.contractId, contractId), eq(contractWsApostillesTable.organizationId, organizationId)))
+      .for("update");
+    return ap.length === 1;
+  }
   if (subjectType === "legal_opinion.subject_fields") {
     const rows = await tx.select({ id: legalOpinionWorkspacesTable.id }).from(legalOpinionWorkspacesTable)
       .where(and(eq(legalOpinionWorkspacesTable.id, subjectId), eq(legalOpinionWorkspacesTable.organizationId, organizationId)))

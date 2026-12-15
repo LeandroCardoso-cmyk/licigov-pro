@@ -54,7 +54,8 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
   const [reservations, setReservations] = React.useState("");
   const [confirmReduction, setConfirmReduction] = React.useState(false);
   const { key, rotate } = useIdempotencyKey();
-  const needsOpinion = addendum.addendumType === "valor" || addendum.addendumType === "quantitativo";
+  // ACT-D06 (COF-01): toda formalização de aditivo exige controle jurídico — parecer (interno/externo) ou dispensa fundamentada.
+  const needsOpinion = true;
   // PROMPT 09 — pareceres SOLICITADOS PARA ESTE aditivo (o servidor vincula aditivo + versão do termo); sem digitar id.
   const opinions = trpc.contractWorkspace.listAddendumLegalOpinions.useQuery({ contractId, addendumId: addendum.id }, { enabled: open && needsOpinion });
   const requestOpinion = trpc.contractWorkspace.requestLegalOpinion.useMutation({
@@ -186,7 +187,7 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
           {create.isPending ? "Gerando…" : "Criar aditivo + minuta"}
         </button>
         {create.data && <p className="text-xs text-muted-foreground" role="status" data-testid="addendum-created-preparatory">Minuta registrada. Nenhum efeito no contrato até a formalização{create.data.proposedEndDate ? ` (término proposto: ${create.data.proposedEndDate})` : ""}.</p>}
-        {create.data?.requiresLegalOpinion && <p className="text-xs text-amber-700 dark:text-amber-300">Este aditivo requer parecer jurídico antes da formalização: solicite-o ao Parecer Jurídico ou registre o parecer produzido externamente.</p>}
+        {create.data?.requiresLegalOpinion && <p className="text-xs text-amber-700 dark:text-amber-300">Antes da formalização registre o controle jurídico deste aditivo (art. 53, § 4º): solicite o parecer ao Parecer Jurídico, registre o parecer produzido externamente ou a dispensa fundamentada da análise (art. 53, § 5º).</p>}
         {/* SEM-025 — recusa governada da máquina de estados do contrato (ex.: contrato rescindido) nunca é silenciosa. */}
         {create.error && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{create.error.message}</p>}
       </form>

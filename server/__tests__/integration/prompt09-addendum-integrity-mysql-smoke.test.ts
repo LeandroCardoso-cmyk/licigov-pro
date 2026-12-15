@@ -33,6 +33,7 @@ vi.mock("../../services/operationRecordService", async (orig) => {
 });
 
 import { runMigrations } from "../../bootstrap";
+import { registerSyntheticAddendumDispensa } from "../helpers/addendumLegalControl";
 
 const DB = process.env.DATABASE_URL;
 const ORG = 996921;
@@ -114,6 +115,9 @@ describe.skipIf(!DB)("PROMPT 09 — integridade do aditivo: parecer vinculado, v
       idempotencyKey: key(`ad-${type}`), contractId: cid, addendumType: type, justification: `Aditivo sintético de ${type}.`,
       ...(type === "valor" ? { newValue: 110000 } : {}), ...over,
     });
+    // CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D06) — aditivo de PRAZO também exige controle jurídico: dispensa fundamentada SINTÉTICA registrada
+    // pelo serviço real sobre a versão vigente do termo (os cenários deste arquivo testam outras regras da formalização).
+    if (type === "prazo") await registerSyntheticAddendumDispensa({ organizationId: ORG, contractId: cid, addendumId: r.addendum.id, actorUserId: U.manager, tag: "p09" });
     return r.addendum as { id: string; sequence: number; status: string };
   }
   /** Fluxo governado do Parecer Jurídico (usuário sintético; evidência de mecanismo). */

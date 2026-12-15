@@ -58,6 +58,16 @@ export const DECISION_OUTCOMES = {
   // (decidedBy*) ≠ quem registrou; origem, hash do arquivo e estado material declarado viajam em `evidence`
   // (ver `domain/externalLegalOpinion.ts`). Novo registro supera o anterior (append-only).
   legal_opinion_record: ["parecer_externo_anexado", "parecer_externo_referenciado", "analise_dispensada"],
+  // CONTRACTUAL-OPERATIONAL-FINAL-01 — ciclo de vida do contrato (ver `domain/contractLifecycle.ts`). São REGISTROS de atos praticados
+  // fora do sistema por autoridade declarada (INV-13: quem decide ≠ quem registra); o sistema não assina, não publica e não valida competência.
+  // Formalização (assinatura registrada) de contrato gerado no sistema ou ingresso de contrato externo, ambos minuta → vigente.
+  contract_activation: ["formalizado_interno", "ingresso_externo"],
+  // Divulgação no PNCP registrada (art. 94) ou eficácia por urgência (art. 94, § 1º) com a divulgação ainda devida. Não é publicação pelo sistema.
+  contract_publication: ["divulgacao_pncp_registrada", "urgencia_art94_registrada"],
+  // Extinção (arts. 137 a 139) por hipótese — nunca equivalentes entre si; o sistema não decide a extinção.
+  contract_extinction: ["conclusao_objeto", "termino_vigencia", "extincao_unilateral", "extincao_consensual", "extincao_judicial_arbitral"],
+  // Formalização (registro assinado) do apostilamento (art. 136) — o instrumento anterior permanece intacto.
+  apostille_formalization: ["formalizado"],
 } as const satisfies Record<string, readonly string[]>;
 export type InstitutionalDecisionType = keyof typeof DECISION_OUTCOMES;
 
@@ -93,6 +103,14 @@ export const DECISION_SUBJECT_TYPES = [
   // CONTRACTUAL-READINESS-01 (Frente A) — fatos do INSTRUMENTO: assunto = `<contractId>:addendum:<id>` | `<contractId>:apostille:<id>`; lock da
   // linha do CONTRATO e depois da linha do instrumento (mesma ordem da formalização/adoção do termo). Mesmo ledger e CAS por revisão.
   "contract.instrument_fields",
+  // CONTRACTUAL-OPERATIONAL-FINAL-01 — assunto = id do Contract Workspace (lock da linha do contrato): parecer/dispensa EXTERNO sobre a versão
+  // exata da minuta do contrato, formalização/ingresso, divulgação e extinção.
+  "contract.legal_opinion",
+  "contract.activation",
+  "contract.publication",
+  "contract.extinction",
+  // Assunto = `<contractId>:<apostilleId>`; lock contrato → apostilamento.
+  "contract_apostille.formalization",
 ] as const;
 export type DecisionSubjectType = (typeof DECISION_SUBJECT_TYPES)[number];
 

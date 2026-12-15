@@ -2,7 +2,7 @@
   "format": "tpl-master-mapping/2",
   "modelKey": "TA_TERMO_ADITIVO",
   "sourceLogicalVersion": "1.0.0-draft",
-  "catalogVersion": "termo-aditivo/1.0.0-draft.c2",
+  "catalogVersion": "termo-aditivo/1.0.0-draft.c3",
   "dialect": {
     "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
     "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
@@ -115,10 +115,6 @@
     "OBJETO_RESUMIDO": {
       "kind": "variable",
       "var": "processo.objetoResumido"
-    },
-    "PARECER_JURIDICO_REFERENCIA": {
-      "kind": "variable",
-      "var": "parecer.referencia"
     },
     "PERCENTUAL_DESCONTO_CONTRATADO": {
       "kind": "variable",
@@ -410,11 +406,15 @@
     },
     "TA_VALOR_ATUALIZADO_ANTERIOR": {
       "kind": "variable",
-      "var": "contrato.valorInicialAtualizado"
+      "var": "contrato.valorAtual"
     },
     "TA_VALOR_ATUALIZADO_POSTERIOR": {
       "kind": "variable",
       "var": "aditivo.valorAtualizadoPosterior"
+    },
+    "TA_VALOR_INICIAL_ATUALIZADO": {
+      "kind": "variable",
+      "var": "contrato.valorInicialAtualizado"
     },
     "TA_VALOR_INICIAL_CONTRATO": {
       "kind": "variable",
@@ -666,11 +666,15 @@
   "findings": [
     {
       "id": "TA-F1-VALOR-BASE-ART125",
-      "description": "TA_VALOR_ATUALIZADO_ANTERIOR é definido pela nota como 'valor inicial atualizado' (base do art. 125: inicial + reajustes/repactuações/reequilíbrios), mas o item 10.1 e o quadro-resumo o usam como valor vigente do contrato antes do termo; divergem quando houver acréscimos/supressões anteriores. Mapeado para contrato.valorInicialAtualizado (definição da nota) — confirmação jurídica/curatorial."
+      "description": "TA_VALOR_ATUALIZADO_ANTERIOR é definido pela nota como 'valor inicial atualizado' (base do art. 125: inicial + reajustes/repactuações/reequilíbrios), mas o item 10.1 e o quadro-resumo o usam como valor vigente do contrato antes do termo; divergem quando houver acréscimos/supressões anteriores. Mapeado para contrato.valorInicialAtualizado (definição da nota) — confirmação jurídica/curatorial. — TRATADO na revisão c3 (DOC-D11): TA_VALOR_ATUALIZADO_ANTERIOR passa a contrato.valorAtual (valor vigente antes do termo); a base do art. 125 fica em contrato.valorInicialAtualizado (linha própria do quadro-resumo; entrada curada TA_VALOR_INICIAL_ATUALIZADO)."
     },
     {
       "id": "TA-F2-PARECER-DOMINIO",
       "description": "O mestre torna o parecer jurídico prévio PADRÃO em todo aditivo (art. 53, § 4º); a regra pré-existente do domínio (contractService.addendumRequiresLegalOpinion) só exige parecer para aditivos de valor/quantitativo. Divergência a decidir antes de integrar."
+    },
+    {
+      "id": "TA-C3-PARECER-VINCULO",
+      "description": "ACT-D07 (decisão de produto do Owner, 14/12/2026): PARECER_JURIDICO_REFERENCIA deixa de ser renderizado no preâmbulo — citar o número do parecer dentro da própria versão examinada criaria nova versão e invalidaria o parecer. O vínculo parecer ↔ versão é registrado na formalização. Citar o número no instrumento final depende de decisão institucional competente (não implementado)."
     }
   ]
 }
