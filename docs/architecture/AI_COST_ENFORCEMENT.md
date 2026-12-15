@@ -57,3 +57,47 @@ Os defaults continuam os da HOM-FAST-01. Antes de 01/01/2027, o Owner precisa de
 - teto agregado por tenant/dia (exige persistência própria);
 - `idempotencyKey` na rota de geração contratual;
 - evidência de staging da premissa de raciocínio do Gemini 3.8.
+
+## Garantia financeira: o que está demonstrado e o que não está (CA-AIC02, CA-AIC06, CA-AIC11)
+
+**Integração técnica: concluída.** Toda execução de ETP, TR e Contrato passa pelo engine. O teto é calculado com o provider e o modelo efetivos, reservado de forma síncrona antes da chamada e recusado quando não cabe. Todas as tentativas entram no cálculo. Toda tentativa iniciada conta como consumida.
+
+**Garantia financeira absoluta: NÃO demonstrada.** Ela depende de condições externas que este repositório não consegue provar.
+
+### Premissas da entrada faturável e da saída com raciocínio
+
+| Componente | Delimitação | Estado |
+|---|---|---|
+| Entrada | Tokens ≤ bytes UTF-8 de `systemInstruction` + `contents` + `responseSchema`, mais sobrecarga fixa. | **Premissa externa não demonstrada.** Não há contagem do provedor (`countTokens`) antes da chamada. A relação entre tokens e bytes do tokenizador do `gemini-3.8-flash` não é comprovável aqui. |
+| Saída visível | `generationConfig.maxOutputTokens` = teto enviado (`gemini.ts:133`). | Enviado pelo adapter. É um limite do provedor. |
+| Raciocínio (thinking) | Supõe-se que cabe dentro de `maxOutputTokens`. Para o 3.8 o adapter **não** envia `thinkingConfig`: `shouldDisableThinking` só cobre 2.5 (`gemini.ts:145`), e o aviso do provedor indica que 3.6+ recusa `thinking_budget`. | **Premissa externa não demonstrada.** A evidência do repositório (RAG-QUALITY-003) é indireta. A verificação **depois** da resposta só **detecta** a violação e bloqueia o envelope: ela **não é garantia preventiva**. |
+| Tentativas | `AI_MAX_ATTEMPTS` efetivo (clamp 1..5). SDK `@google/generative-ai@0.24.1`: um único `fetch` por chamada, sem retry interno. | Demonstrado no código e no SDK instalado. |
+| Tarifa | `2026-12-09.v2`, camada paga Standard. | Fonte registrada. A fatura real não é integrada. |
+
+### O adapter efetivo corresponde às premissas?
+
+- Em staging/produção, o boot só aceita `AI_PROVIDER=gemini` com credencial (`validateAiProviderConfig`) e exige modelo pinado (`requirePinnedModel`). O provider efetivo é o `GeminiProvider`, e o mock é proibido (AI-015).
+- O adapter envia exatamente o que o teto conta (system, contents, responseSchema normalizado, que é subconjunto do schema contado). Envia também `maxOutputTokens`. Não envia tools nem `thinkingConfig`.
+- **Não verificado:** os valores efetivos de `AI_MODEL` e `AI_MAX_ATTEMPTS` em staging, que não foram lidos para não expor secrets. O controle usa esses valores em runtime: um modelo sem tarifa é recusado, e mais tentativas aumentam a reserva.
+
+### Envelope por requisição × garantia agregada
+
+- O envelope limita **uma invocação** de cada operação. **Não existe** teto persistido agregado entre requisições, nem por tenant ou por dia.
+- ETP/TR: a rota tem idempotência (`runReplaySafeGeneration`). Um replay com a mesma chave não chama a IA. Uma nova geração com outra chave abre novo envelope.
+- Contrato: a rota **não tem `idempotencyKey`**. Cada acionamento é uma nova operação, com novo envelope de US$ 1,00.
+- O agregado de US$ 2,00 da HOM-FAST-01 vale **somente** se cada operação for acionada **exatamente uma vez**. Isso é uma condição operacional, não um controle técnico.
+
+### Gasto parcial dos copilotos
+
+- Os 3 copilotos reservam de forma síncrona assim que chegam ao engine, e as chamadas já iniciadas não são canceladas.
+- Se um copiloto for recusado por saldo, os outros que já reservaram **chamam o provedor e podem ser cobrados**. O gasto continua dentro do envelope de US$ 1,00, mas a minuta é recusada.
+- **Ausência de minuta parcial ≠ ausência de cobrança parcial.** O piso de saída checado antes da 1ª chamada reduz esse risco, mas não o elimina, porque a entrada varia entre os copilotos.
+
+### Estado da autorização cognitiva da HOM-FAST-01
+
+**BLOCKED.** O limite superior não é demonstrável de forma preventiva sem uma destas condições:
+- **(a)** confirmação do provedor de que o raciocínio do `gemini-3.8-flash` é limitado por `maxOutputTokens`, ou desligamento comprovado do thinking;
+- **(b)** contagem prévia da entrada pelo provedor (`countTokens`) ou confirmação da relação tokens ≤ bytes;
+- **(c)** aceite explícito do Owner dessas premissas como risco residual, junto com o acionamento único de cada operação.
+
+Sem uma dessas condições, os tetos apresentados são **limites condicionados**, não garantia financeira.
