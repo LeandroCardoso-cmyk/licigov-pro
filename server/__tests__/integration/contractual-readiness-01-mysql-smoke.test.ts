@@ -337,7 +337,7 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     // ── CA-CR08 — adoção NÃO formaliza; parecer de OUTRA versão não satisfaz a formalização (registro sintético, MECHANISM_ONLY) ──────
     expect((await rows<{ status: string }>("SELECT status FROM contract_addenda WHERE id = ? AND organization_id = ?", [ad2.id, ORG]))[0].status).not.toBe("finalizado");
     const v2Before = (await lineageOf(ad2.id)).at(-1)!.version;
-    await mgr.contractWorkspace.recordAddendumExternalLegalOpinion({ contractId: ws.id, addendumId: ad2.id, outcome: "parecer_externo_referenciado", reference: "Registro sintético de teste nº 1 (MECHANISM_ONLY)", authorName: "Autor sintético de teste", actDate: new Date().toISOString().slice(0, 10), conclusion: "favoravel", expectedRevision: 0, idempotencyKey: key("ext") } as any);
+    await mgr.contractWorkspace.recordAddendumExternalLegalOpinion({ contractId: ws.id, addendumId: ad2.id, outcome: "parecer_externo_referenciado", reference: "Registro sintético de teste nº 1 (MECHANISM_ONLY)", authorName: "Autor sintético de teste", actDate: todaySaoPaulo(), conclusion: "favoravel", expectedRevision: 0, idempotencyKey: key("ext") } as any);
     await record({ addendumId: ad2.id }, "aditivo", facts("aditivo", "AD2-pos-parecer"), 3);
     await compose("aditivo", { addendumId: ad2.id }, { expectedContentHash: draftContentHash(d2c.content) });
     const aPost = await adopt(await draftOf(`addendum:${ad2.id}`), key("adopt-post"), ad2.id);

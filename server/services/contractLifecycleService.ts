@@ -20,15 +20,15 @@ import { getContractApostilleById, getContractWorkspace, lockContractWorkspaceFo
 import { DecisionWriteRaceError, getCurrentDecision, getDecisionByIdempotencyKey, insertDecision, listDecisions, lockDecisionSubject } from "../db/institutionalDecisions";
 import { getLatestByLineage } from "../db/officialDocuments";
 import { recordProcessEvent, type ProcurementExecutor } from "../db/procurement";
-import { getRequest as getInstitutionalRequest } from "../db/institutionalRequests";
+import { getRequest as getInstitutionalRequest, listRequestsByReferenceDocument } from "../db/institutionalRequests";
 import {
   APOSTILLE_BASIS, APOSTILLE_ECONOMIC_INPUT_REQUIRED, APOSTILLE_FORMALIZATION_EVIDENCE_REQUIRED, APOSTILLE_FORMALIZATION_SUBJECT, APOSTILLE_TERM_REQUIRED,
   APOSTILLE_TERM_STALE, CONTRACT_ACTIVATION_EVIDENCE_REQUIRED, CONTRACT_ACTIVATION_FIELDS_REQUIRED, CONTRACT_ACTIVATION_LEGAL_CONTROL_REQUIRED,
   CONTRACT_ACTIVATION_NOT_FOUND, CONTRACT_ACTIVATION_ORIGIN_MISMATCH, CONTRACT_ACTIVATION_SUBJECT, CONTRACT_ACTIVATION_TERM_STALE,
   CONTRACT_EXTINCTION_EVIDENCE_REQUIRED, CONTRACT_EXTINCTION_SUBJECT, CONTRACT_PUBLICATION_EVIDENCE_REQUIRED, CONTRACT_PUBLICATION_SUBJECT,
-  CONTRACT_BINDING_VERSION, CONTRACT_LEGAL_RECORD_SUBJECT, EXTINCTION_HYPOTHESES, EXTINGUISHABLE, apostilleFormalizationSubjectId, contractTermBindingSource, decodeLifecycleEvidence,
+  CONTRACT_BINDING_VERSION, CONTRACT_LEGAL_RECORD_SUBJECT, CONTRACT_OPINION_ORIGIN_DOMAIN, assessInternalOpinionBinding, EXTINCTION_HYPOTHESES, EXTINGUISHABLE, apostilleFormalizationSubjectId, contractTermBindingSource, decodeLifecycleEvidence,
   effectivenessIndicator, encodeLifecycleEvidence, missingActivationFields, publicationDeadlineHint, validateDeclaredLegalControl, validateExtinction,
-  validatePublication, validateSignature, type EffectivenessIndicator, type Issue, type PublicationRecord,
+  validatePublication, validateSignature, type EffectivenessIndicator, type InternalOpinionBinding, type Issue, type PublicationRecord,
 } from "../domain/contractLifecycle";
 import { CONTRACT_STATUS_TRANSITION_INVALID, canContractTransition, nextContractRevision, type ContractStatus } from "../domain/contractWorkspace";
 import {
@@ -36,7 +36,9 @@ import {
   type InstitutionalDecision, type InstitutionalDecisionType,
 } from "../domain/institutionalDecision";
 import { assessExternalBinding } from "../domain/externalLegalOpinion";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
 import { computeLineageId } from "../domain/officialDocument";
+import { documentReferenceSnapshot } from "../domain/documentReference";
 import { timelineActor } from "../domain/timelineActor";
 import { contractTerm, getContractExternalLegalOpinion } from "./externalLegalOpinionService";
 import { readLegalOpinionForConsumer } from "./institutionalRequestService";
@@ -46,7 +48,8 @@ import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 const log = serviceLogger("contractLifecycle");
 /** Hash do conteúdo da versão oficial (mesma regra dos pins de documento oficial: SHA-256 do conteúdo). */
 const docHash = (d: { content: string }): string => createHash("sha256").update(d.content ?? "").digest("hex");
-const todayLocalIso = (): string => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+/** Data CIVIL de Brasília (nunca a data do instante UTC) — mecanismo único `brasiliaDateIso`. */
+const todayLocalIso = (): string => brasiliaDateIso();
 const issuesText = (issues: readonly Issue[]) => issues.slice(0, 6).map((i) => `${i.field}: ${i.message}`).join("; ");
 const bad = (token: string, issues: readonly Issue[]) => new TRPCError({ code: "BAD_REQUEST", message: `${token}: ${issuesText(issues)}. Nada foi registrado.` });
 const pre = (token: string, msg: string) => new TRPCError({ code: "PRECONDITION_FAILED", message: `${token}: ${msg} Nada foi registrado.` });
@@ -110,10 +113,10 @@ async function transitionUnderLock(tx: ProcurementExecutor, a: Actor, contractId
 // ─── controle jurídico da minuta do contrato (interno ou externo), vinculado à versão EXATA ───────────────────────────────
 
 export interface LegalControlChoice { readonly legalOpinionRequestId?: string; readonly reservationsAddressed?: string }
-interface LegalControlResult { readonly kind: "parecer_interno" | "parecer_externo" | "analise_dispensada"; readonly ref: string; readonly conclusion: string | null; readonly recordId: string }
+interface LegalControlResult { readonly kind: "parecer_interno" | "parecer_externo" | "analise_dispensada"; readonly ref: string; readonly conclusion: string | null; readonly recordId: string; readonly responseId?: string }
 
 /** Mesmas regras da formalização do aditivo (conclusão favorável ou ressalvas atendidas; dispensa só fundamentada; versão exata). */
-async function assessContractLegalControl(organizationId: number, contractId: string, term: { id: string; version: number }, c: LegalControlChoice): Promise<LegalControlResult> {
+async function assessContractLegalControl(organizationId: number, contractId: string, term: { id: string; version: number; contentHash: string }, c: LegalControlChoice): Promise<LegalControlResult> {
   const reservations = (c.reservationsAddressed ?? "").trim();
   const conclusionOk = (conclusion: string | null | undefined): string => {
     if (conclusion === "favoravel") return conclusion;
@@ -127,11 +130,13 @@ async function assessContractLegalControl(organizationId: number, contractId: st
     const [request, opinion] = await Promise.all([
       getInstitutionalRequest(c.legalOpinionRequestId, organizationId), readLegalOpinionForConsumer(c.legalOpinionRequestId, organizationId, "contratos"),
     ]);
-    if (!request || request.referenceProcessId !== contractId || !opinion.response) throw pre(CONTRACT_ACTIVATION_LEGAL_CONTROL_REQUIRED, "o parecer informado não é um parecer jurídico governado deste contrato.");
-    if (opinion.documents.length !== 1 || opinion.documents[0].documentId !== term.id || opinion.documents[0].version !== term.version) {
-      throw pre(CONTRACT_ACTIVATION_TERM_STALE, `o parecer examinou outra versão da minuta (vigente: v${term.version}). Solicite parecer sobre a versão vigente.`);
-    }
-    return { kind: "parecer_interno", ref: `solicitação ${request.id}`, conclusion: conclusionOk(opinion.response.responseStatus), recordId: request.id };
+    if (!request || request.sourceDomain !== CONTRACT_OPINION_ORIGIN_DOMAIN || request.referenceProcessId !== contractId || !opinion.response) throw pre(CONTRACT_ACTIVATION_LEGAL_CONTROL_REQUIRED, "o parecer informado não é um parecer jurídico governado deste contrato.");
+    // OPERATIONAL-STABILIZATION-01 — vínculo RECOMPUTADO: id + versão + hash do conteúdo da minuta vigente (snapshot da referência fixada pelo
+    // servidor ao solicitar). Outra versão/conteúdo ⇒ obsoleto; sem o hash (pedido antigo ou documentos do cliente) ⇒ sem vínculo verificável.
+    const binding = assessInternalOpinionBinding(opinion.documents, term, (id, v, src) => documentReferenceSnapshot(CONTRACT_OPINION_ORIGIN_DOMAIN, id, v, src));
+    if (binding === "outra_versao") throw pre(CONTRACT_ACTIVATION_TERM_STALE, `o parecer examinou outra versão da minuta (vigente: v${term.version}). Solicite parecer sobre a versão vigente.`);
+    if (binding !== "corresponde") throw pre(CONTRACT_ACTIVATION_TERM_STALE, `a solicitação de parecer não fixou a versão exata (versão e hash) da minuta vigente v${term.version}. Solicite parecer pelo contrato: o sistema vincula a versão vigente.`);
+    return { kind: "parecer_interno", ref: `solicitação ${request.id}`, conclusion: conclusionOk(opinion.response.responseStatus), recordId: request.id, responseId: opinion.response.id };
   }
   const ext = (await getContractExternalLegalOpinion({ organizationId, contractId })).current;
   if (!ext) throw pre(CONTRACT_ACTIVATION_LEGAL_CONTROL_REQUIRED, "registre o parecer jurídico (interno ou externo) ou a dispensa fundamentada da análise sobre a versão vigente da minuta.");
@@ -189,7 +194,7 @@ export async function activateContract(p: ActivateContractParams) {
     if (!pin || pin.documentId !== t.id || pin.version !== t.version || pin.contentHash.toLowerCase() !== docHash(t)) {
       throw pre(CONTRACT_ACTIVATION_TERM_STALE, `a minuta conferida não é a versão vigente (v${t.version}). Recarregue e confira a versão exata.`);
     }
-    const legal = await assessContractLegalControl(p.organizationId, ws.id, t, p.legalControl ?? {});
+    const legal = await assessContractLegalControl(p.organizationId, ws.id, { id: t.id, version: t.version, contentHash: docHash(t) }, p.legalControl ?? {});
     term = { id: t.id, version: t.version };
     if (legal.kind !== "parecer_interno") externalLegalRecordId = String(legal.recordId);
     outcome = "formalizado_interno";
@@ -397,6 +402,11 @@ export interface ContractLifecycleState {
   readonly apostilleFormalizations: readonly { readonly apostilleId: string; readonly decisionId: string; readonly signedOn: string; readonly reference: string }[];
   /** Versão EXATA do termo de cada apostilamento (pin da formalização pela tela) e se já foi formalizado. */
   readonly apostilleTerms: readonly { readonly apostilleId: string; readonly sequence: number; readonly kind: string; readonly term: { readonly documentId: string; readonly version: number; readonly contentHash: string } | null; readonly formalized: boolean }[];
+  /**
+   * OPERATIONAL-STABILIZATION-01 — pareceres INTERNOS pedidos para a minuta (seleção na formalização, sem digitar id): conclusão governada e
+   * se o vínculo recomputado (id + versão + hash) corresponde à versão vigente. `eligible` = governado, vinculado e favorável/com ressalvas.
+   */
+  readonly internalOpinions: readonly { readonly requestId: string; readonly requestedAt: string; readonly status: string; readonly conclusion: string | null; readonly governed: boolean; readonly termVersion: number | null; readonly binding: InternalOpinionBinding; readonly eligible: boolean }[];
 }
 
 export async function getContractLifecycleState(p: { organizationId: number; contractId: string }): Promise<ContractLifecycleState> {
@@ -434,5 +444,20 @@ export async function getContractLifecycleState(p: { organizationId: number; con
     effectiveness: effectivenessIndicator({ status: ws.status, originType: ws.originType, activated: !!activation, publication: pubRecord }),
     publicationDeadline: publicationDeadlineHint(ws.originType),
     apostilleFormalizations, apostilleTerms,
+    internalOpinions: await listContractInternalOpinions(p.organizationId, ws.id, term ? { id: term.id, version: term.version, contentHash: docHash(term) } : null),
   };
+}
+
+/** Somente leitura, escopo do tenant e do contrato: as solicitações vinculadas à minuta (`referenceDocumentId` = contrato). */
+async function listContractInternalOpinions(organizationId: number, contractId: string, term: { id: string; version: number; contentHash: string } | null): Promise<ContractLifecycleState["internalOpinions"]> {
+  const requests = await listRequestsByReferenceDocument(organizationId, CONTRACT_OPINION_ORIGIN_DOMAIN, contractId, contractId);
+  return Promise.all(requests.map(async (r) => {
+    const opinion = await readLegalOpinionForConsumer(r.id, organizationId, CONTRACT_OPINION_ORIGIN_DOMAIN);
+    const binding: InternalOpinionBinding = term ? assessInternalOpinionBinding(opinion.documents, term, (id, v, src) => documentReferenceSnapshot(CONTRACT_OPINION_ORIGIN_DOMAIN, id, v, src)) : "sem_vinculo";
+    const conclusion = opinion.response?.responseStatus ?? null;
+    return {
+      requestId: r.id, requestedAt: r.createdAt, status: r.status, conclusion, governed: !!opinion.response, termVersion: opinion.documents[0]?.version ?? null, binding,
+      eligible: !!opinion.response && binding === "corresponde" && (conclusion === "favoravel" || conclusion === "com_ressalvas"),
+    };
+  }));
 }

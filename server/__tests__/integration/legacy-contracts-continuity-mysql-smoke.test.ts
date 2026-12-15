@@ -23,13 +23,14 @@ vi.mock("../../storage", async (orig) => ({
 }));
 
 import { runMigrations } from "../../bootstrap";
-import { registerSyntheticAddendumDispensa } from "../helpers/addendumLegalControl";
+import { registerSyntheticAddendumDispensa, todaySaoPaulo } from "../helpers/addendumLegalControl";
 
 const DB = process.env.DATABASE_URL;
 const ORG = 996701;
 const ORG_B = 996702;
 const RUN = Date.now().toString(36);
-const TODAY = new Date().toISOString().slice(0, 10);
+// OPERATIONAL-STABILIZATION-01 — data civil de Brasília (semântica do domínio), não a data do instante UTC.
+const TODAY = todaySaoPaulo();
 const plusDays = (d: number) => { const t = new Date(`${TODAY}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
 
 let conn: mysql.Connection;

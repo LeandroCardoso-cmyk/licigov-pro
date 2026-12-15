@@ -89,7 +89,7 @@ Resultado: **P0 = 0, P1 = 2 (corrigidos), P2 = 9 (4 corrigidos, 5 em backlog)**.
 | P2-4 — divulgação sem recheque de status sob trava | **Corrigido**: status relido sob `FOR UPDATE`. |
 | P2-6 — controle jurídico declarado com data posterior à assinatura | **Corrigido** no ingresso externo (art. 53: controle prévio). |
 | P2-7 — apostila formalizável em contrato extinto | **Corrigido**: exige contrato vigente/aditado/apostilado sob trava. |
-| P2-1 — parecer interno sobre o contrato não vincula a versão da minuta na solicitação | Backlog (falha segura: TERM_STALE); por ora usar o registro externo ou a dispensa. |
+| P2-1 — parecer interno sobre o contrato não vincula a versão da minuta na solicitação | **Corrigido em OPERATIONAL-STABILIZATION-01**: a solicitação fixa no servidor a versão vigente da minuta (id + versão + snapshot do hash do conteúdo, `referenceDocumentId` = contrato); a formalização recomputa o vínculo; parecer obsoleto ou sem hash continua recusado (TERM_STALE). A minuta não é alterada. |
 | P2-2/P2-3 — mesma chave com payload diferente / pedidos concorrentes com a mesma chave | Backlog (respostas seguras; nada é gravado em duplicidade). |
 | P2-5 — contratos vigentes anteriores à NEW-022 sem decisão de ativação | Backlog (exige decisão de produto sobre ingresso a posteriori). |
 | P2-8 — minuta não vai mais para `rescindido` (apenas `arquivado`) | Comportamento intencional: extinção (arts. 137–139) pressupõe contrato formalizado. |
