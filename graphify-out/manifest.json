@@ -12750,8 +12750,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/new006-contract-workspace-rbac-mysql-smoke.test.ts": {
-    "mtime": 1797378035.8530662,
-    "ast_hash": "be69c77848de37e17184c211afa89fa7",
+    "mtime": 1797381534.3130813,
+    "ast_hash": "e67c925019537984e76aba02711a793d",
     "semantic_hash": ""
   },
   "server/__tests__/integration/new006-contract-workspace-rbac.test.ts": {
