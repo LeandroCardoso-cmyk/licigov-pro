@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { assessExecutionRegimeValue, executionRegimeParameterLabel, executionRegimeState, judgmentCriterionOptions, judgmentCriteriaForModality, isJudgmentCriterionIncompatible } from "@shared/editalParameterSemantics";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
+import { awaitReconciliation } from "@/lib/generationReconciliation";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import OfficialPromotionSection from "./OfficialPromotionSection";
 import DemonstrativePriceNotice from "./DemonstrativePriceNotice";
@@ -307,13 +308,16 @@ export default function EditalWorkspace({
         setProposedText({ judgmentCriterion: null, executionRegime: null });
       }
       rotateEditalKey();
+      // C5 — a mutação só deixa de estar pendente quando as consultas já refletem a nova versão (botão não reabilita antes).
       if (processId) {
-        utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "edital" });
-        // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
-        utils.procurementProcess.officialSummary.invalidate({ processId, kind: "edital" });
-        utils.procurementProcess.editalSourceState.invalidate();
-        utils.procurementProcess.editalTemplateReviewState.invalidate({ processId });
-        utils.procurementProcess.editalTemplatePreflight.invalidate();
+        return awaitReconciliation([
+          utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "edital" }),
+          // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+          utils.procurementProcess.officialSummary.invalidate({ processId, kind: "edital" }),
+          utils.procurementProcess.editalSourceState.invalidate(),
+          utils.procurementProcess.editalTemplateReviewState.invalidate({ processId }),
+          utils.procurementProcess.editalTemplatePreflight.invalidate(),
+        ]);
       }
     },
   });

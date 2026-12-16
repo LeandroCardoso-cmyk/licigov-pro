@@ -417,13 +417,15 @@ export const directProcurementRouter = router({
       return { choice: await getContractorChoice(input.workspaceId, orgId) };
     }),
 
+  // OPERATIONAL-READINESS-02 (Frente B) — chave idempotente EXIGIDA: retry/duplo clique com a mesma chave e os mesmos fatos devolve a
+  // sugestão já produzida, sem nova execução cognitiva; o envelope de custo preventivo é aplicado no serviço.
   generateJustification: orgRoleProcedure("operator")
-    .input(z.object({ workspaceId: z.string().min(1) }))
+    .input(z.object({ workspaceId: z.string().min(1), idempotencyKey: z.string().min(8).max(64) }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireWs(input.workspaceId, orgId);
       await assertDirectInstructionWritable(orgId, input.workspaceId, "Geração da justificativa da contratação");
-      return generateContractJustification({ workspaceId: input.workspaceId, organizationId: orgId, correlationId: ctx.correlationId, actorUserId: ctx.user!.id });
+      return generateContractJustification({ workspaceId: input.workspaceId, organizationId: orgId, correlationId: ctx.correlationId, actorUserId: ctx.user!.id, idempotencyKey: input.idempotencyKey });
     }),
 
   generatePriceJustification: orgRoleProcedure("operator")

@@ -227,6 +227,37 @@ async function zipBuffer(files: readonly { path: string; data: Buffer }[]): Prom
  * Exporta o snapshot exato (INDIVIDUAL), o consolidado com as peças referenciadas incorporadas (CONSOLIDATED; recusado se alguma peça
  * obrigatória estiver indisponível) ou o pacote ZIP (artefatos separados + consolidado quando completo + manifest.json + LEIA-ME.txt).
  */
+/**
+ * OPERATIONAL-READINESS-02 (C1) — identidade da minuta VIGENTE para a exportação evolutiva (R05-P2-01: "Versão: 1"/`rascunho_v1` fixos).
+ * Revisão = posição no histórico VERIFICÁVEL do rascunho (mesma regra do diálogo de exportação por revisão exata); histórico não
+ * verificável ⇒ `null` (nenhum número é atribuído por presunção). Não renumera, não grava, não muda conteúdo nem hash.
+ */
+export interface DraftExportIdentity {
+  readonly revision: number | null;
+  readonly contentSha256: string;
+}
+export function draftExportIdentityLabels(id: DraftExportIdentity): { fileSuffix: string; revisionLabel: string; contentIdLabel: string } {
+  return {
+    fileSuffix: id.revision !== null ? `_r${id.revision}` : "",
+    revisionLabel: id.revision !== null ? `${id.revision} (vigente; minuta não emitida)` : "não verificável no histórico (nenhum número atribuído)",
+    contentIdLabel: id.contentSha256.slice(0, 12),
+  };
+}
+export async function describeCurrentDraftIdentity(organizationId: number, draftId: string, content: string): Promise<DraftExportIdentity> {
+  const contentSha256 = createHash("sha256").update(content).digest("hex");
+  try {
+    const draft = await getDraftById(organizationId, draftId);
+    if (!draft || draft.content !== content) return { revision: null, contentSha256 };
+    const entries = await listDraftEditsWithContent(organizationId, draft.id);
+    const hashes = draftRevisionHashes(draft.content, entries, draft.authorUserId !== null);
+    return { revision: hashes && hashes.length > 0 ? hashes.length : null, contentSha256 };
+  } catch (err) {
+    // Seguro (nenhum número é inventado), mas não silencioso: a falha de leitura do histórico fica observável.
+    console.warn(`[draft-export-identity] histórico indisponível tenant=${organizationId} draft=${draftId} erro=${err instanceof Error ? err.name : "desconhecido"}`);
+    return { revision: null, contentSha256 };
+  }
+}
+
 export async function exportDraftSnapshot(input: SnapshotExportInput, ports: SnapshotExportPorts = DEFAULT_SNAPSHOT_PORTS): Promise<SnapshotExportResult> {
   const loaded = await loadSnapshot(input.organizationId, input.processId, input.kind, input.pin);
   if ("failure" in loaded) {

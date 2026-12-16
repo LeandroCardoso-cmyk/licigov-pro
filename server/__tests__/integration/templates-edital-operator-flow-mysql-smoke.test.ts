@@ -240,6 +240,12 @@ describe.skipIf(!DB)("Fluxo operacional do Edital institucional (MySQL real, rot
     expect(rs0.unresolvedMarkers.count).toBeGreaterThan(0);
     expect(rs0.structuralDeviations).toEqual([]);
     expect(rs0.revalidation.status).toMatch(/^(PASSED|BLOCKED)$/);   // marcadores pendentes são recusados na emissão (checados à parte)
+    // OPERATIONAL-READINESS-02 (HF-VIS-01) — forma de adjudicação apenas presumida pela estrutura dos Itens (modelo sem ponto de
+    // confirmação): aviso NÃO vinculante visível na revisão; nenhuma pendência nova em `revalidation.issues` e o texto não muda.
+    const adjNotice = (rs0.coherenceNotices ?? []).find((n: { code: string }) => n.code === "SELECTION_ADJUDICATION_PRESUMED");
+    expect(adjNotice?.path).toBe("decisao.formaJulgamento");
+    expect(adjNotice?.message).toMatch(/apenas a partir da estrutura dos Itens/);
+    expect(rs0.revalidation.issues.some((i: { code: string }) => i.code === "SELECTION_ADJUDICATION_PRESUMED")).toBe(false);
 
     // 7. edição humana pelo endpoint de edição do workspace: só os marcadores de DADO; os trechos do modelo seguem pendentes
     const draft: any = await proc(p.org).reviewableDraft({ processId: p.w.processId, kind: "edital" });

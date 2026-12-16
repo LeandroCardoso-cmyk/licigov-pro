@@ -5,7 +5,8 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../db/procurement", () => ({ listProcesses: async () => [{ id: "canonical", processNumber: "PROC-CANON", object: "Processo canônico fictício", modality: "Pregão", currentStage: "NEW_PROCESS", status: "rascunho" }], listActiveProcessRefsByIds: async () => [] }));
+vi.mock("../../db/procurement", () => ({ listProcesses: async () => [{ id: "canonical", processNumber: "PROC-CANON", object: "Processo canônico fictício", modality: "Pregão", currentStage: "NEW_PROCESS", status: "rascunho" }], listActiveProcessRefsByIds: async () => [], listDraftedDocumentKindsByProcess: async () => new Map() }));
+vi.mock("../../db/officialDocumentPromotions", () => ({ listLatestOfficialEmissions: async () => new Map() }));
 // Sem registros governados de processo: nenhuma sessão derivada da Configuração do certame.
 vi.mock("../../db/institutionalDecisions", () => ({ listCurrentDecisionsBySubjectType: async () => [] }));
 vi.mock("../../db/directProcurement", () => ({ listDirectProcurementWorkspaces: async () => [] }));

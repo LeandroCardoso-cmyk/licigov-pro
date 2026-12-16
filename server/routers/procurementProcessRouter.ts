@@ -52,7 +52,7 @@ import { missingOfficialKinds, processIssueRefusalMessage } from "../domain/proc
 import { serviceLogger } from "../services/observabilityService";
 import { demonstrativePriceNotice } from "../services/priceGovernanceService";
 import { exportDocument as exportDocumentCore, formatBrazilianDateTime } from "../services/documentExportService";
-import { describeDraftExportTargets, exportDraftSnapshot, SnapshotExportError, SNAPSHOT_KINDS, type SnapshotKind } from "../services/draftSnapshotExportService";
+import { describeCurrentDraftIdentity, describeDraftExportTargets, draftExportIdentityLabels, exportDraftSnapshot, SnapshotExportError, SNAPSHOT_KINDS, type SnapshotKind } from "../services/draftSnapshotExportService";
 import { logActivity } from "../services/activityLogService";
 import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, PROCUREMENT_PROCESS_ALREADY_EXISTS_MESSAGE, procurementCreateMismatches,
@@ -457,7 +457,9 @@ export const procurementProcessRouter = router({
       const org = await getOrganizationById(orgId);
       const statusLabel = STATUS_LABELS[document.status] ?? document.status.toUpperCase();
       const statusSlug = STATUS_SLUGS[document.status] ?? document.status;
-      const version = 1; // generated_documents é rascunho único evolutivo (sem versionamento próprio).
+      const version = 1; // compat do tipo `InstitutionalMeta.version`; o cabeçalho usa a identidade explícita abaixo.
+      // OPERATIONAL-READINESS-02 (C1) — revisão do histórico verificável da minuta vigente + identificação do conteúdo (nunca "v1" fixo).
+      const identity = draftExportIdentityLabels(await describeCurrentDraftIdentity(orgId, document.id, document.content));
       const procNumberFile = process.processNumber.replace(/\//g, "-");
 
       const exported = await exportDocumentCore({
@@ -466,8 +468,8 @@ export const procurementProcessRouter = router({
         // atribuída no ato oficial) vira texto legível na minuta — o rascunho persistido e seu hash não mudam.
         content: displayLateBoundForDraft(document.content),
         baseName: `${input.kind.toUpperCase()}_${process.processNumber}`,
-        // Nome de download determinístico e legível: DFD_100-2026_rascunho_v1
-        downloadBaseName: `${input.kind.toUpperCase()}_${procNumberFile}_${statusSlug}_v${version}`,
+        // Nome de download determinístico e legível: DFD_100-2026_rascunho_r2 (sem número quando o histórico não é verificável)
+        downloadBaseName: `${input.kind.toUpperCase()}_${procNumberFile}_${statusSlug}${identity.fileSuffix}`,
         format: input.format,
         disposition: input.disposition,
         scope: "processo",
@@ -485,6 +487,8 @@ export const procurementProcessRouter = router({
           // Pós-M8 — o MESMO aviso da prévia (fonte única), no cabeçalho do arquivo exportado do rascunho.
           notices: input.kind === "dfd" ? [] : [demonstrativePriceNotice(await listIntelligentItems(input.processId, orgId))].filter((n): n is string => !!n),
           version,
+          revisionLabel: identity.revisionLabel,
+          contentIdLabel: identity.contentIdLabel,
           exportedAtLabel: formatBrazilianDateTime(new Date()),
         },
       });

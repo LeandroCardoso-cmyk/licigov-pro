@@ -57,6 +57,14 @@ vi.mock("../../_core/sdk", () => ({
 import { procurementProcessRouter } from "../../routers/procurementProcessRouter";
 import * as procDb from "../../db/procurement";
 import { exportDocument as exportCore } from "../../services/documentExportService";
+// OPERATIONAL-READINESS-02 (C1) — histórico do rascunho controlado no teste (revisão verificável ⇒ sufixo `_rN`, nunca `v1` fixo).
+vi.mock("../../db/draftRevisions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../db/draftRevisions")>()),
+  getDraftById: vi.fn(),
+  listDraftEditsWithContent: vi.fn(),
+}));
+import { getDraftById, listDraftEditsWithContent } from "../../db/draftRevisions";
+import { createHash } from "crypto";
 import { makeContext, mockUser } from "../helpers/fixtures";
 import { getLatestOfficialPromotion } from "../../db/officialDocumentPromotions";
 import { exportOfficialDocument } from "../../services/officialDocumentExportAdapter";
@@ -74,6 +82,8 @@ describe("procurementProcess.exportDocument (adapter)", () => {
     );
     vi.mocked(procDb.recordProcessEvent).mockResolvedValue(undefined as never);
     vi.mocked(procDb.listIntelligentItems).mockResolvedValue([] as never);
+    vi.mocked(getDraftById).mockResolvedValue({ id: "d1", processId: PID, kind: "etp", content: "# ETP\nconteúdo", authorUserId: 7 } as never);
+    vi.mocked(listDraftEditsWithContent).mockResolvedValue([] as never);
   });
 
   it("pós-M8: rascunho com item de cotação fictícia ⇒ aviso de VALORES DEMONSTRATIVOS no cabeçalho do arquivo; sem fictícia ⇒ nenhum", async () => {
@@ -95,7 +105,9 @@ describe("procurementProcess.exportDocument (adapter)", () => {
     const arg = vi.mocked(exportCore).mock.calls[0][0];
     expect(arg.content).toContain("conteúdo"); // conteúdo persistido, fiel
     expect(arg.baseName).toBe("ETP_100/2026");
-    expect(arg.downloadBaseName).toBe("ETP_100-2026_rascunho_v1"); // determinístico, sem timestamp
+    expect(arg.downloadBaseName).toBe("ETP_100-2026_rascunho_r1"); // determinístico, sem timestamp; revisão do histórico verificável
+    expect(arg.meta?.revisionLabel).toBe("1 (vigente; minuta não emitida)");
+    expect(arg.meta?.contentIdLabel).toMatch(/^[0-9a-f]{12}$/);
     expect(arg.organizationId).toBe(1);
     expect(arg.meta?.statusLabel).toBe("RASCUNHO");
     expect(arg.meta?.isDraft).toBe(true);
@@ -221,5 +233,40 @@ describe("procurementProcess.exportDocument (adapter)", () => {
     await expect(
       procurementProcessRouter.createCaller(makeContext(null)).exportDocument({ processId: PID, kind: "etp", format: "pdf" }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+});
+
+// OPERATIONAL-READINESS-02 (C1 · R05-P2-01) — snapshot v2 deixa de sair como "Versão: 1"/`rascunho_v1`; histórico não verificável ⇒ sem número.
+describe("procurementProcess.exportDocument — identificação da revisão da minuta (C1)", () => {
+  const sha = (t: string): string => createHash("sha256").update(t).digest("hex");
+  const V1 = "# TR\nprimeira", V2 = "# TR\nsegunda";
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(procDb.getProcess).mockResolvedValue(proc as never);
+    vi.mocked(procDb.getGeneratedDocumentByKind).mockResolvedValue({ id: "d2", kind: "tr", title: "TR", content: V2, status: "rascunho", updatedAt: "2026-07-26T00:00:00.000Z" } as never);
+    vi.mocked(procDb.recordProcessEvent).mockResolvedValue(undefined as never);
+    vi.mocked(procDb.listIntelligentItems).mockResolvedValue([] as never);
+  });
+  it("minuta na revisão 2 (histórico verificável) ⇒ `_r2`, 'Revisão da minuta: 2' e identificação do conteúdo", async () => {
+    vi.mocked(getDraftById).mockResolvedValue({ id: "d2", processId: PID, kind: "tr", content: V2, authorUserId: 7 } as never);
+    vi.mocked(listDraftEditsWithContent).mockResolvedValue([
+      { previousContentHash: sha(V1), newContentHash: sha(V2), previousContent: V1 },
+    ] as never);
+    const caller = procurementProcessRouter.createCaller(makeContext(mockUser));
+    await caller.exportDocument({ processId: PID, kind: "tr", format: "pdf" });
+    const arg = vi.mocked(exportCore).mock.calls[0][0];
+    expect(arg.downloadBaseName).toBe("TR_100-2026_rascunho_r2");
+    expect(arg.meta?.revisionLabel).toBe("2 (vigente; minuta não emitida)");
+    expect(arg.meta?.contentIdLabel).toBe(sha(V2).slice(0, 12));
+  });
+  it("histórico NÃO verificável (legado parcial) ⇒ nenhum número atribuído por presunção", async () => {
+    vi.mocked(getDraftById).mockResolvedValue({ id: "d2", processId: PID, kind: "tr", content: V2, authorUserId: null } as never);
+    vi.mocked(listDraftEditsWithContent).mockResolvedValue([] as never);
+    const caller = procurementProcessRouter.createCaller(makeContext(mockUser));
+    await caller.exportDocument({ processId: PID, kind: "tr", format: "pdf" });
+    const arg = vi.mocked(exportCore).mock.calls[0][0];
+    expect(arg.downloadBaseName).toBe("TR_100-2026_rascunho");
+    expect(arg.meta?.revisionLabel).toMatch(/não verificável/);
+    expect(arg.downloadBaseName).not.toMatch(/_v1|_r\d/);
   });
 });

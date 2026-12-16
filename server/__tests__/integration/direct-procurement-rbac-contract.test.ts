@@ -112,7 +112,7 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
   importPriceResearch: (c) => c.importPriceResearch({ workspaceId: WS, source: "colar", text: "Caneta;1;un;1,50", idempotencyKey: "rbac-contract-key-01" } as never),
   configureProcedure: (c) => c.configureProcedure({ workspaceId: WS, procedureType: "eletronico", platform: "compras_gov" }),
   registerProposal: (c) => c.registerProposal({ workspaceId: WS, supplierName: "Fornecedor" }),
-  generateJustification: (c) => c.generateJustification({ workspaceId: WS }),
+  generateJustification: (c) => c.generateJustification({ workspaceId: WS, idempotencyKey: "rbac-contract-justif-0001" }),
   generatePriceJustification: (c) => c.generatePriceJustification({ workspaceId: WS, source: "manual", justification: "Justificativa de preço RBAC.", referenceValue: 10, confirmOfficial: true }),
   acceptJustification: (c) => c.acceptJustification({
     workspaceId: WS, need: "Necessidade RBAC teste", publicInterest: "", motivation: "Motivação RBAC teste", legalFoundation: "Art. 75, II (teste)",

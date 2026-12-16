@@ -109,4 +109,9 @@ export interface MonitoringRow {
   readonly eventDate?: string;
   readonly eventEndDate?: string;
   readonly eventTime?: string;
+  /**
+   * OPERATIONAL-READINESS-02 (C3) — progresso de ELABORAÇÃO documental (minutas com conteúdo × tipos com versão oficial emitida),
+   * distinto do marco formal (`currentStage`/`situation`). Só processos licitatórios; ausente nas demais origens.
+   */
+  readonly documentProgress?: { readonly drafted: number; readonly emitted: number };
 }

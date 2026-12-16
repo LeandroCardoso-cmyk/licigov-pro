@@ -86,7 +86,7 @@ export function EditalTemplateReviewView({
   slotText = {}, onSlotText, onResolveSlot, slotOutcome = null, slotDisabledReason = null,
 }: ReviewViewProps) {
   if (!state.composedByTemplate) return null;
-  const { ready, blockers, technical } = reviewReadiness(state);
+  const { ready, blockers, technical, notices } = reviewReadiness(state);
   const pending = pendingDeviations(state);
   const sum = summarizeAcks(outcomes);
   return (
@@ -103,6 +103,11 @@ export function EditalTemplateReviewView({
             {blockers.map((b) => <li key={b}>{b}</li>)}
           </ul>
         )}
+      {notices.length > 0 && (
+        <ul aria-label="Avisos de coerência entre documentos" data-coherence-notices="1" className="list-disc space-y-0.5 rounded-lg border border-amber-500/40 bg-amber-500/10 py-2 pl-8 pr-3 text-xs text-amber-800 dark:text-amber-200">
+          {notices.map((n) => <li key={n}>{n}</li>)}
+        </ul>
+      )}
       {technical.length > 0 && (
         <details className="text-[11px] text-muted-foreground">
           <summary className="cursor-pointer">Detalhes técnicos da revalidação ({technical.length})</summary>

@@ -19,7 +19,7 @@
 export type SubstantiveKind = "etp" | "tr" | "edital";
 
 /** Versão da política (entra no texto do prompt ⇒ muda o fingerprint semântico quando a política muda). */
-export const SUBSTANTIVE_POLICY_VERSION = "p11.2";
+export const SUBSTANTIVE_POLICY_VERSION = "p11.3";
 
 const COMMON: readonly string[] = [
   `=== POLÍTICA DE REDAÇÃO SUBSTANTIVA (${SUBSTANTIVE_POLICY_VERSION}) ===`,
@@ -34,6 +34,20 @@ const COMMON: readonly string[] = [
   "Jurisprudência e orientações de tribunais de contas: cite somente quando pertinente ao objeto e à jurisdição do órgão (TCU para recursos federais; tribunal de contas do próprio estado do órgão); nunca como norma obrigatória genérica, e nunca de tribunal de outra unidade da federação como vinculante.",
   "Quantidade de palavras não é qualidade: cada parágrafo deve ter conteúdo operacional útil (o que, quem, como, quando, critério de verificação).",
 ];
+
+/**
+ * OPERATIONAL-READINESS-02 (C7) — curadoria DIRIGIDA às ressalvas materiais reproduzidas nas minutas da HOM-INTEGRATED-FAST-01.
+ * Fundamentos conferidos no texto oficial local (`data/lei_14133_2021.txt`): art. 25, § 7º, e art. 92, § 3º ("independentemente do
+ * prazo de duração"); art. 92, § 4º (interregno mínimo de 1 ano para serviços contínuos). Não é revisão jurídica dos modelos nem
+ * substitui revisão competente: só impede que a IA produza as afirmações incorretas observadas. Compartilhado com a minuta contratual.
+ */
+export const TARGETED_LEGAL_ACCURACY_RULES: readonly string[] = Object.freeze([
+  "Precisão jurídica dirigida (erros já observados — não os repita):",
+  "- REAJUSTE: a PREVISÃO do índice de reajustamento, com data-base vinculada à data do orçamento estimado, é obrigatória INDEPENDENTEMENTE do prazo de duração (art. 25, § 7º, para o edital; art. 92, § 3º, para o contrato). Prazo inferior a 12 meses NÃO torna a cláusula inaplicável nem dispensável: só condiciona a APLICAÇÃO financeira, que depende do interregno mínimo de 1 ano contado da data-base. Nunca recomende omitir o índice nem declare o reajuste 'inaplicável' pelo prazo; se o índice não estiver confirmado, marque '[REVISAR: decisão necessária — índice de reajuste]'.",
+  "- LIQUIDAÇÃO × PAGAMENTO: são etapas distintas da despesa. A liquidação é a verificação do direito do credor com base no recebimento/atesto do objeto e nos documentos fiscais; o pagamento é posterior à liquidação e observa a ordem cronológica (art. 141). Não use os termos como sinônimos nem diga que o pagamento 'liquida' a despesa; prazos e marcos só se confirmados nos parâmetros.",
+  "- REFERÊNCIAS NORMATIVAS: cite um dispositivo somente quando ele disciplina a matéria do parágrafo. Trecho recuperado pelo contexto por semelhança de palavras NÃO é fundamento por si só; na dúvida, omita a citação em vez de citar dispositivo impertinente. Não cite regulamento de outro ente como aplicável ao órgão.",
+  "- UTILIDADE: não repita o mesmo conteúdo em seções diferentes; prefira remeter à seção onde já consta. Fato necessário ausente vira '[REVISAR: …]' no ponto exato — nunca texto genérico que aparente completude.",
+]);
 
 const BY_KIND: Readonly<Record<SubstantiveKind, readonly string[]>> = {
   etp: [
@@ -81,6 +95,7 @@ export function substantiveDraftingInstructions(kind: SubstantiveKind, opts: { j
     ...COMMON,
     ...(j ? [`Jurisdição do órgão (para avaliar aplicabilidade de regulamentos e jurisprudência): ${j}.`] : []),
     ...BY_KIND[kind],
+    ...TARGETED_LEGAL_ACCURACY_RULES,
   ];
 }
 

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
+import { awaitReconciliation } from "@/lib/generationReconciliation";
 import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
@@ -82,11 +83,14 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
     onSuccess: () => {
       setConfirmOpen(false);
       rotateTrKey();
+      // C5 — a mutação só deixa de estar pendente quando as consultas já refletem a nova versão (botão não reabilita antes).
       if (processId) {
-        utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" });
-        // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
-        utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" });
-        utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" });
+        return awaitReconciliation([
+          utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" }),
+          // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+          utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" }),
+          utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" }),
+        ]);
       }
     },
   });

@@ -48,13 +48,15 @@ function ApostilleFormalizeForm({ contractId, apostilleId }: { contractId: strin
  */
 
 export interface ApostilleWorkspaceProps {
+  /** OPERATIONAL-READINESS-02 (C4) — elegibilidade calculada pelo servidor com a MESMA guarda do backend (ausente ⇒ comportamento anterior). */
+  eligibility?: { eligible: boolean; reason: string | null };
   contractId: string;
   apostilles?: Array<{ id: string; kind: string; sequence: number; description: string; newValue: number; newManager: string; newInspector: string }>;
 }
 
 const KINDS: Array<"reajuste" | "gestor" | "fiscal" | "legal"> = ["reajuste", "gestor", "fiscal", "legal"];
 
-export default function ApostilleWorkspace({ contractId, apostilles = [] }: ApostilleWorkspaceProps) {
+export default function ApostilleWorkspace({ contractId, apostilles = [], eligibility }: ApostilleWorkspaceProps) {
   const utils = trpc.useUtils();
   const [kind, setKind] = React.useState<"reajuste" | "gestor" | "fiscal" | "legal">("reajuste");
   const [description, setDescription] = React.useState("");
@@ -73,7 +75,10 @@ export default function ApostilleWorkspace({ contractId, apostilles = [] }: Apos
     <div className="space-y-4 rounded-lg border border-border bg-card p-4">
       <h3 className="text-sm font-semibold text-foreground">Apostilamentos</h3>
 
-      <form onSubmit={(e) => { e.preventDefault(); create.mutate({ contractId, kind, description: description || undefined, newValue: newValue ? Number(newValue) : undefined, newManager: newManager || undefined, newInspector: newInspector || undefined, idempotencyKey }); }} className="space-y-2">
+      {eligibility && !eligibility.eligible ? (
+        <p role="status" data-testid="instrument-not-eligible" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">{eligibility.reason}</p>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); create.mutate({ contractId, kind, description: description || undefined, newValue: newValue ? Number(newValue) : undefined, newManager: newManager || undefined, newInspector: newInspector || undefined, idempotencyKey }); }} className="space-y-2">
         <div className="flex flex-wrap gap-2">
           {KINDS.map((k) => (
             <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${kind === k ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>{APOSTILLE_KIND_LABELS[k]}</button>
@@ -89,6 +94,7 @@ export default function ApostilleWorkspace({ contractId, apostilles = [] }: Apos
         {/* SEM-025 — recusa governada da máquina de estados do contrato (ex.: contrato rescindido) nunca é silenciosa. */}
         {create.error && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{create.error.message}</p>}
       </form>
+      )}
 
       {apostilles.length > 0 && (
         <ul className="divide-y divide-border">

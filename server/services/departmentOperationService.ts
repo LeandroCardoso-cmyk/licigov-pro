@@ -13,7 +13,8 @@ import { recommendStep } from "../domain/adaptiveRecommendationEngine";
 import {
   computeIndicators, situationColor, type OperationalIndicators, type MonitoringRow,
 } from "../domain/operationalDashboard";
-import { listActiveProcessRefsByIds, listProcesses } from "../db/procurement";
+import { listActiveProcessRefsByIds, listDraftedDocumentKindsByProcess, listProcesses } from "../db/procurement";
+import { listLatestOfficialEmissions } from "../db/officialDocumentPromotions";
 import { listCurrentDecisionsBySubjectType } from "../db/institutionalDecisions";
 import { decodeGovernedPayload, GOVERNED_FIELDS_SCHEMA } from "../domain/institutionalTemplates/governedSources";
 import { GOVERNED_SUBJECT_TYPE } from "./institutionalTemplates/governedFieldsStore";
@@ -144,11 +145,18 @@ export async function getDashboard(params: { organizationId: number; today: stri
 export async function getMonitoringPanel(params: { organizationId: number; today: string }): Promise<MonitoringRow[]> {
   const { processes, directs, records } = await collect(params.organizationId);
   const concluded = new Set(["emitido", "arquivado", "concluido", "publicado"]);
+  // C3 — elaboração documental (minutas e versões emitidas) lida à parte; a etapa formal e a situação NÃO mudam por causa dela.
+  const ids = processes.map(p => p.id);
+  const [drafted, emitted] = await Promise.all([
+    listDraftedDocumentKindsByProcess(params.organizationId, ids),
+    listLatestOfficialEmissions(params.organizationId, ids),
+  ]);
 
   const fromProcesses: MonitoringRow[] = processes.map(p => ({
     processId: p.id, processNumber: p.processNumber, object: p.object, modality: p.modality ?? "",
     currentStage: p.currentStage, origin: "processo_licitatorio",
     situation: situationColor({ overdue: false, concluded: concluded.has(p.status), hasFutureEvent: false, started: p.currentStage !== "NEW_PROCESS" }),
+    documentProgress: { drafted: drafted.get(p.id)?.length ?? 0, emitted: Object.keys(emitted.get(p.id) ?? {}).length },
   }));
   const fromDirects: MonitoringRow[] = directs.map(d => ({
     processId: d.id, processNumber: d.processNumber, object: d.object, modality: d.procurementType,

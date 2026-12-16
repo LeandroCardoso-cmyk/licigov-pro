@@ -3,6 +3,7 @@ import { useSubjectScope } from "./contractingSubjectScope";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
+import { awaitReconciliation } from "@/lib/generationReconciliation";
 import { useIngestionCapabilities } from "@/hooks/ingestion/useIngestionCapabilities";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
@@ -89,18 +90,21 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
     if (!doc) loadedFor.current = null;
   }, [doc]);
 
-  const invalidate = () => {
-    if (!processId) return;
-    utils.procurementProcess.loadDFD.invalidate({ processId });
-    utils.procurementProcess.dfdAssistState.invalidate({ processId });
-    utils.procurementProcess.loadProcess.invalidate({ processId }); // reflete na Visão Geral
+  const invalidate = (): Promise<void> => {
+    if (!processId) return Promise.resolve();
+    return awaitReconciliation([
+      utils.procurementProcess.loadDFD.invalidate({ processId }),
+      utils.procurementProcess.dfdAssistState.invalidate({ processId }),
+      utils.procurementProcess.loadProcess.invalidate({ processId }), // reflete na Visão Geral
+    ]);
   };
   // Write explícito que altera o conteúdo no servidor: re-sincroniza o editor com o conteúdo persistido.
-  const reloadEditor = () => { loadedFor.current = null; invalidate(); };
+  const reloadEditor = () => { loadedFor.current = null; void invalidate(); };
 
-  const generateDFD = trpc.procurementProcess.generateDFD.useMutation({ onSuccess: () => { invalidate(); rotateDfdKey(); } });
+  // C5 — pendente até a reconciliação das consultas (o botão de geração não reabilita antes da nova versão aparecer).
+  const generateDFD = trpc.procurementProcess.generateDFD.useMutation({ onSuccess: () => { rotateDfdKey(); return invalidate(); } });
   const saveDFD = trpc.procurementProcess.saveDFD.useMutation({
-    onSuccess: () => { setSaveConflict(false); rotateSaveKey(); invalidate(); },
+    onSuccess: () => { setSaveConflict(false); rotateSaveKey(); void invalidate(); },
     onError: (e) => {
       // C.4B.3A (Blocker 5) — rotaciona a chave SOMENTE em CONFLICT (o estado revisado expirou); em
       // erro transitório (rede/INTERNAL) MANTÉM a chave para retry seguro/idempotente.
@@ -110,7 +114,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
       if (e.data?.code === "CONFLICT") {
         setSaveConflict(true);
         loadedFor.current = null; // força re-sincronizar o editor com o conteúdo recarregado
-        invalidate();
+        void invalidate();
       }
     },
   });
@@ -268,7 +272,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           {readOnly && <ReadOnlyNotice />}
           {/* Rascunho já existe: importar outro DFD exige substituição explícita (confirmação + motivo). */}
           {canAuthor && ingestionEnabled && processId && (
-            <DocumentImportPanel kind="dfd" processId={processId} onPromoted={() => { loadedFor.current = null; invalidate(); }} />
+            <DocumentImportPanel kind="dfd" processId={processId} onPromoted={() => { loadedFor.current = null; void invalidate(); }} />
           )}
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
             <strong>Revisão obrigatória.</strong> Rascunho estruturado do DFD, pré-preenchido com as

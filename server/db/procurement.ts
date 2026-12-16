@@ -1002,6 +1002,30 @@ export async function listGeneratedDocuments(processId: string, orgId: number): 
   return rows.map(r => ({ id: r.id, kind: r.kind, title: r.title, status: r.status }));
 }
 
+/**
+ * OPERATIONAL-READINESS-02 (C3) — tipos de documento com MINUTA elaborada (conteúdo não vazio) por processo, tenant-scoped, para o
+ * Centro de Operações distinguir elaboração documental de marco administrativo formal. Somente leitura; não altera etapa nem status.
+ */
+export async function listDraftedDocumentKindsByProcess(orgId: number, processIds: readonly string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (processIds.length === 0) return out;
+  const db = await getDb();
+  if (!db) return out;
+  const rows = await db.select({ processId: generatedDocumentsTable.processId, kind: generatedDocumentsTable.kind })
+    .from(generatedDocumentsTable)
+    .where(and(
+      eq(generatedDocumentsTable.organizationId, orgId),
+      inArray(generatedDocumentsTable.processId, [...processIds]),
+      sql`CHAR_LENGTH(TRIM(${generatedDocumentsTable.content})) > 0`,
+    ));
+  for (const r of rows) {
+    const list = out.get(r.processId) ?? [];
+    if (!list.includes(r.kind)) list.push(r.kind);
+    out.set(r.processId, list);
+  }
+  return out;
+}
+
 /** Carrega um documento gerado (com conteúdo) por processo + kind, tenant-scoped. */
 export async function getGeneratedDocumentByKind(
   processId: string, orgId: number, kind: string,

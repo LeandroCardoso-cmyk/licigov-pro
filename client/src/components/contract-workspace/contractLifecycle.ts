@@ -54,3 +54,36 @@ export function activationGaps(f: { authorityName: string; authorityRole: string
 }
 
 export const shortHash = (h: string): string => h.slice(0, 12);
+
+/**
+ * OPERATIONAL-READINESS-02 (C2 · HF-P2-03) — situação jurídica REAL da minuta vigente, só a partir do estado registrado
+ * (`contractLifecycleState`). Substitui o texto fixo "Enviado ao setor jurídico", que aparecia sem solicitação nem parecer. Puro, só
+ * apresentação: nenhum estado jurídico é alterado ou presumido.
+ */
+export type ContractLegalSituation = "SEM_MINUTA" | "NAO_SOLICITADO" | "SOLICITACAO_REGISTRADA" | "EM_ANALISE" | "PARECER_DISPONIVEL" | "CONTROLE_REGISTRADO" | "DISPENSA_REGISTRADA" | "VINCULADO_VERSAO_ANTERIOR";
+export interface ContractLegalStateInput {
+  readonly term: { readonly version: number } | null;
+  readonly legalControl: { readonly current: { readonly outcome: string; readonly reference: string; readonly correspondence: string } | null };
+  readonly internalOpinions: readonly { readonly status: string; readonly conclusion: string | null; readonly governed: boolean; readonly binding: string; readonly termVersion: number | null }[];
+}
+const CONCLUSION_LABEL: Record<string, string> = { favoravel: "favorável", com_ressalvas: "favorável com ressalvas", desfavoravel: "desfavorável" };
+const IN_ANALYSIS = new Set(["RECEIVED", "IN_PROGRESS", "WAITING_INFORMATION"]);
+
+export function contractLegalSituation(s: ContractLegalStateInput): { situation: ContractLegalSituation; text: string } {
+  if (!s.term) return { situation: "SEM_MINUTA", text: "Ainda não há minuta gerada: não existe versão para análise jurídica." };
+  const v = s.term.version;
+  const c = s.legalControl.current;
+  if (c && c.correspondence === "corresponde") {
+    return c.outcome === "analise_dispensada"
+      ? { situation: "DISPENSA_REGISTRADA", text: `Dispensa fundamentada da análise jurídica registrada para a versão ${v} (${c.reference}).` }
+      : { situation: "CONTROLE_REGISTRADO", text: `Parecer jurídico registrado para a versão ${v} (${c.reference}).` };
+  }
+  const current = s.internalOpinions.filter((o) => o.binding === "corresponde");
+  const answered = current.find((o) => o.governed);
+  if (answered) return { situation: "PARECER_DISPONIVEL", text: `Parecer jurídico disponível para a versão ${v}${answered.conclusion ? ` — conclusão ${CONCLUSION_LABEL[answered.conclusion] ?? answered.conclusion}` : ""}.` };
+  if (current.some((o) => IN_ANALYSIS.has(o.status))) return { situation: "EM_ANALISE", text: `Solicitação de parecer sobre a versão ${v} em análise no setor jurídico.` };
+  if (current.length > 0) return { situation: "SOLICITACAO_REGISTRADA", text: `Solicitação de parecer registrada para a versão ${v}, aguardando análise do setor jurídico.` };
+  const older = s.internalOpinions.find((o) => o.binding === "outra_versao") ?? (c ? { termVersion: null } : undefined);
+  if (older) return { situation: "VINCULADO_VERSAO_ANTERIOR", text: `Há solicitação ou parecer vinculado a outra versão da minuta${older.termVersion ? ` (versão ${older.termVersion})` : ""}; a versão vigente ${v} ainda não tem controle jurídico.` };
+  return { situation: "NAO_SOLICITADO", text: `Não solicitado: nenhuma solicitação, parecer ou dispensa registrado para a versão vigente ${v}.` };
+}

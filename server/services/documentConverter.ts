@@ -335,6 +335,13 @@ export interface InstitutionalMeta {
   /** Ordinal da emissão oficial (1 = primeira). Presente só para versão EMITIDA: o cabeçalho mostra "Emissão oficial: 1ª" e a
    *  revisão técnica da linhagem, em vez de um "Versão: 2" que parece a segunda emissão. */
   emissionNumber?: number;
+  /**
+   * OPERATIONAL-READINESS-02 (C1) — identificação EXPLÍCITA da minuta exportada: com este rótulo o cabeçalho mostra "Revisão da minuta"
+   * (revisão do histórico verificável do rascunho) em vez de "Versão", e "Identificação do conteúdo" (prefixo do sha256 do conteúdo).
+   * Ausente ⇒ comportamento anterior. Nunca é versão oficial (a emitida usa `emissionNumber`).
+   */
+  revisionLabel?: string;
+  contentIdLabel?: string;
   exportedAtLabel: string; // já formatado pt-BR pela camada de apresentação
   /** Palavra usada no aviso de não-finalizado (default "RASCUNHO"). Documentos
    *  oficiais usam o status real (ex.: "GERADO"/"REVISADO"). */
@@ -552,9 +559,12 @@ function metaLines(meta: InstitutionalMeta): { label: string; value: string; str
   if (meta.emissionNumber && meta.emissionNumber > 0) {
     lines.push({ label: "Emissão oficial", value: `${meta.emissionNumber}ª` });
     lines.push({ label: "Revisão técnica", value: String(meta.version) });
+  } else if (meta.revisionLabel) {
+    lines.push({ label: "Revisão da minuta", value: meta.revisionLabel });
   } else {
     lines.push({ label: "Versão", value: String(meta.version) });
   }
+  if (meta.contentIdLabel) lines.push({ label: "Identificação do conteúdo", value: meta.contentIdLabel });
   lines.push({ label: "Exportado em", value: meta.exportedAtLabel });
   return lines;
 }

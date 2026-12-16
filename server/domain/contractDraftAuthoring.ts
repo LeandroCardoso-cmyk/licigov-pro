@@ -17,6 +17,7 @@
  */
 import { z } from "zod";
 import { formatReais } from "./directProcurementJustificationSuggestion";
+import { TARGETED_LEGAL_ACCURACY_RULES } from "./authoring/substantiveDraftingPolicy";
 
 /** Fatos AUTORITATIVOS do contrato — a única fonte de fatos administrativos da minuta. */
 export interface ContractDraftFacts {
@@ -164,6 +165,7 @@ export function contractDraftInstructions(f: ContractDraftFacts): string {
     "4. Cite apenas dispositivos que constem do contexto normativo recuperado, com o diploma (ex.: \"art. 92 da Lei nº 14.133/2021\"). Não transcreva a íntegra de normas nem cole trechos recuperados como cláusula.",
     "5. Não afirme que o contrato foi assinado, aprovado, publicado, formalizado ou analisado pela assessoria jurídica. Não preencha assinaturas.",
     "6. `rationale`: 1 a 3 frases sobre como a minuta foi construída e o que depende de conferência (vai para a análise, não para o texto do contrato).",
+    ...TARGETED_LEGAL_ACCURACY_RULES,
     "Responda SOMENTE com o JSON do schema.",
   ].join("\n");
 }
@@ -174,6 +176,7 @@ export function contractAnalysisInstructions(f: ContractDraftFacts): string {
     "TAREFA: análise de APOIO à revisão da minuta deste contrato (riscos, lacunas e cláusulas que merecem atenção). Não redija o contrato inteiro e não emita parecer jurídico.",
     contractFactsBlock(f),
     "Use somente os fatos acima e o contexto normativo recuperado; aponte como pendência o que não estiver registrado.",
+    ...TARGETED_LEGAL_ACCURACY_RULES,
   ].join("\n");
 }
 

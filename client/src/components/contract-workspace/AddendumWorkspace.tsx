@@ -15,6 +15,8 @@ import InstrumentFieldsPanel from "./InstrumentFieldsPanel";
  */
 
 export interface AddendumWorkspaceProps {
+  /** OPERATIONAL-READINESS-02 (C4) — elegibilidade calculada pelo servidor com a MESMA guarda do backend (ausente ⇒ comportamento anterior). */
+  eligibility?: { eligible: boolean; reason: string | null };
   contractId: string;
   addenda?: Array<{ id: string; addendumType: string; sequence: number; justification: string; newValue: number; newTerm: string; status: string; requestOrigin?: string; documentReference?: string }>;
   /** Vigência acompanhada hoje (derivada do Centro de Operações); mostrada para a pessoa saber o que o aditivo de prazo vai mover. */
@@ -136,7 +138,7 @@ function FormalizeAddendumForm({ contractId, addendum }: { contractId: string; a
   );
 }
 
-export default function AddendumWorkspace({ contractId, addenda = [], currentEndDate = null }: AddendumWorkspaceProps) {
+export default function AddendumWorkspace({ contractId, addenda = [], currentEndDate = null, eligibility }: AddendumWorkspaceProps) {
   const utils = trpc.useUtils();
   const [addendumType, setAddendumType] = React.useState<"prazo" | "valor" | "quantitativo" | "qualitativo">("prazo");
   const [requestOrigin, setRequestOrigin] = React.useState<Origin>("contract_workspace");
@@ -156,7 +158,10 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
     <div className="space-y-4 rounded-lg border border-border bg-card p-4">
       <h3 className="text-sm font-semibold text-foreground">Termos Aditivos</h3>
 
-      <form onSubmit={(e) => { e.preventDefault(); if (justification.trim()) create.mutate({ contractId, addendumType, justification, newValue: newValue ? Number(newValue) : undefined, newTerm: newTerm || undefined, ...(addendumType === "prazo" && newEndDate ? { newEndDate } : {}), requestOrigin, idempotencyKey }); }} className="space-y-2">
+      {eligibility && !eligibility.eligible ? (
+        <p role="status" data-testid="instrument-not-eligible" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">{eligibility.reason}</p>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); if (justification.trim()) create.mutate({ contractId, addendumType, justification, newValue: newValue ? Number(newValue) : undefined, newTerm: newTerm || undefined, ...(addendumType === "prazo" && newEndDate ? { newEndDate } : {}), requestOrigin, idempotencyKey }); }} className="space-y-2">
         <div className="flex flex-wrap gap-2">
           {TYPES.map((t) => (
             <button key={t} type="button" onClick={() => setAddendumType(t)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${addendumType === t ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>{ADDENDUM_TYPE_LABELS[t]}</button>
@@ -191,6 +196,7 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
         {/* SEM-025 — recusa governada da máquina de estados do contrato (ex.: contrato rescindido) nunca é silenciosa. */}
         {create.error && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{create.error.message}</p>}
       </form>
+      )}
 
       {addenda.length > 0 && (
         <ul className="divide-y divide-border">
