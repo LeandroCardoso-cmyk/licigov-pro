@@ -61,7 +61,7 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
   return (
     <section className="space-y-3 rounded-xl border border-border bg-card p-4" aria-label="Regime de participação dos itens" data-card="participacao">
       <h2 className="font-medium text-foreground">Regime de participação (para o Edital)</h2>
-      <p className="text-sm text-muted-foreground">Defina aqui, uma vez. O Edital deriva o regime de participação e o julgamento por item ou lote desta configuração — sem pedir de novo.</p>
+      <p className="text-sm text-muted-foreground">Defina aqui, uma vez. O Edital deriva o regime de participação desta configuração — sem pedir de novo.</p>
       <label className="flex flex-col text-sm"><span className="mb-1 font-medium">Regime padrão dos itens</span>
         <select className={SELECT} value={current.default ?? ""} disabled={busy} onChange={(e) => set({ default: e.target.value || undefined })}>
           <option value="">Não definido</option>{data.regimes.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
@@ -76,7 +76,7 @@ export default function ItemsParticipationCard({ processId }: { processId: strin
         </div>
       )}
       <ul className="space-y-1 text-xs text-muted-foreground" aria-label="O que o Edital deriva">
-        <li>Julgamento por item ou lote: {d.formaJulgamento.state === "OK" ? <strong>{d.formaJulgamento.value}</strong> : d.formaJulgamento.state === "AMBIGUOUS" ? <span className="text-destructive">ambíguo — {d.formaJulgamento.reason}</span> : "sem itens"}</li>
+        <li>Estrutura dos itens (sugestão; a forma de adjudicação é confirmada no quadro próprio): {d.formaJulgamento.state === "OK" ? <strong>{d.formaJulgamento.value}</strong> : d.formaJulgamento.state === "AMBIGUOUS" ? <span className="text-destructive">ambíguo — {d.formaJulgamento.reason}</span> : "sem itens"}</li>
         <li>Regime de participação: {d.regime.state === "OK" ? <strong>{d.regime.value}{d.regime.combined ? " (regimes diferentes por item/lote)" : ""}</strong> : <span className="text-amber-700 dark:text-amber-300">{d.regime.reason}</span>}</li>
       </ul>
       {data.lc123 && (

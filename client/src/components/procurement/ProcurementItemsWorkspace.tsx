@@ -13,6 +13,7 @@ import {
 import { shouldRotateAssistKeyOnError } from "./dfdFieldSources";
 import { useHydratedForm } from "../../lib/formHydration";
 import ItemsParticipationCard from "./ItemsParticipationCard";
+import AdjudicationFormCard from "./AdjudicationFormCard";
 
 /**
  * Itens da contratação — área TRANSVERSAL do processo (qualquer etapa de início). O sistema encontra os itens
@@ -82,6 +83,7 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-6">
       {/* Participação ME/EPP (cota/exclusividade) é decisão do certame licitatório — não se aplica à Contratação Direta. */}
+      {processId && subject.kind === "licitacao" && <AdjudicationFormCard processId={processId} />}
       {processId && subject.kind === "licitacao" && <ItemsParticipationCard processId={processId} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

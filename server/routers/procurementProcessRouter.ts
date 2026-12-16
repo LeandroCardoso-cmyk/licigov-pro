@@ -61,6 +61,8 @@ import { listContextFacts } from "../db/procurementContext";
 import { editalScopeSelection } from "../domain/editalScopeSelection";
 import { timelineSummaryForAccess } from "../domain/institutionalAuthority";
 import { getEditalScopeSelection, recordEditalScope } from "../services/editalScopeService";
+import { getAdjudicationFormState, recordAdjudicationForm } from "../services/adjudicationFormService";
+import { ADJUDICATION_FORMS } from "../domain/adjudicationFormSelection";
 import { getOrganizationById, getOrganizationMemberNames } from "../db/organizations";
 import { getLatestOfficialPromotion, listLatestOfficialEmissions, officialEmissionsOf, officialVersionsOf } from "../db/officialDocumentPromotions";
 import { exportOfficialDocument } from "../services/officialDocumentExportAdapter";
@@ -1155,6 +1157,26 @@ export const procurementProcessRouter = router({
       await requireProcess(input.processId, orgId);
       return getBudgetDisclosureState(bridgeDeps(), orgId, input.processId, await editalBoundaryParams(orgId, input.processId, input));
     }),
+
+  /**
+   * MODEL-ENABLEMENT-FAST-01 (OWN-03) — forma de adjudicação do processo: decisão confirmada (ponto único reutilizado por ETP, TR e Edital) e
+   * a SUGESTÃO factual pela estrutura dos Itens (nunca a decisão). Somente leitura, tenant-scoped.
+   */
+  adjudicationForm: tenantProcedure
+    .input(z.object({ processId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => getAdjudicationFormState(ctx.organizationId!, input.processId)),
+
+  /**
+   * Confirma (pessoa) a forma de adjudicação do processo — uma vez, reutilizada pelos documentos. Não gera, não aprova nem emite nada;
+   * documentos compostos com a decisão anterior ficam desatualizados (recomposição/revalidação). CAS por `expectedValueHash`; mesmo valor ⇒ idempotente.
+   * Piso: o mesmo de confirmar os parâmetros do TR (onde esta decisão já era registrada nos catálogos que a têm).
+   */
+  recordAdjudicationForm: orgRoleProcedure("operator")
+    .input(z.object({ processId: z.string().min(1), form: z.enum(ADJUDICATION_FORMS), expectedValueHash: z.string().length(16).nullable() }))
+    .mutation(async ({ input, ctx }) => recordAdjudicationForm({
+      organizationId: ctx.organizationId!, processId: input.processId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId,
+      form: input.form, expectedValueHash: input.expectedValueHash,
+    })),
 
   /** Escopo do Edital (modalidade/forma/plataforma) escolhido antes da 1ª geração — somente leitura. */
   editalScopeSelection: tenantProcedure

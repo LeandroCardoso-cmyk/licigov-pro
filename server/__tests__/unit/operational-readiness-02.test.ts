@@ -41,13 +41,15 @@ describe("Frente A — HF-VIS-01: origem demonstrada", () => {
     expect(deriveFormaJulgamento([{ key: "1", lotId: null, lotCode: null }, { key: "2", lotId: null, lotCode: null }])).toEqual({ state: "OK", value: "item" });
     expect(deriveFormaJulgamento([{ key: "1", lotId: "L1", lotCode: "1" }])).toEqual({ state: "OK", value: "lote" });
   });
-  it("reprodução: com formaJulgamento='item' a composição traz 1.4 e 20.2; a verificação nova sinaliza PRESUMED sem tocar no texto", () => {
+  it("reprodução: com formaJulgamento='item' a composição traz 1.4 e 20.2; a verificação não altera o texto (origem presumida ⇒ PRESUMED)", () => {
     const r = compose();
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.value.content.text).toContain(PHRASE_14);
     expect(r.value.content.text).toContain(PHRASE_202);
-    const c = assessAdjudicationCoherence(r.value.values);
+    // MODEL-ENABLEMENT-FAST-01: o valor só chega à composição quando confirmado no ponto único; PRESUMED só quando o chamador declara a origem presumida.
+    expect(assessAdjudicationCoherence(r.value.values)).toEqual({ status: "COHERENT", form: "item" });
+    const c = assessAdjudicationCoherence(r.value.values, { presumed: true });
     expect(c).toEqual({ status: "PRESUMED", form: "item", criterionConfirmed: true });
     const issue = adjudicationCoherenceIssue(c)!;
     expect(issue.code).toBe(SELECTION_ADJUDICATION_PRESUMED);
@@ -58,12 +60,12 @@ describe("Frente A — HF-VIS-01: origem demonstrada", () => {
 describe("Frente A — matriz de decisões (critério × adjudicação × estrutura)", () => {
   const base = { "decisao.formaJulgamento": "item" } as Record<string, unknown>;
   it("julgamento e adjudicação pendentes ⇒ PRESUMED (aviso menciona também o critério)", () => {
-    const c = assessAdjudicationCoherence(base);
+    const c = assessAdjudicationCoherence(base, { presumed: true });
     expect(c).toEqual({ status: "PRESUMED", form: "item", criterionConfirmed: false });
     expect(adjudicationCoherenceIssue(c)!.message).toMatch(/assim como o critério de julgamento/);
   });
   it("julgamento confirmado e adjudicação pendente ⇒ PRESUMED (aviso sem o critério)", () => {
-    const c = assessAdjudicationCoherence({ ...base, "julgamento.criterioJulgamento": "menor preço" });
+    const c = assessAdjudicationCoherence({ ...base, "julgamento.criterioJulgamento": "menor preço" }, { presumed: true });
     expect(c).toEqual({ status: "PRESUMED", form: "item", criterionConfirmed: true });
     expect(adjudicationCoherenceIssue(c)!.message).not.toMatch(/critério de julgamento/);
   });
@@ -105,7 +107,7 @@ describe("Frente A — preservação da revisão histórica, determinismo e hash
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.value.content.text).not.toContain(PHRASE_202);
-    expect(assessAdjudicationCoherence(r.value.values)).toMatchObject({ status: "PRESUMED", form: "lote" });
+    expect(assessAdjudicationCoherence(r.value.values)).toMatchObject({ status: "COHERENT", form: "lote" });
   });
 });
 

@@ -97,7 +97,12 @@ export async function setFlag(conn: mysql.Connection, org: number, on: boolean):
 }
 
 /** Órgão + identidade institucional + processo (nº AAAA/NNNN) + Itens da contratação canônicos COM preço. */
-export async function seedWorld(conn: mysql.Connection, org: number, label: string, opts: { flagOn?: boolean; items?: Array<{ description: string; unit: string; planned: number; price: string }> } = {}): Promise<World> {
+/**
+ * MODEL-ENABLEMENT-FAST-01 (OWN-03) — `adjudication`: forma de adjudicação CONFIRMADA no ponto único do processo pelo próprio serviço
+ * (fixture SINTÉTICA de mundo pronto; ator sintético U_MANAGER; MECHANISM_ONLY). Padrão "item" (itens sem lote). `null` ⇒ decisão pendente.
+ */
+export type SeedAdjudication = "item" | "lote" | "global" | null;
+export async function seedWorld(conn: mysql.Connection, org: number, label: string, opts: { flagOn?: boolean; items?: Array<{ description: string; unit: string; planned: number; price: string }>; adjudication?: SeedAdjudication } = {}): Promise<World> {
   await conn.execute("INSERT INTO organizations (id, nome, slug, ativo, municipio, uf, esfera) VALUES (?, ?, ?, 1, 'Moreira Sales', 'PR', 'municipal') ON DUPLICATE KEY UPDATE nome = VALUES(nome), municipio = 'Moreira Sales', uf = 'PR'",
     [org, `Prefeitura Sintética ${label}`, `e2e-${org}`]);
   await saveInstitutionalIdentity(org, {
@@ -109,15 +114,22 @@ export async function seedWorld(conn: mysql.Connection, org: number, label: stri
   await conn.execute(
     "INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'manager', 1) ON DUPLICATE KEY UPDATE role = 'manager', ativo = 1",
     [org, U_MANAGER]);
-  return seedProcessWithItems(org, label, `2026/${String(org % 10000).padStart(4, "0")}`, opts.items);
+  return seedProcessWithItems(org, label, `2026/${String(org % 10000).padStart(4, "0")}`, opts.items, opts.adjudication);
 }
 
 /** Processo adicional do MESMO órgão (nº AAAA/NNNN próprio) com Itens da contratação canônicos e preço. */
-export async function seedExtraProcess(org: number, label: string, seq: number, opts: { items?: Array<{ description: string; unit: string; planned: number; price: string }> } = {}): Promise<World> {
-  return seedProcessWithItems(org, label, `2026/${String((org + seq * 7919) % 10000).padStart(4, "0")}`, opts.items);
+export async function seedExtraProcess(org: number, label: string, seq: number, opts: { items?: Array<{ description: string; unit: string; planned: number; price: string }>; adjudication?: SeedAdjudication } = {}): Promise<World> {
+  return seedProcessWithItems(org, label, `2026/${String((org + seq * 7919) % 10000).padStart(4, "0")}`, opts.items, opts.adjudication);
 }
 
-async function seedProcessWithItems(org: number, label: string, processNumber: string, items?: Array<{ description: string; unit: string; planned: number; price: string }>): Promise<World> {
+/** Confirma a forma de adjudicação pelo serviço do ponto único (mesmo caminho da tela). Fixture sintética. */
+export async function confirmSyntheticAdjudication(org: number, processId: string, form: "item" | "lote" | "global", actorUserId = U_MANAGER): Promise<void> {
+  const { getAdjudicationFormState, recordAdjudicationForm } = await import("../../services/adjudicationFormService");
+  const st = await getAdjudicationFormState(org, processId);
+  await recordAdjudicationForm({ organizationId: org, processId, actorUserId, correlationId: `e2e-adj-${org}-${form}`, form, expectedValueHash: st.selection.valueHash });
+}
+
+async function seedProcessWithItems(org: number, label: string, processNumber: string, items?: Array<{ description: string; unit: string; planned: number; price: string }>, adjudication: SeedAdjudication = "item"): Promise<World> {
   const ws = createProcurementWorkspace({ organizationId: org, processNumber, object: "Aquisição sintética de material de expediente", modality: "pregao", startOption: "iniciar_pesquisa", responsibleUser: U_AUTHOR, correlationId: `e2e-${label}` });
   await insertProcess(ws);
   // Unidade requisitante: fato canônico informado na ABERTURA do processo (fonte = Processo), como a rota de criação faz.
@@ -125,7 +137,9 @@ async function seedProcessWithItems(org: number, label: string, processNumber: s
     organizationId: org, processId: ws.id, correlationId: `e2e-unit-${label}`,
     facts: [{ path: "demand.requestingUnit", value: "Secretaria Municipal de Administração", sourceType: "process", sourceId: ws.id, sourceVersion: "create", status: "confirmed", actorUserId: U_AUTHOR, basisValueHash: null }],
   });
-  return { org, processId: ws.id, items: await seedCanonicalItems(org, ws.id, label, `${org}-${processNumber}`, items) };
+  const seeded = await seedCanonicalItems(org, ws.id, label, `${org}-${processNumber}`, items);
+  if (adjudication) await confirmSyntheticAdjudication(org, ws.id, adjudication);
+  return { org, processId: ws.id, items: seeded };
 }
 
 /**

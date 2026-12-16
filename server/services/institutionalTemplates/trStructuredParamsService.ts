@@ -27,6 +27,7 @@ import { serviceLogger } from "../observabilityService";
 import type { BridgeDeps } from "./editalBridgeService";
 import { loadEditalCatalog } from "./editalCatalogLoader";
 import type { SelectionDecisionState, TrSelectionDecisions } from "../../domain/authoring/selectionDecisions";
+import { adjudicationFormSelection, applyProcessAdjudication } from "../../domain/adjudicationFormSelection";
 import { trParamDefs, trParamProposals } from "./editalContextReuse";
 import { budgetAllocationView, renderBudgetAllocationBlock, type BudgetAllocationBlock } from "../../domain/institutionalTemplates/budgetAllocation";
 
@@ -283,12 +284,14 @@ export async function resolveTrSelectionDecisions(
     }
   }
   let adjudication: SelectionDecisionState =
-    { status: "pending", reason: "forma de adjudicação não confirmada nos parâmetros do TR" };
+    { status: "pending", reason: "forma de adjudicação ainda não confirmada por pessoa (Itens da contratação)" };
+  const facts = await listContextFacts(organizationId, processId);
   const adjDef = trParamDefs(catalog).find((d) => /(^|\.)formaAdjudicacao$/.test(d.name));
   if (adjDef) {
-    const p = resolveTrParams([adjDef], await listContextFacts(organizationId, processId)).get(adjDef.name);
+    const p = resolveTrParams([adjDef], facts).get(adjDef.name);
     if (p?.status === "SET" && typeof p.value === "string" && p.value.trim()) adjudication = { status: "confirmed", value: p.value, origin: "parâmetros confirmados do TR" };
     else if (p && (p.status === "CONFLICT" || p.status === "INVALID")) adjudication = { status: "conflict", reason: "registro divergente nos parâmetros do TR" };
   }
-  return { judgmentCriterion, adjudication };
+  // MODEL-ENABLEMENT-FAST-01 (OWN-03) — ponto ÚNICO da forma de adjudicação (fato do processo), com compatibilidade do parâmetro do TR.
+  return applyProcessAdjudication({ judgmentCriterion, adjudication }, adjudicationFormSelection(facts));
 }
