@@ -17,7 +17,12 @@ import mysql from "mysql2/promise";
 // Conta as chamadas cognitivas SEM provider real (a porta única do AIExecutionEngine).
 vi.mock("../../services/aiExecutionEngine", async (importOriginal) => {
   const orig = await importOriginal<typeof import("../../services/aiExecutionEngine")>();
-  return { ...orig, executeCognitiveTask: vi.fn(async () => ({ response: { content: "Cláusula sugerida (mock NEW-006)." } })) };
+  // COGNITIVE-DOCUMENT-FIDELITY-01 — o copiloto redator da minuta responde no schema de cláusulas (structured output); os demais, texto livre.
+  const draft = JSON.stringify({ clauses: [1, 2, 3].map((i) => ({ title: `Cláusula ${i}`, text: `Cláusula sugerida ${i} (mock NEW-006).` })), pendingFacts: [], rationale: "mock NEW-006" });
+  return { ...orig, executeCognitiveTask: vi.fn(async (input: { responseSchema?: { name?: string } }) => ({
+    response: { content: input?.responseSchema?.name === "contract_draft_clauses" ? draft : "Cláusula sugerida (mock NEW-006)." },
+    context: { id: "mock-new006", outcome: { provider: "mock", model: "mock" } },
+  })) };
 });
 
 import { executeCognitiveTask } from "../../services/aiExecutionEngine";

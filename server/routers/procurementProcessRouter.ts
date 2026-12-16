@@ -34,7 +34,7 @@ import { isTemplatePersistenceError } from "../db/institutionalTemplates";
 import { getEditalPreparationState } from "../services/institutionalTemplates/editalPreparationService";
 import { getLicitacoesProfileState, type LicitacoesProfileContext } from "../services/institutionalTemplates/licitacoesProfileService";
 import { getBudgetDisclosureState, getCertameConfigState, getItemsParticipationState } from "../services/institutionalTemplates/certameConfigService";
-import { getTrStructuredState, recordTrStructuredParams, renderBudgetAllocationForTr, renderTrStructuredBlock } from "../services/institutionalTemplates/trStructuredParamsService";
+import { getTrStructuredState, recordTrStructuredParams, renderBudgetAllocationForTr, renderTrStructuredBlock, resolveTrSelectionDecisions } from "../services/institutionalTemplates/trStructuredParamsService";
 import { getTemplateCompositionPorts, templateCompositionPortsConfigured } from "../services/institutionalTemplates/portsRegistry";
 import { describeEditalTrDraft, generateEditalRouted, listEditalTrCandidates, recoverComposedEditalContext, resolveEditalTemplate, type BridgeDeps } from "../services/institutionalTemplates/editalBridgeService";
 import { applyGovernedItemTransition } from "../services/itemIntelligenceService";
@@ -982,11 +982,18 @@ export const procurementProcessRouter = router({
           log.warn("tr_budget_allocation_unavailable", { correlationId: ctx.correlationId, organizationId: orgId, error: err instanceof Error ? err.message : String(err) });
           return null;
         });
+      // COGNITIVE-DOCUMENT-FIDELITY-01 (HF-R04-02): critério de julgamento e forma de adjudicação REGISTRADOS (confirmado × pendente)
+      // governam a autoria do TR. Falha de leitura ⇒ fallback do serviço (parâmetros do Edital ou PENDENTE), nunca valor presumido.
+      const selection = await resolveTrSelectionDecisions(bridgeDeps(), orgId, input.processId, await editalBoundaryParams(orgId, input.processId, {}))
+        .catch((err: unknown) => {
+          log.warn("tr_selection_decisions_unavailable", { correlationId: ctx.correlationId, organizationId: orgId, error: err instanceof Error ? err.message : String(err) });
+          return null;
+        });
       const { document } = await generateDocument({
         organizationId: orgId, processId: input.processId, subjectKind: subject.kind, kind: "tr", object: input.object, correlationId: ctx.correlationId,
         idempotencyKey: input.idempotencyKey, actorUserId: ctx.user!.id,
         confirmReplace: input.confirmReplace, expectedContentHash: input.expectedContentHash,
-        structuredParams: structured, budgetAllocation: budget,
+        structuredParams: structured, budgetAllocation: budget, selectionDecisions: selection,
       });
       return { document };
     }),

@@ -205,6 +205,17 @@ export interface MinutaMetadata {
   readonly reasoning: string;
   readonly explainability: string;
   readonly provenance: string;
+  /**
+   * COGNITIVE-DOCUMENT-FIDELITY-01 — minuta de contrato redigida pelo copiloto redator: nº de cláusulas, pendências
+   * declaradas, marcações de saneamento ([REVISAR]/referência removida) e divergências entre copilotos. Ausente nas
+   * demais minutas e nas anteriores.
+   */
+  readonly draft?: {
+    readonly clauseCount: number;
+    readonly pendingFacts: readonly string[];
+    readonly sanitizedMarks: number;
+    readonly copilotConflicts: readonly string[];
+  };
 }
 
 export function createMinutaMetadata(params: Partial<MinutaMetadata>): MinutaMetadata {
@@ -220,6 +231,7 @@ export function createMinutaMetadata(params: Partial<MinutaMetadata>): MinutaMet
     reasoning: params.reasoning ?? "",
     explainability: params.explainability ?? "",
     provenance: params.provenance ?? "",
+    ...(params.draft ? { draft: params.draft } : {}),
   };
 }
 

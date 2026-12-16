@@ -46,6 +46,7 @@ import type { EditalSourceContext } from "./editalContext";
 import type { DocumentAuthoringContext } from "./authoringContext";
 import { TRPCError } from "@trpc/server";
 import { openCognitiveBudget, isCognitiveBudgetRefusal, COGNITIVE_OPERATION_BUDGETS_USD, type CognitiveCostBudget } from "../cognitiveCostBudget";
+import { PENDING_SELECTION_DECISIONS, guardSelectionDecisionClaims, selectionDecisionsPrompt, type TrSelectionDecisions } from "../../domain/authoring/selectionDecisions";
 
 const DOMAIN = "processo_licitatorio";
 const REVIEW_NOTICE = "Rascunho fundamentado gerado com apoio de IA supervisionada. Revisão OBRIGATÓRIA pelo servidor competente — não constitui documento aprovado nem juízo definitivo de legalidade.";
@@ -80,6 +81,11 @@ export interface StructuredAuthoringInput {
    * pendentes ⇒ pendência INFORMATIVA (sem `[REVISAR]`: o bloco do sistema já traz o marcador governado). Ausente ⇒ prompt idêntico ao anterior.
    */
   readonly budgetAllocation?: BudgetAllocationPromptInput | null;
+  /**
+   * COGNITIVE-DOCUMENT-FIDELITY-01 (HF-R04-02) — estado REGISTRADO do critério de julgamento e da forma de adjudicação (só TR).
+   * Ausente ⇒ PENDENTE (nunca presumido): o prompt declara o estado e a guarda marca afirmação não confirmada/divergente.
+   */
+  readonly selectionDecisions?: TrSelectionDecisions | null;
   /** PROMPT 15 — domínio do sujeito (proveniência). Ausente ⇒ Processo Licitatório (comportamento anterior). */
   readonly businessDomain?: "processo_licitatorio" | "contratacao_direta";
 }
@@ -271,7 +277,7 @@ function renderMarkdown(doc: StructuredAuthoring): string {
 /** Constrói o prompt/query cognitiva com a instrução de structured output (a estrutura vem do responseSchema). */
 function authoringQuery(
   kind: "etp" | "tr", object: string, sourceContext?: DocumentAuthoringContext, confirmedParams?: TrConfirmedParams | null,
-  budget?: BudgetAllocationPromptInput | null,
+  budget?: BudgetAllocationPromptInput | null, selection?: TrSelectionDecisions | null,
 ): string {
   const canon = canonicalSectionsFor(kind).map((s) => `${s.key} (${s.legalAnchorLabel})`).join("; ");
   const mandatory = canonicalSectionsFor(kind).filter((s) => s.mustProvide).map((s) => s.key).join(", ");
@@ -288,7 +294,9 @@ function authoringQuery(
   const budgetLines = kind === "tr" && budget ? budgetAllocationPrompt(budget) : [];
   // PROMPT 11 / Frente C — política única de redação substantiva (norma × fato × padrão × recomendação × decisão pendente).
   const policy = substantiveDraftingInstructions(kind);
-  if (!sourceContext && !params) return [base, ...policy, ...budgetLines].join("\n");
+  // HF-R04-02 — o estado das decisões de seleção (confirmado × pendente) governa a seção de seleção do TR.
+  const selectionLines = kind === "tr" ? selectionDecisionsPrompt(selection ?? PENDING_SELECTION_DECISIONS) : [];
+  if (!sourceContext && !params) return [base, ...policy, ...budgetLines, ...selectionLines].join("\n");
   // P0 piloto — o CONTEXTO do processo entra na cognição. Números NÃO são da IA (bloco autoritativo do servidor).
   const lines = [base, ""];
   if (sourceContext) {
@@ -307,6 +315,7 @@ function authoringQuery(
   }
   if (params) lines.push(...confirmedParamsPrompt(params));
   lines.push(...budgetLines);
+  lines.push(...selectionLines);
   lines.push(...policy);
   return lines.join("\n");
 }
@@ -441,12 +450,12 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
   let execution: CognitiveExecution | undefined;
   try {
     if (input.invoke) {
-      rawProviderText = await input.invoke(authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation));
+      rawProviderText = await input.invoke(authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation, input.selectionDecisions));
     } else {
       execution = await executeCognitiveTask({
         task: "GENERATE_DOCUMENT", tenantId: input.organizationId,
         userId: String(input.actorUserId ?? "system"), correlationId: input.correlationId,
-        query: authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation), businessDomain: input.businessDomain ?? DOMAIN,
+        query: authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation, input.selectionDecisions), businessDomain: input.businessDomain ?? DOMAIN,
         contextPackage,
         documentRefs: contextPackage.documents.map((d) => d.documentId),
         lawRefs: contextPackage.citations.map((c) => c.reference),
@@ -491,6 +500,7 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
     : { itemCount: 0, pricedItemCount: 0, unpricedItemCount: 0, globalTotalCents: 0, rows: [], missingPlannedQuantity: 0, hasAuthoritativeBlock: false };
   const allowedAmounts = authoritativeAmounts(estimateInput);
   let unverifiedAmounts = 0;
+  let unverifiedSelectionClaims = 0;
 
   // 6) Monta seções (autoridade do servidor: key/title/anchor/modo/grounding) + prosa do provider sanitizada.
   const rejectedAll: { raw: string; reason: string }[] = [];
@@ -504,7 +514,13 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
     const cite = validateCitedLegalReferences(index, rawProse);
     rejectedAll.push(...cite.rejected);
     const sanitized = isProvided ? sanitizeProse(rawProse, cite.rejected).trim() : "";
-    const flaggedProse = flagUnverifiedAmounts(sanitized, allowedAmounts);
+    const amountsFlagged = flagUnverifiedAmounts(sanitized, allowedAmounts);
+    // HF-R04-02 — afirmação de critério de julgamento/forma de adjudicação sem confirmação (ou divergente) ⇒ [REVISAR] (TR).
+    const selectionGuard = input.kind === "tr" && section.key !== ESTIMATE_SECTION_KEY
+      ? guardSelectionDecisionClaims(amountsFlagged.prose, input.selectionDecisions ?? PENDING_SELECTION_DECISIONS)
+      : { prose: amountsFlagged.prose, flagged: 0 };
+    unverifiedSelectionClaims += selectionGuard.flagged;
+    const flaggedProse = { prose: selectionGuard.prose, flagged: amountsFlagged.flagged };
     unverifiedAmounts += section.key === ESTIMATE_SECTION_KEY ? 0 : flaggedProse.flagged;
     // R9 / SEM-080 — a seção de estimativa é SEMPRE do servidor (a prosa do provider é descartada).
     const prose = section.key === ESTIMATE_SECTION_KEY ? serverEstimateProse(estimateInput) : flaggedProse.prose;
@@ -564,6 +580,7 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
   if (omittedSections.length > 0) limitations.push(`Seções não contempladas (com justificativa): ${omittedSections.join("; ")}.`);
   const pendingGrounding = sections.filter((s) => s.contentMode === "provided" && !s.grounded).map((s) => s.title);
   if (pendingGrounding.length > 0 && groundingState !== "ungrounded") limitations.push(`Seções produzidas com fundamentação pendente: ${pendingGrounding.join("; ")}.`);
+  if (unverifiedSelectionClaims > 0) limitations.push(`${unverifiedSelectionClaims} afirmação(ões) de critério de julgamento ou forma de adjudicação não confirmados no processo (ou divergentes do registrado) — marcadas [REVISAR]; a definição cabe à autoridade competente.`);
   if (unverifiedAmounts > 0) limitations.push(`${unverifiedAmounts} valor(es) monetário(s) citado(s) pela IA não coincidem com o quadro do sistema — marcados [REVISAR].`);
   if (input.sourceContext && input.sourceContext.missing.length > 0) {
     limitations.push(`Informações ausentes no processo (marcadas para revisão): ${missingSourcesText(input.sourceContext.missing)}.`);

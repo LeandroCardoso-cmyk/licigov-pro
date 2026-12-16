@@ -10,6 +10,7 @@
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { assessJudgmentCriterion, isNewJudgmentCriterionSubmission, judgmentCriterionRefusalMessage } from "@shared/editalParameterSemantics";
+import { PENDING_SELECTION_DECISIONS, selectionDecisionsDigest, type TrSelectionDecisions } from "../domain/authoring/selectionDecisions";
 import { assertKernelAccess } from "./kernelAccessService";
 import { generateOfficialDocument } from "./documentEngineService";
 import { generateStructuredAuthoring, generateEditalAuthoring, type TrConfirmedParams } from "./authoring/structuredAuthoringService";
@@ -1006,6 +1007,11 @@ export async function generateDocument(params: {
    * ⇒ pendência INFORMATIVA: o bloco traz o marcador governado (nunca `[REVISAR]`), o TR é gerado e a emissão não é bloqueada por isso.
    */
   budgetAllocation?: BudgetAllocationBlock | null;
+  /**
+   * COGNITIVE-DOCUMENT-FIDELITY-01 (HF-R04-02) — estado registrado do critério de julgamento e da forma de adjudicação (modelo vinculado).
+   * Ausente ⇒ critério dos parâmetros persistidos do Edital (fluxo sem modelo), ou PENDENTE. Só TR.
+   */
+  selectionDecisions?: TrSelectionDecisions | null;
 }): Promise<{ document: GeneratedDocument; replayed: boolean }> {
   // Regra de arquitetura: acesso ao Kernel só via kernelAccessService.
   assertKernelAccess(DOMAIN, "institutional_rag");
@@ -1039,6 +1045,12 @@ export async function generateDocument(params: {
     assertCanonicalQuantitiesComplete("tr", sourceContext.canonical, params, sourceContext.legacyQuotedItemCount);
   }
 
+  // HF-R04-02 — decisões de seleção do TR: só o que está REGISTRADO conta como confirmado (nada presumido).
+  const selectionDecisions = params.kind === "tr"
+    ? params.selectionDecisions ?? legacyEditalSelectionDecisions(persistedEditalParameters(await getGeneratedDocumentByKind(params.processId, params.organizationId, "edital")))
+    : null;
+  const selectionDigest = selectionDecisions ? selectionDecisionsDigest(selectionDecisions) : null;
+
   // Assinatura determinística dos itens aprovados (campos relevantes, não só IDs) → alterar um item
   // aprovado relevante muda o payloadHash e, sob a mesma chave, resulta em CONFLICT. No modo canônico o
   // `sourcesDigest` já inclui a quantidade PREVISTA de cada item.
@@ -1048,6 +1060,8 @@ export async function generateDocument(params: {
     // Só entra no hash quando EXISTE parâmetro estruturado (processos sem eles mantêm exatamente o hash anterior).
     ...(params.kind === "tr" && params.structuredParams ? { trParams: params.structuredParams.digest } : {}),
     ...(params.kind === "tr" && params.budgetAllocation ? { budget: params.budgetAllocation.digest } : {}),
+    // HF-R04-02 — só com decisão confirmada/em conflito (processos sem decisão mantêm exatamente o hash anterior).
+    ...(selectionDigest ? { selection: selectionDigest } : {}),
   });
 
   // C.4B.3A + PR-09 — estado de PARTIDA capturado ANTES da idempotência e da cognição (sentinel de ausência
@@ -1082,6 +1096,7 @@ export async function generateDocument(params: {
         // o que o servidor já informou. O bloco determinístico continua anexado abaixo como autoridade; o digest já está no payloadHash.
         confirmedParams: params.kind === "tr" ? params.structuredParams ?? null : null,
         budgetAllocation: params.kind === "tr" ? params.budgetAllocation ?? null : null,
+        selectionDecisions,
       }).catch((err: unknown) => {
         // Homologação visual M8: a recusa fail-closed continua — só o motivo vira orientação operacional
         // (o que faltou, onde complementar, próxima ação; rascunho ≠ emissão oficial). Nada é gravado.
@@ -1591,4 +1606,20 @@ export async function getAuthoringSourceState(params: {
 /** R9 / SEM-047 — fontes alteradas com rótulo para a UI (lista o QUE mudou, não só "fontes mudaram"). */
 function describeChangedSources(keys: readonly SourceKey[]): Array<{ key: SourceKey; label: string }> {
   return keys.map((key) => ({ key, label: SOURCE_LABELS[key] }));
+}
+
+/**
+ * HF-R04-02 — fluxo SEM modelo vinculado: o critério de julgamento só é confirmado se estiver persistido nos parâmetros do Edital do
+ * processo e for válido para a modalidade (mesma semântica do Edital); inválido ⇒ conflito; ausente ⇒ pendente. A forma de adjudicação
+ * não tem registro próprio nesse fluxo ⇒ pendente.
+ */
+export function legacyEditalSelectionDecisions(p: { readonly modality: string; readonly judgmentCriterion: string | null } | null): TrSelectionDecisions {
+  if (!p) return PENDING_SELECTION_DECISIONS;
+  const a = assessJudgmentCriterion(p.modality, p.judgmentCriterion);
+  return {
+    ...PENDING_SELECTION_DECISIONS,
+    judgmentCriterion: a.kind === "valid" ? { status: "confirmed", value: a.canonical, origin: "parâmetros do Edital registrados no processo" }
+      : a.kind === "empty" ? PENDING_SELECTION_DECISIONS.judgmentCriterion
+        : { status: "conflict", reason: "critério registrado nos parâmetros do Edital não é válido para a modalidade" },
+  };
 }
