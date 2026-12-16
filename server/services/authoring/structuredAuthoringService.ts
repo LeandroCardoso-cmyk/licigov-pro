@@ -295,7 +295,8 @@ function authoringQuery(
   // PROMPT 11 / Frente C — política única de redação substantiva (norma × fato × padrão × recomendação × decisão pendente).
   const policy = substantiveDraftingInstructions(kind);
   // HF-R04-02 — o estado das decisões de seleção (confirmado × pendente) governa a seção de seleção do TR.
-  const selectionLines = kind === "tr" ? selectionDecisionsPrompt(selection ?? PENDING_SELECTION_DECISIONS) : [];
+  // MODEL-ENABLEMENT-FAST-01 (OWN-03) — o ETP reutiliza a MESMA forma de adjudicação confirmada (ponto único do processo).
+  const selectionLines = kind === "tr" || kind === "etp" ? selectionDecisionsPrompt(selection ?? PENDING_SELECTION_DECISIONS) : [];
   if (!sourceContext && !params) return [base, ...policy, ...budgetLines, ...selectionLines].join("\n");
   // P0 piloto — o CONTEXTO do processo entra na cognição. Números NÃO são da IA (bloco autoritativo do servidor).
   const lines = [base, ""];
@@ -516,7 +517,7 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
     const sanitized = isProvided ? sanitizeProse(rawProse, cite.rejected).trim() : "";
     const amountsFlagged = flagUnverifiedAmounts(sanitized, allowedAmounts);
     // HF-R04-02 — afirmação de critério de julgamento/forma de adjudicação sem confirmação (ou divergente) ⇒ [REVISAR] (TR).
-    const selectionGuard = input.kind === "tr" && section.key !== ESTIMATE_SECTION_KEY
+    const selectionGuard = (input.kind === "tr" || input.kind === "etp") && section.key !== ESTIMATE_SECTION_KEY
       ? guardSelectionDecisionClaims(amountsFlagged.prose, input.selectionDecisions ?? PENDING_SELECTION_DECISIONS)
       : { prose: amountsFlagged.prose, flagged: 0 };
     unverifiedSelectionClaims += selectionGuard.flagged;

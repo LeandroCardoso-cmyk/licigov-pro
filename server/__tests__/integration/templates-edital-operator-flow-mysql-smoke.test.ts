@@ -243,8 +243,20 @@ describe.skipIf(!DB)("Fluxo operacional do Edital institucional (MySQL real, rot
     // OPERATIONAL-READINESS-02 (HF-VIS-01) — forma de adjudicação apenas presumida pela estrutura dos Itens (modelo sem ponto de
     // confirmação): aviso NÃO vinculante visível na revisão; nenhuma pendência nova em `revalidation.issues` e o texto não muda.
     const adjNotice = (rs0.coherenceNotices ?? []).find((n: { code: string }) => n.code === "SELECTION_ADJUDICATION_PRESUMED");
-    expect(adjNotice?.path).toBe("decisao.formaJulgamento");
-    expect(adjNotice?.message).toMatch(/apenas a partir da estrutura dos Itens/);
+    // MODEL-ENABLEMENT-FAST-01 (OWN-03): a forma de adjudicação foi CONFIRMADA no ponto único (fixture do mundo) ⇒ nenhum aviso de presunção
+    // e nenhuma pendência de coerência; sem confirmação, a variável fica ausente (lacuna + recusa na emissão — coberto no smoke da missão).
+    expect(adjNotice).toBeUndefined();
+    expect(rs0.revalidation.issues.some((i: { code: string }) => i.code === "SELECTION_ADJUDICATION_CONFLICT")).toBe(false);
+    // Alteração POSTERIOR da decisão (X → Y): a minuta composta fica desatualizada (fonte mudou) e a emissão é bloqueada; volta (Y → X)
+    // restaura exatamente as fontes da composição (nenhum M1/versão novo).
+    const adj0: any = await proc(p.org).adjudicationForm({ processId: p.w.processId });
+    const toLote: any = await proc(p.org).recordAdjudicationForm({ processId: p.w.processId, form: "lote", expectedValueHash: adj0.selection.valueHash });
+    const rsChanged: any = await proc(p.org).editalTemplateReviewState({ processId: p.w.processId });
+    expect(rsChanged.revalidation.status).toBe("BLOCKED");
+    expect(rsChanged.revalidation.issues.map((i: { code: string; path: string }) => `${i.code}:${i.path}`)).toEqual(expect.arrayContaining(["SOURCE_CHANGED:sources", "DRAFT_GAP_PENDING_DECISION:decisao.formaJulgamento"]));
+    await proc(p.org).recordAdjudicationForm({ processId: p.w.processId, form: "item", expectedValueHash: toLote.selection.valueHash });
+    const rsBack: any = await proc(p.org).editalTemplateReviewState({ processId: p.w.processId });
+    expect(rsBack.revalidation.issues.some((i: { code: string }) => i.code === "SOURCE_CHANGED")).toBe(false);
     expect(rs0.revalidation.issues.some((i: { code: string }) => i.code === "SELECTION_ADJUDICATION_PRESUMED")).toBe(false);
 
     // 7. edição humana pelo endpoint de edição do workspace: só os marcadores de DADO; os trechos do modelo seguem pendentes

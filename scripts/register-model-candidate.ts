@@ -13,6 +13,14 @@
  *   pnpm tsx scripts/register-model-candidate.ts --mode=execute ...(mesmos ids)... --authority-file=authority.json \
  *     --confirm=REGISTER_CANDIDATE_DRAFT:<org>:<identity>:<hash12> --expect-database=<nome do banco> --allow-production
  *
+ *   # PRIMEIRO REGISTRO (MODEL-ENABLEMENT-FAST-01) — pacote da allowlist versionada sem identidade no tenant: identidade + 1ª revisão DRAFT
+ *   pnpm tsx scripts/register-model-candidate.ts --organization-id=<id> --model-key=CD_INSTRUCAO_CONTRATACAO_DIRETA --package-version=1.0.0-draft.dr01 \
+ *     --expect-semantic-hash=<hex64> --expect-source-sha256=<hex64> [--mode=execute ... --confirm=REGISTER_CANDIDATE_DRAFT:<org>:new:<slug>:<hash12>]
+ *
+ *   # ALLOWLIST — SOMENTE LEITURA, sem banco: pacotes registráveis com modo, natureza, identificador e pinos
+ *   pnpm tsx scripts/register-model-candidate.ts --mode=list [--json]
+ *
+ * O modo (revisão sobre identidade existente × primeiro registro) vem da ALLOWLIST versionada, nunca de um parâmetro; pacote fora dela é recusado.
  * Guardas (valem em QUALQUER ambiente; APP_ENV/NODE_ENV são rótulos e nunca dispensam nenhuma): `--allow-production` + `--confirm` exato +
  * `--expect-database` conferido contra o banco realmente conectado. O ATOR é o usuário AUTENTICADO pela credencial do próprio sistema
  * (e-mail + senha por variáveis de ambiente, nunca por argumento): precisa ser membro ATIVO da organização com papel ≥ operator; `--actor-user-id`
@@ -30,7 +38,14 @@ const posInt = (name: string): number => { const n = Number(need(name)); if (!Nu
 
 export async function main(): Promise<number> {
   const mode = arg("mode") ?? "plan";
-  if (mode !== "plan" && mode !== "execute" && mode !== "snapshot") throw new Error("--mode deve ser plan, execute ou snapshot");
+  if (mode !== "plan" && mode !== "execute" && mode !== "snapshot" && mode !== "list") throw new Error("--mode deve ser plan, execute, snapshot ou list");
+  if (mode === "list") {
+    const { CANDIDATE_REGISTRATION_ALLOWLIST, CANDIDATE_REGISTRATION_ALLOWLIST_VERSION } = await import("../server/domain/institutionalTemplates/candidateRegistrationAllowlist");
+    const rows = CANDIDATE_REGISTRATION_ALLOWLIST.map((p) => ({ group: p.group, mode: p.mode, modelKey: p.modelKey, packageVersion: p.sourceLogicalVersion, documentKind: p.documentKind, slug: p.slug, semanticHash: p.semanticHash, sourceSha256: p.sourceSha256 }));
+    console.info(has("json") ? JSON.stringify({ version: CANDIDATE_REGISTRATION_ALLOWLIST_VERSION, packages: rows }, null, 2)
+      : [`Allowlist ${CANDIDATE_REGISTRATION_ALLOWLIST_VERSION} (somente leitura; registrar ≠ aprovar/publicar/vincular)`, ...rows.map((r) => `  ${r.group.padEnd(20)} ${r.mode.padEnd(29)} ${r.modelKey}@${r.packageVersion} → ${r.documentKind}/${r.slug} · ${r.semanticHash.slice(0, 12)}…`)].join("\n"));
+    return 0;
+  }
   // O ator NUNCA é digitado: é o usuário autenticado pela credencial do sistema (ver cabeçalho).
   if (process.argv.slice(2).some((a) => a.startsWith("--actor-user-id"))) throw new Error("--actor-user-id não existe mais: o ator é o usuário autenticado por CANDIDATE_EXECUTOR_EMAIL/CANDIDATE_EXECUTOR_PASSWORD");
   const organizationId = posInt("organization-id");
@@ -46,17 +61,25 @@ export async function main(): Promise<number> {
     console.info(JSON.stringify(snap, null, has("json") ? 2 : 0));
     return 0;
   }
-  const identityId = need("identity-id");
   const packageVersion = need("package-version");
-  const expected = { semanticHash: hex64("expect-semantic-hash"), baselineSemanticHash: hex64("expect-baseline-hash"), sourceSha256: hex64("expect-source-sha256") };
+  const { findRegistrationPin } = await import("../server/domain/institutionalTemplates/candidateRegistrationAllowlist");
+  const { BLL_MODEL_KEY } = await import("../server/services/institutionalTemplates/modelPackages");
+  const modelKey = arg("model-key") ?? BLL_MODEL_KEY;                  // padrão histórico: BLL (comportamento anterior preservado)
+  const pin = findRegistrationPin(modelKey, packageVersion);
+  if (!pin) throw new Error(`RECUSADO: ${modelKey}@${packageVersion} fora da allowlist versionada de registro (nada foi alterado)`);
+  const first = pin.mode === "FIRST_REGISTRATION";
+  if (first && arg("identity-id")) throw new Error("o primeiro registro não aceita --identity-id (a identidade é resolvida pela natureza e pelo identificador do pacote)");
+  const identityId = first ? undefined : need("identity-id");
+  const expected = first
+    ? { semanticHash: hex64("expect-semantic-hash"), sourceSha256: hex64("expect-source-sha256") }
+    : { semanticHash: hex64("expect-semantic-hash"), baselineSemanticHash: hex64("expect-baseline-hash"), sourceSha256: hex64("expect-source-sha256") };
   const envLabel = process.env.APP_ENV ?? process.env.NODE_ENV ?? "(ausente)";      // rótulo informativo — nunca decide nenhuma guarda
 
   const { createTemplateWorkflowPorts } = await import("../server/services/institutionalTemplates/integration");
   const { planCandidateRegistration, registerCandidateDraft } = await import("../server/services/institutionalTemplates/candidateRegistrationService");
-  const { BLL_MODEL_KEY } = await import("../server/services/institutionalTemplates/modelPackages");
   const { bindAuthorityToExecutor, databaseMatches, executionGuardFailures, executorCredentialsFromEnv } = await import("../server/domain/institutionalTemplates/candidateExecution");
   const runId = arg("run-id") ?? String(Date.now());
-  const base = { organizationId, identityId, runId, modelKey: BLL_MODEL_KEY, packageVersion, expected };
+  const base = { organizationId, ...(identityId ? { identityId } : {}), runId, modelKey, packageVersion, expected };
 
   if (mode === "plan") {
     const ports = createTemplateWorkflowPorts();
@@ -66,7 +89,7 @@ export async function main(): Promise<number> {
   }
 
   // ── EXECUÇÃO: guardas independentes de ambiente → credencial → banco → autoridade → registro ──
-  const confirmExpected = `REGISTER_CANDIDATE_DRAFT:${organizationId}:${identityId}:${expected.semanticHash.slice(0, 12)}`;
+  const confirmExpected = `REGISTER_CANDIDATE_DRAFT:${organizationId}:${first ? `new:${pin.slug}` : identityId}:${expected.semanticHash.slice(0, 12)}`;
   const failures = executionGuardFailures({ confirm: arg("confirm"), confirmExpected, allowProduction: has("allow-production"), expectDatabase: arg("expect-database"), appEnv: process.env.APP_ENV, nodeEnv: process.env.NODE_ENV });
   if (failures.length) throw new Error(failures.join(" | "));
   const creds = executorCredentialsFromEnv(process.env);
@@ -96,7 +119,7 @@ export async function main(): Promise<number> {
 }
 
 function formatPlan(plan: import("../server/services/institutionalTemplates/candidateRegistrationService").CandidatePlan, envLabel: string): string {
-  const lines = [`Registro de candidato — org ${plan.organizationId} · identidade ${plan.identityId} · rótulo de ambiente (informativo): ${envLabel}`];
+  const lines = [`Registro de candidato — org ${plan.organizationId} · modo ${plan.mode ?? "fora da allowlist"} · alvo ${plan.target ? `${plan.target.documentKind}/${plan.target.slug}` : "—"} · identidade ${plan.identityId ?? "(nova)"} · rótulo de ambiente (informativo): ${envLabel}`];
   for (const c of plan.checks) lines.push(`  [${c.ok ? "OK " : "FALHA"}] ${c.id} — ${c.detail}`);
   lines.push(`Revisões da identidade: ${plan.revisions.map((r) => `#${r.revision} ${r.status} ${r.semanticHash.slice(0, 12)}…`).join(" · ") || "—"}`);
   if (plan.candidateProvenance) lines.push(`Procedência da candidata: ${plan.candidateProvenance.state} (${plan.candidateProvenance.versions} versão(ões) no ledger)`);

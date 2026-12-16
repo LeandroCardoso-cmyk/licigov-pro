@@ -11,6 +11,8 @@ import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { assessJudgmentCriterion, isNewJudgmentCriterionSubmission, judgmentCriterionRefusalMessage } from "@shared/editalParameterSemantics";
 import { PENDING_SELECTION_DECISIONS, selectionDecisionsDigest, type TrSelectionDecisions } from "../domain/authoring/selectionDecisions";
+import { adjudicationFormSelection, applyProcessAdjudication } from "../domain/adjudicationFormSelection";
+import { listContextFacts } from "../db/procurementContext";
 import { assertKernelAccess } from "./kernelAccessService";
 import { generateOfficialDocument } from "./documentEngineService";
 import { generateStructuredAuthoring, generateEditalAuthoring, type TrConfirmedParams } from "./authoring/structuredAuthoringService";
@@ -1046,8 +1048,15 @@ export async function generateDocument(params: {
   }
 
   // HF-R04-02 — decisões de seleção do TR: só o que está REGISTRADO conta como confirmado (nada presumido).
-  const selectionDecisions = params.kind === "tr"
-    ? params.selectionDecisions ?? legacyEditalSelectionDecisions(persistedEditalParameters(await getGeneratedDocumentByKind(params.processId, params.organizationId, "edital")))
+  // MODEL-ENABLEMENT-FAST-01 (OWN-03) — ETP e TR reutilizam a MESMA forma de adjudicação confirmada no processo (ponto único).
+  const selectionDecisions = params.kind === "tr" || params.kind === "etp"
+    ? applyProcessAdjudication(
+      params.selectionDecisions ?? legacyEditalSelectionDecisions(persistedEditalParameters(await getGeneratedDocumentByKind(params.processId, params.organizationId, "edital"))),
+      // Falha de leitura ⇒ decisão PENDENTE (direção conservadora: nada é presumido como confirmado).
+      adjudicationFormSelection(await listContextFacts(params.organizationId, params.processId).catch((err: unknown) => {
+        console.warn(`[selection-decisions] leitura da forma de adjudicação indisponível tenant=${params.organizationId} erro=${err instanceof Error ? err.name : "desconhecido"}`);
+        return [];
+      })))
     : null;
   const selectionDigest = selectionDecisions ? selectionDecisionsDigest(selectionDecisions) : null;
 

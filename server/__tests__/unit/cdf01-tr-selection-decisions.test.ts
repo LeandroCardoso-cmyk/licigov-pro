@@ -116,15 +116,15 @@ describe("Estado estruturado — domínio puro e fallback legado", () => {
     expect(ok.adjudication.status).toBe("pending");
   });
 
-  it("o ETP não recebe o bloco nem a guarda (comportamento anterior)", async () => {
+  it("MODEL-ENABLEMENT-FAST-01 (OWN-03): o ETP reutiliza a MESMA decisão de seleção (bloco no prompt); sem decisão, nada é afirmado como decidido", async () => {
     let prompt = "";
-    const r = await generateStructuredAuthoring({
+    await generateStructuredAuthoring({
       organizationId: 2, kind: "etp", object: "[SINTÉTICO CDF-01] Aquisição de papel sulfite", correlationId: "cdf01-etp",
       sourceContext: buildDocumentAuthoringContext(ctxInput({ kind: "etp" })),
       invoke: async (p) => { prompt = p; return buildMockProviderAuthoring("etp"); },
     });
-    expect(prompt).not.toContain("DECISÕES DE SELEÇÃO DO FORNECEDOR");
-    expect(r.content).not.toContain("o trecho não constitui decisão administrativa");
+    expect(prompt).toContain("DECISÕES DE SELEÇÃO DO FORNECEDOR");
+    expect(prompt).toMatch(/Forma de adjudicação: PENDENTE/);
   });
 });
 

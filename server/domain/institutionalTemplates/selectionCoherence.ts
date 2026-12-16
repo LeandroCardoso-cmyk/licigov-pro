@@ -44,7 +44,7 @@ export function normalizeAdjudication(raw: unknown): EditalAdjudicationForm | nu
 
 const isFilled = (v: unknown): boolean => (typeof v === "string" ? v.trim() !== "" : v !== undefined && v !== null);
 
-export function assessAdjudicationCoherence(values: Readonly<Record<string, unknown>>): AdjudicationCoherence {
+export function assessAdjudicationCoherence(values: Readonly<Record<string, unknown>>, opts: { readonly presumed?: boolean } = {}): AdjudicationCoherence {
   const rendered = values[FORMA_JULGAMENTO_VARIABLE];
   if (rendered !== "item" && rendered !== "lote") return { status: "NOT_APPLICABLE" };
   const adjKey = Object.keys(values).find((k) => ADJUDICATION_PARAM_RE.test(k));
@@ -55,7 +55,13 @@ export function assessAdjudicationCoherence(values: Readonly<Record<string, unkn
       ? { status: "COHERENT", form: rendered }
       : { status: "CONFLICT", form: rendered, confirmed: String(confirmedRaw).slice(0, 40) };
   }
-  return { status: "PRESUMED", form: rendered, criterionConfirmed: isFilled(values[CRITERIO_JULGAMENTO_VARIABLE]) };
+  // MODEL-ENABLEMENT-FAST-01 (OWN-03): `decisao.formaJulgamento` só chega à composição quando a forma de adjudicação foi CONFIRMADA no ponto
+  // único do processo e é coerente com os Itens (`editalContextReuse`, ALWAYS_DERIVED impede outro escritor). Sem confirmação, a variável fica
+  // AUSENTE ⇒ lacuna da minuta progressiva e recusa na emissão (DRAFT_GAP_PENDING_DECISION / MISSING_REQUIRED) — mais forte que o aviso.
+  // `PRESUMED` só é produzido quando o chamador declara explicitamente a origem como presumida (compatibilidade; não ocorre no fluxo atual).
+  return opts.presumed
+    ? { status: "PRESUMED", form: rendered, criterionConfirmed: isFilled(values[CRITERIO_JULGAMENTO_VARIABLE]) }
+    : { status: "COHERENT", form: rendered };
 }
 
 /** Pendência/aviso SEM valores sensíveis (só a forma renderizada e a confirmada). */

@@ -10,6 +10,7 @@
  * Multi-tenant: tudo é lido por (organizationId[, processId]); nunca "último processo".
  */
 import { listContextFacts } from "../../db/procurementContext";
+import { adjudicationFormSelection, resolveAdjudicationForEdital } from "../../domain/adjudicationFormSelection";
 import { resolveProcurementContext } from "../canonicalContextService";
 import { getOfficialDocument } from "../../db/officialDocuments";
 import type { VariableCatalog2 } from "../../domain/institutionalTemplates";
@@ -17,7 +18,7 @@ import {
   ROLE_LABEL, authorityEntryOf, isDefaultEligible, resolveRoleVariable, type EntryPoint, type RoleKey,
 } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
 import {
-  BLL_PLATFORM, DERIVED_VARIABLES, SCHEDULE, deriveFormaJulgamento, deriveRegimeParticipacao, deriveSchedule, isIsoDate, resolvePlatformVariable,
+  BLL_PLATFORM, DERIVED_VARIABLES, SCHEDULE, deriveRegimeParticipacao, deriveSchedule, isIsoDate, resolvePlatformVariable,
   type ItemStructure, type PlatformProfiles,
 } from "../../domain/institutionalTemplates/certameAuthority";
 import type { GovernedRecord } from "./governedFieldsStore";
@@ -38,7 +39,9 @@ export type ReuseProblemCode =
   | "ROLE_MISSING" | "ROLE_STALE" | "DEFAULT_INCOMPATIBLE" | "TR_PARAM_INVALID" | "TR_PARAM_CONFLICT"
   | "PLATFORM_MISSING" | "ITEMS_MISSING" | "ITEMS_AMBIGUOUS" | "ITEMS_INVALID" | "BUDGET_DATE_MISSING" | "SCHEDULE_BASE_MISSING"
   /** LICIGOV-FAST PR-2 — informação orçamentária do processo ainda não registrada: pendência INFORMATIVA (não bloqueia). */
-  | "BUDGET_ALLOCATION_PENDING";
+  | "BUDGET_ALLOCATION_PENDING"
+  /** MODEL-ENABLEMENT-FAST-01 (OWN-03) — forma de adjudicação sem confirmação humana / incompatível com o modelo / em conflito com os Itens. */
+  | "ADJUDICATION_PENDING" | "ADJUDICATION_UNSUPPORTED" | "ADJUDICATION_CONFLICT";
 /** `fix` = onde a pessoa resolve (a origem da autoridade), nunca o Edital. */
 export interface ReuseProblem { readonly name: string; readonly kind: ReuseKind; readonly code: ReuseProblemCode; readonly reason: string; readonly role?: RoleKey; readonly fix?: EntryPoint }
 
@@ -99,10 +102,15 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
         return;
       }
       case "FORMA_JULGAMENTO": {
-        if (!itemsList) { problem("ITEMS", "ITEMS_MISSING", "estrutura dos Itens da contratação indisponível", "ITEMS"); return; }
-        const r = deriveFormaJulgamento(itemsList);
-        if (r.state === "OK") values.set(v.name, { kind: "ITEMS", value: r.value, origin: { label: "Itens da contratação (estrutura item × lote)", ref: { items: itemsList.length, lots: new Set(itemsList.map((i) => i.lotId).filter(Boolean)).size } } });
-        else problem("ITEMS", r.state === "EMPTY" ? "ITEMS_MISSING" : "ITEMS_AMBIGUOUS", r.state === "EMPTY" ? "o processo não possui Itens da contratação" : r.reason, "ITEMS");
+        // MODEL-ENABLEMENT-FAST-01 (OWN-03): o ramo item × lote do Edital segue a DECISÃO humana única (fato `selection.adjudicationForm`),
+        // conferida contra a estrutura dos Itens. A estrutura sozinha é só SUGESTÃO: sem confirmação ⇒ pendência (minuta com lacuna,
+        // emissão recusada); divergência ⇒ conflito explícito; "global" ⇒ sem ramo no modelo (pendência, nunca encaixada).
+        const sel = adjudicationFormSelection(input.trAssertions);
+        const r = resolveAdjudicationForEdital(sel, itemsList);
+        if (r.state === "CONFIRMED") {
+          values.set(v.name, { kind: "ITEMS", value: r.value, origin: { label: "Decisão do processo · forma de adjudicação confirmada (coerente com os Itens)", ref: { items: itemsList?.length ?? 0, decisionHash: sel.valueHash ?? "", actorUserId: sel.actorUserId ?? 0 } } });
+        } else if (!itemsList && r.state !== "PENDING") problem("ITEMS", "ITEMS_MISSING", "estrutura dos Itens da contratação indisponível", "ITEMS");
+        else problem("ITEMS", r.state === "PENDING" ? "ADJUDICATION_PENDING" : r.state === "UNSUPPORTED" ? "ADJUDICATION_UNSUPPORTED" : "ADJUDICATION_CONFLICT", r.reason, "ITEMS");
         return;
       }
       case "REGIME_PARTICIPACAO": {

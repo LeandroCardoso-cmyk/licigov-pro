@@ -101,8 +101,12 @@ put("processo.enderecoEletronicoBll processo.regulamentoBllVersao",
   E("PLATFORM_PROFILE", "PLATFORM_PROFILE", "Fato estável da plataforma (endereço oficial e versão/data do regulamento): configuração tenant-scoped versionada, não decisão do certame"));
 
 // ── Derivados da estrutura canônica dos Itens e da Pesquisa de Preços ─────────────────────────────────────────────
-put("decisao.formaJulgamento julgamento.regimeParticipacao",
-  E("UPSTREAM_ITEMS", "ITEMS", "Derivado da estrutura canônica dos Itens (item × lote; regime de participação por item/lote): o Edital não cria segunda decisão"));
+put("julgamento.regimeParticipacao",
+  E("UPSTREAM_ITEMS", "ITEMS", "Derivado da estrutura canônica dos Itens (regime de participação por item/lote): o Edital não cria segunda decisão"));
+// MODEL-ENABLEMENT-FAST-01 (OWN-03): forma de adjudicação = decisão HUMANA única do processo (Itens da contratação), coerente com os lotes;
+// a estrutura dos Itens só sugere. O Edital não cria segunda decisão.
+put("decisao.formaJulgamento",
+  E("UPSTREAM_ITEMS", "ITEMS", "Decisão do processo confirmada por pessoa (forma de adjudicação, ponto único em Itens da contratação), coerente com a estrutura de lotes; a estrutura dos Itens só sugere"));
 // LICIGOV-FAST PR-2 (decisão do Owner, 05/11/2026): informação orçamentária do PROCESSO — registrada UMA vez nos "Dados orçamentários do
 // processo" (oferecidos na Pesquisa de Preços, no TR e no Edital; nenhuma etapa é obrigatória nem proprietária exclusiva) e apenas consumida
 // pelos documentos. Ausente ⇒ pendência INFORMATIVA (não bloqueia; `contentPending.ts`). Declarada ≠ verificada na contabilidade.
