@@ -60,6 +60,7 @@ import {
 import type { DocRefKind2 } from "../../domain/institutionalTemplates/ast2";
 import { PRELIMINARY_REFERENCE_NOT_ISSUABLE, type PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
 import { BUDGET_ITEMS_DIVERGENT, assessBudgetItemsCoherence } from "../../domain/institutionalTemplates/budgetItemsCoherence";
+import { SELECTION_ADJUDICATION_CONFLICT, adjudicationCoherenceIssue, assessAdjudicationCoherence } from "../../domain/institutionalTemplates/selectionCoherence";
 import { OFFICIAL_AND_PRELIMINARY_PIN } from "./preliminaryReferenceService";
 
 const log = serviceLogger("TemplateCompositionService");
@@ -748,6 +749,11 @@ export interface TemplateReviewState {
   readonly preliminaryReferences?: readonly { readonly kind: string; readonly documentId: string; readonly revision: number; readonly draftStatus: string; readonly stale: boolean }[];
   /** Resultado da MESMA revalidação canônica da emissão (nenhum detector paralelo). */
   readonly revalidation: { readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly path: string; readonly message: string }[] };
+  /**
+   * OPERATIONAL-READINESS-02 (HF-VIS-01) — avisos de coerência NÃO vinculantes (ex.: forma de adjudicação apenas presumida pela estrutura
+   * dos Itens). Não alteram o texto nem o status da revalidação; conflitos vinculantes continuam em `revalidation.issues`.
+   */
+  readonly coherenceNotices?: readonly { readonly code: string; readonly path: string; readonly message: string }[];
 }
 
 const SLOT_IN_MARKER_RE = /narrativa "([^"]+)"/;
@@ -859,6 +865,7 @@ export async function inspectTemplateReview(
     lateBound: lateBoundView(m1.lateBound),
     slots: slotViews(input.organizationId, m1.id, recomposition.ok ? recomposition.value.content.text : input.content, input.content, slotResolutions),
     ...prelimView(new Set()),
+    coherenceNotices: coherenceNotices(recomposition),
     revalidation: ((issues) => (issues.length ? { status: "BLOCKED" as const, issues } : { status: "PASSED" as const, issues: [] }))([
       ...prelimIssues,
       ...(outcome.ok ? [] : outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message }))),
@@ -882,15 +889,28 @@ function draftGapIssues(recomposition: ComposeResult<ComposedDocument>): { code:
   ];
 }
 
-/** Mesma regra de coerência BUDGET × ITEMS do hook de emissão, como pendência visível (sem valores). */
+/** Mesmas regras de coerência do hook de emissão (BUDGET × ITEMS e conflito de adjudicação), como pendência visível (sem valores). */
 function coherenceIssues(recomposition: ComposeResult<ComposedDocument>): { code: string; path: string; message: string }[] {
   if (!recomposition.ok) return [];
   const c = assessBudgetItemsCoherence(recomposition.value.values);
-  return c.status === "DIVERGENT"
-    ? [{ code: BUDGET_ITEMS_DIVERGENT, path: "julgamento.valorEstimado", message: c.code === "ITEM_VALUES_MISSING"
-      ? `Valor total estimado sem correspondência no quadro de itens (${c.itemsWithoutValue} de ${c.items} item(ns) sem valor estimado).`
-      : "Valor total estimado diverge da soma dos valores do quadro de itens." }]
-    : [];
+  const adj = assessAdjudicationCoherence(recomposition.value.values);
+  const adjIssue = adj.status === "CONFLICT" ? adjudicationCoherenceIssue(adj) : null;
+  return [
+    ...(c.status === "DIVERGENT"
+      ? [{ code: BUDGET_ITEMS_DIVERGENT, path: "julgamento.valorEstimado", message: c.code === "ITEM_VALUES_MISSING"
+        ? `Valor total estimado sem correspondência no quadro de itens (${c.itemsWithoutValue} de ${c.items} item(ns) sem valor estimado).`
+        : "Valor total estimado diverge da soma dos valores do quadro de itens." }]
+      : []),
+    ...(adjIssue ? [adjIssue] : []),
+  ];
+}
+
+/** HF-VIS-01 — aviso NÃO vinculante: forma de adjudicação renderizada só pela estrutura dos Itens, sem decisão confirmada. */
+function coherenceNotices(recomposition: ComposeResult<ComposedDocument>): { code: string; path: string; message: string }[] {
+  if (!recomposition.ok) return [];
+  const adj = assessAdjudicationCoherence(recomposition.value.values);
+  const notice = adj.status === "PRESUMED" ? adjudicationCoherenceIssue(adj) : null;
+  return notice ? [notice] : [];
 }
 
 const lateBoundView = (refs: readonly { readonly variable: string }[] | undefined) =>
@@ -962,6 +982,9 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
       if (recomposition.ok) {
         const coherence = assessBudgetItemsCoherence(recomposition.value.values);
         if (coherence.status === "DIVERGENT") throw blocked(BUDGET_ITEMS_DIVERGENT, `valor total estimado incoerente com o quadro de itens (${coherence.code}); corrija a Pesquisa de Preços e recomponha`);
+        // OPERATIONAL-READINESS-02 (HF-VIS-01) — forma de adjudicação CONFIRMADA diferente da renderizada pelo Edital: emissão recusada.
+        const adj = assessAdjudicationCoherence(recomposition.value.values);
+        if (adj.status === "CONFLICT") throw blocked(SELECTION_ADJUDICATION_CONFLICT, adjudicationCoherenceIssue(adj)!.message);
       }
 
       // Campos de SISTEMA late-bound (data de emissão): materializados no instante OFICIAL, antes do conteúdo oficial final e do seu hash.

@@ -188,6 +188,31 @@ export function planInstrumentStatusChange(
   return { from, to: instrumentStatus, instrumentStatus, mode: "machine" };
 }
 
+/**
+ * OPERATIONAL-READINESS-02 (C4) — elegibilidade dos instrumentos SUCESSIVOS para a APRESENTAÇÃO, derivada da MESMA guarda do backend
+ * (`planInstrumentStatusChange`): nenhuma regra paralela, nenhuma precondição relaxada. A autoridade continua sendo o serviço, que recusa
+ * a operação de qualquer forma; aqui só se explica ao servidor por que a opção está indisponível.
+ */
+export interface InstrumentEligibility { readonly eligible: boolean; readonly reason: string | null }
+const NOT_ELIGIBLE_REASON: Readonly<Partial<Record<ContractStatus, string>>> = {
+  minuta: "O contrato ainda está em minuta: aditivos e apostilamentos só existem sobre contrato formalizado. Registre a formalização na aba Contrato.",
+  encerrado: "Contrato encerrado: não admite novos instrumentos.",
+  rescindido: "Contrato extinto: não admite novos instrumentos.",
+  arquivado: "Contrato arquivado: não admite novos instrumentos.",
+};
+export function instrumentEligibility(status: ContractStatus): Readonly<Record<ContractInstrumentKind, InstrumentEligibility>> {
+  const of = (k: ContractInstrumentKind): InstrumentEligibility => {
+    try {
+      planInstrumentStatusChange(status, k);
+      return { eligible: true, reason: null };
+    } catch (err) {
+      if (!(err instanceof ContractStatusTransitionError)) throw err;
+      return { eligible: false, reason: NOT_ELIGIBLE_REASON[status] ?? `Situação atual do contrato (${status}) não admite este instrumento.` };
+    }
+  };
+  return { aditivo: of("aditivo"), apostilamento: of("apostilamento") };
+}
+
 // ─── SEM-062 — gestor/fiscal designados POR INSTRUMENTO (apostilamento `gestor`/`fiscal`) ───────────────────────
 
 /** Token estável (não traduzir): o apostilamento de gestor/fiscal não traz exatamente o campo que o seu tipo designa. */

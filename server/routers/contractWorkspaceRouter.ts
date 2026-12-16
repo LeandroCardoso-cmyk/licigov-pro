@@ -24,7 +24,7 @@ import { EXTERNAL_LEGAL_CONCLUSIONS, EXTERNAL_LEGAL_OUTCOMES } from "../domain/e
 import { MAX_TASK_ATTACHMENT_BASE64_CHARS as MAX_EXT_OPINION_BASE64 } from "../domain/taskAttachmentPolicy";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
 import { router, tenantProcedure } from "../_core/trpc";
-import { updateContractFields, transitionContractStatus, ContractStatusTransitionError, type ContractStatus } from "../domain/contractWorkspace";
+import { updateContractFields, transitionContractStatus, ContractStatusTransitionError, instrumentEligibility, type ContractStatus } from "../domain/contractWorkspace";
 import {
   createFromProcurement, createFromDirectProcurement, importExternalContract,
   createManualContract, ManualContractConflictError, ContractStatusConflictError,
@@ -269,7 +269,9 @@ export const contractWorkspaceRouter = router({
         const id = /^(?:user:)?(\d+)$/.exec(String(ev.actor ?? ""))?.[1];
         return { ...ev, actorName: id ? names.get(Number(id)) ?? null : null };
       });
-      return { workspace, documents, addenda, apostilles, occurrences, timeline: namedTimeline, expiration: expirationDate ? { endDate: expirationDate, source: "centro_operacoes" as const } : null };
+      return { workspace, documents, addenda, apostilles, occurrences, timeline: namedTimeline, expiration: expirationDate ? { endDate: expirationDate, source: "centro_operacoes" as const } : null,
+        // C4 — elegibilidade derivada da MESMA guarda do backend (só apresentação; o serviço continua recusando o inelegível).
+        instrumentEligibility: instrumentEligibility(workspace.status) };
     }),
 
   listContracts: tenantProcedure

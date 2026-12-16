@@ -615,6 +615,8 @@ export interface ReviewStateView {
   revalidation: { status: "PASSED" | "BLOCKED"; issues: readonly { code: string; path: string; message: string }[] };
   /** PROMPT 14.3 — referências preliminares do M1 (minuta exata de outro documento); `stale` ⇒ a minuta referenciada mudou. */
   preliminaryReferences?: readonly { kind: string; documentId: string; revision: number; draftStatus: string; stale: boolean }[];
+  /** OPERATIONAL-READINESS-02 (HF-VIS-01) — avisos de coerência não vinculantes (ausentes em respostas anteriores). */
+  coherenceNotices?: readonly { code: string; path: string; message: string }[];
 }
 
 /** Trechos do modelo ainda sem resolução humana válida (pendentes ou desatualizados). */
@@ -692,6 +694,8 @@ export function revalidationIssueMessage(i: { code: string; path: string; messag
       return "Esta minuta referencia a minuta preliminar do TR (ainda não emitida): para emitir o Edital, emita o TR, selecione o TR oficial e recomponha a minuta.";
     case "BUDGET_ITEMS_DIVERGENT":
       return "O valor total estimado não corresponde ao quadro de itens: corrija na Pesquisa de Preços e recomponha a minuta antes da emissão.";
+    case "SELECTION_ADJUDICATION_CONFLICT":
+      return "A forma de adjudicação confirmada no TR diverge da estrutura dos Itens usada pelo Edital (item × lote): ajuste os Itens ou a decisão do TR e recomponha a minuta antes da emissão.";
     default:
       return "Pendência na revalidação do modelo institucional (veja os detalhes técnicos).";
   }
@@ -719,8 +723,10 @@ export function adoptsLegacyDraft(draft: { contentHash?: string | null } | null 
 }
 
 /** Resumo de prontidão para emitir: nada além de informar — a autoridade final é a revalidação do backend na emissão. */
-export function reviewReadiness(r: ReviewStateView | undefined): { ready: boolean; blockers: string[]; technical: string[] } {
-  if (!r || !r.composedByTemplate) return { ready: true, blockers: [], technical: [] };
+export function reviewReadiness(r: ReviewStateView | undefined): { ready: boolean; blockers: string[]; technical: string[]; notices: string[] } {
+  if (!r || !r.composedByTemplate) return { ready: true, blockers: [], technical: [], notices: [] };
+  // HF-VIS-01 — avisos de coerência: visíveis, mas não vinculantes (a autoridade continua sendo a revalidação do backend).
+  const notices = (r.coherenceNotices ?? []).map((n) => n.message);
   const blockers: string[] = [];
   const technical: string[] = [];
   const open = openSlots(r).length;
@@ -739,7 +745,7 @@ export function reviewReadiness(r: ReviewStateView | undefined): { ready: boolea
       technical.push(`${i.code} · ${i.path} — ${i.message}`);
     }
   }
-  return { ready: blockers.length === 0, blockers, technical };
+  return { ready: blockers.length === 0, blockers, technical, notices };
 }
 
 export interface AckOutcome { blockId: string; ok: boolean; error?: string }

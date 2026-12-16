@@ -322,7 +322,7 @@ describe.skipIf(!DB)("Jornada integrada — legado, contratos, aditivos, monitor
     await op.directProcurement.registerProposal({ workspaceId: wsId, supplierName: "Fornecedor Direto Sintético", supplierDocument: "11.222.333/0001-81" /* CNPJ sintético com DV válido (PROMPT 13 valida DV) */, proposalValue: 8000 });
     // Sem etapas artificiais: não exige DFD/ETP/TR; a necessidade é registrada na justificativa (aceite humano).
     expect((await err(op.directProcurement.characterizeNeed({ workspaceId: wsId, description: "x" })))?.code).toBe("NOT_IMPLEMENTED");
-    const sug = await op.directProcurement.generateJustification({ workspaceId: wsId });
+    const sug = await op.directProcurement.generateJustification({ workspaceId: wsId, idempotencyKey: "legacy-continuity-justif-0001" });
     expect(sug.suggestion).toBeTruthy();
     await op.directProcurement.acceptJustification({ workspaceId: wsId, need: "Necessidade sintética de material de limpeza", publicInterest: "Interesse público sintético", motivation: "Motivação sintética da contratação", legalFoundation: "Art. 75, II, da Lei 14.133/2021", benefits: "Benefícios sintéticos", alternatives: "Alternativas sintéticas", basedOnSuggestion: false, confirmAccept: true });
     await op.directProcurement.generatePriceJustification({ workspaceId: wsId, source: "manual", justification: "Preço compatível com o praticado, conferido em três cotações (sintético).", referenceValue: 8000, documentReferences: ["Cotação 1"], confirmOfficial: true });

@@ -1,6 +1,6 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
-import { RECORD_TYPE_LABELS } from "./labels";
+import { RECORD_TYPE_LABELS, operationalStageLabel } from "./labels";
 
 /**
  * OperationalInbox — REAL (tRPC).
@@ -24,7 +24,7 @@ export default function OperationalInbox({ onOpenReference }: OperationalInboxPr
         <li key={o.id}>
           <button type="button" onClick={() => onOpenReference?.("legal_opinion", o.id)} className="flex w-full items-center justify-between px-2 py-1.5 text-left hover:bg-muted">
             <span className="line-clamp-1 text-sm text-foreground">{o.requestType}</span>
-            <span className="text-[11px] text-muted-foreground">{o.currentStage}</span>
+            <span className="text-[11px] text-muted-foreground">{operationalStageLabel("parecer", o.currentStage)}</span>
           </button>
         </li>
       )),

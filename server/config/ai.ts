@@ -278,7 +278,12 @@ export const AI_CONFIG = {
  * os tetos padrão passam a exceder estes valores ⇒ as operações são RECUSADAS antes da IA até a decisão ser tomada).
  * Valor inválido/ausente ⇒ default; teto defensivo de US$ 10 por operação.
  */
-export const DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD = { document_authoring: 0.5, contract_document_generation: 1.0 } as const;
+/**
+ * OPERATIONAL-READINESS-02 (Frente B) — `direct_justification_suggestion`: envelope PREVENTIVO da sugestão de justificativa da
+ * contratação direta (1 execução lógica GENERATE_DOCUMENT, saída ≤ 4.096 tokens, todas as tentativas). Parâmetro de controle da
+ * operação — não autoriza chamada paga, não é previsão de fatura e não altera modelo, política ou limite de saída.
+ */
+export const DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD = { document_authoring: 0.5, contract_document_generation: 1.0, direct_justification_suggestion: 0.5 } as const;
 const MAX_COGNITIVE_OPERATION_BUDGET_USD = 10;
 function budgetOrDefault(raw: string | undefined, fallback: number): number {
   const t = (raw ?? "").trim();
@@ -286,15 +291,17 @@ function budgetOrDefault(raw: string | undefined, fallback: number): number {
   const n = Number(t);
   return Number.isFinite(n) && n > 0 && n <= MAX_COGNITIVE_OPERATION_BUDGET_USD ? n : fallback;
 }
-export function resolveCognitiveOperationBudgetsUsd(env: { AI_BUDGET_DOCUMENT_AUTHORING_USD?: string; AI_BUDGET_CONTRACT_GENERATION_USD?: string }): {
-  document_authoring: number; contract_document_generation: number;
+export function resolveCognitiveOperationBudgetsUsd(env: { AI_BUDGET_DOCUMENT_AUTHORING_USD?: string; AI_BUDGET_CONTRACT_GENERATION_USD?: string; AI_BUDGET_DIRECT_JUSTIFICATION_USD?: string }): {
+  document_authoring: number; contract_document_generation: number; direct_justification_suggestion: number;
 } {
   return {
     document_authoring: budgetOrDefault(env.AI_BUDGET_DOCUMENT_AUTHORING_USD, DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.document_authoring),
     contract_document_generation: budgetOrDefault(env.AI_BUDGET_CONTRACT_GENERATION_USD, DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation),
+    direct_justification_suggestion: budgetOrDefault(env.AI_BUDGET_DIRECT_JUSTIFICATION_USD, DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD.direct_justification_suggestion),
   };
 }
 export const COGNITIVE_OPERATION_BUDGETS_USD = resolveCognitiveOperationBudgetsUsd({
   AI_BUDGET_DOCUMENT_AUTHORING_USD: process.env.AI_BUDGET_DOCUMENT_AUTHORING_USD,
   AI_BUDGET_CONTRACT_GENERATION_USD: process.env.AI_BUDGET_CONTRACT_GENERATION_USD,
+  AI_BUDGET_DIRECT_JUSTIFICATION_USD: process.env.AI_BUDGET_DIRECT_JUSTIFICATION_USD,
 });

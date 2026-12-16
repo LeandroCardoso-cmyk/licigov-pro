@@ -409,15 +409,16 @@ describe("Auditoria P1-1 — mudança de tarifa (01/01/2027) é recusada antes d
     expect(() => reserveExecution(raised, { tenantId: 3, task: "GENERATE_DOCUMENT", ceiling: c })).not.toThrow();
   });
   it("orçamentos: defaults da HOM-FAST-01; ENV válido sobrescreve; inválido/negativo/acima de US$ 10 ⇒ default", () => {
-    expect(resolveCognitiveOperationBudgetsUsd({})).toEqual({ document_authoring: 0.5, contract_document_generation: 1 });
-    expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_DOCUMENT_AUTHORING_USD: "1.2", AI_BUDGET_CONTRACT_GENERATION_USD: "2.5" }))
-      .toEqual({ document_authoring: 1.2, contract_document_generation: 2.5 });
+    expect(resolveCognitiveOperationBudgetsUsd({})).toEqual({ document_authoring: 0.5, contract_document_generation: 1, direct_justification_suggestion: 0.5 });
+    expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_DOCUMENT_AUTHORING_USD: "1.2", AI_BUDGET_CONTRACT_GENERATION_USD: "2.5", AI_BUDGET_DIRECT_JUSTIFICATION_USD: "0.3" }))
+      .toEqual({ document_authoring: 1.2, contract_document_generation: 2.5, direct_justification_suggestion: 0.3 });
     for (const bad of ["abc", "-1", "0", "11", "1e3", " "]) {
       expect(resolveCognitiveOperationBudgetsUsd({ AI_BUDGET_DOCUMENT_AUTHORING_USD: bad }).document_authoring).toBe(0.5);
     }
     expect(COGNITIVE_OPERATION_BUDGETS_USD).toEqual(resolveCognitiveOperationBudgetsUsd({
       AI_BUDGET_DOCUMENT_AUTHORING_USD: process.env.AI_BUDGET_DOCUMENT_AUTHORING_USD,
       AI_BUDGET_CONTRACT_GENERATION_USD: process.env.AI_BUDGET_CONTRACT_GENERATION_USD,
+      AI_BUDGET_DIRECT_JUSTIFICATION_USD: process.env.AI_BUDGET_DIRECT_JUSTIFICATION_USD,
     }));
   });
   it("piso planejado usa o provider EFETIVO do adapter: Gemini tarifado ⇒ positivo; mock offline (só dev/test) ⇒ zero", () => {

@@ -163,7 +163,7 @@ describe.skipIf(!DB)("LICIGOV-FAST — jornadas integradas (MySQL real, tenant s
     for (const kind of ["dfd", "etp", "tr", "edital"] as const) {
       for (const format of ["docx", "pdf"] as const) {
         const out = await api.procurementProcess.exportDocument({ processId: pid, kind, format });
-        expect(out.fileName).toMatch(new RegExp(`^${kind.toUpperCase()}_IJ-${RUN}_rascunho_v1\\.${format}$`));
+        expect(out.fileName).toMatch(new RegExp(`^${kind.toUpperCase()}_IJ-${RUN}_rascunho_r[1-9]\\d*\\.${format}$`));
         const key = [...STORED.keys()].filter((k) => k.endsWith(`.${format}`) && k.includes(`/${ORG}/`)).pop()!;
         const buf = STORED.get(key)!;
         expect(format === "docx" ? isDocx(buf) : isPdf(buf), `${kind}.${format}`).toBe(true);

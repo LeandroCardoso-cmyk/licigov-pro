@@ -3,6 +3,8 @@ import { trpc } from "../../lib/trpc";
 import { buildSavePatch, hydrationKey, useHydratedForm } from "../../lib/formHydration";
 import { CopilotAnalysisBadge, CopilotAnalysisNote } from "../copilots/CopilotAnalysisBadge";
 import { RECOMMENDATION_LABELS } from "@/lib/recommendationLabels";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { shouldRotateAssistKeyOnError } from "../procurement/dfdFieldSources";
 
 /**
  * ContractJustificationWorkspace — REAL (tRPC).
@@ -37,7 +39,12 @@ export default function ContractJustificationWorkspace({ workspaceId, readOnly =
   const [basedOnSuggestion, setBasedOnSuggestion] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
 
-  const generate = trpc.directProcurement.generateJustification.useMutation();
+  // OPERATIONAL-READINESS-02 — uma chave por tentativa lógica: rotaciona após sucesso; preservada em "em processamento" (retry da mesma).
+  const { key: suggestKey, rotate: rotateSuggestKey } = useIdempotencyKey();
+  const generate = trpc.directProcurement.generateJustification.useMutation({
+    onSuccess: () => rotateSuggestKey(),
+    onError: (e) => { if (shouldRotateAssistKeyOnError(e.data?.code, e.message)) rotateSuggestKey(); },
+  });
   const accept = trpc.directProcurement.acceptJustification.useMutation({
     onSuccess: () => { setConfirm(false); void utils.directProcurement.getJustifications.invalidate({ workspaceId }); },
   });
@@ -50,7 +57,7 @@ export default function ContractJustificationWorkspace({ workspaceId, readOnly =
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">Justificativa da Contratação</h3>
-        {!readOnly && <button type="button" onClick={() => generate.mutate({ workspaceId })} disabled={generate.isPending}
+        {!readOnly && <button type="button" onClick={() => generate.mutate({ workspaceId, idempotencyKey: suggestKey })} disabled={generate.isPending}
           className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {generate.isPending ? "Gerando…" : "Gerar sugestão com copilotos"}
         </button>}

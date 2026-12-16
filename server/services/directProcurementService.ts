@@ -55,6 +55,13 @@ import {
   lockDirectWorkspaceForImport, findDirectPriceImport, insertDirectPriceImportTx, listDirectPriceImports, listDirectPriceImportItems,
 } from "../db/directPriceImport";
 import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./idempotencyService";
+// OPERATIONAL-READINESS-02 (Frente B) — envelope preventivo da sugestão de justificativa (mesmos mecanismos da AI-COST-ENFORCEMENT-01).
+import {
+  openCognitiveBudget, assertBudgetFeasible, isCognitiveBudgetRefusal,
+  COGNITIVE_OPERATION_BUDGETS_USD, COGNITIVE_BUDGET_EXCEEDED, COGNITIVE_BUDGET_BREACHED,
+} from "./cognitiveCostBudget";
+import { plannedOutputCostFloorMicroUsd } from "./aiExecutionEngine";
+import { COPILOT_TASK } from "./copilotReasoningService";
 import { type DirectProcurementWorkspace } from "../domain/directProcurementWorkspace";
 import type { CopilotType } from "../domain/institutionalCopilot";
 import {
@@ -103,7 +110,9 @@ export interface Recommendation {
 
 /** Prompt 12 (IA-026) — uma execução cognitiva estruturada para a sugestão de justificativa. */
 const JUSTIFICATION_COPILOTS: CopilotType[] = ["agente_contratacao"];
-const JUSTIFICATION_MAX_OUTPUT_TOKENS = 4096;
+export const JUSTIFICATION_MAX_OUTPUT_TOKENS = 4096;
+/** OPERATIONAL-READINESS-02 — operação de idempotência do COMANDO (a sugestão não persiste nada; o replay devolve a mesma sugestão). */
+export const DIRECT_JUSTIFICATION_SUGGEST_OP = "direct.justification.suggest";
 
 async function requireWorkspace(id: string, orgId: number): Promise<DirectProcurementWorkspace> {
   const ws = await getDirectProcurementWorkspace(id, orgId);
@@ -325,8 +334,13 @@ export async function generateContractJustification(params: {
   correlationId: string;
   /** R9 / SEM-076 — quem pediu a sugestão (ator da timeline). */
   actorUserId?: number;
+  /**
+   * OPERATIONAL-READINESS-02 — chave idempotente do COMANDO (exigida pela API). Mesma chave + mesmos fatos ⇒ a sugestão já produzida é
+   * devolvida sem nova execução cognitiva; fatos diferentes ⇒ CONFLICT; em andamento ⇒ CONFLICT; falha ⇒ a chave é liberada (retomada).
+   */
+  idempotencyKey?: string;
   invoke?: (prompt: string) => Promise<string>;
-}): Promise<{ suggestion: ContractJustificationSuggestion | null; justification: Awaited<ReturnType<typeof getContractJustification>>; recommendation: Recommendation }> {
+}): Promise<{ suggestion: ContractJustificationSuggestion | null; justification: Awaited<ReturnType<typeof getContractJustification>>; recommendation: Recommendation; replayed?: boolean }> {
   const ws = await requireWorkspace(params.workspaceId, params.organizationId);
   assertKernelAccess(DOMAIN, "institutional_rag");
   assertKernelAccess(DOMAIN, "copilot_infrastructure");
@@ -348,6 +362,38 @@ export async function generateContractJustification(params: {
     ...(await justificationContextFacts(ws, params.organizationId, price?.lineage ?? null, proposals)),
   };
 
+  // ── Idempotência do comando (mecanismo existente `idempotency_keys`; nenhuma infraestrutura nova) ──────────────────────
+  const replayKey = params.idempotencyKey && params.actorUserId && params.actorUserId > 0
+    ? { key: params.idempotencyKey, user: params.actorUserId, org: params.organizationId } : null;
+  if (replayKey) {
+    const payloadHash = createHash("sha256").update(JSON.stringify({
+      op: DIRECT_JUSTIFICATION_SUGGEST_OP, org: params.organizationId, ws: ws.id, facts,
+    })).digest("hex");
+    const check = await checkIdempotency(replayKey.key, replayKey.user, replayKey.org, DIRECT_JUSTIFICATION_SUGGEST_OP, payloadHash);
+    if (check.status === "completed") {
+      if (check.payloadMismatch) throw new TRPCError({ code: "CONFLICT", message: "Chave de sugestão reutilizada com dados do processo diferentes — gere uma nova sugestão." });
+      const cached = check.response as { suggestion: ContractJustificationSuggestion | null; recommendation: Recommendation };
+      return { suggestion: cached.suggestion, recommendation: cached.recommendation, justification: await getContractJustification(ws.id, params.organizationId), replayed: true };
+    }
+    if (check.status === "processing") throw new TRPCError({ code: "CONFLICT", message: "Uma sugestão de justificativa já está em processamento para esta solicitação — aguarde a conclusão." });
+  }
+  const releaseKey = async (): Promise<void> => { if (replayKey) await failIdempotencyKey(replayKey.key, replayKey.user, replayKey.org).catch(() => undefined); };
+
+  try {
+  // ── Envelope financeiro PREVENTIVO (só no pipeline oficial; o seam `invoke` de teste não chama provider pago) ─────────
+  const costBudget = params.invoke ? undefined : openCognitiveBudget({
+    tenantId: params.organizationId, operation: "direct_justification_suggestion",
+    correlationId: params.correlationId, limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.direct_justification_suggestion,
+  });
+  if (costBudget) {
+    try {
+      assertBudgetFeasible(costBudget, plannedOutputCostFloorMicroUsd(JUSTIFICATION_COPILOTS.map((c) => COPILOT_TASK[c]), JUSTIFICATION_MAX_OUTPUT_TOKENS), "direct_justification_suggestion");
+    } catch (err) {
+      if (isCognitiveBudgetRefusal(err)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Sugestão não iniciada: ${err.message}. Nenhuma chamada de IA foi feita.` });
+      throw err;
+    }
+  }
+
   const orchestration = await orchestrateMultiCopilot({
     organizationId: params.organizationId,
     request: justificationRetrievalQuery(facts),
@@ -358,7 +404,13 @@ export async function generateContractJustification(params: {
     responseSchema: JUSTIFICATION_RESPONSE_SCHEMA,
     maxOutputTokens: JUSTIFICATION_MAX_OUTPUT_TOKENS,
     actorUserId: params.actorUserId,
+    costBudget,
   });
+  // Recusa do orçamento (reserva antes da chamada) ou teto violado: o orquestrador converte em `failed`; aqui vira recusa explícita.
+  if (costBudget && (costBudget.refusals.length > 0 || costBudget.breached)) {
+    const code = costBudget.refusals[0]?.code ?? (costBudget.breached ? COGNITIVE_BUDGET_BREACHED : COGNITIVE_BUDGET_EXCEEDED);
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Sugestão não gerada: ${code} — orçamento de IA da operação insuficiente ou teto violado; nada foi registrado.` });
+  }
 
   const analysis = orchestration.consolidated.analysis;
   const run = orchestration.perCopilot[0];
@@ -422,10 +474,7 @@ export async function generateContractJustification(params: {
       : "Sugestão de justificativa solicitada, sem análise concluída da IA (nada foi registrado).",
     refId: ws.id, correlationId: params.correlationId,
   });
-  return {
-    suggestion,
-    justification: await getContractJustification(ws.id, params.organizationId),
-    recommendation: {
+  const recommendation: Recommendation = {
       reasoning,
       explainability,
       // RH-01 / UX-188 — origem em linguagem administrativa (antes "copilotos:juridico,… · fontes: …").
@@ -434,8 +483,17 @@ export async function generateContractJustification(params: {
       sources,
       pendingFacts,
       rejectable: true,
-    },
   };
+  // Só uma sugestão efetivamente produzida é fixada na chave; sem sugestão (falha/indisponibilidade) a chave é liberada para retomada.
+  if (replayKey) {
+    if (suggestion) await saveIdempotencyResult(replayKey.key, replayKey.user, replayKey.org, { suggestion, recommendation });
+    else await releaseKey();
+  }
+  return { suggestion, justification: await getContractJustification(ws.id, params.organizationId), recommendation };
+  } catch (err) {
+    await releaseKey();
+    throw err;
+  }
 }
 
 /**
@@ -784,6 +842,9 @@ export async function seedRequiredDocuments(params: {
  * só acrescenta itens ausentes (ids determinísticos por nome); nunca remove, renomeia nem altera itens existentes, anexos ou
  * validações (processos em andamento preservados). Sem hipótese reconhecida ⇒ checklist base do tipo.
  */
+/** Chave do evento singleton da geração inicial do checklist (C6). */
+export const CHECKLIST_INITIAL_EVENT_KEY = "direct-checklist-initial";
+
 export async function syncContextualChecklist(
   ws: { id: string; procurementType: "dispensa" | "inexigibilidade"; legalBasis?: string | null }, organizationId: number, correlationId: string, actorUserId: number | null,
 ): Promise<RequiredDocumentRow[]> {
@@ -810,6 +871,16 @@ export async function syncContextualChecklist(
     });
   }
   const demoted = plan.makeOptional.filter((n) => !deferredOptional.includes(n));
+  // OPERATIONAL-READINESS-02 (C6) — a 1ª geração determinística do checklist passa a ser rastreável. Evento SINGLETON (chave estável
+  // por processo ⇒ id determinístico + insert-or-ignore): replay ou duas 1ªs sincronizações concorrentes produzem EXATAMENTE um evento.
+  // Só nasce quando os requisitos são efetivamente criados agora (nenhum evento histórico é simulado para checklists já existentes).
+  if (existing.length === 0 && plan.add.length > 0) {
+    await recordProcessEvent({
+      organizationId, processId: ws.id, eventType: "change", actor: actorUserId ? String(actorUserId) : "sistema",
+      summary: `Checklist inicial gerado para o fundamento ${legalBasis || "informado"}: ${plan.add.length} requisito(s) (${plan.add.join("; ")}).`,
+      refId: ws.id, correlationId, idempotencyKey: CHECKLIST_INITIAL_EVENT_KEY,
+    });
+  }
   // Só o adiamento (nada mudou) não gera evento a cada sincronização: a timeline registra mudanças efetivas.
   if (existing.length > 0 && (plan.add.length || demoted.length || plan.makeRequired.length)) {
     const parts = [
