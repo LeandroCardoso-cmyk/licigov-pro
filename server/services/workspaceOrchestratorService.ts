@@ -102,6 +102,12 @@ export async function orchestrateMultiCopilot(params: {
   actorUserId?: number;
   /** AI-COST-ENFORCEMENT-01 — orçamento vinculante da operação, compartilhado (reserva síncrona) entre os copilotos paralelos. */
   costBudget?: CognitiveCostBudget;
+  /**
+   * COGNITIVE-DOCUMENT-FIDELITY-01 — instruções/structured output PRÓPRIOS de um copiloto (ex.: o redator da minuta
+   * responde no schema do documento enquanto os demais seguem analistas em texto livre). Mesma execução por copiloto:
+   * não acrescenta chamadas; ausente ⇒ comportamento anterior.
+   */
+  copilotOverrides?: Partial<Record<CopilotType, { instructions?: string; responseSchema?: { name: string; schema: Record<string, unknown> } }>>;
 }): Promise<MultiCopilotResult> {
   const { organizationId: orgId, request, correlationId } = params;
 
@@ -137,8 +143,8 @@ export async function orchestrateMultiCopilot(params: {
         invoke: params.invoke,
         // IA-025 — o ContextPackage resolvido é efetivamente CONSUMIDO pelo engine (antes era calculado e descartado).
         contextPackage,
-        instructions: params.instructions,
-        responseSchema: params.responseSchema,
+        instructions: params.copilotOverrides?.[copilotType]?.instructions ?? params.instructions,
+        responseSchema: params.copilotOverrides?.[copilotType]?.responseSchema ?? params.responseSchema,
         maxOutputTokens: params.maxOutputTokens,
         actorUserId: params.actorUserId,
         costBudget: params.costBudget,

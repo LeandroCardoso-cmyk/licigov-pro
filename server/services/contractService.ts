@@ -80,6 +80,14 @@ import {
   contractAlreadyExistsMessage, contractNumberTakenText, decideContractCreateOnExisting, normalizeContractNumber,
 } from "../domain/contractCreation";
 import { getDirectInstructionState } from "./directInstructionGuard";
+import {
+  CONTRACT_DRAFT_NOT_PRODUCED, CONTRACT_DRAFT_RESPONSE_SCHEMA, ContractDraftContractError, ORIGIN_LABEL, composeContractDraftContent,
+  contractAnalysisInstructions, contractDraftInstructions, contractDraftRetrievalQuery, parseContractDraftOutput, registeredContractValue,
+  normalizePendingFact, type ContractDraftFacts, type ContractDraftOutput,
+} from "../domain/contractDraftAuthoring";
+import { canonicalizeCitationsForValidation, flagUndeclaredFacts, removeRejectedReferences } from "../domain/directProcurementJustificationSuggestion";
+import { getAuthoringLegalIndex } from "./authoring/authoringCorpus";
+import { validateCitedLegalReferences } from "./authoring/legalReferenceValidationService";
 
 const DOMAIN = "contratos" as const;
 const log = serviceLogger("contractService");
@@ -525,13 +533,24 @@ export async function generateContractDocument(params: {
     }
   }
 
+  // COGNITIVE-DOCUMENT-FIDELITY-01 (HF-R04-01) — minuta de CONTRATO: os fatos registrados do contrato vão aos 3 copilotos e o
+  // copiloto redator (agente_contratacao) responde no contrato estruturado de cláusulas. Mesmas 3 execuções e mesmo
+  // orçamento compartilhado; termos de instrumento (aditivo/apostilamento) e rescisão seguem o fluxo anterior.
+  const draftFacts = params.kind === "contrato" && !instrument ? await loadContractDraftFacts(ws, params.organizationId) : null;
   const orchestration = await orchestrateMultiCopilot({
     organizationId: params.organizationId,
-    request: `Elaborar minuta de ${params.kind} para o contrato ${ws.contractNumber} (objeto: "${ws.object}"), com cláusulas obrigatórias e facultativas conforme a Lei 14.133/2021.`,
+    request: draftFacts
+      ? contractDraftRetrievalQuery(draftFacts)
+      : `Elaborar minuta de ${params.kind} para o contrato ${ws.contractNumber} (objeto: "${ws.object}"), com cláusulas obrigatórias e facultativas conforme a Lei 14.133/2021.`,
     copilotTypes: CONTRACT_DOMAIN_COPILOTS,
     correlationId: params.correlationId,
     invoke: params.invoke,
     costBudget,
+    ...(draftFacts ? {
+      instructions: contractAnalysisInstructions(draftFacts),
+      copilotOverrides: { [CONTRACT_DRAFTER]: { instructions: contractDraftInstructions(draftFacts), responseSchema: CONTRACT_DRAFT_RESPONSE_SCHEMA } },
+      actorUserId: params.actorUserId,
+    } : {}),
   });
   // Uma recusa de orçamento em qualquer copiloto NÃO vira minuta "parcial": nada é gerado (as chamadas já feitas ficaram
   // dentro do orçamento reservado).
@@ -540,7 +559,19 @@ export async function generateContractDocument(params: {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Minuta não gerada: ${code} — orçamento de IA da operação insuficiente ou teto violado; nenhuma minuta parcial é gravada.` });
   }
 
+  // HF-R04-01 — o clausulado do redator é validado (JSON + Zod, fail-closed) e saneado (citações fora do corpus, valores e
+  // números não registrados ⇒ [REVISAR]). Sem clausulado válido NADA é gravado: a minuta anterior permanece intacta e a
+  // geração nunca é declarada como sucesso gravando só referências para redigir.
+  const draft = draftFacts ? await resolveContractDraftOrRefuse(orchestration, draftFacts, ws, params) : null;
   const aiCompleted = orchestration.consolidated.analysis.state === "completed" || orchestration.consolidated.analysis.state === "partial";
+  // A análise dos copilotos (apoio à revisão) fica SEPARADA do texto contratual: o JSON do redator nunca vira "reasoning".
+  const analysisSummary = draft ? contractAnalysisReasoning(orchestration, draft.rationale) : orchestration.consolidated.summary;
+  const composed = draft && draftFacts
+    ? composeContractDraftContent({
+      title: `${titleForKind(params.kind)} — ${ws.contractNumber}`, facts: draftFacts, clauses: draft.clauses,
+      pendingFacts: draft.pendingFacts, legalBasis: orchestration.consolidated.legalBasis,
+    })
+    : null;
   const contractHeader = { contractNumber: ws.contractNumber, contractor: ws.contractor ?? "", object: ws.object ?? "", term: ws.term ?? "" };
   // Alterações ANTERIORES do mesmo contrato (histórico declarado ou do sistema) entram no termo — nada é inventado.
   const priorAddenda: PriorAddendumLine[] = instrument?.kind === "aditivo"
@@ -551,6 +582,8 @@ export async function generateContractDocument(params: {
     ? buildAddendumTermContent(contractHeader, instrument.data, orchestration.consolidated.suggestions, orchestration.consolidated.legalBasis, priorAddenda)
     : instrument?.kind === "apostilamento"
       ? buildApostilleTermContent(contractHeader, instrument.data, orchestration.consolidated.suggestions)
+      : composed
+        ? composed.content
       : [
         `# ${titleForKind(params.kind)} — ${ws.contractNumber}`,
         `Contratado: ${ws.contractor || "—"} · Objeto: ${ws.object || "—"} · Vigência: ${ws.term || "—"}`,
@@ -578,7 +611,7 @@ export async function generateContractDocument(params: {
     organizationId: params.organizationId, contractId: ws.id, kind: params.kind,
     title, content, refId: params.refId,
     metadata: {
-      clauseOrigin: instrument ? "instrumento_registrado" : "template_institucional",
+      clauseOrigin: instrument ? "instrumento_registrado" : draft ? "copiloto_redator_revisavel" : "template_institucional",
       ...(instrument ? { instrumentId: instrument.data.id, instrumentKind: instrument.kind } : {}),
       template: `contrato_${params.kind}`,
       templateVersion: "1.0",
@@ -587,9 +620,10 @@ export async function generateContractDocument(params: {
       appliedRecommendations: orchestration.consolidated.suggestions,
       analysisState: orchestration.consolidated.analysis.state,
       evidenceCoverage: orchestration.consolidated.analysis.evidence,
-      reasoning: orchestration.consolidated.summary,
+      reasoning: analysisSummary,
       explainability: orchestration.consolidated.suggestions.join(" · "),
       provenance: `document_engine+copilotos:${orchestration.selectedCopilots.join(",")}`,
+      ...(draft && composed ? { draft: { clauseCount: composed.clauseCount, pendingFacts: composed.pendingFacts, sanitizedMarks: draft.marks, copilotConflicts: orchestration.conflicts } } : {}),
     },
     correlationId: params.correlationId,
   });
@@ -616,19 +650,102 @@ export async function generateContractDocument(params: {
       ...(instrument?.kind === "aditivo" ? { addendumLimitPolicy: legalPolicyMarker("SEM-084_CANONICAL_ADDENDUM_LIMITS") } : {}),
     },
   });
-  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "recommendation", actor: timelineActor(params.actorUserId), summary: aiCompleted ? `Minuta de ${params.kind} gerada com apoio da IA (rascunho revisável).` : `Minuta de ${params.kind} gerada sem análise concluída da IA (estrutura e evidências; rascunho revisável).`, refId: doc.id, correlationId: params.correlationId });
+  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "recommendation", actor: timelineActor(params.actorUserId), summary: composed ? `Minuta de ${params.kind} gerada com apoio da IA: ${composed.clauseCount} cláusula(s) e ${composed.pendingFacts.length} pendência(s) (rascunho revisável).` : aiCompleted ? `Minuta de ${params.kind} gerada com apoio da IA (rascunho revisável).` : `Minuta de ${params.kind} gerada sem análise concluída da IA (estrutura e evidências; rascunho revisável).`, refId: doc.id, correlationId: params.correlationId });
 
   return {
     document,
     officialDocumentId: official.id,
     recommendation: {
-      reasoning: orchestration.consolidated.summary,
+      reasoning: analysisSummary,
       explainability: orchestration.consolidated.suggestions.join(" · "),
       provenance: `copilotos:${orchestration.selectedCopilots.join(",")}`,
       analysis: orchestration.consolidated.analysis,
       rejectable: true,
     },
   };
+}
+
+/** Copiloto que REDIGE a minuta (Cognitive Task GENERATE_DOCUMENT); os demais são analistas (apoio à revisão). */
+const CONTRACT_DRAFTER = "agente_contratacao" as const;
+
+/**
+ * HF-R04-01 — fatos AUTORITATIVOS do próprio contrato (tenant-scoped). O número do processo de origem só é resolvido
+ * no PRÓPRIO órgão e só quando o contrato já está vinculado (nunca vínculo automático de contrato avulso); valor 0/ausente
+ * ⇒ não registrado; o prazo segue como TEXTO; a data de término só entra se estiver registrada no monitoramento.
+ */
+async function loadContractDraftFacts(ws: ContractWorkspace, organizationId: number): Promise<ContractDraftFacts> {
+  let originProcessNumber = "";
+  if (ws.originProcess) {
+    if (ws.originType === "processo_licitatorio") originProcessNumber = (await getProcess(ws.originProcess, organizationId))?.processNumber ?? "";
+    else if (ws.originType === "contratacao_direta") originProcessNumber = (await getDirectProcurementWorkspace(ws.originProcess, organizationId))?.processNumber ?? "";
+  }
+  return {
+    contractNumber: ws.contractNumber, contractor: ws.contractor ?? "", object: ws.object ?? "",
+    value: registeredContractValue(ws.value), termText: ws.term ?? "",
+    endDate: await getCurrentExpirationDate(organizationId, "contrato", ws.id),
+    originLabel: ORIGIN_LABEL[ws.originType] ?? ws.originType, originProcessNumber,
+    manager: ws.manager ?? "", inspector: ws.inspector ?? "", status: ws.status,
+  };
+}
+
+type ResolvedContractDraft = ContractDraftOutput & { readonly marks: number };
+
+/** Saneamento por cláusula (mesmas guardas da justificativa da contratação direta): citação fora do corpus sai; fato não registrado ⇒ [REVISAR]. */
+function sanitizeDraftClauses(draft: ContractDraftOutput, f: ContractDraftFacts): ResolvedContractDraft {
+  const index = getAuthoringLegalIndex();
+  const declared = {
+    processNumber: [f.originProcessNumber, f.contractNumber].filter(Boolean).join(" "), object: f.object, procurementType: "", procedureType: "",
+    legalBasis: "", referenceValue: f.value, referenceValueOrigin: null, proposalCount: 0,
+  };
+  let marks = 0;
+  const clean = (text: string): string => {
+    const rejected = text.split(/(?<=;)\s+|(?<=[\p{L}\d)\]]\.)\s+(?=\p{Lu})/u)
+      .flatMap((sentence) => validateCitedLegalReferences(index, canonicalizeCitationsForValidation(sentence, index.diplomas.keys())).rejected);
+    marks += rejected.length;
+    const flagged = flagUndeclaredFacts(removeRejectedReferences(text, rejected), declared);
+    marks += flagged.flagged;
+    return flagged.text.trim();
+  };
+  return {
+    clauses: draft.clauses.map((c) => ({ title: c.title, text: clean(c.text) })),
+    pendingFacts: draft.pendingFacts.map((p) => clean(normalizePendingFact(p))).filter(Boolean),
+    rationale: draft.rationale.trim(),
+    marks,
+  };
+}
+
+async function resolveContractDraftOrRefuse(
+  orchestration: Awaited<ReturnType<typeof orchestrateMultiCopilot>>, facts: ContractDraftFacts, ws: ContractWorkspace,
+  params: { organizationId: number; correlationId: string; actorUserId?: number },
+): Promise<ResolvedContractDraft> {
+  const run = orchestration.perCopilot.find((p) => p.copilotType === CONTRACT_DRAFTER);
+  let reason = run ? (run.execution.status === "failed" ? "execução da IA falhou" : run.execution.status === "empty" ? "resposta vazia da IA" : "") : "copiloto redator não executado";
+  if (run && run.execution.status === "completed") {
+    try {
+      return sanitizeDraftClauses(parseContractDraftOutput(run.execution.responseText), facts);
+    } catch (err) {
+      reason = err instanceof ContractDraftContractError ? "resposta da IA fora do formato da minuta" : "falha ao processar a resposta da IA";
+    }
+  }
+  log.warn("contract_draft_not_produced", { organizationId: params.organizationId, contractId: ws.id, reason, correlationId: params.correlationId });
+  await recordProcessEvent({
+    organizationId: params.organizationId, processId: ws.id, eventType: "recommendation", actor: timelineActor(params.actorUserId),
+    summary: `Geração da minuta de contrato solicitada, sem clausulado válido da IA (${reason}); nenhuma versão nova foi gravada.`,
+    refId: ws.id, correlationId: params.correlationId,
+  });
+  throw new TRPCError({
+    code: "PRECONDITION_FAILED",
+    message: `${CONTRACT_DRAFT_NOT_PRODUCED}: a IA não produziu clausulado válido (${reason}). Nenhuma versão nova da minuta foi gravada; a versão anterior, se houver, permanece inalterada. Tente novamente.`,
+  });
+}
+
+/** Análise dos copilotos para a revisão (texto dos analistas + síntese do redator) — nunca o JSON do clausulado. */
+function contractAnalysisReasoning(orchestration: Awaited<ReturnType<typeof orchestrateMultiCopilot>>, drafterRationale: string): string {
+  const parts = orchestration.perCopilot
+    .filter((p) => p.copilotType !== CONTRACT_DRAFTER && p.execution.status === "completed")
+    .map((p) => `[${p.copilotType}] ${p.summary.trim()}`);
+  if (drafterRationale) parts.push(`[${CONTRACT_DRAFTER}] ${drafterRationale}`);
+  return parts.length > 0 ? parts.join("\n\n") : "Minuta redigida pela IA a partir dos dados registrados; sem análise complementar concluída.";
 }
 
 function titleForKind(kind: ContractDocumentKind): string {

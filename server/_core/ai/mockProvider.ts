@@ -75,6 +75,27 @@ function tryBuildStructuredFromSchema(schema: Record<string, unknown> | undefine
       pendencias: ["Provider de teste (mock): nenhuma especificação real foi produzida."],
     });
   }
+  // COGNITIVE-DOCUMENT-FIDELITY-01 — contrato da MINUTA contratual (`clauses` + `pendingFacts` + `rationale`). Texto
+  // NEUTRO e rotulado como mock: reaproveita apenas fatos presentes no prompt (objeto, valor e prazo registrados) e marca
+  // [REVISAR] o que não está registrado — nenhum fato é inventado.
+  if (props?.clauses && props?.pendingFacts && props?.rationale) {
+    const fact = (label: string) => new RegExp(`- ${label}:\\s*([^\\n]+)`).exec(seed)?.[1]?.trim() ?? "";
+    const object = fact("Objeto");
+    const valueLine = fact("Valor registrado");
+    const value = /^R\$\s?[\d.,]+/.exec(valueLine)?.[0] ?? null;
+    const term = fact("Prazo/vigência informado \\(texto\\)");
+    const known = (v: string) => v && !/^NÃO REGISTRAD/.test(v);
+    return JSON.stringify({
+      clauses: [
+        { title: "DO OBJETO", text: `O presente contrato tem por objeto ${known(object) ? object : "[REVISAR: objeto não registrado]"} (texto de teste do provider mock; não representa redação real).` },
+        { title: "DO PREÇO E DAS CONDIÇÕES DE PAGAMENTO", text: value ? `O valor do contrato é de ${value}, conforme registrado, pago nas condições a definir [REVISAR: condições de pagamento e dotação orçamentária] (texto de teste do provider mock).` : "O valor do contrato será [REVISAR: valor não registrado] (texto de teste do provider mock)." },
+        { title: "DO PRAZO E DA VIGÊNCIA", text: `O prazo do contrato é ${known(term) ? term : "[REVISAR: prazo não registrado]"}, contado na forma a definir [REVISAR: datas de início e término] (texto de teste do provider mock).` },
+        { title: "DAS OBRIGAÇÕES DAS PARTES", text: "As partes cumprirão as obrigações definidas no instrumento convocatório e na proposta [REVISAR: obrigações específicas] (texto de teste do provider mock)." },
+      ],
+      pendingFacts: ["Provider de teste (mock): nenhuma redação real foi produzida."],
+      rationale: "Rascunho gerado pelo provider de teste (mock) — não representa análise real.",
+    });
+  }
   const sections = props?.sections as { items?: { properties?: { key?: { enum?: unknown } } } } | undefined;
   const enumKeys = sections?.items?.properties?.key?.enum;
   if (!Array.isArray(enumKeys) || enumKeys.length === 0) return null;
