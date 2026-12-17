@@ -77,8 +77,9 @@ export async function main(): Promise<number> {
 
   const { createTemplateWorkflowPorts } = await import("../server/services/institutionalTemplates/integration");
   const { planCandidateRegistration, registerCandidateDraft } = await import("../server/services/institutionalTemplates/candidateRegistrationService");
-  const { bindAuthorityToExecutor, databaseMatches, executionGuardFailures, executorCredentialsFromEnv } = await import("../server/domain/institutionalTemplates/candidateExecution");
+  const { bindAuthorityToExecutor, candidateCorrelationId, databaseMatches, executionGuardFailures, executorCredentialsFromEnv } = await import("../server/domain/institutionalTemplates/candidateExecution");
   const runId = arg("run-id") ?? String(Date.now());
+  candidateCorrelationId(runId);                                       // correlationId efetivo ≤ capacidade do schema — recusa antes do banco
   const base = { organizationId, ...(identityId ? { identityId } : {}), runId, modelKey, packageVersion, expected };
 
   if (mode === "plan") {
