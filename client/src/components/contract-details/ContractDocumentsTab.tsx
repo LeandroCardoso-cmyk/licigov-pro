@@ -10,6 +10,8 @@ interface Props {
   generateMinutaIsPending: boolean;
   onGenerateMinuta: () => void;
   onOpenRescission: () => void;
+  /** HOM-INTEGRATED-FAST-02-CLOSURE-01 — mesma regra do servidor (só apresentação; o servidor recusa o inelegível). */
+  rescissionEligibility?: { eligible: boolean; reason: string | null };
   onDownloadDocument: (doc: ContractDocument) => void;
 }
 
@@ -18,8 +20,10 @@ export function ContractDocumentsTab({
   generateMinutaIsPending,
   onGenerateMinuta,
   onOpenRescission,
+  rescissionEligibility,
   onDownloadDocument,
 }: Props) {
+  const canRescind = rescissionEligibility?.eligible === true;
   return (
     <div className="space-y-6">
       <div>
@@ -49,14 +53,14 @@ export function ContractDocumentsTab({
           </div>
         </Button>
 
-        <Button variant="outline" className="h-auto py-4" onClick={onOpenRescission}>
+        <Button variant="outline" className="h-auto py-4" onClick={onOpenRescission} disabled={!canRescind}>
           <div className="flex flex-col items-start w-full">
             <div className="flex items-center gap-2 mb-1">
               <FileText className="h-5 w-5" />
               <span className="font-semibold">Termo de Rescisão</span>
             </div>
-            <span className="text-xs text-muted-foreground">
-              Gerar termo de rescisão contratual
+            <span className="text-xs text-muted-foreground whitespace-normal text-left" data-testid="legacy-rescission-hint">
+              {canRescind ? "Gerar minuta do termo de rescisão (não altera a situação do contrato)" : rescissionEligibility?.reason ?? "Indisponível"}
             </span>
           </div>
         </Button>

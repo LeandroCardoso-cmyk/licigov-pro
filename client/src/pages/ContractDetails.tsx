@@ -1,3 +1,4 @@
+import { legacyRescissionDraftEligibility } from "@shared/legacyContractRescission";
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { NewAmendmentModal } from "@/components/NewAmendmentModal";
@@ -11,7 +12,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, AlertTriangle, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { triggerBlobDownload, base64ToBlob } from "@/services/download";
-import { mutationToastCallbacks } from "@/hooks/useMutationToast";
 import { ContractOverviewTab } from "@/components/contract-details/ContractOverviewTab";
 import { ContractAmendmentsTab } from "@/components/contract-details/ContractAmendmentsTab";
 import { ContractApostillesTab } from "@/components/contract-details/ContractApostillesTab";
@@ -81,14 +81,14 @@ export default function ContractDetails() {
 
   const generateRescissionMutation = trpc.contracts.generation.generateRescission.useMutation({
     onSuccess: (data) => {
-      toast.success("Termo de rescisão gerado com sucesso!");
+      // HOM-INTEGRATED-FAST-02-CLOSURE-01 — minuta sem efeito: a situação do contrato não muda.
+      toast.success(data.notice);
       downloadMarkdown(
         data.content,
         `Termo_Rescisao_Contrato_${contract?.number}_${contract?.year}.md`
       );
       utils.contracts.documents.list.invalidate({ contractId });
       utils.contracts.audit.getLogs.invalidate({ contractId });
-      utils.contracts.getById.invalidate({ id: contractId });
       setRescissionModalOpen(false);
     },
     onError: (error) => {
@@ -280,6 +280,7 @@ export default function ContractDetails() {
               generateMinutaIsPending={generateMinutaMutation.isPending}
               onGenerateMinuta={() => contract && generateMinutaMutation.mutate({ contractId: contract.id })}
               onOpenRescission={() => setRescissionModalOpen(true)}
+              rescissionEligibility={legacyRescissionDraftEligibility(contract.status)}
               onDownloadDocument={(doc: ContractDocument) => {
                 downloadMarkdown(doc.content, `${doc.title}.md`);
                 toast.success("Download iniciado!");

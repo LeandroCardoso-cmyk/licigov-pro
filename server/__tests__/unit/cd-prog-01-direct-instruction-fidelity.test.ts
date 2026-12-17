@@ -21,6 +21,7 @@ import type { VariableSource2 } from "../../domain/institutionalTemplates/variab
 import { validateTemplateAst2 } from "../../domain/institutionalTemplates/ast2";
 import { revisionSemanticHash } from "../../domain/institutionalTemplates/semanticHash";
 import { flattenInline, patchSetSha256 } from "../../domain/institutionalTemplates/candidateDerivation";
+import { canonicalJson, sha256Hex } from "../../domain/canonicalJson";
 import { MODEL_PACKAGES, getModelPackage, type ModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { MODEL_REGISTRATION_PRESETS } from "../../services/institutionalTemplates/modelRegistrationService";
 import { adoptablePackages } from "../../services/institutionalTemplates/adoptionService";
@@ -109,6 +110,14 @@ describe("CD-PROG-01 — candidata derivada, governada e isolada", () => {
     expect(df.findings).toEqual([CD_PROG_01_ID]);
     expect((df.baseDerivedFrom as Record<string, unknown>).patchSetId).toBe("DOC-READINESS-01/contratacao-direta");
     expect((cdp.provenance as unknown as { status: string }).status).toBe("CANDIDATE_NOT_PUBLISHED");
+  });
+
+  it("CLOSURE-01 — pinos DOURADOS do pacote exato (base do registro futuro sob mandato próprio; deriva silenciosa reprova)", () => {
+    expect(cdp.report.astSemanticHash).toBe("9a140bfb571ef932ca3064d9041cc59fc3cab8d0bf0f9d2035818822fbc4b4ce");
+    expect(sha256Hex(canonicalJson(cdp.catalog as never))).toBe("bb209dfd19d336eb09f38be4495cd74f5f1682076562c3f6430d263cf85bc912");
+    expect(sha256Hex(canonicalJson(cdp.mapping as never))).toBe("38e9b21b0a7058e3f9cdef39e934446bc8107e17cfdbde92c866f68a1d756fb5");
+    expect(cdp.provenance.sourceSha256).toBe("873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2");
+    expect((cdp.provenance as unknown as { derivedFrom: { patchSetSha256: string } }).derivedFrom.patchSetSha256).toBe("b2b7c660d6d2cf0c5fa3d4f56eded3a37c59deae20cbc79ce8bfac3a1e5a14ae");
   });
 
   it("DR01 (rev1 publicada 1856aad2…) intacta; catálogo/variáveis obrigatórias idênticos; só os 6 parágrafos mudam", () => {
