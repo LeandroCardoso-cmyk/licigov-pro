@@ -615,7 +615,9 @@ jobs:
           server/__tests__/integration/cdf01-contract-draft-fidelity-mysql-smoke.test.ts \
           server/__tests__/integration/operational-readiness-02-direct-justification-mysql-smoke.test.ts \
           server/__tests__/integration/model-enablement-fast-01-mysql-smoke.test.ts \
-          server/__tests__/integration/direct-instruction-composition-mysql-smoke.test.ts
+          server/__tests__/integration/direct-instruction-composition-mysql-smoke.test.ts \
+          server/__tests__/integration/hom-fast-02-co-extinction-mysql-smoke.test.ts \
+          server/__tests__/integration/hom-model-journey-01-mysql-smoke.test.ts
 
   # ── GATE OBRIGATÓRIO 4: build de produção real (vite build + esbuild) ──
   build:

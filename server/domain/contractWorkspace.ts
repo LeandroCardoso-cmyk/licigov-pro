@@ -213,6 +213,33 @@ export function instrumentEligibility(status: ContractStatus): Readonly<Record<C
   return { aditivo: of("aditivo"), apostilamento: of("apostilamento") };
 }
 
+// ─── HOM-CT-EXT-01 — elegibilidade da minuta do TERMO DE EXTINÇÃO/RESCISÃO ─────────────────────────────
+
+/** Token estável (não traduzir; usado por testes e pelo cliente): termo de extinção pedido em situação que não o admite. */
+export const CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE = "CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE";
+
+/**
+ * Situações em que se ELABORA a minuta do termo de extinção: contrato FORMALIZADO e ainda produzindo efeitos (vigente, aditado,
+ * apostilado). A minuta é só redação revisável — não muda o status, não extingue nada, não publica (a extinção continua sendo a
+ * transição institucional própria do contrato). Fora disso, fail-closed:
+ *  - `minuta`     — o contrato ainda não existe juridicamente (não formalizado): não há o que extinguir; a minuta se descarta por
+ *                   arquivamento. A máquina ainda lista `minuta → rescindido` (legado preservado), mas essa transição não comprova
+ *                   formalização e por isso não habilita um termo que faria o contrato inexistente parecer extinto;
+ *  - `rescindido` — a extinção já está registrada; o termo existente permanece no histórico (sem nova geração);
+ *  - `encerrado`, `arquivado` — sem efeitos a extinguir.
+ */
+const EXTINCTION_TERM_ELIGIBLE: readonly ContractStatus[] = ["vigente", "aditado", "apostilado"];
+const EXTINCTION_NOT_ELIGIBLE_REASON: Readonly<Partial<Record<ContractStatus, string>>> = {
+  minuta: "O contrato ainda está em minuta (não formalizado): não há contrato a extinguir. Para descartar a minuta, arquive-a; o termo de extinção só se elabora sobre contrato formalizado.",
+  rescindido: "A extinção deste contrato já está registrada: o termo existente permanece no histórico.",
+  encerrado: "Contrato encerrado: não há efeitos a extinguir.",
+  arquivado: "Contrato arquivado: não há efeitos a extinguir.",
+};
+export function extinctionTermEligibility(status: ContractStatus): InstrumentEligibility {
+  if (EXTINCTION_TERM_ELIGIBLE.includes(status)) return { eligible: true, reason: null };
+  return { eligible: false, reason: EXTINCTION_NOT_ELIGIBLE_REASON[status] ?? `Situação atual do contrato (${status}) não admite o termo de extinção.` };
+}
+
 // ─── SEM-062 — gestor/fiscal designados POR INSTRUMENTO (apostilamento `gestor`/`fiscal`) ───────────────────────
 
 /** Token estável (não traduzir): o apostilamento de gestor/fiscal não traz exatamente o campo que o seu tipo designa. */

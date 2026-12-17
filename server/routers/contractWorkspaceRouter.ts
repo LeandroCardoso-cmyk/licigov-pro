@@ -24,7 +24,8 @@ import { EXTERNAL_LEGAL_CONCLUSIONS, EXTERNAL_LEGAL_OUTCOMES } from "../domain/e
 import { MAX_TASK_ATTACHMENT_BASE64_CHARS as MAX_EXT_OPINION_BASE64 } from "../domain/taskAttachmentPolicy";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
 import { router, tenantProcedure } from "../_core/trpc";
-import { updateContractFields, transitionContractStatus, ContractStatusTransitionError, instrumentEligibility, type ContractStatus } from "../domain/contractWorkspace";
+import { getContractBoundComposition } from "../services/boundDocumentCompositionService";
+import { updateContractFields, transitionContractStatus, ContractStatusTransitionError, instrumentEligibility, extinctionTermEligibility, type ContractStatus } from "../domain/contractWorkspace";
 import {
   createFromProcurement, createFromDirectProcurement, importExternalContract,
   createManualContract, ManualContractConflictError, ContractStatusConflictError,
@@ -271,7 +272,9 @@ export const contractWorkspaceRouter = router({
       });
       return { workspace, documents, addenda, apostilles, occurrences, timeline: namedTimeline, expiration: expirationDate ? { endDate: expirationDate, source: "centro_operacoes" as const } : null,
         // C4 — elegibilidade derivada da MESMA guarda do backend (só apresentação; o serviço continua recusando o inelegível).
-        instrumentEligibility: instrumentEligibility(workspace.status) };
+        instrumentEligibility: instrumentEligibility(workspace.status),
+        // HOM-CT-EXT-01 — elegibilidade da minuta do termo de extinção, derivada da MESMA guarda do serviço (só apresentação).
+        extinctionTermEligibility: extinctionTermEligibility(workspace.status) };
     }),
 
   listContracts: tenantProcedure
@@ -328,6 +331,19 @@ export const contractWorkspaceRouter = router({
         before: ws, after: updated, expectedUpdatedAt: input.expectedUpdatedAt, actorUserId: ctx.user.id, correlationId: ctx.correlationId,
       }).catch(mapContractEditError);
       return { workspace };
+    }),
+
+  /**
+   * HOM-MODEL-JOURNEY-01 — minuta do CONTRATO pelo modelo institucional da NATUREZA declarada no processo de origem (bens, serviços,
+   * obras/engenharia), com este contrato como sujeito pinado. Somente leitura; a composição usa a rota comum (sem IA obrigatória; trechos de
+   * IA do modelo ficam como pendência). Avulso/Direta/sem natureza/sem vínculo ⇒ condição explícita; a geração atual continua.
+   */
+  templateComposition: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getContractBoundComposition({ organizationId: orgId, contractId: input.contractId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "" });
     }),
 
   generateDocuments: orgRoleProcedure("operator")

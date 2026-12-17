@@ -19,6 +19,7 @@ import type { ModelRules } from "../../domain/institutionalTemplates/modelRules"
 import type { TemplateDocumentKind } from "../../domain/institutionalTemplates/types";
 import { CANDIDATE_MODEL_PACKAGES } from "./candidateModelPackages";
 import { deriveDr01Candidates } from "./docReadiness01Candidates";
+import { deriveCdProg01Candidates } from "./cdProgressiveFidelityCandidates";
 // Revisão 2 CANDIDATA (política de completude: dados de publicação diferidos). Mesma AST/mapeamento/fonte jurídica da Revisão 1; só o catálogo muda.
 import bllR2Catalog from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/catalog.v2.json";
 import bllR2Provenance from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll-1.0.2/provenance.json";
@@ -85,7 +86,9 @@ const BASE_MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
  * Registro completo: pacotes-base + revisões CANDIDATAS DOC-READINESS-01 derivadas deles por conjunto de patches versionado
  * (propostas de redação pendentes de revisão competente; candidatas — nunca presets, adoção ou revisão vigente; bases intactas).
  */
-export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([...BASE_MODEL_PACKAGES, ...deriveDr01Candidates(BASE_MODEL_PACKAGES)]);
+const DR01_CANDIDATES: readonly ModelPackage[] = deriveDr01Candidates(BASE_MODEL_PACKAGES);
+/** CD-PROG-01 — candidata da instrução da Contratação Direta fiel aos fatos registrados, derivada da DR01 da CD (não publicada). */
+export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([...BASE_MODEL_PACKAGES, ...DR01_CANDIDATES, ...deriveCdProg01Candidates(DR01_CANDIDATES)]);
 
 /** Regras governadas do modelo cujo catálogo tem a versão informada (`null` = catálogo sem regras, ex.: v1). */
 export function getModelRulesForCatalog(catalogVersion: string): ModelRules | null {

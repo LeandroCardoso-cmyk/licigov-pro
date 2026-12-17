@@ -160,6 +160,7 @@ const VALID_INPUT: Record<ContractWorkspaceProcedureName, unknown> = {
   createAddendum: { contractId: CID, addendumType: "prazo", justification: "prorrogação", idempotencyKey: "new006-cmd-add" },
   addendumComposedTerm: { contractId: CID, addendumId: "adt-1" },
   instrumentFieldsState: { contractId: CID, addendumId: "adt-1" },
+  templateComposition: { contractId: CID },
   adoptComposedAddendumTerm: { contractId: CID, addendumId: "adt-1", generatedDocumentId: "gd-1", contentHash: "a".repeat(64), idempotencyKey: "new006-cmd-adopt" },
   formalizeAddendum: { contractId: CID, addendumId: "adt-1", signedOn: "2026-11-20", formalizationReference: "Termo assinado", idempotencyKey: "new006-cmd-form" },
   createApostille: { contractId: CID, kind: "reajuste", idempotencyKey: "new006-cmd-apo" },
@@ -233,7 +234,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
 
   it("a matriz cobre EXATAMENTE as procedures do router (nova procedure ⇒ atualizar a matriz deliberadamente)", () => {
     expect(Object.keys(CONTRACT_WORKSPACE_RBAC_MATRIX).sort()).toEqual(procedures);
-    expect(procedures).toHaveLength(31); // CONTRACTUAL-OPERATIONAL-FINAL-01 — + estado do ciclo de vida, controle jurídico da minuta (registro e download), ativação, divulgação, extinção e formalização do apostilamento; CONTRACTUAL-READINESS-01 — + addendumComposedTerm e instrumentFieldsState (leituras); CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
+    expect(procedures).toHaveLength(32); // HOM-MODEL-JOURNEY-01 — + templateComposition (leitura); CONTRACTUAL-OPERATIONAL-FINAL-01 — + estado do ciclo de vida, controle jurídico da minuta (registro e download), ativação, divulgação, extinção e formalização do apostilamento; CONTRACTUAL-READINESS-01 — + addendumComposedTerm e instrumentFieldsState (leituras); CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
   });
 
   it("o builder declarado no código-fonte confere com a matriz, procedure a procedure", () => {
@@ -245,7 +246,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
     }
     // Nenhuma mutation ficou em tenantProcedure.
     const tenantDecls = [...src.matchAll(/\n  (\w+): tenantProcedure\b/g)].map(m => m[1]).sort();
-    expect(tenantDecls).toEqual(["addendumComposedTerm", "contractLifecycleState", "getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getContractExternalLegalOpinionDownload", "getLegalOpinion", "instrumentFieldsState", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance"]);
+    expect(tenantDecls).toEqual(["addendumComposedTerm", "contractLifecycleState", "getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getContractExternalLegalOpinionDownload", "getLegalOpinion", "instrumentFieldsState", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance", "templateComposition"]);
   });
 
   it("todas as mutations exigem pelo menos operator; as leituras seguem tenantProcedure", () => {

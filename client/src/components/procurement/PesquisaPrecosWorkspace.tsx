@@ -1,4 +1,5 @@
 import BudgetDisclosureCard from "./BudgetDisclosureCard";
+import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { useState } from "react";
@@ -257,6 +258,8 @@ export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems 
       </div>
 
       {processId && <BudgetDisclosureCard processId={processId} />}
+      {/* HOM-MODEL-JOURNEY-01 — Relatório de Pesquisa pelo modelo vinculado, sobre a pesquisa/itens EXISTENTES (lacunas explícitas; nada vira estimativa oficial). */}
+      {processId && <BoundTemplateDraftSection kind="pesquisa_precos" processId={processId} reference="" />}
 
       {readOnly ? (
         <div className="space-y-3">

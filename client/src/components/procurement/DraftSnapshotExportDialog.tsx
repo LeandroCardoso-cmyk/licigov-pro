@@ -16,12 +16,16 @@ import { useSubjectScope } from "./contractingSubjectScope";
  * Exportar não emite, não recompõe e não cria versão.
  */
 export default function DraftSnapshotExportDialog({
-  processId, kind, open, onOpenChange,
-}: { processId: string; kind: "dfd" | "etp" | "tr" | "edital" | "instrucao_direta"; open: boolean; onOpenChange: (open: boolean) => void }) {
+  processId, kind, open, onOpenChange, subject,
+}: {
+  processId: string; kind: "dfd" | "etp" | "tr" | "edital" | "instrucao_direta" | "pesquisa_precos" | "contrato"; open: boolean; onOpenChange: (open: boolean) => void;
+  /** HOM-MODEL-JOURNEY-01 — minuta EXATA do sujeito (ex.: `contract:<id>`) quando o tipo admite várias minutas no processo. */
+  subject?: string;
+}) {
   // DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — o sujeito tipado é declarado ao servidor (Licitação: payload inalterado; Direta: `subjectKind`).
   const scoped = useSubjectScope();
   const targets = trpc.procurementProcess.draftExportTargets.useQuery(scoped({ processId }), { enabled: open && !!processId, retry: false });
-  const target = targets.data?.targets.find((t) => t.kind === kind);
+  const target = targets.data?.targets.find((t) => t.kind === kind && (subject === undefined || ("subject" in t && t.subject === subject)));
   const [revision, setRevision] = React.useState<number | null>(null);
   const [mode, setMode] = React.useState<SnapshotMode>("INDIVIDUAL");
   const [format, setFormat] = React.useState<SnapshotFormat>("pdf");

@@ -256,7 +256,7 @@ export interface AddendumComposedTermView {
  * CONTRACTUAL-READINESS-01 — minuta composta por modelo de UM termo (sujeito exato) e as pendências da MESMA revalidação da emissão.
  * Leitura sem efeitos; nunca falha por causa da revalidação (vira pendência BLOQUEANTE visível). `processId` = processo de origem do contrato.
  */
-export async function composedDraftState(organizationId: number, processId: string, subjectKey: string, kind: "aditivo" | "apostilamento"): Promise<{
+export async function composedDraftState(organizationId: number, processId: string, subjectKey: string, kind: "aditivo" | "apostilamento" | "contrato"): Promise<{
   draft: AddendumComposedTermView["draft"]; review: AddendumComposedTermView["review"];
 }> {
   const db = await getDb();

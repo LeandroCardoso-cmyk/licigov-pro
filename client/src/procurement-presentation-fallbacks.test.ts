@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
 
 const mutation = vi.hoisted(() => () => ({ mutate: () => {}, isPending: false, isError: false, isSuccess: false, error: null, data: undefined }));
 vi.mock("@/components/procurement/BudgetDisclosureCard", () => ({ default: () => null }));
+// HOM-MODEL-JOURNEY-01 — seção do modelo institucional com testes próprios; aqui só as capabilities da ingestão.
+vi.mock("@/components/procurement/BoundTemplateDraftSection", () => ({ default: () => null }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
       // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.

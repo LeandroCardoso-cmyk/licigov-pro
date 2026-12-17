@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
 import { useSubjectScope } from "./contractingSubjectScope";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
@@ -184,6 +185,8 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           {state}
         </span>
       </div>
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); o editor determinístico abaixo continua. */}
+      {processId && <BoundTemplateDraftSection kind="dfd" processId={processId} reference="" onComposed={() => utils.procurementProcess.loadDFD.invalidate()} />}
 
       {isLoading ? (
         <div className="animate-pulse space-y-3">

@@ -1,4 +1,5 @@
 import React from "react";
+import BoundTemplateDraftSection from "@/components/procurement/BoundTemplateDraftSection";
 import { trpc } from "../../lib/trpc";
 import CopilotPanel from "./CopilotPanel";
 import { DOC_KIND_LABELS, formatDate } from "./labels";
@@ -30,13 +31,16 @@ function analysisStateText(state?: string | null): string {
 export interface DocumentsWorkspaceProps {
   contractId: string;
   documents?: Array<{ id: string; kind: string; title: string; createdAt: string; metadata?: MinutaMetadataView | null }>;
+  /** HOM-CT-EXT-01 — elegibilidade do termo de extinção (mesma guarda do backend). Ausente ⇒ indisponível (fail-closed). */
+  extinctionEligibility?: { eligible: boolean; reason: string | null };
+  contractNumber?: string;
 }
 
 // R7 / PR-17 (SEM-024): termo aditivo e apostilamento NÃO são gerados "em branco" aqui — nascem do instrumento
 // registrado (Aditivos/Apostilamentos), com justificativa, valor, prazo, gestor e fiscal do próprio registro.
 const KINDS: Array<"contrato" | "rescisao"> = ["contrato", "rescisao"];
 
-export default function DocumentsWorkspace({ contractId, documents = [] }: DocumentsWorkspaceProps) {
+export default function DocumentsWorkspace({ contractId, documents = [], extinctionEligibility, contractNumber }: DocumentsWorkspaceProps) {
   const utils = trpc.useUtils();
   const generate = trpc.contractWorkspace.generateDocuments.useMutation({
     onSuccess: () => void utils.contractWorkspace.loadContract.invalidate({ contractId }),
@@ -48,7 +52,7 @@ export default function DocumentsWorkspace({ contractId, documents = [] }: Docum
       <h3 className="text-sm font-semibold text-foreground">Documentos &amp; Minutas</h3>
 
       <div className="flex flex-wrap gap-2">
-        {KINDS.map((k) => (
+        {KINDS.filter((k) => k !== "rescisao" || extinctionEligibility?.eligible === true).map((k) => (
           <button key={k} type="button" onClick={() => generate.mutate({ contractId, kind: k })} disabled={generate.isPending}
             className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:border-indigo-300 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             Gerar {DOC_KIND_LABELS[k]}
@@ -56,6 +60,11 @@ export default function DocumentsWorkspace({ contractId, documents = [] }: Docum
         ))}
       </div>
 
+      {extinctionEligibility && !extinctionEligibility.eligible && extinctionEligibility.reason && (
+        <p className="text-[11px] text-muted-foreground" data-testid="extinction-term-unavailable">Termo de extinção indisponível: {extinctionEligibility.reason}</p>
+      )}
+      {/* HOM-MODEL-JOURNEY-01 — minuta pelo modelo da natureza declarada no processo de origem (quando aplicável); a geração acima continua. */}
+      <BoundTemplateDraftSection kind="contrato" contractId={contractId} reference={contractNumber ?? ""} />
       <p className="text-[11px] text-muted-foreground">Termos de aditivo e de apostilamento são gerados a partir do instrumento registrado (seções Aditivos e Apostilamentos).</p>
       {generate.isError && <p className="text-xs text-red-600 dark:text-red-400">{generate.error.message}</p>}
       {(rec || generate.isPending) && <CopilotPanel recommendation={rec} busy={generate.isPending} />}
