@@ -13800,8 +13800,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer.ts": {
-    "mtime": 1797518375.3031054,
-    "ast_hash": "e3a131aeed82b8cb5052ca3bbbbe9849",
+    "mtime": 1797520590.6681423,
+    "ast_hash": "9be3a4def5da4e9a44153fd353cff6f0",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/revalidation.ts": {
