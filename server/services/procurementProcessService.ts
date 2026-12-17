@@ -875,7 +875,7 @@ export async function acceptDFDJustificationSuggestion(params: {
  * intacta e a SoD (C.4B.3A) usa o lastSubstantiveActor atualizado. Rascunho ausente → NOT_FOUND.
  */
 export async function saveReviewableDraft(params: {
-  organizationId: number; processId: string; kind: "etp" | "tr" | "edital"; content: string;
+  organizationId: number; processId: string; kind: "etp" | "tr" | "edital" | "instrucao_direta"; content: string;
   actorUserId: number; expectedContentHash: string; idempotencyKey: string; correlationId: string;
 }): Promise<{ document: GeneratedDocument; replayed: boolean }> {
   // Carrega o draft canônico (existência + título PRESERVADO). Nunca cria por esta via.
@@ -884,7 +884,7 @@ export async function saveReviewableDraft(params: {
     throw new TRPCError({ code: "NOT_FOUND", message: "Rascunho inexistente — gere o documento antes de editar." });
   }
   return runGovernedDraftEdit({
-    op: DRAFT_EDIT_OP, operation: "human_edit", timelineSummary: `${params.kind.toUpperCase()} editado (rascunho).`,
+    op: DRAFT_EDIT_OP, operation: "human_edit", timelineSummary: params.kind === "instrucao_direta" ? "Instrução da Contratação Direta editada (minuta)." : `${params.kind.toUpperCase()} editado (rascunho).`,
     organizationId: params.organizationId, processId: params.processId, kind: params.kind,
     title: existing.title, sources: ["edicao_humana"], content: params.content,
     actorUserId: params.actorUserId, expectedContentHash: params.expectedContentHash,

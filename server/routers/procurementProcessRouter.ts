@@ -1407,7 +1407,9 @@ export const procurementProcessRouter = router({
   saveReviewableDraft: orgRoleProcedure("operator")
     .input(z.object({
       processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT,
-      kind: z.enum(["etp", "tr", "edital"]),
+      // DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — a minuta da instrução da Direta usa a MESMA edição governada (CAS, idempotência, ledger,
+      // guarda da instrução protegida); `assertDocumentKindForSubject` recusa `instrucao_direta` fora do workspace da Direta.
+      kind: z.enum(["etp", "tr", "edital", "instrucao_direta"]),
       content: z.string().min(1),
       expectedContentHash: z.string().trim().min(1),
       idempotencyKey: z.string().trim().min(1),

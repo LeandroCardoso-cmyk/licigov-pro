@@ -56,6 +56,7 @@ import { timelineActor } from "../domain/timelineActor";
 import { countOfficialPromotions, getLatestOfficialPromotion } from "../db/officialDocumentPromotions";
 import { assertDirectInstructionWritable, assertDirectInstructionWritableTx, withDirectInstructionWritable, getDirectInstructionState, runUnderDirectInstruction } from "../services/directInstructionGuard";
 import { PRICE_REFERENCE_METHODS } from "../domain/directPriceReference";
+import { getDirectInstructionComposition } from "../services/directInstructionCompositionService";
 import { getGeneratedDocumentByKind, recordProcessEvent, listProcessTimeline } from "../db/procurement";
 import {
   importDirectPriceResearch, recordContractorChoice, getContractorChoice, getRequiredDocumentDownload, evaluatePriceReferenceForReuse, normalizeContractorDocument, generateContractJustification, generatePriceJustification, acceptContractJustification, listPriceResearchesForJustification,
@@ -81,6 +82,8 @@ async function requireWs(id: string, orgId: number) {
 }
 
 const log = serviceLogger("directProcurementRouter");
+/** Pin EXATO de documento oficial escolhido por pessoa (id + versão + hash) — mesmo formato da rota comum de composição. */
+const INSTRUCTION_PIN = z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
 
 type StatusBasis = Omit<ReturnType<typeof deriveDirectProcurementStatus>, "status"> & { storedStatus: DirectProcurementStatus };
 type PublicationRow = { id: string; kind: string; title: string; createdAt: string; unbacked: boolean };
@@ -274,6 +277,26 @@ export const directProcurementRouter = router({
         // PROMPT 15.1 / Frente C — a tela reflete o que o backend aceita (instrução protegida ⇒ edição recusada).
         instruction: await getDirectInstructionState(orgId, ws.id),
       };
+    }),
+
+  /**
+   * DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da Instrução da Contratação Direta pelo motor documental compartilhado: modelo vinculado
+   * (revisão exata), versões oficiais citáveis (a escolha do pin é humana), pendências da composição (pré-verificação sem escrita) e a
+   * minuta vigente com sua revisão. Somente leitura: não compõe, não chama IA, não altera etapa nem emite. A composição em si usa a rota
+   * comum `institutionalTemplates.compose.generate` (RBAC, M1, idempotência e guarda da instrução protegida inalterados).
+   */
+  getInstructionComposition: tenantProcedure
+    .input(z.object({
+      workspaceId: z.string().min(1),
+      officialPins: z.object(Object.fromEntries((["TR", "ETP", "DFD", "PESQUISA", "PROJETO_BASICO"] as const).map((k) => [k, INSTRUCTION_PIN.optional()])) as Record<"TR" | "ETP" | "DFD" | "PESQUISA" | "PROJETO_BASICO", z.ZodOptional<typeof INSTRUCTION_PIN>>).strict().optional(),
+    }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const ws = await requireWs(input.workspaceId, orgId);
+      return getDirectInstructionComposition({
+        organizationId: orgId, workspaceId: ws.id, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "",
+        ...(input.officialPins ? { officialPins: input.officialPins } : {}),
+      });
     }),
 
   /** PROMPT 13 / Frente B — hipóteses estruturadas, hipótese reconhecida e conferência informativa do limite governado. */
