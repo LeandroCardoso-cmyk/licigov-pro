@@ -23,6 +23,7 @@ import { generateContractMinuta, generateAmendmentTerm, generateApostilleTerm, g
 import { checkContractExpirationsForOrganization, getExpirationSummaryForOrganization } from "../services/contractNotifications";
 import { generateAlertsExcelReportForOrganization, generateAuditExcelReportForOrganization } from "../services/contractReports";
 import { serviceLogger } from "../services/observabilityService";
+import { LEGACY_RESCISSION_DRAFT_NOTICE, LEGACY_RESCISSION_DRAFT_NOT_ELIGIBLE, legacyRescissionDraftEligibility } from "@shared/legacyContractRescission";
 
 const log = serviceLogger("contractsRouter");
 
@@ -715,8 +716,9 @@ export const contractsRouter = router({
     /**
      * Gerar Termo de Rescisão
      */
-    // LR-05 — NEW-006: rescisão encerra o contrato (status `terminated`) = manager.
-    generateRescission: institutionalProcedure("manager") // SECURITY-02 — ato com efeito contratual: membership REAL
+    // LR-05 — NEW-006: piso manager mantido (membership REAL). HOM-INTEGRATED-FAST-02-CLOSURE-01 — a rota só ELABORA a minuta do termo:
+    // NÃO altera a situação do contrato nem registra extinção (ato próprio e separado, dependente do termo assinado).
+    generateRescission: institutionalProcedure("manager") // SECURITY-02 — membership REAL
       .input(
         z.object({
           contractId: z.number(),
@@ -730,6 +732,15 @@ export const contractsRouter = router({
       .mutation(async ({ input, ctx }) => {
         return audited("generation.generateRescission", ctx, async () => {
           const contract = await requireContractForOrg(input.contractId, ctx.organizationId);
+          // Fail-closed ANTES de qualquer geração/gravação: rascunho (não formalizado) ou contrato sem efeitos não recebe o termo.
+          const eligibility = legacyRescissionDraftEligibility(contract.status);
+          if (!eligibility.eligible) {
+            log.warn("generation.generateRescission.refused", {
+              correlationId: ctx.correlationId, organizationId: ctx.organizationId, userId: ctx.user.id, contractId: input.contractId,
+              status: contract.status, code: LEGACY_RESCISSION_DRAFT_NOT_ELIGIBLE,
+            });
+            throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${eligibility.reason} Nenhum documento foi gerado e a situação do contrato não foi alterada (${LEGACY_RESCISSION_DRAFT_NOT_ELIGIBLE}).` });
+          }
 
           const content = generateRescissionTerm(
             {
@@ -761,19 +772,16 @@ export const contractsRouter = router({
             status: "draft",
           }, ctx.organizationId);
 
-          await db.updateContractForOrganization(input.contractId, ctx.organizationId, {
-            status: "terminated",
-          });
-
+          // Minuta SEM efeito: nenhuma mudança de situação e nenhum log de extinção (mesmo registro dos demais termos gerados).
           await db.createContractAuditLog({
             contractId: input.contractId,
-            action: "terminated",
+            action: "document_generated",
             userId: ctx.user.id,
             userName: ctx.user.name || undefined,
-            details: { documentType: "rescisao", documentId: document?.id, rescissionType: input.type },
+            details: { documentType: "rescisao", documentId: document?.id, rescissionType: input.type, contractEffect: "none" },
           });
 
-          return { documentId: document?.id, content };
+          return { documentId: document?.id, content, contractStatusChanged: false as const, notice: LEGACY_RESCISSION_DRAFT_NOTICE };
         }, { contractId: input.contractId });
       }),
   }),
