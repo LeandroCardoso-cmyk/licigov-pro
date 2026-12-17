@@ -89,7 +89,7 @@ export default function ContractWorkspace({ contractId, onBack }: ContractWorksp
       )}
       {tab === "documentos" && (
         <div className="space-y-4">
-          <DocumentsWorkspace contractId={contractId} documents={data?.documents ?? []} />
+          <DocumentsWorkspace contractId={contractId} documents={data?.documents ?? []} extinctionEligibility={data?.extinctionTermEligibility} contractNumber={data?.workspace?.contractNumber} />
           <OfficialDocumentPanel businessDomain="contratos" origin={contractId} title="Documentos Oficiais (DOCX/PDF)" />
         </div>
       )}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
@@ -121,6 +122,8 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
         TR — Termo de Referência
       </h1>
       <p className="text-sm text-muted-foreground">Art. 6º, XXIII da Lei 14.133/2021</p>
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
+      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={() => utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" })} />}
 
       <div className="mt-5 space-y-4 rounded-xl border border-border bg-card p-5">
         <h2 className="font-medium text-foreground">Gerar TR com base no processo</h2>

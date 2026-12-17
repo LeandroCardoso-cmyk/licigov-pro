@@ -15,6 +15,8 @@ import {
 } from "../domain/operationalDashboard";
 import { listActiveProcessRefsByIds, listDraftedDocumentKindsByProcess, listProcesses } from "../db/procurement";
 import { listLatestOfficialEmissions } from "../db/officialDocumentPromotions";
+import { listEmittedDocumentTypesByOrigins } from "../db/officialDocuments";
+import type { OfficialDocumentType } from "../domain/officialDocument";
 import { listCurrentDecisionsBySubjectType } from "../db/institutionalDecisions";
 import { decodeGovernedPayload, GOVERNED_FIELDS_SCHEMA } from "../domain/institutionalTemplates/governedSources";
 import { GOVERNED_SUBJECT_TYPE } from "./institutionalTemplates/governedFieldsStore";
@@ -141,15 +143,42 @@ export async function getDashboard(params: { organizationId: number; today: stri
   return { indicators, todayEvents, upcomingEvents };
 }
 
+/**
+ * HOM-CO-CD-01 — tipos documentais da ELABORAÇÃO da Contratação Direta acompanhados no painel (documentos preparatórios e a instrução).
+ * Atos (ratificação, aviso, extrato) e contratos derivados têm acompanhamento próprio e não entram nesta contagem.
+ */
+export const DIRECT_ELABORATION_KINDS: readonly OfficialDocumentType[] = ["dfd", "etp", "tr", "pesquisa_precos", "projeto_basico", "instrucao_direta"];
+
+/**
+ * Progresso documental de uma Direta, contado por TIPO documental (nunca por snapshots, versões ou exports): minuta = rascunho com
+ * conteúdo; emitido = tipo com versão oficial imutável (ledger de promoção OU versão oficial `emitido` da origem). Puro.
+ */
+export function directDocumentProgress(
+  draftedKinds: readonly string[] | undefined,
+  promoted: Partial<Record<string, unknown>> | undefined,
+  emittedTypes: readonly string[] | undefined,
+): { drafted: number; emitted: number } {
+  const tracked = new Set<string>(DIRECT_ELABORATION_KINDS);
+  const drafted = new Set((draftedKinds ?? []).filter(k => tracked.has(k)));
+  const emitted = new Set([...Object.keys(promoted ?? {}), ...(emittedTypes ?? [])].filter(k => tracked.has(k)));
+  return { drafted: drafted.size, emitted: emitted.size };
+}
+
 /** ÁREA 2 — Painel de Acompanhamento: uma linha por contratação (versão inteligente). */
 export async function getMonitoringPanel(params: { organizationId: number; today: string }): Promise<MonitoringRow[]> {
   const { processes, directs, records } = await collect(params.organizationId);
   const concluded = new Set(["emitido", "arquivado", "concluido", "publicado"]);
   // C3 — elaboração documental (minutas e versões emitidas) lida à parte; a etapa formal e a situação NÃO mudam por causa dela.
   const ids = processes.map(p => p.id);
-  const [drafted, emitted] = await Promise.all([
+  // HOM-CO-CD-01 — a Contratação Direta usa as MESMAS fontes canônicas (rascunho por workspace; ledger de emissão e versão oficial
+  // emitida pela origem do workspace), lidas em LOTE e tenant-scoped. A etapa formal e a situação continuam vindo só do workspace.
+  const directIds = directs.map(d => d.id);
+  const [drafted, emitted, directDrafted, directPromoted, directEmitted] = await Promise.all([
     listDraftedDocumentKindsByProcess(params.organizationId, ids),
     listLatestOfficialEmissions(params.organizationId, ids),
+    listDraftedDocumentKindsByProcess(params.organizationId, directIds),
+    listLatestOfficialEmissions(params.organizationId, directIds),
+    listEmittedDocumentTypesByOrigins(params.organizationId, "contratacao_direta", directIds, DIRECT_ELABORATION_KINDS),
   ]);
 
   const fromProcesses: MonitoringRow[] = processes.map(p => ({
@@ -162,6 +191,7 @@ export async function getMonitoringPanel(params: { organizationId: number; today
     processId: d.id, processNumber: d.processNumber, object: d.object, modality: d.procurementType,
     currentStage: d.currentStage, origin: "contratacao_direta",
     situation: situationColor({ overdue: false, concluded: concluded.has(d.status), hasFutureEvent: false, started: d.currentStage !== "NEW" }),
+    documentProgress: directDocumentProgress(directDrafted.get(d.id), directPromoted.get(d.id), directEmitted.get(d.id)),
   }));
   const fromRecords: MonitoringRow[] = records.map(r => ({
     processId: r.id, processNumber: r.number || "Sem número", object: r.object,

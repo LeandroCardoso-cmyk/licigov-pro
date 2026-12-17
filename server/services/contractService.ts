@@ -42,7 +42,7 @@ import {
   createContractWorkspace, CONTRACT_DOMAIN_COPILOTS, planInstrumentStatusChange, planApostilleAssignment,
   ContractRevisionConflictError, isSameContractRevision, nextContractRevision,
   type ContractWorkspace, type ContractOriginType, type ContractInstrumentKind, type InstrumentStatusChangePlan,
-  type ApostilleAssignmentChange,
+  type ApostilleAssignmentChange, extinctionTermEligibility, CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE,
 } from "../domain/contractWorkspace";
 import {
   createContractAddendum, advanceAddendum, createContractApostille, createContractOccurrence,
@@ -509,6 +509,13 @@ export async function generateContractDocument(params: {
   actorUserId?: number;
 }): Promise<{ document: Awaited<ReturnType<typeof insertContractWsDocument>>; officialDocumentId: string; recommendation: Recommendation }> {
   const ws = await requireContract(params.contractId, params.organizationId);
+  // HOM-CT-EXT-01 — termo de extinção só sobre contrato formalizado em efeitos; recusa ANTES de orçamento, cognição e artefatos.
+  if (params.kind === "rescisao") {
+    const extinction = extinctionTermEligibility(ws.status);
+    if (!extinction.eligible) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${extinction.reason} Nenhuma minuta foi gerada e nenhuma IA foi chamada (${CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE}).` });
+    }
+  }
   // R7 / PR-17 (SEM-024) — aditivo/apostilamento só a partir do INSTRUMENTO registrado (fail-closed antes da IA).
   const instrument = params.kind === "aditivo" || params.kind === "apostilamento"
     ? await loadInstrumentForTerm(params.kind, ws.id, params.organizationId, params.refId)

@@ -122,7 +122,7 @@ export function progressiveScopeFor(kind: TemplateDocumentKind): ProgressiveScop
 }
 
 /** Domínio da versão oficial: preparatório da Direta ⇒ `contratacao_direta`; demais ⇒ o do tipo documental. */
-function businessDomainFor(kind: TemplateDocumentKind, subjectKind: ContractingSubjectKind | undefined): DocumentBusinessDomain {
+export function businessDomainFor(kind: TemplateDocumentKind, subjectKind: ContractingSubjectKind | undefined): DocumentBusinessDomain {
   return subjectKind === "direta" && DIRECT_PREPARATORY_KINDS.has(kind) ? "contratacao_direta" : KIND_TARGETS[kind].businessDomain;
 }
 

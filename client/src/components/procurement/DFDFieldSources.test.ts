@@ -43,6 +43,8 @@ vi.mock("@/hooks/ingestion/useIngestionCapabilities", () => ({ useIngestionCapab
 vi.mock("@/components/ingestion/DocumentImportPanel", () => ({ DocumentImportPanel: () => null }));
 // PROMPT 15.2 — a seção de emissão oficial do DFD tem testes próprios; aqui só a regressão do editor.
 vi.mock("./OfficialPromotionSection", () => ({ default: () => null }));
+// HOM-MODEL-JOURNEY-01 — a seção do modelo institucional tem testes próprios (lógica pura + smoke MySQL); aqui só o fluxo do DFD.
+vi.mock("./BoundTemplateDraftSection", () => ({ default: () => null }));
 
 import DFDWorkspace from "./DFDWorkspace";
 

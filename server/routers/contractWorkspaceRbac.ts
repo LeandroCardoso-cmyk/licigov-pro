@@ -149,6 +149,10 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
     classes: ["READ"], oldBuilder: null, minRole: null,
     rationale: "CONTRACTUAL-READINESS-01 (complemento) — leitura dos campos a registrar de UM termo (aditivo/apostilamento) e do contrato, do mesmo modelo da composição, com valores e revisão dos registros governados; escopo do tenant e do contrato; sem efeitos (a escrita segue nas procedures governadas, piso manager).", sideEffects: [],
   },
+  templateComposition: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "HOM-MODEL-JOURNEY-01 — leitura do estado da minuta do contrato pelo modelo institucional da natureza declarada no processo de origem (modelo/revisão exata, pendências sem escrita, minuta vigente); escopo do tenant e do contrato; sem efeitos (a composição segue na rota comum, piso próprio).", sideEffects: [],
+  },
   listAddendumLegalOpinions: {
     classes: ["READ"], oldBuilder: "tenantProcedure", minRole: null,
     rationale: "PROMPT 09 — leitura dos pareceres solicitados para um aditivo (seleção na formalização); escopo do tenant e do contrato.", sideEffects: [],

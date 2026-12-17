@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
@@ -120,6 +121,8 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
         ETP — Estudo Técnico Preliminar
       </h1>
       <p className="text-sm text-muted-foreground">Art. 18 da Lei 14.133/2021</p>
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
+      {processId && <BoundTemplateDraftSection kind="etp" processId={processId} reference="" onComposed={() => utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "etp" })} />}
 
       <div className="mt-5 rounded-xl border border-border bg-card p-5">
         <h2 className="mb-1 font-medium text-foreground">Gerar ETP com base no processo</h2>

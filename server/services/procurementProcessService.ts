@@ -231,9 +231,12 @@ function reviveIdempotent<T>(raw: unknown): T {
 
 const DFD_BASE_SOURCE = "estrutura:art_12_par_1_lei_14133";
 
-/** Marcadores que indicam conteúdo que NÃO foi posto pelo sistema (edição humana, importação, IA). */
+/**
+ * Marcadores que indicam conteúdo que NÃO foi posto pelo gerador determinístico (edição humana, importação, IA) — e, desde
+ * HOM-MODEL-JOURNEY-01, a minuta composta pelo MODELO INSTITUCIONAL (`origem:template`): "Criar DFD do zero" nunca a troca em silêncio.
+ */
 function dfdHasNonSystemContent(sources: readonly string[]): boolean {
-  return sources.some((s) => s === "edicao_manual" || s === "edicao_humana" || s === "origem:import" || s.startsWith("ai:"));
+  return sources.some((s) => s === "edicao_manual" || s === "edicao_humana" || s === "origem:import" || s === "origem:template" || s.startsWith("ai:"));
 }
 
 /** DFD aprovado nunca é alterado silenciosamente (nem por prefill, reconciliação, IA ou regeneração). */
@@ -304,7 +307,7 @@ export async function generateDFDDraft(params: {
       if (before && dfdHasNonSystemContent(before.sources ?? [])) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "DFD_HAS_HUMAN_CONTENT: o DFD já contém edição humana, importação ou rascunho de IA — a regeneração não sobrescreve. Use \"Atualizar no rascunho\" campo a campo.",
+          message: "DFD_HAS_HUMAN_CONTENT: o DFD já contém edição humana, importação, rascunho de IA ou minuta composta pelo modelo institucional — a regeneração não sobrescreve. Use \"Atualizar no rascunho\" campo a campo ou recomponha pelo modelo.",
         });
       }
       const expectedState = before ? { type: "present" as const, contentHash: draftContentHash(before.content) } : { type: "absent" as const };
@@ -875,7 +878,7 @@ export async function acceptDFDJustificationSuggestion(params: {
  * intacta e a SoD (C.4B.3A) usa o lastSubstantiveActor atualizado. Rascunho ausente → NOT_FOUND.
  */
 export async function saveReviewableDraft(params: {
-  organizationId: number; processId: string; kind: "etp" | "tr" | "edital" | "instrucao_direta"; content: string;
+  organizationId: number; processId: string; kind: "etp" | "tr" | "edital" | "instrucao_direta" | "pesquisa_precos"; content: string;
   actorUserId: number; expectedContentHash: string; idempotencyKey: string; correlationId: string;
 }): Promise<{ document: GeneratedDocument; replayed: boolean }> {
   // Carrega o draft canônico (existência + título PRESERVADO). Nunca cria por esta via.
@@ -884,7 +887,7 @@ export async function saveReviewableDraft(params: {
     throw new TRPCError({ code: "NOT_FOUND", message: "Rascunho inexistente — gere o documento antes de editar." });
   }
   return runGovernedDraftEdit({
-    op: DRAFT_EDIT_OP, operation: "human_edit", timelineSummary: params.kind === "instrucao_direta" ? "Instrução da Contratação Direta editada (minuta)." : `${params.kind.toUpperCase()} editado (rascunho).`,
+    op: DRAFT_EDIT_OP, operation: "human_edit", timelineSummary: params.kind === "instrucao_direta" ? "Instrução da Contratação Direta editada (minuta)." : params.kind === "pesquisa_precos" ? "Relatório de Pesquisa de Preços editado (minuta)." : `${params.kind.toUpperCase()} editado (rascunho).`,
     organizationId: params.organizationId, processId: params.processId, kind: params.kind,
     title: existing.title, sources: ["edicao_humana"], content: params.content,
     actorUserId: params.actorUserId, expectedContentHash: params.expectedContentHash,

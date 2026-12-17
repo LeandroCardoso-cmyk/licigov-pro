@@ -1,0 +1,209 @@
+import React from "react";
+import { trpc } from "../../lib/trpc";
+import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
+import { useSubjectScope } from "./contractingSubjectScope";
+import { useOrgRole } from "@/_core/hooks/useOrgRole";
+import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
+import { REF_LABEL, effectivePins, shortHash, variableLabel, type OfficialPin, type RefKind, type ReferenceView } from "@/lib/directInstructionComposition";
+import { BOUND_KIND_LABEL, SECTION_EDITABLE_KINDS, boundComposeRequest, boundDraftTitle, exportSubjectOf, type BoundKind } from "@/lib/boundTemplateComposition";
+
+/**
+ * HOM-MODEL-JOURNEY-01 — minuta pelo MODELO INSTITUCIONAL VINCULADO na jornada existente (DFD, ETP, TR, Relatório de Pesquisa e Contrato),
+ * pelo MOTOR DOCUMENTAL COMPARTILHADO:
+ *  - modelo vinculado (revisão exata) lido do servidor — a mesma resolução da composição; sem vínculo ⇒ condição explícita e a jornada
+ *    atual continua (nunca troca silenciosa de modelo);
+ *  - a pessoa escolhe a versão oficial EXATA de cada documento citado (o servidor nunca escolhe "a última");
+ *  - compor/recompor pela rota comum `institutionalTemplates.compose.generate` (M1, idempotência, CAS, confirmação ao substituir edição
+ *    humana); pendências preservadas como `[REVISAR: …]`; exportação pela rota comum.
+ * Compor a minuta NÃO emite, NÃO publica, NÃO altera etapa e NÃO chama IA (trechos de IA do modelo ficam como pendência).
+ */
+const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `btd-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+type Props =
+  | { kind: Exclude<BoundKind, "contrato">; processId: string; reference: string; onComposed?: () => void | Promise<unknown> }
+  | { kind: "contrato"; contractId: string; reference: string; onComposed?: () => void | Promise<unknown> };
+
+export default function BoundTemplateDraftSection(props: Props) {
+  const scoped = useSubjectScope();
+  const { hasRole } = useOrgRole();
+  const canAuthor = hasRole("operator");
+  const [chosen, setChosen] = React.useState<Partial<Record<RefKind, OfficialPin>>>({});
+  const isContract = props.kind === "contrato";
+  const prep = trpc.procurementProcess.boundTemplateComposition.useQuery(
+    scoped({ processId: isContract ? "" : props.processId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato"> }),
+    { enabled: !isContract && !!(props as { processId?: string }).processId, retry: false },
+  );
+  const contract = trpc.contractWorkspace.templateComposition.useQuery({ contractId: isContract ? props.contractId : "" }, { enabled: isContract, retry: false });
+  const base = isContract ? contract : prep;
+  const references = (base.data?.references ?? []) as ReferenceView[];
+  const pins = effectivePins(references, chosen);
+  const pinned = Object.keys(pins).length > 0;
+  const withPins = trpc.procurementProcess.boundTemplateComposition.useQuery(
+    scoped({ processId: isContract ? "" : props.processId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato">, officialPins: pins }),
+    { enabled: !isContract && pinned, retry: false },
+  );
+  const view = !isContract && pinned ? (withPins.data ?? base.data) : base.data;
+
+  const compose = trpc.institutionalTemplates.compose.generate.useMutation();
+  const save = trpc.procurementProcess.saveReviewableDraft.useMutation();
+  const [notice, setNotice] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [needsReplaceConfirm, setNeedsReplaceConfirm] = React.useState(false);
+  const [editing, setEditing] = React.useState<string | null>(null);
+  const [exportOpen, setExportOpen] = React.useState(false);
+  const editKey = React.useRef<string | null>(null);
+
+  const refresh = async () => { await Promise.all([base.refetch(), pinned ? withPins.refetch() : Promise.resolve()]); await props.onComposed?.(); };
+
+  if (base.isLoading) return <div className="h-16 animate-pulse rounded-lg bg-muted" />;
+  if (base.error) return <p role="alert" className="text-xs text-red-700 dark:text-red-300">{plainMessage(base.error.message)}</p>;
+  if (!view) return null;
+  const { model, preflight, draft, review } = view;
+  const label = BOUND_KIND_LABEL[props.kind];
+  const processId = view.processId;
+  const canCompose = canAuthor && view.canCompose && !compose.isPending;
+
+  const doCompose = async (confirmReplace: boolean) => {
+    setNotice(null);
+    try {
+      // A rota comum identifica o sujeito pelo id (âncora tipada no servidor): o pedido não leva `subjectKind`.
+      const r = await compose.mutateAsync(boundComposeRequest({
+        kind: props.kind, processId, title: boundDraftTitle(props.kind, props.reference), pins, draftHash: draft?.contentHash ?? null, confirmReplace,
+        ...(isContract ? { contractId: props.contractId } : {}),
+      }));
+      setNeedsReplaceConfirm(false);
+      await refresh();
+      setNotice({ kind: "ok", text: r.replayed ? "A minuta já corresponde aos dados atuais." : draft ? "Minuta recomposta pelo modelo; a versão anterior fica no histórico." : "Minuta elaborada pelo modelo institucional. Revise as pendências antes de qualquer emissão." });
+    } catch (e) {
+      const err = e as { message?: string };
+      if (isHumanEditOverwrite(err.message)) { setNeedsReplaceConfirm(true); return; }
+      setNotice({ kind: "error", text: plainMessage(err.message) ?? "Não foi possível elaborar a minuta." });
+    }
+  };
+
+  const doSave = async () => {
+    if (!draft || editing === null || props.kind !== "pesquisa_precos") return;
+    setNotice(null);
+    const idempotencyKey = (editKey.current ??= newKey());
+    try {
+      await save.mutateAsync(scoped({ processId, kind: "pesquisa_precos" as const, content: editing, expectedContentHash: draft.contentHash, idempotencyKey }));
+      editKey.current = null;
+      setEditing(null);
+      await refresh();
+      setNotice({ kind: "ok", text: "Alterações da minuta registradas (histórico preservado)." });
+    } catch (e) {
+      const err = e as { message?: string; data?: { code?: string } };
+      if (err.data?.code) editKey.current = null;
+      setNotice({ kind: "error", text: err.data?.code === "CONFLICT" ? "A minuta mudou desde que você a abriu. Nada foi gravado: recarregue e refaça a alteração." : plainMessage(err.message) ?? "Não foi possível salvar." });
+    }
+  };
+
+  return (
+    <section aria-label={`Minuta pelo modelo institucional — ${label}`} className="mt-4 space-y-3 rounded-lg border border-border bg-card p-4" data-testid={`bound-template-${props.kind}`}>
+      <header className="space-y-1">
+        <h3 className="text-sm font-semibold text-foreground">{label} — minuta pelo modelo institucional</h3>
+        {model.status === "BOUND" ? (
+          <p className="text-xs text-muted-foreground" data-testid="bound-template-model">
+            Modelo vinculado: <span className="font-medium text-foreground">{model.displayName}</span> — revisão {model.revision} · controle {shortHash(model.semanticHash)}
+          </p>
+        ) : (
+          <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="bound-template-unavailable">
+            Modelo institucional não aplicado: {plainMessage(model.reason)} A elaboração atual desta tela continua disponível e não usa modelo institucional.
+          </p>
+        )}
+      </header>
+
+      {model.status === "BOUND" && references.length > 0 && (
+        <fieldset className="space-y-2 rounded-md border border-border p-2">
+          <legend className="px-1 text-xs font-semibold text-foreground">Documentos citados</legend>
+          {references.map((r) => (
+            <label key={r.kind} className="block text-xs text-foreground">
+              <span className="font-medium">{REF_LABEL[r.kind]}{r.required ? "" : " (somente se elaborado)"}</span>
+              {r.current ? (
+                <select className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" disabled={!canAuthor}
+                  value={pins[r.kind] ? r.current.documentId : ""}
+                  onChange={(e) => setChosen((c) => ({ ...c, [r.kind]: e.target.value && r.current ? { documentId: r.current.documentId, version: r.current.version, contentHash: r.current.contentHash } : undefined }))}>
+                  <option value="">— selecione a versão oficial —</option>
+                  <option value={r.current.documentId}>{r.current.title} — versão oficial {r.current.version} · {shortHash(r.current.contentHash)}</option>
+                </select>
+              ) : (
+                <span className="mt-1 block text-amber-700 dark:text-amber-300">Sem versão oficial emitida neste processo{r.required ? ": a composição exige a versão oficial exata (nenhuma é presumida)." : "."}</span>
+              )}
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {preflight?.status === "READY_FOR_COMPOSITION" && (preflight.missingValues.length + preflight.pendingDecisions.length + preflight.missingTableCells.length) > 0 && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="bound-template-gaps">
+          A minuta será elaborada com pendências explícitas ([REVISAR]) — nada é presumido:
+          {preflight.pendingDecisions.length > 0 && <p className="mt-1">Decisões pendentes ({preflight.pendingDecisions.length}): {preflight.pendingDecisions.slice(0, 6).map(variableLabel).join("; ")}{preflight.pendingDecisions.length > 6 ? "…" : ""}</p>}
+          {preflight.missingValues.length > 0 && <p className="mt-1">Dados não informados ({preflight.missingValues.length}): {preflight.missingValues.slice(0, 6).map(variableLabel).join("; ")}{preflight.missingValues.length > 6 ? "…" : ""}</p>}
+        </div>
+      )}
+      {preflight?.status === "BLOCKED" && (
+        <ul className="space-y-1 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" data-testid="bound-template-blocked">
+          {preflight.issues.slice(0, 6).map((i, n) => <li key={n}>{plainMessage(i.message) || i.code}</li>)}
+        </ul>
+      )}
+      {model.status === "BOUND" && !view.canCompose && view.compositionBlockedReason && preflight?.status !== "BLOCKED" && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">{plainMessage(view.compositionBlockedReason)}</p>
+      )}
+
+      {canAuthor && model.status === "BOUND" && view.canCompose && (
+        <div className="space-y-1">
+          <button type="button" disabled={!canCompose} onClick={() => void doCompose(false)}
+            className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            {compose.isPending ? "Elaborando…" : draft ? "Recompor minuta pelo modelo" : "Elaborar minuta pelo modelo"}
+          </button>
+          {needsReplaceConfirm && (
+            <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+              A minuta atual tem conteúdo de outra origem ou alterações feitas por pessoa. Recompor substitui o texto atual (a versão anterior fica no histórico).
+              <button type="button" onClick={() => void doCompose(true)} className="ml-2 font-medium underline">Substituir e recompor</button>
+            </div>
+          )}
+          <p className="text-[11px] text-muted-foreground">Elaborar a minuta pelo modelo não emite, não publica, não altera a etapa e não usa IA.</p>
+        </div>
+      )}
+
+      {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
+
+      {draft && (
+        <div className="space-y-2 rounded-md border border-border p-2" data-testid="bound-template-current">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              {draft.title} · {draft.composedByTemplate ? "composta pelo modelo institucional" : "minuta de outra origem (sem vínculo de composição)"} · controle {shortHash(draft.contentHash)}
+            </p>
+            <span className="flex gap-2">
+              <button type="button" onClick={() => setExportOpen(true)} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Exportar PDF/DOCX</button>
+              {canAuthor && SECTION_EDITABLE_KINDS.has(props.kind) && editing === null && draft.content !== null && (
+                <button type="button" onClick={() => { setEditing(draft.content); editKey.current = null; }} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Revisar texto</button>
+              )}
+            </span>
+          </div>
+          {review && review.unresolvedMarkers > 0 && (
+            <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="bound-template-markers">
+              {review.unresolvedMarkers} pendência(s) [REVISAR] no texto — revisão humana obrigatória; a emissão é bloqueada enquanto existirem.
+            </p>
+          )}
+          {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && <p className="text-[11px] text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}
+          {editing !== null ? (
+            <div className="space-y-2">
+              <textarea aria-label="Texto da minuta" value={editing} onChange={(e) => setEditing(e.target.value)} rows={16} className="w-full rounded-md border border-input bg-background p-2 font-mono text-xs" />
+              <div className="flex gap-2">
+                <button type="button" disabled={save.isPending || editing === draft.content || !editing.trim()} onClick={() => void doSave()}
+                  className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">{save.isPending ? "Salvando…" : "Salvar alterações"}</button>
+                <button type="button" onClick={() => { setEditing(null); editKey.current = null; }} className="rounded-md border border-border px-3 py-1.5 text-xs">Cancelar</button>
+              </div>
+            </div>
+          ) : (SECTION_EDITABLE_KINDS.has(props.kind) || isContract) && draft.content ? (
+            <div className="max-h-80 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-2 text-xs text-foreground">{draft.content}</div>
+          ) : null}
+          <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>
+        </div>
+      )}
+      {exportOpen && draft && processId && (
+        <DraftSnapshotExportDialog processId={processId} kind={props.kind} subject={exportSubjectOf(props.kind, isContract ? props.contractId : undefined)} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
+      )}
+    </section>
+  );
+}

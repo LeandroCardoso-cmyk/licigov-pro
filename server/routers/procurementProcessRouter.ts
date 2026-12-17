@@ -69,6 +69,9 @@ import { exportOfficialDocument } from "../services/officialDocumentExportAdapte
 import { getOfficialDocument } from "../db/officialDocuments";
 import { isCatalogItemCandidate, parsePriceResearchText, previewOfParse, PriceResearchAmbiguousError } from "../domain/priceResearchParser";
 import { PriceQuoteReplacementRequiresConfirmationError } from "../domain/priceResearch";
+import { BOUND_PREPARATORY_KINDS, getBoundDocumentComposition } from "../services/boundDocumentCompositionService";
+/** Pin EXATO de versão oficial escolhido por pessoa (id + versão + hash) — nunca "a última". */
+const BOUND_OFFICIAL_PIN = z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
 import { isFeatureEnabled } from "../services/featureFlagService";
 import { CANONICAL_INGESTION_FLAG } from "../services/ingestionUploadService";
 import {
@@ -1332,6 +1335,27 @@ export const procurementProcessRouter = router({
    * enviado como expectedContentHash na emissão — o backend da promoção reconsulta e compara
    * (fail-closed → CONFLICT se o rascunho mudou). Tenant-scoped (organizationId nunca vem do cliente).
    */
+  /**
+   * HOM-MODEL-JOURNEY-01 — DFD/ETP/TR/Relatório de Pesquisa pelo MODELO INSTITUCIONAL VINCULADO (revisão exata, escopo exato): estado
+   * para a tela (modelo, versões oficiais citáveis com pin humano, pendências da composição sem escrita, minuta vigente e revisão).
+   * Somente leitura: não compõe, não chama IA, não emite. Sem vínculo ⇒ condição explícita e a jornada existente segue. A composição usa a
+   * rota comum `institutionalTemplates.compose.generate` (RBAC, M1, idempotência, CAS e confirmação ao substituir edição humana).
+   */
+  boundTemplateComposition: tenantProcedure
+    .input(z.object({
+      processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT, documentKind: z.enum(BOUND_PREPARATORY_KINDS),
+      officialPins: z.object(Object.fromEntries((["TR", "ETP", "DFD", "PESQUISA", "PROJETO_BASICO"] as const).map((k) => [k, BOUND_OFFICIAL_PIN.optional()])) as Record<"TR" | "ETP" | "DFD" | "PESQUISA" | "PROJETO_BASICO", z.ZodOptional<typeof BOUND_OFFICIAL_PIN>>).strict().optional(),
+    }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      assertDocumentKindForSubject(input.subjectKind, input.documentKind);
+      return getBoundDocumentComposition({
+        organizationId: orgId, processId: input.processId, documentKind: input.documentKind, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "",
+        ...(input.officialPins ? { officialPins: input.officialPins } : {}),
+      });
+    }),
+
   reviewableDraft: tenantProcedure
     .input(z.object({ processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT, kind: z.enum(["etp", "tr", "edital"]) }))
     .query(async ({ input, ctx }) => {
@@ -1409,7 +1433,8 @@ export const procurementProcessRouter = router({
       processId: z.string().min(1), subjectKind: SUBJECT_KIND_INPUT,
       // DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — a minuta da instrução da Direta usa a MESMA edição governada (CAS, idempotência, ledger,
       // guarda da instrução protegida); `assertDocumentKindForSubject` recusa `instrucao_direta` fora do workspace da Direta.
-      kind: z.enum(["etp", "tr", "edital", "instrucao_direta"]),
+      // HOM-MODEL-JOURNEY-01 — o Relatório de Pesquisa composto pelo modelo usa a MESMA edição governada.
+      kind: z.enum(["etp", "tr", "edital", "instrucao_direta", "pesquisa_precos"]),
       content: z.string().min(1),
       expectedContentHash: z.string().trim().min(1),
       idempotencyKey: z.string().trim().min(1),

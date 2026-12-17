@@ -229,11 +229,29 @@ export function deriveDr01Candidate(t: Dr01Target, base: ModelPackage): ModelPac
   if (base.modelKey !== t.modelKey || base.provenance.sourceLogicalVersion !== t.baseSourceLogicalVersion || base.slug !== t.slug) {
     throw new Error(`${DOC_READINESS_01_ID}: base inesperada para ${t.slug} (${base.modelKey} ${base.provenance.sourceLogicalVersion})`);
   }
-  const ps = patchSetFor(t, base);
+  return derivePatchedCandidate(base, patchSetFor(t, base), {
+    missionId: DOC_READINESS_01_ID, suffix: DR01_SUFFIX, label: "candidata DR01", legalPendingNote: DR01_LEGAL_PENDING_NOTE,
+  });
+}
+
+/** Identidade da missão que deriva uma candidata por conjunto de patches (sufixo de versão, rótulo e nota de revisão pendente). */
+export interface CandidateDerivationMission {
+  readonly missionId: string;
+  readonly suffix: string;
+  readonly label: string;
+  readonly legalPendingNote: string;
+}
+
+/**
+ * Derivação COMUM de uma candidata por conjunto de patches (DOC-READINESS-01 e missões posteriores, ex.: CD-PROG-01): cópia da base
+ * + patches fail-closed, versão lógica/catálogo com sufixo próprio, hash semântico recalculado, procedência com a cadeia `derivedFrom`
+ * e revisão jurídica PENDENTE. A base (inclusive uma candidata) nunca é alterada; nada parcial.
+ */
+export function derivePatchedCandidate(base: ModelPackage, ps: PatchSet, m: CandidateDerivationMission): ModelPackage {
   const r = applyPatchSet({ ast: base.ast, catalog: base.catalog, mapping: base.mapping }, ps);
-  if (!r.ok) throw new Error(`${DOC_READINESS_01_ID}: patches inaplicáveis em ${t.slug}: ${r.issues.join(" | ")}`);
-  const sourceLogicalVersion = `${base.provenance.sourceLogicalVersion}${DR01_SUFFIX}`;
-  const catalogVersion = `${base.catalog.version}${DR01_SUFFIX}`;
+  if (!r.ok) throw new Error(`${m.missionId}: patches inaplicáveis em ${base.slug}: ${r.issues.join(" | ")}`);
+  const sourceLogicalVersion = `${base.provenance.sourceLogicalVersion}${m.suffix}`;
+  const catalogVersion = `${base.catalog.version}${m.suffix}`;
   const catalog: VariableCatalog2 = { ...(r.value.catalog as VariableCatalog2), version: catalogVersion };
   const mapping: MasterMapping = { ...(r.value.mapping as MasterMapping), catalogVersion };
   const rules: ModelRules = { ...(base.rules as ModelRules), catalogVersion } as ModelRules;
@@ -242,18 +260,18 @@ export function deriveDr01Candidate(t: Dr01Target, base: ModelPackage): ModelPac
   const legalReview: LegalReviewRepresentation = {
     schema: "legal-review/1", modelKey: base.modelKey, sourceLogicalVersion, status: "PENDENTE_REVISAO_JURIDICA",
     inSystemEvidence: null, declaredExternalStatus: null,
-    sourceDeclaredStatus: { value: "CANDIDATE_PROPOSAL_PENDING_COMPETENT_REVIEW", evidence: DR01_LEGAL_PENDING_NOTE },
+    sourceDeclaredStatus: { value: "CANDIDATE_PROPOSAL_PENDING_COMPETENT_REVIEW", evidence: m.legalPendingNote },
   };
   return Object.freeze({
-    modelKey: base.modelKey, documentKind: base.documentKind, slug: base.slug, displayName: `${base.displayName} — candidata DR01`,
+    modelKey: base.modelKey, documentKind: base.documentKind, slug: base.slug, displayName: `${base.displayName} — ${m.label}`,
     declaredScope: base.declaredScope, ast, catalog, mapping, rules,
     provenance: Object.freeze({
       ...base.provenance, sourceLogicalVersion, catalogVersion, mappingSha256: templateHash(mapping),
       // Conteúdo NÃO saiu do compilador do Markdown: compilação da base + conjunto de patches (identidade do delta em derivedFrom).
-      compiler: `${base.provenance.compiler}+${DOC_READINESS_01_ID}-patchset`,
+      compiler: `${base.provenance.compiler}+${m.missionId}-patchset`,
       derivedFrom: Object.freeze({
         sourceLogicalVersion: base.provenance.sourceLogicalVersion, catalogVersion: base.catalog.version, semanticHash: base.report.astSemanticHash,
-        patchSetId: ps.patchSetId, patchSetSha256: patchSetSha256(ps), findings: [...new Set(t.patches.map((p) => p.finding))],
+        patchSetId: ps.patchSetId, patchSetSha256: patchSetSha256(ps), findings: [...new Set(ps.patches.map((p) => p.finding))],
         // Cadeia preservada: a base pode ela mesma ser derivada (BLL 1.0.2 ← 1.0.1).
         baseDerivedFrom: (base.provenance as unknown as { derivedFrom?: unknown }).derivedFrom ?? null,
         note: "Fonte congelada (sourceSha256) inalterada; o conteúdo desta candidata = AST da base + conjunto de patches identificado. Proposta pendente de revisão competente.",
