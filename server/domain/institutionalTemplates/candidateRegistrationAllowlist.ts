@@ -52,10 +52,28 @@ export interface CandidateRegistrationPin {
    */
   readonly organizations?: readonly number[];
   /**
-   * Destino tem de ser a homologação sintética AUTORIZADA no backend (`server/config/homologation.ts`: ambiente não produtivo, id na configuração
-   * administrativa, nunca a org 1, slug real `homologacao-sintetica`). O id sozinho não prova o destino em outro ambiente.
+   * CD-PROG-01-REGISTRATION-DESTINATION-FIX — destino EXATO do registro técnico, aprovado pelo Owner e versionado no próprio pino (não é a política
+   * M8 de valores demonstrativos nem flag de cliente). Todos os sinais são conferidos contra a fonte autoritativa (ambiente do processo, organização
+   * e revisão lidas no banco), no plano e de novo dentro do lock da escrita. Pino de revisão com linhagem SEM destino ⇒ recusa (fail-closed).
    */
-  readonly requiresSyntheticHomologation?: true;
+  readonly destination?: RegistrationDestination;
+}
+
+/** Destino exato de um registro técnico (todos os campos obrigatórios; nenhum curinga, prefixo ou nome exibido). */
+export interface RegistrationDestination {
+  readonly appEnv: "staging";
+  readonly organizationId: number;
+  readonly organizationSlug: string;
+  readonly identityId: string;
+  readonly baselineRevisionId: string;
+}
+
+/** Sinais AUTORITATIVOS lidos pelo serviço (nunca informados pelo operador). `null` = ausente/não lido ⇒ recusa. */
+export interface RegistrationDestinationSignals {
+  readonly appEnv: string | null;
+  readonly organizationSlug: string | null;
+  readonly identityId: string | null;
+  readonly baselineRevisionId: string | null;
 }
 
 const pin = (p: CandidateRegistrationPin): CandidateRegistrationPin => Object.freeze({ ...p, ...(p.organizations ? { organizations: Object.freeze([...p.organizations]) } : {}) });
@@ -143,7 +161,12 @@ export const CANDIDATE_REGISTRATION_ALLOWLIST: readonly CandidateRegistrationPin
     lineage: { baseLogicalVersion: "1.0.0-draft.dr01", baseSemanticHash: "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62", patchSetSha256: "b2b7c660d6d2cf0c5fa3d4f56eded3a37c59deae20cbc79ce8bfac3a1e5a14ae" },
     baseline: { semanticHash: "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62", catalogSha256: "c2eb833b6beb743e59ff5778ca72c7573ce489b4b97190c68e07576221d6e51e" },
     organizations: [3],
-    requiresSyntheticHomologation: true,
+    // Destino exato confirmado por leitura no staging (17/12/2026): org 3 "Prefeitura Sintética — Homologação 02", identidade CD única e a rev1
+    // PUBLICADA (DR01) vinculada. Autorização do Owner para o registro técnico DRAFT — não autoriza valores demonstrativos, aprovação nem publicação.
+    destination: Object.freeze({
+      appEnv: "staging", organizationId: 3, organizationSlug: "prefeitura-sintetica-homologacao-02",
+      identityId: "ti1009c499134b713c1e84", baselineRevisionId: "tr6174c300fd21ae2d3608",
+    }),
   }),
   pin({
     group: "EDITAL_PREGAO", mode: "FIRST_REGISTRATION", modelKey: "EDITAL_PREGAO_ELETRONICO_COMPRASGOV", sourceLogicalVersion: "1.0.0-draft.dr01", catalogVersion: "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01",
@@ -328,24 +351,30 @@ export function verifyAllowlistedPackage(
 }
 
 /**
- * HOM-INTEGRATED-FAST-02-CLOSURE-02 — destino do registro para pinos com restrição (puro). Fail-closed:
- *  - pino de revisão com linhagem sem `organizations` não vazio ⇒ recusa (sinal ausente);
- *  - órgão fora de `organizations` ⇒ recusa;
- *  - `requiresSyntheticHomologation` sem a confirmação canônica do backend ⇒ recusa.
+ * Destino do registro para pinos com restrição (puro). Fail-closed:
+ *  - pino de revisão com linhagem sem `organizations` não vazio ou sem `destination` ⇒ recusa (sinal ausente);
+ *  - órgão fora de `organizations` ou diferente do destino; org 1 sempre ⇒ recusa;
+ *  - ambiente, slug real, identidade ou revisão de linha de base diferentes do destino EXATO (ou não lidos) ⇒ recusa.
  * Pinos sem restrição e sem linhagem de revisão seguem o comportamento histórico (nenhuma verificação nova).
  */
-export function registrationDestinationChecks(p: CandidateRegistrationPin, organizationId: number, syntheticHomologationConfirmed: boolean): readonly PackageCheck[] {
+export function registrationDestinationChecks(p: CandidateRegistrationPin, organizationId: number, signals: RegistrationDestinationSignals): readonly PackageCheck[] {
   const out: PackageCheck[] = [];
   const lineageRevision = p.mode === "REVISION_ON_EXISTING_IDENTITY" && p.lineage !== null;
-  if (!p.organizations && !lineageRevision) return out;
+  if (!p.organizations && !p.destination && !lineageRevision) return out;
   const orgs = p.organizations ?? [];
   out.push(ck("ORGANIZATION_ALLOWED", orgs.length > 0 && orgs.includes(organizationId),
     orgs.length === 0 ? "pino de revisão com linhagem sem restrição explícita de organização (recusa fail-closed)"
       : orgs.includes(organizationId) ? `organização ${organizationId} autorizada por este pino` : `organização ${organizationId} fora da restrição do pino (${orgs.join(", ")})`));
-  if (p.requiresSyntheticHomologation) {
-    out.push(ck("SYNTHETIC_HOMOLOGATION_DESTINATION", syntheticHomologationConfirmed, syntheticHomologationConfirmed
-      ? "destino confirmado como homologação sintética autorizada no backend (ambiente não produtivo, configuração administrativa, slug real)"
-      : "destino NÃO confirmado como homologação sintética autorizada (ambiente produtivo, id fora da configuração administrativa, org 1 ou slug real divergente)"));
+  const d = p.destination;
+  if (!d) {
+    if (lineageRevision) out.push(ck("REGISTRATION_DESTINATION_DECLARED", false, "pino de revisão com linhagem sem destino exato declarado (recusa fail-closed)"));
+    return out;
   }
+  const eq = (a: string | null, b: string) => a !== null && a === b;
+  out.push(ck("DESTINATION_APP_ENV", eq(signals.appEnv, d.appEnv), `ambiente do processo ${signals.appEnv ?? "(ausente)"} (destino exige ${d.appEnv})`));
+  out.push(ck("DESTINATION_ORGANIZATION", organizationId === d.organizationId && organizationId !== 1, `organização ${organizationId} (destino ${d.organizationId}; a org 1 nunca é destino)`));
+  out.push(ck("DESTINATION_ORGANIZATION_SLUG", eq(signals.organizationSlug, d.organizationSlug), `slug real ${signals.organizationSlug ?? "(não lido)"} (destino ${d.organizationSlug})`));
+  out.push(ck("DESTINATION_IDENTITY", eq(signals.identityId, d.identityId), `identidade ${signals.identityId ?? "(ausente)"} (destino ${d.identityId})`));
+  out.push(ck("DESTINATION_BASELINE_REVISION", eq(signals.baselineRevisionId, d.baselineRevisionId), `linha de base publicada ${signals.baselineRevisionId ?? "(não encontrada)"} (destino ${d.baselineRevisionId})`));
   return out;
 }
