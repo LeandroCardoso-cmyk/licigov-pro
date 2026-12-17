@@ -65,9 +65,25 @@ export function controlVariables2(ast: TemplateAST2, catalog: VariableCatalog2, 
   return out;
 }
 
+/**
+ * DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação EXPLÍCITA da elaboração progressiva, concedida pelo servidor por tipo documental
+ * (nunca pelo cliente) e só no modo PROGRESSIVE. A emissão continua recompondo em STRICT, sem escopo: as ampliações não chegam a ela.
+ *  - `absentDocumentRefs`: citação de documento oficial ainda não emitido/selecionado vira lacuna EXPLÍCITA (marcador próprio) — nenhum
+ *    id, versão, hash ou título é presumido; referência informada continua validada pelo pin exato (fail-closed).
+ *  - `governedLifecycle`: no sujeito SEM máquina de ciclo de vida (ex.: workspace da Contratação Direta), a fonte LIFECYCLE é só um dado
+ *    governado pré-existente (ex.: número do DFD), não ato posterior à emissão: sua ausência é lacuna. Campos late-bound não são afetados.
+ */
+export interface ProgressiveScope {
+  readonly absentDocumentRefs?: boolean;
+  readonly governedLifecycle?: boolean;
+}
+
 /** Ausência obrigatória representável como lacuna textual na minuta (ver cabeçalho). */
-export function isDeferrableGap(def: VariableDef2, controls: ReadonlySet<string>): boolean {
-  return def.renderable && !controls.has(def.name) && def.type !== "document_ref" && !isNeverDeferred(def);
+export function isDeferrableGap(def: VariableDef2, controls: ReadonlySet<string>, scope: ProgressiveScope = {}): boolean {
+  if (!def.renderable || controls.has(def.name)) return false;
+  if (def.type === "document_ref") return scope.absentDocumentRefs === true;
+  if (def.source === "LIFECYCLE" && scope.governedLifecycle === true) return true;
+  return !isNeverDeferred(def);
 }
 
 const clean = (s: string): string => s.replace(/[[\]\n\r]/g, " ").replace(/\s+/g, " ").trim();
@@ -77,6 +93,10 @@ const labelOf = (def: VariableDef2 | undefined, name: string): string =>
 
 /** Marcador de dado textual ausente na minuta progressiva (rótulo legível; o nome técnico fica no `draftGaps`). */
 export const draftGapMark = (def: VariableDef2 | undefined, name: string): string => `[REVISAR: ${labelOf(def, name)} não informado]`;
+
+/** Marcador de citação de documento oficial ausente (nenhuma versão presumida; a emissão exige a referência oficial exata). */
+export const draftReferenceGapMark = (documentLabel: string): string =>
+  `[REVISAR: referência ao ${clean(documentLabel)} — versão oficial ainda não emitida ou não selecionada; nenhuma versão foi presumida]`;
 
 /** Marcador de trecho cuja inclusão depende de decisão ainda não registrada (nenhuma alternativa é escolhida). */
 export const pendingDecisionMark = (labels: readonly string[]): string =>

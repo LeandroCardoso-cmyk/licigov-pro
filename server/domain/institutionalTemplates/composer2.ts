@@ -42,7 +42,7 @@ import { organizationIssues, sameOrganizationIssues } from "./tenant";
 import { isOrgId, type OrgId } from "./types";
 import { formatScalar, formatValue2, normalizeTableRowsForDraft, normalizeValue2 } from "./valueTypes2";
 import {
-  controlVariables2, draftCellMark, draftGapMark, isDeferrableGap, labelOfVariable, pendingDecisionMark, pendingXrefMark,
+  controlVariables2, draftCellMark, draftGapMark, draftReferenceGapMark, isDeferrableGap, type ProgressiveScope, labelOfVariable, pendingDecisionMark, pendingXrefMark,
 } from "./progressiveDraft";
 import type { DraftGaps } from "./composer";
 import { findVariable2, isDeferredPublication, type VariableCatalog2, type VariableDef2, type VariableSource2 } from "./variableCatalog2";
@@ -71,6 +71,8 @@ export interface ResolvedVariables2 {
 /** HOM20-COMP-01 — modo PROGRESSIVE: variáveis de controle do modelo (decisões que governam a forma do documento). */
 export interface ProgressiveOptions {
   readonly controls: ReadonlySet<string>;
+  /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação concedida pelo servidor por tipo documental (vazio ⇒ comportamento anterior). */
+  readonly scope?: ProgressiveScope;
 }
 
 /**
@@ -156,7 +158,7 @@ export function resolveTemplateVariables2(
       const pendingCondition = !!progressive && !!def.requiredWhen && conditionVariables(def.requiredWhen).some((v) => undecided.has(v));
       const requiredNow = def.required || (!!def.requiredWhen && (pendingCondition || evaluateCondition2(def.requiredWhen, values, `vars.${def.name}.requiredWhen`).result));
       if (!requiredNow) continue;
-      if (progressive && isDeferrableGap(def, progressive.controls)) { gapsSet.add(def.name); continue; }
+      if (progressive && isDeferrableGap(def, progressive.controls, progressive.scope)) { gapsSet.add(def.name); continue; }
       if (progressive && progressive.controls.has(def.name)) {
         if (!undecided.has(def.name)) { undecided.add(def.name); changed = true; }
         continue;
@@ -221,6 +223,8 @@ interface ECtx {
    * âncoras viram marcador; qualquer outra remissão a alvo não renderizado continua sendo erro estrutural (`XREF_TARGET_NOT_RENDERED`).
    */
   readonly suppressedAnchors: Set<string>;
+  /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — `docRef` sem pin vira lacuna explícita (só PROGRESSIVE com `absentDocumentRefs`). */
+  readonly deferRefs?: boolean;
 }
 
 /** Âncoras declaradas numa subárvore da AST (alvos possíveis de `xref`). */
@@ -303,7 +307,7 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
         }
         if (v === undefined && ctx.gaps.has(x.name)) {
           // HOM20-COMP-01 — lacuna da minuta progressiva: SEMPRE marcador `[REVISAR: …]` (nunca o texto governado de ausência opcional).
-          pushStr(out, draftGapMark(def, x.name));
+          pushStr(out, def.type === "document_ref" && def.documentKind ? draftReferenceGapMark(DOC_REF_KIND_LABEL[def.documentKind]) : draftGapMark(def, x.name));
           break;
         }
         if (v === undefined) {
@@ -529,6 +533,11 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
           });
         }
         return [{ k: "paragraph", text, num: null, protectId: path }];
+      }
+      if (!pin && ctx.deferRefs) {
+        // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — minuta progressiva com escopo concedido: referência ausente vira lacuna explícita (sem id,
+        // versão ou hash presumidos; nada entra em `officialDocRefs`). A emissão (STRICT, sem escopo) continua exigindo o pin oficial.
+        return [{ k: "paragraph", text: ["Documento de referência: ", draftReferenceGapMark(DOC_REF_KIND_LABEL[n.kind])], num: null }];
       }
       if (!pin) {
         if (ctx.record) ctx.issues.push({ code: "REFERENCE_NOT_PINNED", path, message: `referência oficial ${n.kind} (${n.role}) sem pin exato` });
@@ -769,7 +778,9 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
 
   // 3. Valores canônicos (só pelo catálogo; controles incluídos, pois alimentam condições e validações).
   // HOM20-COMP-01: PROGRESSIVE só quando pedido (elaboração e inspeção da revisão); a recomposição do hook de EMISSÃO é STRICT (padrão).
-  const progressive = req.draftMode === "PROGRESSIVE" ? { controls: controlVariables2(ast, catalog, req.modelRules) } : undefined;
+  const progressive = req.draftMode === "PROGRESSIVE"
+    ? { controls: controlVariables2(ast, catalog, req.modelRules), ...(req.progressiveScope ? { scope: req.progressiveScope } : {}) }
+    : undefined;
   const resolved = resolveTemplateVariables2(
     req.organizationId, catalog, [...new Set([...referencedVariables2(ast), ...(req.modelRules ? ruleVariables(req.modelRules) : [])])].sort(), req.sources,
     progressive,
@@ -797,6 +808,7 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
     issues: [], decisions: [], refs: new Map(), ai: [], fragments: [], blocks: [], annexes: [],
     lateBound: new Set(resolved.value.lateBound), lateBoundRefs: new Map(),
     gaps: new Set(resolved.value.gaps.missingValues), undecided: new Set(resolved.value.gaps.pendingDecisions), pending: { count: 0 }, suppressedAnchors: new Set(),
+    deferRefs: progressive?.scope?.absentDocumentRefs === true,
   };
   const tree = expandNodes(ast.root, "root", ectx);
   if (ectx.issues.length) return { ok: false, issues: ectx.issues };

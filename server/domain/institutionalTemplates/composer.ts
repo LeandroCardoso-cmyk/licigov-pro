@@ -153,6 +153,11 @@ export interface TemplateComposeRequest extends Omit<ComposeInput, "values" | "a
    * itens e referências seguem fail-closed. A recomposição do hook de EMISSÃO usa sempre STRICT (a emissão exige as fontes completas).
    */
   readonly draftMode?: "STRICT" | "PROGRESSIVE";
+  /**
+   * DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação da elaboração progressiva concedida pelo SERVIDOR por tipo documental (ver
+   * `ProgressiveScope`). Ignorada fora de PROGRESSIVE; a emissão (STRICT) nunca a recebe.
+   */
+  readonly progressiveScope?: import("./progressiveDraft").ProgressiveScope;
 }
 
 /** Fragmento canônico do texto composto (valor resolvido ou referência oficial) que a revalidação exige presente. */
