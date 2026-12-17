@@ -7,8 +7,11 @@ import {
   contractAuditLogs, InsertContractAuditLog,
 } from "../../drizzle/schema";
 import { getDb } from "./connection";
+import { LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED, legacyCreationStatusRefusal, legacyStatusChangeRefusal } from "../../shared/legacyContractRescission";
 
 export async function createContract(data: InsertContract) {
+  // HOM-INTEGRATED-FAST-02-CLOSURE-02 — defesa em profundidade no ponto ÚNICO de escrita (o router recusa antes, com mensagem governada).
+  if (legacyCreationStatusRefusal(data.status)) throw new Error(`${LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED}: cadastro com situação "terminated" recusado`);
   const db = await getDb();
   if (!db) return null;
   const result = await db.insert(contracts).values(data);
@@ -57,6 +60,8 @@ export async function updateContractForOrganization(id: number, organizationId: 
   if (!db) return null;
   const existing = await getContractByIdForOrganization(id, organizationId);
   if (!existing) return null;
+  // HOM-INTEGRATED-FAST-02-CLOSURE-02 — nenhum chamador (atual ou futuro) fabrica/desfaz extinção por escrita genérica.
+  if (legacyStatusChangeRefusal(existing.status, data.status)) throw new Error(`${LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED}: mudança ${existing.status} → ${String(data.status)} recusada`);
   await db.update(contracts).set({ ...data, updatedAt: new Date() }).where(eq(contracts.id, id));
   return await getContractByIdForOrganization(id, organizationId);
 }

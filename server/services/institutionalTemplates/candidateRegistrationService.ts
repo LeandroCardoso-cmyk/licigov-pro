@@ -31,7 +31,10 @@ import { evaluateCandidateProvenance, type CandidateProvenanceReport, type Candi
 import { readScope } from "../../domain/institutionalTemplates/governance/scopeDimensions";
 import { PUBLICATION_VARIABLES } from "../../domain/institutionalTemplates/publicationSchedule";
 import { candidateCorrelationId } from "../../domain/institutionalTemplates/candidateExecution";
-import { CANDIDATE_REGISTRATION_ALLOWLIST, findRegistrationPin, verifyAllowlistedPackage, type CandidateRegistrationMode, type CandidateRegistrationPin } from "../../domain/institutionalTemplates/candidateRegistrationAllowlist";
+import { CANDIDATE_REGISTRATION_ALLOWLIST, findRegistrationPin, registrationDestinationChecks, verifyAllowlistedPackage, type CandidateRegistrationMode, type CandidateRegistrationPin } from "../../domain/institutionalTemplates/candidateRegistrationAllowlist";
+import { canonicalJson, sha256Hex } from "../../domain/canonicalJson";
+import { HOMOLOGATION_CONFIG, homologationDemonstrativeAllowed } from "../../config/homologation";
+import { getOrganizationById } from "../../db/organizations";
 
 const log = serviceLogger("CandidateRegistration");
 
@@ -89,7 +92,8 @@ const ck = (id: string, ok: boolean, detail: string): PackageCheck => ({ id, ok,
  * catálogo; estes pinos fecham a brecha de um catálogo com conteúdo diferente sob a mesma versão. Alterar o catálogo exige novo pacote/versão.
  */
 export const CANDIDATE_CATALOG_PINS: Readonly<Record<string, { readonly catalogSha256: string; readonly baselineCatalogSha256: string }>> = Object.freeze(Object.fromEntries(
-  CANDIDATE_REGISTRATION_ALLOWLIST.filter((p) => p.mode === "REVISION_ON_EXISTING_IDENTITY" && p.baseline)
+  // Só o caminho histórico SEM linhagem (BLL 1.0.2); pinos com linhagem são verificados por `verifyAllowlistedPackage`.
+  CANDIDATE_REGISTRATION_ALLOWLIST.filter((p) => p.mode === "REVISION_ON_EXISTING_IDENTITY" && p.baseline && !p.lineage)
     .map((p) => [`${p.modelKey}@${p.sourceLogicalVersion}`, { catalogSha256: p.catalogSha256, baselineCatalogSha256: p.baseline!.catalogSha256 }]),
 ));
 
@@ -124,6 +128,22 @@ async function candidateProvenanceOf(ports: Pick<TemplateWorkflowPorts, "governa
   return evaluateCandidateProvenance(expectedCandidateProvenance(pkg, revisionId, revisionSemanticHash), decisions, organizationId);
 }
 
+/**
+ * HOM-INTEGRATED-FAST-02-CLOSURE-02 — destino do registro (pinos com restrição). A confirmação de homologação sintética usa a MESMA regra
+ * canônica do backend (`homologationDemonstrativeAllowed`) sobre a organização REAL lida no banco; nenhum parâmetro do operador participa.
+ */
+async function destinationChecks(pin: CandidateRegistrationPin, organizationId: number): Promise<readonly PackageCheck[]> {
+  let synthetic = false;
+  if (pin.requiresSyntheticHomologation) {
+    const org = await getOrganizationById(organizationId).catch(() => null);
+    synthetic = homologationDemonstrativeAllowed({
+      appEnv: HOMOLOGATION_CONFIG.appEnv, allowedOrgIds: HOMOLOGATION_CONFIG.allowedOrgIds,
+      organization: org ? { id: org.id, slug: org.slug ?? null } : null,
+    });
+  }
+  return registrationDestinationChecks(pin, organizationId, synthetic);
+}
+
 function packages(req: CandidatePlanRequest): { candidate: ModelPackage | null; baseline: ModelPackage | null } {
   return { candidate: getModelPackageVersion(req.modelKey, req.packageVersion), baseline: getModelPackage(req.modelKey) };
 }
@@ -137,7 +157,21 @@ export async function planCandidateRegistration(ports: TemplateWorkflowPorts, re
   let packageChecks: readonly PackageCheck[] = [];
   if (!pin) checks.push(ck("MODEL_SUPPORTED", false, `${req.modelKey}@${req.packageVersion} fora da allowlist versionada de registro (pacote não autorizado)`));
   if (pin && (!req.identityId || !req.expected.baselineSemanticHash)) checks.push(ck("REVISION_TARGET", false, "o modo de revisão exige --identity-id e o hash da linha de base publicada"));
-  if (!candidate || !baseline) checks.push(ck("PACKAGES_RESOLVED", false, "pacote candidato ou linha de base não encontrado no servidor"));
+  if (pin) checks.push(...(await destinationChecks(pin, req.organizationId)));
+  // Pino com LINHAGEM (ex.: CD-PROG-01): a candidata muda a AST por definição — verificação pelo pino + linhagem exata (hash recalculado,
+  // catálogo/mapeamento canônicos, base = linha de base publicada, patch-set pinado). Sem linhagem: caminho histórico (BLL) INALTERADO.
+  const lineageBase = pin?.lineage ? getModelPackageVersion(req.modelKey, pin.lineage.baseLogicalVersion) : null;
+  if (pin?.lineage) {
+    if (!candidate || !lineageBase || !pin.baseline) checks.push(ck("PACKAGES_RESOLVED", false, "pacote candidato, pacote-base da linhagem ou linha de base pinada não encontrado"));
+    else {
+      packageChecks = verifyAllowlistedPackage(candidate, pin, { semanticHash: req.expected.semanticHash, sourceSha256: req.expected.sourceSha256 }, lineageBase);
+      checks.push(...packageChecks);
+      const baseCatSha = sha256Hex(canonicalJson(lineageBase.catalog as never));
+      checks.push(ck("BASELINE_CATALOG_SHA256", baseCatSha === pin.baseline.catalogSha256, `catálogo canônico da linha de base ${baseCatSha.slice(0, 12)}… (pino ${pin.baseline.catalogSha256.slice(0, 12)}…)`));
+      checks.push(ck("BASELINE_IS_LINEAGE_BASE", pin.baseline.semanticHash === pin.lineage.baseSemanticHash, "a linha de base publicada exigida é exatamente a base da linhagem"));
+      checks.push(ck("BASELINE_EXPECTED", req.expected.baselineSemanticHash === pin.baseline.semanticHash, "o hash da linha de base conferido pelo operador corresponde ao pino"));
+    }
+  } else if (!candidate || !baseline) checks.push(ck("PACKAGES_RESOLVED", false, "pacote candidato ou linha de base não encontrado no servidor"));
   else {
     const pins = CANDIDATE_CATALOG_PINS[`${req.modelKey}@${req.packageVersion}`];
     if (!pins) checks.push(ck("CATALOG_PINS", false, "sem pino de conteúdo de catálogo para este pacote (versão não autorizada para registro)"));
@@ -154,12 +188,18 @@ export async function planCandidateRegistration(ports: TemplateWorkflowPorts, re
   checks.push(ck("FLAG_ENABLED", flagOn, flagOn ? "FF_INSTITUTIONAL_TEMPLATES_V1 ligada para esta organização" : "FF_INSTITUTIONAL_TEMPLATES_V1 desligada para esta organização (o registro é recusado; plan/snapshot seguem somente leitura)"));
 
   const wantKind = pin?.documentKind ?? "edital";
+  const kindLabel = wantKind === "edital" ? "Edital" : wantKind;
   const identity = req.identityId ? await ports.repository.getIdentity(req.organizationId, req.identityId) : null;
-  const identityOk = !!identity && identity.organizationId === req.organizationId && identity.documentKind === wantKind;
-  checks.push(ck("IDENTITY_IN_TENANT", identityOk, identityOk ? "identidade de Edital encontrada nesta organização" : "identidade inexistente nesta organização ou não é de Edital"));
+  const identityOk = !!identity && identity.organizationId === req.organizationId && identity.documentKind === wantKind
+    && (!pin?.lineage || (identity as { slug?: string }).slug === pin.slug);
+  checks.push(ck("IDENTITY_IN_TENANT", identityOk, identityOk ? `identidade de ${kindLabel} encontrada nesta organização` : `identidade inexistente nesta organização ou não é de ${kindLabel}${pin?.lineage ? ` (${pin.slug})` : ""}`));
   const revisions = identityOk ? [...(await ports.repository.listRevisions(req.organizationId, req.identityId!))] : [];
   const baselineRev = revisions.find((r) => r.status === "PUBLISHED" && r.semanticHash === req.expected.baselineSemanticHash) ?? null;
   checks.push(ck("BASELINE_PUBLISHED", !!baselineRev, baselineRev ? `Revisão 1 PUBLICADA com o hash esperado (${baselineRev.id})` : "a identidade não contém a revisão de linha de base PUBLICADA com o hash esperado"));
+  if (pin?.lineage && lineageBase) {
+    const catOk = !!baselineRev && baselineRev.variableCatalogVersion === lineageBase.catalog.version;
+    checks.push(ck("BASELINE_CATALOG_VERSION", catOk, catOk ? `linha de base publicada no catálogo ${lineageBase.catalog.version}` : "a revisão publicada da linha de base não usa o catálogo da base da linhagem"));
+  }
   const sameHash = revisions.filter((r) => r.semanticHash === req.expected.semanticHash);
   const existing = sameHash[0] ?? null;
   checks.push(ck("CANDIDATE_UNIQUE", sameHash.length <= 1, sameHash.length <= 1 ? "no máximo uma revisão com o hash da candidata nesta identidade" : `${sameHash.length} revisões com o hash da candidata (${sameHash.map((r) => `#${r.revision}`).join(", ")}): resolução humana necessária, nada será escrito`));
@@ -178,7 +218,7 @@ export async function planCandidateRegistration(ports: TemplateWorkflowPorts, re
       checks.push(ck("PROVENANCE_NOT_RESUMABLE", !notResumable, notResumable ? `a revisão está ${existing.status} sem procedência: só DRAFT é retomável; regularização humana necessária` : "procedência ausente só é recuperada em DRAFT"));
     }
   }
-  const bindings = identityOk ? (await ports.repository.listBindings(req.organizationId, { documentKind: "edital", activeOnly: true })).filter((b) => b.identityId === req.identityId) : [];
+  const bindings = identityOk ? (await ports.repository.listBindings(req.organizationId, { documentKind: wantKind as "edital", activeOnly: true })).filter((b) => b.identityId === req.identityId) : [];
 
   const ok = checks.every((c) => c.ok);
   const action: CandidateAction = !ok ? "NONE" : !existing ? "REGISTER_DRAFT" : existing.status === "DRAFT" && provenance?.state === "ABSENT" ? "RECORD_PROVENANCE" : "NONE";
@@ -207,6 +247,7 @@ async function planFirstRegistration(ports: TemplateWorkflowPorts, req: Candidat
     packageChecks = verifyAllowlistedPackage(pkg, pin, { semanticHash: req.expected.semanticHash, sourceSha256: req.expected.sourceSha256 }, base);
     checks.push(...packageChecks);
   }
+  checks.push(...(await destinationChecks(pin, req.organizationId)));
   if (req.identityId) checks.push(ck("FIRST_REGISTRATION_TARGET", false, "o primeiro registro não aceita --identity-id: a identidade é resolvida pela natureza documental e pelo identificador do pacote"));
   const flagOn = await ports.flag.isEnabled(req.organizationId);
   checks.push(ck("FLAG_ENABLED", flagOn, flagOn ? "FF_INSTITUTIONAL_TEMPLATES_V1 ligada para esta organização" : "FF_INSTITUTIONAL_TEMPLATES_V1 desligada para esta organização (o registro é recusado; plan/snapshot seguem somente leitura)"));
