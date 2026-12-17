@@ -23,7 +23,7 @@ import type { TemplateAST2 } from "./ast2";
 import { effectiveLegalReviewStatus, legalReviewIssues, type LegalReviewRepresentation } from "./legalReviewStatus";
 import type { PackageCheck } from "./candidatePackage";
 
-export const CANDIDATE_REGISTRATION_ALLOWLIST_VERSION = "cand-reg-allowlist/1 (MODEL-ENABLEMENT-FAST-01)";
+export const CANDIDATE_REGISTRATION_ALLOWLIST_VERSION = "cand-reg-allowlist/2 (HOM-INTEGRATED-FAST-02-CLOSURE-02: destino restrito por pino)";
 
 export type CandidateRegistrationMode = "REVISION_ON_EXISTING_IDENTITY" | "FIRST_REGISTRATION";
 export type CandidateGroup =
@@ -46,9 +46,19 @@ export interface CandidateRegistrationPin {
   readonly lineage: { readonly baseLogicalVersion: string; readonly baseSemanticHash: string; readonly patchSetSha256: string } | null;
   /** Só `REVISION_ON_EXISTING_IDENTITY`: linha de base publicada exigida na identidade (hash semântico + conteúdo do catálogo). */
   readonly baseline: { readonly semanticHash: string; readonly catalogSha256: string } | null;
+  /**
+   * HOM-INTEGRATED-FAST-02-CLOSURE-02 — restrição EXPLÍCITA de destino (registro específico ≠ elegibilidade global). Ausente ⇒ comportamento
+   * histórico do pino (inalterado). Presente ⇒ só estes órgãos, verificado no plano e de novo dentro do lock da escrita (replay incluído).
+   */
+  readonly organizations?: readonly number[];
+  /**
+   * Destino tem de ser a homologação sintética AUTORIZADA no backend (`server/config/homologation.ts`: ambiente não produtivo, id na configuração
+   * administrativa, nunca a org 1, slug real `homologacao-sintetica`). O id sozinho não prova o destino em outro ambiente.
+   */
+  readonly requiresSyntheticHomologation?: true;
 }
 
-const pin = (p: CandidateRegistrationPin): CandidateRegistrationPin => Object.freeze({ ...p });
+const pin = (p: CandidateRegistrationPin): CandidateRegistrationPin => Object.freeze({ ...p, ...(p.organizations ? { organizations: Object.freeze([...p.organizations]) } : {}) });
 
 export const CANDIDATE_REGISTRATION_ALLOWLIST: readonly CandidateRegistrationPin[] = Object.freeze([
   pin({
@@ -120,6 +130,20 @@ export const CANDIDATE_REGISTRATION_ALLOWLIST: readonly CandidateRegistrationPin
     sourceSha256: "873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2",
     lineage: { baseLogicalVersion: "1.0.0-draft", baseSemanticHash: "8ba77b4635e614b7cb2ba43b06d845f5a7929b3c810faa7b93ab69e9ba87a48c", patchSetSha256: "e1dea65d6568c46c03ee6cad57ea4dd476bdc453af2b0ef63e159d89fe9ab46c" },
     baseline: null,
+  }),
+  // HOM-INTEGRATED-FAST-02-CLOSURE-02 — CD-PROG-01: nova revisão DRAFT sobre a identidade CD EXISTENTE, cuja linha de base PUBLICADA é a DR01
+  // (rev1 1856aad2…). Registro ESPECÍFICO da homologação sintética (org 3) — não é elegibilidade global, preset, adoção nem promoção.
+  pin({
+    group: "CONTRATACAO_DIRETA", mode: "REVISION_ON_EXISTING_IDENTITY", modelKey: "CD_INSTRUCAO_CONTRATACAO_DIRETA", sourceLogicalVersion: "1.0.0-draft.dr01.cdp1", catalogVersion: "contratacao-direta/1.0.0-draft.c3.dr01.cdp1",
+    documentKind: "contr_direta", slug: "contratacao-direta",
+    semanticHash: "9a140bfb571ef932ca3064d9041cc59fc3cab8d0bf0f9d2035818822fbc4b4ce",
+    catalogSha256: "bb209dfd19d336eb09f38be4495cd74f5f1682076562c3f6430d263cf85bc912",
+    mappingSha256: "38e9b21b0a7058e3f9cdef39e934446bc8107e17cfdbde92c866f68a1d756fb5",
+    sourceSha256: "873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2",
+    lineage: { baseLogicalVersion: "1.0.0-draft.dr01", baseSemanticHash: "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62", patchSetSha256: "b2b7c660d6d2cf0c5fa3d4f56eded3a37c59deae20cbc79ce8bfac3a1e5a14ae" },
+    baseline: { semanticHash: "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62", catalogSha256: "c2eb833b6beb743e59ff5778ca72c7573ce489b4b97190c68e07576221d6e51e" },
+    organizations: [3],
+    requiresSyntheticHomologation: true,
   }),
   pin({
     group: "EDITAL_PREGAO", mode: "FIRST_REGISTRATION", modelKey: "EDITAL_PREGAO_ELETRONICO_COMPRASGOV", sourceLogicalVersion: "1.0.0-draft.dr01", catalogVersion: "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01",
@@ -299,6 +323,29 @@ export function verifyAllowlistedPackage(
     out.push(ck("LINEAGE", ok, ok ? `derivada de ${p.lineage.baseLogicalVersion} (${p.lineage.baseSemanticHash.slice(0, 12)}…) pelo patch-set ${p.lineage.patchSetSha256.slice(0, 12)}…` : "linhagem de derivação divergente do pino (base, hash da base ou patch-set)"));
   } else {
     out.push(ck("LINEAGE", p.mode === "REVISION_ON_EXISTING_IDENTITY" || !d, p.mode === "REVISION_ON_EXISTING_IDENTITY" ? "linhagem verificada pela linha de base publicada" : d ? "pacote derivado sem linhagem pinada" : "pacote compilado diretamente da fonte congelada"));
+  }
+  return out;
+}
+
+/**
+ * HOM-INTEGRATED-FAST-02-CLOSURE-02 — destino do registro para pinos com restrição (puro). Fail-closed:
+ *  - pino de revisão com linhagem sem `organizations` não vazio ⇒ recusa (sinal ausente);
+ *  - órgão fora de `organizations` ⇒ recusa;
+ *  - `requiresSyntheticHomologation` sem a confirmação canônica do backend ⇒ recusa.
+ * Pinos sem restrição e sem linhagem de revisão seguem o comportamento histórico (nenhuma verificação nova).
+ */
+export function registrationDestinationChecks(p: CandidateRegistrationPin, organizationId: number, syntheticHomologationConfirmed: boolean): readonly PackageCheck[] {
+  const out: PackageCheck[] = [];
+  const lineageRevision = p.mode === "REVISION_ON_EXISTING_IDENTITY" && p.lineage !== null;
+  if (!p.organizations && !lineageRevision) return out;
+  const orgs = p.organizations ?? [];
+  out.push(ck("ORGANIZATION_ALLOWED", orgs.length > 0 && orgs.includes(organizationId),
+    orgs.length === 0 ? "pino de revisão com linhagem sem restrição explícita de organização (recusa fail-closed)"
+      : orgs.includes(organizationId) ? `organização ${organizationId} autorizada por este pino` : `organização ${organizationId} fora da restrição do pino (${orgs.join(", ")})`));
+  if (p.requiresSyntheticHomologation) {
+    out.push(ck("SYNTHETIC_HOMOLOGATION_DESTINATION", syntheticHomologationConfirmed, syntheticHomologationConfirmed
+      ? "destino confirmado como homologação sintética autorizada no backend (ambiente não produtivo, configuração administrativa, slug real)"
+      : "destino NÃO confirmado como homologação sintética autorizada (ambiente produtivo, id fora da configuração administrativa, org 1 ou slug real divergente)"));
   }
   return out;
 }

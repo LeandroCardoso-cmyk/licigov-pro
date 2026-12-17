@@ -23,7 +23,10 @@ import { generateContractMinuta, generateAmendmentTerm, generateApostilleTerm, g
 import { checkContractExpirationsForOrganization, getExpirationSummaryForOrganization } from "../services/contractNotifications";
 import { generateAlertsExcelReportForOrganization, generateAuditExcelReportForOrganization } from "../services/contractReports";
 import { serviceLogger } from "../services/observabilityService";
-import { LEGACY_RESCISSION_DRAFT_NOTICE, LEGACY_RESCISSION_DRAFT_NOT_ELIGIBLE, legacyRescissionDraftEligibility } from "@shared/legacyContractRescission";
+import {
+  LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED, LEGACY_RESCISSION_DRAFT_NOTICE, LEGACY_RESCISSION_DRAFT_NOT_ELIGIBLE,
+  legacyCreationStatusRefusal, legacyRescissionDraftEligibility, legacyStatusChangeRefusal,
+} from "@shared/legacyContractRescission";
 
 const log = serviceLogger("contractsRouter");
 
@@ -34,6 +37,15 @@ async function audited<T>(operation: string, ctx: OpCtx, fn: () => Promise<T>, e
   const spanResult = await log.span(operation, fn, { correlationId: ctx.correlationId, organizationId: ctx.organizationId, userId: ctx.user.id });
   log.info(operation, { correlationId: ctx.correlationId, organizationId: ctx.organizationId, userId: ctx.user.id, ...extra });
   return spanResult.result;
+}
+
+/** Recusa governada da invariante da extinção legada: evento estruturado de negação + PRECONDITION_FAILED com token estável. */
+function refuseExtinctionStatus(ctx: OpCtx, operation: string, contractId: number | null, requestedStatus: string | null, reason: string): never {
+  log.warn(`${operation}.refused`, {
+    correlationId: ctx.correlationId, organizationId: ctx.organizationId, userId: ctx.user.id, contractId, requestedStatus,
+    code: LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED,
+  });
+  throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${reason} Nada foi gravado (${LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED}).` });
 }
 
 async function requireContractForOrg(contractId: number, organizationId: number) {
@@ -88,6 +100,9 @@ export const contractsRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       if (input.status !== "draft") assertInstitutionalRoleAtLeast(ctx, "manager", "contracts.create");
+      // HOM-INTEGRATED-FAST-02-CLOSURE-02 — o cadastro nunca fabrica uma extinção (recusa após RBAC, antes de gravar).
+      const creationRefusal = legacyCreationStatusRefusal(input.status);
+      if (creationRefusal) refuseExtinctionStatus(ctx, "contracts.create", null, input.status, creationRefusal);
       return audited("create", ctx, async () => {
         const contract = await db.createContract({
           ...input,
@@ -167,8 +182,17 @@ export const contractsRouter = router({
       if ((currentContract && currentContract.status !== "draft") || (input.status !== undefined && input.status !== "draft")) {
         assertInstitutionalRoleAtLeast(ctx, "manager", "contracts.update");
       }
+      // HOM-INTEGRATED-FAST-02-CLOSURE-02 — edição genérica não fabrica nem desfaz extinção (após tenant/RBAC, antes de gravar).
+      if (currentContract) {
+        const refusal = legacyStatusChangeRefusal(currentContract.status, input.status);
+        if (refusal) refuseExtinctionStatus(ctx, "contracts.update", input.id, input.status ?? null, refusal);
+      }
       return audited("update", ctx, async () => {
-        const { id, ...data } = input;
+        const { id, ...requested } = input;
+        // Mesma situação pedida ⇒ não é mudança: não entra na gravação nem no registro de alterações (nenhum ato novo).
+        const data = currentContract && requested.status === currentContract.status ? (({ status: _same, ...rest }) => rest)(requested) : requested;
+        // Nada a mudar (ex.: só a mesma situação) ⇒ no-op: nenhuma gravação, nenhum `updatedAt`, nenhum registro de alteração.
+        if (currentContract && Object.values(data).every((v) => v === undefined)) return currentContract;
         const contract = await db.updateContractForOrganization(id, ctx.organizationId, data);
         if (!contract) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado" });
 

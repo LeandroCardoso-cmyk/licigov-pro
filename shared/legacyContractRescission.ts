@@ -38,3 +38,33 @@ export function legacyRescissionDraftEligibility(status: string | null | undefin
  */
 export const LEGACY_RESCISSION_DRAFT_NOTICE =
   "Minuta do termo de rescisão gerada para revisão: nenhuma situação do contrato foi alterada. A rescisão depende do ato assinado pela autoridade competente e não é registrada por esta tela.";
+
+// ─── HOM-INTEGRATED-FAST-02-CLOSURE-02 — invariante da extinção em TODAS as escritas genéricas do legado ─────────────────────────
+
+/** Token estável (não traduzir): mudança genérica de situação que fabricaria ou desfaria uma extinção sem o registro competente. */
+export const LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED = "LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED";
+
+/**
+ * O módulo legado NÃO tem mecanismo competente de registro da extinção (ato, autoridade, evidência). Logo, por cadastro ou edição genérica:
+ *  - nenhum contrato passa a "Rescindido" (`terminated`) a partir de outra situação;
+ *  - nenhum contrato "Rescindido" volta a outra situação por troca editorial (reconstituição sem ato);
+ *  - pedir a MESMA situação não é mudança (não registra ato nenhum).
+ * `null` = permitido. Puro (servidor + tela).
+ */
+export function legacyStatusChangeRefusal(current: string, requested: string | null | undefined): string | null {
+  if (requested === undefined || requested === null || requested === current) return null;
+  if (requested === "terminated") {
+    return "No módulo legado de contratos, a situação \"Rescindido\" não é registrada por edição: a extinção depende de ato assinado pela autoridade competente, que este módulo não registra.";
+  }
+  if (current === "terminated") {
+    return "Contrato com situação \"Rescindido\" não volta a outra situação por edição: desfazer uma extinção exige ato próprio, que este módulo não registra.";
+  }
+  return null;
+}
+
+/** Cadastro: o contrato não NASCE "Rescindido" — o legado não tem ingresso histórico governado com evidência da extinção. */
+export function legacyCreationStatusRefusal(status: string | null | undefined): string | null {
+  return status === "terminated"
+    ? "O cadastro não cria contrato com situação \"Rescindido\": o módulo legado não registra a extinção nem a evidência dela. Cadastre o contrato com a situação vigente."
+    : null;
+}

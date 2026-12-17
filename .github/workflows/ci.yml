@@ -618,7 +618,9 @@ jobs:
           server/__tests__/integration/direct-instruction-composition-mysql-smoke.test.ts \
           server/__tests__/integration/hom-fast-02-co-extinction-mysql-smoke.test.ts \
           server/__tests__/integration/hom-model-journey-01-mysql-smoke.test.ts \
-          server/__tests__/integration/closure-01-legacy-rescission-mysql-smoke.test.ts
+          server/__tests__/integration/closure-01-legacy-rescission-mysql-smoke.test.ts \
+          server/__tests__/integration/closure-02-legacy-extinction-invariant-mysql-smoke.test.ts \
+          server/__tests__/integration/closure-02-cd-prog-01-registration-mysql-smoke.test.ts
 
   # ── GATE OBRIGATÓRIO 4: build de produção real (vite build + esbuild) ──
   build:

@@ -131,10 +131,10 @@ describe("CD-PROG-01 — candidata derivada, governada e isolada", () => {
     expect(before.filter((t, i) => t !== after[i])).toHaveLength(6);
   });
 
-  it("não fica disponível sozinha: fora da allowlist de registro, dos presets, da adoção e do pacote vigente", () => {
-    const allowed = JSON.stringify(CANDIDATE_REGISTRATION_ALLOWLIST);
-    expect(allowed).not.toContain(cdp.report.astSemanticHash);
-    expect(allowed).not.toContain(".cdp1");
+  it("não fica disponível sozinha: CLOSURE-02 — na allowlist SÓ com destino restrito (org 3 + homologação sintética), fora de presets/adoção/vigente", () => {
+    const pins = CANDIDATE_REGISTRATION_ALLOWLIST.filter((p) => p.sourceLogicalVersion.endsWith(".cdp1"));
+    expect(pins).toHaveLength(1);
+    expect(pins[0]).toMatchObject({ mode: "REVISION_ON_EXISTING_IDENTITY", semanticHash: cdp.report.astSemanticHash, organizations: [3], requiresSyntheticHomologation: true });
     expect(JSON.stringify(MODEL_REGISTRATION_PRESETS)).not.toContain(".cdp1");
     expect(adoptablePackages().some((p) => p.provenance.sourceLogicalVersion.endsWith(".cdp1"))).toBe(false);
     expect(getModelPackage("CD_INSTRUCAO_CONTRATACAO_DIRETA")?.candidate ?? false).toBe(false);

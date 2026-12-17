@@ -13,8 +13,9 @@
  * exigindo essas fontes (variáveis obrigatórias inalteradas — fail-closed). O 8.2 é identificado como minuta do ato da autoridade.
  *
  * Governança: candidata DERIVADA da DR01 da CD (que deriva da base 1.0.0-draft) por conjunto de patches fail-closed; base, DR01 e a
- * revisão publicada rev1 (1856aad2…) ficam INTACTAS. É CANDIDATA não publicada, com revisão jurídica PENDENTE: fora da allowlist de
- * registro, de presets e da adoção — NÃO fica disponível em nenhum órgão sem atos humanos próprios (registro, publicação, vínculo).
+ * revisão publicada rev1 (1856aad2…) ficam INTACTAS. É CANDIDATA não publicada, com revisão jurídica PENDENTE: fora de presets e da adoção;
+ * na allowlist de registro SÓ com destino restrito (org 3 confirmada como homologação sintética — CLOSURE-02) — NÃO fica disponível em nenhum
+ * órgão sem atos humanos próprios (registro técnico, aprovação/publicação, vínculo).
  */
 import type { CandidatePatch, PatchSet } from "../../domain/institutionalTemplates/candidateDerivation";
 import { DR01_SUFFIX, derivePatchedCandidate } from "./docReadiness01Candidates";

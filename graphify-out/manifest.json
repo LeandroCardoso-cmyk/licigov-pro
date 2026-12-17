@@ -6930,8 +6930,8 @@
     "semantic_hash": ""
   },
   "server/db/contracts.ts": {
-    "mtime": 1797448077.9471717,
-    "ast_hash": "2a3c63df7533fd87a6ccfd208595ef98",
+    "mtime": 1797545254.1334789,
+    "ast_hash": "deb3b10969a1ab19e3abca96de025f31",
     "semantic_hash": ""
   },
   "server/db/copilots.ts": {
@@ -8710,8 +8710,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractsRouter.ts": {
-    "mtime": 1797543034.3914535,
-    "ast_hash": "e6893998eae752fac3923ccc488fe664",
+    "mtime": 1797545293.4681501,
+    "ast_hash": "8bcb44b366359ca62f4d1f8616a0e570",
     "semantic_hash": ""
   },
   "server/routers/copilotGovernanceRouter.ts": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797542815.9573004,
-    "ast_hash": "2f791071ead0be92922b4c223d5b0bfe",
+    "mtime": 1797545860.4796672,
+    "ast_hash": "535a543781913d9030737c0548399f62",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -14725,8 +14725,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/candidateRegistrationService.ts": {
-    "mtime": 1797536555.4833481,
-    "ast_hash": "1aa38f427657bc8024d42cd73b6b0934",
+    "mtime": 1797545491.6502116,
+    "ast_hash": "c8a9ba4399a6ce8600a9418c27853be7",
     "semantic_hash": ""
   },
   "docs/ops/EDITAL_REVISION2_PUBLICATION_RUNBOOK.md": {
@@ -18590,8 +18590,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/candidateRegistrationAllowlist.ts": {
-    "mtime": 1797448077.9618306,
-    "ast_hash": "99f25fe91336aa380a6de9b3347e73a5",
+    "mtime": 1797546157.3269823,
+    "ast_hash": "e5f6e13f7845d6d159c6f8952cef956a",
     "semantic_hash": ""
   },
   "server/services/adjudicationFormService.ts": {
@@ -18665,8 +18665,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/cd-prog-01-direct-instruction-fidelity.test.ts": {
-    "mtime": 1797542779.0177975,
-    "ast_hash": "1963582e2c3c95e5eb80599fa16ace48",
+    "mtime": 1797545491.6507974,
+    "ast_hash": "87c66ffe1f4a32a6b4f26a23bf08ccfd",
     "semantic_hash": ""
   },
   "server/__tests__/unit/hom-fast-02-co-extinction.test.ts": {
@@ -18680,8 +18680,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/cdProgressiveFidelityCandidates.ts": {
-    "mtime": 1797537111.5815494,
-    "ast_hash": "7adb6dd3c6f6ce4f200501ec26519a67",
+    "mtime": 1797546157.3274183,
+    "ast_hash": "1727816fd16e279f98c5d332f40abf4d",
     "semantic_hash": ""
   },
   "server/__tests__/integration/closure-01-legacy-rescission-mysql-smoke.test.ts": {
@@ -18695,13 +18695,28 @@
     "semantic_hash": ""
   },
   "shared/legacyContractRescission.ts": {
-    "mtime": 1797543034.390887,
-    "ast_hash": "5919ca16b5aac91376a2109fd67c1716",
+    "mtime": 1797545254.094911,
+    "ast_hash": "cb629bdcfb361be0fc738415e1060c59",
     "semantic_hash": ""
   },
   "docs/audits/CD_PROG_01_REGISTRATION_PLAN.md": {
-    "mtime": 1797543034.3916445,
-    "ast_hash": "12897b3f7ef1e78dcc7d3a00c20f95a5",
+    "mtime": 1797546157.3276074,
+    "ast_hash": "c97957f6876a7146c914328e98477140",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/closure-02-cd-prog-01-registration-mysql-smoke.test.ts": {
+    "mtime": 1797545576.5083861,
+    "ast_hash": "8ac879d202aacb797aabcff4decec2f1",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/closure-02-legacy-extinction-invariant-mysql-smoke.test.ts": {
+    "mtime": 1797545783.23893,
+    "ast_hash": "23db6ec303df8db45343c594a3b2283a",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/closure-02-legacy-extinction-invariant.test.ts": {
+    "mtime": 1797545818.7709312,
+    "ast_hash": "6f36141519fabc7a3b0d80e0f7224de3",
     "semantic_hash": ""
   }
 }
