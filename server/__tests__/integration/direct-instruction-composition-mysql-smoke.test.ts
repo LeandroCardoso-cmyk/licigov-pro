@@ -41,8 +41,8 @@ import { blockingFieldWrites, composeRequest, effectivePins, missingOfficialDocu
 
 const DB = process.env.DATABASE_URL;
 const RUN = Date.now().toString(36);
-const ORG_A = 996471;
-const ORG_X = 996472;
+const ORG_A = 996571;
+const ORG_X = 996572;
 const ORGS = [ORG_A, ORG_X];
 
 let conn: mysql.Connection;

@@ -18625,8 +18625,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-instruction-composition-mysql-smoke.test.ts": {
-    "mtime": 1797512774.8058224,
-    "ast_hash": "dbcb949675c6e8ef99fa7a710bf26b89",
+    "mtime": 1797515272.5616703,
+    "ast_hash": "ef7a9229aabc4e0b22278fae60733b4a",
     "semantic_hash": ""
   },
   "server/services/directInstructionCompositionService.ts": {
