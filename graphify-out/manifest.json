@@ -13800,8 +13800,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer.ts": {
-    "mtime": 1797511837.7737694,
-    "ast_hash": "429b3753cf72e3557d3b6ae6c61574eb",
+    "mtime": 1797520590.6681423,
+    "ast_hash": "9be3a4def5da4e9a44153fd353cff6f0",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/revalidation.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797512019.8867931,
-    "ast_hash": "afc783f10b81fc7f3c634dfd06ce7b31",
+    "mtime": 1797518442.2823489,
+    "ast_hash": "4c3c3027b5c5497450b2e1f9529afbf1",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14115,8 +14115,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer2.ts": {
-    "mtime": 1797511837.7737694,
-    "ast_hash": "89dff3d1b20a67c6db525bbb6ba8d17a",
+    "mtime": 1797518375.302627,
+    "ast_hash": "225592e8cb2d5116b191ca8b1417bda9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composerRequirements.ts": {
@@ -17175,8 +17175,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/progressiveDraft.ts": {
-    "mtime": 1797511837.7882254,
-    "ast_hash": "4c04d4c427de979a826610b1e31ed185",
+    "mtime": 1797518375.301498,
+    "ast_hash": "7f3f3fb22a0599514c9ade9d83b49ea8",
     "semantic_hash": ""
   },
   "docs/audits/DOC_MODELS_RECONCILIATION_2026-12.md": {
@@ -18610,8 +18610,8 @@
     "semantic_hash": ""
   },
   "client/src/components/direct-procurement/DirectInstructionDraftSection.tsx": {
-    "mtime": 1797512684.7186441,
-    "ast_hash": "406cb1600baa1cdf446f56ccdf1f1717",
+    "mtime": 1797518980.7202885,
+    "ast_hash": "67f3ffd8eaf2624e2c27c46ff692bf71",
     "semantic_hash": ""
   },
   "client/src/lib/directInstructionComposition.test.ts": {
@@ -18625,13 +18625,18 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-instruction-composition-mysql-smoke.test.ts": {
-    "mtime": 1797515272.5616703,
-    "ast_hash": "ef7a9229aabc4e0b22278fae60733b4a",
+    "mtime": 1797519146.0661883,
+    "ast_hash": "afef07bb492d27b9de2a39de5ec80ac1",
     "semantic_hash": ""
   },
   "server/services/directInstructionCompositionService.ts": {
-    "mtime": 1797513140.4559183,
-    "ast_hash": "421a488495777b0af5cfb2241c3a1d42",
+    "mtime": 1797518966.208336,
+    "ast_hash": "7156267d037c4eadf8b66a37bccf78c7",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/direct-procurement-progressive-draft-01.test.ts": {
+    "mtime": 1797518709.5689394,
+    "ast_hash": "83bc509fe8b4aab16abfe2670badb395",
     "semantic_hash": ""
   }
 }

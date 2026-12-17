@@ -43,6 +43,7 @@ import { LATE_BOUND_VARIABLES, bindLifecycleVariables, type LifecycleBinding } f
 import { isCatalogV2 as isCatalogV2Late } from "../../domain/institutionalTemplates/astVersions";
 import { buildIssuanceManifest, changedAuthorities, revalidateForIssuance, sourceRefreshRecompositionAllowed, structuralDeviationStatus, type StructuralDeviationKind } from "../../domain/institutionalTemplates/revalidation";
 import type { TemplateIdentity, TemplateRevision } from "../../domain/institutionalTemplates/revision";
+import type { ProgressiveScope } from "../../domain/institutionalTemplates/progressiveDraft";
 import {
   evaluateSlotResolutions, isStandaloneSegment, locateSegment, pendingSlotMark, slotContext, slotPolicy,
   type SlotResolutionRecord, type SlotResolutionType, type SlotState,
@@ -106,6 +107,19 @@ const KIND_TARGETS: Readonly<Record<TemplateDocumentKind, { readonly businessDom
 
 /** Tipos preparatórios que a Contratação Direta também elabora sobre o próprio workspace (Edital nunca se aplica à Direta). */
 export const DIRECT_PREPARATORY_KINDS: ReadonlySet<TemplateDocumentKind> = new Set<TemplateDocumentKind>(["dfd", "etp", "tr", "pesquisa_precos", "projeto_basico"]);
+
+/**
+ * DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação da MINUTA progressiva por tipo documental, decidida pelo servidor (nunca pelo cliente).
+ * Instrução da Contratação Direta: o workspace não tem máquina de ciclo de vida (LIFECYCLE = dado governado pré-existente) e a instrução
+ * é elaborada antes de TR/Pesquisa/ETP emitidos — citação ausente vira lacuna explícita. A emissão recompõe em STRICT sem escopo
+ * (referências oficiais exatas, sem marcadores). Os demais tipos (Edital BLL, contrato, termos…) seguem exatamente como antes.
+ */
+const PROGRESSIVE_SCOPE: Partial<Record<TemplateDocumentKind, ProgressiveScope>> = {
+  contr_direta: { absentDocumentRefs: true, governedLifecycle: true },
+};
+export function progressiveScopeFor(kind: TemplateDocumentKind): ProgressiveScope | undefined {
+  return PROGRESSIVE_SCOPE[kind];
+}
 
 /** Domínio da versão oficial: preparatório da Direta ⇒ `contratacao_direta`; demais ⇒ o do tipo documental. */
 function businessDomainFor(kind: TemplateDocumentKind, subjectKind: ContractingSubjectKind | undefined): DocumentBusinessDomain {
@@ -230,6 +244,8 @@ async function loadCanonicalInputs(
   officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>,
   preliminaryPins?: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>,
   subjects?: DocumentSubjectPins,
+  /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — geração de MINUTA com `absentDocumentRefs`: só os pins informados são lidos/validados. */
+  deferAbsentReferences = false,
 ) {
   const needs = templateRequirementsAny(t.revision.ast);
   // PROMPT 14.3 — cada `docRef` tem UMA autoridade: a minuta EXATA (preliminar) quando a pessoa a escolheu, senão o documento oficial.
@@ -254,7 +270,8 @@ async function loadCanonicalInputs(
     && !(d as { requiredWhen?: unknown }).requiredWhen).flatMap(inlineKindOf));
   const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])]
     .filter((k) => !prelimKinds.includes(k))
-    .filter((k) => officialPins === undefined || needs.docRefKinds.includes(k) || mandatoryInline.has(k) || officialPins[k] !== undefined);
+    .filter((k) => officialPins === undefined || officialPins[k] !== undefined
+      || (!deferAbsentReferences && (needs.docRefKinds.includes(k) || mandatoryInline.has(k))));
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).
   const [officialDocuments, preliminaryDocuments, identityFingerprint] = await Promise.all([
@@ -510,7 +527,8 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
   // 3. Fontes canônicas + rascunho de destino (leituras, fora da transação). Rascunho por SUJEITO quando o tipo tem sujeito (Frente B).
   const subjectKey = subjectKeyFor(params.documentType, params.subjects);
   const [canonical, generatedDocumentId] = await Promise.all([
-    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins, params.subjects),
+    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins, params.subjects,
+      progressiveScopeFor(params.documentKind)?.absentDocumentRefs === true),
     ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType, subjectKey),
   ]);
   const subjects = definedSubjects(params.subjects);
@@ -526,6 +544,7 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
     // HOM20-COMP-01 — elaboração PROGRESSIVA da minuta (lacunas explícitas; decisões pendentes sem ramo escolhido). A emissão continua
     // fail-closed: `UNRESOLVED_MARKERS`, referência preliminar não emissível e revalidação STRICT no hook de emissão.
     draftMode: "PROGRESSIVE",
+    ...(progressiveScopeFor(params.documentKind) ? { progressiveScope: progressiveScopeFor(params.documentKind) } : {}),
     ...rulesFor(t),
   };
   return { template: t, generatedDocumentId, subjectKey, composed: composeTemplate(request) };
@@ -744,6 +763,8 @@ async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId:
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId: m1.generatedDocumentId, createdAt: m1.createdAt,
     ...(m1.subjects ? { subjects: m1.subjects } : {}),
     purpose: "REVALIDATION", draftMode: mode, ...rulesFor(t),
+    // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — a INSPEÇÃO (PROGRESSIVE) usa a mesma ampliação da geração; a EMISSÃO (STRICT) nunca a recebe.
+    ...(mode === "PROGRESSIVE" && progressiveScopeFor(t.identity.documentKind) ? { progressiveScope: progressiveScopeFor(t.identity.documentKind) } : {}),
   });
 }
 

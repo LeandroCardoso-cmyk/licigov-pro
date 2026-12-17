@@ -5,7 +5,7 @@ import { useSubjectScope } from "@/components/procurement/contractingSubjectScop
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
 import {
-  REF_LABEL, blockingFieldWrites, composeRequest, effectivePins, missingOfficialDocuments, shortHash, variableLabel,
+  REF_LABEL, blockingFieldWrites, composeRequest, effectivePins, shortHash, variableLabel,
   type OfficialPin, type RefKind, type ReferenceView,
 } from "@/lib/directInstructionComposition";
 
@@ -53,10 +53,9 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
 
   const { model, preflight, draft, review, instruction } = view;
   const writable = instruction?.materialEditable !== false;
-  const missingDocs = missingOfficialDocuments(references);
-  const requiredUnpinned = references.filter((r) => r.required && r.current && !pins[r.kind]);
-  const canCompose = canAuthor && writable && model.status === "BOUND" && missingDocs.length === 0 && requiredUnpinned.length === 0
-    && preflight?.status === "READY_FOR_COMPOSITION" && !compose.isPending;
+  // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — documento citado não emitido/selecionado NÃO impede elaborar: vira lacuna explícita na
+  // minuta. A emissão continua exigindo as referências oficiais exatas (revalidação STRICT no servidor).
+  const canCompose = canAuthor && writable && model.status === "BOUND" && preflight?.status === "READY_FOR_COMPOSITION" && !compose.isPending;
 
   const doCompose = async (confirmReplace: boolean) => {
     setNotice(null);
@@ -134,8 +133,9 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
           <legend className="px-1 text-xs font-semibold text-foreground">Documentos citados na instrução</legend>
           {references.map((r) => (
             <label key={r.kind} className="block text-xs text-foreground">
-              <span className="font-medium">{REF_LABEL[r.kind]}{r.required ? " *" : " (somente se elaborado)"}</span>
+              <span className="font-medium">{REF_LABEL[r.kind]}{r.required ? "" : " (somente se elaborado)"}</span>
               {r.current ? (
+                <>
                 <select
                   className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" disabled={!canAuthor}
                   value={pins[r.kind] ? r.current.documentId : ""}
@@ -144,18 +144,21 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
                   <option value="">— selecione a versão oficial —</option>
                   <option value={r.current.documentId}>{r.current.title} — versão oficial {r.current.version} · {shortHash(r.current.contentHash)}</option>
                 </select>
+                {!pins[r.kind] && <span className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">Versão oficial disponível e não selecionada: sem seleção, a referência fica pendente na minuta.</span>}
+                </>
               ) : (
-                <span className="mt-1 block text-amber-700 dark:text-amber-300">Sem versão oficial emitida neste processo{r.required ? " — emita-a em Documentos preparatórios para compor a minuta." : "."}</span>
+                <span className="mt-1 block text-amber-700 dark:text-amber-300">Sem versão oficial emitida neste processo — a minuta traz a referência como pendência; a emissão exigirá a versão oficial.</span>
               )}
             </label>
           ))}
         </fieldset>
       )}
 
-      {preflight?.status === "READY_FOR_COMPOSITION" && (preflight.missingValues.length + preflight.pendingDecisions.length + preflight.missingTableCells.length) > 0 && (
+      {preflight?.status === "READY_FOR_COMPOSITION" && (preflight.missingValues.length + preflight.pendingDecisions.length + preflight.missingTableCells.length + preflight.pendingReferences.length) > 0 && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="direct-instruction-gaps">
           A minuta será elaborada com pendências explícitas ([REVISAR]) — nada é presumido:
           {preflight.pendingDecisions.length > 0 && <p className="mt-1">Decisões pendentes ({preflight.pendingDecisions.length}): {preflight.pendingDecisions.slice(0, 6).map(variableLabel).join("; ")}{preflight.pendingDecisions.length > 6 ? "…" : ""}</p>}
+          {preflight.pendingReferences.length > 0 && <p className="mt-1">Documentos sem versão oficial escolhida ({preflight.pendingReferences.length}): {preflight.pendingReferences.map((k) => REF_LABEL[k as RefKind]).join("; ")}</p>}
           {preflight.missingValues.length > 0 && <p className="mt-1">Dados não informados ({preflight.missingValues.length}): {preflight.missingValues.slice(0, 6).map(variableLabel).join("; ")}{preflight.missingValues.length > 6 ? "…" : ""}</p>}
         </div>
       )}
@@ -168,6 +171,7 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
       {view.governed && view.governed.blockingFields.length > 0 && (
         <fieldset className="space-y-2 rounded-md border border-amber-300 p-2" data-testid="direct-instruction-blocking-fields">
           <legend className="px-1 text-xs font-semibold text-foreground">Dados obrigatórios ainda não registrados no processo</legend>
+          <p className="text-[11px] text-muted-foreground">A minuta pode ser elaborada sem eles (ficam como pendência); a emissão os exigirá.</p>
           {view.governed.blockingFields.map((f) => (
             <label key={f.name} className="block text-xs text-foreground">
               <span className="font-medium">{f.label} *</span>

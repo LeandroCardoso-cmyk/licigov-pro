@@ -32,6 +32,9 @@ import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } fro
 import { installGovernedLegalReferenceV1, approveAndActivateReferenceSet } from "../../db/legalReference";
 import { computeManifestHashes, LEGAL_REFERENCE_V1_META } from "../../domain/legalReference/manifestV1";
 import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
+import { getTemplateCompositionPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { createTemplateIssuanceHook } from "../../services/institutionalTemplates/templateCompositionService";
+import { UNISSUED_DRAFT_MARKING } from "@shared/documentMarkers";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { cleanupOrgs, publishCandidateModel, seedCandidateGoverned, seedCanonicalItems, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
 import { createDirectProcurementWorkspace } from "../../domain/directProcurementWorkspace";
@@ -151,28 +154,24 @@ describe.skipIf(!DB)("DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instr
     expect(refs.find((r) => r.kind === "PESQUISA")).toMatchObject({ required: true, current: { documentId: pesquisaPin.documentId, version: pesquisaPin.version } });
     expect(refs.find((r) => r.kind === "ETP")).toMatchObject({ required: false, current: { documentId: etpPin.documentId } });   // só no ramo «ETP elaborado»
     expect(missingOfficialDocuments(refs)).toEqual([]);
-    expect(base.preflight).toEqual({ status: "PINS_REQUIRED", kinds: expect.arrayContaining(["TR", "PESQUISA"]) });
+    // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — sem escolha humana, a minuta é elaborável: os documentos não escolhidos ficam pendentes.
+    expect(base.preflight).toMatchObject({ status: "READY_FOR_COMPOSITION", pendingReferences: expect.arrayContaining(["TR", "PESQUISA", "ETP"]) });
 
     // J3 — a pessoa escolhe as versões exatas (mesma função da tela); pré-verificação sem escrita. Pin inexistente/superado nunca é enviado.
     const countGenerated = async () => (await rows("SELECT id FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'instrucao_direta'", [ORG_A, ws.id])).length;
     expect(Object.keys(effectivePins(refs, { TR: trPin, PESQUISA: pesquisaPin, ETP: { documentId: "x", version: 1, contentHash: "0".repeat(64) } })).sort()).toEqual(["PESQUISA", "TR"]);
-    // Sem o ETP pinado e sem a decisão «ETP elaborado» registrada, o composer NÃO presume o ramo: exige a citação (fail-closed). E o
-    // número do DFD (obrigatório, nunca diferido) ainda não foi registrado: a jornada mostra exatamente o dado que falta.
-    const blocked = (await opr.directProcurement.getInstructionComposition({ workspaceId: ws.id, officialPins: effectivePins(refs, { TR: trPin, PESQUISA: pesquisaPin }) as any })) as any;
-    expect(blocked.preflight.status).toBe("BLOCKED");
-    expect(JSON.stringify(blocked.preflight.issues)).toMatch(/ETP\.referencia/);
-    expect(blocked.governed.blockingFields).toEqual([expect.objectContaining({ name: "referencia.numeroDfd", source: "LIFECYCLE", path: "numeroDfd" })]);
-    expect(blocked.governed.catalogVersion).toBe(published.catalogVersion);
-    // Registro do dado faltante pela rota governada existente (gestor; mesmo plano de escrita da tela, CAS encadeado). O viewer não registra.
-    const writes = blockingFieldWrites(blocked.governed.blockingFields, { "referencia.numeroDfd": "DFD 12/2026 (sintético)" }, blocked.governed.currentBySource);
-    expect(writes).toEqual([{ source: "LIFECYCLE", fields: { ...blocked.governed.currentBySource.LIFECYCLE, numeroDfd: "DFD 12/2026 (sintético)" } }]);   // demais valores preservados
-    expect((await err(vwr.institutionalTemplates.governed.recordProcessFields({ processId: ws.id, source: "LIFECYCLE", catalogVersion: blocked.governed.catalogVersion, fields: writes[0].fields, expectedRevision: blocked.governed.processRecordRevision, confirm: true, idempotencyKey: key("rec-v") } as any)))?.code).toBe("FORBIDDEN");
-    await mgr.institutionalTemplates.governed.recordProcessFields({ processId: ws.id, source: "LIFECYCLE", catalogVersion: blocked.governed.catalogVersion, fields: writes[0].fields, expectedRevision: blocked.governed.processRecordRevision, confirm: true, idempotencyKey: key("rec") } as any);
+    // Número do DFD não registrado e decisão «ETP elaborado» pendente: NÃO bloqueiam a minuta (lacuna/decisão pendente explícitas).
+    const partial = (await opr.directProcurement.getInstructionComposition({ workspaceId: ws.id, officialPins: effectivePins(refs, { TR: trPin, PESQUISA: pesquisaPin }) as any })) as any;
+    expect(partial.preflight.status, JSON.stringify(partial.preflight)).toBe("READY_FOR_COMPOSITION");
+    expect(partial.preflight.pendingReferences).toEqual(["ETP"]);
+    expect(partial.preflight.missingValues).toContain("referencia.numeroDfd");
+    expect(partial.governed.blockingFields).toEqual(expect.arrayContaining([expect.objectContaining({ name: "referencia.numeroDfd", source: "LIFECYCLE" })]));
+    expect(partial.governed.catalogVersion).toBe(published.catalogVersion);
     const pins = effectivePins(refs, { TR: trPin, PESQUISA: pesquisaPin, ETP: etpPin });
     expect(Object.keys(pins).sort()).toEqual(["ETP", "PESQUISA", "TR"]);
     const pre = (await opr.directProcurement.getInstructionComposition({ workspaceId: ws.id, officialPins: pins as any })) as any;
     expect(pre.preflight.status, JSON.stringify(pre.preflight)).toBe("READY_FOR_COMPOSITION");
-    expect(pre.governed.blockingFields).toEqual([]);
+    expect(pre.preflight.pendingReferences).toEqual([]);
     expect(pre.preflight.pendingDecisions.length + pre.preflight.missingValues.length).toBeGreaterThan(0);   // pendências explícitas
     expect(await countGenerated()).toBe(0);   // leitura nunca grava
 
@@ -242,5 +241,142 @@ describe.skipIf(!DB)("DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instr
     expect((await err(xop.directProcurement.getInstructionComposition({ workspaceId: ws.id })))?.code).toBe("NOT_FOUND");
     expect((await err(xop.institutionalTemplates.compose.generate(req as any)))?.code).toBe("NOT_FOUND");
     expect((await err(xop.procurementProcess.exportDraftSnapshot({ processId: ws.id, subjectKind: "direta", kind: "instrucao_direta", pin: { documentId: draft.id, revision: 1, contentHash: draftContentHash(draft.content) }, mode: "INDIVIDUAL", formats: ["pdf"] } as any)))?.code).toBe("NOT_FOUND");
+  }, 300_000);
+
+  it("CD01 incompleto (DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01): elabora a minuta sem TR/Pesquisa/ETP emitidos nem número do DFD — pendências explícitas, emissão STRICT recusada", async () => {
+    // Mesmo órgão do caso anterior (modelo DR01-equivalente já disponibilizado e vinculado no banco descartável). Workspace NOVO só com
+    // itens e unidade: nenhum documento preparatório emitido, nenhum dado da instrução registrado, nenhuma decisão institucional.
+    const ws = await createDirectProcurementWorkspaceWithInitialEvent(
+      createDirectProcurementWorkspace({ organizationId: ORG_A, processNumber: `2026/${String((Date.now() + 7) % 1000000).padStart(6, "0")}`, object: "Aquisição sintética de material de limpeza (CD01 incompleto)", procurementType: "dispensa", startOption: "criar_dfd", responsibleUser: U[`${ORG_A}:manager`], correlationId: `dic-inc-${RUN}` }),
+      { actor: "e2e", summary: "workspace sintético incompleto", correlationId: `dic-inc-${RUN}` },
+    );
+    await seedCanonicalItems(ORG_A, ws.id, `dic-inc-${RUN}`, `dic-inc-${RUN}`);
+    // Caso independente: disponibiliza/vincula o modelo só se o caso anterior não o fez (mecanismo de teste no banco descartável).
+    if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = 'contratacao-direta'", [ORG_A])).length) {
+      await publishCandidateModel(ORG_A, "contratacao-direta", key);
+    }
+    const opr = await caller(U[`${ORG_A}:operator`], ORG_A);
+    const mgr = await caller(U[`${ORG_A}:manager`], ORG_A);
+    const official = async () => rows("SELECT id, document_type, status FROM official_documents WHERE tenant_id = ? AND origin = ?", [ORG_A, ws.id]);
+    expect(await official()).toHaveLength(0);
+    const decisionsBefore = (await rows("SELECT id FROM institutional_decisions WHERE organization_id = ?", [ORG_A])).length;
+    const aiBefore = (await rows("SELECT id FROM ai_orchestrations WHERE organization_id = ?", [ORG_A])).length;
+    const stageOf = async () => (await rows<{ current_stage: string; status: string }>("SELECT current_stage, status FROM direct_procurement_workspaces WHERE id = ? AND organization_id = ?", [ws.id, ORG_A]))[0];
+    const stageBefore = await stageOf();
+
+    // Leitura: referências sem versão oficial, pré-verificação PRONTA com pendências; nada bloqueia a elaboração.
+    const view = (await opr.directProcurement.getInstructionComposition({ workspaceId: ws.id })) as any;
+    expect(view.model.status).toBe("BOUND");
+    expect((view.references as ReferenceView[]).every((r) => r.current === null)).toBe(true);
+    expect(missingOfficialDocuments(view.references)).toEqual(expect.arrayContaining(["TR", "PESQUISA"]));
+    expect(view.preflight.status, JSON.stringify(view.preflight)).toBe("READY_FOR_COMPOSITION");
+    expect(view.preflight.pendingReferences).toEqual(expect.arrayContaining(["TR", "PESQUISA", "ETP"]));
+    expect(view.preflight.missingValues).toEqual(expect.arrayContaining(["referencia.documentoDefinicaoObjeto", "pesquisaPrecos.referencia", "referencia.numeroDfd"]));
+    expect(view.preflight.pendingDecisions).toContain("decisao.etpElaborado");
+    // O número do DFD (lacuna da minuta, exigido na emissão) continua REGISTRÁVEL pela tela (auditoria P1).
+    expect(view.governed.blockingFields).toEqual(expect.arrayContaining([expect.objectContaining({ name: "referencia.numeroDfd", source: "LIFECYCLE", path: "numeroDfd" })]));
+    expect(view.governed.blockingFields.every((f: any) => f.type !== "document_ref")).toBe(true);   // documentos nunca são digitados
+
+    // Elaboração pela MESMA rota/pedido da tela, sem pins.
+    const g = (await opr.institutionalTemplates.compose.generate(composeRequest({ workspaceId: ws.id, processNumber: ws.processNumber, pins: {}, draftHash: null, confirmReplace: false }) as any)) as any;
+    expect(g.replayed).toBe(false);
+    const [draft] = await rows<{ id: string; content: string }>("SELECT id, content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'instrucao_direta'", [ORG_A, ws.id]);
+    // Referências ausentes: marcador EXPLÍCITO, sem id/versão/hash presumidos; nunca "versão oficial emitida".
+    expect(draft.content).toContain("[REVISAR: referência ao Termo de Referência — versão oficial ainda não emitida ou não selecionada; nenhuma versão foi presumida]");
+    expect(draft.content).toContain("[REVISAR: referência ao Relatório de Pesquisa de Preços — versão oficial ainda não emitida ou não selecionada; nenhuma versão foi presumida]");
+    expect(draft.content).not.toMatch(/versão oficial emitida no processo|SHA-256/);
+    // Número do DFD: lacuna explícita (não inventado). ETP: decisão pendente — nem «elaborado» nem «não elaborado».
+    expect(draft.content).toMatch(/\[REVISAR: [^\]]*DFD[^\]]*não informado\]/);
+    expect(draft.content).not.toContain("Não foi elaborado Estudo Técnico Preliminar");
+    expect(draft.content).not.toMatch(/Estudo Técnico Preliminar[^\n]*versão \d/);
+    expect(draft.content).toMatch(/\[REVISAR: trecho condicionado a decisão pendente — [^\]]*nenhuma alternativa foi escolhida\]/);
+    expect(draft.content).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
+    // M1: nenhuma referência oficial registrada; versão técnica `gerado` (não emitida); nenhum documento emitido.
+    const [m1row] = await rows<{ body_json: unknown }>("SELECT body_json FROM document_composition_manifests WHERE organization_id = ? AND id = ?", [ORG_A, g.generationManifestId]);
+    const m1 = (typeof m1row.body_json === "string" ? JSON.parse(m1row.body_json) : m1row.body_json) as { officialDocRefs?: unknown[]; preliminaryDocRefs?: unknown[] };
+    expect(m1.officialDocRefs ?? []).toEqual([]);
+    expect(m1.preliminaryDocRefs ?? []).toEqual([]);
+    expect((await official()).map((d: any) => `${d.document_type}:${d.status}`)).toEqual(["instrucao_direta:gerado"]);
+    // Autoria sem efeitos institucionais: etapa, decisões e IA inalteradas.
+    expect(await stageOf()).toEqual(stageBefore);
+    expect((await rows("SELECT id FROM institutional_decisions WHERE organization_id = ?", [ORG_A])).length).toBe(decisionsBefore);
+    expect((await rows("SELECT id FROM ai_orchestrations WHERE organization_id = ?", [ORG_A])).length).toBe(aiBefore);
+    // Replay idempotente.
+    const again = (await opr.institutionalTemplates.compose.generate(composeRequest({ workspaceId: ws.id, processNumber: ws.processNumber, pins: {}, draftHash: draftContentHash(draft.content), confirmReplace: false }) as any)) as any;
+    expect(again).toMatchObject({ replayed: true, generationManifestId: g.generationManifestId });
+
+    // Revisão persistida (edição governada) e exportação PDF/DOCX identificada como NÃO emitida.
+    const edited = `${draft.content}\n\nObservação de elaboração (texto sintético de teste).`;
+    await opr.procurementProcess.saveReviewableDraft({ processId: ws.id, subjectKind: "direta", kind: "instrucao_direta", content: edited, expectedContentHash: draftContentHash(draft.content), idempotencyKey: key("inc-edit") } as any);
+    const target = ((await opr.procurementProcess.draftExportTargets({ processId: ws.id, subjectKind: "direta" } as any)) as any).targets.find((t: any) => t.kind === "instrucao_direta");
+    for (const format of ["docx", "pdf"] as const) {
+      const ex = (await opr.procurementProcess.exportDraftSnapshot({ processId: ws.id, subjectKind: "direta", kind: "instrucao_direta", pin: { documentId: draft.id, revision: target.currentRevision, contentHash: draftContentHash(edited) }, mode: "INDIVIDUAL", formats: [format] } as any)) as any;
+      const bytes = STORED.get(String(ex.url).replace(/^memory:\/\//, ""))!;
+      if (format === "docx") {
+        const body = await docxText(bytes);
+        expect(body).toContain(UNISSUED_DRAFT_MARKING);
+        expect(body).toContain("referência ao Termo de Referência — versão oficial ainda não emitida");
+      } else expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    }
+
+    // Emissão: revalidação STRICT (sem ampliação) recusa a minuta incompleta — referências oficiais e dados vinculantes continuam exigidos.
+    const hook = createTemplateIssuanceHook(getTemplateCompositionPorts());
+    const refused = await err(hook.prepare({ organizationId: ORG_A, processId: ws.id, draftId: draft.id, content: edited, contentHash: draftContentHash(edited), actorUserId: U[`${ORG_A}:manager`], correlationId: `dic-inc-emit-${RUN}` }));
+    expect(refused, "a emissão STRICT deveria recusar").not.toBeNull();
+    expect(refused!.message).toMatch(/UNRESOLVED_MARKERS/);
+    // Mesmo que alguém apagasse os marcadores no texto, a recomposição STRICT continua exigindo as referências oficiais e o número do DFD.
+    const stripped = edited.replace(/\[REVISAR:[^\]\n]*\]/g, "trecho sem marcador");
+    const refusedStrict = await err(hook.prepare({ organizationId: ORG_A, processId: ws.id, draftId: draft.id, content: stripped, contentHash: draftContentHash(stripped), actorUserId: U[`${ORG_A}:manager`], correlationId: `dic-inc-emit2-${RUN}` }));
+    expect(refusedStrict, "a revalidação STRICT deveria recusar").not.toBeNull();
+    expect(refusedStrict!.message).not.toMatch(/UNRESOLVED_MARKERS/);
+    expect(refusedStrict!.message).toMatch(/LIFECYCLE\.numeroDfd/);
+    expect(refusedStrict!.message).toMatch(/TR\.referencia|PRICE_RESEARCH\.referencia/);
+    console.info("[evidência] emissão STRICT recusada:", refusedStrict!.message.slice(0, 400));
+    expect((await official()).filter((d: any) => d.status === "emitido")).toHaveLength(0);
+
+    // Instrução completada DEPOIS (fluxo real): número do DFD registrado pela rota governada (gestor) e Pesquisa/TR emitidos; a minuta
+    // é recomposta com as versões oficiais exatas (renovação por fonte alterada; a edição humana exige confirmação explícita).
+    const w = { org: ORG_A, processId: ws.id } as Parameters<typeof seedCandidateGoverned>[0];
+    await recordContextAssertions({
+      organizationId: ORG_A, processId: ws.id, correlationId: `dic-inc-unit-${RUN}`,
+      facts: [{ path: "demand.requestingUnit", value: "Secretaria Municipal Sintética de Administração", sourceType: "process", sourceId: ws.id, sourceVersion: "create", status: "confirmed", actorUserId: U[`${ORG_A}:manager`], basisValueHash: null }],
+    });
+    // Revisão corrente do registro do ÓRGÃO (CAS): o caso anterior pode tê-lo avançado.
+    const [orgRow] = await rows<{ r: number | null }>("SELECT MAX(revision) r FROM institutional_decisions WHERE organization_id = ? AND subject_type = 'institutional.policy'", [ORG_A]);
+    let revs = { orgRevision: Number(orgRow?.r ?? 0), processRevision: 0 };
+    const emitDoc = async (slug: string, kind: string, pins?: Record<string, unknown>) => {
+      const p = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate)!;
+      if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, slug])).length) await publishCandidateModel(ORG_A, slug, key);
+      revs = await seedCandidateGoverned(w, p.catalog as any, { tag: `dic-inc-${slug}-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } });
+      await mgr.institutionalTemplates.compose.generate({ processId: ws.id, documentKind: kind, documentType: kind, scope: {}, title: `${p.displayName} (sintético)`, ...(pins ? { officialPins: pins } : {}) } as any);
+      const [d] = await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, ws.id, kind]);
+      const r = (await mgr.procurementProcess.promoteOfficial({ processId: ws.id, subjectKind: "direta", kind, idempotencyKey: key(`inc-emit-${kind}`), expectedContentHash: draftContentHash(d.content), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
+      return { documentId: r.officialDocument.id as string, version: r.officialDocument.version as number, contentHash: r.officialDocument.contentHash as string };
+    };
+    const pesquisaPin = await emitDoc("pesquisa-precos", "pesquisa_precos");
+    const etpPin = await emitDoc("etp", "etp", { PESQUISA: pesquisaPin });
+    const trPin = await emitDoc("tr-bens-servicos", "tr", { ETP: etpPin, PESQUISA: pesquisaPin });
+    const v2 = (await opr.directProcurement.getInstructionComposition({ workspaceId: ws.id })) as any;
+    const writes = blockingFieldWrites(v2.governed.blockingFields, { "referencia.numeroDfd": "DFD 34/2026 (sintético)" }, v2.governed.currentBySource);
+    expect(writes).toEqual([{ source: "LIFECYCLE", fields: expect.objectContaining({ numeroDfd: "DFD 34/2026 (sintético)" }) }]);
+    await mgr.institutionalTemplates.governed.recordProcessFields({ processId: ws.id, source: "LIFECYCLE", catalogVersion: v2.governed.catalogVersion, fields: writes[0].fields, expectedRevision: v2.governed.processRecordRevision, confirm: true, idempotencyKey: key("inc-dfd") } as any);
+    const v3 = (await opr.directProcurement.getInstructionComposition({ workspaceId: ws.id })) as any;
+    const pins3 = effectivePins(v3.references, { TR: trPin, PESQUISA: pesquisaPin });
+    expect(Object.keys(pins3).sort()).toEqual(["PESQUISA", "TR"]);
+    const recompose = (confirmReplace: boolean) => opr.institutionalTemplates.compose.generate(composeRequest({ workspaceId: ws.id, processNumber: ws.processNumber, pins: pins3, draftHash: draftContentHash(edited), confirmReplace }) as any);
+    const needConfirm = await err(recompose(false));
+    expect(needConfirm?.message).toMatch(/HUMAN_EDIT_WOULD_BE_OVERWRITTEN/);   // edição humana nunca é sobrescrita em silêncio
+    const g2 = (await recompose(true)) as any;
+    expect(g2.replayed).toBe(false);
+    const [d2] = await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'instrucao_direta'", [ORG_A, ws.id]);
+    expect(d2.content).not.toContain("referência ao Termo de Referência — versão oficial ainda não emitida");
+    expect(d2.content).not.toContain("referência ao Relatório de Pesquisa de Preços — versão oficial ainda não emitida");
+    expect(d2.content).toContain(`versão ${pesquisaPin.version}`);
+    expect(d2.content).toContain("DFD 34/2026 (sintético)");
+    expect(d2.content).not.toMatch(/\[REVISAR: [^\]]*DFD[^\]]*não informado\]/);
+
+    // Pin informado continua validado EXATAMENTE (fail-closed): versão inexistente é recusada, nunca ignorada nem trocada.
+    const bad = await err(mgr.institutionalTemplates.compose.generate({ ...composeRequest({ workspaceId: ws.id, processNumber: ws.processNumber, pins: { TR: { documentId: "naoexiste", version: 1, contentHash: "0".repeat(64) } }, draftHash: draftContentHash(d2.content), confirmReplace: true }) } as any));
+    expect(bad?.message).toMatch(/OFFICIAL_PIN_NOT_FOUND|TEMPLATE_SOURCE_UNAVAILABLE/);
   }, 300_000);
 });

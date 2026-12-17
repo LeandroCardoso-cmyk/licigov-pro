@@ -51,7 +51,10 @@ export interface DirectInstructionReferenceView {
   readonly current: { readonly documentId: string; readonly version: number; readonly contentHash: string; readonly title: string } | null;
 }
 
-/** Dado textual OBRIGATÓRIO ainda não registrado que impede compor (o composer não o difere): registrável pela rota governada existente. */
+/**
+ * Dado textual OBRIGATÓRIO ainda não registrado — impede compor (STRICT/sem ampliação) ou fica como lacuna da minuta e é exigido na emissão —,
+ * registrável pela rota governada existente.
+ */
 export interface DirectInstructionBlockingField {
   readonly name: string; readonly source: string; readonly path: string; readonly label: string; readonly type: string;
 }
@@ -69,9 +72,12 @@ export interface DirectInstructionCompositionView {
   } | null;
   readonly references: readonly DirectInstructionReferenceView[];
   readonly preflight:
-    | { readonly status: "READY_FOR_COMPOSITION"; readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[] }
+    | {
+      readonly status: "READY_FOR_COMPOSITION"; readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[];
+      /** Documentos citáveis sem versão oficial escolhida: a minuta os traz como lacuna explícita (nenhuma versão presumida). */
+      readonly pendingReferences: readonly DocRefKind2[];
+    }
     | { readonly status: "BLOCKED"; readonly issues: ReadonlyArray<{ readonly code: string; readonly message: string }> }
-    | { readonly status: "PINS_REQUIRED"; readonly kinds: readonly DocRefKind2[] }
     | null;
   readonly draft: {
     readonly id: string; readonly title: string; readonly content: string; readonly contentHash: string; readonly status: string; readonly updatedAt: string | null;
@@ -131,27 +137,25 @@ export async function getDirectInstructionComposition(p: {
     model = { status: "UNAVAILABLE", reason: reasonOf(e) };
   }
 
-  // 2. Pendências da composição (sem escrita), só com os pins obrigatórios escolhidos pela pessoa.
+  // 2. Pendências da composição (sem escrita). DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01: a minuta progressiva NÃO exige os documentos
+  // citados — o que não foi emitido/selecionado vira lacuna explícita no texto (`pendingReferences`); só os pins informados são validados.
   let preflight: DirectInstructionCompositionView["preflight"] = null;
   let preflightIssuePaths: string[] | null = null;
+  const pins = p.officialPins ?? {};
+  const pendingReferences = references.filter((r) => !pins[r.kind]).map((r) => r.kind);
   if (model.status === "BOUND") {
-    const pins = p.officialPins ?? {};
-    const missingPins = references.filter((r) => r.required && !pins[r.kind]).map((r) => r.kind);
-    if (missingPins.length) preflight = { status: "PINS_REQUIRED", kinds: missingPins };
-    else {
-      try {
-        const r = await preflightTemplatedDocument({
-          organizationId: p.organizationId, subjectId: p.workspaceId, documentKind: DIRECT_INSTRUCTION_KIND, documentType: DIRECT_INSTRUCTION_TYPE,
-          scope: {}, title: "Instrução da Contratação Direta (pré-verificação)", actorUserId: p.actorUserId, correlationId: p.correlationId,
-          officialPins: pins, subjectKind: "direta",
-        }, ports);
-        preflight = r.status === "READY_FOR_COMPOSITION"
-          ? { status: "READY_FOR_COMPOSITION", missingValues: r.draftGaps?.missingValues ?? [], pendingDecisions: r.draftGaps?.pendingDecisions ?? [], missingTableCells: r.draftGaps?.missingTableCells ?? [] }
-          : { status: "BLOCKED", issues: r.issues.map((i) => ({ code: i.code, message: i.message })) };
-        if (r.status === "BLOCKED") preflightIssuePaths = r.issues.filter((i) => i.code === "MISSING_REQUIRED" && i.path).map((i) => i.path!);
-      } catch (e) {
-        preflight = { status: "BLOCKED", issues: [{ code: "PREFLIGHT_UNAVAILABLE", message: reasonOf(e) }] };
-      }
+    try {
+      const r = await preflightTemplatedDocument({
+        organizationId: p.organizationId, subjectId: p.workspaceId, documentKind: DIRECT_INSTRUCTION_KIND, documentType: DIRECT_INSTRUCTION_TYPE,
+        scope: {}, title: "Instrução da Contratação Direta (pré-verificação)", actorUserId: p.actorUserId, correlationId: p.correlationId,
+        officialPins: pins, subjectKind: "direta",
+      }, ports);
+      preflight = r.status === "READY_FOR_COMPOSITION"
+        ? { status: "READY_FOR_COMPOSITION", missingValues: r.draftGaps?.missingValues ?? [], pendingDecisions: r.draftGaps?.pendingDecisions ?? [], missingTableCells: r.draftGaps?.missingTableCells ?? [], pendingReferences }
+        : { status: "BLOCKED", issues: r.issues.map((i) => ({ code: i.code, message: i.message })) };
+      if (r.status === "BLOCKED") preflightIssuePaths = r.issues.filter((i) => i.code === "MISSING_REQUIRED" && i.path).map((i) => i.path!);
+    } catch (e) {
+      preflight = { status: "BLOCKED", issues: [{ code: "PREFLIGHT_UNAVAILABLE", message: reasonOf(e) }] };
     }
   }
 
@@ -164,8 +168,12 @@ export async function getDirectInstructionComposition(p: {
     const cat = catalog;
     const writable = (v: VariableDef2): boolean => !canonicalProjectedPaths(cat.vars, v.source).has(v.path) && !ALWAYS_DERIVED(v.name)
       && !(v.source === "PROCESS" && instrumentKindOfPath(v.path) !== undefined);
-    const blockingFields = preflight?.status === "BLOCKED"
-      ? (preflightIssuePaths ?? []).flatMap((path) => {
+    // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 (auditoria P1) — também os dados que a minuta progressiva deixa como LACUNA (ex.: número do
+    // DFD): não impedem elaborar, mas a emissão (STRICT) os exige — a tela precisa oferecer o registro governado deles.
+    const pendingPaths = preflight?.status === "BLOCKED" ? (preflightIssuePaths ?? [])
+      : preflight?.status === "READY_FOR_COMPOSITION" ? preflight.missingValues.map((n) => `vars.${n}`) : [];
+    const blockingFields = pendingPaths.length
+      ? pendingPaths.flatMap((path) => {
         const def = byName.get(path.replace(/^vars\./, ""));
         if (!def || def.type === "document_ref" || !(PROCESS_SCOPE_SOURCES as readonly string[]).includes(def.source) || !SIMPLE_TYPES.has(def.type) || !writable(def)) return [];
         return [{ name: def.name, source: def.source, path: def.path, label: labelOfVariable(def, def.name), type: def.type }];
