@@ -30,6 +30,7 @@ import { IMPORT_PROVENANCE_SUBJECT } from "../../domain/institutionalTemplates/g
 import { evaluateCandidateProvenance, type CandidateProvenanceReport, type CandidateProvenanceState, type ExpectedCandidateProvenance } from "../../domain/institutionalTemplates/governance/candidateProvenance";
 import { readScope } from "../../domain/institutionalTemplates/governance/scopeDimensions";
 import { PUBLICATION_VARIABLES } from "../../domain/institutionalTemplates/publicationSchedule";
+import { candidateCorrelationId } from "../../domain/institutionalTemplates/candidateExecution";
 import { CANDIDATE_REGISTRATION_ALLOWLIST, findRegistrationPin, verifyAllowlistedPackage, type CandidateRegistrationMode, type CandidateRegistrationPin } from "../../domain/institutionalTemplates/candidateRegistrationAllowlist";
 
 const log = serviceLogger("CandidateRegistration");
@@ -260,7 +261,10 @@ export interface CandidateRegistrationResult {
  * Revisões são imutáveis/append-only (não há como "apagar" um DRAFT): a recuperação de falha parcial é por convergência, nunca por rollback.
  */
 export async function registerCandidateDraft(ports: TemplateWorkflowPorts, req: CandidateRegistrationRequest): Promise<CandidateRegistrationResult> {
-  const ctx: WorkflowContext = { organizationId: req.organizationId, actor: { kind: "human", userId: req.actorUserId }, correlationId: `cand-reg-${req.runId}` };
+  // correlationId validado contra a capacidade do schema ANTES de lock/escrita (sem truncar: a procedência grava o valor integral).
+  let correlationId: string;
+  try { correlationId = candidateCorrelationId(req.runId); } catch (err) { throw new TemplateWorkflowError("VALIDATION_FAILED", err instanceof Error ? err.message : String(err)); }
+  const ctx: WorkflowContext = { organizationId: req.organizationId, actor: { kind: "human", userId: req.actorUserId }, correlationId };
   const pin = findRegistrationPin(req.modelKey, req.packageVersion);
   if (pin?.mode === "FIRST_REGISTRATION") return registerFirstDraft(ports, req, pin, ctx);
   if (!req.identityId) throw new TemplateWorkflowError("VALIDATION_FAILED", "registro do candidato recusado: identidade de destino ausente (nada foi criado)");
