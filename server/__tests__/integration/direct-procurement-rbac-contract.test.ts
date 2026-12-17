@@ -125,6 +125,7 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
   getLegalOpinion: (c) => c.getLegalOpinion({ workspaceId: WS, requestId: "req-1" }),
   getLegalBasisGuidance: (c) => c.getLegalBasisGuidance({ workspaceId: WS }),
   getPreparatoryDocuments: (c) => c.getPreparatoryDocuments({ workspaceId: WS }),
+  getInstructionComposition: (c) => c.getInstructionComposition({ workspaceId: WS }),
   recordContractorChoice: (c) => c.recordContractorChoice({ workspaceId: WS, contractorName: "Fornecedor", reason: "Razão da escolha do contratado para o teste de RBAC." }),
   getContractorChoice: (c) => c.getContractorChoice({ workspaceId: WS }),
   getRequiredDocumentDownload: (c) => c.getRequiredDocumentDownload({ workspaceId: WS, documentId: "doc-rbac-1" }),

@@ -197,6 +197,28 @@ async function loadExactTemplate(ports: TemplatePorts, organizationId: OrgId, id
   return { identity, revision, catalog };
 }
 
+/** Citação EM LINHA de documento oficial alcançada por uma variável do catálogo (mesma regra da geração e das telas). */
+function inlineDocKindOf(d: { readonly source: string; readonly path?: string }): DocRefKind2[] {
+  return d.source === "DFD" || d.source === "ETP" ? [d.source] : d.source === "PRICE_RESEARCH" && d.path === "referencia" ? ["PESQUISA"]
+    : d.source === "TR" && d.path === "referencia" ? ["TR"] : [];
+}
+
+/**
+ * DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — documentos oficiais que a revisão EXATA cita (bloco `docRef` ou citação em linha) e se a citação é
+ * incondicional (`required`) ou só num ramo condicional (ex.: ETP "quando elaborado"). Leitura pura para a tela oferecer a escolha humana do
+ * pin — a MESMA regra de `loadCanonicalInputs` (nenhum segundo critério); o servidor nunca escolhe a versão.
+ */
+export function officialReferenceNeeds(t: { readonly revision: TemplateRevision; readonly catalog: AnyVariableCatalog }): Array<{ readonly kind: DocRefKind2; readonly required: boolean }> {
+  const reached = referencedDefinitions(t.revision, t.catalog);
+  const blockKinds = templateRequirementsAny(t.revision.ast).docRefKinds;
+  const mandatory = new Set<DocRefKind2>([
+    ...blockKinds,
+    ...reached.filter((d) => (d as { required?: boolean }).required === true && !(d as { requiredWhen?: unknown }).requiredWhen).flatMap(inlineDocKindOf),
+  ]);
+  const all = [...new Set<DocRefKind2>([...blockKinds, ...reached.flatMap(inlineDocKindOf)])].sort();
+  return all.map((kind) => ({ kind, required: mandatory.has(kind) }));
+}
+
 /**
  * Lê do domínio institucional tudo de que a revisão precisa (fora da transação).
  *  - GERAÇÃO (`officialPins` informado, mesmo vazio): o documento oficial referenciado é o PIN EXATO escolhido por pessoa
@@ -224,9 +246,7 @@ async function loadCanonicalInputs(
   // Só a citação que o AST ALCANÇA exige pin: uma variável declarada no catálogo e não usada no texto (ex.: a autorreferência do
   // próprio Relatório de Pesquisa de Preços, presente apenas em nota do sistema) não cria dependência de documento oficial.
   const reached = referencedDefinitions(t.revision, t.catalog);
-  const inlineKindOf = (d: { readonly source: string; readonly path?: string }): DocRefKind2[] =>
-    d.source === "DFD" || d.source === "ETP" ? [d.source] : d.source === "PRICE_RESEARCH" && d.path === "referencia" ? ["PESQUISA"]
-      : d.source === "TR" && d.path === "referencia" ? ["TR"] : [];
+  const inlineKindOf = inlineDocKindOf;
   const inlineDocKinds: DocRefKind2[] = [...new Set(reached.flatMap(inlineKindOf))];
   // Auditoria P1-1 — citação em linha INCONDICIONAL (obrigatória, sem `requiredWhen`) exige o pin; citação só em ramo condicional
   // (ex.: ETP quando elaborado) é pinada SE informada — sem pin fica ausente e o composer recusa (MISSING_REQUIRED) se a condição valer.
@@ -444,7 +464,7 @@ async function generationScope(ports: TemplatePorts, params: GenerateTemplatedDo
  */
 export async function resolveBoundTemplateForSubject(
   ports: TemplatePorts, organizationId: OrgId, subjectId: string, documentKind: TemplateDocumentKind, scope: BindingScope = {},
-): Promise<{ readonly revisionId: string; readonly catalog: LoadedTemplate["catalog"] }> {
+): Promise<{ readonly revisionId: string; readonly catalog: LoadedTemplate["catalog"]; readonly identity: TemplateIdentity; readonly revision: TemplateRevision }> {
   await assertEnabled(ports, organizationId);
   const resolution = await resolveBindingForGeneration(ports, organizationId, documentKind,
     await generationScope(ports, { organizationId, subjectId, documentKind, scope } as GenerateTemplatedDocumentParams));
@@ -452,7 +472,7 @@ export async function resolveBoundTemplateForSubject(
   if (resolution.status === "AMBIGUOUS") throw new TRPCError({ code: "CONFLICT", message: `${TEMPLATE_BINDING_AMBIGUOUS}: mais de um vínculo vigente — nenhum é escolhido automaticamente` });
   if (resolution.status === "INVALID") throw preconditionFailed(TEMPLATE_BINDING_INVALID, codesOf(resolution.issues));
   const t = await loadExactTemplate(ports, organizationId, resolution.binding.identityId, resolution.binding.pinnedRevisionId!);
-  return { revisionId: t.revision.id, catalog: t.catalog };
+  return { revisionId: t.revision.id, catalog: t.catalog, identity: t.identity, revision: t.revision };
 }
 
 /**

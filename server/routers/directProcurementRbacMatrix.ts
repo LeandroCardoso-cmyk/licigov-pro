@@ -145,6 +145,11 @@ export const DIRECT_PROCUREMENT_RBAC_MATRIX = {
     rationale: "PROMPT 13 — hipóteses dos arts. 74/75 do tipo do processo, hipótese reconhecida e conferência informativa do limite governado (art. 75, I/II).",
     sideEffects: "Nenhum (leitura do conjunto de referência governado).",
   },
+  getInstructionComposition: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — modelo vinculado (revisão exata), versões oficiais citáveis, pendências e minuta da Instrução da Contratação Direta (motor compartilhado).",
+    sideEffects: "Nenhum (leitura e pré-verificação sem escrita; a composição usa institutionalTemplates.compose.generate).",
+  },
   getPreparatoryDocuments: {
     rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
     rationale: "PROMPT 15 — orientação de aplicabilidade de DFD/ETP/TR (art. 72, I; não vinculante) e situação das minutas do motor documental compartilhado.",

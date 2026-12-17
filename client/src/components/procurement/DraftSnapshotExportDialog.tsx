@@ -8,6 +8,7 @@ import {
   MODE_LABEL, availableModes, exportErrorMessage, formatsFor, pendingSummary, revisionLabel, shortHash,
   type SnapshotFormat, type SnapshotMode,
 } from "@/lib/draftSnapshotExportView";
+import { useSubjectScope } from "./contractingSubjectScope";
 
 /**
  * DOC-EXCELLENCE-01 (Frente A) — exportação EXATA de uma minuta: o servidor público escolhe a revisão (atual ou histórica), o modo
@@ -16,8 +17,10 @@ import {
  */
 export default function DraftSnapshotExportDialog({
   processId, kind, open, onOpenChange,
-}: { processId: string; kind: "dfd" | "etp" | "tr" | "edital"; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const targets = trpc.procurementProcess.draftExportTargets.useQuery({ processId }, { enabled: open && !!processId, retry: false });
+}: { processId: string; kind: "dfd" | "etp" | "tr" | "edital" | "instrucao_direta"; open: boolean; onOpenChange: (open: boolean) => void }) {
+  // DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — o sujeito tipado é declarado ao servidor (Licitação: payload inalterado; Direta: `subjectKind`).
+  const scoped = useSubjectScope();
+  const targets = trpc.procurementProcess.draftExportTargets.useQuery(scoped({ processId }), { enabled: open && !!processId, retry: false });
   const target = targets.data?.targets.find((t) => t.kind === kind);
   const [revision, setRevision] = React.useState<number | null>(null);
   const [mode, setMode] = React.useState<SnapshotMode>("INDIVIDUAL");
@@ -45,10 +48,10 @@ export default function DraftSnapshotExportDialog({
   const submit = () => {
     if (!target || !selected) return;
     setResult(null);
-    exportSnapshot.mutate({
+    exportSnapshot.mutate(scoped({
       processId, kind, mode, formats: formatsFor(mode, format),
       pin: { documentId: target.documentId, revision: selected.revision, contentHash: selected.contentHash },
-    });
+    }));
   };
 
   const field = "w-full rounded-md border border-input bg-background px-2 py-1 text-sm";

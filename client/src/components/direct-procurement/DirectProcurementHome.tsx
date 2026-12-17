@@ -20,6 +20,7 @@ import ProcurementItemsWorkspace from "@/components/procurement/ProcurementItems
 import ItemIntelligenceWorkspace from "@/components/procurement/ItemIntelligenceWorkspace";
 import { ContractingSubjectProvider } from "@/components/procurement/contractingSubjectScope";
 import PreparatoryDocumentsSection from "./PreparatoryDocumentsSection";
+import DirectInstructionDraftSection from "./DirectInstructionDraftSection";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import { Section } from "@/components/ui/Section";
 import { stageLabel, STAGE_CLASSES, STATUS_LABELS, STATUS_CLASSES, statusBasisNote, PROCUREMENT_TYPE_LABELS } from "./labels";
@@ -130,6 +131,14 @@ export default function DirectProcurementHome() {
               <RequiredDocumentsWorkspace workspaceId={ws.id} documents={data?.requiredDocuments ?? []} readOnly={!canAuthor} />
             </div>
           </Section>
+
+          {/* DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instrução pelo motor documental compartilhado (modelo institucional
+              vinculado). Elaborar não depende de ratificação, parecer ou publicação e não altera a etapa. */}
+          <ContractingSubjectProvider kind="direta" object={ws.object}>
+            <Section title="Instrução da contratação" description="Minuta da instrução composta pelo modelo institucional vinculado — revisar e exportar.">
+              <DirectInstructionDraftSection workspaceId={ws.id} processNumber={ws.processNumber} canAuthor={canAuthor} />
+            </Section>
+          </ContractingSubjectProvider>
 
           <Section title="Encerramento" description="Ratificação e publicação do ato.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
