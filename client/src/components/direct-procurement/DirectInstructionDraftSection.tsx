@@ -2,10 +2,10 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import DraftSnapshotExportDialog from "@/components/procurement/DraftSnapshotExportDialog";
 import { useSubjectScope } from "@/components/procurement/contractingSubjectScope";
-import { useOrgRole } from "@/_core/hooks/useOrgRole";
+import GovernedFieldsCapture from "@/components/procurement/GovernedFieldsCapture";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
 import {
-  REF_LABEL, blockingFieldWrites, composeRequest, effectivePins, shortHash, variableLabel,
+  REF_LABEL, composeRequest, effectivePins, shortHash, variableLabel,
   type OfficialPin, type RefKind, type ReferenceView,
 } from "@/lib/directInstructionComposition";
 
@@ -32,12 +32,6 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
   const view = pinned ? (withPins.data ?? base.data) : base.data;
 
   const compose = trpc.institutionalTemplates.compose.generate.useMutation();
-  // Registrar dados do processo é ato governado (vínculo institucional real, piso manager) — mesma regra do Contract Workspace.
-  const { hasInstitutionalRole } = useOrgRole();
-  const canRecord = hasInstitutionalRole("manager");
-  const recordFields = trpc.institutionalTemplates.governed.recordProcessFields.useMutation();
-  const [fieldEdits, setFieldEdits] = React.useState<Record<string, string>>({});
-  const fieldKeys = React.useRef<Record<string, string>>({});
   const save = trpc.procurementProcess.saveReviewableDraft.useMutation();
   const [notice, setNotice] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [needsReplaceConfirm, setNeedsReplaceConfirm] = React.useState(false);
@@ -68,29 +62,6 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
       const err = e as { message?: string };
       if (isHumanEditOverwrite(err.message)) { setNeedsReplaceConfirm(true); return; }
       setNotice({ kind: "error", text: plainMessage(err.message) ?? "Não foi possível elaborar a minuta." });
-    }
-  };
-
-  const doRecord = async () => {
-    const governed = view?.governed;
-    if (!governed || governed.processRecordRevision === null) return;
-    setNotice(null);
-    let rev = governed.processRecordRevision;
-    try {
-      for (const w of blockingFieldWrites(governed.blockingFields, fieldEdits, governed.currentBySource)) {
-        const idempotencyKey = (fieldKeys.current[w.source] ??= newKey());
-        await recordFields.mutateAsync({ processId: workspaceId, source: w.source as "LIFECYCLE", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, idempotencyKey });
-        delete fieldKeys.current[w.source];
-        rev += 1;
-      }
-      setFieldEdits({});
-      await refresh();
-      setNotice({ kind: "ok", text: "Dados do processo registrados." });
-    } catch (e) {
-      const err = e as { message?: string; data?: { code?: string } };
-      if (err.data?.code) fieldKeys.current = {};
-      await refresh();
-      setNotice({ kind: "error", text: err.data?.code === "CONFLICT" ? "Os dados do processo foram alterados em outra tela. Nada foi sobrescrito: confira e registre de novo." : plainMessage(err.message) ?? "Não foi possível registrar os dados." });
     }
   };
 
@@ -169,30 +140,8 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
       )}
 
       {view.governed && view.governed.blockingFields.length > 0 && (
-        <fieldset className="space-y-2 rounded-md border border-amber-300 p-2" data-testid="direct-instruction-blocking-fields">
-          <legend className="px-1 text-xs font-semibold text-foreground">Dados obrigatórios ainda não registrados no processo</legend>
-          <p className="text-[11px] text-muted-foreground">A minuta pode ser elaborada sem eles (ficam como pendência); a emissão os exigirá.</p>
-          {view.governed.blockingFields.map((f) => (
-            <label key={f.name} className="block text-xs text-foreground">
-              <span className="font-medium">{f.label} *</span>
-              <input
-                type={f.type === "date" ? "date" : f.type === "integer" || f.type === "number" ? "number" : "text"}
-                value={fieldEdits[f.name] ?? ""} disabled={!canRecord || !writable || recordFields.isPending}
-                onChange={(e) => setFieldEdits((x) => ({ ...x, [f.name]: e.target.value }))}
-                className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
-              />
-            </label>
-          ))}
-          {canRecord && writable ? (
-            <button type="button" disabled={recordFields.isPending || blockingFieldWrites(view.governed.blockingFields, fieldEdits, view.governed.currentBySource).length === 0 || view.governed.processRecordRevision === null}
-              onClick={() => void doRecord()}
-              className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">
-              {recordFields.isPending ? "Registrando…" : "Registrar dados"}
-            </button>
-          ) : (
-            <p className="text-[11px] text-muted-foreground">O registro destes dados cabe a gestor(a) do órgão.</p>
-          )}
-        </fieldset>
+        <GovernedFieldsCapture processId={workspaceId} governed={view.governed} onRecorded={refresh} disabled={!writable} testId="direct-instruction-blocking-fields"
+          note="A minuta pode ser elaborada sem eles (ficam como pendência); a emissão os exigirá." />
       )}
 
       {canAuthor && model.status === "BOUND" && writable && (

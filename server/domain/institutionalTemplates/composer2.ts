@@ -344,6 +344,12 @@ function aiNarrativeText(slot: { readonly slotKey: string; readonly maxTokens: n
   return prose || null;
 }
 
+/** Variável única que todos os ramos de um grupo excludente testam por igualdade (`{ variables }`), ou nada (fail-closed no chamador). */
+function choiceControlVariables(branches: readonly { readonly when: Cond2 }[]): { variables?: readonly string[] } {
+  const vars = new Set(branches.map((b) => (b.when.op === "eq" ? b.when.var : null)));
+  return vars.size === 1 && !vars.has(null) ? { variables: [...vars] as string[] } : {};
+}
+
 /**
  * Grupo excludente sem ramo verdadeiro APENAS porque a variável de decisão é pendência informativa ausente: todos os ramos testam a MESMA
  * variável (`eq`), declarada no catálogo com a fonte da política (`isContentPendingVariable`) e sem valor resolvido. Qualquer outro caso
@@ -502,6 +508,8 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
           ctx.issues.push({
             code: "CHOICE_NOT_EXACTLY_ONE", path,
             message: `grupo excludente ${n.groupKey} (${n.mode}): ${hits.length} ramo(s) verdadeiro(s)${hits.length ? ` [${hits.map((i) => n.branches[i].key).join(", ")}]` : ""}`,
+            // Só quando nenhum ramo é verdadeiro e todos testam a MESMA variável: é a decisão que a pessoa ainda não registrou.
+            ...(hits.length === 0 ? choiceControlVariables(n.branches) : {}),
           });
         }
       }

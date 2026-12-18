@@ -58,7 +58,7 @@ export function variableLabel(name: string): string {
 
 export const shortHash = (h: string | null | undefined): string => (h ? h.slice(0, 8) : "—");
 
-export interface BlockingField { readonly name: string; readonly source: string; readonly path: string; readonly label: string; readonly type: string }
+export interface BlockingField { readonly name: string; readonly source: string; readonly path: string; readonly label: string; readonly type: string; readonly enumValues?: readonly string[] }
 
 /**
  * Escritas do registro governado para os dados obrigatórios digitados — UMA por fonte (CAS encadeado no chamador). Só valores
@@ -71,7 +71,7 @@ export function blockingFieldWrites(
   for (const f of fields) {
     const raw = (edits[f.name] ?? "").trim();
     if (!raw) continue;
-    const value = f.type === "integer" || f.type === "number" ? Number(raw) : raw;
+    const value = f.type === "integer" || f.type === "number" ? Number(raw) : f.type === "boolean" ? raw === "true" : raw;
     if (typeof value === "number" && !Number.isFinite(value)) continue;
     // A gravação substitui a seção da fonte: os valores já registrados seguem junto (nada apagado em silêncio).
     bySource.set(f.source, { ...(currentBySource[f.source] ?? {}), ...(bySource.get(f.source) ?? {}), [f.path]: value });

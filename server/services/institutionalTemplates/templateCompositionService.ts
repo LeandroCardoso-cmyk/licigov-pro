@@ -557,6 +557,8 @@ export interface PreflightIssue {
   /** Variável/caminho envolvido (quando identificável). */
   readonly path?: string;
   readonly message: string;
+  /** Decisão(ões) que controlam o grupo excludente sem ramo verdadeiro (`CHOICE_NOT_EXACTLY_ONE`): a tela as oferece para registro. */
+  readonly variables?: readonly string[];
 }
 export type PreflightResult =
   | {
@@ -592,7 +594,7 @@ export async function preflightTemplatedDocument(params: GenerateTemplatedDocume
     }
     return blocked(prep.composed.issues.map((i) => {
       const def = findAnyVariable(prep.template.catalog, i.path);
-      return { code: i.code, ...(def ? { source: def.source } : {}), path: i.path, message: i.message };
+      return { code: i.code, ...(def ? { source: def.source } : {}), path: i.path, message: i.message, ...(i.variables ? { variables: i.variables } : {}) };
     }));
   } catch (err) {
     if (err instanceof TemplateSourceUnavailableError) return blocked([{ code: err.reason, source: err.source, message: err.detail }]);
