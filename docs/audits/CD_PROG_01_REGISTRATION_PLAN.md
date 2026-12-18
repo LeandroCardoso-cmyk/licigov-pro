@@ -42,9 +42,12 @@ Extensão delimitada do registro, sem schema/migration, sem preset/adoção/onbo
 
 - **(a)** pino da allowlist para `CD_INSTRUCAO_CONTRATACAO_DIRETA@1.0.0-draft.dr01.cdp1` com os valores da §1, modo de revisão sobre identidade
   existente, `baseline = { semanticHash: 1856aad2…8c62, catalogSha256: c2eb833b…e51e }`, e **restrição explícita de organização** (campo novo
-  `organizations: [3]` no pino, verificado no plano e na escrita) — separa o registro específico da elegibilidade global; **implementado com a
-  confirmação adicional de destino `requiresSyntheticHomologation`** (regra canônica `server/config/homologation.ts`: ambiente não produtivo,
-  id na configuração administrativa `HOMOLOGATION_DEMONSTRATIVE_ORG_IDS`, nunca a org 1, slug real `homologacao-sintetica`);
+  `organizations: [3]` no pino, verificado no plano e na escrita) — separa o registro específico da elegibilidade global. **Destino EXATO
+  (CD-PROG-01-REGISTRATION-DESTINATION-FIX):** o pino declara `destination = { appEnv: "staging", organizationId: 3, organizationSlug:
+  "prefeitura-sintetica-homologacao-02", identityId: "ti1009c499134b713c1e84", baselineRevisionId: "tr6174c300fd21ae2d3608" }`, conferido
+  contra fontes AUTORITATIVAS (ambiente do processo, slug real e revisão PUBLICADA lidos no banco) no plano e dentro do lock da escrita; pino de
+  revisão com linhagem sem destino ⇒ recusa. A versão anterior acoplava indevidamente o destino à política M8 de valores demonstrativos
+  (`server/config/homologation.ts`), que é outro ato: a M8 **não** participa do registro e continua inalterada (recusa a org 3 no staging);
 - **(b)** generalizar `REVISION_ON_EXISTING_IDENTITY` por `documentKind` do pino (vínculos consultados e mensagens) e, para pino com
   `lineage`, trocar `SAME_AST/SAME_MAPPING` pela verificação de linhagem já existente (`verifyAllowlistedPackage`: hash recalculado,
   catálogo/mapeamento canônicos, base exata = baseline publicada, patch-set pinado) — sem relaxar nada para a BLL;
@@ -69,33 +72,103 @@ fora deste roteiro.
 
 ## 5. Execução canônica do registro técnico DRAFT (executor humano autenticado)
 
-Pré-requisitos verificados pela própria ferramenta (o `plan` falha fechado se algum faltar): pino na allowlist; destino org 3 confirmado como
-homologação sintética autorizada (configuração administrativa e slug real); flag `FF_INSTITUTIONAL_TEMPLATES_V1` ligada na org 3; identidade
-`contr_direta/contratacao-direta` da org 3 com a rev1 `1856aad2…` PUBLICADA no catálogo `contratacao-direta/1.0.0-draft.c3.dr01`; nenhuma revisão
-conflitante. A escrita refaz o plano dentro do lock; o vínculo ativo não é tocado.
+Destino confirmado por leitura no staging (17/12/2026, shell SSH do serviço): banco `railway`, `APP_ENV=staging`, org 3 "Prefeitura Sintética —
+Homologação 02" com slug real `prefeitura-sintetica-homologacao-02`, flag `FF_INSTITUTIONAL_TEMPLATES_V1` ligada, identidade única
+`contr_direta/contratacao-direta` = `ti1009c499134b713c1e84`, rev1 `tr6174c300fd21ae2d3608` PUBLISHED (`1856aad2…`, catálogo
+`contratacao-direta/1.0.0-draft.c3.dr01`) e vínculo ativo `tb4e7afb6bb238228f6b4f` pinado nela. Nenhuma revisão CD-PROG-01 existia.
 
-Executar no ambiente com acesso legítimo ao banco de **staging** do projeto LiciGov Pro (ex.: shell do serviço no Railway, ambiente staging),
-nunca com vínculo local de outro projeto. A confirmação de homologação sintética é calculada no PROCESSO da CLI: ele precisa ter
-`APP_ENV` ≠ `production` e `HOMOLOGATION_DEMONSTRATIVE_ORG_IDS` contendo `3` (as mesmas variáveis do serviço de staging — por isso executar
-no shell do próprio serviço); o slug real da org 3 é lido no banco e precisa ser `homologacao-sintetica`. Faltando qualquer um, o `plan`
-recusa com `SYNTHETIC_HOMOLOGATION_DESTINATION` (nada é escrito).
+**Depois do deploy desta correção, reabrir o SSH** (o contêiner anterior pode não ser o ativo) e revalidar tudo antes do PLAN:
 
 ```bash
-# 1) PLANO — somente leitura (não precisa de credencial de executor)
-pnpm tsx scripts/register-model-candidate.ts --organization-id=3 --identity-id=<id da identidade contr_direta/contratacao-direta da org 3> \
+railway ssh --project 893a1317-51ad-4b18-9d9a-f6e579e09351 --environment e7cc21d0-22a8-4844-a29b-81ee1221e0d0 --service 2d497607-3208-4996-9295-0f919b6a93bd
+cd /app
+```
+
+### 5.1 Revalidação (somente leitura) — destino do registro, com a política M8 só como informação
+
+```bash
+pnpm -s tsx -e '
+import { createTemplateWorkflowPorts } from "./server/services/institutionalTemplates/integration";
+import { getDb } from "./server/db/connection";
+import { getOrganizationById } from "./server/db/organizations";
+import { findRegistrationPin, registrationDestinationChecks } from "./server/domain/institutionalTemplates/candidateRegistrationAllowlist";
+import { registrationAppEnv } from "./server/services/institutionalTemplates/registrationEnvironment";
+import { HOMOLOGATION_CONFIG, homologationDemonstrativeAllowed } from "./server/config/homologation";
+import { isFeatureEnabled } from "./server/services/featureFlagService";
+import { sql } from "drizzle-orm";
+(async () => {
+  const db = await getDb(); if (!db) throw new Error("banco indisponível");
+  const [r] = (await db.execute(sql`SELECT DATABASE() AS d`)) as unknown as [Array<{ d: string }>];
+  const org = await getOrganizationById(3);
+  const p = createTemplateWorkflowPorts();
+  const pin = findRegistrationPin("CD_INSTRUCAO_CONTRATACAO_DIRETA", "1.0.0-draft.dr01.cdp1")!;
+  const identityId = pin.destination!.identityId;
+  const revs = await p.repository.listRevisions(3, identityId);
+  const base = revs.find((x) => x.status === "PUBLISHED" && x.semanticHash === pin.baseline!.semanticHash) ?? null;
+  const binds = (await p.repository.listBindings(3, { documentKind: "contr_direta", activeOnly: true })).filter((b) => b.identityId === identityId);
+  const dest = registrationDestinationChecks(pin, 3, { appEnv: registrationAppEnv(), organizationSlug: org?.slug ?? null, identityId, baselineRevisionId: base?.id ?? null });
+  console.log(JSON.stringify({
+    database: r?.[0]?.d, appEnv: registrationAppEnv(), org3: org ? { id: org.id, nome: org.nome, slug: org.slug } : null,
+    flagInstitutionalTemplates: await isFeatureEnabled("FF_INSTITUTIONAL_TEMPLATES_V1", 3),
+    registrationDestination: { ok: dest.every((c) => c.ok), checks: dest.map((c) => `${c.ok ? "OK" : "FALHA"} ${c.id}`) },
+    revisions: revs.map((x) => ({ id: x.id, revision: x.revision, status: x.status, semanticHash: x.semanticHash, catalog: x.variableCatalogVersion })),
+    activeBindings: binds.map((b) => ({ id: b.id, pinnedRevisionId: b.pinnedRevisionId })),
+    infoOnly_M8DemonstrativePrices: homologationDemonstrativeAllowed({ appEnv: HOMOLOGATION_CONFIG.appEnv, allowedOrgIds: HOMOLOGATION_CONFIG.allowedOrgIds, organization: org ? { id: org.id, slug: org.slug ?? null } : null }),
+  }, null, 2));
+  process.exit(0);
+})().catch((e) => { console.error("ERRO:", e instanceof Error ? e.message : e); process.exit(2); });
+'
+```
+
+Esperado:
+- `registrationDestination.ok: true`, com todas as verificações `OK`;
+- `flagInstitutionalTemplates: true`;
+- `revisions` = só a rev1 `tr6174c300fd21ae2d3608` PUBLISHED `1856aad2…`;
+- `activeBindings` = `tb4e7afb6bb238228f6b4f` → `tr6174c300fd21ae2d3608`;
+- `infoOnly_M8DemonstrativePrices: false` é o esperado e **não** bloqueia o registro (é outra política).
+
+Qualquer divergência ⇒ parar.
+
+### 5.2 PLAN (somente leitura, sem credencial)
+
+```bash
+pnpm -s tsx scripts/register-model-candidate.ts --organization-id=3 --identity-id=ti1009c499134b713c1e84 \
   --model-key=CD_INSTRUCAO_CONTRATACAO_DIRETA --package-version=1.0.0-draft.dr01.cdp1 \
   --expect-semantic-hash=9a140bfb571ef932ca3064d9041cc59fc3cab8d0bf0f9d2035818822fbc4b4ce \
   --expect-baseline-hash=1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62 \
-  --expect-source-sha256=873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2 --json
-
-# 2) EXECUÇÃO — só se o plano estiver APTO com ação REGISTER_DRAFT; executor = usuário AUTENTICADO, membro ativo da org 3 (papel ≥ operator)
-CANDIDATE_EXECUTOR_EMAIL=<e-mail do executor> CANDIDATE_EXECUTOR_PASSWORD=<senha, só no terminal do executor> \
-pnpm tsx scripts/register-model-candidate.ts --mode=execute ...(mesmos parâmetros)... --authority-file=authority.json \
-  --confirm=REGISTER_CANDIDATE_DRAFT:3:<id da identidade>:9a140bfb571e --expect-database=<nome do banco de staging> --allow-production
+  --expect-source-sha256=873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2
 ```
 
-`authority.json` (autoridade DECLARADA por quem executa, amarrada ao usuário autenticado; nunca preenchida por agente):
-`{"decidedByName": "...", "decidedByRole": "...", "decidedAt": "AAAA-MM-DD", "basisReference": "...", "reason": "Registro técnico DRAFT da candidata CD-PROG-01 (não é aprovação)"}`.
+Só seguir com `Ação planejada: REGISTER_DRAFT · plano APTO` e todas as verificações `[OK ]`.
 
-Depois: repetir o `plan` (esperado: ação `NONE`, candidata `DRAFT`, procedência conferida, rev1 PUBLISHED, vínculo ativo na rev1).
+### 5.3 Execução pessoal (credencial e autoridade digitadas por você; senha em campo oculto)
 
+```bash
+read -r -p "E-mail do executor (membro ativo da org 3): " CANDIDATE_EXECUTOR_EMAIL; export CANDIDATE_EXECUTOR_EMAIL
+read -r -s -p "Senha (não aparece na tela): " CANDIDATE_EXECUTOR_PASSWORD; echo; export CANDIDATE_EXECUTOR_PASSWORD
+read -r -p "Seu nome: " A_NAME; read -r -p "Seu cargo/função: " A_ROLE; read -r -p "Base da decisão (mandato/ato): " A_BASIS; export A_NAME A_ROLE A_BASIS
+node -e 'require("fs").writeFileSync("/tmp/authority-cdp1.json", JSON.stringify({decidedByName: process.env.A_NAME, decidedByRole: process.env.A_ROLE, decidedAt: new Date().toISOString().slice(0,10), basisReference: process.env.A_BASIS, reason: "Registro técnico DRAFT da candidata CD-PROG-01 (não é aprovação, publicação nem vínculo)"}))'
+
+pnpm -s tsx scripts/register-model-candidate.ts --mode=execute --organization-id=3 --identity-id=ti1009c499134b713c1e84 \
+  --model-key=CD_INSTRUCAO_CONTRATACAO_DIRETA --package-version=1.0.0-draft.dr01.cdp1 \
+  --expect-semantic-hash=9a140bfb571ef932ca3064d9041cc59fc3cab8d0bf0f9d2035818822fbc4b4ce \
+  --expect-baseline-hash=1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62 \
+  --expect-source-sha256=873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2 \
+  --authority-file=/tmp/authority-cdp1.json \
+  --confirm=REGISTER_CANDIDATE_DRAFT:3:ti1009c499134b713c1e84:9a140bfb571e --expect-database=railway --allow-production
+
+unset CANDIDATE_EXECUTOR_EMAIL CANDIDATE_EXECUTOR_PASSWORD A_NAME A_ROLE A_BASIS; rm -f /tmp/authority-cdp1.json
+```
+
+`--allow-production` é só o nome da guarda de decisão humana explícita (vale em qualquer ambiente). `--expect-database=railway` confere o
+banco conectado, mas o Railway costuma usar o nome `railway` em todos os ambientes: quem prova que é o staging é o destino exato do pino
+(`APP_ENV=staging` do processo + slug, identidade e revisão PUBLISHED lidos no banco, com ids exatos). Grava **somente** o DRAFT e a procedência. Se a saída for incerta, **não repetir**:
+ir direto a 5.4.
+
+### 5.4 Verificação canônica (somente leitura)
+
+1. Repetir 5.2. Esperado: `Ação planejada: NONE`, candidata `DRAFT`, procedência conferida.
+2. Repetir 5.1. Esperado:
+   - `revisions` = rev1 `tr6174c300fd21ae2d3608` PUBLISHED (inalterada) + uma nova DRAFT `9a140bfb…` no catálogo `contratacao-direta/1.0.0-draft.c3.dr01.cdp1`;
+   - `activeBindings` idêntico (`tb4e7afb6bb238228f6b4f` → `tr6174c300fd21ae2d3608`);
+   - nenhuma revisão APPROVED ou PUBLISHED nova.

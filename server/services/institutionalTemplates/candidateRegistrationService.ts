@@ -33,7 +33,7 @@ import { PUBLICATION_VARIABLES } from "../../domain/institutionalTemplates/publi
 import { candidateCorrelationId } from "../../domain/institutionalTemplates/candidateExecution";
 import { CANDIDATE_REGISTRATION_ALLOWLIST, findRegistrationPin, registrationDestinationChecks, verifyAllowlistedPackage, type CandidateRegistrationMode, type CandidateRegistrationPin } from "../../domain/institutionalTemplates/candidateRegistrationAllowlist";
 import { canonicalJson, sha256Hex } from "../../domain/canonicalJson";
-import { HOMOLOGATION_CONFIG, homologationDemonstrativeAllowed } from "../../config/homologation";
+import { registrationAppEnv } from "./registrationEnvironment";
 import { getOrganizationById } from "../../db/organizations";
 
 const log = serviceLogger("CandidateRegistration");
@@ -129,19 +129,17 @@ async function candidateProvenanceOf(ports: Pick<TemplateWorkflowPorts, "governa
 }
 
 /**
- * HOM-INTEGRATED-FAST-02-CLOSURE-02 — destino do registro (pinos com restrição). A confirmação de homologação sintética usa a MESMA regra
- * canônica do backend (`homologationDemonstrativeAllowed`) sobre a organização REAL lida no banco; nenhum parâmetro do operador participa.
+ * CD-PROG-01-REGISTRATION-DESTINATION-FIX — sinais AUTORITATIVOS do destino (pinos com restrição): ambiente do PROCESSO (`APP_ENV` resolvido pela
+ * configuração central), slug REAL da organização lido no banco, identidade pedida e revisão PUBLICADA de linha de base efetivamente encontrada.
+ * Nenhum parâmetro do operador decide; a política M8 de valores demonstrativos NÃO participa (ato diferente).
  */
-async function destinationChecks(pin: CandidateRegistrationPin, organizationId: number): Promise<readonly PackageCheck[]> {
-  let synthetic = false;
-  if (pin.requiresSyntheticHomologation) {
+async function destinationChecks(pin: CandidateRegistrationPin, organizationId: number, identityId: string | null, baselineRevisionId: string | null): Promise<readonly PackageCheck[]> {
+  let organizationSlug: string | null = null;
+  if (pin.destination) {
     const org = await getOrganizationById(organizationId).catch(() => null);
-    synthetic = homologationDemonstrativeAllowed({
-      appEnv: HOMOLOGATION_CONFIG.appEnv, allowedOrgIds: HOMOLOGATION_CONFIG.allowedOrgIds,
-      organization: org ? { id: org.id, slug: org.slug ?? null } : null,
-    });
+    organizationSlug = org && org.id === organizationId ? (org.slug ?? null) : null;
   }
-  return registrationDestinationChecks(pin, organizationId, synthetic);
+  return registrationDestinationChecks(pin, organizationId, { appEnv: registrationAppEnv(), organizationSlug, identityId, baselineRevisionId });
 }
 
 function packages(req: CandidatePlanRequest): { candidate: ModelPackage | null; baseline: ModelPackage | null } {
@@ -157,7 +155,6 @@ export async function planCandidateRegistration(ports: TemplateWorkflowPorts, re
   let packageChecks: readonly PackageCheck[] = [];
   if (!pin) checks.push(ck("MODEL_SUPPORTED", false, `${req.modelKey}@${req.packageVersion} fora da allowlist versionada de registro (pacote não autorizado)`));
   if (pin && (!req.identityId || !req.expected.baselineSemanticHash)) checks.push(ck("REVISION_TARGET", false, "o modo de revisão exige --identity-id e o hash da linha de base publicada"));
-  if (pin) checks.push(...(await destinationChecks(pin, req.organizationId)));
   // Pino com LINHAGEM (ex.: CD-PROG-01): a candidata muda a AST por definição — verificação pelo pino + linhagem exata (hash recalculado,
   // catálogo/mapeamento canônicos, base = linha de base publicada, patch-set pinado). Sem linhagem: caminho histórico (BLL) INALTERADO.
   const lineageBase = pin?.lineage ? getModelPackageVersion(req.modelKey, pin.lineage.baseLogicalVersion) : null;
@@ -196,6 +193,8 @@ export async function planCandidateRegistration(ports: TemplateWorkflowPorts, re
   const revisions = identityOk ? [...(await ports.repository.listRevisions(req.organizationId, req.identityId!))] : [];
   const baselineRev = revisions.find((r) => r.status === "PUBLISHED" && r.semanticHash === req.expected.baselineSemanticHash) ?? null;
   checks.push(ck("BASELINE_PUBLISHED", !!baselineRev, baselineRev ? `Revisão 1 PUBLICADA com o hash esperado (${baselineRev.id})` : "a identidade não contém a revisão de linha de base PUBLICADA com o hash esperado"));
+  // Destino exato (mesmos sinais no plano e na escrita, que refaz o plano dentro do lock).
+  if (pin) checks.push(...(await destinationChecks(pin, req.organizationId, req.identityId ?? null, baselineRev?.id ?? null)));
   if (pin?.lineage && lineageBase) {
     const catOk = !!baselineRev && baselineRev.variableCatalogVersion === lineageBase.catalog.version;
     checks.push(ck("BASELINE_CATALOG_VERSION", catOk, catOk ? `linha de base publicada no catálogo ${lineageBase.catalog.version}` : "a revisão publicada da linha de base não usa o catálogo da base da linhagem"));
@@ -247,7 +246,7 @@ async function planFirstRegistration(ports: TemplateWorkflowPorts, req: Candidat
     packageChecks = verifyAllowlistedPackage(pkg, pin, { semanticHash: req.expected.semanticHash, sourceSha256: req.expected.sourceSha256 }, base);
     checks.push(...packageChecks);
   }
-  checks.push(...(await destinationChecks(pin, req.organizationId)));
+  checks.push(...(await destinationChecks(pin, req.organizationId, null, null)));
   if (req.identityId) checks.push(ck("FIRST_REGISTRATION_TARGET", false, "o primeiro registro não aceita --identity-id: a identidade é resolvida pela natureza documental e pelo identificador do pacote"));
   const flagOn = await ports.flag.isEnabled(req.organizationId);
   checks.push(ck("FLAG_ENABLED", flagOn, flagOn ? "FF_INSTITUTIONAL_TEMPLATES_V1 ligada para esta organização" : "FF_INSTITUTIONAL_TEMPLATES_V1 desligada para esta organização (o registro é recusado; plan/snapshot seguem somente leitura)"));

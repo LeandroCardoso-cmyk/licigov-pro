@@ -14725,8 +14725,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/candidateRegistrationService.ts": {
-    "mtime": 1797545491.6502116,
-    "ast_hash": "c8a9ba4399a6ce8600a9418c27853be7",
+    "mtime": 1797551140.3371854,
+    "ast_hash": "728063481560697b5ee6e1b74a1ad124",
     "semantic_hash": ""
   },
   "docs/ops/EDITAL_REVISION2_PUBLICATION_RUNBOOK.md": {
@@ -18590,8 +18590,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/candidateRegistrationAllowlist.ts": {
-    "mtime": 1797546157.3269823,
-    "ast_hash": "e5f6e13f7845d6d159c6f8952cef956a",
+    "mtime": 1797550973.6430974,
+    "ast_hash": "33e58dd3905ee54c4f9c1b8321b21cc4",
     "semantic_hash": ""
   },
   "server/services/adjudicationFormService.ts": {
@@ -18665,8 +18665,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/cd-prog-01-direct-instruction-fidelity.test.ts": {
-    "mtime": 1797545491.6507974,
-    "ast_hash": "87c66ffe1f4a32a6b4f26a23bf08ccfd",
+    "mtime": 1797551093.930676,
+    "ast_hash": "d8857d0966f50d00af200b5ae4cf7812",
     "semantic_hash": ""
   },
   "server/__tests__/unit/hom-fast-02-co-extinction.test.ts": {
@@ -18700,13 +18700,13 @@
     "semantic_hash": ""
   },
   "docs/audits/CD_PROG_01_REGISTRATION_PLAN.md": {
-    "mtime": 1797546157.3276074,
-    "ast_hash": "c97957f6876a7146c914328e98477140",
+    "mtime": 1797551427.9854667,
+    "ast_hash": "b2005f98d960e126dc64735791d0d415",
     "semantic_hash": ""
   },
   "server/__tests__/integration/closure-02-cd-prog-01-registration-mysql-smoke.test.ts": {
-    "mtime": 1797545576.5083861,
-    "ast_hash": "8ac879d202aacb797aabcff4decec2f1",
+    "mtime": 1797551140.3376584,
+    "ast_hash": "a08c5178e1f53a25cff09963225b8a11",
     "semantic_hash": ""
   },
   "server/__tests__/integration/closure-02-legacy-extinction-invariant-mysql-smoke.test.ts": {
@@ -18715,8 +18715,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/closure-02-legacy-extinction-invariant.test.ts": {
-    "mtime": 1797545818.7709312,
-    "ast_hash": "6f36141519fabc7a3b0d80e0f7224de3",
+    "mtime": 1797551093.9309099,
+    "ast_hash": "92593fd7c424dc9e15705e8f307b6e93",
+    "semantic_hash": ""
+  },
+  "server/services/institutionalTemplates/registrationEnvironment.ts": {
+    "mtime": 1797551140.325183,
+    "ast_hash": "12d966dde7a811c63b1126d89d38bee5",
     "semantic_hash": ""
   }
 }

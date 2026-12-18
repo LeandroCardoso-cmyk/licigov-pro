@@ -30,19 +30,33 @@ describe("CLOSURE-02 — invariante da extinção legada", () => {
   });
 });
 
-describe("CLOSURE-02 — destino restrito do pino", () => {
+describe("CD-PROG-01 — destino EXATO do pino (não a política M8)", () => {
   const cdp = CANDIDATE_REGISTRATION_ALLOWLIST.find((p) => p.sourceLogicalVersion === "1.0.0-draft.dr01.cdp1")!;
-  it("org 3 + homologação sintética confirmada ⇒ ok; qualquer sinal ausente/contraditório ⇒ recusa", () => {
-    expect(registrationDestinationChecks(cdp, 3, true).every((c) => c.ok)).toBe(true);
-    expect(registrationDestinationChecks(cdp, 3, false).find((c) => c.id === "SYNTHETIC_HOMOLOGATION_DESTINATION")?.ok).toBe(false);
-    expect(registrationDestinationChecks(cdp, 1, true).find((c) => c.id === "ORGANIZATION_ALLOWED")?.ok).toBe(false);
-    const noOrgs = { ...cdp, organizations: undefined };
-    expect(registrationDestinationChecks(noOrgs, 3, true).find((c) => c.id === "ORGANIZATION_ALLOWED")?.ok).toBe(false);
+  const ok = { appEnv: "staging", organizationSlug: "prefeitura-sintetica-homologacao-02", identityId: "ti1009c499134b713c1e84", baselineRevisionId: "tr6174c300fd21ae2d3608" };
+  const bad = (org: number, s: Partial<typeof ok> | Record<string, null>) => registrationDestinationChecks(cdp, org, { ...ok, ...s } as never).filter((c) => !c.ok).map((c) => c.id);
+  it("sinais exatos ⇒ ok; cada sinal divergente/ausente ⇒ recusa nomeada", () => {
+    expect(registrationDestinationChecks(cdp, 3, ok).every((c) => c.ok)).toBe(true);
+    for (const e of ["production", "development", "test", null]) expect(bad(3, { appEnv: e as never })).toEqual(["DESTINATION_APP_ENV"]);
+    for (const s of ["homologacao-sintetica", "prefeitura-sintetica-homologacao-02-x", "PREFEITURA-SINTETICA-HOMOLOGACAO-02", null]) expect(bad(3, { organizationSlug: s as never })).toEqual(["DESTINATION_ORGANIZATION_SLUG"]);
+    expect(bad(3, { identityId: "ti_outra" })).toEqual(["DESTINATION_IDENTITY"]);
+    expect(bad(3, { baselineRevisionId: null as never })).toEqual(["DESTINATION_BASELINE_REVISION"]);
+    expect(bad(1, {})).toEqual(["ORGANIZATION_ALLOWED", "DESTINATION_ORGANIZATION"]);
+    expect(bad(4, {})).toEqual(["ORGANIZATION_ALLOWED", "DESTINATION_ORGANIZATION"]);
+  });
+  it("pino de revisão com linhagem sem destino ou sem organizações ⇒ recusa (fail-closed)", () => {
+    expect(registrationDestinationChecks({ ...cdp, destination: undefined }, 3, ok).find((c) => c.id === "REGISTRATION_DESTINATION_DECLARED")?.ok).toBe(false);
+    expect(registrationDestinationChecks({ ...cdp, organizations: undefined }, 3, ok).find((c) => c.id === "ORGANIZATION_ALLOWED")?.ok).toBe(false);
   });
   it("pinos históricos (sem restrição e sem revisão com linhagem) não ganham verificação nova", () => {
+    const none = { appEnv: null, organizationSlug: null, identityId: null, baselineRevisionId: null };
     for (const p of CANDIDATE_REGISTRATION_ALLOWLIST.filter((x) => x !== cdp)) {
       expect(p.organizations, p.modelKey).toBeUndefined();
-      expect(registrationDestinationChecks(p, 1, false), p.modelKey).toEqual([]);
+      expect(p.destination, p.modelKey).toBeUndefined();
+      expect(registrationDestinationChecks(p, 1, none), p.modelKey).toEqual([]);
     }
+  });
+  it("o serviço de registro não usa mais a política M8 (homologation.ts inalterado e fora do registro)", () => {
+    const svc = fs.readFileSync("server/services/institutionalTemplates/candidateRegistrationService.ts", "utf-8");
+    expect(svc).not.toMatch(/homologationDemonstrativeAllowed|HOMOLOGATION_CONFIG|config\/homologation/);
   });
 });
