@@ -18725,8 +18725,8 @@
     "semantic_hash": ""
   },
   "client/src/components/institutionalTemplates/CoordinatedAdoptionDialog.tsx": {
-    "mtime": 1797597620.7913022,
-    "ast_hash": "37e88e919613b337640be126e0ceaa25",
+    "mtime": 1797597853.4320736,
+    "ast_hash": "122aad7b3bc2652987e359af03b43bc2",
     "semantic_hash": ""
   },
   "client/src/components/institutionalTemplates/ModelOnboardingPrompt.tsx": {
@@ -18775,8 +18775,8 @@
     "semantic_hash": ""
   },
   "client/src/components/institutionalTemplates/modelOnboardingFix.render.test.ts": {
-    "mtime": 1797597713.4007607,
-    "ast_hash": "9d92bf666afe8c0a6ffc8c369f63c7ce",
+    "mtime": 1797597853.4322846,
+    "ast_hash": "20fc59a44f94af884f8ea4fa61c47e08",
     "semantic_hash": ""
   }
 }

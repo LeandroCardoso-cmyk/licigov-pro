@@ -123,6 +123,7 @@ describe("P1-MO-01 — resumo obsoleto/em atualização/erro não é confirmáve
     expect(html).not.toContain("criar o rascunho do órgão");
     const btn = confirmBtn();
     expect(btn?.disabled).toBe(true);
+    expect(btn?.text).toBe("Atualizando o resumo…");   // rótulo não repete a ação do resumo obsoleto
     await (btn?.onClick as (() => Promise<void>) | undefined)?.();
     expect(st.mutateInputs).toEqual([]);
   });

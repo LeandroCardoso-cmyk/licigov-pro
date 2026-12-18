@@ -77,7 +77,7 @@ export function CoordinatedAdoptionDialog({ modelKeys, allowed, onClose }: { mod
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{results ? "Fechar" : "Cancelar"}</Button>
-          {!results && <Button disabled={!confirmable} onClick={() => { void submit(); }}>{confirmLabel(pv?.items ?? [])}</Button>}
+          {!results && <Button disabled={!confirmable} onClick={() => { void submit(); }}>{refreshing ? "Atualizando o resumo…" : confirmLabel(pv?.items ?? [])}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
