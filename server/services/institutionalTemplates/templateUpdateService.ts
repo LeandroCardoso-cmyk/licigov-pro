@@ -21,7 +21,7 @@ import { serviceLogger } from "../observabilityService";
 import { assertHumanActor } from "./authority";
 import { TemplateWorkflowError } from "./errors";
 import { TemplateGovernanceService, type DeclaredAuthority } from "./governanceService";
-import { getModelPackage, getModelPackageVersion, type ModelPackage } from "./modelPackages";
+import { STATIC_PACKAGE_SOURCE, type ModelPackage, type PackageSource } from "./modelPackages";
 import { summarizePackageInventory } from "./modelRegistrationService";
 import type { TemplateWorkflowPorts, WorkflowContext } from "./ports";
 import { InstitutionalTemplatesWorkflow } from "./workflowService";
@@ -29,11 +29,7 @@ import { InstitutionalTemplatesWorkflow } from "./workflowService";
 const log = serviceLogger("templateUpdate");
 
 /** Fonte dos pacotes (injetável em teste; em produção, o registro estático `modelPackages`). Candidatos nunca são "versão nova". */
-export interface PackageSource {
-  readonly current: (modelKey: string) => ModelPackage | null;
-  readonly version: (modelKey: string, version: string) => ModelPackage | null;
-}
-export const STATIC_PACKAGE_SOURCE: PackageSource = { current: getModelPackage, version: getModelPackageVersion };
+export { STATIC_PACKAGE_SOURCE, type PackageSource } from "./modelPackages";
 
 export interface UpdatePreview {
   readonly identityId: string;

@@ -4,6 +4,7 @@
  * ações institucionais exigem ator humano + confirmação explícita; módulo atrás da flag tenant-scoped (default OFF).
  * Persistência e composição entram por ports (`getTemplateWorkflowPorts`): sem integração ⇒ falha fechada.
  */
+import { TemplateAdoptionCoordinator } from "../services/institutionalTemplates/adoptionCoordinatorService";
 import { z } from "zod";
 import { getProcess } from "../db/procurement";
 import { getContractingSubjectView } from "../db/contractingSubject";
@@ -145,6 +146,12 @@ const deriveInput = z.object({
   confirm: z.boolean(), idempotencyKey: z.string().min(8).max(128), decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
 }).strict();
 const previewContext = z.object({ scope, sampleValues }).strict();
+
+/** MODEL-ONBOARDING-FAST-01 — seleção EXATA da adoção coordenada (tenant vem do contexto; papel, estado e revisão nunca vêm do cliente). */
+const adoptionSelectionInput = z.object({
+  modelKeys: z.array(z.string().min(3).max(64)).min(1).max(MAX_BATCH_ITEMS),
+  effects: z.object({ makeAvailable: z.boolean(), bind: z.boolean() }).strict(),
+}).strict();
 
 /** LICIGOV-FAST: autoridade da decisão = a informada (fundamento institucional explícito) OU o registro eletrônico do usuário autenticado. */
 const authorityOf = (
@@ -291,6 +298,39 @@ const INSTITUTIONAL_TEMPLATE_ACTIONS: ReadonlySet<TemplateAction> = new Set<Temp
   "approve", "publish", "available", "deprecate", "bind", "policy", "evidence", "govern", "review",
 ]);
 
+/**
+ * Guardas de AUTORIDADE de uma ação de modelos (fonte única, usada pelo `templatesProcedure` e pelo comando de adoção coordenada para CADA efeito):
+ *  - SECURITY-02 — atos institucionais do órgão sobre seus modelos e fontes governadas (aprovar, publicar, disponibilizar, depreciar, vincular,
+ *    política, evidência, decisões governadas, revisão do documento composto) exigem membership REAL: o papel do contexto (ex.: projeção sintética
+ *    `owner` do admin de plataforma) não é autoridade do órgão;
+ *  - Template Governance V2 — a política do órgão pode ELEVAR (nunca reduzir) o piso de papel para aprovar/publicar modelos próprios.
+ * Devolve a autoridade institucional comprovada (ou `null` para ações de curadoria técnica, que ficam no piso de papel do contexto).
+ */
+async function assertTemplateActionAuthority(
+  ctx: { user: { id: number }; organizationId?: number | null; correlationId?: string },
+  action: TemplateAction, wctx: WorkflowContext,
+): Promise<Awaited<ReturnType<typeof requireInstitutionalAuthority>> | null> {
+  const institutionalAuthority = INSTITUTIONAL_TEMPLATE_ACTIONS.has(action)
+    ? await requireInstitutionalAuthority({
+      userId: ctx.user.id, organizationId: ctx.organizationId!, minRole: TEMPLATE_ACTION_MIN_ROLE[action],
+      operation: `institutionalTemplates.${action}`, correlationId: ctx.correlationId,
+    })
+    : null;
+  if (action === "approve" || action === "publish" || action === "available") {
+    const effective = await guarded(() => new TemplateGovernanceService(getTemplateWorkflowPorts()).getTemplatePolicy(wctx));
+    // "available" = aprovar + publicar: exige os DOIS pisos da política do órgão
+    const needs: Array<["aprovar" | "publicar", "manager" | "owner"]> = [];
+    if (action !== "publish") needs.push(["aprovar", effective.policy.approveMinRole]);
+    if (action !== "approve") needs.push(["publicar", effective.policy.publishMinRole]);
+    for (const [verb, floor] of needs) {
+      if (!roleMeetsFloor(institutionalAuthority?.role, floor)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: `A política de governança de modelos deste órgão exige papel ${floor} (ou superior) para ${verb} modelos.` });
+      }
+    }
+  }
+  return institutionalAuthority;
+}
+
 /** Procedure com piso de papel + módulo habilitado (flag) + ports configurados + ator humano do contexto autenticado. */
 function templatesProcedure(action: TemplateAction) {
   return orgRoleProcedure(TEMPLATE_ACTION_MIN_ROLE[action]).use(async ({ ctx, next }) => {
@@ -301,31 +341,10 @@ function templatesProcedure(action: TemplateAction) {
       }
       return new InstitutionalTemplatesWorkflow(ports);
     });
-    // SECURITY-02 — atos institucionais do órgão sobre seus modelos e fontes governadas (aprovar, publicar, disponibilizar,
-    // depreciar, vincular, política, evidência, decisões governadas, revisão do documento composto) exigem membership REAL:
-    // o papel do contexto (ex.: projeção sintética `owner` do admin de plataforma) não é autoridade do órgão.
-    const institutionalAuthority = INSTITUTIONAL_TEMPLATE_ACTIONS.has(action)
-      ? await requireInstitutionalAuthority({
-        userId: ctx.user.id, organizationId: ctx.organizationId!, minRole: TEMPLATE_ACTION_MIN_ROLE[action],
-        operation: `institutionalTemplates.${action}`, correlationId: ctx.correlationId,
-      })
-      : null;
     const wctx: WorkflowContext = {
       organizationId: ctx.organizationId!, actor: { kind: "human", userId: ctx.user.id }, correlationId: ctx.correlationId ?? "",
     };
-    // Template Governance V2: a política do órgão pode ELEVAR (nunca reduzir) o piso de papel para aprovar/publicar modelos próprios.
-    if (action === "approve" || action === "publish" || action === "available") {
-      const effective = await guarded(() => new TemplateGovernanceService(getTemplateWorkflowPorts()).getTemplatePolicy(wctx));
-      // "available" = aprovar + publicar: exige os DOIS pisos da política do órgão
-      const needs: Array<["aprovar" | "publicar", "manager" | "owner"]> = [];
-      if (action !== "publish") needs.push(["aprovar", effective.policy.approveMinRole]);
-      if (action !== "approve") needs.push(["publicar", effective.policy.publishMinRole]);
-      for (const [verb, floor] of needs) {
-        if (!roleMeetsFloor(institutionalAuthority?.role, floor)) {
-          throw new TRPCError({ code: "FORBIDDEN", message: `A política de governança de modelos deste órgão exige papel ${floor} (ou superior) para ${verb} modelos.` });
-        }
-      }
-    }
+    const institutionalAuthority = await assertTemplateActionAuthority(ctx, action, wctx);
     return next({ ctx: { ...ctx, wf, wctx, ports: getTemplateWorkflowPorts(), institutionalAuthority } });
   });
 }
@@ -451,6 +470,33 @@ export const institutionalTemplatesRouter = router({
       decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
     }).strict())
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateAdoptionService(ctx.ports).deriveBatch(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Preparação em lote de modelos", decision, note) }))),
+    /**
+     * MODEL-ONBOARDING-FAST-01 — pré-visualização (SOMENTE LEITURA) da adoção coordenada de modelos DISTRIBUÍDOS pela plataforma: estado por item,
+     * efeitos que serão praticados, bloqueios e o digest que a confirmação precisa devolver.
+     */
+    adoptionPreview: templatesProcedure("read").input(adoptionSelectionInput)
+      .query(({ ctx, input }) => guarded(() => new TemplateAdoptionCoordinator(ctx.ports).preview(ctx.wctx, input))),
+    /**
+     * MODEL-ONBOARDING-FAST-01 — ADOÇÃO COORDENADA: prepara (DRAFT + procedência) e, SÓ se pedido e autorizado, disponibiliza (aprovação e publicação
+     * distintas) e vincula no escopo exato, sem substituir vínculo existente. Autoridade conferida POR EFEITO antes de qualquer escrita: preparar =
+     * piso de registro; disponibilizar = membership real + pisos de aprovar E publicar da política; vincular = membership real + piso de vínculo.
+     */
+    adoptCoordinated: templatesProcedure("register").input(adoptionSelectionInput.extend({
+      expectedDigest: z.string().regex(/^[0-9a-f]{64}$/), confirm: z.boolean(),
+      idempotencyKey: z.string().min(8).max(40), // + sub-chave por item (≤19) + ":" + modelKey (≤64) ≤ 128 (coluna idempotency_key)
+      decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
+    }).strict())
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
+        const available = rest.effects.makeAvailable ? await assertTemplateActionAuthority(ctx, "available", ctx.wctx) : null;
+        if (rest.effects.bind) await assertTemplateActionAuthority(ctx, "bind", ctx.wctx);
+        return new TemplateAdoptionCoordinator(ctx.ports).adopt(ctx.wctx, {
+          ...rest,
+          decisions: {
+            prepare: authorityOf(ctx, "Preparação em lote de modelos", decision, note),
+            available: rest.effects.makeAvailable ? authorityOf({ ...ctx, institutionalAuthority: available }, "Disponibilização do modelo para elaboração", decision, note) : null,
+          },
+        });
+      })),
     /** DOC-MODELS §6 — prévia da atualização de 3 vias (SOMENTE LEITURA): mudanças aproveitadas e conflitos a decidir. */
     updatePreview: templatesProcedure("read").input(z.object({
       identityId: z.string().min(1).max(24), resolutions: z.record(z.string().max(400), z.enum(["ORG", "PLATFORM"])).optional(),

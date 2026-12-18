@@ -19,6 +19,12 @@ import { OwnershipTabs } from "@/components/institutionalTemplates/OwnershipTabs
 import { TemplatePolicyCard } from "@/components/institutionalTemplates/TemplatePolicyCard";
 import { DeriveTemplateForm } from "@/components/institutionalTemplates/DeriveTemplateForm";
 import { AdoptionPlanPanel } from "@/components/institutionalTemplates/AdoptionPlanPanel";
+import { ModelOnboardingPrompt } from "@/components/institutionalTemplates/ModelOnboardingPrompt";
+import { CoordinatedAdoptionDialog } from "@/components/institutionalTemplates/CoordinatedAdoptionDialog";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { browserStorage } from "@/_core/sessionState";
+import { allowedEffects, deferOnboarding, isOnboardingDeferred, recommendedForOnboarding, shouldOfferOnboarding } from "@/lib/modelOnboarding";
+import type { AdoptionPlanItemView } from "@/lib/adoptionPlanView";
 import {
   catalogFilterOptions, DOCUMENT_KIND_LABEL, EMPTY_CATALOG_FILTER, effectiveDeriveSlug, effectiveRegisterIds, emptyDeriveForm, emptyPolicyForm, filterByOwnership, sha256HexOf, hasRoleAtLeast, makeIdempotencyKey, ownershipCounts, packageSourceOf,
   scopeFromForm, validateDeriveForm, validatePolicyForm, emptyRegisterForm, validateRegisterForm,
@@ -36,6 +42,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export default function InstitutionalTemplates() {
   const utils = trpc.useUtils();
   const [, setLocation] = useLocation();
+  const { user } = useAuth();
   const caps = trpc.institutionalTemplates.getCapabilities.useQuery();
   const enabled = caps.data?.enabled === true;
   const [filter, setFilter] = useState<CatalogFilterState>(EMPTY_CATALOG_FILTER);
@@ -147,6 +154,15 @@ export default function InstitutionalTemplates() {
   const canCreate = hasRoleAtLeast(caps.data?.role, caps.data?.roleFloors?.draft);
   const canRegister = hasRoleAtLeast(caps.data?.role, caps.data?.roleFloors?.register);
   const canPolicy = hasRoleAtLeast(caps.data?.role, (caps.data?.roleFloors as Record<string, string> | undefined)?.policy);
+  // MODEL-ONBOARDING-FAST-01 — primeiro acesso: só LEITURA ao montar; "Agora não" grava preferência local (usuário + órgão), nunca no servidor
+  const plan = trpc.institutionalTemplates.derivation.adoptionPlan.useQuery(undefined, { enabled: enabled && canRegister });
+  const planItems = useMemo(() => (plan.data ?? []) as unknown as AdoptionPlanItemView[], [plan.data]);
+  const browserStore = browserStorage();
+  const [deferredNow, setDeferredNow] = useState(false);
+  const deferred = deferredNow || isOnboardingDeferred(browserStore, user?.id, caps.data?.organizationId);
+  const offerOnboarding = shouldOfferOnboarding({ enabled, canRegister, catalogCount: all.data ? (all.data as unknown[]).length : null, planItems, deferred });
+  const effectsAllowed = allowedEffects(caps.data?.role, caps.data?.roleFloors as Record<string, string> | undefined);
+  const [adopting, setAdopting] = useState<string[] | null>(null);
 
   return (
     <PageShell
@@ -179,7 +195,17 @@ export default function InstitutionalTemplates() {
               onOpen={() => { setPolForm(emptyPolicyForm(policy.policy)); setPolKey(makeIdempotencyKey()); }}
               onChange={setPolForm} onCancel={() => setPolForm(null)} onSubmit={submitPolicy} />
           )}
-          {canRegister && <AdoptionPlanPanel />}
+          {offerOnboarding && (
+            <ModelOnboardingPrompt
+              recommendedNames={planItems.filter((i) => recommendedForOnboarding(planItems).includes(i.package.modelKey)).map((i) => i.package.displayName)}
+              onUseRecommended={() => setAdopting(recommendedForOnboarding(planItems))}
+              onChoose={() => document.querySelector('[aria-label="Configuração assistida dos modelos"]')?.scrollIntoView({ behavior: "smooth" })}
+              onOwnModel={() => { setReg(emptyRegisterForm(today())); setRegKey(makeIdempotencyKey()); setDocx(null); setShowErrors(false); setRegOpen(true); }}
+              onDefer={() => { deferOnboarding(browserStore, user?.id, caps.data?.organizationId); setDeferredNow(true); }}
+            />
+          )}
+          {canRegister && <AdoptionPlanPanel onUseSelected={effectsAllowed.makeAvailable ? (keys) => setAdopting(keys) : undefined} />}
+          {adopting && <CoordinatedAdoptionDialog modelKeys={adopting} allowed={effectsAllowed} onClose={() => setAdopting(null)} />}
           {canRegister && platformPresets.length > 0 && (
             <Card aria-label="Modelos da plataforma">
               <CardHeader>

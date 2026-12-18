@@ -2,7 +2,7 @@
  * DOC-MODELS §7 — adoção assistida dos modelos da plataforma: PLANO (somente leitura) e PREPARAÇÃO EM LOTE (derivação idempotente por item).
  * Reutiliza o catálogo, a procedência e o `TemplateDerivationService`; nunca aprova, publica nem vincula.
  */
-import { getModelPackageVersion, MODEL_PACKAGES, type ModelPackage } from "./modelPackages";
+import { STATIC_PACKAGE_SOURCE, distributableOf, distributablePackages, type ModelPackage, type PackageSource } from "./modelPackages";
 import { revisionSemanticHash } from "../../domain/institutionalTemplates/semanticHash";
 import { effectiveLegalReviewStatus } from "../../domain/institutionalTemplates/legalReviewStatus";
 import { IMPORT_PROVENANCE_SUBJECT, decodeImportProvenance } from "../../domain/institutionalTemplates/governance/importProvenance";
@@ -26,18 +26,18 @@ const viewOf = (p: ModelPackage): PlatformPackageView => ({
   semanticHash: pkgHash(p), declaredScope: { ...p.declaredScope } as Record<string, string>, legalReviewStatus: effectiveLegalReviewStatus(p.legalReview),
 });
 
-/** Pacotes adotáveis: só os vigentes (candidatos nunca são oferecidos). */
-export const adoptablePackages = (): readonly ModelPackage[] => MODEL_PACKAGES.filter((p) => !p.candidate);
+/** Pacotes adotáveis: a elegibilidade de DISTRIBUIÇÃO da plataforma (fonte única; candidatos nunca são oferecidos). */
+export const adoptablePackages = (): readonly ModelPackage[] => distributablePackages();
 
 export const MAX_BATCH_ITEMS = 20;
 
 export class TemplateAdoptionService {
-  constructor(private readonly ports: TemplateWorkflowPorts) {}
+  constructor(private readonly ports: TemplateWorkflowPorts, private readonly packages: PackageSource = STATIC_PACKAGE_SOURCE) {}
 
   /** SOMENTE LEITURA. Tenant-scoped (identidades, revisões, procedência e vínculos do próprio órgão). */
   async plan(ctx: WorkflowContext, usage?: readonly UsageSignal[]): Promise<readonly AdoptionPlanItem[]> {
     if (!this.ports.governance) throw new TemplateWorkflowError("PORTS_NOT_CONFIGURED", "registro de governança do modelo não está configurado (fail-closed)");
-    const packages = adoptablePackages();
+    const packages = distributableOf(this.packages);
     const keys = new Set(packages.map((p) => p.modelKey));
     const identities = await this.ports.repository.listIdentities(ctx.organizationId, {});
     const bindings = await this.ports.repository.listBindings(ctx.organizationId, { activeOnly: true });
@@ -56,7 +56,7 @@ export class TemplateAdoptionService {
         break;
       }
       if (!modelKey || !keys.has(modelKey)) continue;
-      const adoptedPkg = version ? getModelPackageVersion(modelKey, version) : null;
+      const adoptedPkg = version ? this.packages.version(modelKey, version) : null;
       const latest = revisions[revisions.length - 1] ?? null;
       adopted.push({
         identityId: identity.id, slug: identity.slug, modelKey, adoptedVersion: version, adoptedPackageSemanticHash: adoptedPkg ? pkgHash(adoptedPkg) : null,
@@ -81,9 +81,9 @@ export class TemplateAdoptionService {
     if (input.confirm !== true) throw new TemplateWorkflowError("CONFIRMATION_REQUIRED", "confirmação humana explícita obrigatória para preparar os modelos (nada foi criado)");
     const keys = [...new Set(input.modelKeys)];
     if (keys.length === 0 || keys.length > MAX_BATCH_ITEMS) throw new TemplateWorkflowError("VALIDATION_FAILED", `informe de 1 a ${MAX_BATCH_ITEMS} modelos`);
-    const available = new Map(adoptablePackages().map((p) => [p.modelKey, p]));
-    const derivation = new TemplateDerivationService(this.ports);
-    const updater = new TemplateUpdateService(this.ports);
+    const available = new Map(distributableOf(this.packages).map((p) => [p.modelKey, p]));
+    const derivation = new TemplateDerivationService(this.ports, this.packages);
+    const updater = new TemplateUpdateService(this.ports, this.packages);
     const plan = new Map((await this.plan(ctx)).map((i) => [i.package.modelKey, i]));
     const out = [];
     for (const modelKey of keys) {

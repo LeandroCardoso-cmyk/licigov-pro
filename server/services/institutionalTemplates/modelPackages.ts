@@ -4,6 +4,8 @@
  * (DRAFT → evidência → APPROVED → PUBLISHED, decisões humanas distintas) usa. O Markdown congelado NÃO está no repositório;
  * a procedência registra a versão lógica e o SHA-256 da fonte aprovada.
  */
+import { PLATFORM_DISTRIBUTION_PINS, selectDistributable } from "../../domain/institutionalTemplates/distributionEligibility";
+import { serviceLogger } from "../observabilityService";
 import type { TemplateAST2, VariableCatalog2 } from "../../domain/institutionalTemplates";
 import type { MasterMapping } from "../../domain/institutionalTemplates/masterCompiler";
 import bllAst from "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll/ast.json";
@@ -95,12 +97,43 @@ export function getModelRulesForCatalog(catalogVersion: string): ModelRules | nu
   return MODEL_PACKAGES.find((p) => p.catalog.version === catalogVersion)?.rules ?? null;
 }
 
-/** Pacote PUBLICÁVEL/registrável do modelo (a revisão vigente). Candidatos NUNCA são devolvidos aqui. */
+/**
+ * MODEL-ONBOARDING-FAST-01 — FONTE ÚNICA da elegibilidade de DISTRIBUIÇÃO da plataforma: pacotes não candidatos cujo pino EXATO consta de
+ * `PLATFORM_DISTRIBUTION_PINS` (versão, fonte, hash semântico, catálogo). Catálogo, presets, preparação em lote, adoção coordenada, derivação por
+ * pacote vigente e atualização partem daqui — nunca de um filtro local. Candidatos nunca entram; incluir pacote exige ato próprio da plataforma.
+ */
+let distributableCache: readonly ModelPackage[] | null = null;
+export function distributablePackages(): readonly ModelPackage[] {
+  if (distributableCache) return distributableCache;
+  distributableCache = selectDistributable(MODEL_PACKAGES);
+  // observabilidade: pino que deixou de casar (pacote alterado sem atualizar a elegibilidade) retira a distribuição — nunca em silêncio
+  const missing = PLATFORM_DISTRIBUTION_PINS.filter((pin) => !distributableCache!.some((p) => p.modelKey === pin.modelKey));
+  if (missing.length) serviceLogger("modelPackages").warn("platform_distribution_pin_unmatched", { pins: missing.map((p) => `${p.modelKey}@${p.sourceLogicalVersion}`) });
+  return distributableCache;
+}
+
+/** Pacote PUBLICÁVEL/registrável do modelo (a revisão vigente DISTRIBUÍDA). Candidatos NUNCA são devolvidos aqui. */
 export function getModelPackage(modelKey: string): ModelPackage | null {
-  return MODEL_PACKAGES.find((p) => p.modelKey === modelKey && !p.candidate) ?? null;
+  return distributablePackages().find((p) => p.modelKey === modelKey) ?? null;
 }
 
 /** Pacote por versão lógica da fonte, inclusive CANDIDATOS (uso interno/testes; o registro de candidato exige autorização explícita). */
 export function getModelPackageVersion(modelKey: string, sourceLogicalVersion: string): ModelPackage | null {
   return MODEL_PACKAGES.find((p) => p.modelKey === modelKey && p.provenance.sourceLogicalVersion === sourceLogicalVersion) ?? null;
 }
+
+/**
+ * Fonte dos pacotes da plataforma, injetável em TESTE (pacotes sintéticos que nunca existem em runtime). Em produção: o registro estático acima.
+ * `distributable` = o que a plataforma oferece para adoção; `current` = versão vigente distribuída; `version` = versão exata (inclusive histórica,
+ * para leitura de procedência e fusão de 3 vias — nunca para oferecer candidato).
+ */
+export interface PackageSource {
+  readonly current: (modelKey: string) => ModelPackage | null;
+  readonly version: (modelKey: string, version: string) => ModelPackage | null;
+  readonly distributable?: () => readonly ModelPackage[];
+}
+export const STATIC_PACKAGE_SOURCE: PackageSource = Object.freeze({ current: getModelPackage, version: getModelPackageVersion, distributable: distributablePackages });
+
+/** Pacotes distribuídos por uma fonte (fonte de teste sem `distributable` ⇒ os vigentes de `current` não são inferidos: lista estática). */
+export const distributableOf = (source: PackageSource): readonly ModelPackage[] => source.distributable ? source.distributable() : distributablePackages();
+

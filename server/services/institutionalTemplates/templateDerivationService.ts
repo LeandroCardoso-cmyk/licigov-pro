@@ -14,7 +14,7 @@ import { serviceLogger } from "../observabilityService";
 import { assertHumanActor } from "./authority";
 import { TemplateWorkflowError } from "./errors";
 import { TemplateGovernanceService, type DeclaredAuthority } from "./governanceService";
-import { getModelPackage, type ModelPackage } from "./modelPackages";
+import { STATIC_PACKAGE_SOURCE, type ModelPackage, type PackageSource } from "./modelPackages";
 import { summarizePackageInventory } from "./modelRegistrationService";
 import type { TemplateWorkflowPorts, WorkflowContext } from "./ports";
 import { InstitutionalTemplatesWorkflow } from "./workflowService";
@@ -52,7 +52,7 @@ interface ResolvedSource {
 }
 
 export class TemplateDerivationService {
-  constructor(private readonly ports: TemplateWorkflowPorts) {}
+  constructor(private readonly ports: TemplateWorkflowPorts, private readonly packages: PackageSource = STATIC_PACKAGE_SOURCE) {}
 
   async derive(ctx: WorkflowContext, input: DeriveTemplateInput): Promise<DeriveTemplateResult> {
     assertHumanActor(ctx.actor);
@@ -92,7 +92,7 @@ export class TemplateDerivationService {
 
   private async resolveSource(ctx: WorkflowContext, source: DeriveTemplateInput["source"]): Promise<ResolvedSource> {
     if (source.kind === "PLATFORM_PACKAGE") {
-      const pkg: ModelPackage | null = getModelPackage(source.modelKey);
+      const pkg: ModelPackage | null = this.packages.current(source.modelKey);
       if (!pkg) throw new TemplateWorkflowError("VALIDATION_FAILED", "pacote da plataforma desconhecido ou indisponível para derivação (candidatos não são derivados)");
       return {
         kind: pkg.documentKind, ast: pkg.ast, catalogVersion: pkg.catalog.version,
