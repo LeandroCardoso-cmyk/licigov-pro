@@ -32,8 +32,9 @@ export async function computeGovernedCapture(p: {
   const { catalog } = p;
   const byName = new Map<string, VariableDef2>(catalog.vars.map((v) => [v.name, v]));
   // Mesmo critério da gravação governada (governedSourceService.record): fora projeções canônicas, derivados e caminhos de instrumento.
-  const writable = (v: VariableDef2): boolean => !canonicalProjectedPaths(catalog.vars, v.source).has(v.path) && !ALWAYS_DERIVED(v.name)
-    && !(v.source === "PROCESS" && instrumentKindOfPath(v.path) !== undefined)
+  const replaced = (v: VariableDef2): boolean => !canonicalProjectedPaths(catalog.vars, v.source).has(v.path) && !ALWAYS_DERIVED(v.name)
+    && !(v.source === "PROCESS" && instrumentKindOfPath(v.path) !== undefined);
+  const writable = (v: VariableDef2): boolean => replaced(v)
     // Variável com ORIGEM PRÓPRIA na Authority Matrix (Itens, Pesquisa/orçamento, Perfil, Configuração do certame…): o dado é registrado
     // uma só vez na origem — a captura genérica nunca cria um segundo caminho de escrita para ele.
     && authorityEntryOf(v.name) === undefined;
@@ -45,7 +46,8 @@ export async function computeGovernedCapture(p: {
   const record = await readGovernedRecord(p.organizationId, "PROCESS", p.processId, catalog).catch(() => undefined);
   const currentBySource: Record<string, Record<string, unknown>> = {};
   for (const source of new Set(blockingFields.map((f) => f.source))) {
-    const declared = new Set(catalog.vars.filter((v) => v.source === source && writable(v)).map((v) => v.path));
+    // A gravação substitui a seção inteira: preserva TODO valor já registrado que ela substituiria (inclusive de origem própria).
+    const declared = new Set(catalog.vars.filter((v) => v.source === source && replaced(v)).map((v) => v.path));
     const section = (record?.payload.sections as Record<string, Record<string, unknown>> | undefined)?.[source] ?? {};
     currentBySource[source] = Object.fromEntries(Object.entries(section).filter(([path]) => declared.has(path)));
   }

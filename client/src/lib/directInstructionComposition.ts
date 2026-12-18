@@ -72,7 +72,7 @@ export function blockingFieldWrites(
     const raw = (edits[f.name] ?? "").trim();
     if (!raw) continue;
     const value = f.type === "integer" || f.type === "number" ? Number(raw) : f.type === "boolean" ? raw === "true" : raw;
-    if (typeof value === "number" && !Number.isFinite(value)) continue;
+    if (typeof value === "number" && (!Number.isFinite(value) || (f.type === "integer" && !Number.isInteger(value)))) continue;
     // A gravação substitui a seção da fonte: os valores já registrados seguem junto (nada apagado em silêncio).
     bySource.set(f.source, { ...(currentBySource[f.source] ?? {}), ...(bySource.get(f.source) ?? {}), [f.path]: value });
   }
