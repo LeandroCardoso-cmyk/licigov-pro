@@ -72,6 +72,8 @@ export interface ComposeIssue {
   readonly code: ComposeIssueCode;
   readonly path: string;
   readonly message: string;
+  /** Aditivo (só explicação): variáveis de decisão que controlam um grupo excludente sem ramo verdadeiro (`CHOICE_NOT_EXACTLY_ONE`). */
+  readonly variables?: readonly string[];
 }
 
 export type ComposeResult<T> =

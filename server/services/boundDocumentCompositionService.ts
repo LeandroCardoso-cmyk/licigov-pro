@@ -30,6 +30,8 @@ import type { RequestedOfficialPin, TemplatePorts } from "./institutionalTemplat
 import {
   TEMPLATE_REVIEW_NOTICE, businessDomainFor, inspectTemplateReview, officialReferenceNeeds, preflightTemplatedDocument, resolveBoundTemplateForSubject,
 } from "./institutionalTemplates/templateCompositionService";
+import { computeGovernedCapture, type GovernedCaptureView } from "./institutionalTemplates/governedBlockingFields";
+import type { VariableCatalog2 } from "../domain/institutionalTemplates/variableCatalog2";
 import { composedDraftState } from "./contractComposedTermService";
 import { getDraftById } from "../db/draftRevisions";
 import { serviceLogger } from "./observabilityService";
@@ -77,6 +79,8 @@ export interface BoundDocumentCompositionView {
   readonly model: BoundModelView;
   readonly references: readonly BoundReferenceView[];
   readonly preflight: BoundPreflightView;
+  /** Dados obrigatórios do processo ainda não registrados + CAS do registro governado (só Licitação/Direta; contrato usa painel próprio). */
+  readonly governed: GovernedCaptureView | null;
   readonly draft: BoundDraftView | null;
   readonly review: BoundReviewView | null;
   /** Composição oferecida? (`false` com `compositionBlockedReason` explica por quê; a jornada existente continua.) */
@@ -96,15 +100,18 @@ const codeOf = (e: unknown): string => {
 async function inspectBound(ports: TemplatePorts, p: {
   organizationId: number; subjectId: string; documentKind: TemplateDocumentKind; documentType: OfficialDocumentType; subjectKind: ContractingSubjectKind;
   actorUserId: number; correlationId: string; officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>; subjects?: { contractId?: string }; title: string;
-}): Promise<{ model: BoundModelView; references: BoundReferenceView[]; preflight: BoundPreflightView }> {
+}): Promise<{ model: BoundModelView; references: BoundReferenceView[]; preflight: BoundPreflightView; pendingPaths: string[]; catalog: VariableCatalog2 | null }> {
   let model: BoundModelView;
   let references: BoundReferenceView[] = [];
+  let catalog: VariableCatalog2 | null = null;
+  let pendingPaths: string[] = [];
   try {
     const bound = await resolveBoundTemplateForSubject(ports, p.organizationId, p.subjectId, p.documentKind);
     model = {
       status: "BOUND", identityId: bound.identity.id, displayName: bound.identity.displayName ?? bound.identity.slug,
       revisionId: bound.revision.id, revision: bound.revision.revision, semanticHash: bound.revision.semanticHash, revisionStatus: bound.revision.status,
     };
+    catalog = "vars" in bound.catalog ? bound.catalog as VariableCatalog2 : null;
     const domain = businessDomainFor(p.documentKind, p.subjectKind);
     references = await Promise.all(officialReferenceNeeds(bound).map(async ({ kind, required }) => {
       const type = OFFICIAL_TYPE[kind];
@@ -116,9 +123,9 @@ async function inspectBound(ports: TemplatePorts, p: {
     // Só recusas GOVERNADAS do motor (TRPCError ou mensagem com código estável) chegam à tela; falha interna (ex.: banco) fica no log.
     if (!(e instanceof TRPCError) && !/^[A-Z][A-Z0-9_]{3,}:/.test(reasonOf(e))) {
       log.error("bound_template_resolution_failed", { organizationId: p.organizationId, subjectId: p.subjectId, kind: p.documentKind, correlationId: p.correlationId, error: reasonOf(e) });
-      return { model: { status: "UNAVAILABLE", code: "MODEL_RESOLUTION_FAILED", reason: "Modelo institucional indisponível no momento (falha registrada para o suporte)." }, references: [], preflight: null };
+      return { model: { status: "UNAVAILABLE", code: "MODEL_RESOLUTION_FAILED", reason: "Modelo institucional indisponível no momento (falha registrada para o suporte)." }, references: [], preflight: null, pendingPaths: [], catalog: null };
     }
-    return { model: { status: "UNAVAILABLE", code: codeOf(e), reason: reasonOf(e) }, references: [], preflight: null };
+    return { model: { status: "UNAVAILABLE", code: codeOf(e), reason: reasonOf(e) }, references: [], preflight: null, pendingPaths: [], catalog: null };
   }
   let preflight: BoundPreflightView = null;
   try {
@@ -130,10 +137,18 @@ async function inspectBound(ports: TemplatePorts, p: {
     preflight = r.status === "READY_FOR_COMPOSITION"
       ? { status: "READY_FOR_COMPOSITION", missingValues: r.draftGaps?.missingValues ?? [], pendingDecisions: r.draftGaps?.pendingDecisions ?? [], missingTableCells: r.draftGaps?.missingTableCells ?? [] }
       : { status: "BLOCKED", issues: r.issues.map((i) => ({ code: i.code, message: i.message })) };
+    // Dados obrigatórios do processo que faltam (bloqueio MISSING_REQUIRED ou lacuna da minuta): a tela oferece a entrada governada.
+    pendingPaths = r.status === "READY_FOR_COMPOSITION"
+      ? [...(r.draftGaps?.missingValues ?? []), ...(r.draftGaps?.pendingDecisions ?? [])].map((n) => `vars.${n}`)
+      : [
+        ...r.issues.filter((i) => i.code === "MISSING_REQUIRED" && i.path).map((i) => i.path!),
+        // Grupo excludente sem decisão registrada (ex.: contratações vinculadas do ETP): a decisão é capturada, nunca presumida.
+        ...r.issues.filter((i) => i.code === "CHOICE_NOT_EXACTLY_ONE").flatMap((i) => (i.variables ?? []).map((v) => `vars.${v}`)),
+      ];
   } catch (e) {
     preflight = { status: "BLOCKED", issues: [{ code: "PREFLIGHT_UNAVAILABLE", message: reasonOf(e) }] };
   }
-  return { model, references, preflight };
+  return { model, references, preflight, pendingPaths, catalog };
 }
 
 const UNAVAILABLE_ENV = { status: "UNAVAILABLE", code: "TEMPLATES_UNAVAILABLE", reason: "Modelos institucionais indisponíveis neste ambiente." } as const satisfies BoundModelView;
@@ -155,10 +170,10 @@ export async function getBoundDocumentComposition(p: {
   } : null;
 
   if (!templateCompositionPortsConfigured()) {
-    return { ...base, model: UNAVAILABLE_ENV, references: [], preflight: null, draft: plainDraft(null), review: null, canCompose: false, compositionBlockedReason: UNAVAILABLE_ENV.reason };
+    return { ...base, model: UNAVAILABLE_ENV, references: [], preflight: null, governed: null, draft: plainDraft(null), review: null, canCompose: false, compositionBlockedReason: UNAVAILABLE_ENV.reason };
   }
   const ports = getTemplateCompositionPorts();
-  const { model, references, preflight } = await inspectBound(ports, {
+  const { model, references, preflight, pendingPaths, catalog } = await inspectBound(ports, {
     organizationId: p.organizationId, subjectId: p.processId, documentKind: p.documentKind, documentType: p.documentKind, subjectKind: subject.kind,
     actorUserId: p.actorUserId, correlationId: p.correlationId, officialPins: p.officialPins, title: `${p.documentKind.toUpperCase()} (pré-verificação)`,
   });
@@ -180,7 +195,9 @@ export async function getBoundDocumentComposition(p: {
   const blocked = model.status === "UNAVAILABLE" ? model.reason
     : preflight?.status !== "READY_FOR_COMPOSITION" ? "Pendências impedem a composição: veja os itens indicados."
     : null;
-  return { ...base, model, references, preflight, draft: plainDraft(state), review, canCompose: blocked === null, compositionBlockedReason: blocked };
+  const governed = catalog && pendingPaths.length
+    ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.processId, catalog, pendingPaths }) : null;
+  return { ...base, model, references, preflight, governed, draft: plainDraft(state), review, canCompose: blocked === null, compositionBlockedReason: blocked };
 }
 
 /** Situação do contrato em que a jornada OFERECE a minuta contratual pelo modelo (contrato ainda em minuta). A rota comum não muda. */
@@ -198,7 +215,7 @@ export async function getContractBoundComposition(p: {
   if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
   const base = { documentKind: "contrato" as const, subjectKind: "licitacao" as const, processId: ws.originProcess, reviewNotice: TEMPLATE_REVIEW_NOTICE };
   const unavailable = (code: string, reason: string): BoundDocumentCompositionView => ({
-    ...base, model: { status: "UNAVAILABLE", code, reason }, references: [], preflight: null, draft: null, review: null, canCompose: false, compositionBlockedReason: reason,
+    ...base, model: { status: "UNAVAILABLE", code, reason }, references: [], preflight: null, governed: null, draft: null, review: null, canCompose: false, compositionBlockedReason: reason,
   });
   if (!ws.originProcess || ws.originType !== "processo_licitatorio") {
     return unavailable("CONTRACT_WITHOUT_PROCUREMENT_ORIGIN", ws.originType === "contratacao_direta"
@@ -222,7 +239,7 @@ export async function getContractBoundComposition(p: {
     : preflight?.status !== "READY_FOR_COMPOSITION" ? "Pendências impedem a composição: veja os itens indicados."
     : null;
   return {
-    ...base, model, references, preflight,
+    ...base, model, references, preflight, governed: null,
     draft: draft ? { id: draft.id, title: draft.title, content, contentHash: draft.contentHash, status: null, updatedAt: draft.updatedAt, composedByTemplate: !!draft.generationManifestId, generationManifestId: draft.generationManifestId, templateRevisionId: draft.templateRevisionId } : null,
     review: review ? { status: review.status, issues: review.issues, unresolvedMarkers: review.unresolvedMarkers } : null,
     canCompose: blocked === null, compositionBlockedReason: blocked,

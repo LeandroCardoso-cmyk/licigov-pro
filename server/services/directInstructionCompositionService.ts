@@ -23,12 +23,8 @@ import {
   TEMPLATE_REVIEW_NOTICE, inspectTemplateReview, officialReferenceNeeds, preflightTemplatedDocument, resolveBoundTemplateForSubject,
 } from "./institutionalTemplates/templateCompositionService";
 import { serviceLogger } from "./observabilityService";
-import { readGovernedRecord } from "./institutionalTemplates/governedFieldsStore";
-import { PROCESS_SCOPE_SOURCES, instrumentKindOfPath } from "../domain/institutionalTemplates/governedSources";
-import { labelOfVariable } from "../domain/institutionalTemplates/progressiveDraft";
-import { canonicalProjectedPaths } from "../domain/institutionalTemplates/canonicalProjectionPolicy";
-import { ALWAYS_DERIVED } from "../domain/institutionalTemplates/certameAuthority";
-import type { VariableCatalog2, VariableDef2 } from "../domain/institutionalTemplates/variableCatalog2";
+import { computeGovernedCapture } from "./institutionalTemplates/governedBlockingFields";
+import type { VariableCatalog2 } from "../domain/institutionalTemplates/variableCatalog2";
 
 const log = serviceLogger("DirectInstructionCompositionService");
 
@@ -91,9 +87,6 @@ export interface DirectInstructionCompositionView {
   readonly reviewNotice: string;
 }
 
-/** Tipos que a tela registra com um campo simples (texto, data, número); os demais seguem para os painéis próprios. */
-const SIMPLE_TYPES: ReadonlySet<string> = new Set(["string", "text", "date", "integer", "number"]);
-
 const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export async function getDirectInstructionComposition(p: {
@@ -153,7 +146,12 @@ export async function getDirectInstructionComposition(p: {
       preflight = r.status === "READY_FOR_COMPOSITION"
         ? { status: "READY_FOR_COMPOSITION", missingValues: r.draftGaps?.missingValues ?? [], pendingDecisions: r.draftGaps?.pendingDecisions ?? [], missingTableCells: r.draftGaps?.missingTableCells ?? [], pendingReferences }
         : { status: "BLOCKED", issues: r.issues.map((i) => ({ code: i.code, message: i.message })) };
-      if (r.status === "BLOCKED") preflightIssuePaths = r.issues.filter((i) => i.code === "MISSING_REQUIRED" && i.path).map((i) => i.path!);
+      if (r.status === "BLOCKED") {
+        preflightIssuePaths = [
+          ...r.issues.filter((i) => i.code === "MISSING_REQUIRED" && i.path).map((i) => i.path!),
+          ...r.issues.filter((i) => i.code === "CHOICE_NOT_EXACTLY_ONE").flatMap((i) => (i.variables ?? []).map((v) => `vars.${v}`)),
+        ];
+      }
     } catch (e) {
       preflight = { status: "BLOCKED", issues: [{ code: "PREFLIGHT_UNAVAILABLE", message: reasonOf(e) }] };
     }
@@ -161,34 +159,13 @@ export async function getDirectInstructionComposition(p: {
 
   // 2b. Dados obrigatórios que BLOQUEIAM a composição (MISSING_REQUIRED de variável textual de fonte governada do processo). Documentos
   // oficiais (document_ref) nunca entram aqui: são escolhidos por pin. Nada é preenchido pelo servidor.
-  let governed: DirectInstructionCompositionView["governed"] = null;
-  if (catalog) {
-    const byName = new Map<string, VariableDef2>(catalog.vars.map((v) => [v.name, v]));
-    // Mesmo critério da gravação governada (governedSourceService.record): fora projeções canônicas, derivados e caminhos de instrumento.
-    const cat = catalog;
-    const writable = (v: VariableDef2): boolean => !canonicalProjectedPaths(cat.vars, v.source).has(v.path) && !ALWAYS_DERIVED(v.name)
-      && !(v.source === "PROCESS" && instrumentKindOfPath(v.path) !== undefined);
-    // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 (auditoria P1) — também os dados que a minuta progressiva deixa como LACUNA (ex.: número do
-    // DFD): não impedem elaborar, mas a emissão (STRICT) os exige — a tela precisa oferecer o registro governado deles.
-    const pendingPaths = preflight?.status === "BLOCKED" ? (preflightIssuePaths ?? [])
-      : preflight?.status === "READY_FOR_COMPOSITION" ? preflight.missingValues.map((n) => `vars.${n}`) : [];
-    const blockingFields = pendingPaths.length
-      ? pendingPaths.flatMap((path) => {
-        const def = byName.get(path.replace(/^vars\./, ""));
-        if (!def || def.type === "document_ref" || !(PROCESS_SCOPE_SOURCES as readonly string[]).includes(def.source) || !SIMPLE_TYPES.has(def.type) || !writable(def)) return [];
-        return [{ name: def.name, source: def.source, path: def.path, label: labelOfVariable(def, def.name), type: def.type }];
-      })
-      : [];
-    const record = await readGovernedRecord(p.organizationId, "PROCESS", p.workspaceId, catalog).catch(() => undefined);
-    const currentBySource: Record<string, Record<string, unknown>> = {};
-    for (const source of new Set(blockingFields.map((f) => f.source))) {
-      const declared = new Set(catalog.vars.filter((v) => v.source === source && writable(v)).map((v) => v.path));
-      const section = (record?.payload.sections as Record<string, Record<string, unknown>> | undefined)?.[source] ?? {};
-      currentBySource[source] = Object.fromEntries(Object.entries(section).filter(([path]) => declared.has(path)));
-    }
-    // Registro ilegível ⇒ `processRecordRevision: null`: a tela não oferece gravação (nunca sobrescreve um registro que não conseguiu ler).
-    governed = { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields, currentBySource };
-  }
+  // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 (auditoria P1) — também os dados que a minuta progressiva deixa como LACUNA (ex.: número do
+  // DFD): não impedem elaborar, mas a emissão (STRICT) os exige — a tela oferece o registro governado deles (helper compartilhado).
+  const pendingPaths = preflight?.status === "BLOCKED" ? (preflightIssuePaths ?? [])
+    : preflight?.status === "READY_FOR_COMPOSITION" ? [...preflight.missingValues, ...preflight.pendingDecisions].map((n) => `vars.${n}`) : [];
+  const governed: DirectInstructionCompositionView["governed"] = catalog
+    ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.workspaceId, catalog, pendingPaths })
+    : null;
 
   // 3. Minuta vigente + revisão (leitura nunca falha pela revalidação: vira pendência visível).
   let review: DirectInstructionCompositionView["review"] = null;
