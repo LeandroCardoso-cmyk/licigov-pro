@@ -1,8 +1,7 @@
 # Relatório de Pesquisa de Preços (pacote CANDIDATO `1.0.0-draft`)
 
 **Estado:** elaboração técnica assistida + validação técnica de fidelidade (atividades A e B). **Revisão jurídica: PENDENTE.**
-**Aprovação/ativação institucional: inexistente.** Pacote candidato — não registrável pela API, fora dos presets e da adoção, sem binding.
-Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
+**Aprovação/ativação institucional: inexistente.** Disponibilização técnica como modelo de plataforma (MODEL-DISTRIBUTION-BATCH-01, `platform-distribution/2`): a versão `1.0.0-draft.dr01` é oferecida para adoção pelos órgãos por pino exato, **mantendo a revisão jurídica PENDENTE** e todos os controles de autoria, aprovação, publicação e autoridade institucional do órgão. Distribuir ≠ aprovar juridicamente ≠ ato de prefeitura. As demais versões deste modelo (ex.: base sem DR01) seguem candidatas, fora dos presets e da adoção. Evidência dos testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 
 - Tipo documental do motor: `pesquisa_precos`
 - Fonte: modelo-mestre `PP_PESQUISA_PRECOS` `1.0.0-draft` — SHA-256 `7d413dd7fd567cf2785e0962ce93122700fbd949a7322dfe423ace83847f3e1d` (18391 bytes). A fonte **não** é versionada.

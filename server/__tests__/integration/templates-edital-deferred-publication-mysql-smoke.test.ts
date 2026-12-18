@@ -697,7 +697,8 @@ describe.skipIf(!DB)("Dados de publicação diferidos (MySQL real)", () => {
       source: { kind: "MODEL_PACKAGE", modelKey: BLL.modelKey, packageVersion: "1.0.2-draft" }, sourceLogicalVersion: R2.provenance.sourceLogicalVersion, sourceSha256: R2.provenance.sourceSha256,
       confirm: true, idempotencyKey: key("nope"), decision: decision(),
     })).rejects.toThrow(/candidato/);
-    expect(MODEL_REGISTRATION_PRESETS.map((x) => x.presetId)).toEqual([BLL.modelKey]);
+    // BLL: só a 1.0.1 está nos presets (o lote 1 de MODEL-DISTRIBUTION-BATCH-01 acrescenta DFD/PP/ETP/TR por pino; nenhuma outra versão do BLL)
+    expect(MODEL_REGISTRATION_PRESETS.filter((x) => x.presetId === BLL.modelKey).map((x) => x.sourceLogicalVersion)).toEqual(["1.0.1-draft"]);
     expect(await revisionsOf(p)).toHaveLength(1);
 
     // EXECUÇÃO: só DRAFT + procedência; replay converge

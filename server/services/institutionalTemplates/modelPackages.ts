@@ -4,7 +4,7 @@
  * (DRAFT → evidência → APPROVED → PUBLISHED, decisões humanas distintas) usa. O Markdown congelado NÃO está no repositório;
  * a procedência registra a versão lógica e o SHA-256 da fonte aprovada.
  */
-import { PLATFORM_DISTRIBUTION_PINS, selectDistributable } from "../../domain/institutionalTemplates/distributionEligibility";
+import { PLATFORM_DISTRIBUTION_PINS, releaseCandidateIfPinned, selectDistributable } from "../../domain/institutionalTemplates/distributionEligibility";
 import { serviceLogger } from "../observabilityService";
 import type { TemplateAST2, VariableCatalog2 } from "../../domain/institutionalTemplates";
 import type { MasterMapping } from "../../domain/institutionalTemplates/masterCompiler";
@@ -90,7 +90,12 @@ const BASE_MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([
  */
 const DR01_CANDIDATES: readonly ModelPackage[] = deriveDr01Candidates(BASE_MODEL_PACKAGES);
 /** CD-PROG-01 — candidata da instrução da Contratação Direta fiel aos fatos registrados, derivada da DR01 da CD (não publicada). */
-export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze([...BASE_MODEL_PACKAGES, ...DR01_CANDIDATES, ...deriveCdProg01Candidates(DR01_CANDIDATES)]);
+/**
+ * MODEL-DISTRIBUTION-BATCH-01: a condição `candidate` é liberada SOMENTE dos pacotes cuja identidade exata consta de um pino que a libera
+ * (DFD, PP DR01, ETP, TR DR01); as derivações abaixo partem dos pacotes ainda candidatos (bases e DR01 intactos).
+ */
+const RAW_MODEL_PACKAGES: readonly ModelPackage[] = [...BASE_MODEL_PACKAGES, ...DR01_CANDIDATES, ...deriveCdProg01Candidates(DR01_CANDIDATES)];
+export const MODEL_PACKAGES: readonly ModelPackage[] = Object.freeze(RAW_MODEL_PACKAGES.map((p) => releaseCandidateIfPinned(p)));
 
 /** Regras governadas do modelo cujo catálogo tem a versão informada (`null` = catálogo sem regras, ex.: v1). */
 export function getModelRulesForCatalog(catalogVersion: string): ModelRules | null {

@@ -81,7 +81,7 @@ const key = (p: string) => `dmc-${p}-${RUN}-${++seq}`.slice(0, 120);
  * catálogo do DFD). Os modelos de contrato coexistem por natureza: a geração deriva o vínculo SÓ deste registro. Devolve a próxima revisão.
  */
 async function recordNature(mgr: any, processId: string, naturezaObjeto: string, expectedRevision: number): Promise<number> {
-  const dfd = MODEL_PACKAGES.find((x) => x.slug === "dfd" && x.candidate)!;
+  const dfd = MODEL_PACKAGES.find((x) => x.slug === "dfd" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
   const fields = governedFieldsFor("PROCESS", { ...E2E_SCENARIO, "processo.naturezaObjeto": naturezaObjeto }, dfd.catalog as any);
   delete fields.numeroProcesso; delete fields.ano;
   await mgr.institutionalTemplates.governed.recordProcessFields({ processId, source: "PROCESS", catalogVersion: dfd.catalog.version, fields, expectedRevision, confirm: true, idempotencyKey: key(`nat-${naturezaObjeto}`), decision: decision() } as any);
@@ -178,7 +178,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
 
   for (const target of COMPOSABLE) {
     it(`${target.slug}: publica (descartável), registra campos humanos, compõe, reproduz e exporta — sem placeholders nem notas`, async () => {
-      const pkg = MODEL_PACKAGES.find((p) => p.slug === target.slug && p.candidate)!;
+      const pkg = MODEL_PACKAGES.find((p) => p.slug === target.slug && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
       expect(pkg, target.slug).toBeTruthy();
       const { catalogVersion } = await publishCandidateModel(ORG_A, target.slug, key);   // C1
 
@@ -233,7 +233,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     }, 180_000);
   }
   it("cadeia Pesquisa → ETP → TR/PB → Edital: compõe e emite pelo motor compartilhado com citação exata do documento oficial", async () => {
-    const pkg = MODEL_PACKAGES.find((p) => p.slug === "pesquisa-precos" && p.candidate)!;
+    const pkg = MODEL_PACKAGES.find((p) => p.slug === "pesquisa-precos" && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     await publishCandidateModel(ORG_A, pkg.slug, key);
     // Emissor/registrador sintético (ctx do mundo E2E) é membro real e ativo do órgão.
     await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'manager', 1) ON DUPLICATE KEY UPDATE role = 'manager', ativo = 1", [ORG_A, U_MANAGER]);
@@ -270,7 +270,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     };
     const published = new Set<string>();
     const compose = async (slug: string, kind: string, pins?: Record<string, unknown>, scenario?: Record<string, unknown>) => {
-      const p = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate)!;
+      const p = MODEL_PACKAGES.find((x) => x.slug === slug && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
       if (!published.has(slug)) {
         published.add(slug);
         await publishCandidateModel(ORG_A, slug, key);
@@ -332,7 +332,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
         // Regra governada do modelo: Concorrência não serve a bem comum (art. 6º, XXXVIII/XLI) — recusa ANTES de compor, nada gravado.
         expect((await err(e.gen()))?.message).toMatch(/MODEL_RULE_VIOLATED/);
         // Decisão humana sintética coerente com a modalidade: bem especial, garantia de proposta no teto de 1% (art. 58).
-        revs = await seedCandidateGoverned(w, MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate)!.catalog as any, {
+        revs = await seedCandidateGoverned(w, MODEL_PACKAGES.find((x) => x.slug === slug && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!.catalog as any, {
           tag: `${slug}-esp-${RUN}`, ...revs,
           scenario: { ...E2E_SCENARIO, ...XREF_SAFE, "processo.naturezaObjeto": "bem especial", "habilitacao.percentualGarantiaProposta": 1 },
         });
@@ -351,7 +351,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const w = await seedExtraProcess(ORG_A, `dmc-ctr-${RUN}`, 23);
     const other = await seedExtraProcess(ORG_A, `dmc-ctr2-${RUN}`, 29);
     const mgr = await caller(U[`${ORG_A}:manager`], ORG_A);
-    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     await publishCandidateModel(ORG_A, ctr.slug, key);
     const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `ctr-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
     orgRev = revs.orgRevision;
@@ -403,7 +403,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     expect(gen.generationManifestId).toBeTruthy();
 
     // PARECER — pedido institucional real ao domínio Parecer Jurídico e recebimento pelo procurador (workspace real; MECHANISM_ONLY).
-    const par = MODEL_PACKAGES.find((x) => x.slug === "parecer-juridico" && x.candidate)!;
+    const par = MODEL_PACKAGES.find((x) => x.slug === "parecer-juridico" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     await publishCandidateModel(ORG_A, par.slug, key);
     revsCur = await seedCandidateGoverned(w, par.catalog as any, { tag: `par-${RUN}`, ...revsCur, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
     orgRev = revsCur.orgRevision;
@@ -485,7 +485,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     };
     let adoption: Awaited<ReturnType<typeof frenteC>> | undefined;
     for (const [slug, kind, type] of others) {
-      const pkgO = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate);
+      const pkgO = MODEL_PACKAGES.find((x) => x.slug === slug && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"));
       expect(pkgO, slug).toBeTruthy();
       // Frente A — bens/obras/serviços COEXISTEM como vínculos `contrato` distintos (dimensão natureza do objeto): nenhum vínculo é
       // desativado; o modelo é escolhido pela natureza GOVERNADA do processo (decisão humana registrada, aqui alterada no banco descartável).
@@ -580,7 +580,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, 'manager', 1) ON DUPLICATE KEY UPDATE role = 'manager', ativo = 1", [ORG_A, U_MANAGER]);
     const w = await seedExtraProcess(ORG_A, `dmc-multi-${RUN}`, 37);
     const mgr = await caller(U[`${ORG_A}:manager`], ORG_A);
-    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, ctr.slug])).length) await publishCandidateModel(ORG_A, ctr.slug, key);
     const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `multi-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
     orgRev = revs.orgRevision;
@@ -671,7 +671,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     let revs = { orgRevision: orgRev, processRevision: 0 };
     const seeded = new Set<string>();
     const compose = async (slug: string, kind: string, pins?: Record<string, unknown>) => {
-      const p = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate)!;
+      const p = MODEL_PACKAGES.find((x) => x.slug === slug && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
       if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, slug])).length) await publishCandidateModel(ORG_A, slug, key);
       if (!seeded.has(slug)) {
         seeded.add(slug);
@@ -704,7 +704,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // Parecer da Direta (art. 72, III): pedido institucional real do domínio da Direta → workspace do procurador (MECHANISM_ONLY).
     const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "contratacao_direta", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: ws.id, title: "Parecer sintético da Direta", requestedBy: U[`${ORG_A}:manager`], correlationId: `dmc-cd-par-${RUN}` } as any);
     const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG_A, lawyerId: U[`${ORG_A}:manager`], correlationId: `dmc-cd-par-ws-${RUN}` });
-    const instCatalog = MODEL_PACKAGES.find((x) => x.slug === "contratacao-direta" && x.candidate)!.catalog as any;
+    const instCatalog = MODEL_PACKAGES.find((x) => x.slug === "contratacao-direta" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!.catalog as any;
     await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: instCatalog.version, fields: governedFieldsFor("LEGAL_OPINION", {}, instCatalog), expectedRevision: 0, confirm: true, idempotencyKey: key("cd-par"), decision: decision() } as any);
     (inst.inp as any).subjects = { legalOpinionId: op.id };
     const lic = await seedExtraProcess(ORG_A, `dmc-cdlic-${RUN}`, 31);

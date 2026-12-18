@@ -77,7 +77,7 @@ async function setupOrg(org: number, label: string) {
   }
 }
 async function recordNature(mgr: any, processId: string, naturezaObjeto: string, expectedRevision: number): Promise<number> {
-  const dfd = MODEL_PACKAGES.find((x) => x.slug === "dfd" && x.candidate)!;
+  const dfd = MODEL_PACKAGES.find((x) => x.slug === "dfd" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
   const fields = governedFieldsFor("PROCESS", { ...E2E_SCENARIO, "processo.naturezaObjeto": naturezaObjeto }, dfd.catalog as any);
   delete fields.numeroProcesso; delete fields.ano;
   await mgr.institutionalTemplates.governed.recordProcessFields({ processId, source: "PROCESS", catalogVersion: dfd.catalog.version, fields, expectedRevision, confirm: true, idempotencyKey: key(`nat-${naturezaObjeto}`), decision: decision() } as any);
@@ -127,7 +127,7 @@ describe.skipIf(!DB)("HOM-MODEL-JOURNEY-01 — modelos vinculados nas jornadas (
 
     const pub = await publishCandidateModel(ORG_A, "dfd", key);
     // Campos humanos SINTÉTICOS da fonte PROCESS pela rota governada (mesmo padrão do smoke DOC-MODELS; MECHANISM_ONLY).
-    const dfdPkg = MODEL_PACKAGES.find((p) => p.slug === "dfd" && p.candidate)!;
+    const dfdPkg = MODEL_PACKAGES.find((p) => p.slug === "dfd" && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     const fields = governedFieldsFor("PROCESS", { ...E2E_SCENARIO, "decisao.situacaoPca": "previsto", "decisao.dfdEstimativaValor": false, "decisao.dfdContratacoesVinculadas": false }, dfdPkg.catalog as any);
     delete fields.numeroProcesso; delete fields.ano;
     await mgr.institutionalTemplates.governed.recordProcessFields({ processId: w.processId, source: "PROCESS", catalogVersion: dfdPkg.catalog.version, fields, expectedRevision: 0, confirm: true, idempotencyKey: key("dfd-f"), decision: decision() } as any);
@@ -172,7 +172,7 @@ describe.skipIf(!DB)("HOM-MODEL-JOURNEY-01 — modelos vinculados nas jornadas (
   it("Relatório de Pesquisa: compõe sobre itens existentes, edição governada com CAS, exportação exata; ETP sem versão oficial citada ⇒ bloqueio explicável", async () => {
     const w = await seedExtraProcess(ORG_A, `hmj-pp-${RUN}`, 43);
     const op = await caller(U[`${ORG_A}:operator`], ORG_A);
-    const pp = MODEL_PACKAGES.find((p) => p.slug === "pesquisa-precos" && p.candidate)!;
+    const pp = MODEL_PACKAGES.find((p) => p.slug === "pesquisa-precos" && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     await publishCandidateModel(ORG_A, pp.slug, key);
     let revs = await seedCandidateGoverned(w, pp.catalog as any, { tag: `pp-${RUN}`, orgRevision: orgRev });
     orgRev = revs.orgRevision;
@@ -200,7 +200,7 @@ describe.skipIf(!DB)("HOM-MODEL-JOURNEY-01 — modelos vinculados nas jornadas (
     expect(STORED.get(String(exp.url).replace(/^memory:\/\//, ""))).toBeTruthy();
 
     // ETP com modelo vinculado, sem a versão oficial da Pesquisa ⇒ condição explícita (nenhuma versão presumida).
-    const etp = MODEL_PACKAGES.find((p) => p.slug === "etp" && p.candidate)!;
+    const etp = MODEL_PACKAGES.find((p) => p.slug === "etp" && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     await publishCandidateModel(ORG_A, etp.slug, key);
     revs = await seedCandidateGoverned(w, etp.catalog as any, { tag: `etp-${RUN}`, ...revs });
     orgRev = revs.orgRevision;
@@ -222,7 +222,7 @@ describe.skipIf(!DB)("HOM-MODEL-JOURNEY-01 — modelos vinculados nas jornadas (
     expect(av.canCompose).toBe(false);
 
     const w = await seedExtraProcess(ORG_A, `hmj-ct-${RUN}`, 47);
-    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     const pub = await publishCandidateModel(ORG_A, ctr.slug, key);
     const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `ct-${RUN}`, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
     orgRev = revs.orgRevision;

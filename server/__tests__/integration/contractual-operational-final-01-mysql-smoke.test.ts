@@ -104,8 +104,8 @@ describe.skipIf(!DB)("CONTRACTUAL-OPERATIONAL-FINAL-01 — ciclo de vida contrat
   it("DOC-D11 — termo aditivo c3: base do art. 125, valor vigente antes do termo, acréscimo e valor resultante distintos (100 / 120 / 5 / 125)", async () => {
     const mgr = await caller(U[`${ORG}:manager`], ORG);
     const w = await seedExtraProcess(ORG, `cof-d11-${RUN}`, 53);
-    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
-    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && x.candidate)!;
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
+    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     const orgRevision = await count("SELECT COALESCE(MAX(revision), 0) n FROM institutional_decisions WHERE organization_id = ? AND subject_type = 'institutional.policy'", [ORG]);
     const revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `cofd11c-${RUN}`, orgRevision, scenario: { ...E2E_SCENARIO } });
     await publishCandidateModel(ORG, adt.slug, key);
@@ -209,7 +209,7 @@ describe.skipIf(!DB)("CONTRACTUAL-OPERATIONAL-FINAL-01 — ciclo de vida contrat
     expect(await statusOf(ws.id)).toBe("aditado");
     expect(f.termDocument).toBeTruthy();
     // Candidato c3 do termo aditivo: preâmbulo sem o número do parecer (vínculo na formalização) — sem dependência circular.
-    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && x.candidate)!;
+    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     expect(adt.catalog.version).toMatch(/\.c3$/);
     expect((adt.catalog.vars as any[]).some((v) => v.name === "parecer.referencia")).toBe(false);
     expect(JSON.stringify(adt.ast)).toContain("vínculo com a versão examinada constam do registro de formalização");

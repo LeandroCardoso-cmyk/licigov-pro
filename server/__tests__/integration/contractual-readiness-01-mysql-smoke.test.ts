@@ -135,9 +135,9 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
     const w = await seedExtraProcess(ORG, `cr01-${RUN}`, 37);
     const other = await seedExtraProcess(ORG, `cr01b-${RUN}`, 41);
-    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
-    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && x.candidate)!;
-    const apo = MODEL_PACKAGES.find((x) => x.slug === "termo-apostilamento" && x.candidate)!;
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
+    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
+    const apo = MODEL_PACKAGES.find((x) => x.slug === "termo-apostilamento" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     let revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `cr01c-${RUN}`, scenario: { ...E2E_SCENARIO } });
     for (const pkg of [adt, apo]) {
       await publishCandidateModel(ORG, pkg.slug, key);
@@ -382,9 +382,9 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     const opr = await caller(U[`${ORG}:operator`], ORG);
     const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
     const w = await seedExtraProcess(ORG, `cr01o-${RUN}`, 43);
-    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && x.candidate)!;
-    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && x.candidate)!;
-    const apo = MODEL_PACKAGES.find((x) => x.slug === "termo-apostilamento" && x.candidate)!;
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-aquisicao-bens" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
+    const adt = MODEL_PACKAGES.find((x) => x.slug === "termo-aditivo" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
+    const apo = MODEL_PACKAGES.find((x) => x.slug === "termo-apostilamento" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
     // CAS do registro do ÓRGÃO continua do cenário anterior (mesmo órgão sintético).
     const orgRevision = await count("SELECT COALESCE(MAX(revision), 0) n FROM institutional_decisions WHERE organization_id = ? AND subject_type = 'institutional.policy'", [ORG]);
     let revs = await seedCandidateGoverned(w, ctr.catalog as any, { tag: `cr01oc-${RUN}`, orgRevision, scenario: { ...E2E_SCENARIO } });

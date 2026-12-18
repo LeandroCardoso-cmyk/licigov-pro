@@ -64,7 +64,7 @@ const err = async (p: Promise<unknown>) => { try { await p; return null; } catch
 
 /** Pacotes elegíveis SÓ NESTE TESTE: clones de candidatos (catálogo já registrado) com modelKey/slug próprios e `candidate:false`. */
 const clone = (slug: string, modelKey: string, newSlug: string): ModelPackage => {
-  const base = MODEL_PACKAGES.find((p) => p.slug === slug && p.candidate && p.provenance.sourceLogicalVersion === "1.0.0-draft")!;
+  const base = MODEL_PACKAGES.find((p) => p.slug === slug && p.provenance.sourceLogicalVersion === "1.0.0-draft")!;
   return Object.freeze({ ...base, modelKey, slug: newSlug, displayName: `${base.displayName} (fixture de teste)`, candidate: false });
 };
 const FIX_DFD = clone("dfd", "MO_TEST_DFD", "mo-teste-dfd");
@@ -100,12 +100,13 @@ describe.skipIf(!DB)("MODEL-ONBOARDING-FAST-01 — adoção coordenada (MySQL de
     await conn.end();
   }, 120_000);
 
-  it("MO-08 — elegibilidade: runtime distribui SÓ o BLL 1.0.1 (pinos exatos); candidatos e pacotes de teste recusados em todas as entradas", async () => {
-    expect(distributablePackages().map((p) => `${p.modelKey}@${p.provenance.sourceLogicalVersion}`)).toEqual(["EDITAL_PREGAO_ELETRONICO_BLL@1.0.1-draft"]);
+  it("MO-08 — elegibilidade: runtime distribui SÓ BLL 1.0.1 + lote 1 (pinos exatos); demais candidatos e pacotes de teste recusados em todas as entradas", async () => {
+    const ELIGIBLE = ["EDITAL_PREGAO_ELETRONICO_BLL@1.0.1-draft", "DFD_FORMALIZACAO_DEMANDA@1.0.0-draft", "PP_PESQUISA_PRECOS@1.0.0-draft.dr01", "ETP_ESTUDO_TECNICO_PRELIMINAR@1.0.0-draft", "TR_TERMO_REFERENCIA_BENS_SERVICOS@1.0.0-draft.dr01"];
+    expect(distributablePackages().map((p) => `${p.modelKey}@${p.provenance.sourceLogicalVersion}`).sort()).toEqual([...ELIGIBLE].sort());
     expect(getModelPackage("CD_INSTRUCAO_CONTRATACAO_DIRETA")).toBeNull();
     expect(getModelPackage(FIX_DFD.modelKey)).toBeNull();
     const org = await newOrg("mo8");
-    for (const k of ["CD_INSTRUCAO_CONTRATACAO_DIRETA", "RP_ATA_REGISTRO_PRECOS", "DFD_FORMALIZACAO_DEMANDA", FIX_DFD.modelKey]) {
+    for (const k of ["CD_INSTRUCAO_CONTRATACAO_DIRETA", "RP_ATA_REGISTRO_PRECOS", "PB_PROJETO_BASICO_ENGENHARIA", "EDITAL_PREGAO_PRESENCIAL", FIX_DFD.modelKey]) {
       expect((await err(tpl(org).derivation.adoptionPreview({ modelKeys: [k], effects: EFFECTS_ALL })))?.code, k).toBe("BAD_REQUEST");
       expect((await err(tpl(org).derivation.adoptCoordinated({ modelKeys: [k], effects: EFFECTS_ALL, expectedDigest: "a".repeat(64), confirm: true, idempotencyKey: key("x"), decision: neutral })))?.code, k).toBe("BAD_REQUEST");
     }
@@ -118,7 +119,8 @@ describe.skipIf(!DB)("MODEL-ONBOARDING-FAST-01 — adoção coordenada (MySQL de
     const presets: any = (await tpl(org).getCapabilities() as any).registrationPresets;
     expect(JSON.stringify(presets)).not.toMatch(/CD_INSTRUCAO|RP_ATA|1\.0\.2-draft|MO_TEST/);
     const plan: any = await tpl(org).derivation.adoptionPlan();
-    expect(plan.map((i: any) => i.package.modelKey)).toEqual(["EDITAL_PREGAO_ELETRONICO_BLL"]);
+    expect(plan.map((i: any) => `${i.package.modelKey}@${i.package.version}`).sort()).toEqual([...ELIGIBLE].sort());
+    expect(plan.every((i: any) => i.state === "NOT_ADOPTED")).toBe(true); // só prévia/plano: nenhuma adoção real nesta missão
     expect(await revs(org)).toHaveLength(0);
   }, 120_000);
 
@@ -276,7 +278,9 @@ describe.skipIf(!DB)("MODEL-ONBOARDING-FAST-01 — adoção coordenada (MySQL de
     const batch: any = await tpl(org, "operator").derivation.deriveBatch({ modelKeys: [BLL.modelKey], confirm: true, idempotencyKey: key("b") });
     expect(batch[0].status).toBe("DERIVED");
     const plan = await new TemplateAdoptionService(wports()).plan(ctxOf(org));
-    expect(plan.map((i) => [i.package.modelKey, i.state])).toEqual([[BLL.modelKey, "ADOPTED_CURRENT"]]);
+    // BLL 1.0.1 inalterado (ADOPTED_CURRENT); os 4 do lote 1 seguem NOT_ADOPTED (a adoção do BLL não adota nada além do pedido)
+    expect(plan.filter((i) => i.package.modelKey === BLL.modelKey).map((i) => [i.package.modelKey, i.state])).toEqual([[BLL.modelKey, "ADOPTED_CURRENT"]]);
+    expect(plan.filter((i) => i.package.modelKey !== BLL.modelKey).every((i) => i.state === "NOT_ADOPTED")).toBe(true);
     const other = await newOrg("mo10b");
     expect(await revs(other)).toHaveLength(0);
   }, 300_000);

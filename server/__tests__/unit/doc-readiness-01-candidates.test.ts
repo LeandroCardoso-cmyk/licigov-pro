@@ -36,6 +36,8 @@ const baseOf = (p: ModelPackage): ModelPackage => {
   return getModelPackageVersion(p.modelKey, v)!;
 };
 const dr01 = (slug: string): ModelPackage => DR01.find((p) => p.slug === slug)!;
+/** MODEL-DISTRIBUTION-BATCH-01 (D2): PP e TR DR01 são distribuídos por pino exato; as demais DR01 seguem candidatas. */
+const DR01_RELEASED = new Set(["pesquisa-precos", "tr-bens-servicos"]);
 
 function paragraphs(ast: unknown): string[] {
   const out: string[] = [];
@@ -132,16 +134,18 @@ describe("DOC-READINESS-01 — integridade das candidatas", () => {
         expect(df.patchSetSha256).toBe(patchSetSha256(patchSetFor(t, base)));
       });
 
-      it("revisão jurídica PENDENTE própria; candidata fora de presets, adoção e revisão vigente; sem aprovação alegada", () => {
-        expect(p.candidate).toBe(true);
+      it("revisão jurídica PENDENTE própria; candidata fora de presets, adoção e revisão vigente (exceto PP/TR DR01, distribuídas pelo lote 1); sem aprovação alegada", () => {
+        // MODEL-DISTRIBUTION-BATCH-01: a DR01 de PP e TR é distribuída por pino exato (decisão D2) e deixa de ser candidata; as demais seguem candidatas.
+        const released = DR01_RELEASED.has(t.slug);
+        expect(p.candidate).toBe(released ? undefined : true);
         expect(effectiveLegalReviewStatus(p.legalReview)).toBe("PENDENTE_REVISAO_JURIDICA");
         expect(legalReviewIssues(p.legalReview)).toEqual([]);
         expect(p.legalReview.inSystemEvidence).toBeNull();
         expect(p.legalReview.sourceLogicalVersion).toBe(p.provenance.sourceLogicalVersion);
         expect(p.legalReview).not.toBe(baseOf(p).legalReview);
-        expect(MODEL_REGISTRATION_PRESETS.some((x) => x.presetId === p.modelKey && x.sourceLogicalVersion === p.provenance.sourceLogicalVersion)).toBe(false);
-        expect(adoptablePackages()).not.toContain(p);
-        expect(getModelPackage(p.modelKey)).not.toBe(p);
+        expect(MODEL_REGISTRATION_PRESETS.some((x) => x.presetId === p.modelKey && x.sourceLogicalVersion === p.provenance.sourceLogicalVersion)).toBe(released);
+        expect(adoptablePackages().includes(p)).toBe(released);
+        expect(getModelPackage(p.modelKey) === p).toBe(released);
         expect(getModelPackageVersion(p.modelKey, p.provenance.sourceLogicalVersion)).toBe(p);
       });
 
@@ -258,7 +262,7 @@ describe("DOC-READINESS-01 — segurança do registro (candidatas nunca registr�
   const untouchable = new Proxy({}, { get: () => { throw new Error("porta acessada"); } }) as never;
   const ctx = { organizationId: 975101, actor: { kind: "human", userId: 303 }, correlationId: "corr-dr01" } as never;
 
-  for (const t of DR01_TARGETS) {
+  for (const t of DR01_TARGETS.filter((x) => !DR01_RELEASED.has(x.slug))) {
     it(`${t.slug}: ModelRegistrationService recusa a DR01 sem allowCandidatePackages`, async () => {
       const p = dr01(t.slug);
       const svc = new ModelRegistrationService(untouchable);

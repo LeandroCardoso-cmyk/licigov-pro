@@ -1,8 +1,9 @@
 # TR — Termo de Referência (bens e serviços) (pacote CANDIDATO `1.0.0-draft`)
 
 **Estado:** elaboração técnica assistida + validação técnica de fidelidade (atividades A e B). **Revisão jurídica: PENDENTE.**
-**Aprovação/ativação institucional: inexistente.** Pacote candidato — não registrável pela API, fora dos presets e da adoção, sem binding.
-Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
+**Aprovação/ativação institucional: inexistente.** Disponibilização técnica como modelo de plataforma (MODEL-DISTRIBUTION-BATCH-01, `platform-distribution/2`): a versão `1.0.0-draft.dr01` é oferecida para adoção pelos órgãos por pino exato, **mantendo a revisão jurídica PENDENTE** e todos os controles de autoria, aprovação, publicação e autoridade institucional do órgão. Distribuir ≠ aprovar juridicamente ≠ ato de prefeitura. As demais versões deste modelo (ex.: base sem DR01) seguem candidatas, fora dos presets e da adoção. Evidência dos testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
+
+**Aplicabilidade (D3):** o escopo declarado segue vazio (vínculo único do tipo). Para impedir a seleção automática incompatível, o pacote carrega a regra governada `R_TR_BENS_SERVICOS_NAO_APLICA_A_OBRA`: processo cuja natureza governada do objeto é «obra» não compõe este modelo (bloqueio `MODEL_RULE_VIOLATED` com explicação). Serviços de engenharia continuam atendidos por este TR; a natureza ausente nunca é presumida (campo obrigatório). O Projeto Básico não faz parte do lote distribuído.
 
 - Tipo documental do motor: `tr`
 - Fonte: modelo-mestre `TR_TERMO_REFERENCIA_BENS_SERVICOS` `1.0.0-draft` — SHA-256 `bd1d8b62210f417cc0ea2c660704e82ec38c17d0c8a14b1150eff830ea01fb1b` (29034 bytes). A fonte **não** é versionada.

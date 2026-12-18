@@ -1,8 +1,7 @@
 # ETP — Estudo Técnico Preliminar (pacote CANDIDATO `1.0.0-draft`)
 
 **Estado:** elaboração técnica assistida + validação técnica de fidelidade (atividades A e B). **Revisão jurídica: PENDENTE.**
-**Aprovação/ativação institucional: inexistente.** Pacote candidato — não registrável pela API, fora dos presets e da adoção, sem binding.
-Evidência de testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
+**Aprovação/ativação institucional: inexistente.** Disponibilização técnica como modelo de plataforma (MODEL-DISTRIBUTION-BATCH-01, `platform-distribution/2`): a versão `1.0.0-draft` é oferecida para adoção pelos órgãos por pino exato, **mantendo a revisão jurídica PENDENTE** e todos os controles de autoria, aprovação, publicação e autoridade institucional do órgão. Distribuir ≠ aprovar juridicamente ≠ ato de prefeitura. As demais versões deste modelo (ex.: base sem DR01) seguem candidatas, fora dos presets e da adoção. Evidência dos testes: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`.
 
 - Tipo documental do motor: `etp`
 - Fonte: modelo-mestre `ETP_ESTUDO_TECNICO_PRELIMINAR` `1.0.0-draft` — SHA-256 `b016aaefe5289d59385e3e71283a5ffb7d713d437252d51e2e9fe927ac18b56a` (27034 bytes). A fonte **não** é versionada.

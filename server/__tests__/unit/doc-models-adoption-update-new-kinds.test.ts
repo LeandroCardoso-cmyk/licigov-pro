@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { CANDIDATE_MODEL_PACKAGES } from "../../services/institutionalTemplates/candidateModelPackages";
 import { getModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { adoptablePackages } from "../../services/institutionalTemplates/adoptionService";
+import { PLATFORM_DISTRIBUTION_PINS } from "../../domain/institutionalTemplates/distributionEligibility";
 import { planAdoption, type PlatformPackageView } from "../../domain/institutionalTemplates/adoptionPlan";
 import { canonicalJson, mergeTemplates3 } from "../../domain/institutionalTemplates/templateMerge3";
 import type { TemplateAST2 } from "../../domain/institutionalTemplates/ast2";
@@ -37,14 +38,19 @@ function mutateFirstText(ast: TemplateAST2, suffix: string): TemplateAST2 {
 }
 
 describe("DOC-MODELS — Frente F: adoção/atualização com os novos tipos documentais", () => {
-  it("os 19 candidatos curados nunca são adotáveis nem registráveis (promoção exige ato próprio, não código)", () => {
+  it("os 19 candidatos curados só são adotáveis se a versão EXATA consta de um pino liberador (lote 1); os demais nunca (promoção exige ato próprio, não código)", () => {
     expect(CANDIDATE_MODEL_PACKAGES).toHaveLength(19);
-    const adoptable = new Set(adoptablePackages().map((p) => p.modelKey));
+    const released = (c: { modelKey: string; provenance: { sourceLogicalVersion: string } }) =>
+      PLATFORM_DISTRIBUTION_PINS.some((pin) => pin.releasesCandidate && pin.modelKey === c.modelKey && pin.sourceLogicalVersion === c.provenance.sourceLogicalVersion);
+    const adoptable = new Set(adoptablePackages().map((p) => `${p.modelKey}@${p.provenance.sourceLogicalVersion}`));
+    let free = 0;
     for (const c of CANDIDATE_MODEL_PACKAGES) {
-      expect(c.candidate, c.slug).toBe(true);
-      expect(adoptable.has(c.modelKey), c.slug).toBe(false);
-      expect(getModelPackage(c.modelKey), c.slug).toBeNull();
+      expect(c.candidate, c.slug).toBe(true); // o pacote-fonte curado segue candidato; a liberação é do pino, aplicada no registro
+      const id = `${c.modelKey}@${c.provenance.sourceLogicalVersion}`;
+      expect(adoptable.has(id), c.slug).toBe(released(c));
+      if (!released(c)) { free++; expect(getModelPackage(c.modelKey)?.provenance.sourceLogicalVersion === c.provenance.sourceLogicalVersion, c.slug).toBe(false); }
     }
+    expect(free).toBe(17); // DFD e ETP liberados; as bases de PP e TR (sem DR01) seguem candidatas
   });
 
   it("o plano de adoção é genérico por tipo: NOT_ADOPTED → DERIVE; adotado sem personalização → ATUAL; nova versão → atualização", () => {
