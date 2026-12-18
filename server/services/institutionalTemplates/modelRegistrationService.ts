@@ -23,7 +23,7 @@ import { assertHumanActor } from "./authority";
 import { TemplateWorkflowError } from "./errors";
 import { TemplateGovernanceService, type DeclaredAuthority } from "./governanceService";
 import { runImportPipeline } from "./importPipeline";
-import { MODEL_PACKAGES, getModelPackage, getModelPackageVersion, type ModelPackage } from "./modelPackages";
+import { distributablePackages, getModelPackage, getModelPackageVersion, type ModelPackage } from "./modelPackages";
 import { buildSourceInventory } from "../../domain/institutionalTemplates/governance/packageInventory";
 import type { TemplateWorkflowPorts, WorkflowContext } from "./ports";
 import { InstitutionalTemplatesWorkflow } from "./workflowService";
@@ -34,7 +34,7 @@ const log = serviceLogger("templateRegistration");
  * Presets de registro: rótulos, escopo declarado e a PROCEDÊNCIA do pacote (versão lógica + SHA-256 da fonte aprovada), todos derivados do
  * pacote versionado no servidor. Nenhum conteúdo jurídico (AST/Markdown/DOCX/inventário) é exposto. O registro por pacote envia só `modelKey`.
  */
-export const MODEL_REGISTRATION_PRESETS = Object.freeze(MODEL_PACKAGES.filter((p) => !p.candidate).map((p) => Object.freeze({
+export const MODEL_REGISTRATION_PRESETS = Object.freeze(distributablePackages().map((p) => Object.freeze({
   presetId: p.modelKey, templateKey: p.modelKey, documentKind: p.documentKind as TemplateDocumentKind,
   slug: p.slug, displayName: p.displayName, scope: Object.freeze({ ...p.declaredScope }) as ScopeView,
   sourceKind: "MODEL_PACKAGE" as const,

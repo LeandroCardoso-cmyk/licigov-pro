@@ -90,7 +90,8 @@ function UpdateDialog({ identityId, onClose }: { identityId: string; onClose: ()
   );
 }
 
-export function AdoptionPlanPanel() {
+/** `onUseSelected` (MODEL-ONBOARDING-FAST-01): abre o resumo da adoção coordenada (preparar + disponibilizar + usar) para a seleção. */
+export function AdoptionPlanPanel({ onUseSelected }: { onUseSelected?: (modelKeys: string[]) => void } = {}) {
   const utils = trpc.useUtils();
   const plan = trpc.institutionalTemplates.derivation.adoptionPlan.useQuery();
   const batch = trpc.institutionalTemplates.derivation.deriveBatch.useMutation();
@@ -135,7 +136,10 @@ export function AdoptionPlanPanel() {
             </div>
           </div>
         ))}
-        <Button disabled={sel.length === 0 || batch.isPending} onClick={() => { void run(); }}>Preparar {sel.length} modelo(s) selecionado(s)</Button>
+        <div className="flex flex-wrap gap-2">
+          {onUseSelected && <Button disabled={sel.length === 0} onClick={() => onUseSelected(sel)}>Usar {sel.length} modelo(s) selecionado(s)…</Button>}
+          <Button variant={onUseSelected ? "outline" : "default"} disabled={sel.length === 0 || batch.isPending} onClick={() => { void run(); }}>Preparar {sel.length} modelo(s) como rascunho</Button>
+        </div>
         {results.length > 0 && (
           <ul className="text-xs" aria-label="Resultado da preparação">
             {results.map((r, idx) => <li key={`${r.modelKey}-${idx}`}>{r.modelKey}: {batchOutcomeLabel(r)}</li>)}
