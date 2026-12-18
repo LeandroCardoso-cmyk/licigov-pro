@@ -29,6 +29,15 @@ export const RECOMMENDATION_LABEL: Record<RecommendationLevel, string> = {
 /** Ações executáveis EM LOTE: adoção nova e atualização sem customização. Atualização com customização pede a prévia individual. */
 export const batchable = (i: AdoptionPlanItemView): boolean => i.action === "DERIVE" || i.action === "DERIVE_UPDATE_DRAFT";
 
+/**
+ * P1-MO-01 — seleção EFETIVA: só as chaves ainda elegíveis para o lote no plano ATUAL (ordem e escolhas manuais válidas preservadas).
+ * Depois de uma adoção o plano muda e o item deixa de ser `batchable`; a chave residual não pode mais alimentar contagem nem ações.
+ */
+export function effectiveSelection(selected: readonly string[], items: readonly AdoptionPlanItemView[]): string[] {
+  const eligible = new Set(items.filter(batchable).map((i) => i.package.modelKey));
+  return selected.filter((k, idx) => eligible.has(k) && selected.indexOf(k) === idx);
+}
+
 /** Seleção SUGERIDA (a pessoa confirma): recomendados ainda não adotados e atualizações sem customização. */
 export function suggestedSelection(items: readonly AdoptionPlanItemView[]): string[] {
   return items.filter((i) => (i.action === "DERIVE" && i.recommendation?.level === "RECOMMENDED") || i.action === "DERIVE_UPDATE_DRAFT").map((i) => i.package.modelKey);

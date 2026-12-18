@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { makeIdempotencyKey } from "@/lib/institutionalTemplatesView";
 import {
-  PREVIEW_STATE_LABEL, confirmLabel, coordinatedOutcomeLabel, effectLabel, normalizeEffects,
+  PREVIEW_STATE_LABEL, confirmLabel, coordinatedOutcomeLabel, effectLabel, normalizeEffects, previewConfirmable,
   type AdoptionEffects, type CoordinatedOutcome,
 } from "@/lib/modelOnboarding";
 
@@ -26,13 +26,20 @@ export function CoordinatedAdoptionDialog({ modelKeys, allowed, onClose }: { mod
   const preview = trpc.institutionalTemplates.derivation.adoptionPreview.useQuery({ modelKeys: [...modelKeys], effects }, { enabled: modelKeys.length > 0 && results === null });
   const adopt = trpc.institutionalTemplates.derivation.adoptCoordinated.useMutation();
   const pv = preview.data as unknown as Preview | undefined;
-  const actionable = (pv?.items ?? []).some((i) => i.plannedEffects.length > 0);
+  // P1-MO-01: resumo em carregamento/atualização (cache anterior em tela) ou com erro NÃO é confirmável — no botão e no handler.
+  const refreshing = preview.isLoading || preview.isFetching === true;
+  const confirmable = previewConfirmable({ hasPreview: !!pv, isFetching: refreshing, hasError: !!preview.error, isPending: adopt.isPending, done: results !== null, items: pv?.items ?? [] });
   const submit = async () => {
-    if (!pv) return;
+    if (!pv || !confirmable) return;
     try {
       const r = await adopt.mutateAsync({ modelKeys: [...modelKeys], effects, expectedDigest: pv.digest, confirm: true, idempotencyKey: key });
       setResults((r as unknown as { items: CoordinatedOutcome[] }).items);
-      await Promise.all([utils.institutionalTemplates.derivation.adoptionPlan.invalidate(), utils.institutionalTemplates.catalog.list.invalidate()]);
+      // a prévia também muda com a adoção: um resumo reaberto nunca reaproveita o cache anterior como confirmável
+      await Promise.all([
+        utils.institutionalTemplates.derivation.adoptionPlan.invalidate(),
+        utils.institutionalTemplates.derivation.adoptionPreview.invalidate(),
+        utils.institutionalTemplates.catalog.list.invalidate(),
+      ]);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Não foi possível concluir.";
       if (/STALE_SELECTION/.test(msg)) { toast.error("A situação dos modelos mudou. Confira o resumo atualizado."); setKey(makeIdempotencyKey()); await preview.refetch(); }
@@ -57,7 +64,7 @@ export function CoordinatedAdoptionDialog({ modelKeys, allowed, onClose }: { mod
               <label className="flex items-center gap-2"><input type="checkbox" checked={effects.bind} disabled={!allowed.bind || !effects.makeAvailable} onChange={(e) => { setWanted((w) => ({ ...w, bind: e.target.checked })); setKey(makeIdempotencyKey()); }} />Usar automaticamente nos processos</label>
               {!allowed.makeAvailable && <p className="text-xs text-muted-foreground">Seu papel permite preparar rascunhos; a disponibilização fica com a gestão.</p>}
             </fieldset>
-            {preview.isLoading ? <p>Montando o resumo…</p> : preview.error ? <p className="text-destructive">{preview.error.message}</p> : pv?.items.map((i) => (
+            {preview.isLoading ? <p>Montando o resumo…</p> : refreshing ? <p>Atualizando o resumo…</p> : preview.error ? <p className="text-destructive">{preview.error.message}</p> : pv?.items.map((i) => (
               <div key={i.modelKey} className="rounded border p-2">
                 <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{i.displayName}</span><Badge variant="outline">v{i.version}</Badge><Badge variant="secondary">{PREVIEW_STATE_LABEL[i.state] ?? i.state}</Badge></div>
                 {i.plannedEffects.length > 0
@@ -70,7 +77,7 @@ export function CoordinatedAdoptionDialog({ modelKeys, allowed, onClose }: { mod
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{results ? "Fechar" : "Cancelar"}</Button>
-          {!results && <Button disabled={!pv || !actionable || adopt.isPending} onClick={() => { void submit(); }}>{confirmLabel(pv?.items ?? [])}</Button>}
+          {!results && <Button disabled={!confirmable} onClick={() => { void submit(); }}>{refreshing ? "Atualizando o resumo…" : confirmLabel(pv?.items ?? [])}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

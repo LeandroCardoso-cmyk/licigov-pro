@@ -66,6 +66,14 @@ export function confirmLabel(items: readonly PreviewItemLike[]): string {
   return `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)} ${act.length} modelo(s)${suffix}`;
 }
 
+/**
+ * P1-MO-01 — a confirmação só vale para um resumo CORRENTE: com dados, sem carregamento/atualização em curso (cache anterior em tela),
+ * sem erro, sem envio pendente, ainda sem resultado e com ao menos um item com efeito planejado. Usado no botão E no handler.
+ */
+export function previewConfirmable(s: { hasPreview: boolean; isFetching: boolean; hasError: boolean; isPending: boolean; done: boolean; items: readonly PreviewItemLike[] }): boolean {
+  return s.hasPreview && !s.isFetching && !s.hasError && !s.isPending && !s.done && s.items.some((i) => i.plannedEffects.length > 0);
+}
+
 /** Rótulo de um efeito planejado para o item (a disponibilização com evidência jurídica pendente é só aprovação). */
 export function effectLabel(effect: string, item: PreviewItemLike): string {
   if (effect === "MAKE_AVAILABLE" && item.blockers.some((b) => b.code === "LEGAL_EVIDENCE_REQUIRED")) return "aprovar (a disponibilização fica bloqueada até a evidência jurídica)";
