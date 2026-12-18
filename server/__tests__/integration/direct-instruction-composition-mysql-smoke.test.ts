@@ -128,7 +128,7 @@ describe.skipIf(!DB)("DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instr
       return { documentId: r.officialDocument.id as string, version: r.officialDocument.version as number, contentHash: r.officialDocument.contentHash as string };
     };
     const prep = async (slug: string, kind: string, pins?: Record<string, unknown>) => {
-      const p = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate)!;
+      const p = MODEL_PACKAGES.find((x) => x.slug === slug && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
       await publishCandidateModel(ORG_A, slug, key);
       revs = await seedCandidateGoverned(w, p.catalog as any, { tag: `dic-${slug}-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } });
       await mgr.institutionalTemplates.compose.generate({ processId: ws.id, documentKind: kind, documentType: kind, scope: {}, title: `${p.displayName} (sintético)`, ...(pins ? { officialPins: pins } : {}) } as any);
@@ -345,7 +345,7 @@ describe.skipIf(!DB)("DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instr
     const [orgRow] = await rows<{ r: number | null }>("SELECT MAX(revision) r FROM institutional_decisions WHERE organization_id = ? AND subject_type = 'institutional.policy'", [ORG_A]);
     let revs = { orgRevision: Number(orgRow?.r ?? 0), processRevision: 0 };
     const emitDoc = async (slug: string, kind: string, pins?: Record<string, unknown>) => {
-      const p = MODEL_PACKAGES.find((x) => x.slug === slug && x.candidate)!;
+      const p = MODEL_PACKAGES.find((x) => x.slug === slug && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
       if (!(await rows("SELECT id FROM institutional_template_identities WHERE organization_id = ? AND slug = ?", [ORG_A, slug])).length) await publishCandidateModel(ORG_A, slug, key);
       revs = await seedCandidateGoverned(w, p.catalog as any, { tag: `dic-inc-${slug}-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } });
       await mgr.institutionalTemplates.compose.generate({ processId: ws.id, documentKind: kind, documentType: kind, scope: {}, title: `${p.displayName} (sintético)`, ...(pins ? { officialPins: pins } : {}) } as any);

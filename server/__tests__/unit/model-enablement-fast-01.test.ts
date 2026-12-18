@@ -12,6 +12,7 @@ import {
 import { CANDIDATE_CATALOG_PINS } from "../../services/institutionalTemplates/candidateRegistrationService";
 import { MODEL_PACKAGES, getModelPackage, getModelPackageVersion, BLL_MODEL_KEY } from "../../services/institutionalTemplates/modelPackages";
 import { MODEL_REGISTRATION_PRESETS } from "../../services/institutionalTemplates/modelRegistrationService";
+import { PLATFORM_DISTRIBUTION_PINS } from "../../domain/institutionalTemplates/distributionEligibility";
 import { canonicalJson, sha256Hex } from "../../domain/canonicalJson";
 import { revisionSemanticHash } from "../../domain/institutionalTemplates/semanticHash";
 import type { TemplateAST2 } from "../../domain/institutionalTemplates";
@@ -26,6 +27,7 @@ import { BASE_SCENARIO, BLL_MODEL_DIR, bllCatalog, bllComposeRequest } from "../
 import { adjudicationFact } from "../helpers/adjudicationFact";
 
 const pkgOf = (modelKey: string, v: string) => getModelPackageVersion(modelKey, v) as unknown as AllowlistedPackageLike;
+const isReleased = (p: { modelKey: string; sourceLogicalVersion: string }) => PLATFORM_DISTRIBUTION_PINS.some((d) => d.releasesCandidate && d.modelKey === p.modelKey && d.sourceLogicalVersion === p.sourceLogicalVersion);
 const expectedOf = (p: (typeof CANDIDATE_REGISTRATION_ALLOWLIST)[number]) => ({ semanticHash: p.semanticHash, sourceSha256: p.sourceSha256 });
 const baseOf = (p: (typeof CANDIDATE_REGISTRATION_ALLOWLIST)[number]) => (p.lineage ? pkgOf(p.modelKey, p.lineage.baseLogicalVersion) : null);
 const failing = (checks: readonly { id: string; ok: boolean }[]) => checks.filter((c) => !c.ok).map((c) => c.id);
@@ -40,12 +42,21 @@ describe("Frente A — allowlist versionada: pinos confiáveis derivados do inve
       expect(sha256Hex(canonicalJson(pkg!.mapping as never))).toBe(p.mappingSha256);
       expect(pkg!.provenance.sourceSha256).toBe(p.sourceSha256);
       expect([pkg!.documentKind, pkg!.slug, pkg!.catalog.version]).toEqual([p.documentKind, p.slug, p.catalogVersion]);
-      expect(pkg!.candidate).toBe(true);
+      // MODEL-DISTRIBUTION-BATCH-01: a versão exata liberada por pino de distribuição deixa de ser candidata; as demais seguem candidatas
+      expect(pkg!.candidate, `${p.modelKey}@${p.sourceLogicalVersion}`).toBe(isReleased(p) ? undefined : true);
+    }
+  });
+  it("os 4 pinos de distribuição do lote 1 coincidem com os pinos da allowlist de registro (mesma identidade exata: fonte, hash semântico, catálogo)", () => {
+    for (const d of PLATFORM_DISTRIBUTION_PINS.filter((x) => x.releasesCandidate)) {
+      const a = findRegistrationPin(d.modelKey, d.sourceLogicalVersion)!;
+      expect(a, d.modelKey).toBeTruthy();
+      expect([a.sourceSha256, a.semanticHash, a.catalogVersion, a.catalogSha256], d.modelKey).toEqual([d.sourceSha256, d.semanticHash, d.catalogVersion, d.catalogSha256]);
     }
   });
   it("cada pacote da allowlist passa TODAS as verificações de integridade com os hashes pinados", () => {
     for (const p of CANDIDATE_REGISTRATION_ALLOWLIST.filter((x) => x.mode === "FIRST_REGISTRATION")) {
-      expect(failing(verifyAllowlistedPackage(pkgOf(p.modelKey, p.sourceLogicalVersion), p, expectedOf(p), baseOf(p))), `${p.modelKey}`).toEqual([]);
+      // Distribuídos pelo lote 1: a rota de registro de CANDIDATA fecha (só CANDIDATE_FLAG falha; integridade/hashes seguem íntegros) — adoção usa o fluxo normal.
+      expect(failing(verifyAllowlistedPackage(pkgOf(p.modelKey, p.sourceLogicalVersion), p, expectedOf(p), baseOf(p))), `${p.modelKey}`).toEqual(isReleased(p) ? ["CANDIDATE_FLAG"] : []);
     }
   });
   it("cobertura: os 13 grupos elegíveis; representantes estruturalmente distintos; ARP e BLL DR01 fora; BLL 1.0.1 continua o único vigente", () => {
@@ -56,7 +67,7 @@ describe("Frente A — allowlist versionada: pinos confiáveis derivados do inve
     expect(findRegistrationPin(BLL_MODEL_KEY, "1.0.2-draft.dr01")).toBeNull();
     expect(findRegistrationPin(BLL_MODEL_KEY, "1.0.1-draft")).toBeNull();
     expect(getModelPackage(BLL_MODEL_KEY)!.provenance.sourceLogicalVersion).toBe("1.0.1-draft");
-    expect(MODEL_REGISTRATION_PRESETS).toHaveLength(1);             // a API pública continua só com o pacote vigente
+    expect(MODEL_REGISTRATION_PRESETS).toHaveLength(5);             // BLL 1.0.1 + os 4 do lote 1 (MODEL-DISTRIBUTION-BATCH-01); nada além disso
     const keys = new Set(CANDIDATE_REGISTRATION_ALLOWLIST.map((p) => `${p.modelKey}@${p.sourceLogicalVersion}`));
     expect(keys.size).toBe(CANDIDATE_REGISTRATION_ALLOWLIST.length);  // sem duplicidade
     expect(MODEL_PACKAGES.filter((p) => p.candidate && !keys.has(`${p.modelKey}@${p.provenance.sourceLogicalVersion}`)).length).toBeGreaterThan(0); // não "todo candidato"

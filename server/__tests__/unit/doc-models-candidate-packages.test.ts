@@ -14,6 +14,7 @@ import { TEMPLATE_DOCUMENT_KINDS } from "../../domain/institutionalTemplates/typ
 import { MODEL_PACKAGES, getModelPackage } from "../../services/institutionalTemplates/modelPackages";
 import { CANDIDATE_MODEL_PACKAGES } from "../../services/institutionalTemplates/candidateModelPackages";
 import { MODEL_REGISTRATION_PRESETS } from "../../services/institutionalTemplates/modelRegistrationService";
+import { PLATFORM_DISTRIBUTION_PINS } from "../../domain/institutionalTemplates/distributionEligibility";
 import { adoptablePackages } from "../../services/institutionalTemplates/adoptionService";
 
 /** Referências institucionais REAIS conhecidas do acervo (organização 1): nunca podem chegar à AST de um modelo. */
@@ -30,7 +31,12 @@ function stringsOf(node: unknown, out: string[] = []): string[] {
 describe("DOC-MODELS — pacotes candidatos curados", () => {
   it("existem candidatos e todos estão no registro de pacotes", () => {
     expect(CANDIDATE_MODEL_PACKAGES.length).toBeGreaterThan(0);
-    for (const p of CANDIDATE_MODEL_PACKAGES) expect(MODEL_PACKAGES).toContain(p);
+    // MODEL-DISTRIBUTION-BATCH-01: o pacote curado liberado por pino (DFD, ETP) é representado por cópia SEM `candidate`; conteúdo idêntico
+    for (const p of CANDIDATE_MODEL_PACKAGES) {
+      const inRegistry = MODEL_PACKAGES.find((x) => x.modelKey === p.modelKey && x.provenance.sourceLogicalVersion === p.provenance.sourceLogicalVersion)!;
+      expect(inRegistry, p.slug).toBeTruthy();
+      if (inRegistry !== p) expect({ ...inRegistry, candidate: true }).toEqual(p);
+    }
   });
 
   for (const p of CANDIDATE_MODEL_PACKAGES) {
@@ -51,13 +57,15 @@ describe("DOC-MODELS — pacotes candidatos curados", () => {
         expect(rv.ok ? [] : rv.issues).toEqual([]);
       });
 
-      it("revisão jurídica PENDENTE (sem aprovação alegada) e candidato fora de presets, adoção e registro vigente", () => {
+      it("revisão jurídica PENDENTE (sem aprovação alegada); candidato fora de presets/adoção/registro vigente, salvo versão exata liberada por pino do lote 1", () => {
         expect(p.candidate).toBe(true);
+        const released = PLATFORM_DISTRIBUTION_PINS.some((pin) => pin.releasesCandidate && pin.modelKey === p.modelKey && pin.sourceLogicalVersion === p.provenance.sourceLogicalVersion);
         expect(effectiveLegalReviewStatus(p.legalReview)).toBe("PENDENTE_REVISAO_JURIDICA");
         expect(legalReviewIssues(p.legalReview)).toEqual([]);
         expect(p.legalReview.inSystemEvidence).toBeNull();
-        expect(MODEL_REGISTRATION_PRESETS.some((x) => x.presetId === p.modelKey && x.slug === p.slug)).toBe(false);
-        expect(adoptablePackages()).not.toContain(p);
+        expect(MODEL_REGISTRATION_PRESETS.some((x) => x.presetId === p.modelKey && x.slug === p.slug && x.sourceLogicalVersion === p.provenance.sourceLogicalVersion)).toBe(released);
+        expect(adoptablePackages()).not.toContain(p); // o pacote-fonte candidato em si nunca é o distribuído
+        expect(adoptablePackages().some((x) => x.provenance.sourceLogicalVersion === p.provenance.sourceLogicalVersion && x.modelKey === p.modelKey)).toBe(released);
         expect(getModelPackage(p.modelKey)).not.toBe(p);
       });
 

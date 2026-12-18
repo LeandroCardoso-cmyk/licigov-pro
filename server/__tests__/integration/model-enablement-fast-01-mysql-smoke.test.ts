@@ -113,7 +113,8 @@ describe.skipIf(!DB)("MODEL-ENABLEMENT-FAST-01 (MySQL real, tenants sintéticos)
 
   it("A2 — um representante de cada natureza documental registra como 1ª revisão DRAFT (sem aprovação/publicação/vínculo)", async () => {
     const org = await flagOrg();
-    const reps = ["DFD_FORMALIZACAO_DEMANDA", "ETP_ESTUDO_TECNICO_PRELIMINAR", "TR_TERMO_REFERENCIA_BENS_SERVICOS", "PP_PESQUISA_PRECOS", "PB_PROJETO_BASICO_ENGENHARIA",
+    // MODEL-DISTRIBUTION-BATCH-01: DFD, ETP, PP DR01 e TR DR01 são distribuídos (adoção pelo fluxo normal) — a rota de registro de CANDIDATA os recusa (CANDIDATE_FLAG)
+    const reps = ["PB_PROJETO_BASICO_ENGENHARIA",
       "EDITAL_PREGAO_PRESENCIAL", "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV", "CT_CONTRATO_PRESTACAO_SERVICOS", "TA_TERMO_ADITIVO", "AP_TERMO_APOSTILAMENTO",
       "EX_TERMO_EXTINCAO_CONTRATUAL", "PJ_PARECER_JURIDICO_CONTRATACOES"];
     for (const mk of reps) {
@@ -128,9 +129,18 @@ describe.skipIf(!DB)("MODEL-ENABLEMENT-FAST-01 (MySQL real, tenants sintéticos)
     expect(await bindingsOfOrg(org)).toHaveLength(0);
   }, 300_000);
 
+  it("A2b — os 4 pacotes do lote 1 distribuídos NÃO registram pela rota de candidata (fechada; a adoção usa o fluxo normal) e nada é escrito", async () => {
+    const org = await flagOrg();
+    for (const mk of ["DFD_FORMALIZACAO_DEMANDA", "ETP_ESTUDO_TECNICO_PRELIMINAR", "TR_TERMO_REFERENCIA_BENS_SERVICOS", "PP_PESQUISA_PRECOS"]) {
+      const p = pinOf(mk);
+      await expect(registerCandidateDraft(ports(), req(org, p)), mk).rejects.toThrow(/CANDIDATE_FLAG/);
+    }
+    expect(await revisionsOfOrg(org)).toHaveLength(0);
+  }, 120_000);
+
   it("A3 — concorrência com o mesmo pacote: exatamente UMA identidade e UMA revisão", async () => {
     const org = await flagOrg();
-    const p = pinOf("DFD_FORMALIZACAO_DEMANDA");
+    const p = pinOf("TA_TERMO_ADITIVO");
     const out = await Promise.allSettled(Array.from({ length: 5 }, () => registerCandidateDraft(ports(), req(org, p))));
     expect(out.filter((o) => o.status === "fulfilled").length).toBeGreaterThanOrEqual(1);
     expect(await identitiesOf(org, p.documentKind, p.slug)).toHaveLength(1);

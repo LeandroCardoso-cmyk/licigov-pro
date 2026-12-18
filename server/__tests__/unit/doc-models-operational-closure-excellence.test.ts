@@ -46,21 +46,23 @@ describe("OPERATIONAL-CLOSURE-01 — citação versionada (refFormat)", () => {
     expect(wrongType.ok).toBe(false);
   });
   it("pacotes candidatos que citam documento oficial optaram pelo formato versionado; o Edital vigente (não candidato) não mudou", () => {
-    const candidates = MODEL_PACKAGES.filter((p) => p.candidate);
+    // MODEL-DISTRIBUTION-BATCH-01: DFD/PP/ETP/TR do lote 1 deixam de ser candidatos, mas mantêm o formato versionado; o Edital BLL 1.0.1 é o único legado.
+    const isLegacyBll = (p: (typeof MODEL_PACKAGES)[number]) => p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft";
+    const candidates = MODEL_PACKAGES.filter((p) => !isLegacyBll(p));
     const refs = candidates.flatMap((p) => (p.catalog.vars as readonly VariableDef2[]).filter((v) => v.type === "document_ref").map((v) => ({ slug: p.slug, v })));
     expect(refs.length).toBeGreaterThan(0);
     // Só onde o texto do modelo JÁ nomeia o documento citado ("o Estudo Técnico Preliminar …"); onde diz apenas "o documento" ou o tipo
     // varia (TR × Projeto Básico), o título permanece (auditoria OPERATIONAL-CLOSURE-01: citação nunca pode esconder o documento citado).
     const KEEP_TITLE = new Set(["etp:pesquisaPrecos.referencia", "tr-bens-servicos:pesquisaPrecos.referencia", "contratacao-direta:referencia.documentoDefinicaoObjeto"]);
     for (const { slug, v } of refs) expect(v.refFormat, `${slug}:${v.name}`).toBe(KEEP_TITLE.has(`${slug}:${v.name}`) ? undefined : "version_hash");
-    for (const p of MODEL_PACKAGES.filter((x) => !x.candidate)) {
+    for (const p of MODEL_PACKAGES.filter(isLegacyBll)) {
       for (const v of p.catalog.vars as readonly VariableDef2[]) expect(v.refFormat, `${p.slug}:${v.name}`).toBeUndefined();
     }
   });
 });
 
 describe("OPERATIONAL-CLOSURE-01 — DFD sem assinatura duplicada", () => {
-  const dfd = MODEL_PACKAGES.find((p) => p.slug === "dfd" && p.candidate)!;
+  const dfd = MODEL_PACKAGES.find((p) => p.slug === "dfd")!;
   it("titular da unidade é opcional e só é renderizado sob condição de presença", () => {
     for (const name of ["dfd.titularUnidadeNome", "dfd.titularUnidadeCargo"]) {
       const def = (dfd.catalog.vars as readonly VariableDef2[]).find((v) => v.name === name)!;
