@@ -13,7 +13,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { makeIdempotencyKey } from "@/lib/institutionalTemplatesView";
 import {
-  ADOPTION_STATE_LABEL, RECOMMENDATION_LABEL, batchOutcomeLabel, batchable, profileParamsFor, suggestedSelection,
+  ADOPTION_STATE_LABEL, RECOMMENDATION_LABEL, batchOutcomeLabel, batchable, effectiveSelection, profileParamsFor, suggestedSelection,
   type AdoptionPlanItemView, type BatchOutcome,
 } from "@/lib/adoptionPlanView";
 
@@ -100,10 +100,13 @@ export function AdoptionPlanPanel({ onUseSelected }: { onUseSelected?: (modelKey
   const [results, setResults] = useState<BatchOutcome[]>([]);
   const [updating, setUpdating] = useState<string | null>(null);
   useEffect(() => { if (selected === null && items.length) setSelected(suggestedSelection(items)); }, [items, selected]);
-  const sel = selected ?? [];
+  // P1-MO-01: plano atualizado (ex.: após adoção) ⇒ seleção reconciliada com os itens ainda elegíveis; contagem e ações usam só a efetiva.
+  const sel = useMemo(() => effectiveSelection(selected ?? [], items), [selected, items]);
+  useEffect(() => { if (selected !== null && sel.length !== selected.length) setSelected(sel); }, [sel, selected]);
   if (plan.isLoading || items.length === 0) return null;
   const toggle = (k: string) => setSelected(sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k]);
   const run = async () => {
+    if (sel.length === 0 || batch.isPending) return;
     try {
       const r = await batch.mutateAsync({ modelKeys: sel, confirm: true, idempotencyKey: makeIdempotencyKey().slice(0, 60) });
       setResults(r as unknown as BatchOutcome[]);
@@ -137,7 +140,7 @@ export function AdoptionPlanPanel({ onUseSelected }: { onUseSelected?: (modelKey
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          {onUseSelected && <Button disabled={sel.length === 0} onClick={() => onUseSelected(sel)}>Usar {sel.length} modelo(s) selecionado(s)…</Button>}
+          {onUseSelected && <Button disabled={sel.length === 0} onClick={() => { if (sel.length > 0) onUseSelected(sel); }}>Usar {sel.length} modelo(s) selecionado(s)…</Button>}
           <Button variant={onUseSelected ? "outline" : "default"} disabled={sel.length === 0 || batch.isPending} onClick={() => { void run(); }}>Preparar {sel.length} modelo(s) como rascunho</Button>
         </div>
         {results.length > 0 && (
