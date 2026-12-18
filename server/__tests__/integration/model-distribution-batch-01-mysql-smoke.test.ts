@@ -285,7 +285,7 @@ describe.skipIf(!DB)("MODEL-DISTRIBUTION-BATCH-01 — lote 1 com pinos reais (My
     actorUserId: U[`${ORG_A}:manager`], correlationId: `bd1-pf-${label}-${RUN}`, ...(pins ? { officialPins: pins } : {}),
   } as any, getTemplateCompositionPorts()) as Promise<{ status: string; issues?: { code: string; path?: string; message: string }[] }>;
 
-  it("BD-4 — aplicabilidade do TR (escopo vazio, D3): bens e serviços compõem; OBRA e natureza ausente NÃO geram TR (bloqueio explicável, nada gravado)", async () => {
+  it("BD-4 — aplicabilidade do TR (escopo vazio, D3): bens e serviços compõem; OBRA NÃO gera TR (bloqueio explicável, nada regravado); sem a cadeia oficial o TR não compõe (natureza ausente: campo obrigatório provado no teste unitário D3, modo STRICT)", async () => {
     const { c, etpPin, pesquisaPin } = bens!;
     const pins = { ETP: etpPin, PESQUISA: pesquisaPin };
     const tr = getModelPackage("TR_TERMO_REFERENCIA_BENS_SERVICOS")!;
@@ -318,7 +318,7 @@ describe.skipIf(!DB)("MODEL-DISTRIBUTION-BATCH-01 — lote 1 com pinos reais (My
     await natureAs("serviço comum de engenharia");
     expect(((await pfTr(c, "eng", pins)).issues ?? []).some((i) => i.code === "MODEL_RULE_VIOLATED")).toBe(false);
 
-    // natureza ausente: processo sem o campo governado ⇒ bloqueio explicável; nenhum TR é gerado
+    // processo sem natureza nem cadeia oficial: o TR já para na referência exigida (a natureza ausente em si é provada no teste unitário D3)
     const sem = await chain("tr-ausente", 52, { nature: null });
     await sem.seed("TR_TERMO_REFERENCIA_BENS_SERVICOS", { "processo.naturezaObjeto": undefined });
     const ausente = await pfTr(sem, "ausente");
