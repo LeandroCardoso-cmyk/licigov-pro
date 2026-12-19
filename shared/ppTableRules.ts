@@ -64,3 +64,9 @@ function fontesProblems(rows: readonly TableRow[]): string[] {
   for (const [n, c] of numeros) if (c > 1) out.push(`O número de fonte "${n}" aparece mais de uma vez.`);
   return out;
 }
+
+/** Grava o inciso na forma canônica ("I" a "V"), independentemente de como foi digitado ("inciso iv", "IV."). Demais colunas intactas. */
+export function canonicalizeIncisos<T extends Record<string, unknown>>(variableName: string, rows: readonly T[]): T[] {
+  if (variableName !== PP_QUADRO_PARAMETROS && variableName !== PP_QUADRO_FONTES) return [...rows];
+  return rows.map((r) => (blank(r.inciso) ? r : { ...r, inciso: INCISOS.includes(normInciso(r.inciso)) ? normInciso(r.inciso) : r.inciso }));
+}

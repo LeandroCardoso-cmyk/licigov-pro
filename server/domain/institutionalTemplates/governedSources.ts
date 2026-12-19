@@ -21,7 +21,7 @@ import { ALWAYS_DERIVED, PLATFORM_VARIABLES, validatePlatformProfiles, type Plat
 import { fail, issue, ok, type TemplateIssue, type TemplateResult } from "./types";
 import { templateCanonicalJson, templateHash } from "./semanticHash";
 import { normalizeValue2 } from "./valueTypes2";
-import { ppTableProblems } from "../../../shared/ppTableRules";
+import { canonicalizeIncisos, ppTableProblems } from "../../../shared/ppTableRules";
 import type { VariableCatalog2, VariableSource2 } from "./variableCatalog2";
 
 export const GOVERNED_FIELDS_SCHEMA = "governed-fields/1";
@@ -149,7 +149,7 @@ export function validateGovernedSection(catalog: VariableCatalog2, scope: Govern
       const problems = ppTableProblems(def.name, norm.value as readonly Record<string, unknown>[]);
       if (problems.length) { issues.push(bad(`${source}.${path}`, problems.join(" "))); continue; }
     }
-    out[path] = norm.value;
+    out[path] = mode === "write" && def.type === "table" && Array.isArray(norm.value) ? canonicalizeIncisos(def.name, norm.value as Record<string, unknown>[]) : norm.value;
   }
   return issues.length ? fail(issues) : ok(out);
 }

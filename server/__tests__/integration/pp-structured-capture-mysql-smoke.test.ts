@@ -154,6 +154,7 @@ describe.skipIf(!DB)("PP-STRUCTURED-CAPTURE-01 — quadros da Pesquisa de Preço
     const ins = (id: string, org: number, supplier: string, kind: string | null) => conn.execute(
       "INSERT INTO price_research_items (id, organization_id, research_id, process_id, description, quantity, unit, supplier, value, source, provenance_kind) VALUES (?, ?, ?, ?, 'Item sintético extra', 1, 'un', ?, '9.99', 'manual', ?)", [id, org, researchId, w.processId, supplier, kind]);
     await ins(`pcf${RUN}`.slice(0, 20), ORG, "Fornecedor Fictício Z", "ficticia");
+    await ins(`pcl${RUN}`.slice(0, 20), ORG, "Fornecedor Fictício Legado", null);   // legado (sem proveniência) cujo NOME declara fictício
     await ins(`pcx${RUN}`.slice(0, 20), ORG_X, "Fornecedor de outro órgão", "declarada");
     await captureScalars(w.processId);
     const v = await view(m, ORG, w.processId, "pesquisa_precos");

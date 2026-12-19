@@ -3,7 +3,7 @@
  * Fixtures sintéticas; nenhuma revisão humana ou ato de órgão é simulado.
  */
 import { describe, it, expect } from "vitest";
-import { ART23_PARAMETROS, PP_QUADRO_FONTES, PP_QUADRO_PARAMETROS, ppTableProblems } from "../../../shared/ppTableRules";
+import { canonicalizeIncisos, ART23_PARAMETROS, PP_QUADRO_FONTES, PP_QUADRO_PARAMETROS, ppTableProblems } from "../../../shared/ppTableRules";
 import { blockingFieldWrites, reaisTextToCents, rowToEditable, tableProblems, type BlockingField } from "../../../client/src/lib/directInstructionComposition";
 
 const params = (over: Array<Record<string, unknown>> = []) => ART23_PARAMETROS.map((p, i) => ({ inciso: p.inciso, parametro: p.parametro, utilizado: i === 3, ...(i === 3 ? {} : { motivoNaoUso: "motivo" }), ...(over[i] ?? {}) }));
@@ -63,5 +63,12 @@ describe("captura de quadro e lista na tela (lógica pura)", () => {
   it("lista: um item por linha, vazios descartados; sem texto não grava", () => {
     expect(blockingFieldWrites([LISTA], { [LISTA.name]: " A \n\n B " }, {})[0].fields[LISTA.path]).toEqual(["A", "B"]);
     expect(blockingFieldWrites([LISTA], { [LISTA.name]: "  \n " }, {})).toEqual([]);
+  });
+});
+
+describe("inciso canônico", () => {
+  it("grava I–V mesmo se digitado 'inciso iv' ou 'IV.'; valor inválido e outras variáveis intactos", () => {
+    expect(canonicalizeIncisos(PP_QUADRO_FONTES, [{ inciso: "inciso iv" }, { inciso: "IV." }, { inciso: "X" }, {}]).map((r) => r.inciso)).toEqual(["IV", "IV", "X", undefined]);
+    expect(canonicalizeIncisos("etp.mapaRiscos", [{ inciso: "iv" }])[0].inciso).toBe("iv");
   });
 });
