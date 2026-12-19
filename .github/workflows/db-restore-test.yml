@@ -33,7 +33,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -proot"
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --port=3306 -proot"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -41,8 +41,35 @@ jobs:
       MYSQL_PWD: root
       HOSTARGS: "--host=127.0.0.1 --port=3306 --user=root"
     steps:
-      - name: Instalar cliente MySQL (mysql + mysqldump)
-        run: sudo apt-get update && sudo apt-get install -y mysql-client
+      # Não instalamos pacote no runner: na imagem ubuntu-26.04 o mysql-client e o mysql-server
+      # já vêm instalados e versionados juntos; `apt-get install mysql-client` após `apt-get update`
+      # passava a atualizar também o mysql-server, cujo postinst falhava (dpkg exit 1) e derrubava o
+      # teste antes de qualquer restore (runs 47910387647 e 49451208832). Os comandos `mysql` e
+      # `mysqldump` dos passos abaixo passam a executar dentro do service container isolado.
+      - name: Usar cliente MySQL do service container (mysql + mysqldump)
+        env:
+          # Cliente MySQL do PRÓPRIO service container (mesma versão do servidor de teste).
+          MYSQL_CID: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          BIN="$RUNNER_TEMP/mysql-client-bin"
+          mkdir -p "$BIN"
+          [ -n "$MYSQL_CID" ] || { echo "❌ Service container MySQL não encontrado."; exit 1; }
+          for tool in mysql mysqldump; do
+            printf '#!/usr/bin/env bash\nexec docker exec -i -e MYSQL_PWD %s %s "$@"\n' "$MYSQL_CID" "$tool" > "$BIN/$tool"
+            chmod +x "$BIN/$tool"
+          done
+          echo "$BIN" >> "$GITHUB_PATH"
+          "$BIN/mysql" --version
+          "$BIN/mysqldump" --version
+          # O servidor temporário da inicialização da imagem responde só por socket (port 0); só o
+          # servidor definitivo aceita TCP. Aguarda (limitado) a porta definitiva antes do teste.
+          for i in $(seq 1 30); do
+            "$BIN/mysql" $HOSTARGS -N -e "SELECT 1;" >/dev/null 2>&1 && break
+            [ "$i" -lt 30 ] || { echo "❌ MySQL do service container não aceitou TCP em 60s."; exit 1; }
+            sleep 2
+          done
+          "$BIN/mysql" $HOSTARGS -N -e "SELECT VERSION();"
 
       - name: 1) Criar banco de ORIGEM e semear fixture sintética
         run: |
@@ -117,6 +144,7 @@ jobs:
           STAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           CHK=$(cut -d' ' -f1 backup-fixture.sql.gz.sha256 2>/dev/null || echo "n/d")
           RESULT="${{ job.status }}"
+          VER=$(mysql $HOSTARGS -N -e "SELECT VERSION();" 2>/dev/null || echo "n/d")
           cat > restore-evidence.md <<EOF
           # Evidência de Teste de Restauração — LiciGov Pro
 
@@ -126,6 +154,7 @@ jobs:
           | Workflow / run | ${{ github.workflow }} #${{ github.run_number }} (${{ github.run_id }}) |
           | Tipo de backup | fixture sintética (isolada; NÃO é backup de produção) |
           | Checksum SHA-256 | ${CHK} |
+          | MySQL (servidor e cliente do service container) | ${VER} |
           | Resultado | ${RESULT} |
           | Ambiente | banco efêmero do CI (restore_target) — descartável |
           | Testes | tabelas críticas, contagens origem=destino, isolamento por tenant |
