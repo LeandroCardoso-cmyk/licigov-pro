@@ -63,6 +63,10 @@ esac
 
 EVENT="${GITHUB_EVENT_NAME:-}"
 INPUT="${DB_TARGET_INPUT:-}"
+# Drill e ensaio escrevem num destino: só por disparo manual explícito (o agendamento nunca os executa).
+case "$KIND:$EVENT" in
+  drill:schedule|rehearsal:schedule) fail "Tipo '$KIND' só por workflow_dispatch (nunca agendado)." ;;
+esac
 case "$EVENT" in
   schedule)
     [ -z "$INPUT" ] || [ "$INPUT" = "production" ] || fail "Execução agendada é sempre produção (input '$INPUT' recusado)."
@@ -135,6 +139,8 @@ unset DB_TARGET_INPUT
 for name in "${!CHOSEN[@]}"; do
   export "$name=${CHOSEN[$name]}"
 done
+# O ensaio só precisava da origem para a comparação acima: ela não chega ao comando (menor privilégio).
+[ "$KIND" != "rehearsal" ] || unset BACKUP_DATABASE_URL
 export DB_TARGET="$TARGET"
 [ -z "${GITHUB_OUTPUT:-}" ] || echo "target=$TARGET" >> "$GITHUB_OUTPUT"
 echo "🎯 Alvo: ${TARGET} (evento ${EVENT}; tipo ${KIND})." >&2

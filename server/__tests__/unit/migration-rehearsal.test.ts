@@ -51,6 +51,8 @@ describe("resolveRehearsalConfig — recusas antes de conectar", () => {
     ["banco não descartável", { RESTORE_TARGET_URL: "mysql://u:p@drill.proxy.invalid:1/railway" }, "licigov_restore_drill"],
     ["sufixo inválido", { RESTORE_TARGET_URL: "mysql://u:p@drill.proxy.invalid:1/licigov_restore_drillx" }, "licigov_restore_drill"],
     ["remote em loopback", { RESTORE_TARGET_URL: "mysql://u:p@127.0.0.1:3306/licigov_restore_drill" }, "loopback"],
+    ["remote em 127.x", { RESTORE_TARGET_URL: "mysql://u:p@127.0.1.1:3306/licigov_restore_drill" }, "loopback"],
+    ["remote em 0.0.0.0", { RESTORE_TARGET_URL: "mysql://u:p@0.0.0.0:3306/licigov_restore_drill" }, "loopback"],
     ["CA ausente", { RESTORE_DB_SSL_CA: "" }, "RESTORE_DB_SSL_CA ausente"],
     ["CA com chave privada", { RESTORE_DB_SSL_CA: `${CA}\n-----BEGIN PRIVATE KEY-----` }, "chave privada"],
     ["CA não PEM", { RESTORE_DB_SSL_CA: "abc" }, "não é um certificado PEM"],

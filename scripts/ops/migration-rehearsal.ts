@@ -43,7 +43,8 @@ export type RehearsalConfig = {
 
 const DRILL_DB = /^licigov_restore_drill(_[A-Za-z0-9_]+)?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "::", "0.0.0.0"]);
+const isLoopback = (h: string) => LOOPBACK.has(h) || /^127\./.test(h);
 
 /**
  * Mesmo parser tolerante do drill (db-restore-drill.sh): NÃO usa `new URL()` (trunca a autoridade no primeiro "/" da
@@ -71,8 +72,8 @@ export function resolveRehearsalConfig(env: Record<string, string | undefined>, 
     errors.push("RESTORE_TARGET_URL malformada (formato esperado mysql://usuario:senha@HOST:PORTA/banco).");
   } else {
     if (!DRILL_DB.test(target.database)) errors.push("Banco de destino não identificado como descartável: precisa se chamar licigov_restore_drill[_sufixo].");
-    if (mode === "remote" && LOOPBACK.has(target.host)) errors.push("Modo remote exige o endpoint público do banco descartável (nunca loopback).");
-    if (mode === "fixture" && !LOOPBACK.has(target.host)) errors.push("Modo fixture só aceita destino loopback (banco efêmero do CI).");
+    if (mode === "remote" && isLoopback(target.host)) errors.push("Modo remote exige o endpoint público do banco descartável (nunca loopback).");
+    if (mode === "fixture" && !isLoopback(target.host)) errors.push("Modo fixture só aceita destino loopback (banco efêmero do CI).");
   }
   const ca = env.RESTORE_DB_SSL_CA ?? "";
   if (!ca) errors.push("RESTORE_DB_SSL_CA ausente — o destino só é acessado com TLS VERIFY_CA.");
@@ -278,6 +279,7 @@ export async function main(): Promise<number> {
     rows.push(
       [`Fase 1 — até a anterior a ${cfg.timedTag} (ms)`, `${phase1} (ledger ${facts.ledgerRows} → ${mid.rows})`],
       [`Fase 2 — ${cfg.timedTag} em diante (ms)`, `${phase2} (ledger ${mid.rows} → ${ledgerAfter.rows})`],
+      ["Migrations aplicadas neste ensaio", ledgerAfter.rows === facts.ledgerRows ? "0 — nada pendente (nada foi medido)" : String(ledgerAfter.rows - facts.ledgerRows)],
       ["Ledger depois (linhas / último created_at)", `${ledgerAfter.rows} / ${ledgerAfter.last ?? "-"}`],
       ["Hash agregado do ledger depois", aggregateHash(hashesAfter)],
       ["Hash agregado esperado (journal do código)", `${expected.aggregate} (${aggregateHash(hashesAfter) === expected.aggregate ? "igual" : "DIFERENTE — comparar linha a linha"})`],

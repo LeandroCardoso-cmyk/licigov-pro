@@ -254,12 +254,17 @@ describe("select-db-target.sh — ensaio de migrations (rehearsal, PROD-DATA-GAT
     expect(r.child.RESTORE_DB_SSL_CA).toBe(CA_DRILL_PROD);
     expect(r.child.DB_TARGET).toBe("production");
     expect(r.child.BACKUP_ENCRYPTION_KEY).toBeUndefined();
+    expect(r.child.BACKUP_DATABASE_URL).toBeUndefined(); // a origem só serve para comparar; não chega ao ensaio
     expect(Object.keys(r.child).filter((k) => k.startsWith("PRODUCTION_") || k.startsWith("STAGING_"))).toEqual([]);
     expectNoSecrets(r.logs);
   });
 
-  it("agendamento nunca roda ensaio fora de produção e exige os mesmos secrets", () => {
-    expect(select("rehearsal", { GITHUB_EVENT_NAME: "schedule", DB_TARGET_INPUT: "staging", ...REH }).status).not.toBe(0);
+  it("drill e ensaio nunca rodam por agendamento; dispatch exige o ambiente", () => {
+    for (const kind of ["rehearsal", "drill"]) {
+      const r = select(kind, { GITHUB_EVENT_NAME: "schedule", DB_TARGET_INPUT: "", ...REH, PRODUCTION_BACKUP_ENCRYPTION_KEY: PROD_KEY });
+      expect(r.status, kind).not.toBe(0);
+      expect(r.logs).toMatch(/só por workflow_dispatch/);
+    }
     expect(dispatch("", {}).status).not.toBe(0);
   });
 
