@@ -1109,3 +1109,21 @@ export async function getLatestDraftEdit(
   const r = rows[0];
   return { operation: r.operation, actorUserId: r.actorUserId, newContentHash: r.newContentHash, createdAt: fromDb(r.createdAt) };
 }
+
+
+/**
+ * PP-STRUCTURED-CAPTURE-01 — cotações já cadastradas do processo (tenant-scoped), como SUGESTÃO de fontes da Pesquisa de Preços.
+ * Leitura apenas: nada é gravado, nenhuma cotação é promovida a verificada. Fonte declarada fictícia fica de fora (nunca fundamenta referência).
+ */
+export async function listProcessQuotesForSources(orgId: number, processId: string): Promise<{ rows: Array<{ id: string; description: string; supplier: string; valueCents: number; provenanceKind: string | null }>; excludedFictitious: number }> {
+  const db = await getDb();
+  if (!db) return { rows: [], excludedFictitious: 0 };
+  const t = priceResearchItemsTable;
+  const found = await db.select({ id: t.id, description: t.description, supplier: t.supplier, value: t.value, kind: t.provenanceKind })
+    .from(t).where(and(eq(t.organizationId, orgId), eq(t.processId, processId))).orderBy(t.createdAt, t.id).limit(500);
+  const kept = found.filter((q) => q.kind !== "ficticia");
+  return {
+    rows: kept.map((q) => ({ id: q.id, description: q.description ?? "", supplier: q.supplier ?? "", valueCents: reaisToCents(q.value), provenanceKind: q.kind })),
+    excludedFictitious: found.length - kept.length,
+  };
+}

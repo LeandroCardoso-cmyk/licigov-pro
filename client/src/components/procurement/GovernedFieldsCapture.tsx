@@ -2,7 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { plainMessage } from "@/components/contract-workspace/instrumentFields";
-import { blockingFieldWrites, type BlockingField } from "@/lib/directInstructionComposition";
+import { blockingFieldWrites, rowToEditable, tableProblems, type BlockingField, type BlockingColumn, type EditableRow } from "@/lib/directInstructionComposition";
 
 /**
  * Entrada governada dos dados obrigatórios do processo que a composição ainda não encontrou (ex.: número do DFD citado pela Pesquisa de
@@ -15,6 +15,53 @@ export interface GovernedCapture {
   readonly catalogVersion: string; readonly processRecordRevision: number | null;
   readonly blockingFields: readonly BlockingField[];
   readonly currentBySource: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+}
+
+const cellClass = "w-full rounded-md border border-input bg-background px-1.5 py-1 text-xs";
+
+/** Quadro do processo (ex.: fontes e parâmetros da Pesquisa de Preços): linhas editáveis; dado registrado é reaberto; sugestões só por clique. */
+function TableEditor({ field, value, onChange, disabled }: { field: BlockingField; value: string | undefined; onChange: (v: string) => void; disabled: boolean }) {
+  const cols = field.columns ?? [];
+  const initial = (): EditableRow[] => {
+    const src = Array.isArray(field.currentValue) ? field.currentValue as Array<Record<string, unknown>> : field.suggestedRows && field.name.endsWith("quadroParametros") ? [...field.suggestedRows] : [];
+    return src.length ? src.map((r) => rowToEditable(cols, r)) : [rowToEditable(cols, {})];
+  };
+  const rows: EditableRow[] = value !== undefined && value !== "" ? (() => { try { return JSON.parse(value) as EditableRow[]; } catch { return initial(); } })() : initial();
+  const set = (next: EditableRow[]) => onChange(JSON.stringify(next));
+  const update = (i: number, key: string, v: string) => set(rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
+  const fixedStructure = field.name.endsWith("quadroParametros");
+  const problems = value !== undefined ? tableProblems(field, value) : [];
+  const cell = (c: BlockingColumn, r: EditableRow, i: number) => {
+    const readOnly = fixedStructure && (c.key === "inciso" || c.key === "parametro");
+    if (c.type === "boolean") return (
+      <select aria-label={`${c.label} (linha ${i + 1})`} value={r[c.key] ?? ""} disabled={disabled} onChange={(e) => update(i, c.key, e.target.value)} className={cellClass}>
+        <option value="">—</option><option value="true">Sim</option><option value="false">Não</option>
+      </select>
+    );
+    if (c.type === "text" && !readOnly) return <textarea aria-label={`${c.label} (linha ${i + 1})`} value={r[c.key] ?? ""} disabled={disabled} rows={2} onChange={(e) => update(i, c.key, e.target.value)} className={cellClass} />;
+    return <input aria-label={`${c.label} (linha ${i + 1})`} type="text" inputMode={c.type === "money" || c.type === "integer" || c.type === "number" ? "decimal" : undefined} value={r[c.key] ?? ""} disabled={disabled || readOnly} readOnly={readOnly} onChange={(e) => update(i, c.key, e.target.value)} className={cellClass} />;
+  };
+  return (
+    <div className="mt-1 space-y-2" data-field={field.name}>
+      {field.suggestionNote && <p className="text-[11px] text-muted-foreground">{field.suggestionNote}</p>}
+      {!fixedStructure && field.suggestedRows && !Array.isArray(field.currentValue) && (
+        <button type="button" disabled={disabled} data-testid="table-use-suggestion" onClick={() => set(field.suggestedRows!.map((r) => rowToEditable(cols, r)))}
+          className="rounded-md border border-input px-2 py-1 text-[11px]">Usar as cotações cadastradas ({field.suggestedRows.length})</button>
+      )}
+      {rows.map((r, i) => (
+        <div key={i} className="space-y-1 rounded-md border border-input p-2" data-row={i + 1}>
+          <div className="grid gap-1 sm:grid-cols-2">
+            {cols.map((c) => (
+              <label key={c.key} className="block text-[11px]"><span className="text-muted-foreground">{c.label}{c.required ? " *" : ""}</span>{cell(c, r, i)}</label>
+            ))}
+          </div>
+          {!fixedStructure && rows.length > 1 && <button type="button" disabled={disabled} onClick={() => set(rows.filter((_, j) => j !== i))} className="text-[11px] text-red-700 underline">Remover linha</button>}
+        </div>
+      ))}
+      {!fixedStructure && <button type="button" disabled={disabled} onClick={() => set([...rows, rowToEditable(cols, {})])} className="rounded-md border border-input px-2 py-1 text-[11px]">Adicionar linha</button>}
+      {problems.length > 0 && <ul role="alert" className="list-disc pl-4 text-[11px] text-amber-800 dark:text-amber-300" data-testid="table-problems">{problems.map((m) => <li key={m}>{m}</li>)}</ul>}
+    </div>
+  );
 }
 
 export default function GovernedFieldsCapture({ processId, governed, onRecorded, testId, disabled = false, note }: { processId: string; governed: GovernedCapture; onRecorded: () => void | Promise<unknown>; testId?: string; disabled?: boolean; note?: string }) {
@@ -53,10 +100,19 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
     <fieldset className="space-y-2 rounded-md border border-amber-300 p-2" data-testid={testId ?? "governed-fields-capture"}>
       <legend className="px-1 text-xs font-semibold text-foreground">Dados obrigatórios ainda não registrados no processo</legend>
       <p className="text-[11px] text-muted-foreground">{note ?? "Informe uma só vez: o valor fica no processo e é reutilizado pelos demais documentos. Nada é preenchido automaticamente."}</p>
-      {governed.blockingFields.map((f) => (
-        <label key={f.name} className="block text-xs text-foreground">
+      {governed.blockingFields.map((f) => {
+        const Wrap = (f.type === "table" ? "div" : "label") as React.ElementType;
+        return (
+        <Wrap key={f.name} className="block text-xs text-foreground">
           <span className="font-medium">{f.label} *</span>
-          {f.type === "boolean" ? (
+          {f.type === "table" ? (
+            <TableEditor field={f} value={edits[f.name]} disabled={disabled || !canRecord || record.isPending} onChange={(v) => setEdits((x) => ({ ...x, [f.name]: v }))} />
+          ) : f.type === "list" ? (
+            <textarea rows={3} data-field={f.name} disabled={disabled || !canRecord || record.isPending} placeholder="Um item por linha"
+              value={edits[f.name] ?? (Array.isArray(f.currentValue) ? (f.currentValue as unknown[]).join("\n") : "")}
+              onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
+              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" />
+          ) : f.type === "boolean" ? (
             <select value={edits[f.name] ?? ""} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
               className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs">
@@ -79,8 +135,9 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
               className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
             />
           )}
-        </label>
-      ))}
+        </Wrap>
+        );
+      })}
       {canRecord ? (
         <button type="button" disabled={disabled || record.isPending || writes.length === 0 || governed.processRecordRevision === null} onClick={() => void submit()}
           className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">

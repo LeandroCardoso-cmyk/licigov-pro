@@ -11,11 +11,29 @@ import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/can
 import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAuthority";
 import { authorityEntryOf } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
 import type { VariableCatalog2, VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
+import { listProcessQuotesForSources } from "../../db/procurement";
+import { ART23_PARAMETROS, PP_QUADRO_FONTES, PP_QUADRO_PARAMETROS } from "../../../shared/ppTableRules";
 
 /** Tipos que a tela registra com um campo simples (texto, data, número, lista de opções do catálogo, sim/não); os demais seguem para os painéis próprios. */
 const SIMPLE_TYPES: ReadonlySet<string> = new Set(["string", "text", "date", "integer", "number", "enum", "boolean"]);
+/** PP-STRUCTURED-CAPTURE-01 — quadros (tabela) e listas de valores simples do PROCESSO também têm entrada na tela (mesma rota governada). */
+const SCALAR_CELL_TYPES: ReadonlySet<string> = new Set(["string", "text", "date", "integer", "number", "boolean", "money"]);
+const isCapturableStructure = (def: VariableDef2): boolean =>
+  def.source === "PROCESS" && (
+    (def.type === "table" && !!def.columns?.length && def.columns.every((c) => SCALAR_CELL_TYPES.has(c.type)))
+    || (def.type === "list" && SCALAR_CELL_TYPES.has(def.itemType ?? "string")));
 
-export interface GovernedBlockingField { readonly name: string; readonly source: string; readonly path: string; readonly label: string; readonly type: string; readonly enumValues?: readonly string[] }
+export interface GovernedTableColumn { readonly key: string; readonly type: string; readonly label: string; readonly required: boolean }
+export interface GovernedBlockingField {
+  readonly name: string; readonly source: string; readonly path: string; readonly label: string; readonly type: string; readonly enumValues?: readonly string[];
+  /** Quadro (`table`): colunas do catálogo; lista (`list`): tipo do item. */
+  readonly columns?: readonly GovernedTableColumn[]; readonly itemType?: string;
+  /** Valor JÁ registrado (quadro/lista): a tela reabre o que existe, nada é perdido. */
+  readonly currentValue?: unknown;
+  /** Linhas SUGERIDAS por dados já cadastrados (ex.: cotações do processo). Só leitura: viram dado do processo quando a pessoa confere e registra. */
+  readonly suggestedRows?: ReadonlyArray<Readonly<Record<string, unknown>>>;
+  readonly suggestionNote?: string;
+}
 export interface GovernedCaptureView {
   readonly catalogVersion: string;
   /** `null` ⇒ registro ilegível: a tela não oferece gravação (nunca sobrescreve um registro que não conseguiu ler). */
@@ -40,9 +58,14 @@ export async function computeGovernedCapture(p: {
     && authorityEntryOf(v.name) === undefined;
   const blockingFields = p.pendingPaths.flatMap((path) => {
     const def = byName.get(path.replace(/^vars\./, ""));
-    if (!def || def.type === "document_ref" || !(PROCESS_SCOPE_SOURCES as readonly string[]).includes(def.source) || !SIMPLE_TYPES.has(def.type) || !writable(def)) return [];
-    return [{ name: def.name, source: def.source, path: def.path, label: labelOfVariable(def, def.name), type: def.type, ...(def.type === "enum" && def.enumValues ? { enumValues: def.enumValues } : {}) }];
-  });
+    if (!def || def.type === "document_ref" || !(PROCESS_SCOPE_SOURCES as readonly string[]).includes(def.source) || !(SIMPLE_TYPES.has(def.type) || isCapturableStructure(def)) || !writable(def)) return [];
+    return [{
+      name: def.name, source: def.source, path: def.path, label: def.type === "table" ? tableLabel(labelOfVariable(def, def.name)) : labelOfVariable(def, def.name), type: def.type,
+      ...(def.type === "enum" && def.enumValues ? { enumValues: def.enumValues } : {}),
+      ...(def.type === "table" ? { columns: (def.columns ?? []).map((c) => ({ key: c.key, type: c.type, label: c.label, required: c.required !== false })) } : {}),
+      ...(def.type === "list" ? { itemType: def.itemType ?? "string" } : {}),
+    }];
+  }).filter((f, i, all) => all.findIndex((x) => x.name === f.name) === i);
   const record = await readGovernedRecord(p.organizationId, "PROCESS", p.processId, catalog).catch(() => undefined);
   const currentBySource: Record<string, Record<string, unknown>> = {};
   for (const source of new Set(blockingFields.map((f) => f.source))) {
@@ -51,5 +74,36 @@ export async function computeGovernedCapture(p: {
     const section = (record?.payload.sections as Record<string, Record<string, unknown>> | undefined)?.[source] ?? {};
     currentBySource[source] = Object.fromEntries(Object.entries(section).filter(([path]) => declared.has(path)));
   }
-  return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields, currentBySource };
+  // Quadros/listas: reabre o valor registrado e oferece SUGESTÕES de dados já cadastrados (nunca gravadas pelo servidor).
+  const enriched: GovernedBlockingField[] = [];
+  for (const f of blockingFields) {
+    if (f.type !== "table" && f.type !== "list") { enriched.push(f); continue; }
+    const cur = currentBySource[f.source]?.[f.path];
+    const withCurrent = cur !== undefined ? { ...f, currentValue: cur } : f;
+    enriched.push(cur === undefined ? { ...withCurrent, ...(await suggestionsFor(f.name, p.organizationId, p.processId)) } : withCurrent);
+  }
+  return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields: enriched, currentBySource };
 }
+
+/** Sugestões por variável (só leitura). Quadro de parâmetros: a estrutura legal (I a V) sem a escolha; quadro de fontes: cotações cadastradas do processo. */
+async function suggestionsFor(name: string, organizationId: number, processId: string): Promise<Pick<GovernedBlockingField, "suggestedRows" | "suggestionNote">> {
+  if (name === PP_QUADRO_PARAMETROS) {
+    return { suggestedRows: ART23_PARAMETROS.map((p) => ({ inciso: p.inciso, parametro: p.parametro })), suggestionNote: "Estrutura do art. 23, § 1º. Informe, em cada inciso, se o parâmetro foi utilizado." };
+  }
+  if (name === PP_QUADRO_FONTES) {
+    const q = await listProcessQuotesForSources(organizationId, processId).catch(() => ({ rows: [], excludedFictitious: 0 }));
+    if (q.rows.length === 0) return {};
+    const note = `Cotações já cadastradas no processo (declaradas, não verificadas): ${q.rows.length}.${q.excludedFictitious ? ` ${q.excludedFictitious} declarada(s) fictícia(s) não foram sugeridas.` : ""} Complete inciso, data de acesso e documento de suporte.`;
+    return {
+      suggestedRows: q.rows.map((r, i) => ({
+        numero: String(i + 1), item: r.description, fonte: r.supplier,
+        ...(r.valueCents > 0 ? { precoUnitario: r.valueCents } : {}),
+      })),
+      suggestionNote: note,
+    };
+  }
+  return {};
+}
+
+/** Rótulo do quadro para a pessoa: remove notas técnicas do catálogo ("(PENDENTE: …)", "(validações … não executadas)") que não são parte do nome. */
+const tableLabel = (l: string): string => l.replace(/\s*\((?:PENDENTE|validações)[^)]*\)/gi, "").replace(/\s+/g, " ").trim();

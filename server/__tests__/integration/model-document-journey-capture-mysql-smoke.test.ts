@@ -103,6 +103,8 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     await conn.end();
   });
 
+  /** PP-STRUCTURED-CAPTURE-01: quadros/listas têm captura própria (provada em pp-structured-capture); estes testes cobrem os campos simples. */
+  const simpleOnly = (v: any): any[] => (v.governed?.blockingFields ?? []).filter((f: any) => f.type !== "table" && f.type !== "list");
   const view = async (userId: number, org: number, processId: string, kind: string, pins?: Record<string, unknown>): Promise<any> =>
     (await caller(userId, org)).procurementProcess.boundTemplateComposition({ processId, documentKind: kind, ...(pins ? { officialPins: pins } : {}) } as any);
   /**
@@ -114,7 +116,7 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     const c = await caller(userId, org);
     for (let round = 0; round < 4; round++) {
       const v = await view(userId, org, processId, kind, pins);
-      const fields = v.governed?.blockingFields ?? [];
+      const fields = simpleOnly(v);
       if (!fields.length) break;
       const edits = Object.fromEntries(fields.map((f: any) => [f.name, typed(f)]));
       let rev = v.governed.processRecordRevision as number;
@@ -180,7 +182,7 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     const captured = await captureLikeUi(m, ORG, w.processId, "dfd");
     expect(captured).toEqual(expect.arrayContaining(names));
     const dfdAfter = await view(m, ORG, w.processId, "dfd");
-    expect(dfdAfter.governed?.blockingFields ?? []).toEqual([]);
+    expect(simpleOnly(dfdAfter)).toEqual([]);
     expect(dfdAfter.preflight.missingValues).toEqual([]);
     await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: "dfd", documentType: "dfd", scope: {}, title: "DFD (sintético)" } as any);
     const dfdText = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'dfd'", [ORG, w.processId]))[0].content;
@@ -193,7 +195,8 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     expect(ppCaptured).toEqual(expect.arrayContaining(["dfd.numeroDocumento", "pesquisaPrecos.metodoCalculo", "decisao.ppPrecosSuficientes"]));
     for (const own of ["controle.orcamentoSigilosoSimNao", "controle.dataDivulgacaoPrevista", "julgamento.valorEstimado"]) expect(ppCaptured, own).not.toContain(own);
     const ppDone = await view(m, ORG, w.processId, "pesquisa_precos");
-    expect(ppDone.governed?.blockingFields ?? []).toEqual([]);
+    expect(simpleOnly(ppDone)).toEqual([]);
+    expect((ppDone.governed?.blockingFields ?? []).map((f: any) => f.name)).toEqual(expect.arrayContaining(["pesquisaPrecos.quadroFontes", "pesquisaPrecos.quadroParametros"]));
     expect(ppDone.canCompose).toBe(true);
     // o dado de origem própria segue pendente até a decisão governada própria (nunca fabricado)
     expect(ppDone.preflight.pendingDecisions).toEqual(expect.arrayContaining(["controle.orcamentoSigilosoSimNao"]));
@@ -230,7 +233,7 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     // sem repetir o que já foi informado: natureza do objeto não é pedida de novo
     expect(etpCaptured).not.toContain("processo.naturezaObjeto");
     const etpReady = await view(m, ORG, w.processId, "etp", { PESQUISA: pesquisaPin });
-    expect(etpReady.governed?.blockingFields ?? []).toEqual([]);
+    expect(simpleOnly(etpReady)).toEqual([]);
     expect(etpReady.canCompose).toBe(true);
     await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: "etp", documentType: "etp", scope: {}, title: "ETP (sintético)", officialPins: { PESQUISA: pesquisaPin } } as any);
     const etpText = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'etp'", [ORG, w.processId]))[0].content;
@@ -243,7 +246,7 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     const both = { ETP: etpPin, PESQUISA: pesquisaPin };
     await captureLikeUi(m, ORG, w.processId, "tr", both);
     const trReady = await view(m, ORG, w.processId, "tr", both);
-    expect(trReady.governed?.blockingFields ?? []).toEqual([]);
+    expect(simpleOnly(trReady)).toEqual([]);
     expect(trReady.canCompose).toBe(true);
     await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: "tr", documentType: "tr", scope: {}, title: "TR (sintético)", officialPins: both } as any);
     expect((await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'tr'", [ORG, w.processId]))[0].content).toContain(etpPin.contentHash.slice(0, 12));
