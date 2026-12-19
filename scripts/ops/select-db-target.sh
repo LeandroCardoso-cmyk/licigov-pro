@@ -25,7 +25,10 @@
 #      (BACKUP_DB_SSL_CA) nem para a do outro ambiente; CA do destino idêntica à da origem ⇒ erro (instâncias
 #      distintas têm CAs autogeradas distintas — igualdade indica secret trocado).
 #
-# Uso: bash scripts/ops/select-db-target.sh <backup|audit|drill> -- <comando> [args…]
+#   8. rehearsal (ensaio de migrations no destino do drill, PROD-DATA-GATE-01): as MESMAS regras 6–7 do drill, sem a
+#      chave de cifra (o ensaio não lê o dump) — nunca aponta para a origem nem para o outro ambiente.
+#
+# Uso: bash scripts/ops/select-db-target.sh <backup|audit|drill|rehearsal> -- <comando> [args…]
 # Saída não sensível: GITHUB_OUTPUT ← target=<production|staging>; variável DB_TARGET no comando.
 set -Eeuo pipefail
 
@@ -46,7 +49,7 @@ database_of() {
 }
 
 KIND="${1:-}"; shift || true
-[ "${1:-}" = "--" ] || fail "Uso: select-db-target.sh <backup|audit|drill> -- <comando>"
+[ "${1:-}" = "--" ] || fail "Uso: select-db-target.sh <backup|audit|drill|rehearsal> -- <comando>"
 shift
 [ "$#" -gt 0 ] || fail "Comando ausente."
 
@@ -54,7 +57,8 @@ case "$KIND" in
   backup) REQUIRED=(BACKUP_DATABASE_URL BACKUP_ENCRYPTION_KEY); OPTIONAL=(BACKUP_DB_SSL_CA) ;;
   audit)  REQUIRED=(AUDIT_DATABASE_URL AUDIT_DB_SSL_CA); OPTIONAL=() ;;
   drill)  REQUIRED=(BACKUP_DATABASE_URL BACKUP_ENCRYPTION_KEY RESTORE_TARGET_URL RESTORE_DB_SSL_CA); OPTIONAL=() ;;
-  *) fail "Tipo desconhecido: '$KIND' (esperado backup|audit|drill)." ;;
+  rehearsal) REQUIRED=(BACKUP_DATABASE_URL RESTORE_TARGET_URL RESTORE_DB_SSL_CA); OPTIONAL=() ;;
+  *) fail "Tipo desconhecido: '$KIND' (esperado backup|audit|drill|rehearsal)." ;;
 esac
 
 EVENT="${GITHUB_EVENT_NAME:-}"
@@ -105,7 +109,7 @@ if [ "$TARGET" = "staging" ]; then
   fi
 fi
 
-if [ "$KIND" = "drill" ]; then
+if [ "$KIND" = "drill" ] || [ "$KIND" = "rehearsal" ]; then
   tgt="${CHOSEN[RESTORE_TARGET_URL]}"
   [ "$(endpoint_of "$tgt")" != "$(endpoint_of "${CHOSEN[BACKUP_DATABASE_URL]}")" ] \
     || fail "Destino do drill no mesmo host:porta da origem — recusado."
