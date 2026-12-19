@@ -189,21 +189,6 @@ async function govern(
   return data;
 }
 
-/**
- * LICIGOV-FAST-UX-01 — o número do DFD é UM dado do processo: o DFD o chama `numeroDocumento` e a Pesquisa de Preços (espelho) `dfd.numeroDocumento`,
- * ambos na seção LIFECYCLE do registro governado do processo. Quem foi registrado vale para o outro (uma informação, um preenchimento); um valor
- * registrado explicitamente no próprio caminho NUNCA é sobrescrito e nada é inventado (sem valor registrado ⇒ continua pendente).
- */
-function mirrorDfdNumber(rc: SourceReadContext, data: Record<string, unknown>): Record<string, unknown> {
-  const own = typeof data.numeroDocumento === "string" ? data.numeroDocumento.trim() : "";
-  const dfd = data.dfd && typeof data.dfd === "object" ? (data.dfd as Record<string, unknown>) : undefined;
-  const mirror = typeof dfd?.numeroDocumento === "string" ? (dfd.numeroDocumento as string).trim() : "";
-  // Só espelha para o caminho que o catálogo do modelo declara (nunca acrescenta caminho desconhecido ao snapshot).
-  if (own && !mirror && declares(rc.catalog, "LIFECYCLE", "dfd.numeroDocumento")) data.dfd = { ...(dfd ?? {}), numeroDocumento: own };
-  else if (mirror && !own && declares(rc.catalog, "LIFECYCLE", "numeroDocumento")) data.numeroDocumento = mirror;
-  return data;
-}
-
 const present = (data: Record<string, unknown>): CanonicalSourceSnapshot["data"] | null => (Object.keys(data).length ? data : null);
 
 /** Caminhos da fonte cujo valor governado NÃO vale: projeção CANONICAL (sempre) e projeção do TR exato (quando o TR traz o dado). */
@@ -526,11 +511,11 @@ export async function resolveSourcesV2(
           // traduzida/inventada); valem só os campos governados do próprio sujeito. Outro órgão/inexistente ⇒ PROCESS_NOT_FOUND.
           const subject = await getContractingSubjectView(rc.organizationId, rc.processId);
           if (subject?.kind !== "direta") throw unavailable("LIFECYCLE", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
-          put(source, mirrorDfdNumber(rc, await govern(rc, memo, source, {}, await processRecordOf(rc, memo))));
+          put(source, await govern(rc, memo, source, {}, await processRecordOf(rc, memo)));
           break;
         }
         const r = rows[0];
-        put(source, mirrorDfdNumber(rc, await govern(rc, memo, source, { ciclo: { estado: r.lifecycleState, geracao: r.generationNo, revisao: r.lifecycleRevision } }, await processRecordOf(rc, memo))));
+        put(source, await govern(rc, memo, source, { ciclo: { estado: r.lifecycleState, geracao: r.generationNo, revisao: r.lifecycleRevision } }, await processRecordOf(rc, memo)));
         break;
       }
       case "PRICE_RESEARCH": {

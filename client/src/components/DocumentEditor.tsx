@@ -48,26 +48,6 @@ export function DocumentEditor({
     },
   });
 
-  // LICIGOV-FAST-UX-01 — o conteúdo persistido mudou (ex.: recomposição) enquanto o editor está aberto: sem alteração local o editor acompanha a
-  // nova versão; com alteração local nada é sobrescrito em silêncio — o aviso oferece carregar a versão persistida (descarta as alterações locais).
-  const [seenInitial, setSeenInitial] = useState(initialContent);
-  const externalChange = seenInitial !== initialContent;
-  useEffect(() => {
-    if (!editor || !externalChange) return;
-    if (initialContent === content) { setSeenInitial(initialContent); return; } // eco do próprio salvamento automático
-    if (hasChanges) return;
-    editor.commands.setContent(initialContent, { emitUpdate: false });
-    setContent(initialContent);
-    setSeenInitial(initialContent);
-  }, [editor, externalChange, hasChanges, initialContent, content]);
-  const loadPersisted = () => {
-    if (!editor) return;
-    editor.commands.setContent(initialContent, { emitUpdate: false });
-    setContent(initialContent);
-    setSeenInitial(initialContent);
-    setHasChanges(false);
-  };
-
   const handleSave = () => {
     if (editor) {
       const content = editor.getHTML();
@@ -118,12 +98,6 @@ export function DocumentEditor({
 
   return (
     <div className="border rounded-lg overflow-hidden bg-background">
-      {externalChange && hasChanges && (
-        <div role="alert" data-testid="document-editor-stale" className="border-b border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-          O documento foi atualizado depois que você começou a editar. Suas alterações locais foram mantidas e não sobrescrevem a nova versão sem a sua decisão.
-          <Button variant="outline" size="sm" className="ml-2 h-6 px-2 text-xs" onClick={loadPersisted}>Carregar a versão atual (descarta minhas alterações)</Button>
-        </div>
-      )}
       {/* Toolbar */}
       <div className="border-b bg-muted/30 p-2 flex flex-wrap gap-1 items-center">
         <Button

@@ -105,8 +105,8 @@
     "semantic_hash": ""
   },
   "client/src/components/DocumentEditor.tsx": {
-    "mtime": 1797698057.525647,
-    "ast_hash": "749f5cbc8bbfa53eeff50e682bfae638",
+    "mtime": 1797698526.219418,
+    "ast_hash": "5023ba6af384f65500850cc4473403a0",
     "semantic_hash": ""
   },
   "client/src/components/EditItemDialog.tsx": {
@@ -14245,8 +14245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalSources.ts": {
-    "mtime": 1797697695.7678366,
-    "ast_hash": "bba92810a92c2358373019f95785d97e",
+    "mtime": 1797698526.2609618,
+    "ast_hash": "5cf2bfd26be84e165e888bed529199e7",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/governanceAdapter.ts": {
@@ -18825,8 +18825,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/licigov-fast-ux-01-mysql-smoke.test.ts": {
-    "mtime": 1797698239.3942318,
-    "ast_hash": "db48a5c047fe2817ed0e16b2b720d2ef",
+    "mtime": 1797698526.2613328,
+    "ast_hash": "fa4f4c657f567c95cf619b9f8fec224b",
     "semantic_hash": ""
   }
 }

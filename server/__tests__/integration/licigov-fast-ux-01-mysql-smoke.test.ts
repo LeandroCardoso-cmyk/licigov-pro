@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * LICIGOV-FAST-UX-01 — fluxo de minutas sem burocracia artificial (MySQL REAL DESCARTÁVEL, tenant SINTÉTICO, rotas reais).
- *   LF-1  número do DFD informado UMA vez vale para DFD e PP (espelho); valor explícito próprio nunca é sobrescrito; nada é inventado
+ *   LF-1  número do DFD ausente é lacuna visível (não bloqueio); informado uma vez vale para a PP; nada inventado nem herdado de outro processo
  *   LF-2  ETP/TR/PP elaboram a MINUTA com referência oficial ausente (lacuna explícita), recompõem com o pino exato (CAS) e a EMISSÃO continua estrita
  *   LF-3  exportação real DOCX/PDF da minuta: bytes não vazios, assinaturas PK/%PDF, DOCX legível, marca de minuta e revisão exata
  * Evidência: MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED (valores sintéticos de teste; nenhuma revisão humana, ato de órgão ou aprovação jurídica).
@@ -150,21 +150,17 @@ describe.skipIf(!DB)("LICIGOV-FAST-UX-01 — minutas sem bloqueio artificial, es
 
   const contentOf = async (processId: string, kind: string) => (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG, processId, kind]))[0]?.content;
 
-  it("LF-1 — o número do DFD é informado UMA vez: vale para a PP e para o próprio DFD; nada é inventado", async () => {
+  it("LF-1 — a ausência do número do DFD é lacuna visível (não bloqueio); informado UMA vez vale para a PP; nada é inventado nem herdado de outro processo", async () => {
     const w = await seedExtraProcess(ORG, `lf1-${RUN}`, 61);
     const m = U[`${ORG}:manager`];
     const mgr = await caller(m, ORG);
-    // sem número registrado: lacuna visível (não bloqueio), nada presumido
     const before = await view(m, ORG, w.processId, "pesquisa_precos");
     expect(before.preflight.missingValues).toContain("dfd.numeroDocumento");
     expect(before.canCompose).toBe(true);
-    // a pessoa informa UMA vez (pela captura da PP)
     await captureLikeUi(m, ORG, w.processId, "pesquisa_precos");
     expect((await view(m, ORG, w.processId, "pesquisa_precos")).preflight.missingValues ?? []).not.toContain("dfd.numeroDocumento");
-    // a PP cita o valor registrado (sem segunda digitação)
     await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: "pesquisa_precos", documentType: "pesquisa_precos", scope: {}, title: "PP (sintético)" } as any);
     expect(await contentOf(w.processId, "pesquisa_precos")).toContain("DFD nº 12/2026 (sintético)");
-    // outro processo do mesmo órgão não herda o valor
     const w2 = await seedExtraProcess(ORG, `lf1b-${RUN}`, 62);
     expect((await view(m, ORG, w2.processId, "pesquisa_precos")).preflight.missingValues).toContain("dfd.numeroDocumento");
   }, 300_000);
