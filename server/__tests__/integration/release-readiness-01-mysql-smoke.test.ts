@@ -5,6 +5,7 @@
  *         o resumo oficial mostra o bloqueio e a emissão é recusada pelo servidor
  *   RR-2  número do DFD informado UMA vez (o mesmo que PP/ETP citam) vale para o PRÓPRIO DFD; a emissão materializa a data; o ETP nunca
  *         recebe o número do DFD como número próprio; outro processo não herda nada
+ *   RR-3  "Exportar minuta exata" da Pesquisa de Preços: PDF e DOCX da revisão exata com bytes reais (o recibo vem com o arquivo)
  * Evidência: MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED (valores sintéticos de teste; nenhuma revisão humana, ato de órgão ou aprovação jurídica).
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
@@ -195,4 +196,29 @@ describe.skipIf(!DB)("RELEASE-READINESS-01 (B) — identificação do DFD: minut
     // outro órgão não lê o resumo do processo
     expect((await err((await caller(U[`${ORG_X}:manager`], ORG_X)).procurementProcess.officialSummary({ processId: w.processId, kind: "dfd" } as any)))?.code).toBe("NOT_FOUND");
   }, 400_000);
+
+  it("RR-3 — exportação exata da Pesquisa de Preços: PDF e DOCX da revisão exata com bytes reais; hash divergente recusado", async () => {
+    const w = await seedExtraProcess(ORG, `rr3-${RUN}`, 74);
+    const m = U[`${ORG}:manager`];
+    const mgr = await caller(m, ORG);
+    await captureLikeUi(m, ORG, w.processId, "pesquisa_precos");
+    await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: "pesquisa_precos", documentType: "pesquisa_precos", scope: {}, title: "PP (sintético)" } as any);
+    const d = (await rows<{ id: string; content: string }>("SELECT id, content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'pesquisa_precos'", [ORG, w.processId]))[0];
+    // a tela lista as revisões pelo mesmo contrato (draftExportTargets) e devolve o pin exato recebido
+    const targets: any = await mgr.procurementProcess.draftExportTargets({ processId: w.processId } as any);
+    const t = targets.targets.find((x: any) => x.kind === "pesquisa_precos");
+    expect(t?.documentId).toBe(d.id);
+    const sel = t.revisions.find((r: any) => r.revision === t.currentRevision);
+    expect(sel.contentHash).toBe(draftContentHash(d.content));
+    for (const fmt of ["pdf", "docx"] as const) {
+      const r: any = await mgr.procurementProcess.exportDraftSnapshot({ processId: w.processId, kind: "pesquisa_precos", pin: { documentId: d.id, revision: sel.revision, contentHash: sel.contentHash }, mode: "INDIVIDUAL", formats: [fmt] } as any);
+      expect(r.packageContentId).toMatch(/^dpk_/);                                  // o recibo…
+      expect(r.fileName).toMatch(new RegExp(`\\.${fmt}$`));
+      const bytes = STORED.get(String(r.url).replace(/^memory:\/\//, ""))!;          // …vem com o arquivo
+      expect(bytes.length).toBeGreaterThan(1000);
+      expect(bytes.subarray(0, fmt === "pdf" ? 4 : 2).toString()).toBe(fmt === "pdf" ? "%PDF" : "PK");
+      if (fmt === "docx") expect((await mammoth.extractRawText({ buffer: bytes })).value).toMatch(/MINUTA/);
+    }
+    expect((await err(mgr.procurementProcess.exportDraftSnapshot({ processId: w.processId, kind: "pesquisa_precos", pin: { documentId: d.id, revision: sel.revision, contentHash: "0".repeat(64) }, mode: "INDIVIDUAL", formats: ["pdf"] } as any)))).not.toBeNull();
+  }, 300_000);
 });

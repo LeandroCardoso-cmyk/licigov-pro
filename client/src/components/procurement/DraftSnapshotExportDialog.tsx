@@ -15,6 +15,13 @@ import { useSubjectScope } from "./contractingSubjectScope";
  * (individual, consolidado com anexos, pacote ZIP) e o formato. A tela envia de volta o pin exato recebido; nunca "a última".
  * Exportar não emite, não recompõe e não cria versão.
  */
+/** Download por âncora (não depende de pop-up): mesma entrega de `useJourneyExport`. */
+function startDownload(url: string, fileName: string): void {
+  const a = document.createElement("a");
+  a.href = url; a.download = fileName; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
 export default function DraftSnapshotExportDialog({
   processId, kind, open, onOpenChange, subject,
 }: {
@@ -29,7 +36,7 @@ export default function DraftSnapshotExportDialog({
   const [revision, setRevision] = React.useState<number | null>(null);
   const [mode, setMode] = React.useState<SnapshotMode>("INDIVIDUAL");
   const [format, setFormat] = React.useState<SnapshotFormat>("pdf");
-  const [result, setResult] = React.useState<{ text: string; pending: string | null } | null>(null);
+  const [result, setResult] = React.useState<{ text: string; pending: string | null; url: string; fileName: string } | null>(null);
 
   const selected = target?.revisions.find((r) => r.revision === (revision ?? target.currentRevision));
   const modes = availableModes(selected);
@@ -40,8 +47,12 @@ export default function DraftSnapshotExportDialog({
       setResult({
         text: `Revisão ${r.revision}${r.revision !== r.currentRevision ? ` (histórica; atual: ${r.currentRevision})` : ""} exportada. Identificação do conteúdo: ${r.packageContentId}.`,
         pending: pendingSummary(r.completeness, r.pendingDependencies),
+        url: r.url, fileName: r.fileName,
       });
-      window.open(r.url, "_blank", "noopener,noreferrer");
+      // RELEASE-READINESS-01 (C) — o arquivo chega DEPOIS da renderização: `window.open` fora do gesto do clique é barrado pelo bloqueador de
+      // pop-ups (o recibo aparecia, o arquivo não). Entrega por download (URL assinada com Content-Disposition: attachment), o mesmo padrão
+      // da exportação da etapa; o link "Baixar o arquivo" abaixo fica como entrega por clique, caso o navegador recuse o download automático.
+      startDownload(r.url, r.fileName);
     },
     onError: (e) => {
       toast.error(exportErrorMessage(e.message));
@@ -114,6 +125,9 @@ export default function DraftSnapshotExportDialog({
               <div className="rounded-md border border-border bg-muted/40 p-2 text-xs">
                 <p>{result.text}</p>
                 {result.pending && <p className="mt-1 text-amber-700 dark:text-amber-300">{result.pending}</p>}
+                <a href={result.url} download={result.fileName} rel="noopener" className="mt-1 inline-block font-medium text-primary underline" data-testid="draft-snapshot-download">
+                  Baixar o arquivo ({result.fileName})
+                </a>
               </div>
             )}
           </div>
