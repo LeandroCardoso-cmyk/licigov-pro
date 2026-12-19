@@ -299,7 +299,7 @@ async function loadCanonicalInputs(
     .map(([src]) => src));
   const sources = await ports.canonical.resolveSources(
     organizationId, subjectId, requiredSources(t.revision, t.catalog).filter((s) => !conditionalSubjectSources.has(s)), t.catalog, officialDocuments,
-    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}) },
+    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}), documentKind: t.identity.documentKind },
   );
   return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
 }

@@ -1815,8 +1815,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/OfficialPromotionSection.tsx": {
-    "mtime": 1797707534.037055,
-    "ast_hash": "82c009c2214e45365df247b62b52b049",
+    "mtime": 1797708188.1748974,
+    "ast_hash": "d27acf03ebb18d3bed42498bcf1b13eb",
     "semantic_hash": ""
   },
   "client/src/components/procurement/PesquisaPrecosWorkspace.tsx": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797707532.417055,
-    "ast_hash": "7b81250619370ed00d51978ea4fa7538",
+    "mtime": 1797708279.6479652,
+    "ast_hash": "8dea7a9b8325a3ba1e526d6c7107e17d",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -13290,8 +13290,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/r9-sem057-emission-preconditions.test.ts": {
-    "mtime": 1797605572.5855944,
-    "ast_hash": "489905b89fadc8b85c8916f6fbb414a1",
+    "mtime": 1797708305.711414,
+    "ast_hash": "c5fc2559874d1eab0cac015ec95a05ce",
     "semantic_hash": ""
   },
   "server/__tests__/unit/r9-sem072-package-authority.test.ts": {
@@ -13405,8 +13405,8 @@
     "semantic_hash": ""
   },
   "server/domain/emissionPreconditions.ts": {
-    "mtime": 1797707487.7970533,
-    "ast_hash": "0c392f04b1786326835f0e3c4ed23b98",
+    "mtime": 1797708030.7391906,
+    "ast_hash": "6e5577c8061ecc9d5bfa37a4f357e37a",
     "semantic_hash": ""
   },
   "server/domain/humanEditMarker.ts": {
@@ -13815,8 +13815,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
-    "mtime": 1797707487.8210533,
-    "ast_hash": "9ee4023793475b959f7d49bf3a29e21e",
+    "mtime": 1797708006.7905915,
+    "ast_hash": "f6a9afe143d2683c3d699472c00670b7",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/draftAdapter.ts": {
@@ -13885,8 +13885,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/ports.ts": {
-    "mtime": 1797707541.9450552,
-    "ast_hash": "a92bae0427a6edd9114a22c483e5032a",
+    "mtime": 1797708006.7896261,
+    "ast_hash": "cfdd4df9ed04832a37a59d4c3f27eced",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/portsRegistry.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1797707542.0290554,
-    "ast_hash": "95a1a10650e682805f703e604e25f487",
+    "mtime": 1797708006.7902102,
+    "ast_hash": "76b67dbb66196bccaa67b55c43040ca4",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14115,8 +14115,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer2.ts": {
-    "mtime": 1797707539.6130552,
-    "ast_hash": "7f68f0087dc07445f11fd76b4be55834",
+    "mtime": 1797708018.331051,
+    "ast_hash": "b60bf220459c42008fb85ed1185da862",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composerRequirements.ts": {
@@ -14245,8 +14245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalSources.ts": {
-    "mtime": 1797707487.8210533,
-    "ast_hash": "5cf2bfd26be84e165e888bed529199e7",
+    "mtime": 1797708006.7908826,
+    "ast_hash": "4d1fee53e6e178c2ae709f99f42eacbc",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/governanceAdapter.ts": {
@@ -14580,8 +14580,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/lifecycleLateBound.ts": {
-    "mtime": 1797605572.6032362,
-    "ast_hash": "dc6556541f39fcf85288c22c504e80a6",
+    "mtime": 1797708018.3302746,
+    "ast_hash": "bd63e703c2f61a78f0126e5ae6936408",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/globalFixtureLock.ts": {
@@ -18847,6 +18847,26 @@
   "docs/security/incident-2026-10/PRODUCTION_DB_RUNBOOK.md": {
     "mtime": 1797707484.0250533,
     "ast_hash": "4cd719e9762c37309bfd88bb7254fff2",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/emissionGate.test.ts": {
+    "mtime": 1797708188.1580744,
+    "ast_hash": "92744c82fb147e9615689d9378c59d08",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/emissionGate.ts": {
+    "mtime": 1797708188.1530783,
+    "ast_hash": "59aa2691a1d74ffad341ea68015a2fa6",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/release-readiness-01-mysql-smoke.test.ts": {
+    "mtime": 1797708274.4930997,
+    "ast_hash": "9319be6ef32b48ac64b0b8d29e3a43f8",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/release-readiness-01-dfd-identification.test.ts": {
+    "mtime": 1797708338.4490838,
+    "ast_hash": "9f8fd39e2f787cec5ff982ebde0d501e",
     "semantic_hash": ""
   }
 }

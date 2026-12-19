@@ -117,7 +117,7 @@ export function resolveTemplateVariables2(
   const missingCells: string[] = [];
   for (const def of ordered) {
     // Campo de sistema late-bound (ex.: data de emissão): NUNCA lido de fonte — nem exigido, nem fabricado — na composição.
-    if (isLateBoundVariable(def)) { lateBound.push(def.name); continue; }
+    if (isLateBoundVariable(def, catalog.version)) { lateBound.push(def.name); continue; }
     used.add(def.source);
     const snap = sources[def.source];
     const raw = snap ? readCatalogPath(snap.data, def.path) : undefined;

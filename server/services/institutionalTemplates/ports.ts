@@ -249,6 +249,8 @@ export interface CanonicalReferencePort {
       readonly pinned?: boolean; readonly preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>>;
       /** DOC-MODELS (Frente C) — sujeitos documentais pinados (contrato / parecer); ausente ⇒ as fontes CONTRACT/LEGAL_OPINION falham fechadas. */
       readonly subjects?: { readonly contractId?: string; readonly legalOpinionId?: string };
+      /** RELEASE-READINESS-01 (B) — tipo do documento composto (ex.: `dfd`): resolução canônica do número do PRÓPRIO DFD. */
+      readonly documentKind?: string;
     },
   ): Promise<Partial<Record<VariableSource2, CanonicalSourceSnapshot>>>;
   /**
