@@ -21,6 +21,7 @@ import { ALWAYS_DERIVED, PLATFORM_VARIABLES, validatePlatformProfiles, type Plat
 import { fail, issue, ok, type TemplateIssue, type TemplateResult } from "./types";
 import { templateCanonicalJson, templateHash } from "./semanticHash";
 import { normalizeValue2 } from "./valueTypes2";
+import { canonicalizeIncisos, ppTableProblems } from "../../../shared/ppTableRules";
 import type { VariableCatalog2, VariableSource2 } from "./variableCatalog2";
 
 export const GOVERNED_FIELDS_SCHEMA = "governed-fields/1";
@@ -143,7 +144,12 @@ export function validateGovernedSection(catalog: VariableCatalog2, scope: Govern
     }
     const norm = normalizeValue2(def, raw);
     if (!norm.ok) { issues.push(bad(`${source}.${path}`, norm.reason)); continue; }
-    out[path] = norm.value;
+    // PP-STRUCTURED-CAPTURE-01 — coerência dos quadros da Pesquisa de Preços (art. 23, § 1º) só na ESCRITA humana; a releitura do ledger tolera o histórico.
+    if (mode === "write" && def.type === "table" && Array.isArray(norm.value)) {
+      const problems = ppTableProblems(def.name, norm.value as readonly Record<string, unknown>[]);
+      if (problems.length) { issues.push(bad(`${source}.${path}`, problems.join(" "))); continue; }
+    }
+    out[path] = mode === "write" && def.type === "table" && Array.isArray(norm.value) ? canonicalizeIncisos(def.name, norm.value as Record<string, unknown>[]) : norm.value;
   }
   return issues.length ? fail(issues) : ok(out);
 }

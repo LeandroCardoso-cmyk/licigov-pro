@@ -11,6 +11,7 @@ import {
 import type { CanonicalSourceSnapshot, OfficialDocumentPin, TemplateComposeRequest } from "../../domain/institutionalTemplates/composer";
 import type { MasterMapping } from "../../domain/institutionalTemplates/masterCompiler";
 import type { VariableSource2 } from "../../domain/institutionalTemplates/variableCatalog2";
+import { ART23_PARAMETROS, PP_QUADRO_FONTES, PP_QUADRO_PARAMETROS } from "../../../shared/ppTableRules";
 
 export const BLL_MD_SHA256 = "6795b2abc858660d5658d8ce55afa3633cdbab772e1a7e32fd771cec43997904";
 export const BLL_MODEL_DIR = path.resolve(__dirname, "../../domain/institutionalTemplates/models/edital-pregao-eletronico-bll");
@@ -42,7 +43,12 @@ export function sampleValue(def: VariableDef2): unknown {
     case "url": return "https://exemplo.gov.br/sintetico";
     case "cnpj": return "11222333000181";
     case "document_ref": return { documentId: "odoc_tr_bll", lineageId: "odln_tr_bll", version: 2, contentHash: "a".repeat(64), title: "Termo de Referência" };
-    case "table": return [1, 2].map((n) => Object.fromEntries((def.columns ?? []).map((c) => [c.key, ((): unknown => {
+    // PP-STRUCTURED-CAPTURE-01 — quadros da PP têm coerência estrutural exigida na escrita (art. 23, § 1º): fixture sintética coerente.
+    case "table": if (def.name === PP_QUADRO_PARAMETROS) return ART23_PARAMETROS.map((p, i) => (i === 3
+      ? { inciso: p.inciso, parametro: p.parametro, utilizado: true, fontesConsultadas: "Fonte sintética" }
+      : { inciso: p.inciso, parametro: p.parametro, utilizado: false, motivoNaoUso: "Motivo sintético de teste" }));
+      if (def.name === PP_QUADRO_FONTES) return [1, 2].map((n) => ({ numero: String(n), item: `Item ${n}`, inciso: "IV", fonte: `Fonte sintética ${n}`, dataAcesso: "2026-09-30", precoUnitario: 2550 * n, documentoSuporte: `doc-${n}.pdf`, situacao: "válido" }));
+      return [1, 2].map((n) => Object.fromEntries((def.columns ?? []).map((c) => [c.key, ((): unknown => {
       switch (c.type) {
         case "string": case "text": return `${c.label ?? c.key} ${n}`;
         case "integer": return n;

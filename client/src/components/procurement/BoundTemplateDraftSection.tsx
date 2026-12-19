@@ -5,7 +5,7 @@ import GovernedFieldsCapture from "./GovernedFieldsCapture";
 import { useSubjectScope } from "./contractingSubjectScope";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
-import { REF_LABEL, effectivePins, shortHash, variableLabel, type OfficialPin, type RefKind, type ReferenceView } from "@/lib/directInstructionComposition";
+import { REF_LABEL, effectivePins, pendingResolutionHint, shortHash, variableLabel, type OfficialPin, type RefKind, type ReferenceView } from "@/lib/directInstructionComposition";
 import { BOUND_KIND_LABEL, SECTION_EDITABLE_KINDS, boundComposeRequest, boundDraftTitle, exportSubjectOf, type BoundKind } from "@/lib/boundTemplateComposition";
 
 /**
@@ -139,6 +139,10 @@ export default function BoundTemplateDraftSection(props: Props) {
           A minuta será elaborada com pendências explícitas ([REVISAR]) — nada é presumido:
           {preflight.pendingDecisions.length > 0 && <p className="mt-1">Decisões pendentes ({preflight.pendingDecisions.length}): {preflight.pendingDecisions.slice(0, 6).map(variableLabel).join("; ")}{preflight.pendingDecisions.length > 6 ? "…" : ""}</p>}
           {preflight.missingValues.length > 0 && <p className="mt-1">Dados não informados ({preflight.missingValues.length}): {preflight.missingValues.slice(0, 6).map(variableLabel).join("; ")}{preflight.missingValues.length > 6 ? "…" : ""}</p>}
+          {(() => {
+            const hints = [...new Set([...preflight.pendingDecisions, ...preflight.missingValues, ...preflight.missingTableCells].map(pendingResolutionHint).filter((h): h is string => h !== null))];
+            return hints.length > 0 ? <p className="mt-1" data-testid="bound-template-resolution-paths">Onde resolver: {hints.join("; ")}.</p> : null;
+          })()}
         </div>
       )}
       {preflight?.status === "BLOCKED" && (

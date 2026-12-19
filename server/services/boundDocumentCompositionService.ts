@@ -139,7 +139,7 @@ async function inspectBound(ports: TemplatePorts, p: {
       : { status: "BLOCKED", issues: r.issues.map((i) => ({ code: i.code, message: i.message })) };
     // Dados obrigatórios do processo que faltam (bloqueio MISSING_REQUIRED ou lacuna da minuta): a tela oferece a entrada governada.
     pendingPaths = r.status === "READY_FOR_COMPOSITION"
-      ? [...(r.draftGaps?.missingValues ?? []), ...(r.draftGaps?.pendingDecisions ?? [])].map((n) => `vars.${n}`)
+      ? [...(r.draftGaps?.missingValues ?? []), ...(r.draftGaps?.pendingDecisions ?? []), ...(r.draftGaps?.missingTableCells ?? []).map(tableOfCell)].map((n) => `vars.${n}`)
       : [
         ...r.issues.filter((i) => i.code === "MISSING_REQUIRED" && i.path).map((i) => i.path!),
         // Grupo excludente sem decisão registrada (ex.: contratações vinculadas do ETP): a decisão é capturada, nunca presumida.
@@ -199,6 +199,9 @@ export async function getBoundDocumentComposition(p: {
     ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.processId, catalog, pendingPaths }) : null;
   return { ...base, model, references, preflight, governed, draft: plainDraft(state), review, canCompose: blocked === null, compositionBlockedReason: blocked };
 }
+
+/** `<variável>.<coluna>` (célula obrigatória ausente de um quadro) → `<variável>`: a captura reabre o quadro inteiro. */
+const tableOfCell = (cell: string): string => cell.replace(/\.[^.]+$/, "");
 
 /** Situação do contrato em que a jornada OFERECE a minuta contratual pelo modelo (contrato ainda em minuta). A rota comum não muda. */
 export const CONTRACT_COMPOSABLE_STATUS = "minuta" as const;

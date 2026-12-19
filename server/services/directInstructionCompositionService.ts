@@ -162,7 +162,7 @@ export async function getDirectInstructionComposition(p: {
   // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 (auditoria P1) — também os dados que a minuta progressiva deixa como LACUNA (ex.: número do
   // DFD): não impedem elaborar, mas a emissão (STRICT) os exige — a tela oferece o registro governado deles (helper compartilhado).
   const pendingPaths = preflight?.status === "BLOCKED" ? (preflightIssuePaths ?? [])
-    : preflight?.status === "READY_FOR_COMPOSITION" ? [...preflight.missingValues, ...preflight.pendingDecisions].map((n) => `vars.${n}`) : [];
+    : preflight?.status === "READY_FOR_COMPOSITION" ? [...preflight.missingValues, ...preflight.pendingDecisions, ...preflight.missingTableCells.map((c) => c.replace(/\.[^.]+$/, ""))].map((n) => `vars.${n}`) : [];
   const governed: DirectInstructionCompositionView["governed"] = catalog
     ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.workspaceId, catalog, pendingPaths })
     : null;
