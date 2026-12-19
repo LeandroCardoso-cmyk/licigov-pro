@@ -33,7 +33,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -proot"
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --port=3306 -proot"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -62,6 +62,13 @@ jobs:
           echo "$BIN" >> "$GITHUB_PATH"
           "$BIN/mysql" --version
           "$BIN/mysqldump" --version
+          # O servidor temporário da inicialização da imagem responde só por socket (port 0); só o
+          # servidor definitivo aceita TCP. Aguarda (limitado) a porta definitiva antes do teste.
+          for i in $(seq 1 30); do
+            "$BIN/mysql" $HOSTARGS -N -e "SELECT 1;" >/dev/null 2>&1 && break
+            [ "$i" -lt 30 ] || { echo "❌ MySQL do service container não aceitou TCP em 60s."; exit 1; }
+            sleep 2
+          done
           "$BIN/mysql" $HOSTARGS -N -e "SELECT VERSION();"
 
       - name: 1) Criar banco de ORIGEM e semear fixture sintética

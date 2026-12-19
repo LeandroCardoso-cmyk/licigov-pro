@@ -110,8 +110,18 @@ jobs:
           name: db-backup-${{ needs.backup.outputs.target }}
           path: drill-in
 
-      - name: Instalar mysql-client
-        run: sudo apt-get update && sudo apt-get install -y mysql-client openssl
+      # PROD-DATA-GATE-01: sem apt-get. Na imagem ubuntu-26.04 o mysql-client vem pré-instalado junto
+      # do mysql-server; `apt-get install mysql-client` após `apt-get update` atualizava também o
+      # mysql-server, cujo postinst falhava (dpkg exit 1) — mesma falha dos runs 47910387647 e
+      # 49451208832 do teste de restauração. O job `backup` acima já usa o cliente pré-instalado.
+      - name: Conferir cliente MySQL e OpenSSL pré-instalados no runner
+        run: |
+          set -euo pipefail
+          for tool in mysql openssl gunzip; do
+            command -v "$tool" >/dev/null || { echo "❌ $tool ausente no runner."; exit 1; }
+          done
+          mysql --version
+          openssl version
 
       - name: Drill — validar destino, restaurar e verificar (sem expor dados/secrets)
         working-directory: drill-in
