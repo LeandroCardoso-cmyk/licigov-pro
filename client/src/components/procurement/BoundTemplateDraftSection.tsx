@@ -52,6 +52,17 @@ export default function BoundTemplateDraftSection(props: Props) {
   const [editing, setEditing] = React.useState<string | null>(null);
   const [exportOpen, setExportOpen] = React.useState(false);
   const editKey = React.useRef<string | null>(null);
+  // LICIGOV-FAST-UX-01 — a edição nasce de uma versão EXATA (hash + texto). Se a minuta persistida mudar (ex.: recomposição), o editor não fica com
+  // o texto antigo: sem alteração local ele acompanha a nova versão; com alteração local mantém o texto, avisa e só oferece carregar a nova versão.
+  const [editBase, setEditBase] = React.useState<{ hash: string; content: string } | null>(null);
+  const liveDraft = view?.draft ?? null;
+  const editStale = editing !== null && editBase !== null && !!liveDraft && liveDraft.contentHash !== editBase.hash;
+  React.useEffect(() => {
+    if (!editStale || !liveDraft || liveDraft.content === null) return;
+    if (editing === editBase!.content) { setEditing(liveDraft.content); setEditBase({ hash: liveDraft.contentHash, content: liveDraft.content }); editKey.current = null; }
+  }, [editStale, liveDraft?.contentHash]);
+  const reloadEdit = () => { if (liveDraft?.content != null) { setEditing(liveDraft.content); setEditBase({ hash: liveDraft.contentHash, content: liveDraft.content }); editKey.current = null; } };
+  const stopEdit = () => { setEditing(null); setEditBase(null); editKey.current = null; };
 
   const refresh = async () => { await Promise.all([base.refetch(), pinned ? withPins.refetch() : Promise.resolve()]); await props.onComposed?.(); };
 
@@ -88,7 +99,7 @@ export default function BoundTemplateDraftSection(props: Props) {
     try {
       await save.mutateAsync(scoped({ processId, kind: "pesquisa_precos" as const, content: editing, expectedContentHash: draft.contentHash, idempotencyKey }));
       editKey.current = null;
-      setEditing(null);
+      stopEdit();
       await refresh();
       setNotice({ kind: "ok", text: "Alterações da minuta registradas (histórico preservado)." });
     } catch (e) {
@@ -184,7 +195,7 @@ export default function BoundTemplateDraftSection(props: Props) {
             <span className="flex gap-2">
               <button type="button" onClick={() => setExportOpen(true)} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Exportar PDF/DOCX</button>
               {canAuthor && SECTION_EDITABLE_KINDS.has(props.kind) && editing === null && draft.content !== null && (
-                <button type="button" onClick={() => { setEditing(draft.content); editKey.current = null; }} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Revisar texto</button>
+                <button type="button" onClick={() => { setEditing(draft.content); setEditBase({ hash: draft.contentHash, content: draft.content as string }); editKey.current = null; }} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Revisar texto</button>
               )}
             </span>
           </div>
@@ -196,11 +207,17 @@ export default function BoundTemplateDraftSection(props: Props) {
           {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && <p className="text-[11px] text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}
           {editing !== null ? (
             <div className="space-y-2">
+              {editStale && (
+                <div role="alert" data-testid="bound-template-stale" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                  A minuta foi atualizada (nova versão, controle {shortHash(liveDraft!.contentHash)}) depois que você começou a editar. Suas alterações continuam abaixo e NÃO serão gravadas sobre a nova versão.
+                  <button type="button" onClick={reloadEdit} className="ml-2 rounded-md border border-amber-400 px-2 py-0.5 font-medium hover:bg-amber-100 dark:hover:bg-amber-900">Carregar a nova versão (descarta minhas alterações)</button>
+                </div>
+              )}
               <textarea aria-label="Texto da minuta" value={editing} onChange={(e) => setEditing(e.target.value)} rows={16} className="w-full rounded-md border border-input bg-background p-2 font-mono text-xs" />
               <div className="flex gap-2">
-                <button type="button" disabled={save.isPending || editing === draft.content || !editing.trim()} onClick={() => void doSave()}
+                <button type="button" disabled={editStale || save.isPending || editing === (editBase?.content ?? draft.content) || !editing.trim()} onClick={() => void doSave()}
                   className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">{save.isPending ? "Salvando…" : "Salvar alterações"}</button>
-                <button type="button" onClick={() => { setEditing(null); editKey.current = null; }} className="rounded-md border border-border px-3 py-1.5 text-xs">Cancelar</button>
+                <button type="button" onClick={stopEdit} className="rounded-md border border-border px-3 py-1.5 text-xs">Cancelar</button>
               </div>
             </div>
           ) : (SECTION_EDITABLE_KINDS.has(props.kind) || isContract) && draft.content ? (

@@ -116,6 +116,13 @@ export const DIRECT_PREPARATORY_KINDS: ReadonlySet<TemplateDocumentKind> = new S
  */
 const PROGRESSIVE_SCOPE: Partial<Record<TemplateDocumentKind, ProgressiveScope>> = {
   contr_direta: { absentDocumentRefs: true, governedLifecycle: true },
+  // LICIGOV-FAST-UX-01 — preparação ≠ emissão: a MINUTA de Pesquisa/ETP/TR/Projeto Básico pode ser elaborada, visualizada, editada e exportada
+  // antes de os documentos citados (DFD/Pesquisa/ETP) serem emitidos. A citação ausente vira lacuna EXPLÍCITA ([REVISAR: referência ao …]) —
+  // o número do DFD (dado governado do ciclo) ausente também é lacuna; nenhum pin oficial é criado nem presumido; a EMISSÃO recompõe em STRICT sem escopo (referência oficial exata + sem marcadores).
+  pesquisa_precos: { absentDocumentRefs: true, governedLifecycle: true },
+  etp: { absentDocumentRefs: true, governedLifecycle: true },
+  tr: { absentDocumentRefs: true, governedLifecycle: true },
+  projeto_basico: { absentDocumentRefs: true, governedLifecycle: true },
 };
 export function progressiveScopeFor(kind: TemplateDocumentKind): ProgressiveScope | undefined {
   return PROGRESSIVE_SCOPE[kind];

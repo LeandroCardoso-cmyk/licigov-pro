@@ -277,12 +277,19 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
         revs = await seedCandidateGoverned(w, p.catalog as any, { tag: `${slug}-${RUN}`, ...revs, ...(scenario ? { scenario } : {}) });
       }
       const inp = { processId: w.processId, documentKind: kind, documentType: kind, scope: {}, title: `${p.displayName} (sintético)`, ...(pins ? { officialPins: pins } : {}) };
-      return { inp, gen: () => mgr.institutionalTemplates.compose.generate(inp as any) as Promise<any> };
+      // LICIGOV-FAST-UX-01 — minuta já composta (ex.: com lacuna de referência) é recomposta com o pino escolhido, por CAS do hash visto.
+      const gen = async () => {
+        const existing = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, kind]))[0];
+        return mgr.institutionalTemplates.compose.generate({ ...inp, ...(existing ? { recompose: { expectedContentHash: draftContentHash(existing.content) } } : {}) } as any) as Promise<any>;
+      };
+      return { inp, gen };
     };
     const contentOf = async (kind: string) => (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, kind]))[0].content;
 
     const pesquisaPin = await emit("pesquisa_precos");
-    expect((await err((await compose("etp", "etp")).gen()))?.message).toMatch(/OFFICIAL_PIN_REQUIRED/);
+    // LICIGOV-FAST-UX-01 — sem a Pesquisa oficial a MINUTA do ETP compõe com lacuna explícita (nenhuma versão presumida); a emissão exige o pino exato.
+    await (await compose("etp", "etp")).gen();
+    expect(await contentOf("etp")).toMatch(/\[REVISAR: referência ao .*nenhuma versão foi presumida\]/);
     await (await compose("etp", "etp", { PESQUISA: pesquisaPin })).gen();
     const etpText = await contentOf("etp");
     expect(etpText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);

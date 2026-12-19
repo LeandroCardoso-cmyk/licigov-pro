@@ -16,13 +16,16 @@ describe("processNumberParts — exercício e sequência do número do processo"
     ["2026/0001", 2026, "0001"],
     ["45/2026", 2026, "45"],
     [" 045 / 2026 ", 2026, "045"],
+    ["HOM-L1-001/2026", 2026, "HOM-L1-001"], // identificador alfanumérico na sequência (fixture HOM-L1-001/2026)
+    ["PE-12/2026", 2026, "PE-12"],
+    ["2026/PE-12", 2026, "PE-12"],
     ["2026/2025", 2026, "2025"],   // os dois lados parecem ano ⇒ vale o formato do sistema (AAAA/…)
   ])("%s ⇒ exercício %i, sequência %s", (n, year, seq) => {
     expect(processNumberParts(n)).toEqual({ year, sequence: seq });
     expect(processYearOf(n)).toBe(year);
   });
 
-  it.each(["IJ-123", "123", "12/34", "2026-253", "2026/253/1", "", "1899/10", "abc/2026"])("%s ⇒ sem exercício; sequência = número inteiro (nada inventado)", (n) => {
+  it.each(["IJ-123", "123", "12/34", "2026-253", "2026/253/1", "", "1899/10", "abc/2026", "HOM-L1-001/26", "HOM/2026"])("%s ⇒ sem exercício; sequência = número inteiro (nada inventado)", (n) => {
     expect(processNumberParts(n)).toEqual({ year: null, sequence: n.trim() });
   });
 
