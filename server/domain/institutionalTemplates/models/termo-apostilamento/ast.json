@@ -1,0 +1,920 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "var",
+          "name": "contrato.sequenciaInstrumento"
+        },
+        {
+          "t": "text",
+          "v": "ª APOSTILA AO CONTRATO Nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.numeroContrato"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "pos.anoContrato"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contrato"
+            }
+          ],
+          [
+            {
+              "t": "text",
+              "v": "nº "
+            },
+            {
+              "t": "var",
+              "name": "pos.numeroContrato"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "pos.anoContrato"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto do contrato"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contratado"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            },
+            {
+              "t": "text",
+              "v": " — CNPJ nº "
+            },
+            {
+              "t": "var",
+              "name": "pos.contratadoCnpj"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Registros desta apostila"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "apostila.listaRegistros"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "text",
+          "v": "O "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteCargo"
+        },
+        {
+          "t": "text",
+          "v": " do "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", no uso de suas atribuições e com fundamento no art. 136 da Lei nº 14.133, de 1º de abril de 2021, e nas cláusulas do Contrato nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.numeroContrato"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "pos.anoContrato"
+        },
+        {
+          "t": "text",
+          "v": ", tendo em vista o que consta do Processo Administrativo nº "
+        },
+        {
+          "t": "var",
+          "name": "processo.numeroProcesso"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "APOSTILA"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": " o referido contrato para registrar o que segue."
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaReajuste",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0001",
+          "numbering": "auto",
+          "title": [
+            {
+              "t": "text",
+              "v": "REAJUSTE"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica registrado o reajuste dos preços contratados, previsto na cláusula de reajuste do contrato, pela variação acumulada do "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.indiceReajuste"
+                },
+                {
+                  "t": "text",
+                  "v": " no período de "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.periodoApuracaoIndice"
+                },
+                {
+                  "t": "text",
+                  "v": ", correspondente a "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.percentualReajuste"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Data-base: "
+                },
+                {
+                  "t": "var",
+                  "name": "contrato.dataBaseReajuste"
+                },
+                {
+                  "t": "text",
+                  "v": ". Anualidade completada em "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.dataAnualidade"
+                },
+                {
+                  "t": "text",
+                  "v": ". Os preços reajustados aplicam-se às parcelas executadas a partir dessa data."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Preços reajustados:"
+                }
+              ]
+            },
+            {
+              "t": "dataTable",
+              "tableKey": "quadro-precos-reajustados",
+              "source": "apostila.quadroPrecosReajustados",
+              "columns": [
+                {
+                  "key": "item",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Item"
+                    }
+                  ]
+                },
+                {
+                  "key": "precoVigente",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Preço vigente (R$)"
+                    }
+                  ]
+                },
+                {
+                  "key": "indice",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Índice"
+                    }
+                  ]
+                },
+                {
+                  "key": "precoReajustado",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Preço reajustado (R$)"
+                    }
+                  ]
+                },
+                {
+                  "key": "quantidadeAExecutar",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Quantidade a executar"
+                    }
+                  ]
+                },
+                {
+                  "key": "valor",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Valor (R$)"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O valor do contrato passa de "
+                },
+                {
+                  "t": "var",
+                  "name": "contrato.valorAtual"
+                },
+                {
+                  "t": "text",
+                  "v": " para "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.valorPosterior"
+                },
+                {
+                  "t": "text",
+                  "v": ", considerado o saldo a executar."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaRepactuacao",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0002",
+          "numbering": "auto",
+          "title": [
+            {
+              "t": "text",
+              "v": "REPACTUAÇÃO"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica registrada a repactuação dos preços contratados, prevista na cláusula de repactuação do contrato, a pedido do CONTRATADO formulado em "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.dataPedidoRepactuacao"
+                },
+                {
+                  "t": "text",
+                  "v": ", com fundamento em "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.fundamentoRepactuacao"
+                },
+                {
+                  "t": "text",
+                  "v": ", conforme a análise da planilha de custos e formação de preços "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.referenciaAnaliseRepactuacao"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Os novos preços, com efeitos financeiros a partir de "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.dataEfeitosRepactuacao"
+                },
+                {
+                  "t": "text",
+                  "v": ", são os seguintes:"
+                }
+              ]
+            },
+            {
+              "t": "dataTable",
+              "tableKey": "quadro-precos-repactuados",
+              "source": "apostila.quadroPrecosRepactuados",
+              "columns": [
+                {
+                  "key": "item",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Item"
+                    }
+                  ]
+                },
+                {
+                  "key": "precoVigente",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Preço vigente (R$)"
+                    }
+                  ]
+                },
+                {
+                  "key": "precoRepactuado",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Preço repactuado (R$)"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O valor do contrato passa de "
+                },
+                {
+                  "t": "var",
+                  "name": "contrato.valorAtual"
+                },
+                {
+                  "t": "text",
+                  "v": " para "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.valorPosterior"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaCompensacaoFinanceira",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0003",
+          "numbering": "auto",
+          "title": [
+            {
+              "t": "text",
+              "v": "ATUALIZAÇÃO, COMPENSAÇÃO OU PENALIZAÇÃO FINANCEIRA"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica registrada a "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.tipoRegistroFinanceiro"
+                },
+                {
+                  "t": "text",
+                  "v": " decorrente das condições de pagamento do contrato, no valor de "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.valorRegistroFinanceiro"
+                },
+                {
+                  "t": "text",
+                  "v": ", apurada conforme a memória de cálculo "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.referenciaMemoriaFinanceira"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaAlteracaoRazaoSocial",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0004",
+          "numbering": "auto",
+          "title": [
+            {
+              "t": "text",
+              "v": "ALTERAÇÃO DA RAZÃO OU DENOMINAÇÃO SOCIAL"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica registrada a alteração da razão social ou da denominação do CONTRATADO, inscrito no CNPJ sob o nº "
+                },
+                {
+                  "t": "var",
+                  "name": "pos.contratadoCnpj"
+                },
+                {
+                  "t": "text",
+                  "v": ", de "
+                },
+                {
+                  "t": "var",
+                  "name": "pos.contratadoRazaoSocial"
+                },
+                {
+                  "t": "text",
+                  "v": " para "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.razaoSocialNova"
+                },
+                {
+                  "t": "text",
+                  "v": ", conforme "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.documentoAlteracaoSocietaria"
+                },
+                {
+                  "t": "text",
+                  "v": ", mantidos o mesmo CNPJ e todas as condições contratuais."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaEmpenhoDotacao",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0005",
+          "numbering": "auto",
+          "title": [
+            {
+              "t": "text",
+              "v": "EMPENHO E DOTAÇÃO ORÇAMENTÁRIA"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica registrado que as despesas do contrato no exercício de "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.exercicio"
+                },
+                {
+                  "t": "text",
+                  "v": " correrão à conta da dotação orçamentária "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.dotacaoOrcamentaria"
+                },
+                {
+                  "t": "text",
+                  "v": " — Fonte de recursos: "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.fonteRecursos"
+                },
+                {
+                  "t": "text",
+                  "v": ", conforme a nota de empenho nº "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.numeroEmpenho"
+                },
+                {
+                  "t": "text",
+                  "v": ", no valor de "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.valorEmpenho"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaProrrogacaoCronograma",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0006",
+          "numbering": "auto",
+          "title": [
+            {
+              "t": "text",
+              "v": "PRORROGAÇÃO DO CRONOGRAMA POR SUSPENSÃO OU PARALISAÇÃO"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica registrada a prorrogação automática do cronograma de execução por "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.periodoSuspensao"
+                },
+                {
+                  "t": "text",
+                  "v": ", correspondente ao período de "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.tipoInterrupcao"
+                },
+                {
+                  "t": "text",
+                  "v": " determinado pelo CONTRATANTE de "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.dataInicioSuspensao"
+                },
+                {
+                  "t": "text",
+                  "v": " a "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.dataFimSuspensao"
+                },
+                {
+                  "t": "text",
+                  "v": ", conforme "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.referenciaOrdemSuspensao"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O prazo de execução passa a terminar em "
+                },
+                {
+                  "t": "var",
+                  "name": "apostila.novoTerminoExecucao"
+                },
+                {
+                  "t": "text",
+                  "v": ", e o cronograma físico-financeiro atualizado integra esta apostila."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "numbered": true,
+      "inline": [
+        {
+          "t": "text",
+          "v": "Permanecem inalteradas as demais cláusulas e condições do contrato."
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "numbered": true,
+      "inline": [
+        {
+          "t": "text",
+          "v": "Esta apostila será juntada ao processo, comunicada ao CONTRATADO e divulgada no sítio eletrônico oficial do CONTRATANTE."
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "var",
+          "name": "instituicao.municipioSede"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "var",
+          "name": "documento.dataEmissao"
+        },
+        {
+          "t": "text",
+          "v": "."
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteNome"
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteCargo"
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.apostilaCienciaContratado",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "Ciente:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRepresentanteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

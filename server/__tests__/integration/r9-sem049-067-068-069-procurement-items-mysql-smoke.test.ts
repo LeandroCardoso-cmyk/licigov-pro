@@ -115,7 +115,7 @@ describe.skipIf(!DB)("R9 / SEM-049, 055, 067, 068, 069 — Itens da contrataçã
     expect(r.created).toHaveLength(3);
     expect(r.alreadyPresent).toEqual([]);
     expect(await count("SELECT COUNT(*) n FROM procurement_items WHERE organization_id = ? AND process_id = ? AND description = 'Detergente neutro'", [ORG, pid])).toBe(2);
-    const [keys] = await conn.execute<mysql.RowDataPacket[]>("SELECT source_item_key k FROM procurement_item_source_links WHERE organization_id = ? AND process_id = ? ORDER BY id", [ORG, pid]);
+    const [keys] = await conn.execute<mysql.RowDataPacket[]>("SELECT source_item_key k FROM procurement_item_source_links WHERE organization_id = ? AND process_id = ? AND source_type = 'dfd' ORDER BY id", [ORG, pid]);
     expect((keys as any[]).map((k) => String(k.k))).toEqual([expect.stringMatching(/#r1:$/), expect.stringMatching(/#r2:$/), expect.stringMatching(/#r3:$/)]);
     expect((await c.procurementItems.candidates({ processId: pid, source: "dfd" })).candidates).toHaveLength(0);
     expect((await ws()).sources.dfdRows).toBe(0);

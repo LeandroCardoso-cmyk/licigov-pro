@@ -461,9 +461,11 @@ export const proposalRequests = mysqlTable("proposal_requests", {
   responsavelEmail: varchar("responsavelEmail", { length: 320 }).notNull(),
   responsavelTelefone: varchar("responsavelTelefone", { length: 20 }).notNull(),
   // Plano solicitado
-  planSlug: varchar("planSlug", { length: 50 }).notNull(),
-  planName: varchar("planName", { length: 100 }).notNull(),
-  planPrice: int("planPrice").notNull(), // Preço em centavos
+  // LR-02 (LICIGOV-LAUNCH-READY, migration 0320) — a manifestação de interesse NÃO depende de plano/preço/seed: anuláveis.
+  // Linhas antigas mantêm os valores gravados; novas solicitações não gravam plano nem preço.
+  planSlug: varchar("planSlug", { length: 50 }),
+  planName: varchar("planName", { length: 100 }),
+  planPrice: int("planPrice"), // Preço em centavos (legado)
   // Status da solicitação
   status: mysqlEnum("status", ["pending", "documents_sent", "empenho_received", "activated", "cancelled"])
     .default("pending")
@@ -488,7 +490,11 @@ export const proposalRequests = mysqlTable("proposal_requests", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   activatedAt: timestamp("activatedAt"), // Quando a assinatura foi ativada
-});
+  /** ADMIN-1 — cliente comercial (`commercial_clients.id`) ao qual a solicitação foi vinculada; NULL até a conversão. */
+  commercialClientId: int("commercial_client_id"),
+}, (table) => [
+  index("idx_proposal_requests_commercial_client").on(table.commercialClientId),
+]);
 
 export type ProposalRequest = typeof proposalRequests.$inferSelect;
 export type InsertProposalRequest = typeof proposalRequests.$inferInsert;
@@ -528,7 +534,21 @@ export const companyDocuments = mysqlTable("company_documents", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   uploadedBy: int("uploadedBy").notNull(), // ID do admin que fez upload
-});
+  // ADMIN-2 — upload GOVERNADO (só linhas novas; linhas legadas ficam NULL e não são reinterpretadas):
+  // SHA-256 calculado pelo servidor; validade como data de calendário (AAAA-MM-DD, término inclusivo);
+  // versão única por tipo (`version_key` = "{type}:{version}", UNIQUE com NULL nas legadas); arquivamento lógico.
+  fileSha256: varchar("file_sha256", { length: 64 }),
+  validUntil: varchar("valid_until", { length: 10 }),
+  versionKey: varchar("version_key", { length: 64 }),
+  uploadIdempotencyKey: varchar("upload_idempotency_key", { length: 64 }),
+  archivedAt: datetime("archived_at", { mode: "string", fsp: 3 }),
+  archivedByUserId: int("archived_by_user_id"),
+  archiveReason: varchar("archive_reason", { length: 500 }),
+  correlationId: varchar("correlation_id", { length: 64 }),
+}, (table) => [
+  unique("company_documents_version_key").on(table.versionKey),
+  unique("company_documents_upload_idempotency_key").on(table.uploadIdempotencyKey),
+]);
 
 export type CompanyDocument = typeof companyDocuments.$inferSelect;
 export type InsertCompanyDocument = typeof companyDocuments.$inferInsert;
@@ -5101,7 +5121,377 @@ export const licensedModulesTable = mysqlTable("licensed_modules", {
   licensedFeatures:   text("licensed_features"),
   correlationId:      varchar("correlation_id", { length: 64 }).notNull().default(""),
   createdAt:          datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  /**
+   * ADMIN-1 — licença VIGENTE do par (organização, módulo): vale `"{organizationId}:{businessDomainCode}"` na única linha
+   * vigente e NULL nas demais (o MySQL admite múltiplos NULL sob UNIQUE — mesmo padrão de `institutional_invitations.activeKey`).
+   * Linhas legadas ficam NULL: a migration não escolhe qual licença histórica prevalece. Ver `server/domain/licenseResolution.ts`.
+   */
+  currentKey:         varchar("current_key", { length: 80 }),
+  /** ADMIN-1 — situação comercial: `active` | `suspended`. NULL em linha legada (derivada de `active`). */
+  commercialStatus:   varchar("commercial_status", { length: 24 }),
+  /** ADMIN-1 — CAS otimista das mutações governadas. */
+  rowVersion:         int("row_version").notNull().default(0),
+  reactivatedAt:      datetime("reactivated_at", { mode: "string", fsp: 3 }),
+  updatedAt:          datetime("updated_at", { mode: "string", fsp: 3 }),
+  updatedByUserId:    int("updated_by_user_id"),
+}, (table) => [
+  unique("licensed_modules_current_key").on(table.currentKey),
+]);
+
+/**
+ * ADMIN-1 — histórico APPEND-ONLY das mutações governadas de licença (nunca atualizado nem apagado).
+ * `idempotency_key` UNIQUE torna o replay de uma mesma mutação inócuo.
+ */
+export const licensedModuleEventsTable = mysqlTable("licensed_module_events", {
+  id:                 int("id").autoincrement().primaryKey(),
+  licensedModuleId:   varchar("licensed_module_id", { length: 20 }).notNull(),
+  organizationId:     int("organization_id").notNull(),
+  businessDomainCode: varchar("business_domain_code", { length: 50 }).notNull(),
+  action:             varchar("action", { length: 24 }).notNull(),
+  beforeJson:         text("before_json"),
+  afterJson:          text("after_json").notNull(),
+  reason:             varchar("reason", { length: 500 }),
+  actorUserId:        int("actor_user_id").notNull(),
+  idempotencyKey:     varchar("idempotency_key", { length: 64 }),
+  /** SHA-256 do pedido canônico: mesma chave com pedido DIFERENTE ⇒ IDEMPOTENCY_KEY_REUSED (nunca replay silencioso). */
+  requestHash:        varchar("request_hash", { length: 64 }).notNull().default(""),
+  correlationId:      varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:          datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("licensed_module_events_idempotency_key").on(table.idempotencyKey),
+  index("idx_lme_org_domain").on(table.organizationId, table.businessDomainCode, table.id),
+]);
+
+/**
+ * ADMIN-1 — capacidades de plataforma (Control Center). Uma linha por concessão; `active_key` =
+ * `"{userId}:{capability}"` enquanto vigente e NULL após revogação (no máximo uma concessão vigente por par).
+ * A capacidade só tem efeito para quem é administrador de plataforma (`users.role = 'admin'`).
+ */
+export const platformCapabilityGrantsTable = mysqlTable("platform_capability_grants", {
+  id:               int("id").autoincrement().primaryKey(),
+  userId:           int("user_id").notNull(),
+  capability:       varchar("capability", { length: 40 }).notNull(),
+  activeKey:        varchar("active_key", { length: 80 }),
+  grantSource:      varchar("grant_source", { length: 24 }).notNull(),
+  grantedByUserId:  int("granted_by_user_id"),
+  grantedAt:        datetime("granted_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  revokedByUserId:  int("revoked_by_user_id"),
+  revokedAt:        datetime("revoked_at", { mode: "string", fsp: 3 }),
+  reason:           varchar("reason", { length: 500 }),
+  correlationId:    varchar("correlation_id", { length: 64 }).notNull().default(""),
+}, (table) => [
+  unique("platform_capability_grants_active_key").on(table.activeKey),
+  index("idx_pcg_user").on(table.userId),
+]);
+
+/**
+ * ADMIN-1 — cliente comercial institucional (back-office do fornecedor). Segregado dos dados dos tenants:
+ * a organização é referenciada como CLIENTE (`organization_id`, 1:1 e anulável enquanto prospect), nunca como dona do dado.
+ */
+export const commercialClientsTable = mysqlTable("commercial_clients", {
+  id:                     int("id").autoincrement().primaryKey(),
+  organizationId:         int("organization_id"),
+  legalName:              varchar("legal_name", { length: 255 }).notNull(),
+  /** CNPJ normalizado (14 dígitos) ou NULL. */
+  cnpj:                   varchar("cnpj", { length: 14 }),
+  esfera:                 varchar("esfera", { length: 16 }).notNull().default("municipal"),
+  uf:                     varchar("uf", { length: 2 }),
+  municipio:              varchar("municipio", { length: 100 }),
+  commercialStatus:       varchar("commercial_status", { length: 24 }).notNull().default("prospect"),
+  contactName:            varchar("contact_name", { length: 255 }),
+  contactRole:            varchar("contact_role", { length: 150 }),
+  contactEmail:           varchar("contact_email", { length: 320 }),
+  contactPhone:           varchar("contact_phone", { length: 30 }),
+  notes:                  text("notes"),
+  creationIdempotencyKey: varchar("creation_idempotency_key", { length: 64 }),
+  rowVersion:             int("row_version").notNull().default(0),
+  createdByUserId:        int("created_by_user_id").notNull(),
+  updatedByUserId:        int("updated_by_user_id"),
+  correlationId:          varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:              datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:              datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_clients_organization_id").on(table.organizationId),
+  unique("commercial_clients_cnpj").on(table.cnpj),
+  unique("commercial_clients_creation_idempotency_key").on(table.creationIdempotencyKey),
+  index("idx_commercial_clients_status").on(table.commercialStatus),
+]);
+
+/**
+ * ADMIN-2 — relacionamento comercial (CRM) do FORNECEDOR com o cliente: registro APPEND-ONLY de interações (contato,
+ * reunião, visita, e-mail, nota) com próximo passo opcional. Datas de calendário AAAA-MM-DD (sem fuso). Nunca editado nem
+ * apagado pela aplicação; correção = nova interação.
+ */
+export const commercialClientInteractionsTable = mysqlTable("commercial_client_interactions", {
+  id:              int("id").autoincrement().primaryKey(),
+  clientId:        int("client_id").notNull(),
+  kind:            varchar("kind", { length: 24 }).notNull(),
+  occurredOn:      varchar("occurred_on", { length: 10 }).notNull(),
+  summary:         text("summary").notNull(),
+  nextStep:        varchar("next_step", { length: 500 }),
+  nextStepOn:      varchar("next_step_on", { length: 10 }),
+  createdByUserId: int("created_by_user_id").notNull(),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("commercial_client_interactions_idempotency_key").on(table.idempotencyKey),
+  index("idx_cci_client").on(table.clientId, table.occurredOn),
+  index("idx_cci_next_step").on(table.nextStepOn),
+]);
+
+/**
+ * ADMIN-2 — proposta comercial do fornecedor ao cliente, com VALOR EXPLÍCITO em centavos inteiros (BIGINT, sem float).
+ * Numeração sequencial por cliente (UNIQUE). Ciclo: draft → sent → accepted | rejected | withdrawn (draft → withdrawn);
+ * edição só em rascunho; "expirada" é calculada (enviada com `valid_until` passado), nunca gravada.
+ */
+export const commercialProposalsTable = mysqlTable("commercial_proposals", {
+  id:              int("id").autoincrement().primaryKey(),
+  clientId:        int("client_id").notNull(),
+  sequenceNo:      int("sequence_no").notNull(),
+  title:           varchar("title", { length: 255 }).notNull(),
+  scope:           text("scope"),
+  modulesJson:     text("modules_json"),
+  amountCents:     bigint("amount_cents", { mode: "number" }).notNull(),
+  billingPeriod:   varchar("billing_period", { length: 16 }).notNull(),
+  termMonths:      int("term_months"),
+  validUntil:      varchar("valid_until", { length: 10 }),
+  status:          varchar("status", { length: 16 }).notNull().default("draft"),
+  statusReason:    varchar("status_reason", { length: 500 }),
+  sentAt:          datetime("sent_at", { mode: "string", fsp: 3 }),
+  decidedAt:       datetime("decided_at", { mode: "string", fsp: 3 }),
+  rowVersion:      int("row_version").notNull().default(0),
+  createdByUserId: int("created_by_user_id").notNull(),
+  updatedByUserId: int("updated_by_user_id"),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:     varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  // ADMIN-UX-03 (0327) — condições comerciais DESTA proposta (JSON; pré-preenchidas pelos padrões do fornecedor na criação,
+  // editáveis só em rascunho; NULL = proposta anterior às condições estruturadas — nunca preenchida retroativamente).
+  conditionsJson:  text("conditions_json"),
+  // ADMIN-UX-03 (0327) — identidade do fornecedor CONGELADA no envio (draft → sent) + impressão digital (SHA-256). NULL =
+  // proposta não enviada depois do cadastro empresarial: o PDF diz isso e nunca aplica os dados atuais retroativamente.
+  issuerSnapshotJson:   text("issuer_snapshot_json"),
+  issuerSnapshotSha256: varchar("issuer_snapshot_sha256", { length: 64 }),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_proposals_client_sequence").on(table.clientId, table.sequenceNo),
+  unique("commercial_proposals_idempotency_key").on(table.idempotencyKey),
+  index("idx_cp_status").on(table.status),
+]);
+
+/**
+ * ADMIN-UX-03 (0327) — identidade empresarial do FORNECEDOR (linha ÚNICA, id = 1): a empresa dona do LiciGov Pro, não o
+ * cliente comercial nem a organização institucional. Edição com CAS (`row_version`) e auditoria na mesma transação.
+ * Logotipo: objeto no storage com chave emitida pelo servidor + SHA-256; objetos anteriores nunca são apagados (propostas
+ * enviadas referenciam o logotipo congelado no snapshot).
+ */
+export const platformCompanyProfileTable = mysqlTable("platform_company_profile", {
+  id:                   int("id").primaryKey(),
+  legalName:            varchar("legal_name", { length: 200 }).notNull(),
+  tradeName:            varchar("trade_name", { length: 200 }),
+  cnpj:                 varchar("cnpj", { length: 14 }).notNull(),
+  legalRepName:         varchar("legal_rep_name", { length: 160 }),
+  legalRepRole:         varchar("legal_rep_role", { length: 120 }),
+  cep:                  varchar("cep", { length: 8 }),
+  street:               varchar("street", { length: 200 }),
+  streetNumber:         varchar("street_number", { length: 20 }),
+  complement:           varchar("complement", { length: 120 }),
+  district:             varchar("district", { length: 120 }),
+  city:                 varchar("city", { length: 120 }),
+  uf:                   varchar("uf", { length: 2 }),
+  commercialEmail:      varchar("commercial_email", { length: 254 }),
+  phone:                varchar("phone", { length: 11 }),
+  website:              varchar("website", { length: 254 }),
+  defaultConditionsJson: text("default_conditions_json"),
+  logoFileKey:          varchar("logo_file_key", { length: 255 }),
+  logoSha256:           varchar("logo_sha256", { length: 64 }),
+  logoMimeType:         varchar("logo_mime_type", { length: 32 }),
+  logoSize:             int("logo_size"),
+  logoUpdatedAt:        datetime("logo_updated_at", { mode: "string", fsp: 3 }),
+  rowVersion:           int("row_version").notNull().default(0),
+  updatedByUserId:      int("updated_by_user_id"),
+  correlationId:        varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:            datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:            datetime("updated_at", { mode: "string", fsp: 3 }),
 });
+export type PlatformCompanyProfileRow = typeof platformCompanyProfileTable.$inferSelect;
+
+/**
+ * ADMIN-2 — contrato COMERCIAL do fornecedor com o cliente (licenciamento do LiciGov Pro). Distinto de `contracts`
+ * (contratos institucionais do tenant). Valores em centavos inteiros (BIGINT). No máximo um contrato por proposta.
+ * Ciclo: draft → active (exige assinatura, início e o contrato assinado anexado) → terminated (justificado).
+ */
+export const commercialContractsTable = mysqlTable("commercial_contracts", {
+  id:              int("id").autoincrement().primaryKey(),
+  clientId:        int("client_id").notNull(),
+  proposalId:      int("proposal_id"),
+  contractNumber:  varchar("contract_number", { length: 64 }).notNull(),
+  object:          text("object").notNull(),
+  signedOn:        varchar("signed_on", { length: 10 }),
+  startsOn:        varchar("starts_on", { length: 10 }),
+  endsOn:          varchar("ends_on", { length: 10 }),
+  totalCents:      bigint("total_cents", { mode: "number" }).notNull(),
+  monthlyCents:    bigint("monthly_cents", { mode: "number" }),
+  status:          varchar("status", { length: 16 }).notNull().default("draft"),
+  statusReason:    varchar("status_reason", { length: 500 }),
+  /** ADMIN-6 — data (calendário de São Paulo) do encerramento; limita as competências faturáveis depois dele. */
+  terminatedOn:    varchar("terminated_on", { length: 10 }),
+  rowVersion:      int("row_version").notNull().default(0),
+  createdByUserId: int("created_by_user_id").notNull(),
+  updatedByUserId: int("updated_by_user_id"),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:     varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_contracts_client_number").on(table.clientId, table.contractNumber),
+  unique("commercial_contracts_proposal_id").on(table.proposalId),
+  unique("commercial_contracts_idempotency_key").on(table.idempotencyKey),
+  index("idx_cct_status").on(table.status),
+]);
+
+/**
+ * ADMIN-2 — arquivos GOVERNADOS do back-office comercial (contrato assinado; no ADMIN-3, empenho/nota/comprovante):
+ * chave emitida pelo SERVIDOR (nunca pelo cliente), tipo confirmado por assinatura de bytes, SHA-256 do conteúdo,
+ * download só por URL assinada de curta duração. Arquivamento LÓGICO (nunca exclusão física pela aplicação).
+ */
+export const commercialFilesTable = mysqlTable("commercial_files", {
+  id:               int("id").autoincrement().primaryKey(),
+  entityType:       varchar("entity_type", { length: 32 }).notNull(),
+  entityId:         int("entity_id").notNull(),
+  clientId:         int("client_id").notNull(),
+  fileKey:          varchar("file_key", { length: 255 }).notNull(),
+  fileName:         varchar("file_name", { length: 255 }).notNull(),
+  mimeType:         varchar("mime_type", { length: 100 }).notNull(),
+  fileSize:         int("file_size").notNull(),
+  fileSha256:       varchar("file_sha256", { length: 64 }).notNull(),
+  uploadedByUserId: int("uploaded_by_user_id").notNull(),
+  idempotencyKey:   varchar("idempotency_key", { length: 64 }).notNull(),
+  archivedAt:       datetime("archived_at", { mode: "string", fsp: 3 }),
+  archivedByUserId: int("archived_by_user_id"),
+  archiveReason:    varchar("archive_reason", { length: 500 }),
+  correlationId:    varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:        datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("commercial_files_file_key").on(table.fileKey),
+  unique("commercial_files_idempotency_key").on(table.idempotencyKey),
+  index("idx_cf_entity").on(table.entityType, table.entityId),
+  index("idx_cf_client").on(table.clientId),
+]);
+
+/**
+ * ADMIN-3 — EMPENHOS recebidos dos clientes (financeiro do FORNECEDOR, nunca do órgão). Vinculado a um contrato comercial.
+ * O valor vive no LIVRO append-only `commercial_commitment_movements` (original, reforços, anulações); o saldo é calculado.
+ * Os empenhos legados registrados em `proposal_requests` (ADMIN-0.1) NÃO são migrados nem reinterpretados.
+ */
+export const commercialCommitmentsTable = mysqlTable("commercial_commitments", {
+  id:               int("id").autoincrement().primaryKey(),
+  clientId:         int("client_id").notNull(),
+  contractId:       int("contract_id").notNull(),
+  commitmentNumber: varchar("commitment_number", { length: 64 }).notNull(),
+  issuedOn:         varchar("issued_on", { length: 10 }).notNull(),
+  originalCents:    bigint("original_cents", { mode: "number" }).notNull(),
+  notes:            varchar("notes", { length: 500 }),
+  rowVersion:       int("row_version").notNull().default(0),
+  createdByUserId:  int("created_by_user_id").notNull(),
+  idempotencyKey:   varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:      varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:    varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:        datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("commercial_commitments_contract_number").on(table.contractId, table.commitmentNumber),
+  unique("commercial_commitments_idempotency_key").on(table.idempotencyKey),
+  index("idx_ccm_client").on(table.clientId),
+]);
+
+/** ADMIN-3 — livro APPEND-ONLY do empenho (original, reforço, anulação). Valor sempre positivo; o tipo dá o sinal. */
+export const commercialCommitmentMovementsTable = mysqlTable("commercial_commitment_movements", {
+  id:              int("id").autoincrement().primaryKey(),
+  commitmentId:    int("commitment_id").notNull(),
+  clientId:        int("client_id").notNull(),
+  kind:            varchar("kind", { length: 16 }).notNull(),
+  amountCents:     bigint("amount_cents", { mode: "number" }).notNull(),
+  occurredOn:      varchar("occurred_on", { length: 10 }).notNull(),
+  reason:          varchar("reason", { length: 500 }),
+  createdByUserId: int("created_by_user_id").notNull(),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:     varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("commercial_commitment_movements_idempotency_key").on(table.idempotencyKey),
+  index("idx_ccmm_commitment").on(table.commitmentId),
+]);
+
+/**
+ * ADMIN-3 — faturamento por COMPETÊNCIA: registro da nota fiscal emitida FORA do sistema (o LiciGov não emite nota nem
+ * calcula tributo). Bruto, retenções informadas e líquido calculado pelo servidor, em centavos. Uma nota ATIVA por
+ * contrato+competência (`active_competence_key` UNIQUE, NULL quando cancelada). Faturamento consome saldo do empenho.
+ */
+export const commercialInvoicesTable = mysqlTable("commercial_invoices", {
+  id:                    int("id").autoincrement().primaryKey(),
+  clientId:              int("client_id").notNull(),
+  contractId:            int("contract_id").notNull(),
+  commitmentId:          int("commitment_id").notNull(),
+  competence:            varchar("competence", { length: 7 }).notNull(),
+  invoiceNumber:         varchar("invoice_number", { length: 64 }).notNull(),
+  issuedOn:              varchar("issued_on", { length: 10 }).notNull(),
+  dueOn:                 varchar("due_on", { length: 10 }),
+  grossCents:            bigint("gross_cents", { mode: "number" }).notNull(),
+  issCents:              bigint("iss_cents", { mode: "number" }).notNull().default(0),
+  irrfCents:             bigint("irrf_cents", { mode: "number" }).notNull().default(0),
+  inssCents:             bigint("inss_cents", { mode: "number" }).notNull().default(0),
+  csrfCents:             bigint("csrf_cents", { mode: "number" }).notNull().default(0),
+  otherWithholdingCents: bigint("other_withholding_cents", { mode: "number" }).notNull().default(0),
+  netCents:              bigint("net_cents", { mode: "number" }).notNull(),
+  status:                varchar("status", { length: 16 }).notNull().default("issued"),
+  statusReason:          varchar("status_reason", { length: 500 }),
+  activeCompetenceKey:   varchar("active_competence_key", { length: 32 }),
+  /** Número da NF enquanto a nota está ATIVA (NULL quando cancelada): UNIQUE ⇒ número único entre notas ativas. */
+  activeInvoiceNumberKey: varchar("active_invoice_number_key", { length: 64 }),
+  rowVersion:            int("row_version").notNull().default(0),
+  createdByUserId:       int("created_by_user_id").notNull(),
+  updatedByUserId:       int("updated_by_user_id"),
+  idempotencyKey:        varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:           varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:         varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:             datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:             datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_invoices_active_number").on(table.activeInvoiceNumberKey),
+  index("idx_cinv_number").on(table.invoiceNumber),
+  unique("commercial_invoices_active_competence_key").on(table.activeCompetenceKey),
+  unique("commercial_invoices_idempotency_key").on(table.idempotencyKey),
+  index("idx_cinv_contract").on(table.contractId, table.competence),
+  index("idx_cinv_commitment").on(table.commitmentId),
+  index("idx_cinv_client").on(table.clientId),
+]);
+
+/** ADMIN-3 — recebimentos de uma nota (crédito informado pelo operador; sem integração bancária). Estorno lógico. */
+export const commercialReceiptsTable = mysqlTable("commercial_receipts", {
+  id:              int("id").autoincrement().primaryKey(),
+  invoiceId:       int("invoice_id").notNull(),
+  clientId:        int("client_id").notNull(),
+  receivedOn:      varchar("received_on", { length: 10 }).notNull(),
+  amountCents:     bigint("amount_cents", { mode: "number" }).notNull(),
+  reference:       varchar("reference", { length: 100 }),
+  status:          varchar("status", { length: 16 }).notNull().default("confirmed"),
+  statusReason:    varchar("status_reason", { length: 500 }),
+  createdByUserId: int("created_by_user_id").notNull(),
+  updatedByUserId: int("updated_by_user_id"),
+  idempotencyKey:  varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:     varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("commercial_receipts_idempotency_key").on(table.idempotencyKey),
+  index("idx_crc_invoice").on(table.invoiceId),
+  index("idx_crc_client").on(table.clientId),
+]);
 
 export const moduleDependenciesTable = mysqlTable("module_dependencies", {
   id:            varchar("id", { length: 20 }).notNull().primaryKey(),
@@ -5888,6 +6278,27 @@ export const directProcurementWorkspacesTable = mysqlTable("direct_procurement_w
   updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
 });
 
+/**
+ * PROMPT 15 (0321) — REGISTRO DE IDENTIDADE do sujeito de contratação. Processo Licitatório e Contratação Direta gravam
+ * nas MESMAS tabelas compartilhadas (`price_research`, itens, Itens Inteligentes, contexto, documentos, ingestão…) chaveadas
+ * por `process_id`, e o id não carrega o domínio. A PK GLOBAL em `subject_id` garante no banco que um id pertence a UM único
+ * domínio/órgão: a criação registra na MESMA transação (`registration = created`); o legado é classificado por reconciliação
+ * explícita (`demonstrated` com `evidence`, ou `ambiguous`/`conflicting` com `subject_kind`/`organization_id` NULL —
+ * bloqueados, nunca presumidos). Nunca UPDATE/DELETE pela aplicação. Ver server/domain/contractingSubject.ts.
+ */
+export const contractingSubjectsTable = mysqlTable("contracting_subjects", {
+  subjectId:      varchar("subject_id", { length: 20 }).notNull().primaryKey(),
+  organizationId: int("organization_id"),
+  subjectKind:    varchar("subject_kind", { length: 16 }),
+  registration:   varchar("registration", { length: 16 }).notNull(),
+  evidence:       varchar("evidence", { length: 24 }),
+  detail:         varchar("detail", { length: 255 }).notNull().default(""),
+  correlationId:  varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:      datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_contracting_subjects_org_kind").on(table.organizationId, table.subjectKind),
+]);
+
 export const directProcurementProceduresTable = mysqlTable("direct_procurement_procedures", {
   id:             varchar("id", { length: 20 }).notNull().primaryKey(),
   organizationId: int("organization_id").notNull(),
@@ -6642,12 +7053,14 @@ export const institutionalTemplateBindingsTable = mysqlTable("institutional_temp
   scopePlatform:    varchar("scope_platform", { length: 64 }).notNull().default(""),
   scopeRegime:      varchar("scope_regime", { length: 64 }).notNull().default(""),
   scopeCriterion:   varchar("scope_criterion", { length: 64 }).notNull().default(""),
+  /** OPERATIONAL-CLOSURE-01 (0328) — natureza do objeto ('' = não especificada); entra na chave SÓ quando informada (chaves antigas intactas). */
+  scopeNature:      varchar("scope_nature", { length: 64 }).notNull().default(""),
   identityId:       varchar("identity_id", { length: 24 }).notNull(),
   pinnedRevisionId: varchar("pinned_revision_id", { length: 24 }).notNull(),
   active:           tinyint("active").notNull().default(1),
   effectiveFromIso: varchar("effective_from_iso", { length: 40 }).notNull(),
   /** No máximo UM binding ATIVO por (organização, tipo, escopo): ambiguidade estrutural impossível. */
-  activeScopeKey:   varchar("active_scope_key", { length: 352 }).generatedAlwaysAs(sql`if((\`active\` = 1),concat_ws('|',\`document_kind\`,\`scope_modality\`,\`scope_form\`,\`scope_platform\`,\`scope_regime\`,\`scope_criterion\`),NULL)`, { mode: "stored" }),
+  activeScopeKey:   varchar("active_scope_key", { length: 420 }).generatedAlwaysAs(sql`if((\`active\` = 1),concat(concat_ws('|',\`document_kind\`,\`scope_modality\`,\`scope_form\`,\`scope_platform\`,\`scope_regime\`,\`scope_criterion\`),if((\`scope_nature\` = ''),'',concat('|n:',\`scope_nature\`))),NULL)`, { mode: "stored" }),
   recordedAt:       datetime("recorded_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
 }, (table) => [
   unique("uq_itb_org_id").on(table.organizationId, table.id),
@@ -6767,3 +7180,89 @@ export const templateGovernanceTransitionsTable = mysqlTable("template_governanc
   recordedAt:   datetime("recorded_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
 });
 export type TemplateGovernanceTransitionRow = typeof templateGovernanceTransitionsTable.$inferSelect;
+
+// ============================================================================
+// ADMIN-4 — LiciGov Control Center: MFA da equipe da plataforma e medidor de uso de IA
+// ============================================================================
+
+/**
+ * MFA (TOTP) de usuário da PLATAFORMA. Uma linha por usuário (UNIQUE). `pending` = cadastro iniciado e ainda não
+ * confirmado com um código válido (não exige nada no login); `active` = login exige o segundo fator. O segredo fica
+ * CIFRADO (AES-256-GCM, chave derivada do segredo de sessão; `key_version`), nunca em claro. `last_used_step` impede
+ * reutilizar o mesmo código (anti-replay). `recovery_codes` guarda SÓ hashes SHA-256 e a data de uso de cada código.
+ */
+export const platformUserMfaTable = mysqlTable("platform_user_mfa", {
+  id:               int("id").autoincrement().primaryKey(),
+  userId:           int("user_id").notNull(),
+  status:           varchar("status", { length: 16 }).notNull(),
+  secretCiphertext: varchar("secret_ciphertext", { length: 255 }).notNull(),
+  keyVersion:       int("key_version").notNull().default(1),
+  lastUsedStep:     bigint("last_used_step", { mode: "number" }),
+  recoveryCodes:    json("recovery_codes").notNull(),
+  enabledAt:        datetime("enabled_at", { mode: "string", fsp: 3 }),
+  rowVersion:       int("row_version").notNull().default(0),
+  createdAt:        datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:        datetime("updated_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("platform_user_mfa_user").on(table.userId),
+]);
+export type PlatformUserMfaRow = typeof platformUserMfaTable.$inferSelect;
+
+/**
+ * ADMIN-6 — tíquetes de segurança da equipe da plataforma, de USO ÚNICO e curta duração (nunca são sessão):
+ *  - `mfa_login`: desafio da 2ª etapa do login (o JWT do desafio carrega um `jti`; aqui fica só o hash). Consumido
+ *    atomicamente no sucesso; tentativas erradas contadas (limite por desafio e por conta, compartilhado entre instâncias).
+ *  - `mfa_enrollment`: autorização para cadastrar/recadastrar o MFA quando a política obrigatória está ligada — emitida
+ *    pelo Owner (ou pelo comando governado de recuperação), vinculada à conta, auditada e consumida no uso.
+ * Só HASH do identificador/código é persistido. Nenhum segredo, código TOTP ou senha.
+ */
+export const platformSecurityTicketsTable = mysqlTable("platform_security_tickets", {
+  id:              bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+  ticketHash:      varchar("ticket_hash", { length: 64 }).notNull(),
+  purpose:         varchar("purpose", { length: 24 }).notNull(),
+  userId:          int("user_id").notNull(),
+  tokenVersion:    int("token_version").notNull(),
+  issuedByUserId:  int("issued_by_user_id"),
+  reason:          varchar("reason", { length: 500 }),
+  attempts:        int("attempts").notNull().default(0),
+  expiresAt:       datetime("expires_at", { mode: "string", fsp: 3 }).notNull(),
+  consumedAt:      datetime("consumed_at", { mode: "string", fsp: 3 }),
+  revokedAt:       datetime("revoked_at", { mode: "string", fsp: 3 }),
+  correlationId:   varchar("correlation_id", { length: 64 }),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  unique("platform_security_tickets_hash").on(table.ticketHash),
+  index("idx_pst_user_purpose_created").on(table.userId, table.purpose, table.createdAt),
+]);
+export type PlatformSecurityTicketRow = typeof platformSecurityTicketsTable.$inferSelect;
+
+/**
+ * Medidor de uso de IA (append-only). Uma linha por chamada ao provider feita pelos funis oficiais (AIExecutionEngine e
+ * invokeLLM). Tokens = os REPORTADOS pelo provider (NULL quando não reportou — nunca estimados por caracteres). Custo
+ * em micro-USD calculado NO REGISTRO com a tabela `price_version` (NULL = modelo sem preço na tabela). Sem prompt,
+ * sem resposta, sem dado do documento.
+ */
+export const aiUsageLedgerTable = mysqlTable("ai_usage_ledger", {
+  id:             bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+  organizationId: int("organization_id"),
+  userId:         int("user_id"),
+  source:         varchar("source", { length: 24 }).notNull(),
+  task:           varchar("task", { length: 60 }),
+  provider:       varchar("provider", { length: 40 }),
+  model:          varchar("model", { length: 80 }),
+  usageReported:  tinyint("usage_reported").notNull().default(0),
+  inputTokens:    int("input_tokens"),
+  outputTokens:   int("output_tokens"),
+  // ADMIN-UX-03 (0327) — dimensões faturáveis à parte, NULL = não reportado (linhas anteriores ficam NULL; sem backfill).
+  // `output_tokens` continua sendo a saída FATURÁVEL (texto + raciocínio); `cached_input_tokens` ⊆ `input_tokens`.
+  reasoningTokens:   int("reasoning_tokens"),
+  cachedInputTokens: int("cached_input_tokens"),
+  costMicroUsd:   bigint("cost_micro_usd", { mode: "number" }),
+  priceVersion:   varchar("price_version", { length: 32 }),
+  correlationId:  varchar("correlation_id", { length: 64 }),
+  createdAt:      datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_aul_created").on(table.createdAt),
+  index("idx_aul_org_created").on(table.organizationId, table.createdAt),
+]);
+export type AiUsageLedgerRow = typeof aiUsageLedgerTable.$inferSelect;

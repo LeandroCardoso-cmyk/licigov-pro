@@ -85,7 +85,7 @@ describe.skipIf(!DB)("R10 / P2 — itens e autoria (MySQL real)", () => {
 
   it("S1) SEM-044: ETP reescrito por humano deixa marcador (ator + hash), ledger e origem 'manual'; no-op não altera; tenant isolado", async () => {
     const pid = "r10-etp";
-    await generateDocument({ organizationId: ORG, processId: pid, kind: "etp", object: "Objeto ETP", correlationId: "r10-seed", idempotencyKey: `gen-${pid}`, actorUserId: A, invoke: async () => buildMockProviderAuthoring("etp") });
+    await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "etp", object: "Objeto ETP", correlationId: "r10-seed", idempotencyKey: `gen-${pid}`, actorUserId: A, invoke: async () => buildMockProviderAuthoring("etp") });
     const row = async () => {
       const [r] = await conn.execute<mysql.RowDataPacket[]>("SELECT CAST(content AS CHAR) c, CAST(sources AS CHAR) s FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'etp'", [ORG, pid]);
       return { content: String((r[0] as any).c), sources: JSON.parse(String((r[0] as any).s ?? "[]")) as string[] };

@@ -19,13 +19,18 @@
  * `manager` é só o PISO técnico de RBAC — não é a afirmação de autoridade legalmente competente.
  * Autoridade competente, decidedBy × recordedBy e SoD pertencem ao PR-07.
  */
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { ContractingSubjectConflictError } from "../db/contractingSubject";
+import { preparatoryDocumentGuidance } from "../domain/contractingSubject";
 import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
-import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
+import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure, assertInstitutionalRoleAtLeast } from "../_core/trpc";
+import { recordDirectExternalLegalOpinion, getDirectExternalLegalOpinionDownload } from "../services/externalLegalOpinionService";
+import { EXTERNAL_LEGAL_CONCLUSIONS, EXTERNAL_LEGAL_OUTCOMES } from "../domain/externalLegalOpinion";
 import {
-  createDirectProcurementWorkspace, setDirectStage, markDirectPublished, deriveDirectProcurementStatus, describeFlagChange,
-  setProcedureType, setLegalBasis,
+  createDirectProcurementWorkspace, setDirectStage, DIRECT_STAGE_ORDER, markDirectPublished, deriveDirectProcurementStatus, describeFlagChange,
+  setLegalBasis,
   type DirectStartOption, type DirectProcurementType, type DirectProcurementWorkspace, type DirectProcurementStatus, type DirectProcurementStage,
 } from "../domain/directProcurementWorkspace";
 import {
@@ -37,22 +42,25 @@ import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, DIRECT_PROCUREMENT_ALREADY_EXISTS_MESSAGE, directProcurementCreateMismatches,
 } from "../domain/processCreateContract";
 import { serviceLogger } from "../services/observabilityService";
-import { recordDirectProcurementRatification } from "../services/institutionalDecisionService";
+import { recordDirectInstructionReopening, recordDirectProcurementRatification } from "../services/institutionalDecisionService";
 import { listDecisions } from "../db/institutionalDecisions";
 import {
   createDirectProcurementWorkspaceWithInitialEvent,
-  insertDirectProcurementWorkspace, getDirectProcurementWorkspace, listDirectProcurementWorkspaces,
+  updateDirectWorkspaceColumnsTx, getDirectProcurementWorkspace, listDirectProcurementWorkspaces,
   updateDirectProcurementStage, insertDirectProcedure, getDirectProcedure,
   insertProposalCollection, listProposalCollections, insertProposalDocument,
   getRatification, getContractJustification, getPriceJustification, listRequiredDocuments, listGeneratedPublications,
   getRecordedActsForWorkspaces, updateDirectWorkspaceFlagsWithEvent, listLinkedContractsForDirect,
 } from "../db/directProcurement";
 import { timelineActor } from "../domain/timelineActor";
+import { countOfficialPromotions, getLatestOfficialPromotion } from "../db/officialDocumentPromotions";
+import { assertDirectInstructionWritable, assertDirectInstructionWritableTx, withDirectInstructionWritable, getDirectInstructionState, runUnderDirectInstruction } from "../services/directInstructionGuard";
 import { PRICE_REFERENCE_METHODS } from "../domain/directPriceReference";
-import { recordProcessEvent, listProcessTimeline } from "../db/procurement";
+import { getDirectInstructionComposition } from "../services/directInstructionCompositionService";
+import { getGeneratedDocumentByKind, recordProcessEvent, listProcessTimeline } from "../db/procurement";
 import {
-  importDirectPriceResearch, generateContractJustification, generatePriceJustification, acceptContractJustification, listPriceResearchesForJustification,
-  seedRequiredDocuments, requestLegalOpinion, getLegalOpinionResult, generatePublications,
+  importDirectPriceResearch, recordContractorChoice, getContractorChoice, getRequiredDocumentDownload, evaluatePriceReferenceForReuse, normalizeContractorDocument, generateContractJustification, generatePriceJustification, acceptContractJustification, listPriceResearchesForJustification,
+  seedRequiredDocuments, requestLegalOpinion, getLegalOpinionResult, getDirectLegalOpinionTracking, getDirectLegalOpinionCompliance, syncContextualChecklist, getLegalBasisGuidance, generatePublications,
   setRequiredDocumentStatus, attachRequiredDocument,
 } from "../services/directProcurementService";
 import { MAX_TASK_ATTACHMENT_BASE64_CHARS } from "../domain/taskAttachmentPolicy";
@@ -74,6 +82,8 @@ async function requireWs(id: string, orgId: number) {
 }
 
 const log = serviceLogger("directProcurementRouter");
+/** Pin EXATO de documento oficial escolhido por pessoa (id + versão + hash) — mesmo formato da rota comum de composição. */
+const INSTRUCTION_PIN = z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
 
 type StatusBasis = Omit<ReturnType<typeof deriveDirectProcurementStatus>, "status"> & { storedStatus: DirectProcurementStatus };
 type PublicationRow = { id: string; kind: string; title: string; createdAt: string; unbacked: boolean };
@@ -111,8 +121,11 @@ async function resolveExistingDirectCreate(p: {
   throw new TRPCError({ code: "CONFLICT", message: DIRECT_PROCUREMENT_ALREADY_EXISTS_MESSAGE });
 }
 
+const PROCEDURE_EVENT_LABEL: Record<string, string> = { eletronico: "eletrônica", presencial: "presencial" };
+const PLATFORM_EVENT_LABEL: Record<string, string> = { compras_gov: "Compras.gov.br", bll: "BLL", licitanet: "Licitanet", portal_proprio: "portal próprio", outra: "outra" };
+
 export const directProcurementRouter = router({
-  createProcess: orgRoleProcedure("operator")
+  createProcess: orgRoleProcedure("operator").use(requireModuleLicense("contratacao_direta"))
     .input(z.object({
       processNumber: z.string().min(1),
       object: z.string().min(1),
@@ -140,6 +153,10 @@ export const directProcurementRouter = router({
             organizationId: orgId, workspaceId: err.processId, actorUserId: ctx.user.id, correlationId: ctx.correlationId, startedAt,
             request: { object: input.object, procurementType: input.procurementType, startOption: input.startOption, legalBasis: input.legalBasis },
           });
+        }
+        // PROMPT 15 — o id já pertence a outro domínio de contratação: nada foi escrito (rollback); nunca reaproveita o id.
+        if (err instanceof ContractingSubjectConflictError) {
+          throw new TRPCError({ code: "CONFLICT", message: "Não foi possível criar a contratação com este número. Use outro número ou contate o suporte." });
         }
         throw err;
       }
@@ -224,11 +241,68 @@ export const directProcurementRouter = router({
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const ws = await requireWs(input.workspaceId, orgId);
-      const updated = setLegalBasis(ws, input.legalBasis);
-      await insertDirectProcurementWorkspace(updated);
-      await recordProcessEvent({ organizationId: orgId, processId: ws.id, eventType: "decision", actor: String(ctx.user.id), summary: `Fundamento legal: ${input.legalBasis}.${input.justification ? " " + input.justification : ""}`, refId: ws.id, correlationId: ctx.correlationId });
+      const updated = setLegalBasis(ws, input.legalBasis.trim());
+      // PROMPT 15.1 — fundamento legal é fato material: guarda da instrução + UPDATE estreito + evento na MESMA transação.
+      await withDirectInstructionWritable(orgId, ws.id, "Alteração do fundamento legal", async (tx) => {
+        await updateDirectWorkspaceColumnsTx(tx, ws.id, orgId, { legalBasis: updated.legalBasis ?? "" });
+        await recordProcessEvent({ organizationId: orgId, processId: ws.id, eventType: "decision", actor: String(ctx.user.id), summary: `Fundamento legal preliminar indicado: ${input.legalBasis.trim()} (enquadramento a confirmar pela autoridade competente).${input.justification ? " " + input.justification : ""}`, refId: ws.id, correlationId: ctx.correlationId }, tx);
+      });
+      // PROMPT 13 — checklist já configurado acompanha a hipótese (sincronização aditiva; nada removido).
+      if ((await listRequiredDocuments(ws.id, orgId)).length > 0) await syncContextualChecklist(updated, orgId, ctx.correlationId, ctx.user.id);
       return { workspace: updated, suggestions: suggestLegalBasis(ws.procurementType) };
     }),
+
+  /**
+   * PROMPT 15 — DOCUMENTOS PREPARATÓRIOS (DFD/ETP/TR) da Contratação Direta no motor documental COMPARTILHADO: orientação de
+   * aplicabilidade (art. 72, I — determinística, não vinculante; nenhuma IA decide dispensa de documento) e situação das minutas
+   * do próprio workspace. A elaboração usa os MESMOS endpoints do motor (`procurementProcess.*` com `subjectKind: "direta"`).
+   */
+  getPreparatoryDocuments: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const ws = await requireWs(input.workspaceId, orgId);
+      const docs = await Promise.all((["dfd", "etp", "tr"] as const).map(async (kind) => {
+        const [d, latest] = await Promise.all([
+          getGeneratedDocumentByKind(ws.id, orgId, kind),
+          // PROMPT 15.1 / Frente L + PROMPT 15.2 — versão oficial emitida (ledger de promoção; DFD/ETP/TR, como na Licitação).
+          getLatestOfficialPromotion(orgId, ws.id, kind),
+        ]);
+        const official = latest ? { version: latest.version, emissionNumber: Math.max(1, await countOfficialPromotions(orgId, ws.id, kind)) } : null;
+        return { kind, document: d && d.content.trim() ? { id: d.id, status: d.status, updatedAt: d.updatedAt } : null, official };
+      }));
+      const existing = new Set(docs.filter((d) => d.document).map((d) => d.kind));
+      return {
+        guidance: preparatoryDocumentGuidance({ usesDFD: ws.flags.usesDFD, existing }), documents: docs,
+        // PROMPT 15.1 / Frente C — a tela reflete o que o backend aceita (instrução protegida ⇒ edição recusada).
+        instruction: await getDirectInstructionState(orgId, ws.id),
+      };
+    }),
+
+  /**
+   * DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da Instrução da Contratação Direta pelo motor documental compartilhado: modelo vinculado
+   * (revisão exata), versões oficiais citáveis (a escolha do pin é humana), pendências da composição (pré-verificação sem escrita) e a
+   * minuta vigente com sua revisão. Somente leitura: não compõe, não chama IA, não altera etapa nem emite. A composição em si usa a rota
+   * comum `institutionalTemplates.compose.generate` (RBAC, M1, idempotência e guarda da instrução protegida inalterados).
+   */
+  getInstructionComposition: tenantProcedure
+    .input(z.object({
+      workspaceId: z.string().min(1),
+      officialPins: z.object(Object.fromEntries((["TR", "ETP", "DFD", "PESQUISA", "PROJETO_BASICO"] as const).map((k) => [k, INSTRUCTION_PIN.optional()])) as Record<"TR" | "ETP" | "DFD" | "PESQUISA" | "PROJETO_BASICO", z.ZodOptional<typeof INSTRUCTION_PIN>>).strict().optional(),
+    }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const ws = await requireWs(input.workspaceId, orgId);
+      return getDirectInstructionComposition({
+        organizationId: orgId, workspaceId: ws.id, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "",
+        ...(input.officialPins ? { officialPins: input.officialPins } : {}),
+      });
+    }),
+
+  /** PROMPT 13 / Frente B — hipóteses estruturadas, hipótese reconhecida e conferência informativa do limite governado. */
+  getLegalBasisGuidance: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => getLegalBasisGuidance(input.workspaceId, ctx.organizationId!)),
 
   /**
    * R9 / SEM-042 — SEM registro persistido: não existe repositório da caracterização da necessidade (nem tabela, nem
@@ -295,11 +369,18 @@ export const directProcurementRouter = router({
         platform: input.platform as ElectronicPlatform | undefined, receiptMethod: input.receiptMethod as PresentialReceiptMethod | undefined,
         instructions: input.instructions, correlationId: ctx.correlationId,
       });
-      await insertDirectProcedure(procedure);
-      const updatedWs = setProcedureType(ws, input.procedureType);
-      await insertDirectProcurementWorkspace(updatedWs);
-      await recordProcessEvent({ organizationId: orgId, processId: ws.id, eventType: "decision", actor: String(ctx.user.id), summary: `Procedimento: ${input.procedureType}${input.platform ? " / " + input.platform : ""}${input.receiptMethod ? " / " + input.receiptMethod : ""}.`, refId: procedure.id, correlationId: ctx.correlationId });
-      return { procedure };
+      // PROMPT 13 — evento SÓ quando a configuração muda (duplo clique/reenvio do mesmo valor gerava dois registros "Procedimento: …").
+      const previous = await getDirectProcedure(ws.id, orgId);
+      const unchanged = !!previous && previous.procedureType === procedure.procedureType && (previous.platform ?? null) === (procedure.platform ?? null)
+        && (previous.receiptMethod ?? null) === (procedure.receiptMethod ?? null) && (previous.instructions ?? "") === (procedure.instructions ?? "");
+      if (unchanged) return { procedure: previous, unchanged: true };
+      // PROMPT 15.1 — guarda da instrução antes de qualquer escrita; o workspace muda só na coluna do procedimento.
+      await withDirectInstructionWritable(orgId, ws.id, "Alteração da forma de condução", async (tx) => {
+        await updateDirectWorkspaceColumnsTx(tx, ws.id, orgId, { procedureType: input.procedureType });
+        await insertDirectProcedure(procedure, tx);
+        await recordProcessEvent({ organizationId: orgId, processId: ws.id, eventType: "decision", actor: String(ctx.user.id), summary: `Forma de condução definida: ${PROCEDURE_EVENT_LABEL[input.procedureType] ?? input.procedureType}${input.platform ? ` — plataforma ${PLATFORM_EVENT_LABEL[input.platform] ?? input.platform}` : ""}${input.receiptMethod ? ` — recebimento por ${input.receiptMethod}` : ""}.`, refId: procedure.id, correlationId: ctx.correlationId }, tx);
+      });
+      return { procedure, unchanged: false };
     }),
 
   registerProposal: orgRoleProcedure("operator")
@@ -315,25 +396,59 @@ export const directProcurementRouter = router({
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const ws = await requireWs(input.workspaceId, orgId);
+      // PROMPT 13 — CNPJ/CPF validado (dígitos verificadores) quando informado; formatado de forma canônica.
+      await assertDirectInstructionWritable(orgId, input.workspaceId, "Registro de proposta");
+      const supplierDoc = normalizeContractorDocument(input.supplierDocument);
+      if (!supplierDoc.ok) throw new TRPCError({ code: "BAD_REQUEST", message: `${supplierDoc.error} Nada foi gravado.` });
       const proposal = createProposalCollection({
-        organizationId: orgId, workspaceId: ws.id, supplierName: input.supplierName, supplierDocument: input.supplierDocument,
+        organizationId: orgId, workspaceId: ws.id, supplierName: input.supplierName.trim(), supplierDocument: supplierDoc.value ?? undefined,
         proposalValue: input.proposalValue, protocol: input.protocol, index: input.index, correlationId: ctx.correlationId,
       });
-      await insertProposalCollection(proposal);
-      for (const d of input.documents ?? []) {
-        const doc = createProposalDocument({ organizationId: orgId, proposalId: proposal.id, workspaceId: ws.id, kind: d.kind as ProposalDocumentKind, title: d.title, documentReference: d.documentReference, correlationId: ctx.correlationId });
-        await insertProposalDocument(doc);
-      }
-      await recordProcessEvent({ organizationId: orgId, processId: ws.id, eventType: "change", actor: String(ctx.user.id), summary: `Proposta registrada: ${input.supplierName}.`, refId: proposal.id, correlationId: ctx.correlationId });
+      // PROMPT 15.2 / Frente D — proposta (fornecedor/valor) é fato MATERIAL: gravada sob a guarda transacional da instrução.
+      await runUnderDirectInstruction(orgId, ws.id, "Registro de proposta", ctx.correlationId, async (tx) => {
+        await insertProposalCollection(proposal, tx);
+        for (const d of input.documents ?? []) {
+          const doc = createProposalDocument({ organizationId: orgId, proposalId: proposal.id, workspaceId: ws.id, kind: d.kind as ProposalDocumentKind, title: d.title, documentReference: d.documentReference, correlationId: ctx.correlationId });
+          await insertProposalDocument(doc, tx);
+        }
+        await recordProcessEvent({ organizationId: orgId, processId: ws.id, eventType: "change", actor: String(ctx.user.id), summary: `Proposta registrada: ${input.supplierName}.`, refId: proposal.id, correlationId: ctx.correlationId }, tx);
+      });
       return { proposal };
     }),
 
-  generateJustification: orgRoleProcedure("operator")
-    .input(z.object({ workspaceId: z.string().min(1) }))
+  /** PROMPT 13 / Frente D — razão da escolha do contratado (art. 72, VI): nova versão documental + evento. */
+  recordContractorChoice: orgRoleProcedure("operator")
+    .input(z.object({
+      workspaceId: z.string().min(1),
+      selectedProposalId: z.string().max(64).optional(),
+      contractorName: z.string().max(300).optional(),
+      contractorDocument: z.string().max(30).optional(),
+      reason: z.string().max(20000),
+    }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireWs(input.workspaceId, orgId);
-      return generateContractJustification({ workspaceId: input.workspaceId, organizationId: orgId, correlationId: ctx.correlationId, actorUserId: ctx.user!.id });
+      await assertDirectInstructionWritable(orgId, input.workspaceId, "Registro da razão da escolha do contratado");
+      return recordContractorChoice({ ...input, organizationId: orgId, actorUserId: ctx.user.id, correlationId: ctx.correlationId });
+    }),
+
+  getContractorChoice: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireWs(input.workspaceId, orgId);
+      return { choice: await getContractorChoice(input.workspaceId, orgId) };
+    }),
+
+  // OPERATIONAL-READINESS-02 (Frente B) — chave idempotente EXIGIDA: retry/duplo clique com a mesma chave e os mesmos fatos devolve a
+  // sugestão já produzida, sem nova execução cognitiva; o envelope de custo preventivo é aplicado no serviço.
+  generateJustification: orgRoleProcedure("operator")
+    .input(z.object({ workspaceId: z.string().min(1), idempotencyKey: z.string().min(8).max(64) }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireWs(input.workspaceId, orgId);
+      await assertDirectInstructionWritable(orgId, input.workspaceId, "Geração da justificativa da contratação");
+      return generateContractJustification({ workspaceId: input.workspaceId, organizationId: orgId, correlationId: ctx.correlationId, actorUserId: ctx.user!.id, idempotencyKey: input.idempotencyKey });
     }),
 
   generatePriceJustification: orgRoleProcedure("operator")
@@ -353,6 +468,7 @@ export const directProcurementRouter = router({
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireWs(input.workspaceId, orgId);
+      await assertDirectInstructionWritable(orgId, input.workspaceId, "Registro da justificativa de preço");
       return generatePriceJustification({ workspaceId: input.workspaceId, organizationId: orgId, source: input.source, justification: input.justification, referenceValue: input.referenceValue, researchId: input.researchId, method: input.method, documentReferences: input.documentReferences, correlationId: ctx.correlationId, confirmOfficial: input.confirmOfficial, actorUserId: ctx.user.id });
     }),
 
@@ -371,6 +487,7 @@ export const directProcurementRouter = router({
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireWs(input.workspaceId, orgId);
+      await assertDirectInstructionWritable(orgId, input.workspaceId, "Aceite da justificativa da contratação");
       const { workspaceId, basedOnSuggestion, confirmAccept: _confirm, ...fields } = input;
       return acceptContractJustification({ workspaceId, organizationId: orgId, actorUserId: ctx.user.id, fields, basedOnSuggestion, correlationId: ctx.correlationId });
     }),
@@ -386,7 +503,9 @@ export const directProcurementRouter = router({
         // R9 / SEM-042 — pesquisas verificadas + valores CALCULADOS PELO SERVIDOR (o cliente só os exibe).
         listPriceResearchesForJustification(input.workspaceId, orgId),
       ]);
-      return { contract, price, priceResearches };
+      // PROMPT 13 / 15.5 — situação do valor registrado para REUSO (vigente / declarado / suspenso com motivo / indisponível).
+      const priceReuse = await evaluatePriceReferenceForReuse(input.workspaceId, orgId, price);
+      return { contract, price, priceResearches, priceReuse };
     }),
 
   /**
@@ -400,7 +519,7 @@ export const directProcurementRouter = router({
       await requireWs(input.workspaceId, orgId);
       const documents = input.documentId && input.status
         ? await setRequiredDocumentStatus({ workspaceId: input.workspaceId, organizationId: orgId, documentId: input.documentId, status: input.status, actorUserId: ctx.user.id, correlationId: ctx.correlationId })
-        : await seedRequiredDocuments({ workspaceId: input.workspaceId, organizationId: orgId, correlationId: ctx.correlationId });
+        : await seedRequiredDocuments({ workspaceId: input.workspaceId, organizationId: orgId, correlationId: ctx.correlationId, actorUserId: ctx.user.id });
       return { documents, pending: documents.filter(d => d.required && d.status === "pendente").length };
     }),
 
@@ -421,22 +540,99 @@ export const directProcurementRouter = router({
       });
     }),
 
-  requestLegalOpinion: orgRoleProcedure("operator")
-    .input(z.object({ workspaceId: z.string().min(1), documents: z.array(z.object({ documentId: z.string(), title: z.string().optional(), version: z.number().optional() })).optional() }))
+  /** PROMPT 13 — URL assinada (5 min) do anexo real do checklist; leitura tenant (qualquer membro que vê o processo). */
+  getRequiredDocumentDownload: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1), documentId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => getRequiredDocumentDownload({ workspaceId: input.workspaceId, organizationId: ctx.organizationId!, documentId: input.documentId })),
+
+  requestLegalOpinion: orgRoleProcedure("operator").use(requireModuleLicense("parecer_juridico"))
+    .input(z.object({
+      workspaceId: z.string().min(1), purpose: z.string().max(2000).optional(),
+      documents: z.array(z.object({ documentId: z.string(), title: z.string().optional(), version: z.number().optional() })).optional(),
+    }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const ws = await requireWs(input.workspaceId, orgId);
-      const { requestId } = await requestLegalOpinion({ workspaceId: ws.id, organizationId: orgId, requestedBy: ctx.user.id, documents: input.documents, correlationId: ctx.correlationId });
-      const moved = setDirectStage(ws, "LEGAL_OPINION");
-      await updateDirectProcurementStage(ws.id, orgId, moved.currentStage, moved.status, moved.updatedAt);
-      return { requestId, status: "aguardando_parecer" as const };
+      const { requestId, replayed } = await requestLegalOpinion({ workspaceId: ws.id, organizationId: orgId, requestedBy: ctx.user.id, documents: input.documents, purpose: input.purpose, correlationId: ctx.correlationId });
+      // PROMPT 13 — a etapa só AVANÇA para Parecer Jurídico; nunca regride um processo já em Ratificação/Publicação/Contrato.
+      if (!replayed && DIRECT_STAGE_ORDER.indexOf(ws.currentStage) < DIRECT_STAGE_ORDER.indexOf("LEGAL_OPINION")) {
+        const moved = setDirectStage(ws, "LEGAL_OPINION");
+        await updateDirectProcurementStage(ws.id, orgId, moved.currentStage, moved.status, moved.updatedAt);
+      }
+      return { requestId, replayed, status: "aguardando_parecer" as const };
     }),
 
+  /** PROMPT 13 / Frente F — situação real do parecer desta contratação (leitura; viewer consulta). */
+  getLegalOpinionTracking: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => getDirectLegalOpinionTracking(input.workspaceId, ctx.organizationId!)),
+
+  /**
+   * PROMPT 16 / LICIGOV-MODULAR — atendimento da exigência jurídica (parecer interno OU externo registrado OU dispensa fundamentada),
+   * com o histórico dos registros externos. Leitura tenant (viewer consulta). Não depende da licença do Parecer Jurídico.
+   */
+  getLegalOpinionCompliance: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const r = await getDirectLegalOpinionCompliance(input.workspaceId, ctx.organizationId!);
+      return {
+        compliance: r.compliance, internalState: r.internal.state, internalLabel: r.internal.label,
+        external: r.external, externalHistory: r.externalHistory,
+        currentRevision: r.externalHistory.length ? r.externalHistory[r.externalHistory.length - 1].revision : 0,
+      };
+    }),
+
+  /**
+   * PROMPT 16 / LICIGOV-MODULAR — REGISTRO de parecer jurídico EXTERNO (arquivo anexado ou referência institucional) ou de DISPENSA
+   * fundamentada da análise, no próprio módulo da Contratação Direta. Registro de ato externo (ledger append-only, CAS, idempotência):
+   * não é parecer do sistema; autor informado ≠ quem registrou; sem assinatura nem conteúdo "verificados". Membership REAL exigida
+   * (a projeção do admin de plataforma não registra ato do órgão). Dispensa ⇒ piso manager (mesmo piso de desligar a exigência).
+   */
+  recordExternalLegalOpinion: institutionalProcedure("operator")
+    .input(z.object({
+      workspaceId: z.string().min(1),
+      outcome: z.enum(EXTERNAL_LEGAL_OUTCOMES),
+      reference: z.string().max(500),
+      authorName: z.string().max(255),
+      authorRole: z.string().max(255).optional(),
+      actDate: z.string().max(10),
+      conclusion: z.enum(EXTERNAL_LEGAL_CONCLUSIONS).optional(),
+      notes: z.string().max(4000).optional(),
+      file: z.object({
+        fileName: z.string().min(1).max(255).regex(/^[^\\/]+$/, "Nome de arquivo inválido"),
+        fileBase64: z.string().min(1).max(MAX_TASK_ATTACHMENT_BASE64_CHARS),
+        mimeType: z.string().min(1).max(120),
+      }).optional(),
+      expectedRevision: z.number().int().min(0),
+      idempotencyKey: z.string().min(8).max(128),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireWs(input.workspaceId, orgId);
+      if (input.outcome === "analise_dispensada") assertInstitutionalRoleAtLeast(ctx, "manager", "directProcurement.recordExternalLegalOpinion:dispensa");
+      return recordDirectExternalLegalOpinion({
+        organizationId: orgId, workspaceId: input.workspaceId, outcome: input.outcome, reference: input.reference,
+        authorName: input.authorName, authorRole: input.authorRole ?? null, actDate: input.actDate, conclusion: input.conclusion ?? null,
+        notes: input.notes ?? null,
+        file: input.file ? { fileName: input.file.fileName, mimeType: input.file.mimeType, content: Buffer.from(input.file.fileBase64, "base64") } : null,
+        recordedByUserId: ctx.user.id, expectedRevision: input.expectedRevision, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+      });
+    }),
+
+  /** PROMPT 16 — URL assinada (5 min) do arquivo de um registro de parecer externo deste processo (leitura tenant). */
+  getExternalLegalOpinionDownload: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1), decisionId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => getDirectExternalLegalOpinionDownload({ organizationId: ctx.organizationId!, workspaceId: input.workspaceId, decisionId: input.decisionId })),
+
   getLegalOpinion: tenantProcedure
-    .input(z.object({ requestId: z.string().min(1) }))
+    // PROMPT 15.1 / Frente J — a leitura é DO WORKSPACE: a solicitação precisa ser desta contratação (origem contratacao_direta,
+    // reference_process_id = workspace); outra contratação/domínio/órgão ⇒ NOT_FOUND neutro. A Caixa Institucional e o
+    // procurador continuam lendo pela própria trilha (institutionalRequest.*), sem ACL paralela.
+    .input(z.object({ workspaceId: z.string().min(1), requestId: z.string().min(1) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      return getLegalOpinionResult(input.requestId, orgId);
+      const ws = await requireWs(input.workspaceId, orgId);
+      return getLegalOpinionResult(input.requestId, orgId, ws.id);
     }),
 
   // NEW-005 — INSTITUTIONAL_DECISION: piso técnico manager+. NÃO define autoridade competente; quem decide
@@ -470,6 +666,52 @@ export const directProcurementRouter = router({
         basisReference: input.basisReference, reason: input.justification, evidence: input.evidence ?? [],
         recordedByUserId: ctx.user.id, expectedRevision: input.expectedRevision, idempotencyKey: input.idempotencyKey,
         correlationId: ctx.correlationId,
+      });
+      return { decision: result.decision, replayed: result.replayed };
+    }),
+
+  /**
+   * PROMPT 15.1 / Frente C — situação da INSTRUÇÃO derivada dos atos registrados (ledger + publicações + contratos registrados):
+   * em elaboração / protegida (ratificada) / reaberta / histórica. A interface reflete o que o backend efetivamente aceita.
+   */
+  getInstructionGovernance: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireWs(input.workspaceId, orgId);
+      const [state, reopenings] = await Promise.all([
+        getDirectInstructionState(orgId, input.workspaceId),
+        listDecisions(orgId, "direct_procurement.instruction_reopening", input.workspaceId),
+      ]);
+      return {
+        state, reopenings,
+        currentReopeningRevision: reopenings.length ? reopenings[reopenings.length - 1].revision : 0,
+      };
+    }),
+
+  /**
+   * PROMPT 15.1 / Frente D — REABERTURA GOVERNADA da instrução ratificada (mesmo ledger de decisões; manager+ como piso técnico,
+   * igual à ratificação). Exige justificativa e identificação do responsável; preserva parecer, ratificação, documentos e
+   * histórico. Não é revogação, anulação, nova autorização nem retificação — atos jurídicos seguem seus fluxos próprios.
+   */
+  reopenInstruction: institutionalProcedure("manager")
+    .input(z.object({
+      workspaceId: z.string().min(1),
+      decidedByName: z.string().max(255),
+      decidedByRole: z.string().max(255),
+      decidedAt: z.string().max(10),
+      basisReference: z.string().max(500),
+      justification: z.string().max(20000),
+      evidence: z.array(z.string().max(2000)).max(50).optional(),
+      expectedRevision: z.number().int().min(0),
+      idempotencyKey: z.string().min(8).max(128),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const result = await recordDirectInstructionReopening({
+        organizationId: ctx.organizationId!, subjectId: input.workspaceId, decidedByName: input.decidedByName,
+        decidedByRole: input.decidedByRole, decidedByUserId: null, decidedAt: input.decidedAt, basisReference: input.basisReference,
+        reason: input.justification, evidence: input.evidence ?? [], recordedByUserId: ctx.user.id,
+        expectedRevision: input.expectedRevision, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
       });
       return { decision: result.decision, replayed: result.replayed };
     }),
@@ -524,6 +766,9 @@ export const directProcurementRouter = router({
       const result = await updateDirectWorkspaceFlagsWithEvent({
         workspaceId: input.workspaceId, organizationId: orgId, patch: flags,
         actor: timelineActor(ctx.user.id), correlationId: ctx.correlationId, describe: describeFlagChange,
+        // PROMPT 15.1 (auditoria) — exigências do fluxo (parecer, pesquisa, propostas) mudam o gate da publicação: depois da
+        // ratificação só com reabertura. A guarda relê o workspace já travado nesta transação (mesma linha, mesmo lock).
+        assertChangeAllowed: (tx) => assertDirectInstructionWritableTx(tx, orgId, input.workspaceId, "Alteração das exigências do fluxo"),
       });
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Processo de contratação direta não encontrado nesta organização." });
       if (result.changed) {

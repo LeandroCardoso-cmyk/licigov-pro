@@ -8,6 +8,7 @@
  */
 
 import type { CopilotType } from "../domain/institutionalCopilot";
+import { citationWithNature } from "../domain/officialCorpus/legalSourceNature";
 import {
   createCopilotRecommendation,
   type CopilotRecommendation,
@@ -40,7 +41,9 @@ export function buildRecommendation(params: {
 }): CopilotRecommendation {
   const { context, copilotType } = params;
 
-  // Confiança: média das relevâncias das evidências (grounding), limitada a [0,1].
+  // GOV-018 — campo de domínio `confidence` = média da relevância TEXTUAL das evidências REAIS recuperadas, limitada a
+  // [0,1] (0 sem evidência). NÃO é confiança calibrada, probabilidade de acerto nem conformidade jurídica; as telas
+  // operacionais exibem o estado da análise + cobertura de evidências (`@shared/copilotAnalysis`), não este número.
   const relevances = context.evidences.map(e => e.relevance);
   const avg = relevances.length > 0 ? relevances.reduce((a, b) => a + b, 0) / relevances.length : 0;
   const confidence = Math.max(0, Math.min(1, avg));
@@ -51,7 +54,9 @@ export function buildRecommendation(params: {
     .map(e => `Considere: ${e.content}`);
 
   // Fundamentação legal a partir das referências do contexto.
-  const legalBasis = context.legalRefs.map(ref => `${ref.lawRef} ${ref.article}`.trim());
+  // Referências REAIS do corpus oficial (citação completa: diploma — dispositivo).
+  // PROMPT 13 / 15.4 — a base citada carrega a natureza da fonte quando não é norma (ex.: "[orientação técnica/manual — não vinculante]").
+  const legalBasis = [...new Set(context.legalRefs.map(ref => citationWithNature(ref.citation, ref.bindingLevel)))];
 
   // Riscos: base do domínio + sinal de baixa fundamentação.
   const risks: RecommendationRisk[] = [DOMAIN_BASE_RISK[copilotType]];

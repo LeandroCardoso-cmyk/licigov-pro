@@ -1,0 +1,453 @@
+{
+  "schema": "dr01-synthetic-artifacts/1",
+  "mission": "DOC-READINESS-01",
+  "tenant": "SINTÉTICO 975101",
+  "evidenceClass": "MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED",
+  "notice": "Artefatos NOVOS das revisões candidatas DR01. Não são recuperação dos artefatos históricos de 14/12/2026, nem Edital v5, nem TR preliminar v2. Hash de bytes (DOCX/PDF) ≠ hash de conteúdo (MD) ≠ hash semântico da AST. O MD é reproduzível byte a byte; DOCX/PDF embutem data de geração, logo seus SHA-256 identificam ESTA exportação (não são reproduzíveis).",
+  "artifacts": [
+    {
+      "artifactId": "DR01-SYN-edital-pregao-eletronico-bll--prioridade-regional",
+      "slug": "edital-pregao-eletronico-bll",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_BLL",
+      "candidateSourceLogicalVersion": "1.0.2-draft.dr01",
+      "catalogVersion": "edital-pregao-eletronico-bll/1.0.2-draft.c3.dr01",
+      "candidateSemanticHash": "aa9d22e3d65c69afaa9bb0946e942af1d9477a9499bd42116e9b4a0bfa1c15b3",
+      "baseSourceLogicalVersion": "1.0.2-draft",
+      "baseSemanticHash": "33ee30bc76b79fa92dfe7952e5e6fbce1c5e830d8da9227d3333bac68a63c0cd",
+      "patchSetSha256": "c1b1cb1970466e5524a61a8be9c662dd2851b7d3832b35aca9c64637a345bc85",
+      "findings": [
+        "D06",
+        "D07"
+      ],
+      "scenario": {
+        "decisao.consorcio": "veda",
+        "decisao.inversaoFases": false,
+        "decisao.formaJulgamento": "item",
+        "controle.dataDivulgacaoPrevista": "2026-11-01",
+        "processo.dataAbertura": "2026-11-20",
+        "decisao.tratamentoRegional": true,
+        "decisao.modalidadeTratamentoRegional": "prioridade"
+      },
+      "files": {
+        "md": {
+          "name": "edital-pregao-eletronico-bll--prioridade-regional.md",
+          "sha256": "b8cb8ae7fb9fad9ab129804c9063c8ac612a60a90eb16d45ad1233c5c300bbfc",
+          "bytes": 83034
+        },
+        "docx": {
+          "name": "edital-pregao-eletronico-bll--prioridade-regional.docx",
+          "sha256": "9b1eb15fa65c299b134e2cfc632ee3b75fdbf9423076d16ba1124cd125520a3d",
+          "bytes": 40653
+        },
+        "pdf": {
+          "name": "edital-pregao-eletronico-bll--prioridade-regional.pdf",
+          "sha256": "224acb5d7fa34d8c16f59b85ef4875c3534c51ab97597a2da57477d4d4963e42",
+          "bytes": 93880
+        }
+      }
+    },
+    {
+      "artifactId": "DR01-SYN-edital-pregao-eletronico-comprasgov--prioridade-regional",
+      "slug": "edital-pregao-eletronico-comprasgov",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_COMPRASGOV",
+      "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
+      "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01",
+      "candidateSemanticHash": "35b4b4e9bdf389c62a05796a68dc41114fc57864bf1ffc9f376977c6c987d9af",
+      "baseSourceLogicalVersion": "1.0.0-draft",
+      "baseSemanticHash": "4d02bd254f56b241b156172c19194181753d78dd5007ecb460595fccf3e0c7a9",
+      "patchSetSha256": "1225ded5739e4fe6d465e408d84f8e2ae912c010968eb54e5ed983302e949743",
+      "findings": [
+        "D06",
+        "D07",
+        "VER01-Q13"
+      ],
+      "scenario": {
+        "decisao.consorcio": "veda",
+        "decisao.inversaoFases": false,
+        "decisao.formaJulgamento": "item",
+        "controle.dataDivulgacaoPrevista": "2026-11-01",
+        "processo.dataAbertura": "2026-11-20",
+        "decisao.aceitaRegistroCadastral": true,
+        "decisao.tratamentoRegional": true,
+        "decisao.modalidadeTratamentoRegional": "prioridade"
+      },
+      "files": {
+        "md": {
+          "name": "edital-pregao-eletronico-comprasgov--prioridade-regional.md",
+          "sha256": "d1ed8359655d30ff57b9a8bfab587c6a501415a15fd8367a6ec29f97f203699e",
+          "bytes": 84677
+        },
+        "docx": {
+          "name": "edital-pregao-eletronico-comprasgov--prioridade-regional.docx",
+          "sha256": "2d12490b48321d72331aada14359ef3a4d4cdf67381585b029ea465e9f5e8c29",
+          "bytes": 41164
+        },
+        "pdf": {
+          "name": "edital-pregao-eletronico-comprasgov--prioridade-regional.pdf",
+          "sha256": "c8776a9ad61a43502802332a4a642a0636dbfeaff8f60f338662065cd41d3e00",
+          "bytes": 96037
+        }
+      },
+      "regeneratedIn": "DOC-READINESS-RELEASE-01"
+    },
+    {
+      "artifactId": "DR01-SYN-edital-pregao-presencial--prioridade-regional",
+      "slug": "edital-pregao-presencial",
+      "modelKey": "EDITAL_PREGAO_PRESENCIAL",
+      "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
+      "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2.dr01",
+      "candidateSemanticHash": "16f374a0f6580fff36590fbea7103159bd62a9dc6b66aa3da1795c8d8412f8e9",
+      "baseSourceLogicalVersion": "1.0.0-draft",
+      "baseSemanticHash": "5250d692ae117ecf6b00b0d9bd064bf1b3c9b94f8642c22eafabf112c3959661",
+      "patchSetSha256": "cf7bb592d1056ba5b7c1be27e8401ab4c3995b350b40de45a56c93eb90e26813",
+      "findings": [
+        "D06",
+        "D07",
+        "VER01-Q13"
+      ],
+      "scenario": {
+        "decisao.consorcio": "veda",
+        "decisao.inversaoFases": false,
+        "decisao.formaJulgamento": "item",
+        "controle.dataDivulgacaoPrevista": "2026-11-01",
+        "processo.dataAbertura": "2026-11-20",
+        "decisao.protocoloAntecipado": true,
+        "decisao.tratamentoRegional": true,
+        "decisao.modalidadeTratamentoRegional": "prioridade"
+      },
+      "files": {
+        "md": {
+          "name": "edital-pregao-presencial--prioridade-regional.md",
+          "sha256": "248fa78371ca41de34b4ea82138a2100bc235702ca74894e7fc1387e52a6d485",
+          "bytes": 88238
+        },
+        "docx": {
+          "name": "edital-pregao-presencial--prioridade-regional.docx",
+          "sha256": "8b694f6bcc0355c950a55425ec921316a696a83b3322214e7f2b4b3d8eb5eab5",
+          "bytes": 41916
+        },
+        "pdf": {
+          "name": "edital-pregao-presencial--prioridade-regional.pdf",
+          "sha256": "5ea4533f803196dafb8d687c77ae51c75cd1f3f73df7d65e2a70574d833bde34",
+          "bytes": 99023
+        }
+      },
+      "regeneratedIn": "DOC-READINESS-RELEASE-01"
+    },
+    {
+      "artifactId": "DR01-SYN-edital-concorrencia-eletronica-bll--prioridade-regional",
+      "slug": "edital-concorrencia-eletronica-bll",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_BLL",
+      "candidateSourceLogicalVersion": "1.0.1-draft.dr01",
+      "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2.dr01",
+      "candidateSemanticHash": "912e7e5536d2b2052c10aa87fe32b59aa2a3e38c72b598a33105024193b6113d",
+      "baseSourceLogicalVersion": "1.0.1-draft",
+      "baseSemanticHash": "9788e81b4ec61bc35c9c6d3cb804b2ba9cc6fb78f183855dd602559aee675fcf",
+      "patchSetSha256": "e1f97d7036519da9a9b2b1d618254c5011ec2e93ece076c6d411dcac37cc37fa",
+      "findings": [
+        "D06",
+        "D07"
+      ],
+      "scenario": {
+        "decisao.consorcio": "veda",
+        "decisao.inversaoFases": false,
+        "decisao.formaJulgamento": "item",
+        "controle.dataDivulgacaoPrevista": "2026-11-01",
+        "processo.dataAbertura": "2026-11-20",
+        "processo.naturezaObjeto": "serviço especial de engenharia",
+        "controle.documentoDefinicaoObjeto": "Projeto Básico",
+        "habilitacao.percentualGarantiaProposta": 1,
+        "decisao.tratamentoRegional": true,
+        "decisao.modalidadeTratamentoRegional": "prioridade"
+      },
+      "files": {
+        "md": {
+          "name": "edital-concorrencia-eletronica-bll--prioridade-regional.md",
+          "sha256": "0fa4780f0f5cce202f0f798403faf1b75309677744cf31f2f24c4dbacbeeb13c",
+          "bytes": 89147
+        },
+        "docx": {
+          "name": "edital-concorrencia-eletronica-bll--prioridade-regional.docx",
+          "sha256": "bdb5c67ae144a6b295480060290e073b28418d9bce23993c3fe2edc2f5535ccc",
+          "bytes": 42543
+        },
+        "pdf": {
+          "name": "edital-concorrencia-eletronica-bll--prioridade-regional.pdf",
+          "sha256": "ee5a4f434ce60769fc93fe8a7bfdb3dd29dfc544678c71b55c70b732055d3d5b",
+          "bytes": 100485
+        }
+      }
+    },
+    {
+      "artifactId": "DR01-SYN-edital-concorrencia-eletronica-comprasgov--prioridade-regional",
+      "slug": "edital-concorrencia-eletronica-comprasgov",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV",
+      "candidateSourceLogicalVersion": "1.0.1-draft.dr01",
+      "catalogVersion": "edital-concorrencia-eletronica-comprasgov/1.0.1-draft.c2.dr01",
+      "candidateSemanticHash": "fde45d72523cd37ddb8f3d3dcfcdcdb8c77e694a75be1a5279c84d9becea0236",
+      "baseSourceLogicalVersion": "1.0.1-draft",
+      "baseSemanticHash": "6ce2613cc06606ac50565f178a6c62525aae95f6179c5c19d4265199266bb96b",
+      "patchSetSha256": "3b34b208a674f0e1cf7751b025a1901acecf5d980a9393504b02b97599e90a0d",
+      "findings": [
+        "D06",
+        "D07"
+      ],
+      "scenario": {
+        "decisao.consorcio": "veda",
+        "decisao.inversaoFases": false,
+        "decisao.formaJulgamento": "item",
+        "controle.dataDivulgacaoPrevista": "2026-11-01",
+        "processo.dataAbertura": "2026-11-20",
+        "processo.naturezaObjeto": "serviço especial de engenharia",
+        "controle.documentoDefinicaoObjeto": "Projeto Básico",
+        "habilitacao.percentualGarantiaProposta": 1,
+        "decisao.tratamentoRegional": true,
+        "decisao.modalidadeTratamentoRegional": "prioridade"
+      },
+      "files": {
+        "md": {
+          "name": "edital-concorrencia-eletronica-comprasgov--prioridade-regional.md",
+          "sha256": "dea99b7a4cc49980cbc18aae134cc0292529a73d7ab600409827efb6b04e2050",
+          "bytes": 90340
+        },
+        "docx": {
+          "name": "edital-concorrencia-eletronica-comprasgov--prioridade-regional.docx",
+          "sha256": "37e752e92ec8b39dddb4000de23690b032edf3b298efd0f5d87cc2ec553467d4",
+          "bytes": 42956
+        },
+        "pdf": {
+          "name": "edital-concorrencia-eletronica-comprasgov--prioridade-regional.pdf",
+          "sha256": "a7676c6efd18e10e2837553801c16c6fcfea415b2f2bf943fb0cfbc459dba250",
+          "bytes": 101640
+        }
+      }
+    },
+    {
+      "artifactId": "DR01-SYN-edital-concorrencia-presencial--prioridade-regional",
+      "slug": "edital-concorrencia-presencial",
+      "modelKey": "EDITAL_CONCORRENCIA_PRESENCIAL",
+      "candidateSourceLogicalVersion": "1.0.1-draft.dr01",
+      "catalogVersion": "edital-concorrencia-presencial/1.0.1-draft.c2.dr01",
+      "candidateSemanticHash": "35024301691487f3538e96a74248d693248541aad6985ac5dd4cff617b4225ce",
+      "baseSourceLogicalVersion": "1.0.1-draft",
+      "baseSemanticHash": "579fbfbb117f5bfbc20421530674a186ebef225a59fe15139c697edd1b6364fc",
+      "patchSetSha256": "ab3e852e2684a1d98d15b9bd4428e37747ba21bd919869fbe04f07686080e4dc",
+      "findings": [
+        "D06",
+        "D07"
+      ],
+      "scenario": {
+        "decisao.consorcio": "veda",
+        "decisao.inversaoFases": false,
+        "decisao.formaJulgamento": "item",
+        "controle.dataDivulgacaoPrevista": "2026-11-01",
+        "processo.dataAbertura": "2026-11-20",
+        "processo.naturezaObjeto": "serviço especial de engenharia",
+        "controle.documentoDefinicaoObjeto": "Projeto Básico",
+        "habilitacao.percentualGarantiaProposta": 1,
+        "decisao.tratamentoRegional": true,
+        "decisao.modalidadeTratamentoRegional": "prioridade"
+      },
+      "files": {
+        "md": {
+          "name": "edital-concorrencia-presencial--prioridade-regional.md",
+          "sha256": "65facafb6545b933879bc6b485a0a79b91edc534e30384ed699b73130e58290b",
+          "bytes": 93811
+        },
+        "docx": {
+          "name": "edital-concorrencia-presencial--prioridade-regional.docx",
+          "sha256": "f861d76f1c72b4abd4235060b90c38e80ede182d7bbbda2ff2f025bfe3a5f7e4",
+          "bytes": 43691
+        },
+        "pdf": {
+          "name": "edital-concorrencia-presencial--prioridade-regional.pdf",
+          "sha256": "47ef8f64a80ace45659fdcc31592ba73dae09fc1826d46bdbc104dcbe39fd360",
+          "bytes": 104971
+        }
+      }
+    },
+    {
+      "artifactId": "DR01-SYN-edital-concorrencia-eletronica-bll--exclusividade-regional",
+      "slug": "edital-concorrencia-eletronica-bll",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_BLL",
+      "candidateSourceLogicalVersion": "1.0.1-draft.dr01",
+      "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2.dr01",
+      "candidateSemanticHash": "912e7e5536d2b2052c10aa87fe32b59aa2a3e38c72b598a33105024193b6113d",
+      "baseSourceLogicalVersion": "1.0.1-draft",
+      "baseSemanticHash": "9788e81b4ec61bc35c9c6d3cb804b2ba9cc6fb78f183855dd602559aee675fcf",
+      "patchSetSha256": "e1f97d7036519da9a9b2b1d618254c5011ec2e93ece076c6d411dcac37cc37fa",
+      "findings": [
+        "D06",
+        "D07"
+      ],
+      "scenario": {
+        "decisao.consorcio": "veda",
+        "decisao.inversaoFases": false,
+        "decisao.formaJulgamento": "item",
+        "controle.dataDivulgacaoPrevista": "2026-11-01",
+        "processo.dataAbertura": "2026-11-20",
+        "processo.naturezaObjeto": "serviço especial de engenharia",
+        "controle.documentoDefinicaoObjeto": "Projeto Básico",
+        "habilitacao.percentualGarantiaProposta": 1,
+        "decisao.tratamentoRegional": true,
+        "decisao.modalidadeTratamentoRegional": "exclusividade"
+      },
+      "files": {
+        "md": {
+          "name": "edital-concorrencia-eletronica-bll--exclusividade-regional.md",
+          "sha256": "0944ec28294ab038adc982de9f1041e90be42c01b41815c0d3b5ec3a30708d56",
+          "bytes": 88855
+        },
+        "docx": {
+          "name": "edital-concorrencia-eletronica-bll--exclusividade-regional.docx",
+          "sha256": "aec38abac0277b5cad0430925eb4ff5a42ba7ae6f58d84392c741de209fbbb01",
+          "bytes": 42437
+        },
+        "pdf": {
+          "name": "edital-concorrencia-eletronica-bll--exclusividade-regional.pdf",
+          "sha256": "657f5c0cceec5d4b8b44f55ec6277e1f8d67f20fb4ce5b9a7ebab9bd61d60fc9",
+          "bytes": 99446
+        }
+      }
+    },
+    {
+      "artifactId": "DR01-SYN-pesquisa-precos--pesquisa-direta",
+      "slug": "pesquisa-precos",
+      "modelKey": "PP_PESQUISA_PRECOS",
+      "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
+      "catalogVersion": "pesquisa-precos/1.0.0-draft.c3.dr01",
+      "candidateSemanticHash": "c9a759c93071df3f090a3271d80d75ec976f266dbd5372941867e7a89f09a842",
+      "baseSourceLogicalVersion": "1.0.0-draft",
+      "baseSemanticHash": "ccb35851bf8af9157f9e79ec776de47d3fc29f6171b10acd7baedb42f3a1c967",
+      "patchSetSha256": "a8c4942ae58bd4054dcb420dc06133098cec4851c6b764404c8bbea67afc55d9",
+      "findings": [
+        "D02"
+      ],
+      "scenario": {
+        "decisao.ppPesquisaDireta": true
+      },
+      "files": {
+        "md": {
+          "name": "pesquisa-precos--pesquisa-direta.md",
+          "sha256": "37e91127b6da3ee0159fbeb0778b2b6ad01ac962f66ec203db35bd7cbf3f213a",
+          "bytes": 7456
+        },
+        "docx": {
+          "name": "pesquisa-precos--pesquisa-direta.docx",
+          "sha256": "12c7b8346aacba932e22063ad92fb9453a50cff89914da285033f05e82eb55aa",
+          "bytes": 13317
+        },
+        "pdf": {
+          "name": "pesquisa-precos--pesquisa-direta.pdf",
+          "sha256": "9290e1238017f80b3134c6d476080bd8f5d970c25327cfe9e8c2c1604a32da64",
+          "bytes": 11343
+        }
+      }
+    },
+    {
+      "artifactId": "DR01-SYN-tr-bens-servicos--nao-continuo",
+      "slug": "tr-bens-servicos",
+      "modelKey": "TR_TERMO_REFERENCIA_BENS_SERVICOS",
+      "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
+      "catalogVersion": "tr-bens-servicos/1.0.0-draft.c3.dr01",
+      "candidateSemanticHash": "e78c12a38f16776d1bede3d47f421e01164fca30ee8fcbbbeb5be36e08d67429",
+      "baseSourceLogicalVersion": "1.0.0-draft",
+      "baseSemanticHash": "65a6fa831265d4d691961b9fecdf446fe65fe87a9370b562312f3b85e6797b4c",
+      "patchSetSha256": "000503d53ef9e207b7a133dd7699da1648d0bd032ab1636ba9ca305c8cff732b",
+      "findings": [
+        "D04",
+        "D03"
+      ],
+      "scenario": {
+        "decisao.servicoOuFornecimentoContinuo": false
+      },
+      "files": {
+        "md": {
+          "name": "tr-bens-servicos--nao-continuo.md",
+          "sha256": "a586e35d9758967182df5766b089db1c716cea772ddebe5cc9d5f978268805d2",
+          "bytes": 10099
+        },
+        "docx": {
+          "name": "tr-bens-servicos--nao-continuo.docx",
+          "sha256": "eea51c47ab13677ba5eeed41cfe5424616b6545739aeecc855f560acb5b2a3fb",
+          "bytes": 13927
+        },
+        "pdf": {
+          "name": "tr-bens-servicos--nao-continuo.pdf",
+          "sha256": "ec1fda698e89849ad41d07e4d7f4d7094dc27f7624afb895b815a4a9206f7e49",
+          "bytes": 13779
+        }
+      }
+    },
+    {
+      "artifactId": "DR01-SYN-projeto-basico--executivo-posterior",
+      "slug": "projeto-basico",
+      "modelKey": "PB_PROJETO_BASICO_ENGENHARIA",
+      "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
+      "catalogVersion": "projeto-basico/1.0.0-draft.c3.dr01",
+      "candidateSemanticHash": "d13577ddf2f496bf70c4f308bb67ba99e1f69e3636076138d4e74743027d1a73",
+      "baseSourceLogicalVersion": "1.0.0-draft",
+      "baseSemanticHash": "e975453883fb1a0800ab0723a89023c76ae8625946fd333fe574c541f3d3cea7",
+      "patchSetSha256": "5d6265d69fa6bddd7c41ba7c40cf2cdf72b8e55a572632a7784344740b22f733",
+      "findings": [
+        "D05"
+      ],
+      "scenario": {
+        "decisao.projetoExecutivoPosterior": true
+      },
+      "files": {
+        "md": {
+          "name": "projeto-basico--executivo-posterior.md",
+          "sha256": "c58dd6ec881056ccfd8a4640ccc0f3051337043a6592a3604a53b5c4ed12eae8",
+          "bytes": 12653
+        },
+        "docx": {
+          "name": "projeto-basico--executivo-posterior.docx",
+          "sha256": "efc3abee504189f2eb70ca1c97667b015964840e4deac1cbc9d66c6daa86adc0",
+          "bytes": 15209
+        },
+        "pdf": {
+          "name": "projeto-basico--executivo-posterior.pdf",
+          "sha256": "5ade9e146136823b1abe5f29583723fa117801f8d36d6e0b05aeb536d06e1258",
+          "bytes": 17032
+        }
+      }
+    },
+    {
+      "artifactId": "DR01-SYN-contratacao-direta--emergencial",
+      "slug": "contratacao-direta",
+      "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
+      "candidateSourceLogicalVersion": "1.0.0-draft.dr01",
+      "catalogVersion": "contratacao-direta/1.0.0-draft.c3.dr01",
+      "candidateSemanticHash": "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62",
+      "baseSourceLogicalVersion": "1.0.0-draft",
+      "baseSemanticHash": "8ba77b4635e614b7cb2ba43b06d845f5a7929b3c810faa7b93ab69e9ba87a48c",
+      "patchSetSha256": "e1dea65d6568c46c03ee6cad57ea4dd476bdc453af2b0ef63e159d89fe9ab46c",
+      "findings": [
+        "D12"
+      ],
+      "scenario": {
+        "decisao.hipoteseContratacaoDireta": "dispensa_emergencial"
+      },
+      "files": {
+        "md": {
+          "name": "contratacao-direta--emergencial.md",
+          "sha256": "c6a3cf7caacd0c58035f17a6f8bfa5390a7aaf817a6b3421d772a90ec34bf867",
+          "bytes": 6948
+        },
+        "docx": {
+          "name": "contratacao-direta--emergencial.docx",
+          "sha256": "ebef98f36f17da1c36c63684e289ec85d20d8f24e8649fa349a95becad2a9571",
+          "bytes": 12760
+        },
+        "pdf": {
+          "name": "contratacao-direta--emergencial.pdf",
+          "sha256": "d4611fffe54e49bb4ede300a2b1146683e983760efb023bccd12711b942d7410",
+          "bytes": 10267
+        }
+      },
+      "regeneratedIn": "DOC-READINESS-RELEASE-01"
+    }
+  ],
+  "release": "DOC-READINESS-RELEASE-01: regenerados somente os artefatos afetados — Compras.gov e Presencial (VER01-Q13) e Contratação Direta (D12); os demais 8 mantêm bytes e hashes da entrega DOC-READINESS-01. findings lidos da proveniência da candidata."
+}

@@ -49,6 +49,20 @@ export async function insertRequest(r: InstitutionalRequest): Promise<Institutio
   return r;
 }
 
+/**
+ * PROMPT 09 — solicitações de um domínio de origem vinculadas a um DOCUMENTO/INSTRUMENTO específico (`referenceDocumentId`)
+ * dentro de um processo/contrato. Escopo do tenant; ordem cronológica.
+ */
+export async function listRequestsByReferenceDocument(orgId: number, sourceDomain: string, referenceProcessId: string, referenceDocumentId: string): Promise<InstitutionalRequest[]> {
+  const db = await getDb();
+  if (!db || !referenceDocumentId) return [];
+  const rows = await db.select().from(institutionalRequestsTable).where(and(
+    eq(institutionalRequestsTable.organizationId, orgId), eq(institutionalRequestsTable.sourceDomain, sourceDomain),
+    eq(institutionalRequestsTable.referenceProcessId, referenceProcessId), eq(institutionalRequestsTable.referenceDocumentId, referenceDocumentId),
+  )).orderBy(asc(institutionalRequestsTable.createdAt), asc(institutionalRequestsTable.id));
+  return rows.map(rowToRequest);
+}
+
 function rowToRequest(r: typeof institutionalRequestsTable.$inferSelect): InstitutionalRequest {
   return {
     id: r.id, organizationId: r.organizationId, sourceDomain: r.sourceDomain as BusinessDomainCode,
@@ -228,4 +242,20 @@ export async function listDocumentReferences(requestId: string, orgId: number): 
   const rows = await db.select().from(documentReferencesTable)
     .where(and(eq(documentReferencesTable.requestId, requestId), eq(documentReferencesTable.organizationId, orgId)));
   return rows.map(r => ({ id: r.id, originDomain: r.originDomain, documentId: r.documentId, version: r.version, snapshot: r.snapshot, title: r.title }));
+}
+
+/**
+ * PROMPT 13 — solicitações de PARECER JURÍDICO de um processo de origem (mais recente primeiro), escopo do tenant. Base do
+ * acompanhamento real na Contratação Direta (e da idempotência do pedido) sem estado duplicado na origem.
+ */
+export async function listLegalOpinionRequestsForOrigin(orgId: number, sourceDomain: string, referenceProcessId: string): Promise<Array<{ id: string; status: string; requestType: string; createdAt: string; updatedAt: string }>> {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select().from(institutionalRequestsTable)
+    .where(and(
+      eq(institutionalRequestsTable.organizationId, orgId), eq(institutionalRequestsTable.sourceDomain, sourceDomain),
+      eq(institutionalRequestsTable.destinationDomain, "parecer_juridico"), eq(institutionalRequestsTable.referenceProcessId, referenceProcessId),
+    ))
+    .orderBy(desc(institutionalRequestsTable.createdAt), desc(institutionalRequestsTable.id));
+  return rows.map((r) => ({ id: r.id, status: r.status, requestType: r.requestType, createdAt: fromDb(r.createdAt), updatedAt: fromDb(r.updatedAt) }));
 }

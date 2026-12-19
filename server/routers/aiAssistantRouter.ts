@@ -1,4 +1,4 @@
-import { tenantProcedure, router } from "../_core/trpc";
+import { orgRoleProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "../db";
@@ -40,7 +40,7 @@ async function buildContext(processId: number, organizationId: number): Promise<
 }
 
 export const aiAssistantRouter = router({
-  suggestModality: tenantProcedure
+  suggestModality: orgRoleProcedure("operator")
     .input(z.object({ processId: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const context = await buildContext(input.processId, ctx.organizationId);
@@ -53,7 +53,7 @@ export const aiAssistantRouter = router({
       return { suggestion };
     }),
 
-  suggestRisks: tenantProcedure
+  suggestRisks: orgRoleProcedure("operator")
     .input(z.object({ processId: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const context = await buildContext(input.processId, ctx.organizationId);
@@ -66,7 +66,7 @@ export const aiAssistantRouter = router({
       return { suggestion };
     }),
 
-  suggestClauses: tenantProcedure
+  suggestClauses: orgRoleProcedure("operator")
     .input(z.object({ processId: z.number(), clauseType: z.string().min(3).max(100) }))
     .mutation(async ({ ctx, input }) => {
       const context = await buildContext(input.processId, ctx.organizationId);
@@ -79,7 +79,7 @@ export const aiAssistantRouter = router({
       return { suggestion };
     }),
 
-  suggestTechnicalRequirements: tenantProcedure
+  suggestTechnicalRequirements: orgRoleProcedure("operator")
     .input(z.object({ processId: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const context = await buildContext(input.processId, ctx.organizationId);
@@ -92,7 +92,7 @@ export const aiAssistantRouter = router({
       return { suggestion };
     }),
 
-  suggestLegalBasis: tenantProcedure
+  suggestLegalBasis: orgRoleProcedure("operator")
     .input(z.object({ processId: z.number(), question: z.string().min(10).max(500) }))
     .mutation(async ({ ctx, input }) => {
       const context = await buildContext(input.processId, ctx.organizationId);
@@ -105,7 +105,7 @@ export const aiAssistantRouter = router({
       return { suggestion };
     }),
 
-  improveText: tenantProcedure
+  improveText: orgRoleProcedure("operator")
     .input(z.object({
       processId: z.number(),
       docType: z.string(),

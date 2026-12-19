@@ -212,6 +212,13 @@ export async function searchItemClassification(p: ItemCtx & { catalogType: Offic
       organizationId: p.organizationId, catalogType: "catmat", entries: res.entries, checksum: res.checksum,
       retrievedAt: res.retrievedAt, sourceUrl: res.sourceUrl, query: res.query, correlationId: p.correlationId,
     }) : null;
+    // PROMPT 11 / INT-008 — `descricaoItem` só casa a descrição oficial COMPLETA: termo comum ("Papel A4") ⇒ 0 linhas. Sem
+    // nenhuma alternativa relevante na fonte, usa o ÍNDICE CATMAT sincronizado (quando existir neste ambiente), com cada
+    // candidato VERIFICADO por código na fonte — descoberta → candidato oficial verificável → decisão humana.
+    if (relevant.length === 0 && !filterIgnoredSuspected) {
+      const viaIndex = await searchViaVerifiedIndex(p, "catmat", term, label, event);
+      if (viaIndex && (viaIndex.status !== "ok" || viaIndex.candidates.length > 0)) return viaIndex;
+    }
     // Busca concluída (inclusive vazia) ⇒ define o conjunto atual do item; anteriores fora dele viram histórico. Filtro
     // possivelmente ignorado pela fonte ⇒ resposta não confiável: nada gravado nem rebaixado (como na indisponibilidade).
     const { candidates, demoted, identityConflicts } = filterIgnoredSuspected
@@ -231,15 +238,25 @@ export async function searchItemClassification(p: ItemCtx & { catalogType: Offic
   }
 
   // CATSER — índice sincronizado + verificação por código na fonte (a API não tem filtro textual).
-  const idx = await searchCatalogIndex("catser", term, VERIFY_TOP_K);
-  if (idx.status === "index_unavailable") {
-    await event(`Busca ${label} sem índice sincronizado — nada sugerido; use "Verificar código".`);
-    return {
-      status: "index_unavailable", catalogType: "catser", term,
-      message: "A API oficial do CATSER não oferece busca por descrição e o índice de serviços ainda não foi sincronizado neste ambiente. "
-        + "Informe o código CATSER em \"Verificar código\" (consulta oficial por código) ou declare \"sem correspondência segura\".",
-    };
-  }
+  const viaIndex = await searchViaVerifiedIndex(p, "catser", term, label, event);
+  if (viaIndex) return viaIndex;
+  await event(`Busca ${label} sem índice sincronizado — nada sugerido; use "Verificar código".`);
+  return {
+    status: "index_unavailable", catalogType: "catser", term,
+    message: "A API oficial do CATSER não oferece busca por descrição e o índice de serviços ainda não foi sincronizado neste ambiente. "
+      + "Informe o código CATSER em \"Verificar código\" (consulta oficial por código) ou declare \"sem correspondência segura\".",
+  };
+}
+
+/**
+ * Busca no ÍNDICE sincronizado do catálogo + verificação de cada candidato POR CÓDIGO na fonte oficial (estado atual).
+ * `null` ⇒ não há índice sincronizado para o catálogo (o chamador orienta "Verificar código"). Nunca fabrica código.
+ */
+async function searchViaVerifiedIndex(
+  p: ItemCtx, catalogType: OfficialCatalogType, term: string, label: string, event: (s: string) => Promise<unknown>,
+): Promise<ItemClassificationSearch | null> {
+  const idx = await searchCatalogIndex(catalogType, term, VERIFY_TOP_K);
+  if (idx.status === "index_unavailable") return null;
   const verified: RelevantEntry[] = [];
   /** Candidatos que a fonte não deixou reavaliar (indisponível): estado anterior mantido, nunca inventado. */
   const notReevaluated: string[] = [];
@@ -248,14 +265,14 @@ export async function searchItemClassification(p: ItemCtx & { catalogType: Offic
   let snapshotId: string | null = null;
   let retrievedAt = new Date().toISOString();
   for (const r of idx.results) {
-    const look = await lookupOfficialCode({ catalogType: "catser", code: r.entry.code });
+    const look = await lookupOfficialCode({ catalogType, code: r.entry.code });
     if (look.status === "unavailable") { lastUnavailable = look.reason; unverified++; notReevaluated.push(r.entry.code); continue; }
     if (look.status === "not_found" || look.entry.active !== true) { unverified++; continue; }
     // Relevância recalculada sobre a descrição OFICIAL atual (o índice pode estar defasado).
     const [rel] = rankRelevant(term, [look.entry], 1);
     if (!rel) { unverified++; continue; }
     const ev = await recordOfficialCatalogEvidence({
-      organizationId: p.organizationId, catalogType: "catser", entries: [look.entry], checksum: look.result.checksum,
+      organizationId: p.organizationId, catalogType, entries: [look.entry], checksum: look.result.checksum,
       retrievedAt: look.result.retrievedAt, sourceUrl: look.result.sourceUrl, query: look.result.query, correlationId: p.correlationId,
     });
     snapshotId = ev?.snapshotId ?? snapshotId;
@@ -265,15 +282,15 @@ export async function searchItemClassification(p: ItemCtx & { catalogType: Offic
   }
   if (idx.results.length > 0 && verified.length === 0 && lastUnavailable) {
     await event(`Verificação ${label} por código indisponível (${lastUnavailable}) — nada gravado; classificação pendente.`);
-    return { status: "unavailable", catalogType: "catser", term, reason: lastUnavailable, message: unavailableMessage(lastUnavailable) };
+    return { status: "unavailable", catalogType, term, reason: lastUnavailable, message: unavailableMessage(lastUnavailable) };
   }
-  const { candidates, demoted, identityConflicts } = await persistCandidates(p, "catser", verified, retrievedAt, { kind: "search", keepCodes: notReevaluated });
+  const { candidates, demoted, identityConflicts } = await persistCandidates(p, catalogType, verified, retrievedAt, { kind: "search", keepCodes: notReevaluated });
   await event(
     `Busca ${label} ("${term.slice(0, 80)}") no índice de ${idx.index.retrievedAt.slice(0, 10)}: ${idx.results.length} candidato(s), ` +
     `${candidates.length} verificado(s) por código na fonte${unverified ? `, ${unverified} não verificado(s)` : ""}${demotedNote(demoted)}${conflictNote(identityConflicts)}.`,
   );
   return {
-    status: "ok", catalogType: "catser", term, method: "indice-sincronizado", retrievedAt, snapshotId, candidates,
+    status: "ok", catalogType, term, method: "indice-sincronizado", retrievedAt, snapshotId, candidates,
     returned: idx.results.length, filterIgnoredSuspected: false,
     index: { retrievedAt: idx.index.retrievedAt, complete: idx.index.complete, entries: idx.index.entries },
     discarded: { inactive: 0, irrelevant: 0, invalidRows: 0, unverified },

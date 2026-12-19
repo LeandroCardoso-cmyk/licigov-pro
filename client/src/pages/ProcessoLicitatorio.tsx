@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "@/components/procurement/ReadOnlyNotice";
 import { trpc } from "@/lib/trpc";
 import {
   ChevronRight,
@@ -75,6 +77,7 @@ const STAGE_TAB_LABELS: Record<StageTab, string> = STAGE_TABS.reduce(
 
 export default function ProcessoLicitatorio() {
   const utils = trpc.useUtils();
+  const perms = useProcessPermissions();
   const [view, setView] = useState<View>("list");
   const [activeProcessId, setActiveProcessId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<StageTab>("overview");
@@ -211,6 +214,15 @@ export default function ProcessoLicitatorio() {
   }
 
   // ── Novo processo ───────────────────────────────────────────────────────
+  // PROMPT 11 / Frente E — sem papel de autoria a tela de criação não é oferecida (o backend recusa createProcess).
+  if (view === "new" && !perms.loading && !perms.canAuthor) {
+    return (
+      <div className="min-h-full bg-background p-6">
+        <ReadOnlyNotice />
+        <button type="button" className="mt-3 text-sm text-primary underline" onClick={() => setView("list")}>Voltar aos processos</button>
+      </div>
+    );
+  }
   if (view === "new") {
     return (
       <div className="min-h-full bg-background">
@@ -404,7 +416,7 @@ export function ItemDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={ITEM_PANEL_TITLE_ID}
-        className="relative z-10 flex h-full w-full max-w-md flex-col overflow-y-auto bg-card shadow-xl focus:outline-none"
+        className="relative z-10 flex h-full w-full max-w-full sm:max-w-xl lg:max-w-3xl flex-col overflow-y-auto bg-card shadow-xl focus:outline-none"
       >
         <ProcurementItemPanel itemId={itemId} onClose={onClose} />
       </div>

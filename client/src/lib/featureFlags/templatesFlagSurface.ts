@@ -25,8 +25,14 @@ export function validateTemplatesFlagReason(reason: string): { valid: boolean; e
   return { valid: true };
 }
 
-/** Quem pode VER o controle (defesa em profundidade; o backend `adminProcedure` é a autoridade real). */
-export const canSeeTemplatesFlagControl = (role: string | null | undefined): boolean => role === "admin";
+/**
+ * Quem pode VER o controle (defesa em profundidade; o backend `tenant.support` é a autoridade real).
+ * ACCESS-UX-01 — no AMBIENTE INSTITUCIONAL a conta de plataforma atua como servidor do órgão: o controle de plataforma
+ * não aparece ali (autoridades separadas, coerência de UX); fica disponível no acesso técnico/Control Center. A procedure
+ * de plataforma segue autorizada pela capability da identidade (não é escalonamento: é a mesma conta, ato auditado de plataforma).
+ */
+export const canSeeTemplatesFlagControl = (role: string | null | undefined, institutionalWorkspace = false): boolean =>
+  role === "admin" && !institutionalWorkspace;
 
 /** Pode mutar? Só com `writeAllowed` do backend (a UI não decide pelo ambiente). */
 export const canMutateTemplatesFlag = (view: Pick<TenantFlagViewLike, "writeAllowed"> | null | undefined): boolean => canOperate(view);

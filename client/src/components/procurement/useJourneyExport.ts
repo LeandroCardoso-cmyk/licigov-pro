@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "../../lib/trpc";
 import { runJourneyExport, type JourneyExportAction, type JourneyKind } from "@/lib/documentJourney";
+import { useSubjectScope } from "./contractingSubjectScope";
 
 /**
  * LICIGOV-FAST PR-1 — exportação individual na etapa (Visualizar / DOCX / PDF / Imprimir).
@@ -13,6 +14,8 @@ import { runJourneyExport, type JourneyExportAction, type JourneyKind } from "@/
  */
 export function useJourneyExport(processId: string) {
   const exportDoc = trpc.procurementProcess.exportDocument.useMutation();
+  // PROMPT 15.1 / Frente K — dentro da Contratação Direta o payload declara `subjectKind: "direta"`; na Licitação é idêntico.
+  const sx = useSubjectScope();
   const [pending, setPending] = useState<{ kind: JourneyKind; action: JourneyExportAction } | null>(null);
 
   const run = async (kind: JourneyKind, action: JourneyExportAction) => {
@@ -20,7 +23,7 @@ export function useJourneyExport(processId: string) {
     setPending({ kind, action });
     try {
       await runJourneyExport(kind, action, {
-        exportDocument: (input) => exportDoc.mutateAsync({ processId, kind, ...input }),
+        exportDocument: (input) => exportDoc.mutateAsync(sx({ processId, kind, ...input })),
         // A aba é aberta no próprio clique (gesto do usuário); a URL chega depois.
         openPlaceholderTab: (text) => {
           const tab = window.open("", "_blank");

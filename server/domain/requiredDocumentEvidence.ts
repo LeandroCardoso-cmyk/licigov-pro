@@ -6,6 +6,8 @@
  *  - "Validar" exige essa evidência (referência emitida pelo servidor para ESTE workspace + hash).
  *  - "Pendenciar" muda só o status; a evidência anexada permanece rastreável.
  */
+import { randomInt } from "node:crypto";
+
 export type RequiredDocumentStatus = "pendente" | "anexado" | "validado";
 
 export const REQUIRED_DOCUMENT_UPLOAD_REQUIRED = "REQUIRED_DOCUMENT_UPLOAD_REQUIRED";
@@ -13,8 +15,19 @@ export const REQUIRED_DOCUMENT_ATTACHMENT_REQUIRED = "REQUIRED_DOCUMENT_ATTACHME
 
 export const REQUIRED_DOCUMENT_KEY_PREFIX = "contratacao_direta";
 
-export function requiredDocumentStorageKey(workspaceId: string, safeFileName: string, now: number): string {
-  return `${REQUIRED_DOCUMENT_KEY_PREFIX}/${workspaceId}/${now}-${safeFileName}`;
+/**
+ * ADMIN-6 / P2-5 — o segmento numérico leva, além do instante, 6 dígitos aleatórios: dois envios do mesmo arquivo no
+ * mesmo milissegundo não colidem (a compensação de um nunca apaga o objeto do outro). O formato `{dígitos}-{arquivo}`
+ * é o mesmo, então referências antigas e `requiredDocumentFileName` continuam válidas.
+ */
+export function requiredDocumentStorageKey(workspaceId: string, safeFileName: string, now: number, nonce: number = randomInt(0, 1_000_000)): string {
+  return `${REQUIRED_DOCUMENT_KEY_PREFIX}/${workspaceId}/${now}${String(nonce).padStart(6, "0")}-${safeFileName}`;
+}
+
+/** PROMPT 13 — nome do arquivo apresentado ao usuário, derivado da chave emitida pelo servidor (`…/{ts}-{arquivo}`). */
+export function requiredDocumentFileName(reference: string): string | null {
+  const m = /\/\d+-([^/]+)$/.exec(reference ?? "");
+  return m ? m[1] : null;
 }
 
 /** A referência foi emitida pelo servidor para ESTE workspace (nunca `s3://anexo` nem chave de outro workspace). */

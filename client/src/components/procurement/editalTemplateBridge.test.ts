@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  NOT_BOUND_MESSAGE, bridgeAllowsGeneration, scopeLabel, trPinOf, type TemplateResolutionView, type TrCandidateView,
+  LEGACY_GENERATOR_MESSAGE, MODEL_NOT_ENABLED_HINT, NOT_BOUND_MESSAGE, PARAMETERS_INCOMPLETE_HINT, bridgeAllowsGeneration, scopeLabel, trPinOf, type TemplateResolutionView, type TrCandidateView,
 } from "@/lib/editalTemplateBridge";
 
 let Card: typeof import("./EditalTemplateBridgeCard").default;
@@ -52,12 +52,20 @@ describe("EditalTemplateBridgeCard", () => {
     const html = h({ resolution: BOUND, candidates: [], selectedTrId: null, onSelectTr: () => undefined });
     expect(html).toContain('data-code="TR_OFICIAL_EXATO_NECESSARIO"');
     expect(html).not.toContain("TR_OFICIAL_EXATO_NECESSARIO —");
-    expect(html).toContain("Emita o TR oficial deste processo antes.");
+    expect(html).toContain("Gere a minuta do TR deste processo antes.");
   });
-  it("NOT_BOUND: mensagem de fluxo governado atual; FEATURE_OFF/parâmetros incompletos: nada", () => {
-    expect(h({ resolution: { status: "NOT_BOUND", reason: "NO_BINDING" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toContain(NOT_BOUND_MESSAGE);
-    expect(h({ resolution: { status: "FEATURE_OFF" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toBe("");
-    expect(h({ resolution: { status: "NOT_BOUND", reason: "PARAMETERS_INCOMPLETE" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toBe("");
+  it("P14 — fallback NÃO silencioso: FEATURE_OFF e NOT_BOUND anunciam o gerador resumido (14 seções)", () => {
+    const nb = h({ resolution: { status: "NOT_BOUND", reason: "NO_BINDING" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined });
+    expect(nb).toContain(NOT_BOUND_MESSAGE);
+    expect(nb).toContain(LEGACY_GENERATOR_MESSAGE);
+    const off = h({ resolution: { status: "FEATURE_OFF" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined });
+    expect(off).toContain(LEGACY_GENERATOR_MESSAGE);
+    expect(off).toContain(MODEL_NOT_ENABLED_HINT);
+    expect(off).toContain('data-testid="edital-legacy-generator-notice"');
+    const inc = h({ resolution: { status: "NOT_BOUND", reason: "PARAMETERS_INCOMPLETE" }, candidates: [], selectedTrId: null, onSelectTr: () => undefined });
+    expect(inc).toContain(LEGACY_GENERATOR_MESSAGE);
+    expect(inc).toContain(PARAMETERS_INCOMPLETE_HINT);
+    expect(h({ resolution: undefined, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toBe("");
   });
   it("CONFLICT/INVALID: alerta de bloqueio", () => {
     expect(h({ resolution: { status: "CONFLICT", bindingIds: ["a"] }, candidates: [], selectedTrId: null, onSelectTr: () => undefined })).toContain("Conflito de vínculos");
@@ -77,7 +85,8 @@ describe("guardas estruturais", () => {
     expect(ws).not.toMatch(/localStorage|sessionStorage/);
   });
   it("em BOUND envia o pin EXATO do TR (nunca latest) e o botão deixa claro o motor", () => {
-    expect(ws).toContain("officialPins: { TR: trPin }");
+    // PROMPT 14.3 — o pin exato vai como `officialPins` (TR oficial) OU `preliminaryPins` (minuta do TR), decidido por `trPinsPayload`.
+    expect(ws).toContain("...trPinsPayload(trPin), idempotencyKey: editalKey");
     // O botão agora vive em EditalGenerateCta (CTA ciente de prontidão); a workspace só soma as regras de desabilitação.
     expect(ws).toContain("<EditalGenerateCta");
     expect(read("client/src/components/procurement/EditalGenerateCta.tsx")).toContain("Gerar edital com modelo institucional");

@@ -20,6 +20,7 @@ import {
   isGenericContractActivation,
   CONTRACT_ACTIVATION_REQUIRES_GOVERNED_ACTION,
   CONTRACT_ACTIVATION_REQUIRES_GOVERNED_ACTION_MESSAGE,
+  CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION_MESSAGE,
 } from "../../services/contractActivationGuard";
 
 const STATUSES = ["minuta", "vigente", "aditado", "apostilado", "encerrado", "rescindido", "arquivado"] as const;
@@ -39,11 +40,21 @@ describe("NEW-022 — predicado puro", () => {
 });
 
 describe("NEW-022 — assertNoGenericContractActivation", () => {
-  it("sem status ou status ≠ vigente ⇒ nem lê o contrato", async () => {
-    for (const status of [undefined, null, "encerrado", "arquivado", "minuta"]) {
+  it("sem status ou status fora de vigente/encerrado/rescindido ⇒ nem lê o contrato", async () => {
+    for (const status of [undefined, null, "arquivado", "minuta", "aditado"]) {
       await expect(assertNoGenericContractActivation({ contractId: "c1", status }, 7)).resolves.toBeUndefined();
     }
     expect(getWs()).not.toHaveBeenCalled();
+  });
+
+  it("CONTRACTUAL-OPERATIONAL-FINAL-01 — encerrado/rescindido pelo editor genérico ⇒ FORBIDDEN (extinção governada); mesmo status atual ⇒ não é transição", async () => {
+    for (const to of ["encerrado", "rescindido"]) {
+      getWs().mockResolvedValue(ws("vigente"));
+      const err = await assertNoGenericContractActivation({ contractId: "c1", status: to }, 7).catch((e) => e);
+      expect(err).toMatchObject({ code: "FORBIDDEN", message: CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION_MESSAGE });
+      getWs().mockResolvedValue(ws(to));
+      await expect(assertNoGenericContractActivation({ contractId: "c1", status: to }, 7)).resolves.toBeUndefined();
+    }
   });
 
   it("minuta + status vigente ⇒ FORBIDDEN com token estável (mensagem idêntica)", async () => {

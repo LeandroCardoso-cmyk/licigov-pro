@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { router, tenantProcedure } from "../_core/trpc";
-import { runDocumentDrafting, getDraftHistory, replayDrafting } from "../services/documentDraftingEngine";
+import { router, orgRoleProcedure } from "../_core/trpc";
+import { runDocumentDrafting } from "../services/documentDraftingEngine";
 import { generateClauseRecommendations } from "../services/clauseRecommendationService";
 import { runStructuredGeneration } from "../services/structuredGenerationService";
-import { getReasoningHistory } from "../services/legalReasoningEngine";
 
 export const draftingRouter = router({
-  generateDraft: tenantProcedure
+  generateDraft: orgRoleProcedure("operator")
     .input(z.object({
       sessionId:      z.string(),
       documentType:   z.string(),
@@ -25,7 +24,7 @@ export const draftingRouter = router({
       })
     ),
 
-  recommendClauses: tenantProcedure
+  recommendClauses: orgRoleProcedure("operator")
     .input(z.object({
       sessionId:      z.string(),
       clauses:        z.array(z.object({
@@ -47,7 +46,7 @@ export const draftingRouter = router({
       })
     ),
 
-  compareClauses: tenantProcedure
+  compareClauses: orgRoleProcedure("operator")
     .input(z.object({
       sessionId: z.string(),
       clauses:   z.array(z.object({
@@ -73,7 +72,7 @@ export const draftingRouter = router({
       return { results, message: `${results.length} pares comparados` };
     }),
 
-  inspectReasoning: tenantProcedure
+  inspectReasoning: orgRoleProcedure("operator")
     .input(z.object({
       sessionId: z.string(),
       documentType:   z.string().optional(),

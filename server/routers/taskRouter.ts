@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { tenantProcedure, router } from "../_core/trpc";
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
+import { tenantProcedure, router, orgRoleProcedure } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
 import {
   createTask,
@@ -7,7 +8,6 @@ import {
   getTaskByIdForOrganization,
   listTasksForOrganization,
   updateTaskForOrganization,
-  deleteTaskForOrganization,
   updateTaskStatusForOrganization,
   getTaskStatsForOrganization,
   getOverdueTasksForOrganization,
@@ -15,6 +15,7 @@ import {
 import { generateTasksExcelReport, generateTasksPDFContent } from "../services/taskReports";
 import { checkTaskDeadlines, getTaskDeadlineSummary } from "../services/taskNotifications";
 import { serviceLogger } from "../services/observabilityService";
+import { deleteTaskWithAttachmentObjects } from "../services/taskAttachmentStorageService";
 
 const authzLog = serviceLogger("taskRouter");
 
@@ -22,7 +23,8 @@ export const taskRouter = router({
   /**
    * Criar nova tarefa
    */
-  create: tenantProcedure
+  // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+  create: orgRoleProcedure("operator").use(requireModuleLicense("gestao_departamento"))
     .input(
       z.object({
         title: z.string().min(1).max(200),
@@ -116,7 +118,8 @@ export const taskRouter = router({
   /**
    * Atualizar tarefa
    */
-  update: tenantProcedure
+  // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+  update: orgRoleProcedure("operator")
     .input(
       z.object({
         id: z.number().int().positive(),
@@ -164,7 +167,8 @@ export const taskRouter = router({
   /**
    * Excluir tarefa (admin only)
    */
-  delete: tenantProcedure
+  // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+  delete: orgRoleProcedure("operator")
     .input(z.object({ id: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       // Verificar se é admin
@@ -175,7 +179,8 @@ export const taskRouter = router({
         });
       }
 
-      const ok = await deleteTaskForOrganization(input.id, ctx.organizationId);
+      // PROMPT 09 — mesmo ponto único de exclusão do departmentTasks (objetos dos anexos tratados; nada órfão silencioso).
+      const { deleted: ok } = await deleteTaskWithAttachmentObjects({ taskId: input.id, organizationId: ctx.organizationId, userId: ctx.user.id });
 
       if (!ok) {
         authzLog.warn("cross_tenant_denied", {
@@ -194,7 +199,8 @@ export const taskRouter = router({
   /**
    * Atualizar status da tarefa (para Kanban drag & drop)
    */
-  updateStatus: tenantProcedure
+  // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+  updateStatus: orgRoleProcedure("operator")
     .input(
       z.object({
         id: z.number().int().positive(),
@@ -270,7 +276,7 @@ export const taskRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const buffer = await generateTasksExcelReport(ctx.organizationId, input);
-      const base64 = Buffer.from(buffer as any).toString("base64");
+      const base64 = Buffer.from(buffer as unknown as ArrayBuffer).toString("base64");
       return {
         data: base64,
         filename: `tarefas-${new Date().toISOString().split('T')[0]}.xlsx`,

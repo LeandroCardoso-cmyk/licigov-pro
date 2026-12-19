@@ -275,14 +275,16 @@ describe("Sprint 5.0.1 — Business Domain Architecture & Modular Licensing", ()
   // ─── Licensing Service ─────────────────────────────────────────────────────
 
   describe("moduleLicensingService", () => {
-    it("activateModule reporta dependências faltantes (Contratos sem Processo)", async () => {
-      const { missingDependencies } = await activateModule({ organizationId: ORG_ID, businessDomainCode: "contratos", activationDate: NOW });
-      expect(missingDependencies).toContain("processo_licitatorio");
+    // ADMIN-1: mutações de licença passam pelo motor único governado (transação + auditoria + evento append-only) e
+    // FALHAM FECHADO sem banco (nada é "ativado" em memória). As dependências continuam só informativas — o
+    // comportamento com banco real está em `admin-1-control-center-mysql-smoke.test.ts`.
+    it("activateModule sem DB falha fechado (nenhuma ativação simulada)", async () => {
+      await expect(activateModule({ organizationId: ORG_ID, businessDomainCode: "contratos", actorUserId: 1, correlationId: "t" })).rejects.toThrow();
     });
 
-    it("activateModule sem dependências não reporta faltantes", async () => {
-      const { missingDependencies } = await activateModule({ organizationId: ORG_ID, businessDomainCode: "processo_licitatorio", activationDate: NOW });
-      expect(missingDependencies).toHaveLength(0);
+    it("dependências do registro continuam declaradas (Contratos depende de Processo)", () => {
+      expect(getBusinessDomainDefinition("contratos").dependencies).toContain("processo_licitatorio");
+      expect(getBusinessDomainDefinition("processo_licitatorio").dependencies).toHaveLength(0);
     });
 
     it("validateLicense retorna não-licenciado sem DB", async () => {
@@ -294,9 +296,9 @@ describe("Sprint 5.0.1 — Business Domain Architecture & Modular Licensing", ()
       await expect(isModuleLicensed(ORG_ID, "contratos", NOW)).resolves.toBe(false);
     });
 
-    it("deactivateModule / listOrganizationModules degradam", async () => {
-      await expect(deactivateModule(ORG_ID, "contratos")).resolves.toBe(false);
-      await expect(listOrganizationModules(ORG_ID)).resolves.toEqual([]);
+    it("deactivateModule falha fechado sem DB; listOrganizationModules degrada (leitura)", async () => {
+      await expect(deactivateModule({ organizationId: ORG_ID, businessDomainCode: "contratos", actorUserId: 1, correlationId: "t" })).rejects.toThrow();
+      await expect(listOrganizationModules(ORG_ID)).resolves.toEqual(expect.any(Array));
     });
   });
 

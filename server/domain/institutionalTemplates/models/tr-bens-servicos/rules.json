@@ -1,0 +1,17 @@
+{
+  "format": "tpl-model-rules/1",
+  "modelKey": "TR_TERMO_REFERENCIA_BENS_SERVICOS",
+  "catalogVersion": "tr-bens-servicos/1.0.0-draft.c3",
+  "rules": [
+    {
+      "id": "R_TR_BENS_SERVICOS_NAO_APLICA_A_OBRA",
+      "kind": "forbid",
+      "when": {
+        "op": "eq",
+        "var": "processo.naturezaObjeto",
+        "value": "obra"
+      },
+      "message": "Este modelo de Termo de Referência é de bens e serviços e não se aplica a objeto classificado como obra (Projeto Básico, que não faz parte dos modelos distribuídos neste momento). Confirme a natureza do objeto (campo governado «Natureza do objeto») ou elabore o documento fora deste modelo; nenhum modelo é escolhido automaticamente."
+    }
+  ]
+}

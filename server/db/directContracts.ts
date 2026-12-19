@@ -1,4 +1,4 @@
-import { eq, and, asc, desc, sql, type SQL } from "drizzle-orm";
+import { eq, and, or, gte, lt, asc, desc, sql, type SQL } from "drizzle-orm";
 import {
   directContractLegalArticles, directContracts, InsertDirectContract,
   directContractDocuments, InsertDirectContractDocument,
@@ -8,6 +8,7 @@ import {
   directContractChecklistProgress, InsertDirectContractChecklistProgress,
 } from "../../drizzle/schema";
 import { getDb } from "./connection";
+import { correctLegacyLegalArticle } from "../domain/legalReference/legacyDispensaValue";
 
 type DirectContractStatus = (typeof directContracts.$inferSelect)["status"];
 type DirectContractAuditAction = (typeof directContractAuditLogs.$inferSelect)["action"];
@@ -17,14 +18,14 @@ export async function getLegalArticles(type?: "dispensa" | "inexigibilidade") {
   if (!db) return [];
   const conditions: ReturnType<typeof eq>[] = [eq(directContractLegalArticles.isActive, true)];
   if (type) conditions.push(eq(directContractLegalArticles.type, type));
-  return await db.select().from(directContractLegalArticles).where(and(...conditions));
+  return (await db.select().from(directContractLegalArticles).where(and(...conditions))).map(correctLegacyLegalArticle);
 }
 
 export async function getLegalArticleById(id: number) {
   const db = await getDb();
   if (!db) return null;
   const result = await db.select().from(directContractLegalArticles).where(eq(directContractLegalArticles.id, id)).limit(1);
-  return result[0] || null;
+  return result[0] ? correctLegacyLegalArticle(result[0]) : null;
 }
 
 export async function createDirectContract(data: InsertDirectContract) {
@@ -368,6 +369,19 @@ export async function getRecentDirectContractsForOrganization(organizationId: nu
 }
 
 /** Atualiza documento-filho apenas se o contrato-pai pertence à organização. */
+/** LR-05 — status atual do documento, só se o contrato-pai pertence à organização (null = inexistente/outro órgão). */
+export async function getDirectContractDocumentStatusForOrganization(id: number, organizationId: number): Promise<string | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db
+    .select({ status: directContractDocuments.status })
+    .from(directContractDocuments)
+    .innerJoin(directContracts, eq(directContractDocuments.directContractId, directContracts.id))
+    .where(and(eq(directContractDocuments.id, id), eq(directContracts.organizationId, organizationId)))
+    .limit(1);
+  return rows[0]?.status ?? null;
+}
+
 export async function updateDirectContractDocumentForOrganization(
   id: number,
   organizationId: number,
@@ -401,4 +415,35 @@ export async function updateQuotationForOrganization(
     .limit(1);
   if (!rows.length) return null;
   return updateQuotation(id, data);
+}
+
+/**
+ * DOC-MODELS (pós-#389) — art. 75, § 1º: dispensas do EXERCÍCIO do órgão (tenant obrigatório), para o somatório por natureza.
+ * Só leitura; exclui canceladas e, opcionalmente, o próprio registro. O enquadramento (inciso/natureza) é interpretado no domínio.
+ */
+export async function listDispensasForExerciseYear(organizationId: number, year: number, excludeId?: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db
+    .select({
+      id: directContracts.id, value: directContracts.value, status: directContracts.status, metadata: directContracts.metadata,
+      legalReferenceLocator: directContracts.legalReferenceLocator,
+      legacyArticle: directContractLegalArticles.article, legacyInciso: directContractLegalArticles.inciso,
+    })
+    .from(directContracts)
+    .leftJoin(directContractLegalArticles, eq(directContracts.legalArticleId, directContractLegalArticles.id))
+    .where(and(
+      eq(directContracts.organizationId, organizationId),
+      eq(directContracts.type, "dispensa"),
+      // Exercício financeiro (art. 75, § 1º): a coluna `year` é o ano da NUMERAÇÃO informado pelo usuário e pode divergir do exercício
+      // da contratação. União conservadora (só pode somar a mais, nunca a menos): ano da numeração, data da avaliação registrada
+      // (`metadata.art75.asOfDate`), criação ou ratificação no exercício (com folga do fuso de Brasília na virada do ano).
+      or(
+        eq(directContracts.year, year),
+        sql`JSON_UNQUOTE(JSON_EXTRACT(${directContracts.metadata}, '$.art75.asOfDate')) LIKE ${`${year}-%`}`,
+        and(gte(directContracts.createdAt, new Date(Date.UTC(year, 0, 1, 0))), lt(directContracts.createdAt, new Date(Date.UTC(year + 1, 0, 1, 3)))),
+        and(gte(directContracts.ratifiedAt, new Date(Date.UTC(year, 0, 1, 0))), lt(directContracts.ratifiedAt, new Date(Date.UTC(year + 1, 0, 1, 3)))),
+      ),
+    ));
+  return rows.filter((r) => r.status !== "cancelled" && r.id !== excludeId);
 }

@@ -3,7 +3,8 @@ import { createOperationRecord } from "../../domain/operationRecord";
 import { assertOperationRecordSchedule, isFinalizedOperationRecord, validLocalDate, validLocalTime } from "../../domain/operationRecordSchedule";
 import { computeIndicators } from "../../domain/operationalDashboard";
 
-vi.mock("../../db/procurement", () => ({ listProcesses: async () => [{ id: "canonical", processNumber: "2026/253", object: "Existente", modality: "Pregão", currentStage: "NEW_PROCESS", status: "rascunho" }], listActiveProcessRefsByIds: async () => [] }));
+vi.mock("../../db/procurement", () => ({ listProcesses: async () => [{ id: "canonical", processNumber: "2026/253", object: "Existente", modality: "Pregão", currentStage: "NEW_PROCESS", status: "rascunho" }], listActiveProcessRefsByIds: async () => [], listDraftedDocumentKindsByProcess: async () => new Map([["canonical", ["dfd", "etp", "tr", "edital"]]]) }));
+vi.mock("../../db/officialDocumentPromotions", () => ({ listLatestOfficialEmissions: async () => new Map() }));
 // Sem registros governados de processo: nenhuma sessão derivada da Configuração do certame.
 vi.mock("../../db/institutionalDecisions", () => ({ listCurrentDecisionsBySubjectType: async () => [] }));
 vi.mock("../../db/directProcurement", () => ({ listDirectProcurementWorkspaces: async () => [] }));
@@ -61,6 +62,12 @@ describe("agenda de registros operacionais", () => {
     const panel = await getMonitoringPanel({ organizationId: 1, today: "2026-09-29" });
     expect(panel).toHaveLength(3);
     expect(panel.find(r => r.processId === "record-a")?.situation).toBe("verde");
+    // OPERATIONAL-READINESS-02 (C3) — 4 minutas elaboradas e nenhuma emitida: o progresso documental aparece À PARTE; a etapa formal
+    // (NEW_PROCESS) e a situação do marco administrativo NÃO mudam (nenhuma máquina de estados nova).
+    const canonical = panel.find(r => r.processId === "canonical");
+    expect(canonical?.documentProgress).toEqual({ drafted: 4, emitted: 0 });
+    expect(canonical?.currentStage).toBe("NEW_PROCESS");
+    expect(canonical?.situation).toBe("cinza");
     const calendar = await getCalendar({ organizationId: 1, from: "2026-10-01", to: "2026-10-14" });
     expect(calendar.some(e => e.referenceId === "record-b" && e.eventEndDate === "2026-10-03")).toBe(true);
     expect(calendar.some(e => e.title === "Certame — Mudas" && e.eventTime === "09:30")).toBe(true);

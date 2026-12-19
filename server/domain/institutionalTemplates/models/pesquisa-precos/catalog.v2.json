@@ -1,0 +1,791 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "pesquisa-precos/1.0.0-draft.c3",
+  "vars": [
+    {
+      "name": "controle.dataDivulgacaoPrevista",
+      "source": "PROCESS",
+      "path": "dataDivulgacaoPrevista",
+      "description": "Data prevista de divulgação (controle; não exibido) [Processo; validação: Base do cálculo do prazo mínimo; DATA_DIVULGACAO_PREVISTA]",
+      "type": "date",
+      "required": true,
+      "renderable": false
+    },
+    {
+      "name": "controle.orcamentoSigilosoSimNao",
+      "source": "PROCESS",
+      "path": "orcamentoSigilosoSimNao",
+      "description": "Controle do sigilo (não exibido) [Processo; validação: Justificativa se SIM; incompatível com maior desconto; ORCAMENTO_SIGILOSO_SIM_NAO]",
+      "type": "boolean",
+      "required": true,
+      "renderable": false
+    },
+    {
+      "name": "decisao.contratacaoDireta",
+      "source": "PROCESS",
+      "path": "decisoes.contratacaoDireta",
+      "description": "Sinaliza possibilidade de contratação direta (nasce desativado; o ETP não decide, apenas sinaliza — HUMAN_DECISION_REQUIRED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.ppAtualizacaoPrecos",
+      "source": "PROCESS",
+      "path": "decisoes.ppAtualizacaoPrecos",
+      "description": "Atualização de preços anteriores (obrigatória com preço do inciso II; a nota prevê ativação automática — PENDENTE) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.ppInsumosEngenharia",
+      "source": "PROCESS",
+      "path": "decisoes.ppInsumosEngenharia",
+      "description": "Pesquisa complementar de insumos de engenharia (só com natureza de engenharia) — nasce desativado [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.ppPesquisaDireta",
+      "source": "PROCESS",
+      "path": "decisoes.ppPesquisaDireta",
+      "description": "Pesquisa direta com fornecedores (inciso IV) realizada — deve coincidir com a coluna \"Utilizado\" do inciso IV (coerência não executada) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": true
+    },
+    {
+      "name": "decisao.ppPrecoContratacaoDireta",
+      "source": "PROCESS",
+      "path": "decisoes.ppPrecoContratacaoDireta",
+      "description": "Contratação direta: preço pelos parâmetros do § 1º (padrão) ou comprovado pelo contratado (§ 4º — LEGAL_REVIEW_REQUIRED) [decisão de composição]",
+      "type": "enum",
+      "renderable": false,
+      "required": false,
+      "enumValues": [
+        "parametros",
+        "notas_fiscais"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.contratacaoDireta",
+        "value": true
+      }
+    },
+    {
+      "name": "decisao.ppPrecosSuficientes",
+      "source": "PROCESS",
+      "path": "decisoes.ppPrecosSuficientes",
+      "description": "Todos os itens com três ou mais preços válidos (a nota prevê determinação pelo sistema a partir do mapa — PENDENTE) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": true
+    },
+    {
+      "name": "decisao.ppSistemaCustosMunicipal",
+      "source": "NORMATIVE",
+      "path": "decisoes.ppSistemaCustosMunicipal",
+      "description": "Sistema de custos municipal (art. 23, § 3º) — exige ato municipal verificado; nasce desativado [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.recursosUniao",
+      "source": "PROCESS",
+      "path": "decisoes.recursosUniao",
+      "description": "Contratação envolve recursos da União — nasce desativado (LEGAL_REVIEW_REQUIRED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.regulamentoMunicipalVerificado",
+      "source": "NORMATIVE",
+      "path": "decisoes.regulamentoMunicipalVerificado",
+      "description": "Regulamento municipal com texto integral conferido (nasce desativado: MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "dfd.numeroDocumento",
+      "source": "LIFECYCLE",
+      "path": "dfd.numeroDocumento",
+      "description": "Número do DFD do processo (espelho; divergência bloqueia a emissão) [Ciclo de vida do DFD oficial — PENDENTE: sem resolvedor automático a partir do DFD emitido; NUMERO_DFD]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.titularUnidadeCargo",
+      "source": "PROCESS",
+      "path": "dfd.titularUnidadeCargo",
+      "description": "Titular da unidade requisitante — cargo [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "dfd.titularUnidadeNome",
+      "source": "PROCESS",
+      "path": "dfd.titularUnidadeNome",
+      "description": "Titular da unidade requisitante — nome [Processo / Perfil institucional; TITULAR_UNIDADE_REQUISITANTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "documento.dataEmissao",
+      "source": "LIFECYCLE",
+      "path": "dataEmissao",
+      "description": "Data de emissão [Ciclo de vida do documento oficial — atribuída na emissão; DATA_EMISSAO_DOCUMENTO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "documento.numeroDocumento",
+      "source": "LIFECYCLE",
+      "path": "numeroDocumento",
+      "description": "Número do relatório de pesquisa de preços [Ciclo de vida do documento oficial — atribuído na emissão; NUMERO_PESQUISA_PRECOS]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "instituicao.decretoMunicipalRegulamentador",
+      "source": "NORMATIVE",
+      "path": "decretoMunicipalRegulamentador",
+      "description": "Regulamento municipal da Lei 14.133 [Acervo normativo verificado; só com o bloco SE_REGULAMENTO_MUNICIPAL_VERIFICADO ativo; DECRETO_MUNICIPAL_REGULAMENTADOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Cadastro do órgão; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Cadastro do órgão — projeção; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.sistemaCustosMunicipal",
+      "source": "NORMATIVE",
+      "path": "sistemaCustosMunicipal",
+      "description": "Sistema de custos adotado pelo Município (art. 23, § 3º; ato municipal verificado — MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED) [NORMATIVE; PP_SISTEMA_CUSTOS_MUNICIPAL]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.ppSistemaCustosMunicipal",
+        "value": true
+      }
+    },
+    {
+      "name": "julgamento.dataOrcamentoEstimado",
+      "source": "BUDGET",
+      "path": "dataOrcamentoEstimado",
+      "description": "Data do orçamento estimado (data-base) [Orçamento; validação: Anterior à emissão; DATA_ORCAMENTO_ESTIMADO]",
+      "type": "date",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.momentoDivulgacaoOrcamento",
+      "source": "PROCESS",
+      "path": "momentoDivulgacaoOrcamento",
+      "description": "Momento de divulgação do orçamento sigiloso [Processo; validação: Momento definido e praticável; MOMENTO_DIVULGACAO_ORCAMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": true
+      }
+    },
+    {
+      "name": "julgamento.valorEstimado",
+      "source": "BUDGET",
+      "path": "valorEstimado",
+      "description": "Valor total estimado [Orçamento; validação: Soma dos itens; nunca exibido se sigiloso; VALOR_ESTIMADO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": false
+      }
+    },
+    {
+      "name": "pesquisaPrecos.analiseEscalaLocal",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.analiseEscalaLocal",
+      "description": "Economia de escala e peculiaridades do local de execução (art. 23, caput; não aceita vazio) [Responsável pela pesquisa; PP_ANALISE_ESCALA_LOCAL]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pesquisaPrecos.comprovacaoPrecoContratado",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.comprovacaoPrecoContratado",
+      "description": "Documentos do futuro contratado que comprovam o preço (art. 23, § 4º: número, data, contratante) [Responsável pela pesquisa; PP_COMPROVACAO_PRECO_CONTRATADO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.contratacaoDireta",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.ppPrecoContratacaoDireta",
+            "value": "notas_fiscais"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pesquisaPrecos.indiceAtualizacao",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.indiceAtualizacao",
+      "description": "Índice de atualização dos preços de contratações anteriores [Responsável pela pesquisa; PP_INDICE_ATUALIZACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.ppAtualizacaoPrecos",
+        "value": true
+      }
+    },
+    {
+      "name": "pesquisaPrecos.insumosSemReferencia",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.insumosSemReferencia",
+      "description": "Insumos ou serviços de engenharia sem referência nos sistemas do art. 23, § 2º [Responsável pela pesquisa; PP_INSUMOS_SEM_REFERENCIA]",
+      "type": "list",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.ppInsumosEngenharia",
+            "value": true
+          },
+          {
+            "op": "in",
+            "var": "processo.naturezaObjeto",
+            "values": [
+              "serviço comum de engenharia",
+              "serviço especial de engenharia",
+              "obra"
+            ]
+          }
+        ]
+      },
+      "itemType": "string"
+    },
+    {
+      "name": "pesquisaPrecos.itensMenosDeTresPrecos",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.itensMenosDeTresPrecos",
+      "description": "Itens com menos de três preços válidos (PENDENTE: a nota prevê contagem pelo sistema; hoje sem fonte) [Responsável pela pesquisa; PP_ITENS_MENOS_DE_TRES_PRECOS]",
+      "type": "list",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.ppPrecosSuficientes",
+        "value": false
+      },
+      "itemType": "string"
+    },
+    {
+      "name": "pesquisaPrecos.justificativaEscolhaFornecedores",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.justificativaEscolhaFornecedores",
+      "description": "Razões da escolha dos fornecedores consultados [Responsável pela pesquisa; PP_JUSTIFICATIVA_ESCOLHA_FORNECEDORES]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.ppPesquisaDireta",
+        "value": true
+      }
+    },
+    {
+      "name": "pesquisaPrecos.justificativaMenosDeTresPrecos",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.justificativaMenosDeTresPrecos",
+      "description": "Tentativas realizadas e razões para manter a estimativa (submetida à autoridade — HUMAN_DECISION_REQUIRED) [Responsável pela pesquisa; PP_JUSTIFICATIVA_MENOS_DE_TRES_PRECOS]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.ppPrecosSuficientes",
+        "value": false
+      }
+    },
+    {
+      "name": "pesquisaPrecos.justificativaMetodo",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.justificativaMetodo",
+      "description": "Razões do método de cálculo [Responsável pela pesquisa; PP_JUSTIFICATIVA_METODO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pesquisaPrecos.justificativaParametros",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.justificativaParametros",
+      "description": "Justificativa da combinação de parâmetros (uso exclusivo do inciso IV exige justificativa específica) [Responsável pela pesquisa; PP_JUSTIFICATIVA_PARAMETROS]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pesquisaPrecos.meioSolicitacaoCotacao",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.meioSolicitacaoCotacao",
+      "description": "Meio da solicitação formal de cotação (valores controlados pela nota do mestre) [Responsável pela pesquisa; PP_MEIO_SOLICITACAO_COTACAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.ppPesquisaDireta",
+        "value": true
+      },
+      "enumValues": [
+        "ofício",
+        "correio eletrônico institucional",
+        "sistema eletrônico"
+      ]
+    },
+    {
+      "name": "pesquisaPrecos.metodoCalculo",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.metodoCalculo",
+      "description": "Método de cálculo do preço de referência (mesmo método para todos os itens, salvo justificativa por item) [Responsável pela pesquisa; PP_METODO_CALCULO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "média",
+        "mediana",
+        "menor preço"
+      ]
+    },
+    {
+      "name": "pesquisaPrecos.normaFederalAplicavel",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.normaFederalAplicavel",
+      "description": "Norma federal indicada no instrumento de transferência (sem número pré-preenchido — LEGAL_REVIEW_REQUIRED) [Responsável pela pesquisa; PP_NORMA_FEDERAL_APLICAVEL]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.recursosUniao",
+        "value": true
+      }
+    },
+    {
+      "name": "pesquisaPrecos.numeroFornecedoresConsultados",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.numeroFornecedoresConsultados",
+      "description": "Fornecedores consultados por solicitação formal (mínimo legal: 3 — art. 23, § 1º, IV) [Responsável pela pesquisa; PP_NUMERO_FORNECEDORES_CONSULTADOS]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.ppPesquisaDireta",
+        "value": true
+      }
+    },
+    {
+      "name": "pesquisaPrecos.numeroRespostas",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.numeroRespostas",
+      "description": "Orçamentos recebidos [Responsável pela pesquisa; PP_NUMERO_RESPOSTAS]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.ppPesquisaDireta",
+        "value": true
+      }
+    },
+    {
+      "name": "pesquisaPrecos.periodoPesquisa",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.periodoPesquisa",
+      "description": "Período em que a pesquisa foi realizada [Responsável pela pesquisa; PP_PERIODO_PESQUISA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pesquisaPrecos.quadroFontes",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.quadroFontes",
+      "description": "Fontes consultadas, uma linha por documento de suporte (PENDENTE: as cotações persistidas no módulo de pesquisa de preços não têm resolvedor para esta tabela) [Responsável pela pesquisa; PP_QUADRO_FONTES]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "numero",
+          "type": "string",
+          "label": "Nº"
+        },
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item"
+        },
+        {
+          "key": "inciso",
+          "type": "string",
+          "label": "Inciso do art. 23, § 1º"
+        },
+        {
+          "key": "fonte",
+          "type": "text",
+          "label": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CNPJ)"
+        },
+        {
+          "key": "dataAcesso",
+          "type": "string",
+          "label": "Data e hora de acesso ou data do orçamento"
+        },
+        {
+          "key": "precoUnitario",
+          "type": "money",
+          "label": "Preço unitário (R$)",
+          "required": false
+        },
+        {
+          "key": "documentoSuporte",
+          "type": "string",
+          "label": "Documento de suporte (arquivo e hash)"
+        },
+        {
+          "key": "situacao",
+          "type": "string",
+          "label": "Situação (válido / excluído — motivo)"
+        }
+      ]
+    },
+    {
+      "name": "pesquisaPrecos.quadroParametros",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.quadroParametros",
+      "description": "Os cinco parâmetros do art. 23, § 1º — exatamente cinco linhas; \"Não\" exige motivo; ao menos um \"Sim\" (validações descritas na nota, não executadas) [Responsável pela pesquisa; PP_QUADRO_PARAMETROS]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "inciso",
+          "type": "string",
+          "label": "Inciso"
+        },
+        {
+          "key": "parametro",
+          "type": "text",
+          "label": "Parâmetro"
+        },
+        {
+          "key": "utilizado",
+          "type": "boolean",
+          "label": "Utilizado"
+        },
+        {
+          "key": "fontesConsultadas",
+          "type": "text",
+          "label": "Fontes consultadas",
+          "required": false
+        },
+        {
+          "key": "motivoNaoUso",
+          "type": "text",
+          "label": "Motivo do não uso",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "pesquisaPrecos.quadroPesquisaPrecos",
+      "source": "PRICE_RESEARCH",
+      "path": "quadroPesquisaPrecos",
+      "description": "Apuração por item a partir dos Itens canônicos + preço de referência GOVERNADO (sem valores se sigiloso/sem decisão; preço não autoritativo = PENDENTE) [Pesquisa de preços — fonte canônica; PP_MAPA_APURACAO]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "label": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "type": "number",
+          "label": "Quantidade"
+        },
+        {
+          "key": "precoReferenciaUnitario",
+          "type": "money",
+          "label": "Preço unitário de referência (R$)",
+          "required": false
+        },
+        {
+          "key": "valorTotalReferencia",
+          "type": "money",
+          "label": "Valor total do item (R$)",
+          "required": false
+        },
+        {
+          "key": "situacaoPreco",
+          "type": "string",
+          "label": "Situação do preço"
+        }
+      ]
+    },
+    {
+      "name": "pesquisaPrecos.referencia",
+      "source": "PRICE_RESEARCH",
+      "path": "referencia",
+      "description": "Relatório de Pesquisa de Preços OFICIAL citado (pin exato: título, versão; id e hash no M1) [Documento oficial `pesquisa_precos`; REFERENCIA_PESQUISA_PRECOS]",
+      "type": "document_ref",
+      "renderable": true,
+      "required": true,
+      "documentKind": "PESQUISA",
+      "refFormat": "version_hash"
+    },
+    {
+      "name": "pesquisaPrecos.responsavelCargo",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.responsavelCargo",
+      "description": "Cargo do responsável pela pesquisa [Responsável pela pesquisa; PP_RESPONSAVEL_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pesquisaPrecos.responsavelNome",
+      "source": "PROCESS",
+      "path": "pesquisaPrecos.responsavelNome",
+      "description": "Servidor responsável pela pesquisa (não pode ser o Pregoeiro/Agente de Contratação do certame) [Responsável pela pesquisa; PP_RESPONSAVEL_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "politica.criteriosAnaliseCriticaPrecos",
+      "source": "POLICY",
+      "path": "criteriosAnaliseCriticaPrecos",
+      "description": "Critério objetivo e uniforme de exclusão de preços (percentuais NÃO pré-preenchidos — HUMAN_DECISION_REQUIRED + LEGAL_REVIEW_REQUIRED) [POLICY; PP_CRITERIOS_ANALISE_CRITICA]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; NUMERO/ANO do processo; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.documentoDefinicaoObjeto",
+      "source": "PROCESS",
+      "path": "documentoDefinicaoObjeto",
+      "description": "Documento de definição do objeto (espelho de DOCUMENTO_DEFINICAO_OBJETO dos editais, em caixa normal) [Responsável pela pesquisa; PP_DOCUMENTO_DEFINICAO_OBJETO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "Termo de Referência",
+        "Projeto Básico"
+      ]
+    },
+    {
+      "name": "processo.fundamentoContratacaoDireta",
+      "source": "PROCESS",
+      "path": "fundamentoContratacaoDireta",
+      "description": "Artigo e inciso da contratação direta (ex.: forma \"art. 75, II\") [Processo — HUMAN_DECISION_REQUIRED; FUNDAMENTO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.contratacaoDireta",
+        "value": true
+      }
+    },
+    {
+      "name": "processo.justificativaSigiloOrcamento",
+      "source": "PROCESS",
+      "path": "justificativaSigiloOrcamento",
+      "description": "Razões do sigilo do orçamento (art. 24) [Processo; JUSTIFICATIVA_SIGILO_ORCAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": true
+      }
+    },
+    {
+      "name": "processo.naturezaObjeto",
+      "source": "PROCESS",
+      "path": "naturezaObjeto",
+      "description": "Natureza do objeto (classificação preliminar, confirmada no ETP e no TR/PB) [Processo — decisão humana; NATUREZA_OBJETO]",
+      "type": "enum",
+      "renderable": true,
+      "required": true,
+      "enumValues": [
+        "bem comum",
+        "bem especial",
+        "serviço comum",
+        "serviço comum de natureza continuada",
+        "serviço especial",
+        "serviço comum de engenharia",
+        "serviço especial de engenharia",
+        "obra"
+      ]
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo — projeção canônica; mesmo campo do ETP/TR/Edital; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.quadroItensContratacao",
+      "source": "ITEMS",
+      "path": "quadroItensContratacao",
+      "description": "Quadro de itens/lotes [Itens; validação: Igual ao TR; sem valores se sigiloso; QUADRO_ITENS_CONTRATACAO]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "codigoCatalogacao",
+          "type": "string",
+          "label": "Código de catalogação",
+          "required": false
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "label": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "type": "number",
+          "label": "Quantidade"
+        },
+        {
+          "key": "regimeParticipacao",
+          "type": "string",
+          "label": "Regime de participação"
+        },
+        {
+          "key": "valorUnitarioEstimado",
+          "type": "money",
+          "label": "Valor unitário estimado (R$)",
+          "required": false
+        },
+        {
+          "key": "valorTotalEstimado",
+          "type": "money",
+          "label": "Valor total estimado (R$)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "processo.secretariaRequisitante",
+      "source": "PROCESS",
+      "path": "secretariaRequisitante",
+      "description": "Unidade requisitante [Contexto canônico — demand.requestingUnit; SECRETARIA_REQUISITANTE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

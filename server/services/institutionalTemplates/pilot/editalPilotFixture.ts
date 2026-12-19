@@ -100,7 +100,7 @@ export function buildPilotInventory(ast: TemplateAST, opts: PilotFixtureOptions 
 
 /** Capacidades do cenário "pronto" (tudo com backing) — só para provar que a matriz fica READY quando as capacidades existirem. */
 export const ALL_CAPABILITIES: TemplateCapabilities = Object.freeze({
-  sources: Object.freeze({ PROCESS: true, DFD: true, ETP: true, TR: true, PARAMS: true, IDENTITY: true, ITEMS: true, CERTAME_CONFIG: true, POLICY: true, BUDGET: true, NORMATIVE: true, LIFECYCLE: true, RESULT: true }),
+  sources: Object.freeze({ PROCESS: true, DFD: true, ETP: true, TR: true, PARAMS: true, IDENTITY: true, ITEMS: true, CERTAME_CONFIG: true, POLICY: true, BUDGET: true, NORMATIVE: true, LIFECYCLE: true, RESULT: true, PRICE_RESEARCH: true, CONTRACT: true, LEGAL_OPINION: true }),
   trExactPin: true, aiNarrativeProducer: true, scopeDimensions: SCOPE_DIMENSIONS,
 }) as TemplateCapabilities;
 

@@ -2,6 +2,7 @@
  * PR #288 — CERTAME CONFIG AUTHORITY CLOSURE (puro, sem DB): auditoria dos campos do piloto, Perfil da plataforma, cronograma,
  * derivações de Itens (item × lote, regime de participação), data-base do orçamento e data de emissão atribuída pelo sistema.
  */
+import { adjudicationFact } from "../helpers/adjudicationFact";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import path from "path";
@@ -167,15 +168,22 @@ describe("Itens: item × lote e regime de participação derivados", () => {
     expect(deriveRegimeParticipacao({ default: ampla, byLot: { "1": exclusiva }, byItem: { a: ampla } }, [it_("a", "1"), it_("b", "1")], regimes)).toMatchObject({ combined: true });
   });
   it("reuso: itens ambíguos/ausentes viram PROBLEMA na origem (Itens), nunca valor", () => {
-    const amb = buildContextReuse({ catalog, orgRecord: null, trAssertions: [], asOf: "2026-10-10", items: [it_("a", "1"), it_("b", null)], processRecord: record({}) });
-    expect(amb.problems.get("decisao.formaJulgamento")).toMatchObject({ code: "ITEMS_AMBIGUOUS", fix: "ITEMS" });
+    const amb = buildContextReuse({ catalog, orgRecord: null, trAssertions: [adjudicationFact("lote")], asOf: "2026-10-10", items: [it_("a", "1"), it_("b", null)], processRecord: record({}) });
+    expect(amb.problems.get("decisao.formaJulgamento")).toMatchObject({ code: "ADJUDICATION_CONFLICT", fix: "ITEMS" });
     expect(amb.values.has("decisao.formaJulgamento")).toBe(false);
     expect(amb.problems.get("julgamento.regimeParticipacao")).toMatchObject({ code: "ITEMS_MISSING", fix: "ITEMS" });
-    const ok = buildContextReuse({ catalog, orgRecord: null, trAssertions: [], asOf: "2026-10-10", items: [it_("a", "1"), it_("b", "1")], processRecord: record({ participation: { default: regimes[0] } }) });
+    // MODEL-ENABLEMENT-FAST-01 (OWN-03): lotes cadastrados SEM decisão confirmada ⇒ pendência (a estrutura só sugere), nunca valor
+    const noDecision = buildContextReuse({ catalog, orgRecord: null, trAssertions: [], asOf: "2026-10-10", items: [it_("a", "1"), it_("b", "1")], processRecord: record({}) });
+    expect(noDecision.values.has("decisao.formaJulgamento")).toBe(false);
+    expect(noDecision.problems.get("decisao.formaJulgamento")).toMatchObject({ code: "ADJUDICATION_PENDING", fix: "ITEMS" });
+    expect(noDecision.problems.get("decisao.formaJulgamento")!.reason).toMatch(/Sugestão pela estrutura atual dos Itens: por lote/);
+    const ok = buildContextReuse({ catalog, orgRecord: null, trAssertions: [adjudicationFact("lote")], asOf: "2026-10-10", items: [it_("a", "1"), it_("b", "1")], processRecord: record({ participation: { default: regimes[0] } }) });
     expect(ok.values.get("decisao.formaJulgamento")).toMatchObject({ kind: "ITEMS", value: "lote" });
     expect(ok.values.get("julgamento.regimeParticipacao")).toMatchObject({ kind: "ITEMS", value: regimes[0] });
-    const unavailable = buildContextReuse({ catalog, orgRecord: null, trAssertions: [], asOf: "2026-10-10", items: null, processRecord: record({}) });
+    const unavailable = buildContextReuse({ catalog, orgRecord: null, trAssertions: [adjudicationFact("item")], asOf: "2026-10-10", items: null, processRecord: record({}) });
     expect(unavailable.problems.get("decisao.formaJulgamento")).toMatchObject({ code: "ITEMS_MISSING" });
+    const pendingNoItems = buildContextReuse({ catalog, orgRecord: null, trAssertions: [], asOf: "2026-10-10", items: null, processRecord: record({}) });
+    expect(pendingNoItems.problems.get("decisao.formaJulgamento")).toMatchObject({ code: "ADJUDICATION_PENDING" });
   });
 });
 

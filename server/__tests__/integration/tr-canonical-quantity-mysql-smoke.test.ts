@@ -85,7 +85,7 @@ async function cleanup() {
   }
 }
 
-const gen = (key: string, processId = pid, org = ORG, actor = owner) => generateDocument({
+const gen = (key: string, processId = pid, org = ORG, actor = owner) => generateDocument({ subjectKind: "licitacao",
   organizationId: org, processId, kind: "tr", object: "Material de limpeza", correlationId: `trq-${key}`,
   idempotencyKey: key, actorUserId: actor, invoke: async () => buildMockProviderAuthoring("tr"),
 });

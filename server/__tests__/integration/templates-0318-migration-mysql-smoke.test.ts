@@ -28,13 +28,36 @@ const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname 
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-/** Coluna acrescentada por migration POSTERIOR (0319 — proveniência das cotações; aditiva, anulável, sem índice/FK): fora do que esta migration promete preservar. */
-const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'price_research_items' AND COLUMN_NAME = 'provenance_kind')";
+/**
+ * Colunas alteradas por migrations POSTERIORES, fora do que esta migration promete preservar:
+ *  - 0319 — proveniência das cotações (coluna nova, aditiva, anulável, sem índice/FK);
+ *  - 0320 — LR-02 LAUNCH-READY: `proposal_requests.planSlug/planName/planPrice` só perdem NOT NULL (sem índice/FK, sem dado alterado).
+ */
+// 0328 (OPERATIONAL-CLOSURE-01 — natureza do objeto): coluna nova + chave gerada ampliada em `institutional_template_bindings`.
+const LATER_COLUMN_FILTER = " AND NOT (TABLE_NAME = 'institutional_template_bindings' AND COLUMN_NAME IN ('scope_nature', 'active_scope_key'))"
+  + " AND NOT (TABLE_NAME = 'price_research_items' AND COLUMN_NAME = 'provenance_kind')"
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME IN ('planSlug', 'planName', 'planPrice'))"
+  // 0322 (ADMIN-1 — Control Center): só colunas NOVAS anuláveis/com default em `licensed_modules` e `proposal_requests`.
+  + " AND NOT (TABLE_NAME = 'licensed_modules' AND COLUMN_NAME IN ('current_key', 'commercial_status', 'row_version', 'reactivated_at', 'updated_at', 'updated_by_user_id'))"
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND COLUMN_NAME = 'commercial_client_id')"
+  // 0323 (ADMIN-2 — Control Center comercial): só colunas NOVAS anuláveis em `company_documents`.
+  + " AND NOT (TABLE_NAME = 'company_documents' AND COLUMN_NAME IN ('file_sha256', 'valid_until', 'version_key', 'upload_idempotency_key', 'archived_at', 'archived_by_user_id', 'archive_reason', 'correlation_id'))";
+/** Índices NOVOS da 0322 (ADMIN-1) em tabelas existentes — fora do que esta migration promete preservar. */
+const LATER_INDEX_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND INDEX_NAME = 'licensed_modules_current_key')"
+  + " AND NOT (TABLE_NAME = 'proposal_requests' AND INDEX_NAME = 'idx_proposal_requests_commercial_client')"
+  + " AND NOT (TABLE_NAME = 'company_documents' AND INDEX_NAME IN ('company_documents_version_key', 'company_documents_upload_idempotency_key'))";
+// Tabelas NOVAS posteriores: 0321 (`contracting_subjects`), 0322 (ADMIN-1 — 3 tabelas de plataforma) e 0323 (ADMIN-2 — 4 comerciais).
+const LATER_TABLES = "'template_governance_transitions', 'contracting_subjects', 'commercial_clients', 'licensed_module_events', 'platform_capability_grants', "
+  + "'commercial_client_interactions', 'commercial_proposals', 'commercial_contracts', 'commercial_files', "
+  // 0324 (ADMIN-3): 4 tabelas NOVAS do financeiro do fornecedor.
+  + "'commercial_commitments', 'commercial_commitment_movements', 'commercial_invoices', 'commercial_receipts', "
+  // 0325 (ADMIN-4): 2 tabelas NOVAS (MFA da equipe e medidor de IA); 0326 (ADMIN-6): tabela NOVA de tíquetes de segurança.
+  + "'platform_user_mfa', 'ai_usage_ledger', 'platform_security_tickets', 'platform_company_profile'";
 const signature = async (c: mysql.Connection): Promise<string> => JSON.stringify([
   await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, EXTRA e FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'template_governance_transitions'${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`),
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`),
   await rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c FROM INFORMATION_SCHEMA.STATISTICS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'template_governance_transitions' GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`),
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_INDEX_FILTER} GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`),
 ]);
 const marker = async (c: mysql.Connection) => rows(c, "SELECT marker_key, cutover_at_iso, recorded_by FROM template_governance_transitions");
 

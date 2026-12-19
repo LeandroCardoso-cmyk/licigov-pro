@@ -154,7 +154,7 @@ describe.skipIf(!DB)("NEW-005 — RBAC da Contratação Direta (MySQL real)", ()
     { name: "importPriceResearch", call: (c) => c.directProcurement.importPriceResearch({ workspaceId: wsId, source: "colar", text: "Caneta;1;un;1,50", idempotencyKey: `new005-viewer-${stamp}` } as never) },
     { name: "configureProcedure", call: (c) => c.directProcurement.configureProcedure({ workspaceId: wsId, procedureType: "eletronico", platform: "compras_gov" }) },
     { name: "registerProposal", call: (c) => c.directProcurement.registerProposal({ workspaceId: wsId, supplierName: "Fornecedor V" }) },
-    { name: "generateJustification", call: (c) => c.directProcurement.generateJustification({ workspaceId: wsId }) },
+    { name: "generateJustification", call: (c) => c.directProcurement.generateJustification({ workspaceId: wsId, idempotencyKey: `rbac-smoke-justif-${Math.random().toString(36).slice(2, 12)}` }) },
     { name: "generatePriceJustification", call: (c) => c.directProcurement.generatePriceJustification({ workspaceId: wsId, source: "manual", justification: "Justificativa de preço viewer.", referenceValue: 10, confirmOfficial: true }) },
     { name: "acceptJustification", call: (c) => c.directProcurement.acceptJustification({ workspaceId: wsId, need: "Necessidade viewer teste", publicInterest: "", motivation: "Motivação viewer teste", legalFoundation: "Art. 75, II (teste)", benefits: "", alternatives: "", basedOnSuggestion: false, confirmAccept: true }) },
     { name: "validateDocuments", call: (c) => c.directProcurement.validateDocuments({ workspaceId: wsId }) },

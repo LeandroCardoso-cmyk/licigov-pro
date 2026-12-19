@@ -11,6 +11,7 @@
  *      e supera a antiga — os filhos ficam na geração antiga, nada é apagado nem reapontado.
  * Ninguém além de manager+ executa (router). IA não tem caminho até aqui.
  */
+import { ContractingSubjectConflictError } from "../db/contractingSubject";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../db/connection";
 import { recordProcessEvent } from "../db/procurement";
@@ -184,6 +185,11 @@ export async function executeLifecycle(req: LifecycleRequest, correlationId: str
       return { kind: "done", result };
     });
   } catch (err) {
+    // PROMPT 15 — o id da nova geração já pertence a outro domínio de contratação: nada foi gravado (rollback).
+    if (err instanceof ContractingSubjectConflictError) {
+      log.warn("process_lifecycle_conflict", { ...base, reason: "contracting_subject_conflict", outcome: "CONFLICT", durationMs: Date.now() - startedAt });
+      throw new TRPCError({ code: "CONFLICT", message: "Não foi possível abrir a nova geração do processo com esta identidade. Contate o suporte." });
+    }
     if (err instanceof LifecycleWriteRaceError) {
       const reason = err.detail === "number" ? PROCESS_NUMBER_TAKEN : STALE_REVISION;
       log.warn("process_lifecycle_conflict", { ...base, reason, outcome: "CONFLICT", durationMs: Date.now() - startedAt });

@@ -64,7 +64,7 @@ async function readyProcess(tag: string): Promise<{ pid: string; hash: string }>
   const { process } = await c.procurementProcess.createProcess({ processNumber: `M8R-${tag}-${stamp}`, object: OBJ, startOption: "iniciar_pesquisa" });
   await c.procurementProcess.importPriceResearch({ processId: process.id, source: "colar", text: REAL_TEXT });
   for (const it of (await c.procurementProcess.listItems({ processId: process.id })).items) await c.procurementProcess.approveItem({ itemId: it.id });
-  await generateDocument({
+  await generateDocument({ subjectKind: "licitacao",
     organizationId: ORG, processId: process.id, kind: "etp", object: OBJ, correlationId: K(`gen-${tag}`), idempotencyKey: K(`gen-${tag}`),
     actorUserId: U.owner, invoke: async () => buildMockProviderAuthoring("etp"),
   });

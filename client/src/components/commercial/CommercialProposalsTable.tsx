@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FileText, Search } from "lucide-react";
+import { Briefcase, FileText, Search, UserPlus } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -31,18 +31,26 @@ export interface CommercialProposalRow {
   status: ProposalStatus;
   numeroEmpenho: string | null;
   createdAt: string | Date;
+  /** ADMIN-1 — cliente comercial vinculado (conversão sem redigitação). */
+  commercialClientId?: number | null;
 }
 
 interface Props {
   proposals: CommercialProposalRow[];
   onRegisterEmpenho: (proposal: CommercialProposalRow) => void;
+  /** ADMIN-2 trará o fluxo financeiro próprio; até lá o registro interno só aparece para quem tem `finance.manage`. */
+  canRegisterEmpenho?: boolean;
+  /** ADMIN-1 — converter a solicitação em cliente comercial (ou abrir o cliente já vinculado). */
+  onConvertToClient?: (proposal: CommercialProposalRow) => void;
+  onOpenClient?: (clientId: number) => void;
+  convertPending?: boolean;
 }
 
 /**
  * LICIGOV-LAUNCH-READY LR-03 — a ação "Ativar Assinatura" foi REMOVIDA: enviava o id da proposta como id de usuário e criava
  * assinatura para um usuário arbitrário. A concessão de acesso é por organização (Administração › Organizações).
  */
-export function CommercialProposalsTable({ proposals, onRegisterEmpenho }: Props) {
+export function CommercialProposalsTable({ proposals, onRegisterEmpenho, canRegisterEmpenho = true, onConvertToClient, onOpenClient, convertPending = false }: Props) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | ProposalStatus>("all");
 
@@ -113,7 +121,19 @@ export function CommercialProposalsTable({ proposals, onRegisterEmpenho }: Props
                     <div className="text-sm">{format(new Date(proposal.createdAt), "dd/MM/yyyy", { locale: ptBR })}</div>
                   </TableCell>
                   <TableCell className="text-right space-x-2">
-                    {(proposal.status === "pending" || proposal.status === "documents_sent") && !proposal.numeroEmpenho && (
+                    {proposal.commercialClientId && onOpenClient && (
+                      <Button variant="ghost" size="sm" onClick={() => onOpenClient(proposal.commercialClientId!)}>
+                        <Briefcase className="w-4 h-4 mr-1" />
+                        Ver cliente
+                      </Button>
+                    )}
+                    {!proposal.commercialClientId && onConvertToClient && proposal.status !== "cancelled" && (
+                      <Button variant="outline" size="sm" disabled={convertPending} onClick={() => onConvertToClient(proposal)}>
+                        <UserPlus className="w-4 h-4 mr-1" />
+                        Converter em cliente
+                      </Button>
+                    )}
+                    {canRegisterEmpenho && (proposal.status === "pending" || proposal.status === "documents_sent") && !proposal.numeroEmpenho && (
                       <Button variant="outline" size="sm" onClick={() => onRegisterEmpenho(proposal)}>
                         <FileText className="w-4 h-4 mr-1" />
                         Registrar empenho (registro interno)

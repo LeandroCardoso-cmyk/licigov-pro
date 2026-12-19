@@ -10,6 +10,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const tenant = vi.hoisted(() => ({ org: 1, role: "manager" as string, realMember: true }));
 const recorded = vi.hoisted(() => ({ requests: [] as Array<Record<string, unknown>> }));
 
+// ADMIN-1 — autoridade de plataforma em modo TRANSIÇÃO (sem Owner designado, estado atual): o admin mantém as
+// capacidades delegáveis, inclusive `tenant.support` (acesso técnico a órgãos). Sem banco neste teste.
+vi.mock("../../db/platformAuthority", async (importOriginal) => {
+  const { resolvePlatformAuthority } = await import("../../domain/platformCapabilities");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadPlatformAuthority: vi.fn(async (_userId: number, role: string | null | undefined) =>
+      resolvePlatformAuthority({ role, grantedCapabilities: [], activeOwnerCount: 0 })),
+  };
+});
 vi.mock("../../services/tenantService", () => ({
   // SECURITY-02 — fonte autoritativa da autoridade institucional: o fixture é um MEMBRO REAL com o mesmo papel do contexto.
   getMembership: vi.fn(async (userId: number, organizationId: number) => (tenant.realMember ? { id: 1, organizationId, userId, role: tenant.role, invitedBy: null, ativo: true, createdAt: new Date(), updatedAt: new Date() } : null)),
@@ -23,6 +33,11 @@ vi.mock("../../db", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getOrganizationById: vi.fn(async (id: number) => ({ id, nome: "Órgão Sintético" })),
   createAuditLog: vi.fn(async () => undefined),
+}));
+// Frente C — o assunto governado é o SUJEITO DE CONTRATAÇÃO tipado (Licitação ou Direta); fora do órgão ⇒ inexistente.
+vi.mock("../../db/contractingSubject", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../db/contractingSubject")>()),
+  getContractingSubjectView: vi.fn(async (organizationId: number, processId: string) => (processId === "P1" && organizationId === 1 ? { id: "P1", organizationId: 1, kind: "licitacao" } : null)),
 }));
 vi.mock("../../db/procurement", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

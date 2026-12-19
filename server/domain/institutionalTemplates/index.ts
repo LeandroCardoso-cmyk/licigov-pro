@@ -24,3 +24,5 @@ export * from "./lifecycleLateBound";
 export * from "./publicationSchedule";
 export * from "./editalPresentation";
 export * from "./slotResolution";
+export * from "./preliminaryReference";
+export * from "./budgetItemsCoherence";

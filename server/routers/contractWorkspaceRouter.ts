@@ -12,20 +12,25 @@
  * → manager. "manager" é só um PISO TÉCNICO: regras de competência legal (quem pode celebrar
  * aditivo, rescindir, dar vigência) estão fora do escopo (PR-07/PR-18/PR-20).
  */
+import { requireAnyModuleLicense, requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { z } from "zod";
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 // NEW-006 — pisos de papel (import separado: não sobrepõe as linhas de import editadas por PR-08/PR-12).
-import { orgRoleProcedure, assertOrgRoleAtLeast, institutionalProcedure } from "../_core/trpc";
+import { orgRoleProcedure, assertOrgRoleAtLeast, institutionalProcedure, assertInstitutionalRoleAtLeast } from "../_core/trpc";
+// PROMPT 16 / LICIGOV-MODULAR — parecer jurídico EXTERNO (ou dispensa fundamentada) registrado para o aditivo (import isolado).
+import { recordAddendumExternalLegalOpinion, getAddendumExternalLegalOpinion, getAddendumExternalLegalOpinionDownload, recordContractExternalLegalOpinion, getContractExternalLegalOpinionDownload } from "../services/externalLegalOpinionService";
+import { EXTERNAL_LEGAL_CONCLUSIONS, EXTERNAL_LEGAL_OUTCOMES } from "../domain/externalLegalOpinion";
+import { MAX_TASK_ATTACHMENT_BASE64_CHARS as MAX_EXT_OPINION_BASE64 } from "../domain/taskAttachmentPolicy";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
 import { router, tenantProcedure } from "../_core/trpc";
-import { updateContractFields, transitionContractStatus, ContractStatusTransitionError, type ContractStatus } from "../domain/contractWorkspace";
+import { getContractBoundComposition } from "../services/boundDocumentCompositionService";
+import { updateContractFields, transitionContractStatus, ContractStatusTransitionError, instrumentEligibility, extinctionTermEligibility, type ContractStatus } from "../domain/contractWorkspace";
 import {
   createFromProcurement, createFromDirectProcurement, importExternalContract,
   createManualContract, ManualContractConflictError, ContractStatusConflictError,
   generateContractDocument, createAddendum, createApostille, registerOccurrence,
-  requestContractLegalOpinion, getContractLegalOpinion, registerInForceLegacyContract,
-} from "../services/contractService";
+  requestContractLegalOpinion, getContractLegalOpinion, registerInForceLegacyContract, formalizeAddendum, listAddendumLegalOpinions } from "../services/contractService";
 import { validLocalDate } from "../domain/operationRecordSchedule";
 import { MAX_PRIOR_AMENDMENTS, PRIOR_AMENDMENT_TYPES } from "../domain/legacyContractContinuity";
 import { getCurrentExpirationDate } from "../db/departmentOperation";
@@ -48,6 +53,12 @@ import { assertExpectedContractRevision, saveGovernedContractEdit } from "../ser
 import { ContractApostilleAssignmentInvalidError } from "../domain/contractWorkspace";
 // SEM-062 (SW-C1) — proposta de herança (contratado/valor) com procedência (import isolado).
 import { proposeContractInheritance } from "../services/contractInheritanceService";
+import { adoptComposedAddendumTerm, getAddendumComposedTerm } from "../services/contractComposedTermService";
+import { getInstrumentFieldsState } from "../services/contractInstrumentFieldsService";
+import { activateContract, extinguishContract, formalizeApostille, getContractLifecycleState, registerContractPublication } from "../services/contractLifecycleService";
+
+/** Signatário do instrumento assinado (Administração e contratado) — declarado por quem registra. */
+const SIGNATORY = z.object({ name: z.string().max(160), role: z.string().max(160) }).strict();
 
 const DOC_KINDS = ["contrato", "aditivo", "apostilamento", "rescisao", "anexo"] as const;
 const ADDENDUM_TYPES = ["prazo", "valor", "quantitativo", "qualitativo"] as const;
@@ -100,7 +111,7 @@ function mapInstrumentStatusError(e: unknown): never {
 }
 
 export const contractWorkspaceRouter = router({
-  createFromProcurement: orgRoleProcedure("operator")
+  createFromProcurement: orgRoleProcedure("operator").use(requireModuleLicense("contratos"))
     .input(z.object({ processId: z.string().min(1), contractNumber: z.string().min(1), contractor: z.string().optional(), value: z.number().optional(), term: z.string().optional() }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
@@ -108,7 +119,8 @@ export const contractWorkspaceRouter = router({
       return { workspace };
     }),
 
-  createFromDirectProcurement: orgRoleProcedure("operator")
+  // ADMIN-6 — contrato derivado da Contratação Direta: licença de Contratos OU da Direta (ver `requireAnyModuleLicense`).
+  createFromDirectProcurement: orgRoleProcedure("operator").use(requireAnyModuleLicense(["contratos", "contratacao_direta"]))
     .input(z.object({
       directWorkspaceId: z.string().min(1), contractNumber: z.string().min(1), contractor: z.string().optional(), value: z.number().optional(), term: z.string().optional(),
       // SEM-062 — proposta registrada que o humano selecionou no assistente (proveniência do contratado/valor).
@@ -116,7 +128,11 @@ export const contractWorkspaceRouter = router({
     }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      const workspace = await createFromDirectProcurement({ organizationId: orgId, directWorkspaceId: input.directWorkspaceId, contractNumber: input.contractNumber, contractor: input.contractor, value: input.value, term: input.term, sourceProposalId: input.sourceProposalId, createdBy: ctx.user.id, correlationId: ctx.correlationId });
+      const workspace = await createFromDirectProcurement({
+        organizationId: orgId, directWorkspaceId: input.directWorkspaceId, contractNumber: input.contractNumber, contractor: input.contractor,
+        value: input.value, term: input.term, sourceProposalId: input.sourceProposalId, createdBy: ctx.user.id, correlationId: ctx.correlationId,
+        requireRatifiedDirectSource: ctx.moduleLicenseGrantedBy === "contratacao_direta",
+      });
       return { workspace };
     }),
 
@@ -132,7 +148,7 @@ export const contractWorkspaceRouter = router({
       return proposeContractInheritance({ organizationId: orgId, sourceType: input.sourceType, sourceId: input.sourceId, correlationId: ctx.correlationId });
     }),
 
-  createManual: orgRoleProcedure("operator")
+  createManual: orgRoleProcedure("operator").use(requireModuleLicense("contratos"))
     .input(z.object({
       // Gerada uma vez pelo cliente (ex.: crypto.randomUUID()) e reenviada em retries da
       // MESMA tentativa de submissão — nunca o número do contrato (ver revisão arquitetural:
@@ -254,7 +270,11 @@ export const contractWorkspaceRouter = router({
         const id = /^(?:user:)?(\d+)$/.exec(String(ev.actor ?? ""))?.[1];
         return { ...ev, actorName: id ? names.get(Number(id)) ?? null : null };
       });
-      return { workspace, documents, addenda, apostilles, occurrences, timeline: namedTimeline, expiration: expirationDate ? { endDate: expirationDate, source: "centro_operacoes" as const } : null };
+      return { workspace, documents, addenda, apostilles, occurrences, timeline: namedTimeline, expiration: expirationDate ? { endDate: expirationDate, source: "centro_operacoes" as const } : null,
+        // C4 — elegibilidade derivada da MESMA guarda do backend (só apresentação; o serviço continua recusando o inelegível).
+        instrumentEligibility: instrumentEligibility(workspace.status),
+        // HOM-CT-EXT-01 — elegibilidade da minuta do termo de extinção, derivada da MESMA guarda do serviço (só apresentação).
+        extinctionTermEligibility: extinctionTermEligibility(workspace.status) };
     }),
 
   listContracts: tenantProcedure
@@ -313,6 +333,19 @@ export const contractWorkspaceRouter = router({
       return { workspace };
     }),
 
+  /**
+   * HOM-MODEL-JOURNEY-01 — minuta do CONTRATO pelo modelo institucional da NATUREZA declarada no processo de origem (bens, serviços,
+   * obras/engenharia), com este contrato como sujeito pinado. Somente leitura; a composição usa a rota comum (sem IA obrigatória; trechos de
+   * IA do modelo ficam como pendência). Avulso/Direta/sem natureza/sem vínculo ⇒ condição explícita; a geração atual continua.
+   */
+  templateComposition: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getContractBoundComposition({ organizationId: orgId, contractId: input.contractId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "" });
+    }),
+
   generateDocuments: orgRoleProcedure("operator")
     // R7 / PR-17 (SEM-024): aditivo/apostilamento exigem `refId` do instrumento registrado (termo a partir dele).
     .input(z.object({ contractId: z.string().min(1), kind: z.enum(DOC_KINDS), refId: z.string().min(1).optional() }))
@@ -326,7 +359,7 @@ export const contractWorkspaceRouter = router({
     // SEM084-B — chave de idempotência OBRIGATÓRIA (uma por tentativa lógica): repetir o comando converge para o MESMO aditivo.
     .input(z.object({
       contractId: z.string().min(1), addendumType: z.enum(ADDENDUM_TYPES), justification: z.string().min(1), newValue: z.number().optional(), newTerm: z.string().optional(),
-      /** Novo término da vigência (AAAA-MM-DD) — só aditivo de prazo; reagenda o vencimento e os alertas no Centro de Operações. */
+      /** Novo término PROPOSTO (AAAA-MM-DD) — só aditivo de prazo; entra no termo; vencimento/alertas mudam SÓ na formalização (D-2). */
       newEndDate: z.string().refine(validLocalDate, "Término da vigência inválido.").optional(),
       requestOrigin: z.enum(ADDENDUM_ORIGINS).optional(), idempotencyKey: z.string().trim().min(8).max(128),
     }))
@@ -335,6 +368,54 @@ export const contractWorkspaceRouter = router({
       await requireContract(input.contractId, orgId);
       return createAddendum({ organizationId: orgId, contractId: input.contractId, addendumType: input.addendumType, justification: input.justification, newValue: input.newValue, newTerm: input.newTerm, newEndDate: input.newEndDate, requestOrigin: input.requestOrigin, actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey })
         .catch(mapInstrumentStatusError);
+    }),
+
+  /**
+   * CONTRACTUAL-CLOSURE-01 (Frente C) — adota a minuta EXATA composta por modelo institucional (pin: rascunho + hash) como nova versão do
+   * termo deste aditivo, após a revalidação canônica STRICT da emissão. Não formaliza, não assina e não aprova: a formalização continua em
+   * `formalizeAddendum`, sobre a versão vigente do termo.
+   */
+  adoptComposedAddendumTerm: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20),
+      generatedDocumentId: z.string().min(1).max(64), contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return adoptComposedAddendumTerm({
+        organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId, generatedDocumentId: input.generatedDocumentId,
+        contentHash: input.contentHash, actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      });
+    }),
+
+  /**
+   * PROMPT 08 / D-2 — registra a FORMALIZAÇÃO do aditivo (termo assinado fora do sistema) e aplica os efeitos UMA vez.
+   * Piso TÉCNICO manager com membership REAL (não é a autoridade legalmente competente — PR-07/PR-18/PR-20); a formalização
+   * exige data de assinatura, referência do instrumento assinado, termo gerado e, quando exigido, parecer governado.
+   */
+  formalizeAddendum: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1), addendumId: z.string().min(1),
+      signedOn: z.string().refine(validLocalDate, "Data de assinatura inválida."),
+      formalizationReference: z.string().trim().min(3).max(300),
+      legalOpinionRequestId: z.string().trim().max(20).optional(),
+      // PROMPT 09 — parecer com ressalvas: registro de como foram atendidas (declaração de quem formaliza).
+      reservationsAddressed: z.string().trim().max(1000).optional(),
+      // PROMPT 09 — confirmação explícita quando o término proposto é ANTERIOR ao vencimento vigente (redução de prazo).
+      termReductionConfirmed: z.boolean().optional(),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return formalizeAddendum({
+        organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId, signedOn: input.signedOn,
+        formalizationReference: input.formalizationReference, legalOpinionRequestId: input.legalOpinionRequestId,
+        reservationsAddressed: input.reservationsAddressed, termReductionConfirmed: input.termReductionConfirmed,
+        actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      }).catch(mapInstrumentStatusError);
     }),
 
   createApostille: institutionalProcedure("manager") // piso TÉCNICO de RBAC — não é a autoridade legalmente competente (competência: PR-07/PR-18/PR-20)
@@ -364,13 +445,216 @@ export const contractWorkspaceRouter = router({
       return { occurrence };
     }),
 
-  requestLegalOpinion: orgRoleProcedure("operator")
-    .input(z.object({ contractId: z.string().min(1), requestType: z.enum(OPINION_TYPES).optional(), documents: z.array(z.object({ documentId: z.string(), title: z.string().optional(), version: z.number().optional() })).optional() }))
+  requestLegalOpinion: orgRoleProcedure("operator").use(requireModuleLicense("parecer_juridico"))
+    .input(z.object({
+      contractId: z.string().min(1), requestType: z.enum(OPINION_TYPES).optional(),
+      documents: z.array(z.object({ documentId: z.string(), title: z.string().optional(), version: z.number().optional() })).optional(),
+      // PROMPT 09 — parecer sobre UM aditivo: o servidor vincula o aditivo e a versão vigente do termo (documents ignorado).
+      // OPERATIONAL-STABILIZATION-01 — sem aditivo e com minuta do contrato: o servidor vincula a versão vigente da minuta (id + versão + hash;
+      // documents ignorado). `documents` só vale para contrato sem minuta (pedido no nível do processo; nunca satisfaz a formalização).
+      addendumId: z.string().min(1).max(20).optional(),
+    }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireContract(input.contractId, orgId);
-      const { requestId } = await requestContractLegalOpinion({ organizationId: orgId, contractId: input.contractId, requestType: input.requestType ?? "LEGAL_OPINION_INITIAL", requestedBy: ctx.user.id, documents: input.documents, correlationId: ctx.correlationId });
+      const { requestId } = await requestContractLegalOpinion({ organizationId: orgId, contractId: input.contractId, requestType: input.requestType ?? "LEGAL_OPINION_INITIAL", requestedBy: ctx.user.id, documents: input.addendumId ? undefined : input.documents, addendumId: input.addendumId, correlationId: ctx.correlationId });
       return { requestId, status: "aguardando_parecer" as const };
+    }),
+
+  /**
+   * CONTRACTUAL-READINESS-01 (Frente D) — leitura da minuta composta EXATA do aditivo (id + hash + revisão do modelo), das pendências da MESMA
+   * revalidação da emissão e da versão VIGENTE do termo (base da formalização e do parecer correspondente). Sem efeitos.
+   */
+  addendumComposedTerm: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getAddendumComposedTerm({ organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId });
+    }),
+
+  /**
+   * CONTRACTUAL-READINESS-01 (complemento) — dados a registrar para UM termo (aditivo OU apostilamento): campos próprios do termo e do
+   * contrato do MESMO modelo que a composição usa, valores e revisão (CAS) dos registros governados, minuta e pendências. Sem efeitos; a
+   * escrita segue em `institutionalTemplates.governed.recordInstrumentFields` / `recordContractFields`.
+   */
+  instrumentFieldsState: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20).optional(), apostilleId: z.string().min(1).max(20).optional() }).strict()
+      .refine((v) => !v.addendumId !== !v.apostilleId, { message: "informe o termo aditivo OU o apostilamento exato (exatamente um)" }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getInstrumentFieldsState({ organizationId: orgId, ...input });
+    }),
+
+  listAddendumLegalOpinions: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1), addendumId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return listAddendumLegalOpinions({ organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId });
+    }),
+
+  /**
+   * PROMPT 16 / LICIGOV-MODULAR — REGISTRO de parecer jurídico EXTERNO (arquivo ou referência) ou dispensa fundamentada para UM aditivo,
+   * declarado sobre a versão VIGENTE do termo. Registro de ato externo (ledger append-only, CAS, idempotência): não é parecer do sistema.
+   * Membership REAL; dispensa ⇒ piso manager. A formalização continua manager+ e aplica as mesmas regras de conclusão do parecer interno.
+   */
+  recordAddendumExternalLegalOpinion: institutionalProcedure("operator")
+    .input(z.object({
+      contractId: z.string().min(1), addendumId: z.string().min(1).max(20),
+      outcome: z.enum(EXTERNAL_LEGAL_OUTCOMES), reference: z.string().max(500), authorName: z.string().max(255),
+      authorRole: z.string().max(255).optional(), actDate: z.string().max(10), conclusion: z.enum(EXTERNAL_LEGAL_CONCLUSIONS).optional(),
+      notes: z.string().max(4000).optional(),
+      file: z.object({
+        fileName: z.string().min(1).max(255).regex(/^[^\\/]+$/, "Nome de arquivo inválido"),
+        fileBase64: z.string().min(1).max(MAX_EXT_OPINION_BASE64), mimeType: z.string().min(1).max(120),
+      }).optional(),
+      expectedRevision: z.number().int().min(0), idempotencyKey: z.string().trim().min(8).max(128),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      if (input.outcome === "analise_dispensada") assertInstitutionalRoleAtLeast(ctx, "manager", "contractWorkspace.recordAddendumExternalLegalOpinion:dispensa");
+      return recordAddendumExternalLegalOpinion({
+        organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId, outcome: input.outcome, reference: input.reference,
+        authorName: input.authorName, authorRole: input.authorRole ?? null, actDate: input.actDate, conclusion: input.conclusion ?? null, notes: input.notes ?? null,
+        file: input.file ? { fileName: input.file.fileName, mimeType: input.file.mimeType, content: Buffer.from(input.file.fileBase64, "base64") } : null,
+        recordedByUserId: ctx.user.id, expectedRevision: input.expectedRevision, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+      });
+    }),
+
+  getAddendumExternalLegalOpinion: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1), addendumId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getAddendumExternalLegalOpinion({ organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId });
+    }),
+
+  getAddendumExternalLegalOpinionDownload: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1), addendumId: z.string().min(1), decisionId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getAddendumExternalLegalOpinionDownload({ organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId, decisionId: input.decisionId });
+    }),
+
+  // ─── CONTRACTUAL-OPERATIONAL-FINAL-01 — ciclo de vida governado (ACT-D01..D13) ─────────────────────────────────────────
+  /** Estado de formalização, controle jurídico, divulgação, eficácia (indicador) e extinção do contrato. Leitura sem efeitos. */
+  contractLifecycleState: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getContractLifecycleState({ organizationId: orgId, contractId: input.contractId });
+    }),
+
+  /** Parecer jurídico externo ou dispensa fundamentada SOBRE A VERSÃO EXATA da minuta do contrato (vínculo gravado; a minuta não é alterada). */
+  recordContractExternalLegalOpinion: institutionalProcedure("operator")
+    .input(z.object({
+      contractId: z.string().min(1).max(20),
+      outcome: z.enum(EXTERNAL_LEGAL_OUTCOMES), reference: z.string().max(500), authorName: z.string().max(255),
+      authorRole: z.string().max(255).optional(), actDate: z.string().max(10), conclusion: z.enum(EXTERNAL_LEGAL_CONCLUSIONS).optional(),
+      notes: z.string().max(4000).optional(),
+      file: z.object({
+        fileName: z.string().min(1).max(255).regex(/^[^\\/]+$/, "Nome de arquivo inválido"),
+        fileBase64: z.string().min(1).max(MAX_EXT_OPINION_BASE64), mimeType: z.string().min(1).max(120),
+      }).optional(),
+      expectedRevision: z.number().int().min(0), idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      if (input.outcome === "analise_dispensada") assertInstitutionalRoleAtLeast(ctx, "manager", "contractWorkspace.recordContractExternalLegalOpinion:dispensa");
+      return recordContractExternalLegalOpinion({
+        organizationId: orgId, contractId: input.contractId, outcome: input.outcome, reference: input.reference,
+        authorName: input.authorName, authorRole: input.authorRole ?? null, actDate: input.actDate, conclusion: input.conclusion ?? null, notes: input.notes ?? null,
+        file: input.file ? { fileName: input.file.fileName, mimeType: input.file.mimeType, content: Buffer.from(input.file.fileBase64, "base64") } : null,
+        recordedByUserId: ctx.user.id, expectedRevision: input.expectedRevision, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+      });
+    }),
+
+  getContractExternalLegalOpinionDownload: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), decisionId: z.string().min(1).max(40) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getContractExternalLegalOpinionDownload({ organizationId: orgId, contractId: input.contractId, decisionId: input.decisionId });
+    }),
+
+  /**
+   * Formalização (contrato gerado no sistema: versão exata + assinatura externa + controle jurídico da versão) ou ingresso de contrato EXTERNO
+   * (instrumento e controle jurídico declarados): minuta → vigente. Não assina, não publica, não declara eficácia. Piso manager + vínculo real.
+   */
+  activateContract: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), expectedUpdatedAt: z.string().max(40).optional(), mode: z.enum(["interno", "externo"]),
+      authorityName: z.string().max(160), authorityRole: z.string().max(160),
+      signature: z.object({ signedOn: z.string().max(10), signedInstrumentReference: z.string().max(300), signatories: z.array(SIGNATORY).max(12), signedFileSha256: z.string().max(64).optional() }).strict(),
+      termPin: z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().regex(/^[0-9a-f]{64}$/i) }).strict().optional(),
+      legalControl: z.object({ legalOpinionRequestId: z.string().min(1).max(40).optional(), reservationsAddressed: z.string().max(1000).optional() }).strict().optional(),
+      externalInstrument: z.object({ documentReference: z.string().max(300), source: z.string().max(300) }).strict().optional(),
+      declaredLegalControl: z.object({
+        kind: z.enum(["parecer", "dispensa"]), reference: z.string().max(300), authorName: z.string().max(160), authorRole: z.string().max(160),
+        actDate: z.string().max(10), basis: z.string().max(1000).optional(),
+      }).strict().optional(),
+      notes: z.string().max(1000).optional(), idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return activateContract({ ...input, organizationId: orgId, actorUserId: ctx.user.id, correlationId: ctx.correlationId });
+    }),
+
+  /** Divulgação no PNCP (art. 94) ou urgência (§ 1º) — registro de ato externo; o sistema não publica. */
+  registerContractPublication: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), authorityName: z.string().max(160), authorityRole: z.string().max(160),
+      publication: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("pncp"), reference: z.string().max(300), publishedOn: z.string().max(10) }).strict(),
+        z.object({ kind: z.literal("urgencia"), basis: z.string().max(1000) }).strict(),
+      ]),
+      expectedRevision: z.number().int().min(0), idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return registerContractPublication({ ...input, organizationId: orgId, actorUserId: ctx.user.id, correlationId: ctx.correlationId });
+    }),
+
+  /** Extinção por hipótese suportada (arts. 137 a 139): o sistema registra o ato da autoridade; não decide, não indeniza, não paga. */
+  extinguishContract: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20),
+      extinction: z.object({
+        hypothesis: z.enum(["conclusao_objeto", "termino_vigencia", "extincao_unilateral", "extincao_consensual", "extincao_judicial_arbitral"]),
+        effectiveOn: z.string().max(10), reason: z.string().max(2000), authorityName: z.string().max(160), authorityRole: z.string().max(160),
+        references: z.object({
+          authorizationReference: z.string().max(500).optional(), dueProcessReference: z.string().max(500).optional(), agreementReference: z.string().max(500).optional(),
+          decisionReference: z.string().max(500).optional(), completionReference: z.string().max(500).optional(), legalBasis: z.string().max(500).optional(),
+        }).strict(),
+      }).strict(),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return extinguishContract({ ...input, organizationId: orgId, actorUserId: ctx.user.id, correlationId: ctx.correlationId });
+    }),
+
+  /** Formalização do apostilamento (art. 136) sobre a versão exata do seu termo. */
+  formalizeApostille: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), apostilleId: z.string().min(1).max(20), signedOn: z.string().max(10), actReference: z.string().max(300),
+      authorityName: z.string().max(160), authorityRole: z.string().max(160),
+      termPin: z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().regex(/^[0-9a-f]{64}$/i) }).strict(),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return formalizeApostille({ ...input, organizationId: orgId, actorUserId: ctx.user.id, correlationId: ctx.correlationId });
     }),
 
   getLegalOpinion: tenantProcedure

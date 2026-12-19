@@ -272,7 +272,9 @@ describe("FASE 5 — Business Domain: Parecer Jurídico", () => {
       expect(typeof r.reasoning.summary).toBe("string");
       expect(Array.isArray(r.recommendations)).toBe(true);
       expect(Array.isArray(r.risks)).toBe(true);
-      expect(r.confidence).toBeGreaterThan(0);
+      // Prompt 12 (GOV-018) — sem "confiança" sintética: o estado da análise é informado como é.
+      expect(["completed", "partial", "evidence_only", "failed"]).toContain(r.analysis.state);
+      expect(r).not.toHaveProperty("confidence");
     });
   });
 

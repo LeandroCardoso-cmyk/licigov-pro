@@ -1,4 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
+// PROMPT 15.1 — banco mockado: guarda da instrução da Direta e domínio estrito do sujeito por fakes explícitos (ver helper).
+vi.mock("../../services/directInstructionGuard", async () => (await import("../helpers/directSubjectFakes")).directInstructionGuardFake());
+vi.mock("../../db/contractingSubject", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractingSubject")>()),
+  businessDomainOfSubject: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+  businessDomainForLineageRead: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+}));
 import { useNoDatabase } from "../helpers/noDatabase";
 
 // HD-01 (opção A) — a geração NOVA de TR/Edital exige Itens da contratação. Este arquivo roda SEM banco, então o contexto
@@ -319,7 +326,7 @@ describe("Sprint 5.1 — Business Domain: Processo Licitatório", () => {
 
   describe("procurementProcessService", () => {
     it("generateDocument (ETP) usa autoria estruturada com grounding real e exige revisão", async () => {
-      const { document: doc } = await generateDocument({
+      const { document: doc } = await generateDocument({ subjectKind: "licitacao",
         organizationId: ORG_ID, processId: PID, kind: "etp", object: "Material de escritório",
         correlationId: CORR, invoke: async () => buildMockProviderAuthoring("etp"), idempotencyKey: "t-sprint51-etp", actorUserId: 1,
       });

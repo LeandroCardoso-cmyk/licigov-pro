@@ -1,0 +1,13 @@
+{
+  "schema": "legal-review/1",
+  "modelKey": "EDITAL_PREGAO_ELETRONICO_COMPRASGOV",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "status": "PENDENTE_REVISAO_JURIDICA",
+  "inSystemEvidence": null,
+  "declaredExternalStatus": null,
+  "sourceDeclaredStatus": {
+    "value": "READY_FOR_LEGAL_REVIEW",
+    "evidence": "Cabeçalho do modelo-mestre (status DRAFT, MASTER_TEMPLATE_STATUS = READY_FOR_LEGAL_REVIEW)."
+  },
+  "correction": null
+}

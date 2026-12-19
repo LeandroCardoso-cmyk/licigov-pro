@@ -21,6 +21,7 @@ import { ALWAYS_DERIVED, PLATFORM_VARIABLES, validatePlatformProfiles, type Plat
 import { fail, issue, ok, type TemplateIssue, type TemplateResult } from "./types";
 import { templateCanonicalJson, templateHash } from "./semanticHash";
 import { normalizeValue2 } from "./valueTypes2";
+import { canonicalizeIncisos, ppTableProblems } from "../../../shared/ppTableRules";
 import type { VariableCatalog2, VariableSource2 } from "./variableCatalog2";
 
 export const GOVERNED_FIELDS_SCHEMA = "governed-fields/1";
@@ -33,7 +34,35 @@ export const PROCESS_SCOPE_SOURCES = ["PROCESS", "TR", "ITEMS", "CERTAME_CONFIG"
 export const ORG_SCOPE_SOURCES = ["POLICY", "IDENTITY"] as const;
 export type ProcessScopeSource = (typeof PROCESS_SCOPE_SOURCES)[number];
 export type OrgScopeSource = (typeof ORG_SCOPE_SOURCES)[number];
-export type GovernedScope = "PROCESS" | "ORG";
+/**
+ * DOC-MODELS (Frente C) — fontes de SUJEITO documental próprio: os fatos do CONTRATO (assunto = id do Contract Workspace) e do PARECER
+ * (assunto = id do workspace do parecer). Cada sujeito tem o seu registro governado — nunca o registro do processo, nunca presunção.
+ */
+export const CONTRACT_SCOPE_SOURCES = ["CONTRACT"] as const;
+export const LEGAL_OPINION_SCOPE_SOURCES = ["LEGAL_OPINION"] as const;
+/**
+ * CONTRACTUAL-READINESS-01 (Frente A) — fatos POR INSTRUMENTO (termo aditivo / apostilamento EXATO de um contrato). Os catálogos dos termos
+ * declaram esses fatos na fonte PROCESS (caminhos `aditivo.*`, `apostila.*`, `decisoes.aditivo*`, `decisoes.apostila*`); o registro governado,
+ * porém, é do PRÓPRIO instrumento (assunto `<contrato>:addendum|apostille:<id>`), nunca do processo: dois aditivos do mesmo contrato não
+ * compartilham valores, justificativas nem decisões. O escopo aceita só a seção PROCESS e só os caminhos reservados ao tipo do instrumento.
+ */
+export const INSTRUMENT_SCOPE_SOURCES = ["PROCESS"] as const;
+export type GovernedScope = "PROCESS" | "ORG" | "CONTRACT" | "LEGAL_OPINION" | "INSTRUMENT";
+export type InstrumentKind = "aditivo" | "apostilamento";
+/** Prefixos de caminho (fonte PROCESS) cuja autoridade é o registro do instrumento — nunca o registro do processo. */
+export const INSTRUMENT_PATH_PREFIXES: Readonly<Record<InstrumentKind, readonly string[]>> = Object.freeze({
+  aditivo: ["aditivo.", "decisoes.aditivo"],
+  apostilamento: ["apostila.", "decisoes.apostila"],
+});
+/** Tipo de instrumento dono do caminho da fonte PROCESS (`undefined` = fato do processo). */
+export function instrumentKindOfPath(path: string): InstrumentKind | undefined {
+  for (const kind of Object.keys(INSTRUMENT_PATH_PREFIXES) as InstrumentKind[]) {
+    if (INSTRUMENT_PATH_PREFIXES[kind].some((prefix) => path.startsWith(prefix))) return kind;
+  }
+  return undefined;
+}
+/** Recusa estável: fato de instrumento gravado no registro do PROCESSO (ou de outro tipo de instrumento). */
+export const INSTRUMENT_FIELD_OWNED = "INSTRUMENT_FIELD_OWNED";
 
 /**
  * Caminhos cuja AUTORIDADE é um dado canônico do domínio (nunca decisão humana). Chaves = `fonte` → caminhos do catálogo.
@@ -45,6 +74,8 @@ export const AUTHORITY_OWNED_PATHS: Readonly<Partial<Record<VariableSource2, rea
   IDENTITY: ["municipioNome", "municipioCnpj", "municipioEndereco", "municipioTelefone", "municipioSite"],
   ITEMS: ["quadroItensContratacao"],
   BUDGET: ["valorEstimado"],
+  // DOC-MODELS (Frente C) — projetados da linha do Contract Workspace (o número oficial e o contratado nunca são digitados no modelo).
+  CONTRACT: ["numero", "ano", "contratado.razaoSocial", "valorTotal"],
 });
 
 const MAX_FIELDS_PER_SECTION = 400;
@@ -75,7 +106,8 @@ export interface GovernedPayload {
 }
 
 export function allowedSources(scope: GovernedScope): readonly VariableSource2[] {
-  return scope === "PROCESS" ? PROCESS_SCOPE_SOURCES : ORG_SCOPE_SOURCES;
+  return scope === "PROCESS" ? PROCESS_SCOPE_SOURCES : scope === "ORG" ? ORG_SCOPE_SOURCES : scope === "CONTRACT" ? CONTRACT_SCOPE_SOURCES
+    : scope === "INSTRUMENT" ? INSTRUMENT_SCOPE_SOURCES : LEGAL_OPINION_SCOPE_SOURCES;
 }
 
 /** Valida UMA seção contra o catálogo v2 (tipos e caminhos). Devolve os campos normalizados. */
@@ -112,7 +144,12 @@ export function validateGovernedSection(catalog: VariableCatalog2, scope: Govern
     }
     const norm = normalizeValue2(def, raw);
     if (!norm.ok) { issues.push(bad(`${source}.${path}`, norm.reason)); continue; }
-    out[path] = norm.value;
+    // PP-STRUCTURED-CAPTURE-01 — coerência dos quadros da Pesquisa de Preços (art. 23, § 1º) só na ESCRITA humana; a releitura do ledger tolera o histórico.
+    if (mode === "write" && def.type === "table" && Array.isArray(norm.value)) {
+      const problems = ppTableProblems(def.name, norm.value as readonly Record<string, unknown>[]);
+      if (problems.length) { issues.push(bad(`${source}.${path}`, problems.join(" "))); continue; }
+    }
+    out[path] = mode === "write" && def.type === "table" && Array.isArray(norm.value) ? canonicalizeIncisos(def.name, norm.value as Record<string, unknown>[]) : norm.value;
   }
   return issues.length ? fail(issues) : ok(out);
 }

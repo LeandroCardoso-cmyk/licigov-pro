@@ -76,7 +76,7 @@ async function importAndApprove(user: number, org: number, pid: string, text: st
   for (const it of items) await c.procurementProcess.approveItem({ itemId: it.id });
   return (await c.procurementProcess.listItems({ processId: pid })).items;
 }
-const genEtp = (org: number, pid: string, author: number, key: string) => generateDocument({
+const genEtp = (org: number, pid: string, author: number, key: string) => generateDocument({ subjectKind: "licitacao",
   organizationId: org, processId: pid, kind: "etp", object: OBJ, correlationId: K(key), idempotencyKey: K(key), actorUserId: author,
   invoke: async () => buildMockProviderAuthoring("etp"),
 });

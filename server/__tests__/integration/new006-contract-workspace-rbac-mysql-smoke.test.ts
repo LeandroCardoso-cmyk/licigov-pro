@@ -17,7 +17,12 @@ import mysql from "mysql2/promise";
 // Conta as chamadas cognitivas SEM provider real (a porta única do AIExecutionEngine).
 vi.mock("../../services/aiExecutionEngine", async (importOriginal) => {
   const orig = await importOriginal<typeof import("../../services/aiExecutionEngine")>();
-  return { ...orig, executeCognitiveTask: vi.fn(async () => ({ response: { content: "Cláusula sugerida (mock NEW-006)." } })) };
+  // COGNITIVE-DOCUMENT-FIDELITY-01 — o copiloto redator da minuta responde no schema de cláusulas (structured output); os demais, texto livre.
+  const draft = JSON.stringify({ clauses: [1, 2, 3].map((i) => ({ title: `Cláusula ${i}`, text: `Cláusula sugerida ${i} (mock NEW-006).` })), pendingFacts: [], rationale: "mock NEW-006" });
+  return { ...orig, executeCognitiveTask: vi.fn(async (input: { responseSchema?: { name?: string } }) => ({
+    response: { content: input?.responseSchema?.name === "contract_draft_clauses" ? draft : "Cláusula sugerida (mock NEW-006)." },
+    context: { id: "mock-new006", outcome: { provider: "mock", model: "mock" } },
+  })) };
 });
 
 import { executeCognitiveTask } from "../../services/aiExecutionEngine";
@@ -156,11 +161,17 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     updateContract: { contractId, contractor: "Fornecedor Alterado", expectedUpdatedAt: ANY_REV },
     generateDocuments: { contractId, kind: "contrato" },
     createAddendum: { contractId, addendumType: "prazo", justification: "prorrogação", idempotencyKey: `new006-add-${contractId}` },
+    // CONTRACTUAL-CLOSURE-01 (Frente C) — adoção da minuta composta (manager; membership real).
+    adoptComposedAddendumTerm: { contractId, addendumId: "add-inexistente", generatedDocumentId: "gd-inexistente", contentHash: "a".repeat(64), idempotencyKey: `new006-adopt-${contractId}` },
     createApostille: { contractId, kind: "reajuste", description: "reajuste anual", idempotencyKey: `new006-apo-${contractId}` },
     registerOccurrence: { contractId, description: "atraso na entrega" },
     requestLegalOpinion: { contractId },
     getLegalOpinion: { requestId: "req-inexistente" },
     proposeInheritance: { sourceType: "processo_licitatorio", sourceId: "proc-inexistente" },
+    // PROMPT 16 / LICIGOV-MODULAR — registro de parecer jurídico externo do aditivo (operator; membership real).
+    recordAddendumExternalLegalOpinion: { contractId, addendumId: "add-inexistente", outcome: "parecer_externo_referenciado", reference: "Parecer nº 12/2026", authorName: "Procuradoria", actDate: "2026-11-30", expectedRevision: 0, idempotencyKey: `new006-ext-${contractId}` },
+    getAddendumExternalLegalOpinion: { contractId, addendumId: "add-inexistente" },
+    getAddendumExternalLegalOpinionDownload: { contractId, addendumId: "add-inexistente" },
   });
 
   /** Revisão ATUAL do contrato (a que o cliente carregaria de loadContract) — exigida pelo CAS da PR-12. */
@@ -183,9 +194,9 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     expect(logs[0]).toMatchObject({ procedure, requiredRole, userId: users[userTag], organizationId: ORG_A, correlationId: corr });
   }
 
-  it("matriz: 11 mutations protegidas (8 operator, 3 manager)", () => {
-    expect(MUTATIONS).toHaveLength(11);
-    expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["createAddendum", "createApostille", "registerInForceContract"]);
+  it("matriz: 19 mutations protegidas (10 operator, 9 manager — inclui o ciclo de vida governado da CONTRACTUAL-OPERATIONAL-FINAL-01)", () => {
+    expect(MUTATIONS).toHaveLength(19);
+    expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["activateContract", "adoptComposedAddendumTerm", "createAddendum", "createApostille", "extinguishContract", "formalizeAddendum", "formalizeApostille", "registerContractPublication", "registerInForceContract"]);
   });
 
   it("viewer: FORBIDDEN em TODAS as mutations, zero escrita em qualquer tabela, zero IA, log com correlationId", async () => {
@@ -211,8 +222,19 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     }
   }, 30_000);
 
-  it("operator: updateContract mudando status (vigente → rescindido/encerrado/arquivado) ⇒ FORBIDDEN, nada gravado", async () => {
-    for (const to of ["rescindido", "encerrado", "arquivado"]) {
+  it("CONTRACTUAL-OPERATIONAL-FINAL-01 — updateContract → rescindido/encerrado ⇒ FORBIDDEN (extinção governada) para operator E manager, nada gravado", async () => {
+    for (const tag of ["operatorA", "managerA"]) {
+      for (const to of ["rescindido", "encerrado"]) {
+        const before = await snapshot();
+        await expect(call(tag, "updateContract", { contractId: CT_OP, status: to, expectedUpdatedAt: await rev(CT_OP) }))
+          .rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION") });
+        expect(await snapshot()).toBe(before);
+      }
+    }
+  });
+
+  it("operator: updateContract mudando status (vigente → arquivado) ⇒ FORBIDDEN, nada gravado", async () => {
+    for (const to of ["arquivado"]) {
       await expectDeniedWithoutEffects("operatorA", "updateContract", { contractId: CT_OP, status: to, expectedUpdatedAt: await rev(CT_OP) },
         "contractWorkspace.updateContract#status", "manager");
       warn.mockClear();
@@ -265,8 +287,8 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     expect(ap.apostille.contractId).toBe(CT_MGR);
     const [[ct]] = await conn.query<mysql.RowDataPacket[]>(`SELECT status FROM contract_workspaces WHERE id = ? AND organization_id = ?`, [CT_MGR, ORG_A]);
     expect(ct.status).toBe("apostilado");
-    const upd = await call("managerA", "updateContract", { contractId: CT_MGR, status: "encerrado", expectedUpdatedAt: await rev(CT_MGR) }) as { workspace: { status: string } };
-    expect(upd.workspace.status).toBe("encerrado");
+    const upd = await call("managerA", "updateContract", { contractId: CT_MGR, status: "arquivado", expectedUpdatedAt: await rev(CT_MGR) }) as { workspace: { status: string } };
+    expect(upd.workspace.status).toBe("arquivado");
     expect(denialLogs()).toHaveLength(0);
   }, 60_000);
 

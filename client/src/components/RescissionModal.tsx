@@ -54,7 +54,7 @@ export function RescissionModal({ open, onClose, onConfirm, isLoading }: Resciss
             Gerar Termo de Rescisão
           </DialogTitle>
           <DialogDescription>
-            Preencha os dados para gerar o termo de rescisão contratual. Esta ação atualizará o status do contrato para "Rescindido".
+            Preencha os dados para gerar a minuta do termo de rescisão. A geração não altera a situação do contrato: a rescisão depende do ato assinado pela autoridade competente e não é registrada por esta tela.
           </DialogDescription>
         </DialogHeader>
 

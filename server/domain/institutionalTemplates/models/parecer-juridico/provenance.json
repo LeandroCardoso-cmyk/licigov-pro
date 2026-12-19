@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "PJ_PARECER_JURIDICO_CONTRATACOES",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "a49e0574104c3e0b2fdf2b2359d9b10d77803ef1ff4fda3d80ae69610d0660f9",
+  "sourceBytes": 16411,
+  "mappingSha256": "21c64d2c8e11c4212deaee87512cf82e4343c404a2f89d0a6f5e4c5b316a6615",
+  "catalogVersion": "parecer-juridico/1.0.0-draft.c2"
+}

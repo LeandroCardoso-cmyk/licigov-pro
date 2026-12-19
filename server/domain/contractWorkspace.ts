@@ -161,7 +161,9 @@ export type ContractInstrumentKind = keyof typeof INSTRUMENT_CONTRACT_STATUS;
  *               transição institucional explícita, proposta em docs/design/CONTRACT_ACTIVATION_TRANSITION.md);
  *  - encerrado, rescindido, arquivado — nenhum admite aditado/apostilado na máquina; nunca reabrem.
  */
-export type InstrumentStatusChangeMode = "machine" | "unchanged" | "deferred_pending_legal_opinion";
+/** `deferred_pending_formalization` (PROMPT 08 / D-2): o instrumento foi REGISTRADO em preparação (minuta) — nenhum efeito
+ *  contratual até a formalização legítima (`formalizeAddendum`). */
+export type InstrumentStatusChangeMode = "machine" | "unchanged" | "deferred_pending_legal_opinion" | "deferred_pending_formalization";
 
 export interface InstrumentStatusChangePlan {
   readonly from: ContractStatus;
@@ -175,14 +177,67 @@ export interface InstrumentStatusChangePlan {
 export function planInstrumentStatusChange(
   from: ContractStatus,
   instrument: ContractInstrumentKind,
-  opts: { readonly requiresLegalOpinion?: boolean } = {},
+  opts: { readonly requiresLegalOpinion?: boolean; readonly deferUntilFormalization?: boolean } = {},
 ): InstrumentStatusChangePlan {
   const instrumentStatus: ContractStatus = INSTRUMENT_CONTRACT_STATUS[instrument];
   const admissible = from === instrumentStatus || canContractTransition(from, instrumentStatus);
   if (!admissible) throw new ContractStatusTransitionError(from, instrumentStatus);
+  if (opts.deferUntilFormalization === true) return { from, to: from, instrumentStatus, mode: "deferred_pending_formalization" };
   if (opts.requiresLegalOpinion === true) return { from, to: from, instrumentStatus, mode: "deferred_pending_legal_opinion" };
   if (from === instrumentStatus) return { from, to: from, instrumentStatus, mode: "unchanged" };
   return { from, to: instrumentStatus, instrumentStatus, mode: "machine" };
+}
+
+/**
+ * OPERATIONAL-READINESS-02 (C4) — elegibilidade dos instrumentos SUCESSIVOS para a APRESENTAÇÃO, derivada da MESMA guarda do backend
+ * (`planInstrumentStatusChange`): nenhuma regra paralela, nenhuma precondição relaxada. A autoridade continua sendo o serviço, que recusa
+ * a operação de qualquer forma; aqui só se explica ao servidor por que a opção está indisponível.
+ */
+export interface InstrumentEligibility { readonly eligible: boolean; readonly reason: string | null }
+const NOT_ELIGIBLE_REASON: Readonly<Partial<Record<ContractStatus, string>>> = {
+  minuta: "O contrato ainda está em minuta: aditivos e apostilamentos só existem sobre contrato formalizado. Registre a formalização na aba Contrato.",
+  encerrado: "Contrato encerrado: não admite novos instrumentos.",
+  rescindido: "Contrato extinto: não admite novos instrumentos.",
+  arquivado: "Contrato arquivado: não admite novos instrumentos.",
+};
+export function instrumentEligibility(status: ContractStatus): Readonly<Record<ContractInstrumentKind, InstrumentEligibility>> {
+  const of = (k: ContractInstrumentKind): InstrumentEligibility => {
+    try {
+      planInstrumentStatusChange(status, k);
+      return { eligible: true, reason: null };
+    } catch (err) {
+      if (!(err instanceof ContractStatusTransitionError)) throw err;
+      return { eligible: false, reason: NOT_ELIGIBLE_REASON[status] ?? `Situação atual do contrato (${status}) não admite este instrumento.` };
+    }
+  };
+  return { aditivo: of("aditivo"), apostilamento: of("apostilamento") };
+}
+
+// ─── HOM-CT-EXT-01 — elegibilidade da minuta do TERMO DE EXTINÇÃO/RESCISÃO ─────────────────────────────
+
+/** Token estável (não traduzir; usado por testes e pelo cliente): termo de extinção pedido em situação que não o admite. */
+export const CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE = "CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE";
+
+/**
+ * Situações em que se ELABORA a minuta do termo de extinção: contrato FORMALIZADO e ainda produzindo efeitos (vigente, aditado,
+ * apostilado). A minuta é só redação revisável — não muda o status, não extingue nada, não publica (a extinção continua sendo a
+ * transição institucional própria do contrato). Fora disso, fail-closed:
+ *  - `minuta`     — o contrato ainda não existe juridicamente (não formalizado): não há o que extinguir; a minuta se descarta por
+ *                   arquivamento. A máquina ainda lista `minuta → rescindido` (legado preservado), mas essa transição não comprova
+ *                   formalização e por isso não habilita um termo que faria o contrato inexistente parecer extinto;
+ *  - `rescindido` — a extinção já está registrada; o termo existente permanece no histórico (sem nova geração);
+ *  - `encerrado`, `arquivado` — sem efeitos a extinguir.
+ */
+const EXTINCTION_TERM_ELIGIBLE: readonly ContractStatus[] = ["vigente", "aditado", "apostilado"];
+const EXTINCTION_NOT_ELIGIBLE_REASON: Readonly<Partial<Record<ContractStatus, string>>> = {
+  minuta: "O contrato ainda está em minuta (não formalizado): não há contrato a extinguir. Para descartar a minuta, arquive-a; o termo de extinção só se elabora sobre contrato formalizado.",
+  rescindido: "A extinção deste contrato já está registrada: o termo existente permanece no histórico.",
+  encerrado: "Contrato encerrado: não há efeitos a extinguir.",
+  arquivado: "Contrato arquivado: não há efeitos a extinguir.",
+};
+export function extinctionTermEligibility(status: ContractStatus): InstrumentEligibility {
+  if (EXTINCTION_TERM_ELIGIBLE.includes(status)) return { eligible: true, reason: null };
+  return { eligible: false, reason: EXTINCTION_NOT_ELIGIBLE_REASON[status] ?? `Situação atual do contrato (${status}) não admite o termo de extinção.` };
 }
 
 // ─── SEM-062 — gestor/fiscal designados POR INSTRUMENTO (apostilamento `gestor`/`fiscal`) ───────────────────────

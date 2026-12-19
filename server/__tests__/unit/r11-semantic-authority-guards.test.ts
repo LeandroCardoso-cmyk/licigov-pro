@@ -68,7 +68,9 @@ describe("R11.3 — organizationId nunca vem do cliente fora do gate", () => {
     const offenders = SERVER.filter((f) => f.startsWith("server/routers/")).filter((f) => {
       const src = code(f);
       if (!/input\.organizationId/.test(src)) return false;
-      return !/experimentalProtectedProcedure|experimentalApiGate|adminProcedure|platformAdminProcedure/.test(src);
+      // ADMIN-6: as procedures de capacidade/estratégica/Owner DERIVAM de `platformAdminProcedure` (platformProcedures.ts) —
+      // são administrativas e mais restritas, nunca uma brecha de tenant.
+      return !/experimentalProtectedProcedure|experimentalApiGate|adminProcedure|platformAdminProcedure|platformCapabilityProcedure|platformAnyCapabilityProcedure|platformStrategicProcedure|platformOwnerProcedure/.test(src);
     });
     expect(offenders).toEqual([]);
   });

@@ -20,15 +20,22 @@ const state = vi.hoisted(() => ({
 
 const mutation = vi.hoisted(() => () => ({ mutate: () => {}, isPending: false, isError: false, isSuccess: false, error: null, data: undefined }));
 vi.mock("@/components/procurement/BudgetDisclosureCard", () => ({ default: () => null }));
+// HOM-MODEL-JOURNEY-01 — seção do modelo institucional com testes próprios; aqui só as capabilities da ingestão.
+vi.mock("@/components/procurement/BoundTemplateDraftSection", () => ({ default: () => null }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+      // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.
+      organizations: { getCurrent: { useQuery: () => ({ data: { role: "owner", org: { nome: "Órgão sintético" } }, isLoading: false }) } },
     // M8 — histórico somente leitura das importações (painel do item e Pesquisa de Preços).
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: [], hasMore: false }, isLoading: false, error: null }) } },
     useUtils: () => ({ procurementProcess: { listItems: { invalidate: () => {} } } }),
     procurementProcess: {
       listProcesses: { useQuery: () => state.processes },
+      // PROMPT 14 / INT-029 — histórico de importações por texto reutiliza a timeline do processo.
+      loadProcess: { useQuery: () => ({ data: { timeline: [] }, isLoading: false, error: null }) },
       listItems: { useQuery: () => state.items },
       approveItem: { useMutation: mutation },
+      prepareItemsForAnalysis: { useMutation: mutation },
       rejectItem: { useMutation: mutation },
       applyItemSourceUpdate: { useMutation: mutation },
       importPriceResearch: { useMutation: mutation },

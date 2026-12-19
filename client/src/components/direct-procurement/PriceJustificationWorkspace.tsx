@@ -19,7 +19,13 @@ import { hydrationKey, useHydratedForm } from "../../lib/formHydration";
 
 export interface PriceJustificationWorkspaceProps {
   workspaceId: string;
+  readOnly?: boolean;
+  /** PROMPT 13 / Frente C — itens do checklist COM arquivo anexado (fonte "documento" aponta evidência real). */
+  evidenceDocuments?: Array<{ id: string; name: string; fileName?: string | null }>;
 }
+
+const SOURCE_LABELS: Record<"pesquisa" | "manual" | "documento", string> = { pesquisa: "Pesquisa de preços", manual: "Valor declarado", documento: "Documento anexado" };
+const REUSE_SUSPENDED_HINT = "O valor registrado anteriormente NÃO é usado como preço vigente até a revalidação: registre nova justificativa do preço.";
 
 type Source = "pesquisa" | "manual" | "documento";
 type Method = "media" | "mediana" | "menor_preco";
@@ -28,7 +34,7 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 const EMPTY = { source: "pesquisa", justification: "", referenceValue: "" };
 const MIN_CHARS = 10;
 
-export default function PriceJustificationWorkspace({ workspaceId }: PriceJustificationWorkspaceProps) {
+export default function PriceJustificationWorkspace({ workspaceId, readOnly = false, evidenceDocuments = [] }: PriceJustificationWorkspaceProps) {
   const utils = trpc.useUtils();
   const persisted = trpc.directProcurement.getJustifications.useQuery({ workspaceId });
   const current = persisted.data?.price ?? null;
@@ -41,6 +47,8 @@ export default function PriceJustificationWorkspace({ workspaceId }: PriceJustif
   const [researchId, setResearchId] = React.useState("");
   const [method, setMethod] = React.useState<Method | "">("");
   const [confirm, setConfirm] = React.useState(false);
+  const [evidenceIds, setEvidenceIds] = React.useState<string[]>([]);
+  const reuse = persisted.data?.priceReuse ?? null;
   const researches = persisted.data?.priceResearches ?? [];
   // Uma única pesquisa verificada ⇒ é ela; várias ⇒ a pessoa escolhe (o servidor também recusa a ambiguidade).
   const selected = researches.find((r) => r.researchId === (researchId || (researches.length === 1 ? researches[0].researchId : ""))) ?? null;
@@ -67,7 +75,7 @@ export default function PriceJustificationWorkspace({ workspaceId }: PriceJustif
   const justification = form.values.justification ?? "";
   const declared = Number(form.values.referenceValue ?? "");
   const value = source === "pesquisa" ? (serverValue ?? 0) : declared;
-  const valid = justification.trim().length >= MIN_CHARS && Number.isFinite(value) && value > 0 && (source !== "pesquisa" || (!!selected && !!method));
+  const valid = justification.trim().length >= MIN_CHARS && Number.isFinite(value) && value > 0 && (source !== "pesquisa" || (!!selected && !!method)) && (source !== "documento" || evidenceIds.length > 0);
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
@@ -75,13 +83,32 @@ export default function PriceJustificationWorkspace({ workspaceId }: PriceJustif
 
       <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs font-medium">
         {(["pesquisa", "manual", "documento"] as const).map((s) => (
-          <button key={s} type="button" onClick={() => form.setField("source", s)} className={`rounded-md px-3 py-1 capitalize transition ${source === s ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{s}</button>
+          <button key={s} type="button" onClick={() => form.setField("source", s)} disabled={readOnly} className={`rounded-md px-3 py-1 transition ${source === s ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{SOURCE_LABELS[s]}</button>
         ))}
       </div>
 
-      {source === "pesquisa" && (
+      {reuse?.status === "suspensa" && (
+        <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" data-testid="price-reuse-suspended">
+          Valor de referência suspenso: {reuse.reason} {REUSE_SUSPENDED_HINT}
+        </p>
+      )}
+      {source === "documento" && !readOnly && (
+        <fieldset className="space-y-1 rounded-md border border-border p-3" data-testid="price-evidence-picker">
+          <legend className="px-1 text-xs font-medium text-foreground">Documento(s) que fundamentam o valor</legend>
+          {evidenceDocuments.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Anexe primeiro o documento (proposta, nota fiscal, contrato anterior…) na Documentação Obrigatória; depois selecione-o aqui.</p>
+          ) : evidenceDocuments.map((d) => (
+            <label key={d.id} className="flex items-start gap-2 text-xs text-foreground">
+              <input type="checkbox" checked={evidenceIds.includes(d.id)} className="mt-0.5"
+                onChange={(e) => setEvidenceIds((cur) => e.target.checked ? [...cur, d.id] : cur.filter((x) => x !== d.id))} />
+              {d.name}{d.fileName ? ` — ${d.fileName}` : ""}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {source === "pesquisa" && !readOnly && (
         <div className="space-y-2 rounded-md border border-cyan-100 dark:border-cyan-900 bg-cyan-50/40 dark:bg-cyan-950/40 p-3">
-          <p className="text-xs text-cyan-800 dark:text-cyan-200">Reutiliza o Price Research Workspace. Cole os itens (descrição;qtd;un;valor).</p>
+          <p className="text-xs text-cyan-800 dark:text-cyan-200">Cole as cotações (descrição;qtd;un;valor), uma por linha. O sistema calcula o valor pelo método escolhido.</p>
           <textarea value={researchText} onChange={(e) => { importKeyRef.current = ""; setResearchText(e.target.value); }} rows={3} placeholder="Caneta;100;un;1,50"
             className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
           <button type="button" onClick={() => importResearch.mutate({ workspaceId, source: "colar", text: researchText, idempotencyKey: ensureImportKey() })} disabled={importResearch.isPending || !researchText.trim()}
@@ -121,6 +148,9 @@ export default function PriceJustificationWorkspace({ workspaceId }: PriceJustif
         </div>
       )}
 
+      {readOnly ? (
+        <p className="whitespace-pre-wrap text-sm text-foreground">{current ? `${current.justification}\n\nValor de referência: ${brl(current.referenceValue)}` : "Ainda não registrada."}</p>
+      ) : <>
       <textarea value={justification} onChange={(e) => form.setField("justification", e.target.value)} rows={3} placeholder="Justificativa do preço de referência…"
         className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
       {source === "pesquisa" ? (
@@ -131,6 +161,7 @@ export default function PriceJustificationWorkspace({ workspaceId }: PriceJustif
             className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
         </label>
       )}
+      </>}
       {current?.lineage && (
         <p className="rounded-md border border-border bg-muted px-2 py-1.5 text-[11px] text-muted-foreground">
           Origem do valor registrado: {current.lineage.kind === "pesquisa"
@@ -139,6 +170,7 @@ export default function PriceJustificationWorkspace({ workspaceId }: PriceJustif
         </p>
       )}
       {current && !current.lineage && <p className="text-[11px] text-muted-foreground">Registro anterior sem linhagem de origem registrada.</p>}
+      {!readOnly && <>
       <label className="flex items-start gap-2 text-xs text-foreground">
         <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-0.5" />
         Confirmo que esta é a justificativa de preço institucional (registro oficial com meu nome como autor).
@@ -148,11 +180,12 @@ export default function PriceJustificationWorkspace({ workspaceId }: PriceJustif
       {save.isSuccess && <p className="text-xs text-green-700 dark:text-green-300">Justificativa do preço registrada.</p>}
       <button type="button" onClick={() => save.mutate(source === "pesquisa" && selected && method
           ? { workspaceId, source, justification: justification.trim(), referenceValue: value, researchId: selected.researchId, method, confirmOfficial: true }
-          : { workspaceId, source, justification: justification.trim(), referenceValue: value, confirmOfficial: true })}
+          : { workspaceId, source, justification: justification.trim(), referenceValue: value, confirmOfficial: true, ...(source === "documento" ? { documentReferences: evidenceIds } : {}) })}
         disabled={!form.ready || !valid || !confirm || save.isPending} className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
         {!form.ready ? "Carregando…" : save.isPending ? "Salvando…" : current ? "Registrar nova versão da justificativa do preço" : "Registrar justificativa do preço"}
       </button>
-      {!valid && form.ready && <p className="text-[11px] text-muted-foreground">Informe a justificativa (ao menos {MIN_CHARS} caracteres){source === "pesquisa" ? ", a pesquisa e o método de cálculo." : " e um valor de referência maior que zero."}</p>}
+      {!valid && form.ready && <p className="text-[11px] text-muted-foreground">Informe a justificativa (ao menos {MIN_CHARS} caracteres){source === "pesquisa" ? ", a pesquisa e o método de cálculo." : source === "documento" ? ", um valor de referência maior que zero e o(s) documento(s) anexado(s)." : " e um valor de referência maior que zero."}</p>}
+      </>}
     </div>
   );
 }

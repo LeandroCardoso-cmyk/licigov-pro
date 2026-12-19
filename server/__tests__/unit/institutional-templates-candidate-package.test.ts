@@ -24,11 +24,11 @@ describe("pacote candidato — Revisão 2 do BLL", () => {
     const checks = verifyCandidatePackage(as(R2), as(R1), EXP);
     expect(checks.filter((c) => !c.ok)).toEqual([]);
     expect(allChecksPass(checks)).toBe(true);
-    expect(checks.map((c) => c.id)).toEqual(expect.arrayContaining(["SAME_AST", "SAME_MAPPING", "SAME_APPROVED_PACKAGE", "DEFERRED_SET_EXACT", "RULES_ONLY_CATALOG_VERSION", "CANDIDATE_SEMANTIC_HASH", "BASELINE_SEMANTIC_HASH"]));
+    expect(checks.map((c) => c.id)).toEqual(expect.arrayContaining(["SAME_AST", "SAME_MAPPING", "SAME_FROZEN_SOURCE_PACKAGE", "LEGAL_REVIEW_OWN_NO_UNEVIDENCED_APPROVAL", "DEFERRED_SET_EXACT", "RULES_ONLY_CATALOG_VERSION", "CANDIDATE_SEMANTIC_HASH", "BASELINE_SEMANTIC_HASH"]));
   });
-  it("o pacote vigente NÃO é candidato; só existe UM candidato e ele nunca é devolvido como pacote vigente", () => {
+  it("o pacote vigente NÃO é candidato; os candidatos (1.0.2 e a proposta DOC-READINESS-01 derivada dela) nunca são devolvidos como pacote vigente", () => {
     expect(R1.candidate).not.toBe(true);
-    expect(MODEL_PACKAGES.filter((p) => p.candidate).map((p) => p.provenance.sourceLogicalVersion)).toEqual(["1.0.2-draft"]);
+    expect(MODEL_PACKAGES.filter((p) => p.candidate && p.modelKey === BLL_MODEL_KEY).map((p) => p.provenance.sourceLogicalVersion)).toEqual(["1.0.2-draft", "1.0.2-draft.dr01"]);
     expect(getModelPackage(BLL_MODEL_KEY)).toBe(R1);
   });
   it("hash/versão/SHA esperados errados ⇒ recusa", () => {
@@ -45,7 +45,7 @@ describe("pacote candidato — Revisão 2 do BLL", () => {
   it("fonte jurídica congelada diferente ⇒ recusa", () => {
     const c = clone(R2) as unknown as { approvedPackage: Record<string, unknown> };
     c.approvedPackage.status = "OUTRO";
-    expect(failed(as(c))).toContain("SAME_APPROVED_PACKAGE");
+    expect(failed(as(c))).toContain("SAME_FROZEN_SOURCE_PACKAGE");
   });
   it("uma 8ª variável com DEFERRED_PUBLICATION, ou uma das 7 sem, ⇒ recusa", () => {
     const more = clone(R2);

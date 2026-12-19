@@ -1,0 +1,57 @@
+{
+  "astSemanticHash": "01f39afb474f46f1af92122a8d2aa00c88ddab7885625bb747b68cb9e1cab912",
+  "report": {
+    "mappedInputs": 37,
+    "renderCapableInputs": 37,
+    "controlInputs": 0,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 47,
+      "systemNote": 7,
+      "condition": 0
+    },
+    "noteOnlyInputs": [],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 7,
+    "conditionTypesUsed": [
+      "SE_ADMITE_ADESAO_ATA",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO",
+      "SE_RP_ORIGEM_CONTRATACAO_DIRETA",
+      "SE_RP_ORIGEM_LICITACAO",
+      "SE_RP_QUANTIDADE_MINIMA",
+      "SE_RP_SEM_QUANTITATIVO_TOTAL",
+      "SE_VEDA_ADESAO_ATA"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 8,
+    "inlineConditionBlocks": 4,
+    "balancedConditions": true,
+    "exclusiveGroups": 2,
+    "choicesBuilt": 1,
+    "systemNotes": 10,
+    "systemNotesRendered": 0,
+    "ignoredLines": 1,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 2,
+      "replaced": 2,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 2,
+      "attached": 2
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": [
+    {
+      "id": "SRP_WITHOUT_ATA_LOCAL_PRACTICE",
+      "description": "Prática local declarada no mestre (contrato em lugar da ata no SRP) — BLOCKED_FOR_LEGAL_REVIEW; sem variante neste modelo; publicação bloqueada até parecer jurídico formal. Não resolvido pela curadoria."
+    }
+  ]
+}

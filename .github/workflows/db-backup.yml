@@ -10,7 +10,7 @@ name: Backup do Banco (agendado + manual)
 #   staging:  STAGING_BACKUP_DATABASE_URL, STAGING_BACKUP_ENCRYPTION_KEY, STAGING_BACKUP_DB_SSL_CA,
 #             STAGING_RESTORE_TARGET_URL.
 # Ensaiar em staging NUNCA exige trocar os secrets de produção. Usar contas só de backup
-# (docs/security/incident-2026-10/PRODUCTION_DB_RUNBOOK.md). O dump CIFRADO + checksum ficam como ARTIFACT do run
+# (docs/security/incident-2026-10/ROTATION_RUNBOOK.md). O dump CIFRADO + checksum ficam como ARTIFACT do run
 # (`db-backup-<ambiente>`), retenção de 14 dias. Nunca versiona o dump no Git.
 on:
   schedule:
@@ -91,7 +91,7 @@ jobs:
   # (STAGING_RESTORE_TARGET_URL em staging), ≠ origem, ≠ banco do outro ambiente, banco nomeado
   # licigov_restore_drill*, acessível e VAZIO. Banco vazio sozinho NÃO prova que a instância é descartável:
   # a identificação, o acesso restrito e o descarte da instância são pré-requisitos do operador
-  # (docs/security/incident-2026-10/PRODUCTION_DB_RUNBOOK.md §4). Dump decifrado só em stream; nada de
+  # (docs/security/incident-2026-10/CONTAINMENT_CHECKLIST.md). Dump decifrado só em stream; nada de
   # host/URL/secret/registro no log; o banco de destino NÃO é dropado pelo job.
   # ─────────────────────────────────────────────────────────────────────────────────────────────
   restore-drill:

@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "DFD_FORMALIZACAO_DEMANDA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "b59bde0bb503c056b13de0d50d56510f63a8a353920e1fe01b2dd83ba5e3ef09",
+  "sourceBytes": 11968,
+  "mappingSha256": "7afde1ea9d9be5e1e7f80fa40537c19c52dae0c63f55d7e149a670867d6a7ef8",
+  "catalogVersion": "dfd/1.0.0-draft.c3"
+}

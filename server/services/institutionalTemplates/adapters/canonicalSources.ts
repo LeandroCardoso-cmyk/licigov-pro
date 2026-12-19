@@ -14,21 +14,26 @@
  *  NORMATIVE       reference set normativo GOVERNADO e VERIFICADO (gate: sem set verificado ⇒ falha fechada) + campos governados
  *  LIFECYCLE       projeção do ciclo de vida do processo (0313) + campos governados
  *  RESULT          sem autoridade no pré-certame ⇒ OMITIDA (campos pós-homologação renderizam o texto governado "a preencher")
+ *  CONTRACT        DOC-MODELS (Frente C) — o CONTRATO pinado (Contract Workspace do órgão, vinculado a ESTE processo): número/ano, contratado e
+ *                  valor projetados da própria linha + campos governados do contrato. Sem pin ⇒ falha fechada (nunca "o último contrato").
+ *  LEGAL_OPINION   DOC-MODELS (Frente C) — o PARECER pinado (workspace do órgão que referencia ESTE processo ou um contrato dele) +
+ *                  campos governados do parecer. Elaboração documental: não é a conclusão jurídica nem a assinatura.
  */
 import { processNumberParts } from "../../../domain/institutionalTemplates/processYear";
 import { createHash } from "crypto";
 import { and, eq } from "drizzle-orm";
-import { procurementProcessesTable } from "../../../../drizzle/schema";
+import { contractWorkspacesTable, legalOpinionWorkspacesTable, procurementProcessesTable } from "../../../../drizzle/schema";
 import { getDb } from "../../../db/connection";
 import { getCurrentDecision } from "../../../db/institutionalDecisions";
-import { getProcess } from "../../../db/procurement";
+import { getContractingSubjectView } from "../../../db/contractingSubject";
+import { getContractAddendumById, getContractApostilleById } from "../../../db/contractWorkspace";
 import { resolveActiveReferenceSet } from "../../../db/legalReference";
 import type { VariableCatalog2 } from "../../../domain/institutionalTemplates";
 import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTemplates/composer";
 import {
-  applyFieldsToData, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload,
+  applyFieldsToData, instrumentKindOfPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
 } from "../../../domain/institutionalTemplates/governedSources";
-import type { VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
+import { SUBJECT_BOUND_SOURCES_2, type VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
 import { canonicalDocumentItems, loadApprovedContextItems } from "../../authoring/authoringContext";
 import { resolveProcurementContext } from "../../canonicalContextService";
 import { snapshotInstitutionalIdentity } from "../../institutionalIdentityService";
@@ -36,10 +41,12 @@ import { GOVERNED_ORG_SUBJECT, readGovernedRecord, type GovernedRecord } from ".
 import { TemplateSourceUnavailableError } from "../ports";
 import { resolveEditalProjections, type ProjectedValue } from "../editalProjections";
 import {
-  TR_STRUCTURED_LINEAGE_MESSAGE, checkTrStructuredLineage, currentTrDigest, hasStructuredTrParams, loadContextReuse, profileFingerprint, setNestedIfAbsent, type ContextReuse,
+  TR_PRELIMINARY_LINEAGE_MESSAGE, TR_STRUCTURED_LINEAGE_MESSAGE, checkPreliminaryTrLineage, checkTrStructuredLineage, currentTrDigest, hasStructuredTrParams, loadContextReuse, profileFingerprint, setNestedIfAbsent, type ContextReuse,
 } from "../editalContextReuse";
 import type { DocRefKind2 } from "../../../domain/institutionalTemplates/ast2";
 import type { OfficialDocumentPin } from "../../../domain/institutionalTemplates/composer";
+import type { PreliminaryDocumentPin } from "../../../domain/institutionalTemplates/preliminaryReference";
+import { preliminaryStructuredParamsDigest } from "../preliminaryReferenceService";
 import { PROJECTION_BY_VARIABLE, canonicalProjectedPaths } from "../../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { ALWAYS_DERIVED } from "../../../domain/institutionalTemplates/certameAuthority";
 
@@ -64,6 +71,20 @@ export interface SourceReadContext {
   readonly official?: Partial<Record<DocRefKind2, OfficialDocumentPin>>;
   /** GERAÇÃO/preflight (pin exato escolhido por pessoa): exige que os parâmetros estruturados do TR pertençam ao snapshot do TR pinado. */
   readonly pinned?: boolean;
+  /** PROMPT 14.3 — pins PRELIMINARES validados (minuta exata) para tipos sem pin oficial: base das projeções preliminares. */
+  readonly preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>>;
+  /** DOC-MODELS (Frente C) — sujeitos documentais PINADOS por pessoa (id exato do contrato / do parecer). Ausente ⇒ fonte recusada. */
+  readonly subjects?: DocumentSubjectPins;
+}
+
+/** DOC-MODELS (Frente C) — ids EXATOS dos sujeitos documentais próprios (Contract Workspace / workspace do parecer) do órgão. */
+export interface DocumentSubjectPins {
+  readonly contractId?: string;
+  readonly legalOpinionId?: string;
+  /** CONTRACTUAL-CLOSURE-01 (Frente B) — termo aditivo EXATO do contrato pinado (cada aditivo tem rascunho e histórico próprios). */
+  readonly addendumId?: string;
+  /** CONTRACTUAL-CLOSURE-01 (Frente B) — apostilamento EXATO do contrato pinado. */
+  readonly apostilleId?: string;
 }
 
 interface Memo {
@@ -72,11 +93,13 @@ interface Memo {
   orgRecord?: GovernedRecord | null;
   projections?: Map<string, ProjectedValue>;
   reuse?: ContextReuse;
+  /** CONTRACTUAL-READINESS-01 — instrumento pinado já validado (contrato do órgão + do processo; termo do contrato). `null` = sem pin. */
+  instrument?: { kind: InstrumentKind; id: string; subjectId: string } | null;
 }
 
 /** Projeções determinísticas (ZERO_REENTRY) das variáveis da fonte: base sobre a qual a decisão humana registrada prevalece. */
 async function projectedFor(rc: SourceReadContext, m: Memo, source: VariableSource2): Promise<Record<string, unknown>> {
-  if (!m.projections) m.projections = await resolveEditalProjections(rc.organizationId, rc.processId, rc.catalog, rc.official);
+  if (!m.projections) m.projections = await resolveEditalProjections(rc.organizationId, rc.processId, rc.catalog, rc.official, rc.preliminary);
   const out: Record<string, unknown> = {};
   for (const v of rc.catalog.vars) {
     const p = v.source === source ? m.projections.get(v.name) : undefined;
@@ -126,6 +149,11 @@ async function reuseOf(rc: SourceReadContext, m: Memo): Promise<ContextReuse> {
     if (rc.pinned && rc.official?.TR) {
       const bad = await checkTrStructuredLineage(rc.organizationId, rc.official.TR, reuse);
       if (bad) throw unavailable("TR", bad, `${bad}: ${TR_STRUCTURED_LINEAGE_MESSAGE}`);
+    } else if (rc.preliminary?.TR) {
+      // PROMPT 14.3 — minuta do TR: os parâmetros estruturados só são reaproveitados se pertencem à MESMA minuta exata (marcador `trparams:`
+      // da geração = digest atual). Divergência/sem linhagem ⇒ falha fechada explicada (nunca mistura snapshots de versões diferentes).
+      const bad = checkPreliminaryTrLineage(await preliminaryStructuredParamsDigest(rc.organizationId, rc.preliminary.TR), reuse);
+      if (bad) throw unavailable("TR", bad, `${bad}: ${TR_PRELIMINARY_LINEAGE_MESSAGE}`);
     }
     m.reuse = reuse;
   }
@@ -165,7 +193,7 @@ const present = (data: Record<string, unknown>): CanonicalSourceSnapshot["data"]
 
 /** Caminhos da fonte cujo valor governado NÃO vale: projeção CANONICAL (sempre) e projeção do TR exato (quando o TR traz o dado). */
 async function shadowedPaths(rc: SourceReadContext, m: Memo, source: VariableSource2): Promise<ReadonlySet<string>> {
-  if (!m.projections) m.projections = await resolveEditalProjections(rc.organizationId, rc.processId, rc.catalog, rc.official);
+  if (!m.projections) m.projections = await resolveEditalProjections(rc.organizationId, rc.processId, rc.catalog, rc.official, rc.preliminary);
   const skip = new Set(canonicalProjectedPaths(rc.catalog.vars, source));
   for (const v of rc.catalog.vars) {
     if (v.source === source && PROJECTION_BY_VARIABLE[v.name]?.key === "TR_OBJECT" && m.projections.has(v.name)) skip.add(v.path);
@@ -205,6 +233,157 @@ async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | nu
   });
 }
 
+/** Linha do quadro da pesquisa de preços (valores em centavos; ausentes quando sigiloso ou não autoritativos). */
+export interface PriceResearchRow {
+  readonly item: string; readonly descricao: string; readonly unidade: string; readonly quantidade: number;
+  readonly precoReferenciaUnitario?: number; readonly valorTotalReferencia?: number;
+  /** REFERENCIA_GOVERNADA | SIGILOSO | SEM_DECISAO_DIVULGACAO (nenhum valor) | PENDENTE (preço não autoritativo — nunca vira preço válido). */
+  readonly situacaoPreco: "REFERENCIA_GOVERNADA" | "SIGILOSO" | "SEM_DECISAO_DIVULGACAO" | "PENDENTE";
+}
+
+async function priceResearchRows(rc: SourceReadContext, disclosure: BudgetDisclosure | null): Promise<PriceResearchRow[]> {
+  const ctx = await resolveProcurementContext({ organizationId: rc.organizationId, processId: rc.processId }).catch(() => {
+    throw unavailable("PRICE_RESEARCH", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
+  });
+  if (ctx.items.length === 0) throw unavailable("PRICE_RESEARCH", "CANONICAL_ITEMS_REQUIRED", "o processo não possui Itens da contratação canônicos");
+  const { approvedItems } = await loadApprovedContextItems({ organizationId: rc.organizationId, processId: rc.processId });
+  const { items, state } = canonicalDocumentItems(ctx, approvedItems);
+  // Mesma regra do quadro de itens: sem quantidade prevista canônica não há total (nunca R$ 0 presumido como referência governada).
+  if (state.missingPlannedQuantity.length > 0) {
+    throw unavailable("PRICE_RESEARCH", "PLANNED_QUANTITY_MISSING", `${state.missingPlannedQuantity.length} item(ns) sem quantidade prevista canônica (ou em conflito) — a quantidade nunca vem de cotação/IA`);
+  }
+  return items.map((it, i): PriceResearchRow => {
+    const base = { item: it.lotCode ? `Lote ${it.lotCode} — ${i + 1}` : String(i + 1), descricao: it.description, unidade: it.unit, quantidade: it.quantity };
+    if (disclosure === null) return { ...base, situacaoPreco: "SEM_DECISAO_DIVULGACAO" };
+    if (disclosure !== "publico") return { ...base, situacaoPreco: "SIGILOSO" };
+    if (it.priceBlockedReason || !(it.averagePriceCents > 0)) return { ...base, situacaoPreco: "PENDENTE" };
+    return { ...base, precoReferenciaUnitario: it.averagePriceCents, valorTotalReferencia: Math.round(it.averagePriceCents * it.quantity), situacaoPreco: "REFERENCIA_GOVERNADA" };
+  });
+}
+
+// ─── Sujeitos documentais próprios (DOC-MODELS, Frente C) ──────────────────────────────────────────────────────────
+
+/** Caminhos do CONTRATO cuja autoridade é a própria linha do Contract Workspace (nunca decisão humana nos campos governados). */
+export const CONTRACT_CANONICAL_PATHS = ["numero", "ano", "contratado.razaoSocial", "valorTotal"] as const;
+
+/** "NNN/AAAA" ⇒ { numero, ano }; qualquer outro formato ⇒ só o número como está (nunca um ano presumido). */
+function contractNumberParts(raw: string): { numero?: string; ano?: number } {
+  const t = raw.trim();
+  if (!t) return {};
+  const m = /^(.+?)\s*\/\s*(\d{4})$/u.exec(t);
+  return m ? { numero: m[1], ano: Number(m[2]) } : { numero: t };
+}
+
+/**
+ * CONTRACTUAL-CLOSURE-01 (Frente B) — termo pinado (aditivo OU apostilamento) do contrato pinado. Termo de outro contrato ou de outro
+ * órgão é indistinguível de inexistente (SUBJECT_NOT_FOUND); os dois pins juntos são ambíguos (SUBJECT_PIN_CONFLICT). Nada é escolhido
+ * pelo servidor ("o último termo"): sem pin, não há instrumento.
+ */
+async function pinnedInstrument(rc: SourceReadContext, contractId: string): Promise<{ key: "aditivo" | "apostilamento"; id: string; sequence: number } | undefined> {
+  const addendumId = rc.subjects?.addendumId;
+  const apostilleId = rc.subjects?.apostilleId;
+  if (addendumId && apostilleId) throw unavailable("CONTRACT", "SUBJECT_PIN_CONFLICT", "informe o termo aditivo OU o apostilamento, nunca os dois");
+  if (addendumId) {
+    const a = await getContractAddendumById(addendumId, contractId, rc.organizationId);
+    if (!a) throw unavailable("CONTRACT", "SUBJECT_NOT_FOUND", "termo aditivo inexistente neste contrato");
+    return { key: "aditivo", id: a.id, sequence: a.sequence };
+  }
+  if (apostilleId) {
+    const a = await getContractApostilleById(apostilleId, contractId, rc.organizationId);
+    if (!a) throw unavailable("CONTRACT", "SUBJECT_NOT_FOUND", "apostilamento inexistente neste contrato");
+    return { key: "apostilamento", id: a.id, sequence: a.sequence };
+  }
+  return undefined;
+}
+
+/**
+ * CONTRACTUAL-READINESS-01 (Frente A) — instrumento pinado para a fonte PROCESS: o contrato pinado tem de existir NO ÓRGÃO e pertencer AO
+ * PROCESSO, e o termo, ao contrato (mesmas recusas fail-closed da fonte CONTRACT). Sem pin de termo ⇒ `null` (comportamento anterior).
+ */
+async function pinnedInstrumentSubject(rc: SourceReadContext, m: Memo): Promise<{ kind: InstrumentKind; id: string; subjectId: string } | null> {
+  if (m.instrument !== undefined) return m.instrument;
+  if (!rc.subjects?.addendumId && !rc.subjects?.apostilleId) return (m.instrument = null);
+  const contractId = rc.subjects?.contractId;
+  if (!contractId) throw unavailable("PROCESS", "SUBJECT_PIN_REQUIRED", "o termo exige o contrato EXATO (o servidor não escolhe \"o último\")");
+  const db = await getDb();
+  if (!db) throw unavailable("PROCESS", "DB_UNAVAILABLE", "persistência indisponível");
+  const [ws] = await db.select({ id: contractWorkspacesTable.id, originProcess: contractWorkspacesTable.originProcess }).from(contractWorkspacesTable)
+    .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+  if (!ws) throw unavailable("PROCESS", "SUBJECT_NOT_FOUND", "contrato inexistente nesta organização");
+  if (ws.originProcess !== rc.processId) throw unavailable("PROCESS", "SUBJECT_NOT_LINKED", "o contrato informado não pertence a este processo");
+  const instrument = await pinnedInstrument(rc, ws.id);
+  if (!instrument) return (m.instrument = null);
+  return (m.instrument = { kind: instrument.key, id: instrument.id, subjectId: `${ws.id}:${instrument.key === "aditivo" ? "addendum" : "apostille"}:${instrument.id}` });
+}
+
+/** Remove um caminho pontilhado (projeção eventual) sem tocar irmãos. */
+function deleteNested(data: Record<string, unknown>, path: string): void {
+  const parts = path.split(".");
+  let cur: Record<string, unknown> | undefined = data;
+  for (const part of parts.slice(0, -1)) {
+    const next: unknown = cur?.[part];
+    if (typeof next !== "object" || next === null) return;
+    cur = next as Record<string, unknown>;
+  }
+  if (cur) delete cur[parts[parts.length - 1]];
+}
+
+async function subjectSource(rc: SourceReadContext, source: "CONTRACT" | "LEGAL_OPINION"): Promise<Record<string, unknown>> {
+  // O pin é verificado ANTES de qualquer leitura: sem o sujeito exato a falha é sempre SUBJECT_PIN_REQUIRED (fail-closed).
+  const pinned = source === "CONTRACT" ? rc.subjects?.contractId : rc.subjects?.legalOpinionId;
+  if (!pinned) {
+    const what = source === "CONTRACT" ? "o contrato" : "o parecer";
+    throw unavailable(source, "SUBJECT_PIN_REQUIRED", `${SUBJECT_BOUND_SOURCES_2[source]}: informe ${what} EXATO (o servidor não escolhe "o último")`);
+  }
+  const db = await getDb();
+  if (!db) throw unavailable(source, "DB_UNAVAILABLE", "persistência indisponível");
+  if (source === "CONTRACT") {
+    const id = pinned;
+    const [ws] = await db.select().from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, id), eq(contractWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+    // Contrato de outro órgão é indistinguível de inexistente; contrato de OUTRO processo nunca alimenta este documento.
+    if (!ws) throw unavailable(source, "SUBJECT_NOT_FOUND", "contrato inexistente nesta organização");
+    if (ws.originProcess !== rc.processId) throw unavailable(source, "SUBJECT_NOT_LINKED", "o contrato informado não pertence a este processo");
+    const owned = new Set<string>(CONTRACT_CANONICAL_PATHS);
+    const data: Record<string, unknown> = {};
+    const has = (path: string) => declares(rc.catalog, "CONTRACT", path);
+    const n = contractNumberParts(ws.contractNumber ?? "");
+    if (has("numero") && n.numero) data["numero"] = n.numero;
+    if (has("ano") && n.ano) data["ano"] = n.ano;
+    if (has("contratado.razaoSocial") && ws.contractor.trim()) setNestedIfAbsent(data, "contratado.razaoSocial", ws.contractor.trim());
+    const cents = Math.round(Number(ws.value) * 100);
+    if (has("valorTotal") && Number.isSafeInteger(cents) && cents > 0) data["valorTotal"] = cents;
+    // Frente B — instrumento EXATO (aditivo/apostilamento) do MESMO contrato e órgão; sua sequência é canônica (nunca digitada).
+    const instrument = await pinnedInstrument(rc, ws.id);
+    if (instrument) {
+      owned.add("instrumento.sequencia");
+      if (has("instrumento.sequencia")) setNestedIfAbsent(data, "instrumento.sequencia", instrument.sequence);
+    }
+    const record = await readGovernedRecord(rc.organizationId, "CONTRACT", id, rc.catalog);
+    withGoverned("CONTRACT", data, record, owned);
+    // O sujeito entra no digest da fonte: trocar o contrato (ou o termo) pinado é SEMPRE mudança de fonte (replay/drift detectáveis).
+    // Sem instrumento pinado o digest é byte a byte o anterior.
+    data["sujeito"] = instrument ? { contrato: ws.id, [instrument.key]: instrument.id } : { contrato: ws.id };
+    return data;
+  }
+  const id = pinned;
+  const [op] = await db.select().from(legalOpinionWorkspacesTable)
+    .where(and(eq(legalOpinionWorkspacesTable.id, id), eq(legalOpinionWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+  if (!op) throw unavailable(source, "SUBJECT_NOT_FOUND", "parecer inexistente nesta organização");
+  let linked = op.referenceProcessId === rc.processId;
+  if (!linked && op.referenceProcessId) {
+    // Parecer sobre um CONTRATO deste processo (ex.: aditivo): o vínculo é verificado pela linha do contrato, no mesmo órgão.
+    const [c] = await db.select({ originProcess: contractWorkspacesTable.originProcess }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, op.referenceProcessId), eq(contractWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+    linked = c?.originProcess === rc.processId;
+  }
+  if (!linked) throw unavailable(source, "SUBJECT_NOT_LINKED", "o parecer informado não se refere a este processo");
+  const data: Record<string, unknown> = {};
+  withGoverned("LEGAL_OPINION", data, await readGovernedRecord(rc.organizationId, "LEGAL_OPINION", id, rc.catalog));
+  data["sujeito"] = { parecer: op.id };
+  return data;
+}
+
 // ─── Dispatcher v2 ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -219,9 +398,12 @@ export async function resolveSourcesV2(
   const put = (source: VariableSource2, data: Record<string, unknown>) => { const d = present(data); if (d) out[source] = { organizationId: rc.organizationId, data: d }; };
 
   for (const source of [...new Set(sources)].sort()) {
+    // DOC-MODELS — fontes de sujeito próprio (ver `SUBJECT_BOUND_SOURCES_2`): só com o sujeito PINADO; sem pin, recusa explícita.
+    if (source === "CONTRACT" || source === "LEGAL_OPINION") { put(source, await subjectSource(rc, source)); continue; }
     switch (source) {
       case "PROCESS": {
-        const p = await getProcess(rc.processId, rc.organizationId);
+        // PROMPT 15 — sujeito tipado (registro de identidade; ambíguo/ausente ⇒ indisponível, falha fechada).
+        const p = await getContractingSubjectView(rc.organizationId, rc.processId);
         if (!p) throw unavailable("PROCESS", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
         const disclosure = await disclosureOf(rc, memo);
         const { year, sequence } = processNumberParts(p.processNumber);
@@ -232,7 +414,22 @@ export async function resolveSourcesV2(
           // O sigilo do orçamento é DERIVADO da decisão de divulgação (nunca digitado): fonte única da verdade.
           ...(declares(rc.catalog, "PROCESS", "orcamentoSigilosoSimNao") && disclosure ? { orcamentoSigilosoSimNao: disclosure === "sigiloso" } : {}),
         });
-        put(source, await govern(rc, memo, source, data, await processRecordOf(rc, memo), await shadowedPaths(rc, memo, "PROCESS")));
+        // CONTRACTUAL-READINESS-01 (Frente A) — termo pinado: os fatos do termo (`aditivo.*`, `apostila.*`, `decisoes.aditivo*|apostila*`)
+        // vêm SÓ do registro do PRÓPRIO instrumento; o registro do processo nunca os alimenta (valor legado lá fica como história, ignorado).
+        const instrument = await pinnedInstrumentSubject(rc, memo);
+        const skip = new Set(await shadowedPaths(rc, memo, "PROCESS"));
+        const instrumentPaths = rc.catalog.vars.filter((v) => v.source === "PROCESS" && instrumentKindOfPath(v.path) !== undefined).map((v) => v.path);
+        if (instrument) for (const path of instrumentPaths) { skip.add(path); deleteNested(data, path); }
+        const governed = await govern(rc, memo, source, data, await processRecordOf(rc, memo), skip);
+        if (instrument) {
+          const own = new Set(instrumentPaths.filter((path) => instrumentKindOfPath(path) === instrument.kind));
+          const record = await readGovernedRecord(rc.organizationId, "INSTRUMENT", instrument.subjectId, rc.catalog);
+          const section = Object.fromEntries(Object.entries(record?.payload.sections.PROCESS ?? {}).filter(([path]) => own.has(path)));
+          try { applyFieldsToData(governed, section); } catch (e) { throw unavailable(source, "GOVERNED_FIELD_CONFLICT", e instanceof Error ? e.message : "conflito de campos governados"); }
+          // A fonte EFETIVA entra no snapshot (digest do M1/M2): trocar o termo pinado é sempre mudança de fonte, nunca replay.
+          governed["instrumento"] = { [instrument.kind]: instrument.id };
+        }
+        put(source, governed);
         break;
       }
       case "IDENTITY": {
@@ -258,7 +455,17 @@ export async function resolveSourcesV2(
         put(source, data);
         break;
       }
-      case "TR": put(source, await govern(rc, memo, source, await projectedFor(rc, memo, "TR"), await processRecordOf(rc, memo), await shadowedPaths(rc, memo, "TR"))); break;
+      case "TR": {
+        const data = await projectedFor(rc, memo, "TR");
+        // Frente C — citação em linha do TR (ou documento de definição do objeto) OFICIAL exato: a mesma identidade do pin validado
+        // (id + versão + hash + título); sem pin ⇒ ausente (falha fechada). Mesmo padrão de DFD/ETP/Pesquisa.
+        const pin = rc.official?.TR;
+        if (pin && declares(rc.catalog, "TR", "referencia")) {
+          data.referencia = { documentId: pin.documentId, lineageId: pin.lineageId, version: pin.version, contentHash: pin.contentHash, title: pin.title };
+        }
+        put(source, await govern(rc, memo, source, data, await processRecordOf(rc, memo), await shadowedPaths(rc, memo, "TR")));
+        break;
+      }
       case "CERTAME_CONFIG": put(source, await govern(rc, memo, source, {}, await processRecordOf(rc, memo))); break;
       case "ITEMS": {
         const record = await processRecordOf(rc, memo);
@@ -299,14 +506,43 @@ export async function resolveSourcesV2(
         const rows = await db.select({
           generationNo: procurementProcessesTable.generationNo, lifecycleState: procurementProcessesTable.lifecycleState, lifecycleRevision: procurementProcessesTable.lifecycleRevision,
         }).from(procurementProcessesTable).where(and(eq(procurementProcessesTable.id, rc.processId), eq(procurementProcessesTable.organizationId, rc.organizationId))).limit(1);
-        if (rows.length !== 1) throw unavailable("LIFECYCLE", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
+        if (rows.length !== 1) {
+          // Frente C — workspace da Contratação Direta: não há máquina de ciclo da Licitação ⇒ nenhuma projeção `ciclo` (nunca
+          // traduzida/inventada); valem só os campos governados do próprio sujeito. Outro órgão/inexistente ⇒ PROCESS_NOT_FOUND.
+          const subject = await getContractingSubjectView(rc.organizationId, rc.processId);
+          if (subject?.kind !== "direta") throw unavailable("LIFECYCLE", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
+          put(source, await govern(rc, memo, source, {}, await processRecordOf(rc, memo)));
+          break;
+        }
         const r = rows[0];
         put(source, await govern(rc, memo, source, { ciclo: { estado: r.lifecycleState, geracao: r.generationNo, revisao: r.lifecycleRevision } }, await processRecordOf(rc, memo)));
         break;
       }
+      case "PRICE_RESEARCH": {
+        // DOC-MODELS — pesquisa de preços como FONTE (reuso dos Itens canônicos + preço de referência GOVERNADO de cada item; nenhuma
+        // tabela paralela de preço). Sigiloso/sem decisão ⇒ nenhum valor; preço bloqueado (demonstrativo/ambíguo/sem lineage) ⇒ pendência.
+        const disclosure = await disclosureOf(rc, memo);
+        const data: Record<string, unknown> = {};
+        if (declares(rc.catalog, "PRICE_RESEARCH", "quadroPesquisaPrecos")) data.quadroPesquisaPrecos = await priceResearchRows(rc, disclosure);
+        // Citação do Relatório de Pesquisa de Preços OFICIAL exato (pin validado); sem pin ⇒ ausente (falha fechada).
+        const pin = rc.official?.PESQUISA;
+        if (pin && declares(rc.catalog, "PRICE_RESEARCH", "referencia")) {
+          data.referencia = { documentId: pin.documentId, lineageId: pin.lineageId, version: pin.version, contentHash: pin.contentHash, title: pin.title };
+        }
+        put(source, await govern(rc, memo, source, data, await processRecordOf(rc, memo)));
+        break;
+      }
       case "RESULT": break; // sem autoridade: omitida (nunca inventada)
       case "PARAMS": throw unavailable("PARAMS", "UNSUPPORTED_IN_V2", "PARAMS não existe no catálogo v2: cada variável aponta para a fonte real");
-      case "DFD": case "ETP": break; // documentos oficiais entram por docRef/pin, não por dados
+      case "DFD": case "ETP": {
+        // Documentos oficiais entram por docRef/pin, não por dados. DOC-MODELS: a citação em linha (`referencia`, document_ref) é a
+        // identidade do MESMO documento oficial exato já validado pelo pin (id + versão + hash + título); sem pin ⇒ ausente (falha fechada).
+        const pin = rc.official?.[source];
+        if (pin && declares(rc.catalog, source, "referencia")) {
+          put(source, { referencia: { documentId: pin.documentId, lineageId: pin.lineageId, version: pin.version, contentHash: pin.contentHash, title: pin.title } });
+        }
+        break;
+      }
       default: throw unavailable(String(source), "UNKNOWN_SOURCE", "fonte fora do contrato");
     }
   }

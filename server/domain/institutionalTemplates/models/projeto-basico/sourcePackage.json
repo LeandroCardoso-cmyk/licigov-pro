@@ -1,0 +1,25 @@
+{
+  "modelKey": "PB_PROJETO_BASICO_ENGENHARIA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-projeto-basico-v1.0.0-draft.md",
+        "sha256": "db6413af57028eb399eaed6f37fcaf65908b5718a3514197c3a973dfe1b8e1ee",
+        "bytes": 24035,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-projeto-basico-v1.0.0-draft.md",
+        "sha256": "a9e267f574ad5ef2dfa5f80e2b7e089d2909c1d9f6594b15eff9e18770683e90",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

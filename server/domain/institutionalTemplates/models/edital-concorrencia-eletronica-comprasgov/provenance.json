@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV",
+  "sourceLogicalVersion": "1.0.1-draft",
+  "sourceSha256": "41ea00abba4f1d5e06df0b106e43125084fae10ab98768fc7a87ac42fca30900",
+  "sourceBytes": 170938,
+  "mappingSha256": "5e423904084756a9a1a630a91b3dabc7b974c2affa7b913c1ca6be117864764c",
+  "catalogVersion": "edital-concorrencia-eletronica-comprasgov/1.0.1-draft.c2"
+}

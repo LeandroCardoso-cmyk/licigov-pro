@@ -3,7 +3,9 @@
  *
  * Um candidato só pode ser registrado como DRAFT se provar, ponto a ponto, que:
  *  - é candidato (nunca um pacote vigente) e tem a versão lógica / SHA-256 de fonte / hash semântico ESPERADOS pelo operador;
- *  - tem a MESMA AST, o MESMO mapeamento e o MESMO pacote jurídico aprovado (fonte congelada) da linha de base;
+ *  - tem a MESMA AST, o MESMO mapeamento e o MESMO pacote-fonte congelado (hashes) da linha de base — identidade de fonte, NÃO evidência
+ *    de aprovação jurídica;
+ *  - NÃO alega aprovação jurídica sem evidência legítima (estado de revisão jurídica próprio, pendente até haver ato comprovado);
  *  - difere da linha de base SOMENTE na política de completude (`required`/`completionPolicy`/`absentText`) das variáveis aprovadas;
  *  - as regras do modelo só diferem na versão do catálogo;
  *  - a linha de base conserva o hash semântico esperado.
@@ -14,6 +16,7 @@ import { revisionSemanticHash } from "./semanticHash";
 import { DEFERRED_PUBLICATION_TEXT } from "./variableCatalog2";
 import { validateVariableCatalog2, type VariableCatalog2, type VariableDef2 } from "./variableCatalog2";
 import type { TemplateAST2 } from "./ast2";
+import { effectiveLegalReviewStatus, legalReviewIssues, type LegalReviewRepresentation } from "./legalReviewStatus";
 
 export interface CandidatePackageLike {
   readonly modelKey: string;
@@ -23,6 +26,7 @@ export interface CandidatePackageLike {
   readonly provenance: { readonly sourceLogicalVersion: string; readonly sourceSha256: string; readonly catalogVersion: string };
   readonly rules: { readonly catalogVersion?: string };
   readonly approvedPackage: unknown;
+  readonly legalReview?: LegalReviewRepresentation;
   readonly candidate?: boolean;
 }
 
@@ -79,7 +83,15 @@ export function verifyCandidatePackage(candidate: CandidatePackageLike, baseline
 
   out.push(check("SAME_AST", same(candidate.ast, baseline.ast), "mesma AST da Revisão 1"));
   out.push(check("SAME_MAPPING", same(candidate.mapping, baseline.mapping), "mesmo mapeamento da Revisão 1"));
-  out.push(check("SAME_APPROVED_PACKAGE", same(candidate.approvedPackage, baseline.approvedPackage), "mesmo pacote jurídico aprovado (fonte congelada) da Revisão 1"));
+  out.push(check("SAME_FROZEN_SOURCE_PACKAGE", same(candidate.approvedPackage, baseline.approvedPackage), "mesmo pacote-fonte congelado (hashes MD/DOCX/relatório) da Revisão 1 — identidade de fonte, não evidência de aprovação jurídica"));
+  // Estado de revisão jurídica PRÓPRIO da candidata: obrigatório, da mesma versão lógica, coerente e sem alegação de aprovação sem evidência.
+  const lr = candidate.legalReview;
+  const lrProblems = !lr ? ["ausente"] : [
+    ...(lr.sourceLogicalVersion !== candidate.provenance.sourceLogicalVersion ? [`versão ${lr.sourceLogicalVersion} ≠ ${candidate.provenance.sourceLogicalVersion}`] : []),
+    ...(lr === baseline.legalReview ? ["reaproveita o estado da linha de base"] : []),
+    ...legalReviewIssues(lr),
+  ];
+  out.push(check("LEGAL_REVIEW_OWN_NO_UNEVIDENCED_APPROVAL", lrProblems.length === 0, lrProblems.length ? `estado de revisão jurídica inválido: ${lrProblems.join("; ")}` : `revisão jurídica: ${effectiveLegalReviewStatus(lr)}`));
 
   const catalogOk = validateVariableCatalog2(candidate.catalog);
   out.push(check("CATALOG_VALID", catalogOk.ok, catalogOk.ok ? "catálogo tpl-catalog/2 válido" : `catálogo inválido: ${catalogOk.issues.length} problema(s)`));

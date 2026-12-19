@@ -509,11 +509,29 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(f.displayValue).toBeUndefined();
     expect(f.reason).toMatch(/vencida/);
     expect(orgProfilePending(st).some((x) => /vencida/.test(x.reason))).toBe(true);
+    // HOM20-COMP-01: a minuta progressiva não bloqueia — o campo vira lacuna explícita ([REVISAR]) e o valor vencido NUNCA é usado;
+    // a emissão oficial segue bloqueada pelos marcadores (gate UNRESOLVED_MARKERS).
     const pf: any = await preflight(a);
-    expect(pf.status).toBe("BLOCKED");
-    expect(pf.issues.some((i: any) => i.code === "LICITACOES_PROFILE_INCOMPLETE")).toBe(true);
-    await expect(gen(a)).rejects.toThrow();
+    expect(pf.status).toBe("READY_FOR_COMPOSITION");
+    expect(pf.draftGaps?.missingValues).toContain("instituicao.autoridadeCompetenteNome");
+    expect(JSON.stringify(pf)).not.toContain(SYNTHETIC_ROLES.AUTORIDADE_COMPETENTE!.name);
     expect(await writes(a)).toEqual({ drafts: 0, m1: 0, official: 0 });
+    // minuta gerada: o nome do papel vencido não aparece; a lacuna é explícita; a emissão é recusada pelo backend
+    const g: any = await gen(a);
+    expect(g.generationMode).toBe("INSTITUTIONAL_TEMPLATE");
+    const txt = (await draftText(a))!;
+    expect(txt).not.toContain(SYNTHETIC_ROLES.AUTORIDADE_COMPETENTE!.name);
+    expect(txt).toMatch(/\[REVISAR: [^\]]*não informad[oa]\]/);
+    expect(await writes(a)).toEqual({ drafts: 1, m1: 1, official: 1 });   // registro do documento em rascunho (não emitido)
+    // estado de revisão: a lacuna na ORIGEM é pendência de emissão visível (não só o marcador no texto)
+    const rsGap: any = await proc(a.org).editalTemplateReviewState({ processId: a.w.processId });
+    expect(rsGap.revalidation.status).toBe("BLOCKED");
+    expect(rsGap.revalidation.issues.some((i: any) => i.code === "DRAFT_GAP_MISSING_VALUE" && i.path === "instituicao.autoridadeCompetenteNome")).toBe(true);
+    const promoErr = await proc(a.org, "manager", U_MANAGER).promoteOfficial({ processId: a.w.processId, kind: "edital", idempotencyKey: key("r3bpromo"), expectedContentHash: draftContentHash(txt), reason: "Tentativa de emissão com lacunas." } as any).then(() => null, (e: unknown) => e as Error);
+    expect(promoErr?.message).toMatch(/EMISSION_REVIEW_MARKERS|UNRESOLVED_MARKERS/);
+    expect(await writes(a)).toEqual({ drafts: 1, m1: 1, official: 1 });
+    const stBefore = (await rows("SELECT status FROM official_documents WHERE tenant_id = ? AND document_type = 'edital'", [a.org]))[0]?.status;
+    expect(stBefore).not.toMatch(/emitid|oficial|issued/i);
 
     // padrão institucional: inelegível (data do certame) e valor inválido são RECUSADOS na escrita
     const p2 = await profileState(a);
@@ -614,7 +632,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     const deps = { ports: getTemplateCompositionPorts(), now: () => new Date().toISOString() };
     // sem parâmetros confirmados: nenhum bloco (comportamento anterior preservado)
     expect(await renderTrStructuredBlock(deps, a.org, a.w.processId, WS)).toBeNull();
-    const plain = await generateDocument({ organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-plain", idempotencyKey: key("r5p"), actorUserId: 101, invoke: async () => buildMockProviderAuthoring("tr") });
+    const plain = await generateDocument({ subjectKind: "licitacao", organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-plain", idempotencyKey: key("r5p"), actorUserId: 101, invoke: async () => buildMockProviderAuthoring("tr") });
     expect(plain.document.content).not.toContain("PARÂMETROS ESTRUTURADOS DA CONTRATAÇÃO");
 
     await fillTrStamped(a);
@@ -622,7 +640,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(structured).not.toBeNull();
     expect(structured!.count).toBeGreaterThan(15);
     const sameKey = key("r5a");
-    const gen1 = await generateDocument({
+    const gen1 = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-1", idempotencyKey: sameKey, actorUserId: 101,
       invoke: async () => buildMockProviderAuthoring("tr"), structuredParams: { block: structured!.block, digest: structured!.digest },
     });
@@ -636,11 +654,11 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     await proc(a.org).recordTrStructuredParams({ processId: a.w.processId, ...WS, values: { "contratacao.localEntrega": "Almoxarifado Central — Rua Sintética, 10" } });
     const changed = await renderTrStructuredBlock(deps, a.org, a.w.processId, WS);
     expect(changed!.digest).not.toBe(structured!.digest);
-    await expect(generateDocument({
+    await expect(generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-2", idempotencyKey: sameKey, actorUserId: 101,
       invoke: async () => buildMockProviderAuthoring("tr"), structuredParams: { block: changed!.block, digest: changed!.digest },
     })).rejects.toThrow();
-    const gen2 = await generateDocument({
+    const gen2 = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5-3", idempotencyKey: key("r5b"), actorUserId: 101,
       invoke: async () => buildMockProviderAuthoring("tr"), structuredParams: { block: changed!.block, digest: changed!.digest },
     });
@@ -660,7 +678,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(await renderTrStructuredBlock(deps, other.org, a.w.processId, WS)).toBeNull();
     let prompt = "";
     const k = key("r5b");
-    const gen = await generateDocument({
+    const gen = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5b-1", idempotencyKey: k, actorUserId: 101,
       invoke: async (p) => { prompt = p; return buildMockProviderAuthoring("tr"); }, structuredParams: structured,
     });
@@ -671,7 +689,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     expect(gen.document.content.split("PARÂMETROS ESTRUTURADOS DA CONTRATAÇÃO").length - 1).toBe(1);
     // Replay: mesma chave + mesmos parâmetros ⇒ mesmo documento, sem nova cognição.
     let calls = 0;
-    const again = await generateDocument({
+    const again = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r5b-2", idempotencyKey: k, actorUserId: 101,
       invoke: async () => { calls++; return buildMockProviderAuthoring("tr"); }, structuredParams: structured,
     });
@@ -813,7 +831,7 @@ describe.skipIf(!DB)("CONTEXT_REUSE 2.0 — Perfil de Licitações + TR estrutur
     await fillTrParams(harnessOf(a), {}, TR_SKIP);                      // parâmetros confirmados; o TR seed v1 NÃO os conhece
     const deps = { ports: getTemplateCompositionPorts(), now: () => new Date().toISOString() };
     const structured = (await renderTrStructuredBlock(deps, a.org, a.w.processId, WS))!;
-    const g = await generateDocument({
+    const g = await generateDocument({ subjectKind: "licitacao",
       organizationId: a.org, processId: a.w.processId, kind: "tr", object: TR_META.object, correlationId: "r7-gen", idempotencyKey: key("r7g"), actorUserId: 101,
       invoke: async () => buildMockProviderAuthoring("tr"), structuredParams: { block: structured.block, digest: structured.digest },
     });

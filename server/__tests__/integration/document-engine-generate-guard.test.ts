@@ -23,7 +23,10 @@ vi.mock("../../db/officialDocuments", async (orig) => ({
   getLatestEmittedByOrigin: vi.fn(async () => null),
 }));
 
+vi.mock("../../db/governedLineageOrigin", () => ({ governedLineageOriginKind: vi.fn(async () => null) }));
+
 import { documentEngineRouter, isGovernedLineage } from "../../routers/documentEngineRouter";
+import * as governedOrigin from "../../db/governedLineageOrigin";
 import { makeContext, mockUser } from "../helpers/fixtures";
 import * as engine from "../../services/documentEngineService";
 import * as officialDocs from "../../db/officialDocuments";
@@ -37,6 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   role.value = "manager";
   (officialDocs.getLatestEmittedByOrigin as any).mockResolvedValue(null);
+  (governedOrigin.governedLineageOriginKind as any).mockResolvedValue(null);
 });
 
 describe("documentEngine.generate · guarda", () => {
@@ -54,6 +58,16 @@ describe("documentEngine.generate · guarda", () => {
     }
     expect(engine.generateOfficialDocument).not.toHaveBeenCalled();
     expect(isGovernedLineage("contratos", "contrato")).toBe(false);
+  });
+  it("OPERATIONAL-CLOSURE-01 · contrato/parecer: origem que é sujeito governado do órgão (workspace/processo) é recusada; origem livre segue aceita", async () => {
+    for (const kind of ["contract_workspace", "legal_opinion_workspace", "procurement_process"] as const) {
+      (governedOrigin.governedLineageOriginKind as any).mockResolvedValueOnce(kind);
+      await expect(caller().generate(input())).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("GOVERNED_LINEAGE") });
+    }
+    (governedOrigin.governedLineageOriginKind as any).mockResolvedValueOnce("contract_workspace");
+    await expect(caller().generate(input({ businessDomain: "parecer_juridico", documentType: "parecer_inicial" }))).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(engine.generateOfficialDocument).not.toHaveBeenCalled();
+    expect(governedOrigin.governedLineageOriginKind).toHaveBeenCalledWith(1, "ws-1");
   });
   it("linhagem com versão emitida é recusada (numeração oficial imutável)", async () => {
     (officialDocs.getLatestEmittedByOrigin as any).mockResolvedValue({ id: "x", version: 2, status: "emitido" });

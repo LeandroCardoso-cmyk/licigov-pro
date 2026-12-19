@@ -1,0 +1,21 @@
+{
+  "schema": "legal-review/1",
+  "modelKey": "EDITAL_PREGAO_ELETRONICO_BLL",
+  "sourceLogicalVersion": "1.0.1-draft",
+  "status": "PENDENTE_REVISAO_JURIDICA",
+  "inSystemEvidence": null,
+  "declaredExternalStatus": {
+    "value": "APROVADO_PELA_PROCURADORIA_EXTERNO_AO_SISTEMA",
+    "recordedIn": "approvedPackage.json",
+    "verified": false,
+    "note": "Rótulo registrado no repositório sem parecer, ato ou documento da Procuradoria que o comprove. Não é evidência de manifestação jurídica e não é usado em runtime. O arquivo approvedPackage.json é mantido sem alteração (registro histórico congelado)."
+  },
+  "sourceDeclaredStatus": {
+    "value": "FROZEN_FOR_LEGAL_REVIEW",
+    "evidence": "Cabeçalho do modelo-mestre 1.0.2-draft e relatório de controle 1.0.2-draft do acervo: a 1.0.1-draft foi congelada para revisão jurídica."
+  },
+  "correction": {
+    "reason": "DOC-MODELS §3: a declaração de aprovação não possui comprovação legítima; a representação efetiva passa a ser revisão jurídica pendente, de forma rastreável e não destrutiva.",
+    "date": "2026-12-12"
+  }
+}

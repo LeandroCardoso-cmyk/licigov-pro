@@ -14,7 +14,7 @@ import {
 import {
   LARGE_ORIGIN_GROUP_THRESHOLD, ORIGIN_LABEL, TR_OFFICIAL_EXACT_MESSAGE, TR_OFFICIAL_EXACT_REQUIRED, TR_SELECTION_ANCHOR, buildEditalReadiness, generationCta, isDecisionsOpen, isLargeOriginGroup, originGroups, profileReadiness, readinessHeadline,
 } from "@/lib/editalReadiness";
-import { livePendingItems, pendingItems, optionalItems } from "@/lib/editalPreparation";
+import { draftGapsSummary, livePendingItems, pendingItems, optionalItems } from "@/lib/editalPreparation";
 
 const read = (rel: string) => readFileSync(path.resolve(rel), "utf8");
 
@@ -189,6 +189,37 @@ describe("UX — view-model de prontidão (puro)", () => {
     expect(generationCta(ready, generateReady(true, true, undefined)).generateDisabledReason).toBeTruthy();
     // puro: nada de rede/React/estado persistido no view-model
     expect(read("client/src/lib/editalReadiness.ts")).not.toMatch(/from "react"|fetch\(|trpc|localStorage|useMutation/);
+  });
+
+  it("HOM20-COMP-01 — minuta progressiva: com TR exato, pendências bloqueiam a EMISSÃO (não a elaboração) e o CTA gera a minuta com aviso", () => {
+    const VALID = { state: "VALID" as const, ref: { documentId: "d", version: 1, contentHash: "h" } };
+    const prog = (st: PreparationStateView): PreparationStateView => ({ ...st, capabilities: { governedDraftRecomposition: true, progressiveDraft: true } });
+    const r = buildEditalReadiness(prog(pilotLike({ trPin: VALID })));
+    expect(r.draftBlocked).toBe(false);
+    expect(r.steps.filter((x) => !x.done).every((x) => x.blocks === "EMISSAO")).toBe(true);
+    const cta = generationCta(r);
+    expect(cta).toMatchObject({ primary: "GENERATE", primaryLabel: "Gerar minuta do edital com pendências" });
+    expect(cta.draftNotice).toMatch(/\[REVISAR\]/);
+    expect(cta.draftNotice).toMatch(/emissão oficial continua bloqueada/);
+    // preflight ainda não READY: continua desabilitado, com motivo (fail-closed)
+    expect(generationCta(r, { ready: false, reason: "Aguardando." }).generateDisabledReason).toBe("Aguardando.");
+    // sem TR exato: a elaboração segue bloqueada (TR oficial é pré-requisito real)
+    const noTr = buildEditalReadiness(prog(pilotLike({ trPin: { state: "NOT_SELECTED" } })));
+    expect(noTr.draftBlocked).toBe(true);
+    expect(generationCta(noTr).primary).toBe("RESOLVE_PENDING");
+    // servidor sem a capacidade declarada: comportamento anterior intacto
+    expect(generationCta(buildEditalReadiness(pilotLike({ trPin: VALID }))).primary).toBe("RESOLVE_PENDING");
+  });
+
+  it("HOM20-COMP-01 — resumo das lacunas do preflight (texto ao servidor público; nulo sem lacunas)", () => {
+    const base = { status: "READY_FOR_COMPOSITION" as const, templateRevisionId: "r", templateSemanticHash: "h" };
+    expect(draftGapsSummary(base)).toBeNull();
+    expect(draftGapsSummary(undefined)).toBeNull();
+    const txt = draftGapsSummary({ ...base, draftGaps: { missingValues: ["a", "b"], pendingDecisions: ["c"], missingTableCells: ["t.col"] } })!;
+    expect(txt).toMatch(/2 dados a informar na origem/);
+    expect(txt).toMatch(/1 decisão pendente \(nenhuma alternativa escolhida\)/);
+    expect(txt).toMatch(/1 coluna obrigatória incompleta em tabela da minuta/);
+    expect(txt).toMatch(/emissão oficial fica bloqueada/);
   });
 
   it("desacoplamento do estado vivo: o que a pessoa digita reduz PROCESS_DECISIONS_TOTAL (sem alterar a leitura do servidor)", () => {

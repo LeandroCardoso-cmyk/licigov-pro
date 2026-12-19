@@ -6,6 +6,9 @@
  * preservando o anel sutil de destaque do Centro.
  */
 import { statusTone } from "@/components/ui/statusStyles";
+import { STAGE_LABELS as PROCESS_STAGE_LABELS } from "@/lib/processDocumentStatus";
+import { STAGE_LABELS as DIRECT_STAGE_LABELS } from "@/components/direct-procurement/labels";
+import { STAGE_LABELS as LEGAL_OPINION_STAGE_LABELS } from "@/components/legal-opinion/labels";
 
 export const SITUATION_CLASSES: Record<string, string> = {
   verde: `${statusTone("success")} ring-green-500/20`,
@@ -65,4 +68,35 @@ export function addDaysIso(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * OPERATIONAL-READINESS-02 (C3) — rótulo de domínio da ETAPA FORMAL por origem, reutilizando os mapas existentes de cada módulo
+ * (nunca o código técnico cru: `NEW_PROCESS`, `NEW`, `LEGAL_OPINION`…). Registro operacional tem etapa em texto livre ⇒ exibida como está.
+ */
+
+const TECHNICAL_CODE = /^[A-Z][A-Z0-9_]+$/;
+export function operationalStageLabel(origin: string, stage: string | null | undefined): string {
+  if (!stage) return "—";
+  const map = origin === "processo_licitatorio" ? PROCESS_STAGE_LABELS
+    : origin === "contratacao_direta" ? DIRECT_STAGE_LABELS
+    : origin === "parecer" ? LEGAL_OPINION_STAGE_LABELS : null;
+  const label = map?.[stage];
+  if (label) return label;
+  // Código técnico sem rótulo conhecido: nunca exibido cru ao servidor público.
+  return TECHNICAL_CODE.test(stage) ? "Etapa não identificada" : stage;
+}
+
+/** Progresso de ELABORAÇÃO documental (distinto do marco formal): "4 minutas elaboradas · nenhuma emitida". */
+export function documentProgressLabel(p: { drafted: number; emitted: number } | undefined): string | null {
+  if (!p || (p.drafted === 0 && p.emitted === 0)) return null;
+  const d = p.drafted === 1 ? "1 minuta elaborada" : `${p.drafted} minutas elaboradas`;
+  const e = p.emitted === 0 ? "nenhuma emitida" : p.emitted === 1 ? "1 documento emitido" : `${p.emitted} documentos emitidos`;
+  return `${d} · ${e}`;
+}
+
+/** Situação geral com o marco formal ainda não iniciado mas com elaboração em curso: explicitado, sem alterar o estado. */
+export function situationLabel(situation: string, progress: { drafted: number; emitted: number } | undefined): string {
+  if (situation === "cinza" && progress && progress.drafted > 0) return "Em elaboração (sem marco formal)";
+  return SITUATION_LABELS[situation] ?? situation;
 }

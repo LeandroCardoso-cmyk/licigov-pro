@@ -1,0 +1,3666 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "CONTRATO ADMINISTRATIVO Nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.numeroContrato"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "pos.anoContrato"
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "CONTRATO DE PRESTAÇÃO DE SERVIÇOS QUE ENTRE SI CELEBRAM O "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            },
+            {
+              "t": "text",
+              "v": " E "
+            },
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 3,
+      "text": [
+        {
+          "t": "text",
+          "v": "QUADRO-RESUMO"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Origem da contratação"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contrato.origemResumo"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contratado"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            },
+            {
+              "t": "text",
+              "v": " — CNPJ nº "
+            },
+            {
+              "t": "var",
+              "name": "pos.contratadoCnpj"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Valor total"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "pos.valorContrato"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Natureza do serviço"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.naturezaObjeto"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Prazo de execução"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contratacao.prazoExecucao"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Vigência"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contratacao.prazoVigencia"
+            },
+            {
+              "t": "text",
+              "v": ", contada de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialVigencia"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Dotação orçamentária"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "julgamento.dotacaoOrcamentaria"
+            },
+            {
+              "t": "text",
+              "v": " — Fonte "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.fonteRecursos"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Gestor e fiscal"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contratacao.gestorContrato"
+            },
+            {
+              "t": "text",
+              "v": "; "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.fiscalContrato"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "text",
+          "v": "O "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", pessoa jurídica de direito público interno, inscrito no CNPJ sob o nº "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.municipioCnpj"
+        },
+        {
+          "t": "text",
+          "v": ", com sede em "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.municipioEndereco"
+        },
+        {
+          "t": "text",
+          "v": ", neste ato representado por "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteNome"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteCargo"
+        },
+        {
+          "t": "text",
+          "v": ", doravante denominado "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "CONTRATANTE"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", e "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", inscrita no CNPJ sob o nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.contratadoCnpj"
+        },
+        {
+          "t": "text",
+          "v": ", com sede em "
+        },
+        {
+          "t": "var",
+          "name": "pos.contratadoEndereco"
+        },
+        {
+          "t": "text",
+          "v": ", neste ato representada por "
+        },
+        {
+          "t": "var",
+          "name": "pos.contratadoRepresentanteNome"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "var",
+          "name": "pos.contratadoRepresentanteQualificacao"
+        },
+        {
+          "t": "text",
+          "v": ", doravante denominada "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "CONTRATADO"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", tendo em vista o que consta do Processo Administrativo nº "
+        },
+        {
+          "t": "var",
+          "name": "processo.numeroProcesso"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.origemContratacao",
+            "value": "licitacao"
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", decorrente do "
+            },
+            {
+              "t": "var",
+              "name": "processo.modalidadeLicitacao"
+            },
+            {
+              "t": "text",
+              "v": " nº "
+            },
+            {
+              "t": "var",
+              "name": "processo.numeroLicitacao"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "controle.utilizaSrp",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " e da Ata de Registro de Preços nº "
+                },
+                {
+                  "t": "var",
+                  "name": "pos.numeroAta"
+                },
+                {
+                  "t": "text",
+                  "v": "/"
+                },
+                {
+                  "t": "var",
+                  "name": "pos.anoAta"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.origemContratacao",
+            "value": "contratacao_direta"
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", decorrente de "
+            },
+            {
+              "t": "var",
+              "name": "processo.formaContratacaoDireta"
+            },
+            {
+              "t": "text",
+              "v": " nº "
+            },
+            {
+              "t": "var",
+              "name": "processo.numeroContratacaoDireta"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            },
+            {
+              "t": "text",
+              "v": ", com fundamento no "
+            },
+            {
+              "t": "var",
+              "name": "processo.fundamentoContratacaoDireta"
+            },
+            {
+              "t": "text",
+              "v": " da Lei nº 14.133/2021"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", e o ato de "
+        },
+        {
+          "t": "var",
+          "name": "contrato.atoAutorizacaoContratacao"
+        },
+        {
+          "t": "text",
+          "v": ", celebram o presente contrato, que se regerá pela Lei nº 14.133, de 1º de abril de 2021"
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.regulamentoMunicipalVerificado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", pelo "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.decretoMunicipalRegulamentador"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", pelos preceitos de direito público e, supletivamente, pelos princípios da teoria geral dos contratos e pelas disposições de direito privado, mediante as cláusulas e condições a seguir."
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "contrato.clausula.primeira",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO OBJETO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O objeto deste contrato é "
+            },
+            {
+              "t": "var",
+              "name": "processo.objetoCompleto"
+            },
+            {
+              "t": "text",
+              "v": ", nas condições estabelecidas no Termo de Referência."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Itens, quantidades e preços contratados:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-itens-contratados",
+          "source": "pos.quadroItensContratados",
+          "columns": [
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item/Lote"
+                }
+              ]
+            },
+            {
+              "key": "descricao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Descrição"
+                }
+              ]
+            },
+            {
+              "key": "unidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Unidade"
+                }
+              ]
+            },
+            {
+              "key": "quantidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Quantidade"
+                }
+              ]
+            },
+            {
+              "key": "valorUnitario",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Preço unitário (R$)"
+                }
+              ]
+            },
+            {
+              "key": "valorTotal",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Preço total (R$)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A execução observará fielmente as condições do Termo de Referência, da proposta do CONTRATADO"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "licitacao"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " e do edital"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "contratacao_direta"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " e do ato que autorizou a contratação direta"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": ", com as quais este contrato está em conformidade."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DOS DOCUMENTOS VINCULANTES"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Integram este contrato, independentemente de transcrição: "
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "licitacao"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "o edital do "
+                },
+                {
+                  "t": "var",
+                  "name": "processo.modalidadeLicitacao"
+                },
+                {
+                  "t": "text",
+                  "v": " nº "
+                },
+                {
+                  "t": "var",
+                  "name": "processo.numeroLicitacao"
+                },
+                {
+                  "t": "text",
+                  "v": "/"
+                },
+                {
+                  "t": "var",
+                  "name": "processo.ano"
+                },
+                {
+                  "t": "text",
+                  "v": " e seus anexos; "
+                },
+                {
+                  "t": "when",
+                  "when": {
+                    "op": "eq",
+                    "var": "controle.utilizaSrp",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "t": "text",
+                      "v": "a Ata de Registro de Preços nº "
+                    },
+                    {
+                      "t": "var",
+                      "name": "pos.numeroAta"
+                    },
+                    {
+                      "t": "text",
+                      "v": "/"
+                    },
+                    {
+                      "t": "var",
+                      "name": "pos.anoAta"
+                    },
+                    {
+                      "t": "text",
+                      "v": "; "
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "o Termo de Referência; a proposta do CONTRATADO; e os atos do processo que lhes sejam complementares."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Integram este contrato, independentemente de transcrição, "
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "licitacao"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "o edital e seus anexos, "
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "o Termo de Referência e a proposta do CONTRATADO, aos quais este instrumento se vincula (art. 92, II, da Lei nº 14.133/2021). Os documentos interpretam-se de forma harmônica e sistemática; nenhuma disposição deste contrato inova ou contraria as condições "
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "licitacao"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "do edital e de seus anexos, "
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "do Termo de Referência e da proposta que o fundamentaram."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA VIGÊNCIA E DA PRORROGAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O prazo de vigência deste contrato é de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoVigencia"
+            },
+            {
+              "t": "text",
+              "v": ", contado de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialVigencia"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "prorrogacao",
+          "mode": "at-most-one",
+          "branches": [
+            {
+              "key": "SE_SERVICO_OU_FORNECIMENTO_CONTINUO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.servicoOuFornecimentoContinuo",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Tratando-se de serviço contínuo, a Administração atestará, no início da contratação e de cada exercício, a existência de créditos orçamentários vinculados à contratação e a vantagem em sua manutenção, e poderá extinguir o contrato sem ônus quando não dispuser de créditos orçamentários para sua continuidade ou quando entender que o contrato não mais lhe oferece vantagem; a extinção por esses motivos ocorrerá apenas na data de aniversário do contrato, mediante aviso com antecedência mínima de 2 (dois) meses."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O contrato poderá ser prorrogado sucessivamente, respeitada a vigência máxima de 10 (dez) anos, desde que haja previsão no edital ou no ato da contratação direta e créditos orçamentários, que a autoridade competente ateste que as condições e os preços permanecem vantajosos para a Administração e que o CONTRATADO manifeste concordância, permitida a negociação com o CONTRATADO ou a extinção contratual sem ônus para qualquer das partes."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A prorrogação será formalizada por termo aditivo, antes do término da vigência, precedida da verificação das condições de habilitação e das consultas do art. 91, § 4º, da Lei nº 14.133/2021. O CONTRATADO que pretender a repactuação ou o restabelecimento do equilíbrio econômico-financeiro deverá requerê-los antes da prorrogação."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_CONTRATO_POR_ESCOPO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.contratoPorEscopo",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Tratando-se de serviço com escopo predefinido, o prazo de vigência será automaticamente prorrogado quando o objeto não for concluído no período firmado, sem prejuízo da apuração de responsabilidade do CONTRATADO, que poderá ser constituído em mora, com aplicação das sanções cabíveis, ou da extinção do contrato."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA EXECUÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os serviços serão executados conforme o modelo de execução definido no Termo de Referência, com início "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialExecucao"
+            },
+            {
+              "t": "text",
+              "v": " e prazo de execução de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoExecucao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Local de execução: "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.localEntrega"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O CONTRATADO empregará pessoal qualificado, na quantidade e com a formação exigidas no Termo de Referência, e responderá pela disciplina, pela segurança e pela saúde dos trabalhadores, observadas as normas regulamentadoras aplicáveis."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.forneceMateriais",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O CONTRATADO fornecerá os materiais, os equipamentos e os utensílios necessários à execução, na quantidade e com a qualidade definidas no Termo de Referência, cujo custo está incluído no preço."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.dedicacaoExclusivaMaoDeObra",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Serviços com dedicação exclusiva de mão de obra."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Para assegurar o cumprimento das obrigações trabalhistas, o CONTRATANTE adotará as seguintes medidas, nos termos do art. 121, § 3º, da Lei nº 14.133/2021: "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.medidasGarantiaTrabalhista"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O CONTRATADO apresentará mensalmente, com o documento fiscal, a comprovação do pagamento dos salários, dos benefícios e dos recolhimentos previdenciários e do FGTS dos empregados alocados na execução, e, na extinção do contrato, a comprovação do pagamento das verbas rescisórias."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "É vedado ao CONTRATADO alocar na execução deste contrato cônjuge, companheiro ou parente em linha reta, colateral ou por afinidade, até o terceiro grau, de dirigente do CONTRATANTE ou de agente público que desempenhe função na licitação ou atue na fiscalização ou na gestão do contrato."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As demais condições de execução, inclusive níveis de serviço e critérios de aceitação, quando houver, são as do Termo de Referência."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0004",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA SUBCONTRATAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "subcontratacao",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_ADMITE_SUBCONTRATACAO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.subcontratacao",
+                "value": "admite"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "É admitida a subcontratação de partes do objeto, nos seguintes limites e condições: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.condicoesSubcontratacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A subcontratação depende de autorização prévia e por escrito do CONTRATANTE, à vista da documentação que comprove a capacidade técnica do subcontratado, e não exime o CONTRATADO das responsabilidades contratuais e legais, que permanecem integrais."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "É vedada a subcontratação de pessoa física ou jurídica que mantenha vínculo de natureza técnica, comercial, econômica, financeira, trabalhista ou civil com dirigente do CONTRATANTE ou com agente público que desempenhe função na contratação ou atue na fiscalização ou na gestão do contrato, ou que deles seja cônjuge, companheiro ou parente em linha reta, colateral ou por afinidade, até o terceiro grau."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_VEDA_SUBCONTRATACAO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.subcontratacao",
+                "value": "veda"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não é admitida a subcontratação do objeto."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0005",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO PREÇO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O valor total deste contrato é de "
+            },
+            {
+              "t": "var",
+              "name": "pos.valorContrato"
+            },
+            {
+              "t": "text",
+              "v": ", conforme os preços unitários do quadro da Cláusula "
+            },
+            {
+              "t": "xref",
+              "target": "contrato.clausula.primeira"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "No preço estão incluídos todos os custos diretos e indiretos da execução do objeto, inclusive tributos, encargos sociais, trabalhistas, previdenciários, fiscais e comerciais, taxas, fretes, seguros, deslocamentos e demais despesas, de modo que nenhuma outra remuneração será devida."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "julgamento.criterioJulgamento",
+            "value": "maior desconto"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O percentual de desconto ofertado pelo CONTRATADO, de "
+                },
+                {
+                  "t": "var",
+                  "name": "pos.percentualDescontoContratado"
+                },
+                {
+                  "t": "text",
+                  "v": ", incide sobre "
+                },
+                {
+                  "t": "var",
+                  "name": "julgamento.baseIncidenciaDesconto"
+                },
+                {
+                  "t": "text",
+                  "v": " e será estendido aos eventuais termos aditivos."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0006",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO PAGAMENTO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A liquidação da despesa será realizada pela fiscalização e pela gestão do contrato após o recebimento do objeto e a apresentação do documento fiscal, nos prazos definidos nos documentos da contratação ou em regulamento do CONTRATANTE. O pagamento será efetuado no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoPagamento"
+            },
+            {
+              "t": "text",
+              "v": ", contado "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialPagamento"
+            },
+            {
+              "t": "text",
+              "v": ", condicionado à prévia liquidação da despesa."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Condições de pagamento: "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.formaPagamento"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Documentos exigidos para a liquidação: "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.documentosLiquidacao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O documento fiscal será emitido em nome do CONTRATANTE, com a indicação do número deste contrato, do processo e, quando houver, da nota de empenho."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os pagamentos observarão a ordem cronológica de exigibilidade, por fonte de recursos e por categoria de contrato, ressalvadas as hipóteses legais de alteração, mediante prévia justificativa da autoridade competente."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Constatado erro ou circunstância que impeça a liquidação, o documento fiscal será devolvido ao CONTRATADO para regularização, e os prazos de liquidação e de pagamento terão início com a sua reapresentação. Havendo controvérsia sobre a execução quanto à dimensão, à qualidade ou à quantidade, a parcela incontroversa será liberada no prazo."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Serão retidos na fonte os tributos e contribuições previstos na legislação aplicável."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A regularidade fiscal e trabalhista do CONTRATADO será verificada antes de cada pagamento. A irregularidade não autoriza a retenção do pagamento pelo objeto executado ou entregue e aceito, mas sujeita o CONTRATADO às medidas de regularização e, se não sanada, à extinção do contrato e às sanções cabíveis"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.dedicacaoExclusivaMaoDeObra",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", ressalvadas as medidas de garantia das obrigações trabalhistas da cláusula de execução"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Em caso de atraso de pagamento por motivo imputável exclusivamente ao CONTRATANTE, o valor devido será atualizado monetariamente, entre a data do vencimento e a do efetivo pagamento, pela variação do "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.indiceAtualizacaoFinanceira"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "É vedado o pagamento antecipado, parcial ou total, ressalvadas as hipóteses e as garantias previstas em lei e no Termo de Referência."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0007",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DOS RECURSOS ORÇAMENTÁRIOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As despesas decorrentes deste contrato correrão à conta da seguinte dotação orçamentária: "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.dotacaoOrcamentaria"
+            },
+            {
+              "t": "text",
+              "v": " — Fonte de recursos: "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.fonteRecursos"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Nos exercícios seguintes, as despesas correrão à conta das dotações próprias, indicadas por apostilamento."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "choice",
+      "groupKey": "reajuste",
+      "mode": "exactly-one",
+      "branches": [
+        {
+          "key": "SE_REAJUSTE_INDICE",
+          "when": {
+            "op": "eq",
+            "var": "decisao.repactuacao",
+            "value": false
+          },
+          "children": [
+            {
+              "t": "section",
+              "key": "sec.main.0008",
+              "numbering": "auto",
+              "style": "ordinal",
+              "labelPrefix": "CLÁUSULA",
+              "title": [
+                {
+                  "t": "text",
+                  "v": "DO REAJUSTE"
+                }
+              ],
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Os preços contratados são fixos e irreajustáveis pelo prazo de 1 (um) ano, contado da data do orçamento estimado, que é "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.dataOrcamentoEstimado"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Após o interregno de 1 (um) ano, os preços serão reajustados pela variação acumulada do "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.indiceReajuste"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", de ofício, independentemente de pedido do CONTRATADO, aplicando-se o reajuste às parcelas executadas a partir da data em que se completar a anualidade."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Nos reajustes subsequentes ao primeiro, o interregno mínimo de 1 (um) ano será contado a partir da data-base do último reajuste."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "No caso de atraso ou não divulgação do índice, o CONTRATANTE pagará a importância calculada pelo último índice conhecido e liquidará a diferença tão logo seja divulgado o índice definitivo. Extinto o índice, será adotado o que vier a substituí-lo por determinação legal ou, na falta, outro definido em termo aditivo."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O reajuste será formalizado por apostilamento."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "SE_REPACTUACAO",
+          "when": {
+            "op": "eq",
+            "var": "decisao.repactuacao",
+            "value": true
+          },
+          "children": [
+            {
+              "t": "section",
+              "key": "sec.main.0009",
+              "numbering": "auto",
+              "style": "ordinal",
+              "labelPrefix": "CLÁUSULA",
+              "title": [
+                {
+                  "t": "text",
+                  "v": "DA REPACTUAÇÃO"
+                }
+              ],
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Os custos decorrentes de mão de obra serão repactuados mediante solicitação do CONTRATADO, acompanhada de demonstração analítica da variação dos custos, por meio de planilha de custos e formação de preços, e do novo acordo, convenção ou dissídio coletivo que fundamenta o pedido, observado o interregno mínimo de 1 (um) ano, contado da data da apresentação da proposta ou da última repactuação, com data vinculada, para os custos de mão de obra, ao instrumento coletivo ao qual a proposta esteja vinculada."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Os custos decorrentes do mercado, com data vinculada à da apresentação da proposta, observarão: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.regraCustosMercadoRepactuacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não serão repactuados benefícios ou vantagens não previstos em lei e concedidos pelo instrumento coletivo apenas aos trabalhadores alocados em contratos com a Administração, nem obrigações que não tratem de matéria trabalhista."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O CONTRATANTE decidirá sobre o pedido no prazo de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.prazoRespostaRepactuacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", contado do recebimento da documentação completa."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A repactuação deverá ser solicitada antes de eventual prorrogação e será formalizada por apostilamento, salvo se coincidir com a prorrogação, caso em que constará do respectivo termo aditivo."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0010",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO REEQUILÍBRIO ECONÔMICO-FINANCEIRO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O equilíbrio econômico-financeiro inicial deste contrato poderá ser restabelecido, por acordo entre as partes, em caso de força maior, caso fortuito ou fato do príncipe, ou em decorrência de fatos imprevisíveis ou previsíveis de consequências incalculáveis, que inviabilizem a execução do contrato tal como pactuado, respeitada, em qualquer caso, a repartição objetiva de risco estabelecida neste contrato."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O pedido deverá ser formulado durante a vigência do contrato e antes de eventual prorrogação, instruído com a demonstração do fato, do nexo de causalidade e do impacto nos custos, e será decidido no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoRespostaReequilibrio"
+            },
+            {
+              "t": "text",
+              "v": ", contado do recebimento da documentação completa."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os preços serão alterados, para mais ou para menos, conforme o caso, se, após a data da apresentação da proposta, houver criação, alteração ou extinção de tributos ou encargos legais ou a superveniência de disposições legais, com comprovada repercussão sobre os preços contratados."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O reequilíbrio será formalizado por termo aditivo. A extinção do contrato não impedirá o reconhecimento do desequilíbrio, hipótese em que será concedida indenização por meio de termo indenizatório."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.matrizDeRiscos",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A alocação dos riscos entre as partes é a definida na matriz de riscos, que integra este contrato: "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.matrizRiscosContratual"
+                },
+                {
+                  "t": "text",
+                  "v": ". O CONTRATADO não terá direito ao reequilíbrio em relação aos riscos que lhe foram alocados, salvo nas hipóteses de alteração unilateral determinada pelo CONTRATANTE e de alteração tributária superveniente."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0011",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS OBRIGAÇÕES DO CONTRATADO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Sem prejuízo das obrigações previstas no Termo de Referência, o CONTRATADO obriga-se a:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "executar o objeto conforme as especificações, os prazos e as condições deste contrato, do Termo de Referência e de sua proposta;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "reparar, corrigir, remover, reconstruir ou substituir, às suas expensas, no total ou em parte, o objeto em que se verificarem vícios, defeitos ou incorreções resultantes de sua execução ou dos materiais empregados;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "responder pelos danos causados diretamente ao CONTRATANTE ou a terceiros em razão da execução do contrato, não excluindo nem reduzindo essa responsabilidade a fiscalização ou o acompanhamento pelo CONTRATANTE;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "responder exclusivamente pelos encargos trabalhistas, previdenciários, fiscais e comerciais resultantes da execução do contrato, cuja inadimplência não transfere ao CONTRATANTE a responsabilidade pelo seu pagamento, ressalvadas as hipóteses legais;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "manter, durante toda a execução, em compatibilidade com as obrigações assumidas, todas as condições exigidas para a habilitação"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "licitacao"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " na licitação"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "contratacao_direta"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " na contratação direta"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": ";"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "cumprir, durante toda a execução, a reserva de cargos prevista em lei para pessoa com deficiência, para reabilitado da Previdência Social e para aprendiz, bem como as reservas de cargos previstas em outras normas específicas, comprovando-o sempre que solicitado;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "manter preposto aceito pelo CONTRATANTE para representá-lo na execução do contrato;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "comunicar ao fiscal do contrato, por escrito e tão logo constatada, qualquer ocorrência que possa comprometer a execução, e prestar os esclarecimentos solicitados;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "atender às determinações regulares da fiscalização e de autoridade superior;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "não transferir a terceiros as obrigações assumidas, ressalvada a subcontratação admitida neste contrato;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "manter sigilo sobre as informações a que tiver acesso em razão da execução, salvo autorização do CONTRATANTE ou obrigação legal;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "comunicar ao CONTRATANTE qualquer alteração de seus dados cadastrais, de sua razão social ou de sua composição societária."
+            }
+          ]
+        },
+        {
+          "t": "aiSlot",
+          "slotKey": "obrigacoes-especificas-contratado",
+          "maxTokens": 400,
+          "instructionsKey": "contrato.obrigacoes-especificas-contratado"
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0012",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS OBRIGAÇÕES DO CONTRATANTE"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O CONTRATANTE obriga-se a:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "exigir o cumprimento das obrigações assumidas pelo CONTRATADO;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "fornecer as informações e os acessos necessários à execução do objeto;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "receber o objeto no prazo e nas condições estabelecidos;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "notificar o CONTRATADO, por escrito, sobre vícios, defeitos ou incorreções verificados no objeto, fixando prazo para a sua correção;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "acompanhar e fiscalizar a execução, por meio do gestor e do fiscal designados;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "efetuar o pagamento no prazo, na forma e nas condições estabelecidos;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "aplicar ao CONTRATADO as sanções previstas na lei e neste contrato, observado o devido processo;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "decidir expressamente sobre as solicitações e as reclamações relacionadas à execução do contrato, no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoDecisaoAdministracao"
+            },
+            {
+              "t": "text",
+              "v": ", contado da conclusão da instrução do requerimento, ressalvados os requerimentos manifestamente impertinentes, meramente protelatórios ou de nenhum interesse para a boa execução;"
+            }
+          ]
+        },
+        {
+          "t": "aiSlot",
+          "slotKey": "obrigacoes-especificas-contratante",
+          "maxTokens": 400,
+          "instructionsKey": "contrato.obrigacoes-especificas-contratante"
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0013",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA GESTÃO E DA FISCALIZAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A execução será acompanhada e fiscalizada por fiscal do contrato e gerida por gestor do contrato, designados por ato próprio do CONTRATANTE: "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.gestorContrato"
+            },
+            {
+              "t": "text",
+              "v": " (gestor) e "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.fiscalContrato"
+            },
+            {
+              "t": "text",
+              "v": " (fiscal)."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O fiscal anotará em registro próprio todas as ocorrências relacionadas à execução, determinará o que for necessário à regularização das faltas ou dos defeitos observados e informará aos seus superiores, em tempo hábil, a situação que demandar decisão ou providência que ultrapasse a sua competência."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O CONTRATANTE poderá contratar terceiros para assistir e subsidiar o fiscal com informações pertinentes, sem transferência da responsabilidade da fiscalização."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O modelo de gestão do contrato é o definido no Termo de Referência."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A fiscalização não exclui nem reduz a responsabilidade do CONTRATADO, inclusive perante terceiros."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0014",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO RECEBIMENTO DO OBJETO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O objeto será recebido:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "provisoriamente, pelo responsável pelo acompanhamento e pela fiscalização, mediante termo detalhado, quando verificado o cumprimento das exigências de caráter técnico, no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoRecebimentoProvisorio"
+            },
+            {
+              "t": "text",
+              "v": ", contado "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialRecebimentoProvisorio"
+            },
+            {
+              "t": "text",
+              "v": ";"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "definitivamente, por servidor ou comissão designada pela autoridade competente, mediante termo detalhado que comprove o atendimento das exigências contratuais, no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoRecebimentoDefinitivo"
+            },
+            {
+              "t": "text",
+              "v": ", contado do recebimento provisório."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O objeto poderá ser rejeitado, no todo ou em parte, quando estiver em desacordo com o contrato, devendo ser substituído, reparado ou corrigido pelo CONTRATADO no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoSubstituicaoObjeto"
+            },
+            {
+              "t": "text",
+              "v": ", contado da notificação, às suas expensas, sem prejuízo da aplicação das sanções cabíveis."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O recebimento provisório ou definitivo não exclui a responsabilidade civil pela solidez e pela segurança do objeto nem a responsabilidade ético-profissional pela perfeita execução do contrato, nos limites estabelecidos pela lei e por este contrato."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0015",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DA GARANTIA DE EXECUÇÃO"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O CONTRATADO prestará garantia de execução correspondente a "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.percentualGarantiaContratual"
+                },
+                {
+                  "t": "text",
+                  "v": " do valor inicial do contrato"
+                },
+                {
+                  "t": "when",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.servicoOuFornecimentoContinuo",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "t": "text",
+                      "v": ", calculado sobre o valor anual quando a vigência for superior a 1 (um) ano"
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": ", no prazo de "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.prazoPrestacaoGarantia"
+                },
+                {
+                  "t": "text",
+                  "v": ", em uma das seguintes modalidades, à sua escolha:"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": "alpha",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "caução em dinheiro ou em títulos da dívida pública emitidos sob a forma escritural, na forma da lei;"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": "alpha",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "seguro-garantia;"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": "alpha",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "fiança bancária emitida por banco ou instituição financeira devidamente autorizada a operar no País pelo Banco Central do Brasil;"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": "alpha",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "título de capitalização custeado por pagamento único, com resgate pelo valor total."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A garantia assegurará o cumprimento de todas as obrigações contratuais, inclusive o ressarcimento de prejuízos, o pagamento de verbas trabalhistas, fundiárias e previdenciárias não adimplidas pelo CONTRATADO, quando couber, e o pagamento de multas, e terá validade durante a execução do contrato e por mais 90 (noventa) dias após o término da vigência"
+                },
+                {
+                  "t": "when",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.dedicacaoExclusivaMaoDeObra",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "t": "text",
+                      "v": ", prazo que, nos serviços com dedicação exclusiva de mão de obra, se estende até a comprovação do pagamento das verbas rescisórias"
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A garantia será complementada, renovada ou substituída nos casos de alteração do valor do contrato, de prorrogação ou de sua utilização para pagamento de multas ou indenizações, no prazo de 10 (dez) dias úteis, contado da notificação."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A garantia será liberada ou restituída após a fiel execução do contrato ou após a sua extinção por culpa exclusiva do CONTRATANTE e, quando em dinheiro, atualizada monetariamente."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A suspensão da execução por ordem ou inadimplemento do CONTRATANTE desobriga o CONTRATADO de renovar a garantia ou de endossar a apólice até a ordem de reinício ou a regularização do pagamento."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0016",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS ALTERAÇÕES"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Este contrato poderá ser alterado, com as devidas justificativas, nos casos previstos no art. 124 da Lei nº 14.133/2021:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "unilateralmente pelo CONTRATANTE, quando houver modificação do projeto ou das especificações, para melhor adequação técnica a seus objetivos, ou quando for necessária a modificação do valor contratual em decorrência de acréscimo ou diminuição quantitativa de seu objeto, nos limites legais;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "por acordo entre as partes, para substituição da garantia de execução, para modificação do regime de execução ou do modo de fornecimento por inaplicabilidade dos termos contratuais originários, para modificação da forma de pagamento por imposição de circunstâncias supervenientes, mantido o valor inicial atualizado e vedada a antecipação do pagamento sem a correspondente contraprestação, e para restabelecer o equilíbrio econômico-financeiro, na forma deste contrato."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O CONTRATADO é obrigado a aceitar, nas mesmas condições contratuais, os acréscimos ou as supressões que se fizerem no objeto, até o limite de 25% (vinte e cinco por cento) do valor inicial atualizado do contrato"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.reformaEdificioEquipamento",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " e, por se tratar de reforma de edifício ou de equipamento, até o limite de 50% (cinquenta por cento) para os seus acréscimos"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": ". Os acréscimos e as supressões serão computados separadamente, sem compensação entre si."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Nenhuma alteração poderá transfigurar o objeto da contratação."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Na supressão, se o CONTRATADO já houver adquirido os materiais e os colocado no local dos trabalhos, estes serão pagos pelos custos de aquisição regularmente comprovados e monetariamente reajustados, podendo caber indenização por outros danos eventualmente decorrentes da supressão, desde que regularmente comprovados."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Havendo alteração unilateral que aumente ou diminua os encargos do CONTRATADO, o CONTRATANTE restabelecerá, no mesmo termo aditivo, o equilíbrio econômico-financeiro inicial."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As alterações serão formalizadas por termo aditivo, que é condição para a execução das prestações determinadas pelo CONTRATANTE, ressalvados os casos de justificada necessidade de antecipação de seus efeitos, hipótese em que a formalização ocorrerá no prazo máximo de 1 (um) mês."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Dispensam termo aditivo, sendo registrados por simples apostila, a variação do valor decorrente de reajuste ou repactuação previstos neste contrato, as atualizações, compensações ou penalizações financeiras decorrentes das condições de pagamento, as alterações de razão ou denominação social do CONTRATADO e o empenho de dotações orçamentárias."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0017",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DAS INFRAÇÕES E DAS SANÇÕES ADMINISTRATIVAS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "anchor": "contrato.item.18-1",
+          "inline": [
+            {
+              "t": "text",
+              "v": "Será responsabilizado administrativamente o CONTRATADO que:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "anchor": "contrato.item.18-1.alinea-a",
+          "inline": [
+            {
+              "t": "text",
+              "v": "der causa à inexecução parcial do contrato;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "anchor": "contrato.item.18-1.alinea-b",
+          "inline": [
+            {
+              "t": "text",
+              "v": "der causa à inexecução parcial do contrato que cause grave dano à Administração, ao funcionamento dos serviços públicos ou ao interesse coletivo;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "der causa à inexecução total do contrato;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "anchor": "contrato.item.18-1.alinea-d",
+          "inline": [
+            {
+              "t": "text",
+              "v": "ensejar o retardamento da execução ou da entrega do objeto sem motivo justificado;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "anchor": "contrato.item.18-1.alinea-e",
+          "inline": [
+            {
+              "t": "text",
+              "v": "prestar declaração falsa durante a execução do contrato;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "praticar ato fraudulento na execução do contrato;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "comportar-se de modo inidôneo;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "anchor": "contrato.item.18-1.alinea-h",
+          "inline": [
+            {
+              "t": "text",
+              "v": "praticar ato lesivo previsto no art. 5º da Lei nº 12.846/2013."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Serão aplicáveis ao CONTRATADO, conforme a infração, as seguintes sanções:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "advertência, aplicável exclusivamente à infração da alínea \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1.alinea-a"
+            },
+            {
+              "t": "text",
+              "v": "\" do item "
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1"
+            },
+            {
+              "t": "text",
+              "v": ", quando não se justificar sanção mais grave;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "multa, calculada na forma deste contrato, de no mínimo 0,5% (cinco décimos por cento) e no máximo 30% (trinta por cento) do valor do contrato, aplicável a qualquer das infrações;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "impedimento de licitar e contratar no âmbito da Administração Pública direta e indireta do Município, pelo prazo máximo de 3 (três) anos, aplicável às infrações das alíneas \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1.alinea-b"
+            },
+            {
+              "t": "text",
+              "v": "\" a \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1.alinea-d"
+            },
+            {
+              "t": "text",
+              "v": "\" do item "
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1"
+            },
+            {
+              "t": "text",
+              "v": ", quando não se justificar sanção mais grave;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "declaração de inidoneidade para licitar ou contratar, no âmbito da Administração Pública direta e indireta de todos os entes federativos, pelo prazo mínimo de 3 (três) e máximo de 6 (seis) anos, aplicável às infrações das alíneas \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1.alinea-e"
+            },
+            {
+              "t": "text",
+              "v": "\" a \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1.alinea-h"
+            },
+            {
+              "t": "text",
+              "v": "\" do item "
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1"
+            },
+            {
+              "t": "text",
+              "v": " e às das alíneas \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1.alinea-b"
+            },
+            {
+              "t": "text",
+              "v": "\" a \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.18-1.alinea-d"
+            },
+            {
+              "t": "text",
+              "v": "\" que justifiquem a imposição de penalidade mais grave."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Na aplicação das sanções serão considerados a natureza e a gravidade da infração, as peculiaridades do caso concreto, as circunstâncias agravantes ou atenuantes, os danos que dela provierem para a Administração e a implantação ou o aperfeiçoamento de programa de integridade."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As multas observarão os seguintes percentuais e bases de cálculo:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "tabela-multas",
+          "source": "sancoes.tabelaMultas",
+          "columns": [
+            {
+              "key": "infracao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Infração"
+                }
+              ]
+            },
+            {
+              "key": "percentual",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Percentual"
+                }
+              ]
+            },
+            {
+              "key": "baseCalculo",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Base de cálculo"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O atraso injustificado na execução sujeitará o CONTRATADO a multa de mora de "
+            },
+            {
+              "t": "var",
+              "name": "sancoes.multaMoraPercentual"
+            },
+            {
+              "t": "text",
+              "v": " por dia de atraso, incidente sobre "
+            },
+            {
+              "t": "var",
+              "name": "sancoes.baseCalculoMultaMora"
+            },
+            {
+              "t": "text",
+              "v": ", limitada a "
+            },
+            {
+              "t": "var",
+              "name": "sancoes.multaTeto"
+            },
+            {
+              "t": "text",
+              "v": ", que não impede que o CONTRATANTE a converta em multa compensatória e promova a extinção unilateral do contrato com a aplicação cumulada de outras sanções."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As sanções de advertência, impedimento e declaração de inidoneidade poderão ser aplicadas cumulativamente com a multa."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Se a multa aplicada e as indenizações cabíveis forem superiores ao valor de pagamento eventualmente devido ao CONTRATADO, além da perda desse valor, a diferença será descontada da garantia prestada ou cobrada judicialmente."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A aplicação de multa será precedida de intimação do CONTRATADO para apresentar defesa no prazo de 15 (quinze) dias úteis, contado da intimação."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A aplicação das sanções de impedimento e de declaração de inidoneidade requer a instauração de processo de responsabilização, conduzido por comissão composta de 2 (dois) ou mais servidores estáveis, que intimará o CONTRATADO para apresentar defesa escrita e especificar as provas que pretenda produzir, no prazo de 15 (quinze) dias úteis, contado da intimação. A declaração de inidoneidade será precedida de análise jurídica e é de competência exclusiva de "
+            },
+            {
+              "t": "var",
+              "name": "sancoes.autoridadeSancaoInidoneidade"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Da aplicação das sanções de advertência, multa e impedimento caberá recurso no prazo de 15 (quinze) dias úteis, contado da intimação; da declaração de inidoneidade caberá pedido de reconsideração no mesmo prazo."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A aplicação das sanções não exclui a obrigação de reparação integral do dano causado ao CONTRATANTE nem a responsabilização civil e penal cabível."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As sanções aplicadas serão registradas, no prazo de 15 (quinze) dias úteis, no Cadastro Nacional de Empresas Inidôneas e Suspensas (CEIS) e no Cadastro Nacional de Empresas Punidas (CNEP), e a reabilitação observará os requisitos legais."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0018",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA EXTINÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O contrato se extingue com a conclusão do objeto e o seu recebimento definitivo"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.servicoOuFornecimentoContinuo",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": " ou com o término da vigência"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Constituirão motivos para a extinção antecipada, assegurados o contraditório e a ampla defesa, devendo ser formalmente motivada nos autos:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "o não cumprimento ou o cumprimento irregular de normas editalícias ou de cláusulas contratuais, de especificações, de projetos ou de prazos;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "o desatendimento das determinações regulares emitidas pela autoridade designada para acompanhar e fiscalizar sua execução ou por autoridade superior;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "a alteração social ou a modificação da finalidade ou da estrutura da empresa que restrinja sua capacidade de concluir o contrato;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "a decretação de falência ou de insolvência civil, a dissolução da sociedade ou o falecimento do contratado;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "o caso fortuito ou a força maior, regularmente comprovados, impeditivos da execução do contrato;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "o atraso na obtenção da licença ambiental, ou a impossibilidade de obtê-la, ou a alteração substancial do anteprojeto que dela resultar, ainda que obtida no prazo previsto;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "o atraso na liberação das áreas sujeitas a desapropriação, a desocupação ou a servidão administrativa, ou a impossibilidade de liberação dessas áreas;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "razões de interesse público, justificadas pela autoridade máxima do CONTRATANTE;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "o não cumprimento das obrigações relativas à reserva de cargos prevista em lei, bem como em outras normas específicas, para pessoa com deficiência, para reabilitado da Previdência Social ou para aprendiz."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O CONTRATADO terá direito à extinção do contrato nas seguintes hipóteses:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "supressão, por parte do CONTRATANTE, que acarrete modificação do valor inicial do contrato além do limite legal;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "anchor": "contrato.item.19-3.alinea-b",
+          "inline": [
+            {
+              "t": "text",
+              "v": "suspensão de sua execução, por ordem escrita do CONTRATANTE, por prazo superior a 3 (três) meses;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "anchor": "contrato.item.19-3.alinea-c",
+          "inline": [
+            {
+              "t": "text",
+              "v": "repetidas suspensões que totalizem 90 (noventa) dias úteis, independentemente do pagamento obrigatório de indenização pelas sucessivas e contratualmente imprevistas desmobilizações e mobilizações;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "anchor": "contrato.item.19-3.alinea-d",
+          "inline": [
+            {
+              "t": "text",
+              "v": "atraso superior a 2 (dois) meses, contado da emissão da nota fiscal, dos pagamentos ou de parcelas de pagamentos devidos pelo CONTRATANTE;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "não liberação pelo CONTRATANTE, nos prazos contratuais, de área, local ou objeto, para a execução, e de fontes de materiais naturais especificadas no projeto, inclusive por atraso ou descumprimento das obrigações do CONTRATANTE relacionadas a desapropriação, desocupação de áreas públicas ou licenciamento ambiental."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "As hipóteses das alíneas \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.19-3.alinea-b"
+            },
+            {
+              "t": "text",
+              "v": "\", \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.19-3.alinea-c"
+            },
+            {
+              "t": "text",
+              "v": "\" e \""
+            },
+            {
+              "t": "xref",
+              "target": "contrato.item.19-3.alinea-d"
+            },
+            {
+              "t": "text",
+              "v": "\" não se aplicam em caso de calamidade pública, de grave perturbação da ordem interna ou de guerra, nem quando decorrerem de ato ou fato que o CONTRATADO tenha praticado, do qual tenha participado ou para o qual tenha contribuído; nessas situações, o CONTRATADO poderá optar pela suspensão do cumprimento das obrigações assumidas até a normalização da situação, admitido o restabelecimento do equilíbrio econômico-financeiro do contrato."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A extinção poderá ser:"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "determinada por ato unilateral e escrito do CONTRATANTE, exceto no caso de descumprimento decorrente de sua própria conduta;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "consensual, por acordo entre as partes, por conciliação, por mediação ou por comitê de resolução de disputas, desde que haja interesse da Administração;"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": "alpha",
+          "inline": [
+            {
+              "t": "text",
+              "v": "determinada por decisão arbitral ou judicial."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A extinção unilateral e a consensual serão precedidas de autorização escrita e fundamentada da autoridade competente, reduzida a termo no processo. Os emitentes das garantias serão notificados da instauração do processo de apuração de descumprimento contratual. Da extinção determinada por ato unilateral do CONTRATANTE caberá recurso no prazo de 3 (três) dias úteis, contado da intimação."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A extinção por ato unilateral do CONTRATANTE poderá acarretar, sem prejuízo das sanções: a assunção imediata do objeto, no estado e no local em que se encontrar; a ocupação e a utilização do local, das instalações, dos equipamentos, do material e do pessoal empregados na execução, necessários à sua continuidade, mediante autorização expressa do Secretário Municipal competente; a execução da garantia, para ressarcimento dos prejuízos, pagamento de verbas trabalhistas, fundiárias e previdenciárias, quando cabível, e pagamento de multas; e a retenção dos créditos decorrentes do contrato até o limite dos prejuízos causados e das multas aplicadas."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Quando a extinção decorrer de culpa exclusiva do CONTRATANTE, o CONTRATADO será ressarcido pelos prejuízos regularmente comprovados e terá direito à devolução da garantia, aos pagamentos devidos pela execução do contrato até a data da extinção e ao pagamento do custo da desmobilização."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A extinção será formalizada em termo próprio, precedido de relatório sobre a execução e do levantamento dos pagamentos efetuados e devidos, das multas e das indenizações."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0019",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA PROTEÇÃO DE DADOS PESSOAIS"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "dados_pessoais",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_TRATAMENTO_DADOS_PESSOAIS",
+              "when": {
+                "op": "eq",
+                "var": "decisao.tratamentoDadosPessoais",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Na execução deste contrato, o CONTRATADO tratará dados pessoais por conta do CONTRATANTE, na condição de operador, exclusivamente para as seguintes finalidades: "
+                    },
+                    {
+                      "t": "aiSlot",
+                      "slotKey": "finalidades-tratamento-dados",
+                      "maxTokens": 200,
+                      "instructionsKey": "contrato.finalidades-tratamento-dados"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O CONTRATADO obriga-se a tratar os dados pessoais somente conforme as instruções do CONTRATANTE; adotar medidas de segurança, técnicas e administrativas aptas a protegê-los de acessos não autorizados e de situações acidentais ou ilícitas de destruição, perda, alteração, comunicação ou difusão; não compartilhá-los com terceiros sem autorização prévia, ressalvado o cumprimento de obrigação legal; comunicar ao CONTRATANTE, no prazo de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.prazoComunicacaoIncidenteDados"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", a ocorrência de incidente de segurança que possa acarretar risco ou dano relevante aos titulares; e, ao término do contrato, devolver ou eliminar os dados, conforme instrução do CONTRATANTE, ressalvadas as hipóteses legais de conservação."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O CONTRATADO responde pelos danos decorrentes do tratamento realizado em desacordo com a legislação de proteção de dados ou com as instruções lícitas do CONTRATANTE."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_SEM_TRATAMENTO_DADOS_PESSOAIS",
+              "when": {
+                "op": "eq",
+                "var": "decisao.tratamentoDadosPessoais",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "As partes tratarão os dados pessoais a que tiverem acesso em razão deste contrato, inclusive os de seus representantes e prepostos, exclusivamente para a sua execução e para o cumprimento de obrigações legais, nos termos da Lei nº 13.709/2018."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0020",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA INTEGRIDADE"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "As partes comprometem-se a conduzir a execução deste contrato com ética e transparência, a não oferecer, prometer, dar ou aceitar vantagem indevida, direta ou indiretamente, e a não praticar os atos lesivos previstos no art. 5º da Lei nº 12.846/2013."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O CONTRATADO declara que não incorre nos impedimentos do art. 14 da Lei nº 14.133/2021 e que comunicará ao CONTRATANTE qualquer fato superveniente que os caracterize."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0021",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA PUBLICIDADE"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Este contrato e seus aditamentos serão divulgados no Portal Nacional de Contratações Públicas (PNCP), condição indispensável para a sua eficácia (art. 94 da Lei nº 14.133/2021), no prazo de "
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "licitacao"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "20 (vinte) dias úteis"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.origemContratacao",
+                "value": "contratacao_direta"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": "10 (dez) dias úteis"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": ", contados da data de sua assinatura, sem prejuízo de sua manutenção à disposição do público no sítio eletrônico oficial do CONTRATANTE (art. 91)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0022",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DOS CASOS OMISSOS"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Os casos omissos serão decididos pelo CONTRATANTE, segundo as disposições da Lei nº 14.133/2021 e demais normas aplicáveis e, subsidiariamente, segundo os princípios gerais dos contratos."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0023",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO FORO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Fica eleito o foro da "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.foroComarca"
+            },
+            {
+              "t": "text",
+              "v": ", sede da Administração, para dirimir as questões decorrentes deste contrato que não possam ser resolvidas na esfera administrativa."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "E, por estarem de acordo, as partes assinam o presente instrumento"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.assinaturaEletronica",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", eletronicamente, na forma "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.formaAssinaturaContrato"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "pos.dataAssinaturaContrato"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteCargo"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "CONTRATANTE"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRepresentanteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "CONTRATADO"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.testemunhas",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Testemunhas:"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "contrato.testemunha1"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "contrato.testemunha2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

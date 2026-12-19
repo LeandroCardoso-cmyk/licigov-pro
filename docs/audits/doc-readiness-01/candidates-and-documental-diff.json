@@ -1,0 +1,508 @@
+{
+  "schema": "dr01-candidates/1",
+  "mission": "DOC-READINESS-01",
+  "baseline": "95378a9aa0005f9d7409e2aa4add72654069c497",
+  "status": "CANDIDATES_PENDING_COMPETENT_REVIEW — não aprovadas, não promovidas",
+  "candidates": [
+    {
+      "slug": "edital-pregao-eletronico-bll",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_BLL",
+      "base": {
+        "sourceLogicalVersion": "1.0.2-draft",
+        "catalogVersion": "edital-pregao-eletronico-bll/1.0.2-draft.c3",
+        "semanticHash": "33ee30bc76b79fa92dfe7952e5e6fbce1c5e830d8da9227d3333bac68a63c0cd",
+        "sourceSha256": "6795b2abc858660d5658d8ce55afa3633cdbab772e1a7e32fd771cec43997904",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.2-draft.dr01",
+        "catalogVersion": "edital-pregao-eletronico-bll/1.0.2-draft.c3.dr01",
+        "semanticHash": "aa9d22e3d65c69afaa9bb0946e942af1d9477a9499bd42116e9b4a0bfa1c15b3",
+        "mappingSha256": "1e5984f637e77829810fd5c6bc1141657af26a86d02e6c9ebde2085613abe98b",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/edital-pregao-eletronico-bll",
+      "patchSetSha256": "c1b1cb1970466e5524a61a8be9c662dd2851b7d3832b35aca9c64637a345bc85",
+      "diff": [
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "A localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão.",
+          "after": null
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_PRIORIDADE_REGIONAL] A localização da sede será verificada exclusivamente para a fruição da prioridade, pelo ato constitutivo vigente do licitante, e não constitui condição de participação: licitantes sediados fora do âmbito definido no item [→edital.item.7-10] participam do certame em igualdade de condições, apenas sem o benefício. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão sobre o benefício."
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_EXCLUSIVIDADE_REGIONAL] Somente nesta hipótese de exclusividade, que depende do fundamento jurídico próprio indicado no item [→edital.item.7-10] e da justificativa constante do processo, a localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão."
+        },
+        {
+          "finding": "D07",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 7.4 (limite de aplicação dos benefícios ME/EPP) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "Os benefícios não se aplicam ao item ou lote cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte.",
+          "after": "Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021)."
+        }
+      ]
+    },
+    {
+      "slug": "edital-pregao-eletronico-comprasgov",
+      "modelKey": "EDITAL_PREGAO_ELETRONICO_COMPRASGOV",
+      "base": {
+        "sourceLogicalVersion": "1.0.0-draft",
+        "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2",
+        "semanticHash": "4d02bd254f56b241b156172c19194181753d78dd5007ecb460595fccf3e0c7a9",
+        "sourceSha256": "d499a98d6139dd26e3b025064b7e017eaffce302fdd485ba10db8e595940bab7",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.0-draft.dr01",
+        "catalogVersion": "edital-pregao-eletronico-comprasgov/1.0.0-draft.c2.dr01",
+        "semanticHash": "35b4b4e9bdf389c62a05796a68dc41114fc57864bf1ffc9f376977c6c987d9af",
+        "mappingSha256": "8a8a43a63c4882deb620c9bf0446ccbe8fffb8dbb007c2684168a7fbd421bde3",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/edital-pregao-eletronico-comprasgov",
+      "patchSetSha256": "1225ded5739e4fe6d465e408d84f8e2ae912c010968eb54e5ed983302e949743",
+      "diff": [
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "A localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão.",
+          "after": null
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_PRIORIDADE_REGIONAL] A localização da sede será verificada exclusivamente para a fruição da prioridade, pelo ato constitutivo vigente do licitante, e não constitui condição de participação: licitantes sediados fora do âmbito definido no item [→edital.item.7-10] participam do certame em igualdade de condições, apenas sem o benefício. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão sobre o benefício."
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_EXCLUSIVIDADE_REGIONAL] Somente nesta hipótese de exclusividade, que depende do fundamento jurídico próprio indicado no item [→edital.item.7-10] e da justificativa constante do processo, a localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão."
+        },
+        {
+          "finding": "D07",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 7.4 (limite de aplicação dos benefícios ME/EPP) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "Os benefícios não se aplicam ao item ou lote cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte.",
+          "after": "Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021)."
+        },
+        {
+          "finding": "VER01-Q13",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "Seção 17 — remissão ao item 17.1.8 (registro cadastral), protegida por decisao.aceitaRegistroCadastral",
+          "target": "ast",
+          "before": "O credenciamento no SICAF não constitui requisito de habilitação. Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção [→edital.secao.17], na forma do item [→edital.item.17-1-8], quando este estiver previsto.",
+          "after": "O credenciamento no SICAF não constitui requisito de habilitação. Os registros do SICAF poderão ser utilizados para a verificação dos documentos da Seção [→edital.secao.17]{se {\"op\":\"eq\",\"var\":\"decisao.aceitaRegistroCadastral\",\"value\":true}}, na forma do item [→edital.item.17-1-8]{/se}."
+        }
+      ]
+    },
+    {
+      "slug": "edital-pregao-presencial",
+      "modelKey": "EDITAL_PREGAO_PRESENCIAL",
+      "base": {
+        "sourceLogicalVersion": "1.0.0-draft",
+        "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2",
+        "semanticHash": "5250d692ae117ecf6b00b0d9bd064bf1b3c9b94f8642c22eafabf112c3959661",
+        "sourceSha256": "dcbf42bdb8d613fbc6169c29fdf61fc706d7873cda30c507422fd63750ecf3f9",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.0-draft.dr01",
+        "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2.dr01",
+        "semanticHash": "16f374a0f6580fff36590fbea7103159bd62a9dc6b66aa3da1795c8d8412f8e9",
+        "mappingSha256": "2a505af8c862ca167559fa7061304f930c631719ba084e7afe1464abb8c684ac",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/edital-pregao-presencial",
+      "patchSetSha256": "cf7bb592d1056ba5b7c1be27e8401ab4c3995b350b40de45a56c93eb90e26813",
+      "diff": [
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "A localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão.",
+          "after": null
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_PRIORIDADE_REGIONAL] A localização da sede será verificada exclusivamente para a fruição da prioridade, pelo ato constitutivo vigente do licitante, e não constitui condição de participação: licitantes sediados fora do âmbito definido no item [→edital.item.7-10] participam do certame em igualdade de condições, apenas sem o benefício. Os dados de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão sobre o benefício."
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_EXCLUSIVIDADE_REGIONAL] Somente nesta hipótese de exclusividade, que depende do fundamento jurídico próprio indicado no item [→edital.item.7-10] e da justificativa constante do processo, a localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão."
+        },
+        {
+          "finding": "D07",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 7.4 (limite de aplicação dos benefícios ME/EPP) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "Os benefícios não se aplicam ao item ou lote cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte.",
+          "after": "Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021)."
+        },
+        {
+          "finding": "VER01-Q13",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "Seção 9 — ressalva do protocolo antecipado (item 9.1.1), protegida por decisao.protocoloAntecipado",
+          "target": "ast",
+          "before": "A proposta e os documentos de habilitação serão apresentados exclusivamente nos envelopes do item [→edital.item.9-1]. Não serão considerados propostas ou documentos encaminhados por correio eletrônico, por via postal ou por qualquer outro meio, ressalvado o protocolo antecipado do item [→edital.item.9-1-1], quando previsto.",
+          "after": "A proposta e os documentos de habilitação serão apresentados exclusivamente nos envelopes do item [→edital.item.9-1]. Não serão considerados propostas ou documentos encaminhados por correio eletrônico, por via postal ou por qualquer outro meio{se {\"op\":\"eq\",\"var\":\"decisao.protocoloAntecipado\",\"value\":true}}, ressalvado o protocolo antecipado do item [→edital.item.9-1-1]{/se}."
+        }
+      ]
+    },
+    {
+      "slug": "edital-concorrencia-eletronica-bll",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_BLL",
+      "base": {
+        "sourceLogicalVersion": "1.0.1-draft",
+        "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2",
+        "semanticHash": "9788e81b4ec61bc35c9c6d3cb804b2ba9cc6fb78f183855dd602559aee675fcf",
+        "sourceSha256": "bf24b8f013fb47cb6458bcd4f70054ac86dd0ab754e2319108a15ac556b3688b",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.1-draft.dr01",
+        "catalogVersion": "edital-concorrencia-eletronica-bll/1.0.1-draft.c2.dr01",
+        "semanticHash": "912e7e5536d2b2052c10aa87fe32b59aa2a3e38c72b598a33105024193b6113d",
+        "mappingSha256": "c87d98e14483a21b3c081811b6369f30982e4e2405859266bcba9f680d497dda",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/edital-concorrencia-eletronica-bll",
+      "patchSetSha256": "e1f97d7036519da9a9b2b1d618254c5011ec2e93ece076c6d411dcac37cc37fa",
+      "diff": [
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "A localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão.",
+          "after": null
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_PRIORIDADE_REGIONAL] A localização da sede será verificada exclusivamente para a fruição da prioridade, pelo ato constitutivo vigente do licitante, e não constitui condição de participação: licitantes sediados fora do âmbito definido no item [→edital.item.7-10] participam do certame em igualdade de condições, apenas sem o benefício. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão sobre o benefício."
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_EXCLUSIVIDADE_REGIONAL] Somente nesta hipótese de exclusividade, que depende do fundamento jurídico próprio indicado no item [→edital.item.7-10] e da justificativa constante do processo, a localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão."
+        },
+        {
+          "finding": "D07",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 7.4 (limite de aplicação dos benefícios ME/EPP) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "Os benefícios não se aplicam ao item ou lote cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte.",
+          "after": "Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021)."
+        }
+      ]
+    },
+    {
+      "slug": "edital-concorrencia-eletronica-comprasgov",
+      "modelKey": "EDITAL_CONCORRENCIA_ELETRONICA_COMPRASGOV",
+      "base": {
+        "sourceLogicalVersion": "1.0.1-draft",
+        "catalogVersion": "edital-concorrencia-eletronica-comprasgov/1.0.1-draft.c2",
+        "semanticHash": "6ce2613cc06606ac50565f178a6c62525aae95f6179c5c19d4265199266bb96b",
+        "sourceSha256": "41ea00abba4f1d5e06df0b106e43125084fae10ab98768fc7a87ac42fca30900",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.1-draft.dr01",
+        "catalogVersion": "edital-concorrencia-eletronica-comprasgov/1.0.1-draft.c2.dr01",
+        "semanticHash": "fde45d72523cd37ddb8f3d3dcfcdcdb8c77e694a75be1a5279c84d9becea0236",
+        "mappingSha256": "07001018a9e9d44ff455ecc23a507c420da75be60214b346ada4660359057b18",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/edital-concorrencia-eletronica-comprasgov",
+      "patchSetSha256": "3b34b208a674f0e1cf7751b025a1901acecf5d980a9393504b02b97599e90a0d",
+      "diff": [
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "A localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão.",
+          "after": null
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_PRIORIDADE_REGIONAL] A localização da sede será verificada exclusivamente para a fruição da prioridade, pelo ato constitutivo vigente do licitante, e não constitui condição de participação: licitantes sediados fora do âmbito definido no item [→edital.item.7-10] participam do certame em igualdade de condições, apenas sem o benefício. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão sobre o benefício."
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_EXCLUSIVIDADE_REGIONAL] Somente nesta hipótese de exclusividade, que depende do fundamento jurídico próprio indicado no item [→edital.item.7-10] e da justificativa constante do processo, a localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados cadastrais da plataforma e de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão."
+        },
+        {
+          "finding": "D07",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 7.4 (limite de aplicação dos benefícios ME/EPP) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "Os benefícios não se aplicam ao item ou lote cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte.",
+          "after": "Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021)."
+        }
+      ]
+    },
+    {
+      "slug": "edital-concorrencia-presencial",
+      "modelKey": "EDITAL_CONCORRENCIA_PRESENCIAL",
+      "base": {
+        "sourceLogicalVersion": "1.0.1-draft",
+        "catalogVersion": "edital-concorrencia-presencial/1.0.1-draft.c2",
+        "semanticHash": "579fbfbb117f5bfbc20421530674a186ebef225a59fe15139c697edd1b6364fc",
+        "sourceSha256": "b44d17090297181aa03daf3f1390eccb25c7f780ccaa8d3e5e786095dffa81ab",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.1-draft.dr01",
+        "catalogVersion": "edital-concorrencia-presencial/1.0.1-draft.c2.dr01",
+        "semanticHash": "35024301691487f3538e96a74248d693248541aad6985ac5dd4cff617b4225ce",
+        "mappingSha256": "8a9f64ffd3e6614f6f864124dd9a5340a4788813ec1ed50708eec3c8c7814618",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/edital-concorrencia-presencial",
+      "patchSetSha256": "ab3e852e2684a1d98d15b9bd4428e37747ba21bd919869fbe04f07686080e4dc",
+      "diff": [
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "A localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão.",
+          "after": null
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_PRIORIDADE_REGIONAL] A localização da sede será verificada exclusivamente para a fruição da prioridade, pelo ato constitutivo vigente do licitante, e não constitui condição de participação: licitantes sediados fora do âmbito definido no item [→edital.item.7-10] participam do certame em igualdade de condições, apenas sem o benefício. Os dados de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão sobre o benefício."
+        },
+        {
+          "finding": "D06",
+          "kind": "C_REGRA_CONDICIONAL",
+          "locus": "§ 7.10 (tratamento local ou regional) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": null,
+          "after": "[regional › SE_EXCLUSIVIDADE_REGIONAL] Somente nesta hipótese de exclusividade, que depende do fundamento jurídico próprio indicado no item [→edital.item.7-10] e da justificativa constante do processo, a localização da sede é condição de participação e será verificada pelo ato constitutivo vigente do licitante. Os dados de cadastros públicos são meramente indicativos. Constatada dúvida, o licitante será ouvido em diligência antes de qualquer decisão."
+        },
+        {
+          "finding": "D07",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 7.4 (limite de aplicação dos benefícios ME/EPP) — núcleo comum dos seis editais",
+          "target": "ast",
+          "before": "Os benefícios não se aplicam ao item ou lote cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte.",
+          "after": "Os benefícios não se aplicam: (i) na aquisição de bens ou na contratação de serviços em geral, ao item cujo valor estimado seja superior à receita bruta máxima admitida para fins de enquadramento como empresa de pequeno porte; (ii) na contratação de obras e serviços de engenharia, quando o valor estimado da licitação for superior a esse limite. Nas contratações com prazo de vigência superior a 1 (um) ano, considera-se o valor anual do contrato na aplicação desses limites e do limite do item anterior (art. 4º, §§ 1º a 3º, da Lei nº 14.133/2021)."
+        }
+      ]
+    },
+    {
+      "slug": "pesquisa-precos",
+      "modelKey": "PP_PESQUISA_PRECOS",
+      "base": {
+        "sourceLogicalVersion": "1.0.0-draft",
+        "catalogVersion": "pesquisa-precos/1.0.0-draft.c3",
+        "semanticHash": "ccb35851bf8af9157f9e79ec776de47d3fc29f6171b10acd7baedb42f3a1c967",
+        "sourceSha256": "7d413dd7fd567cf2785e0962ce93122700fbd949a7322dfe423ace83847f3e1d",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.0-draft.dr01",
+        "catalogVersion": "pesquisa-precos/1.0.0-draft.c3.dr01",
+        "semanticHash": "c9a759c93071df3f090a3271d80d75ec976f266dbd5372941867e7a89f09a842",
+        "mappingSha256": "72a9fed25f0ab5e65a8d4d08878b42eea17703057e3047d921fff0d316ce655f",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/pesquisa-precos",
+      "patchSetSha256": "a8c4942ae58bd4054dcb420dc06133098cec4851c6b764404c8bbea67afc55d9",
+      "diff": [
+        {
+          "finding": "D02",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 4.4 (pesquisa direta com fornecedores — identificação do orçamento)",
+          "target": "ast",
+          "before": "Cada orçamento identifica o fornecedor (razão social e CNPJ), a data, o responsável pela emissão, o preço unitário e o total por item, e as condições comerciais.",
+          "after": "Cada orçamento identifica o fornecedor (nome ou razão social e número de inscrição no CPF ou no CNPJ, conforme se trate de pessoa física ou jurídica, observados os requisitos do objeto), a data, o responsável pela emissão, o preço unitário e o total por item, e as condições comerciais."
+        },
+        {
+          "finding": "D02",
+          "kind": "D_CATALOGO_MAPEAMENTO",
+          "locus": "Quadro de fontes — cabeçalho da coluna \"Fonte\" (AST, catálogo e mapeamento)",
+          "target": "ast",
+          "before": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CNPJ)",
+          "after": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CPF/CNPJ)"
+        },
+        {
+          "finding": "D02",
+          "kind": "D_CATALOGO_MAPEAMENTO",
+          "locus": "Quadro de fontes — cabeçalho da coluna \"Fonte\" (AST, catálogo e mapeamento)",
+          "target": "catalog",
+          "before": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CNPJ)",
+          "after": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CPF/CNPJ)"
+        },
+        {
+          "finding": "D02",
+          "kind": "D_CATALOGO_MAPEAMENTO",
+          "locus": "Quadro de fontes — cabeçalho da coluna \"Fonte\" (AST, catálogo e mapeamento)",
+          "target": "mapping",
+          "before": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CNPJ)",
+          "after": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CPF/CNPJ)"
+        }
+      ]
+    },
+    {
+      "slug": "tr-bens-servicos",
+      "modelKey": "TR_TERMO_REFERENCIA_BENS_SERVICOS",
+      "base": {
+        "sourceLogicalVersion": "1.0.0-draft",
+        "catalogVersion": "tr-bens-servicos/1.0.0-draft.c3",
+        "semanticHash": "65a6fa831265d4d691961b9fecdf446fe65fe87a9370b562312f3b85e6797b4c",
+        "sourceSha256": "bd1d8b62210f417cc0ea2c660704e82ec38c17d0c8a14b1150eff830ea01fb1b",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.0-draft.dr01",
+        "catalogVersion": "tr-bens-servicos/1.0.0-draft.c3.dr01",
+        "semanticHash": "e78c12a38f16776d1bede3d47f421e01164fca30ee8fcbbbeb5be36e08d67429",
+        "mappingSha256": "254f79e80579827725e91b948bd5f3287473d5d97a0cf447796c013fd34c78f0",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/tr-bens-servicos",
+      "patchSetSha256": "000503d53ef9e207b7a133dd7699da1648d0bd032ab1636ba9ca305c8cff732b",
+      "diff": [
+        {
+          "finding": "D04",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 1.5 (prorrogação — ramo não contínuo)",
+          "target": "ast",
+          "before": " A vigência não será prorrogada, salvo nas hipóteses de prorrogação de prazo de execução previstas em lei.",
+          "after": " Não se tratando de serviço ou fornecimento contínuo, a vigência não será renovada. Na contratação que previr a conclusão de escopo predefinido, o prazo de vigência será automaticamente prorrogado quando o objeto não for concluído no período firmado no contrato (art. 111 da Lei nº 14.133/2021); se a não conclusão decorrer de culpa do contratado, este será constituído em mora, com aplicação das sanções administrativas cabíveis, podendo a Administração optar pela extinção do contrato e adotar as medidas admitidas em lei para a continuidade da execução. Ficam ressalvadas as demais hipóteses de prorrogação previstas em lei."
+        },
+        {
+          "finding": "D03",
+          "kind": "D_CATALOGO_MAPEAMENTO",
+          "locus": "Catálogo — julgamento.formaSelecaoFornecedor (orientação do campo; a nota §8 da fonte segue no pacote humano)",
+          "target": "catalog",
+          "before": "Forma de seleção do fornecedor — valores controlados do mestre: licitação na modalidade pregão | concorrência | contratação direta por dispensa/inexigibilidade com o fundamento (PENDENTE: conjunto fechado) [TR/PB; FORMA_SELECAO_FORNECEDOR]",
+          "after": "Forma de seleção do fornecedor — valores controlados do mestre: licitação na modalidade pregão | concorrência | contratação direta por dispensa/inexigibilidade com o fundamento (PENDENTE: conjunto fechado). Enquadramento por decisão humana conforme a classificação do objeto: pregão sempre que o objeto — inclusive serviço comum de engenharia (art. 6º, XXI, a) — tiver padrões de desempenho e qualidade objetivamente definíveis (art. 29); não aplicável a obras, a serviços especiais de engenharia e a serviços técnicos especializados predominantemente intelectuais (art. 29, parágrafo único). Regra municipal não afasta o art. 29. [TR/PB; FORMA_SELECAO_FORNECEDOR]"
+        }
+      ]
+    },
+    {
+      "slug": "projeto-basico",
+      "modelKey": "PB_PROJETO_BASICO_ENGENHARIA",
+      "base": {
+        "sourceLogicalVersion": "1.0.0-draft",
+        "catalogVersion": "projeto-basico/1.0.0-draft.c3",
+        "semanticHash": "e975453883fb1a0800ab0723a89023c76ae8625946fd333fe574c541f3d3cea7",
+        "sourceSha256": "db6413af57028eb399eaed6f37fcaf65908b5718a3514197c3a973dfe1b8e1ee",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.0-draft.dr01",
+        "catalogVersion": "projeto-basico/1.0.0-draft.c3.dr01",
+        "semanticHash": "d13577ddf2f496bf70c4f308bb67ba99e1f69e3636076138d4e74743027d1a73",
+        "mappingSha256": "48e12302aef0b090123557126391d0a5d595172af6943b5882bf61d2f4a56546",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/projeto-basico",
+      "patchSetSha256": "5d6265d69fa6bddd7c41ba7c40cf2cdf72b8e55a572632a7784344740b22f733",
+      "diff": [
+        {
+          "finding": "D05",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "Introdução — desenvolvimento posterior do projeto executivo (ramo decisao.projetoExecutivoPosterior)",
+          "target": "ast",
+          "before": ", observado o art. 46 da Lei nº 14.133/2021.",
+          "after": ". Os serviços que dependam do projeto executivo somente serão iniciados após a conclusão e a aprovação, pela Administração, do projeto executivo correspondente, sendo vedada a realização de obras e serviços de engenharia sem projeto executivo, ressalvada a hipótese do § 3º do art. 18, devidamente demonstrada no processo (art. 46, § 1º, da Lei nº 14.133/2021)."
+        },
+        {
+          "finding": "D05",
+          "kind": "D_CATALOGO_MAPEAMENTO",
+          "locus": "Catálogo — pb.formaProjetoExecutivo (remove a sugestão de concomitância genérica)",
+          "target": "catalog",
+          "before": "Quem desenvolve o projeto executivo e quando (Administração antes da ordem de serviço, ou contratado concomitantemente com aprovação da fiscalização) [PB — responsável técnico; FORMA_PROJETO_EXECUTIVO]",
+          "after": "Quem desenvolve o projeto executivo e quando (Administração ou contratado), sempre concluído e aprovado antes da execução dos serviços que dele dependam (art. 46, § 1º); exceção somente na hipótese do art. 18, § 3º, demonstrada no processo — decisão de engenharia e jurídica, nunca presumida [PB — responsável técnico; FORMA_PROJETO_EXECUTIVO]"
+        }
+      ]
+    },
+    {
+      "slug": "contratacao-direta",
+      "modelKey": "CD_INSTRUCAO_CONTRATACAO_DIRETA",
+      "base": {
+        "sourceLogicalVersion": "1.0.0-draft",
+        "catalogVersion": "contratacao-direta/1.0.0-draft.c3",
+        "semanticHash": "8ba77b4635e614b7cb2ba43b06d845f5a7929b3c810faa7b93ab69e9ba87a48c",
+        "sourceSha256": "873fab069548fc17ba3c4f3a38c55abda7c355f32009e62e83fd194293d760c2",
+        "candidate": true
+      },
+      "candidate": {
+        "sourceLogicalVersion": "1.0.0-draft.dr01",
+        "catalogVersion": "contratacao-direta/1.0.0-draft.c3.dr01",
+        "semanticHash": "1856aad26d7ab004952ae3d132a144a6ba86cc35c90eb5acae1182ed245e8c62",
+        "mappingSha256": "409c98c866c4b7f449a940566a6f36da426bf93df9688213fcc67f4d7b7a9294",
+        "legalReview": "PENDENTE_REVISAO_JURIDICA"
+      },
+      "patchSetId": "DOC-READINESS-01/contratacao-direta",
+      "patchSetSha256": "e1dea65d6568c46c03ee6cad57ea4dd476bdc453af2b0ef63e159d89fe9ab46c",
+      "diff": [
+        {
+          "finding": "D12",
+          "kind": "B_TEXTO_EXPORTAVEL",
+          "locus": "§ 9.1 — dispensa por emergência ou calamidade (art. 75, VIII)",
+          "target": "ast",
+          "before": ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação da mesma empresa com base nessa hipótese. As providências para a conclusão do processo licitatório são as seguintes: ",
+          "after": ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação de empresa já contratada com base nesta hipótese para a mesma situação emergencial ou calamitosa além desse prazo máximo, nos termos da interpretação fixada pelo Supremo Tribunal Federal na ADI 6890; a vedação não impede a participação da empresa em licitação posterior nem sua contratação por fundamento legal distinto, inclusive outra situação emergencial ou calamitosa efetivamente caracterizada, observados, na instrução correspondente, os pressupostos legais próprios, sem prejuízo do controle de abusos e ilegalidades. As providências para a conclusão do processo licitatório são as seguintes: "
+        }
+      ]
+    }
+  ]
+}

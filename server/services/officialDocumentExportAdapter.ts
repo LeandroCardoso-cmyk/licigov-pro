@@ -202,6 +202,8 @@ export async function exportOfficialDocument(params: {
       // Bloco de assinatura institucional a partir do snapshot imutável — presente apenas
       // quando o ato foi assinado (ex.: Parecer emitido); undefined para os demais.
       signature: signatureFromMeta(doc.metadata as Record<string, unknown> | undefined),
+      // PROMPT 11 / DOC-001 — rodapé institucional da identidade CONGELADA na emissão (o fingerprint já o incluía); vazio ⇒ sem linha.
+      institutionalFooter: identity.footerText ?? "",
     },
   });
 

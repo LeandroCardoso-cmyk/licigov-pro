@@ -17,7 +17,7 @@ import type { TemplateWorkflowPorts, WorkflowContext } from "./ports";
 import { describeResolution, InstitutionalTemplatesWorkflow } from "./workflowService";
 
 /** Variáveis de parâmetros do edital que o contexto de teste (modalidade/forma/plataforma/critério/regime) preenche. */
-export const SCOPE_PARAM_VARIABLES: Readonly<Record<keyof ScopeView, string>> = Object.freeze({
+export const SCOPE_PARAM_VARIABLES: Readonly<Partial<Record<keyof ScopeView, string>>> = Object.freeze({
   modality: "edital.modalidade", form: "edital.forma", platform: "edital.plataforma", criterion: "edital.criterioJulgamento", regime: "edital.regimeExecucao",
 });
 
@@ -109,7 +109,7 @@ export class TemplatePreviewDossierService {
     for (const dim of Object.keys(SCOPE_PARAM_VARIABLES) as (keyof ScopeView)[]) {
       const name = SCOPE_PARAM_VARIABLES[dim];
       const value = scope[dim];
-      if (value !== undefined && catalog && findAnyVariable(catalog, name) && sampleValues[name] === undefined) { sampleValues[name] = value; applied.push({ name, value }); }
+      if (name !== undefined && value !== undefined && catalog && findAnyVariable(catalog, name) && sampleValues[name] === undefined) { sampleValues[name] = value; applied.push({ name, value }); }
     }
     const preview = await this.wf.preview(ctx, { revisionId, sampleValues });
     const facts = analyzeAst(revision.ast, catalog);

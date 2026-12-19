@@ -248,7 +248,7 @@ describe.skipIf(!DB)("P0 PILOTO — fundação Document Intake + Pesquisa → It
   it("2) conflito de rascunho: create FAIL-CLOSED; substituição exige motivo + hash; anterior preservado; oficial intocado", async () => {
     const pid = await newProcess(ORG, "Aquisição de cadeiras");
     // Rascunho de ETP GERADO antes (com documento 'gerado' no Document Engine).
-    await generateDocument({ organizationId: ORG, processId: pid, kind: "etp", object: "Aquisição de cadeiras", correlationId: "p0-gen", idempotencyKey: "p0-etp-gen", actorUserId: U_OTHER, invoke: async () => buildMockProviderAuthoring("etp") });
+    await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "etp", object: "Aquisição de cadeiras", correlationId: "p0-gen", idempotencyKey: "p0-etp-gen", actorUserId: U_OTHER, invoke: async () => buildMockProviderAuthoring("etp") });
     const before = await getGeneratedDocumentByKind(pid, ORG, "etp");
     const officialBefore = await count("SELECT COUNT(*) n FROM official_documents WHERE tenant_id=?", [ORG]);
 
@@ -340,7 +340,7 @@ describe.skipIf(!DB)("P0 PILOTO — fundação Document Intake + Pesquisa → It
     const pid = await newProcess(ORG, "Aquisição de cadeiras");
     const dfd = await importAndApproveDocument(ORG, pid, "dfd", await DFD_DOCX(), "dfd.docx");
     await promoteDocumentToDraft({ organizationId: ORG, processId: pid, stagingId: dfd.id, mode: "create", actorUserId: U_OPERATOR, idempotencyKey: "p0-7-dfd", correlationId: "p0" });
-    await generateDocument({ organizationId: ORG, processId: pid, kind: "etp", object: "Aquisição de cadeiras", correlationId: "p0-7", idempotencyKey: "p0-7-etp", actorUserId: U_OTHER, invoke: async () => buildMockProviderAuthoring("etp") });
+    await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "etp", object: "Aquisição de cadeiras", correlationId: "p0-7", idempotencyKey: "p0-7-etp", actorUserId: U_OTHER, invoke: async () => buildMockProviderAuthoring("etp") });
     await importPriceMap(ORG, pid, MAPA);
     await approveAll(ORG, pid);
     const [item] = await listIntelligentItems(pid, ORG);
@@ -354,7 +354,7 @@ describe.skipIf(!DB)("P0 PILOTO — fundação Document Intake + Pesquisa → It
 
     let prompt = "";
     const invoke = async (p: string) => { prompt = p; return buildMockProviderAuthoring("tr"); };
-    const { document } = await generateDocument({ organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "p0-7", idempotencyKey: "p0-7-tr", actorUserId: U_OTHER, invoke });
+    const { document } = await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "p0-7", idempotencyKey: "p0-7-tr", actorUserId: U_OTHER, invoke });
     expect(prompt).toContain("10 cadeiras giratórias");      // DFD importado
     expect(prompt).toContain("Cadeira giratória");           // item aprovado
     expect(document.content).toContain("| 1 | Cadeira giratória | 10 | un | 100,00 | 1.000,00 | 461234 | 3 |");
@@ -365,14 +365,14 @@ describe.skipIf(!DB)("P0 PILOTO — fundação Document Intake + Pesquisa → It
 
     // Replay com as MESMAS fontes → mesmo documento, sem nova cognição.
     prompt = "";
-    const rep = await generateDocument({ organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "p0-7", idempotencyKey: "p0-7-tr", actorUserId: U_OTHER, invoke });
+    const rep = await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "p0-7", idempotencyKey: "p0-7-tr", actorUserId: U_OTHER, invoke });
     expect(rep.replayed).toBe(true);
     expect(prompt).toBe("");
     // Fonte alterada (DFD editado) → SOURCE_CHANGED; mesma chave com fonte nova → CONFLICT.
     const cur = await getGeneratedDocumentByKind(pid, ORG, "dfd");
     await saveDFDDraft({ organizationId: ORG, processId: pid, object: "Aquisição de cadeiras", content: `${cur!.content}\nAtualizado.`, actorUserId: U_OPERATOR, expectedContentHash: draftContentHash(cur!.content), idempotencyKey: "p0-7-dfd-save", correlationId: "p0" });
     expect((await getAuthoringSourceState({ organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras" })).state).toBe("source_changed");
-    await expect(generateDocument({ organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "p0-7", idempotencyKey: "p0-7-tr", actorUserId: U_OTHER, invoke })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "p0-7", idempotencyKey: "p0-7-tr", actorUserId: U_OTHER, invoke })).rejects.toMatchObject({ code: "CONFLICT" });
   }, 120_000);
 
   it("GOLDEN A — Secretaria mandou os documentos: DFD+ETP importados + mapa comparativo → TR → Edital (mesmos números, sem /100)", async () => {
@@ -388,7 +388,7 @@ describe.skipIf(!DB)("P0 PILOTO — fundação Document Intake + Pesquisa → It
     await confirmCanonicalItemsFromResearch({ organizationId: ORG, processId: pid, actorUserId: U_OPERATOR, idempotencyKey: `ga-items-${pid}`, planned: { "Cadeira giratória": 10 } });
 
     let trPrompt = "";
-    const tr = await generateDocument({ organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "ga", idempotencyKey: "ga-tr", actorUserId: U_OTHER, invoke: async (p) => { trPrompt = p; return buildMockProviderAuthoring("tr"); } });
+    const tr = await generateDocument({ subjectKind: "licitacao", organizationId: ORG, processId: pid, kind: "tr", object: "Aquisição de cadeiras", correlationId: "ga", idempotencyKey: "ga-tr", actorUserId: U_OTHER, invoke: async (p) => { trPrompt = p; return buildMockProviderAuthoring("tr"); } });
     expect(trPrompt).toContain("garantia mínima de 12 meses"); // ETP importado chegou à autoria do TR
     expect(tr.document.content).toContain("**Valor estimado global:** R$ 1.000,00");
 

@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "ETP_ESTUDO_TECNICO_PRELIMINAR",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "b016aaefe5289d59385e3e71283a5ffb7d713d437252d51e2e9fe927ac18b56a",
+  "sourceBytes": 27034,
+  "mappingSha256": "c41eec53cfcaa971be2dea5d20a97befcce88e0ff2d11c6a5a17089e689d0cf7",
+  "catalogVersion": "etp/1.0.0-draft.c3"
+}

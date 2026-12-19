@@ -27,12 +27,12 @@ const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
  * Escopo → colunas ('' = não especificado). A validação (texto não vazio, sem '|', slug em forma/plataforma) é a MESMA do
  * domínio (`scopeIssues`): uma só regra, sem divergência entre resolução e persistência.
  */
-function scopeColumns(scope: BindingScope): { modality: string; form: string; platform: string; regime: string; criterion: string } {
+function scopeColumns(scope: BindingScope): { modality: string; form: string; platform: string; regime: string; criterion: string; nature: string } {
   const problems = scopeIssues(scope);
   if (problems.length) throw new TemplatePersistenceError("INVALID_INPUT", problems[0].message, problems);
   return {
     modality: scope.modality ?? "", form: scope.form ?? "", platform: scope.platform ?? "",
-    regime: scope.regime ?? "", criterion: scope.criterion ?? "",
+    regime: scope.regime ?? "", criterion: scope.criterion ?? "", nature: scope.nature ?? "",
   };
 }
 
@@ -45,6 +45,7 @@ export function rowToBinding(r: InstitutionalTemplateBindingRow): TemplateBindin
       ...(r.scopePlatform ? { platform: r.scopePlatform } : {}),
       ...(r.scopeRegime ? { regime: r.scopeRegime } : {}),
       ...(r.scopeCriterion ? { criterion: r.scopeCriterion } : {}),
+      ...(r.scopeNature ? { nature: r.scopeNature } : {}),
     },
     identityId: r.identityId, pinnedRevisionId: r.pinnedRevisionId, active: r.active === 1, effectiveFrom: r.effectiveFromIso,
   };
@@ -97,7 +98,7 @@ export async function insertBinding(tx: TemplatesTx, ctx: TemplatesContext, bind
   try {
     await tx.insert(institutionalTemplateBindingsTable).values({
       id: binding.id, organizationId: binding.organizationId, documentKind: binding.documentKind,
-      scopeModality: scope.modality, scopeForm: scope.form, scopePlatform: scope.platform, scopeRegime: scope.regime, scopeCriterion: scope.criterion,
+      scopeModality: scope.modality, scopeForm: scope.form, scopePlatform: scope.platform, scopeRegime: scope.regime, scopeCriterion: scope.criterion, scopeNature: scope.nature,
       identityId: binding.identityId, pinnedRevisionId: binding.pinnedRevisionId, active: 1, effectiveFromIso: binding.effectiveFrom,
     });
   } catch (err) {

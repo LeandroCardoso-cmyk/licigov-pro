@@ -1,0 +1,27 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "CT_CONTRATO_AQUISICAO_BENS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "a1742487ef544577efea54e06cdd1c4298abb8679de96e2dc4d40166405d08b2",
+  "sourceBytes": 49367,
+  "mappingSha256": "0dad7b36b9899c318476c040d5c8be18d512607c4c4e08b104773e2d23024c69",
+  "catalogVersion": "contrato-aquisicao-bens/1.0.0-draft.c3",
+  "curatedEdits": [
+    {
+      "id": "DOC-D08",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Divulgação do contrato/aditamento no PNCP como condição de eficácia (art. 94), não restrita ao extrato; sítio oficial (art. 91) preservado."
+    },
+    {
+      "id": "DOC-D09",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Liquidação (após recebimento e documento fiscal, nos prazos da contratação/regulamento) distinta do prazo de pagamento (contado do marco, condicionado à prévia liquidação). Nenhum prazo institucional inventado."
+    },
+    {
+      "id": "DOC-D10",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Vinculação ao edital/TR/proposta (art. 92, II) e interpretação harmônica; removida a prevalência automática do contrato sobre o edital."
+    }
+  ],
+  "curatedEditsNote": "Edições curadas APÓS a compilação, sobre a AST/catálogo/mapeamento versionados (a fonte Markdown não é versionada): a AST da c3 NÃO é reproduzível apenas a partir de sourceSha256. Revisão jurídica PENDENTE; candidato não promovido."
+}

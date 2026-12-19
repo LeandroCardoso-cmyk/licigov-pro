@@ -40,7 +40,7 @@ const C = 7;   // emissor (terceiro manager)
 let conn: mysql.Connection;
 
 async function seedEtp(org: number, pid: string, object: string, actor: number) {
-  return generateDocument({
+  return generateDocument({ subjectKind: "licitacao",
     organizationId: org, processId: pid, kind: "etp", object,
     correlationId: "c4b3a-smoke", idempotencyKey: `gen-${org}-${pid}-${object}-${actor}`,
     actorUserId: actor, invoke: async () => buildMockProviderAuthoring("etp"),

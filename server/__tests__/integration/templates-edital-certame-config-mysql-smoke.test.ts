@@ -260,9 +260,15 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     const before = await getState(p);
     // sem origens registradas: pendência NA ORIGEM, nunca campo do Edital
     expect(fieldOf(before, "julgamento.regimeParticipacao")).toMatchObject({ status: "PENDING_SOURCE", entry: "ITEMS" });
+    // DOC-MODELS §2.2: orçamento NÃO concluído (valor, data-base, regime de participação) é LACUNA EXPLÍCITA da minuta — nunca zero,
+    // nunca "sigiloso" presumido, nenhum item omitido. O preflight compõe a minuta com pendências (somente leitura); a emissão continua
+    // bloqueada pelos marcadores (UNRESOLVED_MARKERS). A tabela de itens, o ciclo de vida e o resultado continuam nunca diferidos.
     const prefBefore = await preflight(p);
-    expect(prefBefore.status).toBe("BLOCKED");
-    expect(JSON.stringify(prefBefore.issues)).toContain("SOURCE_PENDING");
+    expect(prefBefore.status).toBe("READY_FOR_COMPOSITION");
+    const g = prefBefore.draftGaps;
+    const gapNames = [...g.missingValues, ...g.pendingDecisions, ...g.missingTableCells];
+    expect(gapNames.some((x: string) => /julgamento\.(valorEstimado|dataOrcamentoEstimado|regimeParticipacao)$|quadroItensContratacao\.regimeParticipacao$/.test(x)), JSON.stringify(g)).toBe(true);
+    expect(((prefBefore.issues ?? []) as any[]).filter((i) => i.code === "MISSING_REQUIRED")).toEqual([]);
     await setBudgetDisclosure(harnessOf(p));
     await setItemsParticipation(harnessOf(p));
 
@@ -347,11 +353,10 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     expect(st.upstream.sourcePending.map((x: any) => x.fix)).toEqual(expect.arrayContaining(["PLATFORM_PROFILE", "ITEMS", "PRICE_RESEARCH"]));
     expect(st.sections.flatMap((s: any) => s.fields).some((f: any) => f.editable && ["processo.enderecoEletronicoBll", "julgamento.regimeParticipacao", "controle.orcamentoSigilosoSimNao"].includes(f.name))).toBe(false);
     await fillTrueDecisions(p);
-    const blocked = await preflight(p);
-    expect(blocked.status).toBe("BLOCKED");
-    const codes = JSON.stringify(blocked.issues);
-    expect(codes).toContain("SOURCE_PENDING");
-    expect(codes).toContain("PLATFORM_PROFILE");
+    // HOM20-COMP-01: plataforma ausente (perfil) vira lacuna explícita da minuta; a pendência NA ORIGEM segue no estado de preparação
+    const draftable = await preflight(p);
+    expect(draftable.status).toBe("READY_FOR_COMPOSITION");
+    expect(draftable.draftGaps?.missingValues).toContain("processo.enderecoEletronicoBll");
     // resolve NA ORIGEM
     const prof = await profileState(p);
     await tpl(p.org).governed.recordLicitacoesProfile({ confirm: true, idempotencyKey: key("plat"), decision: decision(), expectedRevision: prof.revision, catalogVersion: prof.catalogVersion, platforms: SYNTHETIC_PLATFORMS });
@@ -485,7 +490,15 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     const r1 = buildEditalReadiness(s1 as never);
     expect(r1.steps.find((x) => x.key === "TR_OFFICIAL")!.done).toBe(true);
     expect(r1.blockingPrerequisites).toBe(true);
-    expect(generationCta(r1).primary).toBe("RESOLVE_PENDING");
+    // HOM20-COMP-01: com a minuta progressiva declarada pelo servidor, perfil/origens impedem só a EMISSÃO; a minuta pode ser gerada.
+    expect(s1.capabilities?.progressiveDraft).toBe(true);
+    expect(r1.draftBlocked).toBe(false);
+    expect(r1.steps.filter((x) => !x.done).every((x) => x.blocks === "EMISSAO")).toBe(true);
+    expect(generationCta(r1)).toMatchObject({ primary: "GENERATE", primaryLabel: "Gerar minuta do edital com pendências" });
+    expect(generationCta(r1).draftNotice).toContain("emissão oficial continua bloqueada");
+    // sem o TR exato, a elaboração continua impedida
+    expect(r0.draftBlocked).toBe(true);
+    expect(generationCta(r0).primary).toBe("RESOLVE_PENDING");
     // (3) tudo configurado nas origens: as decisões do certame abrem por padrão e o CTA assume a geração
     await completeProfile(harnessOf(p)); await fillTrStamped(p); await setBudgetDisclosure(harnessOf(p)); await setItemsParticipation(harnessOf(p));
     const s2 = await getState(p);
@@ -758,9 +771,10 @@ describe.skipIf(!DB)("PR #288 — CertameConfig como autoridade (MySQL real)", (
     expect(f.displayValue).toBeUndefined();
     expect(st.sections.flatMap((s: any) => s.fields).some((x: any) => x.name === "julgamento.dataOrcamentoEstimado" && x.editable)).toBe(false);   // sem input no Edital
     await fillTrueDecisions(p);
+    // DOC-MODELS §2.2: sem data-base registrada, a data do orçamento é LACUNA da minuta (marcador), nunca a created_at da pesquisa
     const pf = await preflight(p);
-    expect(pf.status).toBe("BLOCKED");
-    expect(JSON.stringify(pf.issues)).toContain("Data-base do orçamento não registrada.");
+    expect(pf.status).toBe("READY_FOR_COMPOSITION");
+    expect(pf.draftGaps.missingValues).toContain("julgamento.dataOrcamentoEstimado");
     // a origem só OFERECE sugestão (created_at), com baseDate ainda nulo
     const origin: any = await proc(p.org).budgetDisclosure({ processId: p.w.processId, ...WS });
     expect(origin).toMatchObject({ enabled: true, baseDate: null });

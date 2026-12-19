@@ -5,6 +5,11 @@
 > sobre qualquer documento de visão anterior. Toda implementação futura deve respeitá-la
 > (missão, posicionamento não-ERP, IA supervisionada, Regra de Ouro, princípios arquiteturais).
 
+## Idioma (regra permanente do Owner)
+**Sempre responder em português do Brasil — tudo:** mensagens ao usuário, resumos, perguntas, relatórios, comentários de código,
+mensagens de commit, descrições de PR e documentação. Termos técnicos sem tradução consagrada (nomes de APIs, comandos, código)
+ficam como estão.
+
 ## LICIGOV-FAST — simplicidade operacional e velocidade de entrega (diretriz permanente do Owner)
 > Complementa — sem substituir — as regras abaixo. Em caso de conflito aparente, preservam-se os controles de segurança e a velocidade vem de **remover trabalho**, nunca de enfraquecer o backend.
 
@@ -51,6 +56,10 @@ Fluxo principal de documentos: **DFD → ETP → TR → Edital**
 - Sistema tributário, de RH ou patrimonial
 - Portal completo de compras
 - Plataforma completa de pregão eletrônico
+- Publicação automatizada no PNCP ou em plataformas de disputa (registro declarado de publicação é permitido)
+- Aplicativo nativo Android/iOS (acesso por web responsiva/PWA)
+- Banco de preços próprio ou integração comercial com bancos de preços
+- Checkout automatizado, assinatura individual por usuário, gestão de empenho/liquidação/pagamento
 
 ## Stack
 - **Frontend:** React 19 + TypeScript + Vite 7 + TailwindCSS 4 + wouter (roteamento) + TanStack Query + Radix UI / shadcn + TipTap (editor) + Recharts
@@ -63,7 +72,7 @@ Fluxo principal de documentos: **DFD → ETP → TR → Edital**
 - **IA:** multi-provider via `server/_core/llm.ts` — default Gemini 2.5 Flash (`@google/generative-ai`); Claude e OpenAI preparados (ver `docs/architecture/AI_PROVIDER_CONFIG.md`)
 - **Auth:** JWT em cookie HTTP-only via `jose` + bcrypt (email/senha próprio)
 - **E-mail transacional:** Brevo (convites e recuperação de senha) — provider `console`/`fake` em dev
-- **Billing:** Stripe (`billingRouter`)
+- **Billing:** Stripe (`billingRouter`) — **legado preservado, desativado na jornada comercial** (checkout por usuário recusado; decisão de 26/11/2026). Modelo vigente: licenciamento institucional por organização (`docs/architecture/LAUNCH_READY_COMMERCIAL_MODEL_DECISION.md`)
 - **Config:** leitura de env centralizada em `server/config/*` (nunca `process.env` direto)
 - **Package manager:** pnpm (`pnpm@10.4.1`)
 - **Runtime dev:** `tsx watch`; build de produção com `vite build` + `esbuild`
@@ -143,7 +152,7 @@ pnpm ai:models          # inspeciona modelos de IA disponíveis
 ```
 
 **Ambiente:** `APP_ENV` (development | staging | production) tem **precedência sobre `NODE_ENV`**.
-**CI (GitHub Actions):** `ci.yml`, `schema-audit.yml`, `db-backup.yml` (o antigo `ai-models.yml` foi aposentado — use `pnpm ai:models` localmente com uma chave própria).
+**CI (GitHub Actions):** `ci.yml`, `schema-audit.yml`, `db-backup.yml`, `ai-models.yml`.
 **Git hooks:** `.githooks/pre-commit` mantém o grafo Graphify sincronizado (não bloqueia o commit se ausente).
 
 ## Módulos oficiais (arquitetura funcional)
@@ -289,6 +298,8 @@ não são evidência de revisão; prefira textos neutros nas fixtures (há legad
 Delegação formal futura só com proveniência explícita (`docs/architecture/DELEGATED_EXECUTION_AND_HUMAN_REVIEW_SPEC.md`), nunca por declaração do agente.
 
 ### Jamais
-- Propor features de ERP, contabilidade, tributação ou RH (fora do escopo)
+- Propor features de ERP, contabilidade, tributação ou RH **para os órgãos clientes** (fora do escopo). O back-office interno
+  da empresa (LiciGov Control Center: clientes, licenças, contratos comerciais e receita do fornecedor) segue a seção
+  "Back-office do Fornecedor" de `docs/architecture/PRODUCT_NORTH_STAR.md`.
 - Hardcodar chaves de API
 - Fazer push direto em produção sem staging

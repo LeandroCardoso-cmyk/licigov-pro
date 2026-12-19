@@ -175,6 +175,75 @@ jobs:
       - name: Smoke — ADMIN-0.1 licenciamento, legado comercial, empenho e último admin
         run: pnpm exec vitest run server/__tests__/integration/admin-0-1-hotfix-mysql-smoke.test.ts
 
+      # ADMIN-1 — fundação do Control Center: autoridade da plataforma (transição × governado, Owner, último Owner),
+      # motor único de licenças (idempotência, CAS, concorrência, legado ambíguo bloqueado), enforcement governado
+      # (inativo por padrão; ligado só neste banco) e clientes comerciais. Rebaixa admins pré-existentes e os restaura.
+      - name: Smoke — ADMIN-1 Control Center (autoridade, licenças, enforcement, clientes)
+        run: pnpm exec vitest run server/__tests__/integration/admin-1-control-center-mysql-smoke.test.ts
+
+      # ADMIN-2 — gestão comercial do Control Center: CRM append-only, propostas com valor explícito em centavos (CAS, transições,
+      # idempotência, concorrência), contratos comerciais separados dos institucionais (ativação exige arquivo assinado), upload
+      # GOVERNADO (chave do servidor, assinatura de bytes, SHA-256, compensação) e download protegido (URL assinada de 300 s, auditada),
+      # documentos da empresa versionados com validade e arquivamento lógico; endpoints legados de URL livre recusados sem escrita.
+      - name: Smoke — ADMIN-2 Control Center (CRM, propostas, contratos, documentos governados)
+        run: pnpm exec vitest run server/__tests__/integration/admin-2-control-center-mysql-smoke.test.ts
+
+      # ADMIN-3 — financeiro do fornecedor: empenhos (livro append-only, reforço/anulação, saldo), faturamento por competência
+      # (nota emitida fora do sistema, retenções, líquido do servidor, uma nota ativa por competência, saldo do empenho,
+      # concorrência), recebimentos limitados ao líquido com estorno justificado, cancelamento só sem recebimento (CAS),
+      # auditoria fail-closed, anexos financeiros e `finance.manage` no modo governado.
+      - name: Smoke — ADMIN-3 Control Center (empenhos, faturamento, recebimentos)
+        run: pnpm exec vitest run server/__tests__/integration/admin-3-control-center-finance-mysql-smoke.test.ts
+
+      # ADMIN-4 — segurança da equipe da plataforma (MFA TOTP opcional: cadastro, login em duas etapas sem replay, recuperação
+      # de uso único, desafio expirável/revogável, desativação; revogação de sessões no servidor; política obrigatória só
+      # quando ligada), painel do Owner com números reais do livro, medidor de IA com custo pela tabela versionada e alertas
+      # idempotentes no email_outbox (política desligada por padrão; entrega SÓ pelo provider fake), auditoria fail-closed.
+      - name: Smoke — ADMIN-4 Control Center (MFA, sessões, painel do Owner, custo de IA, alertas)
+        run: pnpm exec vitest run server/__tests__/integration/admin-4-control-center-security-insights-mysql-smoke.test.ts
+
+      # ADMIN-5 — jornada INTEGRADA do Control Center num único cenário encadeado (bootstrap do Owner → delegação → cliente,
+      # interação, proposta, contrato assinado → vínculo ao órgão sintético → licença → empenho, nota e recebimento →
+      # segregação de funções → painel do Owner → alertas por área → e-mail só pelo provider fake → MFA com política →
+      # auditoria correlacionada) e PROVA de que a organização 1 não é tocada. Evidência programática; a homologação
+      # humana segue docs/audits/CONTROL_CENTER_HUMAN_HOMOLOGATION_SCRIPT.md (NOT_VERIFIED até uma pessoa executar).
+      - name: Smoke — ADMIN-5 jornada integrada do Control Center
+        run: pnpm exec vitest run server/__tests__/integration/admin-5-control-center-journey-mysql-smoke.test.ts
+
+      # ADMIN-6 — fechamento pré-comercial: desafio de login de USO ÚNICO (consumo atômico, concorrência, bloqueio por conta
+      # no banco), autorização de cadastro do MFA emitida pelo Owner (uso único, vinculada à conta e à tokenVersion),
+      # reautenticação recente, regeneração de códigos, rotas legadas por capacidade e revalidação da autoridade DENTRO da
+      # transação (rebaixamento concorrente), independência Direta × Contratos nas 9 combinações com enforcement ligado SÓ
+      # neste banco, compensação segura do storage e encerramento do contrato comercial. Nenhuma política real é ligada.
+      - name: Smoke — ADMIN-6 fechamento pré-comercial do Control Center
+        run: pnpm exec vitest run server/__tests__/integration/admin-6-control-center-mysql-smoke.test.ts
+
+      # ADMIN-UX-02 — experiência comercial e financeira: cenário de referência (bruto, retenções, líquido, saldo do
+      # empenho pelo bruto e a receber pelo líquido) no contrato, na carteira e no painel; nota cancelada e recebimento
+      # estornado fora dos totais; módulos ofertados e valor global da proposta; PDF da proposta SEM efeito colateral;
+      # consulta de CNPJ com fetch substituído (nenhuma chamada real, nada gravado). Dados 100% sintéticos.
+      - name: Smoke — ADMIN-UX-02 comercial e financeiro do Control Center
+        run: pnpm exec vitest run server/__tests__/integration/admin-ux-02-commercial-finance-mysql-smoke.test.ts
+
+      # ADMIN-UX-03 — identidade do FORNECEDOR (cadastro único com CAS e auditoria sem valores pessoais, logotipo com
+      # integridade e compensação do storage simulado, negação ao usuário institucional) reaproveitada na proposta:
+      # condições padrão copiadas na criação, snapshot congelado no envio (editar o cadastro não altera proposta enviada),
+      # proposta legada sem preenchimento retroativo; custo de IA com tarifa por vigência, tokens de raciocínio/cache,
+      # estimativa retrospectiva separada (sem UPDATE no medidor) e isolamento por organização. Dados 100% sintéticos.
+      - name: Smoke — ADMIN-UX-03 identidade do fornecedor e custos de IA
+        run: pnpm exec vitest run server/__tests__/integration/admin-ux-03-supplier-identity-ai-cost-mysql-smoke.test.ts
+
+      # ACCESS-UX-01 — alternância Control Center × ambiente institucional: conta de plataforma só entra no órgão pela
+      # membership REAL (papel persistido, sem tenant.support), sem vínculo ⇒ FORBIDDEN, viewer segue viewer, revogação
+      # vale na requisição seguinte, MFA preservado e trilha da alternância em audit_logs. Dados 100% sintéticos.
+      - name: Smoke — ACCESS-UX-01 alternância de ambiente
+        run: pnpm exec vitest run server/__tests__/integration/access-ux-01-workspace-switch-mysql-smoke.test.ts
+
+      # DOC-UX-01 — leitura documental da revisão de Modelo Institucional: DRAFT lida integralmente pelo AST persistido,
+      # sem nenhuma escrita, sem IA, isolamento entre órgãos e módulo desligado bloqueia. Dados 100% sintéticos.
+      - name: Smoke — DOC-UX-01 leitura da revisão de modelo
+        run: pnpm exec vitest run server/__tests__/integration/doc-ux-01-revision-reading-mysql-smoke.test.ts
+
       # PR B.2.2 — vínculo da sessão ao processo canônico (ownership, retomada e dedup por processo).
       # Roda ANTES da reconciliação da 0288: exige import_sessions no formato canônico COMPLETO
       # (a reconciliação abaixo recria a tabela em formatos mínimos/parciais para exercitar o drift,
@@ -289,6 +358,10 @@ jobs:
       # reconciliar → DFD aprovado ⇒ GOVERNED_CHANGE_REQUIRED → tenant/RBAC → 0306 replay-safe.
       - name: Smoke — Itens da Contratação + Lotes (candidatos, quantidade prevista, governança)
         run: pnpm exec vitest run server/__tests__/integration/procurement-items-mysql-smoke.test.ts
+
+      # PROMPT 11 / INT-001 — Itens Inteligentes sem Pesquisa de Preços: ordem, idempotência, preço posterior sem duplicidade, RBAC/tenant.
+      - name: Smoke — Itens Inteligentes sem Pesquisa de Preços (INT-001)
+        run: pnpm exec vitest run server/__tests__/integration/p11-int001-items-without-price-research-mysql-smoke.test.ts
 
       # P0 final — TR consome a quantidade PREVISTA dos Itens da contratação (fonte = 1, prevista = 50 ⇒ TR 50 ×
       # preço) → PLANNED_QUANTITY_REQUIRED / PRICE_RESEARCH_ITEM_UNLINKED fail-closed → replay/CONFLICT pela
@@ -418,6 +491,31 @@ jobs:
       - name: Smoke — V1 Functional Closure (Parecer/Direta/Contrato estrito)
         run: pnpm exec vitest run server/__tests__/integration/v1-functional-closure-mysql-smoke.test.ts
 
+      # Prompt 12 (GOV-017) — integridade cognitiva: o conhecimento institucional (Knowledge Graph) recuperado
+      # é só do próprio órgão e o contexto enviado à IA da Contratação Direta não leva dado de outro órgão nem
+      # processo fictício; a sugestão não é persistida sem aceite humano.
+      - name: Smoke — integridade cognitiva e isolamento do conhecimento institucional (Prompt 12)
+        run: pnpm exec vitest run server/__tests__/integration/prompt12-cognitive-integrity-mysql-smoke.test.ts
+
+      # Prompt 13 — Contratação Direta evoluída: parecer idempotente e exigido para publicar, autorização vinculada à
+      # decisão, condução sem eventos duplicados, checklist contextual aditivo por hipótese legal, razão da escolha do
+      # contratado (CPF/CNPJ, versões, RBAC, tenant), preço por documento com evidência real e suspensão de preço histórico.
+      - name: Smoke — Contratação Direta evoluída (Prompt 13)
+        run: pnpm exec vitest run server/__tests__/integration/p13-direct-procurement-evolution-mysql-smoke.test.ts
+
+      # Prompt 14.1 / Frente C — parecer jurídico × estado material da Contratação Direta: alteração material (fundamento,
+      # objeto, contratado, preço, evidência) desatualiza o parecer e recusa a publicação; mudança formal não; legado sem
+      # vínculo material tratado de forma conservadora; parecer correspondente libera.
+      - name: Smoke — Parecer × estado material da Contratação Direta (Prompt 14.1)
+        run: pnpm exec vitest run server/__tests__/integration/p14-1-legal-opinion-material-mysql-smoke.test.ts
+
+      # Prompt 16 / LICIGOV-MODULAR — parecer jurídico EXTERNO (anexado/referenciado) ou dispensa fundamentada atende à
+      # exigência sem o módulo jurídico interno; pendência não bloqueia a elaboração; registro "não verificado" com hash,
+      # tenant e histórico; correspondência material declarada (fingerprint v3); superação protegida após ratificação;
+      # aditivo vinculado ao termo vigente; isolamento entre órgãos; checklist não rebaixa exigências após ratificação (J3).
+      - name: Smoke — Parecer externo e independência modular (Prompt 16)
+        run: pnpm exec vitest run server/__tests__/integration/p16-licigov-modular-external-legal-opinion-mysql-smoke.test.ts
+
       # B1 (2ª passagem V1) — Institutional Request Engine em MODO ESTRITO: fluxo real Contratação
       # Direta → Solicitar Parecer Jurídico. Prova round-trip createdAt/updatedAt, assignment, timeline,
       # response, signedAt, notificação/referência documental, updateStatus e isolamento multi-tenant,
@@ -487,6 +585,7 @@ jobs:
           server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts \
           server/__tests__/integration/templates-integration-mysql-smoke.test.ts \
           server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts \
+          server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts \
           server/__tests__/integration/templates-sources-mysql-smoke.test.ts \
           server/__tests__/integration/templates-edital-pilot-mysql-smoke.test.ts \
           server/__tests__/integration/templates-edital-bll-e2e-mysql-smoke.test.ts \
@@ -502,7 +601,31 @@ jobs:
           server/__tests__/integration/templates-governance-v2-mysql-smoke.test.ts \
           server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts \
           server/__tests__/integration/templates-fast-mysql-smoke.test.ts \
-          server/__tests__/integration/fast-pr2-budget-allocation-mysql-smoke.test.ts
+          server/__tests__/integration/fast-pr2-budget-allocation-mysql-smoke.test.ts \
+          server/__tests__/integration/p143-preliminary-tr-edital-mysql-smoke.test.ts \
+          server/__tests__/integration/hom20-faithful-progressive-draft-mysql-smoke.test.ts \
+          server/__tests__/integration/hom20-persist-legacy-adoption-mysql-smoke.test.ts \
+          server/__tests__/integration/doc-models-art75-value-mysql-smoke.test.ts \
+          server/__tests__/integration/doc-models-template-update-mysql-smoke.test.ts \
+          server/__tests__/integration/doc-excellence-snapshot-export-mysql-smoke.test.ts \
+          server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts \
+          server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts \
+          server/__tests__/integration/contractual-operational-final-01-mysql-smoke.test.ts \
+          server/__tests__/integration/operational-stabilization-01-mysql-smoke.test.ts \
+          server/__tests__/integration/cdf01-contract-draft-fidelity-mysql-smoke.test.ts \
+          server/__tests__/integration/operational-readiness-02-direct-justification-mysql-smoke.test.ts \
+          server/__tests__/integration/model-enablement-fast-01-mysql-smoke.test.ts \
+          server/__tests__/integration/direct-instruction-composition-mysql-smoke.test.ts \
+          server/__tests__/integration/hom-fast-02-co-extinction-mysql-smoke.test.ts \
+          server/__tests__/integration/hom-model-journey-01-mysql-smoke.test.ts \
+          server/__tests__/integration/closure-01-legacy-rescission-mysql-smoke.test.ts \
+          server/__tests__/integration/closure-02-legacy-extinction-invariant-mysql-smoke.test.ts \
+          server/__tests__/integration/closure-02-cd-prog-01-registration-mysql-smoke.test.ts \
+          server/__tests__/integration/model-onboarding-fast-01-mysql-smoke.test.ts \
+          server/__tests__/integration/model-distribution-batch-01-mysql-smoke.test.ts \
+          server/__tests__/integration/model-document-journey-capture-mysql-smoke.test.ts \
+          server/__tests__/integration/pp-structured-capture-mysql-smoke.test.ts \
+          server/__tests__/integration/licigov-fast-ux-01-mysql-smoke.test.ts
 
   # ── GATE OBRIGATÓRIO 4: build de produção real (vite build + esbuild) ──
   build:

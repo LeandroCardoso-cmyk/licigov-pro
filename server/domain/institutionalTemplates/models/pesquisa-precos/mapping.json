@@ -1,0 +1,540 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "PP_PESQUISA_PRECOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "pesquisa-precos/1.0.0-draft.c3",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "DATA_DIVULGACAO_PREVISTA": {
+      "kind": "control",
+      "var": "controle.dataDivulgacaoPrevista"
+    },
+    "DATA_EMISSAO_DOCUMENTO": {
+      "kind": "variable",
+      "var": "documento.dataEmissao"
+    },
+    "DATA_ORCAMENTO_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.dataOrcamentoEstimado"
+    },
+    "DECRETO_MUNICIPAL_REGULAMENTADOR": {
+      "kind": "variable",
+      "var": "instituicao.decretoMunicipalRegulamentador"
+    },
+    "FUNDAMENTO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "processo.fundamentoContratacaoDireta"
+    },
+    "JUSTIFICATIVA_SIGILO_ORCAMENTO": {
+      "kind": "variable",
+      "var": "processo.justificativaSigiloOrcamento"
+    },
+    "MOMENTO_DIVULGACAO_ORCAMENTO": {
+      "kind": "variable",
+      "var": "julgamento.momentoDivulgacaoOrcamento"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NATUREZA_OBJETO": {
+      "kind": "variable",
+      "var": "processo.naturezaObjeto"
+    },
+    "NUMERO_DFD": {
+      "kind": "variable",
+      "var": "dfd.numeroDocumento"
+    },
+    "NUMERO_PESQUISA_PRECOS": {
+      "kind": "variable",
+      "var": "documento.numeroDocumento"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "PP_ANALISE_ESCALA_LOCAL": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.analiseEscalaLocal"
+    },
+    "PP_COMPROVACAO_PRECO_CONTRATADO": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.comprovacaoPrecoContratado"
+    },
+    "PP_CRITERIOS_ANALISE_CRITICA": {
+      "kind": "variable",
+      "var": "politica.criteriosAnaliseCriticaPrecos"
+    },
+    "PP_DOCUMENTO_DEFINICAO_OBJETO": {
+      "kind": "variable",
+      "var": "processo.documentoDefinicaoObjeto"
+    },
+    "PP_INDICE_ATUALIZACAO": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.indiceAtualizacao"
+    },
+    "PP_INSUMOS_SEM_REFERENCIA": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.insumosSemReferencia"
+    },
+    "PP_ITENS_MENOS_DE_TRES_PRECOS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.itensMenosDeTresPrecos"
+    },
+    "PP_JUSTIFICATIVA_ESCOLHA_FORNECEDORES": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.justificativaEscolhaFornecedores"
+    },
+    "PP_JUSTIFICATIVA_MENOS_DE_TRES_PRECOS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.justificativaMenosDeTresPrecos"
+    },
+    "PP_JUSTIFICATIVA_METODO": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.justificativaMetodo"
+    },
+    "PP_JUSTIFICATIVA_PARAMETROS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.justificativaParametros"
+    },
+    "PP_MAPA_APURACAO": {
+      "kind": "dataTable",
+      "tableKey": "mapa-apuracao",
+      "source": "pesquisaPrecos.quadroPesquisaPrecos",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item"
+        },
+        {
+          "key": "unidade",
+          "header": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "header": "Quantidade"
+        },
+        {
+          "key": "precoReferenciaUnitario",
+          "header": "Preço unitário de referência (R$)",
+          "when": {
+            "op": "eq",
+            "var": "controle.orcamentoSigilosoSimNao",
+            "value": false
+          }
+        },
+        {
+          "key": "valorTotalReferencia",
+          "header": "Valor total do item (R$)",
+          "when": {
+            "op": "eq",
+            "var": "controle.orcamentoSigilosoSimNao",
+            "value": false
+          }
+        },
+        {
+          "key": "situacaoPreco",
+          "header": "Situação do preço"
+        }
+      ]
+    },
+    "PP_MEIO_SOLICITACAO_COTACAO": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.meioSolicitacaoCotacao"
+    },
+    "PP_METODO_CALCULO": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.metodoCalculo"
+    },
+    "PP_NORMA_FEDERAL_APLICAVEL": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.normaFederalAplicavel"
+    },
+    "PP_NUMERO_FORNECEDORES_CONSULTADOS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.numeroFornecedoresConsultados"
+    },
+    "PP_NUMERO_RESPOSTAS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.numeroRespostas"
+    },
+    "PP_PERIODO_PESQUISA": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.periodoPesquisa"
+    },
+    "PP_QUADRO_FONTES": {
+      "kind": "dataTable",
+      "tableKey": "quadro-fontes",
+      "source": "pesquisaPrecos.quadroFontes",
+      "columns": [
+        {
+          "key": "numero",
+          "header": "Nº"
+        },
+        {
+          "key": "item",
+          "header": "Item"
+        },
+        {
+          "key": "inciso",
+          "header": "Inciso do art. 23, § 1º"
+        },
+        {
+          "key": "fonte",
+          "header": "Fonte (órgão, contrato ou ata; sítio; fornecedor e CNPJ)"
+        },
+        {
+          "key": "dataAcesso",
+          "header": "Data e hora de acesso ou data do orçamento"
+        },
+        {
+          "key": "precoUnitario",
+          "header": "Preço unitário (R$)",
+          "when": {
+            "op": "eq",
+            "var": "controle.orcamentoSigilosoSimNao",
+            "value": false
+          }
+        },
+        {
+          "key": "documentoSuporte",
+          "header": "Documento de suporte (arquivo e hash)"
+        },
+        {
+          "key": "situacao",
+          "header": "Situação (válido / excluído — motivo)"
+        }
+      ]
+    },
+    "PP_QUADRO_PARAMETROS": {
+      "kind": "dataTable",
+      "tableKey": "quadro-parametros",
+      "source": "pesquisaPrecos.quadroParametros",
+      "columns": [
+        {
+          "key": "inciso",
+          "header": "Inciso"
+        },
+        {
+          "key": "parametro",
+          "header": "Parâmetro"
+        },
+        {
+          "key": "utilizado",
+          "header": "Utilizado"
+        },
+        {
+          "key": "fontesConsultadas",
+          "header": "Fontes consultadas"
+        },
+        {
+          "key": "motivoNaoUso",
+          "header": "Motivo do não uso"
+        }
+      ]
+    },
+    "PP_RESPONSAVEL_CARGO": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.responsavelCargo"
+    },
+    "PP_RESPONSAVEL_NOME": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.responsavelNome"
+    },
+    "PP_SISTEMA_CUSTOS_MUNICIPAL": {
+      "kind": "variable",
+      "var": "instituicao.sistemaCustosMunicipal"
+    },
+    "QUADRO_ITENS_CONTRATACAO": {
+      "kind": "dataTable",
+      "tableKey": "quadro-itens-contratacao",
+      "source": "processo.quadroItensContratacao",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "header": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "header": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "header": "Quantidade"
+        },
+        {
+          "key": "valorUnitarioEstimado",
+          "header": "Valor unitário estimado (R$)",
+          "when": {
+            "op": "eq",
+            "var": "controle.orcamentoSigilosoSimNao",
+            "value": false
+          }
+        },
+        {
+          "key": "valorTotalEstimado",
+          "header": "Valor total estimado (R$)",
+          "when": {
+            "op": "eq",
+            "var": "controle.orcamentoSigilosoSimNao",
+            "value": false
+          }
+        }
+      ]
+    },
+    "REFERENCIA_PESQUISA_PRECOS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.referencia"
+    },
+    "SECRETARIA_REQUISITANTE": {
+      "kind": "variable",
+      "var": "processo.secretariaRequisitante"
+    },
+    "TITULAR_UNIDADE_REQUISITANTE_CARGO": {
+      "kind": "variable",
+      "var": "dfd.titularUnidadeCargo"
+    },
+    "TITULAR_UNIDADE_REQUISITANTE_NOME": {
+      "kind": "variable",
+      "var": "dfd.titularUnidadeNome"
+    },
+    "VALOR_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.valorEstimado"
+    }
+  },
+  "conditions": {
+    "SE_REGULAMENTO_MUNICIPAL_VERIFICADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    "SE_SISTEMA_CUSTOS_MUNICIPAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.ppSistemaCustosMunicipal",
+        "value": true
+      },
+      "group": "referencia_complementar"
+    },
+    "SE_RECURSOS_UNIAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.recursosUniao",
+        "value": true
+      },
+      "group": "referencia_complementar"
+    },
+    "SE_PP_PESQUISA_DIRETA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.ppPesquisaDireta",
+        "value": true
+      },
+      "group": "pesquisa_direta"
+    },
+    "SE_PP_SEM_PESQUISA_DIRETA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.ppPesquisaDireta",
+        "value": false
+      },
+      "group": "pesquisa_direta"
+    },
+    "SE_PP_ATUALIZACAO_PRECOS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.ppAtualizacaoPrecos",
+        "value": true
+      }
+    },
+    "SE_ORCAMENTO_PUBLICO": {
+      "when": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": false
+      },
+      "group": "orcamento"
+    },
+    "SE_ORCAMENTO_SIGILOSO": {
+      "when": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": true
+      },
+      "group": "orcamento"
+    },
+    "SE_PP_MENOS_DE_TRES_PRECOS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.ppPrecosSuficientes",
+        "value": false
+      },
+      "group": "suficiencia_precos"
+    },
+    "SE_PP_PRECOS_SUFICIENTES": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.ppPrecosSuficientes",
+        "value": true
+      },
+      "group": "suficiencia_precos"
+    },
+    "SE_CONTRATACAO_DIRETA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.contratacaoDireta",
+        "value": true
+      }
+    },
+    "SE_PP_PRECO_NOTAS_FISCAIS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.ppPrecoContratacaoDireta",
+        "value": "notas_fiscais"
+      }
+    },
+    "SE_PP_PRECO_PARAMETROS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.ppPrecoContratacaoDireta",
+        "value": "parametros"
+      }
+    },
+    "SE_PP_INSUMOS_ENGENHARIA": {
+      "when": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.ppInsumosEngenharia",
+            "value": true
+          },
+          {
+            "op": "in",
+            "var": "processo.naturezaObjeto",
+            "values": [
+              "serviço comum de engenharia",
+              "serviço especial de engenharia",
+              "obra"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "exclusiveGroups": {
+    "referencia_complementar": {
+      "mode": "at-most-one",
+      "branches": [
+        "SE_SISTEMA_CUSTOS_MUNICIPAL",
+        "SE_RECURSOS_UNIAO"
+      ]
+    },
+    "pesquisa_direta": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PP_PESQUISA_DIRETA",
+        "SE_PP_SEM_PESQUISA_DIRETA"
+      ]
+    },
+    "orcamento": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ORCAMENTO_PUBLICO",
+        "SE_ORCAMENTO_SIGILOSO"
+      ]
+    },
+    "suficiencia_precos": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PP_MENOS_DE_TRES_PRECOS",
+        "SE_PP_PRECOS_SUFICIENTES"
+      ]
+    }
+  },
+  "anchors": [
+    {
+      "key": "pp.secao.2",
+      "scope": "main",
+      "kind": "section",
+      "literal": "2"
+    },
+    {
+      "key": "pp.secao.6",
+      "scope": "main",
+      "kind": "section",
+      "literal": "6"
+    }
+  ],
+  "annexes": [],
+  "crossReferences": [
+    {
+      "scope": "main",
+      "context": "Seções ⟦2⟧ a ⟦6⟧",
+      "targets": [
+        "pp.secao.2",
+        "pp.secao.6"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "Seção ⟦2⟧",
+      "targets": [
+        "pp.secao.2"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:ite(?:m|ns)|subite(?:m|ns))\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 44,
+    "renderCapable": 43,
+    "controls": 1,
+    "conditionTypes": 14
+  },
+  "findings": [
+    {
+      "id": "PP-METODO-CONCORDANCIA",
+      "description": "Item 5.2: \"corresponde à {{PP_METODO_CALCULO}}\" — com o valor controlado \"menor preço\" o texto renderiza \"corresponde à menor preço\" (concordância). Correção editorial sugerida na próxima revisão do mestre; o snapshot não foi alterado e o enum segue os valores literais da nota."
+    }
+  ]
+}

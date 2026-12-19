@@ -1,0 +1,714 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "CT_CONTRATO_OBRAS_ENGENHARIA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "contrato-obras-engenharia/1.0.0-draft.c3",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "ordinalHeading": "^(?<prefix>CLÁUSULA)\\s+(?<ordinal>[A-ZÀ-Ý]+(?: [A-ZÀ-Ý]+)*?)\\s+—\\s+(?<title>.+)$",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "alphaParagraph": "^(?<letter>[a-z])\\)\\s+(?<text>.+)$",
+    "alphaSubParagraph": "^(?<letter>[a-z])\\.(?<sub>\\d+)\\)\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "ANO_ATA": {
+      "kind": "variable",
+      "var": "pos.anoAta"
+    },
+    "ANO_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.anoContrato"
+    },
+    "ATO_AUTORIZACAO_CONTRATACAO": {
+      "kind": "variable",
+      "var": "contrato.atoAutorizacaoContratacao"
+    },
+    "AUTORIDADE_COMPETENTE_CARGO": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteCargo"
+    },
+    "AUTORIDADE_COMPETENTE_NOME": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteNome"
+    },
+    "AUTORIDADE_SANCAO_INIDONEIDADE": {
+      "kind": "variable",
+      "var": "sancoes.autoridadeSancaoInidoneidade"
+    },
+    "BASE_CALCULO_MULTA_MORA": {
+      "kind": "variable",
+      "var": "sancoes.baseCalculoMultaMora"
+    },
+    "BASE_INCIDENCIA_DESCONTO": {
+      "kind": "variable",
+      "var": "julgamento.baseIncidenciaDesconto"
+    },
+    "CD_FORMA_CONTRATACAO": {
+      "kind": "variable",
+      "var": "processo.formaContratacaoDireta"
+    },
+    "CONDICOES_SUBCONTRATACAO": {
+      "kind": "variable",
+      "var": "contratacao.condicoesSubcontratacao"
+    },
+    "CONTRATADO_CNPJ": {
+      "kind": "variable",
+      "var": "pos.contratadoCnpj"
+    },
+    "CONTRATADO_ENDERECO": {
+      "kind": "variable",
+      "var": "pos.contratadoEndereco"
+    },
+    "CONTRATADO_RAZAO_SOCIAL": {
+      "kind": "variable",
+      "var": "pos.contratadoRazaoSocial"
+    },
+    "CONTRATADO_REPRESENTANTE_NOME": {
+      "kind": "variable",
+      "var": "pos.contratadoRepresentanteNome"
+    },
+    "CONTRATADO_REPRESENTANTE_QUALIFICACAO": {
+      "kind": "variable",
+      "var": "pos.contratadoRepresentanteQualificacao"
+    },
+    "CT_ORIGEM_RESUMO": {
+      "kind": "variable",
+      "var": "contrato.origemResumo"
+    },
+    "CT_PRAZO_GARANTIA_OBRA": {
+      "kind": "variable",
+      "var": "contratacao.prazoGarantiaObra"
+    },
+    "CT_PRAZO_PERIODO_PRE_OS": {
+      "kind": "variable",
+      "var": "contratacao.prazoPeriodoPreOs"
+    },
+    "CT_RESPONSAVEL_TECNICO_CONTRATADO": {
+      "kind": "variable",
+      "var": "contrato.responsavelTecnicoContratado"
+    },
+    "CT_SEGURADORA_RAZAO_SOCIAL": {
+      "kind": "variable",
+      "var": "contrato.seguradoraRazaoSocial"
+    },
+    "CT_SEGURADORA_REPRESENTANTE": {
+      "kind": "variable",
+      "var": "contrato.seguradoraRepresentante"
+    },
+    "CT_TESTEMUNHA_1": {
+      "kind": "variable",
+      "var": "contrato.testemunha1"
+    },
+    "CT_TESTEMUNHA_2": {
+      "kind": "variable",
+      "var": "contrato.testemunha2"
+    },
+    "DATA_ASSINATURA_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.dataAssinaturaContrato"
+    },
+    "DATA_ORCAMENTO_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.dataOrcamentoEstimado"
+    },
+    "DECRETO_MUNICIPAL_REGULAMENTADOR": {
+      "kind": "variable",
+      "var": "instituicao.decretoMunicipalRegulamentador"
+    },
+    "DOCUMENTOS_LIQUIDACAO": {
+      "kind": "variable",
+      "var": "contratacao.documentosLiquidacao"
+    },
+    "DOTACAO_ORCAMENTARIA": {
+      "kind": "variable",
+      "var": "julgamento.dotacaoOrcamentaria"
+    },
+    "FINALIDADES_TRATAMENTO_DADOS": {
+      "kind": "aiSlot",
+      "slotKey": "finalidades-tratamento-dados",
+      "maxTokens": 200,
+      "instructionsKey": "contrato.finalidades-tratamento-dados"
+    },
+    "FISCAL_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.fiscalContrato"
+    },
+    "FONTE_RECURSOS": {
+      "kind": "variable",
+      "var": "julgamento.fonteRecursos"
+    },
+    "FORMA_ASSINATURA_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.formaAssinaturaContrato"
+    },
+    "FORMA_PAGAMENTO": {
+      "kind": "variable",
+      "var": "contratacao.formaPagamento"
+    },
+    "FORMA_PROJETO_EXECUTIVO": {
+      "kind": "variable",
+      "var": "contratacao.formaProjetoExecutivo"
+    },
+    "FORO_COMARCA": {
+      "kind": "variable",
+      "var": "instituicao.foroComarca"
+    },
+    "FUNDAMENTO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "processo.fundamentoContratacaoDireta"
+    },
+    "GESTOR_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.gestorContrato"
+    },
+    "INDICE_ATUALIZACAO_FINANCEIRA": {
+      "kind": "variable",
+      "var": "contratacao.indiceAtualizacaoFinanceira"
+    },
+    "INDICE_REAJUSTE": {
+      "kind": "variable",
+      "var": "contratacao.indiceReajuste"
+    },
+    "MARCO_INICIAL_EXECUCAO": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialExecucao"
+    },
+    "MARCO_INICIAL_PAGAMENTO": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialPagamento"
+    },
+    "MARCO_INICIAL_RECEBIMENTO_PROVISORIO": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialRecebimentoProvisorio"
+    },
+    "MARCO_INICIAL_VIGENCIA": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialVigencia"
+    },
+    "MATRIZ_RISCOS_CONTRATUAL": {
+      "kind": "variable",
+      "var": "contratacao.matrizRiscosContratual"
+    },
+    "MODALIDADE_LICITACAO": {
+      "kind": "variable",
+      "var": "processo.modalidadeLicitacao"
+    },
+    "MULTA_MORA_PERCENTUAL": {
+      "kind": "variable",
+      "var": "sancoes.multaMoraPercentual"
+    },
+    "MULTA_TETO": {
+      "kind": "variable",
+      "var": "sancoes.multaTeto"
+    },
+    "MUNICIPIO_CNPJ": {
+      "kind": "variable",
+      "var": "instituicao.municipioCnpj"
+    },
+    "MUNICIPIO_ENDERECO": {
+      "kind": "variable",
+      "var": "instituicao.municipioEndereco"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NUMERO_ATA": {
+      "kind": "variable",
+      "var": "pos.numeroAta"
+    },
+    "NUMERO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "processo.numeroContratacaoDireta"
+    },
+    "NUMERO_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.numeroContrato"
+    },
+    "NUMERO_LICITACAO": {
+      "kind": "variable",
+      "var": "processo.numeroLicitacao"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_COMPLETO": {
+      "kind": "variable",
+      "var": "processo.objetoCompleto"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "OBRIGACOES_ESPECIFICAS_CONTRATADO": {
+      "kind": "aiSlot",
+      "slotKey": "obrigacoes-especificas-contratado",
+      "maxTokens": 400,
+      "instructionsKey": "contrato.obrigacoes-especificas-contratado"
+    },
+    "OBRIGACOES_ESPECIFICAS_CONTRATANTE": {
+      "kind": "aiSlot",
+      "slotKey": "obrigacoes-especificas-contratante",
+      "maxTokens": 400,
+      "instructionsKey": "contrato.obrigacoes-especificas-contratante"
+    },
+    "PERCENTUAL_DESCONTO_CONTRATADO": {
+      "kind": "variable",
+      "var": "pos.percentualDescontoContratado"
+    },
+    "PERCENTUAL_GARANTIA_CONTRATUAL": {
+      "kind": "variable",
+      "var": "contratacao.percentualGarantiaContratual"
+    },
+    "PERIODICIDADE_MEDICAO": {
+      "kind": "variable",
+      "var": "contratacao.periodicidadeMedicao"
+    },
+    "PRAZO_COMUNICACAO_INCIDENTE_DADOS": {
+      "kind": "variable",
+      "var": "contratacao.prazoComunicacaoIncidenteDados"
+    },
+    "PRAZO_DECISAO_ADMINISTRACAO": {
+      "kind": "variable",
+      "var": "contratacao.prazoDecisaoAdministracao"
+    },
+    "PRAZO_EXECUCAO": {
+      "kind": "variable",
+      "var": "contratacao.prazoExecucao"
+    },
+    "PRAZO_PAGAMENTO": {
+      "kind": "variable",
+      "var": "contratacao.prazoPagamento"
+    },
+    "PRAZO_PRESTACAO_GARANTIA": {
+      "kind": "variable",
+      "var": "contratacao.prazoPrestacaoGarantia"
+    },
+    "PRAZO_RECEBIMENTO_DEFINITIVO": {
+      "kind": "variable",
+      "var": "contratacao.prazoRecebimentoDefinitivo"
+    },
+    "PRAZO_RECEBIMENTO_PROVISORIO": {
+      "kind": "variable",
+      "var": "contratacao.prazoRecebimentoProvisorio"
+    },
+    "PRAZO_RESPOSTA_REEQUILIBRIO": {
+      "kind": "variable",
+      "var": "contratacao.prazoRespostaReequilibrio"
+    },
+    "PRAZO_SUBSTITUICAO_OBJETO": {
+      "kind": "variable",
+      "var": "contratacao.prazoSubstituicaoObjeto"
+    },
+    "PRAZO_VIGENCIA": {
+      "kind": "variable",
+      "var": "contratacao.prazoVigencia"
+    },
+    "QUADRO_ITENS_CONTRATADOS": {
+      "kind": "dataTable",
+      "tableKey": "quadro-itens-contratados",
+      "source": "pos.quadroItensContratados",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "header": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "header": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "header": "Quantidade"
+        },
+        {
+          "key": "valorUnitario",
+          "header": "Preço unitário (R$)"
+        },
+        {
+          "key": "valorTotal",
+          "header": "Preço total (R$)"
+        }
+      ]
+    },
+    "REGIME_EXECUCAO": {
+      "kind": "variable",
+      "var": "contratacao.regimeExecucao"
+    },
+    "TABELA_MULTAS": {
+      "kind": "dataTable",
+      "tableKey": "tabela-multas",
+      "source": "sancoes.tabelaMultas",
+      "columns": [
+        {
+          "key": "infracao",
+          "header": "Infração"
+        },
+        {
+          "key": "percentual",
+          "header": "Percentual"
+        },
+        {
+          "key": "baseCalculo",
+          "header": "Base de cálculo"
+        }
+      ]
+    },
+    "VALOR_CONTRATO": {
+      "kind": "variable",
+      "var": "pos.valorContrato"
+    }
+  },
+  "conditions": {
+    "SE_ADMITE_SUBCONTRATACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.subcontratacao",
+        "value": "admite"
+      },
+      "group": "subcontratacao"
+    },
+    "SE_ASSINATURA_ELETRONICA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.assinaturaEletronica",
+        "value": true
+      }
+    },
+    "SE_EXIGE_AS_BUILT": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeAsBuilt",
+        "value": true
+      }
+    },
+    "SE_EXIGE_GARANTIA_CONTRATUAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    "SE_GARANTIA_OBRA_SUPERIOR": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.garantiaObraSuperior",
+        "value": true
+      }
+    },
+    "SE_GARANTIA_SEGURO_RETOMADA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.garantiaSeguroRetomada",
+        "value": true
+      }
+    },
+    "SE_MAIOR_DESCONTO": {
+      "when": {
+        "op": "eq",
+        "var": "julgamento.criterioJulgamento",
+        "value": "maior desconto"
+      }
+    },
+    "SE_MATRIZ_DE_RISCOS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.matrizDeRiscos",
+        "value": true
+      }
+    },
+    "SE_ORIGEM_CONTRATACAO_DIRETA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "contratacao_direta"
+      },
+      "group": "origem"
+    },
+    "SE_ORIGEM_LICITACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "licitacao"
+      },
+      "group": "origem"
+    },
+    "SE_PROJETO_EXECUTIVO_POSTERIOR": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.projetoExecutivoPosterior",
+        "value": true
+      }
+    },
+    "SE_REFORMA_EDIFICIO_EQUIPAMENTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.reformaEdificioEquipamento",
+        "value": true
+      }
+    },
+    "SE_REGULAMENTO_MUNICIPAL_VERIFICADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    "SE_SEM_TRATAMENTO_DADOS_PESSOAIS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.tratamentoDadosPessoais",
+        "value": false
+      },
+      "group": "dados_pessoais"
+    },
+    "SE_SRP_ATA": {
+      "when": {
+        "op": "eq",
+        "var": "controle.utilizaSrp",
+        "value": true
+      }
+    },
+    "SE_TESTEMUNHAS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.testemunhas",
+        "value": true
+      }
+    },
+    "SE_TRATAMENTO_DADOS_PESSOAIS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.tratamentoDadosPessoais",
+        "value": true
+      },
+      "group": "dados_pessoais"
+    },
+    "SE_VEDA_SUBCONTRATACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.subcontratacao",
+        "value": "veda"
+      },
+      "group": "subcontratacao"
+    }
+  },
+  "exclusiveGroups": {
+    "origem": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ORIGEM_LICITACAO",
+        "SE_ORIGEM_CONTRATACAO_DIRETA"
+      ]
+    },
+    "subcontratacao": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ADMITE_SUBCONTRATACAO",
+        "SE_VEDA_SUBCONTRATACAO"
+      ]
+    },
+    "dados_pessoais": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_TRATAMENTO_DADOS_PESSOAIS",
+        "SE_SEM_TRATAMENTO_DADOS_PESSOAIS"
+      ]
+    }
+  },
+  "anchors": [
+    {
+      "key": "contrato.clausula.primeira",
+      "scope": "main",
+      "kind": "section",
+      "literal": "PRIMEIRA"
+    },
+    {
+      "key": "contrato.item.17-1",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "17.1"
+    },
+    {
+      "key": "contrato.item.17-1.alinea-a",
+      "scope": "main",
+      "kind": "alpha",
+      "literal": "a",
+      "parent": "17.1"
+    },
+    {
+      "key": "contrato.item.17-1.alinea-b",
+      "scope": "main",
+      "kind": "alpha",
+      "literal": "b",
+      "parent": "17.1"
+    },
+    {
+      "key": "contrato.item.17-1.alinea-d",
+      "scope": "main",
+      "kind": "alpha",
+      "literal": "d",
+      "parent": "17.1"
+    },
+    {
+      "key": "contrato.item.17-1.alinea-e",
+      "scope": "main",
+      "kind": "alpha",
+      "literal": "e",
+      "parent": "17.1"
+    },
+    {
+      "key": "contrato.item.17-1.alinea-h",
+      "scope": "main",
+      "kind": "alpha",
+      "literal": "h",
+      "parent": "17.1"
+    },
+    {
+      "key": "contrato.item.18-3.alinea-b",
+      "scope": "main",
+      "kind": "alpha",
+      "literal": "b",
+      "parent": "18.3"
+    },
+    {
+      "key": "contrato.item.18-3.alinea-c",
+      "scope": "main",
+      "kind": "alpha",
+      "literal": "c",
+      "parent": "18.3"
+    },
+    {
+      "key": "contrato.item.18-3.alinea-d",
+      "scope": "main",
+      "kind": "alpha",
+      "literal": "d",
+      "parent": "18.3"
+    },
+    {
+      "key": "contrato.item.15-6",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "15.6"
+    },
+    {
+      "key": "contrato.item.16-2",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "16.2"
+    }
+  ],
+  "annexes": [],
+  "crossReferences": [
+    {
+      "scope": "main",
+      "context": "Cláusula ⟦Primeira⟧",
+      "targets": [
+        "contrato.clausula.primeira"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "alínea \"⟦a⟧\" do item ⟦17.1⟧",
+      "targets": [
+        "contrato.item.17-1.alinea-a",
+        "contrato.item.17-1"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "alíneas \"⟦b⟧\" a \"⟦d⟧\" do item ⟦17.1⟧",
+      "targets": [
+        "contrato.item.17-1.alinea-b",
+        "contrato.item.17-1.alinea-d",
+        "contrato.item.17-1"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "alíneas \"⟦e⟧\" a \"⟦h⟧\" do item ⟦17.1⟧",
+      "targets": [
+        "contrato.item.17-1.alinea-e",
+        "contrato.item.17-1.alinea-h",
+        "contrato.item.17-1"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "das alíneas \"⟦b⟧\" a \"⟦d⟧\" que justifiquem",
+      "targets": [
+        "contrato.item.17-1.alinea-b",
+        "contrato.item.17-1.alinea-d"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "alíneas \"⟦b⟧\", \"⟦c⟧\" e \"⟦d⟧\" não se aplicam",
+      "targets": [
+        "contrato.item.18-3.alinea-b",
+        "contrato.item.18-3.alinea-c",
+        "contrato.item.18-3.alinea-d"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "retomada do item ⟦15.6⟧",
+      "targets": [
+        "contrato.item.15-6"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "limites do item ⟦16.2⟧",
+      "targets": [
+        "contrato.item.16-2"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:itens?|subitens?)\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bCláusulas?\\s+[A-Z]|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 78,
+    "renderCapable": 78,
+    "controls": 0,
+    "conditionTypes": 18,
+    "conditionBlocks": 30
+  },
+  "findings": []
+}

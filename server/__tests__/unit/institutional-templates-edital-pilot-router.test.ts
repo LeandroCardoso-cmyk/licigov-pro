@@ -93,8 +93,8 @@ describe("capacidades expostas à UX", () => {
     const caps = await as("viewer").getCapabilities();
     expect(caps.enabled).toBe(true);
     expect(caps.registrationPresets[0]).toMatchObject({ templateKey: "EDITAL_PREGAO_ELETRONICO_BLL", slug: "edital-pregao-eletronico-bll", displayName: "Edital — Pregão Eletrônico — BLL" });
-    expect(caps.scopeDimensions.map((d) => d.dimension)).toEqual(["modality", "form", "platform", "regime", "criterion"]);
-    expect(caps.persistedScopeDimensions).toEqual(["modality", "form", "platform", "regime", "criterion"]);
+    expect(caps.scopeDimensions.map((d) => d.dimension)).toEqual(["modality", "form", "platform", "regime", "criterion", "nature"]);
+    expect(caps.persistedScopeDimensions).toEqual(["modality", "form", "platform", "regime", "criterion", "nature"]);
     expect(caps.readinessChecks).toHaveLength(12);
     expect(caps.roleFloors).toMatchObject({ register: "operator", evidence: "manager" });
   });

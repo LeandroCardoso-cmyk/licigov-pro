@@ -32,6 +32,8 @@ vi.mock("../../services/officialDocumentLifecycleService", () => ({
 
 const getGeneratedDocumentByKind = vi.fn();
 vi.mock("../../db/procurement", () => ({
+  // PROMPT 15.2 — descendência de importação lida do ledger de edições (rascunho não importado aqui).
+  draftDescendsFromImport: vi.fn(async () => false),
   getGeneratedDocumentByKind: (...a: unknown[]) => getGeneratedDocumentByKind(...a),
   // R7 / PR-15 (SEM-013) — a emissão congela nº do processo/objeto e a identidade institucional da época.
   getProcess: vi.fn(async () => ({ processNumber: "SINT/0001", object: "Objeto sintético" })),
@@ -194,8 +196,8 @@ describe("C.4B.1 — integridade / escopo", () => {
     expect(checkIdempotency).not.toHaveBeenCalled();
   });
 
-  it("DFD está fora do escopo de emissão (BAD_REQUEST)", async () => {
-    await expect(promoteOfficialDocument(base({ kind: "dfd" as never }))).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  it("tipo fora do pipeline de emissão (ex.: contrato) ⇒ BAD_REQUEST — o DFD entrou no escopo no PROMPT 15.2", async () => {
+    await expect(promoteOfficialDocument(base({ kind: "contrato" as never }))).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(getGeneratedDocumentByKind).not.toHaveBeenCalled();
   });
 });

@@ -24,5 +24,10 @@ export function useOrgRole() {
     isLoading: query.isLoading,
     canManageUsers: canManageOrgUsers(role),
     hasRole: (min: OrgRole) => hasOrgRole(role, min),
+    /**
+     * Ato INSTITUCIONAL do órgão (registro governado, adoção, formalização): exige papel mínimo E vínculo real — a projeção técnica do
+     * administrador da plataforma (`owner` sintético) não pratica ato do órgão. Só visibilidade: o servidor continua a autoridade.
+     */
+    hasInstitutionalRole: (min: OrgRole) => query.data?.institutionalAuthority === true && hasOrgRole(role, min),
   };
 }

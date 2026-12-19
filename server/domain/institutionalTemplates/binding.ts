@@ -10,6 +10,7 @@
  */
 import { organizationIssues, sameOrganizationIssues } from "./tenant";
 import type { TemplateRevision } from "./revision";
+import { OBJECT_NATURE_SCOPES } from "./objectNature";
 import { issue, type OrgId, type TemplateDocumentKind, type TemplateIssue } from "./types";
 
 /**
@@ -20,6 +21,8 @@ import { issue, type OrgId, type TemplateDocumentKind, type TemplateIssue } from
  *  - `platform`  plataforma como SLUG normalizado e EXTENSÍVEL (ex.: bll, licitanet, portal-compras-publicas) — nunca enum
  *                fechado: uma nova plataforma é só um novo binding, sem novo engine
  *  - `regime`    regime de execução; `criterion` critério de julgamento
+ *  - `nature`    natureza do objeto (bens | servicos | obras-engenharia) — OPERATIONAL-CLOSURE-01 (migration 0328). Nunca escolhida
+ *                pelo cliente na geração: o servidor a DERIVA do campo governado `processo.naturezaObjeto` (`objectNature.ts`)
  * A mesma revisão PUBLISHED pode ter vários bindings exatos (uma combinação cada).
  */
 export interface BindingScope {
@@ -28,6 +31,7 @@ export interface BindingScope {
   readonly platform?: string;
   readonly regime?: string;
   readonly criterion?: string;
+  readonly nature?: string;
 }
 
 export interface TemplateBinding {
@@ -57,7 +61,7 @@ export type BindingResolution =
 
 const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 /** Ordem CANÔNICA das chaves do escopo (também a ordem da chave de unicidade persistida). */
-export const BINDING_SCOPE_KEYS = ["modality", "form", "platform", "regime", "criterion"] as const;
+export const BINDING_SCOPE_KEYS = ["modality", "form", "platform", "regime", "criterion", "nature"] as const;
 export type BindingScopeKey = (typeof BINDING_SCOPE_KEYS)[number];
 /** Chaves cujo valor é SLUG normalizado (minúsculas ASCII, dígitos e hífens): todas as dimensões do escopo exato. */
 export const BINDING_SCOPE_SLUG_KEYS: readonly BindingScopeKey[] = BINDING_SCOPE_KEYS;
@@ -87,6 +91,8 @@ export function scopeIssues(scope: BindingScope, path = "scope"): TemplateIssue[
       out.push(issue("BINDING_INVALID", `${path}.${k}`, `escopo '${k}' inválido (texto não vazio, sem espaços nas pontas, sem '|', até ${SCOPE_VALUE_MAX} caracteres)`));
     } else if (BINDING_SCOPE_SLUG_KEYS.includes(k) && !SCOPE_SLUG_RE.test(v)) {
       out.push(issue("BINDING_INVALID", `${path}.${k}`, `escopo '${k}' deve ser slug normalizado (a-z, 0-9 e hífens)`));
+    } else if (k === "nature" && !(OBJECT_NATURE_SCOPES as readonly string[]).includes(v)) {
+      out.push(issue("BINDING_INVALID", `${path}.${k}`, `natureza do objeto fora do contrato (${OBJECT_NATURE_SCOPES.join(" | ")})`));
     }
   }
   return out;

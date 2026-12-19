@@ -51,7 +51,12 @@ export type TrParamPath = `tr.param.${string}`;
  * É escolha do usuário, não fato da necessidade: fica fora do digest/versão do contexto de DFD.
  */
 export type EditalScopePath = "edital.scope";
-export type ContextPath = ScalarPath | ItemPath | TrParamPath | EditalScopePath;
+/**
+ * MODEL-ENABLEMENT-FAST-01 (OWN-03) — forma de adjudicação CONFIRMADA por pessoa (ponto único reutilizado por ETP, TR e Edital; ver
+ * `adjudicationFormSelection.ts`). Decisão do processo, não fato da necessidade: fora do digest/versão do contexto de DFD.
+ */
+export type AdjudicationFormPath = "selection.adjudicationForm";
+export type ContextPath = ScalarPath | ItemPath | TrParamPath | EditalScopePath | AdjudicationFormPath;
 
 /**
  * POLÍTICA DE AUTORIDADE — quais fontes podem AFIRMAR cada fato. Explícita, testável e documentada.
@@ -86,6 +91,8 @@ export const AUTHORITY_POLICY: Readonly<Record<string, readonly ContextSourceTyp
   "items.*.plannedQuantity": ["user", "dfd", "etp", "tr", "approved_document"],
   "tr.param.*":              TR_PARAM_SOURCES,
   "edital.scope":            ["user"],
+  // Só a confirmação HUMANA no ponto único (fonte `user`); IA, itens, TR, documentos e importações nunca afirmam a decisão.
+  "selection.adjudicationForm": ["user"],
 };
 
 export function isTrParamPath(path: string): path is TrParamPath {
@@ -94,7 +101,7 @@ export function isTrParamPath(path: string): path is TrParamPath {
 
 /** Caminhos com versionamento próprio (parâmetros do TR, escopo do Edital): fora da versão do contexto de DFD. */
 function isOutsideDfdContextVersion(path: string): boolean {
-  return isTrParamPath(path) || path === "edital.scope";
+  return isTrParamPath(path) || path === "edital.scope" || path === "selection.adjudicationForm";
 }
 
 function policyKey(path: string): string {

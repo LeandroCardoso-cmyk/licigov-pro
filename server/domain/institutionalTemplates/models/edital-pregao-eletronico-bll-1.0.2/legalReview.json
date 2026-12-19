@@ -1,0 +1,16 @@
+{
+  "schema": "legal-review/1",
+  "modelKey": "EDITAL_PREGAO_ELETRONICO_BLL",
+  "sourceLogicalVersion": "1.0.2-draft",
+  "status": "PENDENTE_REVISAO_JURIDICA",
+  "inSystemEvidence": null,
+  "declaredExternalStatus": null,
+  "sourceDeclaredStatus": {
+    "value": "READY_FOR_LEGAL_REVIEW",
+    "evidence": "Cabeçalho do modelo-mestre 1.0.2-draft (status: DRAFT, aguardando revisão jurídica) e relatório de controle 1.0.2-draft (MASTER_TEMPLATE_STATUS = READY_FOR_LEGAL_REVIEW)."
+  },
+  "correction": {
+    "reason": "DOC-MODELS §3: a candidata reaproveitava o pacote da Revisão 1 com o rótulo de aprovação. Passa a ter representação própria: revisão jurídica pendente, sem alegação de aprovação. Não promovida.",
+    "date": "2026-12-12"
+  }
+}

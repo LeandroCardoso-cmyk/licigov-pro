@@ -127,7 +127,7 @@ export default function ItemSourceUpdateConfirm({ itemId, onClose, onApplied }: 
               disabled={busy}
               className="rounded-md bg-amber-600 px-3 py-1 text-xs font-medium text-primary-foreground hover:bg-amber-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
             >
-              {apply.isPending ? "Aplicando..." : model.revokes ? "Confirmar: aplicar e revogar a decisão" : "Confirmar e aplicar"}
+              {apply.isPending ? "Aplicando..." : model.revokes ? "Confirmar: aplicar e reabrir a rejeição" : data.preservesTechnicalDecision ? "Confirmar a nova base de preços" : "Confirmar e aplicar"}
             </button>
           </div>
         </>

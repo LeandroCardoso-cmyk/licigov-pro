@@ -20,6 +20,17 @@ export interface TimelinePanelProps {
   timeline?: TimelineEvent[];
 }
 
+/** PROMPT 13 / Frente K — rótulos em português para os tipos técnicos de evento. */
+export const TIMELINE_EVENT_LABELS: Record<string, string> = {
+  decision: "Decisão / registro",
+  change: "Alteração",
+  recommendation: "Sugestão (IA)",
+  created: "Criação",
+  stage_change: "Mudança de etapa",
+};
+export const timelineEventLabel = (t: string): string => TIMELINE_EVENT_LABELS[t] ?? "Evento";
+export const timelineActorLabel = (a: string): string => (/^\d+$/.test(a) ? `usuário nº ${a}` : a === "sistema" ? "sistema" : a);
+
 function formatDateTime(value: string): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
@@ -40,11 +51,11 @@ export default function TimelinePanel({ timeline = [] }: TimelinePanelProps) {
             <li key={ev.id} className="relative">
               <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white bg-indigo-500" />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-indigo-700">{ev.eventType}</span>
+                <span className="text-xs font-semibold text-indigo-700">{timelineEventLabel(ev.eventType)}</span>
                 <span className="text-[11px] text-muted-foreground">{formatDateTime(ev.createdAt)}</span>
               </div>
               <p className="text-sm text-foreground">{ev.summary}</p>
-              <p className="text-xs text-muted-foreground">por {ev.actor}</p>
+              <p className="text-xs text-muted-foreground">por {timelineActorLabel(ev.actor)}</p>
             </li>
           ))}
         </ol>

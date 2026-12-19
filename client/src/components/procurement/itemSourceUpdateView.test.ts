@@ -9,9 +9,9 @@ import {
 } from "./itemSourceUpdateView";
 
 const PREVIEW: SourceUpdatePreview = {
-  itemId: "i1", description: "Papel A4", status: "aprovado", revokesDecision: "aprovado", statusAfter: "em_analise",
-  current: { quoteCount: 2, averageCents: 11000, quotes: [] },
-  proposed: { quoteCount: 3, averageCents: 150000, quotes: [] },
+  itemId: "i1", description: "Papel A4", status: "aprovado", revokesDecision: null, preservesTechnicalDecision: true, statusAfter: "aprovado",
+  current: { quoteCount: 2, averageCents: 11000, fictitiousQuoteCount: 0, quotes: [] },
+  proposed: { quoteCount: 3, averageCents: 150000, fictitiousQuoteCount: 0, quotes: [] },
   averageDeltaCents: 139000,
   added: [{ quoteId: "c", supplier: "Papelaria C", valueCents: 20000 }, { quoteId: "d", supplier: "", valueCents: null }],
   removed: [{ quoteId: "e", supplier: "Papelaria E", valueCents: 9000 }],
@@ -25,8 +25,9 @@ describe("R9 / SEM-052 — modelo da confirmação (atual × proposto)", () => {
     expect(m.title).toBe("Comparativo de cotações — Papel A4");
     expect(m.rows).toEqual([
       { label: "Cotações com preço", before: "2", after: "3" },
-      { label: "Preço médio (referência)", before: "R$ 110,00", after: "R$ 1.500,00" },
-      { label: "Situação do item", before: "Aprovado", after: "Em análise" },
+      { label: "Cotações de fonte fictícia", before: "0", after: "0" },
+      { label: "Preço médio das cotações com preço", before: "R$ 110,00", after: "R$ 1.500,00" },
+      { label: "Situação do item", before: "Aprovado", after: "Aprovado" },
     ]);
     expect(m.averageDelta).toBe("+R$ 1.390,00");
     expect(m.added).toEqual(["Papelaria C — R$ 200,00", "Fornecedor não identificado — sem preço"]);
@@ -34,16 +35,21 @@ describe("R9 / SEM-052 — modelo da confirmação (atual × proposto)", () => {
     expect(m.changed).toEqual(["Papelaria B: R$ 120,00 → R$ 150,00"]);
   });
 
-  it("declara EXPLICITAMENTE a revogação da aprovação (e da rejeição); pendente não revoga nada", () => {
+  it("PROMPT 14: aprovação técnica PRESERVADA (confirmação = decisão financeira); rejeição reaberta; pendente não revoga nada", () => {
     const approved = sourceUpdateConfirmModel(PREVIEW);
-    expect(approved.revokes).toBe(true);
-    expect(approved.decisionNotice).toMatch(/aprovação humana deste item será REVOGADA/);
-    const rejected = sourceUpdateConfirmModel({ ...PREVIEW, status: "rejeitado", revokesDecision: "rejeitado" });
+    expect(approved.revokes).toBe(false);
+    expect(approved.decisionNotice).toMatch(/aprovação técnica .* PRESERVADA/);
+    expect(approved.decisionNotice).toMatch(/confirma a nova base de preços/);
+    const rejected = sourceUpdateConfirmModel({ ...PREVIEW, status: "rejeitado", revokesDecision: "rejeitado", preservesTechnicalDecision: false, statusAfter: "em_analise" });
     expect(rejected.decisionNotice).toMatch(/rejeição registrada deste item será REVOGADA/);
-    const pending = sourceUpdateConfirmModel({ ...PREVIEW, status: "pendente", revokesDecision: null, statusAfter: "pendente" });
+    const pending = sourceUpdateConfirmModel({ ...PREVIEW, status: "pendente", revokesDecision: null, preservesTechnicalDecision: false, statusAfter: "pendente" });
     expect(pending.revokes).toBe(false);
     expect(pending.decisionNotice).toMatch(/nenhuma decisão humana é revogada/);
     expect(sourceUpdateConfirmModel({ ...PREVIEW, averageDeltaCents: -500 }).averageDelta).toBe("-R$ 5,00");
+    // INT-031..033 — sem média anterior: indisponível (nunca R$ 0,00), variação não calculada; fictícia = demonstrativo.
+    const first = sourceUpdateConfirmModel({ ...PREVIEW, current: { quoteCount: 0, averageCents: null, fictitiousQuoteCount: 0, quotes: [] }, proposed: { quoteCount: 2, averageCents: 11000, fictitiousQuoteCount: 2, quotes: [] }, averageDeltaCents: null });
+    expect(first.rows[2]).toEqual({ label: "Preço médio (demonstrativo — não é referência)", before: "indisponível (sem cotação com preço)", after: "R$ 110,00" });
+    expect(first.averageDelta).toBe("não se aplica (sem média anterior)");
   });
 
   it("a mutação leva SEMPRE o token da prévia exibida; CONFLICT/SOURCE_UPDATE_STALE = confirmação desatualizada", () => {

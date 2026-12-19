@@ -1,0 +1,132 @@
+{
+  "R1_PREPARATION": {
+    "typedDecisions": 17,
+    "metrics": {
+      "TOTAL_TEMPLATE_FIELDS": 185,
+      "AUTO_RESOLVED": 20,
+      "ORG_REUSED": 33,
+      "TR_PROJECTED": 1,
+      "DECIDED": 17,
+      "CONDITIONAL_HIDDEN": 46,
+      "POST_AWARD_HIDDEN": 20,
+      "OPTIONAL_HIDDEN": 25,
+      "MANUAL_DECISIONS_VISIBLE": 0,
+      "LEGACY_SHADOWED": 0,
+      "BY_CLASS": {
+        "CANONICAL": 22,
+        "ORG_PROFILE": 34,
+        "TR_PROJECTION": 37,
+        "PROCESS_DECISION": 21,
+        "CONDITIONAL": 51,
+        "POST_AWARD": 20
+      },
+      "UPSTREAM_TR_REUSED": 21,
+      "TR_PENDING": 0,
+      "PROFILE_INCOMPLETE": 0,
+      "ORG_ROLES_REUSED": 8,
+      "ORG_POLICIES_REUSED": 25,
+      "ORG_DEFAULTS_APPLIED": 0,
+      "AUTO_FROM_PLATFORM": 2,
+      "AUTO_FROM_PRICE_RESEARCH": 1,
+      "AUTO_FROM_ITEMS": 2,
+      "AUTO_FROM_CERTAME_CONFIG": 13,
+      "AUTO_FROM_SCHEDULE": 0,
+      "AUTO_FROM_LIFECYCLE": 1,
+      "TRUE_NEW_DECISIONS_VISIBLE": 0,
+      "PENDING_IN_SOURCE": 0,
+      "DEFERRED_PUBLICATION": 0,
+      "BY_AUTHORITY": {
+        "EXISTING_CANONICAL": 8,
+        "ORG_ROLE_PROFILE": 8,
+        "ORG_POLICY_PROFILE": 26,
+        "PLATFORM_PROFILE": 2,
+        "UPSTREAM_PROCESS": 5,
+        "UPSTREAM_DFD": 1,
+        "UPSTREAM_ETP": 0,
+        "UPSTREAM_ITEMS": 3,
+        "UPSTREAM_PRICE_RESEARCH": 2,
+        "UPSTREAM_TR": 37,
+        "CERTAME_CONFIG": 15,
+        "CERTAME_SCHEDULE": 6,
+        "LIFECYCLE_SYSTEM": 1,
+        "CONDITIONAL": 51,
+        "POST_AWARD": 20
+      }
+    }
+  },
+  "R1_PRELIMINARY": {
+    "manifestId": "tplm1_f4b37712094d821325",
+    "manifestHash": null,
+    "composedOutputHash": "41e3290e1eca6288f9327be0d1d1eacd1269c46e9cfd44b2acf9083c04d0bded",
+    "sections": 38,
+    "annexes": [
+      "## ANEXO I",
+      "## ANEXO II",
+      "## ANEXO III",
+      "## ANEXO IV"
+    ],
+    "docx": {
+      "sha256": "6ab54b8f5a72c1efa845c4da4a6c9ca512cb12e0d4f2432794e6edb9c72d9ee9",
+      "bytes": 40035
+    },
+    "pdf": {
+      "sha256": "b6bd7f234b40641a85a672c7ce9519e893cc7e25447e7211500d52b75b4c5de7",
+      "bytes": 90458,
+      "pages": 26
+    }
+  },
+  "R1_OFFICIAL_RECOMPOSED": {
+    "manifestId": "tplm1_32926b7ac8269a3b50",
+    "composedOutputHash": "302c9467c76f02b20b0d212106079d1d9a6afaa1e80709b341be24ff91c8dc61",
+    "sections": 38,
+    "annexes": [
+      "## ANEXO I",
+      "## ANEXO II",
+      "## ANEXO III",
+      "## ANEXO IV"
+    ],
+    "docx": {
+      "sha256": "3f46bcd73aa5a0805930629d7e630b909ecfa7ae4a94ed93246a99936d548878",
+      "bytes": 39995
+    },
+    "pdf": {
+      "sha256": "9bccdbe1e49d44d17b3db3125cf377f1dfec29f2261a1c2e178bf0aa60ce4153",
+      "bytes": 90384,
+      "pages": 26
+    },
+    "emissionAfterRecompose": "BLOCKED_HUMAN_REVIEW (Emissão bloqueada: O conteúdo ainda tem 3 marcador(es) [REVISAR] — resolva-os antes de emitir (trechos do modelo: pelo painel de revisão; demais: no editor, sal)"
+  },
+  "R2": {
+    "deferred": {
+      "manifestId": "tplm1_ee1ef1b3bbaf11f56e",
+      "composedOutputHash": "cdaa854d847bedb7e6ccf26ff689109dabdd65b31a523438fe0c2f94c0ce12e6",
+      "deferredPublication": [
+        "controle.dataDivulgacaoPrevista",
+        "processo.dataAbertura",
+        "processo.dataFimRecebimentoPropostas",
+        "processo.dataInicioRecebimentoPropostas",
+        "processo.horarioAbertura",
+        "processo.horarioFimRecebimentoPropostas",
+        "processo.numeroPregao"
+      ],
+      "docx": {
+        "sha256": "e182d8b3cf93379fea4b8ec3415fca149f29e528d5d14f6363186db44ebc6bcb"
+      },
+      "pdf": {
+        "sha256": "5df95bea45357e29e81aa0c45b57e3a5ec3ed2da473dfc353e0f3101522529ea",
+        "pages": 26
+      }
+    },
+    "filled": {
+      "manifestId": "tplm1_fe3d8f39b6fb9a73ee",
+      "composedOutputHash": "131b057e37a91ad944d7621d9d7dd96dd9a5512b708d78c9ad65afc612395c94",
+      "docx": {
+        "sha256": "f348a499940bc76409cb74571abe9cc637453135d5198ddb4ddb95baf47e4ba5"
+      },
+      "pdf": {
+        "sha256": "02044e10968a5a572f7875f96044c2371cd92e78c60194616fc0c59d77163331",
+        "pages": 26
+      }
+    }
+  }
+}

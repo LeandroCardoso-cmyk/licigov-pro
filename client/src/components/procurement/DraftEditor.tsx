@@ -1,4 +1,6 @@
+import { useSubjectScope } from "./contractingSubjectScope";
 import { useEffect, useRef, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { shouldRotateSaveKeyOnError } from "./saveKeyPolicy";
@@ -28,7 +30,10 @@ export type DraftEditorProps = {
 };
 
 export default function DraftEditor({ processId, kind, content, contentHash, onDirtyChange }: DraftEditorProps) {
+  const sx = useSubjectScope();
   const utils = trpc.useUtils();
+  // PROMPT 11 / Frente E — Visualizador só visualiza (o backend recusa saveReviewableDraft abaixo de operator).
+  const { canAuthor } = useProcessPermissions();
   const { key: saveKey, rotate: rotateSaveKey } = useIdempotencyKey();
   const [text, setText] = useState(content);
   const [conflict, setConflict] = useState(false);
@@ -77,7 +82,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-sm font-medium text-foreground">Conteúdo</span>
         <div role="tablist" aria-label="Modo do conteúdo" className="inline-flex rounded-lg border border-border p-0.5 text-xs">
-          {([["view", "Visualizar"], ["edit", "Editar texto"]] as const).map(([m, label]) => (
+          {(canAuthor ? [["view", "Visualizar"], ["edit", "Editar texto"]] as const : [["view", "Visualizar"]] as const).map(([m, label]) => (
             <button
               key={m}
               type="button"
@@ -91,8 +96,8 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
           ))}
         </div>
       </div>
-      {mode === "view" ? (
-        <div className="max-h-[36rem] overflow-auto rounded-lg border border-border bg-background p-4">
+      {mode === "view" || !canAuthor ? (
+        <div className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-background p-4">
           <DocumentMarkdownView content={text} ariaLabel="Visualização do rascunho" />
         </div>
       ) : (
@@ -111,10 +116,10 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
           />
         </label>
       )}
-      <div className="mt-3 flex items-center gap-3">
+      {canAuthor && <div className="mt-3 flex items-center gap-3">
         <button
           type="button"
-          onClick={() => save.mutate({ processId, kind, content: text, expectedContentHash: contentHash, idempotencyKey: saveKey })}
+          onClick={() => save.mutate(sx({ processId, kind, content: text, expectedContentHash: contentHash, idempotencyKey: saveKey }))}
           disabled={!text.trim() || !dirty || save.isPending}
           className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
         >
@@ -126,7 +131,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
         {save.isError && save.error?.data?.code !== "CONFLICT" && (
           <span className="text-sm text-destructive">{save.error?.message || "Falha ao salvar as alterações."}</span>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

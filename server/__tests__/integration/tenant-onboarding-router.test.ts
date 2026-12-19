@@ -8,6 +8,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { makeContext } from "../helpers/fixtures";
 
 vi.mock("../../services/tenantOnboardingService", () => ({ onboardTenant: vi.fn() }));
+// ADMIN-1: a rota exige a capacidade `commercial.manage`; autoridade de plataforma relida do banco a cada requisição.
+// Aqui o banco é simulado em modo de TRANSIÇÃO (sem Owner designado ⇒ admin preserva as capacidades delegáveis).
+vi.mock("../../db/platformAuthority", async () => {
+  const { resolvePlatformAuthority } = await import("../../domain/platformCapabilities");
+  return { loadPlatformAuthority: vi.fn(async (_id: number, role: string) => resolvePlatformAuthority({ role, grantedCapabilities: [], activeOwnerCount: 0 })) };
+});
 
 import { onboardTenant } from "../../services/tenantOnboardingService";
 import { tenantOnboardingRouter } from "../../routers/tenantOnboardingRouter";
@@ -31,9 +37,10 @@ describe("tenantOnboardingRouter · create", () => {
     expect(onboardTenantMock).not.toHaveBeenCalled();
   });
 
-  it("sem sessão → FORBIDDEN (adminProcedure não distingue 'sem sessão' de 'não-admin')", async () => {
+  it("sem sessão → UNAUTHORIZED (ADMIN-1: procedure de plataforma distingue 'sem sessão' de 'não-admin')", async () => {
     const caller = tenantOnboardingRouter.createCaller(makeContext(null) as never);
-    await expect(caller.create(VALID_INPUT)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.create(VALID_INPUT)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(onboardTenantMock).not.toHaveBeenCalled();
   });
 
   it("slug com maiúsculas/espaços é rejeitado pelo zod", async () => {

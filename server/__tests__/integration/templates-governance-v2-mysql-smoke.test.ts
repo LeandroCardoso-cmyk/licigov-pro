@@ -433,6 +433,23 @@ describe.skipIf(!DB)("Template Governance V2 (MySQL real)", () => {
     expect(viaRoute.origin.ownership).toBe("DERIVED");
     const catalog: any = await tpl(a).catalog.list({});
     expect(catalog.find((r: any) => r.slug === "edital-derivado-rev")).toMatchObject({ originState: "RECORDED", origin: { ownership: "DERIVED" } });
+    // DOC-MODELS §4 — procedência OBRIGATÓRIA: falha ao gravá-la ⇒ rascunho existe, mas o resultado e os avisos dizem a verdade (nunca
+    // "lineage registrado"), o catálogo mostra NO_PROVENANCE, a disponibilização fica BLOQUEADA e o replay com a mesma chave completa a procedência.
+    const base = wports();
+    const failing = { ...base, governance: { ...base.governance!, recordGovernanceDecision: async () => { throw new Error("falha simulada do ledger de governança"); } } };
+    const kf = key("der-fail");
+    const broken = await new TemplateDerivationService(failing as any).derive(ctxOf(a), { source: { kind: "PLATFORM_PACKAGE", modelKey: BLL.modelKey }, slug: "edital-sem-procedencia", displayName: "Sem procedência", confirm: true, idempotencyKey: kf, decision: decision() } as any);
+    expect(broken.provenance.status).toBe("FAILED");
+    expect(broken.notices.join(" ")).not.toMatch(/lineage está registrado/);
+    expect(broken.notices.join(" ")).toMatch(/NÃO foi registrada/);
+    expect(((await tpl(a).catalog.list({})) as any[]).find((r) => r.slug === "edital-sem-procedencia")).toMatchObject({ originState: "NO_PROVENANCE" });
+    await wf().approve(ctxOf(a), lifecycle(broken.revision.id, "DRAFT", "ap-fail"));
+    const blocked = await wf().publish(ctxOf(a), lifecycle(broken.revision.id, "APPROVED", "pb-fail")).then(() => "PUBLICADO", (e: any) => `${e.code} ${JSON.stringify(e.issues ?? [])}`);
+    expect(blocked).toMatch(/PUBLICATION_BLOCKED/); expect(blocked).toMatch(/SOURCE_PROVENANCE/);
+    expect((await wports().repository.getRevision(a, broken.revision.id))!.status).toBe("APPROVED");
+    const repaired = await new TemplateDerivationService(wports()).derive(ctxOf(a), { source: { kind: "PLATFORM_PACKAGE", modelKey: BLL.modelKey }, slug: "edital-sem-procedencia", displayName: "Sem procedência", confirm: true, idempotencyKey: kf, decision: decision() } as any);
+    expect(repaired).toMatchObject({ replayed: true, provenance: { status: "RECORDED" } });
+    expect(repaired.identity.id).toBe(broken.identity.id);
   }, 300_000);
 
   it("DER-2 — fluxo completo do órgão SEM parecer prévio: derivar → prontidão técnica → aprovar → publicar no catálogo interno → vincular em escopo próprio; a Revisão 1 e seu vínculo seguem intactos", async () => {
@@ -531,4 +548,36 @@ describe.skipIf(!DB)("Template Governance V2 (MySQL real)", () => {
     // a política não vaza para o ledger de procedência: decisões de procedência seguem por revisão
     expect(await count("SELECT COUNT(*) n FROM institutional_decisions WHERE organization_id = ? AND subject_type = ?", [org, IMPORT_PROVENANCE_SUBJECT])).toBe(1);
   }, 300_000);
+
+  it("ADO-1 (DOC-MODELS §7) — plano de adoção + preparação em lote pelas rotas: idempotente por item, falha isolada, nada aprovado/publicado/vinculado, tenant isolado", async () => {
+    const a = (await seedWorld(conn, newOrg(), "ado1a", { flagOn: true }), ORGS[ORGS.length - 1]);
+    const b = (await seedWorld(conn, newOrg(), "ado1b", { flagOn: true }), ORGS[ORGS.length - 1]);
+    const plan0: any = await tpl(a, "operator").derivation.adoptionPlan();
+    const bll0 = plan0.find((i: any) => i.package.modelKey === BLL.modelKey);
+    expect(bll0).toMatchObject({ state: "NOT_ADOPTED", action: "DERIVE", package: { legalReviewStatus: "PENDENTE_REVISAO_JURIDICA" } });
+    expect(plan0.map((i: any) => i.package.version)).not.toContain("1.0.2-draft"); // candidata nunca é oferecida
+    const bindingsBefore = await count("SELECT COUNT(*) n FROM institutional_template_bindings WHERE organization_id = ?", [a]);
+    const k = key("lote");
+    const r1: any = await tpl(a, "operator").derivation.deriveBatch({ modelKeys: [BLL.modelKey, "MODELO_INEXISTENTE"], confirm: true, idempotencyKey: k });
+    expect(r1.map((x: any) => [x.modelKey, x.status])).toEqual([[BLL.modelKey, "DERIVED"], ["MODELO_INEXISTENTE", "FAILED"]]);
+    expect(r1[0]).toMatchObject({ provenance: { status: "RECORDED" }, revision: { status: "DRAFT" } });
+    // repetir o lote converge (sem duplicar identidade/revisão)
+    const r2: any = await tpl(a, "operator").derivation.deriveBatch({ modelKeys: [BLL.modelKey], confirm: true, idempotencyKey: k });
+    expect(r2[0]).toMatchObject({ status: "REPLAYED" }); expect(r2[0].identity.id).toBe(r1[0].identity.id);
+    expect(await count("SELECT COUNT(*) n FROM institutional_template_revisions WHERE organization_id = ? AND identity_id = ?", [a, r1[0].identity.id])).toBe(1);
+    // nada aprovado, publicado ou vinculado
+    expect(await count("SELECT COUNT(*) n FROM institutional_template_revisions WHERE organization_id = ? AND status <> 'DRAFT' AND identity_id = ?", [a, r1[0].identity.id])).toBe(0);
+    expect(await count("SELECT COUNT(*) n FROM institutional_template_bindings WHERE organization_id = ?", [a])).toBe(bindingsBefore);
+    // plano após a adoção: atual e não customizado
+    const plan1: any = await tpl(a, "operator").derivation.adoptionPlan();
+    expect(plan1.find((i: any) => i.package.modelKey === BLL.modelKey)).toMatchObject({ state: "ADOPTED_CURRENT", action: "NONE", adopted: [{ identityId: r1[0].identity.id, customization: "NOT_CUSTOMIZED", activelyBound: false }] });
+    // RBAC e confirmação: viewer não prepara; sem confirmação nada é criado
+    await expect(tpl(a, "viewer").derivation.deriveBatch({ modelKeys: [BLL.modelKey], confirm: true, idempotencyKey: key("v") })).rejects.toThrow();
+    await expect(tpl(b, "operator").derivation.deriveBatch({ modelKeys: [BLL.modelKey], confirm: false, idempotencyKey: key("nc") })).rejects.toThrow(/confirma/i);
+    // tenant isolado: o órgão B não vê a adoção do órgão A
+    const planB: any = await tpl(b, "operator").derivation.adoptionPlan();
+    expect(planB.find((i: any) => i.package.modelKey === BLL.modelKey)).toMatchObject({ state: "NOT_ADOPTED" });
+    expect(JSON.stringify(planB)).not.toContain(r1[0].identity.id);
+  }, 300_000);
+
 });

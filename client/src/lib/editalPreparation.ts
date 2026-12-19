@@ -66,7 +66,11 @@ export interface PrepField {
   /** Havia valor legado no ledger neste caminho, hoje coberto por autoridade canônica/TR exato: preservado como história e IGNORADO. */
   shadowedLegacy?: boolean;
 }
-export type TrPinState = { state: "NOT_SELECTED" } | { state: "VALID"; ref: { documentId: string; version: number; contentHash: string } } | { state: "INVALID"; code: string };
+export type TrPinState = { state: "NOT_SELECTED" } | { state: "VALID"; ref: { documentId: string; version: number; contentHash: string } } | { state: "INVALID"; code: string }
+  /** PROMPT 14.3 — minuta EXATA do TR (preliminar): vale para compor a MINUTA; a emissão exige o TR oficial. */
+  | { state: "PRELIMINARY"; ref: { documentId: string; revision: number; contentHash: string } };
+/** TR exato utilizável para a ELABORAÇÃO (oficial ou minuta preliminar exata). */
+export const trReferenceUsable = (s: TrPinState): boolean => s.state === "VALID" || s.state === "PRELIMINARY";
 export interface PrepSection { source: string; scope: "ORG" | "PROCESS"; fields: readonly PrepField[]; pendingRequired: number }
 export interface CanonicalReadOnlyField { name: string; source: string; path: string; type: string; description: string; status: FieldStatus; displayValue?: unknown; origin: PrepOrigin; authority?: AuthorityClass; entry?: EntryPoint; reason?: string }
 export interface SummaryGroup { id: string; title: string; total: number; resolved: number; reused: number; pending: number; blockedCanonical: number }
@@ -108,7 +112,8 @@ export interface PreparationStateView {
   /** PublicationReadiness + projeção do cronograma (não bloqueiam a geração). Ausente quando o modelo não tem dados de publicação. */
   publication?: PublicationView;
   /** Derivadas do catálogo da revisão vinculada (o servidor reaplica o gate). Ausente ⇒ sem capability. */
-  capabilities?: { governedDraftRecomposition: boolean };
+  /** `progressiveDraft` (HOM20-COMP-01, servidor): a minuta compõe com lacunas explícitas; perfil, origem e decisões bloqueiam só a emissão. */
+  capabilities?: { governedDraftRecomposition: boolean; progressiveDraft?: boolean };
 }
 
 export const DURATION_UNIT_LABEL: Record<string, string> = {
@@ -559,13 +564,30 @@ export const STALE_NOTICE = "Outra pessoa alterou estes dados antes do seu regis
 export interface PreflightIssueView { code: string; source?: string; path?: string; message: string }
 export type PreflightView =
   | { status: "NOT_APPLICABLE" }
-  | { status: "READY_FOR_COMPOSITION"; templateRevisionId: string; templateSemanticHash: string }
+  | {
+    status: "READY_FOR_COMPOSITION"; templateRevisionId: string; templateSemanticHash: string;
+    /** HOM20-COMP-01 — lacunas da minuta progressiva (o servidor compõe com marcações [REVISAR]; a emissão segue bloqueada). */
+    draftGaps?: { missingValues: readonly string[]; pendingDecisions: readonly string[]; missingTableCells: readonly string[] };
+  }
   | { status: "BLOCKED"; issues: readonly PreflightIssueView[]; pendingDecisions?: number };
+
+/** HOM20-COMP-01 — resumo das lacunas da minuta progressiva (texto curto para a pessoa; `null` sem lacunas). */
+export function draftGapsSummary(p: PreflightView | undefined): string | null {
+  if (p?.status !== "READY_FOR_COMPOSITION" || !p.draftGaps) return null;
+  const g = p.draftGaps;
+  const n = (k: number, one: string, many: string): string => `${k} ${k === 1 ? one : many}`;
+  const parts = [
+    g.missingValues.length ? n(g.missingValues.length, "dado a informar na origem", "dados a informar na origem") : "",
+    g.pendingDecisions.length ? n(g.pendingDecisions.length, "decisão pendente (nenhuma alternativa escolhida)", "decisões pendentes (nenhuma alternativa escolhida)") : "",
+    g.missingTableCells.length ? n(g.missingTableCells.length, "coluna obrigatória incompleta em tabela da minuta (linhas preservadas)", "colunas obrigatórias incompletas em tabelas da minuta (linhas preservadas)") : "",
+  ].filter(Boolean);
+  return parts.length ? `A minuta pode ser composta com marcações [REVISAR]: ${parts.join("; ")}. A emissão oficial fica bloqueada até resolvê-las.` : null;
+}
 
 /** O botão "Gerar edital com modelo institucional" só é operacional com BOUND + TR exato + preflight READY (o backend segue fail-closed). */
 export function generateReady(bound: boolean, hasTrPin: boolean, preflight: PreflightView | undefined): { ready: boolean; reason?: string } {
   if (!bound) return { ready: true };
-  if (!hasTrPin) return { ready: false, reason: "Confirme o TR oficial exato." };
+  if (!hasTrPin) return { ready: false, reason: "Confirme o TR exato (versão oficial emitida ou minuta exata do TR)." };
   if (!preflight) return { ready: false, reason: "Verificando se as fontes estão prontas…" };
   if (preflight.status !== "READY_FOR_COMPOSITION") return { ready: false, reason: "Há pendências nas fontes do Edital: complete a preparação e verifique novamente." };
   return { ready: true };
@@ -591,6 +613,10 @@ export interface ReviewStateView {
   /** E2 — ausente em respostas anteriores à resolução por trecho (o painel cai no aviso genérico de marcadores). */
   slots?: readonly SlotView[];
   revalidation: { status: "PASSED" | "BLOCKED"; issues: readonly { code: string; path: string; message: string }[] };
+  /** PROMPT 14.3 — referências preliminares do M1 (minuta exata de outro documento); `stale` ⇒ a minuta referenciada mudou. */
+  preliminaryReferences?: readonly { kind: string; documentId: string; revision: number; draftStatus: string; stale: boolean }[];
+  /** OPERATIONAL-READINESS-02 (HF-VIS-01) — avisos de coerência não vinculantes (ausentes em respostas anteriores). */
+  coherenceNotices?: readonly { code: string; path: string; message: string }[];
 }
 
 /** Trechos do modelo ainda sem resolução humana válida (pendentes ou desatualizados). */
@@ -654,12 +680,22 @@ export function revalidationIssueMessage(i: { code: string; path: string; messag
       return `Uma informação do processo está em formato inválido para este modelo: ${variableOriginLabel(i.path)}.`;
     case "REFERENCE_NOT_PINNED":
       return "A minuta não está vinculada à versão exata do TR oficial: selecione o TR oficial e componha novamente.";
+    case "SOURCE_UNAVAILABLE":
+      if (i.path.startsWith("preliminary:")) return "A minuta do TR usada nesta composição foi alterada depois: selecione a versão atual da minuta do TR (ou o TR oficial emitido) e recomponha.";
+      return "Pendência na revalidação do modelo institucional (veja os detalhes técnicos).";
     case "CROSS_TENANT_REFERENCE":
       return "A minuta referencia um documento que não pertence a este órgão: componha novamente.";
     case "AI_SLOT_UNRESOLVED":
       return "Há trecho do modelo sem redação ou declaração registrada por pessoa: resolva-o no painel de revisão (apagar o marcador não basta).";
     case "AI_SLOT_RESOLUTION_STALE":
       return "Um trecho do modelo foi alterado depois de resolvido: registre novamente a redação atual no painel de revisão.";
+    // PROMPT 14.3 — pendências SÓ DE EMISSÃO (a minuta continua revisável e exportável).
+    case "PRELIMINARY_REFERENCE_NOT_ISSUABLE":
+      return "Esta minuta referencia a minuta preliminar do TR (ainda não emitida): para emitir o Edital, emita o TR, selecione o TR oficial e recomponha a minuta.";
+    case "BUDGET_ITEMS_DIVERGENT":
+      return "O valor total estimado não corresponde ao quadro de itens: corrija na Pesquisa de Preços e recomponha a minuta antes da emissão.";
+    case "SELECTION_ADJUDICATION_CONFLICT":
+      return "A forma de adjudicação confirmada no TR diverge da estrutura dos Itens usada pelo Edital (item × lote): ajuste os Itens ou a decisão do TR e recomponha a minuta antes da emissão.";
     default:
       return "Pendência na revalidação do modelo institucional (veja os detalhes técnicos).";
   }
@@ -672,12 +708,25 @@ export function revalidationIssueMessage(i: { code: string; path: string; messag
  */
 export function canRecomposeDraft(prep: Pick<PreparationStateView, "capabilities"> | null | undefined, review: ReviewStateView | null | undefined): boolean {
   if (prep?.capabilities?.governedDraftRecomposition) return true;
+  // PROMPT 14.3 — minuta composta sobre referência PRELIMINAR: trocar pela minuta atual ou pelo TR oficial é mudança de autoridade (R3).
+  if (review?.composedByTemplate && (review.preliminaryReferences?.length ?? 0) > 0) return true;
   return !!review?.composedByTemplate && review.revalidation.status === "BLOCKED" && review.revalidation.issues.some((i) => i.code === "SOURCE_CHANGED");
 }
 
+/**
+ * HOM20-PERSIST-01 — a minuta vigente existe mas NÃO foi composta por modelo (gerador anterior): compor pelo modelo é ADOÇÃO, uma nova versão
+ * governada (a anterior fica no histórico). O hash que a pessoa vê segue no pedido (CAS); nenhuma confirmação extra — o servidor só pede
+ * confirmação se houver edição humana, e recusa se a minuta mudou ou já foi emitida.
+ */
+export function adoptsLegacyDraft(draft: { contentHash?: string | null } | null | undefined, review: Pick<ReviewStateView, "composedByTemplate"> | null | undefined): boolean {
+  return !!draft?.contentHash && !!review && !review.composedByTemplate;
+}
+
 /** Resumo de prontidão para emitir: nada além de informar — a autoridade final é a revalidação do backend na emissão. */
-export function reviewReadiness(r: ReviewStateView | undefined): { ready: boolean; blockers: string[]; technical: string[] } {
-  if (!r || !r.composedByTemplate) return { ready: true, blockers: [], technical: [] };
+export function reviewReadiness(r: ReviewStateView | undefined): { ready: boolean; blockers: string[]; technical: string[]; notices: string[] } {
+  if (!r || !r.composedByTemplate) return { ready: true, blockers: [], technical: [], notices: [] };
+  // HF-VIS-01 — avisos de coerência: visíveis, mas não vinculantes (a autoridade continua sendo a revalidação do backend).
+  const notices = (r.coherenceNotices ?? []).map((n) => n.message);
   const blockers: string[] = [];
   const technical: string[] = [];
   const open = openSlots(r).length;
@@ -696,7 +745,7 @@ export function reviewReadiness(r: ReviewStateView | undefined): { ready: boolea
       technical.push(`${i.code} · ${i.path} — ${i.message}`);
     }
   }
-  return { ready: blockers.length === 0, blockers, technical };
+  return { ready: blockers.length === 0, blockers, technical, notices };
 }
 
 export interface AckOutcome { blockId: string; ok: boolean; error?: string }

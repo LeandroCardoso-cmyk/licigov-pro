@@ -1,4 +1,7 @@
 import BudgetDisclosureCard from "./BudgetDisclosureCard";
+import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { useState } from "react";
 import { trpc } from "../../lib/trpc";
 import { useIngestionCapabilities } from "@/hooks/ingestion/useIngestionCapabilities";
@@ -51,7 +54,15 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
   // M8-PRICE-IMPORT-001: conferir a extração (sem gravar) ANTES de importar — itens, cotações, linhas ignoradas e pendências.
   const [checkedText, setCheckedText] = useState<string | null>(null);
   const preview = trpc.procurementProcess.previewPriceResearch.useMutation();
-  const importResearch = trpc.procurementProcess.importPriceResearch.useMutation();
+  const utils = trpc.useUtils();
+  // PROMPT 14 / INT-029 — após importar, as telas que leem a mesma trilha (histórico, itens, eventos) são atualizadas.
+  const importResearch = trpc.procurementProcess.importPriceResearch.useMutation({
+    onSuccess: () => {
+      void utils.procurementProcess.loadProcess.invalidate({ processId });
+      void utils.procurementProcess.listItems.invalidate({ processId });
+      void utils.ingestion.listSessionHistory.invalidate();
+    },
+  });
   const items = importResearch.data?.intelligentItems ?? [];
   const p = preview.data;
   const previewCurrent = checkedText !== null && checkedText === text.trim() && !!p;
@@ -233,9 +244,11 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
 
 export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems }: PesquisaPrecosWorkspaceProps) {
   const { enabled, isLoading, error, isFetching, refetch } = useIngestionCapabilities();
+  // PROMPT 11 / Frente E — importar/conferir pesquisa exige operator; o Visualizador vê o estado e os itens.
+  const { canAuthor, readOnly } = useProcessPermissions();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl space-y-5 p-6">
       <div>
         <h1 className="text-xl font-semibold text-foreground">Pesquisa de Preços</h1>
         <p className="text-sm text-muted-foreground">
@@ -245,8 +258,15 @@ export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems 
       </div>
 
       {processId && <BudgetDisclosureCard processId={processId} />}
+      {/* HOM-MODEL-JOURNEY-01 — Relatório de Pesquisa pelo modelo vinculado, sobre a pesquisa/itens EXISTENTES (lacunas explícitas; nada vira estimativa oficial). */}
+      {processId && <BoundTemplateDraftSection kind="pesquisa_precos" processId={processId} reference="" />}
 
-      {isLoading ? (
+      {readOnly ? (
+        <div className="space-y-3">
+          <ReadOnlyNotice />
+          {onReviewItems && <button type="button" onClick={onReviewItems} className="rounded-lg border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted">Ver Itens Inteligentes</button>}
+        </div>
+      ) : !canAuthor ? null : isLoading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner className="size-4" /> Carregando…
         </div>

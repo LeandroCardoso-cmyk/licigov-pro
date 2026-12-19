@@ -1,6 +1,6 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
-import { SITUATION_CLASSES, SITUATION_LABELS, RECORD_TYPE_LABELS, formatDate } from "./labels";
+import { SITUATION_CLASSES, SITUATION_LABELS, RECORD_TYPE_LABELS, formatDate, documentProgressLabel, operationalStageLabel, situationLabel } from "./labels";
 
 /**
  * OperationalMonitoringPanel — REAL (tRPC).
@@ -57,9 +57,12 @@ export default function OperationalMonitoringPanel({ onOpen }: OperationalMonito
                   <td className="px-4 py-3 font-medium text-foreground">{r.processNumber}</td>
                   <td className="px-4 py-3"><p className="line-clamp-1 text-xs text-muted-foreground">{r.object}</p></td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{ORIGIN_LABELS[r.origin] ?? RECORD_TYPE_LABELS[r.origin] ?? r.origin}</td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">{r.currentStage}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
+                    <span>{operationalStageLabel(r.origin, r.currentStage)}</span>
+                    {documentProgressLabel(r.documentProgress) && <span className="block text-[11px]" data-testid="document-progress">Elaboração: {documentProgressLabel(r.documentProgress)}</span>}
+                  </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">{r.eventDate ? `${formatDate(r.eventDate)}${r.eventEndDate ? ` a ${formatDate(r.eventEndDate)}` : ""} · ${r.eventTime || "Dia inteiro"}` : "—"}</td>
-                  <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${SITUATION_CLASSES[r.situation] ?? SITUATION_CLASSES.cinza}`}>{SITUATION_LABELS[r.situation] ?? r.situation}</span></td>
+                  <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${SITUATION_CLASSES[r.situation] ?? SITUATION_CLASSES.cinza}`}>{situationLabel(r.situation, r.documentProgress)}</span></td>
                 </tr>
               ))}
             </tbody>

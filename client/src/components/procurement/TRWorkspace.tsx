@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
+import { awaitReconciliation } from "@/lib/generationReconciliation";
+import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import OfficialPromotionSection from "./OfficialPromotionSection";
@@ -15,6 +20,7 @@ import GenerationFollowUpNotice from "./GenerationFollowUpNotice";
 import { isHumanEditRefusal, needsReplaceConfirmation, planRegeneration } from "./regenerationGuard";
 import AuthoringSourcesSummary from "./AuthoringSourcesSummary";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
+import { DraftReviewNotice } from "./DraftReviewNotice";
 
 /**
  * TRWorkspace — REAL (wired to tRPC).
@@ -24,7 +30,7 @@ import { domainErrorMessage } from "@/lib/domainErrorMessage";
  *     classificação confirmada); quantidades/preços/totais entram por quadro gerado pelo sistema;
  *   - "Importar TR existente": a Secretaria já tem o TR — importado, revisado, aprovado e promovido a
  *     rascunho (o Edital reaproveita da mesma forma que um TR gerado).
- * Toda saída exige revisão humana; a emissão oficial exige revisão de terceiro (SoD).
+ * Toda saída exige revisão humana; a emissão interna exige papel de gestor (ver DraftReviewNotice / documentPromotionService).
  */
 
 export type TRWorkspaceProps = {
@@ -36,11 +42,16 @@ export type TRWorkspaceProps = {
 };
 
 export default function TRWorkspace({ processId = "", startWithImport = false, onDirtyChange }: TRWorkspaceProps) {
+  const { canAuthor, readOnly } = useProcessPermissions();
   const [object, setObject] = useState("");
   const utils = trpc.useUtils();
   // Objeto pré-preenchido com o do processo (sem reentrada de dado já existente).
-  const processQuery = trpc.procurementProcess.loadProcess.useQuery({ processId }, { enabled: !!processId });
-  const processObject = processQuery.data?.process?.object ?? "";
+  // PROMPT 15 — mesma tela para Licitação e Contratação Direta: na Direta o objeto vem do workspace (o `loadProcess` é da Licitação).
+  const subject = useContractingSubject();
+  const sx = useSubjectScope();
+  const isLicitacao = subject.kind === "licitacao";
+  const processQuery = trpc.procurementProcess.loadProcess.useQuery({ processId }, { enabled: !!processId && isLicitacao });
+  const processObject = (isLicitacao ? processQuery.data?.process?.object : subject.object) ?? "";
   useEffect(() => { if (!object && processObject) setObject(processObject); }, [processObject]);
 
   const { key: trKey, rotate: rotateTrKey } = useIdempotencyKey();
@@ -48,7 +59,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   // M8 — acompanhamento limitado da geração cuja resposta não chegou (o intervalo vem do hook, por ref: a query é declarada antes dele).
   const followInterval = useRef<number | false>(false);
   const reviewable = trpc.procurementProcess.reviewableDraft.useQuery(
-    { processId, kind: "tr" }, { enabled: !!processId, refetchInterval: () => followInterval.current },
+    sx({ processId, kind: "tr" as const }), { enabled: !!processId, refetchInterval: () => followInterval.current },
   );
   // PR-09 (SEM-014) — regenerar sobre conteúdo humano exige confirmação explícita (diálogo).
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -59,6 +70,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   const followUp = useGenerationFollowUp(reviewable.data?.draft, () => {
     rotateTrKey();
     if (processId) utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" });
+    if (processId) utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" });
   });
   followInterval.current = followUp.refetchInterval;
   useEffect(() => { if (followUp.following) void reviewable.refetch(); }, [followUp.following]);
@@ -72,9 +84,14 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
     onSuccess: () => {
       setConfirmOpen(false);
       rotateTrKey();
+      // C5 — a mutação só deixa de estar pendente quando as consultas já refletem a nova versão (botão não reabilita antes).
       if (processId) {
-        utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" });
-        utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" });
+        return awaitReconciliation([
+          utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" }),
+          // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+          utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" }),
+          utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" }),
+        ]);
       }
     },
   });
@@ -92,19 +109,21 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
     if (plan === "confirm") { setConfirmOpen(true); return; }
     draftAtRequest.current = draft;
     followUp.clear();
-    generateTR.mutate({
+    generateTR.mutate(sx({
       processId, object: object.trim(), idempotencyKey: trKey,
       // Hash do rascunho que o humano VIU: a confirmação vale só para este conteúdo (divergente ⇒ CONFLICT).
       expectedContentHash: draft?.contentHash, confirmReplace: confirmReplace || undefined,
-    });
+    }));
   };
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
       <h1 className="text-xl font-semibold text-foreground">
         TR — Termo de Referência
       </h1>
       <p className="text-sm text-muted-foreground">Art. 6º, XXIII da Lei 14.133/2021</p>
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
+      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={() => utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" })} />}
 
       <div className="mt-5 space-y-4 rounded-xl border border-border bg-card p-5">
         <h2 className="font-medium text-foreground">Gerar TR com base no processo</h2>
@@ -119,14 +138,15 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
             className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
           />
         </label>
-        <button
+        {readOnly && <ReadOnlyNotice className="mt-3" />}
+        {canAuthor && <button
           type="button"
           onClick={() => handleGenerate()}
           disabled={!processId || !object.trim() || generateTR.isPending || followUp.following || !!regenerationBlock}
           className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
         >
           {generateTR.isPending || followUp.following ? "Gerando..." : "Gerar TR com base no processo"}
-        </button>
+        </button>}
         {!processId && (
           <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
             Selecione um processo para gerar o TR.
@@ -141,9 +161,10 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       </div>
 
       {/* CONTEXT_REUSE 2.0 — camada estruturada do MESMO fluxo do TR: o Edital e o texto do TR consomem estes fatos. */}
-      {processId && <TrStructuredParamsSection processId={processId} onChanged={() => utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" })} />}
+      {/* PROMPT 15 — parâmetros estruturados (Edital) e dotação do certame são da Licitação. */}
+      {processId && isLicitacao && <TrStructuredParamsSection processId={processId} onChanged={() => utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" })} />}
       {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia) com registro único do processo. */}
-      {processId && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="drafting" />}
+      {processId && isLicitacao && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="drafting" />}
 
       {processId && (
         <div className="mt-5">
@@ -159,10 +180,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
           {/* A2 — explicabilidade mínima de fundamentação (estado + nº de evidências reais). */}
           <GroundingNotice grounding={reviewable.data?.draft?.grounding ?? null} content={draft.content} />
           <DemonstrativePriceNotice notice={reviewable.data?.draft?.priceNotice} />
-          <div className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
-            <strong>Revisão obrigatória.</strong> Rascunho editável (revisão humana) — gerado com base no
-            processo ou importado. Edite e salve; a emissão oficial exige revisão de um terceiro (SoD).
-          </div>
+          <DraftReviewNotice origin="Gerado com base no processo ou importado." />
           <div className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-2 font-semibold text-foreground">{draft.title}</h2>
             {/* C.4B.3B — edição humana governada do rascunho persistido. */}
@@ -178,7 +196,8 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       />
 
       {/* C.4B.1/C.4B.2 — autoridade oficial: revisão pré-emissão do conteúdo exato + emissão governada. */}
-      {processId && reviewable.data?.draft && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="finalizing" draftBudgetDigest={reviewable.data.draft.budgetDigest} />}
+      {processId && isLicitacao && reviewable.data?.draft && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="finalizing" draftBudgetDigest={reviewable.data.draft.budgetDigest} />}
+      {/* PROMPT 15.1 — emissão oficial pelo pipeline comum também na Contratação Direta (sujeito tipado no payload). */}
       <OfficialPromotionSection processId={processId} kind="tr" reviewSnapshot={reviewable.data?.draft ?? null} hasUnsavedEdits={editorDirty} />
     </div>
   );

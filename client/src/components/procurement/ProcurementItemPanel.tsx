@@ -9,7 +9,11 @@ import { provenanceLabel, riskTypeLabel, sessionByResearchId, severityLabel, typ
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import ItemSourceUpdateConfirm from "./ItemSourceUpdateConfirm";
 import { ITEM_STATUS_LABELS, approveAction, outlierSummary, quoteCountText } from "./itemSourceUpdateView";
+import ItemSpecificationBlock from "./ItemSpecificationBlock";
+import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { confirmGate, currentDecisionText, isPastSuggestion, SUGGESTION_STATE_LABEL, type CurrentCatmatDecisionUI } from "./catmatConfirmGate";
+import { quantityDisplay } from "./itemIntelligenceView";
+import { RECOMMENDATION_LABELS } from "@/lib/recommendationLabels";
 
 /**
  * ProcurementItemPanel — REAL (wired to tRPC).
@@ -68,6 +72,9 @@ export default function ProcurementItemPanel({
   onClose,
 }: ProcurementItemPanelProps) {
   const utils = trpc.useUtils();
+  // PROMPT 11 / Frente E — Visualizador: painel somente leitura (o backend continua exigindo operator nas decisões).
+  const { hasRole, isLoading: roleLoading } = useOrgRole();
+  const canOperate = !roleLoading && hasRole("operator");
   const { data, isLoading } = trpc.itemIntelligence.getItem.useQuery(
     { itemId },
     { enabled: !!itemId },
@@ -78,6 +85,9 @@ export default function ProcurementItemPanel({
     { procurementProcessId: itemProcessId, limit: 50, offset: 0 },
     { enabled: !!itemProcessId, retry: false },
   );
+  // PROMPT 14 / INT-019 — quantidade PREVISTA (Itens da contratação) pela mesma lista da tela (cache compartilhado).
+  const listForQty = trpc.procurementProcess.listItems.useQuery({ processId: itemProcessId }, { enabled: !!itemProcessId, refetchOnWindowFocus: false });
+  const qtyRow = listForQty.data?.items.find((x) => x.id === itemId) ?? null;
   const originByResearch = sessionByResearchId((historyQuery.data?.sessions ?? []) as SessionHistoryView[]);
 
   const invalidate = () => {
@@ -159,7 +169,7 @@ export default function ProcurementItemPanel({
         ? " Nenhuma alternativa contém todos os termos do objeto: são correspondências relacionadas, não equivalências comprovadas."
         : "");
       const label = res.catalogType === "catmat" ? "CATMAT" : "CATSER";
-      const via = res.method === "indice-sincronizado" ? " (índice de serviços, cada código verificado na fonte)" : "";
+      const via = res.method === "indice-sincronizado" ? (res.catalogType === "catser" ? " (índice de serviços, cada código verificado na fonte)" : " (índice CATMAT sincronizado — busca por palavras-chave, cada código verificado na fonte)") : "";
       const conflicts = res.identityConflicts.length > 0
         ? ` Código(s) ${res.identityConflicts.join(", ")} não apresentado(s): já registrado(s) neste item com outra descrição oficial (outro catálogo ou redação anterior) — para não confundir CATMAT e CATSER; se for o correto, use a substituição manual com justificativa.`
         : "";
@@ -247,7 +257,7 @@ export default function ProcurementItemPanel({
   const referenceBlocked = governance?.referenceBlockedReason === "FICTITIOUS_SOURCE";
 
   return (
-    <aside className="flex h-full w-full max-w-md flex-col border-l border-border bg-card">
+    <aside className="flex h-full w-full flex-col border-l border-border bg-card">
       <header className="flex items-center justify-between border-b border-border px-5 py-4">
         <h2 id={ITEM_PANEL_TITLE_ID} className="font-semibold text-foreground">Inteligência do Item</h2>
         {onClose && (
@@ -290,9 +300,17 @@ export default function ProcurementItemPanel({
               </span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              {item.quantity} {item.unit} · média {brl(item.averagePrice)}
+              {qtyRow ? `${quantityDisplay(qtyRow).text} ` : ""}{item.unit} · {item.suppliers.length === 0 ? "sem cotações (análise financeira indisponível)" : `média ${brl(item.averagePrice)}`}
             </p>
+            {!canOperate && !roleLoading && (
+              <p data-testid="read-only-notice" className="mt-2 rounded border border-border bg-muted px-2 py-1 text-xs text-muted-foreground">
+                Somente leitura — seu perfil permite consultar e exportar; decisões são registradas por operadores.
+              </p>
+            )}
           </div>
+
+          {/* PROMPT 11 / INT-001 — análise técnica da especificação (sem depender de preços) */}
+          <ItemSpecificationBlock itemId={item.id} processId={item.processId} canOperate={canOperate} onApplied={invalidateAll} />
 
           {/* 1. Pesquisa / fornecedores */}
           <Block title="Pesquisa de preços (fornecedores)">
@@ -346,6 +364,7 @@ export default function ProcurementItemPanel({
 
           {/* 3. CATMAT sugerido + alternativas (servidor decide) */}
           <Block title="CATMAT (decisão do servidor)">
+            <fieldset disabled={!canOperate} className="contents">
             {/* Classificação sobre o catálogo OFICIAL: o servidor indica a natureza (material/serviço) e o sistema consulta o
                 CATMAT/CATSER; só códigos retornados pela fonte viram alternativas confirmáveis. Nada é fabricado. */}
             <div data-testid="catmat-official-search" className="rounded-lg border border-border p-3">
@@ -578,6 +597,7 @@ export default function ProcurementItemPanel({
                 {decisionMsg}
               </p>
             )}
+            </fieldset>
           </Block>
 
           {/* 4. Especificações */}
@@ -676,10 +696,10 @@ export default function ProcurementItemPanel({
                     </div>
                     <p className="text-foreground">{r.summary}</p>
                     <p className="mt-1 text-muted-foreground">
-                      <strong>Reasoning:</strong> {r.reasoning}
+                      <strong>{RECOMMENDATION_LABELS.reasoning}:</strong> {r.reasoning}
                     </p>
                     <p className="mt-0.5 text-muted-foreground">
-                      <strong>Explainability:</strong> {r.explainability}
+                      <strong>{RECOMMENDATION_LABELS.explainability}:</strong> {r.explainability}
                     </p>
                     <p className="mt-0.5 text-muted-foreground">
                       <strong>Proveniência:</strong> {r.provenance}
@@ -700,6 +720,12 @@ export default function ProcurementItemPanel({
           <div className="space-y-3 px-5 py-4">
             {governance && (
               <div className="rounded-md border border-border p-3 text-xs" data-testid="approval-impact">
+                {governance.validQuoteCount === 0 ? (
+                  <p className="text-muted-foreground" data-testid="approval-no-price">
+                    Sem cotações: aprovar registra a análise técnica do item. Não há preço de referência — a estimativa fica
+                    indisponível até a pesquisa de preços (nunca R$ 0,00).
+                  </p>
+                ) : (<>
                 <p className="text-muted-foreground">
                   {referenceBlocked
                     ? (item.status === "aprovado" ? "Média operacional (fonte fictícia) — suspensa como preço de referência" : "Média operacional (fonte fictícia) — ao aprovar, NÃO vira preço de referência oficial")
@@ -713,6 +739,7 @@ export default function ProcurementItemPanel({
                 <p className="text-muted-foreground">
                   Média de {quoteCountText(governance.validQuoteCount, fictitious)}.
                 </p>
+                </>)}
                 {fictitious > 0 && (
                   <p role="status" data-testid="fictitious-quotes-warning" className="mt-2 rounded border border-amber-400 p-2 text-amber-800 dark:border-amber-700 dark:text-amber-300">
                     {referenceBlocked
@@ -727,9 +754,9 @@ export default function ProcurementItemPanel({
                       {outliers.map((o) => <li key={o}>{o}</li>)}
                     </ul>
                   </div>
-                ) : (
+                ) : governance.validQuoteCount > 0 ? (
                   <p className="mt-2 text-muted-foreground">Nenhuma cotação fora da curva.</p>
-                )}
+                ) : null}
               </div>
             )}
             {approve.block && (
@@ -739,7 +766,7 @@ export default function ProcurementItemPanel({
                 {governance?.sourceStateReason && governance.sourceState === "source_changed" && (
                   <p className="mt-1 text-muted-foreground">{governance.sourceStateReason}</p>
                 )}
-                {governance?.sourceState === "source_changed" && !confirmingSourceUpdate && (
+                {canOperate && governance?.sourceState === "source_changed" && !confirmingSourceUpdate && (
                   <button
                     type="button"
                     onClick={() => setConfirmingSourceUpdate(true)}
@@ -762,6 +789,7 @@ export default function ProcurementItemPanel({
                 {domainErrorMessage(approveItem.error.message, "Não foi possível aprovar o item.")}
               </p>
             )}
+            {canOperate && (
             <button
               type="button"
               onClick={() => approveItem.mutate({ itemId: item.id })}
@@ -771,6 +799,7 @@ export default function ProcurementItemPanel({
             >
               {approve.label}
             </button>
+            )}
           </div>
         </div>
       )}

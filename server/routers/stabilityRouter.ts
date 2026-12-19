@@ -1,10 +1,13 @@
 import { z }        from "zod";
-import { router, adminProcedure } from "../_core/trpc";
+import { router } from "../_core/trpc";
+import { platformStrategicProcedure } from "../_core/platformProcedures";
+
+/** ADMIN-6 — operação da plataforma (estado em memória, sem tela): ato estratégico (Owner no modo governado). */
+const adminProcedure = platformStrategicProcedure;
 import {
   recordMetric,
   buildStabilitySnapshot,
   isStable,
-  getActiveAnomalies,
 } from "../services/operationalStabilityService";
 import {
   buildHealthSnapshot,
@@ -12,14 +15,11 @@ import {
 } from "../services/serviceHealthService";
 import {
   createCheckpoint,
-  validateCheckpoint,
-  buildRecoveryPlan,
   getLatestCheckpoint,
 } from "../services/disasterRecoveryService";
 import {
   createPolicy,
   getActivePolicies,
-  auditPolicy,
 } from "../domain/operationalGovernance";
 import {
   getRecentCommunications,

@@ -79,7 +79,9 @@ describe("organizations.getCurrent — capacidade do PRÓPRIO tenant, só para m
     h.roleByUser.set(13, "owner");
     const r = await current(13);
     expect(JSON.stringify(r)).not.toContain("77");
-    expect(Object.keys(r).sort()).toEqual(["org", "priceGovernance", "role"]);
+    // CONTRACTUAL-READINESS-RELEASE-01 — + `institutionalAuthority` (vínculo real ⇒ true; projeção do admin de plataforma ⇒ false).
+    expect(Object.keys(r).sort()).toEqual(["institutionalAuthority", "org", "priceGovernance", "role"]);
+    expect(r.institutionalAuthority).toBe(true);
   });
 });
 

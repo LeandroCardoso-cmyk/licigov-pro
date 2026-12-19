@@ -55,12 +55,44 @@ vi.mock("../../services/contractService", () => {
     registerInForceLegacyContract: vi.fn(async () => ({ workspace: h.contract, created: true, provenance: "DECLARADO" })),
     generateContractDocument: vi.fn(async () => ({ document: null, officialDocumentId: "od", recommendation: {} })),
     createAddendum: vi.fn(async () => ({ addendum: null, requiresLegalOpinion: false })),
+    formalizeAddendum: vi.fn(async () => ({ addendum: null, expiration: null, replayed: false })),
     createApostille: vi.fn(async () => null),
     registerOccurrence: vi.fn(async () => null),
     requestContractLegalOpinion: vi.fn(async () => ({ requestId: "req-1" })),
     getContractLegalOpinion: vi.fn(async () => ({ response: null, documents: [] })),
+    listAddendumLegalOpinions: vi.fn(async () => []),
   };
 });
+
+// CONTRACTUAL-CLOSURE-01 — adoção da minuta composta: mockada (aqui só importa o piso de papel).
+vi.mock("../../services/contractComposedTermService", () => ({
+  adoptComposedAddendumTerm: vi.fn(async () => ({ termDocument: { id: "od", version: 2, lineageId: "l" }, generationManifestId: "m1", issuanceManifestId: "m2", replayed: false, resumed: false })),
+  // CONTRACTUAL-READINESS-01 — leitura da minuta composta / versão vigente do termo (sem efeitos).
+  getAddendumComposedTerm: vi.fn(async () => ({ addendum: { id: "adt-1", sequence: 1, status: "minuta" }, formalized: false, draft: null, review: null, currentTerm: null })),
+}));
+
+// CONTRACTUAL-READINESS-01 (complemento) — estado dos campos do termo: mockado (aqui só importa o piso de papel).
+vi.mock("../../services/contractInstrumentFieldsService", () => ({
+  getInstrumentFieldsState: vi.fn(async () => ({ status: "UNAVAILABLE", instrument: { kind: "aditivo", id: "adt-1", sequence: 1, status: "minuta", contractId: "c", contractNumber: "1/2026" }, reason: "sintético" })),
+}));
+
+// PROMPT 16 — registro de parecer externo do aditivo: mockado (aqui só importa o piso de papel).
+vi.mock("../../services/externalLegalOpinionService", () => ({
+  recordAddendumExternalLegalOpinion: vi.fn(async () => ({ decision: null, replayed: false })),
+  getAddendumExternalLegalOpinion: vi.fn(async () => ({ current: null, history: [], currentRevision: 0, termVersion: null })),
+  getAddendumExternalLegalOpinionDownload: vi.fn(async () => ({ url: "mem://x", fileName: "x.pdf", sha256: "0".repeat(64) })),
+  recordContractExternalLegalOpinion: vi.fn(async () => ({ decision: null, replayed: false })),
+  getContractExternalLegalOpinionDownload: vi.fn(async () => ({ url: "mem://x", fileName: "x.pdf", sha256: "0".repeat(64) })),
+}));
+
+// CONTRACTUAL-OPERATIONAL-FINAL-01 — ciclo de vida governado: mockado (aqui só importa o piso de papel).
+vi.mock("../../services/contractLifecycleService", () => ({
+  getContractLifecycleState: vi.fn(async () => ({ contractId: "c", status: "minuta" })),
+  activateContract: vi.fn(async () => ({ activation: null, replayed: false })),
+  registerContractPublication: vi.fn(async () => ({ publication: null, replayed: false })),
+  extinguishContract: vi.fn(async () => ({ extinction: null, replayed: false })),
+  formalizeApostille: vi.fn(async () => ({ formalization: null, replayed: false })),
+}));
 
 // SW-C1 / SEM-062 — `proposeInheritance` (leitura) delega a este serviço; mockado: aqui só importa o piso de papel.
 vi.mock("../../services/contractInheritanceService", () => ({
@@ -96,6 +128,9 @@ vi.mock("../../services/idempotencyService", () => ({
 import { contractWorkspaceRouter } from "../../routers/contractWorkspaceRouter";
 import { CONTRACT_WORKSPACE_RBAC_MATRIX, type ContractWorkspaceProcedureName } from "../../routers/contractWorkspaceRbac";
 import * as contractService from "../../services/contractService";
+import * as externalLegal from "../../services/externalLegalOpinionService";
+import * as composedTerm from "../../services/contractComposedTermService";
+import * as lifecycle from "../../services/contractLifecycleService";
 import * as contractDb from "../../db/contractWorkspace";
 import * as idem from "../../services/idempotencyService";
 
@@ -123,18 +158,36 @@ const VALID_INPUT: Record<ContractWorkspaceProcedureName, unknown> = {
   updateContract: { contractId: DRAFT, contractor: "Novo Fornecedor", expectedUpdatedAt: REV },
   generateDocuments: { contractId: CID, kind: "contrato" },
   createAddendum: { contractId: CID, addendumType: "prazo", justification: "prorrogação", idempotencyKey: "new006-cmd-add" },
+  addendumComposedTerm: { contractId: CID, addendumId: "adt-1" },
+  instrumentFieldsState: { contractId: CID, addendumId: "adt-1" },
+  templateComposition: { contractId: CID },
+  adoptComposedAddendumTerm: { contractId: CID, addendumId: "adt-1", generatedDocumentId: "gd-1", contentHash: "a".repeat(64), idempotencyKey: "new006-cmd-adopt" },
+  formalizeAddendum: { contractId: CID, addendumId: "adt-1", signedOn: "2026-11-20", formalizationReference: "Termo assinado", idempotencyKey: "new006-cmd-form" },
   createApostille: { contractId: CID, kind: "reajuste", idempotencyKey: "new006-cmd-apo" },
   registerOccurrence: { contractId: CID, description: "atraso na entrega" },
   requestLegalOpinion: { contractId: CID },
   getLegalOpinion: { requestId: "req-1" },
+  listAddendumLegalOpinions: { contractId: CID, addendumId: "adt-1" },
+  recordAddendumExternalLegalOpinion: { contractId: CID, addendumId: "adt-1", outcome: "parecer_externo_referenciado", reference: "Parecer nº 1/2026", authorName: "Procuradoria", actDate: "2026-11-20", expectedRevision: 0, idempotencyKey: "new006-ext-01" },
+  getAddendumExternalLegalOpinion: { contractId: CID, addendumId: "adt-1" },
+  getAddendumExternalLegalOpinionDownload: { contractId: CID, addendumId: "adt-1", decisionId: "idc_1" },
   proposeInheritance: { sourceType: "processo_licitatorio", sourceId: "p-1" },
+  contractLifecycleState: { contractId: CID },
+  recordContractExternalLegalOpinion: { contractId: CID, outcome: "parecer_externo_referenciado", reference: "Parecer nº 2/2026", authorName: "Procuradoria", actDate: "2026-11-20", expectedRevision: 0, idempotencyKey: "new006-cext-01" },
+  getContractExternalLegalOpinionDownload: { contractId: CID, decisionId: "idc_1" },
+  activateContract: { contractId: CID, mode: "interno", authorityName: "Autoridade sintética", authorityRole: "Cargo sintético", signature: { signedOn: "2026-11-20", signedInstrumentReference: "Contrato assinado nº 1", signatories: [] }, idempotencyKey: "new006-act-01" },
+  registerContractPublication: { contractId: CID, authorityName: "Autoridade sintética", authorityRole: "Cargo", publication: { kind: "pncp", reference: "PNCP 0001", publishedOn: "2026-11-21" }, expectedRevision: 0, idempotencyKey: "new006-pub-01" },
+  extinguishContract: { contractId: CID, extinction: { hypothesis: "termino_vigencia", effectiveOn: "2026-11-20", reason: "Término sintético do prazo", authorityName: "Autoridade", authorityRole: "Cargo", references: { completionReference: "Termo nº 1" } }, idempotencyKey: "new006-ext-02" },
+  formalizeApostille: { contractId: CID, apostilleId: "apo-1", signedOn: "2026-11-20", actReference: "Apostila nº 1", authorityName: "Autoridade", authorityRole: "Cargo", termPin: { documentId: "od", version: 1, contentHash: "a".repeat(64) }, idempotencyKey: "new006-apf-01" },
 };
 
 /** Todo efeito (serviço/escrita) que uma procedure pode disparar — tem de ficar em ZERO numa recusa. */
 const EFFECT_MOCKS = () => [
   contractService.createFromProcurement, contractService.createFromDirectProcurement, contractService.importExternalContract,
-  contractService.createManualContract, contractService.registerInForceLegacyContract, contractService.generateContractDocument, contractService.createAddendum,
+  contractService.createManualContract, contractService.registerInForceLegacyContract, contractService.generateContractDocument, contractService.createAddendum, contractService.formalizeAddendum,
   contractService.createApostille, contractService.registerOccurrence, contractService.requestContractLegalOpinion,
+  externalLegal.recordAddendumExternalLegalOpinion, composedTerm.adoptComposedAddendumTerm, externalLegal.recordContractExternalLegalOpinion,
+  lifecycle.activateContract, lifecycle.registerContractPublication, lifecycle.extinguishContract, lifecycle.formalizeApostille,
   contractDb.insertContractWorkspace, idem.checkIdempotency, idem.saveIdempotencyResult, idem.failIdempotencyKey,
   h.cas, h.recordProcessEvent,
 ].map(f => vi.mocked(f));
@@ -181,7 +234,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
 
   it("a matriz cobre EXATAMENTE as procedures do router (nova procedure ⇒ atualizar a matriz deliberadamente)", () => {
     expect(Object.keys(CONTRACT_WORKSPACE_RBAC_MATRIX).sort()).toEqual(procedures);
-    expect(procedures).toHaveLength(16);
+    expect(procedures).toHaveLength(32); // HOM-MODEL-JOURNEY-01 — + templateComposition (leitura); CONTRACTUAL-OPERATIONAL-FINAL-01 — + estado do ciclo de vida, controle jurídico da minuta (registro e download), ativação, divulgação, extinção e formalização do apostilamento; CONTRACTUAL-READINESS-01 — + addendumComposedTerm e instrumentFieldsState (leituras); CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
   });
 
   it("o builder declarado no código-fonte confere com a matriz, procedure a procedure", () => {
@@ -193,7 +246,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
     }
     // Nenhuma mutation ficou em tenantProcedure.
     const tenantDecls = [...src.matchAll(/\n  (\w+): tenantProcedure\b/g)].map(m => m[1]).sort();
-    expect(tenantDecls).toEqual(["getLegalOpinion", "listContracts", "listImported", "loadContract", "proposeInheritance"]);
+    expect(tenantDecls).toEqual(["addendumComposedTerm", "contractLifecycleState", "getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getContractExternalLegalOpinionDownload", "getLegalOpinion", "instrumentFieldsState", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance", "templateComposition"]);
   });
 
   it("todas as mutations exigem pelo menos operator; as leituras seguem tenantProcedure", () => {
@@ -253,16 +306,17 @@ describe("NEW-006 — comportamento por papel (router real, serviços mockados)"
     }
   }
 
-  it("viewer é recusado em TODAS as 11 mutations e aceito nas 5 leituras", () => {
+  it("viewer é recusado em TODAS as 19 mutations e aceito nas 12 leituras", () => {
     const denied = names.filter(n => !allowed("viewer", n));
     expect(denied.sort()).toEqual([
-      "createAddendum", "createApostille", "createFromDirectProcurement", "createFromProcurement", "createManual",
-      "generateDocuments", "importExternalContract", "registerInForceContract", "registerOccurrence", "requestLegalOpinion", "updateContract",
+      "activateContract", "adoptComposedAddendumTerm", "createAddendum", "createApostille", "createFromDirectProcurement", "createFromProcurement", "createManual",
+      "extinguishContract", "formalizeAddendum", "formalizeApostille", "generateDocuments", "importExternalContract", "recordAddendumExternalLegalOpinion",
+      "recordContractExternalLegalOpinion", "registerContractPublication", "registerInForceContract", "registerOccurrence", "requestLegalOpinion", "updateContract",
     ]);
   });
 
-  it("operator é recusado exatamente em createAddendum, createApostille e registerInForceContract", () => {
-    expect(names.filter(n => !allowed("operator", n)).sort()).toEqual(["createAddendum", "createApostille", "registerInForceContract"]);
+  it("operator é recusado exatamente nos atos institucionais (aditivo, apostilamento, ativação, divulgação, extinção, legado)", () => {
+    expect(names.filter(n => !allowed("operator", n)).sort()).toEqual(["activateContract", "adoptComposedAddendumTerm", "createAddendum", "createApostille", "extinguishContract", "formalizeAddendum", "formalizeApostille", "registerContractPublication", "registerInForceContract"]);
   });
 });
 
@@ -279,7 +333,18 @@ describe("NEW-006 — updateContract: campos = operator; mudança de status = ma
     expect(contractWrites()).toBe(1);
   });
 
-  for (const to of ["encerrado", "rescindido", "arquivado", "aditado"] as const) {
+  // CONTRACTUAL-OPERATIONAL-FINAL-01 (CA-COF11) — encerrado/rescindido não passam pelo editor genérico (ação governada "Registrar extinção").
+  for (const to of ["encerrado", "rescindido"] as const) {
+    for (const role of ["operator", "manager", "owner"] as const) {
+      it(`${role} mudando status vigente → ${to} pelo editor genérico ⇒ FORBIDDEN (extinção governada), nada gravado`, async () => {
+        await expect(call(role, "updateContract", { contractId: CID, status: to, expectedUpdatedAt: REV }))
+          .rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION") });
+        expect(contractWrites()).toBe(0);
+      });
+    }
+  }
+
+  for (const to of ["arquivado", "aditado"] as const) {
     it(`operator mudando status vigente → ${to} ⇒ FORBIDDEN, nada gravado, log de recusa`, async () => {
       await expect(call("operator", "updateContract", { contractId: CID, status: to, expectedUpdatedAt: REV }, "corr-op-status"))
         .rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -290,8 +355,8 @@ describe("NEW-006 — updateContract: campos = operator; mudança de status = ma
     });
   }
 
-  it("manager muda status vigente → encerrado (transição válida) e grava", async () => {
-    await expect(call("manager", "updateContract", { contractId: CID, status: "encerrado", expectedUpdatedAt: REV })).resolves.toMatchObject({ workspace: { status: "encerrado" } });
+  it("manager muda status vigente → arquivado (transição válida que segue no editor) e grava", async () => {
+    await expect(call("manager", "updateContract", { contractId: CID, status: "arquivado", expectedUpdatedAt: REV })).resolves.toMatchObject({ workspace: { status: "arquivado" } });
     expect(contractWrites()).toBe(1);
   });
 

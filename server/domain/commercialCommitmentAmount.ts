@@ -21,45 +21,22 @@
  *
  * Puro e determinístico (sem IO, sem Intl/locale).
  */
-import { canonicalDecimalToCents, type Cents } from "./money";
+import {
+  COMMERCIAL_AMOUNT_MAX_CENTS,
+  type Cents,
+  type CommitmentAmountRejection,
+} from "@shared/moneyInput";
 
-/** Limite físico da coluna `proposal_requests.valorEmpenho` (INT assinado do MySQL), em centavos. */
-export const COMMITMENT_AMOUNT_MAX_CENTS: Cents = 2_147_483_647;
-
-export type CommitmentAmountRejection = "empty" | "negative" | "zero" | "too_many_decimals" | "invalid" | "too_large";
-
-export type CommitmentAmountResult =
-  | { readonly ok: true; readonly cents: Cents }
-  | { readonly ok: false; readonly reason: CommitmentAmountRejection };
-
-const CANONICAL = /^(\d+)(?:\.(\d{1,2}))?$/; // "1500", "1500.5", "1500.50"
-const BR_PLAIN = /^(\d+)(?:,(\d{1,2}))?$/; // "1500,50"
-const BR_GROUPED = /^([1-9]\d{0,2}(?:\.\d{3})+)(?:,(\d{1,2}))?$/; // "1.500", "1.500,50" (grupo inicial sem zero à esquerda)
-
-/** Converte o texto digitado (reais) em centavos inteiros, ou recusa com motivo estável. */
-export function parseCommitmentAmountToCents(input: string): CommitmentAmountResult {
-  let s = String(input ?? "").replace(/ /g, " ").trim();
-  if (s === "") return { ok: false, reason: "empty" };
-  s = s.replace(/^R\$\s*/i, "").trim();
-  if (s.startsWith("-")) return { ok: false, reason: "negative" };
-
-  let canonical: string | null = null;
-  let m: RegExpExecArray | null;
-  if ((m = BR_GROUPED.exec(s))) canonical = `${m[1].replace(/\./g, "")}${m[2] ? `.${m[2]}` : ""}`;
-  else if ((m = CANONICAL.exec(s))) canonical = `${m[1]}${m[2] ? `.${m[2]}` : ""}`;
-  else if ((m = BR_PLAIN.exec(s))) canonical = `${m[1]}${m[2] ? `.${m[2]}` : ""}`;
-
-  if (canonical === null) {
-    // Distingue "casas demais" (ex.: "1500.505", "1.500,505") de lixo, para mensagem útil.
-    if (/^[\d.]*\d[.,]\d{3,}$/.test(s) && !BR_GROUPED.test(s)) return { ok: false, reason: "too_many_decimals" };
-    return { ok: false, reason: "invalid" };
-  }
-  const cents = canonicalDecimalToCents(canonical);
-  if (cents === null) return { ok: false, reason: "too_large" }; // além de Number.MAX_SAFE_INTEGER
-  if (cents === 0) return { ok: false, reason: "zero" };
-  if (cents > COMMITMENT_AMOUNT_MAX_CENTS) return { ok: false, reason: "too_large" };
-  return { ok: true, cents };
-}
+// ADMIN-UX-02 (UX-13): o parser foi movido, sem mudança de comportamento, para `@shared/moneyInput` — a interface
+// normaliza e calcula prévias com a MESMA regra que o servidor aplica ao gravar. Reexportado aqui por compatibilidade.
+export {
+  COMMITMENT_AMOUNT_MAX_CENTS,
+  COMMERCIAL_AMOUNT_MAX_CENTS,
+  parseCommitmentAmountToCents,
+  type CommitmentAmountRejection,
+  type CommitmentAmountResult,
+  type MoneyParseOptions,
+} from "@shared/moneyInput";
 
 /** Mensagem pt-BR (sem eco do valor recebido) para cada recusa. */
 export const COMMITMENT_AMOUNT_MESSAGES: Record<CommitmentAmountRejection, string> = {
@@ -70,3 +47,28 @@ export const COMMITMENT_AMOUNT_MESSAGES: Record<CommitmentAmountRejection, strin
   invalid: "Valor do empenho inválido. Use, por exemplo, 1500,50 ou 1.500,50.",
   too_large: "O valor do empenho excede o limite suportado (R$ 21.474.836,47).",
 };
+
+/** Formata centavos inteiros como "R$ 1.234,56" (determinístico, sem Intl/locale). */
+export function formatCentsBRL(cents: number): string {
+  const neg = cents < 0;
+  const abs = Math.abs(Math.trunc(cents));
+  const reais = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const cent = String(abs % 100).padStart(2, "0");
+  return `${neg ? "-" : ""}R$ ${reais},${cent}`;
+}
+
+/** Mensagem pt-BR para um valor comercial (proposta/contrato), sem eco do valor recebido. */
+export function commercialAmountMessage(reason: CommitmentAmountRejection, label: string, maxCents: Cents = COMMERCIAL_AMOUNT_MAX_CENTS): string {
+  switch (reason) {
+    case "empty": return `Informe ${label}.`;
+    case "negative": return `${capitalize(label)} não pode ser negativo.`;
+    case "zero": return `${capitalize(label)} deve ser maior que zero.`;
+    case "too_many_decimals": return `${capitalize(label)} aceita no máximo 2 casas decimais (centavos).`;
+    case "invalid": return `${capitalize(label)} inválido. Use, por exemplo, 1500,50 ou 1.500,50.`;
+    case "too_large": return `${capitalize(label)} excede o limite suportado (${formatCentsBRL(maxCents)}).`;
+  }
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

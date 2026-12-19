@@ -1,0 +1,79 @@
+{
+  "astSemanticHash": "6c322d88d3b82b59320fd556c94db9b34df137f4a03e8d78a6dccfbd291451b3",
+  "report": {
+    "mappedInputs": 78,
+    "renderCapableInputs": 78,
+    "controlInputs": 0,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 100,
+      "systemNote": 13,
+      "condition": 0
+    },
+    "noteOnlyInputs": [],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 23,
+    "conditionTypesUsed": [
+      "SE_ASSINATURA_ELETRONICA",
+      "SE_EXIGE_GARANTIA_CONTRATUAL",
+      "SE_GARANTIA_SEGURO_RETOMADA",
+      "SE_MAIOR_DESCONTO",
+      "SE_PARECER_JURIDICO",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO",
+      "SE_TA_ACRESCIMO_QUANTITATIVO",
+      "SE_TA_ALTERACAO_FORMA_PAGAMENTO",
+      "SE_TA_ALTERACAO_QUALITATIVA",
+      "SE_TA_ALTERACAO_REGIME_FORNECIMENTO",
+      "SE_TA_ATRASO_CONTRATADO",
+      "SE_TA_COM_REFLEXO_FINANCEIRO",
+      "SE_TA_FALHA_PROJETO",
+      "SE_TA_NOVOS_PRECOS_UNITARIOS",
+      "SE_TA_PRORROGACAO_CONTINUO",
+      "SE_TA_PRORROGACAO_ESCOPO",
+      "SE_TA_PRORROGACAO_VIGENCIA",
+      "SE_TA_QUADRO_LIMITES",
+      "SE_TA_REEQUILIBRIO",
+      "SE_TA_SEM_REFLEXO_FINANCEIRO",
+      "SE_TA_SUBSTITUICAO_GARANTIA",
+      "SE_TA_SUPRESSAO_ACIMA_25_CONSENSUAL",
+      "SE_TA_SUPRESSAO_QUANTITATIVA"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 24,
+    "inlineConditionBlocks": 5,
+    "balancedConditions": true,
+    "exclusiveGroups": 2,
+    "choicesBuilt": 2,
+    "systemNotes": 11,
+    "systemNotesRendered": 0,
+    "ignoredLines": 1,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 1,
+      "replaced": 1,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 1,
+      "attached": 1
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": [
+      "julgamento.criterioJulgamento"
+    ]
+  },
+  "findings": [
+    {
+      "id": "TA-F1-VALOR-BASE-ART125",
+      "description": "TA_VALOR_ATUALIZADO_ANTERIOR é definido pela nota como 'valor inicial atualizado' (base do art. 125: inicial + reajustes/repactuações/reequilíbrios), mas o item 10.1 e o quadro-resumo o usam como valor vigente do contrato antes do termo; divergem quando houver acréscimos/supressões anteriores. Mapeado para contrato.valorInicialAtualizado (definição da nota) — confirmação jurídica/curatorial."
+    },
+    {
+      "id": "TA-F2-PARECER-DOMINIO",
+      "description": "O mestre torna o parecer jurídico prévio PADRÃO em todo aditivo (art. 53, § 4º); a regra pré-existente do domínio (contractService.addendumRequiresLegalOpinion) só exige parecer para aditivos de valor/quantitativo. Divergência a decidir antes de integrar."
+    }
+  ]
+}

@@ -19,11 +19,13 @@
  */
 
 import type { BudgetAllocationBlock } from "../../domain/institutionalTemplates/budgetAllocation";
+import { substantiveDraftingInstructions } from "../../domain/authoring/substantiveDraftingPolicy";
 import { createHash } from "crypto";
 import { authoritativeAmounts, flagUnverifiedAmounts, serverEstimateProse, ESTIMATE_SECTION_KEY, type EstimateAuthorityInput } from "../../domain/aiNumericAuthority";
 import type { OfficialCorpusBuildResult } from "../officialCorpus/officialCorpusBuilder";
 import type { ContextPackage } from "../../domain/institutionalIntegration/contextPackage";
 import type { EvidenceRef, GroundingState } from "../../domain/cognitiveProvenance";
+import { EDITAL_SECTION_NORMATIVE_BASIS, assessSectionNormativePertinence, editalSectionNormativeGuidance } from "../../domain/authoring/editalSectionNormativeBasis";
 import { executeCognitiveTask, type CognitiveExecution } from "../aiExecutionEngine";
 import { resolveInstitutionalContextPackage } from "../institutionalIntegration/institutionalKnowledgeIntegration";
 import { assessGrounding } from "../../domain/institutionalIntegration/evidenceFromContext";
@@ -42,6 +44,9 @@ import { isNormativeCurrent } from "../../domain/institutionalIntegration/eviden
 import { getAuthoringCorpus } from "./authoringCorpus";
 import type { EditalSourceContext } from "./editalContext";
 import type { DocumentAuthoringContext } from "./authoringContext";
+import { TRPCError } from "@trpc/server";
+import { openCognitiveBudget, isCognitiveBudgetRefusal, COGNITIVE_OPERATION_BUDGETS_USD, type CognitiveCostBudget } from "../cognitiveCostBudget";
+import { PENDING_SELECTION_DECISIONS, guardSelectionDecisionClaims, selectionDecisionsPrompt, type TrSelectionDecisions } from "../../domain/authoring/selectionDecisions";
 
 const DOMAIN = "processo_licitatorio";
 const REVIEW_NOTICE = "Rascunho fundamentado gerado com apoio de IA supervisionada. Revisão OBRIGATÓRIA pelo servidor competente — não constitui documento aprovado nem juízo definitivo de legalidade.";
@@ -57,6 +62,11 @@ export interface StructuredAuthoringInput {
   /** Seam determinístico (testes/legado): fornece o OUTPUT ESTRUTURADO do provider (JSON) sem chamar o Engine. */
   readonly invoke?: (prompt: string) => Promise<string>;
   /**
+   * AI-COST-ENFORCEMENT-01 — orçamento vinculante da operação. Ausente (pipeline oficial) ⇒ abre o orçamento de uma
+   * geração documental (`COGNITIVE_OPERATION_BUDGETS_USD.document_authoring`): teto acima do saldo ⇒ recusa ANTES da IA.
+   */
+  readonly costBudget?: CognitiveCostBudget;
+  /**
    * P0 piloto — CONTEXTO REAL do processo (DFD/ETP/itens aprovados/cotações/classificação confirmada),
    * montado por authoringContext.ts. Ausente ⇒ comportamento anterior (só objeto), por compatibilidade.
    */
@@ -71,6 +81,13 @@ export interface StructuredAuthoringInput {
    * pendentes ⇒ pendência INFORMATIVA (sem `[REVISAR]`: o bloco do sistema já traz o marcador governado). Ausente ⇒ prompt idêntico ao anterior.
    */
   readonly budgetAllocation?: BudgetAllocationPromptInput | null;
+  /**
+   * COGNITIVE-DOCUMENT-FIDELITY-01 (HF-R04-02) — estado REGISTRADO do critério de julgamento e da forma de adjudicação (só TR).
+   * Ausente ⇒ PENDENTE (nunca presumido): o prompt declara o estado e a guarda marca afirmação não confirmada/divergente.
+   */
+  readonly selectionDecisions?: TrSelectionDecisions | null;
+  /** PROMPT 15 — domínio do sujeito (proveniência). Ausente ⇒ Processo Licitatório (comportamento anterior). */
+  readonly businessDomain?: "processo_licitatorio" | "contratacao_direta";
 }
 
 /** Parâmetros confirmados do TR para a autoria: o MESMO bloco determinístico anexado ao texto e o que ainda falta (só rótulos). */
@@ -235,11 +252,13 @@ function sanitizeProse(prose: string, rejected: readonly { raw: string }[]): str
 function renderMarkdown(doc: StructuredAuthoring): string {
   const heading = doc.kind === "tr" ? "Termo de Referência" : doc.kind === "edital" ? "Edital de Licitação" : "Estudo Técnico Preliminar";
   const lines: string[] = [`# ${heading} — ${doc.object}`, ""];
-  for (const s of doc.sections) {
+  for (const [idx, s] of doc.sections.entries()) {
     // Omissão justificada é conteúdo jurídico (o leitor precisa saber que o elemento não se aplica); "fundamentada/pendente" é grounding.
     const omission = s.contentMode === "provided" ? null
       : s.contentMode === "not_applicable_with_justification" ? "não aplicável (justificada)" : "não contemplada (justificada)";
-    lines.push(`## ${s.title}`, `_${s.legalAnchorLabel}${omission ? ` · ${omission}` : ""}_`, "");
+    // PROMPT 11 / DOC — Edital com numeração HIERÁRQUICA das seções (1., 2., …), como instrumento convocatório; ETP/TR mantêm títulos.
+    const title = doc.kind === "edital" ? `${idx + 1}. ${s.title}` : s.title;
+    lines.push(`## ${title}`, `_${s.legalAnchorLabel}${omission ? ` · ${omission}` : ""}_`, "");
     lines.push(s.contentMode === "provided" ? s.prose : `**Justificativa:** ${s.omissionJustification}`, "");
     if (s.legalReferences.length > 0) {
       lines.push("**Base legal:**");
@@ -258,7 +277,7 @@ function renderMarkdown(doc: StructuredAuthoring): string {
 /** Constrói o prompt/query cognitiva com a instrução de structured output (a estrutura vem do responseSchema). */
 function authoringQuery(
   kind: "etp" | "tr", object: string, sourceContext?: DocumentAuthoringContext, confirmedParams?: TrConfirmedParams | null,
-  budget?: BudgetAllocationPromptInput | null,
+  budget?: BudgetAllocationPromptInput | null, selection?: TrSelectionDecisions | null,
 ): string {
   const canon = canonicalSectionsFor(kind).map((s) => `${s.key} (${s.legalAnchorLabel})`).join("; ");
   const mandatory = canonicalSectionsFor(kind).filter((s) => s.mustProvide).map((s) => s.key).join(", ");
@@ -273,7 +292,12 @@ function authoringQuery(
     `'[REVISAR: decisão/análise necessária — <qual>]'.`;
   const params = kind === "tr" ? confirmedParams ?? null : null;
   const budgetLines = kind === "tr" && budget ? budgetAllocationPrompt(budget) : [];
-  if (!sourceContext && !params) return budgetLines.length ? [base, ...budgetLines].join("\n") : base;
+  // PROMPT 11 / Frente C — política única de redação substantiva (norma × fato × padrão × recomendação × decisão pendente).
+  const policy = substantiveDraftingInstructions(kind);
+  // HF-R04-02 — o estado das decisões de seleção (confirmado × pendente) governa a seção de seleção do TR.
+  // MODEL-ENABLEMENT-FAST-01 (OWN-03) — o ETP reutiliza a MESMA forma de adjudicação confirmada (ponto único do processo).
+  const selectionLines = kind === "tr" || kind === "etp" ? selectionDecisionsPrompt(selection ?? PENDING_SELECTION_DECISIONS) : [];
+  if (!sourceContext && !params) return [base, ...policy, ...budgetLines, ...selectionLines].join("\n");
   // P0 piloto — o CONTEXTO do processo entra na cognição. Números NÃO são da IA (bloco autoritativo do servidor).
   const lines = [base, ""];
   if (sourceContext) {
@@ -292,6 +316,8 @@ function authoringQuery(
   }
   if (params) lines.push(...confirmedParamsPrompt(params));
   lines.push(...budgetLines);
+  lines.push(...selectionLines);
+  lines.push(...policy);
   return lines.join("\n");
 }
 
@@ -376,16 +402,19 @@ export function missingSourceLabel(key: string): string {
 const missingSourcesText = (keys: readonly string[]): string => [...new Set(keys.map(missingSourceLabel))].join("; ");
 
 /** Registra proveniência FAILED de contrato de autoria (structured output inválido) — best-effort. */
-async function recordAuthoringContractFailure(input: StructuredAuthoringInput, err: unknown): Promise<void> {
+/** Identificação da execução que falhou (DOC-QUAL-01: o tipo documental é o REAL — "edital" não é registrado como "tr"). */
+type AuthoringFailureSubject = Pick<StructuredAuthoringInput, "organizationId" | "object" | "correlationId" | "actorUserId" | "businessDomain"> & { readonly kind: AuthoringKind };
+
+async function recordAuthoringContractFailure(input: AuthoringFailureSubject, err: unknown): Promise<void> {
   const replayHash = createHash("sha256").update(`authoring-contract:${input.organizationId}:${input.correlationId}:${input.kind}`).digest("hex").slice(0, 32);
   const executionId = createHash("sha256").update(`authoring-exec:${input.correlationId}:${replayHash}`).digest("hex").slice(0, 20);
   try {
     await captureCognitiveFailure({
       organizationId: input.organizationId, executionId, correlationId: input.correlationId,
       task: "GENERATE_DOCUMENT", provider: null, model: null, replayHash,
-      usesGrounding: true, usesRAG: true, businessDomain: DOMAIN,
+      usesGrounding: true, usesRAG: true, businessDomain: input.businessDomain ?? DOMAIN,
       actorUserId: String(input.actorUserId ?? "system"),
-      semanticInput: { tenantId: input.organizationId, task: "GENERATE_DOCUMENT", businessDomain: DOMAIN, query: input.object },
+      semanticInput: { tenantId: input.organizationId, task: "GENERATE_DOCUMENT", businessDomain: input.businessDomain ?? DOMAIN, query: input.object },
       error: { name: "STRUCTURED_OUTPUT_INVALID", message: err instanceof Error ? err.message : String(err) },
     });
   } catch { /* best-effort: não mascara o fail-closed original */ }
@@ -402,7 +431,7 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
 
   // 1) Recuperação institucional REAL (governada, determinística) → ContextPackage.
   const contextPackage = resolveInstitutionalContextPackage(corpus, {
-    tenantId: input.organizationId, businessDomain: DOMAIN, taskType: input.kind,
+    tenantId: input.organizationId, businessDomain: input.businessDomain ?? DOMAIN, taskType: input.kind,
     query: retrievalQuery(input.kind, input.object), correlationId: input.correlationId,
     userContext: input.userContext, enableSourceScopeRouting: true,
   });
@@ -422,22 +451,30 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
   let execution: CognitiveExecution | undefined;
   try {
     if (input.invoke) {
-      rawProviderText = await input.invoke(authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation));
+      rawProviderText = await input.invoke(authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation, input.selectionDecisions));
     } else {
       execution = await executeCognitiveTask({
         task: "GENERATE_DOCUMENT", tenantId: input.organizationId,
         userId: String(input.actorUserId ?? "system"), correlationId: input.correlationId,
-        query: authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation), businessDomain: DOMAIN,
+        query: authoringQuery(input.kind, input.object, input.sourceContext, input.confirmedParams, input.budgetAllocation, input.selectionDecisions), businessDomain: input.businessDomain ?? DOMAIN,
         contextPackage,
         documentRefs: contextPackage.documents.map((d) => d.documentId),
         lawRefs: contextPackage.citations.map((c) => c.reference),
         evidences: grounding.evidences, evidenceComplete: preEstimate.evidenceComplete,
         responseSchema,
+        costBudget: input.costBudget ?? openCognitiveBudget({
+          tenantId: input.organizationId, operation: `document_authoring:${input.kind}`,
+          correlationId: input.correlationId, limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.document_authoring,
+        }),
       });
       rawProviderText = execution.response.content ?? "";
     }
   } catch (err) {
     if (err instanceof AuthoringContractError) await recordAuthoringContractFailure(input, err);
+    // AI-COST-ENFORCEMENT-01 — recusa PREVENTIVA (nenhuma chamada ao provedor): erro governado, não 500.
+    if (isCognitiveBudgetRefusal(err)) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Geração não iniciada: ${err.message}. Nenhuma chamada de IA foi feita.` });
+    }
     throw err;
   }
 
@@ -457,12 +494,14 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
   const estimateInput: EstimateAuthorityInput = ctx
     ? {
         itemCount: ctx.estimate.itemCount, pricedItemCount: ctx.estimate.pricedItemCount, unpricedItemCount: ctx.estimate.unpricedItemCount,
+        contributingItemCount: ctx.estimate.contributingItemCount,
         globalTotalCents: ctx.estimate.globalTotalCents, rows: ctx.estimate.rows,
         missingPlannedQuantity: ctx.canonical?.missingPlannedQuantity.length ?? 0, hasAuthoritativeBlock: !!ctx.authoritativeBlock,
       }
     : { itemCount: 0, pricedItemCount: 0, unpricedItemCount: 0, globalTotalCents: 0, rows: [], missingPlannedQuantity: 0, hasAuthoritativeBlock: false };
   const allowedAmounts = authoritativeAmounts(estimateInput);
   let unverifiedAmounts = 0;
+  let unverifiedSelectionClaims = 0;
 
   // 6) Monta seções (autoridade do servidor: key/title/anchor/modo/grounding) + prosa do provider sanitizada.
   const rejectedAll: { raw: string; reason: string }[] = [];
@@ -476,7 +515,13 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
     const cite = validateCitedLegalReferences(index, rawProse);
     rejectedAll.push(...cite.rejected);
     const sanitized = isProvided ? sanitizeProse(rawProse, cite.rejected).trim() : "";
-    const flaggedProse = flagUnverifiedAmounts(sanitized, allowedAmounts);
+    const amountsFlagged = flagUnverifiedAmounts(sanitized, allowedAmounts);
+    // HF-R04-02 — afirmação de critério de julgamento/forma de adjudicação sem confirmação (ou divergente) ⇒ [REVISAR] (TR).
+    const selectionGuard = (input.kind === "tr" || input.kind === "etp") && section.key !== ESTIMATE_SECTION_KEY
+      ? guardSelectionDecisionClaims(amountsFlagged.prose, input.selectionDecisions ?? PENDING_SELECTION_DECISIONS)
+      : { prose: amountsFlagged.prose, flagged: 0 };
+    unverifiedSelectionClaims += selectionGuard.flagged;
+    const flaggedProse = { prose: selectionGuard.prose, flagged: amountsFlagged.flagged };
     unverifiedAmounts += section.key === ESTIMATE_SECTION_KEY ? 0 : flaggedProse.flagged;
     // R9 / SEM-080 — a seção de estimativa é SEMPRE do servidor (a prosa do provider é descartada).
     const prose = section.key === ESTIMATE_SECTION_KEY ? serverEstimateProse(estimateInput) : flaggedProse.prose;
@@ -536,6 +581,7 @@ export async function generateStructuredAuthoring(input: StructuredAuthoringInpu
   if (omittedSections.length > 0) limitations.push(`Seções não contempladas (com justificativa): ${omittedSections.join("; ")}.`);
   const pendingGrounding = sections.filter((s) => s.contentMode === "provided" && !s.grounded).map((s) => s.title);
   if (pendingGrounding.length > 0 && groundingState !== "ungrounded") limitations.push(`Seções produzidas com fundamentação pendente: ${pendingGrounding.join("; ")}.`);
+  if (unverifiedSelectionClaims > 0) limitations.push(`${unverifiedSelectionClaims} afirmação(ões) de critério de julgamento ou forma de adjudicação não confirmados no processo (ou divergentes do registrado) — marcadas [REVISAR]; a definição cabe à autoridade competente.`);
   if (unverifiedAmounts > 0) limitations.push(`${unverifiedAmounts} valor(es) monetário(s) citado(s) pela IA não coincidem com o quadro do sistema — marcados [REVISAR].`);
   if (input.sourceContext && input.sourceContext.missing.length > 0) {
     limitations.push(`Informações ausentes no processo (marcadas para revisão): ${missingSourcesText(input.sourceContext.missing)}.`);
@@ -607,10 +653,15 @@ function editalAuthoringQuery(input: EditalAuthoringInput): string {
     "",
     "Elabore, em JSON estruturado, a prosa de CADA seção canônica do Edital (NÃO invente seções): " + canon + ".",
     "Reaproveite o CONTEXTO institucional abaixo (DFD, ETP, TR, itens e parâmetros). NÃO reintroduza o que já",
-    "consta. Onde o contexto NÃO fornecer a informação, escreva explicitamente '[REVISAR: <o que falta>]' —",
-    "JAMAIS invente dados institucionais, prazos, valores, exigências de habilitação ou dispositivos legais.",
+    "consta. Onde um FATO ou DECISÃO do processo faltar, escreva explicitamente '[REVISAR: <o que falta>]' —",
+    "JAMAIS invente dados institucionais, prazos não legais, valores, exigências de habilitação técnica ou dispositivos legais.",
+    "Regras e prazos fixados pela própria Lei NÃO são lacunas: redija-os por extenso.",
     "NÃO redija quantidades, preços nem valores estimados: o sistema insere o quadro autoritativo de itens e valores.",
     "Cite apenas dispositivos legais REAIS e vigentes; declare as referências jurídicas de forma estruturada.",
+    "",
+    ...substantiveDraftingInstructions("edital"),
+    "",
+    ...editalSectionNormativeGuidance(canonicalSectionsFor("edital").map((s) => s.key)),
     "",
     "=== CONTEXTO DO PROCESSO (reaproveitado) ===",
     input.sourceContext.promptContext,
@@ -630,7 +681,9 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
 
   // 1) Recuperação institucional REAL (RAG governado) → ContextPackage. Reusa o mesmo resolvedor do ETP/TR.
   const contextPackage = resolveInstitutionalContextPackage(corpus, {
-    tenantId: input.organizationId, businessDomain: DOMAIN, taskType: "tr",
+    // DOC-QUAL-01 — o tipo da tarefa é o documento REAL: antes "tr" (herdado do TR), o que fazia os eventos de recuperação
+    // e o ContextPackage da geração do Edital aparecerem como TR na observabilidade. O `taskType` não filtra a recuperação.
+    tenantId: input.organizationId, businessDomain: DOMAIN, taskType: kind,
     query: editalRetrievalQuery(input.object, input.modality), correlationId: input.correlationId,
     userContext: input.userContext, enableSourceScopeRouting: true,
   });
@@ -643,8 +696,8 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
   // 3) UMA chamada cognitiva → OUTPUT ESTRUTURADO do provider. Fail-closed em output inválido.
   const responseSchema = buildAuthoringResponseSchema(kind);
   const query = editalAuthoringQuery(input);
-  const semanticInput: StructuredAuthoringInput = {
-    organizationId: input.organizationId, kind: "tr", object: input.object,
+  const semanticInput: AuthoringFailureSubject = {
+    organizationId: input.organizationId, kind, object: input.object,
     correlationId: input.correlationId, actorUserId: input.actorUserId,
   };
   let rawProviderText = "";
@@ -693,10 +746,18 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
     const cite = validateCitedLegalReferences(index, rawProse);
     rejectedAll.push(...cite.rejected);
     const prose = isProvided ? sanitizeProse(rawProse, cite.rejected).trim() : "";
-    const grounded = isProvided && hasEvidence && cite.rejected.length === 0;
     const refs = new Map<string, AuthoredLegalReference>();
     for (const r of cite.valid) refs.set(r.locatorId, r);
     if (fill) for (const r of validateProviderRef(index, fill)) refs.set(r.locatorId, r);
+    // PROMPT 11 / GOV-003/004 — seção do Edital só é "fundamentada" com ao menos uma referência normativa VALIDADA no corpus (antes
+    // bastava existir qualquer evidência recuperada no documento: "Fundamentado" genérico com seções sem referência alguma).
+    // PROMPT 14 (Frente F) — cobertura ≠ pertinência: referência que não é da matéria da seção (ex.: só o art. 25 em
+    // "Recursos") não a torna "fundamentada"; o servidor vê a limitação com o dispositivo específico esperado.
+    const pertinence = assessSectionNormativePertinence(section.key, [...refs.keys()]);
+    const grounded = isProvided && hasEvidence && cite.rejected.length === 0 && refs.size > 0 && pertinence !== "generic_only";
+    if (isProvided && pertinence === "generic_only") {
+      limitations.push(`${section.title}: fundamentação genérica — esperado dispositivo específico (${EDITAL_SECTION_NORMATIVE_BASIS[section.key]?.guidance ?? "da matéria"}).`);
+    }
     for (const l of fill?.limitations ?? []) limitations.push(`${section.title}: ${l}`);
     return {
       key: section.key, title: section.title, legalAnchorLabel: section.legalAnchorLabel,
@@ -708,11 +769,17 @@ export async function generateEditalAuthoring(input: EditalAuthoringInput): Prom
 
   // 6) Estado de fundamentação por evidência (honesto): sem evidência → ungrounded; com evidência e sem
   // citação rejeitada → grounded; com evidência mas alguma citação removida → partially_grounded.
-  const groundingState: GroundingState = !hasEvidence ? "ungrounded" : rejectedAll.length === 0 ? "grounded" : "partially_grounded";
+  const providedSections = sections.filter((s) => s.contentMode === "provided");
+  const ungroundedSections = providedSections.filter((s) => !s.grounded);
+  const groundingState: GroundingState = !hasEvidence ? "ungrounded"
+    : rejectedAll.length === 0 && ungroundedSections.length === 0 ? "grounded" : "partially_grounded";
   const evidenceComplete = hasEvidence && rejectedAll.length === 0;
+  if (hasEvidence && rejectedAll.length === 0 && ungroundedSections.length > 0) {
+    limitations.unshift(`Fundamentação parcial: ${ungroundedSections.length} seção(ões) sem referência normativa validada (${ungroundedSections.slice(0, 6).map((s) => s.title).join("; ")}${ungroundedSections.length > 6 ? "; …" : ""}).`);
+  }
 
   if (groundingState === "ungrounded") limitations.unshift("Nenhuma evidência normativa vigente foi recuperada — o Edital exige elaboração/validação pelo servidor.");
-  else if (groundingState === "partially_grounded") limitations.unshift("Fundamentação parcial: uma ou mais citações não puderam ser verificadas e foram removidas.");
+  else if (groundingState === "partially_grounded" && rejectedAll.length > 0) limitations.unshift("Fundamentação parcial: uma ou mais citações não puderam ser verificadas e foram removidas.");
   if (input.sourceContext.missing.length > 0) {
     limitations.push(`Informações ausentes no processo (marcadas para revisão): ${missingSourcesText(input.sourceContext.missing)}.`);
   }

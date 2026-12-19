@@ -11,18 +11,30 @@
  */
 
 import { TRPCError } from "@trpc/server";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
+import { contractTermSnapshotSource, officialContentHash } from "../domain/contractLifecycle";
 import { assertKernelAccess } from "./kernelAccessService";
 import { serviceLogger } from "./observabilityService";
 import { generateOfficialDocument } from "./documentEngineService";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
+// AI-COST-ENFORCEMENT-01 — orçamento vinculante da geração contratual (3 copilotos) — controle preventivo antes da IA.
+import {
+  openCognitiveBudget, assertBudgetFeasible, isCognitiveBudgetRefusal,
+  COGNITIVE_OPERATION_BUDGETS_USD, COGNITIVE_BUDGET_EXCEEDED, COGNITIVE_BUDGET_BREACHED,
+} from "./cognitiveCostBudget";
+import { plannedOutputCostFloorMicroUsd } from "./aiExecutionEngine";
+import { COPILOT_TASK } from "./copilotReasoningService";
+import { copilotAnalysisLabel, type CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 import { requestInstitutionalReview, readLegalOpinionForConsumer, type LegalOpinionReadResult } from "./institutionalRequestService";
 import { listProcessTimeline, recordProcessEvent } from "../db/procurement";
 import { registerExpiration, rescheduleExpiration, releaseRecordExpiration, linkRecordToContract } from "./operationRecordService";
 import { getCurrentExpirationDate, getOperationRecordById, listOperationRecordIdsLinkedTo } from "../db/departmentOperation";
 import {
   buildPriorAmendmentRow, composeAddendumTerm, DECLARED_OUTSIDE_SYSTEM, LEGACY_RECORD_TYPES_FOR_CONTRACT, mergeLegacyRecordFields,
-  validatePriorAmendments, type LegacyRecordTypeForContract, type PriorAmendmentInput,
+  validatePriorAmendments, extractProposedEndDate, type LegacyRecordTypeForContract, type PriorAmendmentInput,
 } from "../domain/legacyContractContinuity";
+import { getRequest as getInstitutionalRequest, listRequestsByReferenceDocument } from "../db/institutionalRequests";
+import { validLocalDate } from "../domain/operationRecordSchedule";
 import { timelineActor } from "../domain/timelineActor";
 import { getProcess } from "../db/procurement";
 import { getDirectProcurementWorkspace } from "../db/directProcurement";
@@ -30,7 +42,7 @@ import {
   createContractWorkspace, CONTRACT_DOMAIN_COPILOTS, planInstrumentStatusChange, planApostilleAssignment,
   ContractRevisionConflictError, isSameContractRevision, nextContractRevision,
   type ContractWorkspace, type ContractOriginType, type ContractInstrumentKind, type InstrumentStatusChangePlan,
-  type ApostilleAssignmentChange,
+  type ApostilleAssignmentChange, extinctionTermEligibility, CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE,
 } from "../domain/contractWorkspace";
 import {
   createContractAddendum, advanceAddendum, createContractApostille, createContractOccurrence,
@@ -45,6 +57,10 @@ import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./i
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { computeLineageId } from "../domain/officialDocument";
 import { getLatestByLineage } from "../db/officialDocuments";
+import { getCurrentDecision } from "../db/institutionalDecisions";
+import type { ProcurementExecutor } from "../db/procurement";
+import { ADDENDUM_LEGAL_RECORD_SUBJECT, ADDENDUM_BINDING_VERSION, addendumLegalSubjectId, addendumTermBindingSource, assessExternalBinding } from "../domain/externalLegalOpinion";
+import { getAddendumExternalLegalOpinion } from "./externalLegalOpinionService";
 import {
   buildAddendumTermContent, buildApostilleTermContent, INSTRUMENT_NOT_FOUND, INSTRUMENT_REFERENCE_REQUIRED,
   type AddendumData, type ApostilleData, type PriorAddendumLine,
@@ -57,12 +73,21 @@ import {
   nextAddendumSequenceUnderLock, nextApostilleSequenceUnderLock,
   insertContractWsDocument, insertContractAddendum, listContractAddenda, listContractApostilles,
   insertContractApostille, insertContractOccurrence, insertImportedContract, getContractAddendumById, getContractApostilleById,
-  findManualContractByNumber, insertNewContractWorkspace, findContractByNormalizedNumber,
+  findManualContractByNumber, insertNewContractWorkspace, findContractByNormalizedNumber, compareAndSetAddendumFormalized, findAddendumUsingLegalOpinion,
 } from "../db/contractWorkspace";
 import {
   CONTRACT_ALREADY_EXISTS, CONTRACT_NUMBER_REQUIRED_MESSAGE,
   contractAlreadyExistsMessage, contractNumberTakenText, decideContractCreateOnExisting, normalizeContractNumber,
 } from "../domain/contractCreation";
+import { getDirectInstructionState } from "./directInstructionGuard";
+import {
+  CONTRACT_DRAFT_NOT_PRODUCED, CONTRACT_DRAFT_RESPONSE_SCHEMA, ContractDraftContractError, ORIGIN_LABEL, composeContractDraftContent,
+  contractAnalysisInstructions, contractDraftInstructions, contractDraftRetrievalQuery, parseContractDraftOutput, registeredContractValue,
+  normalizePendingFact, type ContractDraftFacts, type ContractDraftOutput,
+} from "../domain/contractDraftAuthoring";
+import { canonicalizeCitationsForValidation, flagUndeclaredFacts, removeRejectedReferences } from "../domain/directProcurementJustificationSuggestion";
+import { getAuthoringLegalIndex } from "./authoring/authoringCorpus";
+import { validateCitedLegalReferences } from "./authoring/legalReferenceValidationService";
 
 const DOMAIN = "contratos" as const;
 const log = serviceLogger("contractService");
@@ -153,7 +178,8 @@ export interface Recommendation {
   readonly reasoning: string;
   readonly explainability: string;
   readonly provenance: string;
-  readonly confidence: number;
+  /** GOV-018/019 — estado veraz da análise dos copilotos + cobertura de evidências (sem percentual sintético). */
+  readonly analysis: CopilotAnalysisSummary;
   readonly rejectable: true;
 }
 
@@ -199,7 +225,13 @@ export async function createFromDirectProcurement(params: {
   createdBy?: number | null;
   /** SEM-062 — id da proposta registrada selecionada pelo humano (proveniência do contratado/valor). */
   sourceProposalId?: string;
+  /**
+   * ADMIN-6 — criação autorizada SÓ pela licença da Contratação Direta (sem Contratos): exige Contratação Direta
+   * EXISTENTE no órgão e ratificação corrente "ratificado" ainda aplicável à instrução — nunca um contrato avulso.
+   */
+  requireRatifiedDirectSource?: boolean;
 }): Promise<ContractWorkspace> {
+  if (params.requireRatifiedDirectSource) await assertRatifiedDirectSource(params.organizationId, params.directWorkspaceId);
   const selected = params.sourceProposalId
     ? await resolveSelectedDirectProposal({
       organizationId: params.organizationId, directWorkspaceId: params.directWorkspaceId, proposalId: params.sourceProposalId, correlationId: params.correlationId,
@@ -220,6 +252,19 @@ export async function createFromDirectProcurement(params: {
     : "";
   await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "workspace_created", actor: "sistema", summary: `Contrato ${ws.contractNumber} gerado a partir da Contratação Direta ${params.directWorkspaceId}.${provenance}`, refId: ws.id, correlationId: params.correlationId });
   return ws;
+}
+
+async function assertRatifiedDirectSource(organizationId: number, directWorkspaceId: string): Promise<void> {
+  const src = await getDirectProcurementWorkspace(directWorkspaceId, organizationId);
+  if (!src) throw new TRPCError({ code: "NOT_FOUND", message: "Contratação Direta não encontrada neste órgão. Nada foi criado." });
+  const ratification = await getCurrentDecision(null, organizationId, "direct_procurement.ratification", src.id);
+  const applies = (await getDirectInstructionState(organizationId, src.id))?.ratificationApplies === true;
+  if (!ratification || ratification.outcome !== "ratificado" || !applies) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "O contrato da Contratação Direta só é gerado depois da ratificação \"ratificado\" registrada pela autoridade competente e ainda aplicável à instrução atual. Nada foi criado.",
+    });
+  }
 }
 
 /**
@@ -444,6 +489,11 @@ async function loadInstrumentForTerm(kind: "aditivo" | "apostilamento", contract
   if (kind === "aditivo") {
     const a = (await listContractAddenda(contractId, orgId)).find((x) => x.id === refId);
     if (!a) throw new TRPCError({ code: "NOT_FOUND", message: `Aditivo não encontrado neste contrato (${INSTRUMENT_NOT_FOUND}).` });
+    // PROMPT 09 — o termo FORMALIZADO é o registro do que foi assinado: não se gera nova versão depois da formalização
+    // (evita divergência entre o termo assinado e o "termo vigente" exibido/exportado).
+    if (a.status === "finalizado") {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_TERM_FROZEN}: o aditivo ${a.sequence} já foi formalizado; o termo não é regerado.` });
+    }
     return { kind, data: a };
   }
   const ap = (await listContractApostilles(contractId, orgId)).find((x) => x.id === refId);
@@ -459,6 +509,13 @@ export async function generateContractDocument(params: {
   actorUserId?: number;
 }): Promise<{ document: Awaited<ReturnType<typeof insertContractWsDocument>>; officialDocumentId: string; recommendation: Recommendation }> {
   const ws = await requireContract(params.contractId, params.organizationId);
+  // HOM-CT-EXT-01 — termo de extinção só sobre contrato formalizado em efeitos; recusa ANTES de orçamento, cognição e artefatos.
+  if (params.kind === "rescisao") {
+    const extinction = extinctionTermEligibility(ws.status);
+    if (!extinction.eligible) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${extinction.reason} Nenhuma minuta foi gerada e nenhuma IA foi chamada (${CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE}).` });
+    }
+  }
   // R7 / PR-17 (SEM-024) — aditivo/apostilamento só a partir do INSTRUMENTO registrado (fail-closed antes da IA).
   const instrument = params.kind === "aditivo" || params.kind === "apostilamento"
     ? await loadInstrumentForTerm(params.kind, ws.id, params.organizationId, params.refId)
@@ -467,14 +524,61 @@ export async function generateContractDocument(params: {
   assertKernelAccess(DOMAIN, "institutional_rag");
   assertKernelAccess(DOMAIN, "copilot_infrastructure");
 
+  // AI-COST-ENFORCEMENT-01 — orçamento VINCULANTE da operação (todas as execuções e tentativas dos 3 copilotos). Com o
+  // pipeline oficial (sem seam `invoke`), a operação inviável é recusada ANTES da 1ª chamada (piso só de saída) e cada
+  // execução reserva seu teto antes de chamar o provedor; recusa ⇒ nenhuma minuta é gerada.
+  const costBudget = params.invoke ? undefined : openCognitiveBudget({
+    tenantId: params.organizationId, operation: `contract_document_generation:${params.kind}`,
+    correlationId: params.correlationId, limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.contract_document_generation,
+  });
+  if (costBudget) {
+    try {
+      assertBudgetFeasible(costBudget, plannedOutputCostFloorMicroUsd(CONTRACT_DOMAIN_COPILOTS.map((c) => COPILOT_TASK[c])), "contract_document_generation");
+    } catch (err) {
+      if (isCognitiveBudgetRefusal(err)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Geração não iniciada: ${err.message}. Nenhuma chamada de IA foi feita.` });
+      throw err;
+    }
+  }
+
+  // COGNITIVE-DOCUMENT-FIDELITY-01 (HF-R04-01) — minuta de CONTRATO: os fatos registrados do contrato vão aos 3 copilotos e o
+  // copiloto redator (agente_contratacao) responde no contrato estruturado de cláusulas. Mesmas 3 execuções e mesmo
+  // orçamento compartilhado; termos de instrumento (aditivo/apostilamento) e rescisão seguem o fluxo anterior.
+  const draftFacts = params.kind === "contrato" && !instrument ? await loadContractDraftFacts(ws, params.organizationId) : null;
   const orchestration = await orchestrateMultiCopilot({
     organizationId: params.organizationId,
-    request: `Elaborar minuta de ${params.kind} para o contrato ${ws.contractNumber} (objeto: "${ws.object}"), com cláusulas obrigatórias e facultativas conforme a Lei 14.133/2021.`,
+    request: draftFacts
+      ? contractDraftRetrievalQuery(draftFacts)
+      : `Elaborar minuta de ${params.kind} para o contrato ${ws.contractNumber} (objeto: "${ws.object}"), com cláusulas obrigatórias e facultativas conforme a Lei 14.133/2021.`,
     copilotTypes: CONTRACT_DOMAIN_COPILOTS,
     correlationId: params.correlationId,
     invoke: params.invoke,
+    costBudget,
+    ...(draftFacts ? {
+      instructions: contractAnalysisInstructions(draftFacts),
+      copilotOverrides: { [CONTRACT_DRAFTER]: { instructions: contractDraftInstructions(draftFacts), responseSchema: CONTRACT_DRAFT_RESPONSE_SCHEMA } },
+      actorUserId: params.actorUserId,
+    } : {}),
   });
+  // Uma recusa de orçamento em qualquer copiloto NÃO vira minuta "parcial": nada é gerado (as chamadas já feitas ficaram
+  // dentro do orçamento reservado).
+  if (costBudget && (costBudget.refusals.length > 0 || costBudget.breached)) {
+    const code = costBudget.refusals[0]?.code ?? (costBudget.breached ? COGNITIVE_BUDGET_BREACHED : COGNITIVE_BUDGET_EXCEEDED);
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Minuta não gerada: ${code} — orçamento de IA da operação insuficiente ou teto violado; nenhuma minuta parcial é gravada.` });
+  }
 
+  // HF-R04-01 — o clausulado do redator é validado (JSON + Zod, fail-closed) e saneado (citações fora do corpus, valores e
+  // números não registrados ⇒ [REVISAR]). Sem clausulado válido NADA é gravado: a minuta anterior permanece intacta e a
+  // geração nunca é declarada como sucesso gravando só referências para redigir.
+  const draft = draftFacts ? await resolveContractDraftOrRefuse(orchestration, draftFacts, ws, params) : null;
+  const aiCompleted = orchestration.consolidated.analysis.state === "completed" || orchestration.consolidated.analysis.state === "partial";
+  // A análise dos copilotos (apoio à revisão) fica SEPARADA do texto contratual: o JSON do redator nunca vira "reasoning".
+  const analysisSummary = draft ? contractAnalysisReasoning(orchestration, draft.rationale) : orchestration.consolidated.summary;
+  const composed = draft && draftFacts
+    ? composeContractDraftContent({
+      title: `${titleForKind(params.kind)} — ${ws.contractNumber}`, facts: draftFacts, clauses: draft.clauses,
+      pendingFacts: draft.pendingFacts, legalBasis: orchestration.consolidated.legalBasis,
+    })
+    : null;
   const contractHeader = { contractNumber: ws.contractNumber, contractor: ws.contractor ?? "", object: ws.object ?? "", term: ws.term ?? "" };
   // Alterações ANTERIORES do mesmo contrato (histórico declarado ou do sistema) entram no termo — nada é inventado.
   const priorAddenda: PriorAddendumLine[] = instrument?.kind === "aditivo"
@@ -485,17 +589,22 @@ export async function generateContractDocument(params: {
     ? buildAddendumTermContent(contractHeader, instrument.data, orchestration.consolidated.suggestions, orchestration.consolidated.legalBasis, priorAddenda)
     : instrument?.kind === "apostilamento"
       ? buildApostilleTermContent(contractHeader, instrument.data, orchestration.consolidated.suggestions)
+      : composed
+        ? composed.content
       : [
         `# ${titleForKind(params.kind)} — ${ws.contractNumber}`,
         `Contratado: ${ws.contractor || "—"} · Objeto: ${ws.object || "—"} · Vigência: ${ws.term || "—"}`,
         "",
-        "## Cláusulas",
-        ...orchestration.consolidated.suggestions.map((s, i) => `CLÁUSULA ${i + 1}. ${s}`),
+        // GOV-020 — os itens recuperados são EVIDÊNCIA para a redação, não cláusulas redigidas pela IA.
+        "## Pontos de referência para a redação das cláusulas (evidência recuperada — redigir e revisar)",
+        ...orchestration.consolidated.suggestions.map((s) => `- ${s}`),
         "",
         "## Fundamentação",
         ...orchestration.consolidated.legalBasis.map(l => `- ${l}`),
         "",
-        "> Minuta gerada com apoio dos copilotos. Revisão obrigatória — nunca automática.",
+        aiCompleted
+          ? `> Estrutura com as evidências recuperadas; a análise dos copilotos (${copilotAnalysisLabel(orchestration.consolidated.analysis)}) acompanha a minuta. Revisão obrigatória — nunca automática.`
+          : `> ${copilotAnalysisLabel(orchestration.consolidated.analysis)}: somente a estrutura e as evidências recuperadas, sem análise da IA. Revisão obrigatória — nunca automática.`,
       ].join("\n");
   const author = params.actorUserId ? String(params.actorUserId) : "sistema";
   // R9 / SEM-040 — o termo de um instrumento carrega o número do PRÓPRIO instrumento no título (cada instrumento é uma
@@ -509,22 +618,27 @@ export async function generateContractDocument(params: {
     organizationId: params.organizationId, contractId: ws.id, kind: params.kind,
     title, content, refId: params.refId,
     metadata: {
-      clauseOrigin: instrument ? "instrumento_registrado" : "template_institucional",
+      clauseOrigin: instrument ? "instrumento_registrado" : draft ? "copiloto_redator_revisavel" : "template_institucional",
       ...(instrument ? { instrumentId: instrument.data.id, instrumentKind: instrument.kind } : {}),
       template: `contrato_${params.kind}`,
       templateVersion: "1.0",
       legalBasis: orchestration.consolidated.legalBasis,
       copilots: orchestration.selectedCopilots,
       appliedRecommendations: orchestration.consolidated.suggestions,
-      confidence: orchestration.consolidated.confidence,
-      reasoning: orchestration.consolidated.summary,
+      analysisState: orchestration.consolidated.analysis.state,
+      evidenceCoverage: orchestration.consolidated.analysis.evidence,
+      reasoning: analysisSummary,
       explainability: orchestration.consolidated.suggestions.join(" · "),
       provenance: `document_engine+copilotos:${orchestration.selectedCopilots.join(",")}`,
+      ...(draft && composed ? { draft: { clauseCount: composed.clauseCount, pendingFacts: composed.pendingFacts, sanitizedMarks: draft.marks, copilotConflicts: orchestration.conflicts } } : {}),
     },
     correlationId: params.correlationId,
   });
   const document = await insertContractWsDocument(doc);
   // RC-3 — documento oficial gerado/versionado pelo pipeline ÚNICO (Document Engine).
+  // PROMPT 09 (auditoria P2) — reconfere o congelamento IMEDIATAMENTE antes de gravar: a geração com IA leva segundos e uma
+  // formalização pode ter commitado nesse intervalo (a formalização, por sua vez, relê a versão do termo sob o lock).
+  if (instrument?.kind === "aditivo") await loadInstrumentForTerm("aditivo", ws.id, params.organizationId, instrument.data.id);
   const official = await generateOfficialDocument({
     organizationId: params.organizationId, businessDomain: "contratos",
     documentType: params.kind === "rescisao" ? "rescisao" : params.kind === "aditivo" ? "aditivo" : params.kind === "apostilamento" ? "apostilamento" : "contrato",
@@ -534,7 +648,7 @@ export async function generateContractDocument(params: {
     // compartilhada por contrato, sem backfill) continuam legíveis — `lineageScope` as distingue nos leitores.
     instrumentId: instrument?.data.id,
     metadata: {
-      copilots: orchestration.selectedCopilots, legalBasis: orchestration.consolidated.legalBasis, confidence: orchestration.consolidated.confidence,
+      copilots: orchestration.selectedCopilots, legalBasis: orchestration.consolidated.legalBasis, analysisState: orchestration.consolidated.analysis.state,
       ...(instrument ? {
         instrumentId: instrument.data.id, instrumentKind: instrument.kind, sequence: instrument.data.sequence,
         lineageScope: "instrument", contractNumber: ws.contractNumber,
@@ -543,19 +657,102 @@ export async function generateContractDocument(params: {
       ...(instrument?.kind === "aditivo" ? { addendumLimitPolicy: legalPolicyMarker("SEM-084_CANONICAL_ADDENDUM_LIMITS") } : {}),
     },
   });
-  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "recommendation", actor: timelineActor(params.actorUserId), summary: `Minuta de ${params.kind} gerada por IA (rascunho revisável).`, refId: doc.id, correlationId: params.correlationId });
+  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "recommendation", actor: timelineActor(params.actorUserId), summary: composed ? `Minuta de ${params.kind} gerada com apoio da IA: ${composed.clauseCount} cláusula(s) e ${composed.pendingFacts.length} pendência(s) (rascunho revisável).` : aiCompleted ? `Minuta de ${params.kind} gerada com apoio da IA (rascunho revisável).` : `Minuta de ${params.kind} gerada sem análise concluída da IA (estrutura e evidências; rascunho revisável).`, refId: doc.id, correlationId: params.correlationId });
 
   return {
     document,
     officialDocumentId: official.id,
     recommendation: {
-      reasoning: orchestration.consolidated.summary,
+      reasoning: analysisSummary,
       explainability: orchestration.consolidated.suggestions.join(" · "),
       provenance: `copilotos:${orchestration.selectedCopilots.join(",")}`,
-      confidence: orchestration.consolidated.confidence,
+      analysis: orchestration.consolidated.analysis,
       rejectable: true,
     },
   };
+}
+
+/** Copiloto que REDIGE a minuta (Cognitive Task GENERATE_DOCUMENT); os demais são analistas (apoio à revisão). */
+const CONTRACT_DRAFTER = "agente_contratacao" as const;
+
+/**
+ * HF-R04-01 — fatos AUTORITATIVOS do próprio contrato (tenant-scoped). O número do processo de origem só é resolvido
+ * no PRÓPRIO órgão e só quando o contrato já está vinculado (nunca vínculo automático de contrato avulso); valor 0/ausente
+ * ⇒ não registrado; o prazo segue como TEXTO; a data de término só entra se estiver registrada no monitoramento.
+ */
+async function loadContractDraftFacts(ws: ContractWorkspace, organizationId: number): Promise<ContractDraftFacts> {
+  let originProcessNumber = "";
+  if (ws.originProcess) {
+    if (ws.originType === "processo_licitatorio") originProcessNumber = (await getProcess(ws.originProcess, organizationId))?.processNumber ?? "";
+    else if (ws.originType === "contratacao_direta") originProcessNumber = (await getDirectProcurementWorkspace(ws.originProcess, organizationId))?.processNumber ?? "";
+  }
+  return {
+    contractNumber: ws.contractNumber, contractor: ws.contractor ?? "", object: ws.object ?? "",
+    value: registeredContractValue(ws.value), termText: ws.term ?? "",
+    endDate: await getCurrentExpirationDate(organizationId, "contrato", ws.id),
+    originLabel: ORIGIN_LABEL[ws.originType] ?? ws.originType, originProcessNumber,
+    manager: ws.manager ?? "", inspector: ws.inspector ?? "", status: ws.status,
+  };
+}
+
+type ResolvedContractDraft = ContractDraftOutput & { readonly marks: number };
+
+/** Saneamento por cláusula (mesmas guardas da justificativa da contratação direta): citação fora do corpus sai; fato não registrado ⇒ [REVISAR]. */
+function sanitizeDraftClauses(draft: ContractDraftOutput, f: ContractDraftFacts): ResolvedContractDraft {
+  const index = getAuthoringLegalIndex();
+  const declared = {
+    processNumber: [f.originProcessNumber, f.contractNumber].filter(Boolean).join(" "), object: f.object, procurementType: "", procedureType: "",
+    legalBasis: "", referenceValue: f.value, referenceValueOrigin: null, proposalCount: 0,
+  };
+  let marks = 0;
+  const clean = (text: string): string => {
+    const rejected = text.split(/(?<=;)\s+|(?<=[\p{L}\d)\]]\.)\s+(?=\p{Lu})/u)
+      .flatMap((sentence) => validateCitedLegalReferences(index, canonicalizeCitationsForValidation(sentence, index.diplomas.keys())).rejected);
+    marks += rejected.length;
+    const flagged = flagUndeclaredFacts(removeRejectedReferences(text, rejected), declared);
+    marks += flagged.flagged;
+    return flagged.text.trim();
+  };
+  return {
+    clauses: draft.clauses.map((c) => ({ title: c.title, text: clean(c.text) })),
+    pendingFacts: draft.pendingFacts.map((p) => clean(normalizePendingFact(p))).filter(Boolean),
+    rationale: draft.rationale.trim(),
+    marks,
+  };
+}
+
+async function resolveContractDraftOrRefuse(
+  orchestration: Awaited<ReturnType<typeof orchestrateMultiCopilot>>, facts: ContractDraftFacts, ws: ContractWorkspace,
+  params: { organizationId: number; correlationId: string; actorUserId?: number },
+): Promise<ResolvedContractDraft> {
+  const run = orchestration.perCopilot.find((p) => p.copilotType === CONTRACT_DRAFTER);
+  let reason = run ? (run.execution.status === "failed" ? "execução da IA falhou" : run.execution.status === "empty" ? "resposta vazia da IA" : "") : "copiloto redator não executado";
+  if (run && run.execution.status === "completed") {
+    try {
+      return sanitizeDraftClauses(parseContractDraftOutput(run.execution.responseText), facts);
+    } catch (err) {
+      reason = err instanceof ContractDraftContractError ? "resposta da IA fora do formato da minuta" : "falha ao processar a resposta da IA";
+    }
+  }
+  log.warn("contract_draft_not_produced", { organizationId: params.organizationId, contractId: ws.id, reason, correlationId: params.correlationId });
+  await recordProcessEvent({
+    organizationId: params.organizationId, processId: ws.id, eventType: "recommendation", actor: timelineActor(params.actorUserId),
+    summary: `Geração da minuta de contrato solicitada, sem clausulado válido da IA (${reason}); nenhuma versão nova foi gravada.`,
+    refId: ws.id, correlationId: params.correlationId,
+  });
+  throw new TRPCError({
+    code: "PRECONDITION_FAILED",
+    message: `${CONTRACT_DRAFT_NOT_PRODUCED}: a IA não produziu clausulado válido (${reason}). Nenhuma versão nova da minuta foi gravada; a versão anterior, se houver, permanece inalterada. Tente novamente.`,
+  });
+}
+
+/** Análise dos copilotos para a revisão (texto dos analistas + síntese do redator) — nunca o JSON do clausulado. */
+function contractAnalysisReasoning(orchestration: Awaited<ReturnType<typeof orchestrateMultiCopilot>>, drafterRationale: string): string {
+  const parts = orchestration.perCopilot
+    .filter((p) => p.copilotType !== CONTRACT_DRAFTER && p.execution.status === "completed")
+    .map((p) => `[${p.copilotType}] ${p.summary.trim()}`);
+  if (drafterRationale) parts.push(`[${CONTRACT_DRAFTER}] ${drafterRationale}`);
+  return parts.length > 0 ? parts.join("\n\n") : "Minuta redigida pela IA a partir dos dados registrados; sem análise complementar concluída.";
 }
 
 function titleForKind(kind: ContractDocumentKind): string {
@@ -639,6 +836,8 @@ async function persistInstrumentWithGovernedStatus<T>(params: {
   ws: ContractWorkspace;
   instrument: ContractInstrumentKind;
   requiresLegalOpinion?: boolean;
+  /** PROMPT 08 / D-2 — registro PREPARATÓRIO: o status do contrato não muda (efeitos só na formalização). */
+  deferUntilFormalization?: boolean;
   allocateSequence: (tx: ContractWsExecutor) => Promise<number>;
   build: (c: { sequence: number; plan: InstrumentStatusChangePlan; locked: ContractWorkspace; at: string }) => InstrumentToPersist<T>;
   /** Mudança de designação (gestor/fiscal) avaliada contra o contrato LIDO SOB O LOCK. */
@@ -650,7 +849,7 @@ async function persistInstrumentWithGovernedStatus<T>(params: {
   const { ws } = params;
   const db = await getDb();
   if (!db) throw new Error("Banco de dados indisponível — instrumento contratual não persistido (fail-closed).");
-  const opts = { requiresLegalOpinion: params.requiresLegalOpinion };
+  const opts = { requiresLegalOpinion: params.requiresLegalOpinion, deferUntilFormalization: params.deferUntilFormalization };
   try {
     // SEM084-A — esta é a fronteira DONA da transação: deadlock (1213) ⇒ a transação INTEIRA é repetida (trava,
     // máquina de estados, sequência e revisão recalculadas sob o novo lock); qualquer outro erro segue o tratamento abaixo.
@@ -745,8 +944,10 @@ async function createAddendumInstrument(params: {
   planInstrumentStatusChange(ws.status, "aditivo", { requiresLegalOpinion });
   // R9 / SEM-084 — a sequência NÃO é calculada aqui: é alocada dentro da transação, sob o lock do contrato.
   // Os limites legais de valor/prazo do art. 125 seguem NÃO verificados (J-4, BLOCKED_LEGAL_REVIEW): nada é imposto.
+  // PROMPT 08 / D-2 — a CRIAÇÃO é preparatória: registra a minuta (ou aguarda parecer) SEM efeito contratual — status do
+  // contrato, vigência, valores e alertas permanecem os vigentes até a formalização legítima (`formalizeAddendum`).
   const { result: updated } = await persistInstrumentWithGovernedStatus({
-    ws, instrument: "aditivo", requiresLegalOpinion, actorUserId: params.actorUserId, correlationId: params.correlationId,
+    ws, instrument: "aditivo", requiresLegalOpinion, deferUntilFormalization: true, actorUserId: params.actorUserId, correlationId: params.correlationId,
     allocateSequence: (tx) => nextAddendumSequenceUnderLock(ws.id, params.organizationId, tx),
     build: ({ sequence, plan, at }) => {
       let addendum = createContractAddendum({
@@ -755,10 +956,10 @@ async function createAddendumInstrument(params: {
         requestOrigin: params.requestOrigin, correlationId: params.correlationId, createdAt: at,
       });
       addendum = advanceAddendum(addendum, "minuta", at);
-      const final = advanceAddendum(addendum, requiresLegalOpinion ? "aguardando_parecer" : "finalizado", at);
+      const final = requiresLegalOpinion ? advanceAddendum(addendum, "aguardando_parecer", at) : addendum;
       return {
         result: final, refId: final.id,
-        summary: `Aditivo ${sequence} (${params.addendumType}) — ${requiresLegalOpinion ? `requer parecer; status do contrato mantido (${plan.to}) até o parecer` : "finalizado"}.`,
+        summary: `Aditivo ${sequence} (${params.addendumType}) — minuta registrada${requiresLegalOpinion ? "; requer parecer jurídico" : ""}. Sem efeito no contrato (status ${plan.to}, vigência e valores mantidos) até a formalização.`,
         write: (tx) => insertContractAddendum(final, tx, { failOnDuplicate: true }),
       };
     },
@@ -766,9 +967,14 @@ async function createAddendumInstrument(params: {
   return updated;
 }
 
-/** Adaptive Process Engine (regra PRÉ-EXISTENTE): valor/quantitativo exigem parecer; prazo/qualitativo não. */
-function addendumRequiresLegalOpinion(type: string): boolean {
-  return type === "valor" || type === "quantitativo";
+/**
+ * CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D06) — controle jurídico na FORMALIZAÇÃO de TODO termo aditivo (art. 53, § 4º): parecer favorável
+ * vinculado à versão exata do termo, ou DISPENSA fundamentada registrada (art. 53, § 5º — ato da autoridade jurídica, fundamento e alcance).
+ * A regra anterior presumia prazo/qualitativo como dispensados sem ato algum — removida (nenhuma dispensa é inventada). A classificação de
+ * criação (aguardando parecer por tipo) é só orientação de fluxo e foi preservada.
+ */
+function addendumRequiresLegalOpinion(_type: string): boolean {
+  return true;
 }
 
 // ─── SEM084-B — replay do COMANDO de criação de instrumento ───────────────────
@@ -870,14 +1076,19 @@ export async function createAddendum(params: {
   organizationId: number; contractId: string; addendumType: AddendumType; justification: string;
   newValue?: number; newTerm?: string;
   /**
-   * Novo término da vigência (AAAA-MM-DD) — SÓ aditivo de prazo. Entra no texto do termo e REAGENDA o vencimento e os alertas
-   * do contrato no Centro de Operações (o calendário nunca fica com o vencimento antigo).
+   * Novo término PROPOSTO da vigência (AAAA-MM-DD) — SÓ aditivo de prazo. Entra no texto do termo; o vencimento e os alertas
+   * do Centro de Operações só são reagendados na FORMALIZAÇÃO (PROMPT 08 / D-2).
    */
   newEndDate?: string;
   requestOrigin?: AddendumRequestOrigin; correlationId: string; actorUserId: number;
   idempotencyKey: string;
-}): Promise<{ addendum: ContractAddendum; requiresLegalOpinion: boolean; resumed: boolean; expiration: { previousDate: string | null; newDate: string } | null }> {
+}): Promise<{ addendum: ContractAddendum; requiresLegalOpinion: boolean; resumed: boolean; expiration: null; proposedEndDate: string | null }> {
   // Recusa ANTES de qualquer efeito: data inválida, data em aditivo que não é de prazo, texto longo demais.
+  // Auditoria PROMPT 08 (P2): o sufixo "término da vigência em" é RESERVADO ao campo estruturado — digitado no texto livre
+  // ele seria lido na formalização como término proposto sem ter passado pela validação de data.
+  if (/t[ée]rmino da vig[êe]ncia em/i.test(params.newTerm ?? "")) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o novo término no campo \"Novo término da vigência\" (data), não no texto do prazo. Nada foi gravado." });
+  }
   const term = composeAddendumTerm({ addendumType: params.addendumType, newTerm: params.newTerm, newEndDate: params.newEndDate });
   if (!term.ok) {
     const msg = term.issue === "END_DATE_ONLY_FOR_TERM_ADDENDUM" ? "O término da vigência só se aplica a aditivo de prazo."
@@ -888,7 +1099,6 @@ export async function createAddendum(params: {
     addendumType: params.addendumType, justification: params.justification ?? "", newValue: params.newValue ?? 0,
     newTerm: term.newTerm, newEndDate: params.newEndDate ?? "", requestOrigin: params.requestOrigin ?? "contract_workspace",
   };
-  let expiration: { previousDate: string | null; newDate: string } | null = null;
   return runInstrumentCommand({
     op: "contract.createAddendum", kind: "aditivo", organizationId: params.organizationId, contractId: params.contractId,
     actorUserId: params.actorUserId, idempotencyKey: params.idempotencyKey, correlationId: params.correlationId, payload: normalized,
@@ -901,19 +1111,256 @@ export async function createAddendum(params: {
       return ws;
     },
     create: (id, ws) => createAddendumInstrument({ ...params, newTerm: normalized.newTerm, id, ws }),
-    // Efeito derivado e IDEMPOTENTE (roda também na retomada): o aditivo de prazo EFETIVO (sem parecer pendente) move o vencimento.
-    settle: async (addendum) => {
-      if (!normalized.newEndDate || addendum.addendumType !== "prazo" || addendum.status !== "finalizado") return;
-      const ws = await requireContract(params.contractId, params.organizationId);
-      const r = await rescheduleExpiration({
-        organizationId: params.organizationId, kind: "contrato", referenceId: ws.id, title: `Contrato ${ws.contractNumber}`,
-        expirationDate: normalized.newEndDate, actor: `user:${params.actorUserId}`, correlationId: params.correlationId,
-        reason: `aditivo nº ${addendum.sequence}`,
-      });
-      expiration = { previousDate: r.previousDate, newDate: r.newDate };
-    },
-    result: (addendum, flags) => ({ addendum, requiresLegalOpinion: addendumRequiresLegalOpinion(addendum.addendumType), resumed: flags.resumed, expiration }),
+    // PROMPT 08 / D-2 — sem `settle`: criar/retomar o comando NUNCA move vencimento, alertas ou valores (efeito só na formalização).
+    result: (addendum, flags) => ({
+      addendum, requiresLegalOpinion: addendumRequiresLegalOpinion(addendum.addendumType), resumed: flags.resumed,
+      expiration: null, proposedEndDate: extractProposedEndDate(addendum.newTerm),
+    }),
   });
+}
+
+// ─── PROMPT 08 / D-2 — FORMALIZAÇÃO do aditivo (único ponto que aplica efeitos) ─────────────────────────────────
+
+export const ADDENDUM_NOT_FORMALIZABLE = "ADDENDUM_NOT_FORMALIZABLE";
+export const ADDENDUM_ALREADY_FORMALIZED = "ADDENDUM_ALREADY_FORMALIZED";
+export const ADDENDUM_LEGAL_OPINION_UNFAVORABLE = "ADDENDUM_LEGAL_OPINION_UNFAVORABLE";
+export const ADDENDUM_LEGAL_OPINION_REQUIRED = "ADDENDUM_LEGAL_OPINION_REQUIRED";
+export const ADDENDUM_TERM_REQUIRED = "ADDENDUM_TERM_REQUIRED";
+export const ADDENDUM_FORMALIZATION_CONFLICT = "ADDENDUM_FORMALIZATION_CONFLICT";
+export const ADDENDUM_LEGAL_OPINION_NOT_BOUND = "ADDENDUM_LEGAL_OPINION_NOT_BOUND";
+export const ADDENDUM_LEGAL_OPINION_STALE_TERM = "ADDENDUM_LEGAL_OPINION_STALE_TERM";
+export const ADDENDUM_OPINION_RESERVATIONS_UNADDRESSED = "ADDENDUM_OPINION_RESERVATIONS_UNADDRESSED";
+export const ADDENDUM_TERM_REDUCTION_UNCONFIRMED = "ADDENDUM_TERM_REDUCTION_UNCONFIRMED";
+export const ADDENDUM_END_DATE_BEFORE_SIGNATURE = "ADDENDUM_END_DATE_BEFORE_SIGNATURE";
+export const ADDENDUM_TERM_FROZEN = "ADDENDUM_TERM_FROZEN";
+
+/** Data CIVIL de Brasília (nunca a data do instante UTC): após as 21h a data UTC já é o dia seguinte — mecanismo único `brasiliaDateIso`. */
+const todayLocalIso = (): string => brasiliaDateIso();
+
+/** Referência gravada no aditivo: o REGISTRO declarado do instrumento assinado (o sistema não assina nem presume assinatura). */
+export function composeFormalizationReference(signedOn: string, reference: string): string {
+  return `Formalizado — assinatura em ${signedOn.slice(8, 10)}/${signedOn.slice(5, 7)}/${signedOn.slice(0, 4)}; ${reference.trim()}`.slice(0, 500);
+}
+
+/**
+ * Registra a FORMALIZAÇÃO de um aditivo (termo assinado fora do sistema — referência DECLARADA, o sistema não verifica
+ * assinatura) e aplica os efeitos previstos: status do contrato (`aditado`, pela máquina de estados) e, no aditivo de
+ * prazo, o novo término proposto (vencimento + alertas).
+ *
+ * PROMPT 09 — invariantes:
+ *  - ATOMICIDADE: aditivo, status do contrato, evento de auditoria, vencimento e alertas gravados na MESMA transação, sob o
+ *    lock do contrato (nunca "aditivo finalizado com vencimento antigo"; duas formalizações do mesmo contrato são serializadas
+ *    e a última a commitar define o vencimento, coerente com o status).
+ *  - REPLAY/RETOMADA: aditivo já formalizado com a mesma referência ⇒ devolve o estado, SEM reaplicar efeito nenhum (um aditivo
+ *    antigo nunca restaura vigência já superada). Outra referência ⇒ CONFLICT.
+ *  - PARECER (quando exigido, ou quando informado): parecer governado de Contratos, SOLICITADO PARA ESTE ADITIVO
+ *    (`referenceDocumentId`) e para a VERSÃO VIGENTE do termo (referência documental); conclusão favorável, ou com ressalvas
+ *    acompanhada do registro de como foram atendidas (declaração de quem formaliza — nunca presumida); não reutilizado por
+ *    outro aditivo (checado sob o lock).
+ *  - TERMO: a versão do termo formalizada é fixada no evento; a versão não pode mudar entre a leitura e o commit; depois de
+ *    formalizado o termo não é regerado (ver `generateContractDocument`).
+ *  - VIGÊNCIA: término proposto anterior à assinatura é recusado; anterior ao vencimento vigente (redução de prazo) só com
+ *    confirmação explícita — prorrogação (posterior) e manutenção não exigem nada a mais.
+ */
+export async function formalizeAddendum(params: {
+  organizationId: number; contractId: string; addendumId: string; signedOn: string; formalizationReference: string;
+  legalOpinionRequestId?: string; reservationsAddressed?: string; termReductionConfirmed?: boolean;
+  actorUserId: number; correlationId: string; idempotencyKey: string;
+}): Promise<{
+  addendum: ContractAddendum; expiration: { previousDate: string | null; newDate: string } | null; replayed: boolean; resumed: boolean;
+  termDocument: { id: string; version: number } | null;
+}> {
+  if (!Number.isInteger(params.actorUserId) || params.actorUserId <= 0) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `${INSTRUMENT_COMMAND_ACTOR_REQUIRED}: a formalização exige o usuário que a registra; nada foi gravado.` });
+  }
+  const signedOn = params.signedOn.trim();
+  const reference = params.formalizationReference.trim();
+  if (!validLocalDate(signedOn) || signedOn > todayLocalIso()) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Data de assinatura inválida ou futura (use AAAA-MM-DD). Nada foi gravado." });
+  }
+  if (reference.length < 3 || reference.length > 300) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a referência do termo aditivo assinado (3 a 300 caracteres). Nada foi gravado." });
+  }
+  const documentReference = composeFormalizationReference(signedOn, reference);
+  const legalOpinionRequestId = (params.legalOpinionRequestId ?? "").trim();
+  const reservationsAddressed = (params.reservationsAddressed ?? "").trim();
+  const termReductionConfirmed = params.termReductionConfirmed === true;
+  const key = params.idempotencyKey.trim();
+  const op = "contract.formalizeAddendum";
+  const payloadHash = commandPayloadHash(op, params.organizationId, params.contractId, {
+    addendumId: params.addendumId, documentReference, legalOpinionRequestId, reservationsAddressed, termReductionConfirmed,
+  });
+
+  const ws = await requireContract(params.contractId, params.organizationId);
+  const current = await getContractAddendumById(params.addendumId, ws.id, params.organizationId);
+  if (!current) throw new TRPCError({ code: "NOT_FOUND", message: "Aditivo não encontrado." });
+
+  const check = await checkIdempotency(key, params.actorUserId, params.organizationId, op, payloadHash);
+  if (check.status === "completed") {
+    if (check.payloadMismatch) throw new TRPCError({ code: "CONFLICT", message: `${INSTRUMENT_COMMAND_PAYLOAD_MISMATCH}: esta chave já registrou outra formalização; nada foi gravado.` });
+    return { ...(typeof check.response === "string" ? JSON.parse(check.response) : check.response), replayed: true };
+  }
+  if (check.status === "processing") throw new TRPCError({ code: "CONFLICT", message: `${INSTRUMENT_COMMAND_IN_PROGRESS}: esta formalização já está em andamento — aguarde.` });
+
+  try {
+    const lineageId = computeLineageId({ tenantId: params.organizationId, businessDomain: "contratos", documentType: "aditivo", origin: ws.id, instrumentId: current.id });
+    if (current.status === "finalizado") {
+      // Retomada/replay de uma formalização já COMMITADA (efeitos aplicados atomicamente com ela): NENHUM efeito é
+      // reaplicado — em particular o vencimento, que pode já ter sido movido por um aditivo formalizado depois.
+      if (current.documentReference !== documentReference) {
+        throw new TRPCError({ code: "CONFLICT", message: `${ADDENDUM_ALREADY_FORMALIZED}: o aditivo ${current.sequence} já foi formalizado (${current.documentReference || "registro anterior"}); nada foi alterado.` });
+      }
+      // A versão formalizada está fixada no evento FORMALIZADO (trilha); a retomada não a "relê" pela última versão.
+      const out = { addendum: current, expiration: null, replayed: false, resumed: true, termDocument: null };
+      await saveIdempotencyResult(key, params.actorUserId, params.organizationId, out);
+      return out;
+    }
+    if (current.status !== "minuta" && current.status !== "aguardando_parecer") {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_NOT_FORMALIZABLE}: o aditivo está em "${current.status}"; só minuta/aguardando parecer podem ser formalizados.` });
+    }
+    const term = await getLatestByLineage(lineageId, params.organizationId);
+    if (!term) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_TERM_REQUIRED}: gere o termo do aditivo antes de registrar a formalização.` });
+    }
+    const opinionRequired = addendumRequiresLegalOpinion(current.addendumType);
+    let opinionConclusion: string | null = null;
+    // PROMPT 16 / LICIGOV-MODULAR — sem parecer do módulo interno, a exigência JURÍDICA é atendida pelo parecer EXTERNO (ou dispensa
+    // fundamentada) registrado para ESTE aditivo e declarado sobre a versão VIGENTE do termo. Mesmas regras de conclusão do interno.
+    let externalLegal: { id: string; label: string } | null = null;
+    if (opinionRequired && !legalOpinionRequestId) {
+      const ext = (await getAddendumExternalLegalOpinion({ organizationId: params.organizationId, contractId: ws.id, addendumId: current.id })).current;
+      if (!ext) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_REQUIRED}: o aditivo de ${current.addendumType} exige controle jurídico antes da formalização (art. 53, § 4º). Vincule o parecer produzido internamente (solicitação ao Parecer Jurídico) ou externamente (registro do parecer), ou registre a dispensa fundamentada (art. 53, § 5º), sobre a versão vigente do termo.` });
+      }
+      // Vínculo comparado com o termo CARREGADO por esta formalização (o mesmo revalidado sob lock), não com uma releitura.
+      const sameTerm = assessExternalBinding(ext.view, "contratos", new Map([[ADDENDUM_BINDING_VERSION, addendumTermBindingSource(term.id, term.version)]]));
+      if (ext.correspondence !== "corresponde" || sameTerm !== "corresponde") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_STALE_TERM}: o parecer externo registrado (${ext.basisReference}) refere-se a outra versão do termo. Registre o parecer sobre a versão vigente; o registro anterior permanece no histórico.` });
+      }
+      if (ext.outcome !== "analise_dispensada") {
+        const c = ext.view.conclusion;
+        if (c === "com_ressalvas") {
+          if (reservationsAddressed.length < 10 || reservationsAddressed.length > 1000) {
+            throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_OPINION_RESERVATIONS_UNADDRESSED}: o parecer tem ressalvas — registre como foram atendidas (10 a 1000 caracteres) para formalizar.` });
+          }
+        } else if (c !== "favoravel") {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_UNFAVORABLE}: a conclusão registrada do parecer externo é "${c ?? "não informada"}"; a formalização exige parecer favorável (ou com ressalvas atendidas). Nada foi gravado.` });
+        }
+        opinionConclusion = c;
+      }
+      externalLegal = {
+        id: ext.id,
+        label: `${ext.outcome === "analise_dispensada" ? "dispensa da análise jurídica" : "parecer jurídico externo"} ${ext.basisReference} (registro ${ext.id}; conclusão informada: ${opinionConclusion ?? "—"}; não verificado pelo sistema)`,
+      };
+    }
+    if (legalOpinionRequestId) {
+      const [request, opinion] = await Promise.all([
+        getInstitutionalRequest(legalOpinionRequestId, params.organizationId),
+        readLegalOpinionForConsumer(legalOpinionRequestId, params.organizationId, "contratos"),
+      ]);
+      if (!request || request.referenceProcessId !== ws.id || !opinion.response) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_REQUIRED}: o parecer informado não é um parecer jurídico governado deste contrato (Parecer Jurídico, procurador designado).` });
+      }
+      // Vínculo documental: o parecer foi pedido PARA ESTE aditivo (data posterior não basta).
+      if (request.referenceDocumentId !== current.id) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_NOT_BOUND}: o parecer informado não foi solicitado para o aditivo ${current.sequence}. Solicite parecer sobre este aditivo.` });
+      }
+      // … e para a VERSÃO do termo que será formalizada.
+      // Exatamente UMA referência documental (a fixada na solicitação), e ela é a versão vigente — um parecer nunca "cobre"
+      // versões acrescentadas depois (auditoria PROMPT 09, P1).
+      if (opinion.documents.length !== 1 || opinion.documents[0].documentId !== term.id || opinion.documents[0].version !== term.version) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_STALE_TERM}: o parecer examinou outra versão do termo (atual: v${term.version}). Solicite parecer sobre a versão vigente.` });
+      }
+      const conclusion = opinion.response.responseStatus;
+      if (conclusion === "com_ressalvas") {
+        if (reservationsAddressed.length < 10 || reservationsAddressed.length > 1000) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_OPINION_RESERVATIONS_UNADDRESSED}: o parecer tem ressalvas — registre como foram atendidas (10 a 1000 caracteres) para formalizar.` });
+        }
+      } else if (conclusion !== "favoravel") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_UNFAVORABLE}: o parecer jurídico vinculado não é favorável (conclusão: ${conclusion}); a formalização não foi registrada.` });
+      }
+      opinionConclusion = conclusion;
+    }
+    const proposedEndDate = current.addendumType === "prazo" ? extractProposedEndDate(current.newTerm) : null;
+    if (proposedEndDate && proposedEndDate < signedOn) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: `${ADDENDUM_END_DATE_BEFORE_SIGNATURE}: o término proposto (${proposedEndDate}) é anterior à assinatura (${signedOn}). Nada foi gravado.` });
+    }
+
+    const db = await getDb();
+    if (!db) throw new Error("Banco de dados indisponível — formalização não registrada (fail-closed).");
+    const result = await runTransactionWithDeadlockRetry({ label: "contract.aditivo.formalize", organizationId: params.organizationId, correlationId: params.correlationId }, () => db.transaction(async (tx) => {
+      const locked = await lockContractWorkspaceForInstrument(ws.id, params.organizationId, tx);
+      if (!locked) throw new Error("Contrato não encontrado.");
+      // A versão do termo não pode ter mudado entre a validação e o commit.
+      const termNow = await getLatestByLineage(lineageId, params.organizationId, tx);
+      if (!termNow || termNow.id !== term.id || termNow.version !== term.version) {
+        throw new TRPCError({ code: "CONFLICT", message: `${ADDENDUM_FORMALIZATION_CONFLICT}: o termo do aditivo mudou durante a formalização. Recarregue e confira a versão.` });
+      }
+      // PROMPT 16 — o registro externo que atendeu à exigência é REVALIDADO sob a trava do contrato (mesma primeira trava do registro).
+      if (externalLegal) {
+        const now = await getCurrentDecision(tx as unknown as ProcurementExecutor, params.organizationId, ADDENDUM_LEGAL_RECORD_SUBJECT, addendumLegalSubjectId(ws.id, current.id), { locking: true });
+        if (now?.id !== externalLegal.id) {
+          throw new TRPCError({ code: "CONFLICT", message: `${ADDENDUM_FORMALIZATION_CONFLICT}: o registro do parecer jurídico mudou durante a formalização. Recarregue e confira.` });
+        }
+      }
+      if (legalOpinionRequestId) {
+        const reused = await findAddendumUsingLegalOpinion({ contractId: ws.id, orgId: params.organizationId, legalOpinionRequestId, excludeId: current.id }, tx);
+        if (reused) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_LEGAL_OPINION_REQUIRED}: o parecer informado já está vinculado ao aditivo ${reused.sequence}; nada foi gravado.` });
+        }
+      }
+      let previousExpiration: string | null = null;
+      if (proposedEndDate) {
+        previousExpiration = await getCurrentExpirationDate(params.organizationId, "contrato", ws.id, tx);
+        if (previousExpiration && proposedEndDate < previousExpiration && !termReductionConfirmed) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_TERM_REDUCTION_UNCONFIRMED}: o término proposto (${proposedEndDate}) é ANTERIOR ao vencimento vigente (${previousExpiration}). Confirme a redução de prazo para formalizar.` });
+        }
+      }
+      const plan = planInstrumentStatusChange(locked.status, "aditivo");
+      const at = nextContractRevision(locked.updatedAt);
+      const ok = await compareAndSetAddendumFormalized({
+        id: current.id, contractId: ws.id, orgId: params.organizationId, fromStatus: current.status, documentReference, legalOpinionRequestId, updatedAt: at,
+      }, tx);
+      if (!ok) throw new TRPCError({ code: "CONFLICT", message: `${ADDENDUM_FORMALIZATION_CONFLICT}: o aditivo mudou desde a leitura (outra formalização em andamento ou concluída). Recarregue.` });
+      const statusOk = await compareAndSetContractWorkspaceStatus({
+        id: ws.id, orgId: params.organizationId, fromStatus: plan.from, toStatus: plan.to, updatedAt: at, expectedUpdatedAt: locked.updatedAt,
+      }, tx);
+      if (!statusOk) throw new InstrumentStatusCasMiss();
+      const reduced = !!(proposedEndDate && previousExpiration && proposedEndDate < previousExpiration);
+      const evidence = [
+        `termo ${term.id} v${term.version}`,
+        legalOpinionRequestId ? `parecer ${legalOpinionRequestId} (conclusão: ${opinionConclusion})` : null,
+        externalLegal ? externalLegal.label : null,
+        opinionConclusion === "com_ressalvas" ? `ressalvas atendidas — DECLARADO por quem formaliza: ${reservationsAddressed}` : null,
+        proposedEndDate ? `término ${previousExpiration ?? "não agendado"} → ${proposedEndDate}${reduced ? " (REDUÇÃO de prazo confirmada)" : ""}` : null,
+      ].filter(Boolean).join("; ");
+      await recordProcessEvent({
+        organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: timelineActor(params.actorUserId),
+        summary: `Aditivo ${current.sequence} (${current.addendumType}) FORMALIZADO — ${documentReference}. ${evidence}. Efeitos aplicados ao contrato (status ${plan.to}).`.slice(0, 2000),
+        refId: current.id, correlationId: params.correlationId,
+      }, tx);
+      let expiration: { previousDate: string | null; newDate: string } | null = null;
+      if (proposedEndDate) {
+        const r = await rescheduleExpiration({
+          organizationId: params.organizationId, kind: "contrato", referenceId: ws.id, title: `Contrato ${ws.contractNumber}`,
+          expirationDate: proposedEndDate, actor: `user:${params.actorUserId}`, correlationId: params.correlationId,
+          reason: `aditivo nº ${current.sequence} formalizado`,
+        }, tx);
+        expiration = { previousDate: r.previousDate, newDate: r.newDate };
+      }
+      return { addendum: { ...current, status: "finalizado" as const, documentReference, legalOpinionRequestId, updatedAt: at }, expiration };
+    }));
+    log.info("contract_addendum_formalized", {
+      contractId: ws.id, organizationId: params.organizationId, addendumId: current.id, termDocumentId: term.id, termVersion: term.version,
+      expirationRescheduled: !!result.expiration, actorUserId: params.actorUserId, correlationId: params.correlationId,
+    });
+    const out = { ...result, replayed: false, resumed: false, termDocument: { id: term.id, version: term.version } };
+    await saveIdempotencyResult(key, params.actorUserId, params.organizationId, out);
+    return out;
+  } catch (err) {
+    await failIdempotencyKey(key, params.actorUserId, params.organizationId).catch(() => {});
+    throw err;
+  }
 }
 
 // ─── Apostilamentos ───────────────────────────────────────────────────────────
@@ -1013,20 +1460,83 @@ export async function registerOccurrence(params: {
 
 // ─── Parecer Jurídico (Institutional Request Engine) ──────────────────────────
 
-/** Solicita parecer jurídico ao Business Domain Parecer Jurídico. NUNCA integra direto. */
+/**
+ * Solicita parecer jurídico ao Business Domain Parecer Jurídico. NUNCA integra direto.
+ * PROMPT 09 — com `addendumId`: o parecer é pedido PARA AQUELE aditivo (`referenceDocumentId` = id do aditivo) e para a
+ * versão VIGENTE do termo (referência documental id+versão, resolvida pelo servidor — nunca informada pelo cliente).
+ * É esse vínculo que a formalização exige.
+ */
 export async function requestContractLegalOpinion(params: {
   organizationId: number; contractId: string; requestType: "LEGAL_OPINION_INITIAL" | "LEGAL_OPINION_FINAL";
   requestedBy: number; documents?: Array<{ documentId: string; title?: string; version?: number }>; correlationId: string;
+  addendumId?: string;
 }): Promise<{ requestId: string }> {
   const ws = await requireContract(params.contractId, params.organizationId);
+  let referenceDocumentId: string | undefined;
+  let documents: Array<{ documentId: string; title?: string; version?: number; snapshotSource?: string }> | undefined = params.documents;
+  let title = `Parecer — Contrato ${ws.contractNumber}`;
+  let description = `Análise jurídica do contrato "${ws.object}".`;
+  if (params.addendumId) {
+    const addendum = await getContractAddendumById(params.addendumId, ws.id, params.organizationId);
+    if (!addendum) throw new TRPCError({ code: "NOT_FOUND", message: `Aditivo não encontrado neste contrato (${INSTRUMENT_NOT_FOUND}).` });
+    if (addendum.status !== "minuta" && addendum.status !== "aguardando_parecer") {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_NOT_FORMALIZABLE}: o aditivo ${addendum.sequence} está em "${addendum.status}"; parecer de formalização só para minuta/aguardando parecer.` });
+    }
+    const lineageId = computeLineageId({ tenantId: params.organizationId, businessDomain: "contratos", documentType: "aditivo", origin: ws.id, instrumentId: addendum.id });
+    const term = await getLatestByLineage(lineageId, params.organizationId);
+    if (!term) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ADDENDUM_TERM_REQUIRED}: gere o termo do aditivo antes de solicitar o parecer sobre ele.` });
+    referenceDocumentId = addendum.id;
+    documents = [{ documentId: term.id, version: term.version, title: term.title }];
+    title = `Parecer — Aditivo nº ${addendum.sequence} (${addendum.addendumType}) — Contrato ${ws.contractNumber}`;
+    description = `Análise jurídica do aditivo nº ${addendum.sequence} (${addendum.addendumType}) ao contrato "${ws.object}" — termo v${term.version}.`;
+  } else {
+    // OPERATIONAL-STABILIZATION-01 — havendo minuta do contrato, o parecer é pedido PARA a versão VIGENTE dela, resolvida pelo servidor
+    // (documentos informados pelo cliente são ignorados): referência documental id + versão + snapshot do hash do conteúdo, e
+    // `referenceDocumentId` = o próprio contrato (instrumento examinado; solicitação imutável quanto ao vínculo). É esse vínculo que a
+    // formalização (controle jurídico da ativação) recomputa. Sem minuta (ex.: contrato legado/externo), o pedido segue no nível do processo.
+    const term = await getLatestByLineage(computeLineageId({ tenantId: params.organizationId, businessDomain: "contratos", documentType: "contrato", origin: ws.id }), params.organizationId);
+    if (term) {
+      referenceDocumentId = ws.id;
+      documents = [{ documentId: term.id, version: term.version, title: term.title, snapshotSource: contractTermSnapshotSource(officialContentHash(term.content)) }];
+      title = `Parecer — Minuta do Contrato ${ws.contractNumber} (v${term.version})`;
+      description = `Análise jurídica da minuta do contrato "${ws.object}" — versão ${term.version}.`;
+    }
+  }
   const result = await requestInstitutionalReview({
     organizationId: params.organizationId, sourceDomain: "contratos", destinationDomain: "parecer_juridico",
-    requestType: params.requestType, referenceProcessId: ws.id,
-    title: `Parecer — Contrato ${ws.contractNumber}`, description: `Análise jurídica do contrato "${ws.object}".`,
-    priority: "alta", requestedBy: params.requestedBy, documents: params.documents, correlationId: params.correlationId,
+    requestType: params.requestType, referenceProcessId: ws.id, referenceDocumentId,
+    title, description, priority: "alta", requestedBy: params.requestedBy, documents, correlationId: params.correlationId,
   });
-  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: String(params.requestedBy), summary: `Parecer jurídico solicitado (${params.requestType}).`, refId: result.request.id, correlationId: params.correlationId });
+  await recordProcessEvent({ organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: String(params.requestedBy), summary: `Parecer jurídico solicitado (${params.requestType})${referenceDocumentId === ws.id ? ` para a minuta do contrato (v${documents?.[0]?.version ?? "?"})` : referenceDocumentId ? ` para o aditivo ${referenceDocumentId} (${documents?.[0] ? `termo v${documents[0].version}` : ""})` : ""}.`, refId: result.request.id, correlationId: params.correlationId });
   return { requestId: result.request.id };
+}
+
+/**
+ * PROMPT 09 — pareceres SOLICITADOS PARA um aditivo (seleção na formalização, sem digitar id). Para cada um: conclusão
+ * governada (se houver) e se examinou a versão VIGENTE do termo. Somente leitura, escopo do tenant e do contrato.
+ */
+export async function listAddendumLegalOpinions(params: { organizationId: number; contractId: string; addendumId: string }): Promise<Array<{
+  requestId: string; requestedAt: string; status: string; conclusion: string | null; governed: boolean; termVersion: number | null; currentTerm: boolean; eligible: boolean;
+}>> {
+  const ws = await requireContract(params.contractId, params.organizationId);
+  const addendum = await getContractAddendumById(params.addendumId, ws.id, params.organizationId);
+  if (!addendum) throw new TRPCError({ code: "NOT_FOUND", message: `Aditivo não encontrado neste contrato (${INSTRUMENT_NOT_FOUND}).` });
+  const lineageId = computeLineageId({ tenantId: params.organizationId, businessDomain: "contratos", documentType: "aditivo", origin: ws.id, instrumentId: addendum.id });
+  const [requests, term] = await Promise.all([
+    listRequestsByReferenceDocument(params.organizationId, "contratos", ws.id, addendum.id),
+    getLatestByLineage(lineageId, params.organizationId),
+  ]);
+  return Promise.all(requests.map(async (r) => {
+    const opinion = await readLegalOpinionForConsumer(r.id, params.organizationId, "contratos");
+    const ref = opinion.documents.find((d) => term && d.documentId === term.id) ?? opinion.documents[0];
+    const currentTerm = !!term && opinion.documents.length === 1 && opinion.documents[0].documentId === term.id && opinion.documents[0].version === term.version;
+    const conclusion = opinion.response?.responseStatus ?? null;
+    return {
+      requestId: r.id, requestedAt: r.createdAt, status: r.status, conclusion, governed: !!opinion.response,
+      termVersion: ref?.version ?? null, currentTerm,
+      eligible: !!opinion.response && currentTerm && (conclusion === "favoravel" || conclusion === "com_ressalvas"),
+    };
+  }));
 }
 
 /** NEW-007 — só exibe como parecer a resposta com origem governada (Parecer Jurídico, procurador designado) pedida por Contratos. */

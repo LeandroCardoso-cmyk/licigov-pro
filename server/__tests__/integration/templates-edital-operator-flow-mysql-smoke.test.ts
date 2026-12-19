@@ -189,17 +189,14 @@ describe.skipIf(!DB)("Fluxo operacional do Edital institucional (MySQL real, rot
       const mine = s.fields.filter((f: any) => !f.name.startsWith("pos.")).map((f: any) => f.path).sort();
       for (const path of expected) expect(mine, `${s.source}:${path}`).toContain(path);
     }
-    // 2. preflight: BLOCKED com fontes ausentes visíveis; ZERO draft/M1/official
+    // 2. preflight (DOC-MODELS §2.2): sem preparo, a minuta é componível COM PENDÊNCIAS explícitas (orçamento, perfil, decisões);
+    // o preflight é somente leitura — ZERO draft/M1/official — e a emissão segue bloqueada pelos marcadores (provado no smoke HOM-20).
     const zero = await writes(p);
     const pf0 = await preflight(p);
-    expect(pf0.status).toBe("BLOCKED");
-    expect(pf0.issues.length).toBeGreaterThan(0);
-    expect(pf0.issues.some((i: any) => i.code === "GOVERNED_SOURCE_PENDING" && i.source)).toBe(true);
-    expect(await writes(p)).toEqual(zero);
-    expect(legacy.calls).toBe(0);
-    // geração BOUND sem preparo ⇒ falha fechada, sem legado, sem escrita
-    const blocked = await err(proc(p.org).generateNotice({ processId: p.w.processId, object: "x", ...WS, officialPins: pin(p.tr), idempotencyKey: key("gen0") } as any));
-    expect(blocked).not.toBeNull();
+    expect(pf0.status).toBe("READY_FOR_COMPOSITION");
+    const g0 = pf0.draftGaps;
+    expect(g0.missingValues.length + g0.pendingDecisions.length + g0.missingTableCells.length).toBeGreaterThan(0);
+    expect(pf0.pendingDecisions).toBe(g0.pendingDecisions.length);
     expect(await writes(p)).toEqual(zero);
     expect(legacy.calls).toBe(0);
 
@@ -243,6 +240,24 @@ describe.skipIf(!DB)("Fluxo operacional do Edital institucional (MySQL real, rot
     expect(rs0.unresolvedMarkers.count).toBeGreaterThan(0);
     expect(rs0.structuralDeviations).toEqual([]);
     expect(rs0.revalidation.status).toMatch(/^(PASSED|BLOCKED)$/);   // marcadores pendentes são recusados na emissão (checados à parte)
+    // OPERATIONAL-READINESS-02 (HF-VIS-01) — forma de adjudicação apenas presumida pela estrutura dos Itens (modelo sem ponto de
+    // confirmação): aviso NÃO vinculante visível na revisão; nenhuma pendência nova em `revalidation.issues` e o texto não muda.
+    const adjNotice = (rs0.coherenceNotices ?? []).find((n: { code: string }) => n.code === "SELECTION_ADJUDICATION_PRESUMED");
+    // MODEL-ENABLEMENT-FAST-01 (OWN-03): a forma de adjudicação foi CONFIRMADA no ponto único (fixture do mundo) ⇒ nenhum aviso de presunção
+    // e nenhuma pendência de coerência; sem confirmação, a variável fica ausente (lacuna + recusa na emissão — coberto no smoke da missão).
+    expect(adjNotice).toBeUndefined();
+    expect(rs0.revalidation.issues.some((i: { code: string }) => i.code === "SELECTION_ADJUDICATION_CONFLICT")).toBe(false);
+    // Alteração POSTERIOR da decisão (X → Y): a minuta composta fica desatualizada (fonte mudou) e a emissão é bloqueada; volta (Y → X)
+    // restaura exatamente as fontes da composição (nenhum M1/versão novo).
+    const adj0: any = await proc(p.org).adjudicationForm({ processId: p.w.processId });
+    const toLote: any = await proc(p.org).recordAdjudicationForm({ processId: p.w.processId, form: "lote", expectedValueHash: adj0.selection.valueHash });
+    const rsChanged: any = await proc(p.org).editalTemplateReviewState({ processId: p.w.processId });
+    expect(rsChanged.revalidation.status).toBe("BLOCKED");
+    expect(rsChanged.revalidation.issues.map((i: { code: string; path: string }) => `${i.code}:${i.path}`)).toEqual(expect.arrayContaining(["SOURCE_CHANGED:sources", "DRAFT_GAP_PENDING_DECISION:decisao.formaJulgamento"]));
+    await proc(p.org).recordAdjudicationForm({ processId: p.w.processId, form: "item", expectedValueHash: toLote.selection.valueHash });
+    const rsBack: any = await proc(p.org).editalTemplateReviewState({ processId: p.w.processId });
+    expect(rsBack.revalidation.issues.some((i: { code: string }) => i.code === "SOURCE_CHANGED")).toBe(false);
+    expect(rs0.revalidation.issues.some((i: { code: string }) => i.code === "SELECTION_ADJUDICATION_PRESUMED")).toBe(false);
 
     // 7. edição humana pelo endpoint de edição do workspace: só os marcadores de DADO; os trechos do modelo seguem pendentes
     const draft: any = await proc(p.org).reviewableDraft({ processId: p.w.processId, kind: "edital" });

@@ -108,9 +108,19 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
     sideEffects: ["AI (orchestrateMultiCopilot → AIExecutionEngine)", "contract_ws_documents", "official_documents (status gerado)", "official_document_timeline", "process_timeline"],
   },
   createAddendum: {
-    classes: ["INSTRUMENT_CREATION", "STATE_CHANGE", "OFFICIAL_DECISION"], oldBuilder: "tenantProcedure", minRole: "manager", requiresRealMembership: true,
-    rationale: "Além da minuta, MUDA o status institucional do contrato para 'aditado' (main: updateContractWorkspaceStatus direto; PR-08: via máquina de estados, ainda mudando o status) e finaliza automaticamente aditivo de prazo/qualitativo ('finalizado'). Piso manager até draft e decisão serem separados.",
-    sideEffects: ["contract_addenda", "AI (minuta do aditivo)", "contract_ws_documents", "official_documents", "contract_workspaces.status → aditado", "process_timeline"],
+    classes: ["INSTRUMENT_CREATION"], oldBuilder: "tenantProcedure", minRole: "manager", requiresRealMembership: true,
+    rationale: "PROMPT 08 / D-2 — PREPARATÓRIO: registra o aditivo em minuta (ou aguardando parecer) e gera o termo; NÃO muda status, vigência, valores nem alertas do contrato (efeitos só em formalizeAddendum). Piso manager mantido (sem afrouxar o piso vigente).",
+    sideEffects: ["contract_addenda (minuta/aguardando_parecer)", "AI (minuta do aditivo)", "contract_ws_documents", "official_documents", "process_timeline", "idempotency_keys"],
+  },
+  adoptComposedAddendumTerm: {
+    classes: ["INSTRUMENT_CREATION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "CONTRACTUAL-CLOSURE-01 (Frente C) — PREPARATÓRIO: adota a minuta EXATA composta por modelo institucional (pin rascunho + hash, M1 do MESMO aditivo, revalidação STRICT da emissão) como nova versão 'gerado' do termo do aditivo. NÃO formaliza, não assina e não muda status/vigência/valores; mesmo piso de createAddendum/formalizeAddendum.",
+    sideEffects: ["official_documents (status gerado, linhagem do instrumento)", "template_manifests (M2)", "process_timeline", "idempotency_keys"],
+  },
+  formalizeAddendum: {
+    classes: ["STATE_CHANGE", "OFFICIAL_DECISION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "PROMPT 08 / D-2 — REGISTRO da formalização (termo assinado fora do sistema: data + referência; parecer governado quando exigido; termo gerado). Único ponto que aplica efeitos: contrato → 'aditado' (máquina de estados) e, no prazo, vencimento/alertas. CAS do aditivo e do status, idempotente, auditado.",
+    sideEffects: ["contract_addenda (→ finalizado, documentReference, legalOpinionRequestId)", "contract_workspaces.status → aditado", "process_timeline", "operational_events/operational_timeline (aditivo de prazo)", "idempotency_keys"],
   },
   createApostille: {
     classes: ["INSTRUMENT_CREATION", "STATE_CHANGE"], oldBuilder: "tenantProcedure", minRole: "manager", requiresRealMembership: true,
@@ -130,6 +140,68 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
   getLegalOpinion: {
     classes: ["READ"], oldBuilder: "tenantProcedure", minRole: null,
     rationale: "Leitura escopada por organização.", sideEffects: [],
+  },
+  addendumComposedTerm: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "CONTRACTUAL-READINESS-01 (Frente D) — leitura da minuta composta EXATA do aditivo (id, hash, revisão do modelo), das pendências da MESMA revalidação da emissão e da versão vigente do termo; escopo do tenant e do contrato; sem efeitos.", sideEffects: [],
+  },
+  instrumentFieldsState: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "CONTRACTUAL-READINESS-01 (complemento) — leitura dos campos a registrar de UM termo (aditivo/apostilamento) e do contrato, do mesmo modelo da composição, com valores e revisão dos registros governados; escopo do tenant e do contrato; sem efeitos (a escrita segue nas procedures governadas, piso manager).", sideEffects: [],
+  },
+  templateComposition: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "HOM-MODEL-JOURNEY-01 — leitura do estado da minuta do contrato pelo modelo institucional da natureza declarada no processo de origem (modelo/revisão exata, pendências sem escrita, minuta vigente); escopo do tenant e do contrato; sem efeitos (a composição segue na rota comum, piso próprio).", sideEffects: [],
+  },
+  listAddendumLegalOpinions: {
+    classes: ["READ"], oldBuilder: "tenantProcedure", minRole: null,
+    rationale: "PROMPT 09 — leitura dos pareceres solicitados para um aditivo (seleção na formalização); escopo do tenant e do contrato.", sideEffects: [],
+  },
+  recordAddendumExternalLegalOpinion: {
+    classes: ["REQUEST"], oldBuilder: null, minRole: "operator", requiresRealMembership: true,
+    rationale: "PROMPT 16 / LICIGOV-MODULAR — registra parecer jurídico EXTERNO (anexo real ou referência) ou dispensa fundamentada (piso manager no handler, papel PERSISTIDO) para um aditivo, sobre a versão vigente do termo. Registro de ato externo, não parecer do sistema; não formaliza nada.",
+    sideEffects: ["S3 (parecer anexado)", "institutional_decisions (INSERT append-only, CAS, idempotência)", "process_timeline"],
+  },
+  getAddendumExternalLegalOpinion: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "PROMPT 16 — registro externo corrente do aditivo, histórico e correspondência com o termo vigente; escopo do tenant e do contrato.", sideEffects: [],
+  },
+  contractLifecycleState: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "CONTRACTUAL-OPERATIONAL-FINAL-01 — leitura do estado de formalização, controle jurídico, divulgação, eficácia (indicador derivado) e extinção do contrato; tenant/contrato verificados; sem efeitos.", sideEffects: [],
+  },
+  recordContractExternalLegalOpinion: {
+    classes: ["REQUEST"], oldBuilder: null, minRole: "operator", requiresRealMembership: true,
+    rationale: "CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D06/D07) — parecer jurídico EXTERNO ou dispensa fundamentada (piso manager no handler, papel PERSISTIDO) sobre a VERSÃO EXATA da minuta do contrato; vínculo gravado no registro, minuta não alterada. Registro de ato externo, não parecer do sistema.",
+    sideEffects: ["S3 (parecer anexado)", "institutional_decisions (INSERT append-only, CAS, idempotência)", "process_timeline"],
+  },
+  getContractExternalLegalOpinionDownload: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "CONTRACTUAL-OPERATIONAL-FINAL-01 — URL assinada do parecer externo anexado à minuta do contrato (tenant/contrato verificados).", sideEffects: [],
+  },
+  activateContract: {
+    classes: ["STATE_CHANGE", "OFFICIAL_DECISION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D01..D05/D08) — REGISTRO da formalização (contrato interno: versão exata da minuta, assinatura externa declarada, controle jurídico da versão) ou do ingresso de contrato EXTERNO (instrumento e controle jurídico declarados): minuta → vigente por CAS. Não assina, não publica, não declara eficácia; piso técnico, não competência legal.",
+    sideEffects: ["contract_workspaces.status (minuta → vigente, CAS)", "institutional_decisions (contract.activation, revisão única)", "process_timeline"],
+  },
+  registerContractPublication: {
+    classes: ["OFFICIAL_DECISION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D05) — registro da divulgação no PNCP (art. 94) ou da urgência (§ 1º) como ato externo declarado; o sistema não publica; eficácia vira indicador derivado.",
+    sideEffects: ["institutional_decisions (contract.publication, CAS por revisão)", "process_timeline"],
+  },
+  extinguishContract: {
+    classes: ["STATE_CHANGE", "OFFICIAL_DECISION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D12) — registro da extinção por hipótese suportada (arts. 137 a 139) com autoridade, motivação e referências exigidas pela hipótese: → encerrado/rescindido por CAS. Não decide a extinção, não indeniza, não paga.",
+    sideEffects: ["contract_workspaces.status (→ encerrado/rescindido, CAS)", "institutional_decisions (contract.extinction, revisão única)", "process_timeline"],
+  },
+  formalizeApostille: {
+    classes: ["OFFICIAL_DECISION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "CONTRACTUAL-OPERATIONAL-FINAL-01 (ACT-D11) — formalização do apostilamento (art. 136) sobre a versão exata do seu termo; hipóteses suportadas; reajuste sem valor registrado é bloqueado (sem cálculo, sem presunção).",
+    sideEffects: ["institutional_decisions (contract_apostille.formalization)", "contract_ws_apostilles.document_reference", "process_timeline"],
+  },
+  getAddendumExternalLegalOpinionDownload: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "PROMPT 16 — URL assinada de curta duração do parecer externo anexado ao aditivo (tenant/contrato verificados).", sideEffects: [],
   },
 } as const satisfies Record<string, ContractWorkspaceRbacEntry>;
 

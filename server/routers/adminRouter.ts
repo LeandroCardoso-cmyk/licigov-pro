@@ -3,6 +3,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import * as db from "../db";
 import { sanitizeUsers } from "../services/userProjection";
+import { platformStrategicProcedure } from "../_core/platformProcedures";
 
 async function applyPlatformAdminRoleChange(
   ctx: { user: { id: number }; req?: { ip?: unknown }; correlationId?: string },
@@ -33,13 +34,23 @@ async function applyPlatformAdminRoleChange(
       message: "Não é possível rebaixar o último administrador da plataforma. Promova outro administrador antes.",
     });
   }
+  if (outcome.kind === "actor_not_owner") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Com o Owner da plataforma designado, só ele gerencia a equipe da plataforma." });
+  }
+  if (outcome.kind === "last_owner") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "Não é possível rebaixar o último Owner da plataforma. Designe outro Owner antes.",
+    });
+  }
   return { success: true, changed: outcome.changed };
 }
 
 export const adminRouter = router({
-  listUsers: protectedProcedure
-    .query(async ({ ctx }) => {
-      if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Apenas administradores" });
+  // ADMIN-1 — lista de usuários, estatísticas e trilha de auditoria completa: qualquer admin no modo transição; só o
+  // Owner no modo governado (mesma regra da gestão da equipe da plataforma).
+  listUsers: platformStrategicProcedure
+    .query(async () => {
       // PR A.1 — nunca mais passwordHash/signaturePassword de TODOS os usuários ao cliente.
       return sanitizeUsers(await db.getAllUsers());
     }),
@@ -60,17 +71,15 @@ export const adminRouter = router({
       return applyPlatformAdminRoleChange(ctx, input.userId, "user");
     }),
 
-  getUserStats: protectedProcedure
+  getUserStats: platformStrategicProcedure
     .input(z.object({ userId: z.number() }))
-    .query(async ({ ctx, input }) => {
-      if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Apenas administradores" });
+    .query(async ({ input }) => {
       return await db.getUserStats(input.userId);
     }),
 
-  getAuditLogs: protectedProcedure
+  getAuditLogs: platformStrategicProcedure
     .input(z.object({ limit: z.number().optional() }))
-    .query(async ({ ctx, input }) => {
-      if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Apenas administradores" });
+    .query(async ({ input }) => {
       return await db.getAuditLogs(input.limit);
     }),
 });

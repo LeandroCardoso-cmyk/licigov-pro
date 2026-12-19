@@ -58,6 +58,11 @@ vi.mock("../../db/institutionalRequests", () => {
     listDocumentReferences: vi.fn(async () => []),
     listPendingForDomain: vi.fn(async () => []),
     listCompletedForDomain: vi.fn(async () => []),
+    // PROMPT 15.1 / Frente J — leitura da Direta escopada ao workspace (origem + processo de referência). Mesma regra do banco
+    // (inclui o destino parecer_juridico); a verificação de destino/roteamento continua na classificação de proveniência.
+    listLegalOpinionRequestsForOrigin: vi.fn(async (org: number, source: string, pid: string) => [...m.requests.values()]
+      .filter((r) => r.organizationId === org && r.sourceDomain === source && r.referenceProcessId === pid)
+      .map((r) => ({ id: r.id, status: r.status, requestType: r.requestType, createdAt: r.createdAt, updatedAt: r.updatedAt }))),
   };
 });
 
@@ -200,7 +205,7 @@ describe("NEW-007 — resposta pelo caminho genérico", () => {
 describe("NEW-007 — consumidores (Contratos e Contratação Direta) só exibem parecer de origem governada", () => {
   const consumers = [
     ["Contratos", (id: string, org = m.ORG) => getContractLegalOpinion(id, org), "contratos"],
-    ["Contratação Direta", (id: string, org = m.ORG) => getLegalOpinionResult(id, org), "contratacao_direta"],
+    ["Contratação Direta", (id: string, org = m.ORG) => getLegalOpinionResult(id, org, "proc-1"), "contratacao_direta"],
   ] as const;
 
   it.each(consumers)("%s: registro legado incoerente (LEGAL_OPINION_INITIAL→controle_interno, signed:true) NÃO é parecer", async (_n, read, source) => {
@@ -240,6 +245,8 @@ describe("NEW-007 — consumidores (Contratos e Contratação Direta) só exibem
     seedRequest({ id: "iso-1", sourceDomain: source, destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", status: "RETURNED" });
     seedGovernedWorkspace("iso-1", "RETURNED");
     seedResponse("iso-1", { responder: LAWYER, signed: false, signatureMethod: null });
+    // PROMPT 15.1 / Frente J — a Direta lê pelo workspace: solicitação de outro órgão nem chega à leitura (NOT_FOUND neutro).
+    if (source === "contratacao_direta") { await expect(read("iso-1", m.OTHER_ORG)).rejects.toMatchObject({ code: "NOT_FOUND" }); return; }
     const r = await read("iso-1", m.OTHER_ORG);
     expect(r).toMatchObject({ response: null, institutionalResponse: null, legalOpinion: { status: "NOT_GOVERNED", reason: "REQUEST_NOT_FOUND" } });
   });
@@ -281,7 +288,9 @@ describe("NEW-007 — consumidores (Contratos e Contratação Direta) só exibem
     seedGovernedWorkspace("gov-x", "RETURNED");
     seedResponse("gov-x", { responder: LAWYER, signed: false, signatureMethod: null });
     expect((await getContractLegalOpinion("gov-x", m.ORG)).legalOpinion).toMatchObject({ status: "NOT_GOVERNED", reason: "SOURCE_DOMAIN_MISMATCH" });
-    expect((await getLegalOpinionResult("gov-x", m.ORG)).legalOpinion).toMatchObject({ status: "GOVERNED_LEGAL_OPINION" });
+    expect((await getLegalOpinionResult("gov-x", m.ORG, "proc-1")).legalOpinion).toMatchObject({ status: "GOVERNED_LEGAL_OPINION" });
+    // PROMPT 15.1 / Frente J — a MESMA solicitação lida no contexto de OUTRA contratação do órgão ⇒ NOT_FOUND neutro.
+    await expect(getLegalOpinionResult("gov-x", m.ORG, "proc-outra")).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
   it("leitura genérica (getTimeline) diferencia resposta institucional de parecer governado", async () => {
     seedRequest({ id: "legacy-4", sourceDomain: "contratos", destinationDomain: "controle_interno", requestType: "LEGAL_OPINION_INITIAL", status: "RETURNED" });

@@ -2,6 +2,8 @@
 
 > **Base:** `main@d4bb209` (integração Templates A+B+C, #281). **Estado:** `FF_INSTITUTIONAL_TEMPLATES_V1` **OFF**, nenhum tenant habilitado, nenhuma migration nova, nenhuma escrita em produção.
 > Esta lane **não** altera o conteúdo jurídico: o Modelo-Mestre BLL (`1.0.1-draft`, aprovado pela Procuradoria **fora** do sistema) é entrada humana; o que o repositório traz de "Edital" nos testes é **fixture sintética** (`Cláusula sintética NN`).
+>
+> **Correção (DOC-MODELS §3, dez/2026):** a aprovação "pela Procuradoria fora do sistema" não tem evidência no repositório; o acervo-fonte declara a 1.0.1-draft *congelada para revisão jurídica*. Estado efetivo: revisão jurídica pendente (ver `models/edital-pregao-eletronico-bll/legalReview.json`).
 
 ## 1. O que a lane entrega (mapa dos requisitos)
 

@@ -12,6 +12,7 @@
  * RC-3.5.2) e o Storage Service (ponto único de S3). Sem store paralelo.
  */
 import { createHash } from "crypto";
+import { resolveInstitutionalIdentity } from "./institutionalIdentityService";
 import { renderContent, renderInstitutionalContent, type InstitutionalMeta } from "./documentEngineService";
 import { assertStorageUsable, storagePut, storageSignedUrl } from "../storage";
 // Formatador pt-BR puro (domínio) — reexportado aqui para manter a API pública deste módulo.
@@ -95,8 +96,13 @@ export async function exportDocument(params: ExportDocumentParams): Promise<Expo
   // Nome de download legível e DETERMINÍSTICO (sem timestamp/ids internos).
   const downloadFileName = `${sanitizeExportBaseName(params.downloadBaseName ?? params.baseName)}.${ext}`;
 
-  const buffer = params.meta
-    ? await renderInstitutionalContent({ content: params.content, meta: params.meta, format: params.format })
+  // PROMPT 11 / DOC-001 — quem não informa o rodapé institucional (minutas de qualquer módulo) recebe o da identidade VIGENTE
+  // do órgão; versões emitidas informam explicitamente o do snapshot (adaptador oficial). Falha de leitura ⇒ sem a linha.
+  const meta = params.meta && params.meta.institutionalFooter === undefined
+    ? { ...params.meta, institutionalFooter: await resolveInstitutionalIdentity(params.organizationId).then((i) => i.footerText ?? "").catch(() => "") }
+    : params.meta;
+  const buffer = meta
+    ? await renderInstitutionalContent({ content: params.content, meta, format: params.format })
     : await renderContent({ content: params.content, fileName: downloadFileName, format: params.format, header: params.header });
 
   const scope = (params.scope ?? "export").replace(/[^a-z0-9_-]/gi, "");

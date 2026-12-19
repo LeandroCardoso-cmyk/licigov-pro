@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "PP_PESQUISA_PRECOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "7d413dd7fd567cf2785e0962ce93122700fbd949a7322dfe423ace83847f3e1d",
+  "sourceBytes": 18391,
+  "mappingSha256": "291c7fc486fc8eaf1b93edee2dc524ec60d1c1f85bffa05c08b7a6f9f2397e6e",
+  "catalogVersion": "pesquisa-precos/1.0.0-draft.c3"
+}

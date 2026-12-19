@@ -18,6 +18,8 @@ import {
   TEMPLATES_ACTIVATION_NOTICE, TEMPLATES_DISABLED_MESSAGE, TEMPLATES_ENABLED_MESSAGE, TEMPLATES_FLAG, TEMPLATES_WRITE_BLOCKED_MESSAGE,
   buildTemplatesFlagRequest, canMutateTemplatesFlag, canSeeTemplatesFlagControl, validateTemplatesFlagReason,
 } from "@/lib/featureFlags/templatesFlagSurface";
+import { readActiveWorkspace } from "@/lib/workspaceContext";
+import { browserStorage } from "@/_core/sessionState";
 
 export interface TemplateActivationCardProps {
   /** Tenant AUTENTICADO (vem de `institutionalTemplates.getCapabilities`; nunca digitado). */
@@ -28,7 +30,7 @@ export interface TemplateActivationCardProps {
 
 export function TemplateActivationCard({ organizationId, enabled, onChanged }: TemplateActivationCardProps) {
   const { user } = useAuth();
-  const isAdmin = canSeeTemplatesFlagControl(user?.role);
+  const isAdmin = canSeeTemplatesFlagControl(user?.role, readActiveWorkspace(browserStorage()).kind === "institutional");
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | undefined>();

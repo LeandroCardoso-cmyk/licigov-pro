@@ -25,6 +25,7 @@ import type {
   TemplateDocumentKind, TemplateIdentity, TemplateRevision, RevisionStatus, VariableCatalog,
 } from "../../domain/institutionalTemplates";
 import type { AiNarrativeOutput, CanonicalSourceSnapshot, OfficialDocumentPin } from "../../domain/institutionalTemplates/composer";
+import type { PreliminaryDocumentPin, PreliminaryDocumentReference } from "../../domain/institutionalTemplates/preliminaryReference";
 import type { GenerationManifest, IssuanceManifest } from "../../domain/institutionalTemplates/manifest";
 import type { AiNarrativeAcceptance, HumanEditLink, StructuralDeviationAcknowledgment } from "../../domain/institutionalTemplates/revalidation";
 import type { SlotResolutionRecord } from "../../domain/institutionalTemplates/slotResolution";
@@ -210,6 +211,26 @@ export interface RequestedOfficialPin {
 }
 
 /**
+ * PROMPT 14.3 — referência PRELIMINAR pedida por quem compõe a minuta: o rascunho canônico exato (id + revisão ordinal + hash) que a tela
+ * exibiu. Contrato DISJUNTO de `RequestedOfficialPin` (nunca enviado em `officialPins`).
+ */
+export interface RequestedPreliminaryPin {
+  readonly documentId: string;
+  readonly revision: number;
+  readonly contentHash: string;
+  /**
+   * PROMPT 14.3.1 (Frente C) — ciência EXPLÍCITA de que a minuta foi devolvida para ajustes (`rejeitado`). Sem ela, minuta devolvida é
+   * recusada como fonte. Não é concordância com o conteúdo nem aprovação: só a escolha consciente de usá-la como fonte PRELIMINAR.
+   */
+  readonly acknowledgeReturnedForAdjustments?: boolean;
+  /**
+   * PROMPT 14.3.1 — uso INTERNO da revalidação (nunca vem do cliente): o estado e a linhagem registrados no M1. Divergência ⇒ a minuta
+   * referenciada mudou (desatualizada), mesmo com texto idêntico.
+   */
+  readonly expected?: { readonly draftStatus: string; readonly structuredParamsDigest: string | null };
+}
+
+/**
  * Referências canônicas do domínio institucional (DOMAIN = TRUTH), lidas fora de transação.
  * Fonte sem backing ou fora do contrato ⇒ `TemplateSourceUnavailableError` (falha FECHADA; nunca omitida em silêncio).
  */
@@ -222,8 +243,13 @@ export interface CanonicalReferencePort {
   resolveSources(
     organizationId: OrgId, subjectId: string, sources: readonly VariableSource2[], catalog: AnyVariableCatalog,
     official?: Partial<Record<DocRefKind2, OfficialDocumentPin>>,
-    /** `pinned` = `official` veio de pin EXATO escolhido por pessoa (geração/preflight): ativa a checagem de lineage dos parâmetros do TR. */
-    opts?: { readonly pinned?: boolean },
+    /** `pinned` = `official` veio de pin EXATO escolhido por pessoa (geração/preflight): ativa a checagem de lineage dos parâmetros do TR.
+     *  `preliminary` = pins PRELIMINARES validados (minuta exata) para os tipos sem pin oficial: base das projeções preliminares. */
+    opts?: {
+      readonly pinned?: boolean; readonly preliminary?: Partial<Record<DocRefKind2, PreliminaryDocumentPin>>;
+      /** DOC-MODELS (Frente C) — sujeitos documentais pinados (contrato / parecer); ausente ⇒ as fontes CONTRACT/LEGAL_OPINION falham fechadas. */
+      readonly subjects?: { readonly contractId?: string; readonly legalOpinionId?: string };
+    },
   ): Promise<Partial<Record<VariableSource2, CanonicalSourceSnapshot>>>;
   /**
    * AUTORIDADE ATUAL: pin exato (documento + linhagem + versão + hash) da versão oficial EMITIDA mais recente de cada tipo.
@@ -239,6 +265,13 @@ export interface CanonicalReferencePort {
   pinOfficialDocuments(
     organizationId: OrgId, subjectId: string, kinds: readonly DocRefKind2[], requested: Partial<Record<DocRefKind2, RequestedOfficialPin>>,
   ): Promise<Partial<Record<DocRefKind2, OfficialDocumentPin>>>;
+  /**
+   * PROMPT 14.3 — GERAÇÃO DE MINUTA: valida a minuta EXATA pedida (mesmo tenant, mesmo processo, tipo, estado real, hash e revisão).
+   * Opcional: adapter sem a capacidade ⇒ referência preliminar indisponível (falha fechada na composição que a pedir).
+   */
+  pinPreliminaryDocuments?(
+    organizationId: OrgId, subjectId: string, kinds: readonly DocRefKind2[], requested: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>,
+  ): Promise<Partial<Record<DocRefKind2, PreliminaryDocumentPin>>>;
   identityFingerprint(organizationId: OrgId): Promise<string>;
 }
 
@@ -255,18 +288,27 @@ export class TemplateSourceUnavailableError extends Error {
 /** Rascunho operacional (`generated_documents`) que recebe o conteúdo composto. */
 export interface TemplateDraftPort {
   /** Id do rascunho do (sujeito, tipo) — existente ou reservado — ANTES da transação (entra no M1). */
-  reserveDraftId(organizationId: OrgId, subjectId: string, documentType: string): Promise<string>;
+  /**
+   * OPERATIONAL-CLOSURE-01 (Frente B) — `subjectKey` (ex.: `contract:<id>`): identidade do rascunho POR SUJEITO documental (dois contratos do
+   * mesmo processo nunca disputam o mesmo rascunho). Ausente ⇒ identidade legada (processo + tipo), byte a byte.
+   */
+  reserveDraftId(organizationId: OrgId, subjectId: string, documentType: string, subjectKey?: string): Promise<string>;
   writeDraft(draft: {
     readonly id: string; readonly organizationId: OrgId; readonly subjectId: string; readonly documentType: string;
     readonly title: string; readonly content: string; readonly actorUserId: number; readonly correlationId: string;
     readonly generationManifestId: string;
+    /** Identidade por sujeito documental (ver `reserveDraftId`); ausente ⇒ rascunho legado do processo + tipo. */
+    readonly subjectKey?: string;
     /**
      * RECOMPOSIÇÃO governada (ex.: dados de publicação preenchidos depois): substitui o rascunho EXISTENTE de origem `template` por uma
      * nova composição, sob lock, SÓ se o hash atual é o esperado, o documento não é aprovado/oficial e não há edição humana (ou há
      * `confirmReplace`). O conteúdo anterior fica no ledger append-only; o M1 anterior permanece imutável. Sem isto, rascunho existente
      * com outro conteúdo ⇒ CONFLICT (nunca sobrescreve).
+     * HOM20-PERSIST-01 — `legacyAdoption`: ADOÇÃO do modelo institucional sobre uma minuta de OUTRA origem (gerador legado), nunca antes
+     * composta por modelo. Mesmas garantias (lock, CAS do hash visto, sem aprovado/oficial, edição humana só com `confirmReplace`, conteúdo
+     * anterior no ledger); só vale para rascunho SEM origem `template` — num rascunho já composto por modelo é ignorada (CONFLICT).
      */
-    readonly replace?: { readonly expectedContentHash: string; readonly confirmReplace?: boolean };
+    readonly replace?: { readonly expectedContentHash: string; readonly confirmReplace?: boolean; readonly legacyAdoption?: boolean };
     /**
      * X → Y → X (gate do PR #342): a composição reproduziu um M1 que JÁ EXISTE. Rascunho já vinculado a ele ⇒ replay puro (nada muda);
      * vinculado a OUTRO M1 ⇒ o rascunho é ressincronizado pelas MESMAS regras (texto idêntico ⇒ só o vínculo; recomposição governada ⇒
@@ -274,6 +316,14 @@ export interface TemplateDraftPort {
      */
     readonly reuseExistingManifest?: boolean;
   }, executor: TemplateTxExecutor): Promise<boolean | void>;   // `true` = o rascunho foi criado/alterado (conteúdo ou vínculo)
+  /**
+   * PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA da referência preliminar: dentro da transação da composição, trava cada minuta
+   * referenciada pelo M1 e reconfirma a referência EXATA (processo, tipo, versão verificável, hash, estado, título, linhagem). Divergência
+   * ⇒ erro e nada é persistido. Obrigatório quando o M1 tem `preliminaryDocRefs` (sem ele a composição é recusada).
+   */
+  confirmPreliminaryReferences?(
+    organizationId: OrgId, subjectId: string, refs: readonly PreliminaryDocumentReference[], executor: TemplateTxExecutor,
+  ): Promise<void>;
 }
 
 /** Saídas de IA auditáveis (por `executionId`) e decisões humanas de revisão vinculadas ao M1. */

@@ -1,0 +1,18 @@
+{
+  "modelKey": "EDITAL_PREGAO_ELETRONICO_COMPRASGOV",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-edital-pregao-eletronico-comprasgov-v1.0.0-draft.md",
+        "sha256": "d499a98d6139dd26e3b025064b7e017eaffce302fdd485ba10db8e595940bab7",
+        "bytes": 155119,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

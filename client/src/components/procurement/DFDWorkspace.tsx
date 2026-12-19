@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import BoundTemplateDraftSection from "./BoundTemplateDraftSection";
+import { useSubjectScope } from "./contractingSubjectScope";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
+import { awaitReconciliation } from "@/lib/generationReconciliation";
 import { useIngestionCapabilities } from "@/hooks/ingestion/useIngestionCapabilities";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import { shouldRotateSaveKeyOnError } from "./saveKeyPolicy";
 import DFDFieldSources from "./DFDFieldSources";
 import DFDJustificationSuggestionPanel from "./DFDJustificationSuggestionPanel";
+import OfficialPromotionSection from "./OfficialPromotionSection";
 import {
   LEGACY_DFD_REGISTER_BUTTON, LEGACY_DFD_REGISTER_ERROR, LEGACY_DFD_REGISTER_NOTE, LEGACY_DFD_REGISTER_PENDING, LEGACY_DFD_REGISTER_TITLE,
   legacyDfdRegisteredMessage,
@@ -46,7 +52,10 @@ export type DFDWorkspaceProps = {
 };
 
 export default function DFDWorkspace({ processId = "", startWithImport = false, onDirtyChange }: DFDWorkspaceProps) {
+  const sx = useSubjectScope();
   const utils = trpc.useUtils();
+  // PROMPT 11 / Frente E — Visualizador: somente leitura (o backend recusa toda escrita abaixo de operator).
+  const { canAuthor, readOnly } = useProcessPermissions();
   const { enabled: ingestionEnabled } = useIngestionCapabilities();
   const { key: dfdKey, rotate: rotateDfdKey } = useIdempotencyKey();
   const { key: saveKey, rotate: rotateSaveKey } = useIdempotencyKey();
@@ -63,13 +72,13 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
   const loadedFor = useRef<string | null>(null);
 
   const { data, isLoading } = trpc.procurementProcess.loadDFD.useQuery(
-    { processId },
+    sx({ processId }),
     { enabled: !!processId },
   );
   const doc = data?.document ?? null;
   // Contexto Canônico — estado por campo (read-only). Falha/indisponível ⇒ o DFD segue como antes.
   const { data: assist } = trpc.procurementProcess.dfdAssistState.useQuery(
-    { processId },
+    sx({ processId }),
     { enabled: !!processId && !!doc, retry: false },
   );
 
@@ -82,18 +91,21 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
     if (!doc) loadedFor.current = null;
   }, [doc]);
 
-  const invalidate = () => {
-    if (!processId) return;
-    utils.procurementProcess.loadDFD.invalidate({ processId });
-    utils.procurementProcess.dfdAssistState.invalidate({ processId });
-    utils.procurementProcess.loadProcess.invalidate({ processId }); // reflete na Visão Geral
+  const invalidate = (): Promise<void> => {
+    if (!processId) return Promise.resolve();
+    return awaitReconciliation([
+      utils.procurementProcess.loadDFD.invalidate({ processId }),
+      utils.procurementProcess.dfdAssistState.invalidate({ processId }),
+      utils.procurementProcess.loadProcess.invalidate({ processId }), // reflete na Visão Geral
+    ]);
   };
   // Write explícito que altera o conteúdo no servidor: re-sincroniza o editor com o conteúdo persistido.
-  const reloadEditor = () => { loadedFor.current = null; invalidate(); };
+  const reloadEditor = () => { loadedFor.current = null; void invalidate(); };
 
-  const generateDFD = trpc.procurementProcess.generateDFD.useMutation({ onSuccess: () => { invalidate(); rotateDfdKey(); } });
+  // C5 — pendente até a reconciliação das consultas (o botão de geração não reabilita antes da nova versão aparecer).
+  const generateDFD = trpc.procurementProcess.generateDFD.useMutation({ onSuccess: () => { rotateDfdKey(); return invalidate(); } });
   const saveDFD = trpc.procurementProcess.saveDFD.useMutation({
-    onSuccess: () => { setSaveConflict(false); rotateSaveKey(); invalidate(); },
+    onSuccess: () => { setSaveConflict(false); rotateSaveKey(); void invalidate(); },
     onError: (e) => {
       // C.4B.3A (Blocker 5) — rotaciona a chave SOMENTE em CONFLICT (o estado revisado expirou); em
       // erro transitório (rede/INTERNAL) MANTÉM a chave para retry seguro/idempotente.
@@ -103,7 +115,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
       if (e.data?.code === "CONFLICT") {
         setSaveConflict(true);
         loadedFor.current = null; // força re-sincronizar o editor com o conteúdo recarregado
-        invalidate();
+        void invalidate();
       }
     },
   });
@@ -136,19 +148,19 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
     // Confirmação com valor atual × valor de origem; cancelar mantém o rascunho (nada é enviado).
     if (!shouldProceedWithFieldAction(assistFields.find((f) => f.key === key), (m) => window.confirm(m))) return;
     setReconcilingKey(key);
-    reconcileField.mutate({ processId, fieldKey: key, expectedContentHash: doc.contentHash, idempotencyKey: reconcileKey });
+    reconcileField.mutate(sx({ processId, fieldKey: key, expectedContentHash: doc.contentHash, idempotencyKey: reconcileKey }));
   };
 
   const onGenerateJustification = () => {
     if (!processId || !doc) return;
     setSuggestion(null);
     setAcceptedEdited(null);
-    aiJustification.mutate({ processId, expectedContentHash: doc.contentHash, idempotencyKey: aiKey });
+    aiJustification.mutate(sx({ processId, expectedContentHash: doc.contentHash, idempotencyKey: aiKey }));
   };
 
   const onAcceptJustification = (text: string) => {
     if (!processId || !doc || !suggestion) return;
-    acceptJustification.mutate(buildAcceptInput({ processId, docContentHash: doc.contentHash, suggestion, text, idempotencyKey: acceptKey }));
+    acceptJustification.mutate(sx(buildAcceptInput({ processId, docContentHash: doc.contentHash, suggestion, text, idempotencyKey: acceptKey })));
   };
 
   // Descartar/fechar: nenhuma chamada, nenhum campo alterado — só esquece a sugestão em tela.
@@ -157,13 +169,13 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
   const state = doc ? (STATUS_LABELS[doc.status] ?? doc.status) : "Inexistente";
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground">
             DFD — Documento de Formalização da Demanda
           </h1>
-          <p className="text-sm text-muted-foreground">Art. 12, § 1º da Lei 14.133/2021</p>
+          <p className="text-sm text-muted-foreground">Lei nº 14.133/2021, art. 12, VII, e art. 18</p>
         </div>
         <span
           className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
@@ -173,11 +185,18 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           {state}
         </span>
       </div>
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); o editor determinístico abaixo continua. */}
+      {processId && <BoundTemplateDraftSection kind="dfd" processId={processId} reference="" onComposed={() => utils.procurementProcess.loadDFD.invalidate()} />}
 
       {isLoading ? (
         <div className="animate-pulse space-y-3">
           <div className="h-24 rounded-xl bg-muted" />
           <div className="h-40 rounded-xl bg-muted" />
+        </div>
+      ) : !doc && !canAuthor ? (
+        <div className="space-y-3">
+          {readOnly && <ReadOnlyNotice />}
+          <div className="rounded-xl border border-dashed border-border bg-card p-6 text-sm text-muted-foreground">O DFD deste processo ainda não foi elaborado.</div>
         </div>
       ) : !doc ? (
         <div className="space-y-4">
@@ -185,12 +204,12 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           <div className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-1 font-medium text-foreground">Criar DFD do zero</h2>
             <p className="mb-3 text-sm text-muted-foreground">
-              O sistema estrutura um rascunho editável com as seções do art. 12, §1º.
+              O sistema estrutura um rascunho editável com as seções do DFD (Lei nº 14.133/2021, art. 12, VII, e art. 18, I).
               Você revisa e complementa antes de salvar.
             </p>
             <button
               type="button"
-              onClick={() => processId && generateDFD.mutate({ processId, idempotencyKey: dfdKey })}
+              onClick={() => processId && generateDFD.mutate(sx({ processId, idempotencyKey: dfdKey }))}
               disabled={!processId || generateDFD.isPending}
               className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
             >
@@ -229,7 +248,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
                 </label>
                 <button
                   type="button"
-                  onClick={() => processId && importDFD.mutate({ processId, source })}
+                  onClick={() => processId && importDFD.mutate(sx({ processId, source }))}
                   disabled={!processId || importDFD.isPending}
                   className="rounded-lg border border-input px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
                 >
@@ -253,9 +272,10 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
         </div>
       ) : (
         <div className="space-y-3">
+          {readOnly && <ReadOnlyNotice />}
           {/* Rascunho já existe: importar outro DFD exige substituição explícita (confirmação + motivo). */}
-          {ingestionEnabled && processId && (
-            <DocumentImportPanel kind="dfd" processId={processId} onPromoted={() => { loadedFor.current = null; invalidate(); }} />
+          {canAuthor && ingestionEnabled && processId && (
+            <DocumentImportPanel kind="dfd" processId={processId} onPromoted={() => { loadedFor.current = null; void invalidate(); }} />
           )}
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
             <strong>Revisão obrigatória.</strong> Rascunho estruturado do DFD, pré-preenchido com as
@@ -267,11 +287,12 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              readOnly={!canAuthor}
               rows={18}
               className="rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
-          {assistFields.length > 0 && (
+          {canAuthor && assistFields.length > 0 && (
             <DFDFieldSources fields={assistFields} dirty={dirty} busyKey={reconcilingKey} onAction={onFieldAction} />
           )}
           {assist?.available && (assist.unlinkedItemRows ?? 0) > 0 && (
@@ -288,10 +309,10 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
               O rascunho mudou desde o carregamento. O conteúdo foi recarregado — revise novamente antes de salvar.
             </div>
           )}
-          <div className="flex items-center gap-3">
+          {canAuthor && <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => processId && doc && saveDFD.mutate({ processId, content: draft, expectedContentHash: doc.contentHash, idempotencyKey: saveKey })}
+              onClick={() => processId && doc && saveDFD.mutate(sx({ processId, content: draft, expectedContentHash: doc.contentHash, idempotencyKey: saveKey }))}
               disabled={!processId || !draft.trim() || saveDFD.isPending}
               className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
             >
@@ -316,7 +337,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
                 {domainErrorMessage(saveDFD.error?.message, "Falha ao salvar o rascunho.")}
               </span>
             )}
-          </div>
+          </div>}
           {suggestion && !isSuggestionObsolete(suggestion, doc.contentHash) && (
             <DFDJustificationSuggestionPanel
               key={suggestion.explanation.executionId}
@@ -345,6 +366,17 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
             <p className="text-sm text-destructive" role="alert">{domainErrorMessage(aiJustification.error?.message, "Falha ao gerar a sugestão da justificativa.")}</p>
           )}
         </div>
+      )}
+      {/* PROMPT 15.2 — emissão OFICIAL do DFD pelo pipeline governado comum (Licitação e Contratação Direta). O review snapshot é o
+          rascunho PERSISTIDO (conteúdo + hash) — edição não salva bloqueia a emissão; o backend revalida tudo. */}
+      {doc && (
+        <OfficialPromotionSection
+          processId={processId}
+          kind="dfd"
+          reviewSnapshot={{ id: doc.id, kind: "dfd", title: doc.title, content: doc.content, status: doc.status, contentHash: doc.contentHash, updatedAt: String(doc.updatedAt) }}
+          hasUnsavedEdits={dirty}
+          importedDraft={Boolean(doc.importedOrigin)}
+        />
       )}
     </div>
   );

@@ -12,12 +12,13 @@
  */
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
+import { assertDirectInstructionWritableTx } from "./directInstructionGuard";
 import { getDb } from "../db/connection";
 import { serviceLogger } from "./observabilityService";
 import { checkIdempotency, saveIdempotencyResult, failIdempotencyKey } from "./idempotencyService";
 import { resolveProcurementContext, recordContextAssertions } from "./canonicalContextService";
 import {
-  listIntelligentItems, getGeneratedDocumentByKind, recordProcessEvent, type ProcurementExecutor,
+  listIntelligentItems, getGeneratedDocumentByKind, recordProcessEvent, transitionItemStatusCAS, type ProcurementExecutor,
 } from "../db/procurement";
 import { getLatestOfficialPromotion } from "../db/officialDocumentPromotions";
 import {
@@ -37,6 +38,7 @@ import {
 import { factValueHash, itemPath, normalizeText, type CanonicalField, type PriceBlockedReason, type ProcurementCanonicalContext } from "../domain/canonicalProcurementContext";
 import { buildDFDPrefill, parseDFD, linkDFDRows, readMarkers } from "../domain/dfdPrefill";
 import { sumCents } from "../domain/money";
+import { intelligentItemIdForProcurementItem } from "../domain/contractItemIntelligence";
 
 const log = serviceLogger("ProcurementItemsService");
 const ITEMS_AREA_SOURCE = "items-area";
@@ -132,6 +134,8 @@ async function runItemsWrite<T>(a: Actor & { op: string; idempotencyKey: string;
   try {
     let result!: T;
     await db.transaction(async (tx) => {
+      // PROMPT 15.1 — instrução da Direta protegida após ratificação: 1ª trava da transação (workspace → item). Licitação: no-op.
+      await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, a.organizationId, a.processId, "Alteração dos itens da contratação");
       result = await fn(tx as unknown as ProcurementExecutor);
       await saveIdempotencyResult(a.idempotencyKey, a.actorUserId, a.organizationId, result, tx);
     });
@@ -263,6 +267,13 @@ async function priceResearchEvidence(org: number, pid: string, executor?: Procur
   return { items, researches, summary: summarizePriceResearchEligibility(items, researches), sessionsPending: prov.sessionsAwaitingPromotion };
 }
 
+/** Vínculo price_research do Item Inteligente derivado do próprio item, ainda sem nenhuma cotação de pesquisa. */
+function isPendingDerivedLink(org: number, pid: string, l: { itemId: string; sourceType: string; sourceId: string }, intelligent: readonly IntelligentItemSource[] | null): boolean {
+  if (l.sourceType !== "price_research" || l.sourceId !== intelligentItemIdForProcurementItem(org, pid, l.itemId)) return false;
+  const ii = intelligent?.find((i) => i.id === l.sourceId);
+  return !ii || (ii.evidenceResearchIds ?? []).length === 0;
+}
+
 export async function getProcurementItemsWorkspace(a: Omit<Actor, "actorUserId">): Promise<ItemsWorkspace> {
   const t0 = Date.now();
   const actor = { ...a, actorUserId: 0 };
@@ -291,7 +302,9 @@ export async function getProcurementItemsWorkspace(a: Omit<Actor, "actorUserId">
           mode: version ? version.split(":")[1] ?? null : pq?.source ? "dfd" : null,
           actorUserId: pq?.actorUserId ?? null, updatedAt: pq?.updatedAt ?? null,
         },
-        sources: links.filter((l) => l.itemId === it.id).map((l) => {
+        // PROMPT 11 / INT-001 — o vínculo do Item Inteligente DERIVADO (análise técnica sem Pesquisa) só é fonte quando
+        // passa a ter cotações; antes disso não é evidência e não aparece como "Pesquisa de Preços".
+        sources: links.filter((l) => l.itemId === it.id && !isPendingDerivedLink(a.organizationId, a.processId, l, research?.items ?? null)).map((l) => {
           const k = sourceKey(l.itemId, l.sourceType, l.sourceId);
           return {
             sourceType: l.sourceType, sourceId: l.sourceId, sourceQuantity: l.sourceQuantity, sourceLotCode: l.sourceLotCode,
@@ -726,11 +739,34 @@ export async function updateProcurementItem(a: Actor & {
       unit: unit !== it.unit ? { ...it.provenance.unit, source: "user", overriddenBy: a.actorUserId, at: now } : it.provenance.unit,
     };
     if (!(await updateItemCAS(tx, a.organizationId, a.processId, it.id, it.revision, a.actorUserId, { description, unit, fingerprint: itemFingerprint(description, unit), provenance }))) staleRevision();
+    // PROMPT 14.1 / Frente E — mudança MATERIAL da especificação (descrição/unidade normalizadas, o mesmo fingerprint que
+    // propõe vínculos) exige reavaliação TÉCNICA: a aprovação dos Itens Inteligentes vinculados foi dada a outra
+    // especificação e volta a "em análise" na MESMA transação. Mudança formal (caixa, acentos, espaços) não reabre nada.
+    // A aprovação técnica NÃO é reaberta por alteração só financeira (cotações) — ver itemSourceUpdate.
+    const material = itemFingerprint(description, unit) !== itemFingerprint(it.description, it.unit);
+    const reopened: string[] = [];
+    if (material) {
+      const linked = [...new Set((await listItemSourceLinks(a.organizationId, a.processId, tx))
+        .filter((l) => l.itemId === it.id && l.sourceType === "price_research").map((l) => l.sourceId))].sort();
+      for (const iiId of linked) {
+        const { applied } = await transitionItemStatusCAS({
+          id: iiId, orgId: a.organizationId, fromStatuses: ["aprovado"], toStatus: "em_analise", approvedBy: null, updatedAt: now,
+        }, tx);
+        if (applied) reopened.push(iiId);
+      }
+    }
     await appendItemEvents(tx, a.organizationId, a.processId, [{
       itemId: it.id, eventType: "procurement_item_updated", actorUserId: a.actorUserId,
       beforeHash: stateHash([it.description, it.unit]), afterHash: stateHash([description, unit]), source: "user", reason: a.reason ?? null,
-      details: { description: description !== it.description, unit: unit !== it.unit },
+      details: { description: description !== it.description, unit: unit !== it.unit, material, technicalReviewReopened: reopened },
     }], a.correlationId);
+    if (reopened.length > 0) {
+      await recordProcessEvent({
+        organizationId: a.organizationId, processId: a.processId, eventType: "update", actor: String(a.actorUserId),
+        summary: `Especificação do Item da contratação alterada materialmente: ${reopened.length} Item(ns) Inteligente(s) vinculado(s) voltou(aram) para análise técnica (a aprovação anterior referia-se à especificação anterior; histórico preservado).`,
+        correlationId: a.correlationId, idempotencyKey: `item-tech-reopen:${it.id}:${it.revision + 1}`,
+      }, tx);
+    }
     return { itemId: it.id, revision: it.revision + 1 };
   });
 }

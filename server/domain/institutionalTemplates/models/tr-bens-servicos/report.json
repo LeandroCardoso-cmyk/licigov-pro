@@ -1,0 +1,80 @@
+{
+  "astSemanticHash": "65a6fa831265d4d691961b9fecdf446fe65fe87a9370b562312f3b85e6797b4c",
+  "report": {
+    "mappedInputs": 98,
+    "renderCapableInputs": 97,
+    "controlInputs": 1,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 103,
+      "systemNote": 28,
+      "condition": 0
+    },
+    "noteOnlyInputs": [
+      "ETP_RESULTADOS_PRETENDIDOS"
+    ],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 33,
+    "conditionTypesUsed": [
+      "SE_ADMITE_SUBCONTRATACAO",
+      "SE_AUTORIZACAO_ATIVIDADE",
+      "SE_BENEFICIO_AFASTADO",
+      "SE_DECLARACAO_ESPECIFICA_OBJETO",
+      "SE_ETP_EXTRATO",
+      "SE_ETP_INTEGRAL",
+      "SE_EXIGE_AMOSTRA",
+      "SE_EXIGE_BALANCO",
+      "SE_EXIGE_CATALOGO",
+      "SE_EXIGE_GARANTIA_CONTRATUAL",
+      "SE_EXIGE_PROVA_CONCEITO",
+      "SE_GARANTIA_PRODUTO",
+      "SE_INDICACAO_MARCA",
+      "SE_MAIOR_DESCONTO",
+      "SE_MATRIZ_DE_RISCOS",
+      "SE_OBJETO_COMUM",
+      "SE_ORCAMENTO_PUBLICO",
+      "SE_ORCAMENTO_SIGILOSO",
+      "SE_PARTICIPACAO_CONSORCIO",
+      "SE_PASTA_TECNICA",
+      "SE_REMUNERACAO_VARIAVEL",
+      "SE_REPACTUACAO",
+      "SE_RESPONSAVEL_TECNICO_HABILITADO",
+      "SE_SEM_ETP",
+      "SE_SEM_PRORROGACAO",
+      "SE_SEM_SRP",
+      "SE_SERVICO",
+      "SE_SERVICO_OU_FORNECIMENTO_CONTINUO",
+      "SE_SRP_ATA",
+      "SE_TRATAMENTO_DADOS_PESSOAIS",
+      "SE_VEDACAO_CONSORCIO",
+      "SE_VEDA_SUBCONTRATACAO",
+      "SE_VISITA_TECNICA_FACULTATIVA"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 35,
+    "inlineConditionBlocks": 3,
+    "balancedConditions": true,
+    "exclusiveGroups": 6,
+    "choicesBuilt": 6,
+    "systemNotes": 13,
+    "systemNotesRendered": 0,
+    "ignoredLines": 3,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 2,
+      "replaced": 3,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 2,
+      "attached": 2
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": []
+}
