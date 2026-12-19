@@ -44,8 +44,8 @@ import { cleanupOrgs, decision, seedExtraProcess, setFlag, syntheticCnpj } from 
 
 const DB = process.env.DATABASE_URL;
 const RUN = Date.now().toString(36);
-const ORG = 998831;
-const ORG_X = 998832;
+const ORG = 998851;
+const ORG_X = 998852;
 const BATCH = PLATFORM_DISTRIBUTION_PINS.filter((p) => p.releasesCandidate);
 const BATCH_KEYS = BATCH.map((p) => p.modelKey);
 let conn: mysql.Connection;
