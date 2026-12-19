@@ -33,7 +33,10 @@ describe("SEM-057 — bloqueios da emissão", () => {
   });
   it("UI: edição não salva e bloqueios desabilitam o botão de emissão", () => {
     const ui = readFileSync(resolve(__dirname, "../../../client/src/components/procurement/OfficialPromotionSection.tsx"), "utf8");
-    expect(ui).toContain("blockers.length === 0 && !hasUnsavedEdits");
+    // RELEASE-READINESS-01 (B) — regra extraída para `emissionGate.ts` (testada em emissionGate.test.ts), com falha fechada no transitório.
+    expect(ui).toContain("blockerCount: blockers.length, hasUnsavedEdits");
+    const gate = readFileSync(resolve(__dirname, "../../../client/src/components/procurement/emissionGate.ts"), "utf8");
+    expect(gate).toContain("i.blockerCount === 0 && !i.hasUnsavedEdits");
     for (const ws of ["ETPWorkspace", "TRWorkspace", "EditalWorkspace"]) {
       const src = readFileSync(resolve(__dirname, `../../../client/src/components/procurement/${ws}.tsx`), "utf8");
       expect(src).toContain("onDirtyChange={setEditorDirty}");

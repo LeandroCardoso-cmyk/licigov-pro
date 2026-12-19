@@ -9,6 +9,7 @@ import { useIngestionCapabilities } from "@/hooks/ingestion/useIngestionCapabili
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import { shouldRotateSaveKeyOnError } from "./saveKeyPolicy";
+import { editorSyncAction, savedBase, type EditorBase } from "./editorSync";
 import DFDFieldSources from "./DFDFieldSources";
 import DFDJustificationSuggestionPanel from "./DFDJustificationSuggestionPanel";
 import OfficialPromotionSection from "./OfficialPromotionSection";
@@ -82,14 +83,19 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
     { enabled: !!processId && !!doc, retry: false },
   );
 
-  // Sincroniza o editor com o rascunho carregado (sem sobrescrever edições em curso).
+  // RELEASE-READINESS-01 (A) — o editor acompanha a versão PERSISTIDA (hash), não só o id do rascunho: após recompor pelo modelo
+  // (mesmo id, novo conteúdo) o texto novo aparece sem reload; com alteração local o texto é preservado e a tela avisa (sem sobrescrita).
+  const [base, setBase] = useState<EditorBase | null>(null);
   useEffect(() => {
-    if (doc && loadedFor.current !== doc.id) {
-      setDraft(doc.content);
-      loadedFor.current = doc.id;
-    }
-    if (!doc) loadedFor.current = null;
-  }, [doc]);
+    if (!doc) { loadedFor.current = null; setBase(null); return; }
+    const incoming = { hash: doc.contentHash, content: doc.content };
+    const forced = loadedFor.current !== doc.id; // novo rascunho ou recarga explícita (reloadEditor/CONFLICT)
+    const action = forced ? { kind: "load" as const, base: incoming } : editorSyncAction(base, incoming, draft);
+    if (action.kind === "load") { setDraft(action.base.content); setBase(action.base); loadedFor.current = doc.id; }
+    else if (action.kind === "rebase") setBase(action.base);
+  }, [doc?.id, doc?.contentHash]);
+  const editorStale = !!doc && !!base && base.hash !== doc.contentHash;
+  const loadCurrentVersion = () => { if (doc) { setDraft(doc.content); setBase({ hash: doc.contentHash, content: doc.content }); setSaveConflict(false); } };
 
   const invalidate = (): Promise<void> => {
     if (!processId) return Promise.resolve();
@@ -105,7 +111,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
   // C5 — pendente até a reconciliação das consultas (o botão de geração não reabilita antes da nova versão aparecer).
   const generateDFD = trpc.procurementProcess.generateDFD.useMutation({ onSuccess: () => { rotateDfdKey(); return invalidate(); } });
   const saveDFD = trpc.procurementProcess.saveDFD.useMutation({
-    onSuccess: () => { setSaveConflict(false); rotateSaveKey(); void invalidate(); },
+    onSuccess: (_r, vars) => { setBase((b) => savedBase(b, vars.content)); setSaveConflict(false); rotateSaveKey(); void invalidate(); },
     onError: (e) => {
       // C.4B.3A (Blocker 5) — rotaciona a chave SOMENTE em CONFLICT (o estado revisado expirou); em
       // erro transitório (rede/INTERNAL) MANTÉM a chave para retry seguro/idempotente.
@@ -139,7 +145,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
     },
   });
 
-  const dirty = !!doc && draft !== doc.content;
+  const dirty = !!doc && draft !== (base?.content ?? doc.content);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   const assistFields = (assist?.available ? assist.fields : []) as DFDFieldViewUI[];
 
@@ -304,6 +310,12 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           {reconcileField.isError && reconcileField.error?.data?.code !== "CONFLICT" && (
             <p className="text-sm text-destructive">{domainErrorMessage(reconcileField.error?.message, "Falha ao atualizar o campo.")}</p>
           )}
+          {editorStale && (
+            <div role="alert" data-testid="dfd-editor-stale" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
+              O DFD foi atualizado (nova versão) depois que você começou a editar. Suas alterações continuam abaixo e não serão gravadas sobre a nova versão.
+              <button type="button" onClick={loadCurrentVersion} className="ml-2 rounded-md border border-amber-500/60 px-2 py-0.5 text-xs font-medium hover:bg-amber-500/20">Carregar a versão atual (descarta minhas alterações)</button>
+            </div>
+          )}
           {saveConflict && (
             <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
               O rascunho mudou desde o carregamento. O conteúdo foi recarregado — revise novamente antes de salvar.
@@ -312,8 +324,8 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           {canAuthor && <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => processId && doc && saveDFD.mutate(sx({ processId, content: draft, expectedContentHash: doc.contentHash, idempotencyKey: saveKey }))}
-              disabled={!processId || !draft.trim() || saveDFD.isPending}
+              onClick={() => processId && doc && saveDFD.mutate(sx({ processId, content: draft, expectedContentHash: base?.hash ?? doc.contentHash, idempotencyKey: saveKey }))}
+              disabled={!processId || !draft.trim() || !dirty || editorStale || saveDFD.isPending}
               className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
             >
               {saveDFD.isPending ? "Salvando..." : "Salvar rascunho"}

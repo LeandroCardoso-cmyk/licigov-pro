@@ -13,7 +13,8 @@ export type EmissionBlockerCode =
   | "EMISSION_SOURCES_CHANGED"
   | "EMISSION_TR_NOT_EMITTED"
   | "EMISSION_NO_CHANGES"
-  | "EMISSION_FICTITIOUS_PRICES";
+  | "EMISSION_FICTITIOUS_PRICES"
+  | "EMISSION_DFD_IDENTIFICATION_PENDING";
 
 export interface EmissionBlocker {
   readonly code: EmissionBlockerCode;
@@ -46,6 +47,16 @@ export function countReviewMarkers(content: string): number {
   return (content.match(REVIEW_MARKER) ?? []).length;
 }
 
+/**
+ * RELEASE-READINESS-01 (B) — identificação do DFD ainda com o texto governado de ausência ("a preencher": número do DFD; ou a data, em
+ * minuta composta antes de a data passar a ser atribuída na emissão). O documento oficial nunca sai assim. Só bloqueia a EMISSÃO:
+ * elaboração, edição e exportação da minuta seguem livres. Regra sobre o conteúdo exato a emitir (mesma leitura da UI e do servidor).
+ */
+const DFD_ABSENT_IDENTIFICATION = /\ba preencher\b/i;
+export function dfdIdentificationPending(content: string): boolean {
+  return DFD_ABSENT_IDENTIFICATION.test(content);
+}
+
 export function emissionBlockers(input: EmissionPreconditionInput): EmissionBlocker[] {
   const out: EmissionBlocker[] = [];
   const markers = countReviewMarkers(input.content);
@@ -70,6 +81,12 @@ export function emissionBlockers(input: EmissionPreconditionInput): EmissionBloc
     out.push({
       code: "EMISSION_FICTITIOUS_PRICES",
       message: `A Pesquisa de Preços de ${input.fictitiousPriceItemCount} item(ns) contém cotação identificada como fictícia, que não constitui pesquisa de preços oficial — o preço desses itens fica suspenso e o documento não pode ser emitido até que a referência seja fundamentada em cotações reais.`,
+    });
+  }
+  if (input.kind === "dfd" && dfdIdentificationPending(input.content)) {
+    out.push({
+      code: "EMISSION_DFD_IDENTIFICATION_PENDING",
+      message: "A identificação do DFD ainda está \"a preencher\". Informe o número do DFD nos dados do processo (campo \"Número do DFD\", o mesmo citado pela Pesquisa de Preços e pelo ETP) e recomponha a minuta; a data é atribuída automaticamente na emissão. A elaboração e a exportação da minuta continuam disponíveis.",
     });
   }
   if (input.lastEmittedContentHash !== null && input.lastEmittedContentHash === input.contentHash) {

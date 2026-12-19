@@ -8,6 +8,7 @@ import { actorLabel, emissionOrdinalLabel, formatDateTimeBR } from "../../lib/pr
 import { confirmationInvalidated, pinReviewSnapshot, type ReviewSnapshotIdentity } from "./reviewSnapshotPin";
 import { promotionErrorPlan } from "./generationFollowUp";
 import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
+import { canOfferEmission } from "./emissionGate";
 
 /**
  * C.4B.1/C.4B.2 — OfficialPromotionSection (DFD/ETP/TR/Edital — DFD desde o PROMPT 15.2).
@@ -134,7 +135,11 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
   // PROMPT 11 / Frente E — emissão oficial exige manager+ (o serviço ainda exige membership real): sem o papel, a ação
   // não é oferecida; o estado/histórico de emissões continua visível.
   const { canEmit: roleCanEmit, loading: roleLoading } = useProcessPermissions();
-  const canEmit = roleCanEmit && hasReview && !promote.isPending && blockers.length === 0 && !hasUnsavedEdits;
+  // RELEASE-READINESS-01 (B) — falha fechada no estado transitório (resumo carregando/relendo/erro ⇒ bloqueios desconhecidos).
+  const canEmit = canOfferEmission({
+    roleCanEmit, summary: { isSuccess: summary.isSuccess, isFetching: summary.isFetching, hasData: !!s },
+    hasReview, promotePending: promote.isPending, blockerCount: blockers.length, hasUnsavedEdits,
+  });
 
   // "Emitir documento oficial": entra em confirmação PINANDO a identidade do snapshot revisado agora.
   const startConfirm = () => {
