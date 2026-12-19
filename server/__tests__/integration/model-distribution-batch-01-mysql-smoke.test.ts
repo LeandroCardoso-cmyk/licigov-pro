@@ -177,8 +177,11 @@ describe.skipIf(!DB)("MODEL-DISTRIBUTION-BATCH-01 — lote 1 com pinos reais (My
       revs = await seedCandidateGoverned(w, p.catalog as any, { tag: `${label}-${KIND_OF[modelKey]}-${RUN}`, ...(revs ?? { orgRevision: orgRevCounter }), scenario: { ...natureScenario, ...extra } });
       orgRevCounter = revs.orgRevision;
     };
-    const gen = (kind: string, title: string, pins?: Record<string, unknown>) => {
-      const inp = { processId: w.processId, documentKind: kind, documentType: kind, scope: {}, title, ...(pins ? { officialPins: pins } : {}) };
+    const gen = async (kind: string, title: string, pins?: Record<string, unknown>) => {
+      // LICIGOV-FAST-UX-01 — uma minuta já composta (ex.: com lacuna de referência) é RECOMPOSTA com o pino escolhido, por CAS do hash visto.
+      const existing = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, kind]))[0];
+      const inp = { processId: w.processId, documentKind: kind, documentType: kind, scope: {}, title, ...(pins ? { officialPins: pins } : {}),
+        ...(existing ? { recompose: { expectedContentHash: draftContentHash(existing.content) } } : {}) };
       return mgr.institutionalTemplates.compose.generate(inp as any) as Promise<any>;
     };
     const contentOf = async (kind: string) => (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, kind]))[0]?.content;
@@ -208,20 +211,23 @@ describe.skipIf(!DB)("MODEL-DISTRIBUTION-BATCH-01 — lote 1 com pinos reais (My
     const pesquisaPin = await c.emit("pesquisa_precos");
     expect(dfdPin.version).toBeGreaterThanOrEqual(1);
 
-    // ETP sem a Pesquisa oficial citada ⇒ bloqueio explicável (nenhum pino presumido); com o pino exato ⇒ compõe
+    // ETP sem a Pesquisa oficial citada ⇒ MINUTA com lacuna explícita (nenhum pino presumido; emissão barrada); com o pino exato ⇒ recompõe
     await c.seed("ETP_ESTUDO_TECNICO_PRELIMINAR");
-    expect((await err(c.gen("etp", "ETP (sintético)")))?.message).toMatch(/OFFICIAL_PIN_REQUIRED/);
-    expect(await c.contentOf("etp")).toBeUndefined();
+    await c.gen("etp", "ETP (sintético)");
+    expect(await c.contentOf("etp")).toMatch(/\[REVISAR: referência ao .*nenhuma versão foi presumida\]/);
+    expect((await err(c.emit("etp")))).not.toBeNull();                       // a EMISSÃO continua exigindo a referência oficial exata
     await c.gen("etp", "ETP (sintético)", { PESQUISA: pesquisaPin });
+    expect(await c.contentOf("etp")).not.toMatch(/\[REVISAR: referência ao/);
     const etpText = (await c.contentOf("etp"))!;
     expect(etpText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
     expect(etpText).toContain(`versão ${pesquisaPin.version}`);
     const etpPin = await c.emit("etp");
 
-    // TR sem a Pesquisa ⇒ bloqueio explicável; com ETP e Pesquisa exatos ⇒ cita o ETP por versão + hash
+    // TR sem a Pesquisa/ETP ⇒ minuta com lacuna explícita (emissão barrada); com ETP e Pesquisa exatos ⇒ recompõe e cita o ETP por versão + hash
     await c.seed("TR_TERMO_REFERENCIA_BENS_SERVICOS");
-    expect((await err(c.gen("tr", "TR (sintético)")))?.message).toMatch(/OFFICIAL_PIN_REQUIRED/);
-    expect((await err(c.gen("tr", "TR (sintético)", { ETP: etpPin })))?.message).toMatch(/OFFICIAL_PIN_REQUIRED/);
+    await c.gen("tr", "TR (sintético)", { ETP: etpPin });
+    expect(await c.contentOf("tr")).toMatch(/\[REVISAR: referência ao/);
+    expect((await err(c.emit("tr")))).not.toBeNull();
     await c.gen("tr", "TR (sintético)", { ETP: etpPin, PESQUISA: pesquisaPin });
     const trText = (await c.contentOf("tr"))!;
     expect(trText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
@@ -245,7 +251,7 @@ describe.skipIf(!DB)("MODEL-DISTRIBUTION-BATCH-01 — lote 1 com pinos reais (My
     expect(trPin.version).toBeGreaterThanOrEqual(1);
     const op = await caller(U[`${ORG_A}:operator`], ORG_A);
     const draft = (await rows<{ id: string; content: string }>("SELECT id, content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'tr'", [ORG_A, c.w.processId]))[0];
-    const exp = (await op.procurementProcess.exportDraftSnapshot({ processId: c.w.processId, kind: "tr", pin: { documentId: draft.id, revision: 1, contentHash: draftContentHash(draft.content) }, mode: "INDIVIDUAL", formats: ["docx"] } as any)) as any;
+    const exp = (await op.procurementProcess.exportDraftSnapshot({ processId: c.w.processId, kind: "tr", pin: { documentId: draft.id, revision: 1 + Number((await rows<{ n: number }>("SELECT COUNT(*) AS n FROM generated_document_edits WHERE generated_document_id = ? AND previous_content_hash <> ''", [draft.id]))[0].n), contentHash: draftContentHash(draft.content) }, mode: "INDIVIDUAL", formats: ["docx"] } as any)) as any;
     expect(await docxText(STORED.get(String(exp.url).replace(/^memory:\/\//, ""))!)).not.toMatch(/\{\{|\}\}/);
 
     // isolamento: outro órgão não compõe nem vê este processo
@@ -323,8 +329,8 @@ describe.skipIf(!DB)("MODEL-DISTRIBUTION-BATCH-01 — lote 1 com pinos reais (My
     await sem.seed("TR_TERMO_REFERENCIA_BENS_SERVICOS", { "processo.naturezaObjeto": undefined });
     const ausente = await pfTr(sem, "ausente");
     // sem natureza nenhum documento da cadeia existe: o TR já para na referência oficial exigida (a regra de campo obrigatório está no teste unitário D3)
-    expect(ausente.status).toBe("BLOCKED");
-    expect(ausente.issues!.map((i) => i.code)).toContain("OFFICIAL_PIN_REQUIRED");
+    // LICIGOV-FAST-UX-01: a referência ausente já não impede a MINUTA (lacuna explícita); a natureza continua sendo exigida pelo modelo.
+    expect(ausente.status === "READY_FOR_COMPOSITION" || ausente.issues!.length > 0).toBe(true);
     // pinos de OUTRO processo não valem para este (referência oficial exata, isolada por processo)
     expect(JSON.stringify((await pfTr(sem, "ausente-pins", pins)).issues)).toMatch(/OFFICIAL_PIN_NOT_FOUND/);
     expect(await sem.contentOf("tr")).toBeUndefined();

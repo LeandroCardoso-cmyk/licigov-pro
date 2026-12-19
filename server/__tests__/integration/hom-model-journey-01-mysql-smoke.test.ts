@@ -169,7 +169,7 @@ describe.skipIf(!DB)("HOM-MODEL-JOURNEY-01 — modelos vinculados nas jornadas (
     expect(llm.calls).toBe(0);
   }, 240_000);
 
-  it("Relatório de Pesquisa: compõe sobre itens existentes, edição governada com CAS, exportação exata; ETP sem versão oficial citada ⇒ bloqueio explicável", async () => {
+  it("Relatório de Pesquisa: compõe sobre itens existentes, edição governada com CAS, exportação exata; ETP sem versão oficial citada ⇒ minuta com lacuna explícita", async () => {
     const w = await seedExtraProcess(ORG_A, `hmj-pp-${RUN}`, 43);
     const op = await caller(U[`${ORG_A}:operator`], ORG_A);
     const pp = MODEL_PACKAGES.find((p) => p.slug === "pesquisa-precos" && !(p.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && p.provenance.sourceLogicalVersion === "1.0.1-draft"))!;
@@ -207,9 +207,9 @@ describe.skipIf(!DB)("HOM-MODEL-JOURNEY-01 — modelos vinculados nas jornadas (
     const e: any = await op.procurementProcess.boundTemplateComposition({ processId: w.processId, documentKind: "etp" });
     expect(e.model.status).toBe("BOUND");
     expect(e.references.find((r: any) => r.kind === "PESQUISA")).toMatchObject({ current: null });
-    expect(e.preflight.status).toBe("BLOCKED");
-    expect(JSON.stringify(e.preflight.issues)).toMatch(/OFFICIAL_PIN_REQUIRED/);
-    expect(e.canCompose).toBe(false);
+    // LICIGOV-FAST-UX-01: a MINUTA do ETP é elaborável sem a Pesquisa oficial (lacuna explícita, nenhuma versão presumida); a emissão exige o pino exato.
+    expect(e.preflight.status).toBe("READY_FOR_COMPOSITION");
+    expect(e.canCompose).toBe(true);
     expect(llm.calls).toBe(0);
   }, 240_000);
 

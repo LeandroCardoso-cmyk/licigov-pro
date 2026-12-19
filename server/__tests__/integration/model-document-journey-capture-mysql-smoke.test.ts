@@ -132,12 +132,13 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
   it("JC-1 — causa raiz: a PP bloqueada por LIFECYCLE.dfd.numeroDocumento passa a oferecer a captura; RBAC, CAS, replay e tenant preservados", async () => {
     const w = await seedExtraProcess(ORG, `jc1-${RUN}`, 41);
     const before = await view(U[`${ORG}:manager`], ORG, w.processId, "pesquisa_precos");
-    expect(before.preflight).toMatchObject({ status: "BLOCKED" });
-    expect(before.preflight.issues.map((i: any) => i.message).join(" ")).toMatch(/LIFECYCLE\.dfd\.numeroDocumento/);
-    expect(before.canCompose).toBe(false);
+    // LICIGOV-FAST-UX-01 — a ausência do número do DFD é LACUNA explícita da minuta (não bloqueio); a captura continua sendo oferecida
+    expect(before.preflight).toMatchObject({ status: "READY_FOR_COMPOSITION" });
+    expect(before.preflight.missingValues).toContain("dfd.numeroDocumento");
+    expect(before.canCompose).toBe(true);
     // a tela oferece a entrada governada exata (nada é presumido nem preenchido pelo servidor)
-    expect(before.governed.blockingFields.map((f: any) => f.name)).toEqual(["dfd.numeroDocumento"]);
-    expect(before.governed.blockingFields[0]).toMatchObject({ source: "LIFECYCLE", path: "dfd.numeroDocumento", type: "string" });
+    expect(before.governed.blockingFields.map((f: any) => f.name)).toContain("dfd.numeroDocumento");
+    expect(before.governed.blockingFields.find((f: any) => f.name === "dfd.numeroDocumento")).toMatchObject({ source: "LIFECYCLE", path: "dfd.numeroDocumento", type: "string" });
     expect(before.governed.processRecordRevision).not.toBeNull();
 
     // RBAC (backend): operador e visualizador não registram; nada é escrito
@@ -150,7 +151,7 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     const x = await caller(U[`${ORG_X}:manager`], ORG_X);
     expect((await err(x.institutionalTemplates.governed.recordProcessFields(body(rev0, "x") as any)))?.code).toBe("NOT_FOUND");
     expect((await err(x.procurementProcess.boundTemplateComposition({ processId: w.processId, documentKind: "pesquisa_precos" } as any)))?.code).toBe("NOT_FOUND");
-    expect((await view(U[`${ORG}:manager`], ORG, w.processId, "pesquisa_precos")).preflight.status).toBe("BLOCKED");
+    expect((await view(U[`${ORG}:manager`], ORG, w.processId, "pesquisa_precos")).preflight.missingValues).toContain("dfd.numeroDocumento"); // nada escrito: a lacuna continua
 
     // CAS: revisão velha é recusada sem sobrescrever
     const mgr = await caller(U[`${ORG}:manager`], ORG);
@@ -190,7 +191,7 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     expect(dfdText).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
 
     // PP: número do DFD + dados da pesquisa; o que tem origem própria (orçamento sigiloso, data-base) NÃO é oferecido pela captura genérica
-    expect((await view(m, ORG, w.processId, "pesquisa_precos")).governed.blockingFields.map((f: any) => f.name)).toEqual(["dfd.numeroDocumento"]);
+    expect((await view(m, ORG, w.processId, "pesquisa_precos")).governed.blockingFields.map((f: any) => f.name)).toContain("dfd.numeroDocumento");
     const ppCaptured = await captureLikeUi(m, ORG, w.processId, "pesquisa_precos");
     expect(ppCaptured).toEqual(expect.arrayContaining(["dfd.numeroDocumento", "pesquisaPrecos.metodoCalculo", "decisao.ppPrecosSuficientes"]));
     for (const own of ["controle.orcamentoSigilosoSimNao", "controle.dataDivulgacaoPrevista", "julgamento.valorEstimado"]) expect(ppCaptured, own).not.toContain(own);
@@ -220,11 +221,16 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
     const m = U[`${ORG}:manager`];
     const mgr = await caller(m, ORG);
     await captureLikeUi(m, ORG, w.processId, "dfd");           // natureza do objeto (bens) capturada pela tela, reaproveitada por ETP/TR
-    // sem a versão oficial da Pesquisa: bloqueio explicável, nada presumido, nenhuma captura oferecida
+    // LICIGOV-FAST-UX-01 — sem a versão oficial da Pesquisa a ausência da referência NÃO bloqueia a minuta (lacuna explícita; emissão exige o pino);
+    // o que segue pendente é só a DECISÃO do processo (grupo excludente), que a captura oferece — nunca OFFICIAL_PIN_REQUIRED.
     const noPin = await view(m, ORG, w.processId, "etp");
-    expect(noPin.canCompose).toBe(false);
-    expect(noPin.preflight.issues.map((i: any) => i.code)).toContain("OFFICIAL_PIN_REQUIRED");
+    expect(JSON.stringify(noPin.preflight)).not.toMatch(/OFFICIAL_PIN_REQUIRED/);
+    expect(noPin.governed?.blockingFields.length).toBeGreaterThan(0);
     expect(noPin.references.find((r: any) => r.kind === "PESQUISA").current).toBeNull();
+    await captureLikeUi(m, ORG, w.processId, "etp");
+    const noPinAfter = await view(m, ORG, w.processId, "etp");
+    expect(noPinAfter.canCompose).toBe(true);                 // minuta elaborável sem referência oficial
+    expect(noPinAfter.preflight.status).toBe("READY_FOR_COMPOSITION");
 
     const pesquisaPin = await syntheticOfficial(w.processId, "pesquisa_precos", "RELATÓRIO DE PESQUISA DE PREÇOS — fixture sintética (MECHANISM_ONLY)");
     const withPin = await view(m, ORG, w.processId, "etp", { PESQUISA: pesquisaPin });
@@ -242,7 +248,7 @@ describe.skipIf(!DB)("MODEL-DOCUMENT-JOURNEY-UX-01 — captura governada pela jo
 
     // TR: exige ETP + Pesquisa exatos; com ambos a captura é oferecida e a composição cita o ETP
     const etpPin = await syntheticOfficial(w.processId, "etp", "ESTUDO TÉCNICO PRELIMINAR — fixture sintética (MECHANISM_ONLY)");
-    expect((await view(m, ORG, w.processId, "tr", { ETP: etpPin })).canCompose).toBe(false);
+    expect((await view(m, ORG, w.processId, "tr", { ETP: etpPin })).canCompose).toBe(true); // minuta com lacuna da Pesquisa
     const both = { ETP: etpPin, PESQUISA: pesquisaPin };
     await captureLikeUi(m, ORG, w.processId, "tr", both);
     const trReady = await view(m, ORG, w.processId, "tr", both);
