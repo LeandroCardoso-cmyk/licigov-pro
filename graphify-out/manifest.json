@@ -1780,13 +1780,13 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDWorkspace.tsx": {
-    "mtime": 1797707605.566796,
-    "ast_hash": "13ebc21fb964d782cd8105fc7409d441",
+    "mtime": 1797709271.7728322,
+    "ast_hash": "04a53b3f710661a13af1d0c0237179da",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DraftEditor.tsx": {
-    "mtime": 1797707605.5786932,
-    "ast_hash": "5f9205fc7ab0a8b65e1bdd07465be9fa",
+    "mtime": 1797709271.7731376,
+    "ast_hash": "7b8511ca1480c81d4ab86ac7071fd520",
     "semantic_hash": ""
   },
   "client/src/components/procurement/ETPWorkspace.tsx": {
@@ -14245,8 +14245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalSources.ts": {
-    "mtime": 1797708006.7908826,
-    "ast_hash": "4d1fee53e6e178c2ae709f99f42eacbc",
+    "mtime": 1797709247.7379951,
+    "ast_hash": "4033a1a44560ec003bae089ce5c8dcd2",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/governanceAdapter.ts": {
@@ -14435,8 +14435,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-edital-preparation-model.test.ts": {
-    "mtime": 1797707487.7850533,
-    "ast_hash": "5e6cadf1c963aa288bb608d963c21ace",
+    "mtime": 1797709930.1430154,
+    "ast_hash": "d16b85c9e8ec962b8841c246cec65bbc",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/editalPreparationModel.ts": {
@@ -18830,13 +18830,13 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/editorSync.test.ts": {
-    "mtime": 1797707579.0640037,
-    "ast_hash": "d8a36eebae79006d3299554848cf8e17",
+    "mtime": 1797709271.7733068,
+    "ast_hash": "0026e992ad3937517b9d19c069020d85",
     "semantic_hash": ""
   },
   "client/src/components/procurement/editorSync.ts": {
-    "mtime": 1797707579.06172,
-    "ast_hash": "ab92ddb10d217d6b5e1b8fdf841bc18e",
+    "mtime": 1797709271.7721422,
+    "ast_hash": "6be378f38396044d1f7becbe87b6da5f",
     "semantic_hash": ""
   },
   "docs/security/PROMPT11_5_DEPENDENCY_SECURITY_HARDENING_REPORT.md": {

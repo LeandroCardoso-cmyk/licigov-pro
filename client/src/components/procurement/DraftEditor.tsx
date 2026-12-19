@@ -6,7 +6,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { shouldRotateSaveKeyOnError } from "./saveKeyPolicy";
 import DocumentMarkdownView from "../documents/DocumentMarkdownView";
 import { hasInternalMarkers } from "@shared/documentMarkers";
-import { editorSyncAction, type EditorBase } from "./editorSync";
+import { editorSyncAction, savedBase, type EditorBase } from "./editorSync";
 
 /**
  * C.4B.3B — Edição HUMANA governada do rascunho canônico (ETP/TR/Edital).
@@ -53,7 +53,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
       setBase(action.base);
       forceReload.current = false;
       setConflict(false);
-    }
+    } else if (action.kind === "rebase") setBase(action.base);
   }, [content, contentHash]);
   const stale = !!base && base.hash !== contentHash;
   const loadCurrentVersion = () => { setText(content); setBase({ hash: contentHash, content }); setConflict(false); };
@@ -64,7 +64,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
   };
 
   const save = trpc.procurementProcess.saveReviewableDraft.useMutation({
-    onSuccess: () => { setConflict(false); rotateSaveKey(); invalidate(); },
+    onSuccess: (_r, vars) => { setBase((b) => savedBase(b, vars.content)); setConflict(false); rotateSaveKey(); invalidate(); },
     onError: (e) => {
       // Política única (saveKeyPolicy): rotaciona só em CONFLICT; erro transitório mantém a key.
       if (shouldRotateSaveKeyOnError(e.data?.code)) rotateSaveKey();

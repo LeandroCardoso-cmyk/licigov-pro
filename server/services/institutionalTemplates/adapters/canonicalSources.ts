@@ -386,6 +386,19 @@ async function subjectSource(rc: SourceReadContext, source: "CONTRACT" | "LEGAL_
   return data;
 }
 
+/**
+ * RELEASE-READINESS-01 (B) — uma informação, um preenchimento: o número do PRÓPRIO DFD é o número canônico do DFD do processo
+ * (`LIFECYCLE.dfd.numeroDocumento`, o mesmo que a Pesquisa de Preços e o ETP citam), na Licitação e na Contratação Direta. Só no DFD: em
+ * ETP/PP/TR `numeroDocumento` é o número do próprio documento e nunca recebe o do DFD. O canônico prevalece sobre `LIFECYCLE.numeroDocumento`
+ * (chave do processo, compartilhada pelos catálogos — não identifica o DFD); sem canônico, nada muda; ausente ⇒ continua ausente.
+ */
+function withCanonicalDfdNumber(rc: SourceReadContext, data: Record<string, unknown>, record: GovernedRecord | null): Record<string, unknown> {
+  if (rc.documentKind !== "dfd" || !declares(rc.catalog, "LIFECYCLE", "numeroDocumento")) return data;
+  const dfdNumber = canonicalDfdNumber(record);
+  if (dfdNumber) data.numeroDocumento = dfdNumber;
+  return data;
+}
+
 /** Número canônico do DFD do processo (`LIFECYCLE.dfd.numeroDocumento`, registrado uma vez); inválido/vazio ⇒ ausente (nunca inventado). */
 function canonicalDfdNumber(record: GovernedRecord | null): string | undefined {
   const v = record?.raw.sections?.LIFECYCLE?.["dfd.numeroDocumento"];
@@ -519,7 +532,8 @@ export async function resolveSourcesV2(
           // traduzida/inventada); valem só os campos governados do próprio sujeito. Outro órgão/inexistente ⇒ PROCESS_NOT_FOUND.
           const subject = await getContractingSubjectView(rc.organizationId, rc.processId);
           if (subject?.kind !== "direta") throw unavailable("LIFECYCLE", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
-          put(source, await govern(rc, memo, source, {}, await processRecordOf(rc, memo)));
+          const directRecord = await processRecordOf(rc, memo);
+          put(source, withCanonicalDfdNumber(rc, await govern(rc, memo, source, {}, directRecord), directRecord));
           break;
         }
         const r = rows[0];

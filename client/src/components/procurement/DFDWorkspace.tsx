@@ -9,7 +9,7 @@ import { useIngestionCapabilities } from "@/hooks/ingestion/useIngestionCapabili
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import { shouldRotateSaveKeyOnError } from "./saveKeyPolicy";
-import { editorSyncAction, type EditorBase } from "./editorSync";
+import { editorSyncAction, savedBase, type EditorBase } from "./editorSync";
 import DFDFieldSources from "./DFDFieldSources";
 import DFDJustificationSuggestionPanel from "./DFDJustificationSuggestionPanel";
 import OfficialPromotionSection from "./OfficialPromotionSection";
@@ -92,6 +92,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
     const forced = loadedFor.current !== doc.id; // novo rascunho ou recarga explícita (reloadEditor/CONFLICT)
     const action = forced ? { kind: "load" as const, base: incoming } : editorSyncAction(base, incoming, draft);
     if (action.kind === "load") { setDraft(action.base.content); setBase(action.base); loadedFor.current = doc.id; }
+    else if (action.kind === "rebase") setBase(action.base);
   }, [doc?.id, doc?.contentHash]);
   const editorStale = !!doc && !!base && base.hash !== doc.contentHash;
   const loadCurrentVersion = () => { if (doc) { setDraft(doc.content); setBase({ hash: doc.contentHash, content: doc.content }); setSaveConflict(false); } };
@@ -110,7 +111,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
   // C5 — pendente até a reconciliação das consultas (o botão de geração não reabilita antes da nova versão aparecer).
   const generateDFD = trpc.procurementProcess.generateDFD.useMutation({ onSuccess: () => { rotateDfdKey(); return invalidate(); } });
   const saveDFD = trpc.procurementProcess.saveDFD.useMutation({
-    onSuccess: () => { setSaveConflict(false); rotateSaveKey(); void invalidate(); },
+    onSuccess: (_r, vars) => { setBase((b) => savedBase(b, vars.content)); setSaveConflict(false); rotateSaveKey(); void invalidate(); },
     onError: (e) => {
       // C.4B.3A (Blocker 5) — rotaciona a chave SOMENTE em CONFLICT (o estado revisado expirou); em
       // erro transitório (rede/INTERNAL) MANTÉM a chave para retry seguro/idempotente.
