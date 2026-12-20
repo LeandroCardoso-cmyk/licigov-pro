@@ -98,12 +98,16 @@ export async function addMemberToOrg(data: InsertOrganizationMember) {
   await db.insert(organizationMembers).values(data);
 }
 
+/** Executor de escrita: a conexão ou a transação corrente (a mutação do guard de "último admin" roda na transação do guard). */
+export type OrgWriteExecutor = NonNullable<Awaited<ReturnType<typeof getDb>>> | Parameters<Parameters<NonNullable<Awaited<ReturnType<typeof getDb>>>["transaction"]>[0]>[0];
+
 export async function updateMemberRole(
   organizationId: number,
   userId: number,
   role: InsertOrganizationMember["role"],
+  executor?: OrgWriteExecutor,
 ) {
-  const db = await getDb();
+  const db = executor ?? await getDb();
   if (!db) throw new Error("DB indisponível");
 
   await db
@@ -115,8 +119,8 @@ export async function updateMemberRole(
     ));
 }
 
-export async function removeMemberFromOrg(organizationId: number, userId: number) {
-  const db = await getDb();
+export async function removeMemberFromOrg(organizationId: number, userId: number, executor?: OrgWriteExecutor) {
+  const db = executor ?? await getDb();
   if (!db) throw new Error("DB indisponível");
 
   await db
@@ -159,6 +163,38 @@ export async function getMembersWithUserInfo(organizationId: number) {
     .where(eq(organizationMembers.organizationId, organizationId));
 }
 
+/** O alvo é o ÚLTIMO administrador institucional ativo do órgão (relido sob a trava do órgão). */
+export class LastActiveAdminError extends Error {
+  constructor() { super("last_active_admin"); this.name = "LastActiveAdminError"; }
+}
+
+/**
+ * COMMERCIAL-GOVERNANCE-FAST-01 — proteção "último admin" SEM corrida. Antes a contagem era feita FORA da transação da mutação
+ * (verificar-depois-agir): dois admins se desativando/rebaixando ao mesmo tempo viam "2 admins" e ambos passavam, deixando o órgão
+ * sem administrador (reproduzido em teste: 12/12 tentativas). Agora a linha do ÓRGÃO é travada (a mesma trava da recuperação
+ * excepcional de acesso), o papel/estado do alvo e a contagem são relidos SOB a trava e a mutação roda na MESMA transação.
+ */
+export async function mutateMemberGuardingLastAdmin(
+  organizationId: number, targetUserId: number, mutate: (tx: OrgWriteExecutor) => Promise<void>,
+  /** Papel resultante do alvo, quando a mutação é uma troca de papel (manter `admin`/`owner` não reduz a contagem). */
+  resultingRole?: string,
+): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("DB indisponível");
+  await db.transaction(async (tx) => {
+    await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, organizationId)).for("update");
+    const admins = await tx.select({ userId: organizationMembers.userId }).from(organizationMembers)
+      .where(and(
+        eq(organizationMembers.organizationId, organizationId), eq(organizationMembers.ativo, true),
+        or(eq(organizationMembers.role, "admin"), eq(organizationMembers.role, "owner")),
+      )).for("update");
+    const targetIsActiveAdmin = admins.some((a) => a.userId === targetUserId);
+    const staysAdmin = resultingRole === "admin" || resultingRole === "owner";
+    if (targetIsActiveAdmin && !staysAdmin && admins.length <= 1) throw new LastActiveAdminError();
+    await mutate(tx);
+  });
+}
+
 /** PR A.1 — conta membros ATIVOS com papel admin OU owner — base da proteção "último admin". */
 export async function countActiveAdmins(organizationId: number): Promise<number> {
   const db = await getDb();
@@ -182,8 +218,8 @@ export async function countActiveAdmins(organizationId: number): Promise<number>
  * caminho de reativação de um convite aceito para um e-mail que já foi membro e foi desativado
  * (ver invitationService — `.onDuplicateKeyUpdate` reaplica o papel do convite E reativa).
  */
-export async function setMemberAtivo(organizationId: number, userId: number, ativo: boolean, role?: OrgRole): Promise<void> {
-  const db = await getDb();
+export async function setMemberAtivo(organizationId: number, userId: number, ativo: boolean, role?: OrgRole, executor?: OrgWriteExecutor): Promise<void> {
+  const db = executor ?? await getDb();
   if (!db) throw new Error("DB indisponível");
 
   await db

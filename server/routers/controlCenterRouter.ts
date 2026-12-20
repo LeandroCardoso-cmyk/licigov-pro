@@ -50,6 +50,7 @@ import {
 import { runGovernedLicensing } from "./moduleLicensingRouter";
 import { controlCenterCommercialRouters } from "./controlCenterCommercialRouter";
 import { controlCenterFinanceRouter } from "./controlCenterFinanceRouter";
+import { controlCenterAccessRecoveryRouter } from "./controlCenterAccessRecoveryRouter";
 import { controlCenterInsightsRouters } from "./controlCenterInsightsRouter";
 import { COMMERCIAL_CLIENT_STATUSES, COMMERCIAL_CLIENT_STATUS_LABELS } from "../domain/commercialClient";
 import { ALL_BUSINESS_DOMAIN_CODES, getBusinessDomainDefinition, type BusinessDomainCode } from "../domain/businessDomain";
@@ -118,6 +119,8 @@ export const controlCenterRouter = router({
   ...controlCenterCommercialRouters,
   // ADMIN-3 — financeiro do fornecedor: empenhos, faturamento por competência e recebimentos (finance.manage).
   finance: controlCenterFinanceRouter,
+  // D2 (COMMERCIAL-GOVERNANCE-FAST-01) — recuperação excepcional de acesso de órgão sem administrador (Owner + 2º Owner).
+  accessRecovery: controlCenterAccessRecoveryRouter,
   // ADMIN-4 — painel do Owner (financeiro + custo de IA), alertas e segurança da equipe (MFA, sessões).
   ...controlCenterInsightsRouters,
   /** Autoridade efetiva da conta atual (o shell do Control Center usa para navegação; o servidor revalida tudo). */

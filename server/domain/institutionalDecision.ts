@@ -68,6 +68,10 @@ export const DECISION_OUTCOMES = {
   contract_extinction: ["conclusao_objeto", "termino_vigencia", "extincao_unilateral", "extincao_consensual", "extincao_judicial_arbitral"],
   // Formalização (registro assinado) do apostilamento (art. 136) — o instrumento anterior permanece intacto.
   apostille_formalization: ["formalizado"],
+  // COMMERCIAL-GOVERNANCE-FAST-01 (D2) — recuperação EXCEPCIONAL de acesso de órgão sem administrador institucional ativo, por convite
+  // `admin` emitido pela plataforma com dupla confirmação (solicitante + 2º Owner). É decisão da PLATAFORMA (registrada no ledger do órgão
+  // para rastreabilidade), nunca ato administrativo do órgão. Ver `domain/tenantAccessRecovery.ts`.
+  platform_access_recovery: ["solicitada", "confirmada", "executada", "revogada"],
 } as const satisfies Record<string, readonly string[]>;
 export type InstitutionalDecisionType = keyof typeof DECISION_OUTCOMES;
 
@@ -111,6 +115,8 @@ export const DECISION_SUBJECT_TYPES = [
   "contract.extinction",
   // Assunto = `<contractId>:<apostilleId>`; lock contrato → apostilamento.
   "contract_apostille.formalization",
+  // D2 — assunto = sha256 do e-mail normalizado do administrador a restabelecer (lock da linha do ÓRGÃO).
+  "platform.access_recovery",
 ] as const;
 export type DecisionSubjectType = (typeof DECISION_SUBJECT_TYPES)[number];
 

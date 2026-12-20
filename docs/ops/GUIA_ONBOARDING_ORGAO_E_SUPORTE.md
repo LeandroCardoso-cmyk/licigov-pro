@@ -28,8 +28,8 @@
 
 ## 5. Recuperação de acesso do órgão
 - Convite expirado ou pendente: reemitir pelo administrador do órgão (Usuários). Órgão **sem nenhum membro**: repetir a implantação com os mesmos dados.
-- Órgão que perdeu o único administrador: **não há ação de plataforma** hoje; tratar como incidente com decisão do Owner (ver relatório, decisão D2). Não editar banco de produção sem checkpoint do Owner.
-- Revogação: desativar o membro em Usuários; o sistema recusa remover ou rebaixar o último administrador (admin ou owner) em uso normal; a conferência não é transacional (P2 no backlog), então evite alterações simultâneas.
+- Órgão que perdeu o único administrador: existe a **recuperação excepcional de acesso** (Control Center, `controlCenter.accessRecovery.*`, exclusiva de Owners da plataforma). Exige referência verificável do pedido/autoridade do órgão e justificativa, **dois Owners distintos** (um solicita, outro confirma; sem segundo Owner ativo ela fica indisponível por desenho) e restabelece só o administrador indicado, por convite canônico de papel `admin` (nunca `owner`; sem senha, sem acesso a dados do órgão). O aceite do convite revalida tudo e consome a autorização. Detalhes e limites: `docs/audits/COMMERCIAL_GOVERNANCE_FAST_01_REPORT.md`. Não editar banco de produção sem checkpoint do Owner.
+- Revogação: desativar o membro em Usuários; o sistema recusa remover ou rebaixar o último administrador (admin ou owner); a conferência agora é feita na mesma transação, sob trava do órgão, então alterações simultâneas não deixam o órgão sem administrador.
 
 ## 6. O que este guia não cobre
 Preço, comissão, câmbio, condições comerciais, política de MFA obrigatório, rollout do enforcement e emissão fiscal/cobrança — decisões do Owner (ver relatório).
