@@ -146,8 +146,20 @@ export default function DirectProcurementHome() {
                 <RatificationWorkspace workspaceId={ws.id} canDecide={canEmit} />
                 <InstructionGovernanceCard workspaceId={ws.id} canDecide={canEmit} />
               </div>
-              <PublicationWorkspace workspaceId={ws.id} publications={data?.publications ?? []} canPublish={canEmit} />
+              <PublicationWorkspace workspaceId={ws.id} publications={data?.publications ?? []} canPublish={canEmit} linkedContracts={data?.linkedContracts ?? []} />
             </div>
+          </Section>
+
+          <Section title="Contrato derivado" description="Contratos registrados a partir desta contratação (a minuta é preparada no módulo Contratos).">
+            {(data?.linkedContracts ?? []).length === 0
+              ? <p className="text-xs text-muted-foreground" data-testid="direct-linked-contracts-empty">Nenhum contrato derivado ainda. Depois da ratificação, crie o contrato a partir desta contratação no módulo Contratos (<a className="underline" href="/contratos">abrir Contratos</a>).</p>
+              : (
+                <ul className="space-y-1" data-testid="direct-linked-contracts">
+                  {(data?.linkedContracts ?? []).map((c) => (
+                    <li key={c.id} className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-foreground">Contrato {c.contractNumber} — situação: {c.status}. <a className="underline" href="/contratos">Abrir em Contratos</a></li>
+                  ))}
+                </ul>
+              )}
           </Section>
 
           <Section title="Linha do tempo" description="Sequência auditável de eventos do processo.">

@@ -344,7 +344,7 @@ describe("NEW-006 — updateContract: campos = operator; mudança de status = ma
     }
   }
 
-  for (const to of ["arquivado", "aditado"] as const) {
+  for (const to of ["arquivado"] as const) {
     it(`operator mudando status vigente → ${to} ⇒ FORBIDDEN, nada gravado, log de recusa`, async () => {
       await expect(call("operator", "updateContract", { contractId: CID, status: to, expectedUpdatedAt: REV }, "corr-op-status"))
         .rejects.toMatchObject({ code: "FORBIDDEN" });

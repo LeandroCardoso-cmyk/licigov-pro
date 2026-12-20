@@ -198,7 +198,8 @@ export type EffectivenessIndicator =
   | "DECLARADO_FORA_DO_SISTEMA";
 export function effectivenessIndicator(p: { status: ContractStatus; originType?: string | null; activated: boolean; publication: PublicationRecord | null }): EffectivenessIndicator {
   if (p.status === "minuta") return "SEM_FORMALIZACAO";
-  if (!p.activated && p.originType === "legado") return "DECLARADO_FORA_DO_SISTEMA";
+  // Legado sem divulgação declarada: atos anteriores declarados, não verificados; com divulgação declarada, o indicador segue a divulgação.
+  if (!p.activated && p.originType === "legado" && !p.publication) return "DECLARADO_FORA_DO_SISTEMA";
   if (p.publication?.kind === "pncp") return "DIVULGACAO_PNCP_REGISTRADA";
   if (p.publication?.kind === "urgencia") return "URGENCIA_DIVULGACAO_DEVIDA";
   return p.activated ? "PENDENTE_DIVULGACAO_PNCP" : "DECLARADO_FORA_DO_SISTEMA";

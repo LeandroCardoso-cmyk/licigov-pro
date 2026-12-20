@@ -599,6 +599,7 @@ export const contractWorkspaceRouter = router({
         kind: z.enum(["parecer", "dispensa"]), reference: z.string().max(300), authorName: z.string().max(160), authorRole: z.string().max(160),
         actDate: z.string().max(10), basis: z.string().max(1000).optional(),
       }).strict().optional(),
+      endDate: z.string().max(10).optional(),
       notes: z.string().max(1000).optional(), idempotencyKey: z.string().trim().min(8).max(128),
     }).strict())
     .mutation(async ({ input, ctx }) => {

@@ -611,6 +611,8 @@ jobs:
           server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts \
           server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts \
           server/__tests__/integration/contractual-operational-final-01-mysql-smoke.test.ts \
+          server/__tests__/integration/c3-domain-operational-closure-mysql-smoke.test.ts \
+          server/__tests__/integration/c3-direct-publicity-mysql-smoke.test.ts \
           server/__tests__/integration/operational-stabilization-01-mysql-smoke.test.ts \
           server/__tests__/integration/cdf01-contract-draft-fidelity-mysql-smoke.test.ts \
           server/__tests__/integration/operational-readiness-02-direct-justification-mysql-smoke.test.ts \

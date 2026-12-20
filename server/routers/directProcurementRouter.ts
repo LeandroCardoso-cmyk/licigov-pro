@@ -42,7 +42,8 @@ import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, DIRECT_PROCUREMENT_ALREADY_EXISTS_MESSAGE, directProcurementCreateMismatches,
 } from "../domain/processCreateContract";
 import { serviceLogger } from "../services/observabilityService";
-import { recordDirectInstructionReopening, recordDirectProcurementRatification } from "../services/institutionalDecisionService";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
+import { recordDirectInstructionReopening, recordDirectProcurementRatification, recordDirectProcurementPublicity } from "../services/institutionalDecisionService";
 import { listDecisions } from "../db/institutionalDecisions";
 import {
   createDirectProcurementWorkspaceWithInitialEvent,
@@ -172,7 +173,7 @@ export const directProcurementRouter = router({
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const workspace = await getDirectProcurementWorkspace(input.workspaceId, orgId);
-      if (!workspace) return { workspace: null, statusBasis: null as StatusBasis | null, procedure: null, proposals: [], requiredDocuments: [], publications: [] as PublicationRow[], timeline: [] };
+      if (!workspace) return { workspace: null, statusBasis: null as StatusBasis | null, procedure: null, proposals: [], requiredDocuments: [], publications: [] as PublicationRow[], timeline: [], linkedContracts: [] as Array<{ id: string; contractNumber: string; status: string }> };
       const [procedure, proposals, requiredDocuments, publications, timeline, acts, linkedContracts] = await Promise.all([
         getDirectProcedure(input.workspaceId, orgId),
         listProposalCollections(input.workspaceId, orgId),
@@ -189,6 +190,8 @@ export const directProcurementRouter = router({
         workspace: { ...workspace, status },
         statusBasis: { ...basis, storedStatus: workspace.status } as StatusBasis | null,
         procedure, proposals, requiredDocuments,
+        // C3 — contratos derivados (registrados) desta contratação, para a jornada mostrar o vínculo.
+        linkedContracts: linkedContracts.map((c) => ({ id: c.id, contractNumber: c.contractNumber, status: c.status })),
         // Extrato gerado antes da correção (texto genérico, sem contrato) fica visível MAS marcado como sem lastro.
         publications: publications.map((p): PublicationRow => ({ ...p, unbacked: p.kind === "extrato_contrato" && !hasContract })),
         timeline,
@@ -388,8 +391,10 @@ export const directProcurementRouter = router({
       workspaceId: z.string().min(1),
       supplierName: z.string().min(1),
       supplierDocument: z.string().optional(),
-      proposalValue: z.number().optional(),
+      proposalValue: z.number().nonnegative().optional(),
       protocol: z.string().optional(),
+      /** C3 — canal pelo qual a proposta foi RECEBIDA (padrão "protocolo"). */
+      receivedVia: z.enum(["email", "protocolo", "entrega_presencial", "outro"]).optional(),
       index: z.number().optional(),
       documents: z.array(z.object({ kind: z.enum(PROPOSAL_DOC_KINDS), title: z.string(), documentReference: z.string() })).optional(),
     }))
@@ -402,7 +407,7 @@ export const directProcurementRouter = router({
       if (!supplierDoc.ok) throw new TRPCError({ code: "BAD_REQUEST", message: `${supplierDoc.error} Nada foi gravado.` });
       const proposal = createProposalCollection({
         organizationId: orgId, workspaceId: ws.id, supplierName: input.supplierName.trim(), supplierDocument: supplierDoc.value ?? undefined,
-        proposalValue: input.proposalValue, protocol: input.protocol, index: input.index, correlationId: ctx.correlationId,
+        proposalValue: input.proposalValue, protocol: input.protocol, receivedVia: input.receivedVia, index: input.index, correlationId: ctx.correlationId,
       });
       // PROMPT 15.2 / Frente D — proposta (fornecedor/valor) é fato MATERIAL: gravada sob a guarda transacional da instrução.
       await runUnderDirectInstruction(orgId, ws.id, "Registro de proposta", ctx.correlationId, async (tx) => {
@@ -671,6 +676,37 @@ export const directProcurementRouter = router({
     }),
 
   /**
+   * C3 — DIVULGAÇÃO DECLARADA da contratação direta (registro de ato externo; o sistema não publica). manager+ como piso técnico (como a ratificação);
+   * exige ratificação corrente "ratificado"; CAS por revisão + idempotência; nova divulgação supera a anterior. "Gerar documentos" não equivale a divulgar.
+   */
+  recordPublicity: institutionalProcedure("manager")
+    .input(z.object({
+      workspaceId: z.string().min(1), authorityName: z.string().max(255), authorityRole: z.string().max(255),
+      reference: z.string().max(300), publishedOn: z.string().max(10), basisNote: z.string().max(2000).optional(),
+      expectedRevision: z.number().int().min(0), idempotencyKey: z.string().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireWs(input.workspaceId, orgId);
+      const result = await recordDirectProcurementPublicity({
+        organizationId: orgId, workspaceId: input.workspaceId, recordedByUserId: ctx.user.id, correlationId: ctx.correlationId,
+        idempotencyKey: input.idempotencyKey, expectedRevision: input.expectedRevision, authorityName: input.authorityName, authorityRole: input.authorityRole,
+        reference: input.reference, publishedOn: input.publishedOn, basisNote: input.basisNote, today: brasiliaDateIso(),
+      });
+      return { decision: result.decision, replayed: result.replayed };
+    }),
+
+  /** C3 — divulgações declaradas (histórico append-only) e a vigente. Somente leitura, escopo do órgão. */
+  getPublicity: tenantProcedure
+    .input(z.object({ workspaceId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireWs(input.workspaceId, orgId);
+      const history = await listDecisions(orgId, "direct_procurement.publicity", input.workspaceId);
+      return { history, current: history.length ? history[history.length - 1] : null, currentRevision: history.length ? history[history.length - 1].revision : 0 };
+    }),
+
+  /**
    * PROMPT 15.1 / Frente C — situação da INSTRUÇÃO derivada dos atos registrados (ledger + publicações + contratos registrados):
    * em elaboração / protegida (ratificada) / reaberta / histórica. A interface reflete o que o backend efetivamente aceita.
    */
@@ -739,13 +775,15 @@ export const directProcurementRouter = router({
       workspaceId: z.string().min(1),
       /** R9 / SEM-064 — opt-in: extrato do contrato REGISTRADO e vinculado (sem contrato ⇒ recusa estável, zero escritas). */
       includeContractExtract: z.boolean().optional(),
+      /** C3 — contrato escolhido quando há mais de um registrado (credenciamento). */
+      contractId: z.string().min(1).max(40).optional(),
     }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const ws = await requireWs(input.workspaceId, orgId);
       const { publications, contractExtract } = await generatePublications({
         workspaceId: ws.id, organizationId: orgId, correlationId: ctx.correlationId,
-        includeContractExtract: input.includeContractExtract === true, actorUserId: ctx.user.id,
+        includeContractExtract: input.includeContractExtract === true, contractId: input.contractId, actorUserId: ctx.user.id,
       });
       // As publicações JÁ estão gravadas (ato registrado): só agora o ponteiro/status passa a `publicado`.
       const moved = markDirectPublished(ws);

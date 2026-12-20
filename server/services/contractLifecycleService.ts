@@ -43,6 +43,9 @@ import { timelineActor } from "../domain/timelineActor";
 import { contractTerm, getContractExternalLegalOpinion } from "./externalLegalOpinionService";
 import { readLegalOpinionForConsumer } from "./institutionalRequestService";
 import { serviceLogger } from "./observabilityService";
+import { assertContractOriginSource } from "./contractService";
+import { rescheduleExpiration, closeExpiration } from "./operationRecordService";
+import { validLocalDate } from "../domain/operationRecordSchedule";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 
 const log = serviceLogger("contractLifecycle");
@@ -163,6 +166,8 @@ export interface ActivateContractParams extends Actor {
   readonly externalInstrument?: { readonly documentReference: string; readonly source: string };
   readonly declaredLegalControl?: unknown;
   readonly notes?: string;
+  /** Término de vigência (AAAA-MM-DD), opcional: quando informado, agenda vencimento e alertas 90/60/30/15/7d na própria formalização. */
+  readonly endDate?: string;
 }
 
 export async function activateContract(p: ActivateContractParams) {
@@ -178,11 +183,16 @@ export async function activateContract(p: ActivateContractParams) {
   const today = todayLocalIso();
   const sig = validateSignature(p.signature, today);
   if (!sig.ok) throw bad(CONTRACT_ACTIVATION_EVIDENCE_REQUIRED, sig.issues);
+  await assertContractOriginSource(ws);
   const external = ws.originType === "externo";
   if ((p.mode === "externo") !== external) {
     throw pre(CONTRACT_ACTIVATION_ORIGIN_MISMATCH, external ? "contrato importado de fora do sistema ingressa como EXTERNO (instrumento e controle jurídico declarados)." : "contrato gerado no sistema é formalizado sobre a versão exata da sua minuta (modo interno).");
   }
 
+  const endDate = (p.endDate ?? "").trim() || null;
+  if (endDate && (!validLocalDate(endDate) || endDate < sig.value.signedOn)) {
+    throw bad(CONTRACT_ACTIVATION_EVIDENCE_REQUIRED, [{ field: "endDate", message: "término de vigência inválido (AAAA-MM-DD) ou anterior à assinatura" }]);
+  }
   let payload: Record<string, unknown>;
   let outcome: "formalizado_interno" | "ingresso_externo";
   let term: { id: string; version: number } | null = null;
@@ -220,6 +230,7 @@ export async function activateContract(p: ActivateContractParams) {
       provenance: { instrument: "DECLARADO", legalControl: "DECLARADO", dates: "DECLARADAS", verifiedBySystem: false },
     };
   }
+  if (endDate) payload = { ...payload, endDate };
   const notes = (p.notes ?? "").trim();
   const request: DecisionRequest = {
     organizationId: p.organizationId, subjectType: CONTRACT_ACTIVATION_SUBJECT, subjectId: ws.id, decisionType: "contract_activation" satisfies InstitutionalDecisionType,
@@ -241,6 +252,14 @@ export async function activateContract(p: ActivateContractParams) {
       if (!legalNow || String(legalNow.id) !== externalLegalRecordId) throw new TRPCError({ code: "CONFLICT", message: `${CONTRACT_ACTIVATION_LEGAL_CONTROL_REQUIRED}: o registro do controle jurídico mudou durante a formalização — recarregue e confira. Nada foi registrado.` });
     }
     const act = await writeAct(tx, request);
+    // Vigência: o contrato formalizado/ingressado com término informado passa a ter vencimento e alertas (90/60/30/15/7d), atomicamente
+    // com o ato — antes só o legado agendava. Sem término (apenas prazo textual) nada é inventado.
+    if (endDate) {
+      await rescheduleExpiration({
+        organizationId: p.organizationId, kind: "contrato", referenceId: ws.id, title: `Contrato ${ws.contractNumber}`, expirationDate: endDate,
+        actor: `user:${p.actorUserId}`, correlationId: p.correlationId, reason: outcome === "formalizado_interno" ? "contrato formalizado" : "contrato externo ingressado",
+      }, tx as never);
+    }
     await recordProcessEvent({
       organizationId: p.organizationId, processId: ws.id, eventType: "change", actor: timelineActor(p.actorUserId),
       summary: outcome === "formalizado_interno"
@@ -262,7 +281,9 @@ export async function registerContractPublication(p: Actor & { contractId: strin
   if (replay) return { publication: replay, replayed: true };
   const ws = await getContractWorkspace(p.contractId, p.organizationId);
   if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
-  if (!(await getCurrentDecision(null, p.organizationId, CONTRACT_ACTIVATION_SUBJECT, ws.id))) throw pre(CONTRACT_ACTIVATION_NOT_FOUND, "registre a formalização do contrato antes da divulgação.");
+  // Contrato LEGADO (registrado em vigor na etapa atual, sem formalização no sistema — declarado, nunca retroativo) pode ter a divulgação declarada;
+  // os demais exigem a formalização registrada antes.
+  if (ws.originType !== "legado" && !(await getCurrentDecision(null, p.organizationId, CONTRACT_ACTIVATION_SUBJECT, ws.id))) throw pre(CONTRACT_ACTIVATION_NOT_FOUND, "registre a formalização do contrato antes da divulgação.");
   if (!EXTINGUISHABLE.includes(ws.status)) throw new TRPCError({ code: "BAD_REQUEST", message: `${CONTRACT_STATUS_TRANSITION_INVALID}: o contrato está em "${ws.status}". Nada foi registrado.` });
   const v = validatePublication(p.publication, todayLocalIso());
   if (!v.ok) throw bad(CONTRACT_PUBLICATION_EVIDENCE_REQUIRED, v.issues);
@@ -318,6 +339,11 @@ export async function extinguishContract(p: Actor & { contractId: string; extinc
   const out = await inTx("contract.extinguish", p, async (tx) => {
     const { from } = await transitionUnderLock(tx, p, ws.id, EXTINGUISHABLE, spec.target);
     const act = await writeAct(tx, request);
+    // Contrato extinto não gera mais vencimento nem alertas (atomicamente com o ato).
+    await closeExpiration({
+      organizationId: p.organizationId, kind: "contrato", referenceId: ws.id, title: `Contrato ${ws.contractNumber}`,
+      actor: `user:${p.actorUserId}`, correlationId: p.correlationId, reason: `extinção: ${spec.label}`,
+    }, tx as never);
     await recordProcessEvent({
       organizationId: p.organizationId, processId: ws.id, eventType: "change", actor: timelineActor(p.actorUserId),
       summary: `Extinção registrada (${from} → ${spec.target}): ${spec.label}, com efeito em ${e.effectiveOn}; ato de ${e.authorityName} (${e.authorityRole}). Referências: ${Object.entries(e.references).map(([k, x]) => `${k}=${x}`).join("; ")}. Histórico, instrumentos e documentos preservados; o sistema não decide a extinção nem trata indenização ou pagamento.`,
