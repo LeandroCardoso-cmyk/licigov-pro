@@ -137,12 +137,13 @@ if [ "$KIND" = "drill" ] || [ "$KIND" = "rehearsal" ]; then
   # no GitHub Actions cada UUID é mascarado individualmente (a máscara do secret inteiro não cobre as partes).
   raw_uuids="${REHEARSAL_FORBIDDEN_SERVER_UUIDS:-}"
   [ -n "$raw_uuids" ] || fail "Secret REHEARSAL_FORBIDDEN_SERVER_UUIDS ausente (@@server_uuid de produção e de staging) — drill/ensaio recusados."
-  IFS=', ' read -r -a uuid_list <<< "$(printf '%s' "$raw_uuids" | tr '\n\t' '  ')"
+  IFS=', ' read -r -a uuid_list <<< "$(printf '%s' "$raw_uuids" | tr '\r\n\t' '   ')"
   declare -A uuid_seen=()
   norm_uuids=()
   for u in "${uuid_list[@]}"; do
     [ -n "$u" ] || continue
-    if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    # Só tokens com cara de identificador (≥ 8): uma máscara curta apagaria trechos legítimos do log.
+    if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ "${#u}" -ge 8 ]; then
       echo "::add-mask::$u"
       echo "::add-mask::$(printf '%s' "$u" | tr '[:upper:]' '[:lower:]')"
       echo "::add-mask::$(printf '%s' "$u" | tr '[:lower:]' '[:upper:]')"

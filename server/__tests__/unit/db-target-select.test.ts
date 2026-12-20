@@ -297,6 +297,11 @@ describe("select-db-target.sh — SEG-02: servidores proibidos só por secret (P
     GITHUB_EVENT_NAME: "workflow_dispatch",
     DB_TARGET_INPUT: "production",
   };
+  it("lista colada com CRLF ⇒ aceita e normalizada", () => {
+    const r = select("drill", { ...BASE, REHEARSAL_FORBIDDEN_SERVER_UUIDS: `${UUID_PROD}\r\n${UUID_STG}\r\n` });
+    expect(r.status, r.logs).toBe(0);
+    expect(r.child.REHEARSAL_FORBIDDEN_SERVER_UUIDS).toBe(`${UUID_PROD.toLowerCase()},${UUID_STG}`);
+  });
   it.each(["drill", "rehearsal"])("%s: lista válida ⇒ repassada normalizada (minúsculas, sem espaços)", (kind) => {
     const r = select(kind, { ...BASE, REHEARSAL_FORBIDDEN_SERVER_UUIDS: FORBIDDEN });
     expect(r.status, r.logs).toBe(0);
@@ -310,6 +315,7 @@ describe("select-db-target.sh — SEG-02: servidores proibidos só por secret (P
     ["3 UUIDs", `${FORBIDDEN},cccccccc-3333-4333-8333-333333333333`, /exatamente 2/],
     ["repetido (caixa diferente)", `${UUID_PROD},${UUID_PROD.toLowerCase()}`, /repetido/],
     ["valor que não é UUID", `${UUID_PROD},producao`, /não é UUID/],
+    ["lista com CRLF e só 1 UUID", `${UUID_PROD}\r\n`, /exatamente 2/],
   ])("%s ⇒ recusa antes do comando, sem imprimir valores", (_n, value, msg) => {
     for (const kind of ["drill", "rehearsal"]) {
       const r = select(kind, { ...BASE, REHEARSAL_FORBIDDEN_SERVER_UUIDS: value });

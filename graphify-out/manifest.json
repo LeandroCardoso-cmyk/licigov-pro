@@ -15305,18 +15305,18 @@
     "semantic_hash": ""
   },
   "scripts/ops/db-restore-drill.sh": {
-    "mtime": 1797775147.4734333,
-    "ast_hash": "811e019bf68896dc532cc7176edaaa24",
+    "mtime": 1797775600.6218894,
+    "ast_hash": "5dbf6acba3dd7157ab9712bca07f8d66",
     "semantic_hash": ""
   },
   "scripts/ops/select-db-target.sh": {
-    "mtime": 1797775126.8946192,
-    "ast_hash": "b29b771ad5fc0ebd62f2e8e1c193c68a",
+    "mtime": 1797775600.621541,
+    "ast_hash": "7ca693ed25940dabbee8a629978a19fb",
     "semantic_hash": ""
   },
   "server/__tests__/unit/db-target-select.test.ts": {
-    "mtime": 1797775221.8195796,
-    "ast_hash": "4fc475adece3f19631df36c3124a67f7",
+    "mtime": 1797775600.6223614,
+    "ast_hash": "c6c0d45adbb72c8a4289526398c14df0",
     "semantic_hash": ""
   },
   "server/__tests__/integration/homolog-e2e-canonical-ingestion-mysql-smoke.test.ts": {
@@ -18870,8 +18870,8 @@
     "semantic_hash": ""
   },
   "scripts/ops/migration-rehearsal-fixture.ts": {
-    "mtime": 1797775268.7656276,
-    "ast_hash": "273b392ce76eb7d86df961e9f4f23b0a",
+    "mtime": 1797775600.6221151,
+    "ast_hash": "e97be8f3d708c2c9dba532994aaa092f",
     "semantic_hash": ""
   },
   "scripts/ops/migration-rehearsal.ts": {

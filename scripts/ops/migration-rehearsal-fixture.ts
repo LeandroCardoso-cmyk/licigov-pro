@@ -83,7 +83,8 @@ async function main(): Promise<void> {
       const r = spawnSync(TSX, [SCRIPT], { env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? work, REHEARSAL_EVIDENCE_PATH: evidence, ...env }, encoding: "utf8" });
       const out = `${r.stdout}\n${r.stderr}`;
       const ev = existsSync(evidence) ? readFileSync(evidence, "utf8") : "";
-      const leaked = admin.password.length > 3 && (out.includes(admin.password) || ev.includes(admin.password));
+      const leaked = (admin.password.length > 3 && (out.includes(admin.password) || ev.includes(admin.password)))
+        || out.toLowerCase().includes(uuid.toLowerCase()) || ev.toLowerCase().includes(uuid.toLowerCase()); // SEG-02: UUID real nunca registrado
       const textOk = !expectText || out.includes(expectText) || ev.includes(expectText);
       const pass = r.status === expectCode && textOk && !leaked;
       if (!pass) { ok = false; console.error(`--- ${name}: exit ${r.status} (esperado ${expectCode})${leaked ? " SENHA VAZOU" : ""}\n${out}\n${ev}`); }

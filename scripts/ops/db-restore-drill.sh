@@ -77,7 +77,7 @@ START=$SECONDS
 # 0a) PROD-DATA-GATE-02 (SEG-02): identidade dos servidores PROIBIDOS (produção e staging), já validada e mascarada pelo
 # seletor; revalidada aqui (defesa em profundidade) ANTES de qualquer conexão. Valores nunca impressos.
 STEP="identidades proibidas"
-FORBIDDEN_UUIDS="$(printf '%s' "$FORBIDDEN_UUIDS" | tr '[:upper:]' '[:lower:]' | tr -s ', \n\t' ',' | sed 's/^,//; s/,$//')"
+FORBIDDEN_UUIDS="$(printf '%s' "$FORBIDDEN_UUIDS" | tr '[:upper:]' '[:lower:]' | tr -s ', \r\n\t' ',' | sed 's/^,//; s/,$//')"
 [ -n "$FORBIDDEN_UUIDS" ] || { echo "❌ REHEARSAL_FORBIDDEN_SERVER_UUIDS ausente — informe por secret o @@server_uuid de produção e de staging."; exit 1; }
 IFS=',' read -r -a FORBIDDEN_LIST <<< "$FORBIDDEN_UUIDS"
 UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
