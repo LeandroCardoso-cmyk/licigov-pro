@@ -20,6 +20,9 @@ const KEY = "chave-sintetica-do-drill-0123456789";
 const TGT_PASS = "s3nha-sintetica-destino";
 const TGT_URL = `mysql://drill:${TGT_PASS}@drill-target.invalid:44004/licigov_restore_drill`;
 const SRC_URL = "mysql://backup:s3nha-origem@src.invalid:42002/railway";
+const UUID_PROD = "aaaaaaaa-1111-4111-8111-111111111111";
+const UUID_STG = "bbbbbbbb-2222-4222-8222-222222222222";
+const UUID_TGT = "dddddddd-4444-4444-8444-444444444444";
 
 let certs: string;
 let CA_OK: string;
@@ -65,6 +68,7 @@ if [ -z "$q" ]; then cat > /dev/null; touch "$FAKE_STATE"; exit 0; fi
 case "$q" in
   "SELECT 1;") echo 1 ;;
   *Ssl_version*) if [ "\${FAKE_NO_TLS:-0}" = "1" ]; then printf 'Ssl_version\\t\\nSsl_cipher\\t\\n'; else printf 'Ssl_version\\tTLSv1.3\\nSsl_cipher\\tTLS_AES_256_GCM_SHA384\\n'; fi ;;
+  *server_uuid*) echo "\${FAKE_UUID:-}" ;;
   *__drizzle_migrations*) echo "\${FAKE_MIG:-3}" ;;
   *table_name=*) echo 1 ;;
   *information_schema.tables*) if [ -f "$FAKE_STATE" ]; then echo 9; else echo "\${FAKE_PRE:-0}"; fi ;;
@@ -87,6 +91,7 @@ function run(env: Record<string, string | undefined> = {}) {
     FAKE_CALLS: calls, FAKE_STATE: path.join(dir, "restored"), FAKE_ACCEPTED_CA: path.join(dir, "accepted-ca.pem"),
     DB_TARGET: "staging", BACKUP_DATABASE_URL: SRC_URL, RESTORE_TARGET_URL: TGT_URL,
     RESTORE_DB_SSL_CA: CA_OK, BACKUP_ENCRYPTION_KEY: KEY,
+    REHEARSAL_FORBIDDEN_SERVER_UUIDS: `${UUID_PROD},${UUID_STG}`, FAKE_UUID: UUID_TGT,
   };
   for (const [k, v] of Object.entries(env)) { if (v === undefined) delete base[k]; else base[k] = v; }
   const r = spawnSync("bash", [SCRIPT], { cwd: work, env: base, encoding: "utf8" });
@@ -100,7 +105,9 @@ function run(env: Record<string, string | undefined> = {}) {
 }
 
 function expectNoSecrets(text: string) {
-  for (const s of [TGT_PASS, KEY, "drill-target.invalid", "src.invalid", "s3nha-origem", "BEGIN CERTIFICATE"]) expect(text).not.toContain(s);
+  for (const s of [TGT_PASS, KEY, "drill-target.invalid", "src.invalid", "s3nha-origem", "BEGIN CERTIFICATE", "aaaaaaaa-1111", "bbbbbbbb-2222", "dddddddd-4444"]) {
+    expect(text).not.toContain(s);
+  }
 }
 
 describe("db-restore-drill.sh — CA do destino obrigatória antes de conectar", () => {
@@ -202,5 +209,59 @@ describe("db-restore-drill.sh — PASS só quando todas as etapas passam", () =>
     const r = run({ RESTORE_DB_SSL_CA: undefined });
     expect(r.status).not.toBe(0);
     expect(r.evidence).not.toMatch(/\| PASS \|/);
+  });
+});
+
+describe("db-restore-drill.sh — SEG-02: identidade do destino antes de decifrar/importar (PROD-DATA-GATE-02)", () => {
+  it.each([
+    ["lista ausente", undefined, /REHEARSAL_FORBIDDEN_SERVER_UUIDS ausente/],
+    ["só 1 UUID", UUID_PROD, /exatamente 2/],
+    ["UUID repetido", `${UUID_PROD},${UUID_PROD.toUpperCase()}`, /repetido/],
+    ["valor que não é UUID", `${UUID_PROD},staging`, /não é UUID/],
+  ])("%s ⇒ falha antes de qualquer conexão; evidência FAIL", (_n, value, msg) => {
+    const r = run({ REHEARSAL_FORBIDDEN_SERVER_UUIDS: value });
+    expect(r.status).not.toBe(0);
+    expect(r.logs).toMatch(msg);
+    expect(r.calls).toEqual([]);
+    expect(r.restored).toBe(false);
+    expect(r.evidence).toMatch(/Etapa que falhou \| identidades proibidas/);
+    expectNoSecrets(r.logs + (r.evidence ?? ""));
+  });
+
+  it.each([
+    ["produção", UUID_PROD],
+    ["staging (caixa alta)", UUID_STG.toUpperCase()],
+  ])("destino alcançado com o @@server_uuid de %s ⇒ recusa ANTES de restaurar, sem registrar o UUID", (_n, uuid) => {
+    const r = run({ FAKE_UUID: uuid });
+    expect(r.status).not.toBe(0);
+    expect(r.restored).toBe(false);
+    expect(r.logs).toMatch(/servidor PROIBIDO/);
+    expect(r.evidence).toMatch(/Etapa que falhou \| identidade do destino/);
+    expect(r.calls.some((c) => c.includes("SELECT COUNT(*) FROM information_schema.tables"))).toBe(false); // nem a checagem de vazio
+    expectNoSecrets(r.logs + (r.evidence ?? ""));
+  });
+
+  it("@@server_uuid ilegível ⇒ recusa antes de restaurar", () => {
+    const r = run({ FAKE_UUID: "" });
+    expect(r.status).not.toBe(0);
+    expect(r.restored).toBe(false);
+    expect(r.logs).toMatch(/server_uuid do destino ilegível/);
+  });
+
+  it("destino distinto ⇒ PASS com identidade e fingerprint da CA na evidência; UUIDs nunca registrados", () => {
+    const r = run();
+    expect(r.status, r.logs).toBe(0);
+    expect(r.evidence).toMatch(/\| Identidade do destino \| @@server_uuid do destino fora da lista de 2 servidores proibidos/);
+    const fp = spawnSync("openssl", ["x509", "-noout", "-fingerprint", "-sha256", "-in", path.join(certs, "ca-destino.pem")], { encoding: "utf8" }).stdout.trim().split("=")[1];
+    expect(r.evidence).toContain(`| CA do destino (SHA-256) | ${fp} |`);
+    expectNoSecrets(r.logs + (r.evidence ?? ""));
+  });
+
+  it("no GitHub Actions o UUID do destino é mascarado antes de qualquer outra saída sobre ele", () => {
+    const r = run({ GITHUB_ACTIONS: "true" });
+    expect(r.status, r.logs).toBe(0);
+    const lines = r.logs.split("\n");
+    expect(lines).toContain(`::add-mask::${UUID_TGT}`);
+    expect(lines.filter((l) => l.includes(UUID_TGT) && !l.startsWith("::add-mask::"))).toEqual([]);
   });
 });

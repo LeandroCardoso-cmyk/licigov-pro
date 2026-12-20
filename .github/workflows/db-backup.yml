@@ -9,6 +9,8 @@ name: Backup do Banco (agendado + manual)
 #   produção: BACKUP_DATABASE_URL, BACKUP_ENCRYPTION_KEY, [BACKUP_DB_SSL_CA], RESTORE_TARGET_URL;
 #   staging:  STAGING_BACKUP_DATABASE_URL, STAGING_BACKUP_ENCRYPTION_KEY, STAGING_BACKUP_DB_SSL_CA,
 #             STAGING_RESTORE_TARGET_URL.
+#   drill/ensaio (os dois ambientes): REHEARSAL_FORBIDDEN_SERVER_UUIDS = @@server_uuid de produção e de staging
+#             (exatamente 2, por secret temporário; PROD-DATA-GATE-02).
 # Ensaiar em staging NUNCA exige trocar os secrets de produção. Usar contas só de backup
 # (docs/security/incident-2026-10/ROTATION_RUNBOOK.md). O dump CIFRADO + checksum ficam como ARTIFACT do run
 # (`db-backup-<ambiente>`), retenção de 14 dias. Nunca versiona o dump no Git.
@@ -25,18 +27,13 @@ on:
           - staging
           - production
       run_restore_drill:
-        description: "Após o backup, executar o DRILL de restauração no RESTORE_TARGET_URL do ambiente (dispatch-only), com TLS VERIFY_CA pela RESTORE_DB_SSL_CA do ambiente. Destino: instância descartável, isolada, banco licigov_restore_drill*, VAZIO — nunca produção/staging."
+        description: "Após o backup, executar o DRILL de restauração no RESTORE_TARGET_URL do ambiente (dispatch-only), com TLS VERIFY_CA pela RESTORE_DB_SSL_CA do ambiente. Destino: instância descartável, isolada, banco licigov_restore_drill*, VAZIO — nunca produção/staging (secret REHEARSAL_FORBIDDEN_SERVER_UUIDS obrigatório)."
         type: boolean
         default: false
       run_migration_rehearsal:
         description: "Após o drill PASS deste mesmo run, ENSAIAR as migrations pendentes do commit escolhido no banco restaurado (db:migrate:release canônico, TLS VERIFY_CA), medindo a última migration. Exige run_restore_drill=true. Nunca toca produção/staging."
         type: boolean
         default: false
-      forbidden_server_uuids:
-        description: "@@server_uuid da ORIGEM e de STAGING (separados por vírgula), lidos pelo operador; o ensaio recusa destino com qualquer um deles. Obrigatório para o ensaio."
-        type: string
-        required: false
-        default: ""
 
 # Um backup por ambiente por vez (agendado + manual de produção não rodam juntos).
 concurrency:
@@ -149,6 +146,9 @@ jobs:
           STAGING_RESTORE_TARGET_URL: ${{ secrets.STAGING_RESTORE_TARGET_URL }}
           STAGING_RESTORE_DB_SSL_CA: ${{ secrets.STAGING_RESTORE_DB_SSL_CA }}
           STAGING_BACKUP_DB_SSL_CA: ${{ secrets.STAGING_BACKUP_DB_SSL_CA }}
+          # PROD-DATA-GATE-02 (SEG-02): @@server_uuid de produção e de staging SÓ por secret (mascarado; nunca input
+          # público, que o Actions imprime no bloco env: do passo). Destino com qualquer um deles ⇒ nada é restaurado.
+          REHEARSAL_FORBIDDEN_SERVER_UUIDS: ${{ secrets.REHEARSAL_FORBIDDEN_SERVER_UUIDS }}
         run: |
           set -euo pipefail
           bash "$GITHUB_WORKSPACE/scripts/ops/select-db-target.sh" drill -- bash "$GITHUB_WORKSPACE/scripts/ops/db-restore-drill.sh"
@@ -192,7 +192,7 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           DB_TARGET_INPUT: ${{ inputs.target }}
           REHEARSAL_MODE: "remote"
-          REHEARSAL_FORBIDDEN_SERVER_UUIDS: ${{ inputs.forbidden_server_uuids }}
+          REHEARSAL_FORBIDDEN_SERVER_UUIDS: ${{ secrets.REHEARSAL_FORBIDDEN_SERVER_UUIDS }}
           REHEARSAL_EVIDENCE_PATH: migration-rehearsal-evidence.md
           PRODUCTION_BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
           PRODUCTION_RESTORE_TARGET_URL: ${{ secrets.RESTORE_TARGET_URL }}
