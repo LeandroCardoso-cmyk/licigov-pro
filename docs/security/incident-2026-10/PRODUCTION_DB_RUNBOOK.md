@@ -56,13 +56,16 @@ sem proxy até o drill, banco `licigov_restore_drill`. O script **não** prova q
 o banco está vazio): identificação, acesso restrito e descarte são do operador.
 
 1. Criar o destino (MySQL compatível com a versão de produção), conferir UUID ≠ origem e 0 tabelas.
-2. Abrir o proxy TCP só durante o drill; secrets `RESTORE_TARGET_URL` (banco `licigov_restore_drill`) e
-   `RESTORE_DB_SSL_CA` (CA **do destino**, fingerprint conferido; diferente da CA de produção).
+2. Abrir o proxy TCP só durante o drill; secrets `RESTORE_TARGET_URL` (banco `licigov_restore_drill`),
+   `RESTORE_DB_SSL_CA` (CA **do destino**, fingerprint conferido; diferente da CA de produção) e
+   `REHEARSAL_FORBIDDEN_SERVER_UUIDS` (`@@server_uuid` de produção e de staging, separados por vírgula — nunca
+   em input do workflow, que o Actions imprime no log público). Drill e ensaio recusam o destino com qualquer um
+   deles antes de restaurar; a evidência traz o fingerprint SHA-256 da CA do destino para o operador conferir.
 3. Backup `target=production`, `run_restore_drill=true`. Conferir: alvo, checksum, `VERIFY_CA` no destino, destino
    vazio, restauração, tabelas, journal de migrations, checagens de consistência, artifact com **PASS**. As checagens
    são mínimas — não equivalem a homologação de isolamento da aplicação. Não exibir registros.
 4. Preservar evidência (run, SHAs, checksum) e só então: fechar proxy, excluir o projeto descartável (com volume) e
-   remover `RESTORE_TARGET_URL`/`RESTORE_DB_SSL_CA`. Falha ⇒ fechar proxy, preservar o destino para diagnóstico.
+   remover `RESTORE_TARGET_URL`/`RESTORE_DB_SSL_CA`/`REHEARSAL_FORBIDDEN_SERVER_UUIDS`. Falha ⇒ fechar proxy, preservar o destino para diagnóstico.
 
 ## 5. ▶ Troca dos consumidores do app de produção
 
