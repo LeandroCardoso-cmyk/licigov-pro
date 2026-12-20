@@ -5,6 +5,7 @@ import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { adoptionState, shortHash, type AdoptableInstrument } from "./composedTermAdoption";
 import ComposedTermSlots from "./ComposedTermSlots";
 import DraftSnapshotExportDialog from "../procurement/DraftSnapshotExportDialog";
+import { ContractingSubjectProvider } from "../procurement/contractingSubjectScope";
 import type { SlotView } from "@/lib/editalPreparation";
 
 /**
@@ -101,7 +102,9 @@ export default function ComposedTermAdoption({ contractId, addendumId, apostille
       {adopt.data && <p role="status" className="text-emerald-700 dark:text-emerald-300">{adopt.data.resumed || adopt.data.replayed ? `A versão ${adopt.data.termDocument.version} do termo já é esta minuta.` : `Versão ${adopt.data.termDocument.version} do termo adotada.`}</p>}
       {adopt.error && <p role="alert" className="text-red-700 dark:text-red-300">{adopt.error.message}</p>}
       {exportOpen && data.draft && (
-        <DraftSnapshotExportDialog processId={data.draft.processId} kind={instrument} subject={subjectKey} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
+        <ContractingSubjectProvider kind={data.draft.subjectKind === "direta" ? "direta" : "licitacao"}>
+          <DraftSnapshotExportDialog processId={data.draft.processId} kind={instrument} subject={subjectKey} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
+        </ContractingSubjectProvider>
       )}
     </div>
   );

@@ -37,7 +37,9 @@ export function assertDocumentKindForSubject(kind: ContractingSubjectKind | unde
   if (subject === "licitacao" && documentKind === "instrucao_direta") {
     throw new TRPCError({ code: "BAD_REQUEST", message: "A instrução da Contratação Direta não se aplica ao Processo Licitatório." });
   }
-  if (subject === "direta" && ["contrato", "aditivo", "apostilamento", "rescisao", "parecer_inicial"].includes(documentKind)) {
+  // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — exceção única: o termo de extinção (`rescisao`) do contrato DERIVADO da Direta (a minuta é do contrato
+  // `contract:<id>`, fora da instrução); contrato/aditivo/apostilamento/parecer seguem ancorados no Processo Licitatório.
+  if (subject === "direta" && ["contrato", "aditivo", "apostilamento", "parecer_inicial"].includes(documentKind)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Este documento é ancorado no Processo Licitatório." });
   }
 }

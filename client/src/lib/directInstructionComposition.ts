@@ -154,6 +154,14 @@ export function blockingFieldWrites(
     }
     const raw = (edits[f.name] ?? "").trim();
     if (!raw) continue;
+    if (f.type === "duration") {
+      // "quantidade|unidade" (extinção de contrato de origem Direta): só grava duração completa e válida; o servidor valida de novo.
+      const [amount, unit] = raw.split("|");
+      const n = Number(amount);
+      if (!unit || !Number.isFinite(n) || n <= 0) continue;
+      bySource.set(f.source, { ...(currentBySource[f.source] ?? {}), ...(bySource.get(f.source) ?? {}), [f.path]: { amount: n, unit } });
+      continue;
+    }
     const value = f.type === "integer" || f.type === "number" ? Number(raw) : f.type === "boolean" ? raw === "true" : raw;
     if (typeof value === "number" && (!Number.isFinite(value) || (f.type === "integer" && !Number.isInteger(value)))) continue;
     // A gravação substitui a seção da fonte: os valores já registrados seguem junto (nada apagado em silêncio).

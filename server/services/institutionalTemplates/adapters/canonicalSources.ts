@@ -31,7 +31,7 @@ import { resolveActiveReferenceSet } from "../../../db/legalReference";
 import type { VariableCatalog2 } from "../../../domain/institutionalTemplates";
 import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTemplates/composer";
 import {
-  applyFieldsToData, instrumentKindOfPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
+  applyFieldsToData, EXTINCTION_PATH_PREFIXES, instrumentKindOfPath, isExtinctionPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
 } from "../../../domain/institutionalTemplates/governedSources";
 import { SUBJECT_BOUND_SOURCES_2, type VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
 import { canonicalDocumentItems, loadApprovedContextItems } from "../../authoring/authoringContext";
@@ -97,6 +97,8 @@ interface Memo {
   reuse?: ContextReuse;
   /** CONTRACTUAL-READINESS-01 — instrumento pinado já validado (contrato do órgão + do processo; termo do contrato). `null` = sem pin. */
   instrument?: { kind: InstrumentKind; id: string; subjectId: string } | null;
+  /** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — registro da extinção do contrato (origem Direta) pinado. `null` = não se aplica. */
+  extinction?: { contractId: string; subjectId: string } | null;
 }
 
 /** Projeções determinísticas (ZERO_REENTRY) das variáveis da fonte: base sobre a qual a decisão humana registrada prevalece. */
@@ -318,6 +320,27 @@ async function pinnedInstrumentSubject(rc: SourceReadContext, m: Memo): Promise<
   return (m.instrument = { kind: instrument.key, id: instrument.id, subjectId: `${ws.id}:${instrument.key === "aditivo" ? "addendum" : "apostille"}:${instrument.id}` });
 }
 
+/**
+ * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da extinção do CONTRATO pinado quando ele se originou da Contratação Direta (a instrução
+ * ratificada é protegida e nunca recebe fatos pós-contratuais): o registro é o do próprio contrato (`<contrato>:extinction`). Só vale com
+ * o contrato do órgão, vinculado a ESTE processo e originado de Direta, e sem pin de termo; qualquer outro caso ⇒ `null` (a fonte CONTRACT
+ * mantém as recusas de contrato inexistente/não vinculado; contrato de origem licitatória segue no registro do processo, inalterado).
+ */
+async function pinnedExtinctionSubject(rc: SourceReadContext, m: Memo): Promise<{ contractId: string; subjectId: string } | null> {
+  if (m.extinction !== undefined) return m.extinction;
+  const contractId = rc.subjects?.contractId;
+  // Só o catálogo do TERMO DE EXTINÇÃO (declara `extincao.*`/`decisoes.extincao*`) ativa o registro da extinção: `gestorContrato` sozinho também é
+  // declarado por TR, Projeto Básico, contratos e editais — esses nunca leem o registro da extinção (sem contaminação cruzada de fonte).
+  const hasExtinctionPaths = rc.catalog.vars.some((v) => v.source === "PROCESS" && EXTINCTION_PATH_PREFIXES.some((prefix) => v.path.startsWith(prefix)));
+  if (!contractId || !hasExtinctionPaths || rc.subjects?.addendumId || rc.subjects?.apostilleId) return (m.extinction = null);
+  const db = await getDb();
+  if (!db) throw unavailable("PROCESS", "DB_UNAVAILABLE", "persistência indisponível");
+  const [ws] = await db.select({ id: contractWorkspacesTable.id, originProcess: contractWorkspacesTable.originProcess, originType: contractWorkspacesTable.originType }).from(contractWorkspacesTable)
+    .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+  if (!ws || ws.originType !== "contratacao_direta" || ws.originProcess !== rc.processId) return (m.extinction = null);
+  return (m.extinction = { contractId: ws.id, subjectId: `${ws.id}:extinction` });
+}
+
 /** Remove um caminho pontilhado (projeção eventual) sem tocar irmãos. */
 function deleteNested(data: Record<string, unknown>, path: string): void {
   const parts = path.split(".");
@@ -441,7 +464,21 @@ export async function resolveSourcesV2(
         const skip = new Set(await shadowedPaths(rc, memo, "PROCESS"));
         const instrumentPaths = rc.catalog.vars.filter((v) => v.source === "PROCESS" && instrumentKindOfPath(v.path) !== undefined).map((v) => v.path);
         if (instrument) for (const path of instrumentPaths) { skip.add(path); deleteNested(data, path); }
+        // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — contrato de origem Direta: fatos da extinção vêm SÓ do registro da extinção do contrato.
+        const extinction = instrument ? null : await pinnedExtinctionSubject(rc, memo);
+        const extinctionPaths = rc.catalog.vars.filter((v) => v.source === "PROCESS" && isExtinctionPath(v.path)).map((v) => v.path);
+        const extinctionRecord = extinction ? await readGovernedRecord(rc.organizationId, "INSTRUMENT", extinction.subjectId, rc.catalog) : null;
+        const extinctionSection = Object.fromEntries(Object.entries(extinctionRecord?.payload.sections.PROCESS ?? {}).filter(([path]) => extinctionPaths.includes(path)));
+        // Fatos da extinção (`extincao.*`, `decisoes.extincao*`) vêm SÓ do registro da extinção; a designação do gestor usa o registro do contrato
+        // quando houver e, senão, a já declarada no processo (ex.: parâmetro do TR da Direta) — uma informação, um preenchimento.
+        if (extinction) for (const path of extinctionPaths) { if (path !== "gestorContrato" || path in extinctionSection) { skip.add(path); deleteNested(data, path); } }
         const governed = await govern(rc, memo, source, data, await processRecordOf(rc, memo), skip);
+        if (extinction) {
+          const section = extinctionSection;
+          try { applyFieldsToData(governed, section); } catch (e) { throw unavailable(source, "GOVERNED_FIELD_CONFLICT", e instanceof Error ? e.message : "conflito de campos governados"); }
+          // A fonte EFETIVA entra no snapshot (digest do M1/M2): extinção de origem Direta nunca é confundida com a do processo.
+          governed["instrumento"] = { extincao: extinction.contractId };
+        }
         if (instrument) {
           const own = new Set(instrumentPaths.filter((path) => instrumentKindOfPath(path) === instrument.kind));
           const record = await readGovernedRecord(rc.organizationId, "INSTRUMENT", instrument.subjectId, rc.catalog);

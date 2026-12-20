@@ -2,7 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 import GovernedFieldsCapture from "./GovernedFieldsCapture";
-import { useSubjectScope } from "./contractingSubjectScope";
+import { ContractingSubjectProvider, useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
 import { REF_LABEL, effectivePins, pendingResolutionHint, shortHash, variableLabel, type OfficialPin, type RefKind, type ReferenceView } from "@/lib/directInstructionComposition";
@@ -26,6 +26,7 @@ type Props =
 
 export default function BoundTemplateDraftSection(props: Props) {
   const scoped = useSubjectScope();
+  const { kind: scopedKind } = useContractingSubject();
   const { hasRole } = useOrgRole();
   const canAuthor = hasRole("operator");
   const [chosen, setChosen] = React.useState<Partial<Record<RefKind, OfficialPin>>>({});
@@ -165,6 +166,10 @@ export default function BoundTemplateDraftSection(props: Props) {
       {model.status === "BOUND" && view.governed && !isContract && (
         <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} />
       )}
+      {/* DIRECT-CONTRACT-EXTINCTION-DELTA-01 — extinção de contrato derivado da Direta: dados gravados no registro do próprio contrato (instrução protegida). */}
+      {model.status === "BOUND" && view.governed && isContract && (view as { governedTarget?: { kind: string; contractId: string } | null }).governedTarget?.kind === "contract_extinction" && (
+        <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} extinctionContractId={props.contractId} />
+      )}
       {model.status === "BOUND" && !view.canCompose && view.compositionBlockedReason && preflight?.status !== "BLOCKED" && (
         <p className="text-xs text-amber-700 dark:text-amber-300">{plainMessage(view.compositionBlockedReason)}</p>
       )}
@@ -228,7 +233,10 @@ export default function BoundTemplateDraftSection(props: Props) {
         </div>
       )}
       {exportOpen && draft && processId && (
-        <DraftSnapshotExportDialog processId={processId} kind={props.kind} subject={exportSubjectOf(props.kind, isContract ? props.contractId : undefined)} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
+        // Contrato derivado da Direta: o sujeito tipado do processo de origem é declarado ao servidor (a Licitação mantém o payload inalterado).
+        <ContractingSubjectProvider kind={isContract && view.subjectKind === "direta" ? "direta" : scopedKind}>
+          <DraftSnapshotExportDialog processId={processId} kind={props.kind} subject={exportSubjectOf(props.kind, isContract ? props.contractId : undefined)} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
+        </ContractingSubjectProvider>
       )}
     </section>
   );

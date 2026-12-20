@@ -21,6 +21,7 @@ import {
 } from "../../drizzle/schema";
 import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { getDb } from "../db/connection";
+import { getContractingSubjectView } from "../db/contractingSubject";
 import { getContractAddendumById, getContractApostilleById, getContractWorkspace, lockContractWorkspaceForInstrument } from "../db/contractWorkspace";
 import { listDecisions } from "../db/institutionalDecisions";
 import { getDraftById } from "../db/draftRevisions";
@@ -331,6 +332,8 @@ export interface AddendumComposedTermView {
     readonly generationManifestId: string | null; readonly templateRevisionId: string | null;
     /** Processo de ORIGEM do contrato (âncora da minuta): necessário à exportação pela rota comum. */
     readonly processId: string;
+    /** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — domínio do processo de origem (a exportação declara o sujeito tipado ao servidor). */
+    readonly subjectKind: "licitacao" | "direta";
     /** Parecer pinado no M1 (quando houver): a recomposição precisa repetir EXATAMENTE os mesmos pins. */
     readonly legalOpinionId: string | null;
   } | null;
@@ -380,6 +383,7 @@ export async function composedDraftState(organizationId: number, processId: stri
     draft: {
       id: draftRow.id, title: draftRow.title, contentHash: draftContentHash(draftRow.content), updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null,
       generationManifestId: state.generationManifestId ?? null, templateRevisionId: state.templateRevisionId ?? null, processId: draftRow.processId,
+      subjectKind: (await getContractingSubjectView(organizationId, draftRow.processId))?.kind === "direta" ? "direta" : "licitacao",
       legalOpinionId: state.generationManifestId ? ((await ports.manifests.findGenerationManifestForDraft(organizationId, draftRow.id).catch(() => null))?.subjects?.legalOpinionId ?? null) : null,
     },
     review: { status: state.composedByTemplate ? state.revalidation.status : "BLOCKED", issues: state.revalidation.issues.map((i) => ({ code: i.code, message: i.message })), unresolvedMarkers: state.unresolvedMarkers.count, slots: state.slots ?? [] },

@@ -90,6 +90,11 @@ export interface BoundDocumentCompositionView {
   readonly reviewNotice: string;
   /** ADOPTION-FAST-01 — parecer pinado no M1 da minuta atual (termos do contrato); a recomposição repete os mesmos pins. */
   readonly legalOpinionId?: string | null;
+  /**
+   * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — quando `governed` se refere aos fatos da EXTINÇÃO de contrato de origem Direta, o destino da gravação é o
+   * registro do próprio contrato (`governed.recordContractExtinctionFields`), nunca o da instrução (protegido).
+   */
+  readonly governedTarget?: { readonly kind: "contract_extinction"; readonly contractId: string } | null;
 }
 
 const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -222,22 +227,26 @@ export async function getContractBoundComposition(p: {
   const ws = await getContractWorkspace(p.contractId, p.organizationId);
   if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
   const kind = p.kind ?? "contrato";
-  const base = { documentKind: kind, subjectKind: "licitacao" as const, processId: ws.originProcess, reviewNotice: TEMPLATE_REVIEW_NOTICE };
+  // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — o termo de extinção de contrato originado de Contratação Direta (ratificada) compõe pelo MESMO motor, com o
+  // workspace da Direta como processo de origem do contrato e a própria extinção como registro dos fatos; a minuta contratual segue ancorada na licitação.
+  const directExtinction = kind === "rescisao" && ws.originType === "contratacao_direta" && !!ws.originProcess;
+  const subjectKind: ContractingSubjectKind = directExtinction ? "direta" : "licitacao";
+  const base = { documentKind: kind, subjectKind, processId: ws.originProcess, reviewNotice: TEMPLATE_REVIEW_NOTICE };
   const unavailable = (code: string, reason: string): BoundDocumentCompositionView => ({
     ...base, model: { status: "UNAVAILABLE", code, reason }, references: [], preflight: null, governed: null, draft: null, review: null, canCompose: false, compositionBlockedReason: reason,
   });
-  if (!ws.originProcess || ws.originType !== "processo_licitatorio") {
+  if (!directExtinction && (!ws.originProcess || ws.originType !== "processo_licitatorio")) {
     return unavailable("CONTRACT_WITHOUT_PROCUREMENT_ORIGIN", ws.originType === "contratacao_direta"
       ? "Contrato originado de Contratação Direta: a minuta por modelo institucional do contrato é ancorada no Processo Licitatório; a geração atual continua disponível."
       : "Contrato avulso, sem processo de origem: o modelo por natureza depende da natureza do objeto registrada no processo de origem; a geração atual continua disponível.");
   }
   const subject = await getContractingSubjectView(p.organizationId, ws.originProcess);
-  if (!subject || subject.kind !== "licitacao") return unavailable("CONTRACT_ORIGIN_NOT_FOUND", "Processo de origem do contrato não encontrado nesta organização.");
+  if (!subject || subject.kind !== subjectKind) return unavailable("CONTRACT_ORIGIN_NOT_FOUND", "Processo de origem do contrato não encontrado nesta organização.");
   if (!templateCompositionPortsConfigured()) return unavailable(UNAVAILABLE_ENV.code, UNAVAILABLE_ENV.reason);
   const ports = getTemplateCompositionPorts();
   const subjects = { contractId: ws.id };
-  const { model, references, preflight } = await inspectBound(ports, {
-    organizationId: p.organizationId, subjectId: ws.originProcess, documentKind: kind === "rescisao" ? "extincao" : "contrato", documentType: kind, subjectKind: "licitacao",
+  const { model, references, preflight, pendingPaths, catalog } = await inspectBound(ports, {
+    organizationId: p.organizationId, subjectId: ws.originProcess, documentKind: kind === "rescisao" ? "extincao" : "contrato", documentType: kind, subjectKind,
     actorUserId: p.actorUserId, correlationId: p.correlationId, subjects,
     title: kind === "rescisao" ? `Termo de extinção — Contrato ${ws.contractNumber} (pré-verificação)` : `Contrato ${ws.contractNumber} (pré-verificação)`,
   });
@@ -250,8 +259,12 @@ export async function getContractBoundComposition(p: {
     : model.status === "UNAVAILABLE" ? model.reason
     : preflight?.status !== "READY_FOR_COMPOSITION" ? "Pendências impedem a composição: veja os itens indicados."
     : null;
+  // Origem Direta: os fatos pendentes da extinção são oferecidos NO registro do contrato (a instrução ratificada nunca é destino de gravação).
+  // Pendência da instrução (ex.: natureza do objeto) não é oferecida: continua explícita no pré-voo, sem preenchimento presumido.
+  const governed = directExtinction && catalog && pendingPaths.length
+    ? await computeGovernedCapture({ organizationId: p.organizationId, processId: ws.originProcess, catalog, pendingPaths, extinctionContractId: ws.id }) : null;
   return {
-    ...base, model, references, preflight, governed: null,
+    ...base, model, references, preflight, governed, ...(directExtinction ? { governedTarget: { kind: "contract_extinction" as const, contractId: ws.id } } : {}),
     draft: draft ? { id: draft.id, title: draft.title, content, contentHash: draft.contentHash, status: null, updatedAt: draft.updatedAt, composedByTemplate: !!draft.generationManifestId, generationManifestId: draft.generationManifestId, templateRevisionId: draft.templateRevisionId } : null,
     review: review ? { status: review.status, issues: review.issues, unresolvedMarkers: review.unresolvedMarkers } : null,
     legalOpinionId: draft?.legalOpinionId ?? null,

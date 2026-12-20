@@ -61,6 +61,19 @@ export function instrumentKindOfPath(path: string): InstrumentKind | undefined {
   }
   return undefined;
 }
+/**
+ * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da EXTINÇÃO (fonte PROCESS do modelo `termo-extincao-contratual`) de um contrato originado de
+ * Contratação Direta RATIFICADA. São fatos pós-contratuais do próprio contrato: nunca entram no registro da instrução (protegido). Gravados no
+ * registro do instrumento `<contrato>:extinction` (escopo INSTRUMENT, mesmo ledger). Contrato de origem licitatória segue no registro do
+ * processo (comportamento inalterado) — por isso NÃO fazem parte de `INSTRUMENT_PATH_PREFIXES`.
+ */
+export const EXTINCTION_PATH_PREFIXES: readonly string[] = Object.freeze(["extincao.", "decisoes.extincao"]);
+/** Designação do gestor do contrato (fato pós-contratual; a instrução da Direta não o declara). */
+export const EXTINCTION_EXACT_PATHS: readonly string[] = Object.freeze(["gestorContrato"]);
+/** Caminho (fonte PROCESS) reservado ao registro da extinção do contrato de origem Direta. */
+export function isExtinctionPath(path: string): boolean {
+  return EXTINCTION_EXACT_PATHS.includes(path) || EXTINCTION_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
 /** Recusa estável: fato de instrumento gravado no registro do PROCESSO (ou de outro tipo de instrumento). */
 export const INSTRUMENT_FIELD_OWNED = "INSTRUMENT_FIELD_OWNED";
 

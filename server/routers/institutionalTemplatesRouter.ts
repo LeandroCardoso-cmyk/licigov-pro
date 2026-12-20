@@ -8,6 +8,7 @@ import { TemplateAdoptionCoordinator } from "../services/institutionalTemplates/
 import { z } from "zod";
 import { getProcess } from "../db/procurement";
 import { getContractingSubjectView } from "../db/contractingSubject";
+import { getContractWorkspace } from "../db/contractWorkspace";
 import type { ContractingSubjectKind } from "../domain/contractingSubject";
 import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { translatePersistenceError } from "../services/institutionalTemplates/adapters/errors";
@@ -221,6 +222,8 @@ const contractFieldsInput = z.object({ contractId: z.string().min(1).max(20), so
 /** CONTRACTUAL-READINESS-01 (Frente A) — fatos do termo aditivo OU apostilamento EXATO (seção PROCESS do catálogo do termo). */
 const instrumentFieldsInput = z.object({ contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20).optional(), apostilleId: z.string().min(1).max(20).optional(), source: z.literal("PROCESS"), ...governedFieldsBase }).strict()
   .refine((v) => !v.addendumId !== !v.apostilleId, { message: "informe o termo aditivo OU o apostilamento exato (exatamente um)" });
+/** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da extinção do contrato de origem Direta (seção PROCESS do catálogo do termo de extinção). */
+const extinctionFieldsInput = z.object({ contractId: z.string().min(1).max(20), source: z.literal("PROCESS"), ...governedFieldsBase }).strict();
 const legalOpinionFieldsInput = z.object({ legalOpinionId: z.string().min(1).max(20), source: z.literal("LEGAL_OPINION"), ...governedFieldsBase }).strict();
 const orgFieldsInput = z.object({ source: z.enum(["POLICY", "IDENTITY"]), ...governedFieldsBase }).strict();
 const profileInput = z.object({ catalogVersion: z.string().min(3).max(120), roles: z.unknown().optional(), defaults: z.unknown().optional(), platforms: z.unknown().optional(), ...actBase }).strict();
@@ -270,7 +273,9 @@ const CERTAME_ONLY_SOURCES: ReadonlySet<string> = new Set(["CERTAME_CONFIG"]);
  */
 async function assertCompositionAnchor(processId: string, organizationId: number, documentKind: TemplateDocumentKind): Promise<ContractingSubjectKind> {
   const subject = await getContractingSubjectView(organizationId, processId);
-  const admits = (k: ContractingSubjectKind) => documentKind === "contr_direta" ? k === "direta" : k === "licitacao" || DIRECT_PREPARATORY_KINDS.has(documentKind);
+  // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — o termo de extinção (`extincao`) também se compõe sobre o workspace da Direta quando o CONTRATO pinado
+  // dele se originou (vínculo contrato↔processo validado pela fonte: SUBJECT_NOT_LINKED); os demais termos seguem só no Processo Licitatório.
+  const admits = (k: ContractingSubjectKind) => documentKind === "contr_direta" ? k === "direta" : k === "licitacao" || DIRECT_PREPARATORY_KINDS.has(documentKind) || (documentKind === "extincao" && k === "direta");
   if (!subject || !admits(subject.kind)) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
   return subject.kind;
 }
@@ -586,6 +591,20 @@ export const institutionalTemplatesRouter = router({
     recordContractFields: templatesProcedure("govern").input(contractFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
         new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do contrato", decision, note) }))),
+    /**
+     * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — dados da EXTINÇÃO de contrato originado de Contratação Direta ratificada (registro próprio do contrato;
+     * nunca o da instrução, que continua protegido). Contrato de outro órgão ⇒ NOT_FOUND; contrato de origem licitatória ⇒ recusa explícita
+     * (a extinção dele é registrada no processo, comportamento inalterado).
+     */
+    recordContractExtinctionFields: templatesProcedure("govern").input(extinctionFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
+        const ws = await getContractWorkspace(rest.contractId, ctx.wctx.organizationId);
+        if (!ws) throw new TemplateWorkflowError("NOT_FOUND", "contrato não encontrado nesta organização");
+        if (ws.originType !== "contratacao_direta") {
+          throw new TemplateWorkflowError("VALIDATION_FAILED", "este registro é só de contrato originado de Contratação Direta; a extinção de contrato de origem licitatória é registrada nos dados do processo");
+        }
+        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractExtinctionFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados da extinção do contrato", decision, note) });
+      })),
     /**
      * CONTRACTUAL-READINESS-01 (Frente A) — dados do termo aditivo / apostilamento EXATO (registro próprio do instrumento; nunca do processo).
      * Instrumento de outro contrato ou órgão é indistinguível de inexistente (lock do ledger: contrato → instrumento, tenant-scoped).
