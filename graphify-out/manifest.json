@@ -7055,8 +7055,8 @@
     "semantic_hash": ""
   },
   "server/db/releaseMigrate.ts": {
-    "mtime": 1797707487.7930534,
-    "ast_hash": "2f41ba710715e6077e2442bf2db230f4",
+    "mtime": 1797722708.8309572,
+    "ast_hash": "21e56b73e19eaf50268e12b922e79a2b",
     "semantic_hash": ""
   },
   "server/db/tasks.ts": {
@@ -10575,13 +10575,13 @@
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
-    "mtime": 1797714771.7525659,
-    "ast_hash": "f671cc67a5ab0165d72beb230d21f548",
+    "mtime": 1797723007.618488,
+    "ast_hash": "52a159044c6de25d2746dca5b57fe033",
     "semantic_hash": ""
   },
   ".github/workflows/db-restore-test.yml": {
-    "mtime": 1797714760.824811,
-    "ast_hash": "d7e89e9fd68a607051608ce2bb378786",
+    "mtime": 1797723018.9901319,
+    "ast_hash": "43a78e83bbe510a434e7a9a097ef8fdd",
     "semantic_hash": ""
   },
   ".github/workflows/schema-audit.yml": {
@@ -15310,13 +15310,13 @@
     "semantic_hash": ""
   },
   "scripts/ops/select-db-target.sh": {
-    "mtime": 1797605572.5395904,
-    "ast_hash": "c9963c7033fd6074b26d0e09e7eacebd",
+    "mtime": 1797723455.8354418,
+    "ast_hash": "5a46d492a30b8bdcab927546ae729a95",
     "semantic_hash": ""
   },
   "server/__tests__/unit/db-target-select.test.ts": {
-    "mtime": 1797605572.5780194,
-    "ast_hash": "687467ee29791c46e7c47d4474504eaf",
+    "mtime": 1797723455.8363078,
+    "ast_hash": "f2dac81cc4558dabb59e5e9071ea65bb",
     "semantic_hash": ""
   },
   "server/__tests__/integration/homolog-e2e-canonical-ingestion-mysql-smoke.test.ts": {
@@ -18867,6 +18867,21 @@
   "server/__tests__/unit/release-readiness-01-dfd-identification.test.ts": {
     "mtime": 1797708338.4490838,
     "ast_hash": "9f8fd39e2f787cec5ff982ebde0d501e",
+    "semantic_hash": ""
+  },
+  "scripts/ops/migration-rehearsal-fixture.ts": {
+    "mtime": 1797723058.4803634,
+    "ast_hash": "b910c8233f6cb7129e79b113977e1a2c",
+    "semantic_hash": ""
+  },
+  "scripts/ops/migration-rehearsal.ts": {
+    "mtime": 1797723455.8358727,
+    "ast_hash": "83d399e21f7dd2fed9e743bc8199df98",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/migration-rehearsal.test.ts": {
+    "mtime": 1797723455.836724,
+    "ast_hash": "76dd7495f03819df937319f9144fc853",
     "semantic_hash": ""
   }
 }

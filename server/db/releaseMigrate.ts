@@ -38,6 +38,8 @@ const noop: LogFn = () => {};
 export async function migrateWithAdvisoryLock(
   connection: mysql.Connection,
   log: LogFn = noop,
+  // Ensaio de migrations (scripts/ops/migration-rehearsal.ts): permite medir um prefixo do journal. Release usa o padrão.
+  opts: { readonly migrationsFolder?: string } = {},
 ): Promise<void> {
   log(`Adquirindo lock de migração '${MIGRATION_LOCK_NAME}' (timeout ${MIGRATION_LOCK_TIMEOUT_SECONDS}s)…`);
   const [lockRows] = await connection.query<RowDataPacket[]>(
@@ -56,7 +58,7 @@ export async function migrateWithAdvisoryLock(
     // Evidência SOMENTE LEITURA antes/depois (best-effort; nunca bloqueia): ledger e fingerprint das chaves dos vínculos.
     await logReleaseEvidence(connection, "antes", log);
     const db = drizzle(connection);
-    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    await migrate(db, { migrationsFolder: opts.migrationsFolder ?? MIGRATIONS_FOLDER });
     log("Migrations aplicadas (ou já em dia).");
     await logReleaseEvidence(connection, "depois", log);
   } finally {

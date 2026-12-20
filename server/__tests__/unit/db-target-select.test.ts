@@ -235,6 +235,54 @@ describe("select-db-target.sh — drill de restauração", () => {
   });
 });
 
+describe("select-db-target.sh — ensaio de migrations (rehearsal, PROD-DATA-GATE-01)", () => {
+  const REH = {
+    ...BACKUP_CANDIDATES,
+    PRODUCTION_RESTORE_TARGET_URL: "mysql://root:d@drill-prod.proxy.invalid:43003/licigov_restore_drill",
+    STAGING_RESTORE_TARGET_URL: "mysql://root:d@drill-stg.proxy.invalid:44004/licigov_restore_drill_stg",
+    PRODUCTION_RESTORE_DB_SSL_CA: CA_DRILL_PROD,
+    STAGING_RESTORE_DB_SSL_CA: CA_DRILL_STG,
+    PRODUCTION_BACKUP_DB_SSL_CA: CA,
+  };
+  const dispatch = (t: string, extra: Record<string, string> = {}) =>
+    select("rehearsal", { GITHUB_EVENT_NAME: "workflow_dispatch", DB_TARGET_INPUT: t, ...REH, ...extra });
+
+  it("destino do drill do ambiente ⇒ aceito, sem a chave de cifra", () => {
+    const r = dispatch("production");
+    expect(r.status, r.logs).toBe(0);
+    expect(r.child.RESTORE_TARGET_URL).toBe(REH.PRODUCTION_RESTORE_TARGET_URL);
+    expect(r.child.RESTORE_DB_SSL_CA).toBe(CA_DRILL_PROD);
+    expect(r.child.DB_TARGET).toBe("production");
+    expect(r.child.BACKUP_ENCRYPTION_KEY).toBeUndefined();
+    expect(r.child.BACKUP_DATABASE_URL).toBeUndefined(); // a origem só serve para comparar; não chega ao ensaio
+    expect(Object.keys(r.child).filter((k) => k.startsWith("PRODUCTION_") || k.startsWith("STAGING_"))).toEqual([]);
+    expectNoSecrets(r.logs);
+  });
+
+  it("drill e ensaio nunca rodam por agendamento; dispatch exige o ambiente", () => {
+    for (const kind of ["rehearsal", "drill"]) {
+      const r = select(kind, { GITHUB_EVENT_NAME: "schedule", DB_TARGET_INPUT: "", ...REH, PRODUCTION_BACKUP_ENCRYPTION_KEY: PROD_KEY });
+      expect(r.status, kind).not.toBe(0);
+      expect(r.logs).toMatch(/só por workflow_dispatch/);
+    }
+    expect(dispatch("", {}).status).not.toBe(0);
+  });
+
+  it.each([
+    ["destino no host:porta da origem", { PRODUCTION_RESTORE_TARGET_URL: "mysql://r:x@prod.proxy.invalid:41001/licigov_restore_drill" }],
+    ["destino no banco de staging", { PRODUCTION_RESTORE_TARGET_URL: "mysql://r:x@stg.proxy.invalid:42002/licigov_restore_drill" }],
+    ["banco não descartável", { PRODUCTION_RESTORE_TARGET_URL: "mysql://r:x@drill.proxy.invalid:1/railway" }],
+    ["CA do destino ausente", { PRODUCTION_RESTORE_DB_SSL_CA: "" }],
+    ["CA do destino igual à da origem", { PRODUCTION_RESTORE_DB_SSL_CA: CA }],
+    ["sem destino", { PRODUCTION_RESTORE_TARGET_URL: "" }],
+    ["sem origem para comparar", { PRODUCTION_BACKUP_DATABASE_URL: "" }],
+  ])("%s ⇒ recusa", (_n, extra) => {
+    const r = dispatch("production", extra);
+    expect(r.status).not.toBe(0);
+    expectNoSecrets(r.logs);
+  });
+});
+
 describe("seletor + db-backup.sh (binários sintéticos)", () => {
   function fakeBin() {
     const bin = path.join(dir, "bin");
