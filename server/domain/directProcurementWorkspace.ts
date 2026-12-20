@@ -183,6 +183,11 @@ export interface DirectRecordedActs {
    * Ausente ⇒ false (comportamento anterior).
    */
   readonly ratificationReopened?: boolean;
+  /**
+   * C3 / INTEGRATION-FINAL-02 — há DIVULGAÇÃO DECLARADA corrente (ledger `direct_procurement.publicity`, outcome `divulgacao_declarada`).
+   * Ausente ⇒ false: documentos de publicação GERADOS não equivalem a divulgação, e nada é inferido retroativamente.
+   */
+  readonly publicityDeclared?: boolean;
 }
 
 /** Status que AFIRMAM um ato registrado (só o ledger/as publicações os sustentam). */
@@ -190,12 +195,15 @@ const ACT_BACKED_STATUSES: ReadonlySet<DirectProcurementStatus> = new Set<Direct
 
 /** `RECORDED_RATIFIED_REOPENED` (PROMPT 15.2): ratificação registrada e preservada, mas a instrução foi reaberta — nova decisão é necessária. */
 export type RatificationBasis = "RECORDED_RATIFIED" | "RECORDED_RATIFIED_REOPENED" | "RECORDED_NOT_RATIFIED" | "NO_RECORDED_ACT";
+/** `publication` = documentos de publicação GERADOS (RECORDED) — não é divulgação. `publicity` = divulgação efetivamente DECLARADA. */
 export type PublicationBasis = "RECORDED" | "NO_RECORDED_ACT";
+export type PublicityBasis = "DECLARED" | "NOT_DECLARED";
 
 export interface DerivedDirectStatus {
   readonly status: DirectProcurementStatus;
   readonly ratification: RatificationBasis;
   readonly publication: PublicationBasis;
+  readonly publicity: PublicityBasis;
   /** Afirmações do ponteiro gravado que os atos registrados NÃO sustentam (ex.: "ratificado" sem decisão). */
   readonly unsupportedPointerClaims: ReadonlyArray<"ratificado" | "publicado">;
 }
@@ -214,8 +222,11 @@ export function deriveDirectProcurementStatus(
 ): DerivedDirectStatus {
   const ratification: RatificationBasis = !acts.ratification ? "NO_RECORDED_ACT"
     : acts.ratification.outcome === "ratificado" ? (acts.ratificationReopened ? "RECORDED_RATIFIED_REOPENED" : "RECORDED_RATIFIED") : "RECORDED_NOT_RATIFIED";
-  const published = ratification === "RECORDED_RATIFIED" && acts.publicationCount > 0;
+  // C3 / INTEGRATION-FINAL-02 — `publicado` só com DIVULGAÇÃO DECLARADA (ratificação corrente aplicável + ato declarado);
+  // gerar documentos de publicação deixa o processo em `ratificado`. Sem inferência retroativa: legado com documentos mas sem declaração.
+  const published = ratification === "RECORDED_RATIFIED" && acts.publicityDeclared === true;
   const publication: PublicationBasis = acts.publicationCount > 0 ? "RECORDED" : "NO_RECORDED_ACT";
+  const publicity: PublicityBasis = published ? "DECLARED" : "NOT_DECLARED";
 
   // NEW-028: o valor gravado NUNCA autoriza nada — os status "de ato" só saem dos atos registrados; do valor gravado
   // só se aproveita o que NÃO é afirmação de ato (e, no máximo, ele é REBAIXADO quando o ato não o sustenta).
@@ -229,7 +240,7 @@ export function deriveDirectProcurementStatus(
     ratificado: ratification === "RECORDED_RATIFIED" || ratification === "RECORDED_RATIFIED_REOPENED", publicado: published,
   };
   const unsupported = (["ratificado", "publicado"] as const).filter((claim) => ACT_BACKED_STATUSES.has(stored.status) && stored.status === claim && !sustained[claim]);
-  return { status, ratification, publication, unsupportedPointerClaims: unsupported };
+  return { status, ratification, publication, publicity, unsupportedPointerClaims: unsupported };
 }
 
 /** Avança para a próxima etapa obrigatória (Adaptive Process Engine). */
@@ -244,11 +255,17 @@ export function setDirectStage(ws: DirectProcurementWorkspace, stage: DirectProc
 }
 
 /**
- * R9 / SEM-064 — marca a publicação: etapa PUBLICATION + status `publicado`. Chamar SÓ depois de as publicações terem
- * sido efetivamente gravadas (o status afirma um ato registrado); a leitura revalida (`deriveDirectProcurementStatus`).
+ * C3 / INTEGRATION-FINAL-02 — marca que os DOCUMENTOS de publicação foram gerados: etapa PUBLICATION, status `ratificado`
+ * (gerar documentos não é divulgar). Chamar SÓ depois de as publicações terem sido gravadas. O status `publicado` só vem da
+ * divulgação declarada (`markDirectPublicityDeclared`).
  */
-export function markDirectPublished(ws: DirectProcurementWorkspace, at?: string): DirectProcurementWorkspace {
-  return { ...ws, currentStage: "PUBLICATION", status: "publicado", updatedAt: at ?? new Date().toISOString() };
+export function markDirectPublicationsGenerated(ws: DirectProcurementWorkspace, at?: string): DirectProcurementWorkspace {
+  return { ...ws, currentStage: "PUBLICATION", status: "ratificado", updatedAt: at ?? new Date().toISOString() };
+}
+
+/** C3 / INTEGRATION-FINAL-02 — marca a divulgação declarada (ledger já gravado): status `publicado` (etapa preservada); a leitura revalida pelo ato. */
+export function markDirectPublicityDeclared(ws: DirectProcurementWorkspace, at?: string): DirectProcurementWorkspace {
+  return { ...ws, status: "publicado", updatedAt: at ?? new Date().toISOString() };
 }
 
 export function setProcedureType(ws: DirectProcurementWorkspace, procedureType: DirectProcedureType, at?: string): DirectProcurementWorkspace {

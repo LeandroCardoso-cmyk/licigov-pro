@@ -29,7 +29,7 @@ import { router, tenantProcedure, orgRoleProcedure, institutionalProcedure, asse
 import { recordDirectExternalLegalOpinion, getDirectExternalLegalOpinionDownload } from "../services/externalLegalOpinionService";
 import { EXTERNAL_LEGAL_CONCLUSIONS, EXTERNAL_LEGAL_OUTCOMES } from "../domain/externalLegalOpinion";
 import {
-  createDirectProcurementWorkspace, setDirectStage, DIRECT_STAGE_ORDER, markDirectPublished, deriveDirectProcurementStatus, describeFlagChange,
+  createDirectProcurementWorkspace, setDirectStage, DIRECT_STAGE_ORDER, markDirectPublicationsGenerated, markDirectPublicityDeclared, deriveDirectProcurementStatus, describeFlagChange,
   setLegalBasis,
   type DirectStartOption, type DirectProcurementType, type DirectProcurementWorkspace, type DirectProcurementStatus, type DirectProcurementStage,
 } from "../domain/directProcurementWorkspace";
@@ -693,6 +693,11 @@ export const directProcurementRouter = router({
         idempotencyKey: input.idempotencyKey, expectedRevision: input.expectedRevision, authorityName: input.authorityName, authorityRole: input.authorityRole,
         reference: input.reference, publishedOn: input.publishedOn, basisNote: input.basisNote, today: brasiliaDateIso(),
       });
+      // Divulgação declarada gravada no ledger ⇒ ponteiro `publicado` (a leitura sempre revalida pelo ato). Replay não reescreve.
+      if (!result.replayed) {
+        const moved = markDirectPublicityDeclared(await requireWs(input.workspaceId, orgId));
+        await updateDirectProcurementStage(moved.id, orgId, moved.currentStage, moved.status, moved.updatedAt);
+      }
       return { decision: result.decision, replayed: result.replayed };
     }),
 
@@ -785,8 +790,9 @@ export const directProcurementRouter = router({
         workspaceId: ws.id, organizationId: orgId, correlationId: ctx.correlationId,
         includeContractExtract: input.includeContractExtract === true, contractId: input.contractId, actorUserId: ctx.user.id,
       });
-      // As publicações JÁ estão gravadas (ato registrado): só agora o ponteiro/status passa a `publicado`.
-      const moved = markDirectPublished(ws);
+      // As publicações JÁ estão gravadas (ato registrado): o ponteiro vai para a etapa PUBLICATION, mas o status NÃO passa a
+      // `publicado` — gerar documentos não é divulgar (a divulgação é declarada em `recordPublicity`).
+      const moved = markDirectPublicationsGenerated(ws);
       await updateDirectProcurementStage(ws.id, orgId, moved.currentStage, moved.status, moved.updatedAt);
       // SEM-060 — a resposta declara a transição efetiva (a UI e os testes não presumem a etapa).
       return { publications, contractExtract, stage: moved.currentStage };

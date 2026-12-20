@@ -316,6 +316,26 @@ export function opinionReasoningRequest(p: { requestId?: string | null; requestT
 }
 
 /**
+ * INTEGRATION-FINAL-02 — ÂNCORA do apoio de IA: o objeto analisado é a versão EXATA referenciada pela solicitação (id + versão + hash
+ * do snapshot; conteúdo da versão quando disponível no tenant, truncado). Sem referência, declara-se a lacuna — a IA não presume
+ * objeto nem conclui: o parecer é da autoridade (procurador designado). Puro/determinístico.
+ */
+export function opinionReasoningAnchor(refs: ReadonlyArray<{ documentId: string; version: number; snapshot: string; title?: string; excerpt?: string | null }>): string {
+  if (refs.length === 0) {
+    return "Objeto da análise: NÃO há documento referenciado na solicitação (pedido sem versão exata). Declare essa lacuna; não presuma o documento nem emita conclusão — apresente apenas questões jurídicas a verificar, como minuta de apoio.";
+  }
+  const lines = refs.map((r, i) => [
+    `Documento ${i + 1}: ${r.title?.trim() || r.documentId} — id ${r.documentId}, versão ${r.version}, snapshot ${r.snapshot}.`,
+    r.excerpt ? `Conteúdo da versão (trecho): ${r.excerpt}` : "Conteúdo desta versão não disponível ao apoio: declare a limitação.",
+  ].join("\n"));
+  return [
+    "Analise EXCLUSIVAMENTE a(s) versão(ões) exata(s) abaixo; se o documento tiver sido emitido de novo, esta análise não se aplica à versão nova.",
+    ...lines,
+    "O apoio é minuta para o procurador: não conclua, não decida e não afirme revisão ou assinatura humana.",
+  ].join("\n");
+}
+
+/**
  * Carrega o Reasoning & Explainability (apoio à decisão) via Copiloto Jurídico —
  * Cognitive Kernel (RAG/Retrieval → LLM), SEMPRE pela porta (kernelAccessService).
  * Separado de `loadWorkspaceContext` porque é APOIO, não pré-condição para o
@@ -326,6 +346,8 @@ export async function loadWorkspaceReasoning(params: {
   workspaceId: string;
   organizationId: number;
   correlationId: string;
+  /** Ator humano que acionou o apoio (proveniência da execução cognitiva). */
+  actorUserId?: number;
   invoke?: (prompt: string) => Promise<string>;
 }): Promise<LegalOpinionReasoningBundle> {
   const ws = await getLegalOpinionWorkspace(params.workspaceId, params.organizationId);
@@ -336,11 +358,19 @@ export async function loadWorkspaceReasoning(params: {
   assertKernelAccess(DOMAIN, "copilot_infrastructure");
   assertKernelAccess(DOMAIN, "explainability");
   const reference = await resolveOpinionReference(params.organizationId, requestId, ws?.referenceProcessId);
+  // Âncora: a versão EXATA referenciada pela solicitação (tenant-scoped); conteúdo só se o documento oficial for do próprio órgão.
+  const refs = requestId ? await listDocumentReferences(requestId, params.organizationId) : [];
+  const anchored = await Promise.all(refs.slice(0, 5).map(async (r) => {
+    const doc = await getOfficialDocument(r.documentId, params.organizationId).catch(() => null);
+    return { documentId: r.documentId, version: r.version, snapshot: r.snapshot, title: r.title, excerpt: doc?.content ? doc.content.slice(0, 6000) : null };
+  }));
   const orchestration = await orchestrateMultiCopilot({
     organizationId: params.organizationId,
     request: opinionReasoningRequest({ requestId, requestType: ws?.requestType, referenceLabel: reference.label }),
     copilotTypes: ["juridico"],
     correlationId: params.correlationId,
+    instructions: opinionReasoningAnchor(anchored),
+    actorUserId: params.actorUserId,
     invoke: params.invoke,
   });
 

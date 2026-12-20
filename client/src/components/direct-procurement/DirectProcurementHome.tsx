@@ -140,7 +140,7 @@ export default function DirectProcurementHome() {
             </Section>
           </ContractingSubjectProvider>
 
-          <Section title="Encerramento" description="Ratificação e publicação do ato.">
+          <Section title="Encerramento" description="Ratificação, geração dos documentos e declaração da divulgação.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <div className="space-y-5">
                 <RatificationWorkspace workspaceId={ws.id} canDecide={canEmit} />

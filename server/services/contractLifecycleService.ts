@@ -23,7 +23,7 @@ import { recordProcessEvent, type ProcurementExecutor } from "../db/procurement"
 import { getRequest as getInstitutionalRequest, listRequestsByReferenceDocument } from "../db/institutionalRequests";
 import {
   APOSTILLE_BASIS, APOSTILLE_ECONOMIC_INPUT_REQUIRED, APOSTILLE_FORMALIZATION_EVIDENCE_REQUIRED, APOSTILLE_FORMALIZATION_SUBJECT, APOSTILLE_TERM_REQUIRED,
-  APOSTILLE_TERM_STALE, CONTRACT_ACTIVATION_EVIDENCE_REQUIRED, CONTRACT_ACTIVATION_FIELDS_REQUIRED, CONTRACT_ACTIVATION_LEGAL_CONTROL_REQUIRED,
+  APOSTILLE_TERM_STALE, CONTRACT_EXTINCTION_TERM_STALE, CONTRACT_ACTIVATION_EVIDENCE_REQUIRED, CONTRACT_ACTIVATION_FIELDS_REQUIRED, CONTRACT_ACTIVATION_LEGAL_CONTROL_REQUIRED,
   CONTRACT_ACTIVATION_NOT_FOUND, CONTRACT_ACTIVATION_ORIGIN_MISMATCH, CONTRACT_ACTIVATION_SUBJECT, CONTRACT_ACTIVATION_TERM_STALE,
   CONTRACT_EXTINCTION_EVIDENCE_REQUIRED, CONTRACT_EXTINCTION_SUBJECT, CONTRACT_PUBLICATION_EVIDENCE_REQUIRED, CONTRACT_PUBLICATION_SUBJECT,
   CONTRACT_BINDING_VERSION, CONTRACT_LEGAL_RECORD_SUBJECT, CONTRACT_OPINION_ORIGIN_DOMAIN, assessInternalOpinionBinding, EXTINCTION_HYPOTHESES, EXTINGUISHABLE, apostilleFormalizationSubjectId, contractTermBindingSource, decodeLifecycleEvidence,
@@ -318,7 +318,11 @@ export async function registerContractPublication(p: Actor & { contractId: strin
 
 // ─── EXTINÇÃO (arts. 137 a 139) ───────────────────────────────────────────────────────────────────────────────
 
-export async function extinguishContract(p: Actor & { contractId: string; extinction: unknown }) {
+export async function extinguishContract(p: Actor & {
+  contractId: string; extinction: unknown;
+  /** INTEGRATION-FINAL-02 — OPCIONAL: pin EXATO do termo de extinção (versão vigente + hash) conferido por quem registra o ato. Sem termo, o ato segue (uma informação, um preenchimento). */
+  termPin?: { documentId: string; version: number; contentHash: string };
+}) {
   assertActor(p);
   const replay = await replayOf(p, CONTRACT_EXTINCTION_SUBJECT, p.contractId);
   if (replay) return { extinction: replay, replayed: true };
@@ -329,15 +333,34 @@ export async function extinguishContract(p: Actor & { contractId: string; extinc
   const e = v.value;
   const spec = EXTINCTION_HYPOTHESES[e.hypothesis];
   if (!EXTINGUISHABLE.includes(ws.status)) throw new TRPCError({ code: "BAD_REQUEST", message: `${CONTRACT_STATUS_TRANSITION_INVALID}: o contrato está em "${ws.status}"; a extinção só se registra sobre contrato formalizado e não encerrado. Nada foi registrado.` });
+  // INTEGRATION-FINAL-02 — termo de extinção PINADO (opcional): o ato registra a versão EXATA conferida (id + versão + hash), recomputada aqui e
+  // relida SOB TRAVA. Termo ausente ou já substituído ⇒ recusa de domínio, nada gravado (nunca "a versão mais recente").
+  const extinctionLineage = computeLineageId({ tenantId: p.organizationId, businessDomain: "contratos", documentType: "rescisao", origin: ws.id });
+  let extinctionTerm: { id: string; version: number } | null = null;
+  if (p.termPin) {
+    const t = await getLatestByLineage(extinctionLineage, p.organizationId);
+    if (!t) throw pre(CONTRACT_EXTINCTION_TERM_STALE, "não há termo de extinção gerado para conferir; gere o termo ou registre o ato sem ele.");
+    if (p.termPin.documentId !== t.id || p.termPin.version !== t.version || p.termPin.contentHash.toLowerCase() !== docHash(t)) {
+      throw pre(CONTRACT_EXTINCTION_TERM_STALE, `o termo de extinção conferido não é a versão vigente (v${t.version}). Recarregue e confira a versão exata.`);
+    }
+    extinctionTerm = { id: t.id, version: t.version };
+  }
   const request: DecisionRequest = {
     organizationId: p.organizationId, subjectType: CONTRACT_EXTINCTION_SUBJECT, subjectId: ws.id, decisionType: "contract_extinction", outcome: e.hypothesis,
     decidedByName: e.authorityName, decidedByRole: e.authorityRole, decidedByUserId: null, decidedAt: e.effectiveOn,
     basisReference: Object.values(e.references)[0] ?? spec.label, reason: e.reason,
-    evidence: encodeLifecycleEvidence({ hypothesis: e.hypothesis, label: spec.label, target: spec.target, references: e.references, effectiveOn: e.effectiveOn, verifiedBySystem: false }),
+    evidence: encodeLifecycleEvidence({
+      hypothesis: e.hypothesis, label: spec.label, target: spec.target, references: e.references, effectiveOn: e.effectiveOn, verifiedBySystem: false,
+      ...(p.termPin && extinctionTerm ? { term: { documentId: extinctionTerm.id, version: extinctionTerm.version, contentHash: p.termPin.contentHash.toLowerCase() } } : {}),
+    }),
     recordedByUserId: p.actorUserId, expectedRevision: 0, idempotencyKey: p.idempotencyKey.trim(), correlationId: p.correlationId,
   };
   const out = await inTx("contract.extinguish", p, async (tx) => {
     const { from } = await transitionUnderLock(tx, p, ws.id, EXTINGUISHABLE, spec.target);
+    if (extinctionTerm) {
+      const now = await getLatestByLineage(extinctionLineage, p.organizationId, tx as never);
+      if (!now || now.id !== extinctionTerm.id || now.version !== extinctionTerm.version) throw new TRPCError({ code: "CONFLICT", message: `${CONTRACT_EXTINCTION_TERM_STALE}: o termo de extinção mudou durante o registro — recarregue. Nada foi registrado.` });
+    }
     const act = await writeAct(tx, request);
     // Contrato extinto não gera mais vencimento nem alertas (atomicamente com o ato).
     await closeExpiration({
@@ -423,6 +446,8 @@ export interface ContractLifecycleState {
   readonly activation: { readonly id: string; readonly outcome: string; readonly signedOn: string; readonly reference: string; readonly authority: string; readonly payload: Record<string, unknown> | null } | null;
   readonly publication: { readonly id: string; readonly record: PublicationRecord | null; readonly revision: number } | null;
   readonly extinction: { readonly id: string; readonly hypothesis: string; readonly effectiveOn: string; readonly authority: string } | null;
+  /** INTEGRATION-FINAL-02 — versão vigente do TERMO DE EXTINÇÃO (se houver) para o pin opcional do ato de extinção. */
+  readonly extinctionTerm: { readonly documentId: string; readonly version: number; readonly contentHash: string } | null;
   readonly effectiveness: EffectivenessIndicator;
   readonly publicationDeadline: string;
   readonly apostilleFormalizations: readonly { readonly apostilleId: string; readonly decisionId: string; readonly signedOn: string; readonly reference: string }[];
@@ -438,6 +463,7 @@ export interface ContractLifecycleState {
 export async function getContractLifecycleState(p: { organizationId: number; contractId: string }): Promise<ContractLifecycleState> {
   const ws = await getContractWorkspace(p.contractId, p.organizationId);
   if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const extinctionTermDoc = await getLatestByLineage(computeLineageId({ tenantId: p.organizationId, businessDomain: "contratos", documentType: "rescisao", origin: ws.id }), p.organizationId);
   const [term, legal, activation, publication, extinction] = await Promise.all([
     contractTerm(p.organizationId, ws.id), getContractExternalLegalOpinion({ organizationId: p.organizationId, contractId: ws.id }),
     getCurrentDecision(null, p.organizationId, CONTRACT_ACTIVATION_SUBJECT, ws.id), getCurrentDecision(null, p.organizationId, CONTRACT_PUBLICATION_SUBJECT, ws.id),
@@ -470,6 +496,7 @@ export async function getContractLifecycleState(p: { organizationId: number; con
     effectiveness: effectivenessIndicator({ status: ws.status, originType: ws.originType, activated: !!activation, publication: pubRecord }),
     publicationDeadline: publicationDeadlineHint(ws.originType),
     apostilleFormalizations, apostilleTerms,
+    extinctionTerm: extinctionTermDoc ? { documentId: extinctionTermDoc.id, version: extinctionTermDoc.version, contentHash: docHash(extinctionTermDoc) } : null,
     internalOpinions: await listContractInternalOpinions(p.organizationId, ws.id, term ? { id: term.id, version: term.version, contentHash: docHash(term) } : null),
   };
 }

@@ -86,7 +86,7 @@ export const DOC_STATUS_CLASSES: Record<string, string> = {
  */
 export const STATUS_LABELS: Record<string, string> = {
   rascunho: "Rascunho", em_andamento: "Em andamento", aguardando_parecer: "Aguardando parecer",
-  ratificado: "Ratificado", publicado: "Publicado", concluido: "Concluído", arquivado: "Arquivado",
+  ratificado: "Ratificado", publicado: "Divulgação declarada", concluido: "Concluído", arquivado: "Arquivado",
 };
 
 export const STATUS_CLASSES: Record<string, string> = {
@@ -100,7 +100,7 @@ export const STATUS_CLASSES: Record<string, string> = {
 };
 
 /** Nota sobre o lastro do status nos atos registrados (null = nada a avisar). */
-export function statusBasisNote(basis: { ratification: string; publication: string; unsupportedPointerClaims: readonly string[] } | null | undefined): string | null {
+export function statusBasisNote(basis: { ratification: string; publication: string; publicity?: string; unsupportedPointerClaims: readonly string[] } | null | undefined): string | null {
   if (!basis) return null;
   // PROMPT 15.2 / Frente E — o ato anterior é preservado; a instrução atual precisa de nova decisão (precede a nota de
   // ponteiro sem ato: aqui o ato EXISTE, só não se aplica mais à instrução atual).
@@ -108,7 +108,9 @@ export function statusBasisNote(basis: { ratification: string; publication: stri
   if (basis.unsupportedPointerClaims.length > 0) return "O registro de etapa indicava ratificação/publicação, mas não há ato registrado que a sustente — status não afirmado.";
   if (basis.ratification === "RECORDED_NOT_RATIFIED") return "Decisão registrada: não ratificado.";
   if (basis.ratification === "NO_RECORDED_ACT") return "Ratificação: sem ato registrado.";
-  if (basis.publication === "NO_RECORDED_ACT") return "Publicação: sem ato registrado.";
+  // INTEGRATION-FINAL-02 — documentos de publicação gerados ≠ divulgação declarada (o sistema não publica nos veículos oficiais).
+  if (basis.publication === "RECORDED" && basis.publicity !== "DECLARED") return "Documentos de publicação gerados; divulgação ainda não declarada.";
+  if (basis.publication === "NO_RECORDED_ACT" && basis.publicity !== "DECLARED") return "Divulgação: não declarada.";
   return null;
 }
 

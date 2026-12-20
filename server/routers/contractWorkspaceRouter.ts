@@ -53,7 +53,7 @@ import { assertExpectedContractRevision, saveGovernedContractEdit } from "../ser
 import { ContractApostilleAssignmentInvalidError } from "../domain/contractWorkspace";
 // SEM-062 (SW-C1) — proposta de herança (contratado/valor) com procedência (import isolado).
 import { proposeContractInheritance } from "../services/contractInheritanceService";
-import { adoptComposedAddendumTerm, getAddendumComposedTerm } from "../services/contractComposedTermService";
+import { adoptComposedAddendumTerm, adoptComposedContractTerm, adoptComposedExtinctionTerm, getAddendumComposedTerm, getContractComposedTerm } from "../services/contractComposedTermService";
 import { getInstrumentFieldsState } from "../services/contractInstrumentFieldsService";
 import { activateContract, extinguishContract, formalizeApostille, getContractLifecycleState, registerContractPublication } from "../services/contractLifecycleService";
 
@@ -390,6 +390,48 @@ export const contractWorkspaceRouter = router({
       });
     }),
 
+  /** INTEGRATION-FINAL-02 — minuta composta do contrato (ou do termo de extinção) × versão vigente do termo. Somente leitura, escopo do órgão. */
+  contractComposedTerm: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), kind: z.enum(["contrato", "rescisao"]) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getContractComposedTerm({ organizationId: orgId, contractId: input.contractId, kind: input.kind });
+    }),
+
+  /**
+   * INTEGRATION-FINAL-02 — adota a minuta EXATA do CONTRATO composta por modelo (natureza do processo de origem; pin rascunho + hash) como
+   * nova versão do termo do contrato — a MESMA linhagem que a formalização pina e o parecer interno examina. Não ativa, não assina, não aprova.
+   */
+  adoptComposedContractTerm: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), generatedDocumentId: z.string().min(1).max(64), contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return adoptComposedContractTerm({
+        organizationId: orgId, contractId: input.contractId, generatedDocumentId: input.generatedDocumentId, contentHash: input.contentHash,
+        actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      });
+    }),
+
+  /** INTEGRATION-FINAL-02 — adota o TERMO DE EXTINÇÃO composto por modelo (pin rascunho + hash). O ATO de extinção segue em `extinguishContract`. */
+  adoptComposedExtinctionTerm: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), generatedDocumentId: z.string().min(1).max(64), contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return adoptComposedExtinctionTerm({
+        organizationId: orgId, contractId: input.contractId, generatedDocumentId: input.generatedDocumentId, contentHash: input.contentHash,
+        actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      });
+    }),
+
   /**
    * PROMPT 08 / D-2 — registra a FORMALIZAÇÃO do aditivo (termo assinado fora do sistema) e aplica os efeitos UMA vez.
    * Piso TÉCNICO manager com membership REAL (não é a autoridade legalmente competente — PR-07/PR-18/PR-20); a formalização
@@ -636,6 +678,8 @@ export const contractWorkspaceRouter = router({
           decisionReference: z.string().max(500).optional(), completionReference: z.string().max(500).optional(), legalBasis: z.string().max(500).optional(),
         }).strict(),
       }).strict(),
+      /** INTEGRATION-FINAL-02 — opcional: termo de extinção conferido (versão vigente + hash). */
+      termPin: z.object({ documentId: z.string().min(1).max(64), version: z.number().int().positive(), contentHash: z.string().regex(/^[0-9a-fA-F]{64}$/) }).strict().optional(),
       idempotencyKey: z.string().trim().min(8).max(128),
     }).strict())
     .mutation(async ({ input, ctx }) => {

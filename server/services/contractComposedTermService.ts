@@ -26,6 +26,7 @@ import { getDraftById } from "../db/draftRevisions";
 import { recordProcessEvent, type ProcurementExecutor } from "../db/procurement";
 import { draftContentHash } from "../domain/generatedDocument";
 import { computeLineageId } from "../domain/officialDocument";
+import { extinctionTermEligibility } from "../domain/contractWorkspace";
 import { timelineActor } from "../domain/timelineActor";
 import { generateOfficialDocument } from "./documentEngineService";
 import { checkIdempotency, failIdempotencyKey, saveIdempotencyResult } from "./idempotencyService";
@@ -69,22 +70,51 @@ const OP = "contract.adoptComposedAddendumTerm";
 /** M1 do qual o M2 materializado DERIVA (o hook relê o M1; a proveniência segue o que foi de fato revalidado). */
 const generationManifestIdOf = (m: { issuanceManifest: { derivedFromManifestId: string } }): string => m.issuanceManifest.derivedFromManifestId;
 const FORMALIZED = "finalizado";
+/** O contrato só recebe nova versão da minuta composta enquanto estiver em minuta (mesmo critério de `CONTRACT_COMPOSABLE_STATUS`). */
+const CONTRACT_OPEN_FOR_COMPOSED_TERM = "minuta";
 /** Metadados da versão oficial (JSON nativo ou texto, conforme o driver). */
 const parseMeta = (m: unknown): unknown => { if (typeof m !== "string") return m; try { return JSON.parse(m); } catch { return null; } };
 
-export async function adoptComposedAddendumTerm(params: AdoptComposedAddendumTermParams): Promise<AdoptComposedAddendumTermResult> {
+/**
+ * INTEGRATION-FINAL-02 — NÚCLEO ÚNICO de adoção de minuta composta (aditivo, contrato, termo de extinção). Cada instrumento só declara o que
+ * lhe é próprio (sujeito, linhagem, trava de congelamento, sujeito do M1); idempotência, pin exato, travas FOR SHARE, revalidação STRICT da
+ * emissão, M2 na mesma transação, retomada e recusa de readoção são IDÊNTICOS (sem motor paralelo e sem copiar a regra).
+ */
+interface TermAdoptionSpec {
+  readonly op: string;
+  /** Chaves de escopo do instrumento (entram no hash do pedido; aditivo: `a`). */
+  readonly scope: Readonly<Record<string, string>>;
+  /** Rascunho composto: `kind` do rascunho e documento oficial gerado (linhagem). */
+  readonly draftKind: "aditivo" | "contrato" | "rescisao";
+  readonly documentType: "aditivo" | "contrato" | "rescisao";
+  readonly instrumentId?: string;
+  readonly subjectKey: string;
+  readonly txLabel: string;
+  readonly title: string;
+  /** Recusa ANTES de qualquer efeito (leitura sem trava) e novamente SOB A TRAVA do contrato. */
+  readonly assertOpen: (statusNow?: string) => void;
+  /** Leitura do estado do instrumento sob trava (aditivo: linha FOR UPDATE); contrato/extinção: status do próprio workspace travado. */
+  readonly readStatusUnderLock?: (tx: Parameters<Parameters<NonNullable<Awaited<ReturnType<typeof getDb>>>["transaction"]>[0]>[0]) => Promise<string | null>;
+  readonly m1Matches: (subjects: Record<string, unknown> | undefined) => boolean;
+  readonly mismatchLabel: string;
+  readonly metadata: Record<string, unknown>;
+  readonly eventSummary: (version: number) => string;
+  readonly notFoundMessage: string;
+}
+
+async function adoptComposedTerm(spec: TermAdoptionSpec, params: { organizationId: number; contractId: string; generatedDocumentId: string; contentHash: string; actorUserId: number; correlationId: string; idempotencyKey: string }, ws: NonNullable<Awaited<ReturnType<typeof getContractWorkspace>>>): Promise<AdoptComposedAddendumTermResult> {
   if (!Number.isInteger(params.actorUserId) || params.actorUserId <= 0) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "A adoção do termo exige o usuário que a registra; nada foi gravado." });
   }
   const contentHash = params.contentHash.trim().toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(contentHash)) throw new TRPCError({ code: "BAD_REQUEST", message: "Hash do conteúdo inválido (sha256). Nada foi gravado." });
   const key = params.idempotencyKey.trim();
-  const payloadHash = createHash("sha256").update(JSON.stringify({ op: OP, o: params.organizationId, c: params.contractId, a: params.addendumId, d: params.generatedDocumentId, h: contentHash })).digest("hex");
+  const payloadHash = createHash("sha256").update(JSON.stringify({ op: spec.op, o: params.organizationId, c: params.contractId, ...spec.scope, d: params.generatedDocumentId, h: contentHash })).digest("hex");
 
   // CONTRACTUAL-READINESS-01 (Frente C) — a idempotência vem ANTES das leituras: o retry legítimo (mesma chave e mesmo pedido, resposta
-  // perdida) devolve o resultado original mesmo que a minuta tenha sido editada ou o aditivo formalizado depois — nunca outro erro nem outra
+  // perdida) devolve o resultado original mesmo que a minuta tenha sido editada ou o instrumento formalizado depois — nunca outro erro nem outra
   // versão. A chave é do usuário + órgão + operação, com hash do pedido: outro pedido com a mesma chave ⇒ CONFLICT.
-  const check = await checkIdempotency(key, params.actorUserId, params.organizationId, OP, payloadHash);
+  const check = await checkIdempotency(key, params.actorUserId, params.organizationId, spec.op, payloadHash);
   if (check.status === "completed") {
     if (check.payloadMismatch) throw new TRPCError({ code: "CONFLICT", message: "Esta chave já registrou outra adoção de termo; nada foi gravado." });
     return { ...(typeof check.response === "string" ? JSON.parse(check.response) : check.response), replayed: true };
@@ -93,44 +123,30 @@ export async function adoptComposedAddendumTerm(params: AdoptComposedAddendumTer
 
   try {
     // Leituras e recusas ANTES de qualquer efeito (tenant-scoped: outro órgão ⇒ inexistente). Repetidas SOB TRAVA abaixo.
-    const ws = await getContractWorkspace(params.contractId, params.organizationId);
-    if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
-    const addendum = await getContractAddendumById(params.addendumId, ws.id, params.organizationId);
-    if (!addendum) throw new TRPCError({ code: "NOT_FOUND", message: "Aditivo não encontrado neste contrato." });
-    if (addendum.status === FORMALIZED) {
-      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_FROZEN}: o aditivo ${addendum.sequence} já foi formalizado; o termo não recebe nova versão.` });
-    }
+    spec.assertOpen();
     const draft = await getDraftById(params.organizationId, params.generatedDocumentId);
     if (!draft) throw new TRPCError({ code: "NOT_FOUND", message: `${COMPOSED_TERM_NOT_FOUND}: minuta composta não encontrada.` });
-    const expectedSubject = `contract:${ws.id}:addendum:${addendum.id}`;
-    if (draft.kind !== "aditivo" || draft.processId !== ws.originProcess || draftSubjectKeyOf(draft.sources) !== expectedSubject) {
-      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_SUBJECT_MISMATCH}: a minuta informada não é do termo aditivo ${addendum.sequence} deste contrato.` });
+    if (draft.kind !== spec.draftKind || draft.processId !== ws.originProcess || draftSubjectKeyOf(draft.sources) !== spec.subjectKey) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_SUBJECT_MISMATCH}: a minuta informada não é ${spec.mismatchLabel} deste contrato.` });
     }
     if (draftContentHash(draft.content) !== contentHash) {
       throw new TRPCError({ code: "CONFLICT", message: `${COMPOSED_TERM_STALE}: a minuta mudou depois da conferência (hash diferente). Recarregue e confira a versão exata.` });
     }
     const ports = getTemplateCompositionPorts();
     const m1 = await ports.manifests.findGenerationManifestForDraft(params.organizationId, draft.id);
-    if (!m1 || m1.subjects?.contractId !== ws.id || m1.subjects?.addendumId !== addendum.id) {
-      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_SUBJECT_MISMATCH}: a minuta não foi composta por modelo para este termo aditivo (M1 ausente ou de outro sujeito).` });
+    if (!m1 || !spec.m1Matches(m1.subjects as Record<string, unknown> | undefined)) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_SUBJECT_MISMATCH}: a minuta não foi composta por modelo para ${spec.mismatchLabel} (M1 ausente ou de outro sujeito).` });
     }
 
-    const lineageId = computeLineageId({ tenantId: params.organizationId, businessDomain: "contratos", documentType: "aditivo", origin: ws.id, instrumentId: addendum.id });
+    const lineageId = computeLineageId({ tenantId: params.organizationId, businessDomain: "contratos", documentType: spec.documentType, origin: ws.id, instrumentId: spec.instrumentId });
     const db = await getDb();
     if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível — termo não adotado." });
-    const title = `Termo Aditivo nº ${addendum.sequence} — ${ws.contractNumber}`;
-    const result = await runTransactionWithDeadlockRetry({ label: "contract.aditivo.adoptComposedTerm", organizationId: params.organizationId, correlationId: params.correlationId }, () => db.transaction(async (tx) => {
+    const result = await runTransactionWithDeadlockRetry({ label: spec.txLabel, organizationId: params.organizationId, correlationId: params.correlationId }, () => db.transaction(async (tx) => {
       // Mesma primeira trava da formalização: adoção e formalização do mesmo contrato são serializadas (e os registros governados do
       // contrato e do termo — que travam a MESMA linha — também).
       const locked = await lockContractWorkspaceForInstrument(ws.id, params.organizationId, tx);
       if (!locked) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
-      const [now] = await tx.select({ status: contractAddendaTable.status }).from(contractAddendaTable)
-        .where(and(eq(contractAddendaTable.id, addendum.id), eq(contractAddendaTable.contractId, ws.id), eq(contractAddendaTable.organizationId, params.organizationId)))
-        .limit(1).for("update");
-      if (!now) throw new TRPCError({ code: "NOT_FOUND", message: "Aditivo não encontrado neste contrato." });
-      if (now.status === FORMALIZED) {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_FROZEN}: o aditivo ${addendum.sequence} foi formalizado durante a adoção; nada foi gravado.` });
-      }
+      spec.assertOpen(spec.readStatusUnderLock ? ((await spec.readStatusUnderLock(tx)) ?? undefined) : locked.status);
       // CONTRACTUAL-READINESS-01 (Frente C) — PONTO DE CONSISTÊNCIA: a minuta e as linhas-pai das fontes do M1 ficam travadas (FOR SHARE)
       // até o commit. Edição/recomposição concorrente da minuta e registros governados do processo, do parecer ou do órgão esperam o fim da
       // adoção — a revalidação abaixo vê exatamente o estado que o M2 registra.
@@ -187,10 +203,10 @@ export async function adoptComposedAddendumTerm(params: AdoptComposedAddendumTer
         throw new TRPCError({ code: "CONFLICT", message: `${COMPOSED_TERM_STALE}: a composição da minuta mudou durante a adoção; recarregue e confira. Nada foi gravado.` });
       }
       const official = await generateOfficialDocument({
-        organizationId: params.organizationId, businessDomain: "contratos", documentType: "aditivo", origin: ws.id, instrumentId: addendum.id,
-        title, content: materialized.officialContent, author: String(params.actorUserId), status: "gerado", correlationId: params.correlationId,
+        organizationId: params.organizationId, businessDomain: "contratos", documentType: spec.documentType, origin: ws.id, instrumentId: spec.instrumentId,
+        title: spec.title, content: materialized.officialContent, author: String(params.actorUserId), status: "gerado", correlationId: params.correlationId,
         metadata: {
-          instrumentId: addendum.id, instrumentKind: "aditivo", sequence: addendum.sequence, lineageScope: "instrument", contractNumber: ws.contractNumber,
+          ...spec.metadata,
           clauseOrigin: "modelo_institucional",
           composedFrom: {
             generatedDocumentId: draft.id, processId: draft.processId, contentHash, generationManifestId: generationManifestIdOf(materialized),
@@ -211,8 +227,7 @@ export async function adoptComposedAddendumTerm(params: AdoptComposedAddendumTer
       // Trilha de auditoria na MESMA transação da versão (como a formalização): sem evento, sem versão.
       await recordProcessEvent({
         organizationId: params.organizationId, processId: ws.id, eventType: "change", actor: timelineActor(params.actorUserId),
-        summary: `Termo aditivo nº ${addendum.sequence}: versão ${official.version} adotada da minuta composta por modelo institucional (rascunho revisável; não é formalização).`,
-        refId: official.id, correlationId: params.correlationId,
+        summary: spec.eventSummary(official.version), refId: official.id, correlationId: params.correlationId,
       }, tx as unknown as ProcurementExecutor);
       const out: AdoptComposedAddendumTermResult = {
         termDocument: { id: official.id, version: official.version, lineageId: official.lineageId }, generationManifestId: generationManifestIdOf(materialized),
@@ -226,6 +241,81 @@ export async function adoptComposedAddendumTerm(params: AdoptComposedAddendumTer
     await failIdempotencyKey(key, params.actorUserId, params.organizationId).catch(() => {});
     throw err;
   }
+}
+
+export async function adoptComposedAddendumTerm(params: AdoptComposedAddendumTermParams): Promise<AdoptComposedAddendumTermResult> {
+  // Leituras tenant-scoped ANTES de qualquer efeito (outro órgão ⇒ inexistente); a idempotência do núcleo vem antes das recusas de estado.
+  const ws = await getContractWorkspace(params.contractId, params.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const addendum = await getContractAddendumById(params.addendumId, ws.id, params.organizationId);
+  if (!addendum) throw new TRPCError({ code: "NOT_FOUND", message: "Aditivo não encontrado neste contrato." });
+  const frozen = (when: string) => new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_FROZEN}: o aditivo ${addendum.sequence} ${when}; ${when.includes("durante") ? "nada foi gravado" : "o termo não recebe nova versão"}.` });
+  return adoptComposedTerm({
+    op: OP, scope: { a: params.addendumId }, draftKind: "aditivo", documentType: "aditivo", instrumentId: addendum.id,
+    subjectKey: `contract:${ws.id}:addendum:${addendum.id}`, txLabel: "contract.aditivo.adoptComposedTerm",
+    title: `Termo Aditivo nº ${addendum.sequence} — ${ws.contractNumber}`,
+    assertOpen: (statusNow) => {
+      if ((statusNow ?? addendum.status) === FORMALIZED) throw frozen(statusNow === undefined ? "já foi formalizado" : "foi formalizado durante a adoção");
+    },
+    readStatusUnderLock: async (tx) => {
+      const [now] = await tx.select({ status: contractAddendaTable.status }).from(contractAddendaTable)
+        .where(and(eq(contractAddendaTable.id, addendum.id), eq(contractAddendaTable.contractId, ws.id), eq(contractAddendaTable.organizationId, params.organizationId)))
+        .limit(1).for("update");
+      if (!now) throw new TRPCError({ code: "NOT_FOUND", message: "Aditivo não encontrado neste contrato." });
+      return now.status;
+    },
+    m1Matches: (s) => s?.contractId === ws.id && s?.addendumId === addendum.id, mismatchLabel: `do termo aditivo ${addendum.sequence}`,
+    notFoundMessage: "Aditivo não encontrado neste contrato.",
+    metadata: { instrumentId: addendum.id, instrumentKind: "aditivo", sequence: addendum.sequence, lineageScope: "instrument", contractNumber: ws.contractNumber },
+    eventSummary: (v) => `Termo aditivo nº ${addendum.sequence}: versão ${v} adotada da minuta composta por modelo institucional (rascunho revisável; não é formalização).`,
+  }, params, ws);
+}
+
+export interface AdoptComposedContractTermParams {
+  readonly organizationId: number; readonly contractId: string; readonly generatedDocumentId: string; readonly contentHash: string;
+  readonly actorUserId: number; readonly correlationId: string; readonly idempotencyKey: string;
+}
+
+/**
+ * INTEGRATION-FINAL-02 — adota a minuta EXATA do CONTRATO composta por modelo (por natureza: bens, serviços, obras/engenharia — o modelo é o
+ * vínculo vigente do órgão, resolvido pelo motor) como nova versão do termo do contrato (linhagem {contratos, contrato, origem = contrato}):
+ * a MESMA que a formalização/ativação fixa por pin e que o parecer interno examina. Antes, a minuta composta ficava em linhagem à parte
+ * (origem = processo) e não chegava ao pin. Só com o contrato em `minuta`; não ativa, não assina, não aprova.
+ */
+export async function adoptComposedContractTerm(params: AdoptComposedContractTermParams): Promise<AdoptComposedAddendumTermResult> {
+  const ws = await getContractWorkspace(params.contractId, params.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const open = (status: string) => { if (status !== CONTRACT_OPEN_FOR_COMPOSED_TERM) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_FROZEN}: o contrato está "${status}"; a minuta só recebe nova versão enquanto estiver em minuta.` }); };
+  return adoptComposedTerm({
+    op: "contract.adoptComposedContractTerm", scope: {}, draftKind: "contrato", documentType: "contrato",
+    subjectKey: `contract:${ws.id}`, txLabel: "contract.contrato.adoptComposedTerm", title: `Contrato nº ${ws.contractNumber}`,
+    assertOpen: (statusNow) => open(statusNow ?? ws.status),
+    m1Matches: (s) => s?.contractId === ws.id && !s?.addendumId, mismatchLabel: "a minuta do contrato", notFoundMessage: "Contrato não encontrado.",
+    metadata: { contractNumber: ws.contractNumber, instrumentKind: "contrato" },
+    eventSummary: (v) => `Contrato ${ws.contractNumber}: versão ${v} da minuta adotada da composição por modelo institucional (rascunho revisável; não é formalização).`,
+  }, params, ws);
+}
+
+/**
+ * INTEGRATION-FINAL-02 — adota o TERMO DE EXTINÇÃO composto por modelo (rescisão/distrato/…) como versão do termo de extinção do contrato
+ * (linhagem {contratos, rescisao, origem = contrato}, a mesma do termo legado e do pin do ato de extinção). Só enquanto a extinção for
+ * elegível (`extinctionTermEligibility`); o ATO de extinção continua sendo registrado por `extinguishContract` (decisão humana governada).
+ */
+export async function adoptComposedExtinctionTerm(params: AdoptComposedContractTermParams): Promise<AdoptComposedAddendumTermResult> {
+  const ws = await getContractWorkspace(params.contractId, params.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const check = (status: string) => {
+    const e = extinctionTermEligibility(status as never);
+    if (!e.eligible) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_FROZEN}: ${e.reason ?? "o contrato não admite o termo de extinção."}` });
+  };
+  return adoptComposedTerm({
+    op: "contract.adoptComposedExtinctionTerm", scope: {}, draftKind: "rescisao", documentType: "rescisao",
+    subjectKey: `contract:${ws.id}`, txLabel: "contract.rescisao.adoptComposedTerm", title: `Termo de extinção — Contrato ${ws.contractNumber}`,
+    assertOpen: (statusNow) => check(statusNow ?? ws.status),
+    m1Matches: (s) => s?.contractId === ws.id && !s?.addendumId, mismatchLabel: "o termo de extinção", notFoundMessage: "Contrato não encontrado.",
+    metadata: { contractNumber: ws.contractNumber, instrumentKind: "rescisao" },
+    eventSummary: (v) => `Contrato ${ws.contractNumber}: versão ${v} do termo de extinção adotada da composição por modelo institucional (rascunho revisável; não é o ato de extinção).`,
+  }, params, ws);
 }
 
 // ─── CONTRACTUAL-READINESS-01 (Frente D) — leitura para o Contract Workspace ─────────────────────────────────────────────────────────
@@ -256,7 +346,7 @@ export interface AddendumComposedTermView {
  * CONTRACTUAL-READINESS-01 — minuta composta por modelo de UM termo (sujeito exato) e as pendências da MESMA revalidação da emissão.
  * Leitura sem efeitos; nunca falha por causa da revalidação (vira pendência BLOQUEANTE visível). `processId` = processo de origem do contrato.
  */
-export async function composedDraftState(organizationId: number, processId: string, subjectKey: string, kind: "aditivo" | "apostilamento" | "contrato"): Promise<{
+export async function composedDraftState(organizationId: number, processId: string, subjectKey: string, kind: "aditivo" | "apostilamento" | "contrato" | "rescisao"): Promise<{
   draft: AddendumComposedTermView["draft"]; review: AddendumComposedTermView["review"];
 }> {
   const db = await getDb();
@@ -305,6 +395,37 @@ export async function getAddendumComposedTerm(p: { organizationId: number; contr
   return {
     addendum: { id: addendum.id, sequence: addendum.sequence, status: addendum.status },
     formalized: addendum.status === FORMALIZED,
+    draft, review,
+    currentTerm: latest ? {
+      id: latest.id, version: latest.version, status: latest.status, composedFrom,
+      adoptedFromCurrentDraft: !!draft && composedFrom?.generatedDocumentId === draft.id && composedFrom.contentHash === draft.contentHash
+        && (!draft.generationManifestId || fromAll?.generationManifestId === draft.generationManifestId),
+    } : null,
+  };
+}
+
+/**
+ * INTEGRATION-FINAL-02 — leitura da minuta composta do CONTRATO (`contrato`) ou do TERMO DE EXTINÇÃO (`rescisao`) e da versão vigente do termo,
+ * no MESMO formato do aditivo (a UI de adoção é uma só). `formalized` = o instrumento não aceita nova versão (contrato fora de minuta /
+ * extinção não elegível). Tenant-scoped; sem efeitos.
+ */
+export async function getContractComposedTerm(p: { organizationId: number; contractId: string; kind: "contrato" | "rescisao" }): Promise<AddendumComposedTermView> {
+  const ws = await getContractWorkspace(p.contractId, p.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível." });
+  const { draft, review } = await composedDraftState(p.organizationId, ws.originProcess, `contract:${ws.id}`, p.kind);
+  const lineageId = computeLineageId({ tenantId: p.organizationId, businessDomain: "contratos", documentType: p.kind, origin: ws.id });
+  const [latest] = await db.select({ id: officialDocumentsTable.id, version: officialDocumentsTable.version, status: officialDocumentsTable.status, metadata: officialDocumentsTable.metadata })
+    .from(officialDocumentsTable).where(and(eq(officialDocumentsTable.lineageId, lineageId), eq(officialDocumentsTable.tenantId, p.organizationId)))
+    .orderBy(desc(officialDocumentsTable.version)).limit(1);
+  const fromAll = latest ? (parseMeta(latest.metadata) as { composedFrom?: { generatedDocumentId?: string; contentHash?: string; issuanceManifestId?: string; generationManifestId?: string } } | null)?.composedFrom : undefined;
+  const composedFrom = fromAll?.generatedDocumentId && fromAll.contentHash
+    ? { generatedDocumentId: fromAll.generatedDocumentId, contentHash: fromAll.contentHash, issuanceManifestId: fromAll.issuanceManifestId ?? null } : null;
+  const closed = p.kind === "contrato" ? ws.status !== CONTRACT_OPEN_FOR_COMPOSED_TERM : !extinctionTermEligibility(ws.status).eligible;
+  return {
+    addendum: { id: ws.id, sequence: 0, status: ws.status },
+    formalized: closed,
     draft, review,
     currentTerm: latest ? {
       id: latest.id, version: latest.version, status: latest.status, composedFrom,

@@ -134,9 +134,14 @@ describe.skipIf(!DB)("C3 — divulgação declarada da Contratação Direta (MyS
     expect(pubs.current?.revision).toBe(2);
     const loaded = await op.directProcurement.loadProcess({ workspaceId: ws });
     expect(loaded.linkedContracts).toEqual([]);
+    // INTEGRATION-FINAL-02 — a divulgação DECLARADA (e só ela) deriva "publicado", sem documentos gerados
+    expect(loaded.workspace?.status).toBe("publicado");
+    expect(loaded.statusBasis).toMatchObject({ publication: "NO_RECORDED_ACT", publicity: "DECLARED" });
     // instrução REABERTA: a ratificação deixa de se aplicar ⇒ divulgação recusada até nova decisão (auditoria C3 P1-1)
     await mgr.directProcurement.reopenInstruction({ workspaceId: ws, decidedByName: "Responsável Sintético", decidedByRole: "Secretário(a)", decidedAt: "2026-12-02", basisReference: "Despacho sintético de reabertura", justification: "Reabertura sintética para correção de teste.", expectedRevision: 0, idempotencyKey: `c3-reo-${stamp}-${++seq}` });
     expect(await errOf(mgr.directProcurement.recordPublicity({ ...base, reference: "PNCP sintético reaberta", expectedRevision: 2, idempotencyKey: `c3-pub-${stamp}-${++seq}` }))).toMatchObject({ code: "PRECONDITION_FAILED", message: expect.stringContaining("DIRECT_PUBLICITY_REQUIRES_RATIFICATION") });
+    // reaberta ⇒ o status deixa de afirmar a divulgação (o ato fica no histórico; a instrução precisa de nova decisão)
+    expect((await op.directProcurement.loadProcess({ workspaceId: ws })).workspace?.status).toBe("em_andamento");
     // gerar documentos não é divulgar: nenhuma publicação gerada foi criada pelo registro
     const [g] = await conn.query<mysql.RowDataPacket[]>("SELECT COUNT(*) n FROM generated_publications WHERE organization_id = ? AND workspace_id = ?", [ORG, ws]);
     expect(Number(g[0].n)).toBe(0);

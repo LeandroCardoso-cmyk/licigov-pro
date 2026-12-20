@@ -71,6 +71,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
   const requestOpinion = trpc.contractWorkspace.requestLegalOpinion.useMutation({ onSuccess: refresh });
   const activate = trpc.contractWorkspace.activateContract.useMutation({ onSuccess: done("activate") });
   const publication = trpc.contractWorkspace.registerContractPublication.useMutation({ onSuccess: done("pub") });
+  const [pinExtinctionTerm, setPinExtinctionTerm] = React.useState(true);
   const extinguish = trpc.contractWorkspace.extinguishContract.useMutation({ onSuccess: done("ext") });
 
   if (state.isLoading) return <div className="h-24 animate-pulse rounded-lg bg-muted" />;
@@ -217,8 +218,16 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
             <Field label="Cargo"><input className={INPUT} value={extinction.authorityRole} onChange={(e) => setExtinction({ ...extinction, authorityRole: e.target.value })} /></Field>
           </div>
           <Field label="Motivação"><textarea rows={2} className={INPUT} value={extinction.reason} onChange={(e) => setExtinction({ ...extinction, reason: e.target.value })} /></Field>
+          {/* INTEGRATION-FINAL-02 — o ato pode registrar a versão EXATA do termo de extinção conferido (opcional; sem termo o ato segue). */}
+          {s.extinctionTerm && (
+            <label className="flex items-start gap-2 text-[11px] text-muted-foreground" data-testid="extinction-term-pin">
+              <input type="checkbox" checked={pinExtinctionTerm} onChange={(e) => setPinExtinctionTerm(e.target.checked)} />
+              <span>Registrar o ato sobre o termo de extinção vigente (versão {s.extinctionTerm.version}, hash {s.extinctionTerm.contentHash.slice(0, 12)}).</span>
+            </label>
+          )}
           <button type="button" className={BTN} disabled={extinguish.isPending} onClick={() => extinguish.mutate({
             contractId, idempotencyKey: k("ext"),
+            ...(s.extinctionTerm && pinExtinctionTerm ? { termPin: s.extinctionTerm } : {}),
             extinction: { hypothesis: extinction.hypothesis, effectiveOn: extinction.effectiveOn, reason: extinction.reason, authorityName: extinction.authorityName, authorityRole: extinction.authorityRole, references: Object.fromEntries(extOption.requires.map((r) => [r, extinction.refs[r] ?? ""])) },
           })}>Registrar extinção — {extOption.label}</button>
           <Result error={extinguish.error} ok={extinguish.data ? "Extinção registrada; histórico preservado." : null} />

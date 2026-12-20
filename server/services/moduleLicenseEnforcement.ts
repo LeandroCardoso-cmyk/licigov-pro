@@ -17,7 +17,8 @@
  *  - contratos OU contratacao_direta (ADMIN-6): contractWorkspace.createFromDirectProcurement — a Direta conclui a própria
  *                          jornada (contrato derivado) sem o módulo Contratos; autorizada só pela Direta, a criação exige
  *                          Contratação Direta existente no órgão e ratificada (nunca vira porta para o contrato avulso)
- *  - parecer_juridico:     legalOpinionWorkspace.createDraft, directProcurement.requestLegalOpinion, contractWorkspace.requestLegalOpinion
+ *  - parecer_juridico:     legalOpinionWorkspace.createDraft | requestStandalone, directProcurement.requestLegalOpinion, contractWorkspace.requestLegalOpinion,
+ *                          procurementProcess.requestLegalOpinion
  *                          (pedido INTERNO; parecer externo, dispensa fundamentada e registros do Prompt 16 NÃO são gated)
  *  - gestao_departamento:  tasks.create
  * Continuação de trabalho existente (aditivos, apostilamentos, edição, emissão, exportação) não é gated.

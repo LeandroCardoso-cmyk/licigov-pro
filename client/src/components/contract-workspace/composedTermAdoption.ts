@@ -22,9 +22,22 @@ export type AdoptionState =
 /** Hash abreviado para conferência visual (o pin enviado é SEMPRE o hash completo). */
 export const shortHash = (h: string): string => h.slice(0, 12);
 
-export function adoptionState(view: ComposedTermViewLike, canManage: boolean): AdoptionState {
-  if (view.formalized) return { kind: "FORMALIZED", message: "Aditivo formalizado: o termo não recebe nova versão." };
-  if (!view.draft) return { kind: "NO_DRAFT", message: "Nenhuma minuta composta por modelo para este aditivo." };
+/** INTEGRATION-FINAL-02 — o mesmo estado serve ao aditivo (padrão), à minuta do contrato e ao termo de extinção. */
+export type AdoptableInstrument = "aditivo" | "contrato" | "rescisao";
+const CLOSED_MESSAGE: Readonly<Record<AdoptableInstrument, string>> = {
+  aditivo: "Aditivo formalizado: o termo não recebe nova versão.",
+  contrato: "O contrato já não está em minuta: a minuta não recebe nova versão.",
+  rescisao: "O contrato não admite o termo de extinção na situação atual.",
+};
+const NO_DRAFT_MESSAGE: Readonly<Record<AdoptableInstrument, string>> = {
+  aditivo: "Nenhuma minuta composta por modelo para este aditivo.",
+  contrato: "Nenhuma minuta composta por modelo para este contrato.",
+  rescisao: "Nenhum termo de extinção composto por modelo para este contrato.",
+};
+
+export function adoptionState(view: ComposedTermViewLike, canManage: boolean, instrument: AdoptableInstrument = "aditivo"): AdoptionState {
+  if (view.formalized) return { kind: "FORMALIZED", message: CLOSED_MESSAGE[instrument] };
+  if (!view.draft) return { kind: "NO_DRAFT", message: NO_DRAFT_MESSAGE[instrument] };
   if (view.currentTerm?.adoptedFromCurrentDraft) {
     return { kind: "ALREADY_CURRENT", message: `A versão vigente do termo (v${view.currentTerm.version}) já é esta minuta.` };
   }
