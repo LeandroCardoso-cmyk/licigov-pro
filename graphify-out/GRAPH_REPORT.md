@@ -1,16 +1,16 @@
 # Graph Report - licigov-pro  (2026-12-20)
 
 ## Corpus Check
-- 3733 files · ~6,930,160 words
+- 3733 files · ~6,930,171 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 29677 nodes · 73147 edges · 1163 communities (1023 shown, 140 thin omitted)
+- 29677 nodes · 73145 edges · 1164 communities (1024 shown, 140 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 536 edges (avg confidence: 0.73)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `77bde7ff`
+- Built from commit: `ce28dac0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1095,6 +1095,7 @@
 - contractStatus.ts
 - admin-0-1-hotfix-mysql-smoke.test.ts
 - rc-sec-pr-a-onboarding-rbac-mysql-smoke.test.ts
+- NewDirectContract.tsx
 - reviewWorkspaceRouter.ts
 - convertToPDF
 - MODEL-ONBOARDING-FAST-01 — Matriz enxuta de distribuição (para deliberação futura do Owner)
@@ -1189,7 +1190,7 @@
 ## Import Cycles
 - 3-file cycle: `server/domain/institutionalTemplates/composer.ts -> server/domain/institutionalTemplates/composer2.ts -> server/domain/institutionalTemplates/composerShared.ts -> server/domain/institutionalTemplates/composer.ts`
 
-## Communities (1163 total, 140 thin omitted)
+## Communities (1164 total, 140 thin omitted)
 
 ### Community 0 - "schema.ts"
 Cohesion: 0.00
@@ -1197,7 +1198,7 @@ Nodes (435): actionSafetyLogsTable, ActivityLog, agentExecutionsTable, AIExecuti
 
 ### Community 1 - "cn"
 Cohesion: 0.01
-Nodes (322): App(), AIChatBox(), AIChatBoxProps, Message, AdminLayout(), CONTROL_CENTER_NAV, CONTROL_CENTER_SECURITY_PATH, isActive() (+314 more)
+Nodes (327): App(), AIChatBox(), AIChatBoxProps, Message, AdminLayout(), CONTROL_CENTER_NAV, CONTROL_CENTER_SECURITY_PATH, isActive() (+319 more)
 
 ### Community 2 - "sprint33-collaboration-interop.test.ts"
 Cohesion: 0.18
@@ -1333,7 +1334,7 @@ Nodes (65): CollectionManifest, computeReplayHash(), createCollectionManifest(),
 
 ### Community 35 - "lib/trpc.ts"
 Cohesion: 0.01
-Nodes (191): AdminUsersTable(), AnimatedSection(), AnimatedSectionProps, BreadcrumbItem, BusinessDomainCard(), BusinessDomainCardDomain, BusinessDomainCardProps, DEFAULT_DOMAIN (+183 more)
+Nodes (179): AdminUsersTable(), AnimatedSection(), AnimatedSectionProps, BusinessDomainCard(), BusinessDomainCardDomain, BusinessDomainCardProps, DEFAULT_DOMAIN, BusinessDomainCode (+171 more)
 
 ### Community 36 - "legalReasoning.ts"
 Cohesion: 0.06
@@ -1437,7 +1438,7 @@ Nodes (29): A Constituição do Produto, A Frase que Resume o Produto, Adaptive 
 
 ### Community 61 - "App.tsx"
 Cohesion: 0.02
-Nodes (130): AdminPlatformsRoute, AuthenticatedRoute(), ContratosWorkspaceShellRoute, ControlCenterClientDetailRoute, ControlCenterClientsRoute, ControlCenterCompanyDocumentsRoute, ControlCenterCompanyProfileRoute, ControlCenterFinanceContractRoute (+122 more)
+Nodes (124): AdminPlatformsRoute, AuthenticatedRoute(), ContratosWorkspaceShellRoute, ControlCenterClientDetailRoute, ControlCenterClientsRoute, ControlCenterCompanyDocumentsRoute, ControlCenterCompanyProfileRoute, ControlCenterFinanceContractRoute (+116 more)
 
 ### Community 62 - "aiWorkflow.ts"
 Cohesion: 0.05
@@ -5143,6 +5144,10 @@ Nodes (4): Ids, makeCaller(), MISSING_IDS, PROCEDURES
 Cohesion: 0.33
 Nodes (4): caller(), NO_W, PDF, Tag
 
+### Community 1096 - "NewDirectContract.tsx"
+Cohesion: 0.15
+Nodes (13): Step2ContractData(), STEPS, WizardStepper(), buildLegalFramingInput(), GovernedRef, LegalFramingInput, governed, AiSuggestion (+5 more)
+
 ### Community 1097 - "reviewWorkspaceRouter.ts"
 Cohesion: 0.29
 Nodes (9): getAllItems(), initializeDemoStore(), itemReviewStateSchema, itemStoreRef, makeItem(), makeProv(), reviewWorkspaceRouter, STATE_ORDER (+1 more)
@@ -5216,7 +5221,7 @@ Cohesion: 0.67
 Nodes (3): EDITAL DE PREGÃO PRESENCIAL Nº Texto sintético de processo.numeroPregao/7, PREÂMBULO, QUADRO-RESUMO
 
 ## Knowledge Gaps
-- **11079 isolated node(s):** `SettingsRoute`, `LicitacoesProfileRoute`, `TemplatesRoute`, `InstitutionalTemplatesRoute`, `InstitutionalTemplateDetailRoute` (+11074 more)
+- **11080 isolated node(s):** `SettingsRoute`, `LicitacoesProfileRoute`, `TemplatesRoute`, `InstitutionalTemplatesRoute`, `InstitutionalTemplateDetailRoute` (+11075 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **140 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -5232,8 +5237,8 @@ _Questions this graph is uniquely positioned to answer:_
 - **Are the 7 inferred relationships involving `getDb()` (e.g. with `rag.f-emb1.test.ts` and `db-users-hardening.test.ts`) actually correct?**
   _`getDb()` has 7 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `SettingsRoute`, `LicitacoesProfileRoute`, `TemplatesRoute` to the rest of the system?**
-  _11079 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _11080 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `schema.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.004629900955283361 - nodes in this community are weakly interconnected._
 - **Should `cn` be split into smaller, more focused modules?**
-  _Cohesion score 0.011103534492555972 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.010892018779342722 - nodes in this community are weakly interconnected._

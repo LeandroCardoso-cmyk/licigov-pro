@@ -18890,8 +18890,8 @@
     "semantic_hash": ""
   },
   "client/src/utils/firstSteps.ts": {
-    "mtime": 1797775413.5574825,
-    "ast_hash": "100e4198c861d5dfc992c2addd289144",
+    "mtime": 1797775673.7619522,
+    "ast_hash": "d25159b7c03f1f191d22ab32f835fa62",
     "semantic_hash": ""
   },
   "server/__tests__/unit/commercial-readiness-01.test.ts": {
@@ -18905,8 +18905,8 @@
     "semantic_hash": ""
   },
   "docs/ops/GUIA_ONBOARDING_ORGAO_E_SUPORTE.md": {
-    "mtime": 1797775498.8089585,
-    "ast_hash": "d66c1b3437de617e7932da3406eae784",
+    "mtime": 1797775673.7621107,
+    "ast_hash": "37c3258d9a5238669f5bb88214ac0c1e",
     "semantic_hash": ""
   }
 }

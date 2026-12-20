@@ -29,7 +29,7 @@
 ## 5. Recuperação de acesso do órgão
 - Convite expirado ou pendente: reemitir pelo administrador do órgão (Usuários). Órgão **sem nenhum membro**: repetir a implantação com os mesmos dados.
 - Órgão que perdeu o único administrador: **não há ação de plataforma** hoje; tratar como incidente com decisão do Owner (ver relatório, decisão D2). Não editar banco de produção sem checkpoint do Owner.
-- Revogação: desativar o membro em Usuários; o sistema protege o último administrador ativo.
+- Revogação: desativar o membro em Usuários; o sistema recusa remover ou rebaixar o último administrador (admin ou owner) em uso normal; a conferência não é transacional (P2 no backlog), então evite alterações simultâneas.
 
 ## 6. O que este guia não cobre
 Preço, comissão, câmbio, condições comerciais, política de MFA obrigatório, rollout do enforcement e emissão fiscal/cobrança — decisões do Owner (ver relatório).

@@ -1030,8 +1030,8 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "client_src_components_breadcrumbs_breadcrumbitem",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "breadcrumbitem"
     },
     {
@@ -7586,8 +7586,8 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "client_src_components_contract_workspace_contractshome_contractshome",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "contractshome()"
     },
     {
@@ -22700,8 +22700,8 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "client_src_components_new_direct_contract_step2contractdata_step2contractdata",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "step2contractdata()"
     },
     {
@@ -22810,8 +22810,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_new_direct_contract_wizardstepper",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "wizardstepper.tsx"
     },
     {
@@ -22821,8 +22821,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "client_src_components_new_direct_contract_wizardstepper_steps",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "steps"
     },
     {
@@ -22832,8 +22832,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "client_src_components_new_direct_contract_wizardstepper_wizardstepper",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "wizardstepper()"
     },
     {
@@ -34063,8 +34063,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_tirar_duvidas_tirarduvidashome",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "tirarduvidashome.tsx"
     },
     {
@@ -34074,8 +34074,8 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "client_src_components_tirar_duvidas_tirarduvidashome_consultationanswer",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "consultationanswer"
     },
     {
@@ -34085,8 +34085,8 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "client_src_components_tirar_duvidas_tirarduvidashome_juris_label",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "juris_label"
     },
     {
@@ -34096,8 +34096,8 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "client_src_components_tirar_duvidas_tirarduvidashome_juris_badge",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "juris_badge"
     },
     {
@@ -34107,8 +34107,8 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "client_src_components_tirar_duvidas_tirarduvidashome_tirarduvidashome",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "tirarduvidashome()"
     },
     {
@@ -34503,8 +34503,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_ui_pageheader",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "pageheader.tsx"
     },
     {
@@ -34514,8 +34514,8 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "client_src_components_ui_pageheader_pageheaderprops",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "pageheaderprops"
     },
     {
@@ -34525,8 +34525,8 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "client_src_components_ui_pageheader_pageheader",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "pageheader()"
     },
     {
@@ -34536,8 +34536,8 @@
       "source_location": "L72",
       "_origin": "ast",
       "id": "client_src_components_ui_pageheader_pageshell",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "pageshell()"
     },
     {
@@ -41422,8 +41422,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1,
+      "community_name": "cn",
       "norm_label": "usenavigationhistory.ts"
     },
     {
@@ -41433,8 +41433,8 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory_navigationhistoryitem",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1,
+      "community_name": "cn",
       "norm_label": "navigationhistoryitem"
     },
     {
@@ -41444,8 +41444,8 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory_routelabels",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1,
+      "community_name": "cn",
       "norm_label": "routelabels"
     },
     {
@@ -41455,8 +41455,8 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory_getroutelabel",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1,
+      "community_name": "cn",
       "norm_label": "getroutelabel()"
     },
     {
@@ -41466,8 +41466,8 @@
       "source_location": "L58",
       "_origin": "ast",
       "id": "client_src_hooks_usenavigationhistory_usenavigationhistory",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1,
+      "community_name": "cn",
       "norm_label": "usenavigationhistory()"
     },
     {
@@ -42852,8 +42852,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_lib_directcontractcreateinput_test",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "directcontractcreateinput.test.ts"
     },
     {
@@ -42863,8 +42863,8 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "client_src_lib_directcontractcreateinput_test_governed",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "governed"
     },
     {
@@ -42874,8 +42874,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_lib_directcontractcreateinput",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "directcontractcreateinput.ts"
     },
     {
@@ -42885,8 +42885,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "client_src_lib_directcontractcreateinput_governedref",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "governedref"
     },
     {
@@ -42896,8 +42896,8 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "client_src_lib_directcontractcreateinput_legalframinginput",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "legalframinginput"
     },
     {
@@ -42907,8 +42907,8 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "client_src_lib_directcontractcreateinput_buildlegalframinginput",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "buildlegalframinginput()"
     },
     {
@@ -50442,8 +50442,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_pages_centrooperacoes",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "centrooperacoes.tsx"
     },
     {
@@ -50453,8 +50453,8 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "client_src_pages_centrooperacoes_centrooperacoes",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "centrooperacoes()"
     },
     {
@@ -50585,8 +50585,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_pages_contratosworkspace",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "contratosworkspace.tsx"
     },
     {
@@ -50596,8 +50596,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "client_src_pages_contratosworkspace_contratosworkspace",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "contratosworkspace()"
     },
     {
@@ -51168,8 +51168,8 @@
       "source_location": "L76",
       "_origin": "ast",
       "id": "client_src_pages_moduleselectiondashboard_moduleselectiondashboard",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1,
+      "community_name": "cn",
       "norm_label": "moduleselectiondashboard()"
     },
     {
@@ -51256,8 +51256,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_pages_newdirectcontract",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "newdirectcontract.tsx"
     },
     {
@@ -51267,8 +51267,8 @@
       "source_location": "L12",
       "_origin": "ast",
       "id": "client_src_pages_newdirectcontract_routeroutputs",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "routeroutputs"
     },
     {
@@ -51278,8 +51278,8 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "client_src_pages_newdirectcontract_aisuggestion",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "aisuggestion"
     },
     {
@@ -51289,8 +51289,8 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "client_src_pages_newdirectcontract_cnpjdata",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "cnpjdata"
     },
     {
@@ -51300,8 +51300,8 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "client_src_pages_newdirectcontract_step_descriptions",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "step_descriptions"
     },
     {
@@ -51311,8 +51311,8 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "client_src_pages_newdirectcontract_step_titles",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "step_titles"
     },
     {
@@ -51322,8 +51322,8 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "client_src_pages_newdirectcontract_newdirectcontract",
-      "community": 61,
-      "community_name": "App.tsx",
+      "community": 1096,
+      "community_name": "NewDirectContract.tsx",
       "norm_label": "newdirectcontract()"
     },
     {
@@ -51784,8 +51784,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_pages_tirarduvidas",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "tirarduvidas.tsx"
     },
     {
@@ -51795,8 +51795,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "client_src_pages_tirarduvidas_tirarduvidas",
-      "community": 35,
-      "community_name": "lib/trpc.ts",
+      "community": 61,
+      "community_name": "App.tsx",
       "norm_label": "tirarduvidas()"
     },
     {
@@ -53244,7 +53244,7 @@
       "label": "FirstStep",
       "file_type": "code",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L8",
+      "source_location": "L7",
       "_origin": "ast",
       "id": "client_src_utils_firststeps_firststep",
       "community": 181,
@@ -53255,7 +53255,7 @@
       "label": "STEP_IDENTITY",
       "file_type": "code",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L10",
+      "source_location": "L9",
       "_origin": "ast",
       "id": "client_src_utils_firststeps_step_identity",
       "community": 181,
@@ -53266,7 +53266,7 @@
       "label": "STEP_TEAM",
       "file_type": "code",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L11",
+      "source_location": "L10",
       "_origin": "ast",
       "id": "client_src_utils_firststeps_step_team",
       "community": 181,
@@ -53277,7 +53277,7 @@
       "label": "STEP_MODELS",
       "file_type": "code",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L12",
+      "source_location": "L11",
       "_origin": "ast",
       "id": "client_src_utils_firststeps_step_models",
       "community": 181,
@@ -53288,7 +53288,7 @@
       "label": "STEP_FIRST_PROCESS",
       "file_type": "code",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L13",
+      "source_location": "L12",
       "_origin": "ast",
       "id": "client_src_utils_firststeps_step_first_process",
       "community": 181,
@@ -53299,7 +53299,7 @@
       "label": "firstStepsForRole()",
       "file_type": "code",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L15",
+      "source_location": "L14",
       "_origin": "ast",
       "id": "client_src_utils_firststeps_firststepsforrole",
       "community": 181,
@@ -482947,7 +482947,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L8",
+      "source_location": "L7",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_utils_firststeps",
@@ -482958,7 +482958,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L15",
+      "source_location": "L14",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_utils_firststeps",
@@ -482969,7 +482969,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L13",
+      "source_location": "L12",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_utils_firststeps",
@@ -482980,7 +482980,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L10",
+      "source_location": "L9",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_utils_firststeps",
@@ -482991,7 +482991,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L12",
+      "source_location": "L11",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_utils_firststeps",
@@ -483002,35 +483002,11 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L11",
+      "source_location": "L10",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_utils_firststeps",
       "target": "client_src_utils_firststeps_step_team",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "client_src_utils_firststeps",
-      "target": "client_src_utils_orgrolelabels",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "client/src/utils/firstSteps.ts",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "client_src_utils_firststeps",
-      "target": "client_src_utils_orgrolelabels_orgrolekey",
       "confidence_score": 1.0
     },
     {
@@ -1177846,5 +1177822,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "77bde7ff253fc8d2c96b24ebdfd9f5cc2df4003f"
+  "built_at_commit": "ce28dac0187729f77490a9fb10f7107d42ae9c91"
 }

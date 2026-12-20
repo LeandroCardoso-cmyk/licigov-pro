@@ -3,7 +3,6 @@
  * a autoridade continua no backend (RBAC por papel). Reutiliza as rotas existentes; não cria fluxo, formulário ou estado novo.
  * Papéis que administram o órgão (owner/admin) veem a configuração mínima; os demais, só a entrada de trabalho.
  */
-import type { OrgRoleKey } from "./orgRoleLabels";
 
 export interface FirstStep { readonly key: string; readonly title: string; readonly hint: string; readonly path: string }
 
@@ -13,6 +12,6 @@ const STEP_MODELS: FirstStep = { key: "modelos", title: "Adotar os modelos de do
 const STEP_FIRST_PROCESS: FirstStep = { key: "processo", title: "Iniciar o primeiro processo", hint: "Comece pelo processo licitatório ou pela contratação que você já tem em andamento.", path: "/processos" };
 
 export function firstStepsForRole(role: string | null | undefined): readonly FirstStep[] {
-  const admin = role === "owner" || role === ("admin" satisfies OrgRoleKey);
+  const admin = role === "owner" || role === "admin";
   return admin ? [STEP_IDENTITY, STEP_TEAM, STEP_MODELS, STEP_FIRST_PROCESS] : [STEP_FIRST_PROCESS];
 }
