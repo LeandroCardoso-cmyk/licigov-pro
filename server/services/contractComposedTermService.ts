@@ -21,18 +21,20 @@ import {
 } from "../../drizzle/schema";
 import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { getDb } from "../db/connection";
-import { getContractAddendumById, getContractWorkspace, lockContractWorkspaceForInstrument } from "../db/contractWorkspace";
+import { getContractAddendumById, getContractApostilleById, getContractWorkspace, lockContractWorkspaceForInstrument } from "../db/contractWorkspace";
+import { listDecisions } from "../db/institutionalDecisions";
 import { getDraftById } from "../db/draftRevisions";
 import { recordProcessEvent, type ProcurementExecutor } from "../db/procurement";
 import { draftContentHash } from "../domain/generatedDocument";
 import { computeLineageId } from "../domain/officialDocument";
 import { extinctionTermEligibility } from "../domain/contractWorkspace";
+import { APOSTILLE_FORMALIZATION_SUBJECT, apostilleFormalizationSubjectId } from "../domain/contractLifecycle";
 import { timelineActor } from "../domain/timelineActor";
 import { generateOfficialDocument } from "./documentEngineService";
 import { checkIdempotency, failIdempotencyKey, saveIdempotencyResult } from "./idempotencyService";
 import { draftSubjectKeyOf } from "./institutionalTemplates/adapters/draftAdapter";
 import { getTemplateCompositionPorts } from "./institutionalTemplates/portsRegistry";
-import { createTemplateIssuanceHook, inspectTemplateReview } from "./institutionalTemplates/templateCompositionService";
+import { createTemplateIssuanceHook, inspectTemplateReview, type TemplateSlotView } from "./institutionalTemplates/templateCompositionService";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 
 export const COMPOSED_TERM_NOT_FOUND = "COMPOSED_TERM_NOT_FOUND";
@@ -85,8 +87,8 @@ interface TermAdoptionSpec {
   /** Chaves de escopo do instrumento (entram no hash do pedido; aditivo: `a`). */
   readonly scope: Readonly<Record<string, string>>;
   /** Rascunho composto: `kind` do rascunho e documento oficial gerado (linhagem). */
-  readonly draftKind: "aditivo" | "contrato" | "rescisao";
-  readonly documentType: "aditivo" | "contrato" | "rescisao";
+  readonly draftKind: "aditivo" | "apostilamento" | "contrato" | "rescisao";
+  readonly documentType: "aditivo" | "apostilamento" | "contrato" | "rescisao";
   readonly instrumentId?: string;
   readonly subjectKey: string;
   readonly txLabel: string;
@@ -327,12 +329,20 @@ export interface AddendumComposedTermView {
   readonly draft: {
     readonly id: string; readonly title: string; readonly contentHash: string; readonly updatedAt: string | null;
     readonly generationManifestId: string | null; readonly templateRevisionId: string | null;
+    /** Processo de ORIGEM do contrato (âncora da minuta): necessário à exportação pela rota comum. */
+    readonly processId: string;
+    /** Parecer pinado no M1 (quando houver): a recomposição precisa repetir EXATAMENTE os mesmos pins. */
+    readonly legalOpinionId: string | null;
   } | null;
   /**
    * Pendências da MESMA revalidação da emissão (sem detector paralelo): BLOCKED impede a adoção; marcadores e desvios são informativos para
    * elaboração/exportação. `null` = sem minuta composta.
    */
-  readonly review: { readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly message: string }[]; readonly unresolvedMarkers: number } | null;
+  readonly review: {
+    readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly message: string }[]; readonly unresolvedMarkers: number;
+    /** ADOPTION-FAST-01 — trechos de IA pendentes/resolvidos (a MESMA visão do Edital): a UI registra a redação humana de cada um. */
+    readonly slots: readonly TemplateSlotView[];
+  } | null;
   /** Versão VIGENTE do termo (linhagem do instrumento) e de onde ela veio — a formalização recai sobre ELA e exige o parecer DELA. */
   readonly currentTerm: {
     readonly id: string; readonly version: number; readonly status: string;
@@ -361,7 +371,7 @@ export async function composedDraftState(organizationId: number, processId: stri
   // Leitura nunca falha por causa da revalidação (ex.: módulo de modelos desativado depois da composição): vira pendência BLOQUEANTE visível.
   const state = await inspectTemplateReview(ports, { organizationId, processId, draftId: draftRow.id, content: draftRow.content })
     .catch((e: unknown) => ({
-      composedByTemplate: false as const, generationManifestId: undefined, templateRevisionId: undefined, unresolvedMarkers: { count: 0, slots: [], samples: [] },
+      composedByTemplate: false as const, generationManifestId: undefined, templateRevisionId: undefined, slots: undefined as readonly TemplateSlotView[] | undefined, unresolvedMarkers: { count: 0, slots: [], samples: [] },
       revalidation: { status: "BLOCKED" as const, issues: [{ code: "REVIEW_UNAVAILABLE", path: "", message: e instanceof Error ? e.message : "revalidação indisponível" }] },
     }));
   const [meta] = await db.select({ updatedAt: generatedDocumentsTable.updatedAt }).from(generatedDocumentsTable)
@@ -369,9 +379,10 @@ export async function composedDraftState(organizationId: number, processId: stri
   return {
     draft: {
       id: draftRow.id, title: draftRow.title, contentHash: draftContentHash(draftRow.content), updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null,
-      generationManifestId: state.generationManifestId ?? null, templateRevisionId: state.templateRevisionId ?? null,
+      generationManifestId: state.generationManifestId ?? null, templateRevisionId: state.templateRevisionId ?? null, processId: draftRow.processId,
+      legalOpinionId: state.generationManifestId ? ((await ports.manifests.findGenerationManifestForDraft(organizationId, draftRow.id).catch(() => null))?.subjects?.legalOpinionId ?? null) : null,
     },
-    review: { status: state.composedByTemplate ? state.revalidation.status : "BLOCKED", issues: state.revalidation.issues.map((i) => ({ code: i.code, message: i.message })), unresolvedMarkers: state.unresolvedMarkers.count },
+    review: { status: state.composedByTemplate ? state.revalidation.status : "BLOCKED", issues: state.revalidation.issues.map((i) => ({ code: i.code, message: i.message })), unresolvedMarkers: state.unresolvedMarkers.count, slots: state.slots ?? [] },
   };
 }
 
@@ -433,4 +444,89 @@ export async function getContractComposedTerm(p: { organizationId: number; contr
         && (!draft.generationManifestId || fromAll?.generationManifestId === draft.generationManifestId),
     } : null,
   };
+}
+
+// ─── ADOPTION-FAST-01 — APOSTILAMENTO: visão e adoção da minuta composta (mesmo núcleo; formalização inalterada) ─────────────────────────
+
+/** O apostilamento é formalizado por DECISÃO governada (ledger), não por coluna de status: formalizado = há decisão registrada. */
+async function apostilleFormalized(organizationId: number, contractId: string, apostilleId: string): Promise<boolean> {
+  return (await listDecisions(organizationId, APOSTILLE_FORMALIZATION_SUBJECT, apostilleFormalizationSubjectId(contractId, apostilleId))).length > 0;
+}
+
+/** Leitura tenant/contrato-scoped da minuta composta do APOSTILAMENTO exato e da versão vigente do termo (mesmo formato do aditivo). Sem efeitos. */
+export async function getApostilleComposedTerm(p: { organizationId: number; contractId: string; apostilleId: string }): Promise<AddendumComposedTermView> {
+  const ws = await getContractWorkspace(p.contractId, p.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const apostille = await getContractApostilleById(p.apostilleId, ws.id, p.organizationId);
+  if (!apostille) throw new TRPCError({ code: "NOT_FOUND", message: "Apostilamento não encontrado neste contrato." });
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível." });
+  const { draft, review } = await composedDraftState(p.organizationId, ws.originProcess, `contract:${ws.id}:apostille:${apostille.id}`, "apostilamento");
+  const lineageId = computeLineageId({ tenantId: p.organizationId, businessDomain: "contratos", documentType: "apostilamento", origin: ws.id, instrumentId: apostille.id });
+  const [latest] = await db.select({ id: officialDocumentsTable.id, version: officialDocumentsTable.version, status: officialDocumentsTable.status, metadata: officialDocumentsTable.metadata })
+    .from(officialDocumentsTable).where(and(eq(officialDocumentsTable.lineageId, lineageId), eq(officialDocumentsTable.tenantId, p.organizationId)))
+    .orderBy(desc(officialDocumentsTable.version)).limit(1);
+  const fromAll = latest ? (parseMeta(latest.metadata) as { composedFrom?: { generatedDocumentId?: string; contentHash?: string; issuanceManifestId?: string; generationManifestId?: string } } | null)?.composedFrom : undefined;
+  const composedFrom = fromAll?.generatedDocumentId && fromAll.contentHash
+    ? { generatedDocumentId: fromAll.generatedDocumentId, contentHash: fromAll.contentHash, issuanceManifestId: fromAll.issuanceManifestId ?? null } : null;
+  return {
+    addendum: { id: apostille.id, sequence: apostille.sequence, status: apostille.kind },
+    formalized: await apostilleFormalized(p.organizationId, ws.id, apostille.id),
+    draft, review,
+    currentTerm: latest ? {
+      id: latest.id, version: latest.version, status: latest.status, composedFrom,
+      adoptedFromCurrentDraft: !!draft && composedFrom?.generatedDocumentId === draft.id && composedFrom.contentHash === draft.contentHash
+        && (!draft.generationManifestId || fromAll?.generationManifestId === draft.generationManifestId),
+    } : null,
+  };
+}
+
+export interface AdoptComposedApostilleTermParams extends AdoptComposedContractTermParams { readonly apostilleId: string }
+
+/**
+ * ADOPTION-FAST-01 — adota a minuta EXATA do APOSTILAMENTO composta por modelo como nova versão do termo do apostilamento (linhagem do
+ * instrumento, a MESMA que `formalizeApostille` fixa por pin). Só enquanto o apostilamento não foi formalizado; adotar ≠ formalizar/assinar.
+ * Payload e linhagem do termo legado preservados (`lineageScope: "instrument"`); a formalização continua exigindo o pin da versão vigente.
+ */
+export async function adoptComposedApostilleTerm(params: AdoptComposedApostilleTermParams): Promise<AdoptComposedAddendumTermResult> {
+  const ws = await getContractWorkspace(params.contractId, params.organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const apostille = await getContractApostilleById(params.apostilleId, ws.id, params.organizationId);
+  if (!apostille) throw new TRPCError({ code: "NOT_FOUND", message: "Apostilamento não encontrado neste contrato." });
+  const formalizedBefore = await apostilleFormalized(params.organizationId, ws.id, apostille.id);
+  const frozen = (during: boolean) => new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_FROZEN}: o apostilamento ${apostille.sequence} ${during ? "foi formalizado durante a adoção; nada foi gravado" : "já foi formalizado; o termo não recebe nova versão"}.` });
+  return adoptComposedTerm({
+    op: "contract.adoptComposedApostilleTerm", scope: { p: params.apostilleId }, draftKind: "apostilamento", documentType: "apostilamento", instrumentId: apostille.id,
+    subjectKey: `contract:${ws.id}:apostille:${apostille.id}`, txLabel: "contract.apostilamento.adoptComposedTerm",
+    title: `Apostilamento nº ${apostille.sequence} — ${ws.contractNumber}`,
+    assertOpen: (statusNow) => { if ((statusNow ?? (formalizedBefore ? "formalizado" : "aberto")) === "formalizado") throw frozen(statusNow !== undefined); },
+    // Sob a trava do contrato (a MESMA de `formalizeApostille`): a decisão de formalização já commitada é vista aqui.
+    readStatusUnderLock: async () => ((await apostilleFormalized(params.organizationId, ws.id, apostille.id)) ? "formalizado" : "aberto"),
+    m1Matches: (s) => s?.contractId === ws.id && s?.apostilleId === apostille.id, mismatchLabel: `do apostilamento ${apostille.sequence}`,
+    notFoundMessage: "Apostilamento não encontrado neste contrato.",
+    metadata: { instrumentId: apostille.id, instrumentKind: "apostilamento", sequence: apostille.sequence, lineageScope: "instrument", contractNumber: ws.contractNumber },
+    eventSummary: (v) => `Apostilamento nº ${apostille.sequence}: versão ${v} do termo adotada da minuta composta por modelo institucional (rascunho revisável; não é formalização).`,
+  }, params, ws);
+}
+
+// ─── ADOPTION-FAST-01 — localização do rascunho composto de UM termo (resolução humana de trecho pendente) ─────────────────────────────
+
+export type ComposedTermTarget =
+  | { readonly kind: "contrato" | "rescisao"; readonly contractId: string }
+  | { readonly kind: "aditivo" | "apostilamento"; readonly contractId: string; readonly instrumentId: string };
+
+/**
+ * Rascunho composto EXATO do termo (sujeito do contrato/aditivo/apostilamento), localizado SEMPRE pelo servidor: contrato/instrumento de outro
+ * órgão ou de outro contrato ⇒ NOT_FOUND (indistinguível de inexistente). Termo já fechado (contrato fora de minuta, extinção inelegível,
+ * aditivo/apostilamento formalizado) ⇒ `COMPOSED_TERM_FROZEN`: a resolução não altera documento já formalizado.
+ */
+export async function locateComposedTermDraft(organizationId: number, target: ComposedTermTarget): Promise<{ draftId: string; processId: string; kind: ComposedTermTarget["kind"] }> {
+  const ws = await getContractWorkspace(target.contractId, organizationId);
+  if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
+  const view = target.kind === "aditivo" ? await getAddendumComposedTerm({ organizationId, contractId: ws.id, addendumId: target.instrumentId })
+    : target.kind === "apostilamento" ? await getApostilleComposedTerm({ organizationId, contractId: ws.id, apostilleId: target.instrumentId })
+    : await getContractComposedTerm({ organizationId, contractId: ws.id, kind: target.kind });
+  if (!view.draft) throw new TRPCError({ code: "NOT_FOUND", message: "Minuta composta por modelo não encontrada para este termo." });
+  if (view.formalized) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${COMPOSED_TERM_FROZEN}: o termo já está fechado; o trecho não pode mais ser alterado por esta via.` });
+  return { draftId: view.draft.id, processId: ws.originProcess, kind: target.kind };
 }

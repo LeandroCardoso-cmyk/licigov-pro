@@ -166,6 +166,8 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     // INTEGRATION-FINAL-02 — adoção da minuta composta do CONTRATO e do termo de extinção (manager; membership real).
     adoptComposedContractTerm: { contractId, generatedDocumentId: "gd-inexistente", contentHash: "a".repeat(64), idempotencyKey: `new006-adopt-c-${contractId}` },
     adoptComposedExtinctionTerm: { contractId, generatedDocumentId: "gd-inexistente", contentHash: "a".repeat(64), idempotencyKey: `new006-adopt-x-${contractId}` },
+    // ADOPTION-FAST-01 — adoção da minuta composta do APOSTILAMENTO (manager; membership real).
+    adoptComposedApostilleTerm: { contractId, apostilleId: "apo-inexistente", generatedDocumentId: "gd-inexistente", contentHash: "a".repeat(64), idempotencyKey: `new006-adopt-a-${contractId}` },
     createApostille: { contractId, kind: "reajuste", description: "reajuste anual", idempotencyKey: `new006-apo-${contractId}` },
     registerOccurrence: { contractId, description: "atraso na entrega" },
     requestLegalOpinion: { contractId },
@@ -197,9 +199,9 @@ describe.skipIf(!DB)("NEW-006 — RBAC do contractWorkspaceRouter (MySQL real, r
     expect(logs[0]).toMatchObject({ procedure, requiredRole, userId: users[userTag], organizationId: ORG_A, correlationId: corr });
   }
 
-  it("matriz: 21 mutations protegidas (10 operator, 11 manager — inclui o ciclo de vida governado da CONTRACTUAL-OPERATIONAL-FINAL-01)", () => {
-    expect(MUTATIONS).toHaveLength(21);
-    expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["activateContract", "adoptComposedAddendumTerm", "adoptComposedContractTerm", "adoptComposedExtinctionTerm", "createAddendum", "createApostille", "extinguishContract", "formalizeAddendum", "formalizeApostille", "registerContractPublication", "registerInForceContract"]);
+  it("matriz: 22 mutations protegidas (10 operator, 12 manager — inclui o ciclo de vida governado da CONTRACTUAL-OPERATIONAL-FINAL-01)", () => {
+    expect(MUTATIONS).toHaveLength(22);
+    expect(MUTATIONS.filter(n => CONTRACT_WORKSPACE_RBAC_MATRIX[n].minRole === "manager").sort()).toEqual(["activateContract", "adoptComposedAddendumTerm", "adoptComposedApostilleTerm", "adoptComposedContractTerm", "adoptComposedExtinctionTerm", "createAddendum", "createApostille", "extinguishContract", "formalizeAddendum", "formalizeApostille", "registerContractPublication", "registerInForceContract"]);
   });
 
   it("viewer: FORBIDDEN em TODAS as mutations, zero escrita em qualquer tabela, zero IA, log com correlationId", async () => {

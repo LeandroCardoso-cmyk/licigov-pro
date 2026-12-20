@@ -7,7 +7,11 @@
 export interface ComposedTermViewLike {
   readonly formalized: boolean;
   readonly draft: { readonly id: string; readonly contentHash: string; readonly templateRevisionId: string | null } | null;
-  readonly review: { readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly message: string }[]; readonly unresolvedMarkers: number } | null;
+  readonly review: {
+    readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly message: string }[]; readonly unresolvedMarkers: number;
+    /** ADOPTION-FAST-01 — trechos de IA do modelo (mesma visão do Edital); ausente em respostas anteriores. */
+    readonly slots?: readonly { readonly slotKey: string; readonly state: "PENDING" | "RESOLVED" | "STALE" }[];
+  } | null;
   readonly currentTerm: { readonly version: number; readonly adoptedFromCurrentDraft: boolean } | null;
 }
 
@@ -23,14 +27,16 @@ export type AdoptionState =
 export const shortHash = (h: string): string => h.slice(0, 12);
 
 /** INTEGRATION-FINAL-02 — o mesmo estado serve ao aditivo (padrão), à minuta do contrato e ao termo de extinção. */
-export type AdoptableInstrument = "aditivo" | "contrato" | "rescisao";
+export type AdoptableInstrument = "aditivo" | "apostilamento" | "contrato" | "rescisao";
 const CLOSED_MESSAGE: Readonly<Record<AdoptableInstrument, string>> = {
   aditivo: "Aditivo formalizado: o termo não recebe nova versão.",
+  apostilamento: "Apostilamento formalizado: o termo não recebe nova versão.",
   contrato: "O contrato já não está em minuta: a minuta não recebe nova versão.",
   rescisao: "O contrato não admite o termo de extinção na situação atual.",
 };
 const NO_DRAFT_MESSAGE: Readonly<Record<AdoptableInstrument, string>> = {
   aditivo: "Nenhuma minuta composta por modelo para este aditivo.",
+  apostilamento: "Nenhuma minuta composta por modelo para este apostilamento.",
   contrato: "Nenhuma minuta composta por modelo para este contrato.",
   rescisao: "Nenhum termo de extinção composto por modelo para este contrato.",
 };
@@ -43,8 +49,12 @@ export function adoptionState(view: ComposedTermViewLike, canManage: boolean, in
   }
   // Marcador [REVISAR]/pendente: a emissão STRICT o recusa — impeditivo REAL da adoção (elaborar, ver e exportar continuam livres).
   if (!view.review || view.review.status === "BLOCKED" || view.review.unresolvedMarkers > 0) {
+    const openSlots = (view.review?.slots ?? []).filter((x) => x.state !== "RESOLVED").length;
     return {
-      kind: "BLOCKED", message: "Pendências impedem a adoção desta minuta (revalidação da emissão).",
+      kind: "BLOCKED",
+      message: openSlots > 0
+        ? `Há ${openSlots} trecho(s) do modelo sem redação humana: registre a redação abaixo para liberar a adoção (a minuta já pode ser conferida e exportada).`
+        : "Pendências impedem a adoção desta minuta (revalidação da emissão).",
       issues: [
         ...(view.review && view.review.unresolvedMarkers > 0 ? [`UNRESOLVED_MARKERS: ${view.review.unresolvedMarkers} marcador(es) pendente(s) na minuta`] : []),
         ...(view.review?.issues ?? []).map((i) => `${i.code}: ${i.message}`),

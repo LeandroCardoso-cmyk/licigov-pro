@@ -33,6 +33,7 @@ import {
 import { computeGovernedCapture, type GovernedCaptureView } from "./institutionalTemplates/governedBlockingFields";
 import type { VariableCatalog2 } from "../domain/institutionalTemplates/variableCatalog2";
 import { composedDraftState } from "./contractComposedTermService";
+import { extinctionTermEligibility } from "../domain/contractWorkspace";
 import { getDraftById } from "../db/draftRevisions";
 import { serviceLogger } from "./observabilityService";
 
@@ -72,7 +73,7 @@ export interface BoundReviewView {
 }
 
 export interface BoundDocumentCompositionView {
-  readonly documentKind: BoundPreparatoryKind | "contrato";
+  readonly documentKind: BoundPreparatoryKind | "contrato" | "rescisao";
   readonly subjectKind: ContractingSubjectKind;
   /** Sujeito da composição (processo/workspace) — o Contrato compõe sobre o processo de origem, com o contrato pinado. */
   readonly processId: string;
@@ -87,6 +88,8 @@ export interface BoundDocumentCompositionView {
   readonly canCompose: boolean;
   readonly compositionBlockedReason: string | null;
   readonly reviewNotice: string;
+  /** ADOPTION-FAST-01 — parecer pinado no M1 da minuta atual (termos do contrato); a recomposição repete os mesmos pins. */
+  readonly legalOpinionId?: string | null;
 }
 
 const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -213,10 +216,13 @@ export const CONTRACT_COMPOSABLE_STATUS = "minuta" as const;
  */
 export async function getContractBoundComposition(p: {
   readonly organizationId: number; readonly contractId: string; readonly actorUserId: number; readonly correlationId: string;
+  /** ADOPTION-FAST-01 — `rescisao` = termo de extinção composto pelo MESMO caminho (elegibilidade própria; o ATO continua em `extinguishContract`). */
+  readonly kind?: "contrato" | "rescisao";
 }): Promise<BoundDocumentCompositionView> {
   const ws = await getContractWorkspace(p.contractId, p.organizationId);
   if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado." });
-  const base = { documentKind: "contrato" as const, subjectKind: "licitacao" as const, processId: ws.originProcess, reviewNotice: TEMPLATE_REVIEW_NOTICE };
+  const kind = p.kind ?? "contrato";
+  const base = { documentKind: kind, subjectKind: "licitacao" as const, processId: ws.originProcess, reviewNotice: TEMPLATE_REVIEW_NOTICE };
   const unavailable = (code: string, reason: string): BoundDocumentCompositionView => ({
     ...base, model: { status: "UNAVAILABLE", code, reason }, references: [], preflight: null, governed: null, draft: null, review: null, canCompose: false, compositionBlockedReason: reason,
   });
@@ -231,13 +237,16 @@ export async function getContractBoundComposition(p: {
   const ports = getTemplateCompositionPorts();
   const subjects = { contractId: ws.id };
   const { model, references, preflight } = await inspectBound(ports, {
-    organizationId: p.organizationId, subjectId: ws.originProcess, documentKind: "contrato", documentType: "contrato", subjectKind: "licitacao",
-    actorUserId: p.actorUserId, correlationId: p.correlationId, subjects, title: `Contrato ${ws.contractNumber} (pré-verificação)`,
+    organizationId: p.organizationId, subjectId: ws.originProcess, documentKind: kind === "rescisao" ? "extincao" : "contrato", documentType: kind, subjectKind: "licitacao",
+    actorUserId: p.actorUserId, correlationId: p.correlationId, subjects,
+    title: kind === "rescisao" ? `Termo de extinção — Contrato ${ws.contractNumber} (pré-verificação)` : `Contrato ${ws.contractNumber} (pré-verificação)`,
   });
-  const { draft, review } = await composedDraftState(p.organizationId, ws.originProcess, `contract:${ws.id}`, "contrato");
+  const { draft, review } = await composedDraftState(p.organizationId, ws.originProcess, `contract:${ws.id}`, kind);
   const content = draft ? (await getDraftById(p.organizationId, draft.id))?.content ?? null : null;
-  const formalized = ws.status !== CONTRACT_COMPOSABLE_STATUS;
-  const blocked = formalized ? "O contrato já não está em minuta: a jornada oferece a minuta contratual pelo modelo somente enquanto o contrato é minuta (os instrumentos posteriores seguem pelos termos próprios)."
+  const closedReason: string | null = kind === "rescisao"
+    ? (extinctionTermEligibility(ws.status).eligible ? null : `Termo de extinção indisponível: ${extinctionTermEligibility(ws.status).reason ?? "o contrato não admite o termo de extinção na situação atual."}`)
+    : (ws.status !== CONTRACT_COMPOSABLE_STATUS ? "O contrato já não está em minuta: a jornada oferece a minuta contratual pelo modelo somente enquanto o contrato é minuta (os instrumentos posteriores seguem pelos termos próprios)." : null);
+  const blocked = closedReason ? closedReason
     : model.status === "UNAVAILABLE" ? model.reason
     : preflight?.status !== "READY_FOR_COMPOSITION" ? "Pendências impedem a composição: veja os itens indicados."
     : null;
@@ -245,6 +254,7 @@ export async function getContractBoundComposition(p: {
     ...base, model, references, preflight, governed: null,
     draft: draft ? { id: draft.id, title: draft.title, content, contentHash: draft.contentHash, status: null, updatedAt: draft.updatedAt, composedByTemplate: !!draft.generationManifestId, generationManifestId: draft.generationManifestId, templateRevisionId: draft.templateRevisionId } : null,
     review: review ? { status: review.status, issues: review.issues, unresolvedMarkers: review.unresolvedMarkers } : null,
+    legalOpinionId: draft?.legalOpinionId ?? null,
     canCompose: blocked === null, compositionBlockedReason: blocked,
   };
 }

@@ -90,6 +90,28 @@ export function requireModuleLicense(businessDomainCode: BusinessDomainCode, ope
 }
 
 /**
+ * ADOPTION-FAST-01 — a MESMA decisão de `requireModuleLicense`, para rotas genéricas em que só ALGUNS pedidos pertencem a um módulo
+ * licenciado (ex.: o roteador genérico de solicitações, quando o destino é o Parecer Jurídico). Sem alterar a regra de licenciamento:
+ * `off`/`observe`/fora do escopo ⇒ nunca recusa; `enforce` + licença inapta ⇒ FORBIDDEN `MODULE_NOT_LICENSED` (mesma mensagem).
+ */
+export async function assertModuleLicenseForOperation(p: {
+  organizationId: number; businessDomainCode: BusinessDomainCode; procedure: string; correlationId?: string;
+  operation?: LicensedOperationKind;
+}): Promise<void> {
+  const config = getModuleLicenseEnforcementConfig();
+  if (config.mode === "off") return;
+  const ev = await evaluateModuleLicenseForOperation({ organizationId: p.organizationId, businessDomainCode: p.businessDomainCode, operation: p.operation ?? "module_exclusive_new_operation", config });
+  if (ev.inScope && ev.status) {
+    structuredLog({
+      level: ev.allowed && ev.status.integrity === "ok" ? "info" : "warn", service: "licensing", operation: ev.enforced ? "module_license_enforced" : "module_license_evaluated",
+      procedure: p.procedure, organizationId: p.organizationId, businessDomainCode: p.businessDomainCode, licenseState: ev.status.state, integrity: ev.status.integrity,
+      allowed: ev.allowed, mode: ev.mode, correlationId: p.correlationId,
+    });
+  }
+  if (ev.enforced) throw new TRPCError({ code: "FORBIDDEN", message: MODULE_NOT_LICENSED_MESSAGE, cause: new Error("MODULE_NOT_LICENSED") });
+}
+
+/**
  * ADMIN-6 — operação que pertence a MAIS DE UM módulo (ex.: contrato derivado da Contratação Direta). Basta uma das
  * licenças, avaliadas na ordem dada; o módulo que autorizou segue no contexto (`moduleLicenseGrantedBy`) para que o
  * serviço aplique as restrições daquele caminho. `null` ⇒ enforcement desligado, em `observe` (só registra) ou órgão fora

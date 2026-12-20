@@ -20,6 +20,9 @@ import {
 } from "../db/institutionalRequests";
 import { createRequestAssignment } from "../domain/requestAssignment";
 import { getMembership } from "../services/tenantService";
+import { assertModuleLicenseForOperation } from "../services/moduleLicenseEnforcement";
+import { verifyRequestDocumentReferences } from "../services/institutionalRequestDocuments";
+import { getContractWorkspace } from "../db/contractWorkspace";
 
 const DOMAINS = ["processo_licitatorio", "contratacao_direta", "contratos", "parecer_juridico", "gestao_departamento", "controle_interno"] as const;
 const REQUEST_TYPES = ["LEGAL_OPINION_INITIAL", "LEGAL_OPINION_FINAL", "CONTROL_REVIEW", "TECHNICAL_REVIEW", "DOCUMENT_REVIEW", "APPROVAL", "SIGNATURE", "INFORMATION_REQUEST", "CORRECTION_REQUEST"] as const;
@@ -75,11 +78,23 @@ export const institutionalRequestRouter = router({
       // de outro domínio), e um pedido "ativo" indevido bloqueava a solicitação governada de parecer da Direta.
       const subjectKind = subjectKindFromSourceDomain(input.sourceDomain);
       if (subjectKind) await requireContractingSubject(input.referenceProcessId, orgId, subjectKind);
+      // ADOPTION-FAST-01 — referência VERIFICADA pelo servidor: pedido que parte de Contratos referencia um contrato DO PRÓPRIO órgão (antes, qualquer
+      // texto era aceito como "contrato" e o parecer exibia a origem como se fosse conferida). Inexistente/de outro órgão ⇒ NOT_FOUND neutro.
+      if (input.sourceDomain === "contratos" && !(await getContractWorkspace(input.referenceProcessId, orgId))) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado nesta organização." });
+      }
+      // ADOPTION-FAST-01 — pedido ao Parecer Jurídico é operação NOVA do módulo: a mesma licença das rotas governadas (`requestStandalone`,
+      // `requestLegalOpinion` de Contratos/Direta/Processo), antes de qualquer escrita. Demais domínios de destino não são afetados.
+      if (input.destinationDomain === "parecer_juridico") {
+        await assertModuleLicenseForOperation({ organizationId: orgId, businessDomainCode: "parecer_juridico", procedure: "institutionalRequest.createRequest", correlationId: ctx.correlationId });
+      }
+      // ADOPTION-FAST-01 — título, versão e snapshot das referências vêm do servidor (documento oficial do órgão); o cliente só aponta o documento.
+      const documents = await verifyRequestDocumentReferences(orgId, input.documents);
       const result = await requestInstitutionalReview({
         organizationId: orgId, sourceDomain: input.sourceDomain, destinationDomain: input.destinationDomain,
         requestType: input.requestType, referenceProcessId: input.referenceProcessId, title: input.title,
         description: input.description, priority: input.priority, requestedBy: ctx.user.id,
-        documents: input.documents, correlationId: ctx.correlationId,
+        documents: documents.length ? documents : undefined, correlationId: ctx.correlationId,
       });
       return result;
     }),

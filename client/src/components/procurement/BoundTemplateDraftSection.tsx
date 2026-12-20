@@ -21,26 +21,27 @@ import { BOUND_KIND_LABEL, SECTION_EDITABLE_KINDS, boundComposeRequest, boundDra
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `btd-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 type Props =
-  | { kind: Exclude<BoundKind, "contrato">; processId: string; reference: string; onComposed?: () => void | Promise<unknown> }
-  | { kind: "contrato"; contractId: string; reference: string; onComposed?: () => void | Promise<unknown> };
+  | { kind: Exclude<BoundKind, "contrato" | "rescisao">; processId: string; reference: string; onComposed?: () => void | Promise<unknown> }
+  | { kind: "contrato" | "rescisao"; contractId: string; reference: string; onComposed?: () => void | Promise<unknown> };
 
 export default function BoundTemplateDraftSection(props: Props) {
   const scoped = useSubjectScope();
   const { hasRole } = useOrgRole();
   const canAuthor = hasRole("operator");
   const [chosen, setChosen] = React.useState<Partial<Record<RefKind, OfficialPin>>>({});
-  const isContract = props.kind === "contrato";
+  const isContract = props.kind === "contrato" || props.kind === "rescisao";
+  const procId = "processId" in props ? props.processId : "";
   const prep = trpc.procurementProcess.boundTemplateComposition.useQuery(
-    scoped({ processId: isContract ? "" : props.processId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato"> }),
+    scoped({ processId: procId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato" | "rescisao"> }),
     { enabled: !isContract && !!(props as { processId?: string }).processId, retry: false },
   );
-  const contract = trpc.contractWorkspace.templateComposition.useQuery({ contractId: isContract ? props.contractId : "" }, { enabled: isContract, retry: false });
+  const contract = trpc.contractWorkspace.templateComposition.useQuery({ contractId: isContract ? props.contractId : "", kind: props.kind === "rescisao" ? "rescisao" : "contrato" }, { enabled: isContract, retry: false });
   const base = isContract ? contract : prep;
   const references = (base.data?.references ?? []) as ReferenceView[];
   const pins = effectivePins(references, chosen);
   const pinned = Object.keys(pins).length > 0;
   const withPins = trpc.procurementProcess.boundTemplateComposition.useQuery(
-    scoped({ processId: isContract ? "" : props.processId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato">, officialPins: pins }),
+    scoped({ processId: procId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato" | "rescisao">, officialPins: pins }),
     { enabled: !isContract && pinned, retry: false },
   );
   const view = !isContract && pinned ? (withPins.data ?? base.data) : base.data;
@@ -80,7 +81,7 @@ export default function BoundTemplateDraftSection(props: Props) {
       // A rota comum identifica o sujeito pelo id (âncora tipada no servidor): o pedido não leva `subjectKind`.
       const r = await compose.mutateAsync(boundComposeRequest({
         kind: props.kind, processId, title: boundDraftTitle(props.kind, props.reference), pins, draftHash: draft?.contentHash ?? null, confirmReplace,
-        ...(isContract ? { contractId: props.contractId } : {}),
+        ...(isContract ? { contractId: props.contractId, legalOpinionId: (view as { legalOpinionId?: string | null }).legalOpinionId ?? null } : {}),
       }));
       setNeedsReplaceConfirm(false);
       await refresh();

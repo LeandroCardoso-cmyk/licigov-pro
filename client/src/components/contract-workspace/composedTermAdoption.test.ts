@@ -17,6 +17,8 @@ vi.mock("../../lib/trpc", () => ({
       contractComposedTerm: { useQuery: () => ({ data: st.view, isLoading: false, error: null, refetch: () => {} }) },
       adoptComposedContractTerm: { useMutation: () => ({ mutate: st.mutate, isPending: false, data: undefined, error: null }) },
       adoptComposedExtinctionTerm: { useMutation: () => ({ mutate: st.mutate, isPending: false, data: undefined, error: null }) },
+      apostilleComposedTerm: { useQuery: () => ({ data: st.view, isLoading: false, error: null, refetch: () => {} }) },
+      adoptComposedApostilleTerm: { useMutation: () => ({ mutate: st.mutate, isPending: false, data: undefined, error: null }) },
     },
   },
 }));

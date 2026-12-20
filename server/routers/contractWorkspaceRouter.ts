@@ -53,7 +53,7 @@ import { assertExpectedContractRevision, saveGovernedContractEdit } from "../ser
 import { ContractApostilleAssignmentInvalidError } from "../domain/contractWorkspace";
 // SEM-062 (SW-C1) — proposta de herança (contratado/valor) com procedência (import isolado).
 import { proposeContractInheritance } from "../services/contractInheritanceService";
-import { adoptComposedAddendumTerm, adoptComposedContractTerm, adoptComposedExtinctionTerm, getAddendumComposedTerm, getContractComposedTerm } from "../services/contractComposedTermService";
+import { adoptComposedAddendumTerm, adoptComposedApostilleTerm, adoptComposedContractTerm, adoptComposedExtinctionTerm, getAddendumComposedTerm, getApostilleComposedTerm, getContractComposedTerm } from "../services/contractComposedTermService";
 import { getInstrumentFieldsState } from "../services/contractInstrumentFieldsService";
 import { activateContract, extinguishContract, formalizeApostille, getContractLifecycleState, registerContractPublication } from "../services/contractLifecycleService";
 
@@ -339,11 +339,11 @@ export const contractWorkspaceRouter = router({
    * IA do modelo ficam como pendência). Avulso/Direta/sem natureza/sem vínculo ⇒ condição explícita; a geração atual continua.
    */
   templateComposition: tenantProcedure
-    .input(z.object({ contractId: z.string().min(1) }))
+    .input(z.object({ contractId: z.string().min(1), kind: z.enum(["contrato", "rescisao"]).optional() }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireContract(input.contractId, orgId);
-      return getContractBoundComposition({ organizationId: orgId, contractId: input.contractId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "" });
+      return getContractBoundComposition({ organizationId: orgId, contractId: input.contractId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "", kind: input.kind });
     }),
 
   generateDocuments: orgRoleProcedure("operator")
@@ -429,6 +429,34 @@ export const contractWorkspaceRouter = router({
       return adoptComposedExtinctionTerm({
         organizationId: orgId, contractId: input.contractId, generatedDocumentId: input.generatedDocumentId, contentHash: input.contentHash,
         actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      });
+    }),
+
+  /** ADOPTION-FAST-01 — minuta composta do APOSTILAMENTO exato × versão vigente do termo. Somente leitura, escopo do órgão e do contrato. */
+  apostilleComposedTerm: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), apostilleId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getApostilleComposedTerm({ organizationId: orgId, contractId: input.contractId, apostilleId: input.apostilleId });
+    }),
+
+  /**
+   * ADOPTION-FAST-01 — adota a minuta EXATA do apostilamento composta por modelo (pin rascunho + hash) como nova versão do termo do
+   * apostilamento (linhagem do instrumento). Não formaliza (`formalizeApostille`), não assina e não aprova.
+   */
+  adoptComposedApostilleTerm: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), apostilleId: z.string().min(1).max(20),
+      generatedDocumentId: z.string().min(1).max(64), contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return adoptComposedApostilleTerm({
+        organizationId: orgId, contractId: input.contractId, apostilleId: input.apostilleId, generatedDocumentId: input.generatedDocumentId,
+        contentHash: input.contentHash, actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
       });
     }),
 

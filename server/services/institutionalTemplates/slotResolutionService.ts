@@ -22,6 +22,8 @@ import type { TemplatesTx } from "../../db/institutionalTemplates";
 import { getDecisionByIdempotencyKey } from "../../db/institutionalDecisions";
 import { getDb } from "../../db/connection";
 import { applyTemplateSlotResolutionEdit } from "../procurementProcessService";
+import { getDraftById } from "../../db/draftRevisions";
+import { locateComposedTermDraft, type ComposedTermTarget } from "../contractComposedTermService";
 import { serviceLogger } from "../observabilityService";
 import { assertHumanActor } from "./authority";
 import {
@@ -35,7 +37,13 @@ import { SLOT_RESOLUTION_SUBJECT, slotResolutionSubjectId } from "./slotResoluti
 const log = serviceLogger("TemplateSlotResolutionService");
 
 export interface ResolveSlotInput extends DecisionActInput {
-  readonly processId: string;
+  /** Edital: processo (obrigatório sem `target`). Termo de contrato: ignorado — o processo vem do contrato (servidor). */
+  readonly processId?: string;
+  /**
+   * ADOPTION-FAST-01 — minuta composta de um TERMO do contrato (contrato por natureza, termo de extinção, aditivo, apostilamento). O rascunho,
+   * o processo e o M1 são resolvidos pelo servidor a partir do contrato/instrumento do órgão; nunca enviados pelo cliente. Ausente ⇒ Edital.
+   */
+  readonly target?: ComposedTermTarget;
   readonly manifestId: string;
   readonly slotKey: string;
   readonly resolution: SlotResolutionType;
@@ -70,6 +78,17 @@ export class TemplateSlotResolutionService {
     return getDecisionByIdempotencyKey(db, org, idempotencyKey.trim());
   }
 
+  /** Replay de uma resolução já registrada com a MESMA chave: devolve o resultado original; chave reutilizada para outra decisão ⇒ conflito (nada gravado). */
+  private replayOf(prior: InstitutionalDecision, ctx: WorkflowContext, input: ResolveSlotInput, manifestId: string): ResolveSlotResult {
+    const policyText = slotPolicy(input.slotKey).declaredNoneText;
+    // Mesma redação informada ⇒ mesmo trecho, com ou sem a unificação do ponto final do trecho em linha (F1).
+    const expectedTextHashes = input.resolution === "DECLARED_NONE" ? (policyText ? [sha256Hex(policyText)] : []) : slotTextHashCandidates(input.text ?? "");
+    const same = prior.subjectType === SLOT_RESOLUTION_SUBJECT && prior.subjectId === slotResolutionSubjectId(manifestId, input.slotKey)
+      && prior.recordedByUserId === ctx.actor.userId && prior.outcome === input.resolution && expectedTextHashes.includes(evidenceTag(prior.evidence, "text") ?? "");
+    if (!same) throw new TemplateWorkflowError("DECISION_REJECTED", "esta solicitação já foi usada para registrar outra decisão (nada foi gravado)");
+    return { decision: prior, replayed: true, contentHash: evidenceTag(prior.evidence, "content") ?? "", documentChanged: false };
+  }
+
   async resolveSlot(ctx: WorkflowContext, input: ResolveSlotInput): Promise<ResolveSlotResult> {
     assertHumanActor(ctx.actor);
     if (input.confirm !== true) throw new TemplateWorkflowError("CONFIRMATION_REQUIRED", "confirmação humana explícita obrigatória (nada foi alterado)");
@@ -77,9 +96,31 @@ export class TemplateSlotResolutionService {
     if (input.resolution !== "HUMAN_TEXT" && input.resolution !== "DECLARED_NONE") throw fail("tipo de resolução inválido", "resolution");
     const org = ctx.organizationId as OrgId;
 
-    // Rascunho do Edital do processo (tenant do contexto) e o M1 VIGENTE dele: resolução vale só para o M1 exibido.
-    const draft = await getGeneratedDocumentByKind(input.processId, org, "edital");
-    if (!draft) throw new TemplateWorkflowError("NOT_FOUND", "rascunho do Edital não encontrado nesta organização");
+    // Rascunho do Edital do processo (tenant do contexto) — ou, com `target`, da minuta composta EXATA do termo do contrato — e o M1 VIGENTE
+    // dele: resolução vale só para o M1 exibido.
+    let processId = input.processId ?? "";
+    let draft: Awaited<ReturnType<typeof getGeneratedDocumentByKind>> | null;
+    let termTarget: { draftId: string; kind: "contrato" | "rescisao" | "aditivo" | "apostilamento" } | undefined;
+    if (input.target) {
+      if (input.processId) throw fail("informe o Edital (processo) OU o termo do contrato, não ambos", "target");
+      const located = await locateComposedTermDraft(org, input.target).catch(async (e: unknown) => {
+        // Resposta perdida + termo congelado antes do retry: a MESMA chave devolve o resultado já registrado (replay), nunca erro de congelamento.
+        if (e instanceof Error && e.message.includes("COMPOSED_TERM_FROZEN")) {
+          const prior = await this.priorByKey(org, input.idempotencyKey);
+          if (prior) return this.replayOf(prior, ctx, input, input.manifestId);
+        }
+        if (e instanceof Error && "code" in e) throw new TemplateWorkflowError((e as { code: string }).code === "NOT_FOUND" ? "NOT_FOUND" : "CONFLICT", e.message);
+        throw e;
+      });
+      if ("replayed" in located) return located;
+      processId = located.processId;
+      termTarget = { draftId: located.draftId, kind: located.kind };
+      draft = await getDraftById(org, located.draftId) as typeof draft;
+    } else {
+      if (!processId) throw fail("informe o processo do Edital", "processId");
+      draft = await getGeneratedDocumentByKind(processId, org, "edital");
+    }
+    if (!draft) throw new TemplateWorkflowError("NOT_FOUND", input.target ? "minuta composta não encontrada nesta organização" : "rascunho do Edital não encontrado nesta organização");
     const m1 = await this.ports.manifests.findGenerationManifestForDraft(org, draft.id);
     if (!m1 || m1.stage !== "GENERATION" || m1.organizationId !== org) throw new TemplateWorkflowError("NOT_FOUND", "o rascunho não foi composto por modelo institucional nesta organização");
     if (m1.id !== input.manifestId) throw new TemplateWorkflowError("STALE_STATE", "a minuta foi recomposta desde que você abriu a tela — recarregue antes de resolver o trecho");
@@ -87,15 +128,7 @@ export class TemplateSlotResolutionService {
     // Idempotência ANTES do CAS: a mesma chave já registrou esta resolução (ex.: resposta perdida) ⇒ devolve-a, mesmo com o rascunho já alterado
     // por ela; a mesma chave com outro slot/tipo/texto/autor ⇒ conflito (nada é gravado).
     const prior = await this.priorByKey(org, input.idempotencyKey);
-    if (prior) {
-      const policyText = slotPolicy(input.slotKey).declaredNoneText;
-      // Mesma redação informada ⇒ mesmo trecho, com ou sem a unificação do ponto final do trecho em linha (F1).
-      const expectedTextHashes = input.resolution === "DECLARED_NONE" ? (policyText ? [sha256Hex(policyText)] : []) : slotTextHashCandidates(input.text ?? "");
-      const same = prior.subjectType === SLOT_RESOLUTION_SUBJECT && prior.subjectId === slotResolutionSubjectId(m1.id, input.slotKey)
-        && prior.recordedByUserId === ctx.actor.userId && prior.outcome === input.resolution && expectedTextHashes.includes(evidenceTag(prior.evidence, "text") ?? "");
-      if (!same) throw new TemplateWorkflowError("DECISION_REJECTED", "esta solicitação já foi usada para registrar outra decisão (nada foi gravado)");
-      return { decision: prior, replayed: true, contentHash: evidenceTag(prior.evidence, "content") ?? "", documentChanged: false };
-    }
+    if (prior) return this.replayOf(prior, ctx, input, m1.id);
     const current = draft.content;
     if (draftContentHash(current) !== input.expectedContentHash) {
       throw new TemplateWorkflowError("STALE_STATE", "o rascunho mudou desde que você abriu a tela — recarregue e revise antes de resolver o trecho");
@@ -128,7 +161,7 @@ export class TemplateSlotResolutionService {
         recorded = await recordHumanDecision(ctx, spec);
       } else {
         const edit = await applyTemplateSlotResolutionEdit({
-          organizationId: org, processId: input.processId, content: next,
+          organizationId: org, processId, content: next, ...(termTarget ? { target: termTarget } : {}),
           reason: JSON.stringify({ kind: "template_slot_resolution", slotKey: input.slotKey, resolution: input.resolution, textHash, manifestId: m1.id }),
           actorUserId: ctx.actor.userId, expectedContentHash: input.expectedContentHash, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
           afterPersist: async (tx) => { recorded = await recordDecisionInTx(tx as TemplatesTx, ctx, spec, request); },

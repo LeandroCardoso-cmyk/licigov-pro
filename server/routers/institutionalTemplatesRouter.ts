@@ -189,13 +189,23 @@ const acknowledgeDeviationInput = z.object({
  * E2 — resolução humana de trecho pendente do Edital: o texto/tipo vêm da pessoa; o PONTO do trecho, o M1, o ator e o órgão são resolvidos
  * pelo servidor (nada de posição/conteúdo completo enviados pelo cliente). CAS duplo: hash do rascunho visto + revisão da resolução.
  */
+/**
+ * ADOPTION-FAST-01 — minuta composta de um TERMO do contrato: só ids exatos (contrato e, nos termos próprios, aditivo/apostilamento). O rascunho,
+ * o processo, o M1 e o estado de congelamento são resolvidos pelo servidor; contrato/instrumento de outro órgão é indistinguível de inexistente.
+ */
+const termTargetInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.enum(["contrato", "rescisao"]), contractId: z.string().min(1).max(20) }).strict(),
+  z.object({ kind: z.enum(["aditivo", "apostilamento"]), contractId: z.string().min(1).max(20), instrumentId: z.string().min(1).max(20) }).strict(),
+]);
 const resolveSlotInput = z.object({
-  processId: z.string().min(1).max(64), manifestId: id, slotKey: z.string().min(1).max(80),
+  /** Edital: o processo. Termo do contrato: ausente (use `target`). Exatamente um dos dois. */
+  processId: z.string().min(1).max(64).optional(), target: termTargetInput.optional(),
+  manifestId: id, slotKey: z.string().min(1).max(80),
   resolution: z.enum(["HUMAN_TEXT", "DECLARED_NONE"]), text: z.string().max(8000).optional(),
   expectedContentHash: z.string().length(64), expectedRevision: z.number().int().min(0).max(1_000_000),
   // 64 = `generated_document_edits.idempotency_key` (a mesma chave identifica a edição e a decisão do mesmo ato)
   confirm: z.boolean(), idempotencyKey: z.string().min(8).max(64), decision: decisionSchema.optional(), note: z.string().max(2000).optional(),
-}).strict();
+}).strict().refine((v) => !v.processId !== !v.target, { message: "informe o processo do Edital OU o termo do contrato (exatamente um)" });
 
 const officialPin = z.object({ documentId: id, version: z.number().int().min(1), contentHash: z.string().length(64) }).strict();
 const expectedRevision = z.number().int().min(0).max(1_000_000);
@@ -553,8 +563,9 @@ export const institutionalTemplatesRouter = router({
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateReviewService(getTemplateWorkflowPorts().manifests!).acknowledgeDeviation(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Reconhecimento de desvio estrutural do documento composto", decision, note) }))),
     resolveSlot: templatesProcedure("review").input(resolveSlotInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        if (!(await getProcess(rest.processId, ctx.wctx.organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
-        const action = rest.resolution === "DECLARED_NONE" ? "Declaração de ausência de conteúdo adicional em trecho do Edital" : "Registro da redação de trecho pendente do Edital";
+        if (rest.processId && !(await getProcess(rest.processId, ctx.wctx.organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+        const what = rest.target ? "do termo do contrato" : "do Edital";
+        const action = rest.resolution === "DECLARED_NONE" ? `Declaração de ausência de conteúdo adicional em trecho ${what}` : `Registro da redação de trecho pendente ${what}`;
         const out = await new TemplateSlotResolutionService(getTemplateCompositionPorts()).resolveSlot(ctx.wctx, { ...rest, decision: authorityOf(ctx, action, decision, note) });
         return { decisionId: out.decision.id, revision: out.decision.revision, replayed: out.replayed, contentHash: out.contentHash, documentChanged: out.documentChanged };
       })),

@@ -73,6 +73,9 @@ vi.mock("../../services/contractComposedTermService", () => ({
   adoptComposedContractTerm: vi.fn(async () => ({ termDocument: { id: "od", version: 2, lineageId: "l" }, generationManifestId: "m1", issuanceManifestId: "m2", replayed: false, resumed: false })),
   adoptComposedExtinctionTerm: vi.fn(async () => ({ termDocument: { id: "od", version: 2, lineageId: "l" }, generationManifestId: "m1", issuanceManifestId: "m2", replayed: false, resumed: false })),
   getContractComposedTerm: vi.fn(async () => ({ addendum: { id: "c-1", sequence: 0, status: "minuta" }, formalized: false, draft: null, review: null, currentTerm: null })),
+  // ADOPTION-FAST-01 — adoção da minuta do APOSTILAMENTO (manager) e a leitura.
+  adoptComposedApostilleTerm: vi.fn(async () => ({ termDocument: { id: "od", version: 2, lineageId: "l" }, generationManifestId: "m1", issuanceManifestId: "m2", replayed: false, resumed: false })),
+  getApostilleComposedTerm: vi.fn(async () => ({ addendum: { id: "apo-1", sequence: 1, status: "reajuste" }, formalized: false, draft: null, review: null, currentTerm: null })),
 }));
 
 // CONTRACTUAL-READINESS-01 (complemento) — estado dos campos do termo: mockado (aqui só importa o piso de papel).
@@ -169,6 +172,8 @@ const VALID_INPUT: Record<ContractWorkspaceProcedureName, unknown> = {
   contractComposedTerm: { contractId: CID, kind: "contrato" },
   adoptComposedContractTerm: { contractId: CID, generatedDocumentId: "gd-1", contentHash: "a".repeat(64), idempotencyKey: "new006-cmd-adopt-c" },
   adoptComposedExtinctionTerm: { contractId: CID, generatedDocumentId: "gd-1", contentHash: "a".repeat(64), idempotencyKey: "new006-cmd-adopt-x" },
+  apostilleComposedTerm: { contractId: CID, apostilleId: "apo-1" },
+  adoptComposedApostilleTerm: { contractId: CID, apostilleId: "apo-1", generatedDocumentId: "gd-1", contentHash: "a".repeat(64), idempotencyKey: "new006-cmd-adopt-a" },
   formalizeAddendum: { contractId: CID, addendumId: "adt-1", signedOn: "2026-11-20", formalizationReference: "Termo assinado", idempotencyKey: "new006-cmd-form" },
   createApostille: { contractId: CID, kind: "reajuste", idempotencyKey: "new006-cmd-apo" },
   registerOccurrence: { contractId: CID, description: "atraso na entrega" },
@@ -193,7 +198,7 @@ const EFFECT_MOCKS = () => [
   contractService.createFromProcurement, contractService.createFromDirectProcurement, contractService.importExternalContract,
   contractService.createManualContract, contractService.registerInForceLegacyContract, contractService.generateContractDocument, contractService.createAddendum, contractService.formalizeAddendum,
   contractService.createApostille, contractService.registerOccurrence, contractService.requestContractLegalOpinion,
-  externalLegal.recordAddendumExternalLegalOpinion, composedTerm.adoptComposedAddendumTerm, composedTerm.adoptComposedContractTerm, composedTerm.adoptComposedExtinctionTerm, externalLegal.recordContractExternalLegalOpinion,
+  externalLegal.recordAddendumExternalLegalOpinion, composedTerm.adoptComposedAddendumTerm, composedTerm.adoptComposedContractTerm, composedTerm.adoptComposedExtinctionTerm, composedTerm.adoptComposedApostilleTerm, externalLegal.recordContractExternalLegalOpinion,
   lifecycle.activateContract, lifecycle.registerContractPublication, lifecycle.extinguishContract, lifecycle.formalizeApostille,
   contractDb.insertContractWorkspace, idem.checkIdempotency, idem.saveIdempotencyResult, idem.failIdempotencyKey,
   h.cas, h.recordProcessEvent,
@@ -241,7 +246,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
 
   it("a matriz cobre EXATAMENTE as procedures do router (nova procedure ⇒ atualizar a matriz deliberadamente)", () => {
     expect(Object.keys(CONTRACT_WORKSPACE_RBAC_MATRIX).sort()).toEqual(procedures);
-    expect(procedures).toHaveLength(35); // HOM-MODEL-JOURNEY-01 — + templateComposition (leitura); CONTRACTUAL-OPERATIONAL-FINAL-01 — + estado do ciclo de vida, controle jurídico da minuta (registro e download), ativação, divulgação, extinção e formalização do apostilamento; CONTRACTUAL-READINESS-01 — + addendumComposedTerm e instrumentFieldsState (leituras); CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); INTEGRATION-FINAL-02 — + contractComposedTerm (leitura), adoptComposedContractTerm e adoptComposedExtinctionTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
+    expect(procedures).toHaveLength(37); // ADOPTION-FAST-01 — + apostilleComposedTerm (leitura) e adoptComposedApostilleTerm (manager);  HOM-MODEL-JOURNEY-01 — + templateComposition (leitura); CONTRACTUAL-OPERATIONAL-FINAL-01 — + estado do ciclo de vida, controle jurídico da minuta (registro e download), ativação, divulgação, extinção e formalização do apostilamento; CONTRACTUAL-READINESS-01 — + addendumComposedTerm e instrumentFieldsState (leituras); CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); INTEGRATION-FINAL-02 — + contractComposedTerm (leitura), adoptComposedContractTerm e adoptComposedExtinctionTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
   });
 
   it("o builder declarado no código-fonte confere com a matriz, procedure a procedure", () => {
@@ -253,7 +258,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
     }
     // Nenhuma mutation ficou em tenantProcedure.
     const tenantDecls = [...src.matchAll(/\n  (\w+): tenantProcedure\b/g)].map(m => m[1]).sort();
-    expect(tenantDecls).toEqual(["addendumComposedTerm", "contractComposedTerm", "contractLifecycleState", "getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getContractExternalLegalOpinionDownload", "getLegalOpinion", "instrumentFieldsState", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance", "templateComposition"]);
+    expect(tenantDecls).toEqual(["addendumComposedTerm", "apostilleComposedTerm", "contractComposedTerm", "contractLifecycleState", "getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getContractExternalLegalOpinionDownload", "getLegalOpinion", "instrumentFieldsState", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance", "templateComposition"]);
   });
 
   it("todas as mutations exigem pelo menos operator; as leituras seguem tenantProcedure", () => {
@@ -313,17 +318,17 @@ describe("NEW-006 — comportamento por papel (router real, serviços mockados)"
     }
   }
 
-  it("viewer é recusado em TODAS as 21 mutations e aceito nas 13 leituras", () => {
+  it("viewer é recusado em TODAS as 22 mutations e aceito nas 14 leituras", () => {
     const denied = names.filter(n => !allowed("viewer", n));
     expect(denied.sort()).toEqual([
-      "activateContract", "adoptComposedAddendumTerm", "adoptComposedContractTerm", "adoptComposedExtinctionTerm", "createAddendum", "createApostille", "createFromDirectProcurement", "createFromProcurement", "createManual",
+      "activateContract", "adoptComposedAddendumTerm", "adoptComposedApostilleTerm", "adoptComposedContractTerm", "adoptComposedExtinctionTerm", "createAddendum", "createApostille", "createFromDirectProcurement", "createFromProcurement", "createManual",
       "extinguishContract", "formalizeAddendum", "formalizeApostille", "generateDocuments", "importExternalContract", "recordAddendumExternalLegalOpinion",
       "recordContractExternalLegalOpinion", "registerContractPublication", "registerInForceContract", "registerOccurrence", "requestLegalOpinion", "updateContract",
     ]);
   });
 
   it("operator é recusado exatamente nos atos institucionais (aditivo, apostilamento, ativação, divulgação, extinção, legado)", () => {
-    expect(names.filter(n => !allowed("operator", n)).sort()).toEqual(["activateContract", "adoptComposedAddendumTerm", "adoptComposedContractTerm", "adoptComposedExtinctionTerm", "createAddendum", "createApostille", "extinguishContract", "formalizeAddendum", "formalizeApostille", "registerContractPublication", "registerInForceContract"]);
+    expect(names.filter(n => !allowed("operator", n)).sort()).toEqual(["activateContract", "adoptComposedAddendumTerm", "adoptComposedApostilleTerm", "adoptComposedContractTerm", "adoptComposedExtinctionTerm", "createAddendum", "createApostille", "extinguishContract", "formalizeAddendum", "formalizeApostille", "registerContractPublication", "registerInForceContract"]);
   });
 });
 
