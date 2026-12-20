@@ -72,17 +72,19 @@ async function main(): Promise<void> {
 
     const url = (d: string, host = admin.host) => `mysql://${admin.user}:${admin.password}@${host}:${admin.port}/${d}`;
     const otherUuid = "00000000-0000-4000-8000-000000000000";
+    const otherUuid2 = "00000000-0000-4000-8000-000000000001"; // SEG-02: exatamente 2 servidores proibidos (produção e staging)
     const wrongCa = path.join(work, "wrong-ca.pem");
     const gen = spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=fixture-wrong-ca", "-days", "1", "-keyout", path.join(work, "k.pem"), "-out", wrongCa], { encoding: "utf8" });
     if (gen.status !== 0) fail("openssl não gerou a CA errada da fixture.");
-    const good = { REHEARSAL_MODE: "fixture", RESTORE_TARGET_URL: url(db), RESTORE_DB_SSL_CA: ca, REHEARSAL_FORBIDDEN_SERVER_UUIDS: otherUuid };
+    const good = { REHEARSAL_MODE: "fixture", RESTORE_TARGET_URL: url(db), RESTORE_DB_SSL_CA: ca, REHEARSAL_FORBIDDEN_SERVER_UUIDS: `${otherUuid},${otherUuid2}` };
 
     const run = (name: string, env: Record<string, string>, expectCode: 0 | 1, expectText?: string) => {
       const evidence = path.join(work, `${name.replace(/\W+/g, "_")}.md`);
       const r = spawnSync(TSX, [SCRIPT], { env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? work, REHEARSAL_EVIDENCE_PATH: evidence, ...env }, encoding: "utf8" });
       const out = `${r.stdout}\n${r.stderr}`;
       const ev = existsSync(evidence) ? readFileSync(evidence, "utf8") : "";
-      const leaked = admin.password.length > 3 && (out.includes(admin.password) || ev.includes(admin.password));
+      const leaked = (admin.password.length > 3 && (out.includes(admin.password) || ev.includes(admin.password)))
+        || out.toLowerCase().includes(uuid.toLowerCase()) || ev.toLowerCase().includes(uuid.toLowerCase()); // SEG-02: UUID real nunca registrado
       const textOk = !expectText || out.includes(expectText) || ev.includes(expectText);
       const pass = r.status === expectCode && textOk && !leaked;
       if (!pass) { ok = false; console.error(`--- ${name}: exit ${r.status} (esperado ${expectCode})${leaked ? " SENHA VAZOU" : ""}\n${out}\n${ev}`); }
@@ -102,6 +104,9 @@ async function main(): Promise<void> {
     run("N8 CA com chave privada", { ...good, RESTORE_DB_SSL_CA: `${ca}\n-----BEGIN PRIVATE KEY-----\nX\n-----END PRIVATE KEY-----` }, 1, "chave privada");
     run("N9 modo remote sem ambiente selecionado", { ...good, REHEARSAL_MODE: "remote", RESTORE_TARGET_URL: url(db, "drill.proxy.invalid") }, 1, "DB_TARGET");
     run("N10 modo ausente", { ...good, REHEARSAL_MODE: "" }, 1, "REHEARSAL_MODE");
+    run("N11 só 1 UUID proibido", { ...good, REHEARSAL_FORBIDDEN_SERVER_UUIDS: otherUuid }, 1, "exatamente 2");
+    run("N12 UUID proibido repetido", { ...good, REHEARSAL_FORBIDDEN_SERVER_UUIDS: `${otherUuid},${otherUuid.toUpperCase()}` }, 1, "repetido");
+    run("N13 destino com @@server_uuid proibido (staging, caixa alta)", { ...good, REHEARSAL_FORBIDDEN_SERVER_UUIDS: `${uuid.toUpperCase()},${otherUuid}` }, 1, "PROIBIDOS");
     const untouched = (await ledgerNow()) === ledgerBase;
     results.push(["Ledger da fixture intacto após os negativos", `${ledgerBase} → ${await ledgerNow()}`, untouched ? "OK" : "DIVERGIU"]);
     if (!untouched) ok = false;

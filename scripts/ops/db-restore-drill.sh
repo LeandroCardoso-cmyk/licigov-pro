@@ -4,6 +4,7 @@
 # destino ≠ origem e ≠ banco do outro ambiente, e banco de destino nomeado licigov_restore_drill[_sufixo].
 #
 # Entrada (env): DB_TARGET, BACKUP_DATABASE_URL (origem, só comparação), RESTORE_TARGET_URL (destino),
+# REHEARSAL_FORBIDDEN_SERVER_UUIDS (2 UUIDs proibidos: produção e staging),
 # RESTORE_DB_SSL_CA (PEM da CA do DESTINO), BACKUP_ENCRYPTION_KEY. Diretório corrente = onde o artifact cifrado
 # foi baixado.
 # Invariantes: TODA conexão ao destino usa TLS --ssl-mode=VERIFY_CA com a CA do destino (sem CA, CA que não
@@ -24,7 +25,8 @@ SRC_URL="${BACKUP_DATABASE_URL:-}"
 TGT_URL="${RESTORE_TARGET_URL:-}"
 TGT_CA="${RESTORE_DB_SSL_CA:-}"
 ENC_KEY="${BACKUP_ENCRYPTION_KEY:-}"
-unset BACKUP_DATABASE_URL RESTORE_TARGET_URL RESTORE_DB_SSL_CA
+FORBIDDEN_UUIDS="${REHEARSAL_FORBIDDEN_SERVER_UUIDS:-}"
+unset BACKUP_DATABASE_URL RESTORE_TARGET_URL RESTORE_DB_SSL_CA REHEARSAL_FORBIDDEN_SERVER_UUIDS
 export ENC_KEY
 unset BACKUP_ENCRYPTION_KEY
 
@@ -34,6 +36,8 @@ STEP="início"
 OK=0
 CA_DIR=""
 TLS_MODE="não estabelecido"
+IDENTITY="não verificada"
+TGT_CA_SHA256="-"
 
 # Falha em qualquer etapa ⇒ evidência FAIL (sem dados/hosts/URLs/secrets), limpeza e o MESMO código de saída.
 on_exit() {
@@ -51,6 +55,8 @@ on_exit() {
       echo "| Ambiente | ${DB_TARGET:-?} |"
       echo "| Etapa que falhou | ${STEP} |"
       echo "| TLS no destino | ${TLS_MODE} |"
+      echo "| Identidade do destino | ${IDENTITY} |"
+      echo "| CA do destino (SHA-256) | ${TGT_CA_SHA256} |"
       echo "| Resultado agregado | FAIL (exit ${rc}) |"
       echo
       echo "> Restauração NÃO comprovada. Nenhum registro, host, URL ou secret nesta evidência."
@@ -68,6 +74,19 @@ START=$SECONDS
 [ -n "${TGT_URL:-}" ] || { echo "❌ RESTORE_TARGET_URL ausente (destino obrigatório)."; exit 1; }
 [ -n "${ENC_KEY:-}" ] || { echo "❌ BACKUP_ENCRYPTION_KEY ausente (drill exige backup cifrado)."; exit 1; }
 
+# 0a) PROD-DATA-GATE-02 (SEG-02): identidade dos servidores PROIBIDOS (produção e staging), já validada e mascarada pelo
+# seletor; revalidada aqui (defesa em profundidade) ANTES de qualquer conexão. Valores nunca impressos.
+STEP="identidades proibidas"
+FORBIDDEN_UUIDS="$(printf '%s' "$FORBIDDEN_UUIDS" | tr '[:upper:]' '[:lower:]' | tr -s ', \r\n\t' ',' | sed 's/^,//; s/,$//')"
+[ -n "$FORBIDDEN_UUIDS" ] || { echo "❌ REHEARSAL_FORBIDDEN_SERVER_UUIDS ausente — informe por secret o @@server_uuid de produção e de staging."; exit 1; }
+IFS=',' read -r -a FORBIDDEN_LIST <<< "$FORBIDDEN_UUIDS"
+UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+[ "${#FORBIDDEN_LIST[@]}" -eq 2 ] || { echo "❌ REHEARSAL_FORBIDDEN_SERVER_UUIDS precisa de exatamente 2 UUIDs (produção e staging)."; exit 1; }
+for u in "${FORBIDDEN_LIST[@]}"; do
+  [[ "$u" =~ $UUID_RE ]] || { echo "❌ REHEARSAL_FORBIDDEN_SERVER_UUIDS contém valor que não é UUID."; exit 1; }
+done
+[ "${FORBIDDEN_LIST[0]}" != "${FORBIDDEN_LIST[1]}" ] || { echo "❌ REHEARSAL_FORBIDDEN_SERVER_UUIDS com UUID repetido."; exit 1; }
+
 # 0b) CA do DESTINO obrigatória e válida ANTES de qualquer conexão (só certificado; material privado é recusado).
 STEP="CA do destino"
 [ -n "$TGT_CA" ] || { echo "❌ RESTORE_DB_SSL_CA ausente — o destino só é acessado com TLS VERIFY_CA."; exit 1; }
@@ -80,6 +99,7 @@ printf '%s\n' "$TGT_CA" > "$TGT_CA_FILE"
 chmod 600 "$TGT_CA_FILE"
 unset TGT_CA
 openssl x509 -noout -in "$TGT_CA_FILE" 2>/dev/null || { echo "❌ RESTORE_DB_SSL_CA não é um certificado X.509 legível."; exit 1; }
+TGT_CA_SHA256="$(openssl x509 -noout -fingerprint -sha256 -in "$TGT_CA_FILE" | cut -d= -f2)"
 
 # Parser via URL nativa do Node (robusto a porta ausente, caracteres especiais e '@' na
 # senha percent-encoded). Emite ${P}_{USER,PASS,HOST,PORT,DB}_B64 (base64, seguro para
@@ -169,6 +189,19 @@ SSL_CIPHER=$(printf '%s\n' "$SESSION_TLS" | awk -F'\t' '$1=="Ssl_cipher"{print $
 TLS_MODE="VERIFY_CA com RESTORE_DB_SSL_CA; ${SSL_VERSION} (${SSL_CIPHER:-?}); hostname NÃO conferido"
 echo "✅ Destino acessível — TLS ${TLS_MODE}."
 
+# 2b) PROD-DATA-GATE-02 (SEG-02): o servidor EFETIVAMENTE alcançado não pode ser produção nem staging (@@server_uuid
+# fora da lista proibida) — conferido ANTES de decifrar/importar. O UUID do destino é mascarado e nunca registrado.
+STEP="identidade do destino"
+TGT_UUID="$(TGT -N -e "SELECT @@server_uuid;" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+[ "${GITHUB_ACTIONS:-}" != "true" ] || [ -z "$TGT_UUID" ] || echo "::add-mask::$TGT_UUID"
+[[ "$TGT_UUID" =~ $UUID_RE ]] || { echo "❌ @@server_uuid do destino ilegível — abortando antes de restaurar."; exit 1; }
+for u in "${FORBIDDEN_LIST[@]}"; do
+  [ "$TGT_UUID" != "$u" ] || { echo "❌ O destino tem a identidade (@@server_uuid) de um servidor PROIBIDO (produção/staging) — abortando antes de restaurar."; exit 1; }
+done
+unset TGT_UUID
+IDENTITY="@@server_uuid do destino fora da lista de 2 servidores proibidos (produção e staging); valores não registrados"
+echo "✅ Identidade do destino distinta de produção e staging."
+
 # 3) Destino VAZIO (prod/staging teriam tabelas → salvaguarda contra alvo errado).
 STEP="destino vazio"
 PRE=$(TGT -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$TGT_DB';")
@@ -245,12 +278,14 @@ cat > "$EVIDENCE" <<EOF
 | Origem | backup cifrado de ${DB_TARGET} (somente leitura; não modificada) |
 | Destino | banco licigov_restore_drill* em endpoint distinto da origem e do outro ambiente; vazio antes do restore (verificados). Projeto separado e acesso restrito: pré-requisitos do operador, não verificados pelo script |
 | TLS no destino | ${TLS_MODE} |
+| Identidade do destino | ${IDENTITY} |
+| CA do destino (SHA-256) | ${TGT_CA_SHA256} |
 | Criptografia | AES-256-CBC / PBKDF2 (openssl) |
 | Checksum SHA-256 (artifact) | ${CHK} |
 | Duração do drill | ${DUR}s |
 | Tabelas restauradas | ${TABLES} |
 | Migrations (journal) | ${MIG} |
-| Testes | TLS VERIFY_CA no destino, destino vazio+acessível, origem≠destino, checksum, schema, migrations, tabelas essenciais, isolamento tenant, órfãs, smoke join |
+| Testes | TLS VERIFY_CA no destino, identidade ≠ produção/staging, destino vazio+acessível, origem≠destino, checksum, schema, migrations, tabelas essenciais, isolamento tenant, órfãs, smoke join |
 | Isolamento | versões órfãs=${ORPHANS}, mismatch tenant=${MISMATCH} (ambos 0) |
 | Resultado agregado | PASS |
 

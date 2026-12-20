@@ -10575,8 +10575,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
-    "mtime": 1797723007.618488,
-    "ast_hash": "52a159044c6de25d2746dca5b57fe033",
+    "mtime": 1797775181.5876698,
+    "ast_hash": "beefed8e2b4efee9fb01b29c7f6713a4",
     "semantic_hash": ""
   },
   ".github/workflows/db-restore-test.yml": {
@@ -15305,18 +15305,18 @@
     "semantic_hash": ""
   },
   "scripts/ops/db-restore-drill.sh": {
-    "mtime": 1797605572.5395904,
-    "ast_hash": "5bfeac13dbc5db3d74b57ed93e4b943d",
+    "mtime": 1797775600.6218894,
+    "ast_hash": "5dbf6acba3dd7157ab9712bca07f8d66",
     "semantic_hash": ""
   },
   "scripts/ops/select-db-target.sh": {
-    "mtime": 1797723455.8354418,
-    "ast_hash": "5a46d492a30b8bdcab927546ae729a95",
+    "mtime": 1797775600.621541,
+    "ast_hash": "7ca693ed25940dabbee8a629978a19fb",
     "semantic_hash": ""
   },
   "server/__tests__/unit/db-target-select.test.ts": {
-    "mtime": 1797723455.8363078,
-    "ast_hash": "f2dac81cc4558dabb59e5e9071ea65bb",
+    "mtime": 1797775600.6223614,
+    "ast_hash": "c6c0d45adbb72c8a4289526398c14df0",
     "semantic_hash": ""
   },
   "server/__tests__/integration/homolog-e2e-canonical-ingestion-mysql-smoke.test.ts": {
@@ -15695,8 +15695,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/db-restore-drill-script.test.ts": {
-    "mtime": 1797605572.5780194,
-    "ast_hash": "aa20737cde39ea76fcbf7e927f8689c7",
+    "mtime": 1797775255.43025,
+    "ast_hash": "0200381b801dc3d148e77ebda32b134d",
     "semantic_hash": ""
   },
   "client/src/components/procurement/BudgetPendingNotice.tsx": {
@@ -18845,8 +18845,8 @@
     "semantic_hash": ""
   },
   "docs/security/incident-2026-10/PRODUCTION_DB_RUNBOOK.md": {
-    "mtime": 1797707484.0250533,
-    "ast_hash": "4cd719e9762c37309bfd88bb7254fff2",
+    "mtime": 1797775181.5879195,
+    "ast_hash": "f1afdc8a7f47168b1df4925bd499bfba",
     "semantic_hash": ""
   },
   "client/src/components/procurement/emissionGate.test.ts": {
@@ -18870,18 +18870,18 @@
     "semantic_hash": ""
   },
   "scripts/ops/migration-rehearsal-fixture.ts": {
-    "mtime": 1797723058.4803634,
-    "ast_hash": "b910c8233f6cb7129e79b113977e1a2c",
+    "mtime": 1797775600.6221151,
+    "ast_hash": "e97be8f3d708c2c9dba532994aaa092f",
     "semantic_hash": ""
   },
   "scripts/ops/migration-rehearsal.ts": {
-    "mtime": 1797723455.8358727,
-    "ast_hash": "83d399e21f7dd2fed9e743bc8199df98",
+    "mtime": 1797775172.0441446,
+    "ast_hash": "5c123dce06743399e0230797877ecc95",
     "semantic_hash": ""
   },
   "server/__tests__/unit/migration-rehearsal.test.ts": {
-    "mtime": 1797723455.836724,
-    "ast_hash": "76dd7495f03819df937319f9144fc853",
+    "mtime": 1797775201.9312696,
+    "ast_hash": "2941ea4fd6965282c680f709cd7be7ef",
     "semantic_hash": ""
   }
 }

@@ -3,10 +3,12 @@
  * workflow. Só valores sintéticos; a prova com banco real (fixture TLS) está em scripts/ops/migration-rehearsal-fixture.ts.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import {
-  aggregateHash, expectedLedger, parseMysqlUrl, preflightRefusals, prefixFolder, readJournal, resolveRehearsalConfig, verdict,
+  aggregateHash, caFingerprint, expectedLedger, parseMysqlUrl, preflightRefusals, prefixFolder, readJournal, resolveRehearsalConfig, verdict,
   type PreflightFacts,
 } from "../../../scripts/ops/migration-rehearsal";
 
@@ -58,6 +60,9 @@ describe("resolveRehearsalConfig — recusas antes de conectar", () => {
     ["CA não PEM", { RESTORE_DB_SSL_CA: "abc" }, "não é um certificado PEM"],
     ["UUIDs proibidos ausentes", { REHEARSAL_FORBIDDEN_SERVER_UUIDS: "" }, "REHEARSAL_FORBIDDEN_SERVER_UUIDS vazio"],
     ["UUID proibido inválido", { REHEARSAL_FORBIDDEN_SERVER_UUIDS: "prod" }, "não é UUID"],
+    ["só 1 UUID proibido (SEG-02 exige produção e staging)", { REHEARSAL_FORBIDDEN_SERVER_UUIDS: UUID_A }, "exatamente 2"],
+    ["3 UUIDs proibidos", { REHEARSAL_FORBIDDEN_SERVER_UUIDS: `${UUID_A},${UUID_B},33333333-3333-4333-8333-333333333333` }, "exatamente 2"],
+    ["UUID proibido repetido (inclusive caixa diferente)", { REHEARSAL_FORBIDDEN_SERVER_UUIDS: `${UUID_A},${UUID_A.toUpperCase()}` }, "repetido"],
     ["migration medida inexistente", { REHEARSAL_TIMED_TAG: "9999_x" }, "REHEARSAL_TIMED_TAG"],
   ])("%s", (_n, patch, msg) => {
     expect(errs({ ...REMOTE, ...patch })).toContain(msg);
@@ -135,9 +140,35 @@ describe("workflow — ensaio só por dispatch, depois do drill, pelo seletor", 
     expect(job).toContain("if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_restore_drill && inputs.run_migration_rehearsal }}");
     expect(yml).toMatch(/run_migration_rehearsal:\n\s+description:[^\n]*\n\s+type: boolean\n\s+default: false/);
   });
+  it("SEG-02: UUIDs proibidos só por secret (drill e ensaio), nunca por input público", () => {
+    expect(yml).not.toMatch(/forbidden_server_uuids|inputs\.forbidden/);
+    expect(job).toContain("REHEARSAL_FORBIDDEN_SERVER_UUIDS: ${{ secrets.REHEARSAL_FORBIDDEN_SERVER_UUIDS }}");
+    const drill = yml.slice(yml.indexOf("  restore-drill:"), yml.indexOf("  migration-rehearsal:"));
+    expect(drill).toContain("REHEARSAL_FORBIDDEN_SERVER_UUIDS: ${{ secrets.REHEARSAL_FORBIDDEN_SERVER_UUIDS }}");
+    const backup = yml.slice(yml.indexOf("  backup:"), yml.indexOf("  restore-drill:"));
+    expect(backup).not.toContain("REHEARSAL_FORBIDDEN_SERVER_UUIDS"); // backup agendado sem requisito novo
+  });
   it("passa pelo seletor (rehearsal) e em modo remote; sem chave de cifra nem DATABASE_URL", () => {
     expect(job).toContain("select-db-target.sh rehearsal --");
     expect(job).toContain('REHEARSAL_MODE: "remote"');
     expect(job).not.toMatch(/BACKUP_ENCRYPTION_KEY|[^_]DATABASE_URL: \$\{\{/);
+  });
+});
+
+describe("caFingerprint — identidade pública da CA do destino na evidência", () => {
+  it("certificado ilegível ⇒ 'ilegível' (nunca lança nem ecoa o conteúdo)", () => {
+    expect(caFingerprint(CA)).toBe("ilegível");
+  });
+  it("certificado real ⇒ mesmo SHA-256 do openssl (o operador confere com o fingerprint anotado)", () => {
+    const d = mkdtempSync(path.join(tmpdir(), "reh-ca-"));
+    try {
+      const crt = path.join(d, "ca.pem");
+      const g = spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", path.join(d, "k.pem"), "-out", crt, "-days", "1", "-subj", "/CN=reh"], { encoding: "utf8" });
+      expect(g.status).toBe(0);
+      const o = spawnSync("openssl", ["x509", "-noout", "-fingerprint", "-sha256", "-in", crt], { encoding: "utf8" });
+      expect(caFingerprint(readFileSync(crt, "utf8"))).toBe(o.stdout.trim().split("=")[1]);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 });

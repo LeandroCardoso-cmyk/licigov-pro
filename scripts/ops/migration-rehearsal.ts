@@ -14,13 +14,13 @@
  *  - `fixture` (CI, fixture sintética): o destino precisa ser loopback (nunca um banco remoto), com o mesmo TLS.
  *
  * Fail-closed ANTES de qualquer DDL: modo/ambiente; URL bem formada; banco `licigov_restore_drill[_sufixo]`; CA de
- * certificado (sem chave privada); lista de @@server_uuid PROIBIDOS (origem/staging) informada pelo operador e
+ * certificado (sem chave privada); lista de @@server_uuid PROIBIDOS (secret, exatamente 2: produção e staging) e
  * válida; sessão com TLS; @@server_uuid do destino fora da lista; destino RESTAURADO (tabelas > 0 e ledger do Drizzle
  * presente e não vazio); ledger do destino não mais novo que o journal do código; lock de release livre.
  *
  * Nada de host/URL/senha/registro no log nem na evidência: só contagens, hashes, durações e o resultado.
  */
-import { createHash } from "crypto";
+import { createHash, X509Certificate } from "crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import os from "os";
 import path from "path";
@@ -43,6 +43,15 @@ export type RehearsalConfig = {
 
 const DRILL_DB = /^licigov_restore_drill(_[A-Za-z0-9_]+)?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Fingerprint SHA-256 da CA do destino (certificado público), no formato do `openssl x509 -fingerprint -sha256`. */
+export function caFingerprint(pem: string): string {
+  try {
+    return new X509Certificate(pem).fingerprint256;
+  } catch {
+    return "ilegível";
+  }
+}
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "::", "0.0.0.0"]);
 const isLoopback = (h: string) => LOOPBACK.has(h) || /^127\./.test(h);
 
@@ -80,8 +89,11 @@ export function resolveRehearsalConfig(env: Record<string, string | undefined>, 
   else if (/PRIVATE KEY/.test(ca)) errors.push("RESTORE_DB_SSL_CA contém chave privada — informe só o certificado da CA.");
   else if (!ca.includes("-----BEGIN CERTIFICATE-----")) errors.push("RESTORE_DB_SSL_CA não é um certificado PEM.");
   const forbiddenUuids = (env.REHEARSAL_FORBIDDEN_SERVER_UUIDS ?? "").split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (forbiddenUuids.length === 0) errors.push("REHEARSAL_FORBIDDEN_SERVER_UUIDS vazio — informe o @@server_uuid da origem (e de staging) para recusar o banco errado.");
+  // PROD-DATA-GATE-02 (SEG-02): exatamente 2 UUIDs válidos e distintos (produção e staging), vindos de secret.
+  if (forbiddenUuids.length === 0) errors.push("REHEARSAL_FORBIDDEN_SERVER_UUIDS vazio — informe por secret o @@server_uuid de produção e de staging para recusar o banco errado.");
   else if (forbiddenUuids.some((u) => !UUID.test(u))) errors.push("REHEARSAL_FORBIDDEN_SERVER_UUIDS com valor que não é UUID.");
+  else if (new Set(forbiddenUuids).size !== forbiddenUuids.length) errors.push("REHEARSAL_FORBIDDEN_SERVER_UUIDS com UUID repetido — informe os 2 servidores distintos (produção e staging).");
+  else if (forbiddenUuids.length !== 2) errors.push(`REHEARSAL_FORBIDDEN_SERVER_UUIDS precisa de exatamente 2 UUIDs (produção e staging); recebidos ${forbiddenUuids.length}.`);
   const timedTag = env.REHEARSAL_TIMED_TAG?.trim() || journal[journal.length - 1]?.tag || "";
   if (!journal.some((e) => e.tag === timedTag)) errors.push("REHEARSAL_TIMED_TAG não existe no journal.");
   if (errors.length > 0) return { errors };
@@ -227,6 +239,8 @@ export async function main(): Promise<number> {
     step = "pré-flight do destino";
     const tls = await one(connection, "SHOW SESSION STATUS LIKE 'Ssl_version'");
     const id = await one(connection, "SELECT @@server_uuid AS u, DATABASE() AS d, VERSION() AS v");
+    // O UUID do destino nunca é registrado; no Actions ele é mascarado antes de qualquer outra saída.
+    if (process.env.GITHUB_ACTIONS === "true" && id.u) process.stdout.write(`::add-mask::${String(id.u)}\n`);
     const tables = await one(connection, "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()");
     const lock = await one(connection, "SELECT IS_USED_LOCK(?) AS l", [MIGRATION_LOCK_NAME]);
     const ledger = await ledgerFacts(connection);
@@ -234,7 +248,7 @@ export async function main(): Promise<number> {
       tlsVersion: String(tls?.Value ?? ""), serverUuid: String(id.u ?? ""), currentDatabase: String(id.d ?? ""), tables: Number(tables.n),
       ledgerPresent: ledger.present, ledgerRows: ledger.rows, ledgerLastCreatedAt: ledger.last, lockFree: lock.l === null,
     };
-    rows.push(["MySQL do destino", String(id.v)], ["TLS no destino", `VERIFY_CA com a CA do destino; ${facts.tlsVersion || "sem TLS"}; hostname não conferido`]);
+    rows.push(["MySQL do destino", String(id.v)], ["CA do destino (SHA-256)", caFingerprint(cfg.ca)], ["TLS no destino", `VERIFY_CA com a CA do destino; ${facts.tlsVersion || "sem TLS"}; hostname não conferido`]);
     const refusals = preflightRefusals(facts, cfg, journal);
     if (refusals.length > 0) {
       for (const r of refusals) console.error(`❌ ${r}`);

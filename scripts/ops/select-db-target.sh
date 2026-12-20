@@ -27,6 +27,8 @@
 #
 #   8. rehearsal (ensaio de migrations no destino do drill, PROD-DATA-GATE-01): as MESMAS regras 6–7 do drill, sem a
 #      chave de cifra (o ensaio não lê o dump) — nunca aponta para a origem nem para o outro ambiente.
+#   9. drill e rehearsal (PROD-DATA-GATE-02): secret REHEARSAL_FORBIDDEN_SERVER_UUIDS com exatamente 2 UUIDs válidos
+#      e distintos (produção e staging), mascarados um a um no Actions e repassados normalizados ao comando.
 #
 # Uso: bash scripts/ops/select-db-target.sh <backup|audit|drill|rehearsal> -- <comando> [args…]
 # Saída não sensível: GITHUB_OUTPUT ← target=<production|staging>; variável DB_TARGET no comando.
@@ -129,6 +131,33 @@ if [ "$KIND" = "drill" ] || [ "$KIND" = "rehearsal" ]; then
   if [ -n "${!src_ca:-}" ] && [ "${CHOSEN[RESTORE_DB_SSL_CA]}" = "${!src_ca}" ]; then
     fail "${PREFIX#PRODUCTION_}RESTORE_DB_SSL_CA igual à CA da ORIGEM — informe a CA da instância de destino."
   fi
+  # PROD-DATA-GATE-02 (SEG-02): identidade dos servidores PROIBIDOS (@@server_uuid de produção e de staging) vem só
+  # do secret REHEARSAL_FORBIDDEN_SERVER_UUIDS — nunca de input público. Exatamente 2 UUIDs válidos e distintos; o
+  # drill e o ensaio recusam um destino com qualquer um deles ANTES de decifrar/importar/DDL. Nenhum valor é impresso;
+  # no GitHub Actions cada UUID é mascarado individualmente (a máscara do secret inteiro não cobre as partes).
+  raw_uuids="${REHEARSAL_FORBIDDEN_SERVER_UUIDS:-}"
+  [ -n "$raw_uuids" ] || fail "Secret REHEARSAL_FORBIDDEN_SERVER_UUIDS ausente (@@server_uuid de produção e de staging) — drill/ensaio recusados."
+  IFS=', ' read -r -a uuid_list <<< "$(printf '%s' "$raw_uuids" | tr '\r\n\t' '   ')"
+  declare -A uuid_seen=()
+  norm_uuids=()
+  for u in "${uuid_list[@]}"; do
+    [ -n "$u" ] || continue
+    # Só tokens com cara de identificador (≥ 8): uma máscara curta apagaria trechos legítimos do log.
+    if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ "${#u}" -ge 8 ]; then
+      echo "::add-mask::$u"
+      echo "::add-mask::$(printf '%s' "$u" | tr '[:upper:]' '[:lower:]')"
+      echo "::add-mask::$(printf '%s' "$u" | tr '[:lower:]' '[:upper:]')"
+    fi
+    lu="$(printf '%s' "$u" | tr '[:upper:]' '[:lower:]')"
+    [[ "$lu" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] \
+      || fail "REHEARSAL_FORBIDDEN_SERVER_UUIDS contém valor que não é UUID — recusado."
+    [ -z "${uuid_seen[$lu]:-}" ] || fail "REHEARSAL_FORBIDDEN_SERVER_UUIDS com UUID repetido — informe os 2 servidores distintos (produção e staging)."
+    uuid_seen[$lu]=1
+    norm_uuids+=("$lu")
+  done
+  [ "${#norm_uuids[@]}" -eq 2 ] \
+    || fail "REHEARSAL_FORBIDDEN_SERVER_UUIDS precisa de exatamente 2 UUIDs (produção e staging); recebidos ${#norm_uuids[@]}."
+  CHOSEN[REHEARSAL_FORBIDDEN_SERVER_UUIDS]="${norm_uuids[0]},${norm_uuids[1]}"
 fi
 
 # Remove TODOS os candidatos (dos dois ambientes) antes de executar o comando.
@@ -136,6 +165,7 @@ for v in $(compgen -e); do
   case "$v" in PRODUCTION_*|STAGING_*) unset "$v" ;; esac
 done
 unset DB_TARGET_INPUT
+case "$KIND" in drill|rehearsal) : ;; *) unset REHEARSAL_FORBIDDEN_SERVER_UUIDS ;; esac
 for name in "${!CHOSEN[@]}"; do
   export "$name=${CHOSEN[$name]}"
 done
