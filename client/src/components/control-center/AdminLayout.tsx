@@ -10,7 +10,7 @@
 import { Link, useLocation } from "wouter";
 import { confirmPendingLeave } from "@/lib/leaveGuard";
 import type { LucideIcon } from "lucide-react";
-import { Building, Building2, ClipboardList, FileCheck2, Gauge, KeyRound, LockKeyhole, LogOut, ShieldCheck, Users, Briefcase, Loader2, Wallet } from "lucide-react";
+import { Building, Building2, ClipboardList, FileCheck2, Gauge, KeyRound, LifeBuoy, LockKeyhole, LogOut, ShieldCheck, Users, Briefcase, Loader2, Wallet } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { APP_LOGO } from "@/const";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,6 +39,8 @@ export const CONTROL_CENTER_NAV: readonly NavItem[] = [
   { label: "Organizações", path: "/admin/organizacoes", icon: Building2 },
   { label: "Equipe da plataforma", path: "/admin/equipe", icon: Users },
   { label: "Segurança", path: "/admin/seguranca", icon: LockKeyhole },
+  // COMMERCIAL-OPS-UI-01 — recuperação excepcional de acesso de órgão (D2): só o Owner enxerga; o servidor revalida.
+  { label: "Recuperação de acesso", path: "/admin/recuperacao-acesso", icon: LifeBuoy, capability: "platform.owner" },
 ];
 
 export const CONTROL_CENTER_SECURITY_PATH = "/admin/seguranca";

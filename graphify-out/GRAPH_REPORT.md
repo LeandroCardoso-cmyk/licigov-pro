@@ -1,16 +1,16 @@
 # Graph Report - licigov-pro  (2026-12-20)
 
 ## Corpus Check
-- 3741 files · ~6,942,613 words
+- 3745 files · ~6,946,704 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 29769 nodes · 73512 edges · 1181 communities (1036 shown, 145 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 601 edges (avg confidence: 0.74)
+- 29796 nodes · 73610 edges · 1151 communities (1015 shown, 136 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 602 edges (avg confidence: 0.74)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7a30b02c`
+- Built from commit: `1a419fcf`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,153 +19,153 @@
 - cn
 - diff-match-patch
 - ports.ts
-- variableCatalog2.ts
-- badge.tsx
-- institutionalDecision.ts
+- tabularExtraction.ts
+- ProcessDetails.tsx
+- p0-pilot-foundation.test.ts
 - itemMaterializationService.ts
 - composer.ts
-- documentPromotionService.ts
-- ControlCenterStaff.tsx
+- contracts.ts
+- dialog.tsx
 - domain/institutionalTemplates/index.ts
-- lc123ExclusivityService.ts
-- procurementProcessService.ts
-- licenseGovernance.ts
+- priceResearchReview.ts
+- draftContentHash
+- department-operation/labels.ts
 - ontologyValidation.ts
-- legalOpinionAuthorityService.ts
+- legalOpinionWorkspaceRouter.ts
 - templateCompositionService.ts
 - quoteProvenance.ts
 - sprint50-workspace.test.ts
 - institutionalTemplatesView.ts
 - releaseMigrate.ts
 - structuredAuthoringService.ts
-- documentVersionService.ts
+- rc47-institutional-knowledge-framework.test.ts
 - contractService.ts
 - ProcurementItemsWorkspace.tsx
 - contractLifecycleService.ts
 - ingestionUploadService.ts
 - institutionalRequestService.ts
-- doc-readiness-01-candidates.test.ts
-- procurement.ts
+- modelPackages.ts
+- procurementProcessRouter.ts
 - sprint34-pilot-readiness.test.ts
 - new003-lgpd-export-disabled.test.ts
 - rcx1-institutional-experience-framework.test.ts
 - rc46-federal-procurement-corpus-package.test.ts
-- editalReadiness.ts
+- officialCatalog.ts
 - legalReasoning.ts
 - procurementItemsService.ts
 - rcx2-institutional-bootstrap-framework.test.ts
 - documentIntakeService.ts
 - sprint32-production-hardening.test.ts
 - directProcurementService.ts
-- externalLegalOpinionService.ts
-- rc461-normative-foundation.test.ts
+- itemCatalogClassificationService.ts
+- officialCorpusIngestion.ts
 - dependencies
-- platformSecurity.ts
+- admin-4-control-center-pure.test.ts
 - ProcurementItemPanel.tsx
 - getDb
 - sprint35-pilot-execution.test.ts
-- bootstrap.ts
+- prompt09-addendum-integrity-mysql-smoke.test.ts
 - rc462-knowledge-binding-framework.test.ts
-- institutionalTemplatesRouter.ts
+- importPipeline.ts
 - institutionalTemplatesE2eWorld.ts
-- ai.ts
+- ai-cost-enforcement-01.test.ts
 - draftSnapshotExportService.ts
-- controlCenterRouter.ts
-- institutionalKnowledgeIntegration.ts
+- platformAuthority.ts
+- officialCorpusBuilder.ts
 - documentDrafting.ts
-- admin-ux-02-commercial-ux.test.ts
+- commercialCommitmentAmount.ts
 - devDependencies
 - PRODUCT_NORTH_STAR.md
 - App.tsx
 - aiWorkflow.ts
 - sprint47-institutional-rag.test.ts
-- tenantAccessRecoveryService.ts
-- react
+- ProcurementExecutor
+- DraftSnapshotExportDialog.tsx
 - processLifecycleService.ts
 - templates-persistence-mysql-smoke.test.ts
-- templates-edital-context-reuse-mysql-smoke.test.ts
-- canonicalContextService.ts
+- templates-edital-deferred-publication-mysql-smoke.test.ts
+- org
 - sprint48-knowledge-graph.test.ts
 - jurisprudenceReference.ts
 - RequestCard.tsx
 - governedLawCorpusMaterializer.ts
-- Usuarios.tsx
+- ClientProposalsCard.tsx
 - authoringContext.ts
 - rc45-legal-knowledge-foundation.test.ts
 - sprint40-ai-foundation.test.ts
 - integrationLayer.ts
-- db/commercialRecords.ts
+- requireControlCenterDb
 - legalFrameworkAssistant.ts
 - cognitiveProvenanceService.ts
 - fileIngestionService.ts
-- controlCenterCommercialRouter.ts
+- db/commercialRecords.ts
 - catalogIntegrationService.ts
-- trIntelligenceEngine.ts
+- clauseIntelligence.ts
 - catmatGovernanceService.ts
-- directContractsRouter.ts
+- ContractJustificationWorkspace.tsx
 - legalOntology.ts
 - prompt11-6-spreadsheet-sandbox.test.ts
 - sprint41-semantic-retrieval.test.ts
 - LiciGov Pro - TODO
 - Interface Canônica de Ingestão (PR B.2.2)
 - embeddingReindex.ts
-- rc47-institutional-knowledge-framework.test.ts
+- allBlocks
 - editalPreparation.ts
 - Módulo de Contratos
 - ✅ Checklist de Validação e Testes - LiciGov Pro
 - sprint25-hardening.test.ts
-- draftContentHash
-- sprint18-foundation.test.ts
+- sem061-governed-confirmations.test.ts
+- connection.ts
 - v
 - migration-rehearsal.ts
 - legacyBoundaries.ts
-- departmentOperation.ts
+- departmentOperationService.ts
 - collaborationRouter.ts
 - 📊 Análise Comparativa: Sistema Moreira Sales vs LiciGov Pro
 - sprint49-copilots.test.ts
 - domain/legalValidation.ts
 - embeddings.ts
 - 11. Itens da Contratação & Lotes (Canonical Procurement Items & Lots — migration 0306)
-- institutional-templates-lane-b-service.test.ts
-- templates-edital-certame-config-mysql-smoke.test.ts
+- db/contractingSubject.ts
+- catalogEvidence.ts
 - e
-- itemMatchingEngine.ts
+- sprint29-semantic-review.test.ts
 - LiciGov Pro — Histórico de Sprints
 - ProcessoLicitatorio.tsx
-- tabularExtraction.ts
-- legalOpinionObservabilityService.ts
-- rerankingService.ts
+- pdfParser.ts
+- sprint5y-legal-opinion.test.ts
+- retrievalService.ts
 - actionSafety.ts
 - aiExecutionEngine.ts
 - FeatureFlagShadowDialog.tsx
 - 🔍 Endpoints Auxiliares
 - LiciGov Pro — Arquitetura do Sistema
 - semanticRetrievalRouter.ts
-- errorShape.ts
-- departmentOperationService.ts
-- rc49-official-knowledge-corpus.test.ts
+- templates-governance-v2-mysql-smoke.test.ts
+- knowledgeDocument.ts
+- OfficialDocumentPanel.tsx
 - BoundTemplateDraftSection.tsx
 - invitationService.ts
 - priceResearchReviewGroups.ts
 - PROMPT 13 — Evolução integrada da Contratação Direta (HOM-22, HOM-23, HOM-24 + RH-01)
 - compilerOptions
-- StagingReviewDrawer.tsx
-- dfdPrefill.ts
+- institutionalDeployment.ts
+- procurementProcessService.ts
 - productionMonitoringService.ts
-- officialDocumentLifecycleService.ts
-- tableLayoutReconstructor.ts
-- sprint29-semantic-review.test.ts
-- contractItemIntelligenceService.ts
+- sem043-official-artifact-ledger.test.ts
+- m8-price-reference-governance-mysql-smoke.test.ts
+- importAnalyticsService.ts
+- itemDescriptionProposalContract.ts
 - humanApprovalService.ts
-- tenant-onboarding-router.test.ts
+- editalScopeService.ts
 - sprint295-pre-itemtr.test.ts
-- EditalWorkspace.tsx
-- procurementProcessRouter.ts
-- operationRecordScheduleBackfill.ts
+- editalTemplateBridge.ts
+- editalPreparationService.ts
+- db/processLifecycle.ts
 - sprint5xx-consolidation.test.ts
-- OwnerInsights.tsx
+- knowledgeGraphRouter.ts
 - AddendumWorkspace.tsx
-- doc-excellence-snapshot-export-mysql-smoke.test.ts
+- stageAssignmentService.ts
 - LiciGov Pro — Política Documental
 - Guia de Integração das Correções da Auditoria Técnica
 - 🔐 Painel Admin de Propostas - LiciGov Pro
@@ -183,19 +183,19 @@
 - instrumentTerms.ts
 - scripts
 - Modelos Institucionais — `tpl-ast/2` + `tpl-catalog/2` + Compilador do Modelo-Mestre (Lane B)
-- catalog-official-classification-mysql-smoke.test.ts
+- m8-catmat-decision-race-mysql-smoke.test.ts
 - sprint30-itemtr-catmat.test.ts
 - contextReuse.ts
-- operationalIncident.ts
-- operation-record-lifecycle-mysql-smoke.test.ts
+- domain/contractingSubject.ts
+- leaveGuard.test.ts
 - Inventário de Código Legado (RC-2)
 - PR A — Relatório de Remediação de Segurança e Isolamento
 - LiciGov Pro — Segurança e RBAC
 - services/gemini.ts
 - commercialProposalPdf.ts
-- decision
-- documentService.ts
-- connection.ts
+- templates-edital-operator-flow-mysql-smoke.test.ts
+- zipService.ts
+- importStagingService.ts
 - firstSteps.ts
 - RAG (Retrieval-Augmented Generation) - Arquitetura Futura
 - package.json
@@ -204,35 +204,35 @@
 - RAG-QUALITY-002 — Revisão focalizada pós-validação em staging
 - Regras de Negócio Críticas
 - contractValidation.ts
-- procurement/dfdJustificationSuggestion.ts
+- DFDWorkspace.tsx
 - 3. Fases Executadas
 - sprint501-business-domains.test.ts
 - edital-concorrencia-eletronica-bll--exclusividade-regional.md
 - Modelos Institucionais — Multi-modelo, escopo exato e fontes canônicas (Lane A)
 - P0 Piloto — Document Intake + Pesquisa de Preços → Itens Inteligentes → TR → Edital
 - model-onboarding-fast-01-mysql-smoke.test.ts
-- db/contractingSubject.ts
+- contractingSubjectReconciliationService.ts
 - LiciGov Pro — Modelo Multi-tenant
 - LiciGov Pro — Instruções para o Agente
-- documentRenderService.ts
-- legalOpinionDraft.ts
+- templates-0317-migration-mysql-smoke.test.ts
+- db-target-select.test.ts
 - LiciGov Pro — Workflows Documentais
-- Runbook — Ingestão Canônica (PR B.2.1)
-- documentEvents.ts
-- sprint5op-department-operation.test.ts
-- contractInheritanceService.ts
+- LiciGov Pro — Arquitetura do Motor de Importação (Ingestão Canônica)
+- catalog-official-classification-mysql-smoke.test.ts
+- changeDetection.ts
+- hybridSearchService.ts
 - rc2-legacy-consolidation.test.ts
 - LiciGov Pro — Engineering Overview
-- LegacyImportWizard.tsx
-- templates-edital-deferred-publication-mysql-smoke.test.ts
-- documentWorkflowService.ts
+- sem060-labels-match-effect.test.ts
+- advisoryLock.ts
+- dlqObservabilityService.ts
 - edital-concorrencia-eletronica-bll--prioridade-regional.md
-- documentReviewService.ts
+- serviceLogger
 - Exemplos de Integração - Correções da Auditoria
 - semanticObservabilityService.ts
 - Changelog — LiciGov Pro
 - Skill: Geração de Documentos — DFD, ETP, TR, Edital
-- admin-ux-03-audit-fixes.test.ts
+- admin-ux-03-supplier-identity-ai-cost.test.ts
 - Business Domain — Tirar Dúvidas (Institutional Consultation) (RC-5.1)
 - LiciGov Pro — Pilot Closure Report
 - Sistema de Recomendacoes
@@ -245,15 +245,15 @@
 - sprint43-legal-ai.test.ts
 - Plano Mestre — Piloto Institucional Interno · Prefeitura Municipal de Moreira Sales
 - Modelo de Grafo
-- sprint42-context-engine.test.ts
+- aiReasoning.ts
 - generate-recovery-plan.ts
 - semanticMemory.ts
-- normativeTree.ts
-- DFDWorkspace.tsx
-- pdf-layout-golden-e.test.ts
+- packageAuthority.ts
+- EditalWorkspace.tsx
+- tableLayoutReconstructor.ts
 - institutionalConsultationService.ts
 - authoringSourcesView.ts
-- contractDraftAuthoring.ts
+- r9-sem072-package-authority.test.ts
 - edital-concorrencia-eletronica-comprasgov--prioridade-regional.md
 - direct-procurement-rbac-contract.test.ts
 - copilotAnalysis.ts
@@ -279,7 +279,7 @@
 - EDITAL_PREGAO_ELETRONICO_BLL — v1.0.1-draft (dados governados, NÃO cadastrado)
 - ADR-TG-V2 — Governança escalável de Modelos Institucionais (templates)
 - edital-pregao-eletronico-bll--prioridade-regional.md
-- webhookRouter.ts
+- catmatMatching.ts
 - LAUNCH_READY_CONVERGENCE_HANDOFF — Correções finais, modelo comercial institucional e release candidate
 - PROMPT 11: evolução do Processo Licitatório pós-homologação humana (relatório consolidado)
 - semanticChunkingService.ts
@@ -295,13 +295,13 @@
 - F-LEGAL1.1 — Authoritative Legal Reference Contract & Temporal Model
 - Runbook — Migrations & Release Safety (Fase B)
 - Anatomia de um Prompt Eficaz
-- providerGovernanceRouter.ts
+- graphTraversalService.ts
 - lib/trpc.ts
 - control-center-0322-migration-mysql-smoke.test.ts
 - knowledgeGraph.ts
 - Motor de Importação — Import Engine
 - PROMPT 15.1 — Fechamento arquitetural, governança material e excelência operacional da Contratação Direta
-- directContractDocuments.ts
+- pilotReadinessScoreService.ts
 - RAG-QUALITY-001 — Correção da recuperação jurídica no "Tirar Dúvidas"
 - R2.1 — Inventário congelado de superfícies legadas montadas
 - Auditoria arquitetural transversal — autoridade semântica, proveniência e ações cegas
@@ -313,11 +313,11 @@
 - deploy
 - 6. Ficha por modelo
 - contractsRouter.ts
-- systemRouter.ts
+- aiResilience.ts
 - edital-pregao-presencial--prioridade-regional.md
 - legalOpinionWorkspaceService.ts
 - PROMPT 15.2 — Fechamento do ciclo documental, integridade material e integração controlada em staging
-- itemCatalogClassificationService.ts
+- officialCatalogService.ts
 - Estrutura do plano
 - DATA-039 — Atomicidade transacional das operações compostas do fluxo canônico
 - Pipeline comum de exportação de documentos (DOCX/PDF)
@@ -328,13 +328,13 @@
 - Arquitetura do Knowledge Graph
 - Persistence — Repository do Knowledge Graph
 - e2-slot-resolution-mysql-smoke.test.ts
-- draftAdapter.ts
+- generatedDocument.ts
 - map.ts
-- admin.ts
+- contracting-subjects-0321-migration-mysql-smoke.test.ts
 - directProcurementRouter.ts
 - editalParameterSemantics.ts
 - admin-6-control-center-mysql-smoke.test.ts
-- taskRouter.ts
+- legacy-contracts-continuity-mysql-smoke.test.ts
 - Entregas
 - Entregas
 - Fase 27 - Módulo de Gestão do Departamento de Licitações
@@ -356,8 +356,8 @@
 - LiciGov Pro — Governança Arquitetural e Estratégica
 - LiciGov Pro — Master Index
 - PROMPT 11.6 — Segurança da ingestão de arquivos, XLSX e integridade de arquivos compactados
-- bindingQueries.ts
-- DocumentIngestionLauncher.tsx
+- operational-stabilization-01-mysql-smoke.test.ts
+- label.tsx
 - document-settings-governance-contract.test.ts
 - realUsageMonitoringService.ts
 - Correções de Testes
@@ -381,10 +381,10 @@
 - LEGAL REFERENCE MANIFEST V1 (2026) — Lei nº 14.133/2021 · `BR-FEDERAL`
 - Governança — workspaceGovernanceRouter + Approval Layer
 - llm.ts
-- p143-preliminary-tr-edital-mysql-smoke.test.ts
+- ExternalLegalOpinionCard.tsx
 - C.3A-OPS — Controle Institucional de Feature Flags (entrega)
 - rc451-institutional-corpus-framework.test.ts
-- contextAssembly.ts
+- sprint42-context-engine.test.ts
 - stripeService.ts
 - pr0-security-emergency-closure.test.ts
 - Arquivos Criados
@@ -393,7 +393,7 @@
 - AIReasoningTree.tsx
 - ai-context/ContextAssemblyViewer.tsx
 - Institutional Templates — integração final (A persistência + B composição + C workflow/UX)
-- operationRecordRouter.ts
+- Runbook — Ingestão Canônica (PR B.2.1)
 - WorkspaceTaskBoard.tsx
 - IA — Documentação
 - Plano de Migração da IA Legada → Kernel Cognitivo Canônico
@@ -430,7 +430,7 @@
 - directContractShadowService.ts
 - EntityResolutionWorkspace.tsx
 - ClauseConflictViewer.tsx
-- contextPolicies.ts
+- hom-fast-02-co-extinction-mysql-smoke.test.ts
 - IncidentList.tsx
 - PROMPT 14.3 — Composição documental com referência PRELIMINAR (minuta exata do TR) e coerência financeira BUDGET × ITEMS
 - Consolidação Arquitetural dos Business Domains (Sprint 5.X.X)
@@ -471,7 +471,7 @@
 - LiciGov Pro — Decisões Arquiteturais
 - Runbook — Homologação E2E da rodada M8 em STAGING
 - schema-reconciliation.test.ts
-- ReviewWorkspacePage.tsx
+- cdf01-contract-draft-fidelity-mysql-smoke.test.ts
 - documentDraftingEngine.ts
 - contextualRankingService.ts
 - Runbook — publicar e vincular a Revisão 2 do `EDITAL_PREGAO_ELETRONICO_BLL` (dados de publicação diferidos)
@@ -537,8 +537,8 @@
 - templates-0328-migration-mysql-smoke.test.ts
 - Funcionalidades Principais
 - 📋 Plano de Implementação: RAG + Melhorias LiciGov Pro
-- legalArticleLocator.ts
-- db/legalReference.ts
+- OperationalDashboardPage.tsx
+- integrated-journeys-mysql-smoke.test.ts
 - promptOrchestrationRouter.ts
 - rc-c01a1-contracts-legacy-freeze.test.ts
 - Sprint 1.5 — Hardening Multi-tenant
@@ -576,7 +576,7 @@
 - CI/CD — Arquitetura de Gates e Deploy (PR D)
 - Fundação de Governança Cognitiva e Documental (PR C.1)
 - PROMPT 11.5 — Redução do passivo de segurança, hardening e atualização governada de dependências
-- observabilityService.ts
+- cognitiveCostBudget.ts
 - SEC-036 — Homologação da CSP em staging (landing + login)
 - 5. Achados P1 e P2 por classe (Entregável 4 / F–G)
 - Arquitetura de Domínios de Negócio — Visão Definitiva
@@ -598,7 +598,7 @@
 - Release Strategy — LiciGov Pro
 - audit-gate.mjs
 - DocumentRetriever
-- makeContext
+- bootstrap.ts
 - m8VisualHomologation.test.ts
 - document-settings-governance-mysql-smoke.test.ts
 - Arquivos Modificados
@@ -659,11 +659,11 @@
 - Structured Generation
 - ANEXO IV — MINUTA DE CONTRATO
 - Configuração de IA — provider e modelo (multi-provider)
-- ConsultationRepository
+- tenantIsolationSweepService.ts
 - Legal Knowledge Foundation (RC-4.5)
 - LiciGov Pro — Domínio Jurídico-Operacional
 - G8 — Auditoria de Navegação do Piloto (2026-09-20)
-- brasiliaDateIso
+- legacy-contract-resume-mysql-smoke.test.ts
 - Inventário Consolidado de Achados — Prontidão para Produção Interna
 - 4. Achados P0 (Entregável 3 / E)
 - Kernel Cognitivo Compartilhado
@@ -680,7 +680,7 @@
 - voiceTranscription.ts
 - indexLaw14133.mjs
 - signatureValidation.ts
-- passwordSecurity.ts
+- p15-2-documental-closure-mysql-smoke.test.ts
 - ANEXO IV — MINUTA DE CONTRATO
 - rc-legal-sec-001-legal-opinions-freeze.test.ts
 - Parsers
@@ -691,7 +691,7 @@
 - PromptViewer.tsx
 - SemanticMemoryPanel.tsx
 - Edital — dados de publicação diferidos
-- clauseIntelligence.ts
+- Institutional Knowledge Pipeline (RC-4.8)
 - LiciGov Control Center — Roteiro de homologação humana (ADMIN-1 → ADMIN-6)
 - DecisionTraceViewer.tsx
 - SlaMonitorDashboard.tsx
@@ -723,7 +723,7 @@
 - Auditoria de schema — Drizzle × banco real
 - Map.tsx
 - Termos Aditivos (Addenda)
-- semanticCompressionService.ts
+- lgpd.ts
 - operationalStabilityService.ts
 - F-EMB1 — Embedding/RAG Model Migration & Lineage
 - F-LEGAL1 — Direct Procurement Legal Reference Versioning & Temporal Validity
@@ -758,7 +758,7 @@
 - ProviderGovernanceWorkspace.tsx
 - ProviderQuotaManager.tsx
 - WorkspaceSelector.tsx
-- documentDiff.ts
+- ontologyRouter.ts
 - CopilotSelector.tsx
 - validateLegalCitations
 - RecoveryCheckpointPanel.tsx
@@ -825,7 +825,7 @@
 - ProviderRoutingVisualizer.tsx
 - KernelStatusPanel.tsx
 - Piloto Edital multi-modelo — Lane C (workflow + UX + governança + harness)
-- promptGovernance.ts
+- p15-1-direct-governance-mysql-smoke.test.ts
 - Pacote de consulta jurídica — R4.2 / R8 (PR-18)
 - DeploymentHealthCard.tsx
 - ExecutiveOperationsDashboard.tsx
@@ -910,31 +910,31 @@
 - Sprint 1.8 — Decisões Arquiteturais
 - Fase 22 - Preparação para RAG (Arquitetura Futura)
 - Fase 17 - Sistema de Administração
-- structuredExportService.ts
+- Institutional Knowledge Framework (RC-4.7)
 - 🔧 Correções e Melhorias
 - rc48-institutional-knowledge-pipeline.test.ts
 - Institutional Ontology Validation (RC-4.3.1)
 - prompt11-6-1-worker-lifecycle.test.ts
 - run.sh
-- createTemplateWorkflowPorts
-- retrievalService.ts
+- model-enablement-fast-01-mysql-smoke.test.ts
+- legalKnowledgeService.ts
 - G5 — Auditoria de Prontidão de Segredos (2026-09-20)
 - ANEXO IV — MINUTA DE CONTRATO
 - p14-1-legal-opinion-material-mysql-smoke.test.ts
-- catalog-index-preflight.ts
-- prompt12-cognitive-evidence-integrity.test.ts
-- ssoFoundationService.ts
+- new016-official-document-immutability-mysql-smoke.test.ts
+- Motor Documental — Document Engine
+- seed-complete.mjs
 - contract-number-scope-0310-mysql-smoke.test.ts
-- directContractAuditReport.ts
-- ContactForm.tsx
+- legalOpinionAssignment.ts
+- knowledgeEdge.ts
 - Dossiê de prontidão — Revisão 2 do `EDITAL_PREGAO_ELETRONICO_BLL`
 - RevisionReadingView.tsx
-- catmatMatcher.ts
+- emailService.ts
 - LiciGov Pro — Visão do Domínio
 - pre-commit
 - officialDocumentExportAdapter.ts
 - PROMPT 14.1 — Correções P1, integração do PR #365 em staging e preparação do BLL (Prompt 14.2)
-- aiAuditService.ts
+- document-engine-generate-race-mysql-smoke.test.ts
 - Reclassificação das evidências das homologações H1–H5 (staging, organização sintética 2)
 - ANEXO IV — MINUTA DE CONTRATO
 - Proveniência das cotações e governança do preço de referência (M8)
@@ -944,8 +944,8 @@
 - Institutional Templates — Lane B: composição, manifests e emissão
 - Modelos Institucionais — Lane C: workflow, API, UX, importação e prévia
 - ci-lint-changed.test.ts
-- CollaborationWorkspacePage.tsx
-- contract-workspace/labels.ts
+- direct-procurement/TimelinePanel.tsx
+- COMMERCIAL-OPS-UI-01 — Interface mínima de recuperação excepcional de acesso (D2) — Relatório único
 - Contrato permanente de replay de criação (R3.5)
 - select-db-target.sh
 - w
@@ -958,7 +958,7 @@
 - Evidência — Drill de Restauração REAL (G11)
 - Reuso de contexto no Edital — CONTEXT_REUSE 2.0
 - LiciGov Pro — Entrega completa em uma única missão
-- institutionalAuthorityService.ts
+- direct-procurement-rbac-mysql-smoke.test.ts
 - sp2d-legacy-structural-guards.test.ts
 - Document Engine — Componente Permanente do Cognitive Kernel (RC-3)
 - p13-direct-procurement-evolution-mysql-smoke.test.ts
@@ -974,7 +974,7 @@
 - cookie.d.ts
 - rag.config.ts
 - reindexAll.sh
-- r2-leg009-legacy-documents-disabled-mysql-smoke.test.ts
+- activityReport.ts
 - sem084-concurrency-replay-mysql-smoke.test.ts
 - DOC-MODELS — Pacote técnico de revisão jurídico-documental dos 20 modelos (OPERATIONAL-CLOSURE-01, 14/12/2026)
 - new028-ratification-current-decision-guard.test.ts
@@ -984,7 +984,7 @@
 - 📊 Estimativa de Custos (IA)
 - r9-sem050-governance-fail-closed.test.ts
 - prompt08-tasks-attachments-mysql-smoke.test.ts
-- convertToPDF
+- templateGovernanceTransition.ts
 - config/env.ts
 - Contrato — Prestação de serviços (pacote CANDIDATO `1.0.0-draft`)
 - Fase 14 - Completar Interface Administrativa
@@ -1001,10 +1001,10 @@
 - control-center-0324-migration-mysql-smoke.test.ts
 - prompt08-homolog-fixes.test.ts
 - control-center-0325-migration-mysql-smoke.test.ts
-- doc-models-template-merge3.test.ts
+- templateMerge3.ts
 - Edital — Concorrência Presencial (pacote CANDIDATO `1.0.1-draft`)
 - Regras para escrever testes (MySQL real e "sem banco")
-- ContractLifecyclePanel.tsx
+- ContractWorkspace.tsx
 - mysql-smoke-isolation-guards.test.ts
 - policy-pending/README.md
 - DOC-MODELS — Migration 0328 (natureza do objeto no escopo do vínculo) — plano de aplicação
@@ -1014,22 +1014,22 @@
 - 14. OPERATIONAL-CLOSURE-01 — fechamento operacional (14/12/2026)
 - lib/storage.ts
 - Edital — Pregão Eletrônico — Compras.gov.br (pacote CANDIDATO `1.0.0-draft`)
-- m8-emission-provenance-race-mysql-smoke.test.ts
-- vectorStoreAbstractionService.ts
+- cookies.ts
+- entityResolutionService.ts
 - proposalZipGenerator.ts
 - legalOpinionReference.ts
 - spreadsheets/README.md
-- documentEngineRouter.ts
+- documentEngineService.ts
 - edital-pregao-eletronico-bll-1.0.2/README.md
-- r2-leg028-experimental-api-gate.test.ts
+- experimentalApiGate.ts
 - Termo Aditivo (pacote CANDIDATO `1.0.0-draft`)
-- NewContractWizard.tsx
-- ADR — OCR local governado para PDF digitalizado (Pesquisa de Preços)
-- rc-sec-pr-a-core-isolation-mysql-smoke.test.ts
+- buildDocumentFiles
+- RatificationWorkspace.tsx
+- seedDirectContractLegalArticles.ts
 - Edital — Pregão Presencial (pacote CANDIDATO `1.0.0-draft`)
 - Termo de Apostilamento (pacote CANDIDATO `1.0.0-draft`)
 - proposal-requests-0320-migration-mysql-smoke.test.ts
-- governanceService.ts
+- institutionalTemplatesRouter.ts
 - Decisão do Owner — Estratégia de produto e modelo comercial institucional (LICIGOV-LAUNCH-READY, 26/11/2026)
 - darkmode-native-select.test.ts
 - Termo de Extinção Contratual (pacote CANDIDATO `1.0.0-draft`)
@@ -1039,45 +1039,36 @@
 - Cognitive Pipeline — Pipeline Oficial (RC-4.0)
 - Runbook — Backup e Restauração do Banco (PR D)
 - AIExecutionEngine — O Cérebro Institucional (RC-4.0 / RC-4.1)
-- cdf01-tr-selection-decisions.test.ts
-- chunkingService.ts
+- seed-tasks.mjs
+- r2-pr02-legacy-endpoints-disabled-mysql-smoke.test.ts
 - collaboration-tenant-isolation-mysql-smoke.test.ts
 - r11-semantic-authority-guards.test.ts
 - ETP — Estudo Técnico Preliminar (pacote CANDIDATO `1.0.0-draft`)
-- sprint33-collaboration-interop.test.ts
-- retrievalObservabilityService.ts
 - PROMPT09_CONTRACT_INTEGRITY_HANDOFF — integridade contratual pré-piloto
 - 2. Tratamento individual dos oito achados
 - Parecer Jurídico — contratações (pacote CANDIDATO `1.0.0-draft`)
 - lint-changed.sh
 - Knowledge Binding Framework (RC-4.6.2)
-- legal-opinions-tenant-isolation-mysql-smoke.test.ts
 - Roteiro — credenciais MySQL de PRODUÇÃO (pós-incidente Railway, out/2026)
 - DOC-MODELS — Reconciliação dos 20 Modelos-Mestre (dez/2026)
-- no-dead-gemini-models.test.ts
 - AI-COST-ENFORCEMENT-01: controle preventivo de consumo cognitivo
 - Relatório de Pesquisa de Preços (pacote CANDIDATO `1.0.0-draft`)
 - Projeto Básico — obras e serviços de engenharia (pacote CANDIDATO `1.0.0-draft`)
 - migrateWithAdvisoryLock
 - collaboration-stage-assignment-atomicity-mysql-smoke.test.ts
-- processesRouter.ts
+- makeContext
 - control-center.test.ts
 - Federal Procurement Corpus Package (RC-4.6)
-- workspaceRiskService.ts
 - publicRoutes.ts
 - rc-sec-pr-a-onboarding-rbac-mysql-smoke.test.ts
-- communicationLayer.ts
 - providerObservabilityService.ts
 - sem042-sem064-direct-mysql-smoke.test.ts
 - CD-PROG-01 — plano fechado de registro posterior da candidata da instrução da Contratação Direta
 - serviceHealthService.ts
-- ContractWorkspace.tsx
-- externalStorageFoundation.ts
+- useOrgRole
 - tr-bens-servicos--nao-continuo.md
-- interoperabilityObservabilityService.ts
 - useMutationToast.ts
 - docs/README.md
-- officialVersionCycle.ts
 - responseValidation.ts
 - institutionalTemplates-components.test.ts
 - create-not-reset-legal-contract-mysql-smoke.test.ts
@@ -1085,36 +1076,18 @@
 - TR — Termo de Referência (bens e serviços) (pacote CANDIDATO `1.0.0-draft`)
 - institutional-templates-edital-pilot-services.test.ts
 - pesquisa-precos--pesquisa-direta.md
-- citationEngineService.ts
-- materialize-governed-law-corpus.ts
 - graphRecommendationService.ts
 - COMMERCIAL-GOVERNANCE-FAST-01 — relatório único
-- documentAttachmentService.ts
-- groundingSession.ts
-- institutionalQuery.ts
 - GroundingNotice.tsx
 - AdjudicationFormCard.tsx
-- providerReplayService.ts
-- sp2d-sem073-077-experimental-tenant.test.ts
-- reviewWorkspaceRouter.ts
-- DocumentsWorkspace.tsx
-- orgRoleLabels.ts
 - COMMERCIAL-READINESS-01 — relatório técnico-operacional (C1, 20/12/2026)
-- documentExportService.ts
+- renderInstitutionalContent
 - Guia operacional curto — implantação de um órgão cliente e suporte (COMMERCIAL-READINESS-01)
-- ProviderAdapter
 - process-lifecycle-0313-migration-mysql-smoke.test.ts
 - sem084-sem062-sem040-contract-instruments-mysql-smoke.test.ts
-- inviteState.ts
-- bindingObservabilityService.ts
-- document-generation-mysql-smoke.test.ts
-- post-blockers-tenant-isolation-mysql-smoke.test.ts
-- admin-5-control-center-journey-mysql-smoke.test.ts
 - MODEL-ONBOARDING-FAST-01 — Matriz enxuta de distribuição (para deliberação futura do Owner)
 - sp2d-legacy-misc-mysql-smoke.test.ts
-- contractStatus.ts
 - DFD — Documento de Formalização da Demanda (pacote CANDIDATO `1.0.0-draft`)
-- admin-0-1-hotfix-mysql-smoke.test.ts
 - class-variance-authority
 - ANEXO II — MODELO DE PROPOSTA COMERCIAL / PROPOSTA AJUSTADA
 - ANEXO II — MODELO DE PROPOSTA COMERCIAL / PROPOSTA AJUSTADA
@@ -1129,10 +1102,8 @@
 - helmet
 - ANEXO II — MODELO DE PROPOSTA COMERCIAL / PROPOSTA AJUSTADA
 - ANEXO II — MODELO DE PROPOSTA COMERCIAL / PROPOSTA AJUSTADA
-- admin-1-control-center-mysql-smoke.test.ts
 - mammoth
 - marked
-- create-not-reset-processes-mysql-smoke.test.ts
 - next-themes
 - EDITAL DE CONCORRÊNCIA ELETRÔNICA Nº Texto sintético de processo.numeroConcorrencia/7
 - EDITAL DE CONCORRÊNCIA ELETRÔNICA Nº Texto sintético de processo.numeroConcorrencia/7
@@ -1146,7 +1117,6 @@
 - EDITAL DE PREGÃO ELETRÔNICO Nº Texto sintético de processo.numeroPregao/7
 - EDITAL DE PREGÃO ELETRÔNICO Nº Texto sintético de processo.numeroPregao/7
 - EDITAL DE PREGÃO PRESENCIAL Nº Texto sintético de processo.numeroPregao/7
-- institutional-decision-ledger-mysql-smoke.test.ts
 - @aws-sdk/s3-request-presigner
 - @radix-ui/react-switch
 - @radix-ui/react-toggle
@@ -1183,111 +1153,111 @@
 ## God Nodes (most connected - your core abstractions)
 1. `getDb()` - 938 edges
 2. `cn()` - 323 edges
-3. `trpc` - 223 edges
-4. `Button()` - 168 edges
+3. `trpc` - 224 edges
+4. `Button()` - 169 edges
 5. `draftContentHash()` - 127 edges
 6. `runMigrations()` - 126 edges
-7. `Card()` - 123 edges
-8. `CardContent()` - 118 edges
+7. `Card()` - 124 edges
+8. `CardContent()` - 119 edges
 9. `makeContext()` - 107 edges
-10. `CardHeader()` - 105 edges
+10. `CardHeader()` - 106 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `main()` --indirect_call--> `active()`  [INFERRED]
+  scripts/ops/migration-rehearsal-fixture.ts → server/__tests__/integration/operation-record-lifecycle-surfaces.test.ts
 - `CopilotWorkspace()` --references--> `react`  [EXTRACTED]
   client/src/components/copilots/CopilotWorkspace.tsx → package.json
+- `toDto()` --calls--> `buildPriceResearchReviewProjection()`  [EXTRACTED]
+  client/src/components/ingestion/PriceResearchReviewList.test.ts → server/domain/priceResearchReviewGroups.ts
 - `ResponsePanel()` --references--> `react`  [EXTRACTED]
   client/src/components/institutional-request/ResponsePanel.tsx → package.json
 - `diffBlocks()` --indirect_call--> `b()`  [INFERRED]
   server/domain/documentDiff.ts → client/src/components/institutionalTemplates/bindingReplacement.test.ts
-- `blockMap()` --indirect_call--> `b()`  [INFERRED]
-  server/domain/knowledge/pipeline/changeDetection.ts → client/src/components/institutionalTemplates/bindingReplacement.test.ts
-- `resolveActiveBindings()` --indirect_call--> `b()`  [INFERRED]
-  server/domain/legal/binding/knowledgeBindingResolver.ts → client/src/components/institutionalTemplates/bindingReplacement.test.ts
 
 ## Import Cycles
 - 3-file cycle: `server/domain/institutionalTemplates/composer.ts -> server/domain/institutionalTemplates/composer2.ts -> server/domain/institutionalTemplates/composerShared.ts -> server/domain/institutionalTemplates/composer.ts`
 
-## Communities (1181 total, 145 thin omitted)
+## Communities (1151 total, 136 thin omitted)
 
 ### Community 0 - "schema.ts"
 Cohesion: 0.00
-Nodes (430): actionSafetyLogsTable, ActivityLog, agentExecutionsTable, AIExecutionAuditRow, aiExecutionAuditsTable, AIOrchestrationRow, aiOrchestrationsTable, AIPromptVersionRow (+422 more)
+Nodes (431): actionSafetyLogsTable, ActivityLog, agentExecutionsTable, AIExecutionAuditRow, aiExecutionAuditsTable, AIOrchestrationRow, aiOrchestrationsTable, AIPromptVersionRow (+423 more)
 
 ### Community 1 - "cn"
 Cohesion: 0.01
-Nodes (279): AIChatBox(), AIChatBoxProps, Message, filterMunicipalityNames(), LocationFields(), LocationValue, SnapshotState, useMunicipalitySnapshot() (+271 more)
+Nodes (283): Router(), AIChatBox(), AIChatBoxProps, Message, CandidateCardProps, sourceLabels, CandidateComparisonViewProps, CandidateData (+275 more)
 
 ### Community 3 - "ports.ts"
 Cohesion: 0.02
-Nodes (119): PersistedBinding, PersistedIdentity, PersistedRevision, RevisionStepInput, RevisionStepResult, decisionRequestHash(), normalizeDecisionRequest(), Inline (+111 more)
+Nodes (151): PersistedBinding, TemplatePersistenceErrorCode, PersistedIdentity, PersistedRevision, RevisionStepResult, AUTHORITY_NOT_VALIDATED, AuthorityValidation, clean() (+143 more)
 
-### Community 4 - "variableCatalog2.ts"
+### Community 4 - "tabularExtraction.ts"
 Cohesion: 0.04
-Nodes (127): addAnchor(), Anchor, AnchorKind, AST_SCHEMA_2, BranchMark, checkAiSlot(), ChoiceMode, Ctx (+119 more)
+Nodes (96): aggregateConfidence(), buildFieldConfidence(), ConfidenceLevel, ConfidenceMetadata, EMPTY_CONFIDENCE, ExtractionError, ExtractionErrorCode, ExtractionWarning (+88 more)
 
-### Community 5 - "badge.tsx"
-Cohesion: 0.02
-Nodes (174): Props, TemplateInstructionsDialog(), AiAssistantPanel(), Props, Result, Tab, TAB_CONFIG, AuditTimeline() (+166 more)
-
-### Community 6 - "institutionalDecision.ts"
+### Community 5 - "ProcessDetails.tsx"
 Cohesion: 0.03
-Nodes (99): documentCompositionManifestsTable, DecisionWriteRaceError, fromRow(), getCurrentDecision(), getDecisionByIdempotencyKey(), insertDecision(), listCurrentDecisionsBySubjectType(), listDecisionsBySubjectPrefix() (+91 more)
+Nodes (106): AiAssistantPanel(), Props, Result, Tab, TAB_CONFIG, AuditTimeline(), ChecklistTab(), ContractDocumentsTab() (+98 more)
+
+### Community 6 - "p0-pilot-foundation.test.ts"
+Cohesion: 0.06
+Nodes (57): CORRECTABLE_FIELDS, CorrectionFieldKind, CorrectionFieldSpec, CorrectionsValidation, FieldValidation, isImportTypeCorrectable(), MoneyOrigin, normalizeDecimal() (+49 more)
 
 ### Community 7 - "itemMaterializationService.ts"
 Cohesion: 0.04
-Nodes (118): intelligentItemIdentityAliasesTable, insertItemRisk(), AuthoritativeItemInput, AuthoritativeItemRow, AuthoritativeItemsEstimate, QUANTITY_NOT_INFORMED_TEXT, computeEffectiveContent(), CORRECTABLE_FIELDS (+110 more)
+Nodes (111): importPromotions, priceResearchItemsTable, priceResearchTable, insertItemRisk(), provenanceOnReimportSql(), computeEffectiveContent(), assertSessionPromotable(), brlOrNull() (+103 more)
 
 ### Community 8 - "composer.ts"
 Cohesion: 0.02
-Nodes (255): bodyOf(), corrupt(), inheritedPart(), ManifestBody, PersistedManifest, rowsToManifest(), StoredManifest, DocumentExcerpt (+247 more)
+Nodes (334): ManifestBody, PersistedManifest, StoredManifest, addAnchor(), Anchor, AnchorKind, AST_SCHEMA_2, BranchMark (+326 more)
 
-### Community 9 - "documentPromotionService.ts"
-Cohesion: 0.12
-Nodes (27): countOfficialPromotions(), insertOfficialPromotion(), draftDescendsFromImport(), lockedFictitiousPriceItemCount(), countReviewMarkers(), dfdIdentificationPending(), EmissionBlocker, EmissionBlockerCode (+19 more)
+### Community 9 - "contracts.ts"
+Cohesion: 0.05
+Nodes (44): Contract, contractAmendments, contractApostilles, contractDocuments, InsertContract, InsertContractAmendment, InsertContractApostille, InsertContractAuditLog (+36 more)
 
-### Community 10 - "ControlCenterStaff.tsx"
-Cohesion: 0.07
-Nodes (55): AdminUsersTable(), AddStepDialog(), CommentsSectionProps, ExtraEventDraft, OperationalRecordList(), ScheduleDraft, EMPTY_LIST_MESSAGE, LIFECYCLE_CONFIRM (+47 more)
+### Community 10 - "dialog.tsx"
+Cohesion: 0.04
+Nodes (98): Props, DOCUMENT_TYPES, Props, UploadData, Props, TemplateInstructionsDialog(), BackToDashboard(), BackToDashboardProps (+90 more)
 
 ### Community 11 - "domain/institutionalTemplates/index.ts"
+Cohesion: 0.01
+Nodes (239): arg(), main(), consolidateEditalWithTr(), ConsolidationResult, ConsolidationTr, EmbeddedTr, embedTrContent(), isTrReference() (+231 more)
+
+### Community 12 - "priceResearchReview.ts"
+Cohesion: 0.08
+Nodes (50): ExtractionActionsPanel(), ExtractionActionsProps, ExtractionObservationsPanel(), ExtractionWarning, ItemCardProps, PriceResearchItemCard(), PriceResearchQuoteRow(), QuoteRowProps (+42 more)
+
+### Community 13 - "draftContentHash"
 Cohesion: 0.02
-Nodes (247): arg(), main(), consolidateEditalWithTr(), ConsolidationResult, ConsolidationTr, EmbeddedTr, embedTrContent(), isTrReference() (+239 more)
+Nodes (156): countOfficialPromotions(), getLatestOfficialPromotion(), insertOfficialPromotion(), draftDescendsFromImport(), getGeneratedDocumentByKind(), countReviewMarkers(), dfdIdentificationPending(), EmissionBlocker (+148 more)
 
-### Community 12 - "lc123ExclusivityService.ts"
-Cohesion: 0.14
-Nodes (23): Applicability, art49Exceptions(), assessLc123Exclusivity(), itemEstimatedCents(), LC123_SOURCES, Lc123ExclusivityAssessment, lc123LegalDateFrom(), Lc123Regime (+15 more)
-
-### Community 13 - "procurementProcessService.ts"
-Cohesion: 0.02
-Nodes (153): listProvenanceByCorrelation(), getGeneratedDocumentByKind(), listProcessEventsByRef(), acceptanceLedgerReason(), classifyJustificationOrigin(), IMPORT_OPERATIONS, JUSTIFICATION_ORIGIN_LABELS, JustificationOrigin (+145 more)
-
-### Community 14 - "licenseGovernance.ts"
-Cohesion: 0.06
-Nodes (69): licensedModuleEventsTable, organizations, getModuleLicenseEnforcementConfig(), isOrganizationInEnforcementScope(), ModuleLicenseEnforcementConfig, ModuleLicenseEnforcementMode, middleware, ActorCtx (+61 more)
+### Community 14 - "department-operation/labels.ts"
+Cohesion: 0.07
+Nodes (39): DepartmentOperationHome(), DepartmentOperationHomeProps, Tab, TABS, CHANNEL_LABELS, documentProgressLabel(), EVENT_TYPE_CLASSES, EVENT_TYPE_LABELS (+31 more)
 
 ### Community 15 - "ontologyValidation.ts"
 Cohesion: 0.07
 Nodes (78): ALL_EVENT_IDS, INSTITUTIONAL_EVENTS, InstitutionalEvent, InstitutionalEventId, isInstitutionalEvent(), ALL_OBJECT_IDS, DOC_STATES, getInstitutionalObject() (+70 more)
 
-### Community 16 - "legalOpinionAuthorityService.ts"
+### Community 16 - "legalOpinionWorkspaceRouter.ts"
 Cohesion: 0.04
-Nodes (45): lawyerAssignmentsTable, claimLegalOpinionWorkspaceForLawyer(), claimOnce(), Db, getLawyerAssignmentForWorkspace(), isDeadlock(), isDuplicateEntry(), LegalOpinionWorkspaceClaim (+37 more)
+Nodes (53): getLawyerAssignmentForWorkspace(), getLegalOpinionWorkspace(), listLawyerAssignments(), CONCLUSIONS, DOMAIN, legalMutationProcedure, legalOpinionWorkspaceRouter, OPINION_TYPES (+45 more)
 
 ### Community 17 - "templateCompositionService.ts"
 Cohesion: 0.02
-Nodes (161): ContractingSubjectKind, referencedVariablesAny(), templateRequirementsAny(), assessBudgetItemsCoherence(), BUDGET_ITEMS_DIVERGENT, BUDGET_VARIABLE, BudgetItemsCoherence, isCents() (+153 more)
+Nodes (172): getLatestEmittedByOrigin(), listEmittedByOrigin(), ContractingSubjectKind, BINDING_SCOPE_KEYS, BINDING_SCOPE_SLUG_KEYS, BindingScopeKey, CurrentBindingRequest, normalizeScopeSlug() (+164 more)
 
 ### Community 18 - "quoteProvenance.ts"
-Cohesion: 0.04
-Nodes (92): HOMOLOGATION_CONFIG, HOMOLOGATION_DEMONSTRATIVE_ORG_IDS_ENV_KEY, HOMOLOGATION_SYNTHETIC_SLUG, parseHomologationOrgIds(), PROTECTED_REAL_ORGANIZATION_ID, quoteProvenanceCounts(), canonicalQuote(), computeDirectPriceImportContentHash() (+84 more)
+Cohesion: 0.03
+Nodes (99): HOMOLOGATION_CONFIG, HOMOLOGATION_DEMONSTRATIVE_ORG_IDS_ENV_KEY, HOMOLOGATION_SYNTHETIC_SLUG, parseHomologationOrgIds(), PROTECTED_REAL_ORGANIZATION_ID, createProcessWithInitialEvent(), insertResearch(), insertResearchItem() (+91 more)
 
 ### Community 19 - "sprint50-workspace.test.ts"
-Cohesion: 0.05
-Nodes (81): cognitiveWorkspacesTable, workspaceDecisionsTable, workspaceMetricsTable, workspaceRisksTable, workspaceTasksTable, workspaceTimelineTable, getWorkspace(), insertDecision() (+73 more)
+Cohesion: 0.04
+Nodes (98): cognitiveWorkspacesTable, workspaceDecisionsTable, workspaceMetricsTable, workspaceRisksTable, workspaceTasksTable, workspaceTimelineTable, getWorkspace(), insertDecision() (+90 more)
 
 ### Community 20 - "institutionalTemplatesView.ts"
 Cohesion: 0.02
-Nodes (226): ActionNote(), ActionNoteProps, AdoptionPlanPanel(), Conflict, ProfileGaps(), UpdateDialog(), adopted(), item() (+218 more)
+Nodes (221): AdoptionPlanPanel(), Conflict, ProfileGaps(), UpdateDialog(), adopted(), item(), render(), st (+213 more)
 
 ### Community 21 - "releaseMigrate.ts"
 Cohesion: 0.23
@@ -1295,43 +1265,43 @@ Nodes (8): collectReleaseEvidence(), LogFn, logReleaseEvidence(), q(), ReleaseEv
 
 ### Community 22 - "structuredAuthoringService.ts"
 Cohesion: 0.03
-Nodes (130): authoritativeAmounts(), ESTIMATE_SECTION_KEY, EstimateAuthorityInput, flagUnverifiedAmounts(), parseBRLAmount(), serverEstimateProse(), UNVERIFIED_AMOUNT_MARK, authoringFailureGuidance (+122 more)
+Nodes (136): authoringFailureGuidance, DOC_LABEL, WHERE, AuthoredLegalReference, AuthoredLegalReferenceSchema, AuthoredSection, AuthoredSectionSchema, AUTHORING_CONTRACT_VERSION (+128 more)
 
-### Community 23 - "documentVersionService.ts"
-Cohesion: 0.07
-Nodes (36): documentDrafts, documents, assertDocumentContentMutable(), DOCUMENT_APPROVED_IMMUTABLE, ActorSnapshot, DocumentTimelineEventType, VersionSourceContext, WorkflowSnapshot (+28 more)
+### Community 23 - "rc47-institutional-knowledge-framework.test.ts"
+Cohesion: 0.09
+Nodes (37): CreateKnowledgeDocumentParams, ALL_LIFECYCLE_STATES, canTransitionLifecycle(), isPublished(), isTerminalLifecycle(), KnowledgeLifecycleState, VALID_LIFECYCLE_TRANSITIONS, addDocument() (+29 more)
 
 ### Community 24 - "contractService.ts"
 Cohesion: 0.01
-Nodes (254): contractOccurrencesTable, contractWsApostillesTable, contractWsDocumentsTable, importedContractsTable, compareAndSetAddendumFormalized(), compareAndSetContractWorkspace(), ContractWsDb, ContractWsExecutor (+246 more)
+Nodes (280): compareAndSetAddendumFormalized(), compareAndSetContractWorkspace(), compareAndSetContractWorkspaceStatus(), ContractWsDb, ContractWsExecutor, findAddendumUsingLegalOpinion(), findContractByNormalizedNumber(), findManualContractByNumber() (+272 more)
 
 ### Community 25 - "ProcurementItemsWorkspace.tsx"
-Cohesion: 0.06
-Nodes (74): ContractJustificationWorkspace(), ContractJustificationWorkspaceProps, EMPTY, FieldKey, FIELDS, brl(), EMPTY, Method (+66 more)
+Cohesion: 0.11
+Nodes (47): useSubjectScope(), shouldRotateAssistKeyOnError(), adoptableQuantities(), AdoptableRow, adoptableSourceValue(), adoptReplaceConfirmText(), brl(), bulkAdoptChanges() (+39 more)
 
 ### Community 26 - "contractLifecycleService.ts"
 Cohesion: 0.03
-Nodes (132): contractAddendaTable, compareAndSetContractWorkspaceStatus(), fromDbDatetime(), getContractAddendumById(), getContractApostilleById(), getContractWorkspace(), lockContractWorkspaceForInstrument(), rowToWorkspace() (+124 more)
+Nodes (123): contractAddendaTable, getContractWorkspace(), lockContractWorkspaceForInstrument(), rowToWorkspace(), listRequestsByReferenceDocument(), recordProcessEvent(), APOSTILLE_BASIS, APOSTILLE_ECONOMIC_INPUT_REQUIRED (+115 more)
 
 ### Community 27 - "ingestionUploadService.ts"
-Cohesion: 0.08
-Nodes (20): fail(), log, registerIngestionUploadRoute(), trpcCodeToHttp(), attachStoredFile(), assertCanonicalIngestionEnabled(), buildIngestionStorageKey(), ContentCategory (+12 more)
+Cohesion: 0.06
+Nodes (32): OrganizationMember, ControlCenterPolicyConfig, getControlCenterPolicyConfig(), assertPlatformMfaSatisfied(), CONTROL_CENTER_MFA_REQUIRED_MESSAGE, isMfaExemptPath(), logPlatformMfaRefusal(), MFA_EXEMPT_PATHS (+24 more)
 
 ### Community 28 - "institutionalRequestService.ts"
 Cohesion: 0.04
-Nodes (108): documentReferencesTable, institutionalRequestsTable, institutionalResponsesTable, requestAssignmentsTable, requestNotificationsTable, requestTimelinesTable, countTimeline(), fromDb() (+100 more)
+Nodes (107): documentReferencesTable, institutionalRequestsTable, institutionalResponsesTable, requestAssignmentsTable, requestNotificationsTable, requestTimelinesTable, countTimeline(), fromDb() (+99 more)
 
-### Community 29 - "doc-readiness-01-candidates.test.ts"
-Cohesion: 0.05
-Nodes (65): applyOp(), applyPatchSet(), CandidatePatch, CorrectionKind, deepCopy(), DeriveResult, documentalDiff(), DocumentalDiffEntry (+57 more)
+### Community 29 - "modelPackages.ts"
+Cohesion: 0.02
+Nodes (214): withDedicatedAdvisoryLock(), canonicalJson(), DocumentExcerpt, sha256Hex(), AdoptedModelView, AdoptionAction, AdoptionPlanItem, AdoptionState (+206 more)
 
-### Community 30 - "procurement.ts"
-Cohesion: 0.03
-Nodes (113): itemCatmatMatchesTable, itemHistoryTable, itemRecommendationsTable, itemRisksTable, procurementItemSourceLinksTable, procurementItemsTable, applyDraftContentMutationTx(), catmatIdentityConflicts() (+105 more)
+### Community 30 - "procurementProcessRouter.ts"
+Cohesion: 0.02
+Nodes (158): intelligentItemsTable, setCatmatThresholdConfig(), isTemplatePersistenceError(), applyDraftContentMutationTx(), DraftEditOperation, DraftExpectedState, DraftMutationInput, DraftMutationResult (+150 more)
 
 ### Community 31 - "sprint34-pilot-readiness.test.ts"
 Cohesion: 0.04
-Nodes (72): advanceWorkflow(), assignReviewer(), balanceWorkload(), canAdvance(), createApprovalChain(), delegateApproval(), emergencyApprove(), getOverdueChains() (+64 more)
+Nodes (71): advanceWorkflow(), assignReviewer(), balanceWorkload(), canAdvance(), createApprovalChain(), delegateApproval(), emergencyApprove(), getOverdueChains() (+63 more)
 
 ### Community 32 - "new003-lgpd-export-disabled.test.ts"
 Cohesion: 0.05
@@ -1345,149 +1315,149 @@ Nodes (68): Capability, CapabilityCategory, CapabilityRegistry, createCapability
 Cohesion: 0.06
 Nodes (65): CollectionManifest, computeReplayHash(), createCollectionManifest(), CreateCollectionManifestParams, isValidCollectionManifest(), CompatibilitySpec, computeReplayHash(), CorpusManifest (+57 more)
 
-### Community 35 - "editalReadiness.ts"
-Cohesion: 0.06
-Nodes (56): Disclosure(), DisclosureProps, EditalGenerateCta(), EditalGenerateCtaProps, EditalPreparationView(), FieldBlock(), ICON, OriginGroupBlock() (+48 more)
+### Community 35 - "officialCatalog.ts"
+Cohesion: 0.10
+Nodes (30): catmat(), catser(), checkCode(), main(), Probe, show(), CatalogIndexInfo, CatalogEvidence (+22 more)
 
 ### Community 36 - "legalReasoning.ts"
-Cohesion: 0.05
-Nodes (74): assessComplianceScore, assessExtendedComplianceScore(), assessLegalRisk(), buildExtendedReasoningExplainability(), buildReasoningExplainability, clamp01(), ComplianceCheck, ComplianceCheckLegacy (+66 more)
+Cohesion: 0.06
+Nodes (65): assessComplianceScore, assessLegalRisk(), buildReasoningExplainability, clamp01(), ComplianceCheck, ComplianceCheckLegacy, ComplianceStatus, ContradictionLegacy (+57 more)
 
 ### Community 37 - "procurementItemsService.ts"
-Cohesion: 0.04
-Nodes (152): listIntelligentItems(), appendItemEvents(), exec(), insertItemIfAbsent(), insertLotIfAbsent(), insertSourceLinkIfAbsent(), ItemEvent, ItemPatch (+144 more)
+Cohesion: 0.03
+Nodes (189): listIntelligentItems(), appendItemEvents(), exec(), insertItemIfAbsent(), insertLotIfAbsent(), insertSourceLinkIfAbsent(), ItemEvent, ItemPatch (+181 more)
 
 ### Community 38 - "rcx2-institutional-bootstrap-framework.test.ts"
 Cohesion: 0.07
 Nodes (60): BootstrapDependencyGraph, buildDependencyGraph(), directDependencies(), directDependents(), hasCycle(), HasDependencies, topologicalOrder(), BootstrapExplanation (+52 more)
 
 ### Community 39 - "documentIntakeService.ts"
-Cohesion: 0.08
-Nodes (41): detectHeadingLevel(), DOCUMENT_IMPORT_TYPES, DOCUMENT_PROJECTION_VERSION, DocumentBlock, DocumentBlockType, DocumentImportKind, DocumentImportType, documentKindForImportType() (+33 more)
+Cohesion: 0.07
+Nodes (44): DocumentImportKind, documentKindForImportType(), importTypeForDocumentKind(), affectedRows(), appendReviewEvent(), approveDocumentStaging(), DocumentIntakeDraftView, DocumentIntakeView (+36 more)
 
 ### Community 40 - "sprint32-production-hardening.test.ts"
-Cohesion: 0.03
-Nodes (81): currentStageAssignees(), EscalationRule, getEscalations(), structuredExportRouter, CatalogEntryType, CacheConfig, CacheEntry, CacheMetrics (+73 more)
+Cohesion: 0.04
+Nodes (73): ApprovalChain, currentStageAssignees(), EscalationRule, getEscalations(), lastIngestionJobs, productionReadinessRouter, structuredExportRouter, CacheConfig (+65 more)
 
 ### Community 41 - "directProcurementService.ts"
 Cohesion: 0.02
-Nodes (165): listDirectPriceImportItems(), getDirectProcedure(), getPriceJustification(), insertGeneratedPublication(), listLinkedContractsForDirect(), listProposalCollections(), listRequiredDocuments(), toRequiredDocumentRow() (+157 more)
+Nodes (250): listDirectPriceImportItems(), getDirectProcedure(), getDirectProcurementWorkspace(), getPriceJustification(), getRequiredDocument(), insertRequiredDocument(), listLinkedContractsForDirect(), listRequiredDocuments() (+242 more)
 
-### Community 42 - "externalLegalOpinionService.ts"
-Cohesion: 0.03
-Nodes (124): contractWorkspacesTable, getRequiredDocument(), ProcurementExecutor, DIRECT_INSTRUCTION_HISTORICAL, DIRECT_INSTRUCTION_MESSAGES, DIRECT_INSTRUCTION_PROTECTED, DIRECT_REOPENING_NOT_APPLICABLE, DirectInstructionFacts (+116 more)
+### Community 42 - "itemCatalogClassificationService.ts"
+Cohesion: 0.11
+Nodes (35): getOfficialCatalogEvidence(), loadCatalogIndexEntries(), catmatIdentityConflicts(), listCatmatMatches(), lockIntelligentItemForClassification(), recordCatalogSearchMatches(), recordVerifiedCodeMatch(), SuggestionState (+27 more)
 
-### Community 43 - "rc461-normative-foundation.test.ts"
-Cohesion: 0.13
-Nodes (28): explainNode(), NormativeExplanation, ALL_NORMATIVE_LEVELS, canContain(), getNormativeLevel(), levelPath(), NORMATIVE_HIERARCHY, normativeDepth() (+20 more)
+### Community 43 - "officialCorpusIngestion.ts"
+Cohesion: 0.08
+Nodes (58): KnowledgePublisher, explainNode(), NormativeExplanation, ALL_NORMATIVE_LEVELS, canContain(), getNormativeLevel(), isNormativeLevel(), levelPath() (+50 more)
 
 ### Community 44 - "dependencies"
 Cohesion: 0.03
 Nodes (77): archiver, @aws-sdk/client-s3, @aws-sdk/lib-storage, busboy, cookie, date-fns, @dnd-kit/utilities, exceljs (+69 more)
 
-### Community 45 - "platformSecurity.ts"
-Cohesion: 0.04
-Nodes (115): RFC-4648, users, ConfigError, main(), ControlCenterPolicyConfig, getControlCenterPolicyConfig(), getPlatformMfaKeyConfig(), MfaKeySetting (+107 more)
+### Community 45 - "admin-4-control-center-pure.test.ts"
+Cohesion: 0.07
+Nodes (45): RFC-4648, getPlatformMfaKeyConfig(), MfaKeySetting, parseKey(), PLATFORM_MFA_KEY_MIN_LENGTH, PlatformMfaKeyConfig, base32Decode(), hashRecoveryCode() (+37 more)
 
 ### Community 46 - "ProcurementItemPanel.tsx"
 Cohesion: 0.06
-Nodes (52): confirmGate, CurrentCatmatDecisionUI, currentDecisionText(), DECISION_LABEL, isPastSuggestion(), SUGGESTION_STATE_LABEL, SuggestionStateUI, CatmatDecisionPayload (+44 more)
+Nodes (56): confirmGate, CurrentCatmatDecisionUI, currentDecisionText(), DECISION_LABEL, isPastSuggestion(), SUGGESTION_STATE_LABEL, SuggestionStateUI, CatmatDecisionPayload (+48 more)
 
 ### Community 47 - "getDb"
 Cohesion: 0.01
-Nodes (291): catmatSuggestions, comments, companyDocuments, Contract, contractAmendments, contractApostilles, contractDocuments, digitalSignatures (+283 more)
+Nodes (298): catmatSuggestions, comments, companyDocuments, digitalSignatures, directContractAuditLogs, DirectContractChecklistProgress, directContractDocuments, directContractQuotations (+290 more)
 
 ### Community 48 - "sprint35-pilot-execution.test.ts"
-Cohesion: 0.04
-Nodes (72): ACTIVATION_TRANSITIONS, ActivationState, addRiskIndicator(), addRolloutStage(), AdoptionScore, assessOperationalHealth(), completeRolloutStage(), computeMaturityLevel() (+64 more)
+Cohesion: 0.05
+Nodes (62): computeIncidentMetrics(), getCriticalIncidents(), getOpenIncidents(), ACTIVATION_TRANSITIONS, ActivationState, addRiskIndicator(), addRolloutStage(), AdoptionScore (+54 more)
 
-### Community 49 - "bootstrap.ts"
-Cohesion: 0.02
-Nodes (88): assertIdentifier(), DB_ROLES, DbRole, DbRoleSpec, grantStatements(), printPlan(), bootstrap(), collectSchemaProblems() (+80 more)
+### Community 49 - "prompt09-addendum-integrity-mysql-smoke.test.ts"
+Cohesion: 0.19
+Nodes (11): caller(), cleanup(), fail, issueOpinion(), key(), newAddendum(), newContract(), RUN (+3 more)
 
 ### Community 50 - "rc462-knowledge-binding-framework.test.ts"
-Cohesion: 0.15
-Nodes (30): b(), listLineages(), sampleBindingRegistry(), BindingValidation, validateBindingRegistry(), BindingChange, BindingVersion, BindingVersionChain (+22 more)
+Cohesion: 0.08
+Nodes (57): b(), BindingExplanation, explainBinding(), TYPE_REASON, BindingGraphEdge, BindingGraphNode, BindingProjection, projectBindings() (+49 more)
 
-### Community 51 - "institutionalTemplatesRouter.ts"
-Cohesion: 0.03
-Nodes (92): listProcessUsageSignals(), SCOPE_DIMENSION_LABEL, SCOPE_VOCABULARY, roleMeetsFloor(), acceptAiNarrativeInput, acknowledgeDeviationInput, actBase, adoptionSelectionInput (+84 more)
+### Community 51 - "importPipeline.ts"
+Cohesion: 0.10
+Nodes (34): runImport(), ACTIVE_CONTENT_MARKERS, CandidateBlock, CandidateInline, checkUrl(), countNodes(), decodeEntities(), docxIntakeIssues() (+26 more)
 
 ### Community 52 - "institutionalTemplatesE2eWorld.ts"
 Cohesion: 0.02
-Nodes (139): upsertDocumentSettings(), InstitutionalIdentity, InstitutionalIdentitySnapshot, saveInstitutionalIdentity(), SaveInstitutionalIdentityInput, createCanonicalReferenceAdapter(), createTemplateManifestAdapter(), createTemplateReviewAdapter() (+131 more)
+Nodes (179): recordContextAssertions(), createTemplateDraftAdapter(), createTemplateGovernanceAdapter(), createTemplateManifestAdapter(), createTemplateOriginalStoreAdapter(), createPreviewCompositionPort(), createTemplateReviewAdapter(), createVariableCatalogPort() (+171 more)
 
-### Community 53 - "ai.ts"
-Cohesion: 0.04
-Nodes (65): AI_ALLOW_MOCK_FALLBACK, AI_CONFIG, AI_MAX_ATTEMPTS, AI_TIMEOUT_MS, AIProviderName, budgetOrDefault(), CANONICAL_GEMINI_MODEL, CREDENTIAL_ENV_BY_PROVIDER (+57 more)
+### Community 53 - "ai-cost-enforcement-01.test.ts"
+Cohesion: 0.05
+Nodes (49): AI_ALLOW_MOCK_FALLBACK, AI_CONFIG, AI_MAX_ATTEMPTS, AI_TIMEOUT_MS, AIProviderName, budgetOrDefault(), CANONICAL_GEMINI_MODEL, CREDENTIAL_ENV_BY_PROVIDER (+41 more)
 
 ### Community 54 - "draftSnapshotExportService.ts"
-Cohesion: 0.03
-Nodes (116): DraftSnapshotRow, getDraftById(), getDraftByProcessKind(), listDraftEditHashes(), listDraftEditsWithContent(), listDraftsByProcessKind(), lockDraftForReference(), LockingExecutor (+108 more)
+Cohesion: 0.04
+Nodes (103): generatedDocumentEditsTable, DraftSnapshotRow, getDraftByProcessKind(), listDraftEditHashes(), listDraftEditsWithContent(), listDraftsByProcessKind(), lockDraftForReference(), LockingExecutor (+95 more)
 
-### Community 55 - "controlCenterRouter.ts"
-Cohesion: 0.06
-Nodes (48): auditLogs, platformCapabilityGrantsTable, ConfigError, describeAffected(), main(), platformAdminProcedure, changePlatformAdminRoleAudited(), CommercialClientError (+40 more)
+### Community 55 - "platformAuthority.ts"
+Cohesion: 0.05
+Nodes (62): auditLogs, InsertAuditLog, platformCapabilityGrantsTable, users, BootstrapOutcome, BootstrapResult, ConfigError, main() (+54 more)
 
-### Community 56 - "institutionalKnowledgeIntegration.ts"
-Cohesion: 0.07
-Nodes (49): Citation, CONTEXT_PACKAGE_CONTRACT, ContextDocument, ContextExplainabilityEntry, CreateContextPackageParams, RetrievedPassage, classifyApplicability(), ConsultationIntent (+41 more)
+### Community 56 - "officialCorpusBuilder.ts"
+Cohesion: 0.04
+Nodes (113): Citation, computeReplayHash(), CONTEXT_PACKAGE_CONTRACT, ContextDocument, ContextExplainabilityEntry, createContextPackage(), CreateContextPackageParams, RetrievedPassage (+105 more)
 
 ### Community 57 - "documentDrafting.ts"
 Cohesion: 0.07
 Nodes (42): assembleSections(), BlockType, computeDraftHash(), countWords(), createDraftBlockLegacy(), createDraftBlockV2(), createDraftSectionLegacy(), createDraftSectionV2() (+34 more)
 
-### Community 58 - "admin-ux-02-commercial-ux.test.ts"
-Cohesion: 0.05
-Nodes (63): normalizeClientCnpj(), sameCnpj(), capitalize(), commercialAmountMessage(), COMMITMENT_AMOUNT_MESSAGES, formatCentsBRL(), IsoDate, cents() (+55 more)
+### Community 58 - "commercialCommitmentAmount.ts"
+Cohesion: 0.18
+Nodes (11): capitalize(), commercialAmountMessage(), COMMITMENT_AMOUNT_MESSAGES, formatCentsBRL(), isFutureCalendarDate(), root, Cents, COMMITMENT_AMOUNT_MAX_CENTS (+3 more)
 
 ### Community 59 - "devDependencies"
 Cohesion: 0.03
 Nodes (59): add, autoprefixer, @builder.io/vite-plugin-jsx-loc, drizzle-kit, esbuild, eslint, devDependencies, add (+51 more)
 
 ### Community 60 - "PRODUCT_NORTH_STAR.md"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (29): A Constituição do Produto, A Frase que Resume o Produto, Adaptive Recommendation Engine, Back-office do Fornecedor (LiciGov Control Center), Calendário, Centro de Operações, Contratos, Decisões Arquiteturais Consolidadas (+21 more)
 
 ### Community 61 - "App.tsx"
 Cohesion: 0.02
-Nodes (99): AdminPlatformsRoute, AuthenticatedRoute(), ContratosWorkspaceShellRoute, ControlCenterClientDetailRoute, ControlCenterClientsRoute, ControlCenterCompanyDocumentsRoute, ControlCenterCompanyProfileRoute, ControlCenterFinanceContractRoute (+91 more)
+Nodes (190): AdminPlatformsRoute, App(), AuthenticatedRoute(), ContratosWorkspaceShellRoute, ControlCenterAccessRecoveryRoute, ControlCenterClientDetailRoute, ControlCenterClientsRoute, ControlCenterCompanyDocumentsRoute (+182 more)
 
 ### Community 62 - "aiWorkflow.ts"
 Cohesion: 0.05
-Nodes (54): addApproval(), addAutonomousStageToWorkflow(), addCheckpointToHistory(), addDraftingCheckpointToHistory(), addInferenceSnapshot(), AIWorkflowState, applyOverride(), ApprovalDecision (+46 more)
+Nodes (52): addApproval(), addAutonomousStageToWorkflow(), addCheckpointToHistory(), addDraftingCheckpointToHistory(), addInferenceSnapshot(), AIWorkflowState, applyOverride(), ApprovalDecision (+44 more)
 
 ### Community 63 - "sprint47-institutional-rag.test.ts"
-Cohesion: 0.07
-Nodes (51): createLegalEvidence(), formatCitation(), LegalEvidence, LegalSourceType, matchesQuery(), rankByRelevance(), CitationType, createCitation() (+43 more)
+Cohesion: 0.04
+Nodes (81): buildEvidenceGraph(), computeGroundingScore(), createGroundingSession(), EvidenceEdge, EvidenceEdgeRelationship, EvidenceGraph, EvidenceNode, generateReplaySnapshot() (+73 more)
 
-### Community 64 - "tenantAccessRecoveryService.ts"
-Cohesion: 0.08
-Nodes (51): platformOwnerProcedure, ACCESS_RECOVERY_CODES, ACCESS_RECOVERY_CONFIRMATION_TTL_MS, ACCESS_RECOVERY_DECISION_TYPE, ACCESS_RECOVERY_JUSTIFICATION_MIN, ACCESS_RECOVERY_MESSAGES, ACCESS_RECOVERY_OUTCOME, ACCESS_RECOVERY_REFERENCE_MIN (+43 more)
+### Community 64 - "ProcurementExecutor"
+Cohesion: 0.04
+Nodes (123): contractWorkspacesTable, contractWsApostillesTable, directProcurementWorkspacesTable, legalOpinionWorkspacesTable, countRegistry(), listProposalCollections(), governedLineageOriginKind(), GovernedOriginKind (+115 more)
 
-### Community 65 - "react"
-Cohesion: 0.06
-Nodes (44): Router(), ApostilleFormalizeForm(), ActionList(), CopilotPolicyManager(), COPILOTS, RISK_OPTIONS, RiskThreshold, ProposalCollectionWorkspace() (+36 more)
+### Community 65 - "DraftSnapshotExportDialog.tsx"
+Cohesion: 0.19
+Nodes (16): ContractingSubjectKind, ContractingSubjectScope, Ctx, scopedInput(), DraftSnapshotExportDialog(), startDownload(), availableModes(), exportErrorMessage() (+8 more)
 
 ### Community 66 - "processLifecycleService.ts"
-Cohesion: 0.06
-Nodes (59): procurementProcessLifecycleEventsTable, ContractingSubjectConflictError, firstRow(), getGenerationRow(), getLifecycleEventsByKey(), insertLifecycleEvent(), insertNextGeneration(), LifecycleEventRow (+51 more)
+Cohesion: 0.10
+Nodes (40): getGenerationRow(), getLifecycleEventsByKey(), BLOCKER_CODE, Eligibility, eligibilityDigest(), evaluateEligibility(), FORMAL_DOMAINS, GENERATION_NOT_ACTIVE (+32 more)
 
 ### Community 67 - "templates-persistence-mysql-smoke.test.ts"
 Cohesion: 0.05
-Nodes (106): InstitutionalTemplateBindingRow, institutionalTemplateBindingsTable, institutionalTemplateEventsTable, institutionalTemplateIdentitiesTable, InstitutionalTemplateIdentityRow, InstitutionalTemplateRevisionRow, institutionalTemplateRevisionsTable, officialDocumentsTable (+98 more)
+Nodes (109): documentCompositionManifestsTable, institutionalTemplateBindingsTable, institutionalTemplateIdentitiesTable, InstitutionalTemplateIdentityRow, InstitutionalTemplateRevisionRow, institutionalTemplateRevisionsTable, officialDocumentsTable, deactivateBinding() (+101 more)
 
-### Community 68 - "templates-edital-context-reuse-mysql-smoke.test.ts"
+### Community 68 - "templates-edital-deferred-publication-mysql-smoke.test.ts"
 Cohesion: 0.03
-Nodes (157): buildSavePlan(), executeSavePlan(), isStaleSave(), livePendingItems(), orgProfilePending(), PlannedWrite, PreparationStateView, toFormValue() (+149 more)
+Nodes (204): buildSavePlan(), executeSavePlan(), isStaleSave(), livePendingItems(), orgProfilePending(), PlannedWrite, PreparationStateView, toFormValue() (+196 more)
 
-### Community 69 - "canonicalContextService.ts"
-Cohesion: 0.06
-Nodes (36): appendContextFacts(), factDedupKey(), log, recordContextAssertions(), cache, forgetGovernedResearch(), GOVERNED_RESEARCH_TABLES, governedResearchId() (+28 more)
+### Community 69 - "org"
+Cohesion: 0.04
+Nodes (50): cache, forgetGovernedResearch(), GOVERNED_RESEARCH_TABLES, governedResearchId(), caller(), cleanup(), insertItem(), K (+42 more)
 
 ### Community 70 - "sprint48-knowledge-graph.test.ts"
-Cohesion: 0.04
-Nodes (77): assessClauseRisk(), ClauseCategory, ClauseKnowledgeItem, ClauseRiskLevel, createClauseKnowledge(), createEntityResolution(), EntityResolutionRecord, markRejected() (+69 more)
+Cohesion: 0.05
+Nodes (54): assessClauseRisk(), ClauseCategory, ClauseKnowledgeItem, ClauseRiskLevel, createClauseKnowledge(), createEntityResolution(), EntityResolutionRecord, markRejected() (+46 more)
 
 ### Community 71 - "jurisprudenceReference.ts"
 Cohesion: 0.06
@@ -1498,64 +1468,64 @@ Cohesion: 0.07
 Nodes (42): AssignmentData, AssignmentPanel(), AssignmentPanelProps, formatDateTime(), MOCK_ASSIGNMENT, CompletedRequests(), CompletedRequestsProps, IN_PROGRESS_STATUSES (+34 more)
 
 ### Community 73 - "governedLawCorpusMaterializer.ts"
-Cohesion: 0.06
-Nodes (42): InsertLawChunk, LawChunk, LegalReferenceEntry, legalReferenceSetEvents, legalReferenceSets, LegalValueOverride, ResolvedReference, asRecord() (+34 more)
+Cohesion: 0.05
+Nodes (49): InsertLawChunk, LawChunk, legalReferenceSetEvents, legalReferenceSets, Environment, main(), MaterializeCliOptions, Mode (+41 more)
 
-### Community 74 - "Usuarios.tsx"
-Cohesion: 0.03
-Nodes (198): DOCUMENT_TYPES, Props, UploadData, AIHistoryTable(), AIRecord, OPERATION_LABELS, Props, ProposalStatus (+190 more)
+### Community 74 - "ClientProposalsCard.tsx"
+Cohesion: 0.02
+Nodes (194): AIHistoryTable(), AIRecord, OPERATION_LABELS, Props, CatmatItem, CommercialProposalRow, CommercialProposalsTable(), ProposalStatus (+186 more)
 
 ### Community 75 - "authoringContext.ts"
 Cohesion: 0.03
-Nodes (116): homologationDemonstrativeAllowed(), getLatestDraftEdit(), AUTHORITATIVE_ITEMS_BEGIN, AUTHORITATIVE_ITEMS_CONTRACT_VERSION, AUTHORITATIVE_ITEMS_END, cell(), computeItemEstimates(), extractAuthoritativeItemsBlock() (+108 more)
+Nodes (126): getLatestDraftEdit(), authoritativeAmounts(), ESTIMATE_SECTION_KEY, EstimateAuthorityInput, flagUnverifiedAmounts(), parseBRLAmount(), serverEstimateProse(), UNVERIFIED_AMOUNT_MARK (+118 more)
 
 ### Community 76 - "rc45-legal-knowledge-foundation.test.ts"
 Cohesion: 0.07
 Nodes (60): createKnowledgeBase(), KnowledgeBase, structuralSampleBase(), conflictId(), ConflictResolutionStrategy, ConflictSeverity, ConflictType, detectConflicts() (+52 more)
 
 ### Community 77 - "sprint40-ai-foundation.test.ts"
-Cohesion: 0.07
-Nodes (45): AIExecutionRequest, AIExecutionResult, AIModel, AIProvider, AVAILABLE_MODELS, deterministicInt(), estimateTokens(), executeWithProvider() (+37 more)
+Cohesion: 0.04
+Nodes (89): approvePromptVersion(), computeChecksum(), createPromptVersion(), deprecatePromptVersion(), extractVariables(), genId(), getLatestApproved(), makeEvent() (+81 more)
 
 ### Community 78 - "integrationLayer.ts"
 Cohesion: 0.09
 Nodes (41): conceptsForObject(), eventsForConcept(), IntegrationEdge, integrationFingerprint(), IntegrationNode, IntegrationValidation, legalCrossRef, linksByType() (+33 more)
 
-### Community 79 - "db/commercialRecords.ts"
-Cohesion: 0.04
-Nodes (157): commercialClientsTable, commercialCommitmentsTable, commercialContractsTable, commercialFilesTable, commercialInvoicesTable, commercialReceiptsTable, assertOrganizationLinkable(), audit() (+149 more)
+### Community 79 - "requireControlCenterDb"
+Cohesion: 0.03
+Nodes (202): commercialClientsTable, organizations, ConfigError, main(), assertOrganizationLinkable(), audit(), auditView(), cleanFields() (+194 more)
 
 ### Community 80 - "legalFrameworkAssistant.ts"
-Cohesion: 0.07
-Nodes (52): ART75_LOCATORS, ART75_NATURE_INCISO, ART75_NATURE_LABEL, ART75_OBJECT_NATURES, ART75_QUALIFIED_ENTITIES, Art75Assessment, art75AssessmentMessage(), Art75Inciso (+44 more)
+Cohesion: 0.04
+Nodes (77): brasiliaDateIso(), SP_DATE, CatalogArticleLike, catalogArticleLocator(), findUniqueLegalArticle(), formatCatalogArticleDisplay(), formatLegalArticleLocator(), LegalArticleLocator (+69 more)
 
 ### Community 81 - "cognitiveProvenanceService.ts"
 Cohesion: 0.06
-Nodes (58): cognitiveProvenanceTable, CognitiveProvenanceRecord, countProvenanceForTenant(), envelopeToRow(), getOriginalProvenanceByIdempotencyKey(), getProvenanceByExecutionId(), insertCognitiveProvenance(), linkProvenanceArtifact() (+50 more)
+Nodes (63): cognitiveProvenanceTable, assessPreflightTarget(), LOCAL_HOSTS, main(), PREFLIGHT_EXIT, PREFLIGHT_QUERIES, PreflightTarget, repoMigrationCount() (+55 more)
 
 ### Community 82 - "fileIngestionService.ts"
 Cohesion: 0.02
-Nodes (175): activityLogs, catmatDecisionsTable, procurementProcessesTable, getOrganizationMemberNames(), insertProcess(), insertResearch(), insertResearchItem(), insertResearchWithItems() (+167 more)
+Nodes (135): activityLogs, importSessions, procurementProcessesTable, intIn(), OCR_CONFIG, OcrConfig, OcrConfigEnv, resolveOcrConfig() (+127 more)
 
-### Community 83 - "controlCenterCommercialRouter.ts"
-Cohesion: 0.04
-Nodes (89): clientIp(), CommercialRecordError, archiveCompanyDocument(), auditCompanyDocumentDownload(), CompanyDocumentRow, companyDocumentView(), currentCompanyDocumentIds(), findCompanyDocumentByUploadKey() (+81 more)
+### Community 83 - "db/commercialRecords.ts"
+Cohesion: 0.03
+Nodes (157): commercialFilesTable, activeFilesFor(), auditCommercialFileDownload(), cleanContract(), cleanInteraction(), cleanProposal(), CommercialFileRow, CommercialRecordError (+149 more)
 
 ### Community 84 - "catalogIntegrationService.ts"
 Cohesion: 0.07
-Nodes (36): ALIAS_MAP, normalizeUnit(), REGISTRY, UnitCategory, UnitEntry, UnitNormalizationResult, addToHistory(), CacheMetadata (+28 more)
+Nodes (44): addToHistory(), CacheMetadata, CatalogSnapshot, CatalogSyncHistory, CatalogType, computeChecksum(), createSnapshot(), IntegrityMetadata (+36 more)
 
-### Community 85 - "trIntelligenceEngine.ts"
-Cohesion: 0.07
-Nodes (49): ClauseRecommendation, ClauseRecommendationContext, ClauseTemplate, evaluateConditionalClause(), inferProcurementType(), ProcurementType, buildTROutline(), ClauseType (+41 more)
+### Community 85 - "clauseIntelligence.ts"
+Cohesion: 0.05
+Nodes (71): buildClauseHierarchy(), buildRecommendation(), clamp01(), ClauseCompatibilityResult, ClauseHierarchyNode, ClauseItemLink, ClauseRecommendation, ClauseRiskLink (+63 more)
 
 ### Community 86 - "catmatGovernanceService.ts"
 Cohesion: 0.10
-Nodes (39): catmatThresholdConfigTable, ActiveThreshold, CatmatDecisionRecord, CatmatGovernanceExecutor, CatmatThresholdImpact, getActiveCatmatThreshold(), getCatmatDecisionByIdempotencyKey(), getLatestCatmatDecision() (+31 more)
+Nodes (39): catmatDecisionsTable, catmatThresholdConfigTable, ActiveThreshold, CatmatDecisionRecord, CatmatGovernanceExecutor, CatmatThresholdImpact, getActiveCatmatThreshold(), getCatmatDecisionByIdempotencyKey() (+31 more)
 
-### Community 87 - "directContractsRouter.ts"
-Cohesion: 0.07
-Nodes (43): directContractAuditLogs, DirectContractChecklistProgress, directContractDocuments, directContractQuotations, directContracts, InsertDirectContract, InsertDirectContractAuditLog, InsertDirectContractChecklistProgress (+35 more)
+### Community 87 - "ContractJustificationWorkspace.tsx"
+Cohesion: 0.10
+Nodes (28): ContractJustificationWorkspace(), ContractJustificationWorkspaceProps, EMPTY, FieldKey, FIELDS, brl(), EMPTY, Method (+20 more)
 
 ### Community 88 - "legalOntology.ts"
 Cohesion: 0.09
@@ -1567,7 +1537,7 @@ Nodes (41): OUTCOME_MESSAGE, parserFailureMessage(), computeMemoryAdmission(), D
 
 ### Community 90 - "sprint41-semantic-retrieval.test.ts"
 Cohesion: 0.08
-Nodes (42): addEdge(), addNode(), computeGraphMetrics(), EdgeType, findRelated(), genId(), getGraph(), getOrCreateGraph() (+34 more)
+Nodes (43): addEdge(), addNode(), computeGraphMetrics(), EdgeType, findRelated(), genId(), getGraph(), getOrCreateGraph() (+35 more)
 
 ### Community 91 - "LiciGov Pro - TODO"
 Cohesion: 0.04
@@ -1581,13 +1551,13 @@ Nodes (45): 10 Status do Ciclo de Vida, Acessibilidade, API Canônica de Ingest�
 Cohesion: 0.07
 Nodes (24): embeddingReindexRuns, lawChunks, main(), parseMap(), parseReindexArgs(), ReindexCliArgs, assertRunIdentity(), createDrizzleEmbeddingReindexRepository() (+16 more)
 
-### Community 94 - "rc47-institutional-knowledge-framework.test.ts"
-Cohesion: 0.05
-Nodes (66): isBlockKind(), KnowledgeBlockKind, allBlocks(), isValidDocument(), explainDocument(), KnowledgeExplanation, ALL_LIFECYCLE_STATES, canTransitionLifecycle() (+58 more)
+### Community 94 - "allBlocks"
+Cohesion: 0.07
+Nodes (48): isBlockKind(), KnowledgeBlockKind, allBlocks(), KnowledgeDocument, explainDocument(), KnowledgeExplanation, KnowledgeGraphEdge, KnowledgeGraphNode (+40 more)
 
 ### Community 95 - "editalPreparation.ts"
 Cohesion: 0.02
-Nodes (129): FieldVisibility, hasChanges(), InstrumentField, InstrumentSection, isAbsent(), liveFacts(), missingNow(), requiredNow() (+121 more)
+Nodes (190): FieldVisibility, hasChanges(), InstrumentField, InstrumentSection, isAbsent(), liveFacts(), missingNow(), requiredNow() (+182 more)
 
 ### Community 96 - "Módulo de Contratos"
 Cohesion: 0.04
@@ -1598,32 +1568,32 @@ Cohesion: 0.05
 Nodes (43): Benchmarks Esperados, ✅ Checklist de Validação e Testes - LiciGov Pro, ✅ Checklist Final de Entrega, Critérios de Sucesso, Critérios de Sucesso, Critérios de Sucesso, Critérios de Sucesso, Critérios de Sucesso (+35 more)
 
 ### Community 98 - "sprint25-hardening.test.ts"
-Cohesion: 0.10
-Nodes (31): buildIntegrityRecord(), computeRenderChecksum(), computeSnapshotFingerprint(), hashContent(), IntegrityRecord, IntegrityValidationResult, validateIntegrity(), assertPolicy() (+23 more)
-
-### Community 99 - "draftContentHash"
 Cohesion: 0.04
-Nodes (82): DocumentStatus, draftContentHash(), createTemplateOriginalStoreAdapter(), originalStorageKey(), safeOriginalFilename(), templateIssuanceHook(), getTemplateCompositionPorts(), createTemplateReadinessPort() (+74 more)
+Nodes (69): documentRenderCache, BlockDiff, computeDiff(), diffBlocks(), DiffChangeType, diffMetadata(), diffSections(), diffVariables() (+61 more)
 
-### Community 100 - "sprint18-foundation.test.ts"
-Cohesion: 0.07
-Nodes (35): documentTimeline, BaseTenantRepository, DocumentRepository, DocumentRow, batchByIds(), batchByKey(), buildPaginatedResult(), calculateOffset() (+27 more)
+### Community 99 - "sem061-governed-confirmations.test.ts"
+Cohesion: 0.12
+Nodes (26): DocumentImportPanel(), DraftReplaceCompare(), CatmatThresholdConfig(), canSubmitThresholdChange(), CatmatThresholdInput, CatmatThresholdParse, CatmatThresholdPreviewUI, parseThresholdInput() (+18 more)
+
+### Community 100 - "connection.ts"
+Cohesion: 0.02
+Nodes (136): documentAttachments, documentDrafts, documentTimeline, documentVersions, BaseTenantRepository, DocumentRepository, DocumentRow, batchByIds() (+128 more)
 
 ### Community 101 - "v"
-Cohesion: 0.11
-Nodes (26): presentationOf(), arr(), buildTemplateReadingView(), cleanLabel(), excerpt(), explainCondition(), humanizeVariableName(), inlinePlain() (+18 more)
+Cohesion: 0.12
+Nodes (25): presentationOf(), VARIABLE_PRESENTATION, VariablePresentation, arr(), buildTemplateReadingView(), cleanLabel(), excerpt(), explainCondition() (+17 more)
 
 ### Community 102 - "migration-rehearsal.ts"
 Cohesion: 0.12
-Nodes (32): aggregateHash(), caFingerprint(), expectedLedger(), fail(), LOOPBACK, main(), SCRIPT, TSX (+24 more)
+Nodes (31): aggregateHash(), caFingerprint(), expectedLedger(), fail(), LOOPBACK, main(), SCRIPT, TSX (+23 more)
 
 ### Community 103 - "legacyBoundaries.ts"
 Cohesion: 0.07
 Nodes (33): AI_SDK_ALLOWLIST, AWS_SDK_ALLOWLIST, BOUNDARY_CLASSIFICATIONS, BoundaryClassification, BoundaryClassificationEntry, BoundaryDisposition, BUSINESS_DOMAIN_SERVICES, CANONICAL_NOT_YET_WIRED (+25 more)
 
-### Community 104 - "departmentOperation.ts"
-Cohesion: 0.07
-Nodes (57): operationalEventsTable, operationalMilestonesTable, operationalSettingsTable, operationalTimelineTable, operationRecordsTable, publicationRecordsTable, applyOperationRecordScheduleBackfill(), BackfillStateChangedError (+49 more)
+### Community 104 - "departmentOperationService.ts"
+Cohesion: 0.02
+Nodes (208): assertDatasetOutsideGit(), CliArgs, ConfigError, formatPlan(), main(), parseArgs(), readDataset(), REPO_ROOT (+200 more)
 
 ### Community 105 - "collaborationRouter.ts"
 Cohesion: 0.11
@@ -1634,8 +1604,8 @@ Cohesion: 0.05
 Nodes (39): 10. **Notificações Push** ⭐⭐⭐, 11. **Modo Dark/Light** ⭐⭐, 12. **PWA Offline** ❌, 13. **Backup Automático Diário** ❌, 1. **Gestão de Atividades (Robusto)**, **1. Kanban (Padrão)**, 1. **Numeração Automática Sequencial** ⭐⭐⭐⭐⭐, 2. **Gestão de Protocolos (Inovador)** (+31 more)
 
 ### Community 107 - "sprint49-copilots.test.ts"
-Cohesion: 0.04
-Nodes (100): copilotDecisionTracesTable, copilotMetricsTable, copilotPoliciesTable, copilotRecommendationsTable, copilotSessionsTable, copilotsTable, getCopilotPolicy(), insertCopilotPolicy() (+92 more)
+Cohesion: 0.03
+Nodes (150): copilotDecisionTracesTable, copilotMetricsTable, copilotPoliciesTable, copilotRecommendationsTable, copilotSessionsTable, copilotsTable, getCopilotPolicy(), getCopilotSession() (+142 more)
 
 ### Community 108 - "domain/legalValidation.ts"
 Cohesion: 0.09
@@ -1649,53 +1619,53 @@ Nodes (27): EmbeddingCache, GOVERNED_LAW_CONTENT_KIND, chunkSize, extractArticle
 Cohesion: 0.05
 Nodes (39): 10. Contrato para os próximos consumidores (ETP / TR / Edital — não implementados nesta entrega), 11.10 Contexto, DFD e desatualização, 11.11 Guarda de governança (antecipa a Alteração Governada da Necessidade), 11.12 Auditoria e observabilidade, 11.13 RBAC e tenant, 11.14 Migration 0306 — justificativa, 11.15 Futuro, 11.1 Item Canônico (+31 more)
 
-### Community 111 - "institutional-templates-lane-b-service.test.ts"
-Cohesion: 0.07
-Nodes (42): resolveBinding(), normalizeScopeSlug(), resolveTemplateBinding(), AiNarrativeAcceptance, HumanEditLink, ast, canonicalSources(), catalog (+34 more)
+### Community 111 - "db/contractingSubject.ts"
+Cohesion: 0.13
+Nodes (26): businessDomainForLineageRead(), businessDomainOfSubject(), ContractingSubjectConflictError, ContractingSubjectUnresolvedError, diretaView(), existsInDomain(), fromDb(), getContractingSubjectView() (+18 more)
 
-### Community 112 - "templates-edital-certame-config-mysql-smoke.test.ts"
-Cohesion: 0.10
-Nodes (33): acknowledgeAll(), composeAndReview(), ctx(), derivedNames, draftText(), gen(), getState(), harnessOf() (+25 more)
+### Community 112 - "catalogEvidence.ts"
+Cohesion: 0.12
+Nodes (27): catalogEntriesTable, catalogSnapshotsTable, CATALOG_INDEX_SYNC_IN_PROGRESS, catalogEntryId(), catalogIndexEntryId(), catalogIndexLockKey(), catalogSnapshotId(), dbNowIso() (+19 more)
 
 ### Community 113 - "e"
-Cohesion: 0.09
-Nodes (52): OfficialCatalogEntry, createSearchEntry(), isFuzzyMatch(), levenshtein(), scoreAgainstEntry(), SemanticSearchEntry, stemPt(), STOPWORDS_PT (+44 more)
-
-### Community 114 - "itemMatchingEngine.ts"
 Cohesion: 0.07
-Nodes (56): BlendedResult, buildConsensus(), CandidateConsensus, computeBlendedScore(), ConfidenceBreakdown, ConsensusWeights, DEFAULT_WEIGHTS, getRejectionReason() (+48 more)
+Nodes (60): baselineRanking(), line(), main(), QUERIES, Ranked, RankFn, createSearchEntry(), isFuzzyMatch() (+52 more)
+
+### Community 114 - "sprint29-semantic-review.test.ts"
+Cohesion: 0.04
+Nodes (109): BlendedResult, buildConsensus(), CandidateConsensus, computeBlendedScore(), ConfidenceBreakdown, ConsensusWeights, DEFAULT_WEIGHTS, getRejectionReason() (+101 more)
 
 ### Community 115 - "LiciGov Pro — Histórico de Sprints"
 Cohesion: 0.05
 Nodes (37): Canonicalização, Critérios de Aceite, DiffEngine Semântico, Entregas Planejadas, Entregas Principais, Entregas Principais, Entregas Principais, Entregas Principais (+29 more)
 
 ### Community 116 - "ProcessoLicitatorio.tsx"
-Cohesion: 0.05
-Nodes (74): APPLICABILITY_CLASS, APPLICABILITY_LABEL, Kind, LABEL, PreparatoryDocumentsSection(), noop(), render(), ACTIONS (+66 more)
+Cohesion: 0.06
+Nodes (60): APPLICABILITY_CLASS, APPLICABILITY_LABEL, Kind, LABEL, PreparatoryDocumentsSection(), noop(), render(), ACTIONS (+52 more)
 
-### Community 117 - "tabularExtraction.ts"
-Cohesion: 0.02
-Nodes (201): buildDocumentProjection(), DocumentProjection, computeExtractionFingerprint(), deriveExtractionMode(), EXTRACTION_LINEAGE_VERSION, ExtractionLineage, LayoutLineageInfo, LayoutPageInfo (+193 more)
+### Community 117 - "pdfParser.ts"
+Cohesion: 0.04
+Nodes (86): buildDocumentProjection(), detectHeadingLevel(), DOCUMENT_IMPORT_TYPES, DOCUMENT_PROJECTION_VERSION, DocumentBlock, DocumentBlockType, DocumentImportType, DocumentProjection (+78 more)
 
-### Community 118 - "legalOpinionObservabilityService.ts"
-Cohesion: 0.32
-Nodes (6): averageAnalysisMs(), emittedOpinions(), LegalOpinionMetricRow, pendingOpinions(), productivity(), requestsByOrigin()
+### Community 118 - "sprint5y-legal-opinion.test.ts"
+Cohesion: 0.10
+Nodes (29): insertLegalOpinionWorkspace(), createLawyerAssignment(), LawyerAssignment, prioritizeAssignments(), assignLawyer(), createLegalOpinionWorkspace(), isLegalActive(), isLegalTerminal() (+21 more)
 
-### Community 119 - "rerankingService.ts"
-Cohesion: 0.14
-Nodes (18): compareEvidence(), createRetrievalEvidence(), EvidenceType, getEvidenceBreakdown(), RetrievalEvidence, sha256(), contextualRerank(), getRerankStrategies() (+10 more)
+### Community 119 - "retrievalService.ts"
+Cohesion: 0.09
+Nodes (33): compareEvidence(), createRetrievalEvidence(), EvidenceType, getEvidenceBreakdown(), RetrievalEvidence, sha256(), addTraceEntry(), completeRetrieval() (+25 more)
 
 ### Community 120 - "actionSafety.ts"
 Cohesion: 0.12
 Nodes (32): ActionClassification, assessHallucinationRisk(), BLOCKED_ACTIONS, buildRollbackPlan(), classifyAction(), HallucinationRisk, HIGH_RISK_ACTIONS, isActionBlocked() (+24 more)
 
 ### Community 121 - "aiExecutionEngine.ts"
-Cohesion: 0.05
-Nodes (84): AIExecutionPolicy, AITaskId, getExecutionPolicy(), ProviderName, ProviderAdapterInfo, CostCeilingResult, AIExecutionContext, CognitiveGroundingUsage (+76 more)
+Cohesion: 0.04
+Nodes (100): cognitiveObservabilityTable, PRODUCTION_REQUIRED_ENV, AIExecutionPolicy, AITaskId, getExecutionPolicy(), countObservabilityForTenant(), getObservabilityByCorrelation(), insertObservability() (+92 more)
 
 ### Community 122 - "FeatureFlagShadowDialog.tsx"
-Cohesion: 0.05
-Nodes (67): App(), FeatureFlagShadowDialog(), PendingAction, Props, WorkspaceGate(), useWorkspaceSwitch(), WORKSPACE_DESTINATION, WorkspaceChooser() (+59 more)
+Cohesion: 0.11
+Nodes (34): FeatureFlagShadowDialog(), PendingAction, Props, TemplateActivationCard(), TemplateActivationCardProps, bll, h(), render() (+26 more)
 
 ### Community 123 - "🔍 Endpoints Auxiliares"
 Cohesion: 0.06
@@ -1707,31 +1677,31 @@ Nodes (34): 1. tRPC API Layer, 2. Domain Layer (DDD Aggregates), 3. Infrastructu
 
 ### Community 125 - "semanticRetrievalRouter.ts"
 Cohesion: 0.09
-Nodes (33): cosineSimilarity(), createVectorEmbedding(), isEmbeddingStale(), normalizeVector(), sha256(), VectorEmbedding, semanticRetrievalRouter, getChunkingStats() (+25 more)
+Nodes (33): cosineSimilarity(), createVectorEmbedding(), isEmbeddingStale(), normalizeVector(), sha256(), VectorEmbedding, semanticRetrievalRouter, batchGenerateEmbeddings() (+25 more)
 
-### Community 126 - "errorShape.ts"
-Cohesion: 0.15
-Nodes (17): expressErrorHandler(), logTrpcInternalError(), carriesInternalDetail(), DRIVER_LEAK, driverErrorInChain(), ErrorShapeLike, formatClientErrorShape(), INTERNAL_ERROR_PUBLIC_MESSAGE (+9 more)
+### Community 126 - "templates-governance-v2-mysql-smoke.test.ts"
+Cohesion: 0.10
+Nodes (22): readLegacyPolicyCutover(), markTemplateOrgLegacy(), callerCtx(), count(), countEvents(), fakeStore, gov(), key() (+14 more)
 
-### Community 127 - "departmentOperationService.ts"
-Cohesion: 0.07
-Nodes (45): countContractAddendaByOrg(), countCompletedOperationRecords(), listOperationalEvents(), listOperationRecords(), listLatestOfficialEmissions(), listEmittedDocumentTypesByOrigins(), listActiveProcessRefsByIds(), listDraftedDocumentKindsByProcess() (+37 more)
+### Community 127 - "knowledgeDocument.ts"
+Cohesion: 0.14
+Nodes (24): ALL_BLOCK_KINDS, createBlock(), CreateBlockParams, createFragment(), KnowledgeBlock, KnowledgeFragment, computeDocumentLineage(), computeReplayHash() (+16 more)
 
-### Community 128 - "rc49-official-knowledge-corpus.test.ts"
-Cohesion: 0.07
-Nodes (40): inferTenantLocation(), InstitutionalContext, InstitutionalContextInput, resolveInstitutionalContext(), UserContext, BY_BINDING, INFO, LEGAL_SOURCE_NATURE_ORDER (+32 more)
+### Community 128 - "OfficialDocumentPanel.tsx"
+Cohesion: 0.12
+Nodes (15): COMPONENTS, DISALLOWED, DocumentMarkdownView(), DocumentMarkdownViewProps, DOC, render(), DOC_TYPE_LABELS, OfficialDocumentPanel() (+7 more)
 
 ### Community 129 - "BoundTemplateDraftSection.tsx"
-Cohesion: 0.07
-Nodes (57): isHumanEditOverwrite(), plainMessage(), DirectInstructionDraftSection(), newKey(), BoundTemplateDraftSection(), newKey(), Props, GovernedCapture (+49 more)
+Cohesion: 0.08
+Nodes (54): isHumanEditOverwrite(), plainMessage(), DirectInstructionDraftSection(), newKey(), BoundTemplateDraftSection(), newKey(), Props, GovernedCapture (+46 more)
 
 ### Community 130 - "invitationService.ts"
-Cohesion: 0.02
-Nodes (154): InstitutionalInvitation, institutionalInvitations, Organization, getMembersOfOrg(), getOrganizationById(), getOrganizationBySlug(), createUser(), getUserByEmail() (+146 more)
+Cohesion: 0.03
+Nodes (149): InstitutionalInvitation, institutionalInvitations, Organization, PasswordResetToken, passwordResetTokens, getMembersOfOrg(), getOrganizationById(), getOrganizationBySlug() (+141 more)
 
 ### Community 131 - "priceResearchReviewGroups.ts"
 Cohesion: 0.07
-Nodes (49): toDto(), aggregateWarnings(), asArray(), asRecord(), buildPriceResearchReviewProjection(), clean(), confidenceOf(), deriveGroupStatus() (+41 more)
+Nodes (55): overlayOf(), resolveEffectiveMoney(), resolveEffectiveQuantity(), typedOf(), consolidateQuotes(), intelligentItemLogicalKey(), normalizeDescription(), aggregateWarnings() (+47 more)
 
 ### Community 132 - "PROMPT 13 — Evolução integrada da Contratação Direta (HOM-22, HOM-23, HOM-24 + RH-01)"
 Cohesion: 0.06
@@ -1741,73 +1711,73 @@ Nodes (31): A. Resumo executivo e classificação, B. Baseline, C. Dependências
 Cohesion: 0.06
 Nodes (32): build, client/src/**/*, dist, dom, dom.iterable, esnext, node, node_modules (+24 more)
 
-### Community 134 - "StagingReviewDrawer.tsx"
-Cohesion: 0.11
-Nodes (35): CorrectionFieldInput(), CorrectionFieldInputProps, CorrectionReopenNotice(), CorrectionSectionHeader(), ExtractedValuesSummary(), StagingReviewDrawer(), StagingReviewDrawerProps, field() (+27 more)
+### Community 134 - "institutionalDeployment.ts"
+Cohesion: 0.13
+Nodes (23): advancePhase(), applyGovernance(), computeDeploymentHealth(), createDeployment(), DeploymentEvent, DeploymentEventType, DeploymentGovernance, DeploymentPhase (+15 more)
 
-### Community 135 - "dfdPrefill.ts"
+### Community 135 - "procurementProcessService.ts"
 Cohesion: 0.03
-Nodes (186): lockActiveProcessTx(), NewFactAssertion, canonicalDigest(), AdjudicationFormPath, allFields(), asNumberField(), AssertionStatus, AUTHORITY_POLICY (+178 more)
+Nodes (183): procurementContextFactsTable, linkProvenanceArtifact(), listProvenanceByCorrelation(), listProcessEventsByRef(), appendContextFacts(), factDedupKey(), NewFactAssertion, AdjudicationFormPath (+175 more)
 
 ### Community 136 - "productionMonitoringService.ts"
-Cohesion: 0.08
-Nodes (40): cognitiveObservabilityTable, environmentDiagnostic(), PRODUCTION_REQUIRED_ENV, ALL_PROVIDER_NAMES, isProviderImplemented(), countObservabilityForTenant(), getObservabilityByCorrelation(), insertObservability() (+32 more)
-
-### Community 137 - "officialDocumentLifecycleService.ts"
-Cohesion: 0.12
-Nodes (36): PROVIDER_ADAPTERS, checkS3(), sha256Hex(), countDocumentTimeline(), insertDocumentTimelineEntry(), KERNEL_SERVICES, timelineSummaryForAccess(), OFFICIAL_MIME_TYPES (+28 more)
-
-### Community 138 - "tableLayoutReconstructor.ts"
-Cohesion: 0.12
-Nodes (30): Box, buildPhysicalRows(), CarriedHeader, clean(), colIndex(), ColumnKind, coveredPartitions(), cx() (+22 more)
-
-### Community 139 - "sprint29-semantic-review.test.ts"
 Cohesion: 0.05
-Nodes (68): addEvidenceEntry(), buildHumanCorrectionEvidence(), buildRawExtractionEvidence(), buildUnitNormalizationEvidence(), EvidenceEntry, EvidenceStrength, evidenceSummary(), EvidenceType (+60 more)
+Nodes (71): environmentDiagnostic(), ALL_PROVIDER_NAMES, PROVIDER_ADAPTERS, checkEnv(), checkS3(), REQUIRED_ENV_KEYS, systemRouter, attachmentStorageKey() (+63 more)
 
-### Community 140 - "contractItemIntelligenceService.ts"
+### Community 137 - "sem043-official-artifact-ledger.test.ts"
+Cohesion: 0.20
+Nodes (12): officialDocumentArtifactsTable, computeArtifactId(), getOfficialDocumentArtifactByHash(), insertOfficialDocumentArtifact(), isDuplicateKey(), listOfficialDocumentArtifacts(), NewOfficialDocumentArtifact, OfficialDocumentArtifact (+4 more)
+
+### Community 138 - "m8-price-reference-governance-mysql-smoke.test.ts"
+Cohesion: 0.14
+Nodes (19): homologationDemonstrativeAllowed(), demonstrativePricesAllowed(), demonstrativePricesAllowedForOrganization(), effectiveConfig(), fictitiousPriceBlocker(), PREFLIGHT_ROLES, priceGovernancePreflight(), __setHomologationConfigForTests() (+11 more)
+
+### Community 139 - "importAnalyticsService.ts"
 Cohesion: 0.09
-Nodes (39): intelligentItemsTable, analyzeItemSpecification(), AttributeRule, CATEGORY_RULES, CategoryRule, intelligentItemIdForProcurementItem(), isEmptyDerivedIntelligentItem(), ItemSpecificationAnalysis (+31 more)
+Nodes (37): avg(), buildKpi(), compareSnapshots(), computeAnalytics(), computeApprovalRate(), computeAvgConfidence(), computeCorrectionRate(), computeParserAccuracy() (+29 more)
+
+### Community 140 - "itemDescriptionProposalContract.ts"
+Cohesion: 0.27
+Nodes (9): balanced(), endsAsCompleteSentence(), interpretItemDescriptionOutput(), ITEM_DESCRIPTION_CONTRACT_VERSION, ITEM_DESCRIPTION_RESPONSE_SCHEMA, ItemDescriptionInterpretation, ItemDescriptionRejection, reject() (+1 more)
 
 ### Community 141 - "humanApprovalService.ts"
 Cohesion: 0.10
 Nodes (34): APPROVAL_WORKFLOW_ALREADY_RESOLVED, ApprovalDecision, ApprovalGate, ApprovalPriority, ApprovalStatus, ApprovalWorkflow, APPROVER_ALREADY_DECIDED, createApprovalWorkflow() (+26 more)
 
-### Community 142 - "tenant-onboarding-router.test.ts"
-Cohesion: 0.33
-Nodes (5): tenantOnboardingRouter, NORMAL_USER, onboardTenantMock, PLATFORM_ADMIN, VALID_INPUT
+### Community 142 - "editalScopeService.ts"
+Cohesion: 0.17
+Nodes (21): FactAssertion, decodeEditalScope(), describeEditalScope(), EDITAL_SCOPE_FORMS, EDITAL_SCOPE_MODALITIES, EDITAL_SCOPE_PATH, EDITAL_SCOPE_PLATFORMS, EditalScopeRefusal (+13 more)
 
 ### Community 143 - "sprint295-pre-itemtr.test.ts"
+Cohesion: 0.16
+Nodes (22): compareExplainabilities(), formatForHuman(), addDecision(), approveCandidate(), attachEvidence(), buildDecision(), compareCandidates(), createContract() (+14 more)
+
+### Community 144 - "editalTemplateBridge.ts"
 Cohesion: 0.09
-Nodes (36): compareExplainabilities(), formatForHuman(), addDecision(), approveCandidate(), attachEvidence(), buildDecision(), compareCandidates(), createContract() (+28 more)
+Nodes (39): BOUND, EditalTemplateBridgeCard(), EditalTemplateBridgeCardProps, BOUND, EditalPreparationQueryParams, EditalTrPin, PreparationData, useEditalPreparationState() (+31 more)
 
-### Community 144 - "EditalWorkspace.tsx"
-Cohesion: 0.04
-Nodes (95): BOUND, h(), EditalTemplateBridgeCard(), EditalTemplateBridgeCardProps, BOUND, h(), EditalWorkspace(), EditalWorkspaceProps (+87 more)
+### Community 145 - "editalPreparationService.ts"
+Cohesion: 0.02
+Nodes (361): getDraftById(), structuredParamsMarker(), brasiliaDateOf(), readPriceResearchSuggestedDate(), SP, listProcessQuotesForSources(), listContextFacts(), ADJUDICATION_DECISION_TEXT (+353 more)
 
-### Community 145 - "procurementProcessRouter.ts"
-Cohesion: 0.01
-Nodes (389): getContractingSubjectView(), subjectViewThroughPorts(), isTemplatePersistenceError(), brasiliaDateOf(), readPriceResearchSuggestedDate(), SP, getProcess(), listProcessQuotesForSources() (+381 more)
-
-### Community 146 - "operationRecordScheduleBackfill.ts"
+### Community 146 - "db/processLifecycle.ts"
 Cohesion: 0.11
-Nodes (26): COMPLETION_REASON_MAX, isActiveOperationRecord(), LIFECYCLE_LABEL, LIFECYCLE_TARGET, LIFECYCLE_TIMELINE_ACTION, LifecycleAction, LifecycleTransitionPlan, normalizeLifecycle() (+18 more)
+Nodes (20): procurementProcessLifecycleEventsTable, existsInDomainAnyOrg(), registerContractingSubjectTx(), firstRow(), insertLifecycleEvent(), insertNextGeneration(), LifecycleEventRow, LifecycleWriteRaceError (+12 more)
 
 ### Community 147 - "sprint5xx-consolidation.test.ts"
 Cohesion: 0.10
 Nodes (32): acceptRecommendation(), declineRecommendation(), RecommendableStep, RecommendationContext, recommendationHash(), RecommendationOption, recommendStep(), Rule (+24 more)
 
-### Community 148 - "OwnerInsights.tsx"
-Cohesion: 0.09
-Nodes (31): CommercialProposalRow, CommercialProposalsTable(), EmpenhoData, RegisterEmpenhoDialog(), AiCostCard(), AlertsCard(), brDay(), costLabel() (+23 more)
+### Community 148 - "knowledgeGraphRouter.ts"
+Cohesion: 0.15
+Nodes (20): RelationshipType, createKnowledgeNode(), deactivateNode(), KnowledgeNode, matchesAlias(), NodeType, normalizeTitle(), updateNodeVersion() (+12 more)
 
 ### Community 149 - "AddendumWorkspace.tsx"
-Cohesion: 0.08
-Nodes (28): ADDENDUM_STATUS_LABELS, AddendumWorkspace(), AddendumWorkspaceProps, CONCLUSION_LABELS, FormalizeAddendumForm(), Origin, ORIGIN_LABELS, ORIGINS (+20 more)
+Cohesion: 0.13
+Nodes (17): ADDENDUM_STATUS_LABELS, AddendumWorkspace(), AddendumWorkspaceProps, CONCLUSION_LABELS, FormalizeAddendumForm(), Origin, ORIGIN_LABELS, ORIGINS (+9 more)
 
-### Community 150 - "doc-excellence-snapshot-export-mysql-smoke.test.ts"
-Cohesion: 0.07
-Nodes (23): pdf-parse, pdf-parse, pdfText(), caller(), evidence, ITEMS, key(), n() (+15 more)
+### Community 150 - "stageAssignmentService.ts"
+Cohesion: 0.23
+Nodes (16): CollaborationExecutor, getStageAssignmentRowsTx(), insertActivityLogForOrganizationTx(), insertNotificationTx(), insertStageAssignmentTx(), lockProcessForOrganizationTx(), StageDocType, updateStageAssignmentTx() (+8 more)
 
 ### Community 151 - "LiciGov Pro — Política Documental"
 Cohesion: 0.07
@@ -1822,40 +1792,40 @@ Cohesion: 0.07
 Nodes (27): 1. **Listagem de Solicitações de Propostas**, 1. **Upload de Documentos**, 2. **Controle de Validade**, 2. **Registro de Empenho**, 3. **Ativação de Assinatura**, 3. **Atualização de Documentos**, 4. **Download de Documentos**, 🎯 Acesso (+19 more)
 
 ### Community 154 - "controlCenterInsights.ts"
-Cohesion: 0.09
-Nodes (39): commercialCommitmentMovementsTable, AGING_BUCKET_LABELS, AGING_BUCKETS, agingBucket, commitmentsWithBalance(), getAiUsageSummary(), getAlertSnapshot(), getFinanceDashboard() (+31 more)
+Cohesion: 0.08
+Nodes (43): aiUsageLedgerTable, commercialCommitmentMovementsTable, commercialCommitmentsTable, commercialContractsTable, commercialInvoicesTable, commercialReceiptsTable, licensedModuleEventsTable, AGING_BUCKET_LABELS (+35 more)
 
 ### Community 155 - "LegalOpinionHome.tsx"
-Cohesion: 0.08
-Nodes (36): DOC_TYPE_LABELS, OfficialDocumentPanel(), OfficialDocumentPanelProps, mutation, st, STATUS_LABEL, InstitutionalInbox(), InstitutionalInboxProps (+28 more)
+Cohesion: 0.09
+Nodes (36): InstitutionalInbox(), InstitutionalInboxProps, CONCLUSION_LABELS, DOMAIN_LABELS, domainLabel(), formatDate(), formatDateTime(), PRIORITY_CLASSES (+28 more)
 
 ### Community 156 - "dfdJustificationAuthoring.ts"
-Cohesion: 0.12
-Nodes (29): ProcurementCanonicalContext, classify(), cleanNote(), DFD_JUSTIFICATION_CONTRACT_VERSION, DFD_JUSTIFICATION_RESPONSE_SCHEMA, DiscardedSegment, DiscardReason, excerpt() (+21 more)
+Cohesion: 0.13
+Nodes (29): canonicalDigest(), classify(), cleanNote(), DFD_JUSTIFICATION_CONTRACT_VERSION, DFD_JUSTIFICATION_RESPONSE_SCHEMA, DiscardedSegment, DiscardReason, excerpt() (+21 more)
 
 ### Community 157 - "homologation-e2e.ts"
 Cohesion: 0.04
-Nodes (71): AI_META_RESIDUE, AnyNode, assertAllowedTarget(), assertDemonstrativePricesEnabled(), assertDistinctIdentities(), assertNoFictitiousReviewClaim(), assertOrgRoleAtLeast(), assertSyntheticCredential() (+63 more)
+Nodes (79): AI_META_RESIDUE, AnyNode, assertAllowedTarget(), assertDemonstrativePricesEnabled(), assertDistinctIdentities(), assertNoFictitiousReviewClaim(), assertOrgRoleAtLeast(), assertSyntheticCredential() (+71 more)
 
 ### Community 158 - "PROMPT 15 — Sujeito de contratação tipado e unificação das capacidades fundamentais"
 Cohesion: 0.08
 Nodes (25): 10. Plano futuro de release (não executado — requer autorização explícita do Owner), 11. Resolução dos cinco bloqueios, 12. Matriz de testes, 13. Evidências em banco vazio, 14. Evidências de upgrade, 15. Casos adversariais, 16. Segurança e tenant, 17. Preservação de documentos oficiais (+17 more)
 
 ### Community 159 - "ingestionRouter.ts"
-Cohesion: 0.03
-Nodes (102): intIn(), OCR_CONFIG, OcrConfig, OcrConfigEnv, resolveOcrConfig(), isDocumentImportType(), classifyRowsOutcome(), DETERMINISTIC_PARSER_ERRORS (+94 more)
+Cohesion: 0.04
+Nodes (96): main(), isDocumentImportType(), classifyRowsOutcome(), DETERMINISTIC_PARSER_ERRORS, ImportInvariantCode, ImportInvariantViolation, ImportOutcomeState, isDeterministicParserError() (+88 more)
 
 ### Community 160 - "suggestions.ts"
 Cohesion: 0.24
 Nodes (19): documentsBlock(), fmtBrl(), OrgContext, outputInstruction(), processBlock(), ProcessContext, truncate(), improveText() (+11 more)
 
 ### Community 161 - "sprint33-collaboration-interop.test.ts"
-Cohesion: 0.11
-Nodes (25): addCommentToThread(), buildMentionNotification(), CollaborationComment, CommentAuthor, CommentStatus, createComment(), createThread(), deleteComment() (+17 more)
+Cohesion: 0.03
+Nodes (118): addCommentToThread(), buildMentionNotification(), CollaborationComment, CommentAuthor, CommentStatus, createComment(), createThread(), deleteComment() (+110 more)
 
 ### Community 162 - "sdk.ts"
-Cohesion: 0.06
-Nodes (23): User, ENV, authLog, classifyJoseError(), isNonEmptyString(), MFA_CHALLENGE_TTL_MS, SDKServer, SessionAmr (+15 more)
+Cohesion: 0.05
+Nodes (28): InsertUser, User, ENV, authLog, classifyJoseError(), isNonEmptyString(), MFA_CHALLENGE_TTL_MS, sdk (+20 more)
 
 ### Community 163 - "✅ MÓDULOS IMPLEMENTADOS E PRONTOS PARA USO"
 Cohesion: 0.08
@@ -1866,8 +1836,8 @@ Cohesion: 0.08
 Nodes (24): 1. **Rota `/dashboard` Alterada Sem Atualizar Referências**, 2. **Módulo de Propostas Comerciais**, 3. **Navegação "Voltar" nos Módulos**, Análise Detalhada do Projeto LiciGov Pro, 🏗️ Arquitetura Atual, ✅ Combinado e Implementado Corretamente:, ✅ Conclusão, Fluxo de Navegação Implementado (+16 more)
 
 ### Community 165 - "instrumentTerms.ts"
-Cohesion: 0.15
-Nodes (23): ADDENDUM_TYPE_LABEL, APOSTILLE_KIND_LABEL, ApostilleData, buildAddendumTermContent(), buildApostilleTermContent(), header(), INSTRUMENT_NOT_FOUND, INSTRUMENT_REFERENCE_REQUIRED (+15 more)
+Cohesion: 0.13
+Nodes (25): ADDENDUM_TYPE_LABEL, AddendumData, APOSTILLE_KIND_LABEL, ApostilleData, buildAddendumTermContent(), buildApostilleTermContent(), ContractHeader, header() (+17 more)
 
 ### Community 166 - "scripts"
 Cohesion: 0.06
@@ -1877,25 +1847,25 @@ Nodes (35): scripts, admin:bootstrap, ai:models, audit:gate, build, catalog:pref
 Cohesion: 0.12
 Nodes (15): 10. Pendências (follow-ups), 1. Princípio: motor genérico, modelos como dado, 2. Versionamento paralelo (replay v1 intacto), 3. AST v2, 4. Catálogo v2, 5. Compilador do Modelo-Mestre (`masterCompiler.ts`), 6. Achado de fidelidade do DOCX (linhagem), 7. IA (+7 more)
 
-### Community 168 - "catalog-official-classification-mysql-smoke.test.ts"
-Cohesion: 0.06
-Nodes (36): __setCatalogIndexWriteFaultForTests(), CatmatDecisionHookPhase, __setCatmatDecisionHookForTests(), __clearCatalogIndexCacheForTests(), __clearOfficialCatalogCacheForTests(), __setOfficialCatalogFetchForTests(), restoreOfficialCatalog(), serveOfficialCatalogFixture() (+28 more)
+### Community 168 - "m8-catmat-decision-race-mysql-smoke.test.ts"
+Cohesion: 0.10
+Nodes (23): CatmatDecisionHookPhase, __setCatmatDecisionHookForTests(), __clearOfficialCatalogCacheForTests(), __setOfficialCatalogFetchForTests(), restoreOfficialCatalog(), serveOfficialCatalogFixture(), SYNTHETIC_CATMAT_CANETA, serveFixtures() (+15 more)
 
 ### Community 169 - "sprint30-itemtr-catmat.test.ts"
 Cohesion: 0.06
-Nodes (77): ReviewActor, WorkflowTransition, appendItemReviewTransition(), assertOverrideJustification(), buildItemReviewTransition(), currentItemStateFromHistory(), guardItemReviewTransition(), isTerminalItemReviewState() (+69 more)
+Nodes (86): ClauseItemInput, ClauseRecommendationContext, ClauseTemplate, selectClauseTemplate(), ReviewActor, appendItemReviewTransition(), assertOverrideJustification(), buildItemReviewTransition() (+78 more)
 
 ### Community 170 - "contextReuse.ts"
-Cohesion: 0.04
-Nodes (108): BudgetDisclosureCard(), STATUS_TONE, today(), BudgetPendingNotice(), BudgetPendingNoticeProps, DecisionFieldset(), DecisionFieldsetProps, ELECTRONIC_DECISION_LINE (+100 more)
+Cohesion: 0.03
+Nodes (125): BudgetDisclosureCard(), STATUS_TONE, today(), BudgetPendingNotice(), BudgetPendingNoticeProps, DecisionFieldset(), DecisionFieldsetProps, ELECTRONIC_DECISION_LINE (+117 more)
 
-### Community 171 - "operationalIncident.ts"
-Cohesion: 0.09
-Nodes (29): addEscalationStep(), addIncidentComment(), assignIncident(), computeImpactScore(), computeIncidentMetrics(), correlateIncidents(), _correlationMap, createIncident() (+21 more)
+### Community 171 - "domain/contractingSubject.ts"
+Cohesion: 0.18
+Nodes (17): ADMITTING_REGISTRATIONS, classifyChildReference(), CONTRACTING_SUBJECT_KINDS, ContractingSubjectRef, derivationMatches(), derivedDiretaId(), derivedGenerationId(), derivedLicitacaoId() (+9 more)
 
-### Community 172 - "operation-record-lifecycle-mysql-smoke.test.ts"
-Cohesion: 0.11
-Nodes (21): assertDatasetOutsideGit(), CliArgs, ConfigError, formatPlan(), main(), parseArgs(), readDataset(), REPO_ROOT (+13 more)
+### Community 172 - "leaveGuard.test.ts"
+Cohesion: 0.18
+Nodes (15): guards, HistoryLike, installLeaveProtection(), isSentinel(), LeaveGuard, LeaveWindow, pendingLeaveMessage(), registerLeaveGuard() (+7 more)
 
 ### Community 173 - "Inventário de Código Legado (RC-2)"
 Cohesion: 0.08
@@ -1914,20 +1884,20 @@ Cohesion: 0.17
 Nodes (22): @google/generative-ai, @google/generative-ai, supportsCustomSampling(), testRAG(), testRAG(), buildDocGenerationConfig(), DOC_GENERATION_CONFIG, extractValidatedText() (+14 more)
 
 ### Community 177 - "commercialProposalPdf.ts"
-Cohesion: 0.04
-Nodes (97): applyFieldMask(), conditionsForProposalForm(), emptySupplierForm(), formFromProfile(), norm(), ProfileLike, SupplierForm, supplierFormDirty() (+89 more)
-
-### Community 178 - "decision"
 Cohesion: 0.05
-Nodes (90): readLegacyPolicyCutover(), createTemplateGovernanceAdapter(), getTemplateWorkflowPorts(), ctxOf(), decision(), E2E_BUDGET_BASE_DATE, markTemplateOrgLegacy(), publishBllModel() (+82 more)
+Nodes (77): applyFieldMask(), conditionsForProposalForm(), emptySupplierForm(), formFromProfile(), norm(), ProfileLike, SupplierForm, supplierFormDirty() (+69 more)
 
-### Community 179 - "documentService.ts"
-Cohesion: 0.10
-Nodes (28): documentTemplates, buildExportFilename(), DOCUMENT_TYPE_LABELS, DocumentBlockType, DocumentMetadataFields, DocumentSectionType, DocumentVariable, DocumentVariableType (+20 more)
+### Community 178 - "templates-edital-operator-flow-mysql-smoke.test.ts"
+Cohesion: 0.08
+Nodes (44): E2E_BUDGET_BASE_DATE, SYNTHETIC_PLATFORMS, act(), Bare, count(), ctx(), err(), key() (+36 more)
 
-### Community 180 - "connection.ts"
-Cohesion: 0.04
-Nodes (69): importItemCorrections, importPromotions, importSessions, importStagingItems, priceResearchItemsTable, priceResearchTable, provenanceOnReimportSql(), canonical() (+61 more)
+### Community 179 - "zipService.ts"
+Cohesion: 0.17
+Nodes (16): Platform, generateItemsSpreadsheet(), getSpreadsheetFileName(), ProcessItem, BuiltPackageFile, LEGACY_PUBLICATION_POLICY, PackageOmission, renderManifestListing() (+8 more)
+
+### Community 180 - "importStagingService.ts"
+Cohesion: 0.08
+Nodes (37): importItemCorrections, importStagingItems, canonical(), CORRECTABLE_SESSION_STATUSES, CORRECTION_IDEMPOTENCY_OPERATION, CORRECTION_REFUSAL_MESSAGE, correctionPayloadHash(), CorrectionRefusal (+29 more)
 
 ### Community 181 - "firstSteps.ts"
 Cohesion: 0.18
@@ -1942,12 +1912,12 @@ Cohesion: 0.17
 Nodes (11): engines, node, pnpm, license, name, packageManager, wouter@3.7.1, pnpm (+3 more)
 
 ### Community 184 - "DirectProcurementHome.tsx"
-Cohesion: 0.05
-Nodes (60): ConductionWorkspace(), ConductionWorkspaceProps, MODE_LABELS, ContractorChoiceWorkspace(), ContractorChoiceWorkspaceProps, DirectProcurementHome(), View, DirectProcurementOverview() (+52 more)
+Cohesion: 0.07
+Nodes (39): ConductionWorkspace(), ConductionWorkspaceProps, MODE_LABELS, ContractorChoiceWorkspace(), ContractorChoiceWorkspaceProps, DirectProcurementHome(), View, DirectProcurementOverview() (+31 more)
 
 ### Community 185 - "emailDispatcher.ts"
 Cohesion: 0.05
-Nodes (54): emailOutbox, EmailOutboxMessage, BrevoProviderConfig, BrevoTransactionalEmailProvider, redactApiKey(), ConsoleEmailProvider, log, optStr() (+46 more)
+Nodes (55): emailOutbox, EmailOutboxMessage, row(), BrevoProviderConfig, BrevoTransactionalEmailProvider, redactApiKey(), ConsoleEmailProvider, log (+47 more)
 
 ### Community 186 - "RAG-QUALITY-002 — Revisão focalizada pós-validação em staging"
 Cohesion: 0.09
@@ -1961,17 +1931,17 @@ Nodes (23): 1. Criação e Aprovação de Documento, 2. Importação de Planilha
 Cohesion: 0.14
 Nodes (22): AmendmentValueValidation, ApostilamentoValidation, ContractDurationValidation, DISPENSA_LIMITS, DispensaValidation, fetchOfficialIndex(), getIndexSourceURL(), JustificationValidation (+14 more)
 
-### Community 189 - "procurement/dfdJustificationSuggestion.ts"
-Cohesion: 0.21
-Nodes (17): ACCEPT_BLOCK_MESSAGES, acceptBlock, acceptLabel(), buildAcceptInput(), discardLabel(), isSuggestionObsolete(), JustificationOriginUI, JustificationSuggestionUI (+9 more)
+### Community 189 - "DFDWorkspace.tsx"
+Cohesion: 0.07
+Nodes (50): assistSummary, DFDFieldSources(), DFDFieldSourcesProps, DFDFieldStateUI, DFDFieldViewUI, FieldDetail, fieldDetails(), fieldIndicator (+42 more)
 
 ### Community 190 - "3. Fases Executadas"
 Cohesion: 0.09
 Nodes (22): 1. Contexto e Objetivo, 2. Restrições que Guiaram Todo o Projeto, 3. Fases Executadas, 4.1 Modelo de IA, 4.2 RAG com Lei 14.133/21, 4.3 Autorização em Dois Níveis, 4.4 Composição de Prompts, 4. Decisões Arquiteturais Transversais (+14 more)
 
 ### Community 191 - "sprint501-business-domains.test.ts"
-Cohesion: 0.05
-Nodes (82): businessDomainsTable, domainNavigationTable, domainWorkspacesTable, kernelServicesTable, licensedModulesTable, moduleDependenciesTable, moduleFeatureFlagsTable, organizationFeaturesTable (+74 more)
+Cohesion: 0.04
+Nodes (104): businessDomainsTable, domainNavigationTable, domainWorkspacesTable, kernelServicesTable, licensedModulesTable, moduleDependenciesTable, moduleFeatureFlagsTable, organizationFeaturesTable (+96 more)
 
 ### Community 192 - "edital-concorrencia-eletronica-bll--exclusividade-regional.md"
 Cohesion: 0.06
@@ -1986,12 +1956,12 @@ Cohesion: 0.09
 Nodes (23): 10. MIGRATION 0304 (replay-safe, aditiva), 11. LIMITATIONS (declaradas), 1. DOCUMENT INTAKE (DFD / ETP / TR importados como documento), 2. PROMOÇÃO GOVERNADA A RASCUNHO, 3. PRICE RESEARCH PIPELINE, 4. AUTHORING CONTEXT (ETP / TR), 5. TR SOURCE DIGEST + SOURCE_CHANGED, 6. REPLAY (+15 more)
 
 ### Community 195 - "model-onboarding-fast-01-mysql-smoke.test.ts"
-Cohesion: 0.07
-Nodes (37): TemplateAdoptionService, adopt(), bindings(), C_PLATFORM_P1, count(), key(), lifecycle(), neutral() (+29 more)
+Cohesion: 0.09
+Nodes (25): binds(), clone(), coordinator(), count(), decisionsOf(), EFFECTS_ALL, EFFECTS_NONE, fakeStore (+17 more)
 
-### Community 196 - "db/contractingSubject.ts"
-Cohesion: 0.05
-Nodes (78): contractingSubjectsTable, CliArgs, ConfigError, formatPlan(), main(), parseArgs(), businessDomainForLineageRead(), businessDomainOfSubject() (+70 more)
+### Community 196 - "contractingSubjectReconciliationService.ts"
+Cohesion: 0.16
+Nodes (25): contractingSubjectsTable, CliArgs, ConfigError, formatPlan(), main(), parseArgs(), ChildReferenceClass, classifySubjectIdentity() (+17 more)
 
 ### Community 197 - "LiciGov Pro — Modelo Multi-tenant"
 Cohesion: 0.09
@@ -2001,33 +1971,33 @@ Nodes (22): 14 Ações Controladas pelo PolicyEngine, Avaliação de Permissões
 Cohesion: 0.08
 Nodes (25): Agentes de IA, confirmações humanas e evidências (P0 — permanente), Ao gerar documentos com IA, Ao mexer no banco (Drizzle), Ao trabalhar com storage (S3), Ao trabalhar em autenticação, Ao trabalhar em `server/_core/llm.ts`, Como rodar (comandos), Documentos que o sistema gera (+17 more)
 
-### Community 199 - "documentRenderService.ts"
-Cohesion: 0.22
-Nodes (12): documentRenderCache, ExportFormat, buildRenderHash(), escapeHtml(), invalidateRenderCache(), isFormatSupported(), log, renderDocument() (+4 more)
+### Community 199 - "templates-0317-migration-mysql-smoke.test.ts"
+Cohesion: 0.15
+Nodes (12): DRZ, dump(), fkSignature(), H, inList(), LATER_MIGRATION_TABLES, ledger(), NEW (+4 more)
 
-### Community 200 - "legalOpinionDraft.ts"
-Cohesion: 0.11
-Nodes (23): CONTRACT_NUMBER_REQUIRED, decideLegalOpinionDraftCreate(), IMPLEMENTED_SIGNATURE_METHODS, isSameLegalOpinionDraftCreate(), isSignatureMethodImplemented(), LEGAL_OPINION_ALREADY_EXISTS, LEGAL_OPINION_ALREADY_EXISTS_MESSAGE, LEGAL_OPINION_ALREADY_SIGNED (+15 more)
+### Community 200 - "db-target-select.test.ts"
+Cohesion: 0.19
+Nodes (10): main(), auditConnectionOptions(), diffSchema(), SchemaDiff, toSnake(), BACKUP, BACKUP_CANDIDATES, ROOT (+2 more)
 
 ### Community 201 - "LiciGov Pro — Workflows Documentais"
 Cohesion: 0.09
 Nodes (22): approved → archived (`archive`), Block Diff, Diagrama de Transições, DiffEngine — Tipos de Diff, draft → in_review (`submitForReview`), Estados Possíveis, Eventos de Domínio, Hard Lock (+14 more)
 
-### Community 202 - "Runbook — Ingestão Canônica (PR B.2.1)"
+### Community 202 - "LiciGov Pro — Arquitetura do Motor de Importação (Ingestão Canônica)"
 Cohesion: 0.06
 Nodes (32): 1. Fluxo, 2. Estados por campo, 3. Linhagem no documento (zero schema novo para o DFD), 4. Garantias, 5. IA supervisionada (justificativa), 6. API (procurementProcess), 7. Itens da contratação (0306), DFD assistido — 1º consumidor do Contexto Canônico (+24 more)
 
-### Community 203 - "documentEvents.ts"
-Cohesion: 0.08
-Nodes (27): ComentarioAdicionado, ComentarioAdicionadoPayload, DOCUMENT_EVENT_TYPES, DocumentEventType, DocumentoAprovado, DocumentoAprovadoPayload, DocumentoAtualizado, DocumentoAtualizadoPayload (+19 more)
-
-### Community 204 - "sprint5op-department-operation.test.ts"
-Cohesion: 0.08
-Nodes (31): insertOperationalEvent(), createExpirationEvents(), createOperationalEvent(), EXPIRATION_ALERT_OFFSETS, EXPIRATION_TYPE, OperationalEvent, OperationalEventType, subtractDays() (+23 more)
-
-### Community 205 - "contractInheritanceService.ts"
+### Community 203 - "catalog-official-classification-mysql-smoke.test.ts"
 Cohesion: 0.15
-Nodes (19): buildDirectInheritanceProposal(), buildProcurementInheritanceProposal(), cents(), ContractInheritanceProposal, ContractInheritanceSource, INHERITANCE_NO_EVIDENCE_MESSAGES, INHERITANCE_NO_EVIDENCE_REASONS, INHERITANCE_PROPOSAL_NOTICE (+11 more)
+Nodes (12): __setCatalogIndexWriteFaultForTests(), __clearCatalogIndexCacheForTests(), caller(), CATMAT_FIXTURE, CATSER_ALL, catserByCode, cleanup(), lastUrls (+4 more)
+
+### Community 204 - "changeDetection.ts"
+Cohesion: 0.17
+Nodes (15): blockFingerprint(), analyzeImpact(), blockMap(), buildChangeSet(), buildMigrationPlan(), buildRollback(), buildUpgrade(), diffDocuments() (+7 more)
+
+### Community 205 - "hybridSearchService.ts"
+Cohesion: 0.22
+Nodes (15): applyContextualBoost(), applySemanticBoost(), applyTypoCorrections(), computeSemanticScoreMock(), expandQuery(), findSynonyms(), LEGAL_SYNONYMS, search() (+7 more)
 
 ### Community 206 - "rc2-legacy-consolidation.test.ts"
 Cohesion: 0.12
@@ -2037,25 +2007,25 @@ Nodes (16): BUSINESS_DOMAIN_NAV, BUSINESS_DOMAIN_PATHS, BusinessDomainNav, LEGAC
 Cohesion: 0.07
 Nodes (28): 1. MySQL em vez de PostgreSQL, 2. tRPC v11 em vez de REST ou GraphQL, 3. Outbox Pattern, 4. Staging antes de Domínio (Import), 5. Optimistic Locking, 6. Retenção Documental como Código, Arquitetura Geral, Backend (+20 more)
 
-### Community 208 - "LegacyImportWizard.tsx"
-Cohesion: 0.36
-Nodes (7): LEGACY_IMPORT_BUTTON, LEGACY_IMPORT_NOTE, LEGACY_IMPORT_PENDING, legacyImportResultTitle(), LegacyImportWizard(), LegacyImportWizardProps, TYPES
-
-### Community 209 - "templates-edital-deferred-publication-mysql-smoke.test.ts"
-Cohesion: 0.07
-Nodes (40): AdvisoryLockHooks, AdvisoryLockLostError, HeldLock, MAX_LOGICAL_LOCK_NAME, namespacedLockName(), withHeldAdvisoryLock(), AdvisoryLockTimeoutError, MIGRATION_LOCK_NAME (+32 more)
-
-### Community 210 - "documentWorkflowService.ts"
+### Community 208 - "sem060-labels-match-effect.test.ts"
 Cohesion: 0.13
-Nodes (24): acquireLock(), cleanupExpiredLocks(), detectAutosaveCollision(), getLockStatus(), LockStatus, LockType, log, parseLockType() (+16 more)
+Nodes (20): LEGACY_IMPORT_BUTTON, LEGACY_IMPORT_NOTE, LEGACY_IMPORT_PENDING, legacyImportResultTitle(), LegacyImportWizard(), LegacyImportWizardProps, TYPES, STAGE_LABELS (+12 more)
+
+### Community 209 - "advisoryLock.ts"
+Cohesion: 0.16
+Nodes (12): AdvisoryLockHooks, AdvisoryLockLostError, HeldLock, MAX_LOGICAL_LOCK_NAME, namespacedLockName(), withHeldAdvisoryLock(), AdvisoryLockTimeoutError, MIGRATION_LOCK_NAME (+4 more)
+
+### Community 210 - "dlqObservabilityService.ts"
+Cohesion: 0.12
+Nodes (18): outboxDeadLetters, outboxEvents, detectPoisonEvents(), detectStuckEvents(), DlqMetrics, getDlqMetrics(), log, PoisonEventPattern (+10 more)
 
 ### Community 211 - "edital-concorrencia-eletronica-bll--prioridade-regional.md"
 Cohesion: 0.06
 Nodes (35): 10. DA ABERTURA DA SESSÃO E DA CLASSIFICAÇÃO INICIAL DAS PROPOSTAS, 11. DO MODO DE DISPUTA E DA ETAPA DE LANCES, 12. DO DESEMPATE, 13. DA NEGOCIAÇÃO, 14. DA PROPOSTA AJUSTADA, 15. DO JULGAMENTO DA PROPOSTA, 16. DA HABILITAÇÃO, 17. DO SANEAMENTO E DAS DILIGÊNCIAS (+27 more)
 
-### Community 212 - "documentReviewService.ts"
-Cohesion: 0.10
-Nodes (21): DocumentReviewDecisionRow, documentReviewDecisionsTable, InsertDocumentReviewDecision, DocumentReviewAction, getDocumentReviewDecisions(), insertDocumentReviewDecision(), getDocumentByIdForOrganization(), getProcessByIdForOrganization() (+13 more)
+### Community 212 - "serviceLogger"
+Cohesion: 0.05
+Nodes (60): DocumentReviewDecisionRow, documentReviewDecisionsTable, documents, InsertDocumentReviewDecision, OrgRole, DocumentReviewAction, getDocumentReviewDecisions(), insertDocumentReviewDecision() (+52 more)
 
 ### Community 213 - "Exemplos de Integração - Correções da Auditoria"
 Cohesion: 0.10
@@ -2073,9 +2043,9 @@ Nodes (19): [0.1.0] — Sprint 1 — Multi-tenant Foundation (Maio 2026), [0.1.5
 Cohesion: 0.10
 Nodes (19): Aditivo, Arquitetura de geração (sempre via llm.ts), Avisos obrigatórios ao usuário, Checklist antes de entregar ao usuário, Contrato, DFD — Documento de Formalização da Demanda, Documentos adicionais (além do fluxo DFD→ETP→TR→Edital), Edital (+11 more)
 
-### Community 217 - "admin-ux-03-audit-fixes.test.ts"
-Cohesion: 0.13
-Nodes (22): semanticGrouping(), CHANNELS, fail(), inspectJpeg(), inspectLogoImage(), inspectPng(), LOGO_MAX_SIDE_PX, LogoImageCheck (+14 more)
+### Community 217 - "admin-ux-03-supplier-identity-ai-cost.test.ts"
+Cohesion: 0.04
+Nodes (75): PlatformCompanyProfileRow, computeExecutionCostCeiling(), CostCeilingBreakdown, CostCeilingInput, inputTokensUpperBound(), maxRate(), outputOnlyCeilingMicroUsd(), PER_MESSAGE_OVERHEAD_TOKENS (+67 more)
 
 ### Community 218 - "Business Domain — Tirar Dúvidas (Institutional Consultation) (RC-5.1)"
 Cohesion: 0.10
@@ -2094,12 +2064,12 @@ Cohesion: 0.10
 Nodes (20): ConcurrencyService, Configuração do Ambiente, DiffEngine, DocumentoLicitatorio, documents, imports, ImportSession, IntegrityService (+12 more)
 
 ### Community 222 - "pilotReadinessService.ts"
-Cohesion: 0.11
-Nodes (29): advancePilotPhase(), computePilotScore(), DEFAULT_FEATURES, DEFAULT_METRICS, evaluatePilotHealth(), getRolloutPlan(), isPilotReadyForNextPhase(), PILOT_PHASE_ORDER (+21 more)
+Cohesion: 0.10
+Nodes (33): advancePilotPhase(), computePilotScore(), createPilotOrganization(), DEFAULT_FEATURES, DEFAULT_METRICS, evaluatePilotHealth(), getRolloutPlan(), isPilotReadyForNextPhase() (+25 more)
 
 ### Community 223 - "officialDocuments.ts"
-Cohesion: 0.06
-Nodes (52): countVersions(), Db, getLatestEmittedByOrigin(), insertOfficialDocument(), isDuplicateKeyError(), lineageHasEmittedVersionForUpdate(), listEmittedByOrigin(), listOfficialDocuments() (+44 more)
+Cohesion: 0.11
+Nodes (36): officialDocumentTimelineTable, sha256Hex(), countDocumentTimeline(), countVersions(), Db, insertDocumentTimelineEntry(), insertOfficialDocument(), isDuplicateKeyError() (+28 more)
 
 ### Community 224 - "Parte A — Política de Privacidade (minuta)"
 Cohesion: 0.10
@@ -2114,8 +2084,8 @@ Cohesion: 0.11
 Nodes (17): AWS S3 (Armazenamento de Arquivos), ComprasNet, IA / LLM (Sprint 4+), ICP-Brasil (Assinatura Digital), Integrations Architecture, Integrações Ativas, Integrações Planejadas (Roadmap), Padrão de Configuração (+9 more)
 
 ### Community 227 - "sprint43-legal-ai.test.ts"
-Cohesion: 0.13
-Nodes (28): analyzeClauseRisk(), buildClauseConflictMap(), checkClauseCompatibility(), ClauseRecommendation, ClauseRecommendationInput, generateClauseRecommendations(), getRecommendationHistory(), _recommendationHistory (+20 more)
+Cohesion: 0.08
+Nodes (40): analyzeClauseRisk(), buildClauseConflictMap(), checkClauseCompatibility(), ClauseConflictMap, ClauseRiskAnalysis, assessExtendedComplianceScore(), buildExtendedReasoningExplainability(), createExtendedComplianceCheck (+32 more)
 
 ### Community 228 - "Plano Mestre — Piloto Institucional Interno · Prefeitura Municipal de Moreira Sales"
 Cohesion: 0.11
@@ -2125,9 +2095,9 @@ Nodes (19): 10. Classificação de problemas, 11. Observabilidade (o que já exi
 Cohesion: 0.11
 Nodes (18): Buscar fundamentacoes de um documento, `clausula`, `conceito`, Confidence (Confianca) - 0 a 1, `documento`, `entidade`, Exemplo de Query de Grafo, Modelo de Grafo (+10 more)
 
-### Community 230 - "sprint42-context-engine.test.ts"
-Cohesion: 0.09
-Nodes (40): buildExplainabilityTree(), createReasoningStage(), createReasoningTrace(), detectAmbiguities(), detectContradictions(), formatReasoningForHuman(), genId(), propagateConfidence() (+32 more)
+### Community 230 - "aiReasoning.ts"
+Cohesion: 0.13
+Nodes (24): buildExplainabilityTree(), createReasoningStage(), createReasoningTrace(), detectAmbiguities(), detectContradictions(), formatReasoningForHuman(), genId(), propagateConfidence() (+16 more)
 
 ### Community 231 - "generate-recovery-plan.ts"
 Cohesion: 0.10
@@ -2137,29 +2107,29 @@ Nodes (5): dbRows, doc, outputPath, stackRows, summaryRows
 Cohesion: 0.11
 Nodes (22): computeMemoryStats(), createMemoryEntry(), createPrecedent(), createRetrievalReference(), deactivateMemory(), findApplicablePrecedents(), genId(), getProcurementPatterns() (+14 more)
 
-### Community 233 - "normativeTree.ts"
-Cohesion: 0.12
-Nodes (25): isNormativeLevel(), NormativeLevelId, computeNormativeLineage(), computeReplayHash(), createNormativeNode(), CreateNormativeNodeParams, isValidNormativeNode(), NormativeMetadata (+17 more)
+### Community 233 - "packageAuthority.ts"
+Cohesion: 0.16
+Nodes (12): compareLatestFirst(), OMISSION_TEXT, PackageCandidate, PackageDocumentInput, PackageExclusion, PackageExclusionReason, PackageFileFormat, PackageSelection (+4 more)
 
-### Community 234 - "DFDWorkspace.tsx"
-Cohesion: 0.03
-Nodes (104): COMPONENTS, DISALLOWED, DocumentMarkdownView(), DocumentMarkdownViewProps, DOC, render(), ContractingSubjectKind, ContractingSubjectScope (+96 more)
-
-### Community 235 - "pdf-layout-golden-e.test.ts"
+### Community 234 - "EditalWorkspace.tsx"
 Cohesion: 0.04
-Nodes (67): Semaphore, OcrEngineIdentity, OcrError, OcrErrorCode, OcrLine, OcrPageImage, OcrPort, OcrRecognizeOptions (+59 more)
+Nodes (95): useContractingSubject(), DemonstrativePriceNotice(), DraftEditor(), DraftEditorProps, DRAFT_REVIEW_NOTICE_TEXT, DraftReviewNotice(), EditalWorkspace(), EditalWorkspaceProps (+87 more)
+
+### Community 235 - "tableLayoutReconstructor.ts"
+Cohesion: 0.03
+Nodes (89): Semaphore, OcrEngineIdentity, OcrError, OcrErrorCode, OcrLine, OcrPageImage, OcrPageResult, OcrPort (+81 more)
 
 ### Community 236 - "institutionalConsultationService.ts"
-Cohesion: 0.05
-Nodes (90): institutionalConsultationSourcesTable, institutionalConsultationsTable, LEGAL_ANALYSIS_MAX_OUTPUT_TOKENS, setActiveProvider(), mysqlConsultationRepository, recordValues(), Row, rowToRecord() (+82 more)
+Cohesion: 0.04
+Nodes (95): institutionalConsultationSourcesTable, institutionalConsultationsTable, LEGAL_ANALYSIS_MAX_OUTPUT_TOKENS, mockFallbackAllowed(), ProviderName, MockAIProvider, sha256(), tryBuildStructuredFromSchema() (+87 more)
 
 ### Community 237 - "authoringSourcesView.ts"
-Cohesion: 0.24
-Nodes (12): AuthoringSourcesSummary(), AuthoringSourcesSummaryProps, demonstrativeDetail(), estimateRowView(), itemsRowView(), quantityDetail(), quoteRowView(), sourceChangedNoticeText() (+4 more)
+Cohesion: 0.23
+Nodes (13): AuthoringSourcesSummary(), AuthoringSourcesSummaryProps, demonstrativeDetail(), estimateRowView(), itemsRowView(), quantityDetail(), quoteRowView(), sourceChangedNoticeText() (+5 more)
 
-### Community 238 - "contractDraftAuthoring.ts"
-Cohesion: 0.12
-Nodes (24): clauseOrdinal(), composeContractDraftContent(), ComposedContractDraft, CONTRACT_DRAFT_MIN_CLAUSES, CONTRACT_DRAFT_NOT_PRODUCED, CONTRACT_DRAFT_RESPONSE_SCHEMA, contractAnalysisInstructions(), ContractDraftContractError (+16 more)
+### Community 238 - "r9-sem072-package-authority.test.ts"
+Cohesion: 0.19
+Nodes (11): hasOpenEscapeOwner(), DirectContractDocument, Document, DIRECT_CONTRACT_PACKAGE_POLICY, readZipEntries(), ZipEntry, at(), cand() (+3 more)
 
 ### Community 239 - "edital-concorrencia-eletronica-comprasgov--prioridade-regional.md"
 Cohesion: 0.06
@@ -2170,8 +2140,8 @@ Cohesion: 0.12
 Nodes (14): DIRECT_PROCUREMENT_RBAC_MATRIX, DirectProcurementProcedureName, DirectProcurementRbacClass, DirectProcurementRbacEntry, allSpyCalls(), Caller, CALLS, FLOOR_BY_CLASS (+6 more)
 
 ### Community 241 - "copilotAnalysis.ts"
-Cohesion: 0.13
-Nodes (19): CopilotPanelProps, CopilotRecommendation, CopilotAnalysisBadge(), CopilotAnalysisNote(), TONE, reasoningQueryEnabled(), reasoningViewState, DocumentRef (+11 more)
+Cohesion: 0.16
+Nodes (14): CopilotPanelProps, CopilotRecommendation, CopilotAnalysisBadge(), CopilotAnalysisNote(), TONE, SEVERITY_STYLES, WorkspaceCopilotPanelProps, Recommendation (+6 more)
 
 ### Community 242 - "edital-concorrencia-presencial--prioridade-regional.md"
 Cohesion: 0.06
@@ -2257,9 +2227,9 @@ Nodes (17): 10. Compatibilidade — Revisão 1 / Revisão 2 / vínculo, 11. Segu
 Cohesion: 0.06
 Nodes (35): 10. DA ABERTURA DA SESSÃO E DA CLASSIFICAÇÃO INICIAL DAS PROPOSTAS, 11. DO MODO DE DISPUTA E DA ETAPA DE LANCES, 12. DO DESEMPATE, 13. DA NEGOCIAÇÃO, 14. DA PROPOSTA AJUSTADA, 15. DO JULGAMENTO DA PROPOSTA, 16. DA HABILITAÇÃO, 17. DO SANEAMENTO E DAS DILIGÊNCIAS (+27 more)
 
-### Community 264 - "webhookRouter.ts"
-Cohesion: 0.13
-Nodes (25): deliveryStore, endpointStore, getDeliveries(), getEndpoints(), saveDelivery(), saveEndpoint(), webhookEventTypeSchema, webhookRouter (+17 more)
+### Community 264 - "catmatMatching.ts"
+Cohesion: 0.18
+Nodes (12): acceptMatch(), assessMatchSafety(), CATMATDecision, CATMATMatch, CATMATSafetyAssessment, CATMATSource, manualMatch(), matchesFromRanked() (+4 more)
 
 ### Community 265 - "LAUNCH_READY_CONVERGENCE_HANDOFF — Correções finais, modelo comercial institucional e release candidate"
 Cohesion: 0.12
@@ -2321,21 +2291,21 @@ Nodes (15): A3-RD1 — orquestrador de Pre-Deploy (`db:release:predeploy`), A3-R
 Cohesion: 0.12
 Nodes (14): Histórico de Sprints, Lições Aprendidas, Prompts de Implementação, Template de Prompt de Sprint, 1. Contexto do Projeto, 2. Sprints Anteriores Relevantes, 3. Princípios Inegociáveis, 4. O Que NÃO Implementar (+6 more)
 
-### Community 280 - "providerGovernanceRouter.ts"
-Cohesion: 0.14
-Nodes (22): createPolicy(), isCapabilityAllowed(), ProviderPolicy, requiresApproval(), sha256(), validateExecution(), providerGovernanceRouter, checkQuota() (+14 more)
+### Community 280 - "graphTraversalService.ts"
+Cohesion: 0.31
+Nodes (13): bfs(), buildAdjacencyMap(), dfs(), dijkstra(), explainPath(), getActiveEdgesForOrg(), getAdjacentEdges(), getOtherNode() (+5 more)
 
 ### Community 281 - "lib/trpc.ts"
-Cohesion: 0.01
-Nodes (180): ChecklistPreviewDialogWrapper(), Props, Props, TemplatePreviewDialogWrapper(), ChecklistPreviewDialog(), TemplatePreviewDialog(), BusinessDomainCard(), BusinessDomainCardDomain (+172 more)
+Cohesion: 0.02
+Nodes (165): code(), read(), AdminUsersTable(), AnimatedSection(), AnimatedSectionProps, BusinessDomainCard(), BusinessDomainCardDomain, BusinessDomainCardProps (+157 more)
 
 ### Community 282 - "control-center-0322-migration-mysql-smoke.test.ts"
 Cohesion: 0.16
 Nodes (15): columns(), DRZ, indexes(), isLater0323Col(), isLater0323Idx(), LATER_0323_COLUMNS, LATER_0323_INDEXES, LATER_0323_TABLES (+7 more)
 
 ### Community 283 - "knowledgeGraph.ts"
-Cohesion: 0.05
-Nodes (79): entityResolutionsTable, graphChangeLogTable, graphMetricsTable, graphVersionsTable, knowledgeEdgesTable, knowledgeNodesTable, procurementConceptsTable, conceptRowToDto() (+71 more)
+Cohesion: 0.09
+Nodes (39): entityResolutionsTable, graphChangeLogTable, graphMetricsTable, graphVersionsTable, knowledgeEdgesTable, knowledgeNodesTable, procurementConceptsTable, conceptRowToDto() (+31 more)
 
 ### Community 284 - "Motor de Importação — Import Engine"
 Cohesion: 0.13
@@ -2345,9 +2315,9 @@ Nodes (13): CanonicalUnits Registry, Confidence Infrastructure, ExtractionProven
 Cohesion: 0.11
 Nodes (18): A. Resumo executivo, B. Baseline, Backlog (P2/preexistentes, não bloqueiam), C. Integridade material (Frente A + E), D. Governança (Frentes C, D, F), E. Concorrência (Frente B), F. Identidade e proveniência (Frentes G, H), G. Reconciliação (Frente I) (+10 more)
 
-### Community 286 - "directContractDocuments.ts"
+### Community 286 - "pilotReadinessScoreService.ts"
 Cohesion: 0.18
-Nodes (17): createDirectContract(), getDirectContractById(), getLegalArticleById(), updateDirectContract(), generateDirectContractDoc(), generateMapaComparativo(), generateMinutaContrato(), generatePlanilhaCotacao() (+9 more)
+Nodes (13): computeReadinessEvolution(), computeReadinessScore(), DIMENSION_LABELS, dimensionStatus(), getReadinessHistory(), _history, ReadinessScoreDimension, ReadinessScoreInput (+5 more)
 
 ### Community 287 - "RAG-QUALITY-001 — Correção da recuperação jurídica no "Tirar Dúvidas""
 Cohesion: 0.13
@@ -2391,27 +2361,27 @@ Nodes (21): 6. Ficha por modelo, F.10 — PP_PESQUISA_PRECOS · `1.0.0-draft`, F
 
 ### Community 297 - "contractsRouter.ts"
 Cohesion: 0.05
-Nodes (36): contractAuditLogs, contracts, AmendmentTypeArg, ApostilleTypeArg, contractsRouter, ContractTypeArg, log, OpCtx (+28 more)
+Nodes (52): contractAuditLogs, contracts, getModuleLicenseEnforcementConfig(), isOrganizationInEnforcementScope(), ModuleLicenseEnforcementConfig, ModuleLicenseEnforcementMode, NotificationPayload, notifyOwner() (+44 more)
 
-### Community 298 - "systemRouter.ts"
-Cohesion: 0.09
-Nodes (32): calculateBackoffMs(), isRetryable(), RETRY_POLICIES, RetryPolicy, RetryPolicyName, AiCallContext, buildAiRetryPolicy(), errorType() (+24 more)
+### Community 298 - "aiResilience.ts"
+Cohesion: 0.14
+Nodes (19): calculateBackoffMs(), isRetryable(), RETRY_POLICIES, RetryPolicy, RetryPolicyName, AiCallContext, buildAiRetryPolicy(), errorType() (+11 more)
 
 ### Community 299 - "edital-pregao-presencial--prioridade-regional.md"
 Cohesion: 0.06
 Nodes (35): 10. DA ABERTURA DA SESSÃO E DA CLASSIFICAÇÃO DAS PROPOSTAS, 11. DO MODO DE DISPUTA E DA ETAPA DE LANCES VERBAIS, 12. DO DESEMPATE, 13. DA NEGOCIAÇÃO, 14. DA PROPOSTA AJUSTADA, 15. DO JULGAMENTO DA PROPOSTA, 16. DA HABILITAÇÃO, 17. DO SANEAMENTO E DAS DILIGÊNCIAS (+27 more)
 
 ### Community 300 - "legalOpinionWorkspaceService.ts"
-Cohesion: 0.05
-Nodes (93): legalOpinionDraftsTable, legalOpinionHistoryTable, legalOpinionTemplatesTable, legalOpinionVersionsTable, claimNewLegalOpinionDraft(), countLegalOpinionHistory(), draftInsertValues(), fromDb() (+85 more)
+Cohesion: 0.06
+Nodes (78): legalOpinionDraftsTable, legalOpinionHistoryTable, legalOpinionTemplatesTable, legalOpinionVersionsTable, claimNewLegalOpinionDraft(), countLegalOpinionHistory(), draftInsertValues(), fromDb() (+70 more)
 
 ### Community 301 - "PROMPT 15.2 — Fechamento do ciclo documental, integridade material e integração controlada em staging"
 Cohesion: 0.11
 Nodes (17): A. Objetivo e baseline, B. Causas encontradas (discovery dirigido, código conferido), C. Implementação (reuso primeiro; nenhum motor novo), D. Arquivos alterados, E. Testes (MySQL real, órgãos sintéticos), F. Auditoria independente (somente leitura) e correções, G. Segurança e integridade, H. Gates locais (estado final) (+9 more)
 
-### Community 302 - "itemCatalogClassificationService.ts"
-Cohesion: 0.03
-Nodes (132): catalogEntriesTable, catalogSnapshotsTable, catmat(), catser(), checkCode(), main(), Probe, show() (+124 more)
+### Community 302 - "officialCatalogService.ts"
+Cohesion: 0.08
+Nodes (36): arg(), main(), SYNC_EXIT, syncExitCode(), CATALOG_CONFIG, CatalogConfig, CatalogConfigEnv, DEFAULT_CATALOG_BASE_URL (+28 more)
 
 ### Community 303 - "Estrutura do plano"
 Cohesion: 0.14
@@ -2430,8 +2400,8 @@ Cohesion: 0.14
 Nodes (14): Boundaries preservadas, C.3A — Shadow Migration da Contratação Direta para o Kernel Cognitivo (entrega), Caminho canônico shadow, Caminho legado efetivo (inalterado), Comparação de equivalência (estrutural, não jurídica), Feature flag, Homologação futura em staging (procedimento), Isolamento de falhas (Bloco G) (+6 more)
 
 ### Community 307 - "Institutional Knowledge Integration Layer (RC-5.0)"
-Cohesion: 0.06
-Nodes (32): Block System (Part 2), Componentes, Estabilidade da camada cognitiva, Garantias, Garantias por teste (`rc47-institutional-knowledge-framework.test.ts`, ORG 13300), Institutional Knowledge Framework (RC-4.7), Lifecycle & Versionamento (Parts 5 e 6), O que é (+24 more)
+Cohesion: 0.18
+Nodes (11): Componentes (`server/domain/institutionalIntegration/` + `server/services/institutionalIntegration/`), Fluxo, Garantias, Garantias por teste (`rc50-institutional-knowledge-integration.test.ts`), Institutional Knowledge Integration Layer (RC-5.0), Integração com o AIExecutionEngine, Integração com o Orchestrator, Limites arquiteturais (+3 more)
 
 ### Community 308 - "C.4B.3A — Draft Provenance Foundation & SoD Hardening"
 Cohesion: 0.14
@@ -2450,36 +2420,36 @@ Cohesion: 0.14
 Nodes (13): Arestas, Arquivo, Funções, Multi-tenant, Nós, Observabilidade e lineage, Ownership, Padrão `getDb()` (+5 more)
 
 ### Community 312 - "e2-slot-resolution-mysql-smoke.test.ts"
-Cohesion: 0.16
-Nodes (18): U_AUTHOR, composed(), count(), ctx(), draftOf(), key(), newOrg(), ORGS (+10 more)
+Cohesion: 0.17
+Nodes (17): composed(), count(), ctx(), draftOf(), key(), newOrg(), ORGS, proc() (+9 more)
 
-### Community 313 - "draftAdapter.ts"
-Cohesion: 0.07
-Nodes (39): directProcurementWorkspacesTable, generatedDocumentEditsTable, generatedDocumentsTable, officialDocumentPromotionsTable, processTimelineTable, upsertLicensedModule(), findDirectPriceImport(), fromDb() (+31 more)
+### Community 313 - "generatedDocument.ts"
+Cohesion: 0.05
+Nodes (70): generatedDocumentsTable, officialDocumentPromotionsTable, processTimelineTable, LatestOfficialEmission, listLatestOfficialEmissions(), listLatestOfficialVersions(), officialEmissionsOf(), OfficialPromotionRecord (+62 more)
 
 ### Community 314 - "map.ts"
 Cohesion: 0.14
 Nodes (12): DirectionsResult, DistanceMatrixResult, ElevationResult, GeocodingResult, LatLng, MapType, PlaceDetailsResult, PlacesSearchResult (+4 more)
 
-### Community 315 - "admin.ts"
-Cohesion: 0.14
-Nodes (23): InsertAuditLog, countDocumentsByMonth(), countProcessesByStage(), createAuditLog(), getAllUsers(), getAuditLogs(), getAuditLogsByAdmin(), getDocumentCountByMonth() (+15 more)
+### Community 315 - "contracting-subjects-0321-migration-mysql-smoke.test.ts"
+Cohesion: 0.23
+Nodes (12): columns(), DRZ, indexes(), LATER_0322_COLUMNS, LATER_0322_INDEXES, LATER_0322_TABLES, ledgerCount(), notLater0322Col() (+4 more)
 
 ### Community 316 - "directProcurementRouter.ts"
-Cohesion: 0.02
-Nodes (172): contractJustificationsTable, directProcurementProceduresTable, generatedPublicationsTable, institutionalDecisionsTable, priceJustificationsTable, proposalCollectionsTable, proposalDocumentsTable, ratificationsTable (+164 more)
+Cohesion: 0.03
+Nodes (135): generatedPublicationsTable, institutionalDecisionsTable, createDirectProcurementWorkspaceWithInitialEvent(), fromDb(), getContractJustification(), getRatification(), getRecordedActsForWorkspaces(), insertDirectProcedure() (+127 more)
 
 ### Community 317 - "editalParameterSemantics.ts"
 Cohesion: 0.14
-Nodes (22): BY_KIND, COMMON, SUBSTANTIVE_POLICY_VERSION, SubstantiveKind, TARGETED_LEGAL_ACCURACY_RULES, all(), assessJudgmentCriterion(), classifyObjectNature() (+14 more)
+Nodes (25): BY_KIND, COMMON, SUBSTANTIVE_POLICY_VERSION, SubstantiveKind, TARGETED_LEGAL_ACCURACY_RULES, all(), assessExecutionRegimeValue(), assessJudgmentCriterion() (+17 more)
 
 ### Community 318 - "admin-6-control-center-mysql-smoke.test.ts"
 Cohesion: 0.12
 Nodes (13): activeContract(), ADMIN_TAGS, b64(), cleanupOrgs(), enroll(), Jar, makeCaller(), ORG_TABLES (+5 more)
 
-### Community 319 - "taskRouter.ts"
-Cohesion: 0.12
-Nodes (22): NotificationPayload, notifyOwner(), validate(), createTask(), getOverdueTasksForOrganization(), getTaskByIdForOrganization(), getTaskStatsForOrganization(), listTasksForOrganization() (+14 more)
+### Community 319 - "legacy-contracts-continuity-mysql-smoke.test.ts"
+Cohesion: 0.14
+Nodes (6): caller(), cleanup(), RUN, STORED, TODAY, U
 
 ### Community 320 - "Entregas"
 Cohesion: 0.14
@@ -2494,8 +2464,8 @@ Cohesion: 0.14
 Nodes (14): Backend tRPC, Dashboard, Fase 27 - Módulo de Gestão do Departamento de Licitações, Filtros Avançados, Funcionalidades Colaborativas, Funções do Backend, Integração com Processos Licitatórios, Interface Kanban (+6 more)
 
 ### Community 323 - "organizations.ts"
-Cohesion: 0.03
-Nodes (77): InsertOrganization, InsertOrganizationMember, OrganizationMember, organizationMembers, platformAnyCapabilityProcedure(), addMemberToOrg(), countActiveAdmins(), createOrganization() (+69 more)
+Cohesion: 0.06
+Nodes (49): InsertOrganization, InsertOrganizationMember, addMemberToOrg(), countActiveAdmins(), createOrganization(), getActiveMemberRole(), getActiveOrganizationUserByEmail(), getActiveOrganizationUserById() (+41 more)
 
 ### Community 324 - "Institutional Memory — Memória Institucional"
 Cohesion: 0.15
@@ -2565,13 +2535,13 @@ Nodes (13): Aggregates do Domínio, Cobertura de Testes, Convenções de Nomencl
 Cohesion: 0.12
 Nodes (15): A. Resumo executivo, B. Baseline, C. Escolha técnica do parser, D. Segurança da ingestão, E. Compatibilidade, F. ZIP, G. Baseline de auditoria, H. Testes (+7 more)
 
-### Community 341 - "bindingQueries.ts"
-Cohesion: 0.13
-Nodes (22): BindingExplanation, explainBinding(), TYPE_REASON, BindingGraphEdge, BindingGraphNode, BindingProjection, projectBindings(), articlesOfKnowledgeUnit() (+14 more)
+### Community 341 - "operational-stabilization-01-mysql-smoke.test.ts"
+Cohesion: 0.19
+Nodes (8): caller(), cleanup(), issueOpinion(), key(), newMinutaContract(), RUN, TODAY, U
 
-### Community 342 - "DocumentIngestionLauncher.tsx"
+### Community 342 - "label.tsx"
 Cohesion: 0.02
-Nodes (160): ChecklistTab(), ChecklistTabProps, DocumentApprovalPanel(), DocumentImportPanel(), DocumentImportPanelProps, STEP_LABELS, DocumentIngestionLauncher(), DocumentIngestionLauncherProps (+152 more)
+Nodes (166): ChecklistStep, Props, DocumentImportPanelProps, STEP_LABELS, DocumentIngestionLauncher(), DocumentIngestionLauncherProps, REVIEW_PHASES, FileDropzone() (+158 more)
 
 ### Community 343 - "document-settings-governance-contract.test.ts"
 Cohesion: 0.15
@@ -2665,9 +2635,9 @@ Nodes (11): Alinhamento legal, Approval Layer, Arquivamento, Configuração, End
 Cohesion: 0.10
 Nodes (23): getProvider(), FileContent, flattenContent(), generateText(), ImageContent, invokeLLM(), InvokeParams, InvokeResult (+15 more)
 
-### Community 366 - "p143-preliminary-tr-edital-mysql-smoke.test.ts"
-Cohesion: 0.11
-Nodes (19): format(), caller(), docxText(), editalDraft(), evidence, exportEdital(), issuanceHookError(), ITEMS (+11 more)
+### Community 366 - "ExternalLegalOpinionCard.tsx"
+Cohesion: 0.19
+Nodes (11): Conclusion, CONCLUSION_LABELS, CORRESPONDENCE, ExternalLegalOpinionCard(), ExternalLegalTarget, newKey(), Outcome, fmt() (+3 more)
 
 ### Community 367 - "C.3A-OPS — Controle Institucional de Feature Flags (entrega)"
 Cohesion: 0.14
@@ -2677,9 +2647,9 @@ Nodes (14): Autoridade dos nomes de flag (allowlist explícito), Autorização e
 Cohesion: 0.06
 Nodes (82): CorpusExplanation, explainCorpus(), CorpusFramework, createCorpusFramework(), structuralSampleFramework(), buildCorpusHierarchy(), CorpusHierarchy, CorpusHierarchyNode (+74 more)
 
-### Community 369 - "contextAssembly.ts"
-Cohesion: 0.07
-Nodes (45): addFragmentToLayer(), assembleContext(), assembleRAGContext(), compressRAGContext(), ContextAssembly, ContextLayer, ContextWindow, ContextWindowStatus (+37 more)
+### Community 369 - "sprint42-context-engine.test.ts"
+Cohesion: 0.04
+Nodes (96): addFragmentToLayer(), assembleContext(), assembleRAGContext(), compressRAGContext(), ContextAssembly, ContextFragment, ContextLayer, ContextPriority (+88 more)
 
 ### Community 371 - "pr0-security-emergency-closure.test.ts"
 Cohesion: 0.17
@@ -2709,9 +2679,9 @@ Nodes (9): ContextAssembly, ContextAssemblyViewerProps, ContextFragment, Context
 Cohesion: 0.22
 Nodes (9): 1. Camadas e quem é dono de quê, 2. Reconciliação dos ports (REUSE > CONSOLIDATE > EXTEND > CREATE), 3. Ciclo de vida atômico (blocker resolvido), 4. Autoridade, 5. Geração, revisão humana e emissão, 6. Importação (contrato correto), 7. Decisões e limites conhecidos (não bloqueantes), 8. Matriz de prova (+1 more)
 
-### Community 378 - "operationRecordRouter.ts"
-Cohesion: 0.10
-Nodes (29): getOperationalSettings(), listOperationalMilestones(), listPublicationRecords(), computeIndicators(), CONCLUDED_CONTRACT, CONCLUDED_PROCESS, ConsolidatedInput, MonitoringRow (+21 more)
+### Community 378 - "Runbook — Ingestão Canônica (PR B.2.1)"
+Cohesion: 0.15
+Nodes (13): Dedup e idempotência, Desfechos da extração (Pesquisa de Preços / itens) — U2A, Fila (in-memory) e recuperação, Habilitar/desabilitar por tenant, Observações, OCR local de PDF digitalizado (U2A-OCR), P0 piloto — importação documental e Itens Inteligentes, PDF digital layout-aware e reprocessamento seguro (Layout v2) (+5 more)
 
 ### Community 379 - "WorkspaceTaskBoard.tsx"
 Cohesion: 0.18
@@ -2734,8 +2704,8 @@ Cohesion: 0.18
 Nodes (11): CD_NEW, columns(), DRZ, indexes(), LATER_0324_TABLES, ledgerCount(), NEW_COLUMNS, NEW_INDEXES (+3 more)
 
 ### Community 384 - "valueTypes2.ts"
-Cohesion: 0.16
-Nodes (23): bad(), formatCnpj(), formatDecimalPtBr(), good(), groupThousands(), isPlainObject(), isValidCnpjDigits(), MAX_LIST_ITEMS (+15 more)
+Cohesion: 0.05
+Nodes (49): displayLateBoundForDraft(), LATE_BOUND_DISPLAY_TEXT, lateBoundCounts(), bad(), EXERCISE_YEAR_VARIABLES, formatCnpj(), formatDecimalPtBr(), formatDuration() (+41 more)
 
 ### Community 385 - "semanticIndexEngine.ts"
 Cohesion: 0.24
@@ -2857,9 +2827,9 @@ Nodes (8): Entity, EntityPair, mockPairs, ResolutionStatus, ResolutionStrategy, 
 Cohesion: 0.24
 Nodes (9): ClauseConflictViewer(), ClauseInput, compatibilityBg(), compatibilityColor(), Conflict, ConflictType, DEFAULT_CLAUSES, MOCK_CONFLICTS (+1 more)
 
-### Community 415 - "contextPolicies.ts"
-Cohesion: 0.19
-Nodes (15): ContextSource, applyPolicy(), ContextPolicy, createPolicy(), evaluateSensitivity(), filterFragmentsByPolicy(), genId(), getPoliciesForOrg() (+7 more)
+### Community 415 - "hom-fast-02-co-extinction-mysql-smoke.test.ts"
+Cohesion: 0.18
+Nodes (8): CONTRACT_EXTINCTION_TERM_NOT_ELIGIBLE, caller(), cleanup(), draft(), fxId(), official(), RUN, U
 
 ### Community 416 - "IncidentList.tsx"
 Cohesion: 0.20
@@ -3021,9 +2991,9 @@ Nodes (13): Bloqueio (configuração) × falha (defeito), Critérios de retomada
 Cohesion: 0.27
 Nodes (7): MISSING_COLUMNS, MISSING_COLUMNS_TOTAL, MISSING_TABLES, BOOTSTRAP_PATH, JOURNAL_PATH, MIGRATION_PATH, ROOT
 
-### Community 456 - "ReviewWorkspacePage.tsx"
-Cohesion: 0.23
-Nodes (12): BulkReviewBar(), ReviewDetailPanel(), ReviewQueue(), ReviewWorkspacePage(), ReviewWorkspacePageProps, ItemReviewState, useApproveItem(), useBulkApprove() (+4 more)
+### Community 456 - "cdf01-contract-draft-fidelity-mysql-smoke.test.ts"
+Cohesion: 0.15
+Nodes (6): caller(), cleanup(), pdfText(), RUN, STORED, U
 
 ### Community 457 - "documentDraftingEngine.ts"
 Cohesion: 0.14
@@ -3046,8 +3016,8 @@ Cohesion: 0.13
 Nodes (20): appendGovernanceEvent(), applyRetentionPolicy(), ArchivalReason, _archivalRecords, archiveMemory(), computeRetentionStatus(), createRetentionRule(), genId() (+12 more)
 
 ### Community 462 - "idempotencyService.ts"
-Cohesion: 0.15
-Nodes (17): idempotencyKeys, assertSameOperation(), checkIdempotency(), cleanupExpiredKeys(), evaluateExistingRow(), failIdempotencyKey(), IdemDb, IDEMPOTENCY_OPERATION_MISMATCH (+9 more)
+Cohesion: 0.09
+Nodes (30): idempotencyKeys, findDirectPriceImport(), fromDb(), insertDirectPriceImportTx(), listDirectPriceImports(), lockDirectWorkspaceForImport(), PersistedDirectPriceImport, toDb() (+22 more)
 
 ### Community 463 - "Entregas"
 Cohesion: 0.20
@@ -3258,8 +3228,8 @@ Cohesion: 0.29
 Nodes (7): Endpoint institucional, Garantias por teste (`rc422-production-monitoring.test.ts`, ORG 12100), Health Score (determinístico), Módulos avaliados, Observabilidade do Health Check, Production Health Engine, Production Monitoring (RC-4.2.2)
 
 ### Community 517 - "directContractPackage.ts"
-Cohesion: 0.06
-Nodes (58): DirectContractDocument, DirectContractQuotation, Platform, DIRECT_DOC_NAMING, DIRECT_PACKAGE_DRAFT_FOLDER, DIRECT_PACKAGE_OFFICIAL_FOLDER, directDocLabel(), formatRequiredDocuments() (+50 more)
+Cohesion: 0.17
+Nodes (17): DirectContractQuotation, DIRECT_DOC_NAMING, DIRECT_PACKAGE_DRAFT_FOLDER, DIRECT_PACKAGE_OFFICIAL_FOLDER, directDocLabel(), formatRequiredDocuments(), generateEmailTemplate(), generatePresentialPackage() (+9 more)
 
 ### Community 518 - "aiOrchestration.ts"
 Cohesion: 0.19
@@ -3281,13 +3251,13 @@ Nodes (9): 1. **Tipos de Contratação Direta**, 2. **Geração Automática de D
 Cohesion: 0.22
 Nodes (8): 🎯 Critérios de Sucesso, ✅ Entrega Final, Funcionalidade Mínima Aceitável, 🎯 Objetivo Geral, Performance, 📋 Plano de Implementação: RAG + Melhorias LiciGov Pro, Qualidade Esperada, 📊 Resumo Executivo
 
-### Community 523 - "legalArticleLocator.ts"
-Cohesion: 0.35
-Nodes (10): CatalogArticleLike, catalogArticleLocator(), findUniqueLegalArticle(), formatCatalogArticleDisplay(), formatLegalArticleLocator(), LegalArticleLocator, legalArticleLocatorEquals(), LegalArticleMatch (+2 more)
+### Community 523 - "OperationalDashboardPage.tsx"
+Cohesion: 0.21
+Nodes (8): ConfidenceDataPoint, ConfidenceDriftChart(), ConfidenceDriftChartProps, KPIWidget(), OperationalDashboardPageProps, msToReadable(), ReviewProductivityWidget(), ReviewProductivityWidgetProps
 
-### Community 524 - "db/legalReference.ts"
-Cohesion: 0.04
-Nodes (80): blockingFieldWrites(), LegalReferenceSet, ApproveCliArgs, ApproveDeps, main(), parseApproveArgs(), runApprove(), log() (+72 more)
+### Community 524 - "integrated-journeys-mysql-smoke.test.ts"
+Cohesion: 0.02
+Nodes (194): blockingFieldWrites(), LegalReferenceEntry, LegalReferenceSet, LegalValueOverride, pdf-parse, pdf-parse, ApproveCliArgs, ApproveDeps (+186 more)
 
 ### Community 525 - "promptOrchestrationRouter.ts"
 Cohesion: 0.09
@@ -3437,9 +3407,9 @@ Nodes (8): 1. Gateway cognitivo canônico, 2. CorrelationId ponta a ponta, 3. Id
 Cohesion: 0.12
 Nodes (15): A. Resumo executivo, B. Baseline (antes), C. Inventário completo (residual após a onda 1), D. Correções aplicadas, E. Dependências estruturais (tRPC / Drizzle / XLSX), F. Baseline de segurança (antes → removidas → final), G. Testes, H. Auditoria independente (+7 more)
 
-### Community 562 - "observabilityService.ts"
-Cohesion: 0.05
-Nodes (54): templateGovernanceTransitionsTable, COGNITIVE_OPERATION_BUDGETS_USD, DEFAULT_COGNITIVE_OPERATION_BUDGETS_USD, assertOrganizationWritable(), LEGACY_POLICY_CUTOVER_KEY, LegacyPolicyCutover, log, resetLegacyPolicyCutoverCache() (+46 more)
+### Community 562 - "cognitiveCostBudget.ts"
+Cohesion: 0.21
+Nodes (14): COGNITIVE_OPERATION_BUDGETS_USD, formatUsd(), usdToMicroUsd(), assertBudgetFeasible(), budgetSummary(), COGNITIVE_BUDGET_BREACHED, COGNITIVE_BUDGET_EXCEEDED, COGNITIVE_OPERATION_BUDGETS_USD (+6 more)
 
 ### Community 563 - "SEC-036 — Homologação da CSP em staging (landing + login)"
 Cohesion: 0.25
@@ -3525,13 +3495,13 @@ Nodes (12): audit, { found, fresh, stale }, acceptableVersion(), auditShapeError
 Cohesion: 0.25
 Nodes (3): DocumentChunk, DocumentRetriever, RetrievalQuery
 
-### Community 586 - "makeContext"
+### Community 586 - "bootstrap.ts"
 Cohesion: 0.02
-Nodes (113): featureFlags, tenantFeatureFlags, AppEnv, assertTenantOwnership(), TenantScopedRepository, departmentTasksRouter, ingestionRouter, procurementItemsRouter (+105 more)
+Nodes (109): featureFlags, tenantFeatureFlags, assertIdentifier(), DB_ROLES, DbRole, DbRoleSpec, grantStatements(), printPlan() (+101 more)
 
 ### Community 587 - "m8VisualHomologation.test.ts"
-Cohesion: 0.05
-Nodes (63): EVENT_LABELS, fmt(), TimelineEvent, timelineEventLabel(), TimelinePanel(), TimelinePanelProps, IngestionSessionHistory(), IngestionSessionHistoryList() (+55 more)
+Cohesion: 0.06
+Nodes (56): EVENT_LABELS, fmt(), TimelineEvent, timelineEventLabel(), TimelinePanel(), TimelinePanelProps, IngestionSessionHistory(), IngestionSessionHistoryList() (+48 more)
 
 ### Community 588 - "document-settings-governance-mysql-smoke.test.ts"
 Cohesion: 0.29
@@ -3578,8 +3548,8 @@ Cohesion: 0.29
 Nodes (5): AssembledContext, CHUNK_TYPE_COLORS, CHUNK_TYPE_LABELS, ContextChunk, ContextViewerProps
 
 ### Community 599 - "sprint45-provider-activation.test.ts"
-Cohesion: 0.06
-Nodes (75): AIProvider, CircuitBreakerState, closeCircuitBreaker(), createProvider(), getProviderScore(), halfOpenCircuitBreaker(), HealthStatus, isProviderAvailable() (+67 more)
+Cohesion: 0.04
+Nodes (105): AIProvider, CircuitBreakerState, closeCircuitBreaker(), createProvider(), getProviderScore(), halfOpenCircuitBreaker(), HealthStatus, isProviderAvailable() (+97 more)
 
 ### Community 600 - "EnvironmentSetup.tsx"
 Cohesion: 0.29
@@ -3769,6 +3739,10 @@ Nodes (22): ANEXO IV — MINUTA DE CONTRATO, CLÁUSULA DÉCIMA — DAS OBRIGAÇ�
 Cohesion: 0.29
 Nodes (6): Ativar Claude/OpenAI no futuro, Como funciona (arquitetura), Configuração de IA — provider e modelo (multi-provider), Exemplos, Nota sobre cota (Gemini), Variáveis de ambiente
 
+### Community 647 - "tenantIsolationSweepService.ts"
+Cohesion: 0.23
+Nodes (11): organizationMembers, TenantFinding, count(), log, SweepDb, sweepTable(), sweepTenantScopedTables(), TENANT_SWEEP_REGISTRY (+3 more)
+
 ### Community 648 - "Legal Knowledge Foundation (RC-4.5)"
 Cohesion: 0.29
 Nodes (7): Componentes, Garantias, Garantias por teste (`rc45-legal-knowledge-foundation.test.ts`, ORG 12600), Legal Knowledge Foundation (RC-4.5), O que é, Organização em Corpus (RC-4.5.1), Relação com a Ontologia Jurídica (RC-4.4)
@@ -3781,9 +3755,9 @@ Nodes (17): Base Legal, Contrato Administrativo, Edital, Estudo Técnico Prelimi
 Cohesion: 0.29
 Nodes (7): Adendo — Fechamento canônico do G8 (2026-09-20), Bloqueio residual (por que G8 permanece PARTIAL), Condição objetiva de PASS (trabalho canônico, fora desta rodada), Correção aplicada nesta rodada (segura), G8 — Auditoria de Navegação do Piloto (2026-09-20), LiciGov Pro · Gate de Produção Interna · item G8 ("Fluxo principal navegável e sem telas de debug/duplicadas"), O que já está correto
 
-### Community 651 - "brasiliaDateIso"
-Cohesion: 0.11
-Nodes (15): brasiliaDateIso(), SP_DATE, today(), generateJustification(), LegalFrameworkMeta, suggestLegalArticle(), validateGovernedValue(), { executeCognitiveTask } (+7 more)
+### Community 651 - "legacy-contract-resume-mysql-smoke.test.ts"
+Cohesion: 0.18
+Nodes (7): caller(), fault, n(), RUN, snapshot(), TODAY, U
 
 ### Community 652 - "Inventário Consolidado de Achados — Prontidão para Produção Interna"
 Cohesion: 0.29
@@ -3849,9 +3823,9 @@ Nodes (6): chunkText(), __dirname, extractArticleNumber(), __filename, genAI, in
 Cohesion: 0.43
 Nodes (4): generateDocumentHash(), validateBeforeSign(), validateDocumentIntegrity(), validateSignatureSequence()
 
-### Community 668 - "passwordSecurity.ts"
-Cohesion: 0.09
-Nodes (17): BootstrapOutcome, BootstrapResult, ConfigError, main(), ExecutionRole, roleAtLeast(), AuthenticatedExecutor, authenticateExecutor() (+9 more)
+### Community 668 - "p15-2-documental-closure-mysql-smoke.test.ts"
+Cohesion: 0.27
+Nodes (11): caller(), cleanup(), counts(), dfdOf(), expectRefused(), governedOpinion(), newDirect(), ORG_TABLES (+3 more)
 
 ### Community 669 - "ANEXO IV — MINUTA DE CONTRATO"
 Cohesion: 0.09
@@ -3893,9 +3867,9 @@ Nodes (4): SemanticMemoryEntry, SemanticMemoryPanelProps, TYPE_COLORS, TYPE_LABE
 Cohesion: 0.25
 Nodes (7): Downstream, Edital — dados de publicação diferidos, Os 7 dados de publicação (`DEFERRED_PUBLICATION`), Preencher depois (mesmo fluxo), Princípio, Revisão 1 × Revisão 2, SRP
 
-### Community 679 - "clauseIntelligence.ts"
-Cohesion: 0.13
-Nodes (20): buildClauseHierarchy(), buildRecommendation(), clamp01(), ClauseCompatibilityResult, ClauseConflictMap, ClauseHierarchyNode, ClauseItemLink, ClauseRiskAnalysis (+12 more)
+### Community 679 - "Institutional Knowledge Pipeline (RC-4.8)"
+Cohesion: 0.18
+Nodes (11): Change Detection (Fase 7), Componentes (`server/domain/knowledge/pipeline/`), Execution (Fase 3), Garantias, Garantias por teste (`rc48-institutional-knowledge-pipeline.test.ts`, ORG 13400), Institutional Knowledge Pipeline (RC-4.8), Perfil de gate oficial (RC-4.9), Product North Star (+3 more)
 
 ### Community 680 - "LiciGov Control Center — Roteiro de homologação humana (ADMIN-1 → ADMIN-6)"
 Cohesion: 0.12
@@ -3922,8 +3896,8 @@ Cohesion: 0.33
 Nodes (4): ExplorerNode, MOCK_NODES, NodeType, TYPE_BADGE
 
 ### Community 686 - "sprint36-deployment-stability.test.ts"
-Cohesion: 0.07
-Nodes (49): advancePhase(), applyGovernance(), computeDeploymentHealth(), createDeployment(), DeploymentEvent, DeploymentEventType, DeploymentGovernance, DeploymentPhase (+41 more)
+Cohesion: 0.06
+Nodes (53): addEscalationStep(), addIncidentComment(), assignIncident(), computeImpactScore(), correlateIncidents(), _correlationMap, createIncident(), escalateIncident() (+45 more)
 
 ### Community 687 - "ProcurementConceptExplorer.tsx"
 Cohesion: 0.33
@@ -4021,9 +3995,9 @@ Nodes (9): loadMapScript(), MapView(), MapViewProps, Window, TimerResponse, UseC
 Cohesion: 0.17
 Nodes (12): 1. Solicitar, 2. Justificar, 3. Gerar minuta, 4. Parecer Jurídico (recomendado, nunca obrigatório), 5. Documento Final, Continuidade de contratos de processos anteriores (legado), Exemplo de transição de estado, Fluxo do aditivo (+4 more)
 
-### Community 711 - "semanticCompressionService.ts"
-Cohesion: 0.15
-Nodes (19): ContextFragment, ContextPriority, estimateTokens(), computeLegalScore(), computeRecencyScore(), ContextRankInput, ContextRankResult, PRIORITY_SCORES (+11 more)
+### Community 711 - "lgpd.ts"
+Cohesion: 0.20
+Nodes (10): editalParameters, InsertUserConsent, notifications, processMembers, userConsents, createUserConsent(), deleteUserData(), exportUserData() (+2 more)
 
 ### Community 712 - "operationalStabilityService.ts"
 Cohesion: 0.11
@@ -4038,8 +4012,8 @@ Cohesion: 0.33
 Nodes (6): Addendum de encerramento — 2026-09-18, Contexto, Escopo mínimo futuro (quando F-LEGAL1 for autorizado), F-LEGAL1 — Direct Procurement Legal Reference Versioning & Temporal Validity, Fora de escopo agora, Nota relacionada — defeito de dados de referência (reportado, não corrigido aqui)
 
 ### Community 715 - "schemaForeignKeyGuard.ts"
-Cohesion: 0.05
-Nodes (52): main(), auditConnectionOptions(), diffSchema(), SchemaDiff, toSnake(), INSTITUTIONAL_TEMPLATES_FK_CONTRACT, INSTITUTIONAL_TEMPLATES_TABLES, checkForeignKeyContract() (+44 more)
+Cohesion: 0.08
+Nodes (32): INSTITUTIONAL_TEMPLATES_FK_CONTRACT, INSTITUTIONAL_TEMPLATES_TABLES, checkForeignKeyContract(), collectForeignKeyContractProblems(), CriticalForeignKey, diffForeignKeyContract(), ForeignKeyContract, format() (+24 more)
 
 ### Community 716 - "1. PREPARAR REPOSITÓRIO"
 Cohesion: 0.33
@@ -4161,17 +4135,17 @@ Nodes (3): Props, QuotaConfig, UsageInfo
 Cohesion: 0.40
 Nodes (3): DEFAULT_DOMAINS, WorkspaceSelectorDomain, WorkspaceSelectorProps
 
-### Community 746 - "documentDiff.ts"
-Cohesion: 0.15
-Nodes (18): documentVersions, BlockDiff, computeDiff(), diffBlocks(), DiffChangeType, diffMetadata(), diffSections(), diffVariables() (+10 more)
+### Community 746 - "ontologyRouter.ts"
+Cohesion: 0.22
+Nodes (9): insertProcurementConcept(), ConceptCategory, createProcurementConcept(), isChildOf(), matchesConcept(), ProcurementConcept, CONCEPT_CATEGORIES, ontologyRouter (+1 more)
 
 ### Community 747 - "CopilotSelector.tsx"
 Cohesion: 0.40
 Nodes (3): CopilotOption, CopilotSelectorProps, DEFAULT_COPILOTS
 
 ### Community 748 - "validateLegalCitations"
-Cohesion: 0.13
-Nodes (18): CATMAT_RESPONSE_SCHEMA, LEGAL_ARTICLE_SCHEMA, generateLegalOpinion(), GenerateLegalOpinionParams, LEGAL_OPINION_SCHEMA, LegalOpinionMeta, LegalOpinionResult, extractCitedArticles() (+10 more)
+Cohesion: 0.09
+Nodes (24): CATMAT_RESPONSE_SCHEMA, CatmatMatch, CatmatMatchRequest, findCatmatMatches(), matchesSchema, LEGAL_ARTICLE_SCHEMA, generateLegalOpinion(), GenerateLegalOpinionParams (+16 more)
 
 ### Community 749 - "RecoveryCheckpointPanel.tsx"
 Cohesion: 0.40
@@ -4306,8 +4280,8 @@ Cohesion: 0.18
 Nodes (10): 1. Relações entre tabelas NOVAS, 2. Sem plataforma-global, 3. Política de DELETE / UPDATE, 4. Relações com tabelas produtivas EXISTENTES, 5. Garantia exigida da T2, 6. Primeira convenção de FK do repositório, 7. Migration 0316 (futura; NÃO autorizada nesta execução), 8. Não autorizado nesta fase (+2 more)
 
 ### Community 782 - "sem043-official-artifact-ledger-mysql-smoke.test.ts"
-Cohesion: 0.13
-Nodes (13): computeArtifactId(), getOfficialDocumentArtifactByHash(), insertOfficialDocumentArtifact(), isDuplicateKey(), listOfficialDocumentArtifacts(), NewOfficialDocumentArtifact, OfficialDocumentArtifact, rowToArtifact() (+5 more)
+Cohesion: 0.17
+Nodes (6): listDocumentTimeline(), caller(), cleanup(), mem, newDoc(), RUN
 
 ### Community 783 - "agentExecutionRouter.ts"
 Cohesion: 0.17
@@ -4349,9 +4323,9 @@ Nodes (4): main(), manifest_paths(), Decide se um conjunto de caminhos staged ex
 Cohesion: 0.22
 Nodes (9): 1. O que a lane entrega (mapa dos requisitos), 2. Contratos (e por que não há schema novo), 3. Matriz de prontidão (antes de publicar), 4. Preview (dossiê), 5. Harness do piloto (roteiro executável), 6. Segurança e regressão, Dependência de integração (Lane A do piloto), Piloto Edital multi-modelo — Lane C (workflow + UX + governança + harness) (+1 more)
 
-### Community 813 - "promptGovernance.ts"
-Cohesion: 0.21
-Nodes (19): approvePromptVersion(), computeChecksum(), createPromptVersion(), deprecatePromptVersion(), extractVariables(), genId(), getLatestApproved(), makeEvent() (+11 more)
+### Community 813 - "p15-1-direct-governance-mysql-smoke.test.ts"
+Cohesion: 0.25
+Nodes (9): caller(), cleanup(), counts(), expectRefused(), governedOpinion(), newDirect(), ORG_TABLES, ratifyNow() (+1 more)
 
 ### Community 814 - "Pacote de consulta jurídica — R4.2 / R8 (PR-18)"
 Cohesion: 0.22
@@ -4422,8 +4396,8 @@ Cohesion: 0.50
 Nodes (3): Princípios que Guiam os Prompts de Importação, Prompts de Importação, Prompts Desta Pasta
 
 ### Community 858 - "routers.ts"
-Cohesion: 0.02
-Nodes (159): SESSION_TTL_MS, TrpcContext, getSessionCookieOptions(), isSecureRequest(), LOCAL_HOSTS, CONTROL_CENTER_DENIED_MESSAGE, platformCapabilityProcedure(), platformStrategicProcedure (+151 more)
+Cohesion: 0.01
+Nodes (186): TrpcContext, clientIp(), CONTROL_CENTER_DENIED_MESSAGE, platformAdminProcedure, platformAnyCapabilityProcedure(), platformCapabilityProcedure(), platformOwnerProcedure, platformStrategicProcedure (+178 more)
 
 ### Community 859 - "Sprint 1.5 — Decisões Arquiteturais"
 Cohesion: 0.50
@@ -4529,17 +4503,17 @@ Nodes (3): Arquitetura Base, Fase 22 - Preparação para RAG (Arquitetura Futura
 Cohesion: 0.67
 Nodes (3): Auditoria e Logs, Fase 17 - Sistema de Administração, Gerenciamento de Usuários
 
-### Community 900 - "structuredExportService.ts"
-Cohesion: 0.19
-Nodes (15): ApprovalChain, AuditEvent, computeExportChecksum(), CONTRACTS, exportAuditTrailAsJson(), exportItemTRsAsJson(), exportItemTRsAsXml(), exportWorkflowAsJson() (+7 more)
+### Community 900 - "Institutional Knowledge Framework (RC-4.7)"
+Cohesion: 0.20
+Nodes (10): Block System (Part 2), Componentes, Estabilidade da camada cognitiva, Garantias, Garantias por teste (`rc47-institutional-knowledge-framework.test.ts`, ORG 13300), Institutional Knowledge Framework (RC-4.7), Lifecycle & Versionamento (Parts 5 e 6), O que é (+2 more)
 
 ### Community 901 - "🔧 Correções e Melhorias"
 Cohesion: 0.67
 Nodes (3): Cache de Embeddings, 🔧 Correções e Melhorias, Formato de Embeddings no RAG
 
 ### Community 902 - "rc48-institutional-knowledge-pipeline.test.ts"
-Cohesion: 0.03
-Nodes (124): ALL_BLOCK_KINDS, blockFingerprint(), createBlock(), CreateBlockParams, createFragment(), KnowledgeBlock, KnowledgeFragment, computeDocumentLineage() (+116 more)
+Cohesion: 0.06
+Nodes (55): KnowledgeImpactAnalysis, buildPipeline(), createInstitutionalPipelineDefinition(), createPipelineRegistry(), getPipelineDefinition(), getStage(), KnowledgePipeline, KnowledgePipelineContext (+47 more)
 
 ### Community 903 - "Institutional Ontology Validation (RC-4.3.1)"
 Cohesion: 0.29
@@ -4549,13 +4523,13 @@ Nodes (7): Consistência (Part 9), Expressividade (`scenarios.ts`), Garantias po
 Cohesion: 0.20
 Nodes (5): ctl, FakeWorker, OK, TerminateMode, XLS
 
-### Community 906 - "createTemplateWorkflowPorts"
-Cohesion: 0.06
-Nodes (36): arg(), formatPlan(), has(), hex64(), main(), need(), posInt(), executionGuardFailures() (+28 more)
+### Community 906 - "model-enablement-fast-01-mysql-smoke.test.ts"
+Cohesion: 0.04
+Nodes (60): arg(), formatPlan(), has(), hex64(), main(), need(), posInt(), setSignaturePassword() (+52 more)
 
-### Community 907 - "retrievalService.ts"
-Cohesion: 0.17
-Nodes (17): addTraceEntry(), completeRetrieval(), createRetrievalSession(), getRetrievalReplayKey(), RetrievalSession, RetrievalStrategy, RetrievalTraceEntry, sha256() (+9 more)
+### Community 907 - "legalKnowledgeService.ts"
+Cohesion: 0.20
+Nodes (9): buildLegalHierarchy(), classifyLegalAuthority(), detectLegalConflicts(), findRelatedJurisprudence(), GraphEdge, GraphNode, LegalHierarchyNode, LegalRef (+1 more)
 
 ### Community 908 - "G5 — Auditoria de Prontidão de Segredos (2026-09-20)"
 Cohesion: 0.11
@@ -4569,29 +4543,29 @@ Nodes (22): ANEXO IV — MINUTA DE CONTRATO, CLÁUSULA DÉCIMA — DAS OBRIGAÇ�
 Cohesion: 0.36
 Nodes (9): caller(), cleanup(), counts(), expectPublishRefused(), governedOpinion(), ORG_TABLES, ratifyNow(), readyWorkspace() (+1 more)
 
-### Community 912 - "catalog-index-preflight.ts"
-Cohesion: 0.33
-Nodes (7): assessPreflightTarget(), LOCAL_HOSTS, main(), PREFLIGHT_EXIT, PREFLIGHT_QUERIES, PreflightTarget, repoMigrationCount()
+### Community 912 - "new016-official-document-immutability-mysql-smoke.test.ts"
+Cohesion: 0.31
+Nodes (7): assertLineageIntegrity(), currentDraftHash(), DOMAIN, emit(), lineageOf(), timeline(), versions()
 
-### Community 913 - "prompt12-cognitive-evidence-integrity.test.ts"
-Cohesion: 0.10
-Nodes (35): searchKnowledgeNodes(), citationWithNature(), LegalSourceNature, legalSourceNatureOf(), contextDensity(), createWorkspaceContext(), WorkspaceContext, WorkspaceContextDocument (+27 more)
+### Community 913 - "Motor Documental — Document Engine"
+Cohesion: 0.22
+Nodes (9): Aggregate: DocumentoLicitatorio, Concorrência Colaborativa, Integridade Criptográfica, Motor Documental — Document Engine, PolicyEngine — 14 Ações, Render Pipeline, RetentionPolicy por Tipo, Visão Geral (+1 more)
 
-### Community 914 - "ssoFoundationService.ts"
-Cohesion: 0.20
-Nodes (15): buildRoleSyncPlan(), createFederatedSession(), emit(), FederatedSession, getProviderByType(), GroupMapping, IdentityMapping, IdentityProvider (+7 more)
+### Community 914 - "seed-complete.mjs"
+Cohesion: 0.28
+Nodes (5): contractRenewals, subscriptionPlans, subscriptions, db, db
 
 ### Community 915 - "contract-number-scope-0310-mysql-smoke.test.ts"
 Cohesion: 0.15
 Nodes (4): DRZ, OPTION_A, PENDING, PREFLIGHT
 
-### Community 916 - "directContractAuditReport.ts"
-Cohesion: 0.42
-Nodes (8): getDirectContractAuditLogs(), AuditReportOptions, calculateStatistics(), formatDate(), formatDetails(), generateAuditReport(), getActionLabel(), getStatusLabel()
+### Community 916 - "legalOpinionAssignment.ts"
+Cohesion: 0.33
+Nodes (8): lawyerAssignmentsTable, claimLegalOpinionWorkspaceForLawyer(), claimOnce(), Db, isDeadlock(), isDuplicateEntry(), LegalOpinionWorkspaceClaim, toDb()
 
-### Community 917 - "ContactForm.tsx"
+### Community 917 - "knowledgeEdge.ts"
 Cohesion: 0.25
-Nodes (5): AnimatedSection(), AnimatedSectionProps, features, useIntersectionObserver(), UseIntersectionObserverOptions
+Nodes (8): computeDeterministicKey(), createKnowledgeEdge(), deactivateEdge(), EdgeDirection, KnowledgeEdge, OntologyValidationOutcome, reverseEdge(), strengthenEdge()
 
 ### Community 918 - "Dossiê de prontidão — Revisão 2 do `EDITAL_PREGAO_ELETRONICO_BLL`"
 Cohesion: 0.18
@@ -4601,25 +4575,25 @@ Nodes (10): 1. Produção — observado × não confirmado, 2. Snapshot da org 1
 Cohesion: 0.19
 Nodes (14): data, Block(), Inline(), ReadingTabIcon, RevisionReadingContent(), RevisionReadingView(), READING_NOTICE, readingAnchorId() (+6 more)
 
-### Community 920 - "catmatMatcher.ts"
-Cohesion: 0.25
-Nodes (6): CatmatMatch, CatmatMatchRequest, findCatmatMatches(), matchesSchema, { executeCognitiveTask }, VALID
+### Community 920 - "emailService.ts"
+Cohesion: 0.36
+Nodes (8): EmailNotification, resend, sendCommentAddedEmail(), sendDocumentApprovedEmail(), sendDocumentEditedEmail(), sendEmailNotification(), sendMemberAddedEmail(), sendStatusChangeEmail()
 
 ### Community 921 - "LiciGov Pro — Visão do Domínio"
 Cohesion: 0.14
 Nodes (14): 1. Organization (Raiz do Multi-tenant), 2. DocumentoLicitatorio (Core), 3. ImportSession (Import Bounded Context), 4. ActivityLog (Auditoria), Aggregates, Bounded Contexts, ConfidenceLevel, DocumentWorkflowStatus (+6 more)
 
 ### Community 923 - "officialDocumentExportAdapter.ts"
-Cohesion: 0.06
-Nodes (35): getDocumentSettingsByOrg(), getOfficialDocument(), listVersions(), formatBrazilianDateTime(), opinionExportSettings(), PLATFORM_ADMIN_ACTOR_ROLE, ConsolidatedEditalSource, EDITAL_TR_LINK_UNAVAILABLE (+27 more)
+Cohesion: 0.09
+Nodes (31): listVersions(), formatBrazilianDateTime(), PLATFORM_ADMIN_ACTOR_ROLE, renderContent(), exportDocument(), ExportedDocument, ExportFormat, ExportHeader (+23 more)
 
 ### Community 924 - "PROMPT 14.1 — Correções P1, integração do PR #365 em staging e preparação do BLL (Prompt 14.2)"
 Cohesion: 0.15
 Nodes (12): A. Objetivo e baseline, B. Frente A — critério de julgamento (P1) — IMPLEMENTED_AND_TESTED, C. Frente B — natureza do objeto (P1) — IMPLEMENTED_AND_TESTED, D. Frente C — parecer jurídico × alteração material (P1, potencial P0) — IMPLEMENTED_AND_TESTED, E. Frente D — contagem de itens pelo vínculo efetivo — IMPLEMENTED_AND_TESTED, F. Frente E — governança da atualização de preços — VERIFIED + 1 CORREÇÃO (P1), G. Frente G — dependências — VERIFIED, H. Testes e gates (estado final local) (+4 more)
 
-### Community 925 - "aiAuditService.ts"
-Cohesion: 0.26
-Nodes (12): AIAuditRecord, AuditLineage, _auditLog, buildForensicSignature(), computeAuditMetrics(), exportForensicReport(), generateId(), getAuditRecords() (+4 more)
+### Community 925 - "document-engine-generate-race-mysql-smoke.test.ts"
+Cohesion: 0.25
+Nodes (7): caller(), emit(), race, rows(), RUN, tenant, versionsOf()
 
 ### Community 926 - "Reclassificação das evidências das homologações H1–H5 (staging, organização sintética 2)"
 Cohesion: 0.13
@@ -4635,15 +4609,15 @@ Nodes (13): Contratação Direta — Ratificação, Emenda de integridade — de
 
 ### Community 929 - "button.tsx"
 Cohesion: 0.02
-Nodes (234): ActivityFiltersCard(), Props, ACTION_COLORS, ACTION_LABELS, Activity, ActivityLogCard(), Props, AdminUser (+226 more)
+Nodes (240): AdminUser, Props, ChecklistPreviewDialogWrapper(), Props, Props, TemplatePreviewDialogWrapper(), ChecklistPreviewDialog(), TemplatePreviewDialog() (+232 more)
 
 ### Community 930 - "Contrato de decisão institucional (R4.1 / PR-07)"
 Cohesion: 0.20
 Nodes (5): 1. Campos do contrato, 2. Regras, 3. Observabilidade, 4. Limites e pendências, Contrato de decisão institucional (R4.1 / PR-07)
 
 ### Community 931 - "new007-legal-opinion-routing-integrity.test.ts"
-Cohesion: 0.14
-Nodes (11): institutionalRequestRouter, as(), h, legalReq, MUTATIONS, req, user(), as() (+3 more)
+Cohesion: 0.12
+Nodes (13): getResponseForRequest(), institutionalRequestRouter, returnOpinion(), as(), h, legalReq, MUTATIONS, req (+5 more)
 
 ### Community 932 - "Institutional Templates — Lane B: composição, manifests e emissão"
 Cohesion: 0.33
@@ -4657,13 +4631,13 @@ Nodes (5): Integração (resolvida), Lacunas conhecidas (para a integração dec
 Cohesion: 0.25
 Nodes (5): commit(), ESLINT_JS, git(), ROOT, SCRIPT
 
-### Community 935 - "CollaborationWorkspacePage.tsx"
-Cohesion: 0.16
-Nodes (14): CollaborationTimeline(), CollaborationTimelineProps, getEventIcon(), getEventLabel(), TimelineEvent, CollaborationWorkspacePage(), CollaborationWorkspacePageProps, CommentComposer() (+6 more)
+### Community 935 - "direct-procurement/TimelinePanel.tsx"
+Cohesion: 0.36
+Nodes (7): formatDateTime(), TIMELINE_EVENT_LABELS, timelineActorLabel(), TimelineEvent, timelineEventLabel(), TimelinePanel(), TimelinePanelProps
 
-### Community 936 - "contract-workspace/labels.ts"
-Cohesion: 0.23
-Nodes (15): ContractData, ContractEditor(), ContractEditorProps, formFrom(), ContractOverview(), ContractOverviewProps, ImportedContracts(), ImportedContractsProps (+7 more)
+### Community 936 - "COMMERCIAL-OPS-UI-01 — Interface mínima de recuperação excepcional de acesso (D2) — Relatório único"
+Cohesion: 0.25
+Nodes (7): 1. Escopo entregue, 2. Validação no navegador local (MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED), 3. Testes e gates, 4. Auditor independente (somente leitura), 5. Segurança e isolamento, 6. Risco residual e NOT_VERIFIED, COMMERCIAL-OPS-UI-01 — Interface mínima de recuperação excepcional de acesso (D2) — Relatório único
 
 ### Community 937 - "Contrato permanente de replay de criação (R3.5)"
 Cohesion: 0.29
@@ -4674,8 +4648,8 @@ Cohesion: 0.33
 Nodes (4): CHOSEN, DB_TARGET, fail(), select-db-target.sh script
 
 ### Community 939 - "w"
-Cohesion: 0.19
-Nodes (17): Props, ReviewerWorkload, WorkloadCongestionMap(), buildSimilarityMetadata(), computeSimilarity(), analyzeContradictions(), detectHallucinations(), determineApproval() (+9 more)
+Cohesion: 0.18
+Nodes (18): Props, ReviewerWorkload, WorkloadCongestionMap(), scoreMatch(), buildSimilarityMetadata(), computeSimilarity(), analyzeContradictions(), detectHallucinations() (+10 more)
 
 ### Community 940 - "Itens do contrato a partir da contratação (planejado × contratado)"
 Cohesion: 0.29
@@ -4713,9 +4687,9 @@ Nodes (23): 10.1 Correções A1–A4 (homologação funcional H1–H5 em staging
 Cohesion: 0.25
 Nodes (7): Antes de agir, Encerramento, LiciGov Pro — Entrega completa em uma única missão, Orquestração proporcional — muitos investigadores, um único integrador, Pipeline integral (cada etapa só se autorizada), Portões de parada, Regra principal — uma missão completa, uma entrega validada
 
-### Community 950 - "institutionalAuthorityService.ts"
-Cohesion: 0.09
-Nodes (29): OrgRole, PolicyEvaluationContext, evaluateInstitutionalAuthority(), INSTITUTIONAL_AUTHORITY_REQUIRED, InstitutionalAuthority, InstitutionalAuthorityDenial, institutionalAuthorityRequiredMessage(), PersistedMembership (+21 more)
+### Community 950 - "direct-procurement-rbac-mysql-smoke.test.ts"
+Cohesion: 0.29
+Nodes (4): caller(), expectDeniedWithoutEffect(), ORG_TABLES, snapshot()
 
 ### Community 951 - "sp2d-legacy-structural-guards.test.ts"
 Cohesion: 0.38
@@ -4761,6 +4735,10 @@ Nodes (5): Contrato — Obras e serviços de engenharia (pacote CANDIDATO `1.0.0
 Cohesion: 0.29
 Nodes (7): activeContract(), AUDIT_BREAKING_IP, b64(), makeCaller(), NO_W, PDF, STORED
 
+### Community 972 - "activityReport.ts"
+Cohesion: 0.39
+Nodes (6): ActivityReportEntry, ActivityReportSourceRow, describeActivityDetails(), scalar(), toActivityReportEntry(), base
+
 ### Community 973 - "sem084-concurrency-replay-mysql-smoke.test.ts"
 Cohesion: 0.18
 Nodes (5): caller(), injectIntoTransactions(), instrumentLineage(), RUN, seedContract()
@@ -4770,8 +4748,8 @@ Cohesion: 0.25
 Nodes (6): 1. As 7 etapas — nunca confundir, 2. Ata de registro de preços — questão objetiva para a revisão jurídica, 3. Como ler as pendências, 4. Artefatos sintéticos para leitura humana, 5. Artefatos sintéticos (SHA-256 do pacote ZIP), DOC-MODELS — Pacote técnico de revisão jurídico-documental dos 20 modelos (OPERATIONAL-CLOSURE-01, 14/12/2026)
 
 ### Community 976 - "sprint46-vector-infrastructure.test.ts"
-Cohesion: 0.08
-Nodes (40): CorpusType, createSemanticCorpus(), IndexingStatus, IndexingStrategy, isCorpusStale(), SemanticCorpus, setIndexingStatus(), sha256() (+32 more)
+Cohesion: 0.06
+Nodes (57): ChunkStrategy, createSemanticChunk(), getChunkLineage(), isChunkDuplicate(), SemanticChunk, sha256(), SourceType, CorpusType (+49 more)
 
 ### Community 977 - "Institutional Bootstrap Framework (RC-X.2)"
 Cohesion: 0.22
@@ -4785,13 +4763,13 @@ Nodes (4): 📊 Estimativa de Custos (IA), Indexação Inicial (uma vez), Matchi
 Cohesion: 0.33
 Nodes (5): DELETED, PNG, RUN, SIGNED, STORED
 
-### Community 982 - "convertToPDF"
-Cohesion: 0.38
-Nodes (5): convertToPDF(), stripInline(), ChecklistItem, generateChecklistMarkdown(), generateChecklistPDF()
+### Community 982 - "templateGovernanceTransition.ts"
+Cohesion: 0.33
+Nodes (5): templateGovernanceTransitionsTable, LEGACY_POLICY_CUTOVER_KEY, LegacyPolicyCutover, log, resetLegacyPolicyCutoverCache()
 
 ### Community 983 - "config/env.ts"
 Cohesion: 0.03
-Nodes (72): express, express, APP_CONFIG, ALLOW_PUBLIC_REGISTRATION, AUTH_CONFIG, JWT_SECRET, SESSION_TTL_HOURS, AWS_CONFIG (+64 more)
+Nodes (95): express, express, APP_CONFIG, ALLOW_PUBLIC_REGISTRATION, AUTH_CONFIG, JWT_SECRET, SESSION_TTL_HOURS, SESSION_TTL_MS (+87 more)
 
 ### Community 984 - "Contrato — Prestação de serviços (pacote CANDIDATO `1.0.0-draft`)"
 Cohesion: 0.33
@@ -4841,9 +4819,9 @@ Nodes (9): columns(), DRZ, indexes(), LATER_0325_TABLES, LATER_0326_COLUMNS, led
 Cohesion: 0.24
 Nodes (9): columns(), DRZ, indexes(), LATER_0326_COLUMNS, LATER_0326_TABLES, ledgerCount(), NEW_TABLES, Row (+1 more)
 
-### Community 999 - "doc-models-template-merge3.test.ts"
-Cohesion: 0.36
-Nodes (6): A, loose(), p(), sec(), t(), page()
+### Community 999 - "templateMerge3.ts"
+Cohesion: 0.11
+Nodes (24): Acc, canonicalJson(), conflict(), Container, eq(), isContainer(), KEYED, keyOf() (+16 more)
 
 ### Community 1000 - "Edital — Concorrência Presencial (pacote CANDIDATO `1.0.1-draft`)"
 Cohesion: 0.40
@@ -4853,9 +4831,9 @@ Nodes (4): Decisões de composição (tomadas por pessoa no processo; nunca pres
 Cohesion: 0.40
 Nodes (4): Como a suíte roda, Regras, Regras para escrever testes (MySQL real e "sem banco"), Reproduzir limpo / sujo
 
-### Community 1003 - "ContractLifecyclePanel.tsx"
-Cohesion: 0.15
-Nodes (21): activationGaps(), CONCLUSION_LABEL, ContractLegalStateInput, Effectiveness, EFFECTIVENESS_LABEL, EXTINCTION_OPTIONS, EXTINCTION_REF_LABEL, ExtinctionHypothesis (+13 more)
+### Community 1003 - "ContractWorkspace.tsx"
+Cohesion: 0.05
+Nodes (63): ContractData, ContractEditor(), ContractEditorProps, formFrom(), ContractErrorLike, friendlyContractError(), isRawValidationLeak(), activationGaps() (+55 more)
 
 ### Community 1006 - "DOC-MODELS — Migration 0328 (natureza do objeto no escopo do vínculo) — plano de aplicação"
 Cohesion: 0.22
@@ -4881,41 +4859,45 @@ Nodes (6): 14.1 Correções não destrutivas da matriz 13.2 (o texto de 13.2 fic
 Cohesion: 0.33
 Nodes (5): Achado editorial do mestre — remissão a item condicional, Decisões de composição (tomadas por pessoa no processo; nunca presumidas), Edital — Pregão Eletrônico — Compras.gov.br (pacote CANDIDATO `1.0.0-draft`), Fontes que dependem de extensão ou decisão, Pendências que exigem pessoa (não simuladas)
 
-### Community 1013 - "m8-emission-provenance-race-mysql-smoke.test.ts"
-Cohesion: 0.16
-Nodes (17): createPriceResearchItem(), EmissionHookPhase, __setEmissionHookForTests(), BuiltQuote, caller(), cleanup(), declareFictitious(), emit() (+9 more)
+### Community 1013 - "cookies.ts"
+Cohesion: 0.40
+Nodes (4): getSessionCookieOptions(), isSecureRequest(), LOCAL_HOSTS, reissueSession()
 
-### Community 1014 - "vectorStoreAbstractionService.ts"
-Cohesion: 0.22
-Nodes (13): addToIndex(), cosineSimilarity(), createIndex(), deleteFromIndex(), generateId(), getIndexStats(), indexKey(), _indices (+5 more)
+### Community 1014 - "entityResolutionService.ts"
+Cohesion: 0.47
+Nodes (5): computeStringSimilarity(), findDuplicates(), mergeEntities(), ResolutionResult, resolveEntity()
 
 ### Community 1015 - "proposalZipGenerator.ts"
 Cohesion: 0.18
 Nodes (12): safeArchiveEntryName(), sanitizeFileSegment(), UniqueFileNamer, generateMinutaContrato(), generatePropostaComercial(), generateTermoReferencia(), ProposalData, companyDocumentEntryName() (+4 more)
 
 ### Community 1016 - "legalOpinionReference.ts"
-Cohesion: 0.52
-Nodes (4): clean(), opinionReferenceLabel(), resolveOpinionReference(), h
+Cohesion: 0.24
+Nodes (9): clean(), opinionReferenceLabel(), resolveOpinionReference(), loadWorkspaceContext(), loadWorkspaceReasoning(), opinionReasoningRequest(), assertKernelAccessSpy, orchestrateSpy (+1 more)
 
-### Community 1019 - "documentEngineRouter.ts"
-Cohesion: 0.14
-Nodes (13): legalOpinionWorkspacesTable, governedLineageOriginKind(), GovernedOriginKind, DOC_TYPES, documentEngineRouter, DOMAINS, FORMATS, GOVERNED_GENERIC_GENERATE_BLOCK (+5 more)
+### Community 1019 - "documentEngineService.ts"
+Cohesion: 0.13
+Nodes (20): getOfficialDocument(), listOfficialDocuments(), OfficialFormat, DOC_TYPES, documentEngineRouter, DOMAINS, FORMATS, GOVERNED_GENERIC_GENERATE_BLOCK (+12 more)
 
-### Community 1021 - "r2-leg028-experimental-api-gate.test.ts"
-Cohesion: 0.15
-Nodes (12): AnyRouter, ctxFor(), ENV_KEYS, expectAllRefused(), GATED, MOUNT_NAMES, ORIGINAL_ENV, PROBE_INPUTS (+4 more)
+### Community 1021 - "experimentalApiGate.ts"
+Cohesion: 0.05
+Nodes (34): EXPERIMENTAL_API_CONFIG, EXPERIMENTAL_IN_MEMORY_APIS_ENV_KEY, OPT_IN, itemAnalyticsRouter, createExperimentalApiGate(), experimentalApiGate, gateLog, LEG028_GATED_ROUTERS (+26 more)
 
 ### Community 1022 - "Termo Aditivo (pacote CANDIDATO `1.0.0-draft`)"
 Cohesion: 0.33
 Nodes (5): Decisões de composição (tomadas por pessoa no processo; nunca presumidas), Fontes que dependem de extensão ou decisão, Pendências que exigem pessoa (não simuladas), Revisão candidata c3 (CONTRACTUAL-OPERATIONAL-FINAL-01), Termo Aditivo (pacote CANDIDATO `1.0.0-draft`)
 
-### Community 1023 - "NewContractWizard.tsx"
-Cohesion: 0.23
-Nodes (10): ContractErrorLike, friendlyContractError(), isRawValidationLeak(), View, NewContractWizard(), NewContractWizardProps, Origin, ORIGINS (+2 more)
+### Community 1023 - "buildDocumentFiles"
+Cohesion: 0.40
+Nodes (4): buildDocumentFiles(), exclusionsToOmissions(), isPdfBytes(), PackageNaming
 
-### Community 1025 - "ADR — OCR local governado para PDF digitalizado (Pesquisa de Preços)"
-Cohesion: 0.15
-Nodes (13): ADR — OCR local governado para PDF digitalizado (Pesquisa de Preços), Alternativas consideradas (não contratadas), Contexto, Decisão, Dependências adicionadas, Fallback, Fora do escopo, Heurística de texto útil (determinística, versionada) (+5 more)
+### Community 1025 - "RatificationWorkspace.tsx"
+Cohesion: 0.50
+Nodes (4): newKey(), OUTCOME_LABEL, RatificationWorkspace(), RatificationWorkspaceProps
+
+### Community 1026 - "seedDirectContractLegalArticles.ts"
+Cohesion: 0.40
+Nodes (3): directContractLegalArticles, articles, db
 
 ### Community 1027 - "Edital — Pregão Presencial (pacote CANDIDATO `1.0.0-draft`)"
 Cohesion: 0.33
@@ -4929,9 +4911,9 @@ Nodes (4): Decisões de composição (tomadas por pessoa no processo; nunca pres
 Cohesion: 0.29
 Nodes (8): columns(), DRZ, indexes(), ledgerCount(), legacyProposalRows(), PLAN_COLUMNS, Row, rows()
 
-### Community 1030 - "governanceService.ts"
+### Community 1030 - "institutionalTemplatesRouter.ts"
 Cohesion: 0.01
-Nodes (342): withDedicatedAdvisoryLock(), canonicalJson(), InstitutionalDecision, AdoptionAction, AdoptionPlanItem, AdoptionState, Customization, customizationOf() (+334 more)
+Nodes (332): institutionalTemplateEventsTable, RevisionStepInput, Inline, findAnyVariable(), BindingScope, analyzeAst(), analyzeAst2(), AstFacts (+324 more)
 
 ### Community 1031 - "Decisão do Owner — Estratégia de produto e modelo comercial institucional (LICIGOV-LAUNCH-READY, 26/11/2026)"
 Cohesion: 0.25
@@ -4965,13 +4947,9 @@ Nodes (6): Backup, Drill de restauração com backup REAL (workflow gated — di
 Cohesion: 0.29
 Nodes (7): AIExecutionEngine — O Cérebro Institucional (RC-4.0 / RC-4.1), Decisões delegadas à AIExecutionPolicy, Entradas oficiais, `executeCognitiveTask` — contrato, Observabilidade, Raciocínio institucional (RC-4.2), Restrições da fase (RC-4.0)
 
-### Community 1040 - "cdf01-tr-selection-decisions.test.ts"
-Cohesion: 0.21
-Nodes (16): canonicalAdjudication(), canonicalCriterion(), CRITERIA, describe(), fold(), guardSelectionDecisionClaims(), PENDING_SELECTION_DECISIONS, selectionDecisionsDigest() (+8 more)
-
-### Community 1041 - "chunkingService.ts"
-Cohesion: 0.19
-Nodes (15): ChunkStrategy, createSemanticChunk(), getChunkLineage(), isChunkDuplicate(), SemanticChunk, sha256(), SourceType, _chunks (+7 more)
+### Community 1040 - "seed-tasks.mjs"
+Cohesion: 0.40
+Nodes (3): tasks, db, sampleTasks
 
 ### Community 1043 - "r11-semantic-authority-guards.test.ts"
 Cohesion: 0.29
@@ -4980,14 +4958,6 @@ Nodes (6): CLIENT, code(), read(), ROOT, SERVER, walk()
 ### Community 1044 - "ETP — Estudo Técnico Preliminar (pacote CANDIDATO `1.0.0-draft`)"
 Cohesion: 0.40
 Nodes (4): Decisões de composição (tomadas por pessoa no processo; nunca presumidas), ETP — Estudo Técnico Preliminar (pacote CANDIDATO `1.0.0-draft`), Fontes que dependem de extensão ou decisão, Pendências que exigem pessoa (não simuladas)
-
-### Community 1045 - "sprint33-collaboration-interop.test.ts"
-Cohesion: 0.21
-Nodes (12): buildChangeSummary(), buildDocumentDiff(), buildVersionLineage(), computeDiff(), computeDiffSummary(), computeTextSimilarity(), DiffChange, DocumentDiff (+4 more)
-
-### Community 1046 - "retrievalObservabilityService.ts"
-Cohesion: 0.20
-Nodes (16): computeAvg(), computeHealthSnapshot(), computeP95(), createMetric(), generateReport(), _metrics, recordChunkEfficiency(), recordEvidenceQuality() (+8 more)
 
 ### Community 1047 - "PROMPT09_CONTRACT_INTEGRITY_HANDOFF — integridade contratual pré-piloto"
 Cohesion: 0.50
@@ -5005,10 +4975,6 @@ Nodes (4): Decisões de composição (tomadas por pessoa no processo; nunca pres
 Cohesion: 0.20
 Nodes (10): Binding Types (Part 3), Compatibilidade futura (Part 10), Componentes, Garantias, Garantias por teste (`rc462-knowledge-binding-framework.test.ts`, ORG 13200), Knowledge Binding Framework (RC-4.6.2), O que é, Padrão do conhecimento vinculado (RC-4.7) (+2 more)
 
-### Community 1052 - "legal-opinions-tenant-isolation-mysql-smoke.test.ts"
-Cohesion: 0.20
-Nodes (3): Caller, kernelCalls, makeCaller()
-
 ### Community 1053 - "Roteiro — credenciais MySQL de PRODUÇÃO (pós-incidente Railway, out/2026)"
 Cohesion: 0.20
 Nodes (9): 1. O que o merge desta PR muda (efeitos, antes de qualquer credencial nova), 2. ▶ Contas dedicadas em produção, 3. ▶ Secrets de produção, backup e auditoria (antes de trocar consumidores), 4. ▶ Prova de recuperação de produção (instância descartável), 5. ▶ Troca dos consumidores do app de produção, 6. ▶ Regenerate do root de produção, 7. Recuperação (nunca com a credencial antiga), 8. Dependências e ordem com a release #337 (+1 more)
@@ -5016,10 +4982,6 @@ Nodes (9): 1. O que o merge desta PR muda (efeitos, antes de qualquer credencial
 ### Community 1054 - "DOC-MODELS — Reconciliação dos 20 Modelos-Mestre (dez/2026)"
 Cohesion: 0.14
 Nodes (14): 10. Auditoria independente (somente leitura) e correções, 11. Art. 75, § 1º — unidade gestora declarada e data da reavaliação (fechamento do PR #391), 1. Fontes e integridade, 2. Matriz dos 20 modelos, 3. Representação jurídica do BLL (1.0.1 e candidata 1.0.2) — corrigida sem reescrever o histórico, 4.1 Continuidade pós-PR #389 — dispensa por valor (art. 75, I/II) e consumidor real da LC 238, 4.2 Mecanismo versionado para o valor de 2027 (preparado, não executado), 4. Atualização normativa — LC 238/2026 sobre a LC 123/2006 (arts. 48 e 49) (+6 more)
-
-### Community 1055 - "no-dead-gemini-models.test.ts"
-Cohesion: 0.50
-Nodes (3): DEAD_MODELS, SERVER_DIR, walk()
 
 ### Community 1056 - "AI-COST-ENFORCEMENT-01: controle preventivo de consumo cognitivo"
 Cohesion: 0.15
@@ -5041,9 +5003,9 @@ Nodes (7): log(), main(), resolveMigrationDatabaseUrl(), main(), PredeployDeps, 
 Cohesion: 0.22
 Nodes (3): caller(), DRZ, OLD_VALUES
 
-### Community 1061 - "processesRouter.ts"
+### Community 1061 - "makeContext"
 Cohesion: 0.03
-Nodes (68): systemRouter, LEGACY_PROCESS_PIPELINE_DISABLED, throwLegacyProcessPipelineDisabled(), aiAssistantRouter, ALLOWED_MIME_TYPES, documentsRouter, LegacyDocType, LegacyDocumentByType (+60 more)
+Nodes (78): Process, aiAssistantRouter, authRouter, departmentTasksRouter, documentsRouter, ingestionRouter, processesRouter, procurementItemsRouter (+70 more)
 
 ### Community 1062 - "control-center.test.ts"
 Cohesion: 0.29
@@ -5053,21 +5015,13 @@ Nodes (9): code(), pageFiles, read(), ROOT, shellFiles, isPlatformOrSessionPath(
 Cohesion: 0.25
 Nodes (8): Coleções federais (Part 4), Componentes, Federal Procurement Corpus Package (RC-4.6), Garantias, Garantias por teste (`rc46-federal-procurement-corpus-package.test.ts`, ORG 12800), Integridade & Lifecycle (Part 2), O que é, Visão de longo prazo
 
-### Community 1064 - "workspaceRiskService.ts"
-Cohesion: 0.25
-Nodes (14): insertRisk(), aggregateWorkspaceRisk(), correlateRisks(), createWorkspaceRisk(), mitigateRisk(), RiskCategory, riskExposure(), RiskSeverity (+6 more)
-
 ### Community 1065 - "publicRoutes.ts"
 Cohesion: 0.29
 Nodes (6): ACTIVE, APP, isPublicRoute(), normalizePathname(), PUBLIC_ROUTES, PublicRoute
 
-### Community 1067 - "communicationLayer.ts"
-Cohesion: 0.19
-Nodes (15): batchNotify(), createNotification(), emit(), getNotificationStats(), getPendingNotifications(), markAsRead(), nextId(), Notification (+7 more)
-
 ### Community 1068 - "providerObservabilityService.ts"
-Cohesion: 0.16
-Nodes (14): append(), ErrorRecord, _errors, FallbackRecord, _fallbacks, getExecutionLineage(), _latency, LatencyRecord (+6 more)
+Cohesion: 0.15
+Nodes (15): append(), computeReliabilityScore(), ErrorRecord, _errors, FallbackRecord, _fallbacks, getProviderHealth(), _latency (+7 more)
 
 ### Community 1069 - "sem042-sem064-direct-mysql-smoke.test.ts"
 Cohesion: 0.43
@@ -5081,29 +5035,17 @@ Nodes (10): 1. Pacote exato (pinos dourados, conferidos em `cd-prog-01-direct-in
 Cohesion: 0.16
 Nodes (14): assessMetricHealth(), buildHealthSnapshot(), computeSlaScore(), detectSlaBreaches(), getHealthHistory(), HealthMetric, _history, isMaxMetric() (+6 more)
 
-### Community 1072 - "ContractWorkspace.tsx"
-Cohesion: 0.16
-Nodes (12): ApostilleWorkspace(), ApostilleWorkspaceProps, KINDS, contractLegalSituation, IN_ANALYSIS, ContractWorkspace(), ContractWorkspaceProps, Tab (+4 more)
-
-### Community 1073 - "externalStorageFoundation.ts"
-Cohesion: 0.19
-Nodes (13): buildSyncPlan(), createStorageSnapshot(), createSyncMetadata(), detectConflicts(), emit(), nextId(), registerAdapter(), StorageAdapter (+5 more)
+### Community 1072 - "useOrgRole"
+Cohesion: 0.09
+Nodes (30): ApostilleFormalizeForm(), ApostilleWorkspace(), ApostilleWorkspaceProps, KINDS, APOSTILLE_KIND_LABELS, CreateTaskDialog(), Column, KanbanColumn() (+22 more)
 
 ### Community 1074 - "tr-bens-servicos--nao-continuo.md"
 Cohesion: 0.14
 Nodes (13): 10. ADEQUAÇÃO ORÇAMENTÁRIA, 11. RESPONSÁVEIS E APROVAÇÃO, 1. DEFINIÇÃO DO OBJETO, 2. FUNDAMENTAÇÃO DA CONTRATAÇÃO, 3. DESCRIÇÃO DA SOLUÇÃO COMO UM TODO, 4. REQUISITOS DA CONTRATAÇÃO, 5. MODELO DE EXECUÇÃO DO OBJETO, 6. MODELO DE GESTÃO DO CONTRATO (+5 more)
 
-### Community 1075 - "interoperabilityObservabilityService.ts"
-Cohesion: 0.21
-Nodes (13): ApiUsageMetric, CollaborationMetric, computeApiMetrics(), detectCollaborationSpike(), detectWebhookAnomalies(), emit(), IntegrationTrace, recordApiUsage() (+5 more)
-
 ### Community 1077 - "docs/README.md"
-Cohesion: 0.07
-Nodes (23): Aggregate: DocumentoLicitatorio, Concorrência Colaborativa, Integridade Criptográfica, Motor Documental — Document Engine, PolicyEngine — 14 Ações, Render Pipeline, RetentionPolicy por Tipo, Visão Geral (+15 more)
-
-### Community 1078 - "officialVersionCycle.ts"
-Cohesion: 0.27
-Nodes (9): cycleRefusal, EmissionLedgerRow, emissionOrdinal(), LatestOfficial, latestOfficialVersion(), nextOfficialVersion(), OpenVersionCycle, reasonRefusal() (+1 more)
+Cohesion: 0.12
+Nodes (14): Convenções de Nomenclatura, Estrutura Padrão de Documento, LiciGov Pro — Documentação, Padrão Documental, Princípios, Responsabilidades, Subdiretórios, Policies (+6 more)
 
 ### Community 1079 - "responseValidation.ts"
 Cohesion: 0.29
@@ -5118,28 +5060,20 @@ Cohesion: 0.29
 Nodes (3): caller(), openOpinionWorkspace(), RUN
 
 ### Community 1082 - "admin-2-control-center-mysql-smoke.test.ts"
-Cohesion: 0.15
-Nodes (9): AUDIT_BREAKING_IP, DELETED, makeCaller(), PDF, PDF2, PNG, PUT_KEYS, SIGNED (+1 more)
+Cohesion: 0.03
+Nodes (34): AUDIT_BREAKING_IP, DELETED, makeCaller(), PDF, PDF2, PNG, PUT_KEYS, SIGNED (+26 more)
 
 ### Community 1083 - "TR — Termo de Referência (bens e serviços) (pacote CANDIDATO `1.0.0-draft`)"
 Cohesion: 0.40
 Nodes (4): Decisões de composição (tomadas por pessoa no processo; nunca presumidas), Fontes que dependem de extensão ou decisão, Pendências que exigem pessoa (não simuladas), TR — Termo de Referência (bens e serviços) (pacote CANDIDATO `1.0.0-draft`)
 
 ### Community 1084 - "institutional-templates-edital-pilot-services.test.ts"
-Cohesion: 0.04
-Nodes (89): arg(), dryRun(), formatReport(), has(), main(), parseConfirm(), staging(), decidedByMatchesRecorder() (+81 more)
+Cohesion: 0.05
+Nodes (81): arg(), dryRun(), formatReport(), has(), main(), parseConfirm(), staging(), BASELINE_CAPABILITIES_D4BB209 (+73 more)
 
 ### Community 1085 - "pesquisa-precos--pesquisa-direta.md"
 Cohesion: 0.17
 Nodes (11): 1. ITENS PESQUISADOS, 2. PARÂMETROS UTILIZADOS (ART. 23, § 1º), 3. FONTES CONSULTADAS, 4. PESQUISA DIRETA COM FORNECEDORES, 5. TRATAMENTO DOS PREÇOS, 6. MAPA DE APURAÇÃO E VALOR ESTIMADO, 7. INSUFICIÊNCIA DE PREÇOS, 8. CONCLUSÃO E RESPONSÁVEIS (+3 more)
-
-### Community 1086 - "citationEngineService.ts"
-Cohesion: 0.26
-Nodes (11): ChunkItem, Citation, determineCitationType(), EvidenceItem, formatCitationBlock(), generateCitations(), groupCitationsByType(), matchResponseToEvidence() (+3 more)
-
-### Community 1087 - "materialize-governed-law-corpus.ts"
-Cohesion: 0.31
-Nodes (8): Environment, main(), MaterializeCliOptions, Mode, parseArgs(), validateRuntimeEnvironment(), valueAfter(), original
 
 ### Community 1088 - "graphRecommendationService.ts"
 Cohesion: 0.32
@@ -5149,18 +5083,6 @@ Nodes (11): bfsWithPaths(), explainRecommendation(), getActiveEdges(), getActive
 Cohesion: 0.18
 Nodes (10): 1. Decisão do Owner registrada, 2. D3 — alertas informativos de coerência, 3. D2 — recuperação excepcional de acesso, 4. Corrida "último admin" (`assertNotLastActiveAdmin`), 5. Evidências (banco MySQL descartável local, dados sintéticos; org 1 não tocada), 6. Auditor independente (somente leitura), 7. Segurança e isolamento, 8. Não verificado (+2 more)
 
-### Community 1090 - "documentAttachmentService.ts"
-Cohesion: 0.22
-Nodes (10): documentAttachments, getAttachment(), listAttachments(), log, registerAttachment(), RegisterAttachmentParams, ScanStatus, softDeleteAttachment() (+2 more)
-
-### Community 1091 - "groundingSession.ts"
-Cohesion: 0.24
-Nodes (10): buildEvidenceGraph(), computeGroundingScore(), createGroundingSession(), EvidenceEdge, EvidenceEdgeRelationship, EvidenceGraph, EvidenceNode, generateReplaySnapshot() (+2 more)
-
-### Community 1092 - "institutionalQuery.ts"
-Cohesion: 0.27
-Nodes (10): classifyIntent(), ContextStrategy, createQuery(), determineContextStrategy(), determineRetrievalStrategy(), InstitutionalQuery, normalizeQuery(), QueryIntent (+2 more)
-
 ### Community 1093 - "GroundingNotice.tsx"
 Cohesion: 0.31
 Nodes (7): FactualGap, listFactualGaps(), GroundingDescriptor, GroundingNotice(), LABELS, CONTENT, TONE_CLASS
@@ -5169,33 +5091,13 @@ Nodes (7): FactualGap, listFactualGaps(), GroundingDescriptor, GroundingNotice()
 Cohesion: 0.28
 Nodes (6): AdjudicationFormCard(), Form, FORMS, LABEL, render(), state
 
-### Community 1095 - "providerReplayService.ts"
-Cohesion: 0.25
-Nodes (8): createSnapshot(), getReplayHistory(), replayFromSnapshot(), _replayHistory, ReplayRecord, sha256(), _snapshots, validateReplay()
-
-### Community 1096 - "sp2d-sem073-077-experimental-tenant.test.ts"
-Cohesion: 0.28
-Nodes (8): call(), Caller, createWorkflow(), ctxFor(), ENV_KEYS, ORG_OF_USER, ORIGINAL_ENV, tenantSpy
-
-### Community 1097 - "reviewWorkspaceRouter.ts"
-Cohesion: 0.25
-Nodes (10): ItemReviewTransition, getAllItems(), initializeDemoStore(), itemReviewStateSchema, itemStoreRef, makeItem(), makeProv(), reviewWorkspaceRouter (+2 more)
-
-### Community 1098 - "DocumentsWorkspace.tsx"
-Cohesion: 0.29
-Nodes (7): CopilotPanel(), analysisStateText(), DocumentsWorkspace(), DocumentsWorkspaceProps, KINDS, MinutaMetadataView, DOC_KIND_LABELS
-
-### Community 1099 - "orgRoleLabels.ts"
-Cohesion: 0.36
-Nodes (6): formatDate(), Usuarios(), ORG_ROLE_LABELS, ORG_ROLE_LABELS_SHORT, OrgRoleKey, orgRoleLabelShort()
-
 ### Community 1100 - "COMMERCIAL-READINESS-01 — relatório técnico-operacional (C1, 20/12/2026)"
 Cohesion: 0.25
 Nodes (7): 1. Baseline, 2. A–D: estado anterior → resultado, 3. Achados dos investigadores (somente leitura) e tratamento, 4. Pacote único de decisões humanas (agrupadas), 5. NOT_VERIFIED, 6. Próximo incremento de maior valor, COMMERCIAL-READINESS-01 — relatório técnico-operacional (C1, 20/12/2026)
 
-### Community 1101 - "documentExportService.ts"
-Cohesion: 0.15
-Nodes (17): renderInstitutionalContent(), ExportDocumentParams, ExportedDocument, ExportFormat, ExportHeader, MIME, sanitizeExportBaseName(), buildContent() (+9 more)
+### Community 1101 - "renderInstitutionalContent"
+Cohesion: 0.30
+Nodes (10): renderInstitutionalContent(), buildContent(), buildMeta(), DocumentSettings, exportLegalOpinionToDOCX(), exportLegalOpinionToPDF(), LegalOpinion, STATUS_MAP (+2 more)
 
 ### Community 1102 - "Guia operacional curto — implantação de um órgão cliente e suporte (COMMERCIAL-READINESS-01)"
 Cohesion: 0.25
@@ -5204,22 +5106,6 @@ Nodes (7): 1. Antes de começar (fora do sistema), 2. Implantação (Control Cen
 ### Community 1105 - "sem084-sem062-sem040-contract-instruments-mysql-smoke.test.ts"
 Cohesion: 0.25
 Nodes (3): caller(), RUN, seedContract()
-
-### Community 1106 - "inviteState.ts"
-Cohesion: 0.38
-Nodes (5): InviteTokenQueryResult, InviteView, normalize(), resolveInviteView(), ResolveInviteViewInput
-
-### Community 1107 - "bindingObservabilityService.ts"
-Cohesion: 0.29
-Nodes (6): BindingEvent, BindingEventType, _byCorrelation, clearBindingEvents(), getBindingEvents(), recordBindingEvent()
-
-### Community 1108 - "document-generation-mysql-smoke.test.ts"
-Cohesion: 0.29
-Nodes (4): callGenerate(), LegacyDocType, MockBehavior, nextBehavior
-
-### Community 1111 - "admin-5-control-center-journey-mysql-smoke.test.ts"
-Cohesion: 0.33
-Nodes (4): caller(), NO_W, PDF, Tag
 
 ### Community 1112 - "MODEL-ONBOARDING-FAST-01 — Matriz enxuta de distribuição (para deliberação futura do Owner)"
 Cohesion: 0.33
@@ -5286,24 +5172,24 @@ Cohesion: 0.67
 Nodes (3): EDITAL DE PREGÃO PRESENCIAL Nº Texto sintético de processo.numeroPregao/7, PREÂMBULO, QUADRO-RESUMO
 
 ## Knowledge Gaps
-- **11101 isolated node(s):** `SettingsRoute`, `LicitacoesProfileRoute`, `TemplatesRoute`, `InstitutionalTemplatesRoute`, `InstitutionalTemplateDetailRoute` (+11096 more)
+- **11109 isolated node(s):** `SettingsRoute`, `LicitacoesProfileRoute`, `TemplatesRoute`, `InstitutionalTemplatesRoute`, `InstitutionalTemplateDetailRoute` (+11104 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **145 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **136 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `getDb()` connect `getDb` to `schema.ts`, `institutionalDecision.ts`, `itemMaterializationService.ts`, `documentPromotionService.ts`, `db/legalReference.ts`, `procurementProcessService.ts`, `licenseGovernance.ts`, `legalOpinionAuthorityService.ts`, `templateCompositionService.ts`, `sprint50-workspace.test.ts`, `documentVersionService.ts`, `contractService.ts`, `contractLifecycleService.ts`, `ingestionUploadService.ts`, `institutionalRequestService.ts`, `procurement.ts`, `new003-lgpd-export-disabled.test.ts`, `procurementItemsService.ts`, `documentIntakeService.ts`, `workspaceRiskService.ts`, `directProcurementService.ts`, `externalLegalOpinionService.ts`, `sprint32-production-hardening.test.ts`, `platformSecurity.ts`, `bootstrap.ts`, `observabilityService.ts`, `institutionalTemplatesRouter.ts`, `institutionalTemplatesE2eWorld.ts`, `draftSnapshotExportService.ts`, `controlCenterRouter.ts`, `tenantAccessRecoveryService.ts`, `processLifecycleService.ts`, `templates-persistence-mysql-smoke.test.ts`, `documentAttachmentService.ts`, `canonicalContextService.ts`, `governedLawCorpusMaterializer.ts`, `makeContext`, `authoringContext.ts`, `db/commercialRecords.ts`, `cognitiveProvenanceService.ts`, `fileIngestionService.ts`, `catmatGovernanceService.ts`, `directContractsRouter.ts`, `embeddingReindex.ts`, `sprint25-hardening.test.ts`, `sprint18-foundation.test.ts`, `departmentOperation.ts`, `sprint49-copilots.test.ts`, `embeddings.ts`, `departmentOperationService.ts`, `invitationService.ts`, `priceResearchReviewGroups.ts`, `dfdPrefill.ts`, `productionMonitoringService.ts`, `officialDocumentLifecycleService.ts`, `contractItemIntelligenceService.ts`, `procurementProcessRouter.ts`, `ingestionRouter.ts`, `sdk.ts`, `operation-record-lifecycle-mysql-smoke.test.ts`, `services/gemini.ts`, `commercialProposalPdf.ts`, `decision`, `documentService.ts`, `connection.ts`, `emailDispatcher.ts`, `sprint501-business-domains.test.ts`, `db/contractingSubject.ts`, `documentRenderService.ts`, `sprint5op-department-operation.test.ts`, `documentWorkflowService.ts`, `documentReviewService.ts`, `officialDocuments.ts`, `documentDiff.ts`, `institutionalConsultationService.ts`, `sem043-official-artifact-ledger-mysql-smoke.test.ts`, `knowledgeGraph.ts`, `directContractDocuments.ts`, `contractsRouter.ts`, `systemRouter.ts`, `legalOpinionWorkspaceService.ts`, `itemCatalogClassificationService.ts`, `draftAdapter.ts`, `admin.ts`, `directProcurementRouter.ts`, `taskRouter.ts`, `organizations.ts`, `routers.ts`, `operationRecordRouter.ts`, `aiUsageTracker.ts`, `prompt12-cognitive-evidence-integrity.test.ts`, `directContractAuditReport.ts`, `officialDocumentExportAdapter.ts`, `institutionalAuthorityService.ts`, `idempotencyService.ts`, `m8-emission-provenance-race-mysql-smoke.test.ts`, `documentEngineRouter.ts`?**
-  _High betweenness centrality (0.063) - this node is a cross-community bridge._
-- **Why does `cn()` connect `cn` to `button.tsx`, `react`, `badge.tsx`, `Map.tsx`, `Usuarios.tsx`, `ControlCenterStaff.tsx`, `ExportCard.tsx`, `DocumentIngestionLauncher.tsx`, `lib/trpc.ts`, `App.tsx`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
-- **Why does `e()` connect `e` to `governanceService.ts`, `contractItemIntelligenceService.ts`, `db/legalReference.ts`, `ontologyValidation.ts`, `templateCompositionService.ts`, `r11-semantic-authority-guards.test.ts`, `contractService.ts`, `contractLifecycleService.ts`, `knowledgeGraph.ts`, `homologation-e2e.ts`, `procurementItemsService.ts`, `contextReuse.ts`, `itemCatalogClassificationService.ts`, `commercialProposalPdf.ts`, `draftSnapshotExportService.ts`, `institutionalKnowledgeIntegration.ts`, `templates-edital-context-reuse-mysql-smoke.test.ts`, `db/contractingSubject.ts`, `AdjudicationFormCard.tsx`, `Usuarios.tsx`, `sprint5op-department-operation.test.ts`, `cognitiveProvenanceService.ts`, `catalogIntegrationService.ts`, `config/env.ts`, `semanticMemory.ts`, `institutionalConsultationService.ts`, `tabularExtraction.ts`, `rerankingService.ts`, `departmentOperationService.ts`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `getDb()` connect `getDb` to `ports.ts`, `itemMaterializationService.ts`, `contracts.ts`, `integrated-journeys-mysql-smoke.test.ts`, `draftContentHash`, `legalOpinionWorkspaceRouter.ts`, `templateCompositionService.ts`, `quoteProvenance.ts`, `sprint50-workspace.test.ts`, `contractService.ts`, `contractLifecycleService.ts`, `ingestionUploadService.ts`, `institutionalRequestService.ts`, `procurementProcessRouter.ts`, `new003-lgpd-export-disabled.test.ts`, `procurementItemsService.ts`, `documentIntakeService.ts`, `directProcurementService.ts`, `itemCatalogClassificationService.ts`, `institutionalTemplatesE2eWorld.ts`, `draftSnapshotExportService.ts`, `platformAuthority.ts`, `ProcurementExecutor`, `processLifecycleService.ts`, `templates-persistence-mysql-smoke.test.ts`, `governedLawCorpusMaterializer.ts`, `bootstrap.ts`, `authoringContext.ts`, `requireControlCenterDb`, `cognitiveProvenanceService.ts`, `fileIngestionService.ts`, `catmatGovernanceService.ts`, `embeddingReindex.ts`, `sprint25-hardening.test.ts`, `connection.ts`, `departmentOperationService.ts`, `sprint49-copilots.test.ts`, `embeddings.ts`, `db/contractingSubject.ts`, `catalogEvidence.ts`, `sprint5y-legal-opinion.test.ts`, `aiExecutionEngine.ts`, `templates-governance-v2-mysql-smoke.test.ts`, `invitationService.ts`, `priceResearchReviewGroups.ts`, `procurementProcessService.ts`, `productionMonitoringService.ts`, `sem043-official-artifact-ledger.test.ts`, `tenantIsolationSweepService.ts`, `editalScopeService.ts`, `editalPreparationService.ts`, `db/processLifecycle.ts`, `stageAssignmentService.ts`, `ingestionRouter.ts`, `sdk.ts`, `services/gemini.ts`, `importStagingService.ts`, `emailDispatcher.ts`, `sprint501-business-domains.test.ts`, `contractingSubjectReconciliationService.ts`, `lgpd.ts`, `dlqObservabilityService.ts`, `serviceLogger`, `admin-ux-03-supplier-identity-ai-cost.test.ts`, `officialDocuments.ts`, `ontologyRouter.ts`, `institutionalConsultationService.ts`, `sem043-official-artifact-ledger-mysql-smoke.test.ts`, `knowledgeGraph.ts`, `contractsRouter.ts`, `legalOpinionWorkspaceService.ts`, `p15-1-direct-governance-mysql-smoke.test.ts`, `generatedDocument.ts`, `directProcurementRouter.ts`, `organizations.ts`, `routers.ts`, `model-enablement-fast-01-mysql-smoke.test.ts`, `aiUsageTracker.ts`, `new016-official-document-immutability-mysql-smoke.test.ts`, `legalOpinionAssignment.ts`, `officialDocumentExportAdapter.ts`, `document-engine-generate-race-mysql-smoke.test.ts`, `new007-legal-opinion-routing-integrity.test.ts`, `idempotencyService.ts`, `templateGovernanceTransition.ts`, `config/env.ts`, `documentEngineService.ts`?**
+  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+- **Why does `e()` connect `e` to `institutionalTemplatesRouter.ts`, `domain/institutionalTemplates/index.ts`, `integrated-journeys-mysql-smoke.test.ts`, `ontologyValidation.ts`, `templateCompositionService.ts`, `r11-semantic-authority-guards.test.ts`, `contractService.ts`, `contractLifecycleService.ts`, `knowledgeGraph.ts`, `homologation-e2e.ts`, `procurementItemsService.ts`, `contextReuse.ts`, `officialCatalogService.ts`, `officialCorpusBuilder.ts`, `templates-edital-deferred-publication-mysql-smoke.test.ts`, `contractingSubjectReconciliationService.ts`, `AdjudicationFormCard.tsx`, `cognitiveProvenanceService.ts`, `catalogIntegrationService.ts`, `label.tsx`, `config/env.ts`, `admin-ux-03-supplier-identity-ai-cost.test.ts`, `semanticMemory.ts`, `departmentOperationService.ts`, `institutionalConsultationService.ts`, `pdfParser.ts`, `retrievalService.ts`?**
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
+- **Why does `react` connect `cn` to `OfficialDocumentPanel.tsx`, `BoundTemplateDraftSection.tsx`, `RatificationWorkspace.tsx`, `operationalCalendar.ts`, `dialog.tsx`, `department-operation/labels.ts`, `institutionalTemplatesView.ts`, `AddendumWorkspace.tsx`, `lib/trpc.ts`, `ProcurementItemsWorkspace.tsx`, `LegalOpinionHome.tsx`, `dependencies`, `ProcurementItemPanel.tsx`, `useOrgRole`, `commercialProposalPdf.ts`, `DirectProcurementHome.tsx`, `institutionalTemplates-components.test.ts`, `App.tsx`, `DraftSnapshotExportDialog.tsx`, `RequestCard.tsx`, `m8VisualHomologation.test.ts`, `sem060-labels-match-effect.test.ts`, `ContractJustificationWorkspace.tsx`, `editalPreparation.ts`, `sem061-governed-confirmations.test.ts`, `EditalWorkspace.tsx`, `ContractWorkspace.tsx`, `ExternalLegalOpinionCard.tsx`, `ProcessoLicitatorio.tsx`, `FeatureFlagShadowDialog.tsx`?**
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Are the 7 inferred relationships involving `getDb()` (e.g. with `rag.f-emb1.test.ts` and `db-users-hardening.test.ts`) actually correct?**
   _`getDb()` has 7 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `SettingsRoute`, `LicitacoesProfileRoute`, `TemplatesRoute` to the rest of the system?**
-  _11101 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _11109 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `schema.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0046247529619486165 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.004618937644341801 - nodes in this community are weakly interconnected._
 - **Should `cn` be split into smaller, more focused modules?**
-  _Cohesion score 0.01285682812450823 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.012033421124330215 - nodes in this community are weakly interconnected._

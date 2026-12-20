@@ -15,8 +15,8 @@
     "semantic_hash": ""
   },
   "client/src/App.tsx": {
-    "mtime": 1797725621.1547947,
-    "ast_hash": "4c2551317a9078b71bf9c35015e716dd",
+    "mtime": 1797805761.0046632,
+    "ast_hash": "b651d48a4f64350f2f6646b28424cbbb",
     "semantic_hash": ""
   },
   "client/src/_core/hooks/useAuth.ts": {
@@ -16490,8 +16490,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/AdminLayout.tsx": {
-    "mtime": 1797725621.1587949,
-    "ast_hash": "870515e49d67e76effe3d44058fa4fff",
+    "mtime": 1797805761.0052998,
+    "ast_hash": "0c6da332d8ce90c06f477ce6dc9e3e9d",
     "semantic_hash": ""
   },
   "client/src/components/control-center/ControlCenterPage.tsx": {
@@ -16510,8 +16510,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center.test.ts": {
-    "mtime": 1797725621.1787949,
-    "ast_hash": "ee9a4965dec953c5791771caf60122fe",
+    "mtime": 1797805783.1523154,
+    "ast_hash": "5743bc16a20d4ef7b36bcfe1b4633fa0",
     "semantic_hash": ""
   },
   "client/src/lib/controlCenterRequests.ts": {
@@ -18945,8 +18945,28 @@
     "semantic_hash": ""
   },
   "docs/ops/GUIA_ONBOARDING_ORGAO_E_SUPORTE.md": {
-    "mtime": 1797790664.9572992,
-    "ast_hash": "3b0ab2e598077d114c8e24c036e6f2c5",
+    "mtime": 1797806480.8391619,
+    "ast_hash": "27b2a264fa5f38578db61f285d7561ac",
+    "semantic_hash": ""
+  },
+  "client/src/commercial-ops-ui-01.test.ts": {
+    "mtime": 1797806391.872853,
+    "ast_hash": "50a5b241290314c11237d3ef28e5df8b",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/accessRecoveryModel.ts": {
+    "mtime": 1797805698.9455242,
+    "ast_hash": "241bae7a2b06f4a1dd85334641302f79",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/ControlCenterAccessRecovery.tsx": {
+    "mtime": 1797806368.1175458,
+    "ast_hash": "4fb52ad53e1e3985fe7b69673755bc5a",
+    "semantic_hash": ""
+  },
+  "docs/audits/COMMERCIAL_OPS_UI_01_REPORT.md": {
+    "mtime": 1797806480.8415706,
+    "ast_hash": "d4d72946ea5f2f343ecdcc4993801c27",
     "semantic_hash": ""
   }
 }
