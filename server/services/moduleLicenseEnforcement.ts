@@ -35,7 +35,7 @@ import type { BusinessDomainCode } from "../domain/businessDomain";
 import { structuredLog } from "./observabilityService";
 
 export const MODULE_NOT_LICENSED_MESSAGE =
-  "Esta nova operação não está disponível: o módulo não está contratado ou a licença está expirada/suspensa. Consultas e exportações de documentos já produzidos continuam disponíveis.";
+  "Esta nova operação não está disponível: o módulo não está contratado ou a licença está expirada/suspensa. Consultas e exportações de documentos já produzidos continuam disponíveis. Para contratar ou renovar o módulo, o administrador do órgão pode acionar o suporte do LiciGov Pro.";
 
 export interface LicenseEnforcementEvaluation {
   readonly mode: ModuleLicenseEnforcementConfig["mode"];
