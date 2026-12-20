@@ -12,6 +12,7 @@
  * Evidência: MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED.
  */
 import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import mysql from "mysql2/promise";
 
@@ -40,6 +41,7 @@ import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { cleanupOrgs, decision, governedFieldsFor, instrumentFieldsFor, seedCanonicalItems, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
 import { createAddendum, createApostille, createFromProcurement } from "../../services/contractService";
 import { computeLineageId } from "../../domain/officialDocument";
+import { displayLateBoundForDraft } from "../../domain/institutionalTemplates/lifecycleLateBound";
 import { requestInstitutionalReview } from "../../services/institutionalRequestService";
 import { openWorkspaceFromRequest } from "../../services/legalOpinionWorkspaceService";
 import { createDirectProcurementWorkspace } from "../../domain/directProcurementWorkspace";
@@ -106,7 +108,7 @@ async function setupOrg(org: number, label: string) {
     [org, `Prefeitura Sintética DMC ${label}`, `dmc-${org}`]);
   await saveInstitutionalIdentity(org, { organizationName: `Prefeitura Sintética DMC ${label}`, cnpj: syntheticCnpj(org), address: "Rua Sintética, 100 — Centro", phone: "(44) 0000-0000", website: "https://sintetico.exemplo.gov.br" });
   await setFlag(conn, org, true);
-  for (const role of ["manager", "operator"] as const) {
+  for (const role of ["manager", "operator", "viewer"] as const) {
     const [r] = await conn.execute<mysql.ResultSetHeader>("INSERT INTO users (openId, name, email) VALUES (?, ?, ?)", [`dmc-${org}-${role}-${RUN}`, `Sintético ${role}`, `dmc-${org}-${role}-${RUN}@teste.local`]);
     U[`${org}:${role}`] = r.insertId;
     await conn.execute("INSERT INTO organization_members (organizationId, userId, role, ativo) VALUES (?, ?, ?, 1)", [org, r.insertId, role]);
@@ -135,7 +137,46 @@ const cite = (p: { version: number; contentHash: string }): string => `versão $
  * exportador exato). Só com DOC_MODELS_ARTIFACT_DIR (fora do repositório): na CI nada é exportado a mais.
  */
 const ARTIFACT_INDEX: Record<string, string> = {};
+/**
+ * MODEL-COMPLETION-BATCH-02 — paridade DOCX × PDF × minuta em TODOS os modelos compostos (não só com DOC_MODELS_ARTIFACT_DIR):
+ * a exportação exata (rota real, pin por conteúdo) é feita nos dois formatos e cada trecho amostrado da minuta persistida precisa
+ * aparecer no DOCX e no PDF, ambos marcados como MINUTA e sem marcador de template. Evidência MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED.
+ */
+const PARITY_LOG: Array<{ label: string; docx: number; pdf: number; sampled: number }> = [];
+const normText = (s: string) => s.normalize("NFD").replace(/\p{M}+/gu, "").replace(/[*_#>`|\\]/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
+const pdfTextOf = async (b: Buffer) => {
+  const { PDFParse } = (await import("pdf-parse")) as unknown as { PDFParse: new (o: { data: Uint8Array; verbosity?: number }) => { getText(): Promise<{ text: string }>; destroy(): Promise<void> } };
+  const p = new PDFParse({ data: new Uint8Array(b), verbosity: 0 });
+  try { return (await p.getText()).text; } finally { await p.destroy(); }
+};
+async function assertExportParity(label: string, processId: string, kind: string, documentId: string, subjectKind?: "direta"): Promise<void> {
+  const opr = await caller(U[`${ORG_A}:operator`], ORG_A);
+  const t = ((await opr.procurementProcess.draftExportTargets({ processId, ...(subjectKind ? { subjectKind } : {}) } as any)) as any).targets.find((x: any) => x.documentId === documentId);
+  expect(t, `${label}: alvo de exportação`).toBeTruthy();
+  const d = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE id = ?", [documentId]))[0];
+  const pin = { documentId, revision: t.currentRevision ?? 1, contentHash: draftContentHash(d.content) };
+  const out: Record<"docx" | "pdf", string> = { docx: "", pdf: "" };
+  for (const fmt of ["docx", "pdf"] as const) {
+    const ex = (await opr.procurementProcess.exportDraftSnapshot({ processId, ...(subjectKind ? { subjectKind } : {}), kind, pin, mode: "INDIVIDUAL", formats: [fmt] } as any)) as any;
+    const buf = STORED.get(String(ex.url).replace(/^memory:\/\//, ""))!;
+    expect(buf, `${label}: artefato ${fmt}`).toBeTruthy();
+    if (fmt === "pdf") expect(buf.subarray(0, 5).toString("latin1"), `${label}: assinatura PDF`).toBe("%PDF-");
+    const raw = fmt === "pdf" ? await pdfTextOf(buf) : await docxText(buf);
+    expect(raw, `${label} ${fmt}: placeholder {{ }} ou nota do sistema`).not.toMatch(/\{\{|\}\}|SYSTEM NOTE|NÃO EXPORTAR|\[\[SYSTEM_LATE_BOUND/i);
+    out[fmt] = normText(raw);
+    expect(out[fmt], `${label} ${fmt}: marca de minuta`).toContain("minuta");
+      }
+  const lines = displayLateBoundForDraft(d.content).split("\n").map((l) => l.trim()).map((l) => l.replace(/^(?:\d+(?:\.\d+)*[.)]?|[a-z][.)]|[-*•])\s+/i, "")).filter((l) => l.length >= 28 && l.length <= 140 && !l.startsWith("|") && !/^[-*]{3,}$/.test(l));
+  const step = Math.max(1, Math.floor(lines.length / 24));
+  const sample = lines.filter((_, i) => i % step === 0).map(normText).filter((x) => x.length >= 20).slice(0, 24);
+  expect(sample.length, `${label}: amostra mínima da minuta`).toBeGreaterThanOrEqual(5);
+  const miss = (fmt: "docx" | "pdf") => sample.filter((x) => !out[fmt].includes(x));
+  expect(miss("docx"), `${label}: trechos ausentes no DOCX`).toEqual([]);
+  expect(miss("pdf"), `${label}: trechos ausentes no PDF`).toEqual([]);
+  PARITY_LOG.push({ label, docx: sample.length - miss("docx").length, pdf: sample.length - miss("pdf").length, sampled: sample.length });
+}
 async function exportArtifact(label: string, processId: string, kind: string, documentId: string, subjectKind?: "direta"): Promise<void> {
+  await assertExportParity(label, processId, kind, documentId, subjectKind);
   if (!process.env.DOC_MODELS_ARTIFACT_DIR) return;
   const opr = await caller(U[`${ORG_A}:operator`], ORG_A);
   const t = ((await opr.procurementProcess.draftExportTargets({ processId, ...(subjectKind ? { subjectKind } : {}) } as any)) as any).targets.find((x: any) => x.documentId === documentId);
@@ -230,6 +271,16 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       // C6 — outro órgão.
       const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
       expect((await err(xmgr.institutionalTemplates.compose.generate(input as any)))?.code).toBe("NOT_FOUND");
+
+      // MODEL-COMPLETION-BATCH-02 — caminhos negativos comuns à família (mesmo motor; um exemplar basta): RBAC e pin divergente (o CAS de recomposição tem cobertura própria no smoke templates-fast).
+      const viewer = await caller(U[`${ORG_A}:viewer`], ORG_A);
+      expect((await err(viewer.institutionalTemplates.compose.generate(input as any)))?.code).toBe("FORBIDDEN");
+      const badPin = await err(op.procurementProcess.exportDraftSnapshot({ processId: pid, kind: target.documentType, pin: { ...pin, contentHash: "f".repeat(64) }, mode: "INDIVIDUAL", formats: ["pdf"] } as any));
+      expect(badPin?.code).toBeTruthy();
+      expect(badPin?.code).not.toBe("INTERNAL_SERVER_ERROR");   // recusa tipada, nunca falha genérica; pin divergente nunca vira "o último"
+      const after = await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, pid, target.documentType]);
+      expect(after).toHaveLength(1);
+      expect(draftContentHash(after[0].content)).toBe(pin.contentHash);   // nada regravado
     }, 180_000);
   }
   it("cadeia Pesquisa → ETP → TR/PB → Edital: compõe e emite pelo motor compartilhado com citação exata do documento oficial", async () => {
@@ -334,6 +385,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
         { ...E2E_SCENARIO, ...XREF_SAFE, ...(concorrencia && slug !== "edital-concorrencia-eletronica-bll" ? CONCORRENCIA_OK : {}) });
       (e.inp as any).scope = scope;
       // Banco DESCARTÁVEL: o rascunho do modelo anterior é retirado para que o próximo modelo componha do zero (o motor nunca sobrescreve).
+      await conn.execute("DELETE FROM generated_document_edits WHERE organization_id = ? AND process_id = ? AND kind = 'edital'", [ORG_A, w.processId]);
       await conn.execute("DELETE FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'edital'", [ORG_A, w.processId]);
       if (concorrencia && slug === "edital-concorrencia-eletronica-bll") {
         // Regra governada do modelo: Concorrência não serve a bem comum (art. 6º, XXXVIII/XLI) — recusa ANTES de compor, nada gravado.
@@ -349,6 +401,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
       const t = await contentOf("edital");
       expect(t, slug).not.toMatch(/\{\{|\}\}|SYSTEM NOTE/);
       expect(t, slug).not.toMatch(/Moreira Sales/i);
+      await exportArtifact(`A-licitacao/04-${slug}`, w.processId, "edital", await draftIdOf(w.processId, "edital"));
     }
     orgRev = revs.orgRevision;
   }, 240_000);
@@ -767,4 +820,19 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // Auditoria P1-2 — decisões do certame não existem na Direta.
     expect((await err(mgr.institutionalTemplates.governed.recordCertameConfig({ processId: ws.id, source: "CERTAME_CONFIG", catalogVersion: MODEL_PACKAGES.find((x) => x.slug === "edital-pregao-eletronico-bll" && !x.candidate)!.catalog.version, fields: governedFieldsFor("CERTAME_CONFIG", { ...E2E_SCENARIO }), expectedRevision: 0, confirm: true, idempotencyKey: key("cd-certame"), decision: decision() } as any)))?.code).toBe("NOT_FOUND");
   }, 300_000);
+
+  it("MODEL-COMPLETION-BATCH-02 — paridade DOCX × PDF × minuta comprovada para os 13 candidatos do lote + instrução direta", () => {
+    const labels = PARITY_LOG.map((x) => x.label).join(" | ");
+    for (const slug of [
+      "projeto-basico", "edital-pregao-eletronico-comprasgov", "edital-pregao-presencial", "edital-concorrencia-eletronica-bll",
+      "edital-concorrencia-eletronica-comprasgov", "edital-concorrencia-presencial", "contrato-aquisicao-bens", "contrato-obras-engenharia",
+      "contrato-prestacao-servicos", "parecer-juridico", "termo-aditivo", "termo-apostilamento", "termo-extincao-contratual", "instrucao-contratacao-direta",
+    ]) expect(labels, `sem paridade exportada para ${slug}`).toContain(slug);
+    expect(PARITY_LOG.every((x) => x.docx === x.sampled && x.pdf === x.sampled)).toBe(true);
+    if (process.env.DOC_MODELS_ARTIFACT_DIR) {
+      // evidência técnica agregada (sem dados reais) — fora do repositório
+      mkdirSync(process.env.DOC_MODELS_ARTIFACT_DIR, { recursive: true });
+      writeFileSync(`${process.env.DOC_MODELS_ARTIFACT_DIR}/paridade.json`, JSON.stringify(PARITY_LOG, null, 1));
+    }
+  });
 });
