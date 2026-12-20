@@ -210,6 +210,12 @@ describe.skipIf(!DB)("INTEGRATION-FINAL-02 (A) — parecer do processo licitató
     const seen: string[] = [];
     await loadWorkspaceReasoning({ workspaceId: workspace.id, organizationId: ORG, correlationId: key("r2"), invoke: async (p: string) => { seen.push(p); return JSON.stringify({ summary: "x", suggestions: [], legalBasis: [] }); } });
     expect(seen.join("\n")).toMatch(/NÃO há documento referenciado/);
+    // Auditoria (P0): reenvio da MESMA pergunta DEPOIS de recebida pelo procurador não reabre nem reatribui o pedido.
+    const stBefore = (await rows("SELECT status, assigned_to FROM institutional_requests WHERE id = ?", [a.requestId]))[0];
+    expect(stBefore.status).not.toBe("PENDING");
+    const resend: any = await opr.legalOpinionWorkspace.requestStandalone(input as any);
+    expect(resend.requestId).toBe(a.requestId);
+    expect((await rows("SELECT status, assigned_to FROM institutional_requests WHERE id = ?", [a.requestId]))[0]).toEqual(stBefore);
     // Outro órgão não enxerga o pedido.
     const xop = await caller(U[`${ORG_X}:operator`], ORG_X);
     expect(((await xop.legalOpinionWorkspace.listInbox()).requests as any[]).some((r: any) => r.id === a.requestId)).toBe(false);

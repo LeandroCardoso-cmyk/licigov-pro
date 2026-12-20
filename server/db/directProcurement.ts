@@ -186,7 +186,8 @@ export async function getRecordedActsForWorkspaces(orgId: number, workspaceIds: 
     out.set(id, {
       ...prev, ratification: { outcome: rat.outcome, revision: rat.revision, decidedAt: rat.decidedAt },
       ratificationReopened: rat.outcome === "ratificado" && reopenedId === rat.id,
-      publicityDeclared: pub?.outcome === "divulgacao_declarada",
+      // Divulgação declarada VALE só para a ratificação a que foi vinculada (evidência `ratification:<id>`); sem vínculo ⇒ não vale (fail-closed).
+      publicityDeclared: pub?.outcome === "divulgacao_declarada" && reopenedRatificationIdOf(parseDecisionEvidence(pub.evidence)) === rat.id,
     });
   }
   const pubs = await db.select({ workspaceId: generatedPublicationsTable.workspaceId, n: count() }).from(generatedPublicationsTable)

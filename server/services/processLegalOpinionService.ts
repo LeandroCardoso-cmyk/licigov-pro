@@ -13,7 +13,8 @@ import { requestInstitutionalReview, readLegalOpinionForConsumer, type LegalOpin
 import { getProcess, recordProcessEvent } from "../db/procurement";
 import { getLatestOfficialPromotion } from "../db/officialDocumentPromotions";
 import { getOfficialDocument } from "../db/officialDocuments";
-import { listLegalOpinionRequestsForOrigin, listRequestsByReferenceDocument } from "../db/institutionalRequests";
+import { getRequest, listLegalOpinionRequestsForOrigin, listRequestsByReferenceDocument } from "../db/institutionalRequests";
+import { createInstitutionalRequest } from "../domain/institutionalRequest";
 import { ACTIVE_REQUEST_STATUSES } from "../domain/directLegalOpinionTracking";
 import {
   PROCESS_OPINION_DOCUMENT_KINDS, PROCESS_OPINION_DOCUMENT_LABELS, PROCESS_OPINION_BINDING_LABELS, STANDALONE_OPINION_REFERENCE_PREFIX, PROCESS_OPINION_DOCUMENT_NOT_EMITTED, PROCESS_OPINION_ORIGIN_DOMAIN,
@@ -132,10 +133,19 @@ export async function requestStandaloneLegalOpinion(params: {
     `Questão a analisar: ${question.slice(0, 4000)}`,
     origin ? `Origem declarada pelo solicitante (não verificada pelo sistema): ${origin.slice(0, 500)}` : "Origem: não informada — pedido avulso, sem processo ou contrato vinculado.",
   ].join("\n");
+  const correlationId = `standalone-legal:${key}`.slice(0, 64);
+  const referenceProcessId = `${STANDALONE_OPINION_REFERENCE_PREFIX}${key.slice(0, 8)}`;
+  // Reenvio da MESMA pergunta converge para o pedido já registrado — inclusive depois de recebido/respondido/assinado: o upsert da solicitação
+  // (mesma identidade) o faria voltar a PENDING e zeraria o procurador designado. Nunca reabre, nunca reatribui.
+  const preview = createInstitutionalRequest({
+    organizationId: params.organizationId, sourceDomain: "gestao_departamento", destinationDomain: "parecer_juridico", requestType: params.requestType,
+    referenceProcessId, title: "x", requestedBy: params.requestedBy, correlationId,
+  });
+  if (await getRequest(preview.id, params.organizationId)) return { requestId: preview.id };
   const result = await requestInstitutionalReview({
     organizationId: params.organizationId, sourceDomain: "gestao_departamento", destinationDomain: "parecer_juridico", requestType: params.requestType,
-    referenceProcessId: `${STANDALONE_OPINION_REFERENCE_PREFIX}${key.slice(0, 8)}`, title: `Parecer avulso — ${title.slice(0, 200)}`, description, priority: "media",
-    requestedBy: params.requestedBy, correlationId: `standalone-legal:${key}`.slice(0, 64),
+    referenceProcessId, title: `Parecer avulso — ${title.slice(0, 200)}`, description, priority: "media",
+    requestedBy: params.requestedBy, correlationId,
   });
   return { requestId: result.request.id };
 }

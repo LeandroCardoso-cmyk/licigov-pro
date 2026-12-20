@@ -6950,8 +6950,8 @@
     "semantic_hash": ""
   },
   "server/db/directProcurement.ts": {
-    "mtime": 1797732896.4304738,
-    "ast_hash": "2bde41f99d98b50482ca6694684ef700",
+    "mtime": 1797735513.8081143,
+    "ast_hash": "8e68f773bf14aa5067c9c2d98a2b925c",
     "semantic_hash": ""
   },
   "server/db/documentRepository.ts": {
@@ -12905,8 +12905,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalDecisionService.ts": {
-    "mtime": 1797728153.8355515,
-    "ast_hash": "0c29d23fa430b0d481ad375838cd237a",
+    "mtime": 1797735513.8073218,
+    "ast_hash": "5c9a530d7a740526e6e15a51e6692091",
     "semantic_hash": ""
   },
   "server/services/legalOpinionAuthorityService.ts": {
@@ -18895,8 +18895,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/c3-direct-publicity-mysql-smoke.test.ts": {
-    "mtime": 1797732933.5878627,
-    "ast_hash": "a8095c0056629e5dc3bc3c48a7d428bb",
+    "mtime": 1797735538.5246665,
+    "ast_hash": "0ff2a047826fc0c65269cb36ff623085",
     "semantic_hash": ""
   },
   "server/__tests__/integration/c3-domain-operational-closure-mysql-smoke.test.ts": {
@@ -18910,8 +18910,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/integration-final-02-process-opinion-mysql-smoke.test.ts": {
-    "mtime": 1797734434.446935,
-    "ast_hash": "6e7f9df47d4f0fafeda1d5fbb9b29ad9",
+    "mtime": 1797735542.3472784,
+    "ast_hash": "a52a1e520eddcc547b97ff340578df6f",
     "semantic_hash": ""
   },
   "server/__tests__/unit/c3-legal-opinion-sign-guards.test.ts": {
@@ -18925,8 +18925,8 @@
     "semantic_hash": ""
   },
   "server/services/processLegalOpinionService.ts": {
-    "mtime": 1797733618.927114,
-    "ast_hash": "f2e9854933ba0355b571e39b3a039f57",
+    "mtime": 1797735490.8119383,
+    "ast_hash": "88aacbadd382e279d3e592fa42e4eb45",
     "semantic_hash": ""
   }
 }

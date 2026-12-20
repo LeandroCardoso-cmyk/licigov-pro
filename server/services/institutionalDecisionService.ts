@@ -212,7 +212,9 @@ export async function recordDirectProcurementPublicity(p: {
         const facts = await loadDirectInstructionFacts(tx, p.organizationId, p.workspaceId, { locking: true });
         const ratNow = facts.ratification;
         if (!ratNow || ratNow.outcome !== "ratificado" || directInstructionState(facts).ratificationApplies !== true) return { kind: "not_ratified" as const };
-        await insertDecision(tx, plan.decision);
+        // INTEGRATION-FINAL-02 (auditoria P1) — a divulgação fica VINCULADA à ratificação corrente (evidência `ratification:<id>`): após reabrir e
+        // ratificar de novo, a divulgação anterior não vale para a nova decisão (exige nova declaração). Replay (mesma chave) não passa por aqui.
+        await insertDecision(tx, { ...plan.decision, evidence: [...plan.decision.evidence, `ratification:${ratNow.id}`] });
         await recordProcessEvent({
           organizationId: p.organizationId, processId: p.workspaceId, eventType: "change", actor: String(p.recordedByUserId),
           summary: `Divulgação registrada (rev. ${plan.decision.revision}): ${reference}, em ${p.publishedOn} (ato externo declarado; o sistema não publica nem verifica o portal).`,

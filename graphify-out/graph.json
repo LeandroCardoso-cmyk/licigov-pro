@@ -60254,8 +60254,8 @@
       "source_location": "L6163",
       "_origin": "ast",
       "id": "drizzle_schema_legalopinionworkspacestable",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "legalopinionworkspacestable"
     },
     {
@@ -60265,7 +60265,7 @@
       "source_location": "L6180",
       "_origin": "ast",
       "id": "drizzle_schema_legalopiniondraftstable",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopiniondraftstable"
     },
@@ -60276,7 +60276,7 @@
       "source_location": "L6205",
       "_origin": "ast",
       "id": "drizzle_schema_legalopinionversionstable",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopinionversionstable"
     },
@@ -60287,7 +60287,7 @@
       "source_location": "L6218",
       "_origin": "ast",
       "id": "drizzle_schema_legalopiniontemplatestable",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopiniontemplatestable"
     },
@@ -60298,7 +60298,7 @@
       "source_location": "L6231",
       "_origin": "ast",
       "id": "drizzle_schema_legalopinionhistorytable",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopinionhistorytable"
     },
@@ -60309,8 +60309,8 @@
       "source_location": "L6244",
       "_origin": "ast",
       "id": "drizzle_schema_lawyerassignmentstable",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "lawyerassignmentstable"
     },
     {
@@ -60694,8 +60694,8 @@
       "source_location": "L6847",
       "_origin": "ast",
       "id": "drizzle_schema_institutionalconsultationstable",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "institutionalconsultationstable"
     },
     {
@@ -60705,8 +60705,8 @@
       "source_location": "L6880",
       "_origin": "ast",
       "id": "drizzle_schema_institutionalconsultationsourcestable",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "institutionalconsultationsourcestable"
     },
     {
@@ -69175,8 +69175,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_helpers_governedpriceresearch",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "governedpriceresearch.ts"
     },
     {
@@ -69186,8 +69186,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "server_tests_helpers_governedpriceresearch_cache",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "cache"
     },
     {
@@ -69197,8 +69197,8 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "server_tests_helpers_governedpriceresearch_governedresearchid",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "governedresearchid()"
     },
     {
@@ -69208,8 +69208,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "server_tests_helpers_governedpriceresearch_governed_research_tables",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "governed_research_tables"
     },
     {
@@ -69219,8 +69219,8 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "server_tests_helpers_governedpriceresearch_forgetgovernedresearch",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "forgetgovernedresearch()"
     },
     {
@@ -73421,8 +73421,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "canonical-context-dfd-mysql-smoke.test.ts"
     },
     {
@@ -73432,8 +73432,8 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test_caller",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "caller()"
     },
     {
@@ -73443,8 +73443,8 @@
       "source_location": "L42",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test_insertuser",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "insertuser()"
     },
     {
@@ -73454,8 +73454,8 @@
       "source_location": "L50",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test_insertitem",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "insertitem()"
     },
     {
@@ -73465,8 +73465,8 @@
       "source_location": "L60",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test_ledger",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "ledger()"
     },
     {
@@ -73476,8 +73476,8 @@
       "source_location": "L67",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test_facts",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "facts()"
     },
     {
@@ -73487,8 +73487,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test_cleanup",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -73498,8 +73498,8 @@
       "source_location": "L91",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test_k",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "k"
     },
     {
@@ -73509,8 +73509,8 @@
       "source_location": "L93",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_context_dfd_mysql_smoke_test_sugg",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "sugg"
     },
     {
@@ -73553,8 +73553,8 @@
       "source_location": "L46",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_quantity_documents_mysql_smoke_test_seeditem",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "seeditem()"
     },
     {
@@ -73575,8 +73575,8 @@
       "source_location": "L64",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_quantity_documents_mysql_smoke_test_cleanup",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -73608,8 +73608,8 @@
       "source_location": "L88",
       "_origin": "ast",
       "id": "server_tests_integration_canonical_quantity_documents_mysql_smoke_test_editalstate",
-      "community": 415,
-      "community_name": "draftRegeneration.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "editalstate()"
     },
     {
@@ -74642,8 +74642,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_consultation_datetime_boundary_test",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "consultation-datetime-boundary.test.ts"
     },
     {
@@ -76315,7 +76315,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_create_not_reset_legal_contract_test",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "create-not-reset-legal-contract.test.ts"
     },
     {
@@ -76326,7 +76326,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_create_not_reset_legal_contract_test_base",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "base"
     },
     {
@@ -76402,8 +76402,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "server_tests_integration_create_not_reset_router_test_persistedpp",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "persistedpp()"
     },
     {
@@ -79097,8 +79097,8 @@
       "source_location": "L57",
       "_origin": "ast",
       "id": "server_tests_integration_edital_scope_calendar_mysql_smoke_test_newprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "newprocess()"
     },
     {
@@ -85136,8 +85136,8 @@
       "source_location": "L66",
       "_origin": "ast",
       "id": "server_tests_integration_m8_file_declaration_provenance_mysql_smoke_test_newprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "newprocess()"
     },
     {
@@ -85257,8 +85257,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "m8-legacy-session-provenance-scan-mysql-smoke.test.ts"
     },
     {
@@ -85268,8 +85268,8 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_mem",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "mem"
     },
     {
@@ -85279,8 +85279,8 @@
       "source_location": "L56",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_stamp",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "stamp"
     },
     {
@@ -85290,8 +85290,8 @@
       "source_location": "L57",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_u",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "u"
     },
     {
@@ -85301,8 +85301,8 @@
       "source_location": "L58",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_fict_csv",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "fict_csv"
     },
     {
@@ -85312,8 +85312,8 @@
       "source_location": "L63",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_real_csv",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "real_csv"
     },
     {
@@ -85323,8 +85323,8 @@
       "source_location": "L69",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_rows",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "rows()"
     },
     {
@@ -85334,8 +85334,8 @@
       "source_location": "L70",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_codeof",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "codeof()"
     },
     {
@@ -85345,8 +85345,8 @@
       "source_location": "L71",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_asuser",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "asuser()"
     },
     {
@@ -85356,8 +85356,8 @@
       "source_location": "L75",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_newprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "newprocess()"
     },
     {
@@ -85367,8 +85367,8 @@
       "source_location": "L84",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_csvsession",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "csvsession()"
     },
     {
@@ -85378,8 +85378,8 @@
       "source_location": "L105",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_makelegacy",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "makelegacy()"
     },
     {
@@ -85389,8 +85389,8 @@
       "source_location": "L108",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_waitidle",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "waitidle()"
     },
     {
@@ -85400,8 +85400,8 @@
       "source_location": "L112",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_approveall",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "approveall()"
     },
     {
@@ -85411,8 +85411,8 @@
       "source_location": "L118",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_promote",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "promote()"
     },
     {
@@ -85422,8 +85422,8 @@
       "source_location": "L120",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_summaryof",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "summaryof()"
     },
     {
@@ -85433,8 +85433,8 @@
       "source_location": "L124",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_domainfootprint",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "domainfootprint()"
     },
     {
@@ -85444,8 +85444,8 @@
       "source_location": "L135",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_nothing",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "nothing"
     },
     {
@@ -85455,8 +85455,8 @@
       "source_location": "L136",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_stagingsnapshot",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "stagingsnapshot()"
     },
     {
@@ -85466,8 +85466,8 @@
       "source_location": "L139",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_cleanup",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -85477,8 +85477,8 @@
       "source_location": "L151",
       "_origin": "ast",
       "id": "server_tests_integration_m8_legacy_session_provenance_scan_mysql_smoke_test_holdsessionlock",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "holdsessionlock()"
     },
     {
@@ -85631,8 +85631,8 @@
       "source_location": "L79",
       "_origin": "ast",
       "id": "server_tests_integration_m8_price_reference_governance_mysql_smoke_test_genetp",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "genetp()"
     },
     {
@@ -88876,8 +88876,8 @@
       "source_location": "L87",
       "_origin": "ast",
       "id": "server_tests_integration_p0_pilot_foundation_mysql_smoke_test_newprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "newprocess()"
     },
     {
@@ -89030,8 +89030,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "server_tests_integration_p0_pilot_hardening_mysql_smoke_test_newprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "newprocess()"
     },
     {
@@ -89107,8 +89107,8 @@
       "source_location": "L130",
       "_origin": "ast",
       "id": "server_tests_integration_p0_pilot_hardening_mysql_smoke_test_manual",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "manual()"
     },
     {
@@ -89118,8 +89118,8 @@
       "source_location": "L133",
       "_origin": "ast",
       "id": "server_tests_integration_p0_pilot_hardening_mysql_smoke_test_manualcorrection",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "manualcorrection()"
     },
     {
@@ -90262,8 +90262,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_parecer_loadcontext_decoupling_test",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "parecer-loadcontext-decoupling.test.ts"
     },
     {
@@ -90273,8 +90273,8 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "server_tests_integration_parecer_loadcontext_decoupling_test_orchestratespy",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "orchestratespy"
     },
     {
@@ -90284,8 +90284,8 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "server_tests_integration_parecer_loadcontext_decoupling_test_assertkernelaccessspy",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "assertkernelaccessspy"
     },
     {
@@ -91461,8 +91461,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "pr04-sem005-price-research-no-overwrite-mysql-smoke.test.ts"
     },
     {
@@ -91472,8 +91472,8 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_mem",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "mem"
     },
     {
@@ -91483,8 +91483,8 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_stamp",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "stamp"
     },
     {
@@ -91494,8 +91494,8 @@
       "source_location": "L44",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_u",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "u"
     },
     {
@@ -91505,8 +91505,8 @@
       "source_location": "L46",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_first",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "first"
     },
     {
@@ -91516,8 +91516,8 @@
       "source_location": "L48",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_second",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "second"
     },
     {
@@ -91527,8 +91527,8 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_rows",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "rows()"
     },
     {
@@ -91538,8 +91538,8 @@
       "source_location": "L52",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_quotesof",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "quotesof()"
     },
     {
@@ -91549,8 +91549,8 @@
       "source_location": "L56",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_asuser",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "asuser()"
     },
     {
@@ -91560,8 +91560,8 @@
       "source_location": "L60",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_newprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "newprocess()"
     },
     {
@@ -91582,8 +91582,8 @@
       "source_location": "L89",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_approveandpromote",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "approveandpromote()"
     },
     {
@@ -91593,8 +91593,8 @@
       "source_location": "L96",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_errof",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "errof()"
     },
     {
@@ -91604,8 +91604,8 @@
       "source_location": "L100",
       "_origin": "ast",
       "id": "server_tests_integration_pr04_sem005_price_research_no_overwrite_mysql_smoke_test_cleanup",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -92066,8 +92066,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "pr10-pr11-human-authority-mysql-smoke.test.ts"
     },
     {
@@ -92077,8 +92077,8 @@
       "source_location": "L33",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_run",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "run"
     },
     {
@@ -92088,8 +92088,8 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_tables",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "tables"
     },
     {
@@ -92099,8 +92099,8 @@
       "source_location": "L44",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_tenantcol",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "tenantcol()"
     },
     {
@@ -92110,8 +92110,8 @@
       "source_location": "L46",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_cleanup",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -92121,8 +92121,8 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_count",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "count()"
     },
     {
@@ -92132,8 +92132,8 @@
       "source_location": "L58",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_counts",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "counts()"
     },
     {
@@ -92143,8 +92143,8 @@
       "source_location": "L64",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_authorsof",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "authorsof()"
     },
     {
@@ -92154,8 +92154,8 @@
       "source_location": "L69",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_errof",
-      "community": 982,
-      "community_name": "pr10-pr11-human-authority-mysql-smoke.test.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "errof()"
     },
     {
@@ -92165,8 +92165,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "server_tests_integration_pr10_pr11_human_authority_mysql_smoke_test_seedopinion",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "seedopinion()"
     },
     {
@@ -92968,8 +92968,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "procurement-candidate-eligibility-mysql-smoke.test.ts"
     },
     {
@@ -92979,8 +92979,8 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_mem",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "mem"
     },
     {
@@ -92990,8 +92990,8 @@
       "source_location": "L29",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_flagstate",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "flagstate"
     },
     {
@@ -93001,8 +93001,8 @@
       "source_location": "L49",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_users",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "users"
     },
     {
@@ -93012,8 +93012,8 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_newprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "newprocess()"
     },
     {
@@ -93034,8 +93034,8 @@
       "source_location": "L83",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_asuser",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "asuser()"
     },
     {
@@ -93045,8 +93045,8 @@
       "source_location": "L88",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_mkuser",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "mkuser()"
     },
     {
@@ -93056,8 +93056,8 @@
       "source_location": "L96",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_reviewandpromote",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "reviewandpromote()"
     },
     {
@@ -93067,8 +93067,8 @@
       "source_location": "L113",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_cleanup",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -93078,8 +93078,8 @@
       "source_location": "L127",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_candidate_eligibility_mysql_smoke_test_candidatesof",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "candidatesof()"
     },
     {
@@ -93232,8 +93232,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "procurement-items-mysql-smoke.test.ts"
     },
     {
@@ -93243,8 +93243,8 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_itemids",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "itemids"
     },
     {
@@ -93254,8 +93254,8 @@
       "source_location": "L33",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_caller",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "caller()"
     },
     {
@@ -93265,8 +93265,8 @@
       "source_location": "L40",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_insertuser",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "insertuser()"
     },
     {
@@ -93276,8 +93276,8 @@
       "source_location": "L47",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_research",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "research"
     },
     {
@@ -93287,8 +93287,8 @@
       "source_location": "L55",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_seedresearch",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "seedresearch()"
     },
     {
@@ -93298,8 +93298,8 @@
       "source_location": "L69",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_count",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "count()"
     },
     {
@@ -93309,8 +93309,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_cleanup",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -93320,8 +93320,8 @@
       "source_location": "L89",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_ws",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "ws()"
     },
     {
@@ -93331,8 +93331,8 @@
       "source_location": "L90",
       "_origin": "ast",
       "id": "server_tests_integration_procurement_items_mysql_smoke_test_bydesc",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "bydesc()"
     },
     {
@@ -95025,8 +95025,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem049_067_068_069_procurement_items_mysql_smoke_test",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "r9-sem049-067-068-069-procurement-items-mysql-smoke.test.ts"
     },
     {
@@ -95036,8 +95036,8 @@
       "source_location": "L33",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem049_067_068_069_procurement_items_mysql_smoke_test_caller",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "caller()"
     },
     {
@@ -95047,8 +95047,8 @@
       "source_location": "L40",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem049_067_068_069_procurement_items_mysql_smoke_test_count",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "count()"
     },
     {
@@ -95058,8 +95058,8 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem049_067_068_069_procurement_items_mysql_smoke_test_cleanup",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -95069,8 +95069,8 @@
       "source_location": "L60",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem049_067_068_069_procurement_items_mysql_smoke_test_table",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "table()"
     },
     {
@@ -95080,8 +95080,8 @@
       "source_location": "L67",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem049_067_068_069_procurement_items_mysql_smoke_test_setdfdtable",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "setdfdtable()"
     },
     {
@@ -95091,8 +95091,8 @@
       "source_location": "L81",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem049_067_068_069_procurement_items_mysql_smoke_test_ws",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "ws()"
     },
     {
@@ -95102,8 +95102,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem052_054_item_source_gate_mysql_smoke_test",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "r9-sem052-054-item-source-gate-mysql-smoke.test.ts"
     },
     {
@@ -95113,8 +95113,8 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem052_054_item_source_gate_mysql_smoke_test_caller",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "caller()"
     },
     {
@@ -95124,8 +95124,8 @@
       "source_location": "L41",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem052_054_item_source_gate_mysql_smoke_test_err",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "err()"
     },
     {
@@ -95135,8 +95135,8 @@
       "source_location": "L44",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem052_054_item_source_gate_mysql_smoke_test_newprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "newprocess()"
     },
     {
@@ -95146,8 +95146,8 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem052_054_item_source_gate_mysql_smoke_test_row",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "row()"
     },
     {
@@ -95157,8 +95157,8 @@
       "source_location": "L59",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem052_054_item_source_gate_mysql_smoke_test_cleanup",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -95168,8 +95168,8 @@
       "source_location": "L67",
       "_origin": "ast",
       "id": "server_tests_integration_r9_sem052_054_item_source_gate_mysql_smoke_test_insertlegacyitem",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "insertlegacyitem()"
     },
     {
@@ -99568,8 +99568,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_sprint5y_legal_opinion_test",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "sprint5y-legal-opinion.test.ts"
     },
     {
@@ -104111,8 +104111,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_tenant_isolation_test",
-      "community": 16,
-      "community_name": "legalOpinionWorkspaceRouter.ts",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "tenant-isolation.test.ts"
     },
     {
@@ -104122,8 +104122,8 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "server_tests_integration_tenant_isolation_test_buildrequest",
-      "community": 16,
-      "community_name": "legalOpinionWorkspaceRouter.ts",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "buildrequest()"
     },
     {
@@ -104133,8 +104133,8 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "server_tests_integration_tenant_isolation_test_buildmembership",
-      "community": 16,
-      "community_name": "legalOpinionWorkspaceRouter.ts",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "buildmembership()"
     },
     {
@@ -104353,8 +104353,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "tr-canonical-quantity-mysql-smoke.test.ts"
     },
     {
@@ -104364,8 +104364,8 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_caller",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "caller()"
     },
     {
@@ -104375,8 +104375,8 @@
       "source_location": "L41",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_insertuser",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "insertuser()"
     },
     {
@@ -104386,8 +104386,8 @@
       "source_location": "L47",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_seeditem",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "seeditem()"
     },
     {
@@ -104397,8 +104397,8 @@
       "source_location": "L59",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_count",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "count()"
     },
     {
@@ -104408,8 +104408,8 @@
       "source_location": "L64",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_trrow",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "trrow()"
     },
     {
@@ -104419,8 +104419,8 @@
       "source_location": "L72",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_cleanup",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -104430,8 +104430,8 @@
       "source_location": "L88",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_gen",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "gen()"
     },
     {
@@ -104441,8 +104441,8 @@
       "source_location": "L92",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_ws",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "ws()"
     },
     {
@@ -104452,8 +104452,8 @@
       "source_location": "L93",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_bydesc",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "bydesc()"
     },
     {
@@ -104463,8 +104463,8 @@
       "source_location": "L94",
       "_origin": "ast",
       "id": "server_tests_integration_tr_canonical_quantity_mysql_smoke_test_setplanned",
-      "community": 69,
-      "community_name": "tr-canonical-quantity-mysql-smoke.test.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "setplanned()"
     },
     {
@@ -104738,8 +104738,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_v1_functional_closure_mysql_smoke_test",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "v1-functional-closure-mysql-smoke.test.ts"
     },
     {
@@ -104749,8 +104749,8 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "server_tests_integration_v1_functional_closure_mysql_smoke_test_cmdkey",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "cmdkey()"
     },
     {
@@ -104782,8 +104782,8 @@
       "source_location": "L67",
       "_origin": "ast",
       "id": "server_tests_integration_v1_functional_closure_mysql_smoke_test_cleanup",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "cleanup()"
     },
     {
@@ -104793,8 +104793,8 @@
       "source_location": "L85",
       "_origin": "ast",
       "id": "server_tests_integration_v1_functional_closure_mysql_smoke_test_seedopinionworkspace",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "seedopinionworkspace()"
     },
     {
@@ -104903,8 +104903,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_pr04_sem005_quote_replacement_test",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "pr04-sem005-quote-replacement.test.ts"
     },
     {
@@ -104914,8 +104914,8 @@
       "source_location": "L12",
       "_origin": "ast",
       "id": "server_tests_pr04_sem005_quote_replacement_test_research",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "research"
     },
     {
@@ -104925,8 +104925,8 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "server_tests_pr04_sem005_quote_replacement_test_extract",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "extract()"
     },
     {
@@ -104936,8 +104936,8 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "server_tests_pr04_sem005_quote_replacement_test_stored",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "stored()"
     },
     {
@@ -106300,8 +106300,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_unit_cdf01_tr_selection_decisions_test",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "cdf01-tr-selection-decisions.test.ts"
     },
     {
@@ -106311,8 +106311,8 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "server_tests_unit_cdf01_tr_selection_decisions_test_ctxinput",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "ctxinput()"
     },
     {
@@ -106322,8 +106322,8 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "server_tests_unit_cdf01_tr_selection_decisions_test_authortr",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "authortr()"
     },
     {
@@ -106333,8 +106333,8 @@
       "source_location": "L48",
       "_origin": "ast",
       "id": "server_tests_unit_cdf01_tr_selection_decisions_test_confirmed",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "confirmed"
     },
     {
@@ -111877,8 +111877,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_unit_legal_opinion_reasoning_request_test",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "legal-opinion-reasoning-request.test.ts"
     },
     {
@@ -111888,8 +111888,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_unit_legal_opinion_reference_resolve_test",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "legal-opinion-reference-resolve.test.ts"
     },
     {
@@ -111899,8 +111899,8 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "server_tests_unit_legal_opinion_reference_resolve_test_h",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "h"
     },
     {
@@ -113406,8 +113406,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_foundation_test",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "p0-pilot-foundation.test.ts"
     },
     {
@@ -113417,8 +113417,8 @@
       "source_location": "L69",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_foundation_test_q",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "q()"
     },
     {
@@ -113428,8 +113428,8 @@
       "source_location": "L144",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_foundation_test_csv",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "csv"
     },
     {
@@ -113439,8 +113439,8 @@
       "source_location": "L145",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_foundation_test_csvopts",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "csvopts"
     },
     {
@@ -113450,8 +113450,8 @@
       "source_location": "L237",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_foundation_test_ctxinput",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "ctxinput()"
     },
     {
@@ -113461,8 +113461,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_hardening_test",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "p0-pilot-hardening.test.ts"
     },
     {
@@ -113472,8 +113472,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_hardening_test_q",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "q()"
     },
     {
@@ -113483,8 +113483,8 @@
       "source_location": "L106",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_hardening_test_item",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "item()"
     },
     {
@@ -113494,8 +113494,8 @@
       "source_location": "L115",
       "_origin": "ast",
       "id": "server_tests_unit_p0_pilot_hardening_test_ctx",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "ctx()"
     },
     {
@@ -115321,7 +115321,7 @@
       "_origin": "ast",
       "id": "server_tests_unit_r5_hydration_human_authority_guard_test",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "r5-hydration-human-authority-guard.test.ts"
     },
     {
@@ -115332,7 +115332,7 @@
       "_origin": "ast",
       "id": "server_tests_unit_r5_hydration_human_authority_guard_test_root",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "root"
     },
     {
@@ -115343,7 +115343,7 @@
       "_origin": "ast",
       "id": "server_tests_unit_r5_hydration_human_authority_guard_test_read",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "read()"
     },
     {
@@ -115354,7 +115354,7 @@
       "_origin": "ast",
       "id": "server_tests_unit_r5_hydration_human_authority_guard_test_stripcomments",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "stripcomments()"
     },
     {
@@ -115365,7 +115365,7 @@
       "_origin": "ast",
       "id": "server_tests_unit_r5_hydration_human_authority_guard_test_draft",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "draft"
     },
     {
@@ -121326,8 +121326,8 @@
       "source_location": "L80",
       "_origin": "ast",
       "id": "server_db_businessdomains_upsertlicensedmodule",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "upsertlicensedmodule()"
     },
     {
@@ -122140,8 +122140,8 @@
       "source_location": "L131",
       "_origin": "ast",
       "id": "server_db_cognitiveprovenance_linkprovenanceartifact",
-      "community": 13,
-      "community_name": "procurementProcessService.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "linkprovenanceartifact()"
     },
     {
@@ -124725,8 +124725,8 @@
       "source_location": "L281",
       "_origin": "ast",
       "id": "server_db_contractingsubject_subjectviewthroughports",
-      "community": 135,
-      "community_name": "procurementProcessRouter.ts",
+      "community": 94,
+      "community_name": "canonicalSources.ts",
       "norm_label": "subjectviewthroughports()"
     },
     {
@@ -126221,8 +126221,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_db_directpriceimport",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "db/directpriceimport.ts"
     },
     {
@@ -126232,8 +126232,8 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "server_db_directpriceimport_todb",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "todb()"
     },
     {
@@ -126243,8 +126243,8 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "server_db_directpriceimport_fromdb",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "fromdb()"
     },
     {
@@ -126265,8 +126265,8 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "server_db_directpriceimport_persisteddirectpriceimport",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "persisteddirectpriceimport"
     },
     {
@@ -126276,8 +126276,8 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "server_db_directpriceimport_finddirectpriceimport",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "finddirectpriceimport()"
     },
     {
@@ -126309,8 +126309,8 @@
       "source_location": "L97",
       "_origin": "ast",
       "id": "server_db_directpriceimport_insertdirectpriceimporttx",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "insertdirectpriceimporttx()"
     },
     {
@@ -126438,7 +126438,7 @@
       "label": "listDirectProcurementWorkspaces()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L202",
+      "source_location": "L203",
       "_origin": "ast",
       "id": "server_db_directprocurement_listdirectprocurementworkspaces",
       "community": 316,
@@ -126449,7 +126449,7 @@
       "label": "updateDirectProcurementStage()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L211",
+      "source_location": "L212",
       "_origin": "ast",
       "id": "server_db_directprocurement_updatedirectprocurementstage",
       "community": 316,
@@ -126460,7 +126460,7 @@
       "label": "updateDirectWorkspaceFlagsWithEvent()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L226",
+      "source_location": "L227",
       "_origin": "ast",
       "id": "server_db_directprocurement_updatedirectworkspaceflagswithevent",
       "community": 316,
@@ -126471,7 +126471,7 @@
       "label": "listLinkedContractsForDirect()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L263",
+      "source_location": "L264",
       "_origin": "ast",
       "id": "server_db_directprocurement_listlinkedcontractsfordirect",
       "community": 41,
@@ -126482,7 +126482,7 @@
       "label": "insertDirectProcedure()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L279",
+      "source_location": "L280",
       "_origin": "ast",
       "id": "server_db_directprocurement_insertdirectprocedure",
       "community": 316,
@@ -126493,7 +126493,7 @@
       "label": "getDirectProcedure()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L289",
+      "source_location": "L290",
       "_origin": "ast",
       "id": "server_db_directprocurement_getdirectprocedure",
       "community": 41,
@@ -126504,7 +126504,7 @@
       "label": "insertProposalCollection()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L301",
+      "source_location": "L302",
       "_origin": "ast",
       "id": "server_db_directprocurement_insertproposalcollection",
       "community": 316,
@@ -126515,7 +126515,7 @@
       "label": "listProposalCollections()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L313",
+      "source_location": "L314",
       "_origin": "ast",
       "id": "server_db_directprocurement_listproposalcollections",
       "community": 41,
@@ -126526,7 +126526,7 @@
       "label": "insertProposalDocument()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L321",
+      "source_location": "L322",
       "_origin": "ast",
       "id": "server_db_directprocurement_insertproposaldocument",
       "community": 316,
@@ -126537,7 +126537,7 @@
       "label": "listProposalDocuments()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L332",
+      "source_location": "L333",
       "_origin": "ast",
       "id": "server_db_directprocurement_listproposaldocuments",
       "community": 47,
@@ -126548,7 +126548,7 @@
       "label": "upsertContractJustification()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L342",
+      "source_location": "L343",
       "_origin": "ast",
       "id": "server_db_directprocurement_upsertcontractjustification",
       "community": 316,
@@ -126559,7 +126559,7 @@
       "label": "getContractJustification()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L357",
+      "source_location": "L358",
       "_origin": "ast",
       "id": "server_db_directprocurement_getcontractjustification",
       "community": 41,
@@ -126570,7 +126570,7 @@
       "label": "upsertPriceJustification()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L369",
+      "source_location": "L370",
       "_origin": "ast",
       "id": "server_db_directprocurement_upsertpricejustification",
       "community": 316,
@@ -126581,7 +126581,7 @@
       "label": "getPriceJustification()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L381",
+      "source_location": "L382",
       "_origin": "ast",
       "id": "server_db_directprocurement_getpricejustification",
       "community": 41,
@@ -126592,7 +126592,7 @@
       "label": "insertRequiredDocument()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L395",
+      "source_location": "L396",
       "_origin": "ast",
       "id": "server_db_directprocurement_insertrequireddocument",
       "community": 41,
@@ -126603,7 +126603,7 @@
       "label": "RequiredDocumentRow",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L405",
+      "source_location": "L406",
       "_origin": "ast",
       "id": "server_db_directprocurement_requireddocumentrow",
       "community": 316,
@@ -126614,7 +126614,7 @@
       "label": "toRequiredDocumentRow()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L414",
+      "source_location": "L415",
       "_origin": "ast",
       "id": "server_db_directprocurement_torequireddocumentrow",
       "community": 41,
@@ -126625,7 +126625,7 @@
       "label": "listRequiredDocuments()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L423",
+      "source_location": "L424",
       "_origin": "ast",
       "id": "server_db_directprocurement_listrequireddocuments",
       "community": 41,
@@ -126636,7 +126636,7 @@
       "label": "getRequiredDocument()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L432",
+      "source_location": "L433",
       "_origin": "ast",
       "id": "server_db_directprocurement_getrequireddocument",
       "community": 41,
@@ -126647,7 +126647,7 @@
       "label": "updateRequiredDocumentStatus()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L445",
+      "source_location": "L446",
       "_origin": "ast",
       "id": "server_db_directprocurement_updaterequireddocumentstatus",
       "community": 316,
@@ -126658,7 +126658,7 @@
       "label": "updateRequiredDocumentRequired()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L455",
+      "source_location": "L456",
       "_origin": "ast",
       "id": "server_db_directprocurement_updaterequireddocumentrequired",
       "community": 41,
@@ -126669,7 +126669,7 @@
       "label": "recordRequiredDocumentAttachment()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L464",
+      "source_location": "L465",
       "_origin": "ast",
       "id": "server_db_directprocurement_recordrequireddocumentattachment",
       "community": 316,
@@ -126680,7 +126680,7 @@
       "label": "insertRatification()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L483",
+      "source_location": "L484",
       "_origin": "ast",
       "id": "server_db_directprocurement_insertratification",
       "community": 316,
@@ -126691,7 +126691,7 @@
       "label": "getRatification()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L493",
+      "source_location": "L494",
       "_origin": "ast",
       "id": "server_db_directprocurement_getratification",
       "community": 316,
@@ -126702,7 +126702,7 @@
       "label": "insertGeneratedPublication()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L505",
+      "source_location": "L506",
       "_origin": "ast",
       "id": "server_db_directprocurement_insertgeneratedpublication",
       "community": 316,
@@ -126713,7 +126713,7 @@
       "label": "listGeneratedPublications()",
       "file_type": "code",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L516",
+      "source_location": "L517",
       "_origin": "ast",
       "id": "server_db_directprocurement_listgeneratedpublications",
       "community": 316,
@@ -127024,8 +127024,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_db_institutionalconsultations",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "institutionalconsultations.ts"
     },
     {
@@ -127035,8 +127035,8 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "server_db_institutionalconsultations_row",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "row"
     },
     {
@@ -127046,8 +127046,8 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "server_db_institutionalconsultations_srcrow",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "srcrow"
     },
     {
@@ -127057,8 +127057,8 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "server_db_institutionalconsultations_todbdatetime",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "todbdatetime()"
     },
     {
@@ -127068,8 +127068,8 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "server_db_institutionalconsultations_fromdbdatetime",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "fromdbdatetime()"
     },
     {
@@ -127079,8 +127079,8 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "server_db_institutionalconsultations_rowtorecord",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "rowtorecord()"
     },
     {
@@ -127090,8 +127090,8 @@
       "source_location": "L49",
       "_origin": "ast",
       "id": "server_db_institutionalconsultations_rowtosource",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "rowtosource()"
     },
     {
@@ -127101,8 +127101,8 @@
       "source_location": "L57",
       "_origin": "ast",
       "id": "server_db_institutionalconsultations_recordvalues",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "recordvalues()"
     },
     {
@@ -127332,8 +127332,8 @@
       "source_location": "L77",
       "_origin": "ast",
       "id": "server_db_institutionalrequests_getrequest",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "getrequest()"
     },
     {
@@ -127431,8 +127431,8 @@
       "source_location": "L188",
       "_origin": "ast",
       "id": "server_db_institutionalrequests_listrequesttimeline",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 28,
+      "community_name": "institutionalRequestService.ts",
       "norm_label": "listrequesttimeline()"
     },
     {
@@ -128916,8 +128916,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_db_legalopinionassignment",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "legalopinionassignment.ts"
     },
     {
@@ -128927,8 +128927,8 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "server_db_legalopinionassignment_todb",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "todb()"
     },
     {
@@ -128938,8 +128938,8 @@
       "source_location": "L29",
       "_origin": "ast",
       "id": "server_db_legalopinionassignment_isduplicateentry",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "isduplicateentry()"
     },
     {
@@ -128949,8 +128949,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "server_db_legalopinionassignment_legalopinionworkspaceclaim",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "legalopinionworkspaceclaim"
     },
     {
@@ -128960,8 +128960,8 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "server_db_legalopinionassignment_claimlegalopinionworkspaceforlawyer",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "claimlegalopinionworkspaceforlawyer()"
     },
     {
@@ -128971,8 +128971,8 @@
       "source_location": "L69",
       "_origin": "ast",
       "id": "server_db_legalopinionassignment_isdeadlock",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "isdeadlock()"
     },
     {
@@ -128982,8 +128982,8 @@
       "source_location": "L79",
       "_origin": "ast",
       "id": "server_db_legalopinionassignment_db",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "db"
     },
     {
@@ -128993,8 +128993,8 @@
       "source_location": "L81",
       "_origin": "ast",
       "id": "server_db_legalopinionassignment_claimonce",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "claimonce()"
     },
     {
@@ -129015,7 +129015,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "db/legalopinionworkspace.ts"
     },
@@ -129026,7 +129026,7 @@
       "source_location": "L17",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_todb",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "todb()"
     },
@@ -129037,7 +129037,7 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_fromdb",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "fromdb()"
     },
@@ -129048,7 +129048,7 @@
       "source_location": "L40",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_parsearr",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "parsearr()"
     },
@@ -129059,8 +129059,8 @@
       "source_location": "L47",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_insertlegalopinionworkspace",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "insertlegalopinionworkspace()"
     },
     {
@@ -129081,7 +129081,7 @@
       "source_location": "L68",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_getlegalopinionworkspacebyrequest",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "getlegalopinionworkspacebyrequest()"
     },
@@ -129103,7 +129103,7 @@
       "source_location": "L94",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_listlegalopinionworkspaces",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "listlegalopinionworkspaces()"
     },
@@ -129114,7 +129114,7 @@
       "source_location": "L111",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_rowtoworkspace",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "rowtoworkspace()"
     },
@@ -129125,7 +129125,7 @@
       "source_location": "L125",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_draftinsertvalues",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "draftinsertvalues()"
     },
@@ -129136,7 +129136,7 @@
       "source_location": "L138",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_isduplicatekeyerror",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "isduplicatekeyerror()"
     },
@@ -129147,7 +129147,7 @@
       "source_location": "L148",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_legalopiniondraftclaim",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopiniondraftclaim"
     },
@@ -129158,7 +129158,7 @@
       "source_location": "L159",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_claimnewlegalopiniondraft",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "claimnewlegalopiniondraft()"
     },
@@ -129180,7 +129180,7 @@
       "source_location": "L211",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_listlegalopiniondraftsbyworkspace",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "listlegalopiniondraftsbyworkspace()"
     },
@@ -129191,7 +129191,7 @@
       "source_location": "L220",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_getlegalopiniondraft",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "getlegalopiniondraft()"
     },
@@ -129213,7 +129213,7 @@
       "source_location": "L239",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_rowtodraft",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "rowtodraft()"
     },
@@ -129235,7 +129235,7 @@
       "source_location": "L268",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_versionid",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "versionid()"
     },
@@ -129246,8 +129246,8 @@
       "source_location": "L272",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_listlegalopinionversions",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "listlegalopinionversions()"
     },
     {
@@ -129257,7 +129257,7 @@
       "source_location": "L283",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_listlegalopiniontemplates",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "listlegalopiniontemplates()"
     },
@@ -129301,7 +129301,7 @@
       "source_location": "L330",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_insertlawyerassignment",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "insertlawyerassignment()"
     },
@@ -129312,8 +129312,8 @@
       "source_location": "L340",
       "_origin": "ast",
       "id": "server_db_legalopinionworkspace_listlawyerassignments",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "listlawyerassignments()"
     },
     {
@@ -132436,8 +132436,8 @@
       "source_location": "L91",
       "_origin": "ast",
       "id": "server_db_procurement_insertprocess",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "insertprocess()"
     },
     {
@@ -132524,8 +132524,8 @@
       "source_location": "L231",
       "_origin": "ast",
       "id": "server_db_procurement_provenanceonreimportsql",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "provenanceonreimportsql()"
     },
     {
@@ -138629,8 +138629,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "selectiondecisions.ts"
     },
     {
@@ -138640,8 +138640,8 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_selectiondecisionstate",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "selectiondecisionstate"
     },
     {
@@ -138651,8 +138651,8 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_trselectiondecisions",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "trselectiondecisions"
     },
     {
@@ -138662,8 +138662,8 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_pending_selection_decisions",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "pending_selection_decisions"
     },
     {
@@ -138673,8 +138673,8 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_fold",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "fold()"
     },
     {
@@ -138684,8 +138684,8 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_criteria",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "criteria"
     },
     {
@@ -138695,8 +138695,8 @@
       "source_location": "L47",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_canonicalcriterion",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "canonicalcriterion()"
     },
     {
@@ -138706,8 +138706,8 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_canonicaladjudication",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "canonicaladjudication()"
     },
     {
@@ -138717,8 +138717,8 @@
       "source_location": "L59",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_describe",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "describe()"
     },
     {
@@ -138728,8 +138728,8 @@
       "source_location": "L65",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_selectiondecisionsprompt",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "selectiondecisionsprompt()"
     },
     {
@@ -138739,8 +138739,8 @@
       "source_location": "L78",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_selectiondecisionsdigest",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "selectiondecisionsdigest()"
     },
     {
@@ -138750,8 +138750,8 @@
       "source_location": "L92",
       "_origin": "ast",
       "id": "server_domain_authoring_selectiondecisions_guardselectiondecisionclaims",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "guardselectiondecisionclaims()"
     },
     {
@@ -139058,8 +139058,8 @@
       "source_location": "L257",
       "_origin": "ast",
       "id": "server_domain_authoritativeitems_extractauthoritativeitemsblock",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "extractauthoritativeitemsblock()"
     },
     {
@@ -146714,8 +146714,8 @@
       "source_location": "L62",
       "_origin": "ast",
       "id": "server_domain_contractingsubject_contractingsubjectview",
-      "community": 135,
-      "community_name": "procurementProcessRouter.ts",
+      "community": 94,
+      "community_name": "canonicalSources.ts",
       "norm_label": "contractingsubjectview"
     },
     {
@@ -150960,8 +150960,8 @@
       "source_location": "L41",
       "_origin": "ast",
       "id": "server_domain_directpriceimport_directpriceimportplan",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "directpriceimportplan"
     },
     {
@@ -154601,8 +154601,8 @@
       "source_location": "L200",
       "_origin": "ast",
       "id": "server_domain_draftregeneration_persistededitalparameters",
-      "community": 415,
-      "community_name": "draftRegeneration.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "persistededitalparameters()"
     },
     {
@@ -158066,8 +158066,8 @@
       "source_location": "L135",
       "_origin": "ast",
       "id": "server_domain_importcorrectionfields_computeeffectivecontent",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 131,
+      "community_name": "priceResearchReviewGroups.ts",
       "norm_label": "computeeffectivecontent()"
     },
     {
@@ -160332,8 +160332,8 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "server_domain_institutionalconsultation_consultationstatus",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 415,
+      "community_name": "draftRegeneration.ts",
       "norm_label": "consultationstatus"
     },
     {
@@ -178439,7 +178439,7 @@
       "_origin": "ast",
       "id": "server_domain_lawyerassignment",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "lawyerassignment.ts"
     },
     {
@@ -178450,7 +178450,7 @@
       "_origin": "ast",
       "id": "server_domain_lawyerassignment_lawyerassignment",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "lawyerassignment"
     },
     {
@@ -178460,8 +178460,8 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "server_domain_lawyerassignment_createlawyerassignment",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "createlawyerassignment()"
     },
     {
@@ -178472,7 +178472,7 @@
       "_origin": "ast",
       "id": "server_domain_lawyerassignment_prioritizeassignments",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "prioritizeassignments()"
     },
     {
@@ -181376,7 +181376,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopiniondraft.ts"
     },
     {
@@ -181387,7 +181387,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legalopiniontype",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopiniontype"
     },
     {
@@ -181398,7 +181398,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legalopinionconclusion",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopinionconclusion"
     },
     {
@@ -181409,7 +181409,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legalopiniondraftstatus",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopiniondraftstatus"
     },
     {
@@ -181420,7 +181420,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_signaturemethod",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "signaturemethod"
     },
     {
@@ -181430,8 +181430,8 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_implemented_signature_methods",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "implemented_signature_methods"
     },
     {
@@ -181441,8 +181441,8 @@
       "source_location": "L36",
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_issignaturemethodimplemented",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "issignaturemethodimplemented()"
     },
     {
@@ -181453,7 +181453,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legalopiniondraft",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopiniondraft"
     },
     {
@@ -181486,7 +181486,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legal_opinion_stale_version",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legal_opinion_stale_version"
     },
     {
@@ -181497,7 +181497,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_opinionpatch",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "opinionpatch"
     },
     {
@@ -181530,7 +181530,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legal_opinion_one_per_request_rule",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legal_opinion_one_per_request_rule"
     },
     {
@@ -181541,7 +181541,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legal_opinion_already_exists",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legal_opinion_already_exists"
     },
     {
@@ -181552,7 +181552,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legal_opinion_already_signed",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legal_opinion_already_signed"
     },
     {
@@ -181563,7 +181563,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legal_opinion_stage_invalid",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legal_opinion_stage_invalid"
     },
     {
@@ -181574,7 +181574,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legal_opinion_already_exists_message",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legal_opinion_already_exists_message"
     },
     {
@@ -181585,7 +181585,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legal_opinion_already_signed_message",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legal_opinion_already_signed_message"
     },
     {
@@ -181607,7 +181607,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_issamelegalopiniondraftcreate",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "issamelegalopiniondraftcreate()"
     },
     {
@@ -181618,7 +181618,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_legalopinioncreatedecision",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopinioncreatedecision"
     },
     {
@@ -181629,7 +181629,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopiniondraft_decidelegalopiniondraftcreate",
       "community": 200,
-      "community_name": "legalOpinionDraft.ts",
+      "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "decidelegalopiniondraftcreate()"
     },
     {
@@ -181651,7 +181651,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "domain/legalopinionworkspace.ts"
     },
     {
@@ -181661,7 +181661,7 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_legalopinionstage",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopinionstage"
     },
@@ -181672,7 +181672,7 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_legalopinionworkspacestatus",
-      "community": 118,
+      "community": 200,
       "community_name": "db/legalOpinionWorkspace.ts",
       "norm_label": "legalopinionworkspacestatus"
     },
@@ -181684,7 +181684,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_legalopinionpriority",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "legalopinionpriority"
     },
     {
@@ -181694,8 +181694,8 @@
       "source_location": "L40",
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_legalopinionworkspace",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "legalopinionworkspace"
     },
     {
@@ -181706,7 +181706,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_legal_opinion_stage_order",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "legal_opinion_stage_order"
     },
     {
@@ -181717,7 +181717,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_stage_transitions",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "stage_transitions"
     },
     {
@@ -181728,7 +181728,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_stage_status",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "stage_status"
     },
     {
@@ -181738,8 +181738,8 @@
       "source_location": "L90",
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_createlegalopinionworkspace",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "createlegalopinionworkspace()"
     },
     {
@@ -181749,8 +181749,8 @@
       "source_location": "L124",
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_canlegaltransition",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "canlegaltransition()"
     },
     {
@@ -181760,8 +181760,8 @@
       "source_location": "L129",
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_transitionlegalstage",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "transitionlegalstage()"
     },
     {
@@ -181771,8 +181771,8 @@
       "source_location": "L140",
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_assignlawyer",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "assignlawyer()"
     },
     {
@@ -181783,7 +181783,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_islegalterminal",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "islegalterminal()"
     },
     {
@@ -181794,7 +181794,7 @@
       "_origin": "ast",
       "id": "server_domain_legalopinionworkspace_islegalactive",
       "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "islegalactive()"
     },
     {
@@ -184851,8 +184851,8 @@
       "source_location": "L57",
       "_origin": "ast",
       "id": "server_domain_money_numbertodecimalstring",
-      "community": 37,
-      "community_name": "procurementItemsService.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "numbertodecimalstring()"
     },
     {
@@ -184906,8 +184906,8 @@
       "source_location": "L150",
       "_origin": "ast",
       "id": "server_domain_money_reaistocents",
-      "community": 30,
-      "community_name": "procurement.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "reaistocents()"
     },
     {
@@ -184950,8 +184950,8 @@
       "source_location": "L178",
       "_origin": "ast",
       "id": "server_domain_money_sumcents",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "sumcents()"
     },
     {
@@ -184972,8 +184972,8 @@
       "source_location": "L197",
       "_origin": "ast",
       "id": "server_domain_money_multiplyquantitycents",
-      "community": 75,
-      "community_name": "authoringContext.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "multiplyquantitycents()"
     },
     {
@@ -189174,8 +189174,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_domain_priceresearch",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "priceresearch.ts"
     },
     {
@@ -189196,8 +189196,8 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "server_domain_priceresearch_priceresearchworkspace",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "priceresearchworkspace"
     },
     {
@@ -189207,8 +189207,8 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "server_domain_priceresearch_priceresearchitem",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "priceresearchitem"
     },
     {
@@ -189229,8 +189229,8 @@
       "source_location": "L67",
       "_origin": "ast",
       "id": "server_domain_priceresearch_createpriceresearchitem",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "createpriceresearchitem()"
     },
     {
@@ -189240,8 +189240,8 @@
       "source_location": "L112",
       "_origin": "ast",
       "id": "server_domain_priceresearch_fictitious_quote_marker",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "fictitious_quote_marker"
     },
     {
@@ -189273,8 +189273,8 @@
       "source_location": "L171",
       "_origin": "ast",
       "id": "server_domain_priceresearch_quotereplacement",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "quotereplacement"
     },
     {
@@ -189284,8 +189284,8 @@
       "source_location": "L179",
       "_origin": "ast",
       "id": "server_domain_priceresearch_storedresearchquote",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "storedresearchquote"
     },
     {
@@ -189295,8 +189295,8 @@
       "source_location": "L191",
       "_origin": "ast",
       "id": "server_domain_priceresearch_tocents",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "tocents()"
     },
     {
@@ -189306,8 +189306,8 @@
       "source_location": "L192",
       "_origin": "ast",
       "id": "server_domain_priceresearch_tomilli",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "tomilli()"
     },
     {
@@ -189317,8 +189317,8 @@
       "source_location": "L193",
       "_origin": "ast",
       "id": "server_domain_priceresearch_norm",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "norm()"
     },
     {
@@ -189328,8 +189328,8 @@
       "source_location": "L196",
       "_origin": "ast",
       "id": "server_domain_priceresearch_findquotereplacements",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "findquotereplacements()"
     },
     {
@@ -189339,8 +189339,8 @@
       "source_location": "L225",
       "_origin": "ast",
       "id": "server_domain_priceresearch_pricequotereplacementrequiresconfirmationerror",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "pricequotereplacementrequiresconfirmationerror"
     },
     {
@@ -189350,8 +189350,8 @@
       "source_location": "L227",
       "_origin": "ast",
       "id": "server_domain_priceresearch_pricequotereplacementrequiresconfirmationerror_constructor",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": ".constructor()"
     },
     {
@@ -189438,8 +189438,8 @@
       "source_location": "L71",
       "_origin": "ast",
       "id": "server_domain_priceresearchparser_priceparseissue",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "priceparseissue"
     },
     {
@@ -189680,8 +189680,8 @@
       "source_location": "L510",
       "_origin": "ast",
       "id": "server_domain_priceresearchparser_priceresearchambiguouserror",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 135,
+      "community_name": "procurementProcessRouter.ts",
       "norm_label": "priceresearchambiguouserror"
     },
     {
@@ -189691,8 +189691,8 @@
       "source_location": "L512",
       "_origin": "ast",
       "id": "server_domain_priceresearchparser_priceresearchambiguouserror_constructor",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 135,
+      "community_name": "procurementProcessRouter.ts",
       "norm_label": ".constructor()"
     },
     {
@@ -191627,8 +191627,8 @@
       "source_location": "L85",
       "_origin": "ast",
       "id": "server_domain_procurementprocess_createprocurementworkspace",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "createprocurementworkspace()"
     },
     {
@@ -192507,8 +192507,8 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "server_domain_quoteprovenance_quoteprovenancekind",
-      "community": 179,
-      "community_name": "itemMaterializationService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "quoteprovenancekind"
     },
     {
@@ -200988,8 +200988,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_routers_contractingsubjectguard",
-      "community": 135,
-      "community_name": "procurementProcessRouter.ts",
+      "community": 94,
+      "community_name": "canonicalSources.ts",
       "norm_label": "contractingsubjectguard.ts"
     },
     {
@@ -200999,8 +200999,8 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "server_routers_contractingsubjectguard_subject_kind_input",
-      "community": 135,
-      "community_name": "procurementProcessRouter.ts",
+      "community": 94,
+      "community_name": "canonicalSources.ts",
       "norm_label": "subject_kind_input"
     },
     {
@@ -201010,8 +201010,8 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "server_routers_contractingsubjectguard_subject_not_found_message",
-      "community": 135,
-      "community_name": "procurementProcessRouter.ts",
+      "community": 94,
+      "community_name": "canonicalSources.ts",
       "norm_label": "subject_not_found_message"
     },
     {
@@ -201021,8 +201021,8 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "server_routers_contractingsubjectguard_requirecontractingsubject",
-      "community": 135,
-      "community_name": "procurementProcessRouter.ts",
+      "community": 94,
+      "community_name": "canonicalSources.ts",
       "norm_label": "requirecontractingsubject()"
     },
     {
@@ -229288,8 +229288,8 @@
       "source_location": "L591",
       "_origin": "ast",
       "id": "server_services_importqueueservice_issessioninflight",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 30,
+      "community_name": "procurement.ts",
       "norm_label": "issessioninflight()"
     },
     {
@@ -241894,8 +241894,8 @@
       "source_location": "L369",
       "_origin": "ast",
       "id": "server_services_itemmaterializationservice_recordmaterializationsignals",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "recordmaterializationsignals()"
     },
     {
@@ -242004,8 +242004,8 @@
       "source_location": "L694",
       "_origin": "ast",
       "id": "server_services_itemmaterializationservice_importmanualpriceresearch",
-      "community": 82,
-      "community_name": "documentIntakeService.ts",
+      "community": 179,
+      "community_name": "itemMaterializationService.ts",
       "norm_label": "importmanualpriceresearch()"
     },
     {
@@ -243522,8 +243522,8 @@
       "source_location": "L47",
       "_origin": "ast",
       "id": "server_services_legalopinionauthorityservice_legalopinionrequestnotreceivablemessage",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "legalopinionrequestnotreceivablemessage()"
     },
     {
@@ -243544,8 +243544,8 @@
       "source_location": "L55",
       "_origin": "ast",
       "id": "server_services_legalopinionauthorityservice_loglegalopinionassignment",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "loglegalopinionassignment()"
     },
     {
@@ -243687,8 +243687,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_services_legalopinionobservabilityservice",
-      "community": 987,
-      "community_name": "legalOpinionObservabilityService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "legalopinionobservabilityservice.ts"
     },
     {
@@ -243698,8 +243698,8 @@
       "source_location": "L9",
       "_origin": "ast",
       "id": "server_services_legalopinionobservabilityservice_legalopinionmetricrow",
-      "community": 987,
-      "community_name": "legalOpinionObservabilityService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "legalopinionmetricrow"
     },
     {
@@ -243709,8 +243709,8 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "server_services_legalopinionobservabilityservice_emittedopinions",
-      "community": 987,
-      "community_name": "legalOpinionObservabilityService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "emittedopinions()"
     },
     {
@@ -243720,8 +243720,8 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "server_services_legalopinionobservabilityservice_requestsbyorigin",
-      "community": 987,
-      "community_name": "legalOpinionObservabilityService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "requestsbyorigin()"
     },
     {
@@ -243731,8 +243731,8 @@
       "source_location": "L30",
       "_origin": "ast",
       "id": "server_services_legalopinionobservabilityservice_averageanalysisms",
-      "community": 987,
-      "community_name": "legalOpinionObservabilityService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "averageanalysisms()"
     },
     {
@@ -243742,8 +243742,8 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "server_services_legalopinionobservabilityservice_pendingopinions",
-      "community": 987,
-      "community_name": "legalOpinionObservabilityService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "pendingopinions()"
     },
     {
@@ -243753,8 +243753,8 @@
       "source_location": "L49",
       "_origin": "ast",
       "id": "server_services_legalopinionobservabilityservice_productivity",
-      "community": 987,
-      "community_name": "legalOpinionObservabilityService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "productivity()"
     },
     {
@@ -243764,8 +243764,8 @@
       "source_location": "L56",
       "_origin": "ast",
       "id": "server_services_legalopinionobservabilityservice_recordlegalopinionmetric",
-      "community": 987,
-      "community_name": "legalOpinionObservabilityService.ts",
+      "community": 118,
+      "community_name": "sprint5y-legal-opinion.test.ts",
       "norm_label": "recordlegalopinionmetric()"
     },
     {
@@ -243775,8 +243775,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_services_legalopinionreference",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "legalopinionreference.ts"
     },
     {
@@ -243786,8 +243786,8 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "server_services_legalopinionreference_opinionreference",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "opinionreference"
     },
     {
@@ -243797,8 +243797,8 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "server_services_legalopinionreference_clean",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "clean()"
     },
     {
@@ -243808,8 +243808,8 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "server_services_legalopinionreference_opinionreferencelabel",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "opinionreferencelabel()"
     },
     {
@@ -243819,8 +243819,8 @@
       "source_location": "L53",
       "_origin": "ast",
       "id": "server_services_legalopinionreference_resolveopinionreference",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "resolveopinionreference()"
     },
     {
@@ -243951,8 +243951,8 @@
       "source_location": "L93",
       "_origin": "ast",
       "id": "server_services_legalopinionworkspaceservice_openworkspacefromrequest",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "openworkspacefromrequest()"
     },
     {
@@ -243962,8 +243962,8 @@
       "source_location": "L164",
       "_origin": "ast",
       "id": "server_services_legalopinionworkspaceservice_isreceivepending",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "isreceivepending()"
     },
     {
@@ -243984,8 +243984,8 @@
       "source_location": "L192",
       "_origin": "ast",
       "id": "server_services_legalopinionworkspaceservice_convergereceive",
-      "community": 300,
-      "community_name": "legalOpinionWorkspaceService.ts",
+      "community": 16,
+      "community_name": "legalOpinionWorkspaceRouter.ts",
       "norm_label": "convergereceive()"
     },
     {
@@ -243995,8 +243995,8 @@
       "source_location": "L238",
       "_origin": "ast",
       "id": "server_services_legalopinionworkspaceservice_legalopinioncontextbundle",
-      "community": 118,
-      "community_name": "db/legalOpinionWorkspace.ts",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "legalopinioncontextbundle"
     },
     {
@@ -244028,8 +244028,8 @@
       "source_location": "L311",
       "_origin": "ast",
       "id": "server_services_legalopinionworkspaceservice_opinionreasoningrequest",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "opinionreasoningrequest()"
     },
     {
@@ -244039,8 +244039,8 @@
       "source_location": "L323",
       "_origin": "ast",
       "id": "server_services_legalopinionworkspaceservice_opinionreasoninganchor",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "opinionreasoninganchor()"
     },
     {
@@ -244050,8 +244050,8 @@
       "source_location": "L345",
       "_origin": "ast",
       "id": "server_services_legalopinionworkspaceservice_loadworkspacereasoning",
-      "community": 412,
-      "community_name": "getRequest",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "loadworkspacereasoning()"
     },
     {
@@ -248755,7 +248755,7 @@
       "label": "OpinionType",
       "file_type": "code",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L23",
+      "source_location": "L24",
       "_origin": "ast",
       "id": "server_services_processlegalopinionservice_opiniontype",
       "community": 415,
@@ -248766,7 +248766,7 @@
       "label": "requestProcessLegalOpinion()",
       "file_type": "code",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L26",
+      "source_location": "L27",
       "_origin": "ast",
       "id": "server_services_processlegalopinionservice_requestprocesslegalopinion",
       "community": 415,
@@ -248777,7 +248777,7 @@
       "label": "ProcessOpinionRow",
       "file_type": "code",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L66",
+      "source_location": "L67",
       "_origin": "ast",
       "id": "server_services_processlegalopinionservice_processopinionrow",
       "community": 415,
@@ -248788,7 +248788,7 @@
       "label": "getProcessLegalOpinionTracking()",
       "file_type": "code",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L80",
+      "source_location": "L81",
       "_origin": "ast",
       "id": "server_services_processlegalopinionservice_getprocesslegalopiniontracking",
       "community": 415,
@@ -248799,11 +248799,11 @@
       "label": "requestStandaloneLegalOpinion()",
       "file_type": "code",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L124",
+      "source_location": "L125",
       "_origin": "ast",
       "id": "server_services_processlegalopinionservice_requeststandalonelegalopinion",
-      "community": 415,
-      "community_name": "draftRegeneration.ts",
+      "community": 28,
+      "community_name": "institutionalRequestService.ts",
       "norm_label": "requeststandalonelegalopinion()"
     },
     {
@@ -249594,8 +249594,8 @@
       "source_location": "L111",
       "_origin": "ast",
       "id": "server_services_procurementprocessservice_approveditemssignature",
-      "community": 13,
-      "community_name": "procurementProcessService.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "approveditemssignature()"
     },
     {
@@ -249605,8 +249605,8 @@
       "source_location": "L126",
       "_origin": "ast",
       "id": "server_services_procurementprocessservice_generatepayloadhash",
-      "community": 13,
-      "community_name": "procurementProcessService.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "generatepayloadhash()"
     },
     {
@@ -249946,8 +249946,8 @@
       "source_location": "L1496",
       "_origin": "ast",
       "id": "server_services_procurementprocessservice_geteditalsourcestate",
-      "community": 415,
-      "community_name": "draftRegeneration.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "geteditalsourcestate()"
     },
     {
@@ -249968,8 +249968,8 @@
       "source_location": "L1619",
       "_origin": "ast",
       "id": "server_services_procurementprocessservice_describechangedsources",
-      "community": 415,
-      "community_name": "draftRegeneration.ts",
+      "community": 9,
+      "community_name": "documentPromotionService.ts",
       "norm_label": "describechangedsources()"
     },
     {
@@ -249979,8 +249979,8 @@
       "source_location": "L1628",
       "_origin": "ast",
       "id": "server_services_procurementprocessservice_legacyeditalselectiondecisions",
-      "community": 9,
-      "community_name": "documentPromotionService.ts",
+      "community": 69,
+      "community_name": "cdf01-tr-selection-decisions.test.ts",
       "norm_label": "legacyeditalselectiondecisions()"
     },
     {
@@ -256205,8 +256205,8 @@
       "source_location": "L103",
       "_origin": "ast",
       "id": "server_services_tenantservice_getmembership",
-      "community": 16,
-      "community_name": "legalOpinionWorkspaceRouter.ts",
+      "community": 300,
+      "community_name": "legalOpinionWorkspaceService.ts",
       "norm_label": "getmembership()"
     },
     {
@@ -745855,7 +745855,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L358",
+      "source_location": "L359",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getcontractjustification",
@@ -745867,7 +745867,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L290",
+      "source_location": "L291",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getdirectprocedure",
@@ -745891,7 +745891,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L382",
+      "source_location": "L383",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getpricejustification",
@@ -745903,7 +745903,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L494",
+      "source_location": "L495",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getratification",
@@ -745927,7 +745927,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L433",
+      "source_location": "L434",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getrequireddocument",
@@ -745939,7 +745939,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L280",
+      "source_location": "L281",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertdirectprocedure",
@@ -745963,7 +745963,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L507",
+      "source_location": "L508",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertgeneratedpublication",
@@ -745975,7 +745975,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L303",
+      "source_location": "L304",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertproposalcollection",
@@ -745987,7 +745987,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L323",
+      "source_location": "L324",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertproposaldocument",
@@ -745999,7 +745999,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L484",
+      "source_location": "L485",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertratification",
@@ -746011,7 +746011,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L396",
+      "source_location": "L397",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertrequireddocument",
@@ -746023,7 +746023,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L203",
+      "source_location": "L204",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listdirectprocurementworkspaces",
@@ -746035,7 +746035,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L517",
+      "source_location": "L518",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listgeneratedpublications",
@@ -746047,7 +746047,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L266",
+      "source_location": "L267",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listlinkedcontractsfordirect",
@@ -746059,7 +746059,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L314",
+      "source_location": "L315",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listproposalcollections",
@@ -746071,7 +746071,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L333",
+      "source_location": "L334",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listproposaldocuments",
@@ -746083,7 +746083,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L424",
+      "source_location": "L425",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listrequireddocuments",
@@ -746095,7 +746095,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L467",
+      "source_location": "L468",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_recordrequireddocumentattachment",
@@ -746107,7 +746107,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L212",
+      "source_location": "L213",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updatedirectprocurementstage",
@@ -746119,7 +746119,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L232",
+      "source_location": "L233",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updatedirectworkspaceflagswithevent",
@@ -746131,7 +746131,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L456",
+      "source_location": "L457",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updaterequireddocumentrequired",
@@ -746143,7 +746143,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L446",
+      "source_location": "L447",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updaterequireddocumentstatus",
@@ -746155,7 +746155,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L344",
+      "source_location": "L345",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_upsertcontractjustification",
@@ -746167,7 +746167,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L371",
+      "source_location": "L372",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_upsertpricejustification",
@@ -763763,7 +763763,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L357",
+      "source_location": "L358",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763774,7 +763774,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L289",
+      "source_location": "L290",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763796,7 +763796,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L381",
+      "source_location": "L382",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763807,7 +763807,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L493",
+      "source_location": "L494",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763829,7 +763829,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L432",
+      "source_location": "L433",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763840,7 +763840,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L279",
+      "source_location": "L280",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763862,7 +763862,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L505",
+      "source_location": "L506",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763873,7 +763873,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L301",
+      "source_location": "L302",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763884,7 +763884,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L321",
+      "source_location": "L322",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763895,7 +763895,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L483",
+      "source_location": "L484",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763906,7 +763906,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L395",
+      "source_location": "L396",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763917,7 +763917,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L202",
+      "source_location": "L203",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763928,7 +763928,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L516",
+      "source_location": "L517",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763939,7 +763939,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L263",
+      "source_location": "L264",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763950,7 +763950,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L313",
+      "source_location": "L314",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763961,7 +763961,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L332",
+      "source_location": "L333",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -763972,7 +763972,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L423",
+      "source_location": "L424",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764005,7 +764005,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L464",
+      "source_location": "L465",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764016,7 +764016,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L405",
+      "source_location": "L406",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764038,7 +764038,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L414",
+      "source_location": "L415",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764049,7 +764049,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L211",
+      "source_location": "L212",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764071,7 +764071,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L226",
+      "source_location": "L227",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764082,7 +764082,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L455",
+      "source_location": "L456",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764093,7 +764093,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L445",
+      "source_location": "L446",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764104,7 +764104,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L342",
+      "source_location": "L343",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764115,7 +764115,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L369",
+      "source_location": "L370",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement",
@@ -764738,7 +764738,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L389",
+      "source_location": "L390",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getpricejustification",
@@ -764750,7 +764750,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L500",
+      "source_location": "L501",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getratification",
@@ -764762,7 +764762,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L284",
+      "source_location": "L285",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertdirectprocedure",
@@ -764786,7 +764786,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L511",
+      "source_location": "L512",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertgeneratedpublication",
@@ -764798,7 +764798,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L308",
+      "source_location": "L309",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertproposalcollection",
@@ -764810,7 +764810,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L327",
+      "source_location": "L328",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertproposaldocument",
@@ -764822,7 +764822,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L488",
+      "source_location": "L489",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_insertratification",
@@ -764834,7 +764834,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L471",
+      "source_location": "L472",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_recordrequireddocumentattachment",
@@ -764858,7 +764858,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L214",
+      "source_location": "L215",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updatedirectprocurementstage",
@@ -764870,7 +764870,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L249",
+      "source_location": "L250",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updatedirectworkspaceflagswithevent",
@@ -764882,7 +764882,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L449",
+      "source_location": "L450",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updaterequireddocumentstatus",
@@ -764894,7 +764894,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L349",
+      "source_location": "L350",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_upsertcontractjustification",
@@ -764906,7 +764906,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L376",
+      "source_location": "L377",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_upsertpricejustification",
@@ -764942,7 +764942,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L364",
+      "source_location": "L365",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getcontractjustification",
@@ -764966,7 +764966,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L500",
+      "source_location": "L501",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getratification",
@@ -764978,7 +764978,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L208",
+      "source_location": "L209",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listdirectprocurementworkspaces",
@@ -764990,7 +764990,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L521",
+      "source_location": "L522",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listgeneratedpublications",
@@ -765411,7 +765411,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L235",
+      "source_location": "L236",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updatedirectworkspaceflagswithevent",
@@ -765423,7 +765423,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L251",
+      "source_location": "L252",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updatedirectworkspaceflagswithevent",
@@ -765435,7 +765435,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L245",
+      "source_location": "L246",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updatedirectworkspaceflagswithevent",
@@ -765447,7 +765447,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L241",
+      "source_location": "L242",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_updatedirectworkspaceflagswithevent",
@@ -765759,7 +765759,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L389",
+      "source_location": "L390",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getpricejustification",
@@ -765890,7 +765890,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L439",
+      "source_location": "L440",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_getrequireddocument",
@@ -765902,7 +765902,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L428",
+      "source_location": "L429",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_listrequireddocuments",
@@ -765914,7 +765914,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/db/directProcurement.ts",
-      "source_location": "L418",
+      "source_location": "L419",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_db_directprocurement_torequireddocumentrow",
@@ -770505,7 +770505,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/institutionalDecisionService.ts",
-      "source_location": "L215",
+      "source_location": "L217",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_institutionaldecisionservice_recorddirectprocurementpublicity",
@@ -771420,7 +771420,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L38",
+      "source_location": "L39",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_requestprocesslegalopinion",
@@ -771665,6 +771665,30 @@
       "source": "server_services_legalopinionworkspaceservice_signopinionconverge",
       "target": "server_db_institutionalrequests_getrequest",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/services/processLegalOpinionService.ts",
+      "source_location": "L16",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_services_processlegalopinionservice",
+      "target": "server_db_institutionalrequests_getrequest",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "server/services/processLegalOpinionService.ts",
+      "source_location": "L144",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_services_processlegalopinionservice_requeststandalonelegalopinion",
+      "target": "server_db_institutionalrequests_getrequest"
     },
     {
       "relation": "imports",
@@ -772284,7 +772308,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L92",
+      "source_location": "L93",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_getprocesslegalopiniontracking",
@@ -783496,7 +783520,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L88",
+      "source_location": "L89",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_getprocesslegalopiniontracking",
@@ -783508,7 +783532,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_requestprocesslegalopinion",
@@ -784805,7 +784829,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L102",
+      "source_location": "L103",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_getprocesslegalopiniontracking",
@@ -793943,7 +793967,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L84",
+      "source_location": "L85",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_getprocesslegalopiniontracking",
@@ -793955,7 +793979,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L30",
+      "source_location": "L31",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_requestprocesslegalopinion",
@@ -795791,7 +795815,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/institutionalDecisionService.ts",
-      "source_location": "L216",
+      "source_location": "L218",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_institutionaldecisionservice_recorddirectprocurementpublicity",
@@ -795959,7 +795983,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L58",
+      "source_location": "L59",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_requestprocesslegalopinion",
@@ -846307,7 +846331,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L17",
+      "source_location": "L18",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -846379,7 +846403,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L17",
+      "source_location": "L18",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -846392,7 +846416,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L39",
+      "source_location": "L40",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_requestprocesslegalopinion",
@@ -878738,6 +878762,18 @@
       "relation": "imports_from",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "server/services/processLegalOpinionService.ts",
+      "source_location": "L17",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_services_processlegalopinionservice",
+      "target": "server_domain_institutionalrequest",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "server/services/requestObservabilityService.ts",
       "source_location": "L9",
       "weight": 1.0,
@@ -878864,6 +878900,30 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_institutionalrequestservice_requestinstitutionalreview",
+      "target": "server_domain_institutionalrequest_createinstitutionalrequest"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/services/processLegalOpinionService.ts",
+      "source_location": "L17",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_services_processlegalopinionservice",
+      "target": "server_domain_institutionalrequest_createinstitutionalrequest",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "server/services/processLegalOpinionService.ts",
+      "source_location": "L140",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_services_processlegalopinionservice_requeststandalonelegalopinion",
       "target": "server_domain_institutionalrequest_createinstitutionalrequest"
     },
     {
@@ -963675,7 +963735,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963687,7 +963747,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963711,7 +963771,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963723,7 +963783,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963735,7 +963795,7 @@
       "context": "field",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_processopinionrow",
@@ -963747,7 +963807,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963759,7 +963819,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963783,7 +963843,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963796,7 +963856,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L54",
+      "source_location": "L55",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_requestprocesslegalopinion",
@@ -963807,7 +963867,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963819,7 +963879,7 @@
       "context": "field",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L69",
+      "source_location": "L70",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_processopinionrow",
@@ -963831,7 +963891,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963844,7 +963904,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L107",
+      "source_location": "L108",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_getprocesslegalopiniontracking",
@@ -963855,7 +963915,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -963879,7 +963939,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L18",
+      "source_location": "L19",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -1062106,7 +1062166,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L48",
+      "source_location": "L49",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_requestprocesslegalopinion",
@@ -1062118,7 +1062178,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L135",
+      "source_location": "L145",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_requeststandalonelegalopinion",
@@ -1062213,7 +1062273,7 @@
       "context": "field",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L71",
+      "source_location": "L72",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_processopinionrow",
@@ -1062238,7 +1062298,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L95",
+      "source_location": "L96",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice_getprocesslegalopiniontracking",
@@ -1100197,7 +1100257,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L80",
+      "source_location": "L81",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -1100208,7 +1100268,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L23",
+      "source_location": "L24",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -1100219,7 +1100279,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L66",
+      "source_location": "L67",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -1100230,7 +1100290,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L26",
+      "source_location": "L27",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -1100241,7 +1100301,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/services/processLegalOpinionService.ts",
-      "source_location": "L124",
+      "source_location": "L125",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_services_processlegalopinionservice",
@@ -1182578,5 +1182638,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "cc80641bbae71b6fd7f63a2ddc32e5dfbb6aedf0"
+  "built_at_commit": "98522fb1cced0269ffe4013c98cd27fb03762a79"
 }
