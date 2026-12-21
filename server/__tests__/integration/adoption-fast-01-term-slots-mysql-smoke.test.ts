@@ -51,6 +51,8 @@ vi.mock("../../_core/llm", async (orig) => {
 
 const DB = process.env.DATABASE_URL;
 const RUN = Date.now().toString(36);
+// A formalização valida a data do registro no calendário de Brasília (não em UTC): entre 21h e 24h em Brasília o dia UTC já é o seguinte ("futura").
+const TODAY_BRT = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const ORG = 996881;
 const ORG_X = 996882;
 const ORGS = [ORG, ORG_X];
@@ -360,7 +362,7 @@ describe.skipIf(!DB)("ADOPTION-FAST-01 — redação humana de trecho e adoção
     expect(aview1.currentTerm).toMatchObject({ id: aad.termDocument.id, adoptedFromCurrentDraft: true });
     // Formalização governada do apostilamento (caminho real, MECHANISM_ONLY: registro sintético; nenhum ato real) sobre o pin exato do termo adotado ⇒ o termo congela.
     const pinT = (await rows<{ id: string; version: number; content: string }>("SELECT id, version, content FROM official_documents WHERE id = ?", [aad.termDocument.id]))[0];
-    const fz = await mgr.contractWorkspace.formalizeApostille({ contractId: ws.id, apostilleId: ap1.id, signedOn: new Date().toISOString().slice(0, 10), actReference: "Registro sintético (MECHANISM_ONLY)", authorityName: "Autoridade Sintética", authorityRole: "Cargo sintético",
+    const fz = await mgr.contractWorkspace.formalizeApostille({ contractId: ws.id, apostilleId: ap1.id, signedOn: TODAY_BRT, actReference: "Registro sintético (MECHANISM_ONLY)", authorityName: "Autoridade Sintética", authorityRole: "Cargo sintético",
       termPin: { documentId: pinT.id, version: pinT.version, contentHash: createHash("sha256").update(pinT.content).digest("hex") }, idempotencyKey: key("apf") } as any) as any;
     expect(fz.replayed).toBe(false);
     expect((await err(adoptA({ idempotencyKey: key("adopt-a-after-formalize") })))?.message).toMatch(/COMPOSED_TERM_FROZEN/);
