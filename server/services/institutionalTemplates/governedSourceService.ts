@@ -179,6 +179,11 @@ export class GovernedSourceService {
    * Direta e a situação do contrato (minuta) são verificadas pelo chamador (router); aqui o lock do ledger valida contrato + órgão.
    */
   recordContractMinuteFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string }): Promise<RecordedDecision> {
+    // A origem do contrato é fato canônico do próprio registro (Contratação Direta): decisão contraditória não é aceita (nada de ramo de licitação em contrato de Direta).
+    const origem = input.fields && typeof input.fields === "object" && !Array.isArray(input.fields) ? (input.fields as Record<string, unknown>)["decisoes.origemContratacao"] : undefined;
+    if (origem !== undefined && origem !== "contratacao_direta") {
+      throw new TemplateWorkflowError("VALIDATION_FAILED", "a origem deste contrato é a Contratação Direta: a decisão de origem da minuta só pode ser \"contratacao_direta\"");
+    }
     return this.record(ctx, "INSTRUMENT", contractMinuteSubject(input.contractId), input, "registrar os dados da minuta contratual", "minuta");
   }
 

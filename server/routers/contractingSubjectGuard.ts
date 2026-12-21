@@ -32,8 +32,9 @@ export function assertDocumentKindForSubject(kind: ContractingSubjectKind | unde
   if (subject === "direta" && documentKind === "edital") {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Edital não se aplica à Contratação Direta." });
   }
-  // Frente C/E — a instrução da Direta só existe no workspace da Direta; contrato, termos e parecer compostos pelo motor documental
-  // são ancorados no Processo Licitatório (os contratos da Direta seguem o fluxo próprio do workspace de contratos diretos).
+  // Frente C/E — a instrução da Direta só existe no workspace da Direta; termos aditivo/apostilamento e parecer compostos pelo motor documental
+  // são ancorados no Processo Licitatório (a minuta do `contrato` e a extinção do contrato derivado da Direta são as exceções abaixo; aqui a relaxação
+  // só alcança as rotas de exportação por pin exato — a geração é ancorada em `assertCompositionAnchor`).
   if (subject === "licitacao" && documentKind === "instrucao_direta") {
     throw new TRPCError({ code: "BAD_REQUEST", message: "A instrução da Contratação Direta não se aplica ao Processo Licitatório." });
   }

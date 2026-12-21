@@ -8705,8 +8705,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractWorkspaceRouter.ts": {
-    "mtime": 1797775739.9796278,
-    "ast_hash": "d12d03dfb425d07be8974a0d086b99ce",
+    "mtime": 1797815832.4306378,
+    "ast_hash": "5a3326e3e52237309d16f24e6c0c0a42",
     "semantic_hash": ""
   },
   "server/routers/contractsRouter.ts": {
@@ -14275,8 +14275,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedSourceService.ts": {
-    "mtime": 1797813404.1250927,
-    "ast_hash": "ab1487923db84f462007508304352a0b",
+    "mtime": 1797815825.9426835,
+    "ast_hash": "27741b20cfee2e197756a28ffbcb7370",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/modelPackages.ts": {
@@ -16405,8 +16405,8 @@
     "semantic_hash": ""
   },
   "server/routers/contractingSubjectGuard.ts": {
-    "mtime": 1797813480.3629909,
-    "ast_hash": "ffcac196136c49ffb947f1113e2378ba",
+    "mtime": 1797815825.9433174,
+    "ast_hash": "04825142f21b20edb7e70a41e69fa49b",
     "semantic_hash": ""
   },
   "server/services/contractingSubjectReconciliationService.ts": {
@@ -18675,8 +18675,8 @@
     "semantic_hash": ""
   },
   "server/services/boundDocumentCompositionService.ts": {
-    "mtime": 1797813495.8613813,
-    "ast_hash": "bbd274f89a61fe8346731b600ed682ea",
+    "mtime": 1797815825.9431229,
+    "ast_hash": "78d37b75c8a2947397b4c7e0dc8bb89b",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/cdProgressiveFidelityCandidates.ts": {
@@ -18970,8 +18970,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-contract-model-adoption-01-mysql-smoke.test.ts": {
-    "mtime": 1797815064.1437178,
-    "ast_hash": "65c6600aaef0e06c98db606b3bb77618",
+    "mtime": 1797815832.444586,
+    "ast_hash": "0d6efc2fe93b856415fa136a89c5bb80",
     "semantic_hash": ""
   },
   "server/__tests__/unit/direct-contract-model-adoption-01-paths.test.ts": {

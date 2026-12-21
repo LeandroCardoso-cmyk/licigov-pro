@@ -265,7 +265,8 @@ export async function getContractBoundComposition(p: {
     : null;
   // Origem Direta: os fatos pendentes da extinção são oferecidos NO registro do contrato (a instrução ratificada nunca é destino de gravação).
   // Pendência da instrução (ex.: natureza do objeto) não é oferecida: continua explícita no pré-voo, sem preenchimento presumido.
-  const governed = directOrigin && catalog && pendingPaths.length
+  // Minuta fora de `minuta`: a captura não é oferecida (o servidor recusaria a gravação); a razão do bloqueio segue explícita em `compositionBlockedReason`.
+  const governed = directOrigin && !(directMinute && closedReason) && catalog && pendingPaths.length
     ? await computeGovernedCapture({ organizationId: p.organizationId, processId: ws.originProcess, catalog, pendingPaths, ...(directExtinction ? { extinctionContractId: ws.id } : { minuteContractId: ws.id }) }) : null;
   return {
     ...base, model, references, preflight, governed,

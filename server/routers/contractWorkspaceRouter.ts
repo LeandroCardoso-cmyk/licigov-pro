@@ -336,7 +336,7 @@ export const contractWorkspaceRouter = router({
   /**
    * HOM-MODEL-JOURNEY-01 — minuta do CONTRATO pelo modelo institucional da NATUREZA declarada no processo de origem (bens, serviços,
    * obras/engenharia), com este contrato como sujeito pinado. Somente leitura; a composição usa a rota comum (sem IA obrigatória; trechos de
-   * IA do modelo ficam como pendência). Avulso/Direta/sem natureza/sem vínculo ⇒ condição explícita; a geração atual continua.
+   * IA do modelo ficam como pendência). Avulso/sem natureza/sem vínculo ⇒ condição explícita; a geração atual continua. Contrato de origem Direta: compõe sobre o workspace da Direta (DIRECT-CONTRACT-MODEL-ADOPTION-01).
    */
   templateComposition: tenantProcedure
     .input(z.object({ contractId: z.string().min(1), kind: z.enum(["contrato", "rescisao"]).optional() }))

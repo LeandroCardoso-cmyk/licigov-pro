@@ -150,7 +150,8 @@ describe.skipIf(!DB)("DIRECT-CONTRACT-MODEL-ADOPTION-01 — minuta contratual de
     await mgr.institutionalTemplates.governed.recordContractFields({ contractId, source: "CONTRACT", catalogVersion: ctr.catalog.version, fields: cFields, expectedRevision: 0, confirm: true, idempotencyKey: key("cf"), decision: decision() } as any);
 
     const pAll = governedFieldsFor("PROCESS", { ...E2E_SCENARIO, "processo.naturezaObjeto": "serviço comum" }, ctr.catalog as any);
-    const minuteFields = Object.fromEntries(Object.entries(pAll).filter(([path]) => isContractMinutePath(path)));
+    // A origem do contrato é a Contratação Direta (decisão coerente com a origem canônica do contrato).
+    const minuteFields = { ...Object.fromEntries(Object.entries(pAll).filter(([path]) => isContractMinutePath(path))), "decisoes.origemContratacao": "contratacao_direta" };
     expect(Object.keys(minuteFields).length).toBeGreaterThan(5);
     const lineage = () => rows<{ id: string; version: number; metadata: unknown }>("SELECT id, version, metadata FROM official_documents WHERE tenant_id = ? AND lineage_id = ? ORDER BY version",
       [ORG, computeLineageId({ tenantId: ORG, businessDomain: "contratos", documentType: "contrato" as any, origin: contractId })]);
@@ -216,6 +217,7 @@ describe.skipIf(!DB)("DIRECT-CONTRACT-MODEL-ADOPTION-01 — minuta contratual de
     expect((await err(rec(opr)))?.code).toBe("FORBIDDEN");
     expect((await err(rec(mgr, { fields: { ...minuteFields, naturezaObjeto: "bem comum" } })))?.message).toMatch(/INSTRUMENT_FIELD_OWNED/);   // fato da instrução nunca entra aqui
     expect((await err(rec(mgr, { confirm: false })))).not.toBeNull();
+    expect((await err(rec(mgr, { fields: { ...minuteFields, "decisoes.origemContratacao": "licitacao" } })))?.message).toMatch(/Contratação Direta/);   // origem contraditória recusada
     await conn.execute("UPDATE contract_workspaces SET status = 'vigente' WHERE organization_id = ? AND id = ?", [ORG, contractId]);
     expect((await err(rec(mgr, { idempotencyKey: key("min-vig") })))?.message).toMatch(/já não está em minuta/);                               // fora de minuta: não se elabora mais
     await conn.execute("UPDATE contract_workspaces SET status = 'minuta' WHERE organization_id = ? AND id = ?", [ORG, contractId]);
