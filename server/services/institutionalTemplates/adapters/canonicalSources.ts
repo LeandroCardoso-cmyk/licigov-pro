@@ -31,7 +31,7 @@ import { resolveActiveReferenceSet } from "../../../db/legalReference";
 import type { VariableCatalog2 } from "../../../domain/institutionalTemplates";
 import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTemplates/composer";
 import {
-  applyFieldsToData, EXTINCTION_PATH_PREFIXES, instrumentKindOfPath, isExtinctionPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
+  applyFieldsToData, CONTRACT_MINUTE_MARKER_PATHS, EXTINCTION_PATH_PREFIXES, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
 } from "../../../domain/institutionalTemplates/governedSources";
 import { SUBJECT_BOUND_SOURCES_2, type VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
 import { canonicalDocumentItems, loadApprovedContextItems } from "../../authoring/authoringContext";
@@ -99,6 +99,8 @@ interface Memo {
   instrument?: { kind: InstrumentKind; id: string; subjectId: string } | null;
   /** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — registro da extinção do contrato (origem Direta) pinado. `null` = não se aplica. */
   extinction?: { contractId: string; subjectId: string } | null;
+  /** DIRECT-CONTRACT-MODEL-ADOPTION-01 — registro da minuta contratual do contrato de origem Direta (`<contrato>:contract`). */
+  minute?: { contractId: string; subjectId: string } | null;
 }
 
 /** Projeções determinísticas (ZERO_REENTRY) das variáveis da fonte: base sobre a qual a decisão humana registrada prevalece. */
@@ -341,6 +343,25 @@ async function pinnedExtinctionSubject(rc: SourceReadContext, m: Memo): Promise<
   return (m.extinction = { contractId: ws.id, subjectId: `${ws.id}:extinction` });
 }
 
+/**
+ * DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos pós-ratificação da MINUTA contratual do CONTRATO pinado quando ele se originou da Contratação Direta (a
+ * instrução ratificada é protegida): registro próprio `<contrato>:contract`. Só os catálogos dos modelos de contrato (declaram `contrato.atoAutorizacaoContratacao`
+ * / `contrato.origemResumo`) o ativam — edital/TR/projeto básico/aditivo/extinção nunca o leem. Contrato do órgão, vinculado a ESTE processo, originado
+ * de Direta e sem pin de termo; qualquer outro caso ⇒ `null` (contrato de origem licitatória segue no registro do processo, inalterado).
+ */
+async function pinnedContractMinuteSubject(rc: SourceReadContext, m: Memo): Promise<{ contractId: string; subjectId: string } | null> {
+  if (m.minute !== undefined) return m.minute;
+  const contractId = rc.subjects?.contractId;
+  const isContractModel = rc.catalog.vars.some((v) => v.source === "PROCESS" && CONTRACT_MINUTE_MARKER_PATHS.includes(v.path));
+  if (!contractId || !isContractModel || rc.subjects?.addendumId || rc.subjects?.apostilleId) return (m.minute = null);
+  const db = await getDb();
+  if (!db) throw unavailable("PROCESS", "DB_UNAVAILABLE", "persistência indisponível");
+  const [ws] = await db.select({ id: contractWorkspacesTable.id, originProcess: contractWorkspacesTable.originProcess, originType: contractWorkspacesTable.originType }).from(contractWorkspacesTable)
+    .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, rc.organizationId))).limit(1);
+  if (!ws || ws.originType !== "contratacao_direta" || ws.originProcess !== rc.processId) return (m.minute = null);
+  return (m.minute = { contractId: ws.id, subjectId: `${ws.id}:contract` });
+}
+
 /** Remove um caminho pontilhado (projeção eventual) sem tocar irmãos. */
 function deleteNested(data: Record<string, unknown>, path: string): void {
   const parts = path.split(".");
@@ -472,7 +493,20 @@ export async function resolveSourcesV2(
         // Fatos da extinção (`extincao.*`, `decisoes.extincao*`) vêm SÓ do registro da extinção; a designação do gestor usa o registro do contrato
         // quando houver e, senão, a já declarada no processo (ex.: parâmetro do TR da Direta) — uma informação, um preenchimento.
         if (extinction) for (const path of extinctionPaths) { if (path !== "gestorContrato" || path in extinctionSection) { skip.add(path); deleteNested(data, path); } }
+        // DIRECT-CONTRACT-MODEL-ADOPTION-01 — minuta contratual de origem Direta: os fatos pós-ratificação do contrato (gestor/fiscal, reajuste, garantia, ato e
+        // resumo de origem) vêm do registro `<contrato>:contract` QUANDO registrados; o que o registro da minuta não traz continua vindo do registro do processo
+        // (instrução da Direta) — nunca inventado, nunca duplicado. Valor do contrato prevalece sobre o do processo SÓ onde existe.
+        const minute = instrument || extinction ? null : await pinnedContractMinuteSubject(rc, memo);
+        const minuteRecord = minute ? await readGovernedRecord(rc.organizationId, "INSTRUMENT", minute.subjectId, rc.catalog) : null;
+        const minuteSection = Object.fromEntries(Object.entries(minuteRecord?.payload.sections.PROCESS ?? {})
+          .filter(([path]) => isContractMinutePath(path) && rc.catalog.vars.some((v) => v.source === "PROCESS" && v.path === path)));
+        for (const path of Object.keys(minuteSection)) { skip.add(path); deleteNested(data, path); }
         const governed = await govern(rc, memo, source, data, await processRecordOf(rc, memo), skip);
+        if (minute) {
+          try { applyFieldsToData(governed, minuteSection); } catch (e) { throw unavailable(source, "GOVERNED_FIELD_CONFLICT", e instanceof Error ? e.message : "conflito de campos governados"); }
+          // A fonte EFETIVA entra no snapshot (digest do M1/M2): a minuta de origem Direta nunca é confundida com a do processo.
+          governed["instrumento"] = { minuta: minute.contractId };
+        }
         if (extinction) {
           const section = extinctionSection;
           try { applyFieldsToData(governed, section); } catch (e) { throw unavailable(source, "GOVERNED_FIELD_CONFLICT", e instanceof Error ? e.message : "conflito de campos governados"); }

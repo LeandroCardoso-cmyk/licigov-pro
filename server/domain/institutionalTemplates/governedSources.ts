@@ -74,6 +74,24 @@ export const EXTINCTION_EXACT_PATHS: readonly string[] = Object.freeze(["gestorC
 export function isExtinctionPath(path: string): boolean {
   return EXTINCTION_EXACT_PATHS.includes(path) || EXTINCTION_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
+/**
+ * DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos PÓS-RATIFICAÇÃO da MINUTA CONTRATUAL (fonte PROCESS dos modelos `contrato-*`) de um contrato originado de
+ * Contratação Direta RATIFICADA: designações (gestor/fiscal), índice de reajuste, decisões de garantia e o ato/resumo de origem do contrato. A instrução
+ * ratificada é protegida e não os declara; ficam no registro do instrumento `<contrato>:contract` (escopo INSTRUMENT, mesmo ledger), com precedência
+ * sobre o registro do processo SÓ quando presentes (uma informação, um preenchimento). Contrato de origem licitatória segue no registro do processo
+ * (comportamento inalterado) — por isso NÃO fazem parte de `INSTRUMENT_PATH_PREFIXES`.
+ */
+export const CONTRACT_MINUTE_PATHS: readonly string[] = Object.freeze([
+  "fiscalContrato", "gestorContrato", "indiceReajuste", "percentualGarantiaContratual",
+  "contrato.atoAutorizacaoContratacao", "contrato.origemResumo",
+  "decisoes.exigeGarantiaContratual", "decisoes.garantiaObraSuperior", "decisoes.garantiaSeguroRetomada", "decisoes.origemContratacao", "decisoes.projetoExecutivoPosterior",
+]);
+/** Caminhos que SÓ os catálogos dos modelos de contrato declaram (ativam o registro da minuta; edital/TR/aditivo/extinção nunca o leem). */
+export const CONTRACT_MINUTE_MARKER_PATHS: readonly string[] = Object.freeze(["contrato.atoAutorizacaoContratacao", "contrato.origemResumo"]);
+/** Caminho (fonte PROCESS) reservado ao registro da minuta contratual do contrato de origem Direta. */
+export function isContractMinutePath(path: string): boolean {
+  return CONTRACT_MINUTE_PATHS.includes(path);
+}
 /** Recusa estável: fato de instrumento gravado no registro do PROCESSO (ou de outro tipo de instrumento). */
 export const INSTRUMENT_FIELD_OWNED = "INSTRUMENT_FIELD_OWNED";
 

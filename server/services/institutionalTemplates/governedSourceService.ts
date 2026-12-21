@@ -8,7 +8,7 @@
  */
 import type { TemplateIssue } from "../../domain/institutionalTemplates";
 import {
-  BUDGET_DISCLOSURES, GOVERNED_FIELDS_SCHEMA, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, isExtinctionPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
+  BUDGET_DISCLOSURES, GOVERNED_FIELDS_SCHEMA, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
   type BudgetDisclosure, type GovernedPayload, type GovernedScope, type InstrumentKind,
 } from "../../domain/institutionalTemplates/governedSources";
 import { ALWAYS_DERIVED, DERIVED_VARIABLES } from "../../domain/institutionalTemplates/certameAuthority";
@@ -59,7 +59,12 @@ export function extinctionSubject(contractId: string): string {
   if (!/^[A-Za-z0-9_-]{1,20}$/.test(contractId)) throw new TemplateWorkflowError("VALIDATION_FAILED", "identificador de contrato inválido");
   return `${contractId}:extinction`;
 }
-type RecordOwner = InstrumentKind | "extincao";
+/** DIRECT-CONTRACT-MODEL-ADOPTION-01 — assunto do registro dos fatos da MINUTA contratual de um contrato de origem Direta (`<contratoId>:contract`). */
+export function contractMinuteSubject(contractId: string): string {
+  if (!/^[A-Za-z0-9_-]{1,20}$/.test(contractId)) throw new TemplateWorkflowError("VALIDATION_FAILED", "identificador de contrato inválido");
+  return `${contractId}:contract`;
+}
+type RecordOwner = InstrumentKind | "extincao" | "minuta";
 
 export class GovernedSourceService {
   constructor(private readonly catalogs: VariableCatalogPort) {}
@@ -82,12 +87,12 @@ export class GovernedSourceService {
     // Extinção (origem Direta): os caminhos `extincao.*`/`decisoes.extincao*`/`gestorContrato` são do registro da EXTINÇÃO só quando este É o registro
     // da extinção; no registro do processo (licitação) continuam fatos do processo e nos demais instrumentos são recusados (nunca ignorados).
     const ownerOf = (path: string): RecordOwner | undefined => (input.source === "PROCESS"
-      ? (instrument === "extincao" && isExtinctionPath(path) ? "extincao" : instrumentKindOfPath(path)) : undefined);
+      ? (instrument === "extincao" && isExtinctionPath(path) ? "extincao" : instrument === "minuta" && isContractMinutePath(path) ? "minuta" : instrumentKindOfPath(path)) : undefined);
     if (input.fields && typeof input.fields === "object" && !Array.isArray(input.fields)) {
       const misplaced = Object.keys(input.fields).filter((path) => ownerOf(path) !== instrument);
       if (misplaced.length) {
         throw new TemplateWorkflowError("VALIDATION_FAILED", instrument
-          ? `${INSTRUMENT_FIELD_OWNED}: este registro aceita só os fatos ${instrument === "extincao" ? "da extinção do contrato" : instrument === "aditivo" ? "do termo aditivo informado" : "do apostilamento informado"}`
+          ? `${INSTRUMENT_FIELD_OWNED}: este registro aceita só os fatos ${instrument === "extincao" ? "da extinção do contrato" : instrument === "minuta" ? "da minuta contratual (designações, garantia, reajuste e origem do contrato)" : instrument === "aditivo" ? "do termo aditivo informado" : "do apostilamento informado"}`
           : `${INSTRUMENT_FIELD_OWNED}: fatos de termo aditivo/apostilamento são registrados no PRÓPRIO instrumento, não no processo`,
           misplaced.slice(0, 20).map((path) => ({ code: INSTRUMENT_FIELD_OWNED, path: `${input.source}.${path}`, message: "caminho reservado ao registro do instrumento" })));
       }
@@ -166,6 +171,15 @@ export class GovernedSourceService {
    */
   recordContractExtinctionFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string }): Promise<RecordedDecision> {
     return this.record(ctx, "INSTRUMENT", extinctionSubject(input.contractId), input, "registrar os dados da extinção do contrato", "extincao");
+  }
+
+  /**
+   * DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos da MINUTA contratual de um contrato originado de Contratação Direta ratificada: registro PRÓPRIO do contrato
+   * (assunto `<contratoId>:contract`, escopo INSTRUMENT, mesmo ledger/CAS/idempotência). Nunca grava no registro da instrução (protegido). A origem
+   * Direta e a situação do contrato (minuta) são verificadas pelo chamador (router); aqui o lock do ledger valida contrato + órgão.
+   */
+  recordContractMinuteFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string }): Promise<RecordedDecision> {
+    return this.record(ctx, "INSTRUMENT", contractMinuteSubject(input.contractId), input, "registrar os dados da minuta contratual", "minuta");
   }
 
   /** DOC-MODELS (Frente C) — fatos do PARECER como sujeito documental próprio (assunto = id do workspace do parecer do órgão). */

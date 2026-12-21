@@ -65,16 +65,19 @@ function TableEditor({ field, value, onChange, disabled }: { field: BlockingFiel
   );
 }
 
-export default function GovernedFieldsCapture({ processId, governed, onRecorded, testId, disabled = false, note, extinctionContractId }: {
+export default function GovernedFieldsCapture({ processId, governed, onRecorded, testId, disabled = false, note, extinctionContractId, minuteContractId }: {
   processId: string; governed: GovernedCapture; onRecorded: () => void | Promise<unknown>; testId?: string; disabled?: boolean; note?: string;
   /** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da extinção de contrato de origem Direta: gravados no registro do PRÓPRIO contrato (a instrução ratificada é protegida). */
   extinctionContractId?: string;
+  /** DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos da minuta contratual de contrato de origem Direta: gravados no registro do PRÓPRIO contrato. */
+  minuteContractId?: string;
 }) {
   const { hasInstitutionalRole } = useOrgRole();
   const canRecord = hasInstitutionalRole("manager");
   const recordProcess = trpc.institutionalTemplates.governed.recordProcessFields.useMutation();
   const recordExtinction = trpc.institutionalTemplates.governed.recordContractExtinctionFields.useMutation();
-  const record = extinctionContractId ? recordExtinction : recordProcess;
+  const recordMinute = trpc.institutionalTemplates.governed.recordContractMinuteFields.useMutation();
+  const record = extinctionContractId ? recordExtinction : minuteContractId ? recordMinute : recordProcess;
   const [edits, setEdits] = React.useState<Record<string, string>>({});
   const keys = React.useRef<Record<string, string>>({});
   const [notice, setNotice] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -89,13 +92,14 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
       for (const w of writes) {
         const idempotencyKey = (keys.current[w.source] ??= newKey());
         if (extinctionContractId) await recordExtinction.mutateAsync({ contractId: extinctionContractId, source: "PROCESS", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, idempotencyKey });
+        else if (minuteContractId) await recordMinute.mutateAsync({ contractId: minuteContractId, source: "PROCESS", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, idempotencyKey });
         else await recordProcess.mutateAsync({ processId, source: w.source as "LIFECYCLE", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, idempotencyKey });
         delete keys.current[w.source];
         rev += 1;
       }
       setEdits({});
       await onRecorded();
-      setNotice({ kind: "ok", text: extinctionContractId ? "Dados da extinção registrados no contrato." : "Dados do processo registrados." });
+      setNotice({ kind: "ok", text: extinctionContractId ? "Dados da extinção registrados no contrato." : minuteContractId ? "Dados da minuta registrados no contrato." : "Dados do processo registrados." });
     } catch (e) {
       const err = e as { message?: string; data?: { code?: string } };
       if (err.data?.code) keys.current = {};
@@ -106,8 +110,8 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
 
   return (
     <fieldset className="space-y-2 rounded-md border border-amber-300 p-2" data-testid={testId ?? "governed-fields-capture"}>
-      <legend className="px-1 text-xs font-semibold text-foreground">{extinctionContractId ? "Dados da extinção ainda não registrados no contrato" : "Dados obrigatórios ainda não registrados no processo"}</legend>
-      <p className="text-[11px] text-muted-foreground">{note ?? (extinctionContractId ? "Estes dados valem para a extinção deste contrato e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : "Informe uma só vez: o valor fica no processo e é reutilizado pelos demais documentos. Nada é preenchido automaticamente.")}</p>
+      <legend className="px-1 text-xs font-semibold text-foreground">{extinctionContractId ? "Dados da extinção ainda não registrados no contrato" : minuteContractId ? "Dados da minuta ainda não registrados no contrato" : "Dados obrigatórios ainda não registrados no processo"}</legend>
+      <p className="text-[11px] text-muted-foreground">{note ?? (extinctionContractId ? "Estes dados valem para a extinção deste contrato e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : minuteContractId ? "Estes dados valem para a minuta deste contrato (designações, garantia, reajuste e origem) e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : "Informe uma só vez: o valor fica no processo e é reutilizado pelos demais documentos. Nada é preenchido automaticamente.")}</p>
       {governed.blockingFields.map((f) => {
         const Wrap = (f.type === "table" ? "div" : "label") as React.ElementType;
         return (

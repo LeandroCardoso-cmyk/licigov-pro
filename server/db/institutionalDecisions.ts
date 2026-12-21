@@ -79,7 +79,8 @@ export async function lockDecisionSubject(
   if (subjectType === "contract.instrument_fields") {
     // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da EXTINÇÃO do contrato (`<contractId>:extinction`): sem linha própria; trava só o contrato.
     const parts = subjectId.split(":");
-    if (parts.length === 2 && parts[1] === "extinction") {
+    // DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos da MINUTA contratual (`<contractId>:contract`): mesma trava (só o contrato).
+    if (parts.length === 2 && (parts[1] === "extinction" || parts[1] === "contract")) {
       const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
         .where(and(eq(contractWorkspacesTable.id, parts[0]), eq(contractWorkspacesTable.organizationId, organizationId)))
         .for("update");

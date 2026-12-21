@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 (globalThis as { React?: typeof React }).React = React;
 
-vi.mock("./lib/trpc", () => ({ trpc: { institutionalTemplates: { governed: { recordProcessFields: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false }) }, recordContractExtinctionFields: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false }) } } } } }));
+vi.mock("./lib/trpc", () => ({ trpc: { institutionalTemplates: { governed: { recordProcessFields: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false }) }, recordContractExtinctionFields: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false }) }, recordContractMinuteFields: { useMutation: () => ({ mutateAsync: async () => ({}), isPending: false }) } } } } }));
 vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasInstitutionalRole: () => true, hasRole: () => true }) }));
 
 import GovernedFieldsCapture from "./components/procurement/GovernedFieldsCapture";

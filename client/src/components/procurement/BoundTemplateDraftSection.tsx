@@ -170,6 +170,10 @@ export default function BoundTemplateDraftSection(props: Props) {
       {model.status === "BOUND" && view.governed && isContract && (view as { governedTarget?: { kind: string; contractId: string } | null }).governedTarget?.kind === "contract_extinction" && (
         <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} extinctionContractId={props.contractId} />
       )}
+      {/* DIRECT-CONTRACT-MODEL-ADOPTION-01 — minuta contratual de contrato derivado da Direta: dados da minuta gravados no registro do próprio contrato. */}
+      {model.status === "BOUND" && view.governed && isContract && (view as { governedTarget?: { kind: string; contractId: string } | null }).governedTarget?.kind === "contract_minute" && (
+        <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} minuteContractId={props.contractId} />
+      )}
       {model.status === "BOUND" && !view.canCompose && view.compositionBlockedReason && preflight?.status !== "BLOCKED" && (
         <p className="text-xs text-amber-700 dark:text-amber-300">{plainMessage(view.compositionBlockedReason)}</p>
       )}

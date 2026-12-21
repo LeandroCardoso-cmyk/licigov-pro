@@ -94,7 +94,7 @@ export interface BoundDocumentCompositionView {
    * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — quando `governed` se refere aos fatos da EXTINÇÃO de contrato de origem Direta, o destino da gravação é o
    * registro do próprio contrato (`governed.recordContractExtinctionFields`), nunca o da instrução (protegido).
    */
-  readonly governedTarget?: { readonly kind: "contract_extinction"; readonly contractId: string } | null;
+  readonly governedTarget?: { readonly kind: "contract_extinction" | "contract_minute"; readonly contractId: string } | null;
 }
 
 const reasonOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -230,14 +230,18 @@ export async function getContractBoundComposition(p: {
   // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — o termo de extinção de contrato originado de Contratação Direta (ratificada) compõe pelo MESMO motor, com o
   // workspace da Direta como processo de origem do contrato e a própria extinção como registro dos fatos; a minuta contratual segue ancorada na licitação.
   const directExtinction = kind === "rescisao" && ws.originType === "contratacao_direta" && !!ws.originProcess;
-  const subjectKind: ContractingSubjectKind = directExtinction ? "direta" : "licitacao";
+  // DIRECT-CONTRACT-MODEL-ADOPTION-01 — a minuta contratual (`contrato`, modelo por natureza) do contrato derivado da Direta compõe pelo MESMO motor, sobre o
+  // workspace da Direta como processo de origem; os fatos pós-ratificação do contrato têm registro próprio (`<contrato>:contract`).
+  const directMinute = kind === "contrato" && ws.originType === "contratacao_direta" && !!ws.originProcess;
+  const directOrigin = directExtinction || directMinute;
+  const subjectKind: ContractingSubjectKind = directOrigin ? "direta" : "licitacao";
   const base = { documentKind: kind, subjectKind, processId: ws.originProcess, reviewNotice: TEMPLATE_REVIEW_NOTICE };
   const unavailable = (code: string, reason: string): BoundDocumentCompositionView => ({
     ...base, model: { status: "UNAVAILABLE", code, reason }, references: [], preflight: null, governed: null, draft: null, review: null, canCompose: false, compositionBlockedReason: reason,
   });
-  if (!directExtinction && (!ws.originProcess || ws.originType !== "processo_licitatorio")) {
+  if (!directOrigin && (!ws.originProcess || ws.originType !== "processo_licitatorio")) {
     return unavailable("CONTRACT_WITHOUT_PROCUREMENT_ORIGIN", ws.originType === "contratacao_direta"
-      ? "Contrato originado de Contratação Direta: a minuta por modelo institucional do contrato é ancorada no Processo Licitatório; a geração atual continua disponível."
+      ? "Contrato originado de Contratação Direta: este documento por modelo institucional é ancorado no Processo Licitatório; a geração atual continua disponível."
       : "Contrato avulso, sem processo de origem: o modelo por natureza depende da natureza do objeto registrada no processo de origem; a geração atual continua disponível.");
   }
   const subject = await getContractingSubjectView(p.organizationId, ws.originProcess);
@@ -261,10 +265,11 @@ export async function getContractBoundComposition(p: {
     : null;
   // Origem Direta: os fatos pendentes da extinção são oferecidos NO registro do contrato (a instrução ratificada nunca é destino de gravação).
   // Pendência da instrução (ex.: natureza do objeto) não é oferecida: continua explícita no pré-voo, sem preenchimento presumido.
-  const governed = directExtinction && catalog && pendingPaths.length
-    ? await computeGovernedCapture({ organizationId: p.organizationId, processId: ws.originProcess, catalog, pendingPaths, extinctionContractId: ws.id }) : null;
+  const governed = directOrigin && catalog && pendingPaths.length
+    ? await computeGovernedCapture({ organizationId: p.organizationId, processId: ws.originProcess, catalog, pendingPaths, ...(directExtinction ? { extinctionContractId: ws.id } : { minuteContractId: ws.id }) }) : null;
   return {
-    ...base, model, references, preflight, governed, ...(directExtinction ? { governedTarget: { kind: "contract_extinction" as const, contractId: ws.id } } : {}),
+    ...base, model, references, preflight, governed,
+    ...(directOrigin ? { governedTarget: { kind: directExtinction ? "contract_extinction" as const : "contract_minute" as const, contractId: ws.id } } : {}),
     draft: draft ? { id: draft.id, title: draft.title, content, contentHash: draft.contentHash, status: null, updatedAt: draft.updatedAt, composedByTemplate: !!draft.generationManifestId, generationManifestId: draft.generationManifestId, templateRevisionId: draft.templateRevisionId } : null,
     review: review ? { status: review.status, issues: review.issues, unresolvedMarkers: review.unresolvedMarkers } : null,
     legalOpinionId: draft?.legalOpinionId ?? null,
