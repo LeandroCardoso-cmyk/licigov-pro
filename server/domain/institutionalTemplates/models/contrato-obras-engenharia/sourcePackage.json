@@ -1,0 +1,25 @@
+{
+  "modelKey": "CT_CONTRATO_OBRAS_ENGENHARIA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-contrato-obras-engenharia-v1.0.0-draft.md",
+        "sha256": "0b4e4d61789f8122c3759d3ef656e84c887b2c06359ad1e7d3425efe3763a142",
+        "bytes": 53431,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-contratos-v1.0.0-draft.md",
+        "sha256": "d0ab2addb964a1289d0815d54481160566ecff383da62dc2d75f999b3f44110c",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

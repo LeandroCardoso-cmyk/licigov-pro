@@ -1,0 +1,807 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "TR_TERMO_REFERENCIA_BENS_SERVICOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "tr-bens-servicos/1.0.0-draft.c3",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "AUTORIDADE_COMPETENTE_CARGO": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteCargo"
+    },
+    "AUTORIDADE_COMPETENTE_NOME": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteNome"
+    },
+    "AUTORIZACAO_ATIVIDADE_EXIGIDA": {
+      "kind": "variable",
+      "var": "habilitacao.autorizacaoAtividadeExigida"
+    },
+    "BASE_INCIDENCIA_DESCONTO": {
+      "kind": "variable",
+      "var": "julgamento.baseIncidenciaDesconto"
+    },
+    "CANAL_AGENDAMENTO_VISITA": {
+      "kind": "variable",
+      "var": "habilitacao.canalAgendamentoVisita"
+    },
+    "CANAL_COMUNICACAO_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.canalComunicacaoContrato"
+    },
+    "CONDICOES_SUBCONTRATACAO": {
+      "kind": "variable",
+      "var": "contratacao.condicoesSubcontratacao"
+    },
+    "CRITERIOS_AVALIACAO_AMOSTRA": {
+      "kind": "variable",
+      "var": "habilitacao.criteriosAvaliacaoAmostra"
+    },
+    "CRITERIOS_PROVA_CONCEITO": {
+      "kind": "variable",
+      "var": "habilitacao.criteriosProvaConceito"
+    },
+    "CRITERIOS_REMUNERACAO_VARIAVEL": {
+      "kind": "variable",
+      "var": "tr.criteriosRemuneracaoVariavel"
+    },
+    "CRITERIO_JULGAMENTO": {
+      "kind": "variable",
+      "var": "julgamento.criterioJulgamento"
+    },
+    "CRITERIO_MEDICAO": {
+      "kind": "variable",
+      "var": "contratacao.criterioMedicao"
+    },
+    "DATA_EMISSAO_DOCUMENTO": {
+      "kind": "variable",
+      "var": "documento.dataEmissao"
+    },
+    "DATA_ORCAMENTO_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.dataOrcamentoEstimado"
+    },
+    "DECLARACOES_ESPECIFICAS_OBJETO": {
+      "kind": "variable",
+      "var": "habilitacao.declaracoesEspecificasObjeto"
+    },
+    "DESCRICAO_PASTA_TECNICA": {
+      "kind": "variable",
+      "var": "processo.descricaoPastaTecnica"
+    },
+    "DOCUMENTOS_LIQUIDACAO": {
+      "kind": "variable",
+      "var": "contratacao.documentosLiquidacao"
+    },
+    "DOTACAO_ORCAMENTARIA": {
+      "kind": "variable",
+      "var": "julgamento.dotacaoOrcamentaria"
+    },
+    "ESPECIFICACAO_TECNICA_DETALHADA": {
+      "kind": "variable",
+      "var": "tr.especificacaoTecnicaDetalhada"
+    },
+    "ETP_CICLO_VIDA_OBJETO": {
+      "kind": "variable",
+      "var": "etp.cicloVidaObjeto"
+    },
+    "ETP_CRITERIOS_SUSTENTABILIDADE": {
+      "kind": "variable",
+      "var": "etp.criteriosSustentabilidade"
+    },
+    "ETP_DESCRICAO_NECESSIDADE": {
+      "kind": "variable",
+      "var": "etp.descricaoNecessidade"
+    },
+    "ETP_DESCRICAO_SOLUCAO": {
+      "kind": "variable",
+      "var": "etp.descricaoSolucao"
+    },
+    "ETP_NORMAS_TECNICAS_APLICAVEIS": {
+      "kind": "variable",
+      "var": "etp.normasTecnicasAplicaveis"
+    },
+    "ETP_RESULTADOS_PRETENDIDOS": {
+      "kind": "control",
+      "var": "controle.etpResultadosPretendidos"
+    },
+    "EXTRATO_ETP": {
+      "kind": "variable",
+      "var": "tr.extratoEtp"
+    },
+    "FINALIDADES_TRATAMENTO_DADOS": {
+      "kind": "variable",
+      "var": "contratacao.finalidadesTratamentoDados"
+    },
+    "FISCAL_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.fiscalContrato"
+    },
+    "FONTE_RECURSOS": {
+      "kind": "variable",
+      "var": "julgamento.fonteRecursos"
+    },
+    "FORMA_ADJUDICACAO": {
+      "kind": "variable",
+      "var": "tr.formaAdjudicacao"
+    },
+    "FORMA_FORNECIMENTO": {
+      "kind": "variable",
+      "var": "contratacao.formaFornecimento"
+    },
+    "FORMA_PAGAMENTO": {
+      "kind": "variable",
+      "var": "contratacao.formaPagamento"
+    },
+    "FORMA_SELECAO_FORNECEDOR": {
+      "kind": "variable",
+      "var": "julgamento.formaSelecaoFornecedor"
+    },
+    "GARANTIA_PRODUTO": {
+      "kind": "variable",
+      "var": "tr.garantiaProduto"
+    },
+    "GESTOR_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.gestorContrato"
+    },
+    "INDICACAO_MARCA_MODELO": {
+      "kind": "variable",
+      "var": "tr.indicacaoMarcaModelo"
+    },
+    "INDICES_ECONOMICO_FINANCEIROS": {
+      "kind": "variable",
+      "var": "habilitacao.indicesEconomicoFinanceiros"
+    },
+    "INDICE_REAJUSTE": {
+      "kind": "variable",
+      "var": "contratacao.indiceReajuste"
+    },
+    "ITENS_EXIGE_AMOSTRA": {
+      "kind": "variable",
+      "var": "habilitacao.itensExigeAmostra"
+    },
+    "ITENS_EXIGE_CATALOGO": {
+      "kind": "variable",
+      "var": "habilitacao.itensExigeCatalogo"
+    },
+    "JUSTIFICATIVA_ART_49_LC123": {
+      "kind": "variable",
+      "var": "etp.justificativaArt49Lc123"
+    },
+    "JUSTIFICATIVA_AUSENCIA_ETP": {
+      "kind": "variable",
+      "var": "tr.justificativaAusenciaEtp"
+    },
+    "JUSTIFICATIVA_CRITERIO_JULGAMENTO": {
+      "kind": "variable",
+      "var": "julgamento.justificativaCriterioJulgamento"
+    },
+    "JUSTIFICATIVA_FORMA_SELECAO": {
+      "kind": "variable",
+      "var": "julgamento.justificativaFormaSelecao"
+    },
+    "JUSTIFICATIVA_GARANTIA_CONTRATUAL": {
+      "kind": "variable",
+      "var": "contratacao.justificativaGarantiaContratual"
+    },
+    "JUSTIFICATIVA_INDICACAO_MARCA": {
+      "kind": "variable",
+      "var": "etp.justificativaIndicacaoMarca"
+    },
+    "JUSTIFICATIVA_QUALIFICACAO_ECONOMICA": {
+      "kind": "variable",
+      "var": "habilitacao.justificativaQualificacaoEconomica"
+    },
+    "JUSTIFICATIVA_QUALIFICACAO_TECNICA": {
+      "kind": "variable",
+      "var": "habilitacao.justificativaQualificacaoTecnica"
+    },
+    "JUSTIFICATIVA_SRP": {
+      "kind": "variable",
+      "var": "srp.justificativaSrp"
+    },
+    "JUSTIFICATIVA_VEDACAO_CONSORCIO": {
+      "kind": "variable",
+      "var": "participacao.justificativaVedacaoConsorcio"
+    },
+    "JUSTIFICATIVA_VEDACAO_SUBCONTRATACAO": {
+      "kind": "variable",
+      "var": "contratacao.justificativaVedacaoSubcontratacao"
+    },
+    "JUSTIFICATIVA_VISITA_TECNICA": {
+      "kind": "variable",
+      "var": "habilitacao.justificativaVisitaTecnica"
+    },
+    "LOCAL_ENTREGA": {
+      "kind": "variable",
+      "var": "contratacao.localEntrega"
+    },
+    "LOCAL_ENTREGA_AMOSTRA": {
+      "kind": "variable",
+      "var": "habilitacao.localEntregaAmostra"
+    },
+    "LOCAL_PROVA_CONCEITO": {
+      "kind": "variable",
+      "var": "habilitacao.localProvaConceito"
+    },
+    "MARCO_INICIAL_EXECUCAO": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialExecucao"
+    },
+    "MARCO_INICIAL_PAGAMENTO": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialPagamento"
+    },
+    "MARCO_INICIAL_RECEBIMENTO_PROVISORIO": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialRecebimentoProvisorio"
+    },
+    "MARCO_INICIAL_VIGENCIA": {
+      "kind": "variable",
+      "var": "contratacao.marcoInicialVigencia"
+    },
+    "MATRIZ_RISCOS_CONTRATUAL": {
+      "kind": "variable",
+      "var": "contratacao.matrizRiscosContratual"
+    },
+    "MOMENTO_DIVULGACAO_ORCAMENTO": {
+      "kind": "variable",
+      "var": "julgamento.momentoDivulgacaoOrcamento"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NATUREZA_OBJETO": {
+      "kind": "variable",
+      "var": "processo.naturezaObjeto"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "NUMERO_TR": {
+      "kind": "variable",
+      "var": "documento.numeroDocumento"
+    },
+    "OBJETO_COMPLETO": {
+      "kind": "variable",
+      "var": "processo.objetoCompleto"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "OBRIGACOES_ESPECIFICAS_CONTRATADO": {
+      "kind": "variable",
+      "var": "contratacao.obrigacoesEspecificasContratado"
+    },
+    "OBRIGACOES_ESPECIFICAS_CONTRATANTE": {
+      "kind": "variable",
+      "var": "contratacao.obrigacoesEspecificasContratante"
+    },
+    "PERCENTUAL_GARANTIA_CONTRATUAL": {
+      "kind": "variable",
+      "var": "contratacao.percentualGarantiaContratual"
+    },
+    "PERIODO_VISITA_TECNICA": {
+      "kind": "variable",
+      "var": "habilitacao.periodoVisitaTecnica"
+    },
+    "PRAZO_ENTREGA_AMOSTRA": {
+      "kind": "variable",
+      "var": "habilitacao.prazoEntregaAmostra"
+    },
+    "PRAZO_EXECUCAO": {
+      "kind": "variable",
+      "var": "contratacao.prazoExecucao"
+    },
+    "PRAZO_PAGAMENTO": {
+      "kind": "variable",
+      "var": "contratacao.prazoPagamento"
+    },
+    "PRAZO_PROVA_CONCEITO": {
+      "kind": "variable",
+      "var": "habilitacao.prazoProvaConceito"
+    },
+    "PRAZO_RECEBIMENTO_DEFINITIVO": {
+      "kind": "variable",
+      "var": "contratacao.prazoRecebimentoDefinitivo"
+    },
+    "PRAZO_RECEBIMENTO_PROVISORIO": {
+      "kind": "variable",
+      "var": "contratacao.prazoRecebimentoProvisorio"
+    },
+    "PRAZO_SUBSTITUICAO_OBJETO": {
+      "kind": "variable",
+      "var": "contratacao.prazoSubstituicaoObjeto"
+    },
+    "PRAZO_VIGENCIA": {
+      "kind": "variable",
+      "var": "contratacao.prazoVigencia"
+    },
+    "QUADRO_ITENS_CONTRATACAO": {
+      "kind": "dataTable",
+      "tableKey": "quadro-itens-contratacao",
+      "source": "processo.quadroItensContratacao",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "header": "Descrição"
+        },
+        {
+          "key": "codigoCatalogacao",
+          "header": "Código de catalogação"
+        },
+        {
+          "key": "unidade",
+          "header": "Unidade"
+        },
+        {
+          "key": "quantidade",
+          "header": "Quantidade"
+        },
+        {
+          "key": "regimeParticipacao",
+          "header": "Regime de participação"
+        },
+        {
+          "key": "valorUnitarioEstimado",
+          "header": "Valor unitário estimado (R$)",
+          "when": {
+            "op": "eq",
+            "var": "controle.orcamentoSigilosoSimNao",
+            "value": false
+          }
+        },
+        {
+          "key": "valorTotalEstimado",
+          "header": "Valor total estimado (R$)",
+          "when": {
+            "op": "eq",
+            "var": "controle.orcamentoSigilosoSimNao",
+            "value": false
+          }
+        }
+      ]
+    },
+    "REFERENCIA_ETP": {
+      "kind": "variable",
+      "var": "etp.referencia"
+    },
+    "REFERENCIA_PESQUISA_PRECOS": {
+      "kind": "variable",
+      "var": "pesquisaPrecos.referencia"
+    },
+    "REGRA_CUSTOS_MERCADO_REPACTUACAO": {
+      "kind": "variable",
+      "var": "contratacao.regraCustosMercadoRepactuacao"
+    },
+    "REGRA_QUANTIDADE_MINIMA_COTACAO_SRP": {
+      "kind": "variable",
+      "var": "srp.regraQuantidadeMinimaCotacaoSrp"
+    },
+    "REQUISITOS_QUALIDADE_DESEMPENHO": {
+      "kind": "variable",
+      "var": "tr.requisitosQualidadeDesempenho"
+    },
+    "REQUISITOS_QUALIFICACAO_TECNICA": {
+      "kind": "variable",
+      "var": "habilitacao.requisitosQualificacaoTecnica"
+    },
+    "RESPONSAVEL_TECNICO_NOME": {
+      "kind": "variable",
+      "var": "processo.responsavelTecnicoNome"
+    },
+    "RESPONSAVEL_TECNICO_REGISTRO": {
+      "kind": "variable",
+      "var": "processo.responsavelTecnicoRegistro"
+    },
+    "ROTINAS_EXECUCAO_SERVICO": {
+      "kind": "variable",
+      "var": "tr.rotinasExecucaoServico"
+    },
+    "ROTINA_FISCALIZACAO": {
+      "kind": "variable",
+      "var": "contratacao.rotinaFiscalizacao"
+    },
+    "SECRETARIA_REQUISITANTE": {
+      "kind": "variable",
+      "var": "processo.secretariaRequisitante"
+    },
+    "TITULAR_UNIDADE_REQUISITANTE_CARGO": {
+      "kind": "variable",
+      "var": "dfd.titularUnidadeCargo"
+    },
+    "TITULAR_UNIDADE_REQUISITANTE_NOME": {
+      "kind": "variable",
+      "var": "dfd.titularUnidadeNome"
+    },
+    "TR_ELABORADOR_CARGO": {
+      "kind": "variable",
+      "var": "tr.elaboradorCargo"
+    },
+    "TR_ELABORADOR_NOME": {
+      "kind": "variable",
+      "var": "tr.elaboradorNome"
+    },
+    "VALOR_ESTIMADO": {
+      "kind": "variable",
+      "var": "julgamento.valorEstimado"
+    }
+  },
+  "conditions": {
+    "SE_OBJETO_COMUM": {
+      "when": {
+        "op": "in",
+        "var": "processo.naturezaObjeto",
+        "values": [
+          "bem comum",
+          "serviço comum",
+          "serviço comum de natureza continuada",
+          "serviço comum de engenharia"
+        ]
+      }
+    },
+    "SE_SERVICO_OU_FORNECIMENTO_CONTINUO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.servicoOuFornecimentoContinuo",
+        "value": true
+      },
+      "group": "prorrogacao"
+    },
+    "SE_SEM_PRORROGACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.servicoOuFornecimentoContinuo",
+        "value": false
+      },
+      "group": "prorrogacao"
+    },
+    "SE_SRP_ATA": {
+      "when": {
+        "op": "eq",
+        "var": "controle.utilizaSrp",
+        "value": true
+      },
+      "group": "srp"
+    },
+    "SE_SEM_SRP": {
+      "when": {
+        "op": "eq",
+        "var": "controle.utilizaSrp",
+        "value": false
+      },
+      "group": "srp"
+    },
+    "SE_ETP_INTEGRAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.fundamentacaoEtp",
+        "value": "integral"
+      },
+      "group": "etp"
+    },
+    "SE_ETP_EXTRATO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.fundamentacaoEtp",
+        "value": "extrato"
+      },
+      "group": "etp"
+    },
+    "SE_SEM_ETP": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.fundamentacaoEtp",
+        "value": "sem_etp"
+      },
+      "group": "etp"
+    },
+    "SE_INDICACAO_MARCA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.indicacaoMarca",
+        "value": true
+      }
+    },
+    "SE_GARANTIA_PRODUTO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.garantiaProduto",
+        "value": true
+      }
+    },
+    "SE_EXIGE_CATALOGO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeCatalogo",
+        "value": true
+      }
+    },
+    "SE_EXIGE_AMOSTRA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeAmostra",
+        "value": true
+      }
+    },
+    "SE_EXIGE_PROVA_CONCEITO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeProvaConceito",
+        "value": true
+      }
+    },
+    "SE_VISITA_TECNICA_FACULTATIVA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.visitaTecnicaFacultativa",
+        "value": true
+      }
+    },
+    "SE_DECLARACAO_ESPECIFICA_OBJETO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.declaracaoEspecificaObjeto",
+        "value": true
+      }
+    },
+    "SE_TRATAMENTO_DADOS_PESSOAIS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.tratamentoDadosPessoais",
+        "value": true
+      }
+    },
+    "SE_MATRIZ_DE_RISCOS": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.matrizDeRiscos",
+        "value": true
+      }
+    },
+    "SE_PASTA_TECNICA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.pastaTecnica",
+        "value": true
+      }
+    },
+    "SE_REPACTUACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.repactuacao",
+        "value": true
+      }
+    },
+    "SE_MAIOR_DESCONTO": {
+      "when": {
+        "op": "eq",
+        "var": "julgamento.criterioJulgamento",
+        "value": "maior desconto"
+      }
+    },
+    "SE_BENEFICIO_AFASTADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.beneficioAfastado",
+        "value": true
+      }
+    },
+    "SE_EXIGE_BALANCO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeBalanco",
+        "value": true
+      }
+    },
+    "SE_EXIGE_GARANTIA_CONTRATUAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    "SE_ADMITE_SUBCONTRATACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.subcontratacao",
+        "value": "admite"
+      },
+      "group": "subcontratacao"
+    },
+    "SE_VEDA_SUBCONTRATACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.subcontratacao",
+        "value": "veda"
+      },
+      "group": "subcontratacao"
+    },
+    "SE_VEDACAO_CONSORCIO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.consorcio",
+        "value": "veda"
+      },
+      "group": "consorcio"
+    },
+    "SE_PARTICIPACAO_CONSORCIO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.consorcio",
+        "value": "admite"
+      },
+      "group": "consorcio"
+    },
+    "SE_ORCAMENTO_PUBLICO": {
+      "when": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": false
+      },
+      "group": "orcamento"
+    },
+    "SE_ORCAMENTO_SIGILOSO": {
+      "when": {
+        "op": "eq",
+        "var": "controle.orcamentoSigilosoSimNao",
+        "value": true
+      },
+      "group": "orcamento"
+    },
+    "SE_AUTORIZACAO_ATIVIDADE": {
+      "when": {
+        "op": "present",
+        "var": "habilitacao.autorizacaoAtividadeExigida"
+      }
+    },
+    "SE_SERVICO": {
+      "when": {
+        "op": "in",
+        "var": "processo.naturezaObjeto",
+        "values": [
+          "serviço comum",
+          "serviço comum de natureza continuada",
+          "serviço especial",
+          "serviço comum de engenharia",
+          "serviço especial de engenharia"
+        ]
+      }
+    },
+    "SE_REMUNERACAO_VARIAVEL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.remuneracaoVariavel",
+        "value": true
+      }
+    },
+    "SE_RESPONSAVEL_TECNICO_HABILITADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.responsavelTecnicoHabilitado",
+        "value": true
+      }
+    }
+  },
+  "exclusiveGroups": {
+    "prorrogacao": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_SERVICO_OU_FORNECIMENTO_CONTINUO",
+        "SE_SEM_PRORROGACAO"
+      ]
+    },
+    "srp": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_SRP_ATA",
+        "SE_SEM_SRP"
+      ]
+    },
+    "etp": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ETP_INTEGRAL",
+        "SE_ETP_EXTRATO",
+        "SE_SEM_ETP"
+      ]
+    },
+    "subcontratacao": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ADMITE_SUBCONTRATACAO",
+        "SE_VEDA_SUBCONTRATACAO"
+      ]
+    },
+    "consorcio": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_PARTICIPACAO_CONSORCIO",
+        "SE_VEDACAO_CONSORCIO"
+      ]
+    },
+    "orcamento": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ORCAMENTO_PUBLICO",
+        "SE_ORCAMENTO_SIGILOSO"
+      ]
+    }
+  },
+  "anchors": [
+    {
+      "key": "tr.item.1-3",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "1.3"
+    },
+    {
+      "key": "tr.item.9-1",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "9.1"
+    }
+  ],
+  "annexes": [],
+  "crossReferences": [
+    {
+      "scope": "main",
+      "context": "item ⟦1.3⟧",
+      "targets": [
+        "tr.item.1-3"
+      ],
+      "occurrences": 2
+    },
+    {
+      "scope": "main",
+      "context": "item ⟦9.1⟧",
+      "targets": [
+        "tr.item.9-1"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:itens?|subitens?)\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bCláusulas?\\s+[A-Z]|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "expectations": {
+    "inputs": 98,
+    "renderCapable": 97,
+    "controls": 1,
+    "conditionTypes": 33,
+    "conditionBlocks": 35
+  },
+  "findings": []
+}

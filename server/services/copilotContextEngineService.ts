@@ -7,16 +7,23 @@
  */
 
 import { createHash } from "crypto";
+import { LEGAL_SOURCE_NATURE_ORDER, legalSourceNatureHeading, type LegalSourceNature } from "../domain/officialCorpus/legalSourceNature";
 import type { CopilotType } from "../domain/institutionalCopilot";
-import { retrieveAll, weightedMerge, type RetrievedChunk, type LegalRef } from "./institutionalRetrievalService";
+import { retrieveAll, weightedMerge, type RetrievedChunk, type LegalRef, type EvidenceClass } from "./institutionalRetrievalService";
+import type { CopilotEvidenceCoverage } from "@shared/copilotAnalysis";
 import { searchKnowledgeNodes } from "../db/knowledgeGraph";
 
 export interface CopilotEvidence {
   readonly id: string;
   readonly content: string;
   readonly source: string;
+  /** Relevância TEXTUAL ponderada da recuperação (não é confiança). */
   readonly relevance: number;
   readonly kind: string;
+  /** GOV-017 — norma oficial (corpus) × conhecimento institucional do próprio órgão (KG). */
+  readonly evidenceClass: EvidenceClass;
+  /** PROMPT 13 / 15.4 — natureza da fonte oficial (apresentação e prompt nunca tratam orientação como norma). */
+  readonly sourceNature?: LegalSourceNature;
 }
 
 export interface CopilotContext {
@@ -67,6 +74,8 @@ export async function buildCopilotContext(params: {
     source: chunk.source,
     relevance: chunk.similarity,
     kind: chunk.chunkType,
+    evidenceClass: chunk.evidenceClass,
+    ...(chunk.sourceNature ? { sourceNature: chunk.sourceNature } : {}),
   }));
 
   const id = createHash("sha256")
@@ -86,22 +95,44 @@ export async function buildCopilotContext(params: {
   };
 }
 
-/** Renderiza o contexto como bloco fundamentado para o prompt (nunca prompt cru). */
+/** GOV-018 — cobertura de evidências REAIS por classe (substitui a "confiança" sintética). */
+export function evidenceCoverageOf(context: CopilotContext): CopilotEvidenceCoverage {
+  return {
+    normative: context.evidences.filter(e => e.evidenceClass === "norma_oficial").length,
+    institutional: context.evidences.filter(e => e.evidenceClass === "conhecimento_institucional").length,
+  };
+}
+
+/**
+ * Renderiza o contexto como bloco fundamentado para o prompt (nunca prompt cru). GOV-017 — separa a base normativa
+ * oficial do conhecimento institucional do órgão e, quando este não existe, DECLARA a ausência ao provider (que não
+ * pode presumir processos, documentos ou fatos do órgão).
+ */
 export function renderContextBlock(context: CopilotContext): string {
   const lines: string[] = [];
   lines.push(`# Contexto institucional (${context.copilotType})`);
   lines.push(`Consulta: ${context.query}`);
-  if (context.legalRefs.length > 0) {
-    lines.push("\n## Base legal");
-    for (const ref of context.legalRefs) {
-      lines.push(`- ${ref.lawRef} ${ref.article}: ${ref.text}`);
+  const normative = context.evidences.filter(e => e.evidenceClass === "norma_oficial");
+  const institutional = context.evidences.filter(e => e.evidenceClass === "conhecimento_institucional");
+  lines.push("\n## Fontes oficiais recuperadas (trechos verbatim do corpus)");
+  if (normative.length === 0) {
+    lines.push("- Nenhum trecho de fonte oficial recuperado. Não cite dispositivos que não constem deste contexto sem sinalizá-los para conferência.");
+  } else {
+    // PROMPT 13 / 15.4 — agrupadas pela NATUREZA: só legislação/regulamentação é norma; prejulgado, orientação e manual
+    // são fontes de apoio (não vinculantes como lei) — o provider não pode apresentá-los como norma obrigatória.
+    for (const nature of LEGAL_SOURCE_NATURE_ORDER) {
+      const group = normative.filter((e) => (e.sourceNature ?? "referencia") === nature);
+      if (group.length === 0) continue;
+      lines.push(`### ${legalSourceNatureHeading(nature)}`);
+      for (const ev of group) lines.push(`- [${ev.source}] ${ev.content}`);
     }
+    lines.push("Use prejulgados, orientações e manuais apenas como apoio interpretativo, identificando o emissor; nunca como norma obrigatória nem fora da jurisdição do órgão emissor.");
   }
-  if (context.evidences.length > 0) {
-    lines.push("\n## Evidências recuperadas");
-    for (const ev of context.evidences) {
-      lines.push(`- [${ev.source}] ${ev.content} (relevância ${ev.relevance.toFixed(2)})`);
-    }
+  lines.push("\n## Conhecimento institucional do órgão");
+  if (institutional.length === 0) {
+    lines.push("- Nenhuma evidência institucional do órgão foi encontrada (sem histórico, documentos ou processos anteriores recuperados). NÃO presuma nem invente processos, números, documentos ou fatos do órgão.");
+  } else {
+    for (const ev of institutional) lines.push(`- [${ev.source}] ${ev.content}`);
   }
   return lines.join("\n");
 }

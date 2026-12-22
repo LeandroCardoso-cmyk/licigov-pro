@@ -14,14 +14,19 @@
  * `server/db/contracts.ts`. `getById` e mutations cross-tenant retornam
  * `NOT_FOUND`/`null`, nunca revelando se o registro existe em outra organização.
  */
+import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { tenantProcedure, router, institutionalProcedure } from "../_core/trpc";
+import { tenantProcedure, router, institutionalProcedure, assertInstitutionalRoleAtLeast, orgRoleProcedure } from "../_core/trpc";
 import * as db from "../db";
 import { generateContractMinuta, generateAmendmentTerm, generateApostilleTerm, generateRescissionTerm } from "../services/contractDocuments";
 import { checkContractExpirationsForOrganization, getExpirationSummaryForOrganization } from "../services/contractNotifications";
 import { generateAlertsExcelReportForOrganization, generateAuditExcelReportForOrganization } from "../services/contractReports";
 import { serviceLogger } from "../services/observabilityService";
+import {
+  LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED, LEGACY_RESCISSION_DRAFT_NOTICE, LEGACY_RESCISSION_DRAFT_NOT_ELIGIBLE,
+  legacyCreationStatusRefusal, legacyRescissionDraftEligibility, legacyStatusChangeRefusal,
+} from "@shared/legacyContractRescission";
 
 const log = serviceLogger("contractsRouter");
 
@@ -32,6 +37,15 @@ async function audited<T>(operation: string, ctx: OpCtx, fn: () => Promise<T>, e
   const spanResult = await log.span(operation, fn, { correlationId: ctx.correlationId, organizationId: ctx.organizationId, userId: ctx.user.id });
   log.info(operation, { correlationId: ctx.correlationId, organizationId: ctx.organizationId, userId: ctx.user.id, ...extra });
   return spanResult.result;
+}
+
+/** Recusa governada da invariante da extinção legada: evento estruturado de negação + PRECONDITION_FAILED com token estável. */
+function refuseExtinctionStatus(ctx: OpCtx, operation: string, contractId: number | null, requestedStatus: string | null, reason: string): never {
+  log.warn(`${operation}.refused`, {
+    correlationId: ctx.correlationId, organizationId: ctx.organizationId, userId: ctx.user.id, contractId, requestedStatus,
+    code: LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED,
+  });
+  throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${reason} Nada foi gravado (${LEGACY_EXTINCTION_STATUS_CHANGE_REFUSED}).` });
 }
 
 async function requireContractForOrg(contractId: number, organizationId: number) {
@@ -58,7 +72,8 @@ export const contractsRouter = router({
   /**
    * Criar novo contrato
    */
-  create: institutionalProcedure("viewer") // SECURITY-02 — ato com efeito contratual: membership REAL (piso legado inalterado)
+  // LR-05 — NEW-006: criação em rascunho = operator; nascer em estado institucional (≠ draft) = manager.
+  create: institutionalProcedure("operator").use(requireModuleLicense("contratos")) // SECURITY-02 — ato com efeito contratual: membership REAL
     .input(
       z.object({
         number: z.string(),
@@ -84,6 +99,10 @@ export const contractsRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      if (input.status !== "draft") assertInstitutionalRoleAtLeast(ctx, "manager", "contracts.create");
+      // HOM-INTEGRATED-FAST-02-CLOSURE-02 — o cadastro nunca fabrica uma extinção (recusa após RBAC, antes de gravar).
+      const creationRefusal = legacyCreationStatusRefusal(input.status);
+      if (creationRefusal) refuseExtinctionStatus(ctx, "contracts.create", null, input.status, creationRefusal);
       return audited("create", ctx, async () => {
         const contract = await db.createContract({
           ...input,
@@ -132,7 +151,8 @@ export const contractsRouter = router({
   /**
    * Atualizar contrato
    */
-  update: institutionalProcedure("viewer") // SECURITY-02 — ato com efeito contratual: membership REAL (piso legado inalterado)
+  // LR-05 — NEW-006: edição = operator; mudança de status institucional = manager.
+  update: institutionalProcedure("operator") // SECURITY-02 — ato com efeito contratual: membership REAL
     .input(
       z.object({
         id: z.number(),
@@ -156,8 +176,23 @@ export const contractsRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      // LR-05 — fora de rascunho (estado ATUAL ou pedido), qualquer alteração do instrumento é ato de manager+ (inclui
+      // rebaixar status ou mudar valor/vigência sem aditivo). Contrato de outro órgão ⇒ null ⇒ segue ao NOT_FOUND abaixo.
+      const currentContract = await db.getContractByIdForOrganization(input.id, ctx.organizationId);
+      if ((currentContract && currentContract.status !== "draft") || (input.status !== undefined && input.status !== "draft")) {
+        assertInstitutionalRoleAtLeast(ctx, "manager", "contracts.update");
+      }
+      // HOM-INTEGRATED-FAST-02-CLOSURE-02 — edição genérica não fabrica nem desfaz extinção (após tenant/RBAC, antes de gravar).
+      if (currentContract) {
+        const refusal = legacyStatusChangeRefusal(currentContract.status, input.status);
+        if (refusal) refuseExtinctionStatus(ctx, "contracts.update", input.id, input.status ?? null, refusal);
+      }
       return audited("update", ctx, async () => {
-        const { id, ...data } = input;
+        const { id, ...requested } = input;
+        // Mesma situação pedida ⇒ não é mudança: não entra na gravação nem no registro de alterações (nenhum ato novo).
+        const data = currentContract && requested.status === currentContract.status ? (({ status: _same, ...rest }) => rest)(requested) : requested;
+        // Nada a mudar (ex.: só a mesma situação) ⇒ no-op: nenhuma gravação, nenhum `updatedAt`, nenhum registro de alteração.
+        if (currentContract && Object.values(data).every((v) => v === undefined)) return currentContract;
         const contract = await db.updateContractForOrganization(id, ctx.organizationId, data);
         if (!contract) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado" });
 
@@ -181,7 +216,8 @@ export const contractsRouter = router({
     /**
      * Criar aditivo
      */
-    create: institutionalProcedure("viewer") // SECURITY-02 — ato com efeito contratual: membership REAL (piso legado inalterado)
+    // LR-05 — NEW-006: aditivo altera o instrumento (valor/vigência) = manager.
+    create: institutionalProcedure("manager") // SECURITY-02 — ato com efeito contratual: membership REAL
       .input(
         z.object({
           contractId: z.number(),
@@ -213,6 +249,17 @@ export const contractsRouter = router({
 
           // 2. Buscar contrato-pai dentro da organização (NOT_FOUND se cross-tenant)
           const contract = await requireContractForOrg(input.contractId, ctx.organizationId);
+
+          // PROMPT 08 / D-2 — este registro legado APLICA os efeitos (vigência/valor) no contrato: só é legítimo para termo
+          // aditivo JÁ ASSINADO. Sem data de assinatura (ou futura) ⇒ recusa antes de qualquer escrita, depois do isolamento por organização (NOT_FOUND idêntico) (sem efeito antecipado).
+          // Comparação por DATA civil em Brasília (auditoria PROMPT 08, P1): "assinado hoje" vale o dia todo, independente da hora.
+          const brDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
+          if (!input.signedAt || Number.isNaN(input.signedAt.getTime()) || brDate(input.signedAt) > brDate(new Date())) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: 'Informe a data de assinatura do termo aditivo (não futura). O registro aplica os efeitos ao contrato e só vale para aditivo já assinado.',
+            });
+          }
 
           // 3. Validar limite de valor (se aplicável)
           if (input.type === 'valor' || input.type === 'misto') {
@@ -308,7 +355,8 @@ export const contractsRouter = router({
     /**
      * Criar apostilamento
      */
-    create: institutionalProcedure("viewer") // SECURITY-02 — ato com efeito contratual: membership REAL (piso legado inalterado)
+    // LR-05 — NEW-006: apostilamento é instrumento formal = manager.
+    create: institutionalProcedure("manager") // SECURITY-02 — ato com efeito contratual: membership REAL
       .input(
         z.object({
           contractId: z.number(),
@@ -367,7 +415,8 @@ export const contractsRouter = router({
     /**
      * Criar documento
      */
-    create: institutionalProcedure("viewer") // SECURITY-02 — pode nascer `final`: membership REAL (piso legado inalterado)
+    // LR-05 — NEW-006: documento em rascunho = operator; nascer `final` = manager.
+    create: institutionalProcedure("operator") // SECURITY-02 — pode nascer `final`: membership REAL
       .input(
         z.object({
           contractId: z.number(),
@@ -380,6 +429,7 @@ export const contractsRouter = router({
         })
       )
       .mutation(async ({ input, ctx }) => {
+      if (input.status === "final") assertInstitutionalRoleAtLeast(ctx, "manager", "contracts.documents.create");
         return audited("documents.create", ctx, async () => {
           const document = await db.createContractDocumentForOrganization(input, ctx.organizationId);
           if (!document) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado" });
@@ -408,7 +458,8 @@ export const contractsRouter = router({
     /**
      * Atualizar documento
      */
-    update: institutionalProcedure("viewer") // SECURITY-02 — ato com efeito contratual: membership REAL (piso legado inalterado)
+    // LR-05 — NEW-006: edição = operator; tornar `final` = manager.
+    update: institutionalProcedure("operator") // SECURITY-02 — ato com efeito contratual: membership REAL
       .input(
         z.object({
           id: z.number(),
@@ -419,6 +470,11 @@ export const contractsRouter = router({
         })
       )
       .mutation(async ({ input, ctx }) => {
+      // LR-05 — documento fora de rascunho (atual ou pedido) só muda com manager+.
+      const currentDocStatus = await db.getContractDocumentStatusForOrganization(input.id, ctx.organizationId);
+      if ((currentDocStatus !== null && currentDocStatus !== "draft") || (input.status !== undefined && input.status !== "draft")) {
+        assertInstitutionalRoleAtLeast(ctx, "manager", "contracts.documents.update");
+      }
         return audited("documents.update", ctx, async () => {
           const { id, ...data } = input;
           const document = await db.updateContractDocumentForOrganization(id, ctx.organizationId, data);
@@ -510,7 +566,8 @@ export const contractsRouter = router({
     /**
      * Gerar Minuta de Contrato
      */
-    generateMinuta: tenantProcedure
+    // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+    generateMinuta: orgRoleProcedure("operator")
       .input(z.object({ contractId: z.number() }))
       .mutation(async ({ input, ctx }) => {
         return audited("generation.generateMinuta", ctx, async () => {
@@ -557,7 +614,8 @@ export const contractsRouter = router({
     /**
      * Gerar Termo de Aditivo
      */
-    generateAmendment: tenantProcedure
+    // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+    generateAmendment: orgRoleProcedure("operator")
       .input(z.object({ contractId: z.number(), amendmentId: z.number() }))
       .mutation(async ({ input, ctx }) => {
         return audited("generation.generateAmendment", ctx, async () => {
@@ -619,7 +677,8 @@ export const contractsRouter = router({
     /**
      * Gerar Termo de Apostilamento
      */
-    generateApostille: tenantProcedure
+    // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+    generateApostille: orgRoleProcedure("operator")
       .input(z.object({ contractId: z.number(), apostilleId: z.number() }))
       .mutation(async ({ input, ctx }) => {
         return audited("generation.generateApostille", ctx, async () => {
@@ -681,7 +740,9 @@ export const contractsRouter = router({
     /**
      * Gerar Termo de Rescisão
      */
-    generateRescission: institutionalProcedure("viewer") // SECURITY-02 — ato com efeito contratual: membership REAL (piso legado inalterado)
+    // LR-05 — NEW-006: piso manager mantido (membership REAL). HOM-INTEGRATED-FAST-02-CLOSURE-01 — a rota só ELABORA a minuta do termo:
+    // NÃO altera a situação do contrato nem registra extinção (ato próprio e separado, dependente do termo assinado).
+    generateRescission: institutionalProcedure("manager") // SECURITY-02 — membership REAL
       .input(
         z.object({
           contractId: z.number(),
@@ -695,6 +756,15 @@ export const contractsRouter = router({
       .mutation(async ({ input, ctx }) => {
         return audited("generation.generateRescission", ctx, async () => {
           const contract = await requireContractForOrg(input.contractId, ctx.organizationId);
+          // Fail-closed ANTES de qualquer geração/gravação: rascunho (não formalizado) ou contrato sem efeitos não recebe o termo.
+          const eligibility = legacyRescissionDraftEligibility(contract.status);
+          if (!eligibility.eligible) {
+            log.warn("generation.generateRescission.refused", {
+              correlationId: ctx.correlationId, organizationId: ctx.organizationId, userId: ctx.user.id, contractId: input.contractId,
+              status: contract.status, code: LEGACY_RESCISSION_DRAFT_NOT_ELIGIBLE,
+            });
+            throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${eligibility.reason} Nenhum documento foi gerado e a situação do contrato não foi alterada (${LEGACY_RESCISSION_DRAFT_NOT_ELIGIBLE}).` });
+          }
 
           const content = generateRescissionTerm(
             {
@@ -726,19 +796,16 @@ export const contractsRouter = router({
             status: "draft",
           }, ctx.organizationId);
 
-          await db.updateContractForOrganization(input.contractId, ctx.organizationId, {
-            status: "terminated",
-          });
-
+          // Minuta SEM efeito: nenhuma mudança de situação e nenhum log de extinção (mesmo registro dos demais termos gerados).
           await db.createContractAuditLog({
             contractId: input.contractId,
-            action: "terminated",
+            action: "document_generated",
             userId: ctx.user.id,
             userName: ctx.user.name || undefined,
-            details: { documentType: "rescisao", documentId: document?.id, rescissionType: input.type },
+            details: { documentType: "rescisao", documentId: document?.id, rescissionType: input.type, contractEffect: "none" },
           });
 
-          return { documentId: document?.id, content };
+          return { documentId: document?.id, content, contractStatusChanged: false as const, notice: LEGACY_RESCISSION_DRAFT_NOTICE };
         }, { contractId: input.contractId });
       }),
   }),

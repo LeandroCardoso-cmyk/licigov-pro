@@ -97,7 +97,7 @@ describe.skipIf(!DB)("Geração documental legada — MySQL real (documents.gene
       res: {},
       correlationId: "test-doc-gen",
     } as unknown as Parameters<typeof appRouter.createCaller>[0]);
-    return caller.documents.generateDocument({ processId, docType });
+    return caller.documents.generateDocument({ subjectKind: "licitacao", processId, docType });
   }
 
   async function snapshot() {

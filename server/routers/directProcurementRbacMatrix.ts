@@ -140,15 +140,75 @@ export const DIRECT_PROCUREMENT_RBAC_MATRIX = {
     rationale: "Encaminha o processo ao domínio Parecer Jurídico (não emite parecer).",
     sideEffects: "institutional_requests + assignments/document refs + request_notifications (notificação interna) + process_timeline + etapa LEGAL_OPINION.",
   },
+  getLegalBasisGuidance: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 13 — hipóteses dos arts. 74/75 do tipo do processo, hipótese reconhecida e conferência informativa do limite governado (art. 75, I/II).",
+    sideEffects: "Nenhum (leitura do conjunto de referência governado).",
+  },
+  getInstructionComposition: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — modelo vinculado (revisão exata), versões oficiais citáveis, pendências e minuta da Instrução da Contratação Direta (motor compartilhado).",
+    sideEffects: "Nenhum (leitura e pré-verificação sem escrita; a composição usa institutionalTemplates.compose.generate).",
+  },
+  getPreparatoryDocuments: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 15 — orientação de aplicabilidade de DFD/ETP/TR (art. 72, I; não vinculante) e situação das minutas do motor documental compartilhado.",
+    sideEffects: "Nenhum (leitura de generated_documents do próprio workspace).",
+  },
+  recordContractorChoice: {
+    rbacClass: "DRAFT_WRITE", oldBuilder: "tenantProcedure", minRole: "operator", newBuilder: 'orgRoleProcedure("operator")',
+    rationale: "PROMPT 13 — instrução: razão da escolha do contratado (art. 72, VI). Não é ato decisório (a autoridade decide na ratificação).",
+    sideEffects: "official_documents (nova versão razao_escolha, não emitida) + process_timeline. Sem IA/notificação.",
+  },
+  getContractorChoice: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 13 — última versão da razão da escolha do contratado.",
+    sideEffects: "Nenhum.",
+  },
+  getRequiredDocumentDownload: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 13 — URL assinada (5 min) do anexo real do checklist, após verificação de órgão e processo.",
+    sideEffects: "Nenhum (URL assinada de leitura).",
+  },
+  getLegalOpinionTracking: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 13 — situação da solicitação de parecer deste processo (sem conteúdo de outros órgãos).",
+    sideEffects: "Nenhum.",
+  },
   getLegalOpinion: {
     rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
     rationale: "Leitura da resposta institucional escopada pelo órgão do contexto.",
     sideEffects: "Nenhum.",
   },
+  getLegalOpinionCompliance: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 16 / LICIGOV-MODULAR — atendimento da exigência jurídica (parecer interno, externo registrado ou dispensa fundamentada) e histórico dos registros externos.",
+    sideEffects: "Nenhum.",
+  },
+  recordExternalLegalOpinion: {
+    rbacClass: "EVIDENCE_WRITE", oldBuilder: "tenantProcedure", minRole: "operator", newBuilder: 'institutionalProcedure("operator")',
+    rationale: "PROMPT 16 / LICIGOV-MODULAR — registra parecer jurídico EXTERNO (anexo real ou referência) ou dispensa fundamentada (piso manager, verificado no handler sobre o papel PERSISTIDO). Registro de ato externo, não parecer do sistema; membership real exigida.",
+    sideEffects: "S3 (objeto do parecer anexado) + institutional_decisions (INSERT append-only, revisão CAS, idempotência) + process_timeline. Sem IA/notificação.",
+  },
+  getExternalLegalOpinionDownload: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 16 — URL assinada de curta duração do arquivo do parecer externo registrado neste processo (tenant/workspace verificados).",
+    sideEffects: "Nenhum (URL assinada de 5 min).",
+  },
   ratify: {
     rbacClass: "INSTITUTIONAL_DECISION", oldBuilder: "tenantProcedure", minRole: "manager", newBuilder: 'institutionalProcedure("manager")',
     rationale: "Registro da ratificação (ato institucional). manager+ é só o PISO técnico de quem REGISTRA; a autoridade que decidiu é declarada (decidedBy ≠ recordedBy) e sua competência não é validada pelo sistema (R4.2 pendente) — PR-07.",
     sideEffects: "institutional_decisions (INSERT append-only, revisão CAS, idempotência) + etapa RATIFICATION só se 'ratificado' + process_timeline(approval, id estável). Sem IA/notificação.",
+  },
+  getInstructionGovernance: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "PROMPT 15.1 — leitura da situação da instrução (em elaboração/protegida/reaberta/histórica) derivada dos atos registrados, escopada pelo órgão do contexto.",
+    sideEffects: "Nenhum.",
+  },
+  reopenInstruction: {
+    rbacClass: "INSTITUTIONAL_DECISION", oldBuilder: "tenantProcedure", minRole: "manager", newBuilder: 'institutionalProcedure("manager")',
+    rationale: "PROMPT 15.1 — reabertura governada da instrução ratificada (mecanismo operacional; não revoga nem substitui a ratificação). Mesmo piso técnico e mesma exigência de membership real da ratificação; responsável declarado ≠ quem registra.",
+    sideEffects: "institutional_decisions (INSERT append-only, revisão CAS, idempotência, evidência ratification:<id>) + process_timeline(change, id estável). Sem IA/notificação.",
   },
   getRatificationDecision: {
     rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",

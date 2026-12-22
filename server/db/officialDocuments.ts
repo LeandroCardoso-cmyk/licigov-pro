@@ -5,7 +5,7 @@
  * timeline documental. Padrão getDb(): degrada sem DB. Multi-tenant por tenant_id.
  */
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "./connection";
@@ -157,6 +157,47 @@ export async function getLatestEmittedByOrigin(tenantId: number, businessDomain:
       eq(officialDocumentsTable.tenantId, tenantId), eq(officialDocumentsTable.businessDomain, businessDomain),
       eq(officialDocumentsTable.origin, origin), eq(officialDocumentsTable.documentType, documentType),
       eq(officialDocumentsTable.status, "emitido"),
+    ))
+    .orderBy(desc(officialDocumentsTable.version)).limit(1);
+  return rows.length ? rowToDoc(rows[0]) : null;
+}
+
+/**
+ * HOM-CO-CD-01 — tipos documentais com versão oficial EMITIDA por origem (workspace), em LOTE e tenant-scoped (uma consulta para N
+ * origens; sem N+1). Conta por tipo/identidade documental, nunca por número de versões/emissões. Somente leitura.
+ */
+export async function listEmittedDocumentTypesByOrigins(
+  tenantId: number, businessDomain: DocumentBusinessDomain, origins: readonly string[], documentTypes: readonly OfficialDocumentType[],
+): Promise<Map<string, OfficialDocumentType[]>> {
+  const out = new Map<string, OfficialDocumentType[]>();
+  if (origins.length === 0 || documentTypes.length === 0) return out;
+  const db = await getDb();
+  if (!db) return out;
+  const rows = await db.selectDistinct({ origin: officialDocumentsTable.origin, documentType: officialDocumentsTable.documentType })
+    .from(officialDocumentsTable)
+    .where(and(
+      eq(officialDocumentsTable.tenantId, tenantId), eq(officialDocumentsTable.businessDomain, businessDomain),
+      inArray(officialDocumentsTable.origin, [...origins]), inArray(officialDocumentsTable.documentType, [...documentTypes]),
+      eq(officialDocumentsTable.status, "emitido"),
+    ));
+  for (const r of rows) {
+    if (!r.origin) continue;
+    const list = out.get(r.origin) ?? [];
+    const t = r.documentType as OfficialDocumentType;
+    if (!list.includes(t)) list.push(t);
+    out.set(r.origin, list);
+  }
+  return out;
+}
+
+/** Última versão (qualquer status) de um tipo para uma origem (tenant-scoped). */
+export async function getLatestByOrigin(tenantId: number, businessDomain: string, origin: string, documentType: string): Promise<OfficialDocument | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(officialDocumentsTable)
+    .where(and(
+      eq(officialDocumentsTable.tenantId, tenantId), eq(officialDocumentsTable.businessDomain, businessDomain),
+      eq(officialDocumentsTable.origin, origin), eq(officialDocumentsTable.documentType, documentType),
     ))
     .orderBy(desc(officialDocumentsTable.version)).limit(1);
   return rows.length ? rowToDoc(rows[0]) : null;

@@ -19,6 +19,8 @@ export interface PublicationWorkspaceProps {
   workspaceId: string;
   /** `unbacked` (SEM-064): extrato gerado antes da correção, sem contrato registrado que o sustente. */
   publications?: Array<{ id: string; kind: string; title: string; createdAt: string; unbacked?: boolean }>;
+  /** PROMPT 13 / Frente G — publicar é ato de manager+ (o backend exige ainda membership real). */
+  canPublish?: boolean;
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -26,7 +28,7 @@ const KIND_LABELS: Record<string, string> = {
   instrucoes: "Instruções", cronograma: "Cronograma",
 };
 
-export default function PublicationWorkspace({ workspaceId, publications = [] }: PublicationWorkspaceProps) {
+export default function PublicationWorkspace({ workspaceId, publications = [], canPublish = true }: PublicationWorkspaceProps) {
   const utils = trpc.useUtils();
   const [includeExtract, setIncludeExtract] = React.useState(false);
   const publish = trpc.directProcurement.publish.useMutation({
@@ -37,17 +39,17 @@ export default function PublicationWorkspace({ workspaceId, publications = [] }:
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">Publicação</h3>
-        <button type="button" onClick={() => publish.mutate({ workspaceId, includeContractExtract: includeExtract })} disabled={publish.isPending}
+        {canPublish && <button type="button" onClick={() => publish.mutate({ workspaceId, includeContractExtract: includeExtract })} disabled={publish.isPending}
           className="rounded-md bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
           {publish.isPending ? PUBLISH_BUTTON_PENDING : PUBLISH_BUTTON_LABEL}
-        </button>
+        </button>}
       </div>
 
       <p className="text-xs text-muted-foreground">{PUBLISH_EFFECT_NOTE}</p>
-      <label className="flex items-start gap-2 text-xs text-foreground">
+      {canPublish && <label className="flex items-start gap-2 text-xs text-foreground">
         <input type="checkbox" checked={includeExtract} onChange={(e) => setIncludeExtract(e.target.checked)} className="mt-0.5" />
         Incluir o extrato do contrato (exige contrato registrado e vinculado a esta contratação; sem contrato nada é gerado).
-      </label>
+      </label>}
 
       {publish.isError && <p className="text-xs text-red-600 dark:text-red-400">{publish.error.message}</p>}
       {publish.isSuccess && <p role="status" className="text-xs text-muted-foreground">{publishSuccessMessage(publish.data.publications.length, STAGE_LABELS[publish.data.stage] ?? publish.data.stage)}</p>}

@@ -15,12 +15,14 @@ export interface RevisionTableProps {
   onSelect: (revisionId: string) => void;
   onLifecycle: (action: LifecycleAction, revision: RevisionRow) => void;
   onNewRevision: (revision: RevisionRow) => void;
+  /** DOC-UX-01 — abre a leitura documental desta revisão exata (somente leitura). */
+  onRead?: (revisionId: string) => void;
 }
 
 const SOURCE_LABEL: Record<string, string> = { NATIVE: "Editor", MARKDOWN_IMPORT: "Importada (Markdown)", DOCX_IMPORT: "Importada (DOCX)" };
 
 /** Lista de revisões: SEMPRE a revisão exata (nº + hash). Nenhuma linha é rotulada "última"/"atual" como autoridade. */
-export function RevisionTable({ revisions, selectedId, role, floors, onSelect, onLifecycle, onNewRevision }: RevisionTableProps) {
+export function RevisionTable({ revisions, selectedId, role, floors, onSelect, onLifecycle, onNewRevision, onRead }: RevisionTableProps) {
   if (revisions.length === 0) return <p className="text-sm text-muted-foreground">Nenhuma revisão ainda. Crie um rascunho ou importe um modelo.</p>;
   return (
     <div className="overflow-x-auto rounded-md border">
@@ -42,6 +44,7 @@ export function RevisionTable({ revisions, selectedId, role, floors, onSelect, o
                 </td>
                 <td className="p-2 text-right">
                   <div className="flex justify-end gap-2">
+                    {onRead && <Button size="sm" variant="outline" onClick={() => onRead(r.id)} title="Lê o conteúdo desta revisão como documento (nada é registrado)">Ler</Button>}
                     {action && (
                       <Button size="sm" variant={action.action === "DEPRECATE" ? "outline" : "default"} disabled={!action.enabled} title={action.disabledReason}
                         onClick={() => onLifecycle(action.action, r)}>{action.label}</Button>

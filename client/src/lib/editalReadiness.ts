@@ -18,7 +18,7 @@
  *   PROCESS_DECISIONS_TOTAL                campos editáveis cuja autoridade pertence ao certame atual (CertameConfig/Cronograma + condicionais ativos).
  */
 import {
-  fixAction, livePendingItems, liveStatuses, sourceIssues, trParamsPending,
+  fixAction, livePendingItems, liveStatuses, sourceIssues, trParamsPending, trReferenceUsable,
   type EntryPoint, type FieldStatus, type FixAction, type PendingItem, type PreparationStateView, type PrepField, type SectionEdits,
 } from "./editalPreparation";
 
@@ -33,7 +33,7 @@ export type ReadinessStepKey = "TR_OFFICIAL" | "ONE_TIME_CONFIG" | "ORIGIN" | "P
 
 /** Código estável (fail closed) do TR: o Edital institucional exige versão oficial EXATA — nunca latest, rascunho ou heurística. */
 export const TR_OFFICIAL_EXACT_REQUIRED = "TR_OFFICIAL_EXACT_REQUIRED";
-export const TR_OFFICIAL_EXACT_MESSAGE = "O Edital institucional exige uma versão oficial e exata do TR.";
+export const TR_OFFICIAL_EXACT_MESSAGE = "O Edital institucional exige um TR exato: a versão oficial emitida ou a minuta exata do TR (a minuta permite elaborar; a emissão exige o TR oficial).";
 /** Âncora (navegação interna, sem escrita) da seleção do TR oficial exato. */
 export const TR_SELECTION_ANCHOR = "edital-tr-oficial";
 export const READINESS_ANCHOR = "edital-prontidao";
@@ -126,6 +126,8 @@ export interface EditalPreparationReadinessView {
   profile: ProfileReadiness;
   /** Existe pré-requisito (TR exato, configuração do órgão ou dado na origem) que bloqueia a composição. */
   blockingPrerequisites: boolean;
+  /** HOM20-COMP-01 — pendência que IMPEDE a elaboração da minuta (só o TR exato quando o servidor declara a minuta progressiva). */
+  draftBlocked: boolean;
   /** Primeiro passo ainda pendente (a progressão). `null` ⇒ tudo pronto, inclusive as decisões. */
   nextStep: ReadinessStepKey | null;
   decisionsDefaultOpen: boolean;
@@ -157,7 +159,7 @@ export function originGroups(state: PreparationStateView): OriginGroup[] {
     groups.set(i.entry, g);
   }
   // Parâmetros estruturados do TR: só são acionáveis com o TR exato selecionado (antes disso o TR é o bloqueio).
-  if (state.trPin.state === "VALID") {
+  if (trReferenceUsable(state.trPin)) {
     const params = trParamsPending(state);
     if (params.length > 0) {
       const g = groups.get("TR_SECTION") ?? { entry: "TR_SECTION" as const, origin: ORIGIN_LABEL.TR_SECTION, items: [], action: fixAction("TR_SECTION") };
@@ -237,18 +239,20 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
   // ── origem ─────────────────────────────────────────────────────────────────────────────────────
   const groups = originGroups(state);
   // `originGroups` só inclui os parâmetros do TR quando o TR exato é válido (sem ele, o bloqueio é o próprio TR).
-  const trParams = state.trPin.state === "VALID" ? trParamsPending(state).length : 0;
+  const trParams = trReferenceUsable(state.trPin) ? trParamsPending(state).length : 0;
   const originIssues = groups.reduce((n, g) => n + g.items.length, 0);
-  const trRequired = state.trPin.state !== "VALID";
+  const trRequired = !trReferenceUsable(state.trPin);
   const ORIGIN_ACTION_REQUIRED_TOTAL = originIssues + (trRequired ? 1 : 0);
 
   const steps: ReadinessStep[] = [
     {
       blocks: "ELABORACAO", key: "TR_OFFICIAL", category: trRequired ? "BLOCKING_OFFICIAL_SOURCE_REQUIRED" : "READY", count: trRequired ? 1 : 0, done: !trRequired,
-      title: "TR oficial exato",
+      title: "TR exato (oficial ou minuta)",
       summary: trRequired
-        ? (state.trPin.state === "INVALID" ? "O TR selecionado não é mais válido: selecione novamente a versão oficial exata do TR." : "Selecione a versão oficial do TR.")
-        : "TR oficial exato confirmado.",
+        ? (state.trPin.state === "INVALID" ? "O TR selecionado não é mais válido: selecione novamente a versão exata do TR (oficial ou minuta)." : "Selecione o TR exato: a versão oficial emitida ou a minuta exata do TR.")
+        : state.trPin.state === "PRELIMINARY"
+          ? `Minuta do TR (versão ${state.trPin.ref.revision}) selecionada: a minuta do Edital pode ser composta; a emissão exigirá o TR oficial emitido.`
+          : "TR oficial exato confirmado.",
     },
     {
       blocks: "ELABORACAO", key: "ONE_TIME_CONFIG", category: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL > 0 ? "ONE_TIME_CONFIGURATION_REQUIRED" : "READY", count: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL, done: ONE_TIME_CONFIGURATION_REQUIRED_TOTAL === 0,
@@ -269,10 +273,15 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
     },
   ];
 
+  // HOM20-COMP-01 — o SERVIDOR declara a minuta progressiva: perfil, origem e decisões passam a impedir só a EMISSÃO (a minuta é composta com
+  // lacunas explícitas). O TR exato continua impedindo a elaboração. Sem a capability, o comportamento anterior é mantido.
+  const progressive = state.capabilities?.progressiveDraft === true;
+  if (progressive) for (const st of steps) if (st.key !== "TR_OFFICIAL") st.blocks = "EMISSAO";
   for (const st of steps) if (st.done) st.blocks = "NENHUM";
-  const elaboracao = steps.filter((st) => !st.done).reduce((n, st) => n + st.count, 0);
+  const countAt = (level: BlockingLevel): number => steps.filter((st) => !st.done && st.blocks === level).reduce((n, st) => n + st.count, 0);
   const pendingByLevel = ([
-    { level: "ELABORACAO", count: elaboracao },
+    { level: "ELABORACAO", count: countAt("ELABORACAO") },
+    { level: "EMISSAO", count: countAt("EMISSAO") },
     { level: "PUBLICACAO", count: DEFERRED_PUBLICATION_TOTAL },
   ] as const).filter((l) => l.count > 0).map((l) => ({ ...l, label: BLOCKING_LEVEL_LABEL[l.level] }));
   const blockingPrerequisites = steps.some((s) => s.key !== "PROCESS_DECISIONS" && !s.done);
@@ -295,6 +304,7 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
     originGroups: groups,
     profile,
     blockingPrerequisites,
+    draftBlocked: steps.some((st) => !st.done && st.blocks === "ELABORACAO"),
     nextStep,
     decisionsDefaultOpen: !blockingPrerequisites,
     sourcesReady: !blockingPrerequisites,
@@ -316,6 +326,8 @@ export interface GenerationCta {
   primaryLabel: string;
   /** Motivo claro do botão de geração desabilitado (ausente quando a geração está operacional). */
   generateDisabledReason?: string;
+  /** HOM20-COMP-01 — geração da MINUTA com pendências: aviso de que a emissão oficial segue bloqueada até resolvê-las na origem. */
+  draftNotice?: string;
 }
 
 /**
@@ -324,6 +336,17 @@ export interface GenerationCta {
  */
 export function generationCta(readiness: EditalPreparationReadinessView, generate: { ready: boolean; reason?: string } = { ready: true }): GenerationCta {
   const next = readiness.steps.find((s) => !s.done);
+  // HOM20-COMP-01 — minuta progressiva (declarada pelo servidor): só o TR exato impede a elaboração; as demais pendências viram marcações
+  // [REVISAR] na minuta e bloqueiam a EMISSÃO (o backend recusa a emissão — `UNRESOLVED_MARKERS`).
+  const progressive = readiness.steps.some((s) => s.blocks === "EMISSAO");
+  if (progressive && !readiness.draftBlocked && next) {
+    if (!generate.ready) return { primary: "GENERATE", primaryLabel: "Gerar minuta do edital com pendências", generateDisabledReason: generate.reason ?? "Aguardando a verificação das fontes." };
+    const pending = readiness.steps.filter((s) => !s.done).reduce((n, s) => n + s.count, 0);
+    return {
+      primary: "GENERATE", primaryLabel: "Gerar minuta do edital com pendências",
+      draftNotice: `A minuta será composta com ${plural(pending, "pendência marcada", "pendências marcadas")} como [REVISAR] e nenhuma alternativa escolhida por você. A emissão oficial continua bloqueada até resolvê-las na origem.`,
+    };
+  }
   if (readiness.blockingPrerequisites || readiness.counters.PROCESS_DECISIONS_TOTAL > 0) {
     const reason = !next ? generate.reason
       : next.key === "TR_OFFICIAL" ? TR_OFFICIAL_EXACT_MESSAGE

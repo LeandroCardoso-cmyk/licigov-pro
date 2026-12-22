@@ -1,0 +1,563 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "ata-registro-precos/1.0.0-draft.c2",
+  "vars": [
+    {
+      "name": "ata.dataHomologacao",
+      "source": "PROCESS",
+      "path": "ata.dataHomologacao",
+      "description": "Data da homologação da licitação de origem [Processo; só com SE_RP_ORIGEM_LICITACAO; RP_DATA_HOMOLOGACAO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemAta",
+        "value": "licitacao"
+      }
+    },
+    {
+      "name": "ata.hipoteseSemQuantitativo",
+      "source": "TR",
+      "path": "hipoteseSemQuantitativo",
+      "description": "Hipótese do art. 82, § 3º (literais tirados da nota do mestre — a confirmar) [TR; só com SE_RP_SEM_QUANTITATIVO_TOTAL; RP_HIPOTESE_SEM_QUANTITATIVO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.semQuantitativoTotal",
+        "value": true
+      },
+      "enumValues": [
+        "primeira licitação sem demanda anterior",
+        "alimento perecível",
+        "serviço integrado ao fornecimento de bens"
+      ]
+    },
+    {
+      "name": "ata.origemResumo",
+      "source": "PROCESS",
+      "path": "ata.origemResumo",
+      "description": "Origem da Ata em uma linha (o mestre a DERIVA do bloco ativo — derivação pendente de regra governada) [Processo; RP_ORIGEM_RESUMO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "ata.valorMaximoDespesa",
+      "source": "TR",
+      "path": "valorMaximoDespesa",
+      "description": "Valor máximo da despesa (art. 82, § 4º) [TR / pesquisa; só com SE_RP_SEM_QUANTITATIVO_TOTAL; RP_VALOR_MAXIMO_DESPESA]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.semQuantitativoTotal",
+        "value": true
+      }
+    },
+    {
+      "name": "cd.formaContratacao",
+      "source": "PROCESS",
+      "path": "cd.formaContratacao",
+      "description": "Forma da contratação direta de origem (coerência com a hipótese pendente de regra governada) [Processo; só com SE_RP_ORIGEM_CONTRATACAO_DIRETA; CD_FORMA_CONTRATACAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemAta",
+        "value": "contratacao_direta"
+      },
+      "enumValues": [
+        "Dispensa de licitação",
+        "Inexigibilidade de licitação"
+      ]
+    },
+    {
+      "name": "contratacao.prazoAssinaturaContrato",
+      "source": "POLICY",
+      "path": "prazoAssinaturaContrato",
+      "description": "Prazo para assinar/retirar [Política; validação: —; PRAZO_ASSINATURA_CONTRATO]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "decisao.adesaoAta",
+      "type": "enum",
+      "source": "POLICY",
+      "path": "decisoes.adesaoAta",
+      "required": true,
+      "renderable": false,
+      "description": "Adesão à Ata de Registro de Preços (padrão: veda — decisão herdada dos editais; a Ata pressupõe SRP: sempre exigida) [decisão de composição; não é placeholder do mestre]",
+      "enumValues": [
+        "admite",
+        "veda"
+      ]
+    },
+    {
+      "name": "decisao.origemAta",
+      "source": "PROCESS",
+      "path": "decisoes.origemAta",
+      "description": "Origem da Ata: licitação (padrão) ou contratação direta (art. 82, § 6º — exige regulamento verificado e mais de um órgão; LEGAL_REVIEW_REQUIRED) [decisão de composição; não é placeholder do mestre]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "licitacao",
+        "contratacao_direta"
+      ]
+    },
+    {
+      "name": "decisao.quantidadeMinimaAta",
+      "source": "TR",
+      "path": "decisoes.quantidadeMinimaAta",
+      "description": "Quantidade mínima por contratação (art. 82, II; nasce desativado) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.regulamentoMunicipalVerificado",
+      "source": "NORMATIVE",
+      "path": "decisoes.regulamentoMunicipalVerificado",
+      "description": "Regulamento municipal com texto integral conferido (nasce desativado: MUNICIPAL_REGULATION_SOURCE_NOT_VERIFIED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.semQuantitativoTotal",
+      "source": "TR",
+      "path": "decisoes.semQuantitativoTotal",
+      "description": "Registro sem indicação do quantitativo total (art. 82, §§ 3º e 4º; nasce desativado; incompatível com participantes/adesão — validação pendente) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteCargo",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteCargo",
+      "description": "Cargo da autoridade superior [Tenant; validação: —; AUTORIDADE_COMPETENTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteNome",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteNome",
+      "description": "Nome da autoridade superior [Tenant (vigência); validação: Titular vigente na data; AUTORIDADE_COMPETENTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.decretoMunicipalRegulamentador",
+      "source": "NORMATIVE",
+      "path": "decretoMunicipalRegulamentador",
+      "description": "Regulamento municipal da Lei 14.133 [Acervo normativo verificado; só com o bloco SE_REGULAMENTO_MUNICIPAL_VERIFICADO ativo; DECRETO_MUNICIPAL_REGULAMENTADOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    {
+      "name": "instituicao.foroComarca",
+      "source": "IDENTITY",
+      "path": "foroComarca",
+      "description": "Foro competente [Tenant; validação: Igual ao cadastro; FORO_COMARCA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioCnpj",
+      "source": "IDENTITY",
+      "path": "municipioCnpj",
+      "description": "CNPJ do ente [Tenant; validação: Dígito verificador; MUNICIPIO_CNPJ]",
+      "type": "cnpj",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioEndereco",
+      "source": "IDENTITY",
+      "path": "municipioEndereco",
+      "description": "Endereço da sede [Tenant; validação: —; MUNICIPIO_ENDERECO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Cadastro do órgão; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Cadastro do órgão — projeção; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.anoAta",
+      "source": "LIFECYCLE",
+      "path": "anoAta",
+      "description": "Exercício da Ata [Ciclo de vida; validação: —; ANO_ATA]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.assinaturasFornecedores",
+      "source": "RESULT",
+      "path": "assinaturasFornecedores",
+      "description": "Blocos de assinatura por fornecedor registrado, gerados do quadro do item 2.1 (lista renderiza \"a; b\" — bloco de assinatura exige suporte do Document Engine) [Resultado; RP_ASSINATURAS_FORNECEDORES]",
+      "type": "list",
+      "renderable": true,
+      "required": false,
+      "itemType": "string",
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.dataAssinaturaAta",
+      "source": "LIFECYCLE",
+      "path": "dataAssinaturaAta",
+      "description": "Data de assinatura da Ata [Ciclo de vida; validação: —; DATA_ASSINATURA_ATA]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.numeroAta",
+      "source": "LIFECYCLE",
+      "path": "numeroAta",
+      "description": "Número da Ata [Ciclo de vida; validação: Único no exercício; NUMERO_ATA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.quadroCadastroReserva",
+      "source": "RESULT",
+      "path": "quadroCadastroReserva",
+      "description": "Cadastro de reserva [Resultado; validação: Ordem de classificação; QUADRO_CADASTRO_RESERVA]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "columns": [
+        {
+          "key": "classificacao",
+          "type": "integer",
+          "label": "Classificação"
+        },
+        {
+          "key": "razaoSocial",
+          "type": "string",
+          "label": "Razão social"
+        },
+        {
+          "key": "cnpj",
+          "type": "cnpj",
+          "label": "CNPJ"
+        },
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item/Lote"
+        },
+        {
+          "key": "valor",
+          "type": "money",
+          "label": "Preço (R$)"
+        }
+      ],
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.quadroPrecosRegistrados",
+      "source": "RESULT",
+      "path": "quadroPrecosRegistrados",
+      "description": "Preços, quantidades e fornecedores registrados (um fornecedor por item/lote) [Resultado + Itens; validação: Igual à adjudicação; esquema ESTENDIDO em relação ao Anexo V do BLL (superconjunto); QUADRO_PRECOS_REGISTRADOS]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "marcaModelo",
+          "type": "string",
+          "label": "Marca/modelo (bens)",
+          "required": false
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "label": "Unidade"
+        },
+        {
+          "key": "quantidadeMaxima",
+          "type": "number",
+          "label": "Quantidade máxima"
+        },
+        {
+          "key": "quantidadeMinima",
+          "type": "number",
+          "label": "Quantidade mínima por contratação",
+          "required": false
+        },
+        {
+          "key": "valorUnitario",
+          "type": "money",
+          "label": "Preço unitário registrado (R$)"
+        },
+        {
+          "key": "fornecedorRazaoSocial",
+          "type": "string",
+          "label": "Fornecedor"
+        },
+        {
+          "key": "fornecedorCnpj",
+          "type": "cnpj",
+          "label": "CNPJ do fornecedor"
+        }
+      ],
+      "absentText": "a preencher"
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; NUMERO/ANO do processo; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.fundamentoContratacaoDireta",
+      "source": "PROCESS",
+      "path": "fundamentoContratacaoDireta",
+      "description": "Fundamento legal da contratação direta (texto canônico de `directLegalBasisCatalog`, ex.: \"Art. 75, II\") [Processo — enquadramento é DECISÃO HUMANA; só com SE_RP_ORIGEM_CONTRATACAO_DIRETA; FUNDAMENTO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemAta",
+        "value": "contratacao_direta"
+      }
+    },
+    {
+      "name": "processo.modalidadeLicitacao",
+      "source": "PROCESS",
+      "path": "modalidadeLicitacao",
+      "description": "Modalidade e forma da licitação de origem (literais a confirmar; o texto usa \"do\" fixo — ver notes.md) [Processo; só com SE_RP_ORIGEM_LICITACAO; MODALIDADE_LICITACAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemAta",
+        "value": "licitacao"
+      },
+      "enumValues": [
+        "Pregão Eletrônico",
+        "Pregão Presencial",
+        "Concorrência Eletrônica",
+        "Concorrência Presencial"
+      ]
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoCompleto",
+      "source": "TR",
+      "path": "objetoCompleto",
+      "description": "Objeto completo [TR; validação: Idêntico ao TR; OBJETO_COMPLETO]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo — projeção canônica; mesmo campo do ETP/TR/Edital; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "referencia.numeroContratacaoDireta",
+      "source": "LIFECYCLE",
+      "path": "numeroContratacaoDireta",
+      "description": "Número do Termo de Instrução da contratação direta de ORIGEM (referência a outro documento; ≠ número desta Ata) [Ciclo de vida — resolvedor pelo pin do documento de origem pendente; NUMERO_CONTRATACAO_DIRETA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemAta",
+        "value": "contratacao_direta"
+      }
+    },
+    {
+      "name": "referencia.numeroLicitacao",
+      "source": "LIFECYCLE",
+      "path": "numeroLicitacao",
+      "description": "Número da licitação de origem [Ciclo de vida; só com SE_RP_ORIGEM_LICITACAO; NUMERO_LICITACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemAta",
+        "value": "licitacao"
+      }
+    },
+    {
+      "name": "sancoes.tabelaMultas",
+      "source": "POLICY",
+      "path": "tabelaMultas",
+      "description": "Tabela institucional de multas [Política (aprovada pela Procuradoria); validação: 0,5% a 30%; idêntica nos três documentos; TABELA_MULTAS]",
+      "type": "table",
+      "renderable": true,
+      "required": true,
+      "columns": [
+        {
+          "key": "infracao",
+          "type": "text",
+          "label": "Infração"
+        },
+        {
+          "key": "percentual",
+          "type": "percent",
+          "label": "Percentual"
+        },
+        {
+          "key": "baseCalculo",
+          "type": "string",
+          "label": "Base de cálculo"
+        }
+      ]
+    },
+    {
+      "name": "srp.condicoesAlteracaoPrecosRegistrados",
+      "source": "NORMATIVE",
+      "path": "condicoesAlteracaoPrecosRegistrados",
+      "description": "Regras de alteração de preços [Procuradoria / regulamento (a Ata pressupõe SRP: sempre exigido); validação: Revisão jurídica; CONDICOES_ALTERACAO_PRECOS_REGISTRADOS]",
+      "type": "text",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "srp.limiteAdesaoAta",
+      "source": "PROCESS",
+      "path": "limiteAdesaoAta",
+      "description": "Limites de adesão [Processo / regulamento; validação: Limites legais; LIMITE_ADESAO_ATA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.adesaoAta",
+        "value": "admite"
+      }
+    },
+    {
+      "name": "srp.marcoInicialVigenciaAta",
+      "source": "POLICY",
+      "path": "marcoInicialVigenciaAta",
+      "description": "Marco inicial da vigência da Ata [Política / regulamento (a Ata pressupõe SRP: sempre exigido); validação: Revisão jurídica; MARCO_INICIAL_VIGENCIA_ATA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "srp.orgaoGerenciadorSrp",
+      "source": "PROCESS",
+      "path": "orgaoGerenciadorSrp",
+      "description": "Órgão gerenciador [Processo (a Ata pressupõe SRP: sempre exigido); validação: —; ORGAO_GERENCIADOR_SRP]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "srp.orgaosParticipantesSrp",
+      "source": "PROCESS",
+      "path": "orgaosParticipantesSrp",
+      "description": "Órgãos participantes [Processo (a Ata pressupõe SRP: sempre exigido); validação: —; ORGAOS_PARTICIPANTES_SRP]",
+      "type": "list",
+      "renderable": true,
+      "required": true,
+      "itemType": "string"
+    },
+    {
+      "name": "srp.prazoAssinaturaAta",
+      "source": "POLICY",
+      "path": "prazoAssinaturaAta",
+      "description": "Prazo para assinar a Ata [Política (a Ata pressupõe SRP: sempre exigido); validação: —; PRAZO_ASSINATURA_ATA]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "srp.prazoEfetivacaoAdesao",
+      "source": "POLICY",
+      "path": "prazoEfetivacaoAdesao",
+      "description": "Prazo para o aderente efetivar a contratação (REGRA INSTITUCIONAL — HUMAN_DECISION_REQUIRED; nenhum valor presumido) [Política; só com SE_ADMITE_ADESAO_ATA; RP_PRAZO_EFETIVACAO_ADESAO]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.adesaoAta",
+        "value": "admite"
+      }
+    },
+    {
+      "name": "srp.prazoVigenciaAta",
+      "source": "PROCESS",
+      "path": "prazoVigenciaAta",
+      "description": "Vigência da Ata [Processo (a Ata pressupõe SRP: sempre exigido); validação: Até 1 ano; PRAZO_VIGENCIA_ATA]",
+      "type": "duration",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

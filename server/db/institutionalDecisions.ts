@@ -10,7 +10,7 @@ import { and, asc, desc, eq, like } from "drizzle-orm";
 import { getDb } from "./connection";
 import {
   institutionalDecisionsTable, directProcurementWorkspacesTable, institutionalTemplateRevisionsTable, documentCompositionManifestsTable,
-  procurementProcessesTable, organizations,
+  procurementProcessesTable, organizations, contractWorkspacesTable, contractAddendaTable, legalOpinionWorkspacesTable, contractWsApostillesTable,
 } from "../../drizzle/schema";
 import { isDuplicateKeyError, type ProcurementExecutor } from "./procurement";
 import type { DecisionSubjectType, InstitutionalDecision, InstitutionalDecisionType, AuthorityValidation } from "../domain/institutionalDecision";
@@ -46,9 +46,71 @@ function fromRow(r: Row): InstitutionalDecision {
 export async function lockDecisionSubject(
   tx: ProcurementExecutor, organizationId: number, subjectType: DecisionSubjectType, subjectId: string,
 ): Promise<boolean> {
-  if (subjectType === "direct_procurement.ratification") {
+  if (subjectType === "direct_procurement.ratification" || subjectType === "direct_procurement.instruction_reopening"
+    || subjectType === "direct_procurement.legal_opinion") {
     const rows = await tx.select({ id: directProcurementWorkspacesTable.id }).from(directProcurementWorkspacesTable)
       .where(and(eq(directProcurementWorkspacesTable.id, subjectId), eq(directProcurementWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
+  }
+  // PROMPT 16 — registro de parecer externo do ADITIVO: assunto `<contractId>:<addendumId>`. Primeira trava = linha do contrato (mesma
+  // ordem da formalização: contrato → aditivo); aditivo de outro contrato/órgão é indistinguível de inexistente (fail-closed).
+  if (subjectType === "contract_addendum.legal_opinion") {
+    const [contractId, addendumId, extra] = subjectId.split(":");
+    if (!contractId || !addendumId || extra !== undefined) return false;
+    const ws = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    if (ws.length !== 1) return false;
+    const ad = await tx.select({ id: contractAddendaTable.id }).from(contractAddendaTable)
+      .where(and(eq(contractAddendaTable.id, addendumId), eq(contractAddendaTable.contractId, contractId), eq(contractAddendaTable.organizationId, organizationId)))
+      .for("update");
+    return ad.length === 1;
+  }
+  // DOC-MODELS (Frente C) — campos governados do sujeito documental: lock da linha do PRÓPRIO sujeito (contrato / parecer), tenant-scoped.
+  if (subjectType === "contract.subject_fields") {
+    const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, subjectId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
+  }
+  // CONTRACTUAL-READINESS-01 (Frente A) — fatos do INSTRUMENTO: `<contractId>:addendum:<id>` | `<contractId>:apostille:<id>`. Primeira trava = linha
+  // do CONTRATO, depois a do instrumento (ordem da formalização/adoção); instrumento de outro contrato/órgão é indistinguível de inexistente.
+  if (subjectType === "contract.instrument_fields") {
+    const [contractId, tag, instrumentId, extra] = subjectId.split(":");
+    if (!contractId || !instrumentId || extra !== undefined || (tag !== "addendum" && tag !== "apostille")) return false;
+    const ws = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    if (ws.length !== 1) return false;
+    const t = tag === "addendum" ? contractAddendaTable : contractWsApostillesTable;
+    const rows = await tx.select({ id: t.id }).from(t)
+      .where(and(eq(t.id, instrumentId), eq(t.contractId, contractId), eq(t.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
+  }
+  // CONTRACTUAL-OPERATIONAL-FINAL-01 — atos do ciclo de vida do CONTRATO: lock da linha do contrato (mesma primeira trava dos instrumentos).
+  if (subjectType === "contract.legal_opinion" || subjectType === "contract.activation" || subjectType === "contract.publication"
+    || subjectType === "contract.extinction") {
+    const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, subjectId), eq(contractWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return rows.length === 1;
+  }
+  if (subjectType === "contract_apostille.formalization") {
+    const [contractId, apostilleId, extra] = subjectId.split(":");
+    if (!contractId || !apostilleId || extra !== undefined) return false;
+    const ws = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+      .where(and(eq(contractWorkspacesTable.id, contractId), eq(contractWorkspacesTable.organizationId, organizationId))).for("update");
+    if (ws.length !== 1) return false;
+    const ap = await tx.select({ id: contractWsApostillesTable.id }).from(contractWsApostillesTable)
+      .where(and(eq(contractWsApostillesTable.id, apostilleId), eq(contractWsApostillesTable.contractId, contractId), eq(contractWsApostillesTable.organizationId, organizationId)))
+      .for("update");
+    return ap.length === 1;
+  }
+  if (subjectType === "legal_opinion.subject_fields") {
+    const rows = await tx.select({ id: legalOpinionWorkspacesTable.id }).from(legalOpinionWorkspacesTable)
+      .where(and(eq(legalOpinionWorkspacesTable.id, subjectId), eq(legalOpinionWorkspacesTable.organizationId, organizationId)))
       .for("update");
     return rows.length === 1;
   }
@@ -68,7 +130,13 @@ export async function lockDecisionSubject(
     const rows = await tx.select({ id: procurementProcessesTable.id }).from(procurementProcessesTable)
       .where(and(eq(procurementProcessesTable.id, subjectId), eq(procurementProcessesTable.organizationId, organizationId)))
       .for("update");
-    return rows.length === 1;
+    if (rows.length === 1) return true;
+    // Frente C — o sujeito de contratação pode ser o workspace da Contratação Direta (ids globalmente únicos por
+    // `contracting_subjects`): mesma trava tenant-scoped da linha-pai; outro órgão ⇒ inexistente.
+    const direct = await tx.select({ id: directProcurementWorkspacesTable.id }).from(directProcurementWorkspacesTable)
+      .where(and(eq(directProcurementWorkspacesTable.id, subjectId), eq(directProcurementWorkspacesTable.organizationId, organizationId)))
+      .for("update");
+    return direct.length === 1;
   }
   if (subjectType === "institutional.policy") {
     // A política é do ÓRGÃO: serializa as decisões do órgão pelo lock da linha da própria organização.
@@ -104,16 +172,19 @@ export async function getDecisionByIdempotencyKey(
 /** Decisão CORRENTE do assunto = a de maior revisão (as anteriores ficam como histórico superado). */
 export async function getCurrentDecision(
   exec: ProcurementExecutor | null, organizationId: number, subjectType: DecisionSubjectType, subjectId: string,
+  /** PROMPT 16 — leitura TRAVANTE (FOR SHARE: último commit, independente do snapshot) para revalidar sob a trava do assunto. */
+  opts: { locking?: boolean } = {},
 ): Promise<InstitutionalDecision | null> {
   const db = exec ?? await getDb();
   if (!db) return null;
-  const rows = await db.select().from(institutionalDecisionsTable)
+  const q = db.select().from(institutionalDecisionsTable)
     .where(and(
       eq(institutionalDecisionsTable.organizationId, organizationId),
       eq(institutionalDecisionsTable.subjectType, subjectType),
       eq(institutionalDecisionsTable.subjectId, subjectId),
     ))
     .orderBy(desc(institutionalDecisionsTable.revision)).limit(1);
+  const rows = opts.locking ? await q.for("share") : await q;
   return rows.length ? fromRow(rows[0]) : null;
 }
 

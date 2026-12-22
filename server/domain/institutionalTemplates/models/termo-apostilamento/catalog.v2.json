@@ -1,0 +1,668 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "termo-apostilamento/1.0.0-draft.c3",
+  "vars": [
+    {
+      "name": "apostila.dataAnualidade",
+      "source": "PROCESS",
+      "path": "apostila.dataAnualidade",
+      "description": "[Ato — preenchido por pessoa; data em que se completou a anualidade — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); AP_DATA_ANUALIDADE]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaReajuste",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.dataEfeitosRepactuacao",
+      "source": "PROCESS",
+      "path": "apostila.dataEfeitosRepactuacao",
+      "description": "[Ato — preenchido por pessoa; início dos efeitos financeiros; AP_DATA_EFEITOS_REPACTUACAO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaRepactuacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.dataFimSuspensao",
+      "source": "PROCESS",
+      "path": "apostila.dataFimSuspensao",
+      "description": "[Ato — preenchido por pessoa; fim da interrupção; AP_DATA_FIM_SUSPENSAO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaProrrogacaoCronograma",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.dataInicioSuspensao",
+      "source": "PROCESS",
+      "path": "apostila.dataInicioSuspensao",
+      "description": "[Ato — preenchido por pessoa; início da interrupção; AP_DATA_INICIO_SUSPENSAO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaProrrogacaoCronograma",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.dataPedidoRepactuacao",
+      "source": "PROCESS",
+      "path": "apostila.dataPedidoRepactuacao",
+      "description": "[Ato — preenchido por pessoa; data do pedido de repactuação; AP_DATA_PEDIDO_REPACTUACAO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaRepactuacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.documentoAlteracaoSocietaria",
+      "source": "PROCESS",
+      "path": "apostila.documentoAlteracaoSocietaria",
+      "description": "[Ato — preenchido por pessoa; alteração contratual registrada e comprovante de CNPJ atualizado; AP_DOCUMENTO_ALTERACAO_SOCIETARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaAlteracaoRazaoSocial",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.dotacaoOrcamentaria",
+      "source": "PROCESS",
+      "path": "apostila.dotacaoOrcamentaria",
+      "description": "[Ato — preenchido por pessoa; dotação do exercício (contabilidade); diverge de julgamento.dotacaoOrcamentaria do edital por ser do registro/exercício; DOTACAO_ORCAMENTARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaEmpenhoDotacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.exercicio",
+      "source": "PROCESS",
+      "path": "apostila.exercicio",
+      "description": "[Ato — preenchido por pessoa; exercício financeiro (contabilidade); AP_EXERCICIO]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaEmpenhoDotacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.fonteRecursos",
+      "source": "PROCESS",
+      "path": "apostila.fonteRecursos",
+      "description": "[Ato — preenchido por pessoa; fonte de recursos do exercício (contabilidade); FONTE_RECURSOS]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaEmpenhoDotacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.fundamentoRepactuacao",
+      "source": "PROCESS",
+      "path": "apostila.fundamentoRepactuacao",
+      "description": "[Ato — preenchido por pessoa; instrumento coletivo (nº de registro e data-base) ou índice/demonstração de mercado; AP_FUNDAMENTO_REPACTUACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaRepactuacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.listaRegistros",
+      "source": "PROCESS",
+      "path": "apostila.listaRegistros",
+      "description": "[Ato — preenchido por pessoa; registros desta apostila — o mestre prevê DERIVAÇÃO automática dos blocos ativos; derivação inexistente hoje: informado por pessoa (PENDÊNCIA); AP_LISTA_REGISTROS]",
+      "type": "list",
+      "renderable": true,
+      "required": true,
+      "itemType": "string"
+    },
+    {
+      "name": "apostila.novoTerminoExecucao",
+      "source": "PROCESS",
+      "path": "apostila.novoTerminoExecucao",
+      "description": "[Ato — preenchido por pessoa; novo término do prazo de execução — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); AP_NOVO_TERMINO_EXECUCAO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaProrrogacaoCronograma",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.numeroEmpenho",
+      "source": "PROCESS",
+      "path": "apostila.numeroEmpenho",
+      "description": "[Ato — preenchido por pessoa; número da nota de empenho (contabilidade); AP_NUMERO_EMPENHO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaEmpenhoDotacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.percentualReajuste",
+      "source": "PROCESS",
+      "path": "apostila.percentualReajuste",
+      "description": "[Ato — preenchido por pessoa; variação acumulada do índice — a nota EXIGE cálculo pela série oficial, 'nunca digitado'; série oficial inexistente hoje (PENDÊNCIA BLOQUEANTE para produção); AP_PERCENTUAL_REAJUSTE]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaReajuste",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.periodoApuracaoIndice",
+      "source": "PROCESS",
+      "path": "apostila.periodoApuracaoIndice",
+      "description": "[Ato — preenchido por pessoa; período de apuração do índice — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); AP_PERIODO_APURACAO_INDICE]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaReajuste",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.periodoSuspensao",
+      "source": "PROCESS",
+      "path": "apostila.periodoSuspensao",
+      "description": "[Ato — preenchido por pessoa; duração da interrupção — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); AP_PERIODO_SUSPENSAO]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaProrrogacaoCronograma",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.quadroPrecosReajustados",
+      "source": "PROCESS",
+      "path": "apostila.quadroPrecosReajustados",
+      "description": "[Ato — preenchido por pessoa; preços reajustados por item sobre o saldo — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); AP_QUADRO_PRECOS_REAJUSTADOS]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item"
+        },
+        {
+          "key": "precoVigente",
+          "type": "money",
+          "label": "Preço vigente"
+        },
+        {
+          "key": "indice",
+          "type": "string",
+          "label": "Índice"
+        },
+        {
+          "key": "precoReajustado",
+          "type": "money",
+          "label": "Preço reajustado"
+        },
+        {
+          "key": "quantidadeAExecutar",
+          "type": "number",
+          "label": "Quantidade a executar"
+        },
+        {
+          "key": "valor",
+          "type": "money",
+          "label": "Valor"
+        }
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaReajuste",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.quadroPrecosRepactuados",
+      "source": "PROCESS",
+      "path": "apostila.quadroPrecosRepactuados",
+      "description": "[Ato — preenchido por pessoa; preços repactuados por item (análise); colunas NÃO especificadas pelo mestre — curadoria mínima; AP_QUADRO_PRECOS_REPACTUADOS]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item"
+        },
+        {
+          "key": "precoVigente",
+          "type": "money",
+          "label": "Preço vigente"
+        },
+        {
+          "key": "precoRepactuado",
+          "type": "money",
+          "label": "Preço repactuado"
+        }
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaRepactuacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.razaoSocialNova",
+      "source": "PROCESS",
+      "path": "apostila.razaoSocialNova",
+      "description": "[Ato — preenchido por pessoa; nova razão social (mesmo CNPJ); AP_RAZAO_SOCIAL_NOVA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaAlteracaoRazaoSocial",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.referenciaAnaliseRepactuacao",
+      "source": "PROCESS",
+      "path": "apostila.referenciaAnaliseRepactuacao",
+      "description": "[Ato — preenchido por pessoa; análise da planilha de custos e formação de preços; AP_REFERENCIA_ANALISE_REPACTUACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaRepactuacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.referenciaMemoriaFinanceira",
+      "source": "PROCESS",
+      "path": "apostila.referenciaMemoriaFinanceira",
+      "description": "[Ato — preenchido por pessoa; memória de cálculo (contabilidade); AP_REFERENCIA_MEMORIA_FINANCEIRA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaCompensacaoFinanceira",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.referenciaOrdemSuspensao",
+      "source": "PROCESS",
+      "path": "apostila.referenciaOrdemSuspensao",
+      "description": "[Ato — preenchido por pessoa; ordens de paralisação e de reinício; AP_REFERENCIA_ORDEM_SUSPENSAO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaProrrogacaoCronograma",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.tipoInterrupcao",
+      "source": "PROCESS",
+      "path": "apostila.tipoInterrupcao",
+      "description": "[Ato — preenchido por pessoa; tipo de interrupção determinada pelo contratante; AP_TIPO_INTERRUPCAO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "impedimento",
+        "paralisação",
+        "suspensão"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaProrrogacaoCronograma",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.tipoRegistroFinanceiro",
+      "source": "PROCESS",
+      "path": "apostila.tipoRegistroFinanceiro",
+      "description": "[Ato — preenchido por pessoa; tipo do registro financeiro (lista da nota); AP_TIPO_REGISTRO_FINANCEIRO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "atualização monetária por atraso de pagamento",
+        "compensação financeira",
+        "penalização financeira prevista nas condições de pagamento"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaCompensacaoFinanceira",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.valorEmpenho",
+      "source": "PROCESS",
+      "path": "apostila.valorEmpenho",
+      "description": "[Ato — preenchido por pessoa; valor empenhado (contabilidade); AP_VALOR_EMPENHO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaEmpenhoDotacao",
+        "value": true
+      }
+    },
+    {
+      "name": "apostila.valorPosterior",
+      "source": "PROCESS",
+      "path": "apostila.valorPosterior",
+      "description": "[Ato — preenchido por pessoa; valor do contrato após o registro — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); AP_VALOR_POSTERIOR]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "or",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.apostilaReajuste",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.apostilaRepactuacao",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "apostila.valorRegistroFinanceiro",
+      "source": "PROCESS",
+      "path": "apostila.valorRegistroFinanceiro",
+      "description": "[Ato — preenchido por pessoa; valor do registro financeiro — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); AP_VALOR_REGISTRO_FINANCEIRO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.apostilaCompensacaoFinanceira",
+        "value": true
+      }
+    },
+    {
+      "name": "contratacao.indiceReajuste",
+      "source": "CONTRACT",
+      "path": "reajuste.indice",
+      "description": "Índice de reajuste PACTUADO no contrato (cláusula de reajuste do contrato apostilado) [Contrato — campo governado do sujeito, declarado por pessoa com CAS e ledger; nunca escolhido pela IA nem pelo sistema]. Série oficial e cálculo seguem PENDENTES (sem integração com fonte oficial).",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contrato.dataBaseReajuste",
+      "source": "CONTRACT",
+      "path": "reajuste.dataBase",
+      "description": "Data-base do reajuste (orçamento estimado ou último reajuste) [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); histórico; AP_DATA_BASE_REAJUSTE]",
+      "type": "date",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contrato.sequenciaInstrumento",
+      "source": "CONTRACT",
+      "path": "instrumento.sequencia",
+      "description": "Ordem do instrumento (aditivo/apostila) no contrato [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); domínio: sequência alocada sob o lock do contrato (nextAddendumSequenceUnderLock / nextApostilleSequenceUnderLock); TA_NUMERO_ADITIVO / AP_NUMERO_APOSTILA]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contrato.valorAtual",
+      "source": "CONTRACT",
+      "path": "valorAtual",
+      "description": "Valor do contrato vigente antes do registro [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); domínio: contracts.currentValue; AP_VALOR_ANTERIOR]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "decisao.apostilaAlteracaoRazaoSocial",
+      "source": "PROCESS",
+      "path": "decisoes.apostilaAlteracaoRazaoSocial",
+      "description": "Registro de alteração de razão social com o mesmo CNPJ (art. 136, III) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.apostilaCienciaContratado",
+      "source": "PROCESS",
+      "path": "decisoes.apostilaCienciaContratado",
+      "description": "Ciência do contratado no próprio documento (nasce desativado; HUMAN_DECISION_REQUIRED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.apostilaCompensacaoFinanceira",
+      "source": "PROCESS",
+      "path": "decisoes.apostilaCompensacaoFinanceira",
+      "description": "Registro de atualização/compensação/penalização financeira (art. 136, II) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.apostilaEmpenhoDotacao",
+      "source": "PROCESS",
+      "path": "decisoes.apostilaEmpenhoDotacao",
+      "description": "Registro de empenho e dotação do exercício (art. 136, IV) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.apostilaProrrogacaoCronograma",
+      "source": "PROCESS",
+      "path": "decisoes.apostilaProrrogacaoCronograma",
+      "description": "Prorrogação do cronograma por interrupção determinada pelo contratante (art. 115, § 5º) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.apostilaReajuste",
+      "source": "PROCESS",
+      "path": "decisoes.apostilaReajuste",
+      "description": "Registro de reajuste (art. 136, I) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.apostilaRepactuacao",
+      "source": "PROCESS",
+      "path": "decisoes.apostilaRepactuacao",
+      "description": "Registro de repactuação (art. 136, I; art. 135) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "documento.dataEmissao",
+      "source": "LIFECYCLE",
+      "path": "dataEmissao",
+      "description": "Data do termo [Ciclo de vida do documento oficial — atribuída na emissão/assinatura]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteCargo",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteCargo",
+      "description": "Cargo da autoridade superior [Tenant; validação: —; AUTORIDADE_COMPETENTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteNome",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteNome",
+      "description": "Nome da autoridade superior [Tenant (vigência); validação: Titular vigente na data; AUTORIDADE_COMPETENTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Tenant; validação: Igual ao cadastro; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Tenant; validação: —; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.anoContrato",
+      "source": "CONTRACT",
+      "path": "ano",
+      "description": "Exercício do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); ANO_CONTRATO]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.contratadoCnpj",
+      "source": "CONTRACT",
+      "path": "contratado.cnpj",
+      "description": "CNPJ do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); CONTRATADO_CNPJ]",
+      "type": "cnpj",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRazaoSocial",
+      "source": "CONTRACT",
+      "path": "contratado.razaoSocial",
+      "description": "Razão social do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); adjudicação ou proposta aceita; CONTRATADO_RAZAO_SOCIAL]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRepresentanteNome",
+      "source": "CONTRACT",
+      "path": "contratado.representanteNome",
+      "description": "Representante do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); só o necessário à identificação; CONTRATADO_REPRESENTANTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.numeroContrato",
+      "source": "CONTRACT",
+      "path": "numero",
+      "description": "Número do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); validação: Único no exercício; NUMERO_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; validação: —; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; validação: Único no exercício; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo / TR; validação: Consistência semântica com o TR; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

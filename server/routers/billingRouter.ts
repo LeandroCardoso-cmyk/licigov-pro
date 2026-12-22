@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "../db";
 import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
+import { platformCapabilityProcedure } from "../_core/platformProcedures";
 
 export const billingRouter = router({
   getPlans: publicProcedure
@@ -25,14 +26,9 @@ export const billingRouter = router({
       return { ...subscription, plan };
     }),
 
-  getAllSubscriptions: protectedProcedure
-    .query(async ({ ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Acesso negado. Apenas administradores podem acessar.",
-        });
-      }
+  // ADMIN-6 — dados de assinatura (legado) de todos os usuários: dado financeiro do fornecedor ⇒ `finance.manage`.
+  getAllSubscriptions: platformCapabilityProcedure("finance.manage")
+    .query(async () => {
       return await db.getAllSubscriptionsWithDetails();
     }),
 

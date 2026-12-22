@@ -17,10 +17,13 @@ import { TEMPLATE_HASH_VERSION, fail, issue, isSha256, ok, type HashVersion, typ
 export type ManifestSourceKey =
   | "processo" | "dfd" | "etp" | "tr" | "itens" | "parametros"
   // tpl-catalog/2 — fontes explícitas (aditivas, ao FINAL da lista: a ordem dos manifests v1 nunca muda)
-  | "orcamento" | "certame" | "politica" | "normativo" | "resultado" | "ciclo";
+  | "orcamento" | "certame" | "politica" | "normativo" | "resultado" | "ciclo"
+  // DOC-MODELS (aditivas, ao FINAL)
+  | "pesquisa" | "contrato" | "parecer";
 export const MANIFEST_SOURCE_KEYS: readonly ManifestSourceKey[] = [
   "processo", "dfd", "etp", "tr", "itens", "parametros",
   "orcamento", "certame", "politica", "normativo", "resultado", "ciclo",
+  "pesquisa", "contrato", "parecer",
 ];
 
 export interface ManifestSourceRef {
@@ -86,6 +89,7 @@ export interface CanonicalRevalidationRecord {
 }
 
 import type { LateBoundRef, LifecycleBinding } from "./lifecycleLateBound";
+import { preliminaryReferenceIssues, type PreliminaryDocumentReference } from "./preliminaryReference";
 import { LATE_BOUND_PENDING, LATE_BOUND_VARIABLES } from "./lifecycleLateBound";
 import { SLOT_RESOLUTION_FORMAT_VERSION, slotResolutionsRecordIssues, type SlotResolutionRef, type SlotResolutionsRecord } from "./slotResolution";
 
@@ -100,6 +104,22 @@ export interface DeferredPublicationRef {
   readonly variable: string;
   readonly status: DeferredPublicationStatus;
   readonly valueHash?: Sha256;
+}
+
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente B) — pin do SUJEITO documental (contrato e/ou parecer) da composição. Só os ids reais validados pelo
+ * resolvedor (tenant + vínculo com o processo). Ausente quando a composição não tem sujeito: hashes de manifests anteriores idênticos.
+ */
+export interface ManifestSubjectPins {
+  readonly contractId?: string;
+  readonly legalOpinionId?: string;
+  /** CONTRACTUAL-CLOSURE-01 — termo aditivo / apostilamento exato do contrato pinado (acrescentados ao final; ausentes ⇒ hash anterior). */
+  readonly addendumId?: string;
+  readonly apostilleId?: string;
+}
+const MANIFEST_SUBJECT_KEYS = ["contractId", "legalOpinionId", "addendumId", "apostilleId"] as const;
+export function hasManifestSubjects(s: ManifestSubjectPins | undefined): s is ManifestSubjectPins {
+  return s !== undefined && MANIFEST_SUBJECT_KEYS.some((k) => s[k] !== undefined);
 }
 
 interface ManifestCore {
@@ -123,6 +143,14 @@ interface ManifestCore {
   readonly lateBound?: readonly LateBoundRef[];
   /** Registro explícito dos dados de publicação (DEFERRED × RESOLVED), em ordem determinística por variável. Ausente quando não há nenhum. */
   readonly deferredPublication?: readonly DeferredPublicationRef[];
+  /**
+   * PROMPT 14.3 — referências PRELIMINARES (rascunho canônico de outro documento, ex.: minuta do TR) usadas pela minuta. Contrato
+   * DISJUNTO de `officialDocRefs` (nunca lido como oficial). Só no M1; um M2 nunca as contém (emissão exige a referência oficial).
+   * Ausente quando não há nenhuma (os hashes de manifests anteriores permanecem idênticos).
+   */
+  readonly preliminaryDocRefs?: readonly PreliminaryDocumentReference[];
+  /** Pin do sujeito documental (ver `ManifestSubjectPins`); ausente quando não há sujeito. */
+  readonly subjects?: ManifestSubjectPins;
   /** = `official_document_artifacts.identity_fingerprint`. */
   readonly identityFingerprint: string;
   readonly composedOutputHash: Sha256;
@@ -251,6 +279,28 @@ export function validateManifest(m: CompositionManifest): TemplateResult<Composi
   m.annexes.forEach((a, i) => {
     if (!a.id || !isSha256(a.contentHash)) issues.push(issue("MANIFEST_INVALID", `annexes[${i}]`, "anexo exige id e contentHash"));
   });
+  (m.preliminaryDocRefs ?? []).forEach((r, i) => {
+    for (const msg of preliminaryReferenceIssues(r)) issues.push(issue("MANIFEST_INVALID", `preliminaryDocRefs[${i}]`, msg));
+    if (orders.has(r.order)) issues.push(issue("MANIFEST_INVALID", `preliminaryDocRefs[${i}].order`, "ordem de referência duplicada (oficial × preliminar)"));
+    orders.add(r.order);
+  });
+  if (m.subjects !== undefined) {
+    const extra = Object.keys(m.subjects).filter((k) => !(MANIFEST_SUBJECT_KEYS as readonly string[]).includes(k));
+    if (extra.length || !hasManifestSubjects(m.subjects)
+      || MANIFEST_SUBJECT_KEYS.some((k) => m.subjects![k] !== undefined && (typeof m.subjects![k] !== "string" || !m.subjects![k]!.trim() || m.subjects![k]!.length > 64))) {
+      issues.push(issue("MANIFEST_INVALID", "subjects", "pin do sujeito exige contractId/legalOpinionId/addendumId/apostilleId não vazios (≤ 64) e nada além deles"));
+    }
+    // Termo só existe dentro do contrato pinado; aditivo e apostilamento juntos são ambíguos.
+    if ((m.subjects.addendumId !== undefined || m.subjects.apostilleId !== undefined) && m.subjects.contractId === undefined) {
+      issues.push(issue("MANIFEST_INVALID", "subjects", "termo aditivo/apostilamento exige o contrato pinado"));
+    }
+    if (m.subjects.addendumId !== undefined && m.subjects.apostilleId !== undefined) {
+      issues.push(issue("MANIFEST_INVALID", "subjects", "informe o termo aditivo OU o apostilamento, nunca os dois"));
+    }
+  }
+  if (m.stage === "ISSUANCE" && (m.preliminaryDocRefs?.length ?? 0) > 0) {
+    issues.push(issue("MANIFEST_INVALID", "preliminaryDocRefs", "documento emitido não referencia minuta preliminar: a emissão exige a referência oficial exata"));
+  }
   const seenDeferred = new Set<string>();
   (m.deferredPublication ?? []).forEach((r, i) => {
     const p = `deferredPublication[${i}]`;

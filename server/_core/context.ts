@@ -12,15 +12,20 @@ export type TrpcContext = {
   requestId: string;
   organizationId: number | null;
   orgMembership: OrganizationMember | null;
+  /** ADMIN-4 — método de autenticação da sessão (`mfa` = segundo fator verificado). Ausente ⇒ sem sessão. */
+  sessionAmr?: "pwd" | "mfa";
 };
 
 export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
   let user: User | null = null;
+  let sessionAmr: "pwd" | "mfa" | undefined;
 
   try {
-    user = await sdk.authenticateRequest(opts.req);
+    const auth = await sdk.authenticateRequestWithSession(opts.req);
+    user = auth.user;
+    sessionAmr = auth.amr;
   } catch {
     user = null;
   }
@@ -45,5 +50,6 @@ export async function createContext(
     requestId,
     organizationId: null,
     orgMembership: null,
+    sessionAmr,
   };
 }

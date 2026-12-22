@@ -100,7 +100,10 @@ Não implementamos:
 - tesouraria;
 - execução orçamentária;
 - arrecadação;
-- protocolo administrativo.
+- protocolo administrativo;
+- gestão de empenho, liquidação e pagamento (decisão de 26/11/2026);
+- checkout automatizado ou cobrança por usuário;
+- banco de preços próprio.
 
 Estas responsabilidades permanecem nos sistemas oficiais da Administração.
 
@@ -316,6 +319,9 @@ PNCP é padrão.
 
 Os demais veículos deverão ser configuráveis por município.
 
+> Decisão do Owner (26/11/2026): o LiciGov Pro **registra** de forma declarada o status e a data das publicações externas
+> (PNCP e demais veículos). **Não publica** automaticamente no PNCP nem em plataformas de disputa.
+
 ---
 
 # Processos Legados
@@ -357,12 +363,95 @@ A arquitetura deverá estar preparada para:
 - Apple Calendar;
 - Outlook;
 - ICS;
-- Mobile;
+- Mobile (via web responsiva / PWA — sem aplicativo nativo, decisão de 26/11/2026);
 - BI;
 - Analytics;
 - Dashboards avançados.
 
 Preparar arquitetura não significa implementar funcionalidade.
+
+---
+
+# LICIGOV-MODULAR — Independência funcional e integração progressiva
+
+> Decisão permanente do Owner (06/12/2026, Prompt 16). Complementa — sem substituir — as demais decisões desta Constituição.
+
+Os módulos do LiciGov Pro devem possuir autonomia funcional e integração inteligente.
+
+A ausência de contratação, habilitação ou utilização de determinado módulo não poderá, por si só, impedir o funcionamento dos
+demais módulos contratados.
+
+Quando uma informação, documento, manifestação ou ato necessário à instrução processual puder ser produzido externamente, o
+sistema deverá permitir seu registro, importação, anexação ou referenciamento, respeitando a autoridade humana, a origem da
+informação e os controles de integridade aplicáveis.
+
+O licenciamento comercial não determina a obrigatoriedade jurídica de documentos ou atos administrativos. As exigências
+jurídicas e institucionais deverão ser tratadas independentemente da contratação comercial dos módulos.
+
+Pendências documentais e recomendações cognitivas não deverão impedir a elaboração, edição, visualização ou exportação de minutas.
+Eventuais bloqueios vinculantes deverão ser proporcionais, fundamentados, limitados ao ato correspondente e independentes da
+utilização de módulos adicionais.
+
+O sistema não deverá fabricar pareceres, aprovações, declarações, dispensas ou atos institucionais para permitir o avanço de um
+processo. Deverá distinguir informações declaradas, importadas, verificadas e pendentes, preservando a história institucional.
+
+A contratação de módulos adicionais deverá agregar conveniência, automação, inteligência e produtividade, nunca ser imposta
+artificialmente como condição para o funcionamento de outros módulos.
+
+O LiciGov Pro deverá adaptar-se à realidade operacional dos órgãos públicos, e não obrigar os órgãos públicos a adaptar toda a sua
+estrutura administrativa ao LiciGov Pro.
+
+**Regra fundamental:** a ausência de licença do Parecer Jurídico não é dispensa jurídica do parecer; a exigência jurídica do
+parecer não é obrigação de contratar o módulo Parecer Jurídico.
+
+**Limites do princípio.** Autonomia funcional não significa: acesso gratuito a funcionalidades não contratadas; bypass de RBAC ou
+de memberships; desativação de controles de segurança; dispensa automática de exigências jurídicas; acesso aos dados de outros
+órgãos; aprovação automática; eliminação de controles vinculantes de integridade.
+
+O Cognitive Kernel permanece infraestrutura compartilhada: não se cria um kernel por módulo. Usar a mesma infraestrutura (ex.:
+Document Engine) não concede, por si só, acesso comercial a dois módulos.
+
+---
+
+# Back-office do Fornecedor (LiciGov Control Center)
+
+> Decisão permanente do Owner (06/12/2026, missão ADMIN-1). Complementa — sem substituir — as demais decisões desta Constituição.
+> Redação integral da proposta da seção O do discovery ADMIN-0 (`docs/audits/PROMPT_ADMIN_0_CONTROL_CENTER_DISCOVERY.md`).
+
+**Back-office do Fornecedor.** As exclusões deste documento referentes a ERP, gestão financeira, empenho, liquidação, pagamento,
+faturamento e cobrança aplicam-se às funcionalidades oferecidas aos **órgãos públicos clientes** e permanecem integralmente válidas.
+
+Fica admitido, exclusivamente para uso interno da **empresa fornecedora do LiciGov Pro** e de sua equipe autorizada, um ambiente
+administrativo de plataforma (**LiciGov Control Center**) destinado à gestão comercial da própria plataforma: clientes institucionais,
+propostas, contratos comerciais firmados com órgãos, **registro declarado** de empenhos recebidos, registro de notas fiscais **emitidas
+externamente**, recebimentos e conciliação **declarada**, documentos empresariais, licenciamento, implantação, suporte, custos e
+indicadores.
+
+Esse ambiente: (a) **não** é oferecido nem visível aos órgãos clientes; (b) **não** emite documentos fiscais, **não** realiza cobrança
+automatizada, checkout, assinatura por usuário ou integração bancária obrigatória; (c) **não** substitui sistema contábil da empresa;
+(d) mantém seus dados segregados dos dados dos tenants e sob autorização exclusiva de plataforma, com auditoria; (e) não confere à
+empresa autoridade sobre atos institucionais dos órgãos.
+
+Na Regra de Ouro, as perguntas Q4 e Q5 não se aplicam ao back-office do fornecedor; aplica-se, em seu lugar, o teste: *"isto ajuda a
+empresa a administrar comercialmente o LiciGov Pro sem transformar o produto em ERP para o órgão?"*
+
+**Limites estruturais.** O Control Center não é ERP municipal; não substitui a contabilidade da empresa; não realiza atos
+orçamentários do município; não confere autoridade institucional à empresa; não exige integração bancária; não reintroduz checkout
+individual; não realiza cobrança automática nesta fase.
+
+**Autoridade da plataforma.** Distinguem-se: o **Owner da empresa fornecedora** (`platform.owner`), o **administrador da plataforma**
+(`users.role = admin`, porta de entrada), as capacidades delegáveis **comercial** (`commercial.manage`), **financeiro**
+(`finance.manage`), **licenciamento** (`licensing.manage`) e **suporte técnico** (`tenant.support`) e as **autoridades institucionais
+dos órgãos** (memberships e RBAC do tenant). Nenhuma autoridade institucional decorre de papel de plataforma; nenhum papel
+institucional (inclusive owner do órgão) dá acesso ao Control Center. O Owner da plataforma é designado por mecanismo governado e
+auditado — nunca por e-mail presumido, ID fixo ou heurística — e não simula aprovação de órgão.
+
+**Licenciamento comercial.** Licença comercial, RBAC institucional, feature flag e exigência legal são dimensões independentes; uma não
+substitui a outra. Estados: ativa, próxima do vencimento, expirada, suspensa comercialmente, não contratada e reativada. Licença
+expirada, suspensa ou não contratada restringe apenas **novas operações exclusivas do módulo** quando a aplicação estiver efetivamente
+habilitada; consulta e exportação autorizadas de documentos já produzidos, histórico e referências legítimas são preservados. Não há
+suspensão automática por inadimplência, e a retenção de documentos nunca é usada como pressão comercial. A preservação documental não
+substitui autenticação, membership ou autorização institucional.
 
 ---
 
@@ -409,6 +498,24 @@ Toda implementação deverá preservar:
 11. Contratos geram eventos automaticamente.
 
 12. Toda funcionalidade nova deverá passar pela Regra de Ouro.
+
+13. **Decisões estratégicas do Owner (26/11/2026)** — registro completo em `docs/architecture/LAUNCH_READY_COMMERCIAL_MODEL_DECISION.md`:
+    - sem publicação automatizada no PNCP ou em plataformas de disputa; o registro declarado de publicações externas continua permitido;
+    - a consulta a fontes oficiais (fundamentação normativa, CATMAT/CATSER) permanece estratégica;
+    - sem aplicativo nativo: web responsiva e evolução para PWA;
+    - sem banco de preços próprio nem integração comercial com bancos de preços; pesquisa de preços, importação, tratamento e
+      proveniência das cotações permanecem estratégicas;
+    - sem checkout automatizado nem assinatura comercial individual por usuário: licenciamento institucional por organização
+      (proposta → procedimento administrativo do órgão, fora da plataforma → concessão administrativa de acesso);
+    - Stripe permanece apenas como código legado, desativado na jornada comercial;
+    - sem gestão de empenho, liquidação e pagamento.
+
+14. **LICIGOV-MODULAR (06/12/2026)** — independência funcional dos módulos e integração progressiva (seção própria acima): documentos
+    e atos produzidos fora do LiciGov Pro (ex.: parecer jurídico da Procuradoria em outro sistema) são registrados no módulo
+    contratado, com origem, autoria informada, integridade e histórico; licença comercial ≠ exigência jurídica.
+
+15. **Back-office do Fornecedor (06/12/2026)** — o LiciGov Control Center (seção própria acima) é ambiente interno da empresa
+    fornecedora; as exclusões de ERP, empenho, liquidação, pagamento e cobrança continuam valendo integralmente para os órgãos.
 
 ---
 

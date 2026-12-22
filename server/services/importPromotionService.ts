@@ -30,6 +30,8 @@ import {
   assessProvenanceScan, classifyIncomingQuote, documentFictitiousDeclaration, PROVENANCE_SCAN_REQUIRED, provenanceScanRequiredMessage,
 } from "../domain/quoteProvenance";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
+import { assertDirectInstructionWritableTx } from "./directInstructionGuard";
+import type { ProcurementExecutor } from "../db/procurement";
 import { centsToReais, centsToDecimalString } from "../domain/money";
 import { normalizeQuantity, storedQuantity, type PriceQuote } from "../domain/priceQuoteConsolidation";
 import {
@@ -129,6 +131,8 @@ export async function promoteApprovedSessionToDomain(params: PromoteParams): Pro
     }
 
     // 4) Pré-condições de estado (re-checadas sob o lock).
+    // PROMPT 15.1 — worker/promoção que chega DEPOIS da ratificação da Direta não aplica o resultado (Licitação: no-op).
+    await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, org, processId, "Promoção da importação para a contratação");
     if (session.status !== "approved") {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Sessão não está aprovada; promoção não permitida." });
     }

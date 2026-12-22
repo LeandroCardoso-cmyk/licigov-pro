@@ -1,0 +1,67 @@
+{
+  "astSemanticHash": "ccb35851bf8af9157f9e79ec776de47d3fc29f6171b10acd7baedb42f3a1c967",
+  "report": {
+    "mappedInputs": 44,
+    "renderCapableInputs": 43,
+    "controlInputs": 1,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 46,
+      "systemNote": 21,
+      "condition": 0
+    },
+    "noteOnlyInputs": [
+      "DATA_DIVULGACAO_PREVISTA",
+      "REFERENCIA_PESQUISA_PRECOS"
+    ],
+    "noteNonNameForms": [],
+    "conditionTypesMapped": 14,
+    "conditionTypesUsed": [
+      "SE_CONTRATACAO_DIRETA",
+      "SE_ORCAMENTO_PUBLICO",
+      "SE_ORCAMENTO_SIGILOSO",
+      "SE_PP_ATUALIZACAO_PRECOS",
+      "SE_PP_INSUMOS_ENGENHARIA",
+      "SE_PP_MENOS_DE_TRES_PRECOS",
+      "SE_PP_PESQUISA_DIRETA",
+      "SE_PP_PRECOS_SUFICIENTES",
+      "SE_PP_PRECO_NOTAS_FISCAIS",
+      "SE_PP_PRECO_PARAMETROS",
+      "SE_PP_SEM_PESQUISA_DIRETA",
+      "SE_RECURSOS_UNIAO",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO",
+      "SE_SISTEMA_CUSTOS_MUNICIPAL"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 14,
+    "inlineConditionBlocks": 3,
+    "balancedConditions": true,
+    "exclusiveGroups": 4,
+    "choicesBuilt": 4,
+    "systemNotes": 11,
+    "systemNotesRendered": 0,
+    "ignoredLines": 2,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 2,
+      "replaced": 3,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 2,
+      "attached": 2
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": [
+    {
+      "id": "PP-METODO-CONCORDANCIA",
+      "description": "Item 5.2: \"corresponde à {{PP_METODO_CALCULO}}\" — com o valor controlado \"menor preço\" o texto renderiza \"corresponde à menor preço\" (concordância). Correção editorial sugerida na próxima revisão do mestre; o snapshot não foi alterado e o enum segue os valores literais da nota."
+    }
+  ]
+}

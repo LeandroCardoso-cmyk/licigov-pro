@@ -12,6 +12,16 @@ import { createAuthorityFixture } from "../helpers/institutionalAuthorityFixture
 const authority = createAuthorityFixture();
 const tenant = vi.hoisted(() => ({ role: "manager" as string }));
 
+// ADMIN-1 — autoridade de plataforma em modo TRANSIÇÃO (sem Owner designado, estado atual): o admin mantém as
+// capacidades delegáveis, inclusive `tenant.support` (acesso técnico a órgãos). Sem banco neste teste.
+vi.mock("../../db/platformAuthority", async (importOriginal) => {
+  const { resolvePlatformAuthority } = await import("../../domain/platformCapabilities");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadPlatformAuthority: vi.fn(async (_userId: number, role: string | null | undefined) =>
+      resolvePlatformAuthority({ role, grantedCapabilities: [], activeOwnerCount: 0 })),
+  };
+});
 vi.mock("../../services/tenantService", () => ({
   getMembership: (u: number, o: number) => authority.getMembership(u, o),
   resolveTenantForUser: vi.fn(async (userId: number) => ({

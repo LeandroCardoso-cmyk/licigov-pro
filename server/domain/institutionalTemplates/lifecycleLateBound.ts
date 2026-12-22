@@ -24,6 +24,11 @@ export interface LateBoundSpec {
   readonly label: string;
   /** Texto amigável da revisão humana (nunca a data, que ainda não existe). */
   readonly pendingMessage: string;
+  /**
+   * RELEASE-READINESS-01 (B) — restringe o campo aos catálogos destes modelos (prefixo da versão, ex.: `dfd/`). Ausente ⇒ qualquer catálogo
+   * que declare a variável. Sem a versão do catálogo, um campo restrito NÃO é late-bound (comportamento anterior, falha fechada).
+   */
+  readonly catalogPrefixes?: readonly string[];
 }
 
 /** Variáveis cujo valor é atribuído pelo ciclo de vida OFICIAL (não pela composição). Chave = nome no catálogo. */
@@ -32,10 +37,20 @@ export const LATE_BOUND_VARIABLES: Readonly<Record<string, LateBoundSpec>> = Obj
     kind: "ISSUANCE_DATE", authority: "LIFECYCLE_SYSTEM", source: "LIFECYCLE", label: "Data de emissão",
     pendingMessage: "será atribuída automaticamente no ato da emissão oficial",
   },
+  // RELEASE-READINESS-01 (B) — a data do DFD é "atribuída na emissão" (catálogo): materializada no ato oficial, nunca "a preencher" no
+  // documento emitido. Só no DFD (os demais modelos mantêm o comportamento atual até decisão própria).
+  "documento.dataEmissao": {
+    kind: "ISSUANCE_DATE", authority: "LIFECYCLE_SYSTEM", source: "LIFECYCLE", label: "Data de emissão",
+    pendingMessage: "será atribuída automaticamente no ato da emissão oficial", catalogPrefixes: ["dfd/"],
+  },
 });
 
 /** Só vale para a variável DECLARADA com a fonte esperada (o catálogo publicado não é alterado). */
-export const isLateBoundVariable = (def: Pick<VariableDef2, "name" | "source">): boolean => LATE_BOUND_VARIABLES[def.name]?.source === def.source;
+export const isLateBoundVariable = (def: Pick<VariableDef2, "name" | "source">, catalogVersion?: string): boolean => {
+  const spec = LATE_BOUND_VARIABLES[def.name];
+  if (spec?.source !== def.source) return false;
+  return !spec.catalogPrefixes || (catalogVersion !== undefined && spec.catalogPrefixes.some((p) => catalogVersion.startsWith(p)));
+};
 
 export const LATE_BOUND_PENDING = "PENDING_OFFICIAL_ISSUANCE" as const;
 
@@ -107,7 +122,7 @@ export function bindLifecycleVariables(
   for (const ref of [...refs].sort((a, b) => (a.variable < b.variable ? -1 : a.variable > b.variable ? 1 : 0))) {
     const spec = LATE_BOUND_VARIABLES[ref.variable];
     const def = findVariable2(catalog, ref.variable);
-    if (!spec || !def || !isLateBoundVariable(def)) return { ok: false, reason: `${ref.variable} não é um campo de sistema late-bound` };
+    if (!spec || !def || !isLateBoundVariable(def, catalog.version)) return { ok: false, reason: `${ref.variable} não é um campo de sistema late-bound` };
     const norm = normalizeValue2(def, issuanceDate);
     if (!norm.ok) return { ok: false, reason: `${ref.variable}: ${norm.reason}` };
     const marker = lateBoundMarker(ref.variable);

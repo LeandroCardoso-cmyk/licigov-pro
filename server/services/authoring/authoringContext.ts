@@ -20,7 +20,9 @@
  * Contexto Canônico: processo com Itens da contratação ⇒ ETP/TR (e o Edital, em `editalContext`) consomem a
  * MESMA projeção (`canonicalDocumentItems`): quantidade = PREVISTA, nunca a da cotação.
  */
-import { getProcess, listIntelligentItems } from "../../db/procurement";
+import { listIntelligentItems } from "../../db/procurement";
+import { getContractingSubjectView } from "../../db/contractingSubject";
+import { isEmptyDerivedIntelligentItem } from "../../domain/contractItemIntelligence";
 import { getLatestCatmatDecisionsForItems } from "../../db/catmatGovernance";
 import {
   AUTHORITATIVE_ITEMS_CONTRACT_VERSION, computeItemEstimates, renderAuthoritativeItemsBlock, formatQuantityOrReview, quoteCountText,
@@ -35,7 +37,7 @@ import { fictitiousPriceBlocker } from "../priceGovernanceService";
 import { authorityLabel, authorityMarker, resolveAuthoritativeUpstream, type AuthoritativeUpstream, type UpstreamAuthority } from "./upstreamAuthority";
 import { sourceDigestMarkers, sourceHash, type SourceKey } from "../../domain/sourceDigests";
 import type { ProcurementCanonicalContext } from "../../domain/canonicalProcurementContext";
-import { globalEstimateLabel } from "../../../shared/estimateLabel";
+import { globalEstimateText } from "../../../shared/estimateLabel";
 
 export const AUTHORING_CONTEXT_VERSION = "authoring-context/2.0";
 
@@ -103,6 +105,20 @@ export interface CanonicalItemsState {
   readonly missingPlannedQuantity: ReadonlyArray<{ id: string; description: string }>;
   /** Itens Inteligentes aprovados que NÃO estão vinculados a nenhum item da contratação (nunca necessidade). */
   readonly unlinkedApprovedItemCount: number;
+  /**
+   * PROMPT 14.1 / Frente D — contagem pelo VÍNCULO EFETIVO (Item da contratação ↔ Item Inteligente), nunca por subtração
+   * entre entidades diferentes. Cada Item da contratação cai em exatamente uma categoria. Fora do digest (só exibição).
+   */
+  readonly itemLinkCounts?: ItemLinkCounts;
+}
+
+export interface ItemLinkCounts {
+  /** Itens da contratação com ao menos um Item Inteligente APROVADO vinculado. */
+  readonly withApprovedIntelligentItem: number;
+  /** Itens da contratação com Item Inteligente vinculado, mas nenhum aprovado (em análise). */
+  readonly linkedPendingApproval: number;
+  /** Itens da contratação sem nenhum Item Inteligente vigente vinculado. */
+  readonly withoutIntelligentItem: number;
 }
 
 export interface SourceVersion {
@@ -125,6 +141,11 @@ export interface DocumentAuthoringContext {
   readonly authoritativeBlock: string | null;
   readonly estimate: AuthoritativeItemsEstimate;
   readonly pendingItemCount: number;
+  /**
+   * PROMPT 14 / INT-036..037 — nº de Itens Inteligentes efetivamente APROVADOS (decisão humana). No modo canônico
+   * `estimate.itemCount` conta os Itens da contratação (aprovados ou não) — nunca usar como "aprovados".
+   */
+  readonly approvedIntelligentItemCount?: number;
   /** "canonical_planned" = quantidade PREVISTA dos Itens da contratação; "legacy" = quantidade da cotação (processos sem Itens Canônicos). */
   readonly quantitySource: "canonical_planned" | "legacy";
   readonly canonical: CanonicalItemsState | null;
@@ -262,7 +283,8 @@ export function buildDocumentAuthoringContext(input: DocumentAuthoringInputs): D
     lines.push(undefinedQty.size > 0
       // Estimativa parcial NUNCA é apresentada como global (e a quantidade da Pesquisa nunca completa a lacuna).
       ? `- Valor estimado global: [REVISAR: ${undefinedQty.size} item(ns) sem quantidade prevista em "Itens da contratação" — estimativa não calculada; NÃO inferir quantidades]`
-      : `- ${globalEstimateLabel(estimate)}: ${formatBRL(estimate.globalTotalCents)}`, "");
+      // PROMPT 08 / D-5 — sem preço de referência o total é INDISPONÍVEL (texto M8), nunca "R$ 0,00".
+      : `- ${globalEstimateText(estimate).available ? globalEstimateText(estimate).text : `Valor estimado global: [REVISAR: ${globalEstimateText(estimate).text}]`}`, "");
     if (undefinedQty.size > 0) missing.push("quantidade_prevista");
   } else {
     missing.push("itens");
@@ -352,9 +374,14 @@ export function canonicalDocumentItems(
   const lotCode = new Map((ctx.lots ?? []).map((l) => [l.id, l.code]));
   const linked = new Set<string>();
   const missing: Array<{ id: string; description: string }> = [];
+  const linkCounts = { withApprovedIntelligentItem: 0, linkedPendingApproval: 0, withoutIntelligentItem: 0 };
   const items = ctx.items.map((it) => {
     const evid = it.priceContext.intelligentItemIds.map((id) => byII.get(id)).filter((x): x is ContextItem => !!x);
     evid.forEach((e) => linked.add(e.id));
+    // `intelligentItemIds` = vínculos efetivos com Itens Inteligentes existentes e não rejeitados (aprovados ou não).
+    if (evid.length > 0) linkCounts.withApprovedIntelligentItem++;
+    else if (it.priceContext.intelligentItemIds.length > 0) linkCounts.linkedPendingApproval++;
+    else linkCounts.withoutIntelligentItem++;
     const description = String(it.description.value ?? "");
     const planned = it.plannedQuantity.status === "conflict" ? null : it.plannedQuantity.value;
     if (planned === null || !(planned > 0)) missing.push({ id: it.key, description });
@@ -363,6 +390,8 @@ export function canonicalDocumentItems(
       id: it.key, description, unit: String(it.unit.value ?? ""),
       quantity: planned !== null && planned > 0 ? planned : 0,
       averagePriceCents: it.priceContext.unitReferencePriceCents ?? 0,
+      // PROMPT 08 / D-5 — ausência ≠ zero informado.
+      priceInformed: it.priceContext.unitReferencePriceCents !== null && it.priceContext.unitReferencePriceCents !== undefined,
       priceBlockedReason: it.priceContext.priceBlockedReason,
       quoteCount: evid.reduce((n, e) => n + e.quoteCount, 0),
       fictitiousQuoteCount: evid.reduce((n, e) => n + (e.fictitiousQuoteCount ?? 0), 0),
@@ -380,6 +409,7 @@ export function canonicalDocumentItems(
       contextDigest: ctx.digest,
       missingPlannedQuantity: missing,
       unlinkedApprovedItemCount: approved.filter((a) => !linked.has(a.id)).length,
+      itemLinkCounts: linkCounts,
     },
   };
 }
@@ -444,7 +474,9 @@ export async function loadApprovedContextItems(params: {
       valueCents: Number(s.value) > 0 ? reaisToCents(s.value) : null,
     })),
   }));
-  return { approvedItems, pendingItemCount: items.filter((i) => i.status !== "aprovado" && i.status !== "rejeitado").length };
+  // PROMPT 11 (auditoria) — Item Inteligente derivado sem cotação (análise técnica sem Pesquisa) não é "item da pesquisa pendente":
+  // não entra na contagem (nem, portanto, no digest das fontes — rascunhos anteriores não viram "fonte alterada" por isso).
+  return { approvedItems, pendingItemCount: items.filter((i) => i.status !== "aprovado" && i.status !== "rejeitado" && !isEmptyDerivedIntelligentItem(i)).length };
 }
 
 /**
@@ -455,7 +487,8 @@ export async function resolveDocumentAuthoringContext(params: {
   organizationId: number; processId: string; kind: ContextualKind; object: string;
 }): Promise<DocumentAuthoringContext> {
   const [process, dfd, etp, loaded] = await Promise.all([
-    getProcess(params.processId, params.organizationId),
+    // PROMPT 15 — sujeito tipado (Licitação ou Direta): só número/objeto são lidos.
+    getContractingSubjectView(params.organizationId, params.processId),
     // R9 / SEM-039 — fonte AUTORITATIVA a montante (versão emitida quando existir; senão o rascunho, rotulado).
     resolveAuthoritativeUpstream(params.organizationId, params.processId, "dfd"),
     params.kind === "tr" ? resolveAuthoritativeUpstream(params.organizationId, params.processId, "etp") : Promise.resolve(null),
@@ -464,13 +497,14 @@ export async function resolveDocumentAuthoringContext(params: {
   const { approvedItems, pendingItemCount } = loaded;
   // Modo canônico (ETP e TR) pelo gate determinístico compartilhado; sem Itens Canônicos ⇒ legado inalterado.
   const projected = await resolveCanonicalDocumentItems(params, approvedItems);
-  return buildDocumentAuthoringContext({
+  const built = buildDocumentAuthoringContext({
     organizationId: params.organizationId, processId: params.processId, kind: params.kind,
     object: params.object, processObject: process?.object ?? null, processNumber: process?.processNumber ?? null,
     dfd: toUpstream(dfd), etp: toUpstream(etp), approvedItems: projected?.items ?? approvedItems,
     pendingItemCount,
     canonical: projected?.state,
   });
+  return { ...built, approvedIntelligentItemCount: approvedItems.length }; // `approvedItems` = só os APROVADOS (loadApprovedContextItems)
 }
 
 /** Digest gravado no documento (marcador `srcdigest:`), ou null. */

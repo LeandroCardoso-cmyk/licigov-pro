@@ -54,7 +54,9 @@ describe("P0 — buildEditalSourceContext (reuso estruturado)", () => {
   it("fonte ausente vira [REVISAR] explícito (nunca inventa) e entra em `missing`", () => {
     const ctx = buildEditalSourceContext(base({ tr: null, approvedItems: [] }));
     expect(ctx.promptContext).toContain("[REVISAR:");
-    expect(ctx.missing).toEqual(expect.arrayContaining(["tr", "itens", "criterio_julgamento", "regime_contratacao"]));
+    expect(ctx.missing).toEqual(expect.arrayContaining(["tr", "itens", "criterio_julgamento"]));
+    // PROMPT 11 / GOV-006 — regime de execução (art. 46) vazio não é lacuna (fornecimento de bens não tem regime de execução).
+    expect(ctx.missing).not.toContain("regime_contratacao");
     expect(ctx.usedSources).not.toContain("tr");
   });
 

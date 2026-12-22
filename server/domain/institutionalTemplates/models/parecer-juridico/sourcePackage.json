@@ -1,0 +1,25 @@
+{
+  "modelKey": "PJ_PARECER_JURIDICO_CONTRATACOES",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-parecer-juridico-v1.0.0-draft.md",
+        "sha256": "a49e0574104c3e0b2fdf2b2359d9b10d77803ef1ff4fda3d80ae69610d0660f9",
+        "bytes": 16411,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-parecer-juridico-v1.0.0-draft.md",
+        "sha256": "3fd664a20ef3adbc0b3a7e1a713845d968327d6b72734678f105e0c15e172236",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

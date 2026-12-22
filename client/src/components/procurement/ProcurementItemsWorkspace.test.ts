@@ -16,12 +16,15 @@ import {
 
 const state = vi.hoisted(() => ({ ws: null as unknown, cands: null as unknown }));
 vi.mock("./ItemsParticipationCard", () => ({ default: () => null }));
+vi.mock("./AdjudicationFormCard", () => ({ default: () => null }));
 vi.mock("../../lib/trpc", () => {
   const mutation = () => ({ mutate: () => {}, isPending: false, isError: false, isSuccess: false, error: null, data: undefined });
   const utils = new Proxy({}, { get: () => new Proxy({}, { get: () => ({ invalidate: () => {} }) }) });
   const m = new Proxy({}, { get: () => ({ useMutation: mutation }) });
   return {
     trpc: {
+      // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.
+      organizations: { getCurrent: { useQuery: () => ({ data: { role: "owner", org: { nome: "Órgão sintético" } }, isLoading: false }) } },
       useUtils: () => utils,
       procurementItems: new Proxy({}, {
         get: (_t, k) => k === "workspace" ? { useQuery: () => ({ data: state.ws, isLoading: false, isError: false, refetch: () => {} }) }

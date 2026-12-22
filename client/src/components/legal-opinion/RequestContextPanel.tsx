@@ -1,6 +1,8 @@
 import React from "react";
 import { domainLabel } from "./labels";
 import type { ReasoningViewState } from "./legalOpinionQueryOrchestration";
+import { CopilotAnalysisBadge, CopilotAnalysisNote } from "../copilots/CopilotAnalysisBadge";
+import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 
 /**
  * RequestContextPanel — PRESENTATIONAL.
@@ -33,7 +35,8 @@ export interface RequestContextPanelProps {
   risks?: readonly string[];
   recommendations?: readonly string[];
   snapshots?: readonly string[];
-  confidence?: number;
+  /** Prompt 12 (GOV-018/019) — estado veraz da análise (substitui o percentual de "confiança"). */
+  analysis?: CopilotAnalysisSummary | null;
   /** Skeleton do conteúdo operacional inteiro (documentos ainda carregando). */
   loading?: boolean;
   /** Estado do bloco de apoio cognitivo (carregado à parte de loadContext). */
@@ -43,7 +46,7 @@ export interface RequestContextPanelProps {
 }
 
 export default function RequestContextPanel({
-  documents = [], reasoning, explainability = "", risks = [], recommendations = [], snapshots = [], confidence = 0,
+  documents = [], reasoning, explainability = "", risks = [], recommendations = [], snapshots = [], analysis = null,
   loading = false, reasoningState = "ready", onRetryReasoning,
 }: RequestContextPanelProps) {
   const reasoningLoading = reasoningState === "loading" || reasoningState === "idle";
@@ -90,9 +93,7 @@ export default function RequestContextPanel({
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400" /> processando…
             </span>
           ) : (
-            <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-200 dark:ring-indigo-800">
-              confiança {Math.round(confidence * 100)}%
-            </span>
+            <CopilotAnalysisBadge analysis={analysis} />
           )}
         </div>
         {reasoningError ? (
@@ -121,6 +122,7 @@ export default function RequestContextPanel({
           <>
             <p className="text-sm text-foreground">{reasoning?.summary || "Sem reasoning gerado."}</p>
             {explainability && <p className="mt-2 text-xs text-muted-foreground">{explainability}</p>}
+            <div className="mt-2"><CopilotAnalysisNote analysis={analysis} /></div>
           </>
         )}
         {!reasoningError && (

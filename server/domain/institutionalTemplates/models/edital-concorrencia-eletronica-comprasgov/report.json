@@ -1,0 +1,119 @@
+{
+  "astSemanticHash": "6ce2613cc06606ac50565f178a6c62525aae95f6179c5c19d4265199266bb96b",
+  "report": {
+    "mappedInputs": 169,
+    "renderCapableInputs": 165,
+    "controlInputs": 4,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 271,
+      "systemNote": 73,
+      "condition": 0
+    },
+    "noteOnlyInputs": [
+      "DATA_DIVULGACAO_PREVISTA",
+      "DOCUMENTO_DEFINICAO_OBJETO",
+      "ORCAMENTO_SIGILOSO_SIM_NAO",
+      "UTILIZA_SRP"
+    ],
+    "noteNonNameForms": [
+      "{{CONTRATADO_*}}",
+      "{{FORNECEDOR_REGISTRADO_*}}"
+    ],
+    "conditionTypesMapped": 53,
+    "conditionTypesUsed": [
+      "SE_ACEITA_REGISTRO_CADASTRAL",
+      "SE_ADMITE_ADESAO_ATA",
+      "SE_ADMITE_SUBCONTRATACAO",
+      "SE_AGENTE_CONTRATACAO",
+      "SE_ANEXOS_ADICIONAIS",
+      "SE_BENEFICIO_AFASTADO",
+      "SE_BENS_SERVICOS_ESPECIAIS",
+      "SE_COMISSAO_CONTRATACAO",
+      "SE_CONTRATO_POR_ESCOPO",
+      "SE_COTA_RESERVADA",
+      "SE_DECLARACAO_ESPECIFICA_OBJETO",
+      "SE_DISPUTA_ABERTA",
+      "SE_DISPUTA_ABERTA_FECHADA",
+      "SE_DISPUTA_FECHADA_ABERTA",
+      "SE_EXCLUSIVIDADE_REGIONAL",
+      "SE_EXCLUSIVO_ME_EPP",
+      "SE_EXIGE_AMOSTRA",
+      "SE_EXIGE_BALANCO",
+      "SE_EXIGE_CAPITAL_OU_PL_MINIMO",
+      "SE_EXIGE_CATALOGO",
+      "SE_EXIGE_GARANTIA_CONTRATUAL",
+      "SE_EXIGE_MARCA_MODELO",
+      "SE_EXIGE_PROVA_CONCEITO",
+      "SE_GARANTIA_PROPOSTA",
+      "SE_INSTRUMENTO_EQUIVALENTE",
+      "SE_INVERSAO_FASES",
+      "SE_JULGAMENTO_POR_ITEM",
+      "SE_JULGAMENTO_POR_LOTE",
+      "SE_MAIOR_DESCONTO",
+      "SE_MATRIZ_DE_RISCOS",
+      "SE_MENOR_PRECO",
+      "SE_OBRA_ENGENHARIA",
+      "SE_ORCAMENTO_PUBLICO",
+      "SE_ORCAMENTO_SIGILOSO",
+      "SE_PARTICIPACAO_CONSORCIO",
+      "SE_PARTICIPACAO_COOPERATIVA",
+      "SE_PASTA_TECNICA",
+      "SE_PRIORIDADE_REGIONAL",
+      "SE_RECURSOS_UNIAO",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO",
+      "SE_REPACTUACAO",
+      "SE_SEM_INVERSAO_FASES",
+      "SE_SEM_SRP",
+      "SE_SEM_TRATAMENTO_DADOS_PESSOAIS",
+      "SE_SERVICO_OU_FORNECIMENTO_CONTINUO",
+      "SE_SRP_ATA",
+      "SE_TERMO_DE_CONTRATO",
+      "SE_TRATAMENTO_DADOS_PESSOAIS",
+      "SE_TRATAMENTO_REGIONAL",
+      "SE_VEDACAO_CONSORCIO",
+      "SE_VEDA_ADESAO_ATA",
+      "SE_VEDA_SUBCONTRATACAO",
+      "SE_VISITA_TECNICA_FACULTATIVA"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 96,
+    "inlineConditionBlocks": 6,
+    "balancedConditions": true,
+    "exclusiveGroups": 15,
+    "choicesBuilt": 21,
+    "systemNotes": 55,
+    "systemNotesRendered": 0,
+    "ignoredLines": 7,
+    "scaffoldingLines": 3,
+    "crossReferences": {
+      "entries": 58,
+      "replaced": 128,
+      "externalCitations": 1,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 55,
+      "attached": 55
+    },
+    "annexes": 5,
+    "aiSlots": 6,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": [
+    {
+      "id": "PREAMBULO-AGENTE-FIXO",
+      "description": "O preâmbulo do mestre cita sempre \"por intermédio do Agente de Contratação designado pela {{AGENTE_CONTRATACAO_PORTARIA}}\", fora de bloco condicional, embora a condução seja o grupo excludente «SE_AGENTE_CONTRATACAO» × «SE_COMISSAO_CONTRATACAO». Com comissão ativa o texto oficial continuaria citando o Agente de Contratação. Mapeado fielmente (AGENTE_CONTRATACAO_PORTARIA obrigatório); a correção é do texto-fonte (revisão jurídica)."
+    },
+    {
+      "id": "ANEXO-I-TITULO-DINAMICO",
+      "description": "O título do Anexo I no mestre é \"ANEXO I — {{DOCUMENTO_DEFINICAO_OBJETO}}\" (TERMO DE REFERÊNCIA | PROJETO BÁSICO). O compilador fixa o título do anexo no mapeamento e não lê placeholder em título de anexo; o docRef só tem docKind TR. Adotado o título do modelo BLL (\"TERMO DE REFERÊNCIA\", coerente com o item 1.1.1 e com a alínea \"a\" do item 36.1, que usam \"Termo de Referência\" como rótulo genérico); DOCUMENTO_DEFINICAO_OBJETO virou controle (validação). Para obras, o título e o pin do Projeto Básico exigem extensão do motor (título de anexo variável e docKind do Projeto Básico)."
+    },
+    {
+      "id": "NUMERACAO-1.8-ANTES-DE-1.7",
+      "description": "No mestre o bloco «SE_OBRA_ENGENHARIA» \"1.8. Regime de execução\" vem ANTES do bloco «SE_SRP_ATA» \"1.7.\". Como a numeração é recalculada, com os dois blocos ativos o regime sai como 1.7 e o registro de preços como 1.8 (rótulo ≠ literal do mestre). Não há remissão a 1.7/1.8; a ordem é do texto-fonte."
+    }
+  ]
+}

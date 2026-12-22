@@ -38,7 +38,8 @@ describe("RC-SEC-PR-A — Congelamento de isolamento e autorização (Bloco A)",
   });
 
   it("routers institucionais do núcleo usam tenantProcedure", () => {
-    const missing = TENANT_ROUTERS.filter(f => !/\btenantProcedure\b/.test(read(f)));
+    // orgRoleProcedure/institutionalProcedure SÃO tenantProcedure + piso de papel (mais restritivos) — PROMPT 11 / Frente E.
+    const missing = TENANT_ROUTERS.filter(f => !/\b(?:tenantProcedure|orgRoleProcedure|institutionalProcedure)\b/.test(read(f)));
     expect(missing, `sem tenantProcedure: ${missing.join(", ")}`).toEqual([]);
   });
 

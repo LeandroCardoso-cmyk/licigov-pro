@@ -1,0 +1,380 @@
+{
+  "format": "tpl-master-mapping/2",
+  "modelKey": "RP_ATA_REGISTRO_PRECOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "catalogVersion": "ata-registro-precos/1.0.0-draft.c2",
+  "dialect": {
+    "placeholder": "\\{\\{(?<name>[A-Z][A-Z0-9_]*)\\}\\}",
+    "conditionOpen": "^\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "conditionClose": "^\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}$",
+    "inlineConditionOpen": "\\{\\{#(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "inlineConditionClose": "\\{\\{/(?<type>[A-Z][A-Z0-9_]*)\\}\\}",
+    "systemNote": "^\\[SYSTEM NOTE",
+    "systemNoteEnd": "\\]\\s*$",
+    "systemNoteBlock": true,
+    "ignoreLine": "^---\\s*$",
+    "scaffoldingHeadings": "^MODELO-MESTRE INSTITUCIONAL\\b",
+    "numberedHeading": "^(?<num>\\d+(?:\\.\\d+)*)\\.\\s+(?<title>\\S.*)$",
+    "boldNumberedHeading": "^\\*\\*(?<num>\\d+)\\.\\s+(?<title>.+?)\\*\\*$",
+    "ordinalHeading": "^(?<prefix>CLÁUSULA)\\s+(?<ordinal>[A-ZÀ-Ý]+(?: [A-ZÀ-Ý]+)*?)\\s+—\\s+(?<title>.+)$",
+    "decimalParagraph": "^(?<num>\\d+(?:\\.\\d+)+)\\.\\s+(?<text>.+)$",
+    "alphaParagraph": "^(?<letter>[a-z])\\)\\s+(?<text>.+)$",
+    "alphaSubParagraph": "^(?<letter>[a-z])\\.(?<sub>\\d+)\\)\\s+(?<text>.+)$",
+    "seqParagraph": "^(?<num>\\d+)\\.\\s+(?<text>.+)$",
+    "lineBreaks": "paragraph"
+  },
+  "inputs": {
+    "ANO": {
+      "kind": "variable",
+      "var": "processo.ano"
+    },
+    "ANO_ATA": {
+      "kind": "variable",
+      "var": "pos.anoAta"
+    },
+    "AUTORIDADE_COMPETENTE_CARGO": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteCargo"
+    },
+    "AUTORIDADE_COMPETENTE_NOME": {
+      "kind": "variable",
+      "var": "instituicao.autoridadeCompetenteNome"
+    },
+    "CD_FORMA_CONTRATACAO": {
+      "kind": "variable",
+      "var": "cd.formaContratacao"
+    },
+    "CONDICOES_ALTERACAO_PRECOS_REGISTRADOS": {
+      "kind": "variable",
+      "var": "srp.condicoesAlteracaoPrecosRegistrados"
+    },
+    "DATA_ASSINATURA_ATA": {
+      "kind": "variable",
+      "var": "pos.dataAssinaturaAta"
+    },
+    "DECRETO_MUNICIPAL_REGULAMENTADOR": {
+      "kind": "variable",
+      "var": "instituicao.decretoMunicipalRegulamentador"
+    },
+    "FORO_COMARCA": {
+      "kind": "variable",
+      "var": "instituicao.foroComarca"
+    },
+    "FUNDAMENTO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "processo.fundamentoContratacaoDireta"
+    },
+    "LIMITE_ADESAO_ATA": {
+      "kind": "variable",
+      "var": "srp.limiteAdesaoAta"
+    },
+    "MARCO_INICIAL_VIGENCIA_ATA": {
+      "kind": "variable",
+      "var": "srp.marcoInicialVigenciaAta"
+    },
+    "MODALIDADE_LICITACAO": {
+      "kind": "variable",
+      "var": "processo.modalidadeLicitacao"
+    },
+    "MUNICIPIO_CNPJ": {
+      "kind": "variable",
+      "var": "instituicao.municipioCnpj"
+    },
+    "MUNICIPIO_ENDERECO": {
+      "kind": "variable",
+      "var": "instituicao.municipioEndereco"
+    },
+    "MUNICIPIO_NOME": {
+      "kind": "variable",
+      "var": "instituicao.municipioNome"
+    },
+    "MUNICIPIO_SEDE": {
+      "kind": "variable",
+      "var": "instituicao.municipioSede"
+    },
+    "NUMERO_ATA": {
+      "kind": "variable",
+      "var": "pos.numeroAta"
+    },
+    "NUMERO_CONTRATACAO_DIRETA": {
+      "kind": "variable",
+      "var": "referencia.numeroContratacaoDireta"
+    },
+    "NUMERO_LICITACAO": {
+      "kind": "variable",
+      "var": "referencia.numeroLicitacao"
+    },
+    "NUMERO_PROCESSO": {
+      "kind": "variable",
+      "var": "processo.numeroProcesso"
+    },
+    "OBJETO_COMPLETO": {
+      "kind": "variable",
+      "var": "processo.objetoCompleto"
+    },
+    "OBJETO_RESUMIDO": {
+      "kind": "variable",
+      "var": "processo.objetoResumido"
+    },
+    "ORGAOS_PARTICIPANTES_SRP": {
+      "kind": "variable",
+      "var": "srp.orgaosParticipantesSrp"
+    },
+    "ORGAO_GERENCIADOR_SRP": {
+      "kind": "variable",
+      "var": "srp.orgaoGerenciadorSrp"
+    },
+    "PRAZO_ASSINATURA_ATA": {
+      "kind": "variable",
+      "var": "srp.prazoAssinaturaAta"
+    },
+    "PRAZO_ASSINATURA_CONTRATO": {
+      "kind": "variable",
+      "var": "contratacao.prazoAssinaturaContrato"
+    },
+    "PRAZO_VIGENCIA_ATA": {
+      "kind": "variable",
+      "var": "srp.prazoVigenciaAta"
+    },
+    "QUADRO_CADASTRO_RESERVA": {
+      "kind": "dataTable",
+      "tableKey": "quadro-cadastro-reserva",
+      "source": "pos.quadroCadastroReserva",
+      "columns": [
+        {
+          "key": "classificacao",
+          "header": "Classificação"
+        },
+        {
+          "key": "razaoSocial",
+          "header": "Razão social"
+        },
+        {
+          "key": "cnpj",
+          "header": "CNPJ"
+        },
+        {
+          "key": "item",
+          "header": "Item/Lote"
+        },
+        {
+          "key": "valor",
+          "header": "Preço (R$)"
+        }
+      ]
+    },
+    "QUADRO_PRECOS_REGISTRADOS": {
+      "kind": "dataTable",
+      "tableKey": "quadro-precos-registrados",
+      "source": "pos.quadroPrecosRegistrados",
+      "columns": [
+        {
+          "key": "item",
+          "header": "Item/Lote"
+        },
+        {
+          "key": "descricao",
+          "header": "Descrição"
+        },
+        {
+          "key": "marcaModelo",
+          "header": "Marca/modelo"
+        },
+        {
+          "key": "unidade",
+          "header": "Unidade"
+        },
+        {
+          "key": "quantidadeMaxima",
+          "header": "Quantidade máxima"
+        },
+        {
+          "key": "quantidadeMinima",
+          "header": "Quantidade mínima por contratação",
+          "when": {
+            "op": "eq",
+            "var": "decisao.quantidadeMinimaAta",
+            "value": true
+          }
+        },
+        {
+          "key": "valorUnitario",
+          "header": "Preço unitário registrado (R$)"
+        },
+        {
+          "key": "fornecedorRazaoSocial",
+          "header": "Fornecedor"
+        },
+        {
+          "key": "fornecedorCnpj",
+          "header": "CNPJ"
+        }
+      ]
+    },
+    "RP_ASSINATURAS_FORNECEDORES": {
+      "kind": "variable",
+      "var": "pos.assinaturasFornecedores"
+    },
+    "RP_DATA_HOMOLOGACAO": {
+      "kind": "variable",
+      "var": "ata.dataHomologacao"
+    },
+    "RP_HIPOTESE_SEM_QUANTITATIVO": {
+      "kind": "variable",
+      "var": "ata.hipoteseSemQuantitativo"
+    },
+    "RP_ORIGEM_RESUMO": {
+      "kind": "variable",
+      "var": "ata.origemResumo"
+    },
+    "RP_PRAZO_EFETIVACAO_ADESAO": {
+      "kind": "variable",
+      "var": "srp.prazoEfetivacaoAdesao"
+    },
+    "RP_VALOR_MAXIMO_DESPESA": {
+      "kind": "variable",
+      "var": "ata.valorMaximoDespesa"
+    },
+    "TABELA_MULTAS": {
+      "kind": "dataTable",
+      "tableKey": "tabela-multas",
+      "source": "sancoes.tabelaMultas",
+      "columns": [
+        {
+          "key": "infracao",
+          "header": "Infração"
+        },
+        {
+          "key": "percentual",
+          "header": "Percentual"
+        },
+        {
+          "key": "baseCalculo",
+          "header": "Base de cálculo"
+        }
+      ]
+    }
+  },
+  "conditions": {
+    "SE_RP_ORIGEM_LICITACAO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.origemAta",
+        "value": "licitacao"
+      },
+      "group": "origem"
+    },
+    "SE_RP_ORIGEM_CONTRATACAO_DIRETA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.origemAta",
+        "value": "contratacao_direta"
+      },
+      "group": "origem"
+    },
+    "SE_REGULAMENTO_MUNICIPAL_VERIFICADO": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    "SE_RP_QUANTIDADE_MINIMA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.quantidadeMinimaAta",
+        "value": true
+      }
+    },
+    "SE_RP_SEM_QUANTITATIVO_TOTAL": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.semQuantitativoTotal",
+        "value": true
+      }
+    },
+    "SE_ADMITE_ADESAO_ATA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.adesaoAta",
+        "value": "admite"
+      },
+      "group": "adesao_ata"
+    },
+    "SE_VEDA_ADESAO_ATA": {
+      "when": {
+        "op": "eq",
+        "var": "decisao.adesaoAta",
+        "value": "veda"
+      },
+      "group": "adesao_ata"
+    }
+  },
+  "exclusiveGroups": {
+    "origem": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_RP_ORIGEM_LICITACAO",
+        "SE_RP_ORIGEM_CONTRATACAO_DIRETA"
+      ]
+    },
+    "adesao_ata": {
+      "mode": "exactly-one",
+      "branches": [
+        "SE_ADMITE_ADESAO_ATA",
+        "SE_VEDA_ADESAO_ATA"
+      ]
+    }
+  },
+  "anchors": [
+    {
+      "key": "ata.item.2-1",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "2.1"
+    },
+    {
+      "key": "ata.item.7-3",
+      "scope": "main",
+      "kind": "paragraph",
+      "literal": "7.3"
+    }
+  ],
+  "annexes": [],
+  "crossReferences": [
+    {
+      "scope": "main",
+      "context": "item ⟦2.1⟧",
+      "targets": [
+        "ata.item.2-1"
+      ],
+      "occurrences": 1
+    },
+    {
+      "scope": "main",
+      "context": "item ⟦7.3⟧",
+      "targets": [
+        "ata.item.7-3"
+      ],
+      "occurrences": 1
+    }
+  ],
+  "externalCitations": [],
+  "remissionScan": {
+    "pattern": "\\b(?:itens?|subitens?)\\s+\\d|\\bSeç(?:ão|ões)\\s+\\d|\\bCláusulas?\\s+[A-Z]|\\bAnexos?\\s+[IVX]+\\b|\\balíneas?\\s+\"[a-z]\""
+  },
+  "guards": [],
+  "requireCurrencyInMoneyHeaders": true,
+  "expectations": {
+    "inputs": 37,
+    "renderCapable": 37,
+    "controls": 0,
+    "conditionTypes": 7
+  },
+  "findings": [
+    {
+      "id": "SRP_WITHOUT_ATA_LOCAL_PRACTICE",
+      "description": "Prática local declarada no mestre (contrato em lugar da ata no SRP) — BLOCKED_FOR_LEGAL_REVIEW; sem variante neste modelo; publicação bloqueada até parecer jurídico formal. Não resolvido pela curadoria."
+    }
+  ]
+}

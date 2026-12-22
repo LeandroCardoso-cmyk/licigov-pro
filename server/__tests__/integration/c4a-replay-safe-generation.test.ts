@@ -16,6 +16,13 @@
  * A concorrência real, o STRICT_TRANS_TABLES e o rollback físico têm cobertura no smoke MySQL C.4A.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// PROMPT 15.1 — banco mockado: guarda da instrução da Direta e domínio estrito do sujeito por fakes explícitos (ver helper).
+vi.mock("../../services/directInstructionGuard", async () => (await import("../helpers/directSubjectFakes")).directInstructionGuardFake());
+vi.mock("../../db/contractingSubject", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractingSubject")>()),
+  businessDomainOfSubject: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+  businessDomainForLineageRead: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+}));
 
 // Ordem de efeitos observada dentro da transação (prova de atomicidade commit+idempotência).
 const effectOrder: string[] = [];
@@ -214,7 +221,7 @@ describe("C.4A — canonicalDocumentIdentity (linhagem determinística)", () => 
 });
 
 describe("C.4A — replay-safe semantics (generateDocument, ETP/TR)", () => {
-  const call = () => generateDocument({
+  const call = () => generateDocument({ subjectKind: "licitacao",
     organizationId: ORG, processId: PID, kind: "etp", object: "Material de escritório",
     correlationId: "corr-1", idempotencyKey: "key-1", actorUserId: 7,
   });

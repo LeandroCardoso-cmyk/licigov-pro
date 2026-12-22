@@ -33,7 +33,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -proot"
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --port=3306 -proot"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -41,8 +41,35 @@ jobs:
       MYSQL_PWD: root
       HOSTARGS: "--host=127.0.0.1 --port=3306 --user=root"
     steps:
-      - name: Instalar cliente MySQL (mysql + mysqldump)
-        run: sudo apt-get update && sudo apt-get install -y mysql-client
+      # Não instalamos pacote no runner: na imagem ubuntu-26.04 o mysql-client e o mysql-server
+      # já vêm instalados e versionados juntos; `apt-get install mysql-client` após `apt-get update`
+      # passava a atualizar também o mysql-server, cujo postinst falhava (dpkg exit 1) e derrubava o
+      # teste antes de qualquer restore (runs 47910387647 e 49451208832). Os comandos `mysql` e
+      # `mysqldump` dos passos abaixo passam a executar dentro do service container isolado.
+      - name: Usar cliente MySQL do service container (mysql + mysqldump)
+        env:
+          # Cliente MySQL do PRÓPRIO service container (mesma versão do servidor de teste).
+          MYSQL_CID: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          BIN="$RUNNER_TEMP/mysql-client-bin"
+          mkdir -p "$BIN"
+          [ -n "$MYSQL_CID" ] || { echo "❌ Service container MySQL não encontrado."; exit 1; }
+          for tool in mysql mysqldump; do
+            printf '#!/usr/bin/env bash\nexec docker exec -i -e MYSQL_PWD %s %s "$@"\n' "$MYSQL_CID" "$tool" > "$BIN/$tool"
+            chmod +x "$BIN/$tool"
+          done
+          echo "$BIN" >> "$GITHUB_PATH"
+          "$BIN/mysql" --version
+          "$BIN/mysqldump" --version
+          # O servidor temporário da inicialização da imagem responde só por socket (port 0); só o
+          # servidor definitivo aceita TCP. Aguarda (limitado) a porta definitiva antes do teste.
+          for i in $(seq 1 30); do
+            "$BIN/mysql" $HOSTARGS -N -e "SELECT 1;" >/dev/null 2>&1 && break
+            [ "$i" -lt 30 ] || { echo "❌ MySQL do service container não aceitou TCP em 60s."; exit 1; }
+            sleep 2
+          done
+          "$BIN/mysql" $HOSTARGS -N -e "SELECT VERSION();"
 
       - name: 1) Criar banco de ORIGEM e semear fixture sintética
         run: |
@@ -117,6 +144,7 @@ jobs:
           STAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           CHK=$(cut -d' ' -f1 backup-fixture.sql.gz.sha256 2>/dev/null || echo "n/d")
           RESULT="${{ job.status }}"
+          VER=$(mysql $HOSTARGS -N -e "SELECT VERSION();" 2>/dev/null || echo "n/d")
           cat > restore-evidence.md <<EOF
           # Evidência de Teste de Restauração — LiciGov Pro
 
@@ -126,6 +154,7 @@ jobs:
           | Workflow / run | ${{ github.workflow }} #${{ github.run_number }} (${{ github.run_id }}) |
           | Tipo de backup | fixture sintética (isolada; NÃO é backup de produção) |
           | Checksum SHA-256 | ${CHK} |
+          | MySQL (servidor e cliente do service container) | ${VER} |
           | Resultado | ${RESULT} |
           | Ambiente | banco efêmero do CI (restore_target) — descartável |
           | Testes | tabelas críticas, contagens origem=destino, isolamento por tenant |
@@ -150,3 +179,65 @@ jobs:
         run: |
           mysql $HOSTARGS -e "DROP DATABASE IF EXISTS restore_src; DROP DATABASE IF EXISTS restore_target;" || true
           echo "Ambiente isolado destruído."
+
+  # PROD-DATA-GATE-01 — prova do ENSAIO de migrations (scripts/ops/migration-rehearsal.ts) em FIXTURE sintética: banco
+  # efêmero do CI com o journal da produção atual (até antes da 0320) + vínculos sintéticos; casos de recusa (CA errada,
+  # UUID proibido, banco não descartável, destino vazio, modo/ambiente/segredo ausentes) e o ensaio válido + reexecução.
+  # TLS VERIFY_CA com a CA autogerada do próprio service container. Sem secrets, sem banco real.
+  migration-rehearsal-fixture:
+    name: Ensaio de migrations (fixture)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --port=3306 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Ativar pnpm (corepack — versão do packageManager)
+        run: corepack enable
+
+      - name: Instalar dependências (lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: CA autogerada do service container (certificado público, sem chave)
+        env:
+          MYSQL_CID: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          [ -n "$MYSQL_CID" ] || { echo "❌ Service container MySQL não encontrado."; exit 1; }
+          docker cp "$MYSQL_CID:/var/lib/mysql/ca.pem" "$RUNNER_TEMP/fixture-ca.pem"
+          openssl x509 -noout -subject -in "$RUNNER_TEMP/fixture-ca.pem"
+
+      - name: Ensaio em fixture (negativos + válido + reexecução)
+        env:
+          FIXTURE_ADMIN_URL: mysql://root:root@127.0.0.1:3306/
+        run: |
+          set -euo pipefail
+          FIXTURE_CA_FILE="$RUNNER_TEMP/fixture-ca.pem" pnpm exec tsx scripts/ops/migration-rehearsal-fixture.ts
+
+      - name: Publicar evidência (retenção 90 dias)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-rehearsal-fixture-evidence
+          path: |
+            migration-rehearsal-fixture-summary.md
+            migration-rehearsal-fixture-evidence.md
+          retention-days: 90
+          if-no-files-found: warn

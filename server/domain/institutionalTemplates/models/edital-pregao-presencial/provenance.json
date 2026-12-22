@@ -1,0 +1,9 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "EDITAL_PREGAO_PRESENCIAL",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "dcbf42bdb8d613fbc6169c29fdf61fc706d7873cda30c507422fd63750ecf3f9",
+  "sourceBytes": 161143,
+  "mappingSha256": "ad75b9a35c29385fe9cb306ca64020c36ff6d3560ead9be177400f2d8aa58c4d",
+  "catalogVersion": "edital-pregao-presencial/1.0.0-draft.c2"
+}

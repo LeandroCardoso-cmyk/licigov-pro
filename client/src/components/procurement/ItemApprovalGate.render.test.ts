@@ -29,6 +29,8 @@ const mutation = vi.hoisted(() => () => ({ mutate: () => {}, isPending: false, i
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+      // PROMPT 11 / Frente E — papel com autoria (operator+): o comportamento destes testes é o do perfil que edita.
+      organizations: { getCurrent: { useQuery: () => ({ data: { role: "owner", org: { nome: "Órgão sintético" } }, isLoading: false }) } },
     // M8 — histórico somente leitura das importações (painel do item e Pesquisa de Preços).
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: [], hasMore: false }, isLoading: false, error: null }) } },
     useUtils: () => ({
@@ -38,6 +40,7 @@ vi.mock("@/lib/trpc", () => ({
     procurementProcess: {
       listItems: { useQuery: () => st.items },
       approveItem: { useMutation: mutation },
+      prepareItemsForAnalysis: { useMutation: mutation },
       rejectItem: { useMutation: mutation },
       previewItemSourceUpdate: { useQuery: () => { st.previewCalls += 1; return st.preview; } },
       applyItemSourceUpdate: { useMutation: (opts: typeof st.applyOpts) => { st.applyOpts = opts; return st.apply; } },
@@ -53,6 +56,8 @@ vi.mock("@/lib/trpc", () => ({
   },
 }));
 vi.mock("@/components/procurement/CatmatThresholdConfig", () => ({ default: () => null }));
+// PROMPT 11 — bloco de especificação técnica tem testes próprios (regras puras); aqui o foco é o gate de aprovação.
+vi.mock("@/components/procurement/ItemSpecificationBlock", () => ({ default: () => null }));
 
 (globalThis as { React?: typeof React }).React = React;
 
@@ -135,23 +140,23 @@ describe("R9 / SEM-054 — ItemIntelligenceWorkspace: Aprovar bloqueado com font
 });
 
 const PREVIEW = {
-  itemId: "i1", description: "Papel A4", status: "aprovado", revokesDecision: "aprovado", statusAfter: "em_analise",
-  current: { quoteCount: 1, averageCents: 10000, quotes: [] }, proposed: { quoteCount: 2, averageCents: 30000, quotes: [] },
+  itemId: "i1", description: "Papel A4", status: "aprovado", revokesDecision: null, preservesTechnicalDecision: true, statusAfter: "aprovado",
+  current: { quoteCount: 1, averageCents: 10000, fictitiousQuoteCount: 0, quotes: [] }, proposed: { quoteCount: 2, averageCents: 30000, fictitiousQuoteCount: 0, quotes: [] },
   averageDeltaCents: 20000, added: [{ quoteId: "q2", supplier: "Papelaria Y", valueCents: 50000 }], removed: [],
   changed: [], expectedStateToken: `sui1.${"a".repeat(32)}.${"b".repeat(32)}`,
 };
 
 describe("R9 / SEM-052 — ItemSourceUpdateConfirm: comparativo antes de aplicar", () => {
-  it("mostra atual × proposto (cotações e média em centavos), revogação explícita e confirmação", () => {
+  it("mostra atual × proposto (cotações e média em centavos), aprovação técnica preservada e confirmação financeira (PROMPT 14)", () => {
     st.preview = { ...st.preview, data: PREVIEW };
     const html = render(ItemSourceUpdateConfirm, { itemId: "i1", onClose: () => {} });
     expect(html).toContain("Comparativo de cotações — Papel A4");
     expect(html).toMatch(/Cotações com preço<\/th><td[^>]*>1<\/td><td[^>]*>2<\/td>/);
-    expect(html).toMatch(/Preço médio \(referência\)<\/th><td[^>]*>R\$ 100,00<\/td><td[^>]*>R\$ 300,00<\/td>/);
+    expect(html).toMatch(/Preço médio das cotações com preço<\/th><td[^>]*>R\$ 100,00<\/td><td[^>]*>R\$ 300,00<\/td>/);
     expect(html).toContain("+R$ 200,00");
     expect(html).toContain("Papelaria Y — R$ 500,00");
-    expect(html).toContain("A aprovação humana deste item será REVOGADA");
-    expect(button(html, "Confirmar: aplicar e revogar a decisão")).not.toContain('disabled=""');
+    expect(html).toContain("A aprovação técnica (especificação) deste item é PRESERVADA");
+    expect(button(html, "Confirmar a nova base de preços")).not.toContain('disabled=""');
     expect(html).not.toContain("mudaram depois da comparação anterior");
   });
 
@@ -170,7 +175,7 @@ describe("R9 / SEM-052 — ItemSourceUpdateConfirm: comparativo antes de aplicar
   it("prévia recarregando ⇒ confirmação desabilitada (nunca confirma o que não está na tela)", () => {
     st.preview = { ...st.preview, data: PREVIEW, isFetching: true };
     const html = render(ItemSourceUpdateConfirm, { itemId: "i1", onClose: () => {} });
-    expect(button(html, "Confirmar: aplicar e revogar a decisão")).toContain('disabled=""');
+    expect(button(html, "Confirmar a nova base de preços")).toContain('disabled=""');
   });
 });
 

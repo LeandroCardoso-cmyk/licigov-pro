@@ -267,10 +267,8 @@ describe("FASE 5 — Business Domain: Contratação Direta", () => {
       await expect(generatePublications({ workspaceId: "x", organizationId: ORG_ID, correlationId: CORR })).rejects.toThrow("não encontrado");
     });
 
-    it("getLegalOpinionResult degrada com resposta nula sem DB", async () => {
-      const r = await getLegalOpinionResult("req-x", ORG_ID);
-      expect(r.response).toBeNull();
-      expect(r.documents).toEqual([]);
+    it("getLegalOpinionResult sem DB não confirma vínculo com o workspace ⇒ NOT_FOUND (fail-closed, PROMPT 15.1)", async () => {
+      await expect(getLegalOpinionResult("req-x", ORG_ID, "ws-x")).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
   });
 

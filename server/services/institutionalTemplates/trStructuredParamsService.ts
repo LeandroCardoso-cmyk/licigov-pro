@@ -26,6 +26,8 @@ import { recordContextAssertions } from "../canonicalContextService";
 import { serviceLogger } from "../observabilityService";
 import type { BridgeDeps } from "./editalBridgeService";
 import { loadEditalCatalog } from "./editalCatalogLoader";
+import type { SelectionDecisionState, TrSelectionDecisions } from "../../domain/authoring/selectionDecisions";
+import { adjudicationFormSelection, applyProcessAdjudication } from "../../domain/adjudicationFormSelection";
 import { trParamDefs, trParamProposals } from "./editalContextReuse";
 import { budgetAllocationView, renderBudgetAllocationBlock, type BudgetAllocationBlock } from "../../domain/institutionalTemplates/budgetAllocation";
 
@@ -254,4 +256,42 @@ export interface TrStructuredBlock {
   readonly count: number;
   readonly pending: readonly string[];
   readonly conflicting: readonly string[];
+}
+
+/**
+ * COGNITIVE-DOCUMENT-FIDELITY-01 (HF-R04-02) — estado REGISTRADO das decisões de seleção para a autoria do TR (leitura tenant-scoped;
+ * nunca grava). Critério de julgamento: valor DECIDIDO na configuração do certame (registro governado do processo — a mesma autoridade
+ * do Edital; padrão institucional não é elegível). Forma de adjudicação: parâmetro do TR CONFIRMADO no processo. A forma de julgamento
+ * DERIVADA da estrutura dos Itens não é confirmação humana e não conta. Sem modelo vinculado ⇒ `null` (o chamador aplica o fallback).
+ */
+export async function resolveTrSelectionDecisions(
+  deps: BridgeDeps, organizationId: number, processId: string, params: EditalBoundaryParams,
+): Promise<TrSelectionDecisions | null> {
+  const loaded = await loadEditalCatalog(deps, organizationId, params);
+  if (loaded.status !== "OK") return null;
+  const { catalog } = loaded;
+  const criterionVar = catalog.vars.find((v) => v.name === "julgamento.criterioJulgamento");
+  let judgmentCriterion: SelectionDecisionState =
+    { status: "pending", reason: "critério de julgamento não decidido na configuração do certame" };
+  if (criterionVar) {
+    const rec = await readGovernedRecord(organizationId, "PROCESS", processId, catalog);
+    const sec = rec?.payload.sections[criterionVar.source] as Record<string, unknown> | undefined;
+    const stored = sec && Object.prototype.hasOwnProperty.call(sec, criterionVar.path) ? sec[criterionVar.path] : undefined;
+    if (typeof stored === "string" && stored.trim()) {
+      judgmentCriterion = !criterionVar.enumValues || criterionVar.enumValues.includes(stored)
+        ? { status: "confirmed", value: stored, origin: `configuração do certame, revisão ${rec?.revision ?? 0}` }
+        : { status: "conflict", reason: `valor registrado fora das opções do modelo ("${stored.slice(0, 40)}")` };
+    }
+  }
+  let adjudication: SelectionDecisionState =
+    { status: "pending", reason: "forma de adjudicação ainda não confirmada por pessoa (Itens da contratação)" };
+  const facts = await listContextFacts(organizationId, processId);
+  const adjDef = trParamDefs(catalog).find((d) => /(^|\.)formaAdjudicacao$/.test(d.name));
+  if (adjDef) {
+    const p = resolveTrParams([adjDef], facts).get(adjDef.name);
+    if (p?.status === "SET" && typeof p.value === "string" && p.value.trim()) adjudication = { status: "confirmed", value: p.value, origin: "parâmetros confirmados do TR" };
+    else if (p && (p.status === "CONFLICT" || p.status === "INVALID")) adjudication = { status: "conflict", reason: "registro divergente nos parâmetros do TR" };
+  }
+  // MODEL-ENABLEMENT-FAST-01 (OWN-03) — ponto ÚNICO da forma de adjudicação (fato do processo), com compatibilidade do parâmetro do TR.
+  return applyProcessAdjudication({ judgmentCriterion, adjudication }, adjudicationFormSelection(facts));
 }

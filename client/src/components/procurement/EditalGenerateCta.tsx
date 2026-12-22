@@ -31,9 +31,10 @@ export default function EditalGenerateCta({ cta, disabled, pending, bound, reaso
         disabled={disabled || resolving}
         className={`w-full rounded-lg px-4 py-2 text-sm font-medium disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground sm:w-auto ${resolving ? "border border-input bg-transparent text-muted-foreground" : "bg-primary text-primary-foreground hover:bg-primary/90"}`}
       >
-        {pending ? "Gerando..." : bound ? "Gerar edital com modelo institucional" : "Gerar edital"}
+        {pending ? "Gerando..." : bound ? (cta?.primary === "GENERATE" && cta.primaryLabel ? cta.primaryLabel : "Gerar edital com modelo institucional") : "Gerar edital"}
       </button>
       {reason && <p id="edital-generate-reason" className="text-xs text-amber-600 dark:text-amber-400">{reason}</p>}
+      {!reason && cta?.draftNotice && <p className="text-xs text-muted-foreground">{cta.draftNotice}</p>}
     </>
   );
 }

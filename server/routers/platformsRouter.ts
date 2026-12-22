@@ -1,9 +1,12 @@
 import { z } from "zod";
-import { protectedProcedure, tenantProcedure, router } from "../_core/trpc";
+import { protectedProcedure, tenantProcedure, router, orgRoleProcedure } from "../_core/trpc";
 import * as db from "../db";
 import { resolveInstitutionalIdentity } from "../services/institutionalIdentityService";
 import { requireOwnedProcessInTenant } from "../services/legacyProcessAccess";
 import { LEGACY_PUBLICATION_POLICY, selectAuthoritativeDocuments } from "../services/packageAuthority";
+import { platformStrategicProcedure } from "../_core/platformProcedures";
+// ADMIN-6 — instruções e checklist do catálogo GLOBAL de plataformas (vale para todos os órgãos): ato estratégico
+// (Owner no modo governado; todo admin no de transição), com recusa FORBIDDEN em vez de erro 500.
 
 /**
  * Router para gerenciamento de plataformas de pregão eletrônico
@@ -63,7 +66,8 @@ export const platformsRouter = router({
   /**
    * Vincular plataforma a um processo
    */
-  updateProcessPlatform: tenantProcedure
+  // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+  updateProcessPlatform: orgRoleProcedure("operator")
     .input(z.object({
       processId: z.number(),
       platformId: z.number().nullable(),
@@ -172,7 +176,8 @@ export const platformsRouter = router({
    * Criar publicação em plataforma (Nível 3 - Futuro)
    * Preparado mas não implementado ainda
    */
-  publish: tenantProcedure
+  // LAUNCH-READY DELTA-01 — matriz NEW-006: operator.
+  publish: orgRoleProcedure("operator")
     .input(z.object({
       processId: z.number(),
       platformId: z.number(),
@@ -223,7 +228,7 @@ export const platformsRouter = router({
   /**
    * Atualizar instruções de templates (Admin only)
    */
-  updateInstructions: protectedProcedure
+  updateInstructions: platformStrategicProcedure
     .input(
       z.object({
         platformId: z.number(),
@@ -236,11 +241,7 @@ export const platformsRouter = router({
         }),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      // Verificar se é admin
-      if (ctx.user.role !== "admin") {
-        throw new Error("Apenas administradores podem editar instruções");
-      }
+    .mutation(async ({ input }) => {
 
       await db.updatePlatformInstructions(input.platformId, input.instructions);
 
@@ -250,7 +251,7 @@ export const platformsRouter = router({
   /**
    * Criar novo passo de checklist (Admin only)
    */
-  createChecklistStep: protectedProcedure
+  createChecklistStep: platformStrategicProcedure
     .input(
       z.object({
         platformId: z.number(),
@@ -263,10 +264,7 @@ export const platformsRouter = router({
         isOptional: z.boolean().optional(),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      if (ctx.user.role !== "admin") {
-        throw new Error("Apenas administradores podem criar passos");
-      }
+    .mutation(async ({ input }) => {
 
       const stepId = await db.createChecklistStep(input);
       return { success: true, stepId };
@@ -275,7 +273,7 @@ export const platformsRouter = router({
   /**
    * Atualizar passo de checklist (Admin only)
    */
-  updateChecklistStep: protectedProcedure
+  updateChecklistStep: platformStrategicProcedure
     .input(
       z.object({
         stepId: z.number(),
@@ -287,10 +285,7 @@ export const platformsRouter = router({
         isOptional: z.boolean().optional(),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      if (ctx.user.role !== "admin") {
-        throw new Error("Apenas administradores podem editar passos");
-      }
+    .mutation(async ({ input }) => {
 
       const { stepId, ...data } = input;
       await db.updateChecklistStep(stepId, data);
@@ -300,12 +295,9 @@ export const platformsRouter = router({
   /**
    * Deletar passo de checklist (Admin only)
    */
-  deleteChecklistStep: protectedProcedure
+  deleteChecklistStep: platformStrategicProcedure
     .input(z.object({ stepId: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      if (ctx.user.role !== "admin") {
-        throw new Error("Apenas administradores podem deletar passos");
-      }
+    .mutation(async ({ input }) => {
 
       await db.deleteChecklistStep(input.stepId);
       return { success: true };
@@ -314,17 +306,14 @@ export const platformsRouter = router({
   /**
    * Reordenar passo de checklist (Admin only)
    */
-  reorderChecklistStep: protectedProcedure
+  reorderChecklistStep: platformStrategicProcedure
     .input(
       z.object({
         stepId: z.number(),
         direction: z.enum(["up", "down"]),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      if (ctx.user.role !== "admin") {
-        throw new Error("Apenas administradores podem reordenar passos");
-      }
+    .mutation(async ({ input }) => {
 
       await db.reorderChecklistStep(input.stepId, input.direction);
       return { success: true };

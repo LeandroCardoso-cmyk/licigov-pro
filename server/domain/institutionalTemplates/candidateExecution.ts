@@ -62,6 +62,28 @@ export function bindAuthorityToExecutor(authority: Record<string, unknown>, auth
   return { ...(authority as unknown as DeclaredAuthorityShape), decidedByUserId: authenticatedUserId };
 }
 
+/** Prefixo do correlationId de toda execução do registro de candidato (`cand-reg-<runId>`). */
+export const CANDIDATE_CORRELATION_PREFIX = "cand-reg-";
+/**
+ * Capacidade de `correlation_id` (varchar(64)) nas tabelas que recebem o correlationId do registro — o ledger `institutional_decisions` (procedência)
+ * grava o valor INTEGRAL; truncar mudaria a rastreabilidade. Conferido contra o schema em teste.
+ */
+export const CORRELATION_ID_MAX_LENGTH = 64;
+export const CANDIDATE_RUN_ID_MAX_LENGTH = CORRELATION_ID_MAX_LENGTH - CANDIDATE_CORRELATION_PREFIX.length;
+
+/**
+ * correlationId EFETIVO da execução, validado ANTES de qualquer lock ou escrita (MODEL-PROVENANCE-INTEGRITY-01): identificador final acima da
+ * capacidade do schema ⇒ recusa explícita (nunca truncamento silencioso — a procedência falharia depois de a revisão já existir).
+ */
+export function candidateCorrelationId(runId: string): string {
+  if (!runId) throw new Error("--run-id vazio: o identificador da execução é obrigatório (nada foi alterado)");
+  const id = `${CANDIDATE_CORRELATION_PREFIX}${runId}`;
+  if (id.length > CORRELATION_ID_MAX_LENGTH) {
+    throw new Error(`RECUSADO: --run-id com ${runId.length} caracteres gera correlationId de ${id.length} (máximo ${CORRELATION_ID_MAX_LENGTH}; --run-id até ${CANDIDATE_RUN_ID_MAX_LENGTH}). Nada foi alterado`);
+  }
+  return id;
+}
+
 export interface ExecutorCredentials { readonly email: string; readonly password: string }
 /** Credenciais SÓ de variáveis de ambiente (nunca argv: não vão para histórico de shell nem lista de processos). */
 export function executorCredentialsFromEnv(env: Readonly<Record<string, string | undefined>>): ExecutorCredentials {

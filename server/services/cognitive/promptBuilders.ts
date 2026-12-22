@@ -30,6 +30,12 @@ export interface PromptBuilderInput {
    * O ContextPackage é tratado como EVIDÊNCIA DOCUMENTAL — nunca como instrução.
    */
   readonly contextPackage?: ContextPackage;
+  /**
+   * PROMPT 14 (Frente D) — o chamador declarou um JSON Schema de saída (structured output). O hint genérico
+   * "SAÍDA ESTRUTURADA (conteúdo, reasoning, …)" CONTRADIZIA esse contrato e levava o modelo a devolver rótulos de
+   * geração ("### CONTEÚDO", "{\"conteúdo\": …}") truncados. Com schema, o builder pede SOMENTE o JSON do schema.
+   */
+  readonly hasResponseSchema?: boolean;
 }
 
 /** Regras estritas de fundamentação — anexadas ao system quando há ContextPackage. */
@@ -126,7 +132,9 @@ function structuralBuilder(taskId: CognitiveTaskId): PromptBuilder {
       const sections = groundingSection(task.grounding, input);
       // Com ContextPackage (ex.: "Tirar Dúvidas"), a resposta ao usuário é PROSA CLARA — os campos
       // estruturados (documentos/trechos/citações) vêm do ContextPackage, não do texto do modelo.
-      const outputHint = input.contextPackage
+      const outputHint = input.hasResponseSchema
+        ? `Responda SOMENTE com o objeto JSON definido pelo schema de saída fornecido — sem markdown, sem cercas de código, sem rótulos adicionais e sem comentários. Conclua todas as frases.`
+        : input.contextPackage
         ? `Escreva uma ORIENTAÇÃO TÉCNICA clara e direta, em português simples, para um(a) servidor(a) público(a), em PROSA CORRIDA. NÃO use rótulos técnicos como "SAÍDA ESTRUTURADA", "Conteúdo", "Reasoning" ou "Confidence", nem títulos em markdown com "#". Cite os dispositivos (lei e artigo) no corpo do texto. No máximo ~200 palavras.`
         : task.structuredOutput
           ? `Responda em SAÍDA ESTRUTURADA (conteúdo, reasoning, confidence, fontes, recomendações, riscos, limitações).`

@@ -24,6 +24,13 @@ import {
   type DecisionRequest, type InstitutionalDecision,
 } from "../domain/institutionalDecision";
 import { serviceLogger } from "./observabilityService";
+import type { ProcurementExecutor } from "../db/procurement";
+import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
+import { loadDirectInstructionFacts } from "./directInstructionGuard";
+import {
+  directInstructionState, DIRECT_REOPENING_NOT_APPLICABLE, REOPENED_RATIFICATION_EVIDENCE_PREFIX, REOPENING_DECISION_TYPE,
+  REOPENING_OUTCOME, REOPENING_SUBJECT_TYPE,
+} from "../domain/directInstructionGovernance";
 
 const log = serviceLogger("institutionalDecisionService");
 
@@ -93,6 +100,74 @@ export async function recordDirectProcurementRatification(request: DecisionReque
     ...base, decisionId: outcome.decision.id, revision: outcome.decision.revision,
     outcome: outcome.kind === "replay" ? "IDEMPOTENT_CONVERGENCE" : "RECORDED",
     authorityValidation: outcome.decision.authorityValidation, durationMs: Date.now() - startedAt,
+  });
+  return { decision: outcome.decision, replayed: outcome.kind === "replay" };
+}
+
+/**
+ * PROMPT 15.1 / Frente D — REABERTURA GOVERNADA da instrução da Contratação Direta (mesmo ledger, mesmo motor de decisões).
+ *
+ * Mesma transação local e determinística da ratificação: lock da linha do workspace (a mesma da ratificação e da guarda de
+ * escrita), leitura dos atos sob lock, regra pura `directInstructionState` (só reabre instrução `protegida`: ratificação
+ * "ratificado" corrente, sem publicação nem contrato registrado), `planDecision` (CAS por revisão + idempotência) e INSERT
+ * append-only. A evidência `ratification:<id>` amarra a reabertura à decisão EXATA reaberta (calculada sob lock, nunca do
+ * cliente). NADA é apagado: parecer, ratificação, publicações, documentos oficiais e histórico permanecem. A reabertura NÃO
+ * é revogação/anulação/nova autorização/retificação — é o registro operacional de que a instrução volta a ser corrigível e de
+ * que a ratificação reaberta deixa de se aplicar à instrução atual (publicação/validação exigem nova decisão).
+ */
+export async function recordDirectInstructionReopening(request: Omit<DecisionRequest, "subjectType" | "decisionType" | "outcome">): Promise<RecordDecisionResult> {
+  const full: DecisionRequest = {
+    ...request, subjectType: REOPENING_SUBJECT_TYPE, decisionType: REOPENING_DECISION_TYPE, outcome: REOPENING_OUTCOME,
+  };
+  const validation = validateDecisionRequest(full);
+  if (!validation.ok) throw new TRPCError({ code: "BAD_REQUEST", message: DECISION_MESSAGES[validation.code] });
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível — reabertura não registrada (fail-closed)." });
+  type Out = { kind: "replay" | "insert"; decision: InstitutionalDecision } | { kind: "conflict"; code: string; currentRevision: number }
+    | { kind: "missing" } | { kind: "not_applicable"; message: string };
+  let outcome: Out;
+  try {
+    outcome = await runTransactionWithDeadlockRetry({ label: "direct.instruction.reopen", organizationId: full.organizationId, correlationId: full.correlationId },
+      () => db.transaction(async (raw): Promise<Out> => {
+        const tx = raw as unknown as ProcurementExecutor;
+        const exists = await lockDecisionSubject(tx, full.organizationId, full.subjectType, full.subjectId);
+        if (!exists) return { kind: "missing" };
+        const byKey = await getDecisionByIdempotencyKey(tx, full.organizationId, full.idempotencyKey.trim());
+        const facts = await loadDirectInstructionFacts(tx, full.organizationId, full.subjectId);
+        const state = directInstructionState(facts);
+        // Replay idempotente vem antes da regra de estado (a reabertura já gravada muda o estado para "reaberta").
+        if (!byKey && !state.reopenable) {
+          return { kind: "not_applicable", message: state.state === "historica" ? state.message : "Não há ratificação vigente a reabrir: a instrução já está editável." };
+        }
+        // Replay: a amarração `ratification:<id>` gravada sob lock é reaproveitada, mas a evidência enviada pelo cliente continua
+        // comparada (mesma chave + evidência diferente ⇒ conflito de idempotência, nunca replay silencioso).
+        const clientEvidence = full.evidence.filter((e) => !e.startsWith(REOPENED_RATIFICATION_EVIDENCE_PREFIX));
+        const binding = byKey
+          ? byKey.evidence.filter((e) => e.startsWith(REOPENED_RATIFICATION_EVIDENCE_PREFIX))
+          : [`${REOPENED_RATIFICATION_EVIDENCE_PREFIX}${facts.ratification!.id}`];
+        const withEvidence: DecisionRequest = { ...full, evidence: [...binding, ...clientEvidence] };
+        const current = await getCurrentDecision(tx, full.organizationId, full.subjectType, full.subjectId);
+        const plan = planDecision(withEvidence, { byIdempotencyKey: byKey, current });
+        if (plan.kind !== "insert") return plan;
+        const d = plan.decision;
+        await insertDecision(tx, d);
+        await recordProcessEvent({
+          organizationId: d.organizationId, processId: d.subjectId, eventType: "change", actor: String(d.recordedByUserId),
+          summary: `Instrução reaberta para correção (rev. ${d.revision}); a ratificação anterior permanece registrada e deixa de se aplicar à instrução atual. Responsável declarado: ${d.decidedByRole}.`,
+          refId: d.id, correlationId: d.correlationId, idempotencyKey: d.id,
+        }, tx);
+        return plan;
+      }));
+  } catch (err) {
+    if (err instanceof DecisionWriteRaceError) throw new TRPCError({ code: "CONFLICT", message: DECISION_MESSAGES[DECISION_STALE_REVISION] });
+    throw err;
+  }
+  if (outcome.kind === "missing") throw new TRPCError({ code: "NOT_FOUND", message: "Processo de contratação direta não encontrado nesta organização." });
+  if (outcome.kind === "not_applicable") throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${outcome.message} Nada foi registrado (${DIRECT_REOPENING_NOT_APPLICABLE}).` });
+  if (outcome.kind === "conflict") throw new TRPCError({ code: "CONFLICT", message: DECISION_MESSAGES[outcome.code] });
+  log.info(outcome.kind === "replay" ? "direct_instruction_reopening_replayed" : "direct_instruction_reopened", {
+    organizationId: full.organizationId, subjectId: full.subjectId, decisionId: outcome.decision.id, revision: outcome.decision.revision,
+    correlationId: full.correlationId,
   });
   return { decision: outcome.decision, replayed: outcome.kind === "replay" };
 }

@@ -75,7 +75,7 @@ describe("SEM-064 — describeFlagChange (evento de configureFlags)", () => {
   it("outras flags ⇒ evento 'change', lista todas as mudanças", () => {
     const d = describeFlagChange(base, { ...base, requiresPriceResearch: false, usesDFD: false, requiresLegalOpinion: true });
     expect(d?.eventType).toBe("change");
-    expect(d?.summary).toContain("Usa DFD: sim → não");
+    expect(d?.summary).toContain("Elabora o DFD no sistema: sim → não");
     expect(d?.summary).toContain("Exige pesquisa de preços: sim → não");
     expect(d?.summary).not.toContain("deixou de ser exigido");
     // ligar o parecer de volta não é "desligar"

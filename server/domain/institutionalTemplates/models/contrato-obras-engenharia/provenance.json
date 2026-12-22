@@ -1,0 +1,27 @@
+{
+  "compiler": "tpl-master-compiler/2",
+  "modelKey": "CT_CONTRATO_OBRAS_ENGENHARIA",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourceSha256": "0b4e4d61789f8122c3759d3ef656e84c887b2c06359ad1e7d3425efe3763a142",
+  "sourceBytes": 53431,
+  "mappingSha256": "c310a685e1d55a2222c118dad728cda0d80f1037a5c1f107b7a508a28fb5ca4a",
+  "catalogVersion": "contrato-obras-engenharia/1.0.0-draft.c3",
+  "curatedEdits": [
+    {
+      "id": "DOC-D08",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Divulgação do contrato/aditamento no PNCP como condição de eficácia (art. 94), não restrita ao extrato; sítio oficial (art. 91) preservado."
+    },
+    {
+      "id": "DOC-D09",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Liquidação (após recebimento e documento fiscal, nos prazos da contratação/regulamento) distinta do prazo de pagamento (contado do marco, condicionado à prévia liquidação). Nenhum prazo institucional inventado."
+    },
+    {
+      "id": "DOC-D10",
+      "mission": "CONTRACTUAL-OPERATIONAL-FINAL-01",
+      "description": "Vinculação ao edital/TR/proposta (art. 92, II) e interpretação harmônica; removida a prevalência automática do contrato sobre o edital."
+    }
+  ],
+  "curatedEditsNote": "Edições curadas APÓS a compilação, sobre a AST/catálogo/mapeamento versionados (a fonte Markdown não é versionada): a AST da c3 NÃO é reproduzível apenas a partir de sourceSha256. Revisão jurídica PENDENTE; candidato não promovido."
+}

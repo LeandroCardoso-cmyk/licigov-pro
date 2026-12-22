@@ -22,6 +22,7 @@ export const ITEM_STATUS_LABELS: Record<string, string> = {
 
 const statusLabel = (s: string): string => ITEM_STATUS_LABELS[s] ?? s;
 const money = (cents: number | null): string => (cents === null ? "sem preço" : formatCentsBRL(cents));
+const averageText = (cents: number | null): string => (cents === null ? "indisponível (sem cotação com preço)" : formatCentsBRL(cents));
 const signedMoney = (cents: number): string => (cents > 0 ? `+${formatCentsBRL(cents)}` : formatCentsBRL(cents));
 
 export interface SourceUpdateConfirmModel {
@@ -40,19 +41,25 @@ export interface SourceUpdateConfirmModel {
 /** Modelo de exibição do comparativo atual × proposto (por item) mostrado ANTES de aplicar. */
 export function sourceUpdateConfirmModel(p: SourceUpdatePreview): SourceUpdateConfirmModel {
   const revokes = p.revokesDecision !== null;
-  const decisionNotice = p.revokesDecision === "aprovado"
-    ? `A aprovação humana deste item será REVOGADA: o item volta para "${statusLabel(p.statusAfter)}" e precisará ser aprovado novamente com os novos números.`
-    : p.revokesDecision === "rejeitado"
-      ? `A rejeição registrada deste item será REVOGADA: o item volta para "${statusLabel(p.statusAfter)}" e precisará de nova decisão.`
+  // PROMPT 14 / INT-030 — alteração só de preços preserva a aprovação TÉCNICA; esta confirmação é a decisão financeira.
+  const decisionNotice = p.revokesDecision === "rejeitado"
+    ? `A rejeição registrada deste item será REVOGADA: o item volta para "${statusLabel(p.statusAfter)}" e precisará de nova decisão.`
+    : p.preservesTechnicalDecision
+      ? "A aprovação técnica (especificação) deste item é PRESERVADA. Ao aplicar, você confirma a nova base de preços — a aprovação anterior não valia para estes preços."
       : `O item permanece em "${statusLabel(p.statusAfter)}"; nenhuma decisão humana é revogada.`;
+  // PROMPT 14 / INT-031..033 — valor inexistente é "indisponível" (nunca R$ 0,00); média com cotação fictícia é
+  // DEMONSTRATIVA (nunca "referência"); variação só existe quando há média anterior.
+  const avgLabel = p.proposed.fictitiousQuoteCount > 0 || p.current.fictitiousQuoteCount > 0
+    ? "Preço médio (demonstrativo — não é referência)" : "Preço médio das cotações com preço";
   return {
     title: `Comparativo de cotações — ${p.description}`,
     rows: [
       { label: "Cotações com preço", before: String(p.current.quoteCount), after: String(p.proposed.quoteCount) },
-      { label: "Preço médio (referência)", before: formatCentsBRL(p.current.averageCents), after: formatCentsBRL(p.proposed.averageCents) },
+      { label: "Cotações de fonte fictícia", before: String(p.current.fictitiousQuoteCount), after: String(p.proposed.fictitiousQuoteCount) },
+      { label: avgLabel, before: averageText(p.current.averageCents), after: averageText(p.proposed.averageCents) },
       { label: "Situação do item", before: statusLabel(p.status), after: statusLabel(p.statusAfter) },
     ],
-    averageDelta: signedMoney(p.averageDeltaCents),
+    averageDelta: p.averageDeltaCents === null ? "não se aplica (sem média anterior)" : signedMoney(p.averageDeltaCents),
     added: p.added.map((q) => `${q.supplier || "Fornecedor não identificado"} — ${money(q.valueCents)}`),
     removed: p.removed.map((q) => `${q.supplier || "Fornecedor não identificado"} — ${money(q.valueCents)}`),
     changed: p.changed.map((q) => `${q.supplier || "Fornecedor não identificado"}: ${money(q.beforeCents)} → ${money(q.afterCents)}`),

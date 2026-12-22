@@ -399,7 +399,11 @@ export function matchCandidates(
       : null;
     let match: ItemCandidate["match"];
     const exact = links.find((l) => l.sourceType === s.sourceType && l.sourceId === s.sourceId && l.sourceItemKey === s.sourceItemKey);
-    const structural = exact ?? links.find((l) => l.sourceType === s.sourceType && l.sourceItemKey === s.sourceItemKey);
+    // PROMPT 11 / INT-001 — o Item Inteligente tem identidade estável (id): um vínculo price_research com o MESMO
+    // Item Inteligente (ex.: item derivado do Item da contratação que depois recebeu cotações) é o mesmo item, mesmo
+    // que a chave estrutural da fonte tenha mudado — nunca um candidato "novo" (duplicidade).
+    const structural = exact ?? links.find((l) => l.sourceType === s.sourceType && l.sourceItemKey === s.sourceItemKey)
+      ?? (s.sourceType === "price_research" ? links.find((l) => l.sourceType === "price_research" && l.sourceId === s.sourceId && byId.get(l.itemId)?.status === "active") : undefined);
     if (s.blocked) {
       match = { status: "blocked", canonicalItemId: null, candidateItemIds: [], reason: "Identidade do item em revisão na Pesquisa de Preços." };
     } else if (structural && byId.get(structural.itemId)?.status === "active") {

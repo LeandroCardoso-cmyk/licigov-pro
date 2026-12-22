@@ -1,0 +1,67 @@
+{
+  "astSemanticHash": "c952ed38a6ae7fef8d0fca0210ceff16bd391fd8aaac7fce00b4a1519eac2756",
+  "report": {
+    "mappedInputs": 76,
+    "renderCapableInputs": 76,
+    "controlInputs": 0,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 103,
+      "systemNote": 17,
+      "condition": 0
+    },
+    "noteOnlyInputs": [],
+    "noteNonNameForms": [
+      "{{CONTRATADO_*}}"
+    ],
+    "conditionTypesMapped": 18,
+    "conditionTypesUsed": [
+      "SE_ADMITE_SUBCONTRATACAO",
+      "SE_ASSINATURA_ELETRONICA",
+      "SE_ASSISTENCIA_TECNICA",
+      "SE_CONTRATO_POR_ESCOPO",
+      "SE_EXIGE_GARANTIA_CONTRATUAL",
+      "SE_MAIOR_DESCONTO",
+      "SE_MATRIZ_DE_RISCOS",
+      "SE_ORIGEM_CONTRATACAO_DIRETA",
+      "SE_ORIGEM_LICITACAO",
+      "SE_PRAZO_VALIDADE_MINIMO",
+      "SE_REFORMA_EDIFICIO_EQUIPAMENTO",
+      "SE_REGULAMENTO_MUNICIPAL_VERIFICADO",
+      "SE_SEM_TRATAMENTO_DADOS_PESSOAIS",
+      "SE_SERVICO_OU_FORNECIMENTO_CONTINUO",
+      "SE_SRP_ATA",
+      "SE_TESTEMUNHAS",
+      "SE_TRATAMENTO_DADOS_PESSOAIS",
+      "SE_VEDA_SUBCONTRATACAO"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 29,
+    "inlineConditionBlocks": 18,
+    "balancedConditions": true,
+    "exclusiveGroups": 4,
+    "choicesBuilt": 3,
+    "systemNotes": 24,
+    "systemNotesRendered": 0,
+    "ignoredLines": 1,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 6,
+      "replaced": 14,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 10,
+      "attached": 10
+    },
+    "annexes": 0,
+    "aiSlots": 3,
+    "catalogRenderableVarsNotInMapping": [
+      "julgamento.criterioJulgamento"
+    ]
+  },
+  "findings": []
+}

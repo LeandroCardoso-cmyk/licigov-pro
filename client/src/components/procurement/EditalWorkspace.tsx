@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
+import { assessExecutionRegimeValue, executionRegimeParameterLabel, executionRegimeState, judgmentCriterionOptions, judgmentCriteriaForModality, isJudgmentCriterionIncompatible } from "@shared/editalParameterSemantics";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
+import { awaitReconciliation } from "@/lib/generationReconciliation";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import OfficialPromotionSection from "./OfficialPromotionSection";
 import DemonstrativePriceNotice from "./DemonstrativePriceNotice";
@@ -20,23 +23,34 @@ import { buildEditalReadiness, generationCta, publicationPending } from "@/lib/e
 import { PublicationPendingNotice } from "./PublicationPendingNotice";
 import { BudgetPendingNotice } from "./BudgetPendingNotice";
 import EditalTemplateReviewPanel from "./EditalTemplateReviewPanel";
-import { canRecomposeDraft, generateReady, reviewReadiness, type PreflightView, type ReviewStateView } from "@/lib/editalPreparation";
+import { adoptsLegacyDraft, canRecomposeDraft, generateReady, reviewReadiness, type PreflightView, type ReviewStateView } from "@/lib/editalPreparation";
 import type { StageTarget } from "@/lib/editalPreparation";
-import { bridgeAllowsGeneration, composedTrCandidateId, trPinOf, TR_REQUIRED_MESSAGE, type TemplateResolutionView, type TrCandidateView } from "@/lib/editalTemplateBridge";
+import {
+  bridgeAllowsGeneration, composedTrCandidateId, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinOf, trPinsPayload, TR_DRAFT_SELECTION_PREFIX,
+  TR_REQUIRED_MESSAGE, type TemplateResolutionView, type TrCandidateView, type TrDraftCandidateView, type TrReferencePin,
+} from "@/lib/editalTemplateBridge";
 import {
   editalParamsComplete, editalParamsDiffer, editalScopeToRecord, isEditalParametersChangedRefusal, isHumanEditRefusal,
   needsReplaceConfirmation, resolveEditalFormValues, planRegeneration,
   resolveEditalTextValues, editalTextProposal, editalTextOverwrites, editalTextPendingReview, type EditalTextParams,
   editalUnsavedParameters,
 } from "./regenerationGuard";
+import { DraftReviewNotice } from "./DraftReviewNotice";
 
 const SOURCE_LABELS: Record<string, string> = {
   tr: "Termo de Referência (TR)", etp: "Estudo Técnico Preliminar (ETP)",
-  dfd: "Documento de Formalização da Demanda (DFD)", itens: "Itens aprovados",
+  dfd: "Documento de Formalização da Demanda (DFD)", itens: "Itens da contratação",
   criterio_julgamento: "Critério de julgamento", regime_contratacao: "Regime de contratação",
   objeto: "Objeto",
 };
 const labelSource = (k: string) => SOURCE_LABELS[k] ?? k;
+
+/** PROMPT 14 — orientação do regime de execução coerente com a pendência (nunca "deixe em branco" e depois cobrar). */
+function executionRegimeHint(state: ReturnType<typeof executionRegimeState>): string {
+  if (state === "not_applicable") return "Não se aplica: o objeto é fornecimento de bens (art. 46 trata de obras e serviços). Nenhuma pendência é criada. Forma de adjudicação (por item/lote/global) não é regime de execução.";
+  if (state === "pending") return "Aplicável e pendente: o objeto envolve serviço/obra — defina o regime de execução (art. 46). A minuta indica [REVISAR] até a definição.";
+  return "Aplicabilidade a confirmar: o objeto não deixa claro se é fornecimento de bens (não se aplica) ou serviço/obra (art. 46). Forma de adjudicação não é regime de execução.";
+}
 
 /**
  * EditalWorkspace — REAL (wired to tRPC).
@@ -194,7 +208,7 @@ export default function EditalWorkspace({
   }, [scopeKey, scopeQuery.isSuccess, canRecordScope, recordScope.isPending, failedScopeKey]);
   const textValues = resolveEditalTextValues(proposedText, persisted);
   const textProposal = editalTextProposal(proposedText, persisted);
-  const textPending = editalTextPendingReview(persisted);
+  const textPending = editalTextPendingReview(persisted, processObject || object);
   // Troca = sobrescrever fato decidido (núcleo diferente OU critério/regime definido trocado). Definir pela 1ª
   // vez um critério/regime ainda não definido NÃO é troca (sem confirmação de parâmetros).
   const paramsChanged = editalParamsDiffer(effective, persisted) || editalTextOverwrites(proposedText, persisted);
@@ -207,7 +221,7 @@ export default function EditalWorkspace({
     [v.modality ? MODALITY_LABELS[v.modality] : "—", v.form ? FORM_LABELS[v.form] : "—",
       v.form === "eletronico" && v.platform ? PLATFORM_LABELS[v.platform] : null,
       t?.judgmentCriterion ? `critério: ${t.judgmentCriterion}` : null,
-      t?.executionRegime ? `regime: ${t.executionRegime}` : null].filter(Boolean).join(" / ");
+      executionRegimeParameterLabel(t?.executionRegime)].filter(Boolean).join(" / ");
   const effectiveText = {
     judgmentCriterion: textProposal.judgmentCriterion ?? persisted?.judgmentCriterion ?? null,
     executionRegime: textProposal.executionRegime ?? persisted?.executionRegime ?? null,
@@ -251,14 +265,23 @@ export default function EditalWorkspace({
   const [selectedTrId, setSelectedTrId] = useState<string | null>(null);
   // M8 — sem escolha explícita, reabre com o TR oficial EXATO usado na composição, só se ele ainda for o vigente
   // (mesmo documento, versão e hash). Versão superada ⇒ nada é escolhido automaticamente (aviso abaixo).
+  // PROMPT 14.3 — minuta vigente do TR como opção PRELIMINAR (compor a minuta do Edital antes da emissão do TR; nunca emissível).
+  const trDraftQuery = trpc.procurementProcess.editalTrDraftCandidate.useQuery({ processId }, { enabled: !!processId && bound });
+  const trDraft = (bound ? trDraftQuery.data ?? null : null) as TrDraftCandidateView | null;
   const composedTrId = composedTrCandidateId(trCandidates, composed?.trPin ?? null);
-  const effectiveTrId = selectedTrId ?? composedTrId;
-  const trPin = trPinOf(trCandidates.find((c) => c.documentId === effectiveTrId));
-  const bridgeGate = bridgeAllowsGeneration(resolution, trPin, trCandidates.some((c) => c.current));
+  const composedDraftId = composedTrDraftSelectionId(trDraft, composed?.trPreliminaryPin ?? null);
+  const effectiveTrId = selectedTrId ?? composedTrId ?? composedDraftId;
+  // PROMPT 14.3.1 (Frente C) — ciência de minuta DEVOLVIDA presa à seleção exata (id + versão + hash): outra seleção/versão zera.
+  const [returnedAckFor, setReturnedAckFor] = useState<string | null>(null);
+  const returnedAck = !!effectiveTrId && returnedAckFor === effectiveTrId;
+  const trPin: TrReferencePin | null = effectiveTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX)
+    ? (trDraft && trDraftSelectionId(trDraft) === effectiveTrId ? trDraftPinOf(trDraft, returnedAck) : null)
+    : trPinOf(trCandidates.find((c) => c.documentId === effectiveTrId));
+  const bridgeGate = bridgeAllowsGeneration(resolution, trPin, trCandidates.some((c) => c.current) || !!trDraftPinOf(trDraft, true));
   const boundParams = { modality: modality ?? undefined, form: form ?? undefined, platform: form === "eletronico" ? platform ?? undefined : undefined };
   // Preflight SOMENTE LEITURA (mesma revisão/fontes/composer da geração): o botão só é operacional com READY (o backend segue fail-closed).
   const preflightQuery = trpc.procurementProcess.editalTemplatePreflight.useQuery(
-    { processId, ...boundParams, ...(trPin ? { officialPins: { TR: trPin } } : {}) },
+    { processId, ...boundParams, ...trPinsPayload(trPin) },
     { enabled: !!processId && bound && !!trPin },
   );
   const preflight = (bound && trPin ? preflightQuery.data : undefined) as PreflightView | undefined;
@@ -285,17 +308,24 @@ export default function EditalWorkspace({
         setProposedText({ judgmentCriterion: null, executionRegime: null });
       }
       rotateEditalKey();
+      // C5 — a mutação só deixa de estar pendente quando as consultas já refletem a nova versão (botão não reabilita antes).
       if (processId) {
-        utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "edital" });
-        utils.procurementProcess.editalSourceState.invalidate();
-        utils.procurementProcess.editalTemplateReviewState.invalidate({ processId });
-        utils.procurementProcess.editalTemplatePreflight.invalidate();
+        return awaitReconciliation([
+          utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "edital" }),
+          // PROMPT 11 / GOV-012 — bloqueios de emissão recalculados logo após a geração (antes só ao recarregar a tela).
+          utils.procurementProcess.officialSummary.invalidate({ processId, kind: "edital" }),
+          utils.procurementProcess.editalSourceState.invalidate(),
+          utils.procurementProcess.editalTemplateReviewState.invalidate({ processId }),
+          utils.procurementProcess.editalTemplatePreflight.invalidate(),
+        ]);
       }
     },
   });
 
   // Recomposição governada: Revisão 2 (capability) ou, na Revisão 1, minuta desatualizada pelas fontes (R3). O servidor reaplica a regra.
-  const recomposeHash = canRecomposeDraft(preparationState, reviewQuery.data as ReviewStateView | undefined) ? draft?.contentHash : undefined;
+  // HOM20-PERSIST-01 — minuta do gerador anterior: o MESMO hash visto adota o modelo (nova versão; a anterior fica no histórico).
+  const recomposeHash = canRecomposeDraft(preparationState, reviewQuery.data as ReviewStateView | undefined)
+    || adoptsLegacyDraft(draft, reviewQuery.data as ReviewStateView | undefined) ? draft?.contentHash : undefined;
   const handleGenerate = (confirmed = false) => {
     if (!processId || !object.trim() || !paramsComplete) return;
     objectSent.current = object.trim();
@@ -307,7 +337,7 @@ export default function EditalWorkspace({
       generateNotice.mutate({
         processId, object: object.trim(),
         modality: modality ?? undefined, form: form ?? undefined, platform: form === "eletronico" ? platform ?? undefined : undefined,
-        officialPins: { TR: trPin }, idempotencyKey: editalKey,
+        ...trPinsPayload(trPin), idempotencyKey: editalKey,
         // Rascunho já composto E revisão com a capability (derivada do catálogo): o hash que a pessoa viu habilita a RECOMPOSIÇÃO governada
         // (nova versão; o anterior fica no histórico). Edição humana ⇒ o servidor recusa e a tela pede confirmação (confirmReplace).
         // O SERVIDOR é a autoridade: sem a capability ele ignora estes campos (comportamento legado).
@@ -343,14 +373,16 @@ export default function EditalWorkspace({
   };
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
       <h1 className="text-xl font-semibold text-foreground">Edital</h1>
       <p className="text-sm text-muted-foreground">
         Prepare uma minuta com base no TR e nas demais fontes do processo. Confira modalidade,
         forma, plataforma e pendências [REVISAR]. A decisão e a revisão são humanas.
       </p>
 
-      <div className="mt-5 space-y-4 rounded-xl border border-border bg-card p-5">
+      {!roleLoading && !canRecordScope && <ReadOnlyNotice className="mt-4" />}
+      {/* PROMPT 11 / Frente E — Visualizador: parâmetros visíveis, não editáveis; geração oculta (backend exige operator). */}
+      <fieldset disabled={!canRecordScope} className="mt-5 min-w-0 space-y-4 rounded-xl border border-border bg-card p-5">
         <label className="flex flex-col text-sm">
           <span className="mb-1 font-medium text-foreground">Objeto</span>
           <input
@@ -399,7 +431,7 @@ export default function EditalWorkspace({
         {form === "presencial" ? (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
             <strong>Justificativa sujeita à revisão.</strong> Confira a motivação da forma presencial
-            incluída na minuta e complete-a com os fatos do processo antes da aprovação.
+            incluída na minuta e complete-a com os fatos do processo antes da emissão.
           </div>
         ) : form === "eletronico" ? (
           <label className="flex flex-col text-sm sm:max-w-xs">
@@ -443,14 +475,24 @@ export default function EditalWorkspace({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="flex flex-col text-sm">
             <span className="mb-1 font-medium text-foreground">Critério de julgamento</span>
-            <input
-              type="text"
-              maxLength={100}
+            {/* PROMPT 14 — opções CONTROLADAS e compatíveis com a modalidade (art. 33); nenhuma pré-selecionada. Valor legado
+                fora da lista é preservado como opção (nunca apagado em silêncio). */}
+            <select
               value={textValues.judgmentCriterion}
               onChange={(e) => setProposedText((t) => ({ ...t, judgmentCriterion: e.target.value }))}
-              placeholder="Definido pela Administração (art. 33)"
+              data-testid="judgment-criterion"
               className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
-            />
+            >
+              <option value="">Selecione (definido pela Administração — art. 33)</option>
+              {judgmentCriterionOptions(modality, textValues.judgmentCriterion).map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            {isJudgmentCriterionIncompatible(modality, textValues.judgmentCriterion) && (
+              <span className="mt-1 text-xs text-amber-700 dark:text-amber-300" role="note" data-testid="judgment-criterion-invalid">
+                {judgmentCriteriaForModality(modality).length === 0
+                  ? "A modalidade escolhida não tem critério de julgamento mapeado — defina a modalidade adequada."
+                  : "Critério não admitido para a modalidade escolhida (art. 6º e art. 33). Um valor já registrado é preservado, mas a minuta o marcará para revisão; um novo valor inválido é recusado."}
+              </span>
+            )}
             {!textValues.judgmentCriterion.trim() && (
               <span className="mt-1 text-xs text-amber-600 dark:text-amber-400">Não definido — requer revisão ([REVISAR] na minuta).</span>
             )}
@@ -462,11 +504,14 @@ export default function EditalWorkspace({
               maxLength={100}
               value={textValues.executionRegime}
               onChange={(e) => setProposedText((t) => ({ ...t, executionRegime: e.target.value }))}
-              placeholder="Definido pela Administração, quando aplicável"
+              placeholder="Obras/serviços: ex. empreitada por preço unitário (art. 46)"
               className="rounded-lg border border-input px-3 py-2 focus:border-blue-500 focus:outline-none"
             />
-            {!textValues.executionRegime.trim() && (
-              <span className="mt-1 text-xs text-amber-600 dark:text-amber-400">Não definido — requer revisão ([REVISAR] na minuta).</span>
+            {/* PROMPT 11 / GOV-006 — regime de execução (art. 46) ≠ forma de adjudicação; em fornecimento de bens não se aplica. */}
+            {assessExecutionRegimeValue(textValues.executionRegime).kind === "adjudication_value" ? (
+              <span className="mt-1 text-xs text-amber-700 dark:text-amber-300" role="note">{(assessExecutionRegimeValue(textValues.executionRegime) as { message: string }).message}</span>
+            ) : !textValues.executionRegime.trim() && (
+              <span className="mt-1 text-xs text-muted-foreground" data-testid="execution-regime-state">{executionRegimeHint(executionRegimeState({ value: null, object: processObject || object }))}</span>
             )}
           </label>
         </div>
@@ -525,10 +570,24 @@ export default function EditalWorkspace({
         {coreComplete && (
           <EditalTemplateBridgeCard
             resolution={resolution} candidates={trCandidates} selectedTrId={effectiveTrId} onSelectTr={setSelectedTrId}
-            candidatesLoading={bound && trQuery.isLoading}
+            candidatesLoading={bound && (trQuery.isLoading || trDraftQuery.isLoading)} draftCandidate={trDraft}
+            returnedDraftAcknowledged={returnedAck} onAcknowledgeReturnedDraft={(ack) => setReturnedAckFor(ack ? effectiveTrId : null)}
           />
         )}
         {!bridgeGate.allowed && bridgeGate.reason && resolution?.status === "BOUND" && !(coreComplete && trCandidates.length === 0 && bridgeGate.reason === TR_REQUIRED_MESSAGE) && <p className="text-xs text-amber-600 dark:text-amber-400">{bridgeGate.reason}</p>}
+        {bound && selectedTrId?.startsWith(TR_DRAFT_SELECTION_PREFIX) && !trPin && !(trDraft && trDraftSelectionId(trDraft) === selectedTrId) && (
+          <p role="alert" data-testid="edital-tr-preliminary-selection-stale" className="text-xs text-destructive">
+            A minuta do TR selecionada foi alterada depois da sua escolha. Selecione novamente a versão atual da minuta do TR (ou o TR oficial emitido) — nenhuma versão é escolhida automaticamente.
+          </p>
+        )}
+        {bound && !selectedTrId && composed?.trPreliminaryPin && !composedDraftId && (
+          <p role="status" data-testid="edital-tr-preliminary-stale" className="text-xs text-amber-600 dark:text-amber-400">
+            Esta minuta foi composta sobre a minuta preliminar do TR (versão {composed.trPreliminaryPin.revision}), que foi alterada desde então. Selecione a versão atual da minuta do TR ou o TR oficial emitido e recomponha — nenhuma versão é escolhida automaticamente.
+          </p>
+        )}
+        {bound && isPreliminaryTrPin(trPin) && trCandidates.some((c) => c.current) && (
+          <p role="status" className="text-xs text-amber-600 dark:text-amber-400">Há TR oficial emitido para este processo: para emitir o Edital, selecione-o e recomponha a minuta.</p>
+        )}
         {bound && !selectedTrId && composed?.trPin && !composedTrId && trCandidates.length > 0 && (
           <p role="status" className="text-xs text-amber-600 dark:text-amber-400">
             Esta minuta foi composta sobre o TR oficial v{composed.trPin.version}, que não é mais a versão vigente. Selecione o TR oficial exato para a nova composição — nenhuma versão é escolhida automaticamente.
@@ -548,10 +607,10 @@ export default function EditalWorkspace({
           <EditalPreflightCard preflight={preflight} loading={preflightQuery.isFetching} hasTrPin={!!trPin} onRecheck={() => { void preflightQuery.refetch(); }} />
         )}
         {/* CTA: com pendências, o protagonismo é "Resolver pendências"; a geração existe, desabilitada, com o motivo visível. */}
-        <EditalGenerateCta
+        {canRecordScope && <EditalGenerateCta
           cta={cta} bound={bound} pending={generateNotice.isPending} reason={generateBlockedReason} onGenerate={() => handleGenerate()}
           disabled={!processId || !object.trim() || !paramsComplete || generateNotice.isPending || followUp.following || !bridgeGate.allowed || !genReady.ready || !!regenerationBlock}
-        />
+        />}
         {!processId && (
           <p className="text-xs text-amber-600 dark:text-amber-400">
             Selecione um processo para gerar o edital.
@@ -565,7 +624,7 @@ export default function EditalWorkspace({
             {domainErrorMessage(generateNotice.error.message, "Falha ao gerar o edital.")}
           </p>
         )}
-      </div>
+      </fieldset>
 
       {draft && (
         <div className="mt-6">
@@ -588,13 +647,13 @@ export default function EditalWorkspace({
           </div>
 
           {/* P0 — explicabilidade mínima: estado de fundamentação (RAG governado). */}
-          <GroundingNotice grounding={draft.grounding ?? null} />
+          <GroundingNotice grounding={draft.grounding ?? null} content={draft.content} />
 
           {/* P0 — alerta de desatualização: fontes-base mudaram após a geração (NÃO regenera sozinho). */}
           {sourceState.data?.state === "source_changed" && (
             <div className="mb-3 rounded-lg border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-sm text-orange-800 dark:text-orange-300" role="alert">
               <strong>Documentos-base alterados.</strong> Os documentos-base deste Edital (DFD/ETP/TR/itens/parâmetros)
-              foram alterados após a geração da minuta. Revise ou regenere antes da aprovação.
+              foram alterados após a geração da minuta. Revise ou regenere antes da emissão.
               {/* R9 / SEM-047 — lista O QUE mudou (minutas antigas, sem marcador por fonte, mostram só o aviso). */}
               {(sourceState.data.changedSources ?? []).length > 0 && (
                 <span className="mt-1 block">Mudou: {sourceState.data.changedSources.map((c) => c.label).join(", ")}.</span>
@@ -604,10 +663,7 @@ export default function EditalWorkspace({
 
           <PublicationPendingNotice pending={publicationPendingView} variant="drafting" />
           <DemonstrativePriceNotice notice={reviewable.data?.draft?.priceNotice} />
-          <div className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
-            <strong>Revisão obrigatória.</strong> Rascunho editável (revisão humana). Edite e salve; a
-            emissão oficial exige revisão de um terceiro (SoD).
-          </div>
+          <DraftReviewNotice />
           <div className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-2 font-semibold text-foreground">{draft.title}</h2>
             {/* C.4B.3B — edição humana governada do rascunho persistido. */}

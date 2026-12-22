@@ -11,6 +11,7 @@ import {
   type ContractInheritanceProposal, type ContractInheritanceSource, type InheritanceCandidate,
 } from "../domain/contractInheritance";
 import { serviceLogger } from "./observabilityService";
+import { getDirectInstructionState } from "./directInstructionGuard";
 
 const log = serviceLogger("contractInheritanceService");
 
@@ -35,7 +36,11 @@ export async function proposeContractInheritance(params: {
       getCurrentDecision(null, params.organizationId, "direct_procurement.ratification", params.sourceId),
       listProposalCollections(params.sourceId, params.organizationId),
     ]);
-    proposal = buildDirectInheritanceProposal({ directWorkspaceId: params.sourceId, currentDecision, proposals });
+    // PROMPT 15.2 / Frente E — ratificação alcançada por REABERTURA da instrução continua no histórico, mas não é vigente para
+    // a instrução atual: não sustenta herança de contratado/valor (nova decisão da autoridade é necessária).
+    const applies = currentDecision?.outcome === "ratificado"
+      ? (await getDirectInstructionState(params.organizationId, params.sourceId))?.ratificationApplies === true : true;
+    proposal = buildDirectInheritanceProposal({ directWorkspaceId: params.sourceId, currentDecision: applies ? currentDecision : null, proposals });
   }
   log.info("contract_inheritance_proposed", {
     organizationId: params.organizationId, sourceType: params.sourceType, sourceId: params.sourceId, kind: proposal.kind,

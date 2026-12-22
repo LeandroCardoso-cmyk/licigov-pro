@@ -15,6 +15,8 @@
  *    mesmo `manifestHash`. `createdAt` é metadado operacional (fora do hash).
  * Puro: sem I/O, relógio, aleatoriedade ou IA. Erro ⇒ falha fechada (nunca fallback para outro caminho).
  */
+import type { ProgressiveScope } from "./progressiveDraft";
+import type { PreliminaryDocumentPin } from "./preliminaryReference";
 import { formatBRL } from "../money";
 import { flagUnverifiedAmounts } from "../aiNumericAuthority";
 import { sha256Hex } from "../canonicalJson";
@@ -32,7 +34,7 @@ import {
 import type { ComposedContent, ComposeInput } from "./composerContract";
 import { evaluateCondition } from "./conditionalDsl";
 import type {
-  AiNarrativeRef, AnnexRef, ConditionalDecisionRef, GenerationManifest, OfficialDocumentReference,
+  AiNarrativeRef, AnnexRef, ConditionalDecisionRef, GenerationManifest, ManifestSubjectPins, OfficialDocumentReference,
 } from "./manifest";
 import { validateTemplateRevision, type TemplateIdentity } from "./revision";
 import { templateHash } from "./semanticHash";
@@ -70,6 +72,8 @@ export interface ComposeIssue {
   readonly code: ComposeIssueCode;
   readonly path: string;
   readonly message: string;
+  /** Aditivo (só explicação): variáveis de decisão que controlam um grupo excludente sem ramo verdadeiro (`CHOICE_NOT_EXACTLY_ONE`). */
+  readonly variables?: readonly string[];
 }
 
 export type ComposeResult<T> =
@@ -120,6 +124,11 @@ export interface TemplateComposeRequest extends Omit<ComposeInput, "values" | "a
   readonly pin: RevisionPin | null | undefined;
   readonly sources: Partial<Readonly<Record<VariableSource2, CanonicalSourceSnapshot>>>;
   readonly officialDocuments: Partial<Readonly<Record<DocRefKind2, OfficialDocumentPin>>>;
+  /**
+   * PROMPT 14.3 — referências PRELIMINARES já validadas pelo servidor (rascunho canônico exato), só para `docRef` sem pin oficial.
+   * Contrato disjunto de `officialDocuments`: o mesmo tipo nunca vem nos dois. Só `tpl-ast/2`; ausente ⇒ comportamento anterior.
+   */
+  readonly preliminaryDocuments?: Partial<Readonly<Record<DocRefKind2, PreliminaryDocumentPin>>>;
   readonly aiNarratives: readonly AiNarrativeOutput[];
   /**
    * Regras GOVERNADAS do modelo (dado do pacote; só catálogo v2). Violação ⇒ `MODEL_RULE_VIOLATED`; regra cuja autoridade está
@@ -130,6 +139,8 @@ export interface TemplateComposeRequest extends Omit<ComposeInput, "values" | "a
   readonly identityFingerprint: string;
   /** `generated_documents.id` do rascunho que receberá o conteúdo composto. */
   readonly generatedDocumentId: string;
+  /** OPERATIONAL-CLOSURE-01 (Frente B) — pin do sujeito documental, registrado no M1 (recomposição/revalidação sem perder o sujeito). */
+  readonly subjects?: ManifestSubjectPins;
   /** Metadado operacional (fora do hash). */
   readonly createdAt: string;
   /**
@@ -138,6 +149,18 @@ export interface TemplateComposeRequest extends Omit<ComposeInput, "values" | "a
    * PREVIEW: pré-visualização de QUALQUER estado (nada é persistido, o manifest resultante é descartável).
    */
   readonly purpose?: "GENERATION" | "REVALIDATION" | "PREVIEW";
+  /**
+   * HOM20-COMP-01 — modo de elaboração (só `tpl-ast/2`; ignorado pelo v1). STRICT (padrão): toda obrigatória ausente ⇒ MISSING_REQUIRED.
+   * PROGRESSIVE: MINUTA estruturalmente completa com lacunas EXPLÍCITAS — ausência de dado puramente textual vira marcador `[REVISAR: …]`
+   * e decisão pendente que governa ramo NUNCA escolhe ramo (marcador no lugar do trecho afetado). Segurança, tenant, pin, tipo de valor,
+   * itens e referências seguem fail-closed. A recomposição do hook de EMISSÃO usa sempre STRICT (a emissão exige as fontes completas).
+   */
+  readonly draftMode?: "STRICT" | "PROGRESSIVE";
+  /**
+   * DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação da elaboração progressiva concedida pelo SERVIDOR por tipo documental (ver
+   * `ProgressiveScope`). Ignorada fora de PROGRESSIVE; a emissão (STRICT) nunca a recebe.
+   */
+  readonly progressiveScope?: ProgressiveScope;
 }
 
 /** Fragmento canônico do texto composto (valor resolvido ou referência oficial) que a revalidação exige presente. */
@@ -162,6 +185,21 @@ export interface ComposedDocument {
   readonly structuralBlocks: readonly StructuralBlock[];
   /** Valores canônicos efetivamente usados (variáveis referenciadas pelo AST). */
   readonly values: Readonly<Record<string, unknown>>;
+  /**
+   * HOM20-COMP-01 — lacunas da minuta progressiva (ausente ⇒ composição STRICT ou minuta sem lacunas). Informativo: NÃO entra no M1
+   * (formato inalterado); o texto com os marcadores é selado pelo `composedOutputHash` e a emissão os recusa (`UNRESOLVED_MARKERS`).
+   */
+  readonly draftGaps?: DraftGaps;
+}
+
+/** HOM20-COMP-01 — lacunas de uma minuta composta em modo PROGRESSIVE (nomes de variáveis do catálogo, ordenados). */
+export interface DraftGaps {
+  /** Dado textual ausente representado por marcador (o valor deve ser informado na fonte de origem antes da emissão). */
+  readonly missingValues: readonly string[];
+  /** Decisão pendente que governa ramo/condição: nenhum ramo foi escolhido; o trecho afetado traz marcador de decisão pendente. */
+  readonly pendingDecisions: readonly string[];
+  /** Células obrigatórias ausentes em tabelas (`variável.coluna`), preservadas com marcador — nenhuma linha omitida. */
+  readonly missingTableCells: readonly string[];
 }
 
 // ─── Fontes canônicas → variáveis ───────────────────────────────────────────────────────────────────────────────────

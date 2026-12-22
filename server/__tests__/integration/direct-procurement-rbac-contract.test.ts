@@ -31,6 +31,16 @@ const spyAll = vi.hoisted(() => async (importOriginal: () => Promise<Record<stri
   return out;
 });
 
+// ADMIN-1 — autoridade de plataforma em modo TRANSIÇÃO (sem Owner designado, estado atual): o admin mantém as
+// capacidades delegáveis, inclusive `tenant.support` (acesso técnico a órgãos). Sem banco neste teste.
+vi.mock("../../db/platformAuthority", async (importOriginal) => {
+  const { resolvePlatformAuthority } = await import("../../domain/platformCapabilities");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadPlatformAuthority: vi.fn(async (_userId: number, role: string | null | undefined) =>
+      resolvePlatformAuthority({ role, grantedCapabilities: [], activeOwnerCount: 0 })),
+  };
+});
 vi.mock("../../services/tenantService", () => ({
   resolveTenantForUser: vi.fn(async (userId: number) => ({
     organizationId: tenant.org,
@@ -102,7 +112,7 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
   importPriceResearch: (c) => c.importPriceResearch({ workspaceId: WS, source: "colar", text: "Caneta;1;un;1,50", idempotencyKey: "rbac-contract-key-01" } as never),
   configureProcedure: (c) => c.configureProcedure({ workspaceId: WS, procedureType: "eletronico", platform: "compras_gov" }),
   registerProposal: (c) => c.registerProposal({ workspaceId: WS, supplierName: "Fornecedor" }),
-  generateJustification: (c) => c.generateJustification({ workspaceId: WS }),
+  generateJustification: (c) => c.generateJustification({ workspaceId: WS, idempotencyKey: "rbac-contract-justif-0001" }),
   generatePriceJustification: (c) => c.generatePriceJustification({ workspaceId: WS, source: "manual", justification: "Justificativa de preço RBAC.", referenceValue: 10, confirmOfficial: true }),
   acceptJustification: (c) => c.acceptJustification({
     workspaceId: WS, need: "Necessidade RBAC teste", publicInterest: "", motivation: "Motivação RBAC teste", legalFoundation: "Art. 75, II (teste)",
@@ -112,10 +122,29 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
   validateDocuments: (c) => c.validateDocuments({ workspaceId: WS }),
   attachRequiredDocument: (c) => c.attachRequiredDocument({ workspaceId: WS, documentId: "doc-rbac-1", fileName: "certidao.pdf", fileBase64: Buffer.from("%PDF-1.4").toString("base64"), mimeType: "application/pdf" }),
   requestLegalOpinion: (c) => c.requestLegalOpinion({ workspaceId: WS }),
-  getLegalOpinion: (c) => c.getLegalOpinion({ requestId: "req-1" }),
+  getLegalOpinion: (c) => c.getLegalOpinion({ workspaceId: WS, requestId: "req-1" }),
+  getLegalBasisGuidance: (c) => c.getLegalBasisGuidance({ workspaceId: WS }),
+  getPreparatoryDocuments: (c) => c.getPreparatoryDocuments({ workspaceId: WS }),
+  getInstructionComposition: (c) => c.getInstructionComposition({ workspaceId: WS }),
+  recordContractorChoice: (c) => c.recordContractorChoice({ workspaceId: WS, contractorName: "Fornecedor", reason: "Razão da escolha do contratado para o teste de RBAC." }),
+  getContractorChoice: (c) => c.getContractorChoice({ workspaceId: WS }),
+  getRequiredDocumentDownload: (c) => c.getRequiredDocumentDownload({ workspaceId: WS, documentId: "doc-rbac-1" }),
+  getLegalOpinionTracking: (c) => c.getLegalOpinionTracking({ workspaceId: WS }),
+  // PROMPT 16 / LICIGOV-MODULAR — parecer externo / dispensa registrados no próprio processo.
+  getLegalOpinionCompliance: (c) => c.getLegalOpinionCompliance({ workspaceId: WS }),
+  recordExternalLegalOpinion: (c) => c.recordExternalLegalOpinion({
+    workspaceId: WS, outcome: "parecer_externo_referenciado", reference: "Parecer nº 1/2026", authorName: "Procuradoria", actDate: "2026-09-30",
+    expectedRevision: 0, idempotencyKey: "rbac-contract-ext-01",
+  }),
+  getExternalLegalOpinionDownload: (c) => c.getExternalLegalOpinionDownload({ workspaceId: WS, decisionId: "idc_1" }),
   ratify: (c) => c.ratify({
     workspaceId: WS, decision: "ratificado", decidedByName: "Autoridade", decidedByRole: "Secretário(a)", decidedAt: "2026-09-30",
     basisReference: "Despacho 1/2026", justification: "Justificativa de teste RBAC.", expectedRevision: 0, idempotencyKey: "rbac-contract-rat-01",
+  }),
+  getInstructionGovernance: (c) => c.getInstructionGovernance({ workspaceId: WS }),
+  reopenInstruction: (c) => c.reopenInstruction({
+    workspaceId: WS, decidedByName: "Responsável", decidedByRole: "Secretário(a)", decidedAt: "2026-09-30",
+    basisReference: "Despacho 2/2026", justification: "Justificativa de teste RBAC.", expectedRevision: 0, idempotencyKey: "rbac-contract-reo-01",
   }),
   getRatificationDecision: (c) => c.getRatificationDecision({ workspaceId: WS }),
   publish: (c) => c.publish({ workspaceId: WS }),

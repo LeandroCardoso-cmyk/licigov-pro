@@ -6,6 +6,13 @@
  * O ETP não bloqueia (exibe "[a definir]") — segue para a idempotência normalmente.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+// PROMPT 15.1 — banco mockado: guarda da instrução da Direta e domínio estrito do sujeito por fakes explícitos (ver helper).
+vi.mock("../../services/directInstructionGuard", async () => (await import("../helpers/directSubjectFakes")).directInstructionGuardFake());
+vi.mock("../../db/contractingSubject", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractingSubject")>()),
+  businessDomainOfSubject: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+  businessDomainForLineageRead: (await import("../helpers/directSubjectFakes")).businessDomainOfSubjectFake,
+}));
 
 vi.mock("../../db/procurement");
 vi.mock("../../services/idempotencyService", () => ({
@@ -37,7 +44,7 @@ const ctxWith = (canonical: any) => ({
   quantitySource: canonical ? "canonical_planned" : "legacy",
 } as any);
 const runEdital = () => generateNotice({ organizationId: 7, processId: "p1", object: "Limpeza", modality: "pregao", form: "eletronico", platform: "compras_gov", correlationId: "c", idempotencyKey: "k", actorUserId: 5, invoke: async () => "{}" } as any);
-const run = () => generateDocument({ organizationId: 7, processId: "p1", kind: "tr", object: "Limpeza", correlationId: "c", idempotencyKey: "k", actorUserId: 5, invoke: async () => "{}" });
+const run = () => generateDocument({ subjectKind: "licitacao", organizationId: 7, processId: "p1", kind: "tr", object: "Limpeza", correlationId: "c", idempotencyKey: "k", actorUserId: 5, invoke: async () => "{}" });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -77,7 +84,7 @@ describe("Edital — MESMA guarda do Contexto Canônico", () => {
 describe("ETP — quantidade prevista ausente NÃO bloqueia (o prompt diz \"[a definir]\")", () => {
   it("segue para a idempotência (nenhum PLANNED_QUANTITY_REQUIRED)", async () => {
     vi.mocked(authoring.resolveDocumentAuthoringContext).mockResolvedValue(ctxWith({ contextDigest: "x", missingPlannedQuantity: [{ id: "a", description: "Detergente" }], unlinkedApprovedItemCount: 1 }));
-    const r = await generateDocument({ organizationId: 7, processId: "p1", kind: "etp", object: "Limpeza", correlationId: "c", idempotencyKey: "k", actorUserId: 5, invoke: async () => "{}" }).catch((e) => e);
+    const r = await generateDocument({ subjectKind: "licitacao", organizationId: 7, processId: "p1", kind: "etp", object: "Limpeza", correlationId: "c", idempotencyKey: "k", actorUserId: 5, invoke: async () => "{}" }).catch((e) => e);
     expect(String(r?.message ?? "")).not.toMatch(/PLANNED_QUANTITY_REQUIRED|PRICE_RESEARCH_ITEM_UNLINKED/);
     expect(idem.checkIdempotency).toHaveBeenCalled();
   });

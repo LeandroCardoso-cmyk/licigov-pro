@@ -444,11 +444,11 @@ describe.skipIf(!DB)("Preparação do Edital — ZERO_REENTRY (MySQL real, rotas
     expect(JSON.stringify(sd)).not.toContain(String(a.org));
     // preflight: resumo humano + detalhes técnicos; zero escrita
     const zero = await writes(a);
+    // DOC-MODELS §2.2: preflight compõe a minuta com pendências (decisões pendentes contadas a partir das lacunas da composição)
     const pf = await preflight(a);
-    expect(pf.status).toBe("BLOCKED");
-    expect(pf.pendingDecisions).toBe(sa.summary.pendingDecisions);
+    expect(pf.status).toBe("READY_FOR_COMPOSITION");
+    expect(pf.pendingDecisions).toBe(pf.draftGaps.pendingDecisions.length);
     expect(pf.pendingDecisions).toBeGreaterThan(0);
-    expect(pf.issues.some((i: any) => i.code === "GOVERNED_SOURCE_PENDING")).toBe(true);
     expect(await writes(a)).toEqual(zero);
     expect(legacy.calls).toBe(0);
   }, 600_000);

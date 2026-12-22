@@ -1,0 +1,25 @@
+{
+  "modelKey": "TA_TERMO_ADITIVO",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-termo-aditivo-v1.0.0-draft.md",
+        "sha256": "e4436499fc39efd771594f463e7954850ffda1bb7481d563039ea7bd6419dc7b",
+        "bytes": 21490,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-aditivo-apostilamento-extincao-v1.0.0-draft.md",
+        "sha256": "b9dad3559f1aa320be3e6e1db2821de50d0933a98ef5c923bf6ebddf79aebb75",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

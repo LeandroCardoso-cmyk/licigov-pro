@@ -274,6 +274,10 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
     await conn.execute(
       "UPDATE required_documents SET status = 'validado', content_hash = REPEAT('a', 64), document_reference = CONCAT('contratacao_direta/', workspace_id, '/1-doc.pdf') WHERE workspace_id = ? AND organization_id = ?",
       [wsId, ORG_A]);
+    // PROMPT 13 / Frente F — a publicação passou a exigir o parecer GOVERNADO quando o fluxo o exige (default da dispensa).
+    // Estes cenários tratam de status/extrato, não do parecer: a dispensa do parecer é registrada pelo gestor (decisão
+    // de configuração auditada). O gate do parecer é coberto em p13-direct-procurement-evolution-mysql-smoke.
+    await (await caller(manager, ORG_A)).directProcurement.configureFlags({ workspaceId: wsId, requiresLegalOpinion: false });
   }
   let rk = 0;
   const ratify = async (wsId: string, decision: "ratificado" | "nao_ratificado", expectedRevision: number) =>
@@ -306,13 +310,14 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
     const wsId = await newWorkspace();
     expect((await statusOf(wsId)).loaded.workspace?.status).toBe("rascunho");
 
+    // PROMPT 15.1 — exigências do fluxo (configureFlags) são configuradas ANTES da ratificação (depois, só com reabertura).
+    await validatedChecklist(wsId);
     await ratify(wsId, "ratificado", 0);
     let s = await statusOf(wsId);
     expect(s.loaded.workspace?.status).toBe("ratificado");
     expect(s.loaded.statusBasis).toMatchObject({ ratification: "RECORDED_RATIFIED", publication: "NO_RECORDED_ACT", unsupportedPointerClaims: [] });
     expect(s.listed?.status).toBe("ratificado");
 
-    await validatedChecklist(wsId);
     await (await caller(manager, ORG_A)).directProcurement.publish({ workspaceId: wsId });
     s = await statusOf(wsId);
     expect(s.loaded.workspace?.status).toBe("publicado");
@@ -384,8 +389,8 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
     const mg = await caller(manager, ORG_A, "corr-s64-4");
     // sem ratificação ⇒ recusa existente (PR-07), sem escrita
     await expectRefused("sem ratificação", () => mg.directProcurement.publish({ workspaceId: wsId }), "PRECONDITION_FAILED", /ratificação ainda não foi registrada/);
+    await validatedChecklist(wsId); // PROMPT 15.1 — antes da ratificação (exigências do fluxo protegidas depois dela)
     await ratify(wsId, "ratificado", 0);
-    await validatedChecklist(wsId);
 
     // opt-in SEM contrato ⇒ recusa antes de qualquer escrita (publicações, documentos, evento, etapa)
     const stageBefore = await one(`SELECT current_stage, status FROM direct_procurement_workspaces WHERE id = ?`, [wsId]);
@@ -415,8 +420,8 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
   it("S64-5) extrato SÓ de contrato REGISTRADO vinculado (dados reais do contrato); dois contratos ⇒ ambíguo; extrato legado sem contrato é marcado", async () => {
     const wsId = await newWorkspace();
     const mg = await caller(manager, ORG_A);
+    await validatedChecklist(wsId); // PROMPT 15.1 — antes da ratificação (exigências do fluxo protegidas depois dela)
     await ratify(wsId, "ratificado", 0);
-    await validatedChecklist(wsId);
     const cid = await insertContract(ORG_A, wsId, "vigente", `CT-${stamp}`);
 
     const out = await mg.directProcurement.publish({ workspaceId: wsId, includeContractExtract: true });

@@ -1,0 +1,1749 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "TERMO DE INSTRUÇÃO E JUSTIFICATIVA DA CONTRATAÇÃO DIRETA Nº "
+        },
+        {
+          "t": "var",
+          "name": "documento.numeroDocumento"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 3,
+      "text": [
+        {
+          "t": "text",
+          "v": "QUADRO DE IDENTIFICAÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Órgão"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Unidade requisitante"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.secretariaRequisitante"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Forma de contratação"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "cd.formaContratacao"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Fundamento legal"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.fundamentoContratacaoDireta"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contratado"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "cd.contratadoRazaoSocial"
+            },
+            {
+              "t": "text",
+              "v": " — CNPJ/CPF "
+            },
+            {
+              "t": "var",
+              "name": "cd.contratadoDocumento"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Valor da contratação"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "cd.valorContratacao"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Vigência"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contratacao.prazoVigencia"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "INTRODUÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "text",
+          "v": "Este Termo reúne os documentos e as justificativas que instruem a contratação direta acima identificada, na forma do art. 72 da Lei Federal nº 14.133, de 1º de abril de 2021"
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.regulamentoMunicipalVerificado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", e do "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.decretoMunicipalRegulamentador"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", e demonstra o enquadramento da contratação na hipótese legal indicada."
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 1,
+      "text": [
+        {
+          "t": "text",
+          "v": "PARTE I — INSTRUÇÃO (ART. 72, I A VIII)"
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DOCUMENTOS DA FASE PREPARATÓRIA (ART. 72, I)"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Integram o processo o Documento de Formalização da Demanda nº "
+            },
+            {
+              "t": "var",
+              "name": "referencia.numeroDfd"
+            },
+            {
+              "t": "text",
+              "v": " e o "
+            },
+            {
+              "t": "var",
+              "name": "processo.documentoDefinicaoObjeto"
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "referencia.documentoDefinicaoObjeto"
+            },
+            {
+              "t": "text",
+              "v": ", que define o objeto e as condições de execução."
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "etp",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_ETP_ELABORADO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpElaborado",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Integra o processo o Estudo Técnico Preliminar "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.referencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", com a análise de riscos."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_ETP_NAO_ELABORADO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.etpElaborado",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Não foi elaborado Estudo Técnico Preliminar, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.justificativaSemEtp"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". Os riscos da contratação foram analisados da seguinte forma: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.analiseRiscosSimplificada"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ESTIMATIVA DA DESPESA (ART. 72, II)"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A despesa foi estimada na forma do art. 23 da Lei nº 14.133/2021, conforme o Relatório de Pesquisa de Preços "
+            },
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.referencia"
+            },
+            {
+              "t": "text",
+              "v": ", no valor total de "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.valorEstimado"
+            },
+            {
+              "t": "text",
+              "v": ", com data-base em "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.dataOrcamentoEstimado"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "PARECERES (ART. 72, III)"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "parecer_juridico",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_PARECER_JURIDICO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.parecerJuridico",
+                "value": "emitido"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Parecer jurídico."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " A Procuradoria Jurídica manifestou-se no parecer "
+                    },
+                    {
+                      "t": "var",
+                      "name": "parecer.referencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", com a seguinte conclusão: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "parecer.conclusao"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PARECER_JURIDICO_DISPENSADO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.parecerJuridico",
+                "value": "dispensado"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Parecer jurídico."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " A análise jurídica foi dispensada nos termos do art. 53, § 5º, da Lei nº 14.133/2021 e do ato "
+                    },
+                    {
+                      "t": "var",
+                      "name": "normativo.atoDispensaParecerJuridico"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", por se tratar de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.hipoteseDispensaParecer"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.parecerTecnico",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Parecer técnico."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " "
+                },
+                {
+                  "t": "var",
+                  "name": "cd.parecerTecnicoReferencia"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0004",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "RECURSOS ORÇAMENTÁRIOS (ART. 72, IV)"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "A despesa é compatível com a previsão de recursos orçamentários e correrá à conta da dotação "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.dotacaoOrcamentaria"
+            },
+            {
+              "t": "text",
+              "v": " — Fonte de recursos: "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.fonteRecursos"
+            },
+            {
+              "t": "text",
+              "v": ", conforme manifestação do setor de contabilidade "
+            },
+            {
+              "t": "var",
+              "name": "cd.referenciaDisponibilidadeOrcamentaria"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0005",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "HABILITAÇÃO E QUALIFICAÇÃO DO CONTRATADO (ART. 72, V)"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O contratado comprovou os requisitos de habilitação e a qualificação mínima necessária, com os seguintes documentos, válidos na data deste Termo:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-habilitacao-contratado",
+          "source": "cd.quadroHabilitacao",
+          "columns": [
+            {
+              "key": "documento",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Documento"
+                }
+              ]
+            },
+            {
+              "key": "emissor",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Emissor"
+                }
+              ]
+            },
+            {
+              "key": "numeroVerificacao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Número ou código de verificação"
+                }
+              ]
+            },
+            {
+              "key": "emissao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Emissão"
+                }
+              ]
+            },
+            {
+              "key": "validade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Validade"
+                }
+              ]
+            },
+            {
+              "key": "situacao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Situação"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Foram consultados o Cadastro Nacional de Empresas Inidôneas e Suspensas (CEIS) e o Cadastro Nacional de Empresas Punidas (CNEP), sem registro de sanção que impeça a contratação, e emitidas as certidões de que trata o art. 91, § 4º, da Lei nº 14.133/2021."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O contratado declarou não incorrer nos impedimentos do art. 14 da Lei nº 14.133/2021 e cumprir a reserva de cargos e as demais exigências legais aplicáveis."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.habilitacaoSimplificada",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Nos termos do art. 70, III, da Lei nº 14.133/2021, foram dispensados os seguintes documentos de habilitação, por se tratar de "
+                },
+                {
+                  "t": "var",
+                  "name": "cd.hipoteseHabilitacaoSimplificada"
+                },
+                {
+                  "t": "text",
+                  "v": ": "
+                },
+                {
+                  "t": "var",
+                  "name": "cd.documentosDispensados"
+                },
+                {
+                  "t": "text",
+                  "v": ". Mantém-se a comprovação da regularidade perante a Seguridade Social e o FGTS."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0006",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "RAZÃO DA ESCOLHA DO CONTRATADO (ART. 72, VI)"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "var",
+              "name": "cd.razaoEscolhaContratado"
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "aviso_dispensa",
+          "mode": "at-most-one",
+          "branches": [
+            {
+              "key": "SE_AVISO_DISPENSA",
+              "when": {
+                "op": "and",
+                "of": [
+                  {
+                    "op": "eq",
+                    "var": "decisao.hipoteseContratacaoDireta",
+                    "value": "dispensa_valor"
+                  },
+                  {
+                    "op": "eq",
+                    "var": "decisao.avisoDispensa",
+                    "value": "realizado"
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação foi precedida de aviso divulgado em sítio eletrônico oficial em "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.dataAvisoDispensa"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", pelo prazo de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.prazoAvisoDispensa"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", com a especificação do objeto e a manifestação de interesse em obter propostas adicionais. As propostas recebidas foram as seguintes, tendo sido selecionada a mais vantajosa:"
+                    }
+                  ]
+                },
+                {
+                  "t": "dataTable",
+                  "tableKey": "quadro-propostas-recebidas",
+                  "source": "cd.quadroPropostasRecebidas",
+                  "columns": [
+                    {
+                      "key": "fornecedor",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Fornecedor"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "cnpj",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "CNPJ"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "data",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Data"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "valor",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Valor (R$)"
+                        }
+                      ]
+                    },
+                    {
+                      "key": "situacao",
+                      "header": [
+                        {
+                          "t": "text",
+                          "v": "Situação"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_SEM_AVISO_DISPENSA",
+              "when": {
+                "op": "and",
+                "of": [
+                  {
+                    "op": "eq",
+                    "var": "decisao.hipoteseContratacaoDireta",
+                    "value": "dispensa_valor"
+                  },
+                  {
+                    "op": "eq",
+                    "var": "decisao.avisoDispensa",
+                    "value": "nao_realizado"
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação não foi precedida do aviso de que trata o art. 75, § 3º, da Lei nº 14.133/2021, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.justificativaSemAviso"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0007",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "JUSTIFICATIVA DO PREÇO (ART. 72, VII)"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O preço contratado, de "
+            },
+            {
+              "t": "var",
+              "name": "cd.valorContratacao"
+            },
+            {
+              "t": "text",
+              "v": ", é compatível com o valor estimado na pesquisa de preços e com os praticados pelo mercado, pelas seguintes razões: "
+            },
+            {
+              "t": "var",
+              "name": "cd.justificativaPreco"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.precoAcimaEstimado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O preço supera o valor estimado em "
+                },
+                {
+                  "t": "var",
+                  "name": "cd.percentualAcimaEstimado"
+                },
+                {
+                  "t": "text",
+                  "v": ", o que se justifica por: "
+                },
+                {
+                  "t": "var",
+                  "name": "cd.justificativaPrecoAcimaEstimado"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0008",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "AUTORIZAÇÃO (ART. 72, VIII)"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Instruído o processo na forma dos itens anteriores, submeto-o à autoridade competente para autorização da contratação direta."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.agenteContratacaoNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "Agente de Contratação — "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.agenteContratacaoPortaria"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Autorização."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " Com fundamento no "
+            },
+            {
+              "t": "var",
+              "name": "processo.fundamentoContratacaoDireta"
+            },
+            {
+              "t": "text",
+              "v": " da Lei nº 14.133/2021, e à vista da instrução acima, AUTORIZO a contratação direta de "
+            },
+            {
+              "t": "var",
+              "name": "cd.contratadoRazaoSocial"
+            },
+            {
+              "t": "text",
+              "v": ", para "
+            },
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            },
+            {
+              "t": "text",
+              "v": ", no valor de "
+            },
+            {
+              "t": "var",
+              "name": "cd.valorContratacao"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "parecer.tipoConclusao",
+                "value": "favoravel_com_ressalvas"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", observadas as seguintes providências quanto às ressalvas do parecer jurídico: "
+                },
+                {
+                  "t": "var",
+                  "name": "cd.atendimentoRessalvas"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteCargo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 1,
+      "text": [
+        {
+          "t": "text",
+          "v": "PARTE II — ENQUADRAMENTO NA HIPÓTESE LEGAL"
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0009",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DEMONSTRAÇÃO DOS REQUISITOS DA HIPÓTESE"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "hipotese",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_DISPENSA_VALOR",
+              "when": {
+                "op": "eq",
+                "var": "decisao.hipoteseContratacaoDireta",
+                "value": "dispensa_valor"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Dispensa em razão do valor (art. 75, "
+                        },
+                        {
+                          "t": "var",
+                          "name": "cd.incisoDispensaValor"
+                        },
+                        {
+                          "t": "text",
+                          "v": ")."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " O valor da contratação está dentro do limite de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "normativo.limiteDispensaAplicavel"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", atualizado pelo "
+                    },
+                    {
+                      "t": "var",
+                      "name": "normativo.atoAtualizacaoLimites"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". Para a aferição do limite, foi considerado o somatório do que já foi despendido no exercício pela unidade gestora com objetos de mesma natureza, entendidos como os do mesmo ramo de atividade, no valor de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.somatorioExercicio"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", que, acrescido desta contratação, totaliza "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.totalExercicioComContratacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". Não houve fracionamento de despesa."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_DISPENSA_DESERTA_FRACASSADA",
+              "when": {
+                "op": "eq",
+                "var": "decisao.hipoteseContratacaoDireta",
+                "value": "dispensa_deserta_fracassada"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Dispensa por licitação deserta ou fracassada (art. 75, III)."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " A licitação "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.licitacaoAnterior"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", realizada há menos de 1 (um) ano, "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.resultadoLicitacaoAnterior"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", e esta contratação mantém todas as condições definidas no respectivo edital."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_DISPENSA_EMERGENCIAL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.hipoteseContratacaoDireta",
+                "value": "dispensa_emergencial"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Dispensa por emergência ou calamidade pública (art. 75, VIII)."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Fato: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.fatoEmergencial"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", ocorrido em "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.dataOcorrenciaEmergencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". A urgência de atendimento decorre do risco de prejuízo ou de comprometimento da continuidade dos serviços públicos ou da segurança de pessoas, obras, serviços, equipamentos e outros bens, nos seguintes termos: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.riscoEmergencial"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". A contratação limita-se aos bens necessários ao atendimento da situação e às parcelas de obras e serviços que possam ser concluídas no prazo máximo de 1 (um) ano, contado da ocorrência, vedadas a prorrogação do contrato e a recontratação da mesma empresa com base nessa hipótese. As providências para a conclusão do processo licitatório são as seguintes: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.providenciasLicitacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". Será apurada a responsabilidade de quem eventualmente tenha dado causa à situação emergencial."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_DISPENSA_OUTRA_HIPOTESE",
+              "when": {
+                "op": "eq",
+                "var": "decisao.hipoteseContratacaoDireta",
+                "value": "dispensa_outra_hipotese"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Dispensa de licitação ("
+                        },
+                        {
+                          "t": "var",
+                          "name": "processo.fundamentoContratacaoDireta"
+                        },
+                        {
+                          "t": "text",
+                          "v": ")."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Os requisitos da hipótese legal estão atendidos, conforme a demonstração a seguir, com os documentos indicados: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.demonstracaoRequisitos"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_INEXIGIBILIDADE_EXCLUSIVO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.hipoteseContratacaoDireta",
+                "value": "inexigibilidade_exclusivo"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Inexigibilidade — fornecedor exclusivo (art. 74, I)."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " O objeto só pode ser fornecido por produtor, empresa ou representante comercial exclusivo, conforme "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.documentoExclusividade"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". A exclusividade refere-se ao objeto definido pela necessidade da Administração, sem preferência por marca específica, e foi verificada quanto à autenticidade e à abrangência territorial."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_INEXIGIBILIDADE_ARTISTA",
+              "when": {
+                "op": "eq",
+                "var": "decisao.hipoteseContratacaoDireta",
+                "value": "inexigibilidade_artista"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Inexigibilidade — profissional do setor artístico (art. 74, II)."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " O artista "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.nomeArtista"
+                    },
+                    {
+                      "t": "text",
+                      "v": " é consagrado pela crítica especializada ou pela opinião pública, conforme "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.comprovacaoConsagracao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". "
+                    },
+                    {
+                      "t": "when",
+                      "when": {
+                        "op": "eq",
+                        "var": "decisao.empresarioExclusivo",
+                        "value": true
+                      },
+                      "then": [
+                        {
+                          "t": "text",
+                          "v": "A contratação é feita por meio do empresário exclusivo "
+                        },
+                        {
+                          "t": "var",
+                          "name": "cd.contratadoRazaoSocial"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", conforme "
+                        },
+                        {
+                          "t": "var",
+                          "name": "cd.documentoEmpresarioExclusivo"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", que representa o artista de forma permanente e contínua, não restrita a evento ou local específico."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_INEXIGIBILIDADE_NOTORIA_ESPECIALIZACAO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.hipoteseContratacaoDireta",
+                "value": "inexigibilidade_notoria_especializacao"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Inexigibilidade — serviço técnico especializado de natureza predominantemente intelectual (art. 74, III, \""
+                        },
+                        {
+                          "t": "var",
+                          "name": "cd.alineaServicoTecnico"
+                        },
+                        {
+                          "t": "text",
+                          "v": "\")."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " O serviço está entre os relacionados no art. 74, III, e o contratado tem notória especialização, demonstrada por "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.comprovacaoNotoriaEspecializacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", de modo que o seu trabalho é essencial e reconhecidamente adequado à plena satisfação do objeto. É vedada a subcontratação ou a atuação de profissionais distintos dos que justificaram a inexigibilidade: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.profissionaisIndicados"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_INEXIGIBILIDADE_IMOVEL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.hipoteseContratacaoDireta",
+                "value": "inexigibilidade_imovel"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Inexigibilidade — aquisição ou locação de imóvel (art. 74, V)."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " As características de instalações e de localização do imóvel "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.identificacaoImovel"
+                    },
+                    {
+                      "t": "text",
+                      "v": " tornam necessária a sua escolha, conforme: I — avaliação prévia do bem, do seu estado de conservação, dos custos de adaptações e do prazo de amortização dos investimentos — "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.avaliacaoImovel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "; II — certificação da inexistência de imóveis públicos vagos e disponíveis que atendam ao objeto — "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.certificacaoImoveisPublicos"
+                    },
+                    {
+                      "t": "text",
+                      "v": "; III — justificativas que demonstram a singularidade do imóvel e a vantagem para a Administração — "
+                    },
+                    {
+                      "t": "var",
+                      "name": "cd.singularidadeImovel"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 1,
+      "text": [
+        {
+          "t": "text",
+          "v": "PARTE III — FORMALIZAÇÃO E DIVULGAÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0010",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "INSTRUMENTO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "instrumento",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_TERMO_DE_CONTRATO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.instrumentoContratual",
+                "value": "termo"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação será formalizada por termo de contrato, conforme a minuta aprovada, com vigência de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.prazoVigencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", contada "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.marcoInicialVigencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_INSTRUMENTO_EQUIVALENTE",
+              "when": {
+                "op": "eq",
+                "var": "decisao.instrumentoContratual",
+                "value": "equivalente"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação será formalizada por "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.instrumentoEquivalenteTipo"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", em substituição ao termo de contrato, nos termos do art. 95 da Lei nº 14.133/2021, aplicando-se, no que couber, as condições do "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.documentoDefinicaoObjeto"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Antes da formalização, serão novamente verificadas a regularidade fiscal do contratado e a inexistência de sanção impeditiva, com juntada dos comprovantes ao processo."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0011",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DIVULGAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O ato que autoriza a contratação direta, ou o extrato do contrato dele decorrente, será divulgado e mantido à disposição do público em sítio eletrônico oficial, nos termos do art. 72, parágrafo único, da Lei nº 14.133/2021, sem prejuízo da divulgação no Portal Nacional de Contratações Públicas exigida em lei."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

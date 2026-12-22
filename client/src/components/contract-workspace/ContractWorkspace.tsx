@@ -3,11 +3,13 @@ import { trpc } from "../../lib/trpc";
 import ContractEditor from "./ContractEditor";
 import AddendumWorkspace from "./AddendumWorkspace";
 import ApostilleWorkspace from "./ApostilleWorkspace";
+import ContractLifecyclePanel from "./ContractLifecyclePanel";
 import OccurrenceWorkspace from "./OccurrenceWorkspace";
 import DocumentsWorkspace from "./DocumentsWorkspace";
 import TimelinePanel from "./TimelinePanel";
 import OfficialDocumentPanel from "../documents/OfficialDocumentPanel";
 import { originLabel, statusLabel, STATUS_CLASSES } from "./labels";
+import { contractLegalSituation } from "./contractLifecycle";
 
 /**
  * ContractWorkspace — REAL (tRPC).
@@ -37,9 +39,12 @@ export default function ContractWorkspace({ contractId, onBack }: ContractWorksp
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.contractWorkspace.loadContract.useQuery({ contractId }, { enabled: contractId.length > 0 });
   const requestOpinion = trpc.contractWorkspace.requestLegalOpinion.useMutation({
-    onSuccess: () => void utils.contractWorkspace.loadContract.invalidate({ contractId }),
+    onSuccess: () => { void utils.contractWorkspace.loadContract.invalidate({ contractId }); void utils.contractWorkspace.contractLifecycleState.invalidate({ contractId }); },
   });
 
+  // OPERATIONAL-READINESS-02 (C2) — a situação jurídica exibida vem do estado REGISTRADO (mesma consulta do painel de ciclo de vida).
+  const lifecycle = trpc.contractWorkspace.contractLifecycleState.useQuery({ contractId }, { enabled: contractId.length > 0 });
+  const legal = lifecycle.data ? contractLegalSituation(lifecycle.data) : null;
   const ws = data?.workspace;
 
   if (isLoading || !ws) {
@@ -70,9 +75,10 @@ export default function ContractWorkspace({ contractId, onBack }: ContractWorksp
       {tab === "contrato" && (
         <div className="space-y-4">
           <ContractEditor contract={ws} />
+          <ContractLifecyclePanel contractId={contractId} />
           <div className="rounded-lg border border-border bg-card p-4">
             <h3 className="mb-2 text-sm font-semibold text-foreground">Parecer Jurídico</h3>
-            <p className="mb-2 text-xs text-muted-foreground">Enviado ao setor jurídico (Parecer Jurídico) — uma única solicitação, sem duplicação.</p>
+            <p className="mb-2 text-xs text-muted-foreground" data-testid="contract-legal-situation" data-situation={legal?.situation ?? (lifecycle.isError ? "INDISPONIVEL" : "CARREGANDO")}>{legal ? legal.text : lifecycle.isError ? "Não foi possível consultar a situação jurídica da minuta agora; nenhum estado é presumido. Recarregue a página." : "Consultando a situação jurídica da minuta…"}</p>
             <button type="button" onClick={() => requestOpinion.mutate({ contractId })} disabled={requestOpinion.isPending}
               className="w-full rounded-md bg-yellow-500 px-4 py-2 text-sm font-medium text-white hover:bg-yellow-600 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
               {requestOpinion.isPending ? "Solicitando…" : "Solicitar parecer jurídico"}
@@ -83,12 +89,12 @@ export default function ContractWorkspace({ contractId, onBack }: ContractWorksp
       )}
       {tab === "documentos" && (
         <div className="space-y-4">
-          <DocumentsWorkspace contractId={contractId} documents={data?.documents ?? []} />
+          <DocumentsWorkspace contractId={contractId} documents={data?.documents ?? []} extinctionEligibility={data?.extinctionTermEligibility} contractNumber={data?.workspace?.contractNumber} />
           <OfficialDocumentPanel businessDomain="contratos" origin={contractId} title="Documentos Oficiais (DOCX/PDF)" />
         </div>
       )}
-      {tab === "aditivos" && <AddendumWorkspace contractId={contractId} addenda={data?.addenda ?? []} currentEndDate={data?.expiration?.endDate ?? null} />}
-      {tab === "apostilamentos" && <ApostilleWorkspace contractId={contractId} apostilles={data?.apostilles ?? []} />}
+      {tab === "aditivos" && <AddendumWorkspace contractId={contractId} addenda={data?.addenda ?? []} currentEndDate={data?.expiration?.endDate ?? null} eligibility={data?.instrumentEligibility?.aditivo} />}
+      {tab === "apostilamentos" && <ApostilleWorkspace contractId={contractId} apostilles={data?.apostilles ?? []} eligibility={data?.instrumentEligibility?.apostilamento} />}
       {tab === "ocorrencias" && <OccurrenceWorkspace contractId={contractId} occurrences={data?.occurrences ?? []} />}
 
       <TimelinePanel timeline={data?.timeline ?? []} />

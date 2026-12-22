@@ -5,7 +5,7 @@
  * Imprime o SQL de GRANT para cada papel, SEM senhas. As contas são criadas pelo operador num cliente
  * `mysql` interativo em ambiente confiável (o `--histignore` padrão do cliente não grava linhas com
  * IDENTIFIED/PASSWORD no histórico), com senha gerada na hora — ver
- * docs/security/incident-2026-10/PRODUCTION_DB_RUNBOOK.md §2.
+ * docs/security/incident-2026-10/ROTATION_RUNBOOK.md §2.
  *
  * Privilégios ensaiados em MySQL 9.7.4 (imagem oficial `mysql:9`) e cobertos por
  * server/__tests__/integration/sec-db-least-privilege-mysql-smoke.test.ts (MySQL 8 da CI):

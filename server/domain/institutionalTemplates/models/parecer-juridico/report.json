@@ -1,0 +1,57 @@
+{
+  "astSemanticHash": "eb5366d564e0e2614e6423b7a3eeb95bdd28b2beec5f7c80afed8ddd473cbdb4",
+  "report": {
+    "mappedInputs": 57,
+    "renderCapableInputs": 57,
+    "controlInputs": 0,
+    "unknownPlaceholders": [],
+    "unmappedInputs": [],
+    "residualPlaceholders": 0,
+    "placeholderOccurrences": {
+      "text": 123,
+      "systemNote": 10,
+      "condition": 0
+    },
+    "noteOnlyInputs": [],
+    "noteNonNameForms": [
+      "{{PJ_O_nn}}",
+      "{{PJ_V_nn}}"
+    ],
+    "conditionTypesMapped": 9,
+    "conditionTypesUsed": [
+      "SE_PJ_ADESAO_ATA",
+      "SE_PJ_ADITIVO",
+      "SE_PJ_CONTRATACAO_DIRETA",
+      "SE_PJ_DESFAVORAVEL",
+      "SE_PJ_EDITAL",
+      "SE_PJ_FAVORAVEL",
+      "SE_PJ_FAVORAVEL_COM_RESSALVAS",
+      "SE_PJ_MINUTA_PADRAO",
+      "SE_PJ_PRIORIDADE"
+    ],
+    "conditionTypesUnused": [],
+    "conditionBlocks": 9,
+    "inlineConditionBlocks": 0,
+    "balancedConditions": true,
+    "exclusiveGroups": 2,
+    "choicesBuilt": 2,
+    "systemNotes": 8,
+    "systemNotesRendered": 0,
+    "ignoredLines": 1,
+    "scaffoldingLines": 1,
+    "crossReferences": {
+      "entries": 0,
+      "replaced": 0,
+      "externalCitations": 0,
+      "unmappedRemissions": 0
+    },
+    "anchors": {
+      "defined": 0,
+      "attached": 0
+    },
+    "annexes": 0,
+    "aiSlots": 0,
+    "catalogRenderableVarsNotInMapping": []
+  },
+  "findings": []
+}

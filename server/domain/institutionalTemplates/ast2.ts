@@ -25,8 +25,10 @@ import { findVariable2, type VariableCatalog2 } from "./variableCatalog2";
 export const AST_SCHEMA_2 = "tpl-ast/2" as const;
 
 /** Tipos de documento oficial referenciáveis (sempre por pin exato). Aditivo sobre o v1. */
-export type DocRefKind2 = DocRefKind | "EDITAL" | "CONTRATO" | "PARECER";
-export const DOC_REF_KINDS_2: readonly DocRefKind2[] = ["TR", "ETP", "DFD", "ANNEX", "EDITAL", "CONTRATO", "PARECER"];
+/** DOC-MODELS: `PESQUISA` = Relatório de Pesquisa de Preços oficial (tipo oficial `pesquisa_precos`), citado por ETP/TR/Contratação Direta. */
+/** OPERATIONAL-CLOSURE-01 (Frente C): `PROJETO_BASICO` = Projeto Básico oficial (tipo `projeto_basico`), pelo MESMO mecanismo de pin exato — nunca um TR renomeado. */
+export type DocRefKind2 = DocRefKind | "EDITAL" | "CONTRATO" | "PARECER" | "ATA" | "PESQUISA" | "PROJETO_BASICO";
+export const DOC_REF_KINDS_2: readonly DocRefKind2[] = ["TR", "ETP", "DFD", "ANNEX", "EDITAL", "CONTRATO", "PARECER", "ATA", "PESQUISA", "PROJETO_BASICO"];
 
 export type Inline2 =
   | { readonly t: "text"; readonly v: string }

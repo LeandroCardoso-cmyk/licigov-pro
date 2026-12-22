@@ -26,6 +26,18 @@ import { CANONICAL_INGESTION_FLAG } from "../services/ingestionUploadService";
 import { FF_INSTITUTIONAL_TEMPLATES_V1 } from "../services/institutionalTemplates/portsRegistry";
 import { featureFlagAdminRouter } from "../routers/featureFlagAdminRouter";
 
+// ADMIN-6 — o router passou a exigir a capacidade `tenant.support` (antes: só `role = admin`). Sem banco neste teste:
+// autoridade em modo TRANSIÇÃO (sem Owner designado ⇒ o admin mantém as capacidades delegáveis). A recusa no modo
+// GOVERNADO (admin sem a capacidade) é coberta contra MySQL real em `admin-6-control-center-mysql-smoke.test.ts`.
+vi.mock("../db/platformAuthority", async (importOriginal) => {
+  const { resolvePlatformAuthority } = await import("../domain/platformCapabilities");
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    loadPlatformAuthority: vi.fn(async (_userId: number, role: string | null | undefined) =>
+      resolvePlatformAuthority({ role, grantedCapabilities: [], activeOwnerCount: 0 })),
+  };
+});
+
 const baseWrite = {
   organizationId: 4242,
   flagName: FF_DIRECT_CONTRACT_SHADOW,

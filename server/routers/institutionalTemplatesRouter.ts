@@ -4,14 +4,17 @@
  * ações institucionais exigem ator humano + confirmação explícita; módulo atrás da flag tenant-scoped (default OFF).
  * Persistência e composição entram por ports (`getTemplateWorkflowPorts`): sem integração ⇒ falha fechada.
  */
+import { TemplateAdoptionCoordinator } from "../services/institutionalTemplates/adoptionCoordinatorService";
 import { z } from "zod";
 import { getProcess } from "../db/procurement";
+import { getContractingSubjectView } from "../db/contractingSubject";
+import type { ContractingSubjectKind } from "../domain/contractingSubject";
 import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { translatePersistenceError } from "../services/institutionalTemplates/adapters/errors";
 import { TemplateReviewService } from "../services/institutionalTemplates/reviewService";
 import { TemplateSlotResolutionService } from "../services/institutionalTemplates/slotResolutionService";
 import { GovernedSourceService } from "../services/institutionalTemplates/governedSourceService";
-import { generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
+import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { TRPCError } from "@trpc/server";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
 import { TEMPLATE_DOCUMENT_KINDS, type TemplateDocumentKind } from "../domain/institutionalTemplates";
@@ -27,8 +30,15 @@ import { TemplateCatalogService } from "../services/institutionalTemplates/catal
 import { TemplateGovernanceService } from "../services/institutionalTemplates/governanceService";
 import { MODEL_REGISTRATION_PRESETS, ModelRegistrationService } from "../services/institutionalTemplates/modelRegistrationService";
 import { TemplatePreviewDossierService } from "../services/institutionalTemplates/previewDossierService";
+import { TemplateRevisionReadingService } from "../services/institutionalTemplates/revisionReadingService";
 import { resolveAuthority } from "../services/institutionalTemplates/electronicAuthority";
 import { requireInstitutionalAuthority } from "../services/institutionalAuthorityService";
+import { MAX_BATCH_ITEMS, TemplateAdoptionService } from "../services/institutionalTemplates/adoptionService";
+import { TemplateUpdateService } from "../services/institutionalTemplates/templateUpdateService";
+import { listProcessUsageSignals } from "../db/adoptionSignals";
+
+/** §5 — sinais de uso do PRÓPRIO órgão (tenant do contexto autenticado; nunca do input). */
+const usageSignalsOf = (wctx: { readonly organizationId: number }) => listProcessUsageSignals(wctx.organizationId);
 import { TemplateDerivationService } from "../services/institutionalTemplates/templateDerivationService";
 import { TemplateReadinessService } from "../services/institutionalTemplates/readinessService";
 import { INTEGRATED_CAPABILITIES } from "../domain/institutionalTemplates/governance/capabilities";
@@ -50,6 +60,8 @@ const scope = z.object({
   platform: scopeSlug.optional(),
   regime: z.string().min(1).max(100).optional(),
   criterion: z.string().min(1).max(100).optional(),
+  /** OPERATIONAL-CLOSURE-01 (0328) — natureza do objeto; na geração o servidor a deriva do campo governado (nunca prevalece a informada). */
+  nature: scopeSlug.optional(),
 }).strict();
 
 const MAX_AST_JSON_CHARS = 2 * 1024 * 1024;
@@ -135,6 +147,12 @@ const deriveInput = z.object({
 }).strict();
 const previewContext = z.object({ scope, sampleValues }).strict();
 
+/** MODEL-ONBOARDING-FAST-01 — seleção EXATA da adoção coordenada (tenant vem do contexto; papel, estado e revisão nunca vêm do cliente). */
+const adoptionSelectionInput = z.object({
+  modelKeys: z.array(z.string().min(3).max(64)).min(1).max(MAX_BATCH_ITEMS),
+  effects: z.object({ makeAvailable: z.boolean(), bind: z.boolean() }).strict(),
+}).strict();
+
 /** LICIGOV-FAST: autoridade da decisão = a informada (fundamento institucional explícito) OU o registro eletrônico do usuário autenticado. */
 const authorityOf = (
   ctx: {
@@ -188,6 +206,12 @@ const expectedRevision = z.number().int().min(0).max(1_000_000);
 const actBase = { confirm: z.boolean(), idempotencyKey: z.string().min(8).max(128), decision: decisionSchema.optional(), note: z.string().max(2000).optional(), expectedRevision };
 const governedFieldsBase = { catalogVersion: z.string().min(3).max(120), fields: z.record(z.string().min(1).max(200), z.unknown()), participation: z.unknown().optional(), ...actBase };
 const processFieldsInput = z.object({ processId: z.string().min(1).max(20), source: z.enum(["PROCESS", "TR", "ITEMS", "CERTAME_CONFIG", "NORMATIVE", "BUDGET", "LIFECYCLE"]), ...governedFieldsBase }).strict();
+/** DOC-MODELS (Frente C) — campos governados do SUJEITO documental (contrato / parecer), sempre o id exato do sujeito do órgão. */
+const contractFieldsInput = z.object({ contractId: z.string().min(1).max(20), source: z.literal("CONTRACT"), ...governedFieldsBase }).strict();
+/** CONTRACTUAL-READINESS-01 (Frente A) — fatos do termo aditivo OU apostilamento EXATO (seção PROCESS do catálogo do termo). */
+const instrumentFieldsInput = z.object({ contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20).optional(), apostilleId: z.string().min(1).max(20).optional(), source: z.literal("PROCESS"), ...governedFieldsBase }).strict()
+  .refine((v) => !v.addendumId !== !v.apostilleId, { message: "informe o termo aditivo OU o apostilamento exato (exatamente um)" });
+const legalOpinionFieldsInput = z.object({ legalOpinionId: z.string().min(1).max(20), source: z.literal("LEGAL_OPINION"), ...governedFieldsBase }).strict();
 const orgFieldsInput = z.object({ source: z.enum(["POLICY", "IDENTITY"]), ...governedFieldsBase }).strict();
 const profileInput = z.object({ catalogVersion: z.string().min(3).max(120), roles: z.unknown().optional(), defaults: z.unknown().optional(), platforms: z.unknown().optional(), ...actBase }).strict();
 const baseDateInput = z.object({ processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), baseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), ...actBase }).strict();
@@ -201,17 +225,44 @@ const budgetAllocationInput = z.object({
 }).strict();
 
 const generateInput = z.object({
-  processId: z.string().min(1).max(20), documentKind: z.enum(KINDS), documentType: z.enum(["dfd", "etp", "tr", "edital"]),
+  processId: z.string().min(1).max(20), documentKind: z.enum(KINDS), documentType: z.enum(["dfd", "etp", "tr", "edital", "pesquisa_precos", "projeto_basico", "contrato", "aditivo", "apostilamento", "rescisao", "parecer_inicial", "instrucao_direta"]),
   scope, asOf: iso.optional(), title: z.string().min(1).max(500),
   /** Narrativas de IA entram SÓ por id de execução auditável (o texto nunca vem do cliente). */
   aiExecutionIds: z.array(z.string().min(1).max(20)).max(20).optional(),
   /** Documento(s) oficial(is) EXATO(S) (id + versão + hash) escolhido(s) por pessoa para cada docRef — nunca "o último". */
-  officialPins: z.object({ TR: officialPin.optional(), ETP: officialPin.optional(), DFD: officialPin.optional() }).strict().optional(),
+  officialPins: z.object({ TR: officialPin.optional(), ETP: officialPin.optional(), DFD: officialPin.optional(), PESQUISA: officialPin.optional(), PROJETO_BASICO: officialPin.optional() }).strict().optional(),
+  /** DOC-MODELS (Frente C) — sujeito documental EXATO (contrato / parecer do órgão, vinculado ao processo) escolhido por pessoa. */
+  subjects: z.object({ contractId: id.optional(), legalOpinionId: id.optional(), addendumId: id.optional(), apostilleId: id.optional() }).strict().optional(),
+  /**
+   * CONTRACTUAL-READINESS-01 — RECOMPOSIÇÃO governada da minuta existente do MESMO sujeito (ex.: fatos do termo alterados): só com o hash da
+   * minuta que a pessoa viu (CAS) e confirmação se houver edição humana. O gate de capability/atualização de fontes do motor decide (inalterado).
+   */
+  recompose: z.object({ expectedContentHash: z.string().regex(/^[0-9a-f]{64}$/), confirmReplace: z.boolean().optional() }).strict().optional(),
 }).strict();
 
-/** Processo inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada para um assunto alheio). */
-async function assertProcessInTenant(processId: string, organizationId: number): Promise<void> {
-  if (!(await getProcess(processId, organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+/**
+ * Sujeito de contratação (Processo Licitatório OU workspace da Contratação Direta — identidade tipada única em
+ * `contracting_subjects`) inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada
+ * para um assunto alheio).
+ */
+async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<void> {
+  const subject = await getContractingSubjectView(organizationId, processId);
+  if (!subject || (opts.licitacaoOnly && subject.kind !== "licitacao")) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+}
+/** Auditoria P1-2 — decisões do CERTAME não existem na Contratação Direta (sem certame): recusa indistinguível de inexistente. */
+const CERTAME_ONLY_SOURCES: ReadonlySet<string> = new Set(["CERTAME_CONFIG"]);
+
+/**
+ * Frente C — âncora da COMPOSIÇÃO: a instrução da Contratação Direta (`contr_direta`) só se compõe sobre um workspace da Direta;
+ * os preparatórios (DFD, ETP, TR, Pesquisa, Projeto Básico) sobre Licitação OU Direta;
+ * os demais (Edital, contrato, termos, parecer), só sobre um Processo Licitatório (comportamento anterior). Tipo incoerente é
+ * indistinguível de inexistente (fail-closed, sem enumeração).
+ */
+async function assertCompositionAnchor(processId: string, organizationId: number, documentKind: TemplateDocumentKind): Promise<ContractingSubjectKind> {
+  const subject = await getContractingSubjectView(organizationId, processId);
+  const admits = (k: ContractingSubjectKind) => documentKind === "contr_direta" ? k === "direta" : k === "licitacao" || DIRECT_PREPARATORY_KINDS.has(documentKind);
+  if (!subject || !admits(subject.kind)) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+  return subject.kind;
 }
 
 function trpcCode(code: TemplateWorkflowErrorCode): TRPCError["code"] {
@@ -247,6 +298,39 @@ const INSTITUTIONAL_TEMPLATE_ACTIONS: ReadonlySet<TemplateAction> = new Set<Temp
   "approve", "publish", "available", "deprecate", "bind", "policy", "evidence", "govern", "review",
 ]);
 
+/**
+ * Guardas de AUTORIDADE de uma ação de modelos (fonte única, usada pelo `templatesProcedure` e pelo comando de adoção coordenada para CADA efeito):
+ *  - SECURITY-02 — atos institucionais do órgão sobre seus modelos e fontes governadas (aprovar, publicar, disponibilizar, depreciar, vincular,
+ *    política, evidência, decisões governadas, revisão do documento composto) exigem membership REAL: o papel do contexto (ex.: projeção sintética
+ *    `owner` do admin de plataforma) não é autoridade do órgão;
+ *  - Template Governance V2 — a política do órgão pode ELEVAR (nunca reduzir) o piso de papel para aprovar/publicar modelos próprios.
+ * Devolve a autoridade institucional comprovada (ou `null` para ações de curadoria técnica, que ficam no piso de papel do contexto).
+ */
+async function assertTemplateActionAuthority(
+  ctx: { user: { id: number }; organizationId?: number | null; correlationId?: string },
+  action: TemplateAction, wctx: WorkflowContext,
+): Promise<Awaited<ReturnType<typeof requireInstitutionalAuthority>> | null> {
+  const institutionalAuthority = INSTITUTIONAL_TEMPLATE_ACTIONS.has(action)
+    ? await requireInstitutionalAuthority({
+      userId: ctx.user.id, organizationId: ctx.organizationId!, minRole: TEMPLATE_ACTION_MIN_ROLE[action],
+      operation: `institutionalTemplates.${action}`, correlationId: ctx.correlationId,
+    })
+    : null;
+  if (action === "approve" || action === "publish" || action === "available") {
+    const effective = await guarded(() => new TemplateGovernanceService(getTemplateWorkflowPorts()).getTemplatePolicy(wctx));
+    // "available" = aprovar + publicar: exige os DOIS pisos da política do órgão
+    const needs: Array<["aprovar" | "publicar", "manager" | "owner"]> = [];
+    if (action !== "publish") needs.push(["aprovar", effective.policy.approveMinRole]);
+    if (action !== "approve") needs.push(["publicar", effective.policy.publishMinRole]);
+    for (const [verb, floor] of needs) {
+      if (!roleMeetsFloor(institutionalAuthority?.role, floor)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: `A política de governança de modelos deste órgão exige papel ${floor} (ou superior) para ${verb} modelos.` });
+      }
+    }
+  }
+  return institutionalAuthority;
+}
+
 /** Procedure com piso de papel + módulo habilitado (flag) + ports configurados + ator humano do contexto autenticado. */
 function templatesProcedure(action: TemplateAction) {
   return orgRoleProcedure(TEMPLATE_ACTION_MIN_ROLE[action]).use(async ({ ctx, next }) => {
@@ -257,31 +341,10 @@ function templatesProcedure(action: TemplateAction) {
       }
       return new InstitutionalTemplatesWorkflow(ports);
     });
-    // SECURITY-02 — atos institucionais do órgão sobre seus modelos e fontes governadas (aprovar, publicar, disponibilizar,
-    // depreciar, vincular, política, evidência, decisões governadas, revisão do documento composto) exigem membership REAL:
-    // o papel do contexto (ex.: projeção sintética `owner` do admin de plataforma) não é autoridade do órgão.
-    const institutionalAuthority = INSTITUTIONAL_TEMPLATE_ACTIONS.has(action)
-      ? await requireInstitutionalAuthority({
-        userId: ctx.user.id, organizationId: ctx.organizationId!, minRole: TEMPLATE_ACTION_MIN_ROLE[action],
-        operation: `institutionalTemplates.${action}`, correlationId: ctx.correlationId,
-      })
-      : null;
     const wctx: WorkflowContext = {
       organizationId: ctx.organizationId!, actor: { kind: "human", userId: ctx.user.id }, correlationId: ctx.correlationId ?? "",
     };
-    // Template Governance V2: a política do órgão pode ELEVAR (nunca reduzir) o piso de papel para aprovar/publicar modelos próprios.
-    if (action === "approve" || action === "publish" || action === "available") {
-      const effective = await guarded(() => new TemplateGovernanceService(getTemplateWorkflowPorts()).getTemplatePolicy(wctx));
-      // "available" = aprovar + publicar: exige os DOIS pisos da política do órgão
-      const needs: Array<["aprovar" | "publicar", "manager" | "owner"]> = [];
-      if (action !== "publish") needs.push(["aprovar", effective.policy.approveMinRole]);
-      if (action !== "approve") needs.push(["publicar", effective.policy.publishMinRole]);
-      for (const [verb, floor] of needs) {
-        if (!roleMeetsFloor(institutionalAuthority?.role, floor)) {
-          throw new TRPCError({ code: "FORBIDDEN", message: `A política de governança de modelos deste órgão exige papel ${floor} (ou superior) para ${verb} modelos.` });
-        }
-      }
-    }
+    const institutionalAuthority = await assertTemplateActionAuthority(ctx, action, wctx);
     return next({ ctx: { ...ctx, wf, wctx, ports: getTemplateWorkflowPorts(), institutionalAuthority } });
   });
 }
@@ -322,6 +385,9 @@ export const institutionalTemplatesRouter = router({
       .query(({ ctx, input }) => guarded(() => ctx.wf.listRevisions(ctx.wctx, input.identityId))),
     get: templatesProcedure("read").input(z.object({ revisionId: id }).strict())
       .query(({ ctx, input }) => guarded(() => ctx.wf.getRevision(ctx.wctx, input.revisionId))),
+    /** DOC-UX-01 — leitura documental da revisão EXATA (somente leitura; sem composição, valores, IA ou escolha de alternativas). */
+    reading: templatesProcedure("read").input(z.object({ revisionId: id }).strict())
+      .query(({ ctx, input }) => guarded(() => new TemplateRevisionReadingService(ctx.ports).read(ctx.wctx, input.revisionId))),
     createDraft: templatesProcedure("draft")
       .input(z.object({ identityId: id, ast: astInput.optional(), fromRevisionId: id.optional() }).strict())
       .mutation(({ ctx, input }) => guarded(() => ctx.wf.createDraft(ctx.wctx, input))),
@@ -395,6 +461,55 @@ export const institutionalTemplatesRouter = router({
   derivation: router({
     derive: templatesProcedure("register").input(deriveInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateDerivationService(ctx.ports).derive(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Derivação de modelo", decision, note) }))),
+    /** DOC-MODELS §7 — plano de adoção dos modelos da plataforma (somente leitura): o que adotar, o que está atual e o que tem atualização. */
+    adoptionPlan: templatesProcedure("read").input(z.object({}).strict().optional())
+      .query(({ ctx }) => guarded(async () => new TemplateAdoptionService(ctx.ports).plan(ctx.wctx, await usageSignalsOf(ctx.wctx)))),
+    /** DOC-MODELS §7 — preparação EM LOTE: deriva cada modelo como rascunho (idempotente por item); nunca aprova, publica ou vincula. */
+    deriveBatch: templatesProcedure("register").input(z.object({
+      modelKeys: z.array(z.string().min(3).max(64)).min(1).max(MAX_BATCH_ITEMS), confirm: z.boolean(), idempotencyKey: z.string().min(8).max(60), // + ":" + modelKey(≤64) ≤ 128 (coluna idempotency_key)
+      decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
+    }).strict())
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateAdoptionService(ctx.ports).deriveBatch(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Preparação em lote de modelos", decision, note) }))),
+    /**
+     * MODEL-ONBOARDING-FAST-01 — pré-visualização (SOMENTE LEITURA) da adoção coordenada de modelos DISTRIBUÍDOS pela plataforma: estado por item,
+     * efeitos que serão praticados, bloqueios e o digest que a confirmação precisa devolver.
+     */
+    adoptionPreview: templatesProcedure("read").input(adoptionSelectionInput)
+      .query(({ ctx, input }) => guarded(() => new TemplateAdoptionCoordinator(ctx.ports).preview(ctx.wctx, input))),
+    /**
+     * MODEL-ONBOARDING-FAST-01 — ADOÇÃO COORDENADA: prepara (DRAFT + procedência) e, SÓ se pedido e autorizado, disponibiliza (aprovação e publicação
+     * distintas) e vincula no escopo exato, sem substituir vínculo existente. Autoridade conferida POR EFEITO antes de qualquer escrita: preparar =
+     * piso de registro; disponibilizar = membership real + pisos de aprovar E publicar da política; vincular = membership real + piso de vínculo.
+     */
+    adoptCoordinated: templatesProcedure("register").input(adoptionSelectionInput.extend({
+      expectedDigest: z.string().regex(/^[0-9a-f]{64}$/), confirm: z.boolean(),
+      idempotencyKey: z.string().min(8).max(40), // + sub-chave por item (≤19) + ":" + modelKey (≤64) ≤ 128 (coluna idempotency_key)
+      decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
+    }).strict())
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
+        const available = rest.effects.makeAvailable ? await assertTemplateActionAuthority(ctx, "available", ctx.wctx) : null;
+        if (rest.effects.bind) await assertTemplateActionAuthority(ctx, "bind", ctx.wctx);
+        return new TemplateAdoptionCoordinator(ctx.ports).adopt(ctx.wctx, {
+          ...rest,
+          decisions: {
+            prepare: authorityOf(ctx, "Preparação em lote de modelos", decision, note),
+            available: rest.effects.makeAvailable ? authorityOf({ ...ctx, institutionalAuthority: available }, "Disponibilização do modelo para elaboração", decision, note) : null,
+          },
+        });
+      })),
+    /** DOC-MODELS §6 — prévia da atualização de 3 vias (SOMENTE LEITURA): mudanças aproveitadas e conflitos a decidir. */
+    updatePreview: templatesProcedure("read").input(z.object({
+      identityId: z.string().min(1).max(24), resolutions: z.record(z.string().max(400), z.enum(["ORG", "PLATFORM"])).optional(),
+    }).strict())
+      .query(({ ctx, input }) => guarded(() => new TemplateUpdateService(ctx.ports).preview(ctx.wctx, input))),
+    /** DOC-MODELS §6 — prepara o RASCUNHO de atualização na MESMA identidade; nunca altera a revisão publicada nem o vínculo vigente. */
+    prepareUpdate: templatesProcedure("register").input(z.object({
+      identityId: z.string().min(1).max(24), expectedOrgRevisionId: z.string().min(1).max(24),
+      resolutions: z.record(z.string().max(400), z.enum(["ORG", "PLATFORM"])).optional(),
+      confirm: z.boolean(), idempotencyKey: z.string().min(8).max(128),
+      decision: declaredAuthority.optional(), note: z.string().max(2000).optional(),
+    }).strict())
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateUpdateService(ctx.ports).prepare(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Preparação de atualização de modelo", decision, note) }))),
   }),
 
   /** Matriz de prontidão (só leitura). Na publicação o servidor a RECALCULA e qualquer BLOCKED impede publicar. */
@@ -453,13 +568,28 @@ export const institutionalTemplatesRouter = router({
   governed: router({
     recordProcessFields: templatesProcedure("govern").input(processFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
+        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
       })),
+    /** DOC-MODELS (Frente C) — dados do contrato (sujeito próprio). Contrato de outro órgão é indistinguível de inexistente. */
+    recordContractFields: templatesProcedure("govern").input(contractFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
+        new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do contrato", decision, note) }))),
+    /**
+     * CONTRACTUAL-READINESS-01 (Frente A) — dados do termo aditivo / apostilamento EXATO (registro próprio do instrumento; nunca do processo).
+     * Instrumento de outro contrato ou órgão é indistinguível de inexistente (lock do ledger: contrato → instrumento, tenant-scoped).
+     */
+    recordInstrumentFields: templatesProcedure("govern").input(instrumentFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
+        new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordInstrumentFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, rest.addendumId ? "Registro de dados do termo aditivo" : "Registro de dados do apostilamento", decision, note) }))),
+    /** DOC-MODELS (Frente C) — dados do parecer (sujeito próprio). Elaboração documental: não é a conclusão jurídica nem a assinatura do parecer. */
+    recordLegalOpinionFields: templatesProcedure("govern").input(legalOpinionFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
+        new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordLegalOpinionFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do parecer", decision, note) }))),
     /** CertameConfig: decisões tomadas UMA vez por processo (escrita semântica; o Edital apenas as consome). */
     recordCertameConfig: templatesProcedure("govern").input(processFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId);
+        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: true });
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordCertameConfig(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro das decisões do certame", decision, note) });
       })),
     /** Regime de participação dos Itens (item > lote > padrão): a configuração canônica da qual o Edital DERIVA o regime. */
@@ -499,7 +629,7 @@ export const institutionalTemplatesRouter = router({
   compose: router({
     generate: templatesProcedure("generate").input(generateInput)
       .mutation(({ ctx, input }) => guarded(async () => {
-        if (!(await getProcess(input.processId, ctx.wctx.organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+        const subjectKind = await assertCompositionAnchor(input.processId, ctx.wctx.organizationId, input.documentKind);
         const ports = getTemplateCompositionPorts();
         const outputs = input.aiExecutionIds?.length ? await ports.review.loadAiOutputs(ctx.wctx.organizationId, input.aiExecutionIds) : [];
         if (outputs.length !== (input.aiExecutionIds?.length ?? 0)) {
@@ -508,7 +638,8 @@ export const institutionalTemplatesRouter = router({
         const result = await generateTemplatedDocument({
           organizationId: ctx.wctx.organizationId, subjectId: input.processId, documentKind: input.documentKind, documentType: input.documentType,
           scope: input.scope, ...(input.asOf ? { asOf: input.asOf } : {}), title: input.title, actorUserId: ctx.wctx.actor.userId, correlationId: ctx.wctx.correlationId,
-          aiNarratives: outputs, ...(input.officialPins ? { officialPins: input.officialPins } : {}),
+          aiNarratives: outputs, ...(input.officialPins ? { officialPins: input.officialPins } : {}), ...(input.subjects ? { subjects: input.subjects } : {}), subjectKind,
+          ...(input.recompose ? { recompose: { expectedContentHash: input.recompose.expectedContentHash, ...(input.recompose.confirmReplace ? { confirmReplace: true } : {}) } } : {}),
         }, ports);
         return {
           generationManifestId: result.generationManifest.id, generatedDocumentId: result.generatedDocumentId, replayed: result.replayed,

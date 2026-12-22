@@ -16,6 +16,14 @@ import * as db from "../db";
 import { validateLegalCitations } from "./legalValidation";
 import { z } from "zod";
 import { findUniqueLegalArticle } from "../domain/legalArticleLocator";
+import { brasiliaDateIso } from "../domain/brazilianDateTime";
+import {
+  legacyCheckBlocks, legacyDispensaLimitRule, legacyDispensaValueMessage, type LegacyDispensaValueCheck,
+} from "../domain/legalReference/legacyDispensaValue";
+import {
+  ART75_LOCATORS, ART75_NATURE_INCISO, assessArt75Value, priorSums, recordedNature, recordedManagingUnit,
+  type Art75Assessment, type Art75Inciso, type Art75ObjectNature, type Art75Parameter, type Art75QualifiedEntity,
+} from "../domain/legalReference/art75ValueAssessment";
 
 /**
  * A3 — Validação ESTRITA (autoridade final) da resposta de DIRECT_PROCUREMENT_REASONING.
@@ -103,7 +111,7 @@ export async function suggestLegalArticle(
   meta: LegalFrameworkMeta
 ): Promise<GovernedLegalArticleSuggestion> {
   const { situation, object, estimatedValue, urgency, hasExclusiveSupplier } = params;
-  const asOfDate = params.asOfDate ?? new Date().toISOString().slice(0, 10);
+  const asOfDate = params.asOfDate ?? brasiliaDateIso();
 
   // Catálogo GOVERNADO vigente na data (fail-closed via readiness se set ausente/não aprovado).
   const catalog = await db.getGovernedCatalog(asOfDate);
@@ -223,7 +231,7 @@ export async function generateJustification(
   // Resolução de autoridade em DOMÍNIO ÚNICO (governado preferencial; legado como compatibilidade).
   let legal: ResolvedLegalContext;
   if (params.canonicalLocator) {
-    const asOfDate = params.asOfDate ?? new Date().toISOString().slice(0, 10);
+    const asOfDate = params.asOfDate ?? brasiliaDateIso();
     const resolved = await db.resolveGovernedReference(params.canonicalLocator, asOfDate);
     legal = {
       display: resolved.entry.canonicalDisplay,
@@ -332,7 +340,7 @@ export async function validateGovernedValue(params: {
   estimatedValue: number; // centavos
   asOfDate?: string;
 }): Promise<{ isValid: boolean; message: string; limitCents: number | null; referenceSetVersion: number }> {
-  const asOfDate = params.asOfDate ?? new Date().toISOString().slice(0, 10);
+  const asOfDate = params.asOfDate ?? brasiliaDateIso();
   const resolved = await db.resolveGovernedReference(params.canonicalLocator, asOfDate);
   const limitCents = resolved.valueCents;
 
@@ -347,70 +355,176 @@ export async function validateGovernedValue(params: {
 
   const valueInReais = params.estimatedValue / 100;
   const limitInReais = limitCents / 100;
-  if (params.estimatedValue > limitCents) {
+  if (params.estimatedValue >= limitCents) { // art. 75: "valores INFERIORES a" — comparação estrita
     return {
       isValid: false,
-      message: `Valor estimado (R$ ${valueInReais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}) excede o limite vigente de ${resolved.entry.canonicalDisplay} (R$ ${limitInReais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}, reference set v${resolved.referenceSetVersion}).`,
+      message: `Valor estimado (R$ ${valueInReais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}) não é inferior ao limite vigente de ${resolved.entry.canonicalDisplay} (R$ ${limitInReais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}, reference set v${resolved.referenceSetVersion}).`,
       limitCents,
       referenceSetVersion: resolved.referenceSetVersion,
     };
   }
   return {
     isValid: true,
-    message: `Valor dentro do limite vigente de ${resolved.entry.canonicalDisplay} (reference set v${resolved.referenceSetVersion}).`,
+    message: `Valor inferior ao limite vigente de ${resolved.entry.canonicalDisplay} (reference set v${resolved.referenceSetVersion}).`,
     limitCents,
     referenceSetVersion: resolved.referenceSetVersion,
   };
 }
 
 /**
- * @legacy — Validação de valor com limites HARDCODED (Art. 75, I nominal de 2021).
- * Preservada APENAS para o consumidor legado `directContracts.assistant.validateValue`.
- * O fluxo governado (A3-RD1) NÃO usa esta função — o limite vigente é resolvido do value override
- * governado via `validateGovernedValue` / `resolveGovernedReference`. NÃO usar em código novo.
+ * RH-01 / GOV-053 / GOV-055 / IA-048 — PARÂMETRO NORMATIVO de valor (limite legal) resolvido de forma DETERMINÍSTICA no
+ * conjunto de referência governado (mesmo mecanismo de `validateGovernedValue`), na DATA de referência informada:
+ * fonte oficial (ato que fixou/atualizou o valor), dispositivo, vigência e versão do conjunto. Fail-closed SEM valor
+ * inventado: conjunto ausente/não aprovado, data fora da vigência coberta (ex.: exercício anterior ao conjunto vigente),
+ * locator fora da cobertura ou override ausente ⇒ `indisponivel` com o motivo. Nunca há limite hardcoded aqui.
+ * Parâmetro normativo ≠ valor factual da contratação (declarado/importado/calculado/comprovado).
  */
-export function validateValue(params: {
+export type NormativeLimit =
+  | {
+      readonly status: "verificado"; readonly canonicalLocator: string; readonly display: string; readonly asOfDate: string;
+      readonly valueCents: number; readonly effectiveFrom: string; readonly effectiveTo: string | null;
+      readonly sourceIdentifier: string; readonly sourceUrl: string; readonly referenceSetVersion: number;
+    }
+  | { readonly status: "sem_limite"; readonly canonicalLocator: string; readonly display: string; readonly asOfDate: string; readonly referenceSetVersion: number }
+  | { readonly status: "indisponivel"; readonly canonicalLocator: string; readonly asOfDate: string; readonly reasonCode: string; readonly reason: string };
+
+export async function resolveNormativeLimit(canonicalLocator: string, asOfDate: string): Promise<NormativeLimit> {
+  try {
+    const r = await db.resolveGovernedReference(canonicalLocator, asOfDate);
+    if (r.valueCents == null) {
+      return { status: "sem_limite", canonicalLocator, display: r.entry.canonicalDisplay, asOfDate, referenceSetVersion: r.referenceSetVersion };
+    }
+    const o = r.override ?? null;
+    if (!o || !o.sourceIdentifier || !o.sourceUrl) {
+      return { status: "indisponivel", canonicalLocator, asOfDate, reasonCode: "LEGAL_REFERENCE_SOURCE_UNVERIFIED", reason: "o valor governado não tem fonte oficial registrada" };
+    }
+    return {
+      status: "verificado", canonicalLocator, display: r.entry.canonicalDisplay, asOfDate, valueCents: r.valueCents,
+      effectiveFrom: o.effectiveFrom, effectiveTo: o.effectiveTo ?? null, sourceIdentifier: o.sourceIdentifier, sourceUrl: o.sourceUrl,
+      referenceSetVersion: r.referenceSetVersion,
+    };
+  } catch (e) {
+    const code = (e as { code?: string }).code ?? "LEGAL_REFERENCE_UNAVAILABLE";
+    const reason = code === "LEGAL_REFERENCE_VERSION_GAP"
+      ? `não há conjunto de referência verificado vigente em ${asOfDate}`
+      : code === "LEGAL_REFERENCE_SET_MISSING" ? "não há conjunto de referência aprovado e ativo neste ambiente"
+      : "o conjunto de referência vigente não pôde ser conferido";
+    return { status: "indisponivel", canonicalLocator, asOfDate, reasonCode: code, reason };
+  }
+}
+
+/** Parâmetro normativo do conjunto governado no formato do domínio do art. 75 (sem limite governado ⇒ indisponível, nunca presumido). */
+function toArt75Parameter(r: NormativeLimit): Art75Parameter {
+  if (r.status === "verificado") return { status: "verificado", valueCents: r.valueCents, effectiveFrom: r.effectiveFrom, sourceIdentifier: r.sourceIdentifier };
+  if (r.status === "sem_limite") return { status: "indisponivel", reasonCode: "LEGAL_REFERENCE_NO_VALUE", reason: "o conjunto vigente não registra valor para o dispositivo" };
+  return { status: "indisponivel", reasonCode: r.reasonCode, reason: r.reason };
+}
+
+export interface Art75Context {
+  readonly nature: Art75ObjectNature | null;
+  readonly qualifiedEntity?: Art75QualifiedEntity | null;
+  /** Tenant para o somatório do § 1º; sem ele o somatório fica NAO_APURADO (pendência). */
+  readonly organizationId?: number | null;
+  readonly excludeDirectContractId?: number;
+  /** Unidade gestora declarada (art. 75, § 1º). Sem ela não há enquadramento positivo do somatório. */
+  readonly managingUnit?: string | null;
+}
+
+/** Inciso efetivo (I/II) de um registro anterior, para o somatório: governado pelo locator; legado "Art. 75, I" misturava I e II ⇒ null. */
+function priorInciso(row: { legalReferenceLocator: string | null; legacyArticle: string | null }): Art75Inciso | null | "NAO_VALOR" {
+  if (row.legalReferenceLocator === ART75_LOCATORS.I) return "I";
+  if (row.legalReferenceLocator === ART75_LOCATORS.II) return "II";
+  if (row.legalReferenceLocator) return "NAO_VALOR";
+  if (!row.legacyArticle) return "NAO_VALOR";
+  const rule = legacyDispensaLimitRule({ article: row.legacyArticle });
+  return rule.kind === "VALUE_INCISO" ? null : "NAO_VALOR";
+}
+
+/**
+ * Avaliação do art. 75 (I/II) com parâmetros governados do exercício e somatório do § 1º apurado no tenant.
+ * Toda leitura é escopada por `organizationId`; nada é gravado.
+ */
+export async function assessArt75(declaredInciso: Art75Inciso, valueCents: number, asOfDate: string, ctx: Art75Context): Promise<Art75Assessment> {
+  const nature = ctx.nature;
+  const applicable = nature ? ART75_NATURE_INCISO[nature] : null;
+  const resolveNeeded = applicable != null && applicable === declaredInciso;
+  // sem natureza: o limite do inciso DECLARADO serve só de teto (bloqueia valor igual/acima; nunca enquadra positivamente)
+  const limitInciso: Art75Inciso | null = resolveNeeded ? applicable! : nature == null ? declaredInciso : null;
+  const limit = limitInciso ? toArt75Parameter(await resolveNormativeLimit(ART75_LOCATORS[limitInciso], asOfDate)) : null;
+  const par7 = resolveNeeded && nature === "MANUTENCAO_VEICULOS" ? toArt75Parameter(await resolveNormativeLimit(ART75_LOCATORS.PAR7, asOfDate)) : null;
+  let priorSameNatureCents: number | null = null;
+  let priorUnclassifiedCents = 0;
+  let priorSameIncisoOtherClassesCents = 0;
+  if (resolveNeeded && ctx.organizationId != null) {
+    const rows = await db.listDispensasForExerciseYear(ctx.organizationId, Number(asOfDate.slice(0, 4)), ctx.excludeDirectContractId);
+    if (rows) {
+      const mapped = rows.flatMap((r) => {
+        const inc = priorInciso(r);
+        return inc === "NAO_VALOR" ? [] : [{ valueCents: r.value, inciso: inc, nature: recordedNature(r.metadata), managingUnit: recordedManagingUnit(r.metadata) }];
+      });
+      const sums = priorSums(mapped, nature!); // unidade declarada não exclui registros (identidade textual não verificada)
+      priorSameIncisoOtherClassesCents = sums.sameIncisoOtherClassesCents;
+      priorSameNatureCents = sums.sameNatureCents;
+      priorUnclassifiedCents = sums.unclassifiedCents;
+    }
+  }
+  return assessArt75Value({
+    declaredInciso, nature, valueCents, asOfDate, limit, par7, priorSameNatureCents, priorUnclassifiedCents,
+    qualifiedEntity: ctx.qualifiedEntity ?? null, priorSameIncisoOtherClassesCents, managingUnit: ctx.managingUnit ?? null,
+  });
+}
+
+/** Locator governado ⇒ inciso de valor do art. 75 (ou null para os demais dispositivos). */
+export function governedArt75Inciso(canonicalLocator: string): Art75Inciso | null {
+  return canonicalLocator === ART75_LOCATORS.I ? "I" : canonicalLocator === ART75_LOCATORS.II ? "II" : null;
+}
+
+/**
+ * Verificação de valor do caminho LEGADO de contratação direta (catálogo `direct_contract_legal_articles`).
+ * Inciso aplicável pela NATUREZA do objeto; limite vigente governado do exercício; somatório do § 1º; pendências não bloqueiam.
+ */
+export async function checkLegacyDispensaValue(
+  article: { readonly article: string; readonly inciso?: string | null; readonly summary?: string | null },
+  valueCents: number,
+  asOfDate: string = brasiliaDateIso(),
+  ctx: Art75Context = { nature: null },
+): Promise<LegacyDispensaValueCheck> {
+  const rule = legacyDispensaLimitRule(article);
+  if (rule.kind === "UNRECOGNIZED") return { status: "ARTIGO_NAO_RECONHECIDO", reason: rule.reason };
+  if (rule.kind === "LEGACY_UNDER_REVIEW") return { status: "FUNDAMENTO_LEGADO_SOB_REVISAO", inciso: rule.inciso };
+  // registro misto: inciso pela natureza; sem natureza, o teto é o do inciso I (o maior — nunca enquadra positivamente)
+  const declared: Art75Inciso = rule.kind === "VALUE_BY_NATURE" ? (ctx.nature ? ART75_NATURE_INCISO[ctx.nature] : "I") : rule.inciso;
+  return { status: "ART75_VALOR", assessment: await assessArt75(declared, valueCents, asOfDate, ctx) };
+}
+
+const CATEGORY_NATURE: Readonly<Record<"obras" | "servicos" | "compras", Art75ObjectNature | null>> = Object.freeze({
+  obras: "OBRA_ENGENHARIA", compras: "COMPRA",
+  servicos: null, // ambíguo: serviço de engenharia, manutenção de veículos (inciso I) ou outro serviço (inciso II) — nunca presumido
+});
+
+/**
+ * @legacy — consumidor `directContracts.assistant.validateValue`. Mantém { isValid, message, limit? }. A natureza explícita prevalece;
+ * sem ela, `category` só classifica obras (I) e compras (II) — "serviços" fica pendente de classificação (nunca o limite do inciso I).
+ */
+export async function validateValue(params: {
   articleId: number;
   articleType: "dispensa" | "inexigibilidade";
   estimatedValue: number;
   category: "obras" | "servicos" | "compras";
-}): {
-  isValid: boolean;
-  message: string;
-  limit?: number;
-} {
-  const { articleType, estimatedValue, category } = params;
-
-  // Inexigibilidade não tem limite de valor
-  if (articleType === "inexigibilidade") {
-    return {
-      isValid: true,
-      message: "Inexigibilidade não possui limite de valor.",
-    };
-  }
-
-  // Limites de dispensa (Art. 75, I da Lei 14.133/2021)
-  const limits = {
-    obras: 10000000, // R$ 100.000 em centavos
-    servicos: 5000000, // R$ 50.000 em centavos
-    compras: 5000000, // R$ 50.000 em centavos
-  };
-
-  const limit = limits[category];
-  const valueInReais = estimatedValue / 100;
-  const limitInReais = limit / 100;
-
-  if (estimatedValue > limit) {
-    return {
-      isValid: false,
-      message: `Valor estimado (R$ ${valueInReais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}) excede o limite legal para dispensa de ${category} (R$ ${limitInReais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}).`,
-      limit,
-    };
-  }
-
-  return {
-    isValid: true,
-    message: `Valor dentro do limite legal para dispensa de ${category}.`,
-    limit,
-  };
+  objectNature?: Art75ObjectNature;
+  qualifiedEntity?: Art75QualifiedEntity;
+  asOfDate?: string;
+  organizationId?: number | null;
+}): Promise<{ isValid: boolean; message: string; limit?: number; check?: LegacyDispensaValueCheck }> {
+  if (params.articleType === "inexigibilidade") return { isValid: true, message: "Inexigibilidade não possui limite de valor." };
+  const article = await db.getLegalArticleById(params.articleId);
+  if (!article) return { isValid: false, message: "Artigo legal não encontrado." };
+  const check = await checkLegacyDispensaValue(article, Math.round(params.estimatedValue), params.asOfDate ?? brasiliaDateIso(), {
+    nature: params.objectNature ?? CATEGORY_NATURE[params.category],
+    qualifiedEntity: params.qualifiedEntity ?? null,
+    organizationId: params.organizationId ?? null,
+  });
+  const message = legacyDispensaValueMessage(check, params.estimatedValue);
+  const limit = check.status === "ART75_VALOR" && check.assessment.limitCents != null ? check.assessment.limitCents : undefined;
+  return { isValid: !legacyCheckBlocks(check), message, ...(limit != null ? { limit } : {}), check };
 }

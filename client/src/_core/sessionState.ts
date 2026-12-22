@@ -9,6 +9,8 @@ import { SELECTED_ORGANIZATION_ID_STORAGE_KEY } from "@/const";
 
 export const SESSION_SCOPED_STORAGE_KEYS = [
   SELECTED_ORGANIZATION_ID_STORAGE_KEY,
+  // ACCESS-UX-01 — ambiente institucional da conta de plataforma (mesmo valor de WORKSPACE_MODE_STORAGE_KEY).
+  "licigov:workspaceMode",
   // Legado: perfil do usuário gravado por versões anteriores (nunca lido); removido para não ficar em repouso.
   "licigov-user-info",
   "navigationHistory",

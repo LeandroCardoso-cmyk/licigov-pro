@@ -1,8 +1,11 @@
+import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useMemo, useState } from "react";
+import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
+import ReadOnlyNotice from "./ReadOnlyNotice";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import {
-  groupItems, originLabel, formatQty, plannedQuantityLabel, provenanceLines, sourceQuantityLabel, adoptableQuantities,
+  groupItems, officialItemNumbers, originLabel, formatQty, plannedQuantityLabel, provenanceLines, sourceQuantityLabel, adoptableQuantities,
   quantityInputError, brl, priceBlockedText, candidateEvidenceText, CANDIDATE_STATUS_LABELS, sourceQuantityKindLabel,
   adoptableSourceValue, sourceQuantityDiffText, adoptReplaceConfirmText, sourceChoiceKey, bulkAdoptChanges, itemFormHydration, ITEM_FORM_EMPTY,
   type ItemView, type LotView, type AdoptableRow,
@@ -10,6 +13,7 @@ import {
 import { shouldRotateAssistKeyOnError } from "./dfdFieldSources";
 import { useHydratedForm } from "../../lib/formHydration";
 import ItemsParticipationCard from "./ItemsParticipationCard";
+import AdjudicationFormCard from "./AdjudicationFormCard";
 
 /**
  * Itens da contratação — área TRANSVERSAL do processo (qualquer etapa de início). O sistema encontra os itens
@@ -28,8 +32,12 @@ const newKey = () => crypto.randomUUID();
 export type ProcurementItemsWorkspaceProps = { processId?: string };
 
 export default function ProcurementItemsWorkspace({ processId = "" }: ProcurementItemsWorkspaceProps) {
+  const sx = useSubjectScope();
+  const subject = useContractingSubject();
   const utils = trpc.useUtils();
-  const { data, isLoading, isError, refetch } = trpc.procurementItems.workspace.useQuery({ processId }, { enabled: !!processId });
+  // PROMPT 11 / Frente E — Visualizador: lista em somente leitura (o backend recusa toda escrita abaixo de operator).
+  const { readOnly, canAuthor } = useProcessPermissions();
+  const { data, isLoading, isError, refetch } = trpc.procurementItems.workspace.useQuery(sx({ processId }), { enabled: !!processId });
   const [preparing, setPreparing] = useState<null | "price_research" | "dfd">(null);
   const [showManual, setShowManual] = useState(false);
   const [showLot, setShowLot] = useState(false);
@@ -66,13 +74,17 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
 
   const items = data.items as ItemView[];
   const lots = data.lots as LotView[];
-  const locked = data.governance.locked;
+  // Sem papel de autoria, toda a área fica travada (mesmo efeito visual do bloqueio de governança) e as ações somem.
+  const locked = data.governance.locked || !canAuthor;
   const groups = groupItems(items, lots);
+  const numbers = officialItemNumbers(groups);
   const adoptable = adoptableQuantities(items);
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-6">
-      {processId && <ItemsParticipationCard processId={processId} />}
+      {/* Participação ME/EPP (cota/exclusividade) é decisão do certame licitatório — não se aplica à Contratação Direta. */}
+      {processId && subject.kind === "licitacao" && <AdjudicationFormCard processId={processId} />}
+      {processId && subject.kind === "licitacao" && <ItemsParticipationCard processId={processId} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Itens da contratação</h1>
@@ -97,7 +109,8 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {readOnly && <ReadOnlyNotice />}
+      {canAuthor && <div className="flex flex-wrap gap-2">
         {data.sources.priceResearchItems > 0 && (
           <button type="button" className={BTN_PRIMARY} disabled={locked} onClick={() => { setPreparing("price_research"); setError(null); }}>
             Preparar a partir da pesquisa
@@ -113,7 +126,7 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
         {adoptable.length > 0 && (
           <button type="button" className={BTN} disabled={locked} onClick={() => setShowBulk((v) => !v)}>Usar quantidades do documento</button>
         )}
-      </div>
+      </div>}
 
       {data.sources.priceResearchItems > 0 && items.length === 0 && !preparing && (
         <p className="text-sm text-muted-foreground">
@@ -157,7 +170,7 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
             ) : (
               <ol className="divide-y divide-border">
                 {g.items.map((it) => (
-                  <ItemRow key={it.id} processId={processId} item={it} number={items.indexOf(it) + 1} lots={lots} locked={locked} onDone={invalidate} onError={onError} />
+                  <ItemRow key={it.id} processId={processId} item={it} number={numbers.get(it.id) ?? items.indexOf(it) + 1} lots={lots} locked={locked} onDone={invalidate} onError={onError} />
                 ))}
               </ol>
             )}
@@ -181,6 +194,7 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
   processId: string; item: ItemView; number: number; lots: LotView[]; locked: boolean;
   onDone: () => void; onError: (e: { message: string; data?: { code?: string } | null }) => void;
 }) {
+  const sx = useSubjectScope();
   // R9 / SEM-056 (R5.1) — campos hidratados a partir do PERSISTIDO e re-hidratados a cada escrita (revisão/valor
   // mudam): após "Usar N" ou uma alteração de outra pessoa o campo mostra o valor vigente — "Salvar" nunca reverte.
   const { server, key: formKey } = useMemo(() => itemFormHydration(item), [item]);
@@ -200,6 +214,7 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
   const qtyError = quantityInputError(qty);
   const qtyChanged = form.ready && qty.trim() !== server.qty;
   const base = { processId, itemId: item.id, expectedRevision: item.revision };
+  const readOnlyRow = !useProcessPermissions().canAuthor;
 
   return (
     <li className="space-y-2 px-4 py-3" data-item={item.id}>
@@ -218,23 +233,23 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
           )}
           {!editing && <p className="text-sm text-muted-foreground">Unidade: {item.unit}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-1">
+        {!readOnlyRow && <div className="flex flex-wrap items-center gap-1">
           {editing ? (
             <>
               <button type="button" className={BTN_SM} disabled={busy || !form.ready || !desc.trim() || !unit.trim()}
-                onClick={() => updateItem.mutate({ ...base, description: desc, unit, idempotencyKey: newKey() })}>Salvar</button>
+                onClick={() => updateItem.mutate(sx({ ...base, description: desc, unit, idempotencyKey: newKey() }))}>Salvar</button>
               <button type="button" className={BTN_SM} onClick={() => { setEditing(false); form.setField("description", server.description); form.setField("unit", server.unit); }}>Cancelar</button>
             </>
           ) : (
             <button type="button" className={BTN_SM} disabled={locked || busy} onClick={() => setEditing(true)}>Editar</button>
           )}
-          <button type="button" className={BTN_SM} aria-label="Mover para cima" disabled={locked || busy} onClick={() => moveItem.mutate({ ...base, direction: "up", idempotencyKey: newKey() })}>↑</button>
-          <button type="button" className={BTN_SM} aria-label="Mover para baixo" disabled={locked || busy} onClick={() => moveItem.mutate({ ...base, direction: "down", idempotencyKey: newKey() })}>↓</button>
+          <button type="button" className={BTN_SM} aria-label="Mover para cima" disabled={locked || busy} onClick={() => moveItem.mutate(sx({ ...base, direction: "up", idempotencyKey: newKey() }))}>↑</button>
+          <button type="button" className={BTN_SM} aria-label="Mover para baixo" disabled={locked || busy} onClick={() => moveItem.mutate(sx({ ...base, direction: "down", idempotencyKey: newKey() }))}>↓</button>
           <button type="button" className={BTN_SM} disabled={locked || busy} onClick={() => {
             const reason = window.prompt("Motivo da retirada do item (o histórico é preservado):");
-            if (reason && reason.trim()) withdraw.mutate({ ...base, reason, idempotencyKey: newKey() });
+            if (reason && reason.trim()) withdraw.mutate(sx({ ...base, reason, idempotencyKey: newKey() }));
           }}>Retirar</button>
-        </div>
+        </div>}
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -245,7 +260,7 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
               aria-invalid={qtyError ? true : undefined} onChange={(e) => form.setField("qty", e.target.value)} disabled={locked || !form.ready} />
             {qtyChanged && (
               <button type="button" className={BTN_SM} disabled={busy || !!qtyError}
-                onClick={() => setQuantities.mutate({ processId, idempotencyKey: newKey(), changes: [{ ...base, mode: "informed", quantity: qty.trim() || null }] })}>
+                onClick={() => setQuantities.mutate(sx({ processId, idempotencyKey: newKey(), changes: [{ ...base, mode: "informed", quantity: qty.trim() || null }] }))}>
                 Salvar quantidade
               </button>
             )}
@@ -271,10 +286,10 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
                   onClick={() => {
                     const ask = adoptReplaceConfirmText(item.plannedQuantity, next);
                     if (ask && !window.confirm(ask)) return;
-                    setQuantities.mutate({ processId, idempotencyKey: newKey(), changes: [{
+                    setQuantities.mutate(sx({ processId, idempotencyKey: newKey(), changes: [{
                       ...base, mode: "adopt_source", sourceType: s.sourceType as "price_research" | "dfd", sourceId: s.sourceId,
                       expectedSourceQuantity: next, ...(ask ? { confirmReplace: true } : {}),
-                    }] });
+                    }] }));
                   }}>
                   Usar {formatQty(next)}
                 </button>
@@ -286,7 +301,7 @@ function ItemRow({ processId, item, number, lots, locked, onDone, onError }: {
           <label className="flex flex-col text-xs">
             <span className="mb-1 text-muted-foreground">Lote</span>
             <select className={INPUT} value={item.lotId ?? ""} disabled={locked || busy}
-              onChange={(e) => assignLot.mutate({ ...base, lotId: e.target.value || null, idempotencyKey: newKey() })}>
+              onChange={(e) => assignLot.mutate(sx({ ...base, lotId: e.target.value || null, idempotencyKey: newKey() }))}>
               <option value="">Sem lote</option>
               {lots.map((l) => <option key={l.id} value={l.id}>Lote {l.code} — {l.name}</option>)}
             </select>
@@ -322,33 +337,35 @@ function LotHeader({ processId, group, lots, locked, onDone, onError }: {
   processId: string; group: ReturnType<typeof groupItems>[number]; lots: LotView[]; locked: boolean;
   onDone: () => void; onError: (e: { message: string; data?: { code?: string } | null }) => void;
 }) {
+  const sx = useSubjectScope();
   const lot = group.lot;
   const opts = { onSuccess: onDone, onError };
   const moveLot = trpc.procurementItems.moveLot.useMutation(opts);
   const updateLot = trpc.procurementItems.updateLot.useMutation(opts);
   const archiveLot = trpc.procurementItems.archiveLot.useMutation(opts);
   const busy = moveLot.isPending || updateLot.isPending || archiveLot.isPending;
+  const canAuthorLot = useProcessPermissions().canAuthor;
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
       <div>
         <h2 className="text-sm font-semibold text-foreground">{group.title}</h2>
         {lot?.description && <p className="text-xs text-muted-foreground">{lot.description}</p>}
       </div>
-      {lot && (
+      {lot && canAuthorLot && (
         <div className="flex flex-wrap gap-1">
           <button type="button" className={BTN_SM} aria-label="Mover lote para cima" disabled={locked || busy || lots[0]?.id === lot.id}
-            onClick={() => moveLot.mutate({ processId, lotId: lot.id, expectedRevision: lot.revision, direction: "up", idempotencyKey: newKey() })}>↑</button>
+            onClick={() => moveLot.mutate(sx({ processId, lotId: lot.id, expectedRevision: lot.revision, direction: "up", idempotencyKey: newKey() }))}>↑</button>
           <button type="button" className={BTN_SM} aria-label="Mover lote para baixo" disabled={locked || busy || lots[lots.length - 1]?.id === lot.id}
-            onClick={() => moveLot.mutate({ processId, lotId: lot.id, expectedRevision: lot.revision, direction: "down", idempotencyKey: newKey() })}>↓</button>
+            onClick={() => moveLot.mutate(sx({ processId, lotId: lot.id, expectedRevision: lot.revision, direction: "down", idempotencyKey: newKey() }))}>↓</button>
           <button type="button" className={BTN_SM} disabled={locked || busy} onClick={() => {
             const name = window.prompt("Novo nome do lote:", lot.name);
-            if (name && name.trim() && name.trim() !== lot.name) updateLot.mutate({ processId, lotId: lot.id, expectedRevision: lot.revision, name, idempotencyKey: newKey() });
+            if (name && name.trim() && name.trim() !== lot.name) updateLot.mutate(sx({ processId, lotId: lot.id, expectedRevision: lot.revision, name, idempotencyKey: newKey() }));
           }}>Renomear</button>
           <button type="button" className={BTN_SM} disabled={locked || busy || group.items.length > 0}
             title={group.items.length > 0 ? "Mova os itens antes de arquivar o lote." : undefined}
             onClick={() => {
               const reason = window.prompt("Motivo do arquivamento do lote:");
-              if (reason && reason.trim()) archiveLot.mutate({ processId, lotId: lot.id, expectedRevision: lot.revision, reason, idempotencyKey: newKey() });
+              if (reason && reason.trim()) archiveLot.mutate(sx({ processId, lotId: lot.id, expectedRevision: lot.revision, reason, idempotencyKey: newKey() }));
             }}>Arquivar</button>
         </div>
       )}
@@ -367,7 +384,8 @@ export function CandidatesPanel({ processId, source, lots, items, onClose, onDon
   processId: string; source: "price_research" | "dfd"; lots: LotView[]; items: ItemView[];
   onClose: () => void; onDone: () => void; onError: (e: { message: string; data?: { code?: string } | null }) => void;
 }) {
-  const { data, isLoading } = trpc.procurementItems.candidates.useQuery({ processId, source });
+  const sx = useSubjectScope();
+  const { data, isLoading } = trpc.procurementItems.candidates.useQuery(sx({ processId, source }));
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const { key, rotate } = useIdempotencyKey();
   const confirm = trpc.procurementItems.confirmCandidates.useMutation({
@@ -390,7 +408,7 @@ export function CandidatesPanel({ processId, source, lots, items, onClose, onDon
 
   const submit = () => {
     if (!data) return;
-    confirm.mutate({
+    confirm.mutate(sx({
       processId, source, expectedSourceDigest: data.sourceDigest, idempotencyKey: key,
       decisions: usable.map((c) => {
         const d = get(c);
@@ -403,7 +421,7 @@ export function CandidatesPanel({ processId, source, lots, items, onClose, onDon
           lot: d.lot === "source" ? { kind: "source" as const } : d.lot ? { kind: "existing" as const, lotId: d.lot } : { kind: "none" as const },
         };
       }),
-    });
+    }));
   };
 
   return (
@@ -517,6 +535,7 @@ export function BulkAdoptPanel({ processId, rows, onClose, onDone, onError }: {
   processId: string; rows: AdoptableRow[];
   onClose: () => void; onDone: () => void; onError: (e: { message: string; data?: { code?: string } | null }) => void;
 }) {
+  const sx = useSubjectScope();
   // R9 / SEM-055 — NADA vem pré-escolhido: para cada item a pessoa escolhe QUAL fonte usar (a quantidade cotada da
   // Pesquisa de Preços nunca é o padrão). R9 / SEM-049 — envia o valor ATUAL visto (o servidor recusa se mudou).
   const [picked, setPicked] = useState<Record<string, string>>({});
@@ -548,7 +567,7 @@ export function BulkAdoptPanel({ processId, rows, onClose, onDone, onError }: {
       </ul>
       <div className="mt-3 flex gap-2">
         <button type="button" className={BTN_PRIMARY} disabled={set.isPending || changes.length === 0}
-          onClick={() => set.mutate({ processId, idempotencyKey: newKey(), changes })}>
+          onClick={() => set.mutate(sx({ processId, idempotencyKey: newKey(), changes }))}>
           Confirmar {changes.length} item(ns)
         </button>
         <button type="button" className={BTN} onClick={onClose}>Cancelar</button>
@@ -563,6 +582,7 @@ function ManualItemForm({ processId, lots, onClose, onDone, onError }: {
   processId: string; lots: LotView[]; onClose: () => void; onDone: () => void;
   onError: (e: { message: string; data?: { code?: string } | null }) => void;
 }) {
+  const sx = useSubjectScope();
   const [f, setF] = useState({ description: "", unit: "", quantity: "", lotId: "", reason: "" });
   const { key, rotate } = useIdempotencyKey();
   const create = trpc.procurementItems.createManual.useMutation({
@@ -594,7 +614,7 @@ function ManualItemForm({ processId, lots, onClose, onDone, onError }: {
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" className={BTN_PRIMARY} disabled={create.isPending || !f.description.trim() || !f.unit.trim() || !!qErr}
-          onClick={() => create.mutate({ processId, description: f.description, unit: f.unit, plannedQuantity: f.quantity.trim() || null, lotId: f.lotId || null, reason: f.reason || null, idempotencyKey: key })}>
+          onClick={() => create.mutate(sx({ processId, description: f.description, unit: f.unit, plannedQuantity: f.quantity.trim() || null, lotId: f.lotId || null, reason: f.reason || null, idempotencyKey: key }))}>
           {create.isPending ? "Adicionando..." : "Adicionar item"}
         </button>
         <button type="button" className={BTN} onClick={onClose}>Cancelar</button>
@@ -607,6 +627,7 @@ function LotForm({ processId, onClose, onDone, onError }: {
   processId: string; onClose: () => void; onDone: () => void;
   onError: (e: { message: string; data?: { code?: string } | null }) => void;
 }) {
+  const sx = useSubjectScope();
   const [f, setF] = useState({ code: "", name: "", description: "" });
   const create = trpc.procurementItems.createLot.useMutation({ onSuccess: onDone, onError });
   return (
@@ -623,7 +644,7 @@ function LotForm({ processId, onClose, onDone, onError }: {
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" className={BTN_PRIMARY} disabled={create.isPending || !f.code.trim() || !f.name.trim()}
-          onClick={() => create.mutate({ processId, code: f.code, name: f.name, description: f.description || null, idempotencyKey: newKey() })}>
+          onClick={() => create.mutate(sx({ processId, code: f.code, name: f.name, description: f.description || null, idempotencyKey: newKey() }))}>
           {create.isPending ? "Criando..." : "Criar lote"}
         </button>
         <button type="button" className={BTN} onClick={onClose}>Cancelar</button>

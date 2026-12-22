@@ -1,0 +1,25 @@
+{
+  "modelKey": "RP_ATA_REGISTRO_PRECOS",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-ata-registro-precos-v1.0.0-draft.md",
+        "sha256": "8f9d131e9ca0a4f6b1620155f32eafc348820a009f42926703b1e108c2e08068",
+        "bytes": 19295,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-ata-registro-precos-v1.0.0-draft.md",
+        "sha256": "95d76d44c0c6203d433afda18fee771daf47ad8eb0d86b1010a27c9cc73b1f68",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

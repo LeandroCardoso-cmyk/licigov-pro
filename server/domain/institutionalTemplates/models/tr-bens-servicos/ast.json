@@ -1,0 +1,2737 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "controlRef",
+      "var": "controle.etpResultadosPretendidos"
+    },
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "text",
+          "v": "TERMO DE REFERÊNCIA Nº "
+        },
+        {
+          "t": "var",
+          "name": "documento.numeroDocumento"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 3,
+      "text": [
+        {
+          "t": "text",
+          "v": "QUADRO DE IDENTIFICAÇÃO"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Órgão"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Unidade requisitante"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.secretariaRequisitante"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Natureza do objeto"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.naturezaObjeto"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Estudo Técnico Preliminar"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "etp.referencia"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Data"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DEFINIÇÃO DO OBJETO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Objeto."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "processo.objetoCompleto"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Natureza."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O objeto classifica-se como "
+            },
+            {
+              "t": "var",
+              "name": "processo.naturezaObjeto"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "in",
+                "var": "processo.naturezaObjeto",
+                "values": [
+                  "bem comum",
+                  "serviço comum",
+                  "serviço comum de natureza continuada",
+                  "serviço comum de engenharia"
+                ]
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", por possuir padrões de desempenho e qualidade que podem ser objetivamente definidos por meio de especificações usuais de mercado"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "anchor": "tr.item.1-3",
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Itens e quantitativos."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O objeto compreende os itens ou lotes, com as unidades de medida e os quantitativos, do quadro a seguir:"
+            }
+          ]
+        },
+        {
+          "t": "dataTable",
+          "tableKey": "quadro-itens-contratacao",
+          "source": "processo.quadroItensContratacao",
+          "columns": [
+            {
+              "key": "item",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Item/Lote"
+                }
+              ]
+            },
+            {
+              "key": "descricao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Descrição"
+                }
+              ]
+            },
+            {
+              "key": "codigoCatalogacao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Código de catalogação"
+                }
+              ]
+            },
+            {
+              "key": "unidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Unidade"
+                }
+              ]
+            },
+            {
+              "key": "quantidade",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Quantidade"
+                }
+              ]
+            },
+            {
+              "key": "regimeParticipacao",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Regime de participação"
+                }
+              ]
+            },
+            {
+              "key": "valorUnitarioEstimado",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Valor unitário estimado (R$)"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              }
+            },
+            {
+              "key": "valorTotalEstimado",
+              "header": [
+                {
+                  "t": "text",
+                  "v": "Valor total estimado (R$)"
+                }
+              ],
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              }
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Prazo do contrato."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O contrato terá vigência de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoVigencia"
+            },
+            {
+              "t": "text",
+              "v": ", contada "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialVigencia"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "prorrogacao",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_SERVICO_OU_FORNECIMENTO_CONTINUO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.servicoOuFornecimentoContinuo",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Prorrogação."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Por se tratar de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "processo.naturezaObjeto"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", a vigência poderá ser prorrogada, nos termos dos arts. 106 e 107 da Lei nº 14.133/2021, desde que prevista nas condições da contratação e que a autoridade competente ateste que as condições e os preços permanecem vantajosos para a Administração, permitida a negociação com o contratado."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_SEM_PRORROGACAO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.servicoOuFornecimentoContinuo",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Prorrogação."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " A vigência não será prorrogada, salvo nas hipóteses de prorrogação de prazo de execução previstas em lei."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "controle.utilizaSrp",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Registro de preços."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " A contratação será feita por meio do sistema de registro de preços, com registro dos preços em Ata, pelas seguintes razões: "
+                },
+                {
+                  "t": "var",
+                  "name": "srp.justificativaSrp"
+                },
+                {
+                  "t": "text",
+                  "v": ". As quantidades do quadro do item "
+                },
+                {
+                  "t": "xref",
+                  "target": "tr.item.1-3"
+                },
+                {
+                  "t": "text",
+                  "v": " são máximas e estimativas, e a existência de preços registrados não obriga a Administração a contratar."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0002",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "FUNDAMENTAÇÃO DA CONTRATAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "etp",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_ETP_INTEGRAL",
+              "when": {
+                "op": "eq",
+                "var": "decisao.fundamentacaoEtp",
+                "value": "integral"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação fundamenta-se no Estudo Técnico Preliminar "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.referencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", que demonstra a necessidade, a solução escolhida e a viabilidade técnica e econômica da contratação, e integra o processo."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_ETP_EXTRATO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.fundamentacaoEtp",
+                "value": "extrato"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação fundamenta-se no Estudo Técnico Preliminar "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.referencia"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". Por conter informações sigilosas, o Estudo não será divulgado integralmente; segue o extrato das partes que não contêm informações sigilosas: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "tr.extratoEtp"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_SEM_ETP",
+              "when": {
+                "op": "eq",
+                "var": "decisao.fundamentacaoEtp",
+                "value": "sem_etp"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A contratação não foi precedida de Estudo Técnico Preliminar, pelas seguintes razões, registradas no processo: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "tr.justificativaAusenciaEtp"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". A necessidade da contratação é a seguinte: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "etp.descricaoNecessidade"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0003",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "DESCRIÇÃO DA SOLUÇÃO COMO UM TODO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "var",
+              "name": "etp.descricaoSolucao"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Ciclo de vida."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " A solução considera todo o ciclo de vida do objeto: "
+            },
+            {
+              "t": "var",
+              "name": "etp.cicloVidaObjeto"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0004",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "REQUISITOS DA CONTRATAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Especificação técnica."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " As especificações técnicas mínimas de cada item são as do quadro do item "
+            },
+            {
+              "t": "xref",
+              "target": "tr.item.1-3"
+            },
+            {
+              "t": "text",
+              "v": " e as seguintes: "
+            },
+            {
+              "t": "var",
+              "name": "tr.especificacaoTecnicaDetalhada"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Padrões de qualidade, rendimento, compatibilidade, durabilidade e segurança."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "tr.requisitosQualidadeDesempenho"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Normas técnicas aplicáveis."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.normasTecnicasAplicaveis"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Critérios de sustentabilidade."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "etp.criteriosSustentabilidade"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.indicacaoMarca",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Marca ou modelo."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " "
+                },
+                {
+                  "t": "var",
+                  "name": "tr.indicacaoMarcaModelo"
+                },
+                {
+                  "t": "text",
+                  "v": ", pelas razões do Estudo Técnico Preliminar ("
+                },
+                {
+                  "t": "var",
+                  "name": "etp.justificativaIndicacaoMarca"
+                },
+                {
+                  "t": "text",
+                  "v": "), admitida a oferta de produto similar ou de melhor qualidade quando a indicação servir apenas à melhor identificação do objeto."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.garantiaProduto",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Garantia do objeto, manutenção e assistência técnica."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " "
+                },
+                {
+                  "t": "var",
+                  "name": "tr.garantiaProduto"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.exigeCatalogo",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Catálogo ou ficha técnica."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Para a verificação da conformidade do bem ofertado, será exigido do fornecedor provisoriamente classificado em primeiro lugar catálogo, ficha técnica ou documento equivalente do fabricante, em relação aos itens "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.itensExigeCatalogo"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.exigeAmostra",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Amostra."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Será exigida amostra exclusivamente do fornecedor provisoriamente classificado em primeiro lugar, na fase de julgamento, em relação aos itens "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.itensExigeAmostra"
+                },
+                {
+                  "t": "text",
+                  "v": ", a ser entregue em "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.localEntregaAmostra"
+                },
+                {
+                  "t": "text",
+                  "v": ", no prazo de "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.prazoEntregaAmostra"
+                },
+                {
+                  "t": "text",
+                  "v": ", e avaliada segundo os seguintes critérios objetivos: "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.criteriosAvaliacaoAmostra"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.exigeProvaConceito",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Prova de conceito."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " O fornecedor provisoriamente classificado em primeiro lugar será submetido a prova de conceito, em "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.localProvaConceito"
+                },
+                {
+                  "t": "text",
+                  "v": ", no prazo de "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.prazoProvaConceito"
+                },
+                {
+                  "t": "text",
+                  "v": ", segundo o seguinte roteiro e critérios objetivos: "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.criteriosProvaConceito"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.visitaTecnicaFacultativa",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Vistoria."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " É facultada a vistoria prévia do local de execução, agendada por meio de "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.canalAgendamentoVisita"
+                },
+                {
+                  "t": "text",
+                  "v": ", no período de "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.periodoVisitaTecnica"
+                },
+                {
+                  "t": "text",
+                  "v": ", por ser a avaliação prévia do local relevante para o conhecimento das condições de execução: "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.justificativaVisitaTecnica"
+                },
+                {
+                  "t": "text",
+                  "v": ". O fornecedor que não a realizar poderá declarar que conhece as condições e peculiaridades da contratação."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "subcontratacao",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_ADMITE_SUBCONTRATACAO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.subcontratacao",
+                "value": "admite"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Subcontratação."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " É admitida a subcontratação de partes do objeto, nos seguintes limites e condições: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.condicoesSubcontratacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_VEDA_SUBCONTRATACAO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.subcontratacao",
+                "value": "veda"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Subcontratação."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " É vedada a subcontratação, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contratacao.justificativaVedacaoSubcontratacao"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "present",
+            "var": "habilitacao.autorizacaoAtividadeExigida"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Autorização legal para a atividade."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " A execução do objeto exige "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.autorizacaoAtividadeExigida"
+                },
+                {
+                  "t": "text",
+                  "v": ", por força da legislação específica."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.declaracaoEspecificaObjeto",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Declaração exigida por lei especial."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.declaracoesEspecificasObjeto"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.tratamentoDadosPessoais",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Dados pessoais."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " A execução envolve tratamento de dados pessoais pelo contratado, limitado às seguintes finalidades: "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.finalidadesTratamentoDados"
+                },
+                {
+                  "t": "text",
+                  "v": ", observada a Lei nº 13.709/2018."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0005",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "MODELO DE EXECUÇÃO DO OBJETO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Forma de fornecimento ou de execução."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.formaFornecimento"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Prazo de entrega ou de execução."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoExecucao"
+            },
+            {
+              "t": "text",
+              "v": ", contado "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialExecucao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Local de entrega ou de execução."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.localEntrega"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "in",
+            "var": "processo.naturezaObjeto",
+            "values": [
+              "serviço comum",
+              "serviço comum de natureza continuada",
+              "serviço especial",
+              "serviço comum de engenharia",
+              "serviço especial de engenharia"
+            ]
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Rotina de execução do serviço."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " "
+                },
+                {
+                  "t": "var",
+                  "name": "tr.rotinasExecucaoServico"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Recebimento provisório."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O objeto será recebido provisoriamente pelo responsável pelo acompanhamento e pela fiscalização, no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoRecebimentoProvisorio"
+            },
+            {
+              "t": "text",
+              "v": ", contado "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialRecebimentoProvisorio"
+            },
+            {
+              "t": "text",
+              "v": ", para posterior verificação da conformidade com as exigências deste Termo de Referência."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Recebimento definitivo."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O objeto será recebido definitivamente por servidor ou comissão designada pela autoridade competente, no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoRecebimentoDefinitivo"
+            },
+            {
+              "t": "text",
+              "v": ", contado do recebimento provisório, mediante termo detalhado que comprove o atendimento das exigências contratuais."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Rejeição."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O objeto em desacordo com as especificações será rejeitado, no todo ou em parte, e deverá ser substituído ou corrigido pelo contratado no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoSubstituicaoObjeto"
+            },
+            {
+              "t": "text",
+              "v": ", sem ônus para a Administração."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O recebimento provisório ou definitivo não exclui a responsabilidade civil pela solidez e pela segurança do objeto nem a responsabilidade ético-profissional pela perfeita execução do contrato, nos limites estabelecidos pela lei ou pelo contrato."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Obrigações específicas do contratado."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.obrigacoesEspecificasContratado"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Obrigações específicas do contratante."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.obrigacoesEspecificasContratante"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.matrizDeRiscos",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Matriz de riscos."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " A alocação dos riscos entre o contratante e o contratado, com a caracterização dos eventos supervenientes e as respectivas responsabilidades, é a seguinte: "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.matrizRiscosContratual"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.pastaTecnica",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Documentos técnicos complementares."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Integram este Termo de Referência os seguintes documentos técnicos: "
+                },
+                {
+                  "t": "var",
+                  "name": "processo.descricaoPastaTecnica"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0006",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "MODELO DE GESTÃO DO CONTRATO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Gestão e fiscalização."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " A execução do contrato será acompanhada e fiscalizada por representantes da Administração especialmente designados pela autoridade competente, nos termos do art. 117 da Lei nº 14.133/2021: gestor do contrato — "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.gestorContrato"
+            },
+            {
+              "t": "text",
+              "v": "; fiscal do contrato — "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.fiscalContrato"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Registro de ocorrências."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O fiscal anotará em registro próprio todas as ocorrências relacionadas à execução do contrato e determinará o que for necessário para a regularização das faltas ou dos defeitos observados."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Comunicação."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " As comunicações entre a Administração e o contratado serão realizadas por escrito, por meio de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.canalComunicacaoContrato"
+            },
+            {
+              "t": "text",
+              "v": ", e juntadas ao processo."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Preposto."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O contratado manterá preposto aceito pela Administração, no local da execução quando necessário, para representá-lo na execução do contrato."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Indicadores e rotina de fiscalização."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.rotinaFiscalizacao"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Sanções."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O descumprimento das obrigações sujeitará o contratado às sanções previstas nos arts. 155 a 163 da Lei nº 14.133/2021, na forma do instrumento contratual, assegurados o contraditório e a ampla defesa."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0007",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "CRITÉRIOS DE MEDIÇÃO E DE PAGAMENTO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Medição."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.criterioMedicao"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Pagamento."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.formaPagamento"
+            },
+            {
+              "t": "text",
+              "v": ". O pagamento será efetuado no prazo de "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.prazoPagamento"
+            },
+            {
+              "t": "text",
+              "v": ", contado "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.marcoInicialPagamento"
+            },
+            {
+              "t": "text",
+              "v": ", mediante a apresentação do documento fiscal e a liquidação da despesa, observada a ordem cronológica de pagamentos prevista no art. 141 da Lei nº 14.133/2021."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Documentos para a liquidação."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.documentosLiquidacao"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Reajuste."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " Os preços serão reajustados pelo índice "
+            },
+            {
+              "t": "var",
+              "name": "contratacao.indiceReajuste"
+            },
+            {
+              "t": "text",
+              "v": ", com data-base vinculada à data do orçamento estimado, observado o interregno mínimo de 1 (um) ano, nos termos do art. 25, § 7º, e do art. 92, inciso V, da Lei nº 14.133/2021."
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.repactuacao",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Repactuação."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Por se tratar de serviço contínuo com regime de dedicação exclusiva de mão de obra ou predominância de mão de obra, o reajustamento dos custos de mão de obra se dará por repactuação, na forma do art. 135 da Lei nº 14.133/2021, observada a seguinte regra para os demais custos: "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.regraCustosMercadoRepactuacao"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.remuneracaoVariavel",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Remuneração variável."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " O pagamento será vinculado ao desempenho do contratado, com base nas metas, nos padrões de qualidade e nos critérios de sustentabilidade a seguir, nos termos do art. 144 da Lei nº 14.133/2021: "
+                },
+                {
+                  "t": "var",
+                  "name": "tr.criteriosRemuneracaoVariavel"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "É vedado o pagamento antecipado, salvo nas hipóteses e com as garantias admitidas em lei, previstas expressamente no processo."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0008",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "FORMA E CRITÉRIOS DE SELEÇÃO DO FORNECEDOR"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Forma de seleção."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O fornecedor será selecionado por meio de "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.formaSelecaoFornecedor"
+            },
+            {
+              "t": "text",
+              "v": ", pelas seguintes razões: "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.justificativaFormaSelecao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Critério de julgamento."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " O critério de julgamento será o de "
+            },
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "var",
+                  "name": "julgamento.criterioJulgamento"
+                }
+              ]
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "julgamento.criterioJulgamento",
+                "value": "maior desconto"
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", com desconto incidente sobre "
+                },
+                {
+                  "t": "var",
+                  "name": "julgamento.baseIncidenciaDesconto"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": ", por ser o adequado à natureza do objeto: "
+            },
+            {
+              "t": "var",
+              "name": "julgamento.justificativaCriterioJulgamento"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Forma de adjudicação."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " A adjudicação será feita "
+            },
+            {
+              "t": "var",
+              "name": "tr.formaAdjudicacao"
+            },
+            {
+              "t": "text",
+              "v": ", conforme a justificativa de parcelamento do Estudo Técnico Preliminar."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Microempresas e empresas de pequeno porte."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " Aplica-se o enquadramento por item ou lote definido no Estudo Técnico Preliminar, nos termos dos arts. 42 a 49 da Lei Complementar nº 123/2006"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.beneficioAfastado",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", inclusive quanto ao afastamento motivado dos benefícios: "
+                },
+                {
+                  "t": "var",
+                  "name": "etp.justificativaArt49Lc123"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "consorcio",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_VEDACAO_CONSORCIO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.consorcio",
+                "value": "veda"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Consórcio."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Não será admitida a participação de pessoas jurídicas reunidas em consórcio, pelas seguintes razões: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "participacao.justificativaVedacaoConsorcio"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_PARTICIPACAO_CONSORCIO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.consorcio",
+                "value": "admite"
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "strong",
+                      "v": [
+                        {
+                          "t": "text",
+                          "v": "Consórcio."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "text",
+                      "v": " Será admitida a participação de pessoas jurídicas reunidas em consórcio, nos termos do art. 15 da Lei nº 14.133/2021."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Qualificação técnica."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "habilitacao.requisitosQualificacaoTecnica"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "level": 2,
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Justificativa."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " "
+            },
+            {
+              "t": "var",
+              "name": "habilitacao.justificativaQualificacaoTecnica"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.exigeBalanco",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Qualificação econômico-financeira."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Será exigida a comprovação dos seguintes índices: "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.indicesEconomicoFinanceiros"
+                },
+                {
+                  "t": "text",
+                  "v": ", pelas seguintes razões: "
+                },
+                {
+                  "t": "var",
+                  "name": "habilitacao.justificativaQualificacaoEconomica"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.exigeGarantiaContratual",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Garantia contratual."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " Será exigida garantia de "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.percentualGarantiaContratual"
+                },
+                {
+                  "t": "text",
+                  "v": " do valor inicial do contrato, pelas seguintes razões: "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.justificativaGarantiaContratual"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "controle.utilizaSrp",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "strong",
+                  "v": [
+                    {
+                      "t": "text",
+                      "v": "Cotação no registro de preços."
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": " "
+                },
+                {
+                  "t": "var",
+                  "name": "srp.regraQuantidadeMinimaCotacaoSrp"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0009",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ESTIMATIVA DO VALOR DA CONTRATAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "anchor": "tr.item.9-1",
+          "inline": [
+            {
+              "t": "text",
+              "v": "A estimativa do valor da contratação, com os preços unitários referenciais, as memórias de cálculo, os documentos que lhe dão suporte e os parâmetros utilizados, consta do documento "
+            },
+            {
+              "t": "var",
+              "name": "pesquisaPrecos.referencia"
+            },
+            {
+              "t": "text",
+              "v": ", separado deste Termo de Referência."
+            }
+          ]
+        },
+        {
+          "t": "choice",
+          "groupKey": "orcamento",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_ORCAMENTO_PUBLICO",
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O valor total estimado da contratação é de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.valorEstimado"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", com data-base em "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.dataOrcamentoEstimado"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_ORCAMENTO_SIGILOSO",
+              "when": {
+                "op": "eq",
+                "var": "controle.orcamentoSigilosoSimNao",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "O orçamento estimado tem caráter sigiloso, nos termos do art. 24 da Lei nº 14.133/2021, e será tornado público "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.momentoDivulgacaoOrcamento"
+                    },
+                    {
+                      "t": "text",
+                      "v": ". O documento do item "
+                    },
+                    {
+                      "t": "xref",
+                      "target": "tr.item.9-1"
+                    },
+                    {
+                      "t": "text",
+                      "v": " é classificado."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0010",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "ADEQUAÇÃO ORÇAMENTÁRIA"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "srp",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_SEM_SRP",
+              "when": {
+                "op": "eq",
+                "var": "controle.utilizaSrp",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "As despesas decorrentes da contratação correrão à conta da seguinte dotação orçamentária: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.dotacaoOrcamentaria"
+                    },
+                    {
+                      "t": "text",
+                      "v": " — Fonte de recursos: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "julgamento.fonteRecursos"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_SRP_ATA",
+              "when": {
+                "op": "eq",
+                "var": "controle.utilizaSrp",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Por se tratar de registro de preços, a dotação orçamentária será indicada no momento de cada contratação decorrente da Ata."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0011",
+      "numbering": "auto",
+      "title": [
+        {
+          "t": "text",
+          "v": "RESPONSÁVEIS E APROVAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Este Termo de Referência foi elaborado pela unidade requisitante, que se responsabiliza pelas informações técnicas nele contidas."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "tr.elaboradorNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "tr.elaboradorCargo"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.responsavelTecnicoHabilitado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Responsável técnico: "
+                },
+                {
+                  "t": "var",
+                  "name": "processo.responsavelTecnicoNome"
+                },
+                {
+                  "t": "text",
+                  "v": " — "
+                },
+                {
+                  "t": "var",
+                  "name": "processo.responsavelTecnicoRegistro"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.titularUnidadeNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "dfd.titularUnidadeCargo"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "strong",
+              "v": [
+                {
+                  "t": "text",
+                  "v": "Aprovação."
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": " Aprovo este Termo de Referência."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteCargo"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

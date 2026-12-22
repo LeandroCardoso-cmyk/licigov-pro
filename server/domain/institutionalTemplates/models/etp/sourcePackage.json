@@ -1,0 +1,25 @@
+{
+  "modelKey": "ETP_ESTUDO_TECNICO_PRELIMINAR",
+  "sourceLogicalVersion": "1.0.0-draft",
+  "sourcePackage": {
+    "status": "READY_FOR_LEGAL_REVIEW",
+    "statusNote": "Rótulo DECLARADO pela própria fonte (cabeçalho do modelo-mestre). Não é evidência de aprovação jurídica nem de aprovação institucional.",
+    "model": {
+      "md": {
+        "file": "modelo-mestre-etp-v1.0.0-draft.md",
+        "sha256": "b016aaefe5289d59385e3e71283a5ffb7d713d437252d51e2e9fe927ac18b56a",
+        "bytes": 27034,
+        "role": "AUTORIDADE DE CONTEÚDO da compilação"
+      }
+    },
+    "controlReport": {
+      "md": {
+        "file": "relatorio-de-controle-dfd-etp-tr-v1.0.0-draft.md",
+        "sha256": "1e6870a3f250ea35e1a7e310619573d0932d3d62b870bf3380ab9dfeb60f1232",
+        "role": "evidência/mapeamento de apoio (não é modelo de runtime)"
+      }
+    },
+    "origin": "Acervo do Owner (Google Drive, somente leitura). A fonte NÃO é versionada no repositório (pode conter referências institucionais reais)."
+  },
+  "findings": []
+}

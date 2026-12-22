@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { trpc } from "../../lib/trpc";
 import EditalPreparationView from "./EditalPreparationView";
 import { useEditalPreparationState } from "./useEditalPreparationState";
+import type { TrReferencePin } from "@/lib/editalTemplateBridge";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import { decisionPayload, emptyDecisionForm, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
 import {
@@ -14,7 +15,7 @@ export interface EditalPreparationPanelProps {
   processId: string;
   params: EditalPreparationParams;
   /** TR oficial EXATO escolhido (id + versão + hash): as projeções do TR só existem para um pin válido. */
-  trPin?: { documentId: string; version: number; contentHash: string } | null;
+  trPin?: TrReferencePin | null;
   /** Chamado após QUALQUER registro bem-sucedido (a workspace revalida o preflight). */
   onChanged?: () => void;
   /** Abre o TR do processo (Parâmetros estruturados). */

@@ -16,10 +16,16 @@ export const IMPORT_PROVENANCE_SUBJECT = "institutional_template.import_provenan
 export const IMPORT_PROVENANCE_DECISION_TYPE = "template_import_provenance" as const;
 export const IMPORT_PROVENANCE_OUTCOME = "registrado" as const;
 
+/**
+ * Chaves de escopo lidas = EXATAMENTE as gravadas por `encodeImportProvenance` (que percorre `SCOPE_DIMENSIONS`). Derivadas da mesma lista para que
+ * gravação e leitura nunca divirjam (MODEL-PROVENANCE-INTEGRITY-01: `scope.nature` era gravada e descartada na leitura ⇒ divergência falsa nos contratos).
+ */
+const SCOPE_KEYS = SCOPE_DIMENSIONS.map((d) => `scope.${d}` as const);
+
 const KEYS = [
   "templateKey", "displayName", "sourceLogicalVersion", "sourceSha256", "sourceFormat", "revisionSemanticHash", "recordedAt",
   "inventorySha256", "inputsTotal", "controlOnlyInputs", "conditionTypes",
-  "scope.modality", "scope.form", "scope.platform", "scope.regime", "scope.criterion",
+  ...SCOPE_KEYS,
   ...ORIGIN_KEYS,
 ] as const;
 

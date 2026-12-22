@@ -6,6 +6,7 @@
  * Padrão getDb(): degrada graciosamente sem DB. Multi-tenant por organization_id.
  */
 
+import { identityAdmits, registerContractingSubjectTx } from "./contractingSubject";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
@@ -132,6 +133,8 @@ export async function createProcessWithInitialEvent(
   if (!db) throw new Error("Banco de dados indisponível — criação de processo não persistida (fail-closed).");
   await db.transaction(async (tx) => {
     await insertProcess(p, tx); // INSERT puro: colisão ⇒ ProcessAlreadyExistsError ⇒ rollback de tudo
+    // PROMPT 15 — identidade tipada registrada na MESMA transação (id já de outro domínio ⇒ rollback de tudo).
+    await registerContractingSubjectTx(tx, { organizationId: p.organizationId, kind: "licitacao", id: p.id, correlationId: p.correlationId });
     await recordProcessEvent({
       organizationId: p.organizationId, processId: p.id,
       eventType: event.eventType, actor: event.actor, summary: event.summary,
@@ -155,6 +158,9 @@ export async function getProcess(id: string, orgId: number): Promise<Procurement
       eq(procurementProcessesTable.lifecycleState, "active"),
     )).limit(1);
   if (rows.length === 0) return null;
+  // PROMPT 15 — identidade tipada: id registrado em outro domínio/órgão, ambíguo ou conflitante NÃO resolve como Licitação
+  // (fail-closed); id legado não registrado resolve só se não existir também como workspace da Contratação Direta.
+  if (!(await identityAdmits(db, { kind: "licitacao", id, organizationId: orgId }))) return null;
   const r = rows[0];
   return {
     id: r.id, organizationId: r.organizationId, processNumber: r.processNumber, object: r.object ?? "",
@@ -722,6 +728,9 @@ export async function recordProcessEvent(params: {
     id, organizationId: params.organizationId, processId: params.processId, eventOrder: order,
     eventType: params.eventType, actor: params.actor, summary: params.summary, refId: params.refId ?? "",
     correlationId: params.correlationId,
+    // PROMPT 13 — instante gravado EXPLICITAMENTE em UTC (antes dependia do fuso da sessão MySQL via DEFAULT), coerente com a
+    // leitura (`fromDb` acrescenta "Z") e com a linha do tempo dos demais domínios.
+    createdAt: toDbDatetime(new Date().toISOString()) ?? undefined,
   };
   if (params.idempotencyKey) {
     await db.insert(processTimelineTable).values(row).onDuplicateKeyUpdate({ set: { id: sql`id` } });
@@ -807,6 +816,11 @@ export interface DraftMutationInput {
   organizationId: number;
   processId: string;
   kind: string;
+  /**
+   * OPERATIONAL-CLOSURE-01 (Frente B) — rascunho identificado pelo `doc.id` (além de org + processo + tipo): vários rascunhos do MESMO tipo
+   * no processo, um por sujeito documental (ex.: um contrato cada). Ausente ⇒ o rascunho único do processo + tipo (comportamento anterior).
+   */
+  targetById?: boolean;
   actorUserId: number;
   /** Conteúdo/estado alvo. Em criação é o documento completo (author = actor). Em atualização o
    *  conteúdo é aplicado e o originador é PRESERVADO (o author do `doc` é ignorado). */
@@ -867,6 +881,7 @@ export async function applyDraftContentMutationTx(
       eq(generatedDocumentsTable.processId, processId),
       eq(generatedDocumentsTable.organizationId, organizationId),
       eq(generatedDocumentsTable.kind, kind),
+      ...(input.targetById ? [eq(generatedDocumentsTable.id, doc.id)] : []),
     )).for("update").limit(1);
 
   const now = new Date().toISOString();
@@ -987,6 +1002,30 @@ export async function listGeneratedDocuments(processId: string, orgId: number): 
   return rows.map(r => ({ id: r.id, kind: r.kind, title: r.title, status: r.status }));
 }
 
+/**
+ * OPERATIONAL-READINESS-02 (C3) — tipos de documento com MINUTA elaborada (conteúdo não vazio) por processo, tenant-scoped, para o
+ * Centro de Operações distinguir elaboração documental de marco administrativo formal. Somente leitura; não altera etapa nem status.
+ */
+export async function listDraftedDocumentKindsByProcess(orgId: number, processIds: readonly string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (processIds.length === 0) return out;
+  const db = await getDb();
+  if (!db) return out;
+  const rows = await db.select({ processId: generatedDocumentsTable.processId, kind: generatedDocumentsTable.kind })
+    .from(generatedDocumentsTable)
+    .where(and(
+      eq(generatedDocumentsTable.organizationId, orgId),
+      inArray(generatedDocumentsTable.processId, [...processIds]),
+      sql`CHAR_LENGTH(TRIM(${generatedDocumentsTable.content})) > 0`,
+    ));
+  for (const r of rows) {
+    const list = out.get(r.processId) ?? [];
+    if (!list.includes(r.kind)) list.push(r.kind);
+    out.set(r.processId, list);
+  }
+  return out;
+}
+
 /** Carrega um documento gerado (com conteúdo) por processo + kind, tenant-scoped. */
 export async function getGeneratedDocumentByKind(
   processId: string, orgId: number, kind: string,
@@ -1024,6 +1063,30 @@ export async function getGeneratedDocumentByKind(
  * (org + processo + kind; tenant-scoped). Descreve QUEM/COMO produziu o conteúdo vigente (operação + hash
  * resultante) — base da recusa de regeneração sobre conteúdo humano. Read-only; sem DB ⇒ null.
  */
+/**
+ * PROMPT 15.2 — o conteúdo atual do rascunho DESCENDE de uma importação? Percorre o ledger de edições (mais recente
+ * primeiro): uma operação de importação ⇒ true; uma regeneração/composição COMPLETA (o texto foi refeito do zero) ⇒ false.
+ * Edições humanas, reconciliações e aceites de IA preservam a descendência (o texto continua sendo o importado, ajustado).
+ * O marcador `origem:import` em `sources` some na primeira edição; este é o registro durável.
+ */
+export async function draftDescendsFromImport(processId: string, orgId: number, kind: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db.select({ operation: generatedDocumentEditsTable.operation }).from(generatedDocumentEditsTable)
+    .where(and(
+      eq(generatedDocumentEditsTable.organizationId, orgId),
+      eq(generatedDocumentEditsTable.processId, processId),
+      eq(generatedDocumentEditsTable.kind, kind),
+    ))
+    .orderBy(desc(generatedDocumentEditsTable.id))
+    .limit(200);
+  for (const r of rows) {
+    if (r.operation === "import_promote" || r.operation === "import_replace") return true;
+    if (r.operation === "ai_regenerate" || r.operation === "dfd_regenerate" || r.operation === "template_compose") return false;
+  }
+  return false;
+}
+
 export async function getLatestDraftEdit(
   processId: string, orgId: number, kind: string,
 ): Promise<{ operation: string; actorUserId: number; newContentHash: string; createdAt: string } | null> {
@@ -1045,4 +1108,27 @@ export async function getLatestDraftEdit(
   if (rows.length === 0) return null;
   const r = rows[0];
   return { operation: r.operation, actorUserId: r.actorUserId, newContentHash: r.newContentHash, createdAt: fromDb(r.createdAt) };
+}
+
+
+/**
+ * PP-STRUCTURED-CAPTURE-01 — cotações já cadastradas do processo (tenant-scoped), como SUGESTÃO de fontes da Pesquisa de Preços.
+ * Leitura apenas: nada é gravado, nenhuma cotação é promovida a verificada. Fonte declarada fictícia fica de fora (nunca fundamenta referência).
+ */
+export async function listProcessQuotesForSources(orgId: number, processId: string): Promise<{ rows: Array<{ id: string; description: string; supplier: string; valueCents: number; provenanceKind: string | null }>; excludedFictitious: number }> {
+  const db = await getDb();
+  if (!db) return { rows: [], excludedFictitious: 0 };
+  const t = priceResearchItemsTable;
+  const found = await db.select({ id: t.id, description: t.description, supplier: t.supplier, value: t.value, kind: t.provenanceKind, obs: t.observations })
+    .from(t).where(and(eq(t.organizationId, orgId), eq(t.processId, processId))).orderBy(t.createdAt, t.id).limit(500);
+  // Proveniência EFETIVA (mesma regra do resto do módulo): nome do fornecedor que declara fictício e legado marcado também ficam de fora.
+  const kept = found.filter((q) => {
+    const obs = q.obs ?? "";
+    const legacyMarker = obs.includes(FICTITIOUS_QUOTE_MARKER);
+    return effectiveQuoteProvenance({ stored: q.kind, supplierName: q.supplier, legacyMarker, ...(legacyMarker ? { legacyNotes: obs.split(FICTITIOUS_QUOTE_MARKER).join(" ") } : {}) }) !== "ficticia";
+  });
+  return {
+    rows: kept.map((q) => ({ id: q.id, description: q.description ?? "", supplier: q.supplier ?? "", valueCents: reaisToCents(q.value), provenanceKind: q.kind })),
+    excludedFictitious: found.length - kept.length,
+  };
 }

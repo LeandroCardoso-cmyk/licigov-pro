@@ -7,6 +7,7 @@
  * - Escritas: só INSERT no ledger (append-only) e UPDATE de lifecycle/número na linha do processo; nenhum DELETE.
  * Nenhuma operação remota aqui.
  */
+import { registerContractingSubjectTx } from "./contractingSubject";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "./connection";
 import { procurementProcessesTable, procurementProcessLifecycleEventsTable } from "../../drizzle/schema";
@@ -163,6 +164,8 @@ export async function insertNextGeneration(tx: ProcurementExecutor, g: {
     if (isDuplicateKeyError(err)) throw new LifecycleWriteRaceError("lineage");
     throw err;
   }
+  // PROMPT 15 — a nova geração é um NOVO sujeito (id opaco): identidade registrada na mesma transação.
+  await registerContractingSubjectTx(tx, { organizationId: g.organizationId, kind: "licitacao", id: g.id, correlationId: g.correlationId });
 }
 
 /** Linha bruta mínima da geração (para copiar atributos administrativos na nova geração). */

@@ -115,7 +115,7 @@ describe("C — contexto do Edital consome os valores persistidos", () => {
     const { buildEditalSourceContext } = await import("../../services/authoring/editalContext");
     const set = buildEditalSourceContext({ ...base, criterioJulgamento: "Menor preço", regimeContratacao: "Empreitada por preço global" });
     expect(set.promptContext).toContain("- Critério de julgamento: Menor preço");
-    expect(set.promptContext).toContain("- Regime de contratação/execução: Empreitada por preço global");
+    expect(set.promptContext).toContain("- Regime de execução (art. 46): Empreitada por preço global");
     expect(set.promptContext).not.toContain("[REVISAR: definir critério de julgamento");
     expect(set.promptContext).not.toContain("[REVISAR: definir regime de execução");
     expect(set.missing).not.toContain("criterio_julgamento");
@@ -123,8 +123,13 @@ describe("C — contexto do Edital consome os valores persistidos", () => {
 
     const unset = buildEditalSourceContext({ ...base, criterioJulgamento: null, regimeContratacao: null });
     expect(unset.promptContext).toContain("[REVISAR: definir critério de julgamento");
-    expect(unset.promptContext).toContain("[REVISAR: definir regime de execução");
-    expect(unset.missing).toEqual(expect.arrayContaining(["criterio_julgamento", "regime_contratacao"]));
+    // PROMPT 14 / Frente G — objeto "Obra": regime vazio é DECISÃO PENDENTE ([REVISAR] + missing), sem valor inventado.
+    expect(unset.promptContext).toContain("Regime de execução (art. 46): [REVISAR: decisão necessária");
+    expect(unset.missing).toEqual(expect.arrayContaining(["criterio_julgamento", "regime_execucao"]));
+    // Fornecimento de bens: regime "não se aplica" — nunca pendência.
+    const goods = buildEditalSourceContext({ ...base, object: "Aquisição de notebooks", processObject: "Aquisição de notebooks", criterioJulgamento: null, regimeContratacao: null });
+    expect(goods.promptContext).toContain("Regime de execução (art. 46): não se aplica");
+    expect(goods.missing).not.toContain("regime_execucao");
     // Definir o fato institucional muda o digest (a minuta anterior fica "source_changed", nunca silenciosa).
     expect(set.sourcesDigest).not.toBe(unset.sourcesDigest);
   });

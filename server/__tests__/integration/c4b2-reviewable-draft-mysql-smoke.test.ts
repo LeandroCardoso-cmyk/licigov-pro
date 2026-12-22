@@ -35,7 +35,7 @@ let conn: mysql.Connection;
 async function seedEtpOrTr(org: number, processId: string, kind: "etp" | "tr", object: string) {
   // HD-01: TR NOVO exige Itens da contratação (decisão humana de quantidade prevista).
   if (kind === "tr") await createCanonicalManualItem({ organizationId: org, processId, actorUserId: AUTHOR, ensureProcess: true });
-  return generateDocument({
+  return generateDocument({ subjectKind: "licitacao",
     organizationId: org, processId, kind, object,
     correlationId: "c4b2-smoke", idempotencyKey: `gen-${org}-${processId}-${kind}`,
     actorUserId: AUTHOR, invoke: async () => buildMockProviderAuthoring(kind),

@@ -17,6 +17,7 @@
  */
 
 import { createHash } from "crypto";
+import { assessExecutionRegimeValue, assessJudgmentCriterion, disputeModeRestriction, executionRegimeState } from "@shared/editalParameterSemantics";
 import { getProcess, listIntelligentItems } from "../../db/procurement";
 import { fictitiousPriceBlocker } from "../priceGovernanceService";
 import { authorityLabel, authorityMarker, resolveAuthoritativeUpstream, type AuthoritativeUpstream, type UpstreamAuthority } from "./upstreamAuthority";
@@ -33,7 +34,7 @@ import {
   confirmedCatalogFromDecision, resolveCanonicalDocumentItems, type CanonicalItemsState, type ContextItem,
 } from "./authoringContext";
 import { selectDocumentExcerpt, sha256Hex } from "../../domain/canonicalJson";
-import { globalEstimateLabel } from "../../../shared/estimateLabel";
+import { globalEstimateText } from "../../../shared/estimateLabel";
 
 /**
  * Versão do contrato de montagem de contexto do Edital (compõe o digest/lineage).
@@ -181,17 +182,40 @@ export function buildEditalSourceContext(input: EditalSourceInputs): EditalSourc
   lines.push(`- Forma: ${input.form}`);
   lines.push(`- Plataforma: ${input.platform ?? "(não aplicável / presencial)"}`);
   if (input.processNumber) lines.push(`- Número do processo: ${input.processNumber}`);
-  if (input.criterioJulgamento && input.criterioJulgamento.trim()) {
-    lines.push(`- Critério de julgamento: ${input.criterioJulgamento.trim()}`);
+  const jc = assessJudgmentCriterion(input.modality, input.criterioJulgamento);
+  if (jc.kind === "valid") {
+    lines.push(`- Critério de julgamento: ${input.criterioJulgamento!.trim()}`);
+    // DOC-QUAL-01 — restrição LEGAL do modo de disputa decorrente do critério (art. 56, §§ 1º e 2º): regra da Lei, não decisão.
+    const disputeRule = disputeModeRestriction(jc.canonical);
+    if (disputeRule) lines.push(`- Modo de disputa — restrição legal: ${disputeRule}`);
+  } else if (jc.kind !== "empty") {
+    // PROMPT 14.1 — valor LEGADO preservado (não reescrito), mas não validado para a modalidade: decisão humana pendente.
+    lines.push(`- Critério de julgamento registrado: ${input.criterioJulgamento!.trim()} — [REVISAR: critério ${jc.kind === "incompatible" ? "incompatível com a modalidade" : "fora da lista do art. 33 ou sem mapeamento para a modalidade"}; decisão necessária]`);
+    missing.push("criterio_julgamento");
   } else {
     lines.push("- Critério de julgamento: [REVISAR: definir critério de julgamento conforme o objeto e a Lei 14.133/2021]");
     missing.push("criterio_julgamento");
   }
-  if (input.regimeContratacao && input.regimeContratacao.trim()) {
-    lines.push(`- Regime de contratação/execução: ${input.regimeContratacao.trim()}`);
+  // PROMPT 11 / GOV-006 — regime de execução (art. 46) ≠ forma de adjudicação. "Por item/lote/global" digitado no campo de regime é
+  // apresentado à IA como o que é (forma de adjudicação/disputa); regime vazio NÃO é lacuna para fornecimento de bens.
+  const regime = assessExecutionRegimeValue(input.regimeContratacao);
+  if (regime.kind === "ok") {
+    lines.push(`- Regime de execução (art. 46): ${input.regimeContratacao!.trim()}`);
+  } else if (regime.kind === "adjudication_value") {
+    lines.push(`- Forma de adjudicação/disputa informada: ${input.regimeContratacao!.trim()} (registrada no campo de regime — NÃO é regime de execução)`);
+    lines.push("- Regime de execução (art. 46): não definido — aplica-se a obras e serviços; em fornecimento de bens não se aplica. Não escreva \"regime de execução por item\".");
   } else {
-    lines.push("- Regime de contratação/execução: [REVISAR: definir regime de execução aplicável]");
-    missing.push("regime_contratacao");
+    // PROMPT 14 — estado pela natureza do objeto (sem contradição com a orientação do formulário): bens ⇒ NÃO SE APLICA
+    // (nunca vira pendência); serviço/obra ⇒ aplicável e pendente; natureza não sustentada ⇒ aplicabilidade a confirmar.
+    const state = executionRegimeState({ value: null, object: objeto });
+    if (state === "not_applicable") {
+      lines.push("- Regime de execução (art. 46): não se aplica — o objeto é fornecimento de bens. Não mencione regime de execução no Edital.");
+    } else if (state === "pending") {
+      lines.push("- Regime de execução (art. 46): [REVISAR: decisão necessária — regime de execução do serviço/obra]");
+      missing.push("regime_execucao");
+    } else {
+      lines.push("- Regime de execução (art. 46): não definido — aplica-se a obras e serviços; em fornecimento de bens não se aplica (se o objeto for serviço, '[REVISAR: decisão necessária — regime de execução]').");
+    }
   }
   lines.push("");
 
@@ -249,7 +273,9 @@ export function buildEditalSourceContext(input: EditalSourceInputs): EditalSourc
         + (it.suspectedQuoteCount ? ` · ${suspectedQuotesReviewText(it.suspectedQuoteCount)}` : "");
       lines.push(`- ${it.description || "[item sem descrição]"} — ${formatQuantityOrReview(it.quantity)} ${it.unit}${canonical ? " (quantidade prevista)" : ""}${lot ? ` · lote ${lot}` : ""}${price}${catmat}${flag}${fict}`);
     }
-    lines.push(`- ${globalEstimateLabel(estimate)}: ${formatBRL(estimate.globalTotalCents)}`);
+    // PROMPT 08 / D-5 — sem preço de referência o total é INDISPONÍVEL (texto M8), nunca "R$ 0,00".
+    const globalLine = globalEstimateText(estimate);
+    lines.push(`- ${globalLine.available ? globalLine.text : `Valor estimado global: [REVISAR: ${globalLine.text}]`}`);
     lines.push("");
   } else {
     missing.push("itens");

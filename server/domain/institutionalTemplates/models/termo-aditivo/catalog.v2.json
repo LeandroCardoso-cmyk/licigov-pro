@@ -1,0 +1,1372 @@
+{
+  "format": "tpl-catalog/2",
+  "version": "termo-aditivo/1.0.0-draft.c3",
+  "vars": [
+    {
+      "name": "aditivo.dataEfeitosReequilibrio",
+      "source": "PROCESS",
+      "path": "aditivo.dataEfeitosReequilibrio",
+      "description": "[Ato — preenchido por pessoa; início dos efeitos dos novos preços; TA_DATA_EFEITOS_REEQUILIBRIO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoReequilibrio",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.dataFimNovoPeriodo",
+      "source": "PROCESS",
+      "path": "aditivo.dataFimNovoPeriodo",
+      "description": "[Ato — preenchido por pessoa; fim do novo período/prazo — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_DATA_FIM_NOVO_PERIODO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoProrrogacaoVigencia",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.dataInicioNovoPeriodo",
+      "source": "PROCESS",
+      "path": "aditivo.dataInicioNovoPeriodo",
+      "description": "[Ato — preenchido por pessoa; início do novo período de vigência — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_DATA_INICIO_NOVO_PERIODO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoProrrogacaoVigencia",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoTipoProrrogacao",
+            "value": "continuo"
+          }
+        ]
+      }
+    },
+    {
+      "name": "aditivo.dataPedidoReequilibrio",
+      "source": "PROCESS",
+      "path": "aditivo.dataPedidoReequilibrio",
+      "description": "[Ato — preenchido por pessoa; data do pedido do contratado; TA_DATA_PEDIDO_REEQUILIBRIO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoReequilibrio",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.demonstracaoVantajosidade",
+      "source": "PROCESS",
+      "path": "aditivo.demonstracaoVantajosidade",
+      "description": "[Ato — preenchido por pessoa; documento que demonstra a vantajosidade (pesquisa de preços ou nota técnica); TA_DEMONSTRACAO_VANTAJOSIDADE]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoProrrogacaoVigencia",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoTipoProrrogacao",
+            "value": "continuo"
+          }
+        ]
+      }
+    },
+    {
+      "name": "aditivo.descricaoAlteracaoQualitativa",
+      "source": "PROCESS",
+      "path": "aditivo.descricaoAlteracaoQualitativa",
+      "description": "[Ato — preenchido por pessoa; descrição da alteração (área técnica); TA_DESCRICAO_ALTERACAO_QUALITATIVA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoQualitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.dotacaoOrcamentaria",
+      "source": "PROCESS",
+      "path": "aditivo.dotacaoOrcamentaria",
+      "description": "[Ato — preenchido por pessoa; dotação da despesa DESTE termo (contabilidade); diverge de julgamento.dotacaoOrcamentaria do edital por ser do ato/exercício; DOTACAO_ORCAMENTARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoReflexoFinanceiro",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.elementoAlterado",
+      "source": "PROCESS",
+      "path": "aditivo.elementoAlterado",
+      "description": "[Ato — preenchido por pessoa; elemento alterado; TA_ELEMENTO_ALTERADO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "projeto",
+        "especificação técnica"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoQualitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.elementoRegime",
+      "source": "PROCESS",
+      "path": "aditivo.elementoRegime",
+      "description": "[Ato — preenchido por pessoa; elemento alterado; TA_ELEMENTO_REGIME]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "regime de execução",
+        "modo de fornecimento"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoRegimeFornecimento",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.eventoReequilibrio",
+      "source": "PROCESS",
+      "path": "aditivo.eventoReequilibrio",
+      "description": "[Ato — preenchido por pessoa; evento posterior à proposta que fundamenta o reequilíbrio (análise técnica); a IA não propõe; TA_EVENTO_REEQUILIBRIO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoReequilibrio",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.finalidadeResumida",
+      "source": "PROCESS",
+      "path": "aditivo.finalidadeResumida",
+      "description": "[Ato — preenchido por pessoa; finalidade do aditivo em uma frase; a IA pode PROPOR (revisão humana), mas o campo é obrigatório; TA_FINALIDADE_RESUMIDA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "aditivo.fonteRecursos",
+      "source": "PROCESS",
+      "path": "aditivo.fonteRecursos",
+      "description": "[Ato — preenchido por pessoa; fonte de recursos da despesa deste termo (contabilidade); FONTE_RECURSOS]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoReflexoFinanceiro",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.garantiaDocumento",
+      "source": "PROCESS",
+      "path": "aditivo.garantiaDocumento",
+      "description": "[Ato — preenchido por pessoa; documento da nova garantia (apólice, carta de fiança…); TA_GARANTIA_DOCUMENTO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSubstituicaoGarantia",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.garantiaModalidadeNova",
+      "source": "PROCESS",
+      "path": "aditivo.garantiaModalidadeNova",
+      "description": "[Ato — preenchido por pessoa; nova modalidade de garantia (art. 96, § 1º; lista controlada pendente de curadoria); TA_GARANTIA_MODALIDADE_NOVA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSubstituicaoGarantia",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.garantiaValidade",
+      "source": "PROCESS",
+      "path": "aditivo.garantiaValidade",
+      "description": "[Ato — preenchido por pessoa; validade da nova garantia; TA_GARANTIA_VALIDADE]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSubstituicaoGarantia",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.garantiaValor",
+      "source": "PROCESS",
+      "path": "aditivo.garantiaValor",
+      "description": "[Ato — preenchido por pessoa; valor da nova garantia; TA_GARANTIA_VALOR]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSubstituicaoGarantia",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.justificativaAcrescimo",
+      "source": "PROCESS",
+      "path": "aditivo.justificativaAcrescimo",
+      "description": "[Ato — preenchido por pessoa; justificativa técnica do acréscimo (área requisitante); TA_JUSTIFICATIVA_ACRESCIMO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAcrescimoQuantitativo",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.justificativaPagamento",
+      "source": "PROCESS",
+      "path": "aditivo.justificativaPagamento",
+      "description": "[Ato — preenchido por pessoa; circunstância superveniente; TA_JUSTIFICATIVA_PAGAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoFormaPagamento",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.justificativaQualitativa",
+      "source": "PROCESS",
+      "path": "aditivo.justificativaQualitativa",
+      "description": "[Ato — preenchido por pessoa; fato superveniente que justifica a alteração; TA_JUSTIFICATIVA_QUALITATIVA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoQualitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.justificativaRegime",
+      "source": "PROCESS",
+      "path": "aditivo.justificativaRegime",
+      "description": "[Ato — preenchido por pessoa; inaplicabilidade técnica dos termos originais; TA_JUSTIFICATIVA_REGIME]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoRegimeFornecimento",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.justificativaSupressao",
+      "source": "PROCESS",
+      "path": "aditivo.justificativaSupressao",
+      "description": "[Ato — preenchido por pessoa; justificativa da supressão; TA_JUSTIFICATIVA_SUPRESSAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSupressaoQuantitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.listaAlteracoes",
+      "source": "PROCESS",
+      "path": "aditivo.listaAlteracoes",
+      "description": "[Ato — preenchido por pessoa; alterações deste termo — o mestre prevê DERIVAÇÃO automática dos blocos ativos; derivação inexistente hoje: informado por pessoa (PENDÊNCIA); TA_LISTA_ALTERACOES]",
+      "type": "list",
+      "renderable": true,
+      "required": true,
+      "itemType": "string"
+    },
+    {
+      "name": "aditivo.materiaisAdquiridosSupressao",
+      "source": "PROCESS",
+      "path": "aditivo.materiaisAdquiridosSupressao",
+      "description": "[Ato — preenchido por pessoa; materiais adquiridos a indenizar, ou \"não há\" (fiscalização); TA_MATERIAIS_ADQUIRIDOS_SUPRESSAO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSupressaoQuantitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.motivoProrrogacaoEscopo",
+      "source": "PROCESS",
+      "path": "aditivo.motivoProrrogacaoEscopo",
+      "description": "[Ato — preenchido por pessoa; razões do novo prazo de execução (fiscalização); TA_MOTIVO_PRORROGACAO_ESCOPO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoProrrogacaoVigencia",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoTipoProrrogacao",
+            "value": "escopo"
+          }
+        ]
+      }
+    },
+    {
+      "name": "aditivo.novaFormaPagamento",
+      "source": "PROCESS",
+      "path": "aditivo.novaFormaPagamento",
+      "description": "[Ato — preenchido por pessoa; nova forma de pagamento; TA_NOVA_FORMA_PAGAMENTO]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoFormaPagamento",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.percentualAcrescimo",
+      "source": "PROCESS",
+      "path": "aditivo.percentualAcrescimo",
+      "description": "[Ato — preenchido por pessoa; percentual do acréscimo sobre o valor inicial atualizado — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_PERCENTUAL_ACRESCIMO]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAcrescimoQuantitativo",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.percentualSupressao",
+      "source": "PROCESS",
+      "path": "aditivo.percentualSupressao",
+      "description": "[Ato — preenchido por pessoa; percentual da supressão — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_PERCENTUAL_SUPRESSAO]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSupressaoQuantitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.periodoProrrogacao",
+      "source": "PROCESS",
+      "path": "aditivo.periodoProrrogacao",
+      "description": "[Ato — preenchido por pessoa; período da prorrogação; TA_PERIODO_PRORROGACAO]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoProrrogacaoVigencia",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.prazoProrrogadoTipo",
+      "source": "PROCESS",
+      "path": "aditivo.prazoProrrogadoTipo",
+      "description": "[Ato — preenchido por pessoa; prazo prorrogado no contrato por escopo; TA_PRAZO_PRORROGADO_TIPO]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "execução",
+        "execução e vigência"
+      ],
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoProrrogacaoVigencia",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoTipoProrrogacao",
+            "value": "escopo"
+          }
+        ]
+      }
+    },
+    {
+      "name": "aditivo.quadroAcrescimos",
+      "source": "PROCESS",
+      "path": "aditivo.quadroAcrescimos",
+      "description": "[Ato — preenchido por pessoa; itens acrescidos (fiscalização/sistema); TA_QUADRO_ACRESCIMOS]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "label": "Unidade"
+        },
+        {
+          "key": "quantidadeOriginal",
+          "type": "number",
+          "label": "Quantidade original"
+        },
+        {
+          "key": "quantidadeAlterada",
+          "type": "number",
+          "label": "Quantidade alterada"
+        },
+        {
+          "key": "precoUnitario",
+          "type": "money",
+          "label": "Preço unitário"
+        },
+        {
+          "key": "valor",
+          "type": "money",
+          "label": "Valor"
+        }
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAcrescimoQuantitativo",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.quadroReequilibrio",
+      "source": "PROCESS",
+      "path": "aditivo.quadroReequilibrio",
+      "description": "[Ato — preenchido por pessoa; preços vigentes e reequilibrados por item (análise técnica); a IA não calcula; TA_QUADRO_REEQUILIBRIO]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item"
+        },
+        {
+          "key": "precoVigente",
+          "type": "money",
+          "label": "Preço vigente"
+        },
+        {
+          "key": "precoReequilibrado",
+          "type": "money",
+          "label": "Preço reequilibrado"
+        },
+        {
+          "key": "variacao",
+          "type": "percent",
+          "label": "Variação"
+        },
+        {
+          "key": "fonteComprovacao",
+          "type": "text",
+          "label": "Fonte de comprovação"
+        }
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoReequilibrio",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.quadroSupressoes",
+      "source": "PROCESS",
+      "path": "aditivo.quadroSupressoes",
+      "description": "[Ato — preenchido por pessoa; itens suprimidos (fiscalização/sistema); TA_QUADRO_SUPRESSOES]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "columns": [
+        {
+          "key": "item",
+          "type": "string",
+          "label": "Item"
+        },
+        {
+          "key": "descricao",
+          "type": "text",
+          "label": "Descrição"
+        },
+        {
+          "key": "unidade",
+          "type": "string",
+          "label": "Unidade"
+        },
+        {
+          "key": "quantidadeOriginal",
+          "type": "number",
+          "label": "Quantidade original"
+        },
+        {
+          "key": "quantidadeAlterada",
+          "type": "number",
+          "label": "Quantidade alterada"
+        },
+        {
+          "key": "precoUnitario",
+          "type": "money",
+          "label": "Preço unitário"
+        },
+        {
+          "key": "valor",
+          "type": "money",
+          "label": "Valor"
+        }
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSupressaoQuantitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.referenciaAnaliseReequilibrio",
+      "source": "PROCESS",
+      "path": "aditivo.referenciaAnaliseReequilibrio",
+      "description": "[Ato — preenchido por pessoa; análise técnica do pedido; TA_REFERENCIA_ANALISE_REEQUILIBRIO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoReequilibrio",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.referenciaAnuenciaContratado",
+      "source": "PROCESS",
+      "path": "aditivo.referenciaAnuenciaContratado",
+      "description": "[Ato — preenchido por pessoa; anuência expressa do contratado à supressão acima de 25%; TA_REFERENCIA_ANUENCIA_CONTRATADO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoSupressaoQuantitativa",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoSupressaoAcima25Consensual",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "aditivo.referenciaApuracaoFalhaProjeto",
+      "source": "PROCESS",
+      "path": "aditivo.referenciaApuracaoFalhaProjeto",
+      "description": "[Ato — preenchido por pessoa; processo de apuração da falha de projeto; TA_REFERENCIA_APURACAO_FALHA_PROJETO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoAlteracaoQualitativa",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoFalhaProjeto",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "aditivo.referenciaAutorizacao",
+      "source": "PROCESS",
+      "path": "aditivo.referenciaAutorizacao",
+      "description": "[Ato — preenchido por pessoa; ato de autorização da autoridade competente; TA_REFERENCIA_AUTORIZACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "aditivo.referenciaDisponibilidadeOrcamentaria",
+      "source": "PROCESS",
+      "path": "aditivo.referenciaDisponibilidadeOrcamentaria",
+      "description": "[Ato — preenchido por pessoa; manifestação do setor de contabilidade sobre a disponibilidade; CD_REFERENCIA_DISPONIBILIDADE_ORCAMENTARIA]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoReflexoFinanceiro",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.referenciaJustificativa",
+      "source": "PROCESS",
+      "path": "aditivo.referenciaJustificativa",
+      "description": "[Ato — preenchido por pessoa; documento da justificativa técnica (área requisitante ou fiscalização); TA_REFERENCIA_JUSTIFICATIVA]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "aditivo.referenciaMemoriaNovosPrecos",
+      "source": "PROCESS",
+      "path": "aditivo.referenciaMemoriaNovosPrecos",
+      "description": "[Ato — preenchido por pessoa; memória de cálculo dos preços unitários novos (art. 127); TA_REFERENCIA_MEMORIA_NOVOS_PRECOS]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoAcrescimoQuantitativo",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoNovosPrecosUnitarios",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "aditivo.reflexoFinanceiroQualitativa",
+      "source": "PROCESS",
+      "path": "aditivo.reflexoFinanceiroQualitativa",
+      "description": "[Ato — preenchido por pessoa; reflexo financeiro da alteração qualitativa; TA_REFLEXO_FINANCEIRO_QUALITATIVA]",
+      "type": "text",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoQualitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.regimeAnterior",
+      "source": "PROCESS",
+      "path": "aditivo.regimeAnterior",
+      "description": "[Ato — preenchido por pessoa; regime/modo anterior (o relatório indica fonte Contrato, mas o registro do contrato não tem campo estruturado de regime/modo — PENDÊNCIA); TA_REGIME_ANTERIOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoRegimeFornecimento",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.regimeNovo",
+      "source": "PROCESS",
+      "path": "aditivo.regimeNovo",
+      "description": "[Ato — preenchido por pessoa; novo regime/modo; TA_REGIME_NOVO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoRegimeFornecimento",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.seguradoraRepresentante",
+      "source": "PROCESS",
+      "path": "aditivo.seguradoraRepresentante",
+      "description": "[Ato — preenchido por pessoa; representante da seguradora interveniente que assina este termo; CT_SEGURADORA_REPRESENTANTE]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "contrato.seguroGarantiaComRetomada",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.valorAcrescimo",
+      "source": "PROCESS",
+      "path": "aditivo.valorAcrescimo",
+      "description": "[Ato — preenchido por pessoa; valor do acréscimo — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_VALOR_ACRESCIMO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoAcrescimoQuantitativo",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.valorAtualizadoPosterior",
+      "source": "PROCESS",
+      "path": "aditivo.valorAtualizadoPosterior",
+      "description": "[Ato — preenchido por pessoa; valor do contrato após este termo — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_VALOR_ATUALIZADO_POSTERIOR]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "aditivo.valorSupressao",
+      "source": "PROCESS",
+      "path": "aditivo.valorSupressao",
+      "description": "[Ato — preenchido por pessoa; valor da supressão — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_VALOR_SUPRESSAO]",
+      "type": "money",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoSupressaoQuantitativa",
+        "value": true
+      }
+    },
+    {
+      "name": "aditivo.vigenciaPosterior",
+      "source": "PROCESS",
+      "path": "aditivo.vigenciaPosterior",
+      "description": "[Ato — preenchido por pessoa; vigência após este termo — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_VIGENCIA_POSTERIOR]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "aditivo.vigenciaTotalAcumulada",
+      "source": "PROCESS",
+      "path": "aditivo.vigenciaTotalAcumulada",
+      "description": "[Ato — preenchido por pessoa; vigência total com a prorrogação (≤ 10 anos) — o mestre prevê CÁLCULO DO SISTEMA; calculadora inexistente hoje: enquanto pendente, valor informado e conferido por pessoa (PENDÊNCIA); TA_VIGENCIA_TOTAL_ACUMULADA]",
+      "type": "duration",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "and",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoProrrogacaoVigencia",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoTipoProrrogacao",
+            "value": "continuo"
+          }
+        ]
+      }
+    },
+    {
+      "name": "contratacao.formaAssinaturaContrato",
+      "source": "POLICY",
+      "path": "formaAssinaturaContrato",
+      "description": "Forma de assinatura [Política; validação: —; FORMA_ASSINATURA_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contratacao.percentualGarantiaContratual",
+      "source": "PROCESS",
+      "path": "percentualGarantiaContratual",
+      "description": "Percentual da garantia [Processo; validação: Até 5%; até 10% com justificativa; PERCENTUAL_GARANTIA_CONTRATUAL]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "contrato.garantiaModalidade",
+      "source": "CONTRACT",
+      "path": "garantia.modalidade",
+      "description": "Modalidade da garantia prestada (art. 96, § 1º; lista controlada pendente de curadoria) [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); TA_GARANTIA_MODALIDADE_ANTERIOR / EX_GARANTIA_MODALIDADE]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.exigeGarantiaContratual",
+        "value": true
+      }
+    },
+    {
+      "name": "contrato.instrumentosAnteriores",
+      "source": "CONTRACT",
+      "path": "historico.instrumentosAnteriores",
+      "description": "Aditivos e apostilas anteriores (número, data e objeto), ou \"não há\" [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); histórico do contrato; TA_ADITIVOS_ANTERIORES]",
+      "type": "list",
+      "renderable": true,
+      "required": true,
+      "itemType": "string"
+    },
+    {
+      "name": "contrato.quadroLimitesArt125",
+      "source": "CONTRACT",
+      "path": "historico.quadroLimitesArt125",
+      "description": "Quadro de limites do art. 125 calculado do histórico (valor inicial atualizado; acréscimos e supressões acumulados em R$ e %; limite aplicável; saldo) [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); calculadora pendente; TA_QUADRO_LIMITES_ART125]",
+      "type": "table",
+      "renderable": true,
+      "required": false,
+      "columns": [
+        {
+          "key": "rubrica",
+          "type": "string",
+          "label": "Rubrica"
+        },
+        {
+          "key": "valor",
+          "type": "money",
+          "label": "Valor",
+          "required": false
+        },
+        {
+          "key": "percentual",
+          "type": "percent",
+          "label": "Percentual",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "contrato.seguradoraRazaoSocial",
+      "source": "CONTRACT",
+      "path": "garantia.seguradoraRazaoSocial",
+      "description": "Seguradora interveniente (apólice) [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); CT_SEGURADORA_RAZAO_SOCIAL]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "contrato.seguroGarantiaComRetomada",
+        "value": true
+      }
+    },
+    {
+      "name": "contrato.seguroGarantiaComRetomada",
+      "source": "CONTRACT",
+      "path": "garantia.seguroComRetomada",
+      "description": "Garantia por seguro-garantia com cláusula de retomada (art. 102) [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2)] [controle; nasce desativado]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "contrato.sequenciaInstrumento",
+      "source": "CONTRACT",
+      "path": "instrumento.sequencia",
+      "description": "Ordem do instrumento (aditivo/apostila) no contrato [Contrato — sujeito documental; resolvedor CONTRACT pendente (SUBJECT_BOUND_SOURCES_2); domínio: sequência alocada sob o lock do contrato (nextAddendumSequenceUnderLock / nextApostilleSequenceUnderLock); TA_NUMERO_ADITIVO / AP_NUMERO_APOSTILA]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contrato.valorAtual",
+      "source": "CONTRACT",
+      "path": "valorAtual",
+      "description": "Valor do contrato vigente antes deste termo (inclui acréscimos e supressões anteriores) — não é a base do art. 125 [Contrato — sujeito documental; informado e conferido por pessoa; TA_VALOR_ATUALIZADO_ANTERIOR]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "contrato.valorInicialAtualizado",
+      "source": "CONTRACT",
+      "path": "historico.valorInicialAtualizado",
+      "description": "Valor inicial atualizado = valor inicial + reajustes, repactuações e reequilíbrios registrados — BASE dos limites do art. 125 (não é o valor vigente antes do termo) [Contrato — sujeito documental; informado e conferido por pessoa; cálculo do histórico pendente]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "decisao.aditivoAcrescimoQuantitativo",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoAcrescimoQuantitativo",
+      "description": "Cláusula de acréscimo quantitativo (art. 124, I, \"b\") [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoAlteracaoFormaPagamento",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoAlteracaoFormaPagamento",
+      "description": "Cláusula de alteração da forma de pagamento (art. 124, II, \"c\") [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoAlteracaoQualitativa",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoAlteracaoQualitativa",
+      "description": "Cláusula de alteração qualitativa (art. 124, I, \"a\") [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoAlteracaoRegimeFornecimento",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoAlteracaoRegimeFornecimento",
+      "description": "Cláusula de alteração do regime de execução/modo de fornecimento (art. 124, II, \"b\") [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoAtrasoContratado",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoAtrasoContratado",
+      "description": "Ressalva de apuração de atraso imputável ao contratado (nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoFalhaProjeto",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoFalhaProjeto",
+      "description": "Alteração decorrente de falha de projeto (art. 124, § 1º; nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoNovosPrecosUnitarios",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoNovosPrecosUnitarios",
+      "description": "Itens novos sem preço no contrato (art. 127; nasce desativado) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoParecerJuridico",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoParecerJuridico",
+      "description": "Preâmbulo cita o parecer jurídico prévio (art. 53, § 4º): PADRÃO ATIVO; false só com ato de dispensa da autoridade jurídica máxima (art. 53, § 5º) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": true
+    },
+    {
+      "name": "decisao.aditivoProrrogacaoVigencia",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoProrrogacaoVigencia",
+      "description": "Cláusula de prorrogação de vigência/prazo de execução (conforme termo) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoReequilibrio",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoReequilibrio",
+      "description": "Cláusula de reequilíbrio econômico-financeiro (art. 124, II, \"d\"; HUMAN_DECISION_REQUIRED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoReflexoFinanceiro",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoReflexoFinanceiro",
+      "description": "O termo altera o valor do contrato (o mestre prevê derivação automática: valor posterior ≠ anterior — PENDÊNCIA) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": true
+    },
+    {
+      "name": "decisao.aditivoSubstituicaoGarantia",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoSubstituicaoGarantia",
+      "description": "Cláusula de substituição da garantia (art. 124, II, \"a\") [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoSupressaoAcima25Consensual",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoSupressaoAcima25Consensual",
+      "description": "Supressão acima de 25% por acordo (nasce desativado; LEGAL_REVIEW_REQUIRED) [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoSupressaoQuantitativa",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoSupressaoQuantitativa",
+      "description": "Cláusula de supressão quantitativa [decisão de composição]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.aditivoTipoProrrogacao",
+      "source": "PROCESS",
+      "path": "decisoes.aditivoTipoProrrogacao",
+      "description": "Prorrogação de contrato contínuo (arts. 106/107) ou por escopo (art. 111) [decisão de composição]",
+      "type": "enum",
+      "renderable": false,
+      "required": false,
+      "enumValues": [
+        "continuo",
+        "escopo"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.aditivoProrrogacaoVigencia",
+        "value": true
+      }
+    },
+    {
+      "name": "decisao.assinaturaEletronica",
+      "source": "POLICY",
+      "path": "decisoes.assinaturaEletronica",
+      "description": "Assinatura eletrônica do contrato (art. 91, § 3º; padrão ativo pela política institucional — HUMAN_DECISION_REQUIRED) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.exigeGarantiaContratual",
+      "source": "PROCESS",
+      "path": "decisoes.exigeGarantiaContratual",
+      "description": "Garantia de execução contratual (justificativa no processo) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "decisao.origemContratacao",
+      "source": "PROCESS",
+      "path": "decisoes.origemContratacao",
+      "description": "Origem do contrato: licitação homologada ou contratação direta autorizada (exatamente uma) [decisão de composição; não é placeholder do mestre]",
+      "type": "enum",
+      "renderable": false,
+      "required": true,
+      "enumValues": [
+        "licitacao",
+        "contratacao_direta"
+      ]
+    },
+    {
+      "name": "decisao.regulamentoMunicipalVerificado",
+      "source": "NORMATIVE",
+      "path": "decisoes.regulamentoMunicipalVerificado",
+      "description": "Regulamento municipal da Lei 14.133 com texto integral conferido pela Procuradoria (acervo normativo) [decisão de composição; não é placeholder do mestre]",
+      "type": "boolean",
+      "renderable": false,
+      "required": false
+    },
+    {
+      "name": "documento.dataEmissao",
+      "source": "LIFECYCLE",
+      "path": "dataEmissao",
+      "description": "Data do termo [Ciclo de vida do documento oficial — atribuída na emissão/assinatura]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteCargo",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteCargo",
+      "description": "Cargo da autoridade superior [Tenant; validação: —; AUTORIDADE_COMPETENTE_CARGO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.autoridadeCompetenteNome",
+      "source": "IDENTITY",
+      "path": "autoridadeCompetenteNome",
+      "description": "Nome da autoridade superior [Tenant (vigência); validação: Titular vigente na data; AUTORIDADE_COMPETENTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.decretoMunicipalRegulamentador",
+      "source": "NORMATIVE",
+      "path": "decretoMunicipalRegulamentador",
+      "description": "Regulamento municipal da Lei 14.133 [Acervo normativo verificado; validação: Texto integral conferido; DECRETO_MUNICIPAL_REGULAMENTADOR]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.regulamentoMunicipalVerificado",
+        "value": true
+      }
+    },
+    {
+      "name": "instituicao.municipioCnpj",
+      "source": "IDENTITY",
+      "path": "municipioCnpj",
+      "description": "CNPJ do ente [Tenant; validação: Dígito verificador; MUNICIPIO_CNPJ]",
+      "type": "cnpj",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioEndereco",
+      "source": "IDENTITY",
+      "path": "municipioEndereco",
+      "description": "Endereço da sede [Tenant; validação: —; MUNICIPIO_ENDERECO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioNome",
+      "source": "IDENTITY",
+      "path": "municipioNome",
+      "description": "Nome do ente [Tenant; validação: Igual ao cadastro; MUNICIPIO_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "instituicao.municipioSede",
+      "source": "IDENTITY",
+      "path": "municipioSede",
+      "description": "Localidade para datação [Tenant; validação: —; MUNICIPIO_SEDE]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "julgamento.criterioJulgamento",
+      "source": "PROCESS",
+      "path": "criterioJulgamento",
+      "description": "Critério de julgamento da licitação de origem [Processo / TR; aqui só ativa SE_MAIOR_DESCONTO — não é placeholder do mestre; obrigatório só com origem licitação]",
+      "type": "enum",
+      "renderable": true,
+      "required": false,
+      "enumValues": [
+        "menor preço",
+        "maior desconto"
+      ],
+      "requiredWhen": {
+        "op": "eq",
+        "var": "decisao.origemContratacao",
+        "value": "licitacao"
+      }
+    },
+    {
+      "name": "pos.anoContrato",
+      "source": "CONTRACT",
+      "path": "ano",
+      "description": "Exercício do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); ANO_CONTRATO]",
+      "type": "integer",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.contratadoCnpj",
+      "source": "CONTRACT",
+      "path": "contratado.cnpj",
+      "description": "CNPJ do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); CONTRATADO_CNPJ]",
+      "type": "cnpj",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoEndereco",
+      "source": "CONTRACT",
+      "path": "contratado.endereco",
+      "description": "Endereço do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); CONTRATADO_ENDERECO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRazaoSocial",
+      "source": "CONTRACT",
+      "path": "contratado.razaoSocial",
+      "description": "Razão social do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); adjudicação ou proposta aceita; CONTRATADO_RAZAO_SOCIAL]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRepresentanteNome",
+      "source": "CONTRACT",
+      "path": "contratado.representanteNome",
+      "description": "Representante do contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); só o necessário à identificação; CONTRATADO_REPRESENTANTE_NOME]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.contratadoRepresentanteQualificacao",
+      "source": "CONTRACT",
+      "path": "contratado.representanteQualificacao",
+      "description": "Qualificação do representante [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); CONTRATADO_REPRESENTANTE_QUALIFICACAO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "pos.dataAssinaturaContrato",
+      "source": "LIFECYCLE",
+      "path": "dataAssinaturaContrato",
+      "description": "Data de assinatura [Ciclo de vida; validação: —; DATA_ASSINATURA_CONTRATO]",
+      "type": "date",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.numeroContrato",
+      "source": "CONTRACT",
+      "path": "numero",
+      "description": "Número do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); validação: Único no exercício; NUMERO_CONTRATO]",
+      "type": "string",
+      "renderable": true,
+      "required": false,
+      "absentText": "a preencher"
+    },
+    {
+      "name": "pos.percentualDescontoContratado",
+      "source": "CONTRACT",
+      "path": "percentualDesconto",
+      "description": "Desconto contratado [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); validação: Igual ao lance final/proposta; PERCENTUAL_DESCONTO_CONTRATADO]",
+      "type": "percent",
+      "renderable": true,
+      "required": false,
+      "requiredWhen": {
+        "op": "eq",
+        "var": "julgamento.criterioJulgamento",
+        "value": "maior desconto"
+      }
+    },
+    {
+      "name": "pos.valorContrato",
+      "source": "CONTRACT",
+      "path": "valorTotal",
+      "description": "Valor total do contrato [Contrato — sujeito documental próprio; resolvedor CONTRACT pendente (integrador); validação: Soma dos itens; VALOR_CONTRATO]",
+      "type": "money",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.ano",
+      "source": "PROCESS",
+      "path": "ano",
+      "description": "Exercício [Processo; validação: —; ANO]",
+      "type": "integer",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.numeroProcesso",
+      "source": "PROCESS",
+      "path": "numeroProcesso",
+      "description": "Número do processo administrativo [Processo; validação: Único no exercício; NUMERO_PROCESSO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    },
+    {
+      "name": "processo.objetoResumido",
+      "source": "PROCESS",
+      "path": "objetoResumido",
+      "description": "Objeto resumido [Processo / TR; validação: Consistência semântica com o TR; OBJETO_RESUMIDO]",
+      "type": "string",
+      "renderable": true,
+      "required": true
+    }
+  ]
+}

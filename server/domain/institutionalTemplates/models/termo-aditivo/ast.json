@@ -1,0 +1,2043 @@
+{
+  "schema": "tpl-ast/2",
+  "root": [
+    {
+      "t": "heading",
+      "level": 2,
+      "text": [
+        {
+          "t": "var",
+          "name": "contrato.sequenciaInstrumento"
+        },
+        {
+          "t": "text",
+          "v": "º TERMO ADITIVO AO CONTRATO Nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.numeroContrato"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "pos.anoContrato"
+        }
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "TERMO ADITIVO QUE ENTRE SI CELEBRAM O "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            },
+            {
+              "t": "text",
+              "v": " E "
+            },
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            },
+            {
+              "t": "text",
+              "v": ", PARA "
+            },
+            {
+              "t": "var",
+              "name": "aditivo.finalidadeResumida"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "heading",
+      "level": 3,
+      "text": [
+        {
+          "t": "text",
+          "v": "QUADRO-RESUMO"
+        }
+      ]
+    },
+    {
+      "t": "table",
+      "header": [
+        [
+          {
+            "t": "text",
+            "v": "Campo"
+          }
+        ],
+        [
+          {
+            "t": "text",
+            "v": "Informação"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contrato"
+            }
+          ],
+          [
+            {
+              "t": "text",
+              "v": "nº "
+            },
+            {
+              "t": "var",
+              "name": "pos.numeroContrato"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "pos.anoContrato"
+            },
+            {
+              "t": "text",
+              "v": ", assinado em "
+            },
+            {
+              "t": "var",
+              "name": "pos.dataAssinaturaContrato"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Processo administrativo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.numeroProcesso"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "processo.ano"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Objeto do contrato"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "processo.objetoResumido"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Contratado"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            },
+            {
+              "t": "text",
+              "v": " — CNPJ nº "
+            },
+            {
+              "t": "var",
+              "name": "pos.contratadoCnpj"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Valor inicial do contrato"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "pos.valorContrato"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Valor inicial atualizado (base dos limites do art. 125)"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contrato.valorInicialAtualizado"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Valor do contrato vigente antes deste termo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contrato.valorAtual"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Alterações deste termo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "aditivo.listaAlteracoes"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Valor após este termo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "aditivo.valorAtualizadoPosterior"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Vigência após este termo"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "aditivo.vigenciaPosterior"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "t": "text",
+              "v": "Aditivos anteriores"
+            }
+          ],
+          [
+            {
+              "t": "var",
+              "name": "contrato.instrumentosAnteriores"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "t": "paragraph",
+      "inline": [
+        {
+          "t": "text",
+          "v": "O "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioNome"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", pessoa jurídica de direito público interno, inscrito no CNPJ sob o nº "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.municipioCnpj"
+        },
+        {
+          "t": "text",
+          "v": ", com sede em "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.municipioEndereco"
+        },
+        {
+          "t": "text",
+          "v": ", neste ato representado por "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteNome"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "var",
+          "name": "instituicao.autoridadeCompetenteCargo"
+        },
+        {
+          "t": "text",
+          "v": ", doravante denominado "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "CONTRATANTE"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", e "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", inscrita no CNPJ sob o nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.contratadoCnpj"
+        },
+        {
+          "t": "text",
+          "v": ", com sede em "
+        },
+        {
+          "t": "var",
+          "name": "pos.contratadoEndereco"
+        },
+        {
+          "t": "text",
+          "v": ", neste ato representada por "
+        },
+        {
+          "t": "var",
+          "name": "pos.contratadoRepresentanteNome"
+        },
+        {
+          "t": "text",
+          "v": ", "
+        },
+        {
+          "t": "var",
+          "name": "pos.contratadoRepresentanteQualificacao"
+        },
+        {
+          "t": "text",
+          "v": ", doravante denominada "
+        },
+        {
+          "t": "strong",
+          "v": [
+            {
+              "t": "text",
+              "v": "CONTRATADO"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", tendo em vista o que consta do Processo Administrativo nº "
+        },
+        {
+          "t": "var",
+          "name": "processo.numeroProcesso"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "processo.ano"
+        },
+        {
+          "t": "text",
+          "v": ", a justificativa técnica "
+        },
+        {
+          "t": "var",
+          "name": "aditivo.referenciaJustificativa"
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.aditivoParecerJuridico",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", o parecer jurídico prévio sobre esta minuta (art. 53, § 4º, da Lei nº 14.133/2021), cuja identificação e vínculo com a versão examinada constam do registro de formalização deste termo"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": " e a autorização da autoridade competente "
+        },
+        {
+          "t": "var",
+          "name": "aditivo.referenciaAutorizacao"
+        },
+        {
+          "t": "text",
+          "v": ", resolvem celebrar o presente termo aditivo ao Contrato nº "
+        },
+        {
+          "t": "var",
+          "name": "pos.numeroContrato"
+        },
+        {
+          "t": "text",
+          "v": "/"
+        },
+        {
+          "t": "var",
+          "name": "pos.anoContrato"
+        },
+        {
+          "t": "text",
+          "v": ", com fundamento nos arts. 105 a 136 da Lei nº 14.133, de 1º de abril de 2021"
+        },
+        {
+          "t": "when",
+          "when": {
+            "op": "eq",
+            "var": "decisao.regulamentoMunicipalVerificado",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "text",
+              "v": ", e no "
+            },
+            {
+              "t": "var",
+              "name": "instituicao.decretoMunicipalRegulamentador"
+            }
+          ]
+        },
+        {
+          "t": "text",
+          "v": ", mediante as cláusulas a seguir."
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0001",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO OBJETO DO TERMO ADITIVO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Este termo aditivo tem por objeto "
+            },
+            {
+              "t": "var",
+              "name": "aditivo.finalidadeResumida"
+            },
+            {
+              "t": "text",
+              "v": ", nas condições das cláusulas seguintes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoProrrogacaoVigencia",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0002",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DA PRORROGAÇÃO DA VIGÊNCIA"
+            }
+          ],
+          "children": [
+            {
+              "t": "choice",
+              "groupKey": "tipoProrrogacao",
+              "mode": "exactly-one",
+              "branches": [
+                {
+                  "key": "SE_TA_PRORROGACAO_CONTINUO",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.aditivoTipoProrrogacao",
+                    "value": "continuo"
+                  },
+                  "children": [
+                    {
+                      "t": "paragraph",
+                      "numbered": true,
+                      "inline": [
+                        {
+                          "t": "text",
+                          "v": "Fica prorrogado o prazo de vigência do contrato por "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.periodoProrrogacao"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", de "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.dataInicioNovoPeriodo"
+                        },
+                        {
+                          "t": "text",
+                          "v": " a "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.dataFimNovoPeriodo"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", com fundamento no art. 107 da Lei nº 14.133/2021, tendo em vista que o serviço ou o fornecimento é contínuo, que a prorrogação está prevista no contrato e no edital ou no ato da contratação direta, que a autoridade competente atestou que as condições e os preços permanecem vantajosos para a Administração, conforme "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.demonstracaoVantajosidade"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", e que o CONTRATADO manifestou concordância."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "paragraph",
+                      "numbered": true,
+                      "inline": [
+                        {
+                          "t": "text",
+                          "v": "A vigência total do contrato, com esta prorrogação, é de "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.vigenciaTotalAcumulada"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", dentro do limite de 10 (dez) anos."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "key": "SE_TA_PRORROGACAO_ESCOPO",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.aditivoTipoProrrogacao",
+                    "value": "escopo"
+                  },
+                  "children": [
+                    {
+                      "t": "paragraph",
+                      "numbered": true,
+                      "inline": [
+                        {
+                          "t": "text",
+                          "v": "Fica prorrogado o prazo de "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.prazoProrrogadoTipo"
+                        },
+                        {
+                          "t": "text",
+                          "v": " do contrato por "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.periodoProrrogacao"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", passando a vigorar até "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.dataFimNovoPeriodo"
+                        },
+                        {
+                          "t": "text",
+                          "v": ", pelas seguintes razões: "
+                        },
+                        {
+                          "t": "var",
+                          "name": "aditivo.motivoProrrogacaoEscopo"
+                        },
+                        {
+                          "t": "text",
+                          "v": "."
+                        }
+                      ]
+                    },
+                    {
+                      "t": "paragraph",
+                      "numbered": true,
+                      "inline": [
+                        {
+                          "t": "text",
+                          "v": "O novo cronograma de execução é o anexo a este termo"
+                        },
+                        {
+                          "t": "when",
+                          "when": {
+                            "op": "eq",
+                            "var": "decisao.aditivoAtrasoContratado",
+                            "value": true
+                          },
+                          "then": [
+                            {
+                              "t": "text",
+                              "v": ", sem prejuízo da apuração de responsabilidade do CONTRATADO pelo atraso verificado, em processo próprio"
+                            }
+                          ]
+                        },
+                        {
+                          "t": "text",
+                          "v": "."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAcrescimoQuantitativo",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0003",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DO ACRÉSCIMO QUANTITATIVO"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Ficam acrescidos ao objeto do contrato os seguintes itens e quantidades, nas mesmas condições contratuais e pelos mesmos preços unitários"
+                },
+                {
+                  "t": "when",
+                  "when": {
+                    "op": "eq",
+                    "var": "decisao.aditivoNovosPrecosUnitarios",
+                    "value": true
+                  },
+                  "then": [
+                    {
+                      "t": "text",
+                      "v": ", ressalvados os itens novos, cujos preços foram fixados na forma do item "
+                    },
+                    {
+                      "t": "xref",
+                      "target": "aditivo.item.2-3"
+                    }
+                  ]
+                },
+                {
+                  "t": "text",
+                  "v": ":"
+                }
+              ]
+            },
+            {
+              "t": "dataTable",
+              "tableKey": "quadro-acrescimos",
+              "source": "aditivo.quadroAcrescimos",
+              "columns": [
+                {
+                  "key": "item",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Item"
+                    }
+                  ]
+                },
+                {
+                  "key": "descricao",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Descrição"
+                    }
+                  ]
+                },
+                {
+                  "key": "unidade",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Unidade"
+                    }
+                  ]
+                },
+                {
+                  "key": "quantidadeOriginal",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Quantidade original"
+                    }
+                  ]
+                },
+                {
+                  "key": "quantidadeAlterada",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Quantidade alterada"
+                    }
+                  ]
+                },
+                {
+                  "key": "precoUnitario",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Preço unitário (R$)"
+                    }
+                  ]
+                },
+                {
+                  "key": "valor",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Valor (R$)"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O acréscimo corresponde a "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.valorAcrescimo"
+                },
+                {
+                  "t": "text",
+                  "v": ", equivalentes a "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.percentualAcrescimo"
+                },
+                {
+                  "t": "text",
+                  "v": " do valor inicial atualizado do contrato, e é necessário pelas seguintes razões: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.justificativaAcrescimo"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "conditional",
+              "when": {
+                "op": "eq",
+                "var": "decisao.aditivoNovosPrecosUnitarios",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "anchor": "aditivo.item.2-3",
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Os preços unitários dos itens sem correspondência no contrato foram fixados mediante a aplicação da relação geral entre os valores da proposta e o do orçamento-base da Administração sobre os preços referenciais ou de mercado vigentes na data deste aditamento, conforme a memória de cálculo "
+                    },
+                    {
+                      "t": "var",
+                      "name": "aditivo.referenciaMemoriaNovosPrecos"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoSupressaoQuantitativa",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0004",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DA SUPRESSÃO QUANTITATIVA"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Ficam suprimidos do objeto do contrato os seguintes itens e quantidades:"
+                }
+              ]
+            },
+            {
+              "t": "dataTable",
+              "tableKey": "quadro-supressoes",
+              "source": "aditivo.quadroSupressoes",
+              "columns": [
+                {
+                  "key": "item",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Item"
+                    }
+                  ]
+                },
+                {
+                  "key": "descricao",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Descrição"
+                    }
+                  ]
+                },
+                {
+                  "key": "unidade",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Unidade"
+                    }
+                  ]
+                },
+                {
+                  "key": "quantidadeOriginal",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Quantidade original"
+                    }
+                  ]
+                },
+                {
+                  "key": "quantidadeAlterada",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Quantidade alterada"
+                    }
+                  ]
+                },
+                {
+                  "key": "precoUnitario",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Preço unitário (R$)"
+                    }
+                  ]
+                },
+                {
+                  "key": "valor",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Valor (R$)"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A supressão corresponde a "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.valorSupressao"
+                },
+                {
+                  "t": "text",
+                  "v": ", equivalentes a "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.percentualSupressao"
+                },
+                {
+                  "t": "text",
+                  "v": " do valor inicial atualizado do contrato, e decorre das seguintes razões: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.justificativaSupressao"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "conditional",
+              "when": {
+                "op": "eq",
+                "var": "decisao.aditivoSupressaoAcima25Consensual",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A supressão excede o limite de 25% (vinte e cinco por cento) e é realizada por acordo entre as partes, sem transfiguração do objeto, conforme a anuência expressa do CONTRATADO "
+                    },
+                    {
+                      "t": "var",
+                      "name": "aditivo.referenciaAnuenciaContratado"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Os materiais já adquiridos pelo CONTRATADO e colocados no local dos trabalhos, relativos às quantidades suprimidas, serão pagos pelos custos de aquisição regularmente comprovados e monetariamente reajustados: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.materiaisAdquiridosSupressao"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoQualitativa",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0005",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DA ALTERAÇÃO QUALITATIVA"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica alterado o "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.elementoAlterado"
+                },
+                {
+                  "t": "text",
+                  "v": " do contrato, para melhor adequação técnica aos objetivos da Administração, nos seguintes termos: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.descricaoAlteracaoQualitativa"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A alteração decorre de fato superveniente ou de circunstância desconhecida à época da contratação, assim demonstrado: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.justificativaQualitativa"
+                },
+                {
+                  "t": "text",
+                  "v": ". A alteração não transfigura o objeto da contratação."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Reflexo financeiro da alteração: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.reflexoFinanceiroQualitativa"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "conditional",
+              "when": {
+                "op": "eq",
+                "var": "decisao.aditivoFalhaProjeto",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A alteração decorre de falha do projeto, e será apurada a responsabilidade do responsável técnico, com a adoção das providências necessárias ao ressarcimento dos danos causados à Administração, no processo "
+                    },
+                    {
+                      "t": "var",
+                      "name": "aditivo.referenciaApuracaoFalhaProjeto"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoReequilibrio",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0006",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DO RESTABELECIMENTO DO EQUILÍBRIO ECONÔMICO-FINANCEIRO"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica restabelecido o equilíbrio econômico-financeiro inicial do contrato, com fundamento no art. 124, II, \"d\", da Lei nº 14.133/2021, em razão do seguinte evento, posterior à apresentação da proposta: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.eventoReequilibrio"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O pedido foi formulado pelo CONTRATADO em "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.dataPedidoReequilibrio"
+                },
+                {
+                  "t": "text",
+                  "v": ", durante a vigência do contrato, e instruído com a demonstração do fato, do nexo de causalidade e do impacto nos custos, conforme a análise técnica "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.referenciaAnaliseReequilibrio"
+                },
+                {
+                  "t": "text",
+                  "v": ", que concluiu:"
+                }
+              ]
+            },
+            {
+              "t": "dataTable",
+              "tableKey": "quadro-reequilibrio",
+              "source": "aditivo.quadroReequilibrio",
+              "columns": [
+                {
+                  "key": "item",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Item"
+                    }
+                  ]
+                },
+                {
+                  "key": "precoVigente",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Preço vigente (R$)"
+                    }
+                  ]
+                },
+                {
+                  "key": "precoReequilibrado",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Preço reequilibrado (R$)"
+                    }
+                  ]
+                },
+                {
+                  "key": "variacao",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Variação (%)"
+                    }
+                  ]
+                },
+                {
+                  "key": "fonteComprovacao",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Fonte de comprovação"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O evento não se insere entre os riscos alocados ao CONTRATADO pela matriz de riscos do contrato, quando houver, nem decorre de variação ordinária de preços de mercado."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Os novos preços vigoram a partir de "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.dataEfeitosReequilibrio"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoSubstituicaoGarantia",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0007",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DA SUBSTITUIÇÃO DA GARANTIA"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica substituída a garantia de execução prestada na modalidade "
+                },
+                {
+                  "t": "var",
+                  "name": "contrato.garantiaModalidade"
+                },
+                {
+                  "t": "text",
+                  "v": " pela modalidade "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.garantiaModalidadeNova"
+                },
+                {
+                  "t": "text",
+                  "v": ", no valor de "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.garantiaValor"
+                },
+                {
+                  "t": "text",
+                  "v": ", conforme "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.garantiaDocumento"
+                },
+                {
+                  "t": "text",
+                  "v": ", com validade até "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.garantiaValidade"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "A garantia anterior será liberada após a aceitação da nova pelo CONTRATANTE."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoRegimeFornecimento",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0008",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DA ALTERAÇÃO DO REGIME DE EXECUÇÃO OU DO MODO DE FORNECIMENTO"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica alterado o "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.elementoRegime"
+                },
+                {
+                  "t": "text",
+                  "v": " do contrato, de "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.regimeAnterior"
+                },
+                {
+                  "t": "text",
+                  "v": " para "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.regimeNovo"
+                },
+                {
+                  "t": "text",
+                  "v": ", em face da verificação técnica da inaplicabilidade dos termos contratuais originários, assim demonstrada: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.justificativaRegime"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "eq",
+        "var": "decisao.aditivoAlteracaoFormaPagamento",
+        "value": true
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0009",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DA ALTERAÇÃO DA FORMA DE PAGAMENTO"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica alterada a forma de pagamento do contrato, que passa a ser a seguinte: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.novaFormaPagamento"
+                },
+                {
+                  "t": "text",
+                  "v": ", por imposição das seguintes circunstâncias supervenientes: "
+                },
+                {
+                  "t": "var",
+                  "name": "aditivo.justificativaPagamento"
+                },
+                {
+                  "t": "text",
+                  "v": "."
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "Fica mantido o valor inicial atualizado do contrato, vedada a antecipação do pagamento em relação ao cronograma financeiro fixado sem a correspondente contraprestação de fornecimento de bens ou execução de obra ou serviço."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "conditional",
+      "when": {
+        "op": "or",
+        "of": [
+          {
+            "op": "eq",
+            "var": "decisao.aditivoAcrescimoQuantitativo",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoSupressaoQuantitativa",
+            "value": true
+          },
+          {
+            "op": "eq",
+            "var": "decisao.aditivoAlteracaoQualitativa",
+            "value": true
+          }
+        ]
+      },
+      "then": [
+        {
+          "t": "section",
+          "key": "sec.main.0010",
+          "numbering": "auto",
+          "style": "ordinal",
+          "labelPrefix": "CLÁUSULA",
+          "title": [
+            {
+              "t": "text",
+              "v": "DO QUADRO DE LIMITES"
+            }
+          ],
+          "children": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "As alterações quantitativas e qualitativas com reflexo no valor, acumuladas desde a assinatura, observam os limites do art. 125 da Lei nº 14.133/2021, conforme o quadro a seguir:"
+                }
+              ]
+            },
+            {
+              "t": "dataTable",
+              "tableKey": "quadro-limites-art125",
+              "source": "contrato.quadroLimitesArt125",
+              "columns": [
+                {
+                  "key": "rubrica",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Rubrica"
+                    }
+                  ]
+                },
+                {
+                  "key": "valor",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Valor (R$)"
+                    }
+                  ]
+                },
+                {
+                  "key": "percentual",
+                  "header": [
+                    {
+                      "t": "text",
+                      "v": "Percentual (%)"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0011",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DO VALOR, DA DOTAÇÃO E DA GARANTIA"
+        }
+      ],
+      "children": [
+        {
+          "t": "choice",
+          "groupKey": "reflexoFinanceiro",
+          "mode": "exactly-one",
+          "branches": [
+            {
+              "key": "SE_TA_SEM_REFLEXO_FINANCEIRO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.aditivoReflexoFinanceiro",
+                "value": false
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Este termo não altera o valor do contrato, que permanece em "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contrato.valorAtual"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "SE_TA_COM_REFLEXO_FINANCEIRO",
+              "when": {
+                "op": "eq",
+                "var": "decisao.aditivoReflexoFinanceiro",
+                "value": true
+              },
+              "children": [
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "Em decorrência deste termo, o valor do contrato passa de "
+                    },
+                    {
+                      "t": "var",
+                      "name": "contrato.valorAtual"
+                    },
+                    {
+                      "t": "text",
+                      "v": " para "
+                    },
+                    {
+                      "t": "var",
+                      "name": "aditivo.valorAtualizadoPosterior"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                },
+                {
+                  "t": "paragraph",
+                  "numbered": true,
+                  "inline": [
+                    {
+                      "t": "text",
+                      "v": "A despesa decorrente deste termo correrá à conta da dotação orçamentária "
+                    },
+                    {
+                      "t": "var",
+                      "name": "aditivo.dotacaoOrcamentaria"
+                    },
+                    {
+                      "t": "text",
+                      "v": " — Fonte de recursos: "
+                    },
+                    {
+                      "t": "var",
+                      "name": "aditivo.fonteRecursos"
+                    },
+                    {
+                      "t": "text",
+                      "v": ", conforme manifestação do setor de contabilidade "
+                    },
+                    {
+                      "t": "var",
+                      "name": "aditivo.referenciaDisponibilidadeOrcamentaria"
+                    },
+                    {
+                      "t": "text",
+                      "v": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "decisao.exigeGarantiaContratual",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O CONTRATADO complementará ou renovará a garantia de execução, de modo a manter o percentual de "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.percentualGarantiaContratual"
+                },
+                {
+                  "t": "text",
+                  "v": " sobre o novo valor do contrato e a validade durante o novo prazo, no prazo de 10 (dez) dias úteis, contado da assinatura deste termo."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "julgamento.criterioJulgamento",
+            "value": "maior desconto"
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "numbered": true,
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "O percentual de desconto ofertado pelo CONTRATADO, de "
+                },
+                {
+                  "t": "var",
+                  "name": "pos.percentualDescontoContratado"
+                },
+                {
+                  "t": "text",
+                  "v": ", aplica-se às alterações deste termo."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0012",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA RATIFICAÇÃO"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Permanecem inalteradas e em pleno vigor as demais cláusulas e condições do Contrato nº "
+            },
+            {
+              "t": "var",
+              "name": "pos.numeroContrato"
+            },
+            {
+              "t": "text",
+              "v": "/"
+            },
+            {
+              "t": "var",
+              "name": "pos.anoContrato"
+            },
+            {
+              "t": "text",
+              "v": " e de seus aditivos anteriores que não conflitem com o disposto neste termo, que passa a integrá-lo."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "O CONTRATADO declara que mantém todas as condições de habilitação exigidas para a contratação."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "section",
+      "key": "sec.main.0013",
+      "numbering": "auto",
+      "style": "ordinal",
+      "labelPrefix": "CLÁUSULA",
+      "title": [
+        {
+          "t": "text",
+          "v": "DA PUBLICIDADE"
+        }
+      ],
+      "children": [
+        {
+          "t": "paragraph",
+          "numbered": true,
+          "inline": [
+            {
+              "t": "text",
+              "v": "Este termo aditivo será divulgado no Portal Nacional de Contratações Públicas (PNCP), condição indispensável para a sua eficácia (art. 94 da Lei nº 14.133/2021), e mantido à disposição do público no sítio eletrônico oficial do CONTRATANTE (art. 91)."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "E, por estarem de acordo, as partes assinam o presente termo"
+            },
+            {
+              "t": "when",
+              "when": {
+                "op": "eq",
+                "var": "decisao.assinaturaEletronica",
+                "value": true
+              },
+              "then": [
+                {
+                  "t": "text",
+                  "v": ", eletronicamente, na forma "
+                },
+                {
+                  "t": "var",
+                  "name": "contratacao.formaAssinaturaContrato"
+                }
+              ]
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.municipioSede"
+            },
+            {
+              "t": "text",
+              "v": ", "
+            },
+            {
+              "t": "var",
+              "name": "documento.dataEmissao"
+            },
+            {
+              "t": "text",
+              "v": "."
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "instituicao.autoridadeCompetenteCargo"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "CONTRATANTE"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRepresentanteNome"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "var",
+              "name": "pos.contratadoRazaoSocial"
+            }
+          ]
+        },
+        {
+          "t": "paragraph",
+          "inline": [
+            {
+              "t": "text",
+              "v": "CONTRATADO"
+            }
+          ]
+        },
+        {
+          "t": "conditional",
+          "when": {
+            "op": "eq",
+            "var": "contrato.seguroGarantiaComRetomada",
+            "value": true
+          },
+          "then": [
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "aditivo.seguradoraRepresentante"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "var",
+                  "name": "contrato.seguradoraRazaoSocial"
+                }
+              ]
+            },
+            {
+              "t": "paragraph",
+              "inline": [
+                {
+                  "t": "text",
+                  "v": "INTERVENIENTE ANUENTE"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

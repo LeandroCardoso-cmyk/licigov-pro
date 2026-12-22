@@ -13,6 +13,7 @@ import { PageLoader } from "@/components/ui/PageLoader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AstOutline } from "@/components/institutionalTemplates/AstOutline";
+import { RevisionReadingView } from "@/components/institutionalTemplates/RevisionReadingView";
 import { ActionNote } from "@/components/institutionalTemplates/ActionNote";
 import { ImportResultPanel, type ImportResultView } from "@/components/institutionalTemplates/ImportResultPanel";
 import { GovernanceSummary, LegalEvidenceForm, type GovernanceView } from "@/components/institutionalTemplates/LegalEvidencePanel";
@@ -46,6 +47,7 @@ export default function InstitutionalTemplateDetail() {
   const enabled = caps.data?.enabled === true;
   const detail = trpc.institutionalTemplates.identities.get.useQuery({ identityId }, { enabled });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState("revisoes");
   const revQuery = trpc.institutionalTemplates.revisions.get.useQuery({ revisionId: selectedId ?? "" }, { enabled: enabled && !!selectedId });
 
   const role = caps.data?.role ?? null;
@@ -195,9 +197,10 @@ export default function InstitutionalTemplateDetail() {
       title={catalogRow?.displayName ?? identity.slug}
       description={`${DOCUMENT_KIND_LABEL[identity.documentKind] ?? identity.documentKind} · ${identity.slug} — a revisão aplicada é sempre a EXATA fixada por um vínculo; não existe "última revisão" como autoridade.`}
     >
-      <Tabs defaultValue="revisoes">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="revisoes">Revisões</TabsTrigger>
+          <TabsTrigger value="leitura">Leitura do documento</TabsTrigger>
           <TabsTrigger value="estrutura">Estrutura e edição</TabsTrigger>
           <TabsTrigger value="previa">Prévia e explicação</TabsTrigger>
           <TabsTrigger value="vinculos">Vínculos e aplicabilidade</TabsTrigger>
@@ -213,9 +216,15 @@ export default function InstitutionalTemplateDetail() {
               onClick={() => createDraft.mutate({ identityId: identity.id, ast: { schema: "tpl-ast/1", root: [{ t: "heading", level: 1, text: [{ t: "text", v: identity.slug }] }, { t: "paragraph", inline: [{ t: "text", v: "Conteúdo do modelo." }] }] } })}>Novo rascunho em branco</Button>}
           </div>
           <RevisionTable revisions={revisions} selectedId={selectedId} role={role} floors={floors}
-            onSelect={setSelectedId} onLifecycle={startAction}
+            onSelect={setSelectedId} onLifecycle={startAction} onRead={(id) => { setSelectedId(id); setTab("leitura"); }}
             onNewRevision={(r) => canDraft ? createDraft.mutate({ identityId: identity.id, fromRevisionId: r.id }) : toast.error("Você não tem permissão para criar revisões.")} />
-          {selected && <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base">{revisionLabel(selected)} <RevisionStatusBadge status={selected.status} /></CardTitle><CardDescription>{STATUS_EXPLANATION[selected.status]}</CardDescription></CardHeader></Card>}
+          {selected && <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base">{revisionLabel(selected)} <RevisionStatusBadge status={selected.status} /></CardTitle><CardDescription>{STATUS_EXPLANATION[selected.status]}</CardDescription>
+            <div><Button size="sm" variant="outline" onClick={() => setTab("leitura")}>Ler esta revisão</Button></div></CardHeader></Card>}
+        </TabsContent>
+
+        {/* DOC-UX-01 — leitura documental da revisão EXATA selecionada (somente leitura; não é prévia composta nem documento oficial). */}
+        <TabsContent value="leitura" className="space-y-4 pt-4">
+          {!selectedId ? <p className="text-sm text-muted-foreground">Selecione uma revisão na aba Revisões.</p> : <RevisionReadingView revisionId={selectedId} />}
         </TabsContent>
 
         <TabsContent value="estrutura" className="space-y-4 pt-4">
@@ -401,6 +410,8 @@ export default function InstitutionalTemplateDetail() {
           })()}
           {pending && <ActionNote id="lc-note" consequence={ACTION_COPY[pending.action].consequence} note={note} onNote={setNote} />}
           <AlertDialogFooter>
+            {/* DOC-UX-01 — acesso direto à leitura antes de decidir (fecha a confirmação; nada é registrado). */}
+            {pending && <Button variant="ghost" onClick={() => { setSelectedId(pending.revision.id); setPending(null); setTab("leitura"); }}>Ler a revisão antes</Button>}
             <Button variant="outline" onClick={() => setPending(null)}>Cancelar</Button>
             <Button disabled={approve.isPending || publish.isPending || deprecate.isPending || makeAvailable.isPending
               || ((pending?.action === "PUBLISH" || pending?.action === "AVAILABLE") && readiness.data?.matrix.revisionId === pending.revision.id && readiness.data.matrix.overall === "BLOCKED")} onClick={confirmAction}>{pending ? ACTION_COPY[pending.action].button : "Confirmar"}</Button>

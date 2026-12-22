@@ -55,6 +55,8 @@ const createDocument = vi.fn(async (params: any, executor: any) => {
 vi.mock("../../services/officialDocumentLifecycleService", () => ({ createDocument: (...a: any[]) => createDocument(a[0], a[1]) }));
 const getGeneratedDocumentByKind = vi.fn();
 vi.mock("../../db/procurement", () => ({
+  // PROMPT 15.2 — descendência de importação lida do ledger de edições (rascunho não importado aqui).
+  draftDescendsFromImport: vi.fn(async () => false),
   getGeneratedDocumentByKind: (...a: unknown[]) => getGeneratedDocumentByKind(...a),
   getProcess: vi.fn(async () => ({ processNumber: "2026/0001", object: "Objeto do processo" })),
   // M8 — bloqueio estrutural de preços fictícios na emissão: sem itens aprovados ⇒ nada a bloquear.

@@ -12,3 +12,8 @@
 - A matriz de autoridade (CERTAME_CONFIG / CERTAME_SCHEDULE) NÃO muda: os dados continuam sendo decisões do certame, só deixam de bloquear a composição.
 - Publicar/vincular esta revisão é decisão do Owner, pelo fluxo governado existente (registro → evidência → aprovação → publicação → binding).
   O registro de pacote candidato exige autorização explícita no serviço (`allowCandidatePackages`); a API pública nunca o oferece.
+
+**Revisão jurídica (DOC-MODELS §3, dez/2026):** a candidata tem estado próprio (`legalReview.json`): `PENDENTE_REVISAO_JURIDICA`, fonte
+`READY_FOR_LEGAL_REVIEW`, sem alegação de aprovação. O `approvedPackage.json` compartilhado com a Revisão 1 é só a identidade da
+fonte congelada (hashes), não evidência de aprovação. A verificação `LEGAL_REVIEW_OWN_NO_UNEVIDENCED_APPROVAL` recusa a candidata se ela
+reaproveitar o estado da base ou alegar aprovação sem evidência. A candidata **não foi promovida**.

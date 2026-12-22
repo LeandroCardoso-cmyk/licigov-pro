@@ -18,6 +18,7 @@ import type { Express, Request, Response } from "express";
 import busboy from "busboy";
 import { TRPCError } from "@trpc/server";
 import { sdk } from "../_core/sdk";
+import { CONTROL_CENTER_MFA_REQUIRED_MESSAGE, logPlatformMfaRefusal, platformMfaBlocks } from "../_core/platformMfaGate";
 import { resolveTenantForUser } from "../services/tenantService";
 import { serviceLogger } from "../services/observabilityService";
 import { getImportSession, attachStoredFile } from "../services/fileIngestionService";
@@ -60,12 +61,22 @@ export function registerIngestionUploadRoute(app: Express): void {
     let fileName: string;
     let declaredChecksum: string | undefined;
     try {
-      const user = await sdk.authenticateRequest(req).catch(() => null);
-      if (!user) return void res.status(401).json({ error: "Não autenticado." });
+      const auth = await sdk.authenticateRequestWithSession(req).catch(() => null);
+      if (!auth) return void res.status(401).json({ error: "Não autenticado." });
+      const user = auth.user;
+      // ADMIN-4 — mesma política PLATFORM_ADMIN_MFA_REQUIRED do tRPC (conta de plataforma com sessão só de senha).
+      if (platformMfaBlocks(user, auth.amr, null)) {
+        logPlatformMfaRefusal({ procedure: "rest:ingestion.upload", userId: user.id });
+        return void res.status(403).json({ error: CONTROL_CENTER_MFA_REQUIRED_MESSAGE });
+      }
 
-      const { organizationId: orgId, membership } = await resolveTenantForUser(user.id, req);
+      const { organizationId: orgId, membership, organizationActive } = await resolveTenantForUser(user.id, req);
       if (!membership || !membership.ativo || !orgId) {
         return void res.status(403).json({ error: "Sem acesso à organização." });
+      }
+      // LAUNCH-READY DELTA-02 — órgão desativado é somente leitura também na rota REST de upload (mesma regra do resolveTenant).
+      if (organizationActive === false) {
+        return void res.status(403).json({ error: "Esta organização está desativada: o acesso é somente leitura (ORGANIZATION_INACTIVE)." });
       }
       // P0 piloto — upload é MUTAÇÃO: mesmo papel mínimo da createSession (operator). Viewer não envia.
       if (membership.role === "viewer") {

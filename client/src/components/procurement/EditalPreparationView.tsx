@@ -227,8 +227,8 @@ export default function EditalPreparationView(p: PreparationViewProps) {
                 {state.trPin.state === "INVALID"
                   ? (state.trPin.code.startsWith("TR_STRUCTURED_")
                     ? "O Termo de Referência oficial selecionado não corresponde aos parâmetros estruturados atuais. Revise/emita a versão correspondente do TR antes de prosseguir."
-                    : "O TR oficial selecionado não é mais válido (existe versão mais recente ou ele divergiu). Selecione o TR oficial exato novamente.")
-                  : "Selecione o TR oficial exato: as informações estruturadas do TR são reaproveitadas a partir dele."}
+                    : "O TR oficial selecionado não é mais válido (existe versão mais recente ou ele divergiu). Selecione novamente o TR exato (oficial ou minuta).")
+                  : "Selecione o TR exato (versão oficial emitida ou minuta exata do TR): as informações estruturadas do TR são reaproveitadas a partir dele."}
               </p>
               <a href={`#${TR_SELECTION_ANCHOR}`} className={BTN}>Selecionar TR oficial</a>
             </div>

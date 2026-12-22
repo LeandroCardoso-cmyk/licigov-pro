@@ -47,3 +47,18 @@ export function canGovernLicitacoesProfile(role: OrgRole | null | undefined): bo
 
 /** Rota dedicada do Perfil de Licitações (a mesma tela de Configurações, sem exigir papel administrativo). */
 export const LICITACOES_PROFILE_PATH = "/perfil-licitacoes";
+
+/**
+ * PROMPT 11 / Frente E — permissões de EXPERIÊNCIA do Processo Licitatório, espelhando os pisos reais do backend:
+ *  - `canAuthor` (operator+): criar processo, editar/salvar documentos, elaborar por IA, itens/lotes, pesquisa, decidir item;
+ *  - `canEmit` (manager+): emissão/promoção oficial e governança institucional (o serviço ainda exige membership real).
+ * Visualizador (viewer) ⇒ somente leitura: consulta e exportação continuam disponíveis. Papel desconhecido ⇒ nada concedido.
+ */
+export interface ProcessPermissions { canAuthor: boolean; canEmit: boolean; readOnly: boolean }
+export function processPermissions(role: OrgRole | null | undefined): ProcessPermissions {
+  const canAuthor = hasOrgRole(role, "operator");
+  return { canAuthor, canEmit: hasOrgRole(role, "manager"), readOnly: !canAuthor };
+}
+
+/** Texto único do modo somente leitura (mesma frase em todas as telas do processo). */
+export const READ_ONLY_PROCESS_NOTICE = "Somente leitura — seu perfil permite consultar e exportar. Elaboração, edição e decisões são feitas por operadores.";

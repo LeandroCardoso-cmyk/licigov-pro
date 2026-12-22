@@ -36,9 +36,10 @@ import {
   consolidateQuotes, mergeQuotes, intelligentItemIdForKey, intelligentItemLogicalKey, normalizeDescription,
   canonicalUnit, quantityMilli, normalizeQuantity, storedQuantity, quoteSetSignature, validQuotes, withContentHash, type PriceQuote, type ConsolidatedItem,
 } from "../domain/priceQuoteConsolidation";
-import { averageCents, centsToDecimalString, centsToReais, formatBRL, reaisToCents, type Cents } from "../domain/money";
+import { averageCents, centsToDecimalString, centsToReais, reaisToCents, type Cents } from "../domain/money";
 import {
   buildSourceUpdatePreview, parseSourceUpdateToken, sourceUpdateTargetHash, type SourceUpdatePreview,
+  sourceUpdateRevokesDecision, sourceUpdateEventSummary,
 } from "../domain/itemSourceUpdate";
 import type { IntelligentItemSupplier } from "../domain/intelligentItem";
 import { createItemRisk, detectPriceOutlier } from "../domain/itemRecommendation";
@@ -52,10 +53,11 @@ import {
 } from "../domain/priceResearch";
 import { parsePriceResearchText, PriceResearchAmbiguousError } from "../domain/priceResearchParser";
 import { LOW_QUOTE_COUNT_RISK_TEXT } from "../domain/quoteProvenance";
-import { suggestSpecifications } from "./itemIntelligenceService";
+import { analyzeItemSpecification, isEmptyDerivedIntelligentItem, specificationSuggestions } from "../domain/contractItemIntelligence";
 import { runTransactionWithDeadlockRetry } from "./transactionDeadlockRetry";
 import { serviceLogger } from "./observabilityService";
 import { assertKernelAccess } from "./kernelAccessService";
+import { assertDirectInstructionWritableTx } from "./directInstructionGuard";
 
 const log = serviceLogger("ItemMaterializationService");
 const toDb = (iso: string): string => toDbDatetime(iso) ?? iso;
@@ -229,6 +231,12 @@ async function resolveIdentity(tx: ProcurementExecutor, org: number, processId: 
   const taken = new Set([...aliased.map((a) => a.itemId), ...(dry?.aliased ?? [])]);
   const candidates = sameDesc.filter((r) => !taken.has(r.id));
   if (candidates.length === 0) return { kind: "create" };
+  // PROMPT 11 (auditoria P1) — candidatos que são só Itens Inteligentes DERIVADOS sem cotação (análise técnica dos Itens da contratação)
+  // nunca travam a Pesquisa: sem reconciliação única e compatível, o item da Pesquisa é criado como antes do PROMPT 11 (ex.: o mesmo
+  // material em dois lotes — cota principal × reservada). A ambiguidade fail-closed continua valendo para itens com evidência.
+  if (candidates.every((c) => isEmptyDerivedIntelligentItem(c)) && !(candidates.length === 1 && legacyCompatible(candidates[0], g))) {
+    return { kind: "create" };
+  }
   if (candidates.length === 1 && legacyCompatible(candidates[0], g)) {
     if (dry) { dry.aliased.add(candidates[0].id); return { kind: "row", row: candidates[0], reconciled: true }; }
     const winner = await insertAlias(tx, {
@@ -346,7 +354,7 @@ export async function materializeIntelligentItemsTx(
     if (dry) { r.sourceChanged.push(row.id); items.push(ref); continue; }
     await tx.update(intelligentItemsTable).set({
       sourceState: "source_changed",
-      sourceStateReason: `Pesquisa alterada após decisão (${row.status}); média proposta ${centsToDecimalString(avgOf(merged))}.`.slice(0, 255),
+      sourceStateReason: `Pesquisa alterada após decisão (${row.status}); ${validQuotes(merged).length} cotação(ões) com preço aguardando confirmação.`.slice(0, 255),
       sourceChangedAt: now,
       pendingSuppliers: JSON.stringify(merged.map(quoteToSupplier)),
       updatedAt: now,
@@ -391,8 +399,8 @@ function previewFromRow(row: ItemRow, pendingRaw: string): SourceUpdatePreview {
 
 /**
  * R9 / SEM-052 — PRÉVIA de "Aplicar cotações atualizadas": comparativo atual × proposto (nº de cotações
- * válidas, média em centavos, cotações incluídas/removidas/alteradas), a decisão humana que será revogada
- * e o `expectedStateToken` que a confirmação deve devolver. Somente leitura, tenant-scoped.
+ * com preço, média em centavos ou indisponível, cotações incluídas/removidas/alteradas), o efeito sobre a decisão
+ * humana (PROMPT 14: só a REJEIÇÃO é reaberta; a aprovação técnica é preservada) e o `expectedStateToken` que a confirmação deve devolver. Somente leitura, tenant-scoped.
  */
 export async function previewItemSourceUpdate(p: { organizationId: number; itemId: string }): Promise<SourceUpdatePreview> {
   const db = await getDb();
@@ -408,8 +416,9 @@ export async function previewItemSourceUpdate(p: { organizationId: number; itemI
 }
 
 /**
- * Aplica as cotações ATUALIZADAS (`pending_suppliers`) a um item com fonte alterada. Um item aprovado/
- * rejeitado volta a `em_analise` (a decisão anterior deixa de valer para números novos — nunca silencioso).
+ * Aplica as cotações ATUALIZADAS (`pending_suppliers`) a um item com fonte alterada. PROMPT 14 / E.2: a aprovação
+ * é TÉCNICA (especificação) e é preservada — a pessoa que confirma esta ação confirma a nova base de PREÇOS (registrada
+ * no evento); só um item REJEITADO volta a `em_analise`. Nunca silencioso.
  *
  * R9 / SEM-052 — só aplica com o `expectedStateToken` da prévia que o usuário CONFIRMOU (recalculado sob
  * lock da linha): estado diferente do confirmado ⇒ CONFLICT (`SOURCE_UPDATE_STALE`), nada aplicado.
@@ -422,8 +431,15 @@ export async function applyItemSourceUpdate(p: {
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível." });
   const token = parseSourceUpdateToken(p.expectedStateToken);
   if (!token) throw new TRPCError({ code: "BAD_REQUEST", message: "SOURCE_UPDATE_TOKEN_INVALID: Confirmação inválida. Abra novamente a comparação das cotações." });
+  // PROMPT 15.1 — o processo do item é lido antes do lock para manter a ordem estável workspace → item na guarda da Direta.
+  const owner = await db.select({ processId: intelligentItemsTable.processId }).from(intelligentItemsTable)
+    .where(and(eq(intelligentItemsTable.id, p.itemId), eq(intelligentItemsTable.organizationId, p.organizationId))).limit(1);
+  if (!owner[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
   const out = await db.transaction(async (tx) => {
+    await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, p.organizationId, owner[0].processId, "Atualização das cotações do item");
     const row = await lockItem(tx, p.organizationId, p.itemId);
+    // O item não muda de processo; se mudasse, a guarda acima teria sido avaliada no processo errado (fail-closed).
+    if (row && row.processId !== owner[0].processId) throw new TRPCError({ code: "CONFLICT", message: "O item mudou de processo; nada foi aplicado." });
     if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
     if (row.sourceState !== "source_changed" || !row.pendingSuppliers) {
       // Replay da MESMA confirmação já aplicada: o conjunto vigente é exatamente o alvo confirmado.
@@ -442,20 +458,22 @@ export async function applyItemSourceUpdate(p: {
     }
     const quotes = quotesOf(row.pendingSuppliers, row);
     const avg = avgOf(quotes);
-    const decided = row.status === "aprovado" || row.status === "rejeitado";
+    // PROMPT 14 / INT-030 / GOV-061 — alteração EXCLUSIVAMENTE financeira: a aprovação técnica (e sua autoria) é
+    // preservada; a nova base de preços é confirmada por ESTA ação humana (prévia + token). Rejeição é reaberta.
+    const revokes = sourceUpdateRevokesDecision(row.status);
     const now = toDb(new Date().toISOString());
     await tx.update(intelligentItemsTable).set({
       suppliers: JSON.stringify(quotes.map(quoteToSupplier)), averagePrice: centsToDecimalString(avg),
       pendingSuppliers: null, sourceState: "current", sourceStateReason: null,
-      ...(decided ? { status: "em_analise", approvedBy: null } : {}),
+      ...(revokes ? { status: "em_analise", approvedBy: null } : {}),
       enrichmentStatus: "pending", updatedAt: now,
     }).where(and(eq(intelligentItemsTable.id, row.id), eq(intelligentItemsTable.organizationId, p.organizationId)));
     await recordProcessEvent({
       organizationId: p.organizationId, processId: row.processId, eventType: "change", actor: String(p.actorUserId),
-      summary: `Cotações atualizadas aplicadas ao item "${(row.description ?? "").slice(0, 80)}" (confirmado: ${preview.current.quoteCount}→${preview.proposed.quoteCount} cotação(ões) válida(s); média ${formatBRL(preview.current.averageCents)}→${formatBRL(preview.proposed.averageCents)})${decided ? ` — decisão anterior (${row.status}) revogada; item volta a análise` : ""}.`,
+      summary: sourceUpdateEventSummary({ description: row.description ?? "", status: row.status, preview }),
       refId: row.id, correlationId: p.correlationId,
     }, tx);
-    return { itemId: row.id, status: decided ? "em_analise" : row.status, averageCents: avg, quoteCount: validQuotes(quotes).length, processId: row.processId, replayed: false };
+    return { itemId: row.id, status: revokes ? "em_analise" : row.status, averageCents: avg, quoteCount: validQuotes(quotes).length, processId: row.processId, replayed: false };
   });
   if (!out.replayed) {
     await enrichMaterializedItems({ organizationId: p.organizationId, processId: out.processId, itemIds: [out.itemId], correlationId: p.correlationId });
@@ -488,6 +506,8 @@ export async function resolveItemIdentity(p: {
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Persistência indisponível." });
   if (p.reason.trim().length < 5) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Informe o motivo da resolução (mín. 5 caracteres)." });
   const result = await db.transaction(async (tx) => {
+    // PROMPT 15.1 — Contratação Direta: identidade/cotações dos Itens Inteligentes são instrução material (1ª trava: workspace).
+    await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, p.organizationId, p.processId, "Resolução de identidade do item");
     const quotes = await quotesForKeyHash(tx, p.organizationId, p.processId, p.logicalKeyHash);
     if (quotes.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Nenhuma cotação do processo corresponde a esta identidade." });
     const logicalKey = intelligentItemLogicalKey(quotes[0]);
@@ -559,6 +579,9 @@ export async function enrichMaterializedItems(params: {
       // preços à latência do catálogo). A classificação fica pendente até "Buscar classificação" no catálogo oficial e a
       // decisão humana. Sugestões, códigos e decisões já registrados não são tocados (nem limpos).
       const values = suppliers.map((s) => s.value).filter((v) => v > 0);
+      // PROMPT 11 / INT-001 — sem cotações a análise financeira simplesmente não se aplica (nada de risco de "poucas
+      // cotações" para um item ainda sem pesquisa); a análise TÉCNICA da especificação vale com ou sem preço.
+      const hasQuotes = suppliers.length > 0;
       const risks = [];
       const outlier = detectPriceOutlier(values);
       if (outlier.outlier) {
@@ -568,7 +591,7 @@ export async function enrichMaterializedItems(params: {
           explanation: "Verifique a fonte da cotação divergente antes de usar a média.", correlationId: params.correlationId,
         }));
       }
-      if (values.length < 3) {
+      if (hasQuotes && values.length < 3) {
         risks.push(createItemRisk({
           itemId: it.id, organizationId: params.organizationId, type: "baixa_competitividade", severity: "medio",
           description: LOW_QUOTE_COUNT_RISK_TEXT,
@@ -578,7 +601,7 @@ export async function enrichMaterializedItems(params: {
       for (const risk of risks) await insertItemRisk(risk);
 
       await db.update(intelligentItemsTable).set({
-        specifications: JSON.stringify(suggestSpecifications(description)),
+        specifications: JSON.stringify(specificationSuggestions(analyzeItemSpecification({ description, unit: it.unit }))),
         risks: JSON.stringify(risks.map((x) => x.description)),
         enrichmentStatus: "done", enrichmentErrorCode: null,
       }).where(and(eq(intelligentItemsTable.id, it.id), eq(intelligentItemsTable.organizationId, params.organizationId)));

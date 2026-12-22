@@ -28,7 +28,10 @@ const cw = vi.hoisted(() => ({
   insertApostille: vi.fn(async (a: unknown) => a),
   cas: vi.fn(),
   insertDoc: vi.fn(async (d: unknown) => d),
-  orchestrate: vi.fn(async () => ({ consolidated: { suggestions: ["s"], legalBasis: ["Lei 14.133/2021"], confidence: 0.5, summary: "r" }, selectedCopilots: ["contratos"] })),
+  orchestrate: vi.fn(async () => ({ consolidated: { suggestions: ["s"], legalBasis: ["Lei 14.133/2021"], summary: "r", analysis: { state: "completed", copilotsRequested: 1, copilotsCompleted: 1, copilotsFailed: 0, evidence: { normative: 1, institutional: 0 } } }, selectedCopilots: ["contratos"],
+    // COGNITIVE-DOCUMENT-FIDELITY-01 — a minuta de CONTRATO exige o clausulado estruturado do redator (instrumentos não o usam).
+    perCopilot: [{ copilotType: "agente_contratacao", summary: "r", execution: { status: "completed", responseText: JSON.stringify({ clauses: [1, 2, 3].map((i) => ({ title: `C${i}`, text: `Texto contratual simulado da cláusula ${i}.` })), pendingFacts: [], rationale: "r" }) } }],
+    conflicts: [] })),
   generateOfficial: vi.fn(async () => ({ id: "off-1" })),
   recordEvent: vi.fn(async () => undefined),
   transaction: vi.fn(),
@@ -58,6 +61,7 @@ vi.mock("../../services/workspaceOrchestratorService", () => ({ orchestrateMulti
 vi.mock("../../services/documentEngineService", () => ({ generateOfficialDocument: cw.generateOfficial }));
 vi.mock("../../db/procurement", async (orig) => ({ ...(await orig<typeof import("../../db/procurement")>()), recordProcessEvent: cw.recordEvent }));
 vi.mock("../../db/connection", () => ({ getDb: vi.fn(async () => ({ transaction: cw.transaction })) }));
+vi.mock("../../db/departmentOperation", async (orig) => ({ ...(await orig<typeof import("../../db/departmentOperation")>()), getCurrentExpirationDate: vi.fn(async () => null) }));
 
 import {
   createContractWorkspace, ContractRevisionConflictError, ContractStatusTransitionError, ContractApostilleAssignmentInvalidError,
@@ -133,7 +137,8 @@ describe("SEM-084 — sequência alocada DENTRO da transação, sob o lock da li
     cw.status = "vigente"; cw.lockStatus = "apostilado";
     await createAddendum({ idempotencyKey: cmdKey(),  ...base, addendumType: "prazo", justification: "j" });
     const arg = cw.cas.mock.calls[0][0];
-    expect(arg).toMatchObject({ fromStatus: "apostilado", toStatus: "aditado", expectedUpdatedAt: cw.lockRevision });
+    // PROMPT 08 / D-2 — criação preparatória: o CAS preserva o status lido sob o lock (efeito só na formalização).
+    expect(arg).toMatchObject({ fromStatus: "apostilado", toStatus: "apostilado", expectedUpdatedAt: cw.lockRevision });
     expect(Date.parse(arg.updatedAt)).toBeGreaterThan(Date.parse(cw.lockRevision));
   });
 

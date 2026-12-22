@@ -1,11 +1,72 @@
 import { z } from "zod";
-import { publicProcedure, protectedProcedure, router } from "../_core/trpc";
+import { adminProcedure, publicProcedure, router } from "../_core/trpc";
+import { platformCapabilityProcedure } from "../_core/platformProcedures";
+
+/** ADMIN-1 — capacidades de plataforma (no modo de transição, todo admin as possui: comportamento anterior preservado). */
+const commercialProcedure = platformCapabilityProcedure("commercial.manage");
+const financeProcedure = platformCapabilityProcedure("finance.manage");
+import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
+import { COMMITMENT_AMOUNT_MESSAGES, parseCommitmentAmountToCents } from "../domain/commercialCommitmentAmount";
+import { enqueueEmail } from "../services/email/emailOutboxService";
+import { kick as kickEmailDispatcher } from "../services/email/emailDispatcher";
+import { EMAIL_CONFIG } from "../config/email";
+import { serviceLogger } from "../services/observabilityService";
+
+const log = serviceLogger("CommercialRouter");
+
+/**
+ * LR-08 — aviso INTERNO de nova manifestação de interesse, pelo outbox transacional existente (Brevo/console/fake).
+ * Sempre DEPOIS da persistência: falha ou ausência de destinatário nunca perde a solicitação. Idempotente por solicitação
+ * (`commercial_proposal:<id>`): reenvio/dedup não gera novo aviso. Conteúdo mínimo (sem dados pessoais do responsável).
+ */
+export async function notifyCommercialProposalReceived(p: {
+  proposalId: number; orgaoNome: string; orgaoCidade: string; orgaoEstado: string; correlationId?: string;
+}): Promise<"enqueued" | "not_configured" | "failed"> {
+  const recipient = EMAIL_CONFIG.commercialNotificationEmail;
+  if (!recipient) {
+    log.info("commercial_notification_not_configured", { proposalId: p.proposalId, correlationId: p.correlationId });
+    return "not_configured";
+  }
+  try {
+    await enqueueEmail({
+      organizationId: null,
+      messageType: "commercial_proposal_received",
+      templateKey: "commercial_proposal_received",
+      recipient,
+      payload: {
+        proposalId: p.proposalId, orgaoNome: p.orgaoNome, orgaoCidade: p.orgaoCidade, orgaoEstado: p.orgaoEstado,
+        adminUrl: `${EMAIL_CONFIG.appBaseUrl}/admin/propostas`,
+      },
+      idempotencyKey: `commercial_proposal:${p.proposalId}`,
+      correlationId: p.correlationId,
+    });
+    kickEmailDispatcher();
+    return "enqueued";
+  } catch (err) {
+    log.error("commercial_notification_enqueue_failed", {
+      proposalId: p.proposalId, correlationId: p.correlationId, error: err instanceof Error ? err.message : String(err),
+    });
+    return "failed";
+  }
+}
 import * as db from "../db";
 import { validateCNPJ } from "../services/cnpjValidator";
 import { rateLimitMiddleware } from "../services/rateLimiter";
 import { TRPCError } from "@trpc/server";
-import { throwLegacyEndpointDisabled } from "../services/legacyEndpointGuard";
-import { COMMITMENT_AMOUNT_MESSAGES, parseCommitmentAmountToCents } from "../domain/commercialCommitmentAmount";
+
+/** COM-01 — janela de deduplicação da solicitação comercial pendente. */
+export const PROPOSAL_DEDUP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Grafias equivalentes do mesmo CNPJ (como digitado, só dígitos, com máscara) — o cadastro histórico guarda como digitado. */
+export function cnpjLookupVariants(raw: string): string[] {
+  const trimmed = raw.trim();
+  const digits = trimmed.replace(/\D/g, "");
+  const variants = new Set<string>([trimmed, digits]);
+  if (digits.length === 14) {
+    variants.add(`${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`);
+  }
+  return Array.from(variants).filter((v) => v.length > 0);
+}
 
 export const commercialRouter = router({
   // PR 0 (Security Emergency Closure): fluxo de captação comercial pública da landing
@@ -26,7 +87,8 @@ export const commercialRouter = router({
         responsavelCargo: z.string().max(100).optional(),
         responsavelEmail: z.string().email().max(255),
         responsavelTelefone: z.string().min(10).max(20),
-        planSlug: z.string().max(50),
+        // LR-02 — opcional e SEM consulta a planos/preços/seed: a manifestação de interesse não depende de plano.
+        planSlug: z.string().trim().max(50).regex(/^[a-z0-9-]*$/).optional(),
         observacoes: z.string().max(2000).optional(),
         // Honeypot anti-bot: campo invisível ao usuário humano no formulário real;
         // qualquer preenchimento indica submissão automatizada. Sem `.max(0)` aqui de
@@ -36,7 +98,7 @@ export const commercialRouter = router({
         website: z.string().optional(),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       if (input.website) {
         // Honeypot preenchido — descarta silenciosamente sem revelar o motivo ao chamador.
         throw new TRPCError({ code: "BAD_REQUEST", message: "Solicitação inválida." });
@@ -50,21 +112,36 @@ export const commercialRouter = router({
         });
       }
 
-      const plan = await db.getSubscriptionPlanBySlug(input.planSlug);
-      if (!plan) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Plano não encontrado",
-        });
+      const { website: _website, ...rawInput } = input;
+      // LR-02 — nenhum preço/nome de plano é derivado de seed; só a preferência informada (se houver) é guardada.
+      const proposalInput = {
+        ...rawInput,
+        responsavelEmail: rawInput.responsavelEmail.trim().toLowerCase(),
+        planSlug: rawInput.planSlug ? rawInput.planSlug : null,
+        planName: null,
+        planPrice: null,
+      };
+
+      // COM-01 — manifestação de interesse idempotente: reenvio da mesma solicitação pendente (mesmo CNPJ + e-mail,
+      // janela de 24h) devolve a existente. A resposta é a mesma do caso novo (não revela existência a terceiros).
+      const existingId = await db.findRecentPendingProposalRequest({
+        cnpjVariants: cnpjLookupVariants(input.orgaoCnpj),
+        responsavelEmail: proposalInput.responsavelEmail,
+        since: new Date(Date.now() - PROPOSAL_DEDUP_WINDOW_MS),
+      });
+      if (existingId !== null) {
+        // Reenvio COMPLEMENTA a solicitação pendente: acrescenta observações novas; nunca sobrescreve contato/dados já
+        // registrados (o endpoint é público e CNPJ é dado público — auditoria P2).
+        await db.appendPendingProposalNotes(existingId, proposalInput.observacoes);
+        return { proposalId: existingId };
       }
 
-      const { website: _website, ...proposalInput } = input;
+      const proposalId = await db.createProposalRequest({ ...proposalInput, status: "pending" });
 
-      const proposalId = await db.createProposalRequest({
-        ...proposalInput,
-        planName: plan.name,
-        planPrice: plan.price,
-        status: "pending",
+      // LR-08 — aviso interno só depois da persistência; o resultado do aviso não altera a resposta ao solicitante.
+      await notifyCommercialProposalReceived({
+        proposalId, orgaoNome: input.orgaoNome, orgaoCidade: input.orgaoCidade, orgaoEstado: input.orgaoEstado,
+        correlationId: ctx.correlationId,
       });
 
       // PR 0: removida a transição fabricada para "documents_sent" — nenhum documento é
@@ -84,31 +161,19 @@ export const commercialRouter = router({
   // surgir, o desenho correto é um capability token criptográfico, expirável, escopado e
   // vinculado à proposta — nunca autorização por ID sequencial.
 
-  list: protectedProcedure.query(async ({ ctx }) => {
-    if (ctx.user.role !== "admin") {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Apenas administradores podem acessar",
-      });
-    }
+  list: commercialProcedure.query(async () => {
 
     return await db.getAllProposalRequests();
   }),
 
-  updateStatus: protectedProcedure
+  updateStatus: commercialProcedure
     .input(
       z.object({
         proposalId: z.number(),
         status: z.enum(["pending", "documents_sent", "empenho_received", "activated", "cancelled"]),
       })
     )
-    .mutation(async ({ input, ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Apenas administradores podem atualizar status",
-        });
-      }
+    .mutation(async ({ input }) => {
 
       await db.updateProposalRequestStatus(input.proposalId, input.status);
       return { success: true };
@@ -120,7 +185,7 @@ export const commercialRouter = router({
    * numérico em reais era gravado sem conversão (R$ 1.500,50 → 1501). O campo numérico antigo é RECUSADO (contrato
    * estrito), para nenhum cliente desatualizado gravar na escala errada. Registro + auditoria na mesma transação.
    */
-  registerEmpenho: protectedProcedure
+  registerEmpenho: financeProcedure
     .input(
       z.object({
         proposalId: z.number().int().positive(),
@@ -131,13 +196,6 @@ export const commercialRouter = router({
       }).strict()
     )
     .mutation(async ({ input, ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Apenas administradores podem registrar empenho",
-        });
-      }
-
       const amount = parseCommitmentAmountToCents(input.valorEmpenhoReais);
       if (!amount.ok) {
         throw new TRPCError({ code: "BAD_REQUEST", message: COMMITMENT_AMOUNT_MESSAGES[amount.reason] });
@@ -178,106 +236,35 @@ export const commercialRouter = router({
     }),
 
   /**
-   * ADMIN-0.1 (hotfix seletivo de LICIGOV-LAUNCH-READY LR-03) — DESATIVADO. A interface enviava o id da PROPOSTA como
-   * `userId` e o servidor criava assinatura ativa de 1 ano para um usuário arbitrário. O acesso é concedido por
-   * organização (Administração › Organizações). A procedure continua registrada e recusa ANTES de qualquer leitura ou
-   * escrita; dados históricos (`subscriptions`, `proposal_requests`) não são alterados.
+   * LR-03 (LICIGOV-LAUNCH-READY, P0) — DESATIVADO. A tela enviava `userId: proposalId`: ativar a proposta N criava uma
+   * assinatura ativa de 1 ano para o USUÁRIO de id N (sem relação com o órgão solicitante), e o servidor aceitava qualquer
+   * `userId`. No modelo institucional o cliente é a ORGANIZAÇÃO e o acesso é concedido administrativamente: criação do
+   * órgão + convite do administrador (`tenantOnboarding.create`) e, quando aplicável, licenciamento por organização
+   * (`moduleLicensing.activateModule`, admin de plataforma com tenant explícito). Nota de empenho registrada não é, por si,
+   * concessão de acesso. Nenhuma escrita acontece aqui.
    */
-  activateSubscription: protectedProcedure
+  activateSubscription: adminProcedure
     .input(z.object({ proposalId: z.number(), userId: z.number().optional() }).passthrough())
     .mutation(({ ctx }) => throwLegacyEndpointDisabled(
       "commercial.activateSubscription", "LR-03", ctx,
       "Conceda o acesso por organização: Administração › Organizações (criar órgão e convidar o administrador).",
     )),
 
-  uploadEmpenho: protectedProcedure
-    .input(
-      z.object({
-        proposalId: z.number(),
-        fileUrl: z.string(),
-        fileKey: z.string(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Apenas administradores podem fazer upload de empenho",
-        });
-      }
+  /**
+   * ADMIN-2 — DESATIVADOS. Gravavam em `proposal_requests` um `fileUrl`/`fileKey` LIVRES informados pelo cliente (chave
+   * arbitrária do bucket, sem validação de conteúdo nem hash). Os dados históricos permanecem como estão (nada é apagado).
+   * Contrato comercial: Control Center › Cliente › Contratos comerciais (anexo governado). Empenho com arquivo: ADMIN-3.
+   * A recusa acontece ANTES da autorização por capacidade e de qualquer leitura/escrita.
+   */
+  uploadEmpenho: adminProcedure
+    .input(z.object({}).passthrough())
+    .mutation(({ ctx }) => throwLegacyEndpointDisabled(
+      "commercial.uploadEmpenho", "ADMIN-2", ctx, "Control Center › Cliente (registro de empenho governado)",
+    )),
 
-      const proposal = await db.getProposalRequestById(input.proposalId);
-      if (!proposal) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Proposta não encontrada",
-        });
-      }
-
-      await db.updateProposalRequest(input.proposalId, {
-        empenhoFileUrl: input.fileUrl,
-        empenhoFileKey: input.fileKey,
-      });
-
-      return { success: true };
-    }),
-
-  uploadContrato: protectedProcedure
-    .input(
-      z.object({
-        proposalId: z.number(),
-        fileUrl: z.string(),
-        fileKey: z.string(),
-        dataAssinatura: z.date(),
-        dataInicioVigencia: z.date(),
-        dataFimVigencia: z.date(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      if (ctx.user.role !== "admin") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Apenas administradores podem fazer upload de contrato",
-        });
-      }
-
-      const proposal = await db.getProposalRequestById(input.proposalId);
-      if (!proposal) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Proposta não encontrada",
-        });
-      }
-
-      const now = new Date();
-      const diffDays = Math.ceil((input.dataFimVigencia.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      let statusVigencia: "vigente" | "vence_30_dias" | "vence_60_dias" | "vence_90_dias" | "vencido" = "vigente";
-      
-      if (diffDays < 0) {
-        statusVigencia = "vencido";
-      } else if (diffDays <= 30) {
-        statusVigencia = "vence_30_dias";
-      } else if (diffDays <= 60) {
-        statusVigencia = "vence_60_dias";
-      } else if (diffDays <= 90) {
-        statusVigencia = "vence_90_dias";
-      }
-
-      await db.updateProposalRequest(input.proposalId, {
-        contratoFileUrl: input.fileUrl,
-        contratoFileKey: input.fileKey,
-        dataAssinatura: input.dataAssinatura,
-        dataInicioVigencia: input.dataInicioVigencia,
-        dataFimVigencia: input.dataFimVigencia,
-        statusVigencia,
-      });
-
-      await db.createAuditLog({
-        adminId: ctx.user.id,
-        action: "other",
-        details: `Contrato assinado anexado para proposta #${input.proposalId} - Vigência: ${input.dataInicioVigencia.toLocaleDateString('pt-BR')} a ${input.dataFimVigencia.toLocaleDateString('pt-BR')}`,
-      });
-
-      return { success: true };
-    }),
+  uploadContrato: adminProcedure
+    .input(z.object({}).passthrough())
+    .mutation(({ ctx }) => throwLegacyEndpointDisabled(
+      "commercial.uploadContrato", "ADMIN-2", ctx, "Control Center › Cliente › Contratos comerciais",
+    )),
 });

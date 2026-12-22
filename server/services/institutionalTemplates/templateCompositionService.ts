@@ -16,6 +16,10 @@
  *  - Fail-closed: organização não habilitada, ports sem backing ou qualquer inconsistência ⇒ erro, sem fallback.
  * Sem publicação externa (PNCP/BLL/Diário), sem router e sem feature flag.
  */
+import { assertDirectInstructionWritableTx } from "../directInstructionGuard";
+import type { ProcurementExecutor } from "../../db/procurement";
+import type { ContractingSubjectKind } from "../../domain/contractingSubject";
+import type { DocumentSubjectPins } from "./adapters/canonicalSources";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../../db/connection";
 import type { DocumentBusinessDomain, OfficialDocumentType } from "../../domain/officialDocument";
@@ -23,12 +27,15 @@ import {
   findAnyVariable, isCatalogV2, referencedVariablesAny, templateRequirementsAny, type AnyVariableCatalog,
 } from "../../domain/institutionalTemplates/astVersions";
 import { conditionVariables } from "../../domain/institutionalTemplates/conditionalDsl2";
+import { hasManifestSubjects, type ManifestSubjectPins } from "../../domain/institutionalTemplates/manifest";
 import type { ModelRules } from "../../domain/institutionalTemplates/modelRules";
 import { getModelRulesForCatalog } from "./modelPackages";
+import { OBJECT_NATURE_MISMATCH, OBJECT_NATURE_NOT_CONFIRMED, decideNatureScope, natureScopeOf } from "../../domain/institutionalTemplates/objectNature";
+import { readGovernedObjectNature } from "./objectNatureSource";
 import { resolveCurrentTemplateBinding, resolveTemplateBinding, type BindingScope } from "../../domain/institutionalTemplates/binding";
 import {
   composeTemplate,
-  type AiNarrativeOutput, type ComposedDocument, type ComposeResult, type TemplateComposeRequest,
+  type AiNarrativeOutput, type ComposedDocument, type DraftGaps, type ComposeResult, type TemplateComposeRequest,
 } from "../../domain/institutionalTemplates/composer";
 import { manifestRevisionIssues, validateManifest, type GenerationManifest, type IssuanceManifest } from "../../domain/institutionalTemplates/manifest";
 import { issuanceDateOf } from "./compositionDate";
@@ -36,6 +43,7 @@ import { LATE_BOUND_VARIABLES, bindLifecycleVariables, type LifecycleBinding } f
 import { isCatalogV2 as isCatalogV2Late } from "../../domain/institutionalTemplates/astVersions";
 import { buildIssuanceManifest, changedAuthorities, revalidateForIssuance, sourceRefreshRecompositionAllowed, structuralDeviationStatus, type StructuralDeviationKind } from "../../domain/institutionalTemplates/revalidation";
 import type { TemplateIdentity, TemplateRevision } from "../../domain/institutionalTemplates/revision";
+import type { ProgressiveScope } from "../../domain/institutionalTemplates/progressiveDraft";
 import {
   evaluateSlotResolutions, isStandaloneSegment, locateSegment, pendingSlotMark, slotContext, slotPolicy,
   type SlotResolutionRecord, type SlotResolutionType, type SlotState,
@@ -48,9 +56,13 @@ import { serviceLogger } from "../observabilityService";
 import { runTransactionWithDeadlockRetry } from "../transactionDeadlockRetry";
 import {
   TEMPLATE_SOURCE_UNAVAILABLE, TemplatePersistenceUnavailableError, TemplateSourceUnavailableError,
-  type ClockPort, type RequestedOfficialPin, type TemplatePorts, type TemplateTransactionPort, type TemplateTxExecutor,
+  type ClockPort, type RequestedOfficialPin, type RequestedPreliminaryPin, type TemplatePorts, type TemplateTransactionPort, type TemplateTxExecutor,
 } from "./ports";
 import type { DocRefKind2 } from "../../domain/institutionalTemplates/ast2";
+import { PRELIMINARY_REFERENCE_NOT_ISSUABLE, type PreliminaryDocumentPin } from "../../domain/institutionalTemplates/preliminaryReference";
+import { BUDGET_ITEMS_DIVERGENT, assessBudgetItemsCoherence } from "../../domain/institutionalTemplates/budgetItemsCoherence";
+import { SELECTION_ADJUDICATION_CONFLICT, adjudicationCoherenceIssue, assessAdjudicationCoherence } from "../../domain/institutionalTemplates/selectionCoherence";
+import { OFFICIAL_AND_PRELIMINARY_PIN } from "./preliminaryReferenceService";
 
 const log = serviceLogger("TemplateCompositionService");
 
@@ -81,7 +93,45 @@ const KIND_TARGETS: Readonly<Record<TemplateDocumentKind, { readonly businessDom
   parecer: { businessDomain: "parecer_juridico", documentTypes: ["parecer_inicial", "parecer_final"] },
   contrato: { businessDomain: "contratos", documentTypes: ["contrato"] },
   aditivo: { businessDomain: "contratos", documentTypes: ["aditivo"] },
+  // DOC-MODELS — cada tipo novo tem tipo oficial PRÓPRIO (nunca "TR renomeado"); a Ata segue com lista vazia (composição recusada:
+  // SRP_WITHOUT_ATA_LOCAL_PRACTICE). Contrato/termos/parecer exigem o SUJEITO pinado (contrato/parecer) na composição.
+  // DOC-MODELS — pesquisa de preços e projeto básico: tipos oficiais PRÓPRIOS do processo (nunca "TR renomeado").
+  pesquisa_precos: { businessDomain: "processo_licitatorio", documentTypes: ["pesquisa_precos"] },
+  projeto_basico: { businessDomain: "processo_licitatorio", documentTypes: ["projeto_basico"] },
+  // Frente C — instrução da Contratação Direta: tipo oficial PRÓPRIO (nunca "justificativa renomeada"), ancorado no workspace da Direta.
+  contr_direta: { businessDomain: "contratacao_direta", documentTypes: ["instrucao_direta"] },
+  ata_rp: { businessDomain: "contratos", documentTypes: [] },
+  apostilamento: { businessDomain: "contratos", documentTypes: ["apostilamento"] },
+  extincao: { businessDomain: "contratos", documentTypes: ["rescisao"] },
 };
+
+/** Tipos preparatórios que a Contratação Direta também elabora sobre o próprio workspace (Edital nunca se aplica à Direta). */
+export const DIRECT_PREPARATORY_KINDS: ReadonlySet<TemplateDocumentKind> = new Set<TemplateDocumentKind>(["dfd", "etp", "tr", "pesquisa_precos", "projeto_basico"]);
+
+/**
+ * DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação da MINUTA progressiva por tipo documental, decidida pelo servidor (nunca pelo cliente).
+ * Instrução da Contratação Direta: o workspace não tem máquina de ciclo de vida (LIFECYCLE = dado governado pré-existente) e a instrução
+ * é elaborada antes de TR/Pesquisa/ETP emitidos — citação ausente vira lacuna explícita. A emissão recompõe em STRICT sem escopo
+ * (referências oficiais exatas, sem marcadores). Os demais tipos (Edital BLL, contrato, termos…) seguem exatamente como antes.
+ */
+const PROGRESSIVE_SCOPE: Partial<Record<TemplateDocumentKind, ProgressiveScope>> = {
+  contr_direta: { absentDocumentRefs: true, governedLifecycle: true },
+  // LICIGOV-FAST-UX-01 — preparação ≠ emissão: a MINUTA de Pesquisa/ETP/TR/Projeto Básico pode ser elaborada, visualizada, editada e exportada
+  // antes de os documentos citados (DFD/Pesquisa/ETP) serem emitidos. A citação ausente vira lacuna EXPLÍCITA ([REVISAR: referência ao …]) —
+  // o número do DFD (dado governado do ciclo) ausente também é lacuna; nenhum pin oficial é criado nem presumido; a EMISSÃO recompõe em STRICT sem escopo (referência oficial exata + sem marcadores).
+  pesquisa_precos: { absentDocumentRefs: true, governedLifecycle: true },
+  etp: { absentDocumentRefs: true, governedLifecycle: true },
+  tr: { absentDocumentRefs: true, governedLifecycle: true },
+  projeto_basico: { absentDocumentRefs: true, governedLifecycle: true },
+};
+export function progressiveScopeFor(kind: TemplateDocumentKind): ProgressiveScope | undefined {
+  return PROGRESSIVE_SCOPE[kind];
+}
+
+/** Domínio da versão oficial: preparatório da Direta ⇒ `contratacao_direta`; demais ⇒ o do tipo documental. */
+export function businessDomainFor(kind: TemplateDocumentKind, subjectKind: ContractingSubjectKind | undefined): DocumentBusinessDomain {
+  return subjectKind === "direta" && DIRECT_PREPARATORY_KINDS.has(kind) ? "contratacao_direta" : KIND_TARGETS[kind].businessDomain;
+}
 
 /** Fonte canônica indisponível/inconsistente ⇒ recusa governada (PRECONDITION_FAILED), sem nenhum efeito. */
 function sourceUnavailableToPrecondition(err: unknown): never {
@@ -119,7 +169,12 @@ async function assertEnabled(ports: TemplatePorts, organizationId: OrgId): Promi
  * condições `requiredWhen` das variáveis resolvidas (o composer as avalia).
  */
 function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog): VariableSource2[] {
-  const out = new Set<VariableSource2>();
+  return [...new Set(referencedDefinitions(revision, catalog).map((d) => d.source as VariableSource2))].sort();
+}
+
+/** Definições do catálogo alcançadas pelo AST (fecho das condições `requiredWhen` no v2) — só o que a composição realmente consulta. */
+function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableCatalog): Array<{ readonly source: string; readonly path?: string }> {
+  const out: Array<{ readonly source: string; readonly path?: string }> = [];
   const seen = new Set<string>();
   const work = [...referencedVariablesAny(revision.ast)];
   while (work.length) {
@@ -128,10 +183,10 @@ function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog
     seen.add(name);
     const def = findAnyVariable(catalog, name);
     if (!def) continue;
-    out.add(def.source as VariableSource2);
+    out.push(def as { readonly source: string; readonly path?: string });
     if (isCatalogV2(catalog) && "requiredWhen" in def && def.requiredWhen) work.push(...conditionVariables(def.requiredWhen));
   }
-  return [...out].sort();
+  return out;
 }
 
 /** Regras governadas do pacote do modelo (só catálogo v2). Valem na geração E na revalidação: o mesmo conjunto, o mesmo resultado. */
@@ -163,6 +218,28 @@ async function loadExactTemplate(ports: TemplatePorts, organizationId: OrgId, id
   return { identity, revision, catalog };
 }
 
+/** Citação EM LINHA de documento oficial alcançada por uma variável do catálogo (mesma regra da geração e das telas). */
+function inlineDocKindOf(d: { readonly source: string; readonly path?: string }): DocRefKind2[] {
+  return d.source === "DFD" || d.source === "ETP" ? [d.source] : d.source === "PRICE_RESEARCH" && d.path === "referencia" ? ["PESQUISA"]
+    : d.source === "TR" && d.path === "referencia" ? ["TR"] : [];
+}
+
+/**
+ * DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — documentos oficiais que a revisão EXATA cita (bloco `docRef` ou citação em linha) e se a citação é
+ * incondicional (`required`) ou só num ramo condicional (ex.: ETP "quando elaborado"). Leitura pura para a tela oferecer a escolha humana do
+ * pin — a MESMA regra de `loadCanonicalInputs` (nenhum segundo critério); o servidor nunca escolhe a versão.
+ */
+export function officialReferenceNeeds(t: { readonly revision: TemplateRevision; readonly catalog: AnyVariableCatalog }): Array<{ readonly kind: DocRefKind2; readonly required: boolean }> {
+  const reached = referencedDefinitions(t.revision, t.catalog);
+  const blockKinds = templateRequirementsAny(t.revision.ast).docRefKinds;
+  const mandatory = new Set<DocRefKind2>([
+    ...blockKinds,
+    ...reached.filter((d) => (d as { required?: boolean }).required === true && !(d as { requiredWhen?: unknown }).requiredWhen).flatMap(inlineDocKindOf),
+  ]);
+  const all = [...new Set<DocRefKind2>([...blockKinds, ...reached.flatMap(inlineDocKindOf)])].sort();
+  return all.map((kind) => ({ kind, required: mandatory.has(kind) }));
+}
+
 /**
  * Lê do domínio institucional tudo de que a revisão precisa (fora da transação).
  *  - GERAÇÃO (`officialPins` informado, mesmo vazio): o documento oficial referenciado é o PIN EXATO escolhido por pessoa
@@ -172,18 +249,127 @@ async function loadExactTemplate(ports: TemplatePorts, organizationId: OrgId, id
 async function loadCanonicalInputs(
   ports: TemplatePorts, organizationId: OrgId, subjectId: string, t: LoadedTemplate,
   officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>,
+  preliminaryPins?: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>,
+  subjects?: DocumentSubjectPins,
+  /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — geração de MINUTA com `absentDocumentRefs`: só os pins informados são lidos/validados. */
+  deferAbsentReferences = false,
 ) {
   const needs = templateRequirementsAny(t.revision.ast);
+  // PROMPT 14.3 — cada `docRef` tem UMA autoridade: a minuta EXATA (preliminar) quando a pessoa a escolheu, senão o documento oficial.
+  // Pedir as duas para o mesmo tipo é recusado (nunca "oficial se houver, senão preliminar" decidido em silêncio).
+  const prelimKinds = needs.docRefKinds.filter((k) => preliminaryPins?.[k] !== undefined);
+  for (const k of prelimKinds) {
+    if (officialPins?.[k] !== undefined) throw new TemplateSourceUnavailableError(`preliminary:${k}`, OFFICIAL_AND_PRELIMINARY_PIN, "informe a versão oficial OU a minuta preliminar do documento, nunca as duas");
+  }
+  if (prelimKinds.length && !ports.canonical.pinPreliminaryDocuments) {
+    throw new TemplateSourceUnavailableError(`preliminary:${prelimKinds[0]}`, "PRELIMINARY_UNSUPPORTED", "referência preliminar indisponível neste ambiente");
+  }
+  // DOC-MODELS — citação EM LINHA de outro documento (variável das fontes DFD/ETP, ex.: "conforme o ETP …"): a mesma autoridade do docRef —
+  // o documento oficial EXATO pinado por pessoa (geração) ou a autoridade atual (revalidação); sem pin ⇒ falha fechada, nunca "o último".
+  // Só a citação que o AST ALCANÇA exige pin: uma variável declarada no catálogo e não usada no texto (ex.: a autorreferência do
+  // próprio Relatório de Pesquisa de Preços, presente apenas em nota do sistema) não cria dependência de documento oficial.
+  const reached = referencedDefinitions(t.revision, t.catalog);
+  const inlineKindOf = inlineDocKindOf;
+  const inlineDocKinds: DocRefKind2[] = [...new Set(reached.flatMap(inlineKindOf))];
+  // Auditoria P1-1 — citação em linha INCONDICIONAL (obrigatória, sem `requiredWhen`) exige o pin; citação só em ramo condicional
+  // (ex.: ETP quando elaborado) é pinada SE informada — sem pin fica ausente e o composer recusa (MISSING_REQUIRED) se a condição valer.
+  const mandatoryInline = new Set<DocRefKind2>(reached.filter((d) => (d as { required?: boolean }).required === true
+    && !(d as { requiredWhen?: unknown }).requiredWhen).flatMap(inlineKindOf));
+  const officialKinds = [...new Set<DocRefKind2>([...needs.docRefKinds, ...inlineDocKinds])]
+    .filter((k) => !prelimKinds.includes(k))
+    .filter((k) => officialPins === undefined || officialPins[k] !== undefined
+      || (!deferAbsentReferences && (needs.docRefKinds.includes(k) || mandatoryInline.has(k))));
   // UMA autoridade por documento oficial: primeiro o pin validado (geração) / a autoridade atual (revalidação); as fontes — inclusive
   // projeções que vêm do TR — derivam EXATAMENTE desse documento (nunca uma segunda leitura "latest" em paralelo).
-  const [officialDocuments, identityFingerprint] = await Promise.all([
+  const [officialDocuments, preliminaryDocuments, identityFingerprint] = await Promise.all([
     officialPins !== undefined
-      ? ports.canonical.pinOfficialDocuments(organizationId, subjectId, needs.docRefKinds, officialPins)
-      : ports.canonical.resolveOfficialDocuments(organizationId, subjectId, needs.docRefKinds),
+      ? ports.canonical.pinOfficialDocuments(organizationId, subjectId, officialKinds, officialPins)
+      : ports.canonical.resolveOfficialDocuments(organizationId, subjectId, officialKinds),
+    prelimKinds.length
+      ? ports.canonical.pinPreliminaryDocuments!(organizationId, subjectId, prelimKinds, preliminaryPins ?? {})
+      : Promise.resolve({} as Partial<Record<DocRefKind2, PreliminaryDocumentPin>>),
     ports.canonical.identityFingerprint(organizationId),
   ]);
-  const sources = await ports.canonical.resolveSources(organizationId, subjectId, requiredSources(t.revision, t.catalog), t.catalog, officialDocuments, { pinned: officialPins !== undefined });
-  return { sources, officialDocuments, identityFingerprint };
+  // OPERATIONAL-CLOSURE-01 (Frente C) — fonte de SUJEITO (contrato/parecer) alcançada SÓ por variáveis não obrigatórias (ex.: parecer na instrução
+  // da Direta, `requiredWhen` parecer "emitido") e sem pin informado: não é lida — os valores ficam AUSENTES e o composer aplica a regra
+  // vinculante (`requiredWhen` verdadeiro ⇒ MISSING_REQUIRED). Nunca se presume parecer nem dispensa; com pin, a fonte é lida e validada.
+  const conditionalSubjectSources = new Set((Object.entries(SUBJECT_SOURCE_PIN) as Array<[string, "contractId" | "legalOpinionId"]>)
+    .filter(([src, key]) => !subjects?.[key] && reached.some((d) => d.source === src)
+      && reached.filter((d) => d.source === src).every((d) => (d as { required?: boolean }).required !== true))
+    .map(([src]) => src));
+  const sources = await ports.canonical.resolveSources(
+    organizationId, subjectId, requiredSources(t.revision, t.catalog).filter((s) => !conditionalSubjectSources.has(s)), t.catalog, officialDocuments,
+    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}), documentKind: t.identity.documentKind },
+  );
+  return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
+}
+
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente B) — sujeito documental PRINCIPAL de cada tipo: contrato e seus termos são do CONTRATO; parecer, do
+ * PARECER. Define a identidade do rascunho e da linhagem oficial (um por sujeito; dois contratos do mesmo processo nunca se sobrepõem).
+ */
+const SUBJECT_PRIMARY: Readonly<Record<string, "contractId" | "legalOpinionId">> = {
+  contrato: "contractId", aditivo: "contractId", apostilamento: "contractId", rescisao: "contractId",
+  parecer_inicial: "legalOpinionId", parecer_final: "legalOpinionId",
+};
+/**
+ * CONTRACTUAL-CLOSURE-01 (Frente B) — termos com registro PRÓPRIO no Contract Workspace: cada aditivo e cada apostilamento é um
+ * instrumento individual (vários por contrato), com rascunho, M1 e linhagem próprios. A extinção (rescisao) não tem registro próprio no
+ * workspace (é transição de status do contrato) e continua identificada pelo contrato.
+ */
+const INSTRUMENT_PIN: Readonly<Record<string, { pin: "addendumId" | "apostilleId"; tag: string; label: string }>> = {
+  aditivo: { pin: "addendumId", tag: "addendum", label: "o termo aditivo" },
+  apostilamento: { pin: "apostilleId", tag: "apostille", label: "o apostilamento" },
+};
+/**
+ * Chave do sujeito (`contract:<id>`, `contract:<id>:addendum:<id>`, `contract:<id>:apostille:<id>` / `opinion:<id>`) ou `undefined` para
+ * tipos sem sujeito (identidade legada). Sem pin ⇒ falha fechada; pin de termo em tipo que não o usa ⇒ recusado (nunca ignorado).
+ */
+export function subjectKeyFor(documentType: string, subjects: DocumentSubjectPins | undefined): string | undefined {
+  const instrument = INSTRUMENT_PIN[documentType];
+  for (const pin of ["addendumId", "apostilleId"] as const) {
+    if (subjects?.[pin] && instrument?.pin !== pin) {
+      throw new TemplateSourceUnavailableError("CONTRACT", "SUBJECT_PIN_NOT_APPLICABLE",
+        `${pin === "addendumId" ? "termo aditivo" : "apostilamento"} informado para ${documentType}: o pin só identifica o próprio tipo de termo`);
+    }
+  }
+  const key = SUBJECT_PRIMARY[documentType];
+  if (!key) return undefined;
+  const id = subjects?.[key];
+  if (!id) {
+    throw new TemplateSourceUnavailableError(key === "contractId" ? "CONTRACT" : "LEGAL_OPINION", "SUBJECT_PIN_REQUIRED",
+      `informe o ${key === "contractId" ? "contrato" : "parecer"} (sujeito) da minuta: cada ${key === "contractId" ? "contrato" : "parecer"} tem rascunho e histórico próprios`);
+  }
+  const base = `${key === "contractId" ? "contract" : "opinion"}:${id}`;
+  if (!instrument) return base;
+  const termId = subjects?.[instrument.pin];
+  if (!termId) {
+    throw new TemplateSourceUnavailableError("CONTRACT", "SUBJECT_PIN_REQUIRED",
+      `informe ${instrument.label} EXATO: cada termo do contrato tem rascunho e histórico próprios (o servidor não escolhe "o último")`);
+  }
+  return `${base}:${instrument.tag}:${termId}`;
+}
+/** Só os pins informados (nunca chave vazia): o M1 sem sujeito (ou sem termo) permanece byte a byte igual ao anterior. */
+function definedSubjects(s: DocumentSubjectPins | undefined): ManifestSubjectPins | undefined {
+  if (!s) return undefined;
+  const out = {
+    ...(s.contractId ? { contractId: s.contractId } : {}), ...(s.legalOpinionId ? { legalOpinionId: s.legalOpinionId } : {}),
+    ...(s.addendumId ? { addendumId: s.addendumId } : {}), ...(s.apostilleId ? { apostilleId: s.apostilleId } : {}),
+  };
+  return hasManifestSubjects(out) ? out : undefined;
+}
+
+const SUBJECT_SOURCE_PIN: Readonly<Record<string, "contractId" | "legalOpinionId">> = { CONTRACT: "contractId", LEGAL_OPINION: "legalOpinionId" };
+
+/** Pins preliminares registrados no M1 (para recompor/inspecionar a MESMA minuta exata — divergência ⇒ fonte indisponível/desatualizada). */
+function preliminaryPinsOf(m1: GenerationManifest): Partial<Record<DocRefKind2, RequestedPreliminaryPin>> | undefined {
+  const refs = m1.preliminaryDocRefs ?? [];
+  if (!refs.length) return undefined;
+  // Revalidação do que JÁ foi composto: a ciência de minuta devolvida já constou da composição; estado/linhagem precisam coincidir.
+  return Object.fromEntries(refs.map((r) => [r.kind, {
+    documentId: r.documentId, revision: r.revision, contentHash: r.contentHash, acknowledgeReturnedForAdjustments: r.draftStatus === "rejeitado",
+    expected: { draftStatus: r.draftStatus, structuredParamsDigest: r.structuredParamsDigest ?? null },
+  }]));
 }
 
 // ─── Geração (composição → M1 → versão `gerado` pelo Document Engine) ─────────────────────────────────────────────
@@ -216,6 +402,22 @@ export interface GenerateTemplatedDocumentParams {
    * quando a revisão referencia documento oficial; ausente ⇒ TEMPLATE_SOURCE_UNAVAILABLE (OFFICIAL_PIN_REQUIRED).
    */
   readonly officialPins?: Partial<Record<DocRefKind2, RequestedOfficialPin>>;
+  /**
+   * DOC-MODELS (Frente C) — sujeitos documentais PINADOS por pessoa (contrato / parecer do órgão, vinculados ao processo). Fontes CONTRACT e
+   * LEGAL_OPINION só resolvem com o pin. A revalidação na emissão ainda não recebe o pin do sujeito ⇒ falha fechada (SUBJECT_PIN_REQUIRED).
+   */
+  readonly subjects?: DocumentSubjectPins;
+  /**
+   * Frente C — tipo do sujeito de contratação JÁ VALIDADO na fronteira (rota). Documentos preparatórios compostos sobre o
+   * workspace da Contratação Direta gravam a linhagem oficial no domínio `contratacao_direta` (nunca rotulados como Licitação).
+   * Ausente ⇒ comportamento anterior (Licitação).
+   */
+  readonly subjectKind?: ContractingSubjectKind;
+  /**
+   * PROMPT 14.3 — minuta EXATA (id + versão + hash do rascunho canônico) escolhida por pessoa para um `docRef` ainda não emitido.
+   * Disjunto de `officialPins` por tipo. Permite compor/exportar a MINUTA; a emissão é recusada enquanto houver referência preliminar.
+   */
+  readonly preliminaryPins?: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>;
   /** Recomposição governada do rascunho existente (nova versão do rascunho; ver `TemplateDraftPort.writeDraft`). */
   readonly recompose?: { readonly expectedContentHash: string; readonly confirmReplace?: boolean };
 }
@@ -252,6 +454,7 @@ export async function resolveBindingForGeneration(
 interface PreparedComposition {
   readonly template: LoadedTemplate;
   readonly generatedDocumentId: string;
+  readonly subjectKey: string | undefined;
   readonly composed: ComposeResult<ComposedDocument>;
 }
 
@@ -260,9 +463,61 @@ interface PreparedComposition {
  * canônicas + pins exatos e composição pura. Usado pela geração E pelo preflight — a mesma revisão, as mesmas fontes, o mesmo
  * composer. Fonte indisponível propaga como `TemplateSourceUnavailableError`; falha da composição vem em `composed`.
  */
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente A) — escopo de GERAÇÃO com a natureza do objeto AUTORITATIVA. Só quando algum vínculo ativo do tipo
+ * usa a dimensão (sem isso o escopo segue exatamente o informado — legado intacto). A natureza vem do campo governado do processo;
+ * não confirmada ⇒ falha fechada (nenhum modelo escolhido); a informada pelo cliente nunca prevalece sobre a governada.
+ */
+async function generationScope(ports: TemplatePorts, params: GenerateTemplatedDocumentParams): Promise<BindingScope> {
+  const bindings = await ports.repository.listBindings(params.organizationId, { documentKind: params.documentKind, activeOnly: true });
+  const usesNature = bindings.some((b) => b.scope.nature !== undefined);
+  if (!usesNature) return params.scope;
+  const decision = decideNatureScope(true, await readGovernedObjectNature(params.organizationId, params.subjectId), params.scope.nature);
+  if (decision.status === "NOT_CONFIRMED") {
+    throw preconditionFailed(OBJECT_NATURE_NOT_CONFIRMED, "o órgão vincula modelos por natureza do objeto e a natureza deste processo não foi registrada (campo governado «Natureza do objeto»); nenhum modelo é escolhido automaticamente");
+  }
+  if (decision.status === "MISMATCH") {
+    throw new TRPCError({ code: "CONFLICT", message: `${OBJECT_NATURE_MISMATCH}: a natureza informada (${decision.requested}) diverge da registrada no processo (${decision.derived})` });
+  }
+  return decision.status === "DERIVED" ? { ...params.scope, nature: decision.nature } : params.scope;
+}
+
+/**
+ * CONTRACTUAL-READINESS-01 (complemento) — revisão e catálogo EXATOS que a composição usaria agora para o tipo e o processo (mesmo vínculo,
+ * mesma natureza governada, mesma revisão fixada). Leitura pura para telas de preparação: nenhuma segunda regra de escolha de modelo.
+ */
+export async function resolveBoundTemplateForSubject(
+  ports: TemplatePorts, organizationId: OrgId, subjectId: string, documentKind: TemplateDocumentKind, scope: BindingScope = {},
+): Promise<{ readonly revisionId: string; readonly catalog: LoadedTemplate["catalog"]; readonly identity: TemplateIdentity; readonly revision: TemplateRevision }> {
+  await assertEnabled(ports, organizationId);
+  const resolution = await resolveBindingForGeneration(ports, organizationId, documentKind,
+    await generationScope(ports, { organizationId, subjectId, documentKind, scope } as GenerateTemplatedDocumentParams));
+  if (resolution.status === "NOT_BOUND") throw preconditionFailed(TEMPLATE_NOT_BOUND, "nenhum modelo vigente vinculado a este tipo/escopo");
+  if (resolution.status === "AMBIGUOUS") throw new TRPCError({ code: "CONFLICT", message: `${TEMPLATE_BINDING_AMBIGUOUS}: mais de um vínculo vigente — nenhum é escolhido automaticamente` });
+  if (resolution.status === "INVALID") throw preconditionFailed(TEMPLATE_BINDING_INVALID, codesOf(resolution.issues));
+  const t = await loadExactTemplate(ports, organizationId, resolution.binding.identityId, resolution.binding.pinnedRevisionId!);
+  return { revisionId: t.revision.id, catalog: t.catalog, identity: t.identity, revision: t.revision };
+}
+
+/**
+ * OPERATIONAL-CLOSURE-01 (Frente A) — na EMISSÃO, o modelo fixado no M1 tem de continuar correspondendo à natureza GOVERNADA atual do
+ * processo quando a identidade foi vinculada por natureza (o M1 não guarda o escopo). Natureza corrigida depois da composição ⇒ emissão
+ * bloqueada (recompor com o modelo da natureza registrada), nunca emitida em silêncio com o modelo da natureza anterior. Identidades sem
+ * vínculo por natureza: nada muda.
+ */
+async function natureDriftIssue(ports: TemplatePorts, organizationId: OrgId, processId: string, identityId: string): Promise<string | null> {
+  const natures = new Set((await ports.repository.listBindings(organizationId, {}))
+    .filter((b) => b.identityId === identityId && b.scope.nature !== undefined).map((b) => b.scope.nature!));
+  if (natures.size === 0) return null;
+  const current = natureScopeOf(await readGovernedObjectNature(organizationId, processId));
+  if (!current) return `${OBJECT_NATURE_NOT_CONFIRMED}: a natureza do objeto do processo não está registrada; o modelo foi vinculado por natureza (${[...natures].join(", ")})`;
+  if (!natures.has(current)) return `${OBJECT_NATURE_MISMATCH}: a minuta foi composta com o modelo de natureza ${[...natures].join(", ")} e a natureza registrada agora é ${current}; recomponha com o modelo vigente`;
+  return null;
+}
+
 async function prepareComposition(params: GenerateTemplatedDocumentParams, ports: TemplatePorts): Promise<PreparedComposition> {
-  // 1. Binding determinístico (regra pura do T1): ambíguo/sem pin/não publicado ⇒ falha fechada.
-  const resolution = await resolveBindingForGeneration(ports, params.organizationId, params.documentKind, params.scope, params.asOf);
+  // 1. Binding determinístico (regra pura do T1): ambíguo/sem pin/não publicado ⇒ falha fechada. Natureza do objeto: autoritativa (Frente A).
+  const resolution = await resolveBindingForGeneration(ports, params.organizationId, params.documentKind, await generationScope(ports, params), params.asOf);
   if (resolution.status === "NOT_BOUND") throw preconditionFailed(TEMPLATE_NOT_BOUND, "nenhum modelo vigente vinculado a este tipo/escopo");
   if (resolution.status === "AMBIGUOUS") {
     throw new TRPCError({ code: "CONFLICT", message: `${TEMPLATE_BINDING_AMBIGUOUS}: mais de um vínculo vigente (${resolution.bindingIds.join(", ")}) — nenhum é escolhido automaticamente` });
@@ -276,21 +531,30 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
   const t = await loadExactTemplate(ports, params.organizationId, resolution.binding.identityId, resolution.binding.pinnedRevisionId!);
   if (t.revision.semanticHash !== resolution.revision.semanticHash) throw preconditionFailed(TEMPLATE_BINDING_INVALID, "revisão fixada divergente entre leituras");
 
-  // 3. Fontes canônicas + rascunho de destino (leituras, fora da transação).
+  // 3. Fontes canônicas + rascunho de destino (leituras, fora da transação). Rascunho por SUJEITO quando o tipo tem sujeito (Frente B).
+  const subjectKey = subjectKeyFor(params.documentType, params.subjects);
   const [canonical, generatedDocumentId] = await Promise.all([
-    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}),
-    ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType),
+    loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins, params.subjects,
+      progressiveScopeFor(params.documentKind)?.absentDocumentRefs === true),
+    ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType, subjectKey),
   ]);
+  const subjects = definedSubjects(params.subjects);
 
   // 4. Composição pura + M1 selado.
   const request: TemplateComposeRequest = {
     organizationId: params.organizationId, identity: t.identity, revision: t.revision, catalog: t.catalog,
     pin: { identityId: t.identity.id, revisionId: t.revision.id, semanticHash: t.revision.semanticHash },
     sources: canonical.sources, officialDocuments: canonical.officialDocuments, aiNarratives: params.aiNarratives ?? [],
+    ...(Object.keys(canonical.preliminaryDocuments).length ? { preliminaryDocuments: canonical.preliminaryDocuments } : {}),
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId, createdAt: ports.clock.now(), purpose: "GENERATION",
+    ...(subjects ? { subjects } : {}),
+    // HOM20-COMP-01 — elaboração PROGRESSIVA da minuta (lacunas explícitas; decisões pendentes sem ramo escolhido). A emissão continua
+    // fail-closed: `UNRESOLVED_MARKERS`, referência preliminar não emissível e revalidação STRICT no hook de emissão.
+    draftMode: "PROGRESSIVE",
+    ...(progressiveScopeFor(params.documentKind) ? { progressiveScope: progressiveScopeFor(params.documentKind) } : {}),
     ...rulesFor(t),
   };
-  return { template: t, generatedDocumentId, composed: composeTemplate(request) };
+  return { template: t, generatedDocumentId, subjectKey, composed: composeTemplate(request) };
 }
 
 export interface PreflightIssue {
@@ -300,9 +564,15 @@ export interface PreflightIssue {
   /** Variável/caminho envolvido (quando identificável). */
   readonly path?: string;
   readonly message: string;
+  /** Decisão(ões) que controlam o grupo excludente sem ramo verdadeiro (`CHOICE_NOT_EXACTLY_ONE`): a tela as oferece para registro. */
+  readonly variables?: readonly string[];
 }
 export type PreflightResult =
-  | { readonly status: "READY_FOR_COMPOSITION"; readonly templateRevisionId: string; readonly templateSemanticHash: string }
+  | {
+    readonly status: "READY_FOR_COMPOSITION"; readonly templateRevisionId: string; readonly templateSemanticHash: string;
+    /** HOM20-COMP-01 — a minuta compõe com lacunas explícitas; emissão bloqueada até resolvê-las nas fontes de origem. */
+    readonly draftGaps?: DraftGaps;
+  }
   | { readonly status: "BLOCKED"; readonly issues: readonly PreflightIssue[] };
 
 function trpcIssue(err: TRPCError): PreflightIssue {
@@ -323,10 +593,15 @@ export async function preflightTemplatedDocument(params: GenerateTemplatedDocume
       return blocked([{ code: "DOCUMENT_TYPE_INCOMPATIBLE", message: `Tipo oficial ${params.documentType} incompatível com o modelo ${params.documentKind}.` }]);
     }
     const prep = await prepareComposition(params, ports);
-    if (prep.composed.ok) return { status: "READY_FOR_COMPOSITION", templateRevisionId: prep.template.revision.id, templateSemanticHash: prep.template.revision.semanticHash };
+    if (prep.composed.ok) {
+      return {
+        status: "READY_FOR_COMPOSITION", templateRevisionId: prep.template.revision.id, templateSemanticHash: prep.template.revision.semanticHash,
+        ...(prep.composed.value.draftGaps ? { draftGaps: prep.composed.value.draftGaps } : {}),
+      };
+    }
     return blocked(prep.composed.issues.map((i) => {
       const def = findAnyVariable(prep.template.catalog, i.path);
-      return { code: i.code, ...(def ? { source: def.source } : {}), path: i.path, message: i.message };
+      return { code: i.code, ...(def ? { source: def.source } : {}), path: i.path, message: i.message, ...(i.variables ? { variables: i.variables } : {}) };
     }));
   } catch (err) {
     if (err instanceof TemplateSourceUnavailableError) return blocked([{ code: err.reason, source: err.source, message: err.detail }]);
@@ -347,14 +622,15 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
 
   // 1–4. Binding exato → revisão exata → fontes canônicas + pins → composição pura + M1 selado (passos COMPARTILHADOS com o preflight).
   const prep = await prepareComposition(params, ports).catch(sourceUnavailableToPrecondition);
-  const { composed, generatedDocumentId } = prep;
+  const { composed, generatedDocumentId, subjectKey } = prep;
   if (!composed.ok) throw preconditionFailed(TEMPLATE_COMPOSITION_FAILED, codesOf(composed.issues));
   const m1 = composed.value.manifest;
   // CAPABILITY-GATE (servidor é a autoridade): a recomposição governada existe se a revisão EXATA que acabou de ser composta declara a
   // capability no próprio catálogo (DEFERRED_PUBLICATION) OU — R3, para revisões sem ela (ex.: Revisão 1) — se a minuta ficou desatualizada pelas
   // FONTES do processo (mesma revisão exata; `sourceRefreshRecompositionAllowed`). Fora disso, `expectedContentHash`/`confirmReplace` são
-  // IGNORADOS e o comportamento legado permanece: rascunho existente com outro conteúdo ⇒ CONFLICT, nada sobrescrito.
-  let recompose = params.recompose && supportsGovernedDraftRecomposition(prep.template.catalog) ? params.recompose : undefined;
+  // válidos SÓ para adotar minuta de outra origem (HOM20-PERSIST-01, abaixo) e o comportamento legado permanece: rascunho composto por modelo com outro conteúdo ⇒ CONFLICT.
+  let recompose: (NonNullable<GenerateTemplatedDocumentParams["recompose"]> & { readonly legacyAdoption?: boolean }) | undefined =
+    params.recompose && supportsGovernedDraftRecomposition(prep.template.catalog) ? params.recompose : undefined;
   if (params.recompose && !recompose) {
     const previous = await ports.manifests.findGenerationManifestForDraft(params.organizationId, generatedDocumentId);
     if (sourceRefreshRecompositionAllowed(previous, m1)) {
@@ -364,12 +640,28 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
         changed: changedAuthorities(previous!, m1), correlationId: params.correlationId,
       });
     } else {
-      log.warn("template_recomposition_capability_absent", { organizationId: params.organizationId, templateRevisionId: m1.templateRevisionId, correlationId: params.correlationId });
+      // HOM20-PERSIST-01 — o hash visto segue SÓ para a ADOÇÃO do modelo sobre minuta de OUTRA origem (gerador legado): nova versão governada
+      // (CAS, edição humana, oficial), nunca descarte. O adapter recusa `legacyAdoption` num rascunho já composto por modelo (CONFLICT, como antes).
+      recompose = { ...params.recompose, legacyAdoption: true };
+      log.warn("template_recomposition_capability_absent", { organizationId: params.organizationId, templateRevisionId: m1.templateRevisionId, legacyAdoptionOnly: true, correlationId: params.correlationId });
     }
   }
 
   // 5. Escrita atômica (rascunho + versão `gerado` + M1), repetida inteira em deadlock.
   const written = await ports.transactions.run("template.compose", params.organizationId, params.correlationId, async (tx: TemplateTxExecutor) => {
+    // Frente C (auditoria P0-1) — instrução da Contratação Direta protegida (ratificada/reaberta): a composição é escrita de material
+    // da instrução e passa pela MESMA guarda dos demais escritores, como primeira instrução da transação (trava a linha do workspace).
+    if (params.subjectKind === "direta") {
+      await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, params.organizationId, params.subjectId, "Composição por modelo institucional");
+    }
+    // PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: antes de qualquer leitura/escrita, trava as minutas referenciadas e reconfirma a
+    // referência exata do M1 (inclusive no replay/ressincronização). Mudou desde a validação ⇒ nada é gravado.
+    if (m1.preliminaryDocRefs?.length) {
+      if (!ports.drafts.confirmPreliminaryReferences) {
+        throw preconditionFailed(TEMPLATE_COMPOSITION_FAILED, "PRELIMINARY_CONSISTENCY_UNAVAILABLE");
+      }
+      await ports.drafts.confirmPreliminaryReferences(params.organizationId, params.subjectId, m1.preliminaryDocRefs, tx);
+    }
     const existing = await ports.manifests.getManifest(params.organizationId, m1.id, tx);
     if (existing) {
       if (existing.stage !== "GENERATION" || existing.manifestHash !== m1.manifestHash || existing.organizationId !== params.organizationId) {
@@ -381,7 +673,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
       const changed = await ports.drafts.writeDraft({
         id: generatedDocumentId, organizationId: params.organizationId, subjectId: params.subjectId, documentType: params.documentType,
         title: params.title, content: composed.value.content.text, actorUserId: params.actorUserId, correlationId: params.correlationId,
-        generationManifestId: m1.id, reuseExistingManifest: true,
+        generationManifestId: m1.id, reuseExistingManifest: true, ...(subjectKey ? { subjectKey } : {}),
         ...(recompose ? { replace: recompose } : {}),
       }, tx);
       // `replayed` = nada mudou; rascunho ressincronizado ao M1 existente ⇒ não é replay (nenhum M1/versão nova, mas a minuta mudou).
@@ -390,7 +682,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
     await ports.drafts.writeDraft({
       id: generatedDocumentId, organizationId: params.organizationId, subjectId: params.subjectId, documentType: params.documentType,
       title: params.title, content: composed.value.content.text, actorUserId: params.actorUserId, correlationId: params.correlationId,
-      generationManifestId: m1.id,
+      generationManifestId: m1.id, ...(subjectKey ? { subjectKey } : {}),
       ...(recompose ? { replace: recompose } : {}),
     }, tx);
     // M1 ANTES da versão `gerado`: o INSERT é convergente (o mesmo M1 concorrente/repetido ⇒ `created = false`) e só quem o
@@ -398,8 +690,11 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
     const stored = await ports.manifests.insertGenerationManifest(m1, { actorUserId: params.actorUserId, correlationId: params.correlationId }, tx);
     if (!stored.created) return { official: null, replayed: true, manifest: m1 };
     const official = await generateOfficialDocument({
-      organizationId: params.organizationId, businessDomain: target.businessDomain, documentType: params.documentType,
+      organizationId: params.organizationId, businessDomain: businessDomainFor(params.documentKind, params.subjectKind), documentType: params.documentType,
       origin: params.subjectId, title: params.title, content: composed.value.content.text, author: String(params.actorUserId),
+      // Frente B — linhagem POR SUJEITO (processo + contrato/parecer real): a versão `gerado` de um contrato nunca entra na linhagem de
+      // outro, nem na linhagem do workspace do contrato (origem = workspace, sem sujeito) — e o endpoint genérico (sem instrumentId) não a alcança.
+      ...(subjectKey ? { instrumentId: subjectKey } : {}),
       status: "gerado", correlationId: params.correlationId,
       metadata: {
         templateGenerationManifestId: m1.id, templateManifestHash: m1.manifestHash, templateRevisionId: m1.templateRevisionId,
@@ -408,7 +703,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
       },
     }, tx);
     return { official: { id: official.id, version: official.version, lineageId: official.lineageId }, replayed: false, manifest: m1 };
-  });
+  }).catch(sourceUnavailableToPrecondition);
 
   log.info("template_composed", {
     organizationId: params.organizationId, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId,
@@ -459,14 +754,26 @@ export interface PromotionTemplateIssuanceHook {
 }
 
 /** Recompõe com as fontes ATUAIS a mesma revisão/rascunho/narrativas do M1 (para a revalidação). */
-async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId: string, m1: GenerationManifest, t: LoadedTemplate, narratives: readonly AiNarrativeOutput[]): Promise<ComposeResult<ComposedDocument>> {
-  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t);
+/**
+ * `mode`: STRICT (padrão) na EMISSÃO — o hook exige as fontes completas (lacuna/decisão pendente ⇒ MISSING_REQUIRED, nunca texto digitado no
+ * lugar da lacuna). PROGRESSIVE só na INSPEÇÃO da revisão (HOM20-COMP-01): a mesma regra da geração, para detectar drift/fonte alterada.
+ */
+async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId: string, m1: GenerationManifest, t: LoadedTemplate, narratives: readonly AiNarrativeOutput[], mode: "STRICT" | "PROGRESSIVE" = "STRICT"): Promise<ComposeResult<ComposedDocument>> {
+  // M1 com referência PRELIMINAR: recompõe com a MESMA minuta exata (minuta alterada ⇒ PRELIMINARY_PIN_MISMATCH = desatualizada); os demais
+  // documentos seguem a autoridade atual. A emissão desse M1 é recusada antes (PRELIMINARY_REFERENCE_NOT_ISSUABLE); aqui é só inspeção.
+  const prelim = preliminaryPinsOf(m1);
+  // Frente B — o sujeito pinado na composição vem do PRÓPRIO M1 (nunca "o contrato atual do processo"): revalidação sem SUBJECT_PIN_REQUIRED espúrio.
+  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t, undefined, prelim, m1.subjects);
   return composeTemplate({
     organizationId, identity: t.identity, revision: t.revision, catalog: t.catalog,
     pin: { identityId: m1.templateIdentityId, revisionId: m1.templateRevisionId, semanticHash: m1.templateSemanticHash },
     sources: canonical.sources, officialDocuments: canonical.officialDocuments, aiNarratives: narratives,
+    ...(Object.keys(canonical.preliminaryDocuments).length ? { preliminaryDocuments: canonical.preliminaryDocuments } : {}),
     identityFingerprint: canonical.identityFingerprint, generatedDocumentId: m1.generatedDocumentId, createdAt: m1.createdAt,
-    purpose: "REVALIDATION", ...rulesFor(t),
+    ...(m1.subjects ? { subjects: m1.subjects } : {}),
+    purpose: "REVALIDATION", draftMode: mode, ...rulesFor(t),
+    // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — a INSPEÇÃO (PROGRESSIVE) usa a mesma ampliação da geração; a EMISSÃO (STRICT) nunca a recebe.
+    ...(mode === "PROGRESSIVE" && progressiveScopeFor(t.identity.documentKind) ? { progressiveScope: progressiveScopeFor(t.identity.documentKind) } : {}),
   });
 }
 
@@ -485,8 +792,18 @@ export interface TemplateReviewState {
   readonly aiNarratives: readonly { readonly slotKey: string; readonly executionId: string; readonly humanAccepted: boolean }[];
   /** E2 — trechos pendentes do modelo (slots de IA sem narrativa) e a resolução humana de cada um (mesma regra da emissão). */
   readonly slots?: readonly TemplateSlotView[];
+  /**
+   * PROMPT 14.3 — referências PRELIMINARES do M1 (minuta exata de outro documento ainda não emitido). Presentes ⇒ a emissão é recusada
+   * (pendência SÓ DE EMISSÃO: a minuta pode ser revisada e exportada); `stale` ⇒ a minuta referenciada mudou desde a composição.
+   */
+  readonly preliminaryReferences?: readonly { readonly kind: string; readonly documentId: string; readonly revision: number; readonly draftStatus: string; readonly stale: boolean }[];
   /** Resultado da MESMA revalidação canônica da emissão (nenhum detector paralelo). */
   readonly revalidation: { readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly path: string; readonly message: string }[] };
+  /**
+   * OPERATIONAL-READINESS-02 (HF-VIS-01) — avisos de coerência NÃO vinculantes (ex.: forma de adjudicação apenas presumida pela estrutura
+   * dos Itens). Não alteram o texto nem o status da revalidação; conflitos vinculantes continuam em `revalidation.issues`.
+   */
+  readonly coherenceNotices?: readonly { readonly code: string; readonly path: string; readonly message: string }[];
 }
 
 const SLOT_IN_MARKER_RE = /narrativa "([^"]+)"/;
@@ -561,15 +878,27 @@ export async function inspectTemplateReview(
     slotKey: n.slotKey, executionId: n.executionId,
     humanAccepted: aiAcceptances.some((a) => a.organizationId === input.organizationId && a.manifestId === m1.id && a.slotKey === n.slotKey && a.executionId === n.executionId && a.outputHash === n.outputHash),
   }));
+  const prelimRefs = m1.preliminaryDocRefs ?? [];
+  const prelimView = (staleKinds: ReadonlySet<string>) => prelimRefs.length
+    ? { preliminaryReferences: prelimRefs.map((r) => ({ kind: r.kind, documentId: r.documentId, revision: r.revision, draftStatus: r.draftStatus, stale: staleKinds.has(r.kind) })) }
+    : {};
+  // Pendência SÓ DE EMISSÃO (mesma regra do hook): a referência preliminar precisa ser substituída pela oficial exata antes de emitir.
+  const prelimIssues = prelimRefs.map((r) => ({
+    code: PRELIMINARY_REFERENCE_NOT_ISSUABLE, path: `preliminary:${r.kind}`,
+    message: `${r.kind}: referência à minuta preliminar (versão ${r.revision}); recomponha com a versão oficial emitida antes de emitir.`,
+  }));
   let recomposition: ComposeResult<ComposedDocument>;
   try {
-    recomposition = await recompose(ports, input.organizationId, input.processId, m1, t, outputs);
+    recomposition = await recompose(ports, input.organizationId, input.processId, m1, t, outputs, "PROGRESSIVE");
   } catch (err) {
     if (err instanceof TemplateSourceUnavailableError) {
+      // Minuta alterada (hash) OU parâmetros estruturados do TR divergentes da minuta (linhagem) ⇒ referência preliminar desatualizada.
+      const stale = err.source.startsWith("preliminary:") ? new Set([err.source.slice("preliminary:".length)])
+        : err.reason.startsWith("TR_PRELIMINARY_") ? new Set(["TR"]) : new Set<string>();
       // Sem recomposição, os trechos pendentes visíveis são os marcadores ainda presentes no rascunho (a emissão bloqueia de qualquer forma).
       return { composedByTemplate: true, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId, unresolvedMarkers: markerView, structuralDeviations: [], aiNarratives,
-        lateBound: lateBoundView(m1.lateBound), slots: slotViews(input.organizationId, m1.id, input.content, input.content, slotResolutions),
-        revalidation: { status: "BLOCKED", issues: [{ code: "SOURCE_UNAVAILABLE", path: err.source, message: `${err.source} — ${err.reason}` }] } };
+        lateBound: lateBoundView(m1.lateBound), slots: slotViews(input.organizationId, m1.id, input.content, input.content, slotResolutions), ...prelimView(stale),
+        revalidation: { status: "BLOCKED", issues: [...prelimIssues, { code: "SOURCE_UNAVAILABLE", path: err.source, message: `${err.source} — ${err.reason}` }] } };
     }
     throw err;
   }
@@ -585,8 +914,53 @@ export async function inspectTemplateReview(
     composedByTemplate: true, generationManifestId: m1.id, templateRevisionId: m1.templateRevisionId, unresolvedMarkers: markerView, structuralDeviations, aiNarratives,
     lateBound: lateBoundView(m1.lateBound),
     slots: slotViews(input.organizationId, m1.id, recomposition.ok ? recomposition.value.content.text : input.content, input.content, slotResolutions),
-    revalidation: outcome.ok ? { status: "PASSED", issues: [] } : { status: "BLOCKED", issues: outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message })) },
+    ...prelimView(new Set()),
+    coherenceNotices: coherenceNotices(recomposition),
+    revalidation: ((issues) => (issues.length ? { status: "BLOCKED" as const, issues } : { status: "PASSED" as const, issues: [] }))([
+      ...prelimIssues,
+      ...(outcome.ok ? [] : outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message }))),
+      ...coherenceIssues(recomposition),
+      ...draftGapIssues(recomposition),
+    ]),
   };
+}
+
+/**
+ * HOM20-COMP-01 — lacunas da minuta progressiva (dado não informado / decisão pendente na ORIGEM) são pendência de EMISSÃO visível, mesmo
+ * que a pessoa tenha digitado um texto no lugar do marcador: a emissão recompõe em STRICT e recusaria. O motivo aponta a origem.
+ */
+function draftGapIssues(recomposition: ComposeResult<ComposedDocument>): { code: string; path: string; message: string }[] {
+  if (!recomposition.ok || !recomposition.value.draftGaps) return [];
+  const g = recomposition.value.draftGaps;
+  return [
+    ...g.missingValues.map((v) => ({ code: "DRAFT_GAP_MISSING_VALUE", path: v, message: `${v}: dado ainda não informado na origem; informe-o e recomponha antes de emitir.` })),
+    ...g.pendingDecisions.map((v) => ({ code: "DRAFT_GAP_PENDING_DECISION", path: v, message: `${v}: decisão ainda não registrada; registre-a e recomponha antes de emitir.` })),
+    ...g.missingTableCells.map((v) => ({ code: "DRAFT_GAP_TABLE_CELL", path: v, message: `${v}: coluna obrigatória incompleta na origem; complete-a e recomponha antes de emitir.` })),
+  ];
+}
+
+/** Mesmas regras de coerência do hook de emissão (BUDGET × ITEMS e conflito de adjudicação), como pendência visível (sem valores). */
+function coherenceIssues(recomposition: ComposeResult<ComposedDocument>): { code: string; path: string; message: string }[] {
+  if (!recomposition.ok) return [];
+  const c = assessBudgetItemsCoherence(recomposition.value.values);
+  const adj = assessAdjudicationCoherence(recomposition.value.values);
+  const adjIssue = adj.status === "CONFLICT" ? adjudicationCoherenceIssue(adj) : null;
+  return [
+    ...(c.status === "DIVERGENT"
+      ? [{ code: BUDGET_ITEMS_DIVERGENT, path: "julgamento.valorEstimado", message: c.code === "ITEM_VALUES_MISSING"
+        ? `Valor total estimado sem correspondência no quadro de itens (${c.itemsWithoutValue} de ${c.items} item(ns) sem valor estimado).`
+        : "Valor total estimado diverge da soma dos valores do quadro de itens." }]
+      : []),
+    ...(adjIssue ? [adjIssue] : []),
+  ];
+}
+
+/** HF-VIS-01 — aviso NÃO vinculante: forma de adjudicação renderizada só pela estrutura dos Itens, sem decisão confirmada. */
+function coherenceNotices(recomposition: ComposeResult<ComposedDocument>): { code: string; path: string; message: string }[] {
+  if (!recomposition.ok) return [];
+  const adj = assessAdjudicationCoherence(recomposition.value.values);
+  const notice = adj.status === "PRESUMED" ? adjudicationCoherenceIssue(adj) : null;
+  return notice ? [notice] : [];
 }
 
 const lateBoundView = (refs: readonly { readonly variable: string }[] | undefined) =>
@@ -609,6 +983,13 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
         throw blocked(m1Check.ok ? "MANIFEST_INVALID" : codesOf(m1Check.issues), "M1 inválido para este rascunho");
       }
       if (sha256Hex(input.content) !== input.contentHash) throw blocked("MANIFEST_HASH_MISMATCH", "hash do conteúdo a emitir não confere");
+      const drift = await natureDriftIssue(ports, input.organizationId, input.processId, m1.templateIdentityId);
+      if (drift) throw blocked("OBJECT_NATURE_CHANGED", drift);
+      // PROMPT 14.3 — minuta composta com referência PRELIMINAR (ex.: TR ainda não emitido) NUNCA é emitida, nem com texto idêntico ao que a
+      // versão oficial produziria: a pessoa recompõe com a referência OFICIAL exata (nova versão da minuta, novo M1) e só então emite.
+      if ((m1.preliminaryDocRefs?.length ?? 0) > 0) {
+        throw blocked(PRELIMINARY_REFERENCE_NOT_ISSUABLE, `a minuta referencia ${m1.preliminaryDocRefs!.map((r) => `${r.kind} (minuta preliminar, versão ${r.revision})`).join(", ")}; recomponha com a versão oficial emitida antes de emitir`);
+      }
       // Emissão OFICIAL nunca carrega marcador pendente: narrativa de IA não redigida/aceita ou valor não informado. A pessoa resolve
       // (aceita a narrativa exata, informa o dado ou edita o texto com linhagem) ANTES de emitir.
       const residual = unresolvedMarkers(input.content);
@@ -646,6 +1027,15 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
         humanEdits, aiAcceptances, acknowledgments, slotResolutions, checkedAt: revalidatedAt,
       });
       if (!outcome.ok) throw blocked(codesOf(outcome.issues), outcome.issues.map((i) => i.message).join(" "));
+      // PROMPT 14.3 (Frente D) — coerência BUDGET × ITEMS reverificada sobre os valores ATUAIS da recomposição: apagar o marcador do texto não
+      // libera a emissão enquanto a divergência existir na fonte (sem valores no erro; orçamento sigiloso ⇒ não aplicável).
+      if (recomposition.ok) {
+        const coherence = assessBudgetItemsCoherence(recomposition.value.values);
+        if (coherence.status === "DIVERGENT") throw blocked(BUDGET_ITEMS_DIVERGENT, `valor total estimado incoerente com o quadro de itens (${coherence.code}); corrija a Pesquisa de Preços e recomponha`);
+        // OPERATIONAL-READINESS-02 (HF-VIS-01) — forma de adjudicação CONFIRMADA diferente da renderizada pelo Edital: emissão recusada.
+        const adj = assessAdjudicationCoherence(recomposition.value.values);
+        if (adj.status === "CONFLICT") throw blocked(SELECTION_ADJUDICATION_CONFLICT, adjudicationCoherenceIssue(adj)!.message);
+      }
 
       // Campos de SISTEMA late-bound (data de emissão): materializados no instante OFICIAL, antes do conteúdo oficial final e do seu hash.
       // Transformação do ciclo de vida (registrada no M2), distinta da edição humana revisada acima.

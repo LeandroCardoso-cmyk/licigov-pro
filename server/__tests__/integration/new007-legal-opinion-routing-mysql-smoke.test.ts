@@ -40,6 +40,8 @@ describe.skipIf(!DB)("NEW-007 — roteamento jurídico e proveniência do parece
   const U = { operator: 0, lawyer: 0, manager: 0, viewer: 0, memberB: 0 };
   let seq = 0;
   const LEGACY = `legacy${RUN}`.slice(0, 20);
+  /** PROMPT 15.1 / Frente J — workspace SINTÉTICO da Direta: `getLegalOpinion` passou a exigir o workspace de origem. */
+  const DPW = `n7rdpw${RUN}`.slice(0, 20);
 
   async function caller(userId: number) {
     const { appRouter } = await import("../../routers");
@@ -64,6 +66,7 @@ describe.skipIf(!DB)("NEW-007 — roteamento jurídico e proveniência do parece
     expect(await snapshot()).toBe(before); // ZERO escrita
   }
   async function cleanup() {
+    await conn.query("DELETE FROM direct_procurement_workspaces WHERE id = ?", [DPW]).catch(() => {});
     for (const org of [ORG_A, ORG_B]) {
       for (const [t, col] of ORG_TABLES) await conn.query(`DELETE FROM \`${t}\` WHERE \`${col}\` = ?`, [org]).catch(() => {});
       await conn.query("DELETE FROM organization_members WHERE organizationId = ?", [org]).catch(() => {});
@@ -73,6 +76,7 @@ describe.skipIf(!DB)("NEW-007 — roteamento jurídico e proveniência do parece
   beforeAll(async () => {
     conn = await mysql.createConnection(DB!);
     await cleanup();
+    await conn.query("INSERT INTO direct_procurement_workspaces (id, organization_id, process_number, object) VALUES (?, ?, ?, 'Direta sintética N7R')", [DPW, ORG_A, `N7R-${RUN}`.slice(0, 40)]);
     for (const org of [ORG_A, ORG_B]) {
       await conn.query("INSERT INTO organizations (id, nome, slug, ativo) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE ativo = 1", [org, `Org sintética N7R ${org}`, `n7r-sintetica-${org}`]);
     }
@@ -113,8 +117,9 @@ describe.skipIf(!DB)("NEW-007 — roteamento jurídico e proveniência do parece
     const before = await snapshot();
     const contract = await (await caller(U.viewer)).contractWorkspace.getLegalOpinion({ requestId: LEGACY });
     expect(contract).toMatchObject({ response: null, legalOpinion: { status: "NOT_GOVERNED", reason: "LEGAL_OPINION_ROUTING_INVALID" }, institutionalResponse: { governedLegalOpinion: false, signed: true } });
-    const direct = await (await caller(U.viewer)).directProcurement.getLegalOpinion({ requestId: LEGACY });
-    expect(direct).toMatchObject({ response: null, legalOpinion: { status: "NOT_GOVERNED", reason: "SOURCE_DOMAIN_MISMATCH" } });
+    // PROMPT 15.1 / Frente J — a Direta só lê parecer pedido PELO próprio workspace: solicitação de outra origem ⇒ NOT_FOUND neutro.
+    const direct = await (await caller(U.viewer)).directProcurement.getLegalOpinion({ workspaceId: DPW, requestId: LEGACY }).then(() => null, (e: { code?: string }) => e);
+    expect(direct).toMatchObject({ code: "NOT_FOUND" });
     expect(await snapshot()).toBe(before); // leitura não corrige nem apaga o histórico
     const [rows] = await conn.query<mysql.RowDataPacket[]>("SELECT signed, response_type FROM institutional_responses WHERE organization_id = ? AND request_id = ?", [ORG_A, LEGACY]);
     expect(rows).toEqual([{ signed: 1, response_type: "parecer" }]);
@@ -140,7 +145,7 @@ describe.skipIf(!DB)("NEW-007 — roteamento jurídico e proveniência do parece
       expect(r.response).toMatchObject({ responseType: "parecer", responseStatus: "favoravel", responder: U.lawyer, governedLegalOpinion: true });
     }
     // Contratação Direta não aceita o parecer de Contratos como seu; outro tenant não vê nada.
-    expect((await (await caller(U.viewer)).directProcurement.getLegalOpinion({ requestId: request.id })).legalOpinion).toMatchObject({ status: "NOT_GOVERNED", reason: "SOURCE_DOMAIN_MISMATCH" });
+    expect(await (await caller(U.viewer)).directProcurement.getLegalOpinion({ workspaceId: DPW, requestId: request.id }).then(() => null, (e: { code?: string }) => e)).toMatchObject({ code: "NOT_FOUND" });
     expect(await (await caller(U.memberB)).contractWorkspace.getLegalOpinion({ requestId: request.id })).toMatchObject({ response: null, institutionalResponse: null, legalOpinion: { reason: "REQUEST_NOT_FOUND" } });
   }, 120_000);
 
