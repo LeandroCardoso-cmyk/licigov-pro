@@ -106,3 +106,15 @@ describe("NEW-007 — recebimento como atribuição exclusiva", () => {
     expect(events).toEqual(["workspace_created", "received", "under_analysis"]);
   });
 });
+
+describe("C3 DOMAIN-OPERATIONAL-CLOSURE-01 — autorrevisão proibida", () => {
+  it("quem solicitou o parecer não pode recebê-lo ⇒ FORBIDDEN estável, sem escrita; outro ator segue o fluxo normal", async () => {
+    vi.mocked(reqDb.getRequest).mockResolvedValue({ ...REQ, requestedBy: 9 } as never);
+    await expect(open(9)).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("LEGAL_OPINION_SELF_REQUEST") });
+    expectNoWrites();
+    // outro procurador (não solicitante): o ramo de recebimento prossegue (claim chamado)
+    vi.mocked(asg.claimLegalOpinionWorkspaceForLawyer).mockResolvedValue({ outcome: "claimed", workspace: wsRow(10) } as never);
+    await open(10).catch(() => undefined);
+    expect(asg.claimLegalOpinionWorkspaceForLawyer).toHaveBeenCalled();
+  });
+});

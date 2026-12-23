@@ -59,6 +59,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
   const done = (name: string) => () => { delete keys.current[name]; refresh(); };
 
   const [sig, setSig] = React.useState({ authorityName: "", authorityRole: "", signedOn: "", reference: "", fileSha256: "", signatories: [{ name: "", role: "" }, { name: "", role: "" }] as SignatoryRow[] });
+  const [endDate, setEndDate] = React.useState("");
   const [internalOpinion, setInternalOpinion] = React.useState({ requestId: "", reservations: "" });
   const [legal, setLegal] = React.useState({ outcome: "parecer_externo_referenciado", reference: "", authorName: "", authorRole: "", actDate: "", conclusion: "favoravel", notes: "" });
   const [ext, setExt] = React.useState({ documentReference: "", source: "", kind: "parecer", reference: "", authorName: "", authorRole: "", actDate: "", basis: "" });
@@ -70,6 +71,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
   const requestOpinion = trpc.contractWorkspace.requestLegalOpinion.useMutation({ onSuccess: refresh });
   const activate = trpc.contractWorkspace.activateContract.useMutation({ onSuccess: done("activate") });
   const publication = trpc.contractWorkspace.registerContractPublication.useMutation({ onSuccess: done("pub") });
+  const [pinExtinctionTerm, setPinExtinctionTerm] = React.useState(true);
   const extinguish = trpc.contractWorkspace.extinguishContract.useMutation({ onSuccess: done("ext") });
 
   if (state.isLoading) return <div className="h-24 animate-pulse rounded-lg bg-muted" />;
@@ -127,6 +129,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
           {canAct && s.term ? (
             <div className="space-y-2 rounded-md border border-border p-2">
               <SignatureFields v={sig} set={(p) => setSig({ ...sig, ...p })} />
+              <Field label="Término da vigência (opcional — agenda vencimento e alertas)"><input type="date" min={sig.signedOn || undefined} className={INPUT} value={endDate} onChange={(e) => setEndDate(e.target.value)} data-testid="contract-activation-end-date" /></Field>
               <div className="grid grid-cols-2 gap-2">
                 <Field label="Parecer interno sobre esta versão (se houver)"><select className={INPUT} value={internalOpinion.requestId} onChange={(e) => setInternalOpinion({ ...internalOpinion, requestId: e.target.value })} data-testid="contract-internal-opinion">
                   <option value="">— usar o controle jurídico registrado acima —</option>
@@ -143,6 +146,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
                 contractId, mode: "interno", expectedUpdatedAt: s.updatedAt, authorityName: sig.authorityName, authorityRole: sig.authorityRole, signature: signaturePayload({ ...sig }),
                 termPin: { documentId: s.term!.documentId, version: s.term!.version, contentHash: s.term!.contentHash },
                 ...(internalOpinion.requestId.trim() || internalOpinion.reservations.trim() ? { legalControl: { ...(internalOpinion.requestId.trim() ? { legalOpinionRequestId: internalOpinion.requestId.trim() } : {}), ...(internalOpinion.reservations.trim() ? { reservationsAddressed: internalOpinion.reservations.trim() } : {}) } } : {}),
+                ...(endDate ? { endDate } : {}),
                 idempotencyKey: k("activate"),
               })}>Registrar formalização do contrato (versão {s.term.version})</button>
               <Result error={activate.error} ok={activate.data ? "Formalização registrada. A eficácia depende da divulgação no PNCP." : null} />
@@ -157,6 +161,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
           <div className="grid grid-cols-2 gap-2">
             <Field label="Instrumento externo (identificação)"><input className={INPUT} value={ext.documentReference} onChange={(e) => setExt({ ...ext, documentReference: e.target.value })} /></Field>
             <Field label="Origem (onde está o documento)"><input className={INPUT} value={ext.source} onChange={(e) => setExt({ ...ext, source: e.target.value })} /></Field>
+            <Field label="Término da vigência (opcional — agenda vencimento e alertas)"><input type="date" className={INPUT} value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Field>
           </div>
           <SignatureFields v={sig} set={(p) => setSig({ ...sig, ...p })} />
           <div className="grid grid-cols-2 gap-2">
@@ -171,6 +176,7 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
             contractId, mode: "externo", expectedUpdatedAt: s.updatedAt, authorityName: sig.authorityName, authorityRole: sig.authorityRole, signature: signaturePayload({ ...sig }),
             externalInstrument: { documentReference: ext.documentReference, source: ext.source },
             declaredLegalControl: { kind: ext.kind as "parecer" | "dispensa", reference: ext.reference, authorName: ext.authorName, authorRole: ext.authorRole, actDate: ext.actDate, ...(ext.kind === "dispensa" ? { basis: ext.basis } : {}) },
+            ...(endDate ? { endDate } : {}),
             idempotencyKey: k("activate"),
           })}>Registrar ingresso do contrato externo</button>
           <Result error={activate.error} ok={activate.data ? "Ingresso registrado (informações declaradas, não verificadas)." : null} />
@@ -212,8 +218,16 @@ export default function ContractLifecyclePanel({ contractId, defaultOpen = true 
             <Field label="Cargo"><input className={INPUT} value={extinction.authorityRole} onChange={(e) => setExtinction({ ...extinction, authorityRole: e.target.value })} /></Field>
           </div>
           <Field label="Motivação"><textarea rows={2} className={INPUT} value={extinction.reason} onChange={(e) => setExtinction({ ...extinction, reason: e.target.value })} /></Field>
+          {/* INTEGRATION-FINAL-02 — o ato pode registrar a versão EXATA do termo de extinção conferido (opcional; sem termo o ato segue). */}
+          {s.extinctionTerm && (
+            <label className="flex items-start gap-2 text-[11px] text-muted-foreground" data-testid="extinction-term-pin">
+              <input type="checkbox" checked={pinExtinctionTerm} onChange={(e) => setPinExtinctionTerm(e.target.checked)} />
+              <span>Registrar o ato sobre o termo de extinção vigente (versão {s.extinctionTerm.version}, hash {s.extinctionTerm.contentHash.slice(0, 12)}).</span>
+            </label>
+          )}
           <button type="button" className={BTN} disabled={extinguish.isPending} onClick={() => extinguish.mutate({
             contractId, idempotencyKey: k("ext"),
+            ...(s.extinctionTerm && pinExtinctionTerm ? { termPin: s.extinctionTerm } : {}),
             extinction: { hypothesis: extinction.hypothesis, effectiveOn: extinction.effectiveOn, reason: extinction.reason, authorityName: extinction.authorityName, authorityRole: extinction.authorityRole, references: Object.fromEntries(extOption.requires.map((r) => [r, extinction.refs[r] ?? ""])) },
           })}>Registrar extinção — {extOption.label}</button>
           <Result error={extinguish.error} ok={extinguish.data ? "Extinção registrada; histórico preservado." : null} />

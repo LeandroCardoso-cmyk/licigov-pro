@@ -320,8 +320,18 @@ describe.skipIf(!DB)("SEM-042 / SEM-064 — Contratação Direta (MySQL real, pe
 
     await (await caller(manager, ORG_A)).directProcurement.publish({ workspaceId: wsId });
     s = await statusOf(wsId);
+    // INTEGRATION-FINAL-02 — gerar os documentos de publicação NÃO é divulgar: o status permanece "ratificado".
+    expect(s.loaded.workspace?.status).toBe("ratificado");
+    expect(s.loaded.statusBasis).toMatchObject({ ratification: "RECORDED_RATIFIED", publication: "RECORDED", publicity: "NOT_DECLARED", unsupportedPointerClaims: [] });
+    expect(s.listed?.status).toBe("ratificado");
+    // só a divulgação DECLARADA leva a "publicado"
+    await (await caller(manager, ORG_A)).directProcurement.recordPublicity({
+      workspaceId: wsId, authorityName: "Servidor Sintético", authorityRole: "Agente de contratação", reference: "PNCP sintético 0001-2026",
+      publishedOn: "2026-12-01", expectedRevision: 0, idempotencyKey: `s64-pub-${wsId}`.slice(0, 128),
+    });
+    s = await statusOf(wsId);
     expect(s.loaded.workspace?.status).toBe("publicado");
-    expect(s.loaded.statusBasis).toMatchObject({ ratification: "RECORDED_RATIFIED", publication: "RECORDED", unsupportedPointerClaims: [] });
+    expect(s.loaded.statusBasis).toMatchObject({ ratification: "RECORDED_RATIFIED", publication: "RECORDED", publicity: "DECLARED", unsupportedPointerClaims: [] });
     expect(s.listed?.status).toBe("publicado");
 
     // decisão superveniente "não ratificado" (revisão 2): o ledger passa a ser a verdade; o status gravado 'publicado'

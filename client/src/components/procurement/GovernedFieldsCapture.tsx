@@ -17,6 +17,7 @@ export interface GovernedCapture {
   readonly currentBySource: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
+const DURATION_UNIT_OPTIONS: ReadonlyArray<readonly [string, string]> = [["day", "dias"], ["businessDay", "dias úteis"], ["month", "meses"], ["year", "anos"], ["hour", "horas"], ["minute", "minutos"]];
 const cellClass = "w-full rounded-md border border-input bg-background px-1.5 py-1 text-xs";
 
 /** Quadro do processo (ex.: fontes e parâmetros da Pesquisa de Preços): linhas editáveis; dado registrado é reaberto; sugestões só por clique. */
@@ -64,10 +65,19 @@ function TableEditor({ field, value, onChange, disabled }: { field: BlockingFiel
   );
 }
 
-export default function GovernedFieldsCapture({ processId, governed, onRecorded, testId, disabled = false, note }: { processId: string; governed: GovernedCapture; onRecorded: () => void | Promise<unknown>; testId?: string; disabled?: boolean; note?: string }) {
+export default function GovernedFieldsCapture({ processId, governed, onRecorded, testId, disabled = false, note, extinctionContractId, minuteContractId }: {
+  processId: string; governed: GovernedCapture; onRecorded: () => void | Promise<unknown>; testId?: string; disabled?: boolean; note?: string;
+  /** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da extinção de contrato de origem Direta: gravados no registro do PRÓPRIO contrato (a instrução ratificada é protegida). */
+  extinctionContractId?: string;
+  /** DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos da minuta contratual de contrato de origem Direta: gravados no registro do PRÓPRIO contrato. */
+  minuteContractId?: string;
+}) {
   const { hasInstitutionalRole } = useOrgRole();
   const canRecord = hasInstitutionalRole("manager");
-  const record = trpc.institutionalTemplates.governed.recordProcessFields.useMutation();
+  const recordProcess = trpc.institutionalTemplates.governed.recordProcessFields.useMutation();
+  const recordExtinction = trpc.institutionalTemplates.governed.recordContractExtinctionFields.useMutation();
+  const recordMinute = trpc.institutionalTemplates.governed.recordContractMinuteFields.useMutation();
+  const record = extinctionContractId ? recordExtinction : minuteContractId ? recordMinute : recordProcess;
   const [edits, setEdits] = React.useState<Record<string, string>>({});
   const keys = React.useRef<Record<string, string>>({});
   const [notice, setNotice] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -81,13 +91,15 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
     try {
       for (const w of writes) {
         const idempotencyKey = (keys.current[w.source] ??= newKey());
-        await record.mutateAsync({ processId, source: w.source as "LIFECYCLE", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, idempotencyKey });
+        if (extinctionContractId) await recordExtinction.mutateAsync({ contractId: extinctionContractId, source: "PROCESS", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, idempotencyKey });
+        else if (minuteContractId) await recordMinute.mutateAsync({ contractId: minuteContractId, source: "PROCESS", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, idempotencyKey });
+        else await recordProcess.mutateAsync({ processId, source: w.source as "LIFECYCLE", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, idempotencyKey });
         delete keys.current[w.source];
         rev += 1;
       }
       setEdits({});
       await onRecorded();
-      setNotice({ kind: "ok", text: "Dados do processo registrados." });
+      setNotice({ kind: "ok", text: extinctionContractId ? "Dados da extinção registrados no contrato." : minuteContractId ? "Dados da minuta registrados no contrato." : "Dados do processo registrados." });
     } catch (e) {
       const err = e as { message?: string; data?: { code?: string } };
       if (err.data?.code) keys.current = {};
@@ -98,8 +110,8 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
 
   return (
     <fieldset className="space-y-2 rounded-md border border-amber-300 p-2" data-testid={testId ?? "governed-fields-capture"}>
-      <legend className="px-1 text-xs font-semibold text-foreground">Dados obrigatórios ainda não registrados no processo</legend>
-      <p className="text-[11px] text-muted-foreground">{note ?? "Informe uma só vez: o valor fica no processo e é reutilizado pelos demais documentos. Nada é preenchido automaticamente."}</p>
+      <legend className="px-1 text-xs font-semibold text-foreground">{extinctionContractId ? "Dados da extinção ainda não registrados no contrato" : minuteContractId ? "Dados da minuta ainda não registrados no contrato" : "Dados obrigatórios ainda não registrados no processo"}</legend>
+      <p className="text-[11px] text-muted-foreground">{note ?? (extinctionContractId ? "Estes dados valem para a extinção deste contrato e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : minuteContractId ? "Estes dados valem para a minuta deste contrato (designações, garantia, reajuste e origem) e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : "Informe uma só vez: o valor fica no processo e é reutilizado pelos demais documentos. Nada é preenchido automaticamente.")}</p>
       {governed.blockingFields.map((f) => {
         const Wrap = (f.type === "table" ? "div" : "label") as React.ElementType;
         return (
@@ -112,6 +124,17 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
               value={edits[f.name] ?? (Array.isArray(f.currentValue) ? (f.currentValue as unknown[]).join("\n") : "")}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
               className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" />
+          ) : f.type === "duration" ? (
+            <span className="mt-1 flex gap-2" data-field={f.name}>
+              <input type="number" min={1} aria-label={`${f.label} — quantidade`} disabled={disabled || !canRecord || record.isPending}
+                value={(edits[f.name] ?? "").split("|")[0] ?? ""} onChange={(e) => setEdits((x) => ({ ...x, [f.name]: `${e.target.value}|${(x[f.name] ?? "").split("|")[1] || "day"}` }))}
+                className="w-24 rounded-md border border-input bg-background px-2 py-1 text-xs" />
+              <select aria-label={`${f.label} — unidade`} disabled={disabled || !canRecord || record.isPending}
+                value={(edits[f.name] ?? "").split("|")[1] || "day"} onChange={(e) => setEdits((x) => ({ ...x, [f.name]: `${(x[f.name] ?? "").split("|")[0] ?? ""}|${e.target.value}` }))}
+                className="rounded-md border border-input bg-background px-2 py-1 text-xs">
+                {DURATION_UNIT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </span>
           ) : f.type === "boolean" ? (
             <select value={edits[f.name] ?? ""} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}

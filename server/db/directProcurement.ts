@@ -166,7 +166,7 @@ export async function getRecordedActsForWorkspaces(orgId: number, workspaceIds: 
     revision: institutionalDecisionsTable.revision, decidedAt: institutionalDecisionsTable.decidedAt, evidence: institutionalDecisionsTable.evidence,
   }).from(institutionalDecisionsTable).where(and(
     eq(institutionalDecisionsTable.organizationId, orgId),
-    inArray(institutionalDecisionsTable.subjectType, ["direct_procurement.ratification", REOPENING_SUBJECT_TYPE]),
+    inArray(institutionalDecisionsTable.subjectType, ["direct_procurement.ratification", REOPENING_SUBJECT_TYPE, "direct_procurement.publicity"]),
     inArray(institutionalDecisionsTable.subjectId, ids),
   )).orderBy(desc(institutionalDecisionsTable.revision));
   // 1ª linha por (tipo, assunto) = maior revisão = decisão corrente.
@@ -182,9 +182,12 @@ export async function getRecordedActsForWorkspaces(orgId: number, workspaceIds: 
     const reo = current.get(`${REOPENING_SUBJECT_TYPE}|${id}`);
     const reopenedId = reo && reo.outcome === REOPENING_OUTCOME ? reopenedRatificationIdOf(parseDecisionEvidence(reo.evidence)) : null;
     const prev = out.get(id)!;
+    const pub = current.get(`direct_procurement.publicity|${id}`);
     out.set(id, {
       ...prev, ratification: { outcome: rat.outcome, revision: rat.revision, decidedAt: rat.decidedAt },
       ratificationReopened: rat.outcome === "ratificado" && reopenedId === rat.id,
+      // Divulgação declarada VALE só para a ratificação a que foi vinculada (evidência `ratification:<id>`); sem vínculo ⇒ não vale (fail-closed).
+      publicityDeclared: pub?.outcome === "divulgacao_declarada" && reopenedRatificationIdOf(parseDecisionEvidence(pub.evidence)) === rat.id,
     });
   }
   const pubs = await db.select({ workspaceId: generatedPublicationsTable.workspaceId, n: count() }).from(generatedPublicationsTable)

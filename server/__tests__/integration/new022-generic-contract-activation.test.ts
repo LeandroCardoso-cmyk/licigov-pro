@@ -21,6 +21,7 @@ import {
   CONTRACT_ACTIVATION_REQUIRES_GOVERNED_ACTION,
   CONTRACT_ACTIVATION_REQUIRES_GOVERNED_ACTION_MESSAGE,
   CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION_MESSAGE,
+  CONTRACT_STATUS_REQUIRES_INSTRUMENT_MESSAGE,
 } from "../../services/contractActivationGuard";
 
 const STATUSES = ["minuta", "vigente", "aditado", "apostilado", "encerrado", "rescindido", "arquivado"] as const;
@@ -41,7 +42,7 @@ describe("NEW-022 — predicado puro", () => {
 
 describe("NEW-022 — assertNoGenericContractActivation", () => {
   it("sem status ou status fora de vigente/encerrado/rescindido ⇒ nem lê o contrato", async () => {
-    for (const status of [undefined, null, "arquivado", "minuta", "aditado"]) {
+    for (const status of [undefined, null, "arquivado", "minuta"]) {
       await expect(assertNoGenericContractActivation({ contractId: "c1", status }, 7)).resolves.toBeUndefined();
     }
     expect(getWs()).not.toHaveBeenCalled();
@@ -65,8 +66,20 @@ describe("NEW-022 — assertNoGenericContractActivation", () => {
     expect(getWs()).toHaveBeenCalledWith("c1", 7); // leitura escopada ao órgão do contexto
   });
 
-  it("status vigente a partir de aditado/apostilado/vigente não é ativação ⇒ segue para a máquina", async () => {
-    for (const from of ["aditado", "apostilado", "vigente", "encerrado", "arquivado"]) {
+  it("C3 — aditado/apostilado são efeito de instrumento formalizado: o editor genérico não os estampa nem reverte a vigente", async () => {
+    for (const [from, to] of [["vigente", "aditado"], ["vigente", "apostilado"], ["aditado", "vigente"], ["apostilado", "vigente"], ["aditado", "apostilado"]] as const) {
+      getWs().mockResolvedValueOnce(ws(from));
+      const err = await assertNoGenericContractActivation({ contractId: "c1", status: to }, 7).catch((e) => e);
+      expect(err).toMatchObject({ code: "FORBIDDEN", message: CONTRACT_STATUS_REQUIRES_INSTRUMENT_MESSAGE });
+    }
+    // mesmo status atual não é transição; arquivar segue livre.
+    getWs().mockResolvedValueOnce(ws("aditado"));
+    await expect(assertNoGenericContractActivation({ contractId: "c1", status: "aditado" }, 7)).resolves.toBeUndefined();
+    await expect(assertNoGenericContractActivation({ contractId: "c1", status: "arquivado" }, 7)).resolves.toBeUndefined();
+  });
+
+  it("status vigente a partir de vigente/encerrado/arquivado não é ativação ⇒ segue para a máquina", async () => {
+    for (const from of ["vigente", "encerrado", "arquivado"]) {
       getWs().mockResolvedValueOnce(ws(from));
       await expect(assertNoGenericContractActivation({ contractId: "c1", status: "vigente" }, 7)).resolves.toBeUndefined();
     }

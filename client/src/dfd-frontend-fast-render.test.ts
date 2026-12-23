@@ -1,0 +1,105 @@
+/** LICIGOV-FAST-DFD-FRONTEND-01 — pendências compactas e leitura da minuta do DFD (SSR estático; sem navegador). */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { buildDFDDraft } from "../../server/domain/generatedDocument";
+
+(globalThis as { React?: typeof React }).React = React;
+const h = vi.hoisted(() => ({ view: null as unknown, sessions: [] as unknown[] }));
+
+vi.mock("./lib/trpc", () => {
+  const mutation = () => ({ mutateAsync: async () => ({}), isPending: false });
+  const query = () => ({ data: h.view, isLoading: false, error: null, refetch: async () => undefined });
+  return { trpc: {
+    procurementProcess: { boundTemplateComposition: { useQuery: query }, saveReviewableDraft: { useMutation: mutation } },
+    contractWorkspace: { templateComposition: { useQuery: () => ({ data: null, isLoading: false }) } },
+    ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: h.sessions } }) } },
+    institutionalTemplates: { compose: { generate: { useMutation: mutation } }, governed: { recordProcessFields: { useMutation: mutation }, recordContractExtinctionFields: { useMutation: mutation }, recordContractMinuteFields: { useMutation: mutation } } },
+  } };
+});
+vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasInstitutionalRole: () => true, hasRole: () => true }) }));
+vi.mock("./components/procurement/DraftSnapshotExportDialog", () => ({ default: () => null }));
+
+import BoundTemplateDraftSection from "./components/procurement/BoundTemplateDraftSection";
+import DfdSourceFiles from "./components/procurement/DfdSourceFiles";
+import { dfdPendingSummary, dfdReadingText, shortFieldLabel, supportsAssistedSections } from "./components/procurement/dfdDraftView";
+
+const field = (name: string, label: string) => ({ name, source: "PROCESS", path: name, label, type: "text" });
+const FIELDS = [field("dfd.a", "Problema a ser resolvido (necessidade; vazio bloqueia)"), field("dfd.b", "Interesse público"), field("dfd.c", "Prazo"), field("dfd.d", "Prioridade"), field("dfd.e", "Equipe")];
+const view = (over: object = {}) => ({
+  processId: "p1", subjectKind: "licitacao", reviewNotice: "Revisão humana obrigatória.", references: [], canCompose: true, compositionBlockedReason: null, itemsQuantity: null,
+  model: { status: "BOUND", displayName: "DFD", revision: 1, semanticHash: "f".repeat(64) },
+  preflight: { status: "READY_FOR_COMPOSITION", missingValues: ["dfd.a", "dfd.b", "dfd.c", "dfd.d"], pendingDecisions: ["dfd.e", "politica.x"], missingTableCells: [] },
+  governed: { catalogVersion: "c", processRecordRevision: 0, currentBySource: {}, blockingFields: FIELDS }, draft: null, review: null, ...over,
+});
+const html = (kind: "dfd" | "etp" = "dfd") => renderToStaticMarkup(createElement(BoundTemplateDraftSection, { kind, processId: "p1", reference: "" }));
+
+describe("DFD — ação principal e pendências compactas", () => {
+  beforeEach(() => { h.view = view(); h.sessions = []; });
+
+  it("elaborar vem antes das pendências; os campos ficam recolhidos, contados e no DOM", () => {
+    const out = html();
+    expect(out.indexOf("Elaborar minuta pelo modelo")).toBeGreaterThan(0);
+    expect(out.indexOf("Elaborar minuta pelo modelo")).toBeLessThan(out.indexOf("Complementar informações (6 pendentes)"));
+    expect(out).toMatch(/aria-expanded="false" aria-controls="dfd-complementos"/);
+    expect(out).toMatch(/id="dfd-complementos"[^>]*hidden=""/);
+    expect(out).toContain("Problema a ser resolvido; Interesse público; Prazo; Prioridade e mais 2");
+    expect(out).toContain("A emissão oficial exige resolvê-las");
+    for (const f of FIELDS) expect(out).toContain(`data-field="${f.name}"`);
+    expect(out).toContain("Perfil de Licitações do órgão");
+    expect(out).not.toContain("Nada é preenchido automaticamente");
+  });
+  it("composição bloqueada no servidor: motivo visível, campos já abertos e sem botão de elaborar", () => {
+    h.view = view({ canCompose: false, compositionBlockedReason: "x", preflight: { status: "BLOCKED", issues: [{ code: "MISSING_REQUIRED", message: "Falta dado obrigatório" }] } });
+    const out = html();
+    expect(out).toContain("Falta dado obrigatório");
+    expect(out).toMatch(/aria-expanded="true" aria-controls="dfd-complementos"/);
+    expect(out).not.toContain("Elaborar minuta pelo modelo");
+  });
+  it("dados mais recentes que a minuta são avisados; nada é recomposto sozinho", () => {
+    const draft = { id: "d", title: "DFD", content: "x", contentHash: "a".repeat(64), status: "rascunho", composedByTemplate: true };
+    h.view = view({ draft, review: { status: "BLOCKED", issues: [{ code: "SOURCE_CHANGED", message: "m" }], unresolvedMarkers: 2 } });
+    expect(html()).toContain("dfd-source-changed");
+    expect(html()).toContain("2 pendência(s) [REVISAR] no texto");
+    h.view = view({ draft, review: { status: "VALID", issues: [], unresolvedMarkers: 0 } });
+    expect(html()).not.toContain("dfd-source-changed");
+  });
+  it("outros documentos mantêm a apresentação anterior", () => {
+    const out = html("etp");
+    expect(out).toContain("bound-template-gaps");
+    expect(out).toContain('data-testid="bound-template-capture-etp"');
+    expect(out).not.toContain("dfd-complementos");
+  });
+});
+
+describe("documento original importado", () => {
+  const s = (importType: string, name: string, promoted = true) => ({ id: name.length, importType, status: "approved", sourceFileName: name, sourceSize: 1, checksumPrefix: "abc123", createdAt: "2026-12-20T12:00:00Z", finishedAt: null, uploadedBy: { userId: 1, name: "Sintético" }, approval: null, promotion: promoted ? { userId: 1, name: "Sintético", at: null, researchId: null, status: null } : null });
+  const files = () => renderToStaticMarkup(createElement(DfdSourceFiles, { processId: "p1" }));
+  it("mostra só os arquivos do DFD; sem registro não mostra nada", () => {
+    h.sessions = [];
+    expect(files()).toBe("");
+    h.sessions = [s("document_dfd", "oficio-sintetico.docx"), s("price_research", "cotacao.pdf"), s("document_dfd", "envio-interrompido.pdf", false)];
+    expect(files()).toContain("oficio-sintetico.docx");
+    expect(files()).not.toContain("cotacao.pdf");
+    expect(files()).not.toContain("envio-interrompido.pdf");
+  });
+});
+
+describe("dfdDraftView", () => {
+  it("ações assistidas só na estrutura em que a seção 2 é a justificativa", () => {
+    expect(supportsAssistedSections(buildDFDDraft("Objeto sintético"))).toBe(true);
+    expect(supportsAssistedSections("## 1. FUNDAMENTO\n## 2. OBJETO DA DEMANDA\n## 3. JUSTIFICATIVA DA NECESSIDADE")).toBe(false);
+    expect(supportsAssistedSections("texto livre")).toBe(true);
+  });
+  it("leitura troca só o marcador da data de emissão; [REVISAR] continua visível", () => {
+    expect(dfdReadingText("Data [[SYSTEM_LATE_BOUND:documento.dataEmissao]] [REVISAR: prazo]")).toBe("Data (data preenchida na emissão) [REVISAR: prazo]");
+  });
+  it("linhas consecutivas não se juntam na leitura; tabela, lista e título ficam como estão", () => {
+    expect(dfdReadingText("## 1. T\nObjeto: X\nSetor: Y\n\n| a | b |\n|---|---|\n- i\n- j")).toBe("## 1. T\nObjeto: X  \nSetor: Y\n\n| a | b |\n|---|---|\n- i\n- j");
+  });
+  it("pendência sem campo na tela é contada e indicada", () => {
+    expect(dfdPendingSummary([{ name: "a", label: "A" }], { missingValues: ["a", "politica.y"], pendingDecisions: [], missingTableCells: ["q.t.c1", "q.t.c2"] })).toMatchObject({ total: 3, fields: ["A"] });
+    expect(dfdPendingSummary([], null).total).toBe(0);
+    expect(shortFieldLabel("Nome (observação)")).toBe("Nome");
+  });
+});

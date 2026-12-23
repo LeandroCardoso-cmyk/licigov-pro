@@ -1,5 +1,6 @@
 import React from "react";
 import BoundTemplateDraftSection from "@/components/procurement/BoundTemplateDraftSection";
+import ComposedTermAdoption from "./ComposedTermAdoption";
 import { trpc } from "../../lib/trpc";
 import CopilotPanel from "./CopilotPanel";
 import { DOC_KIND_LABELS, formatDate } from "./labels";
@@ -65,6 +66,15 @@ export default function DocumentsWorkspace({ contractId, documents = [], extinct
       )}
       {/* HOM-MODEL-JOURNEY-01 — minuta pelo modelo da natureza declarada no processo de origem (quando aplicável); a geração acima continua. */}
       <BoundTemplateDraftSection kind="contrato" contractId={contractId} reference={contractNumber ?? ""} />
+      {/* INTEGRATION-FINAL-02 — a minuta composta vira a versão VIGENTE do termo do contrato (a que a formalização pina e o parecer examina). */}
+      <ComposedTermAdoption contractId={contractId} instrument="contrato" />
+      {/* ADOPTION-FAST-01 — termo de extinção pelo mesmo motor: elaborar, conferir o pin e adotar. O ATO de extinção segue na seção "Extinção" do ciclo de vida. */}
+      {extinctionEligibility?.eligible === true && (
+        <>
+          <BoundTemplateDraftSection kind="rescisao" contractId={contractId} reference={contractNumber ?? ""} />
+          <ComposedTermAdoption contractId={contractId} instrument="rescisao" />
+        </>
+      )}
       <p className="text-[11px] text-muted-foreground">Termos de aditivo e de apostilamento são gerados a partir do instrumento registrado (seções Aditivos e Apostilamentos).</p>
       {generate.isError && <p className="text-xs text-red-600 dark:text-red-400">{generate.error.message}</p>}
       {(rec || generate.isPending) && <CopilotPanel recommendation={rec} busy={generate.isPending} />}

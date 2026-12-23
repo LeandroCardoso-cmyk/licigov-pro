@@ -66,6 +66,9 @@ export const DECISION_OUTCOMES = {
   contract_publication: ["divulgacao_pncp_registrada", "urgencia_art94_registrada"],
   // Extinção (arts. 137 a 139) por hipótese — nunca equivalentes entre si; o sistema não decide a extinção.
   contract_extinction: ["conclusao_objeto", "termino_vigencia", "extincao_unilateral", "extincao_consensual", "extincao_judicial_arbitral"],
+  // C3 DOMAIN-OPERATIONAL-CLOSURE-01 — divulgação DECLARADA da Contratação Direta (art. 72, parágrafo único / art. 94; PNCP ou sítio oficial): registro de ato
+  // externo praticado por quem divulgou; o sistema não publica nem verifica o portal. Distinto de "documentos gerados" (gerar não é divulgar).
+  direct_publicity: ["divulgacao_declarada"],
   // Formalização (registro assinado) do apostilamento (art. 136) — o instrumento anterior permanece intacto.
   apostille_formalization: ["formalizado"],
 } as const satisfies Record<string, readonly string[]>;
@@ -94,6 +97,8 @@ export const DECISION_SUBJECT_TYPES = [
   "institutional_template.legal_evidence",
   // PROMPT 16 — assunto = id do workspace da Direta (lock da MESMA linha da ratificação/reabertura).
   "direct_procurement.legal_opinion",
+  // C3 — assunto = id do workspace da Direta (lock da MESMA linha da ratificação): divulgação declarada.
+  "direct_procurement.publicity",
   // PROMPT 16 — assunto = `<contractId>:<addendumId>`; lock da linha do CONTRATO (a mesma primeira trava da formalização do aditivo).
   "contract_addendum.legal_opinion",
   // DOC-MODELS (Frente C) — campos governados do SUJEITO documental: assunto = id do Contract Workspace (lock da linha do contrato) /

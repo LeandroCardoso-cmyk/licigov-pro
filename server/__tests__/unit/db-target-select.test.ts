@@ -21,7 +21,10 @@ const STG_KEY = "chave-sintetica-staging-1111111111111";
 const CA = "-----BEGIN CERTIFICATE-----\nSINTETICA\n-----END CERTIFICATE-----";
 const CA_DRILL_PROD = "-----BEGIN CERTIFICATE-----\nDRILL-PROD-SINTETICA\n-----END CERTIFICATE-----";
 const CA_DRILL_STG = "-----BEGIN CERTIFICATE-----\nDRILL-STG-SINTETICA\n-----END CERTIFICATE-----";
-const SECRETS = [PROD_URL, STG_URL, PROD_KEY, STG_KEY, "prod-s3nha", "stg-s3nha", "SINTETICA"];
+const UUID_PROD = "AAAAAAAA-1111-4111-8111-111111111111"; // caixa alta de propósito: o seletor normaliza
+const UUID_STG = "bbbbbbbb-2222-4222-8222-222222222222";
+const FORBIDDEN = `${UUID_PROD}, ${UUID_STG}`;
+const SECRETS = [PROD_URL, STG_URL, PROD_KEY, STG_KEY, "prod-s3nha", "stg-s3nha", "SINTETICA", "aaaaaaaa-1111", "AAAAAAAA-1111", "bbbbbbbb-2222"];
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), "db-target-")); });
@@ -178,6 +181,7 @@ describe("select-db-target.sh — drill de restauração", () => {
     PRODUCTION_RESTORE_DB_SSL_CA: CA_DRILL_PROD,
     STAGING_RESTORE_DB_SSL_CA: CA_DRILL_STG,
     PRODUCTION_BACKUP_DB_SSL_CA: CA,
+    REHEARSAL_FORBIDDEN_SERVER_UUIDS: FORBIDDEN,
   };
   const dispatch = (t: string, extra: Record<string, string> = {}) =>
     select("drill", { GITHUB_EVENT_NAME: "workflow_dispatch", DB_TARGET_INPUT: t, ...DRILL, ...extra });
@@ -232,6 +236,115 @@ describe("select-db-target.sh — drill de restauração", () => {
 
   it("sem destino do ambiente ⇒ recusa (não usa o destino do outro ambiente)", () => {
     expect(dispatch("staging", { STAGING_RESTORE_TARGET_URL: "" }).status).not.toBe(0);
+  });
+});
+
+describe("select-db-target.sh — ensaio de migrations (rehearsal, PROD-DATA-GATE-01)", () => {
+  const REH = {
+    ...BACKUP_CANDIDATES,
+    PRODUCTION_RESTORE_TARGET_URL: "mysql://root:d@drill-prod.proxy.invalid:43003/licigov_restore_drill",
+    STAGING_RESTORE_TARGET_URL: "mysql://root:d@drill-stg.proxy.invalid:44004/licigov_restore_drill_stg",
+    PRODUCTION_RESTORE_DB_SSL_CA: CA_DRILL_PROD,
+    STAGING_RESTORE_DB_SSL_CA: CA_DRILL_STG,
+    PRODUCTION_BACKUP_DB_SSL_CA: CA,
+    REHEARSAL_FORBIDDEN_SERVER_UUIDS: FORBIDDEN,
+  };
+  const dispatch = (t: string, extra: Record<string, string> = {}) =>
+    select("rehearsal", { GITHUB_EVENT_NAME: "workflow_dispatch", DB_TARGET_INPUT: t, ...REH, ...extra });
+
+  it("destino do drill do ambiente ⇒ aceito, sem a chave de cifra", () => {
+    const r = dispatch("production");
+    expect(r.status, r.logs).toBe(0);
+    expect(r.child.RESTORE_TARGET_URL).toBe(REH.PRODUCTION_RESTORE_TARGET_URL);
+    expect(r.child.RESTORE_DB_SSL_CA).toBe(CA_DRILL_PROD);
+    expect(r.child.DB_TARGET).toBe("production");
+    expect(r.child.BACKUP_ENCRYPTION_KEY).toBeUndefined();
+    expect(r.child.BACKUP_DATABASE_URL).toBeUndefined(); // a origem só serve para comparar; não chega ao ensaio
+    expect(Object.keys(r.child).filter((k) => k.startsWith("PRODUCTION_") || k.startsWith("STAGING_"))).toEqual([]);
+    expectNoSecrets(r.logs);
+  });
+
+  it("drill e ensaio nunca rodam por agendamento; dispatch exige o ambiente", () => {
+    for (const kind of ["rehearsal", "drill"]) {
+      const r = select(kind, { GITHUB_EVENT_NAME: "schedule", DB_TARGET_INPUT: "", ...REH, PRODUCTION_BACKUP_ENCRYPTION_KEY: PROD_KEY });
+      expect(r.status, kind).not.toBe(0);
+      expect(r.logs).toMatch(/só por workflow_dispatch/);
+    }
+    expect(dispatch("", {}).status).not.toBe(0);
+  });
+
+  it.each([
+    ["destino no host:porta da origem", { PRODUCTION_RESTORE_TARGET_URL: "mysql://r:x@prod.proxy.invalid:41001/licigov_restore_drill" }],
+    ["destino no banco de staging", { PRODUCTION_RESTORE_TARGET_URL: "mysql://r:x@stg.proxy.invalid:42002/licigov_restore_drill" }],
+    ["banco não descartável", { PRODUCTION_RESTORE_TARGET_URL: "mysql://r:x@drill.proxy.invalid:1/railway" }],
+    ["CA do destino ausente", { PRODUCTION_RESTORE_DB_SSL_CA: "" }],
+    ["CA do destino igual à da origem", { PRODUCTION_RESTORE_DB_SSL_CA: CA }],
+    ["sem destino", { PRODUCTION_RESTORE_TARGET_URL: "" }],
+    ["sem origem para comparar", { PRODUCTION_BACKUP_DATABASE_URL: "" }],
+  ])("%s ⇒ recusa", (_n, extra) => {
+    const r = dispatch("production", extra);
+    expect(r.status).not.toBe(0);
+    expectNoSecrets(r.logs);
+  });
+});
+
+describe("select-db-target.sh — SEG-02: servidores proibidos só por secret (PROD-DATA-GATE-02)", () => {
+  const BASE = {
+    ...BACKUP_CANDIDATES,
+    PRODUCTION_RESTORE_TARGET_URL: "mysql://root:d@drill-prod.proxy.invalid:43003/licigov_restore_drill",
+    PRODUCTION_RESTORE_DB_SSL_CA: CA_DRILL_PROD,
+    PRODUCTION_BACKUP_DB_SSL_CA: CA,
+    GITHUB_EVENT_NAME: "workflow_dispatch",
+    DB_TARGET_INPUT: "production",
+  };
+  it("lista colada com CRLF ⇒ aceita e normalizada", () => {
+    const r = select("drill", { ...BASE, REHEARSAL_FORBIDDEN_SERVER_UUIDS: `${UUID_PROD}\r\n${UUID_STG}\r\n` });
+    expect(r.status, r.logs).toBe(0);
+    expect(r.child.REHEARSAL_FORBIDDEN_SERVER_UUIDS).toBe(`${UUID_PROD.toLowerCase()},${UUID_STG}`);
+  });
+  it.each(["drill", "rehearsal"])("%s: lista válida ⇒ repassada normalizada (minúsculas, sem espaços)", (kind) => {
+    const r = select(kind, { ...BASE, REHEARSAL_FORBIDDEN_SERVER_UUIDS: FORBIDDEN });
+    expect(r.status, r.logs).toBe(0);
+    expect(r.child.REHEARSAL_FORBIDDEN_SERVER_UUIDS).toBe(`${UUID_PROD.toLowerCase()},${UUID_STG}`);
+    expectNoSecrets(r.logs);
+  });
+  it.each([
+    ["ausente", undefined, /REHEARSAL_FORBIDDEN_SERVER_UUIDS ausente/],
+    ["vazio", "", /REHEARSAL_FORBIDDEN_SERVER_UUIDS ausente/],
+    ["só 1 UUID", UUID_STG, /exatamente 2/],
+    ["3 UUIDs", `${FORBIDDEN},cccccccc-3333-4333-8333-333333333333`, /exatamente 2/],
+    ["repetido (caixa diferente)", `${UUID_PROD},${UUID_PROD.toLowerCase()}`, /repetido/],
+    ["valor que não é UUID", `${UUID_PROD},producao`, /não é UUID/],
+    ["lista com CRLF e só 1 UUID", `${UUID_PROD}\r\n`, /exatamente 2/],
+  ])("%s ⇒ recusa antes do comando, sem imprimir valores", (_n, value, msg) => {
+    for (const kind of ["drill", "rehearsal"]) {
+      const r = select(kind, { ...BASE, REHEARSAL_FORBIDDEN_SERVER_UUIDS: value });
+      expect(r.status, kind).not.toBe(0);
+      expect(r.logs).toMatch(msg);
+      expect(r.child).toEqual({});
+      expectNoSecrets(r.logs);
+    }
+  });
+  it("no GitHub Actions cada UUID é mascarado um a um (minúsculas e maiúsculas) antes do comando", () => {
+    const r = spawnSync("bash", [SELECT, "rehearsal", "--", "true"], {
+      env: { PATH: process.env.PATH ?? "", GITHUB_ACTIONS: "true", ...BASE, REHEARSAL_FORBIDDEN_SERVER_UUIDS: FORBIDDEN },
+      encoding: "utf8",
+    });
+    expect(r.status, r.stderr).toBe(0);
+    const masks = r.stdout.split("\n").filter((l) => l.startsWith("::add-mask::")).map((l) => l.slice(12));
+    for (const u of [UUID_PROD, UUID_STG]) {
+      expect(masks).toContain(u.toLowerCase());
+      expect(masks).toContain(u.toUpperCase());
+    }
+    expect(r.stdout.split("\n").filter((l) => l && !l.startsWith("::add-mask::"))).toEqual([]); // nada além das máscaras
+    expectNoSecrets(r.stderr);
+  });
+  it("backup e auditoria não exigem nem repassam a lista (backup agendado sem requisito novo)", () => {
+    const r = select("backup", { GITHUB_EVENT_NAME: "schedule", ...BACKUP_CANDIDATES, PRODUCTION_BACKUP_DB_SSL_CA: CA, REHEARSAL_FORBIDDEN_SERVER_UUIDS: FORBIDDEN });
+    expect(r.status, r.logs).toBe(0);
+    expect(r.child.REHEARSAL_FORBIDDEN_SERVER_UUIDS).toBeUndefined();
+    const r2 = select("backup", { GITHUB_EVENT_NAME: "schedule", ...BACKUP_CANDIDATES, PRODUCTION_BACKUP_DB_SSL_CA: CA });
+    expect(r2.status, r2.logs).toBe(0);
   });
 });
 

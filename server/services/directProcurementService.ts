@@ -1336,6 +1336,8 @@ export async function generatePublications(params: {
   correlationId: string;
   /** Pede o extrato do contrato vinculado (opt-in; nunca implícito). */
   includeContractExtract?: boolean;
+  /** C3 — quando há mais de um contrato registrado (ex.: credenciamento), o extrato é DO contrato escolhido; nunca presumido. */
+  contractId?: string;
   /** Humano que publica (ator da timeline). */
   actorUserId?: number;
 }): Promise<GeneratedPublicationsResult> {
@@ -1414,10 +1416,14 @@ export async function generatePublications(params: {
     if (eligible.length === 0) {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Extrato bloqueado: não há contrato registrado (fora de minuta) vinculado a esta contratação direta; nada foi gerado (${CONTRACT_EXTRACT_NO_CONTRACT}).` });
     }
-    if (eligible.length > 1) {
+    if (eligible.length > 1 && params.contractId) {
+      const chosen = eligible.find((c) => c.id === params.contractId);
+      if (!chosen) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Extrato bloqueado: o contrato escolhido não é um contrato registrado desta contratação direta; nada foi gerado (${CONTRACT_EXTRACT_NO_CONTRACT}).` });
+      contract = chosen;
+    } else if (eligible.length > 1) {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Extrato bloqueado: há mais de um contrato vinculado a esta contratação direta; nada foi gerado (${CONTRACT_EXTRACT_AMBIGUOUS}).` });
     }
-    contract = eligible[0];
+    contract = contract ?? eligible[0];
   }
 
   const kinds: PublicationKind[] = ["aviso", "ratificacao"];
