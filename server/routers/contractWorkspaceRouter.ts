@@ -53,7 +53,7 @@ import { assertExpectedContractRevision, saveGovernedContractEdit } from "../ser
 import { ContractApostilleAssignmentInvalidError } from "../domain/contractWorkspace";
 // SEM-062 (SW-C1) — proposta de herança (contratado/valor) com procedência (import isolado).
 import { proposeContractInheritance } from "../services/contractInheritanceService";
-import { adoptComposedAddendumTerm, getAddendumComposedTerm } from "../services/contractComposedTermService";
+import { adoptComposedAddendumTerm, adoptComposedApostilleTerm, adoptComposedContractTerm, adoptComposedExtinctionTerm, getAddendumComposedTerm, getApostilleComposedTerm, getContractComposedTerm } from "../services/contractComposedTermService";
 import { getInstrumentFieldsState } from "../services/contractInstrumentFieldsService";
 import { activateContract, extinguishContract, formalizeApostille, getContractLifecycleState, registerContractPublication } from "../services/contractLifecycleService";
 
@@ -336,14 +336,14 @@ export const contractWorkspaceRouter = router({
   /**
    * HOM-MODEL-JOURNEY-01 — minuta do CONTRATO pelo modelo institucional da NATUREZA declarada no processo de origem (bens, serviços,
    * obras/engenharia), com este contrato como sujeito pinado. Somente leitura; a composição usa a rota comum (sem IA obrigatória; trechos de
-   * IA do modelo ficam como pendência). Avulso/Direta/sem natureza/sem vínculo ⇒ condição explícita; a geração atual continua.
+   * IA do modelo ficam como pendência). Avulso/sem natureza/sem vínculo ⇒ condição explícita; a geração atual continua. Contrato de origem Direta: compõe sobre o workspace da Direta (DIRECT-CONTRACT-MODEL-ADOPTION-01).
    */
   templateComposition: tenantProcedure
-    .input(z.object({ contractId: z.string().min(1) }))
+    .input(z.object({ contractId: z.string().min(1), kind: z.enum(["contrato", "rescisao"]).optional() }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       await requireContract(input.contractId, orgId);
-      return getContractBoundComposition({ organizationId: orgId, contractId: input.contractId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "" });
+      return getContractBoundComposition({ organizationId: orgId, contractId: input.contractId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId ?? "", kind: input.kind });
     }),
 
   generateDocuments: orgRoleProcedure("operator")
@@ -386,6 +386,76 @@ export const contractWorkspaceRouter = router({
       await requireContract(input.contractId, orgId);
       return adoptComposedAddendumTerm({
         organizationId: orgId, contractId: input.contractId, addendumId: input.addendumId, generatedDocumentId: input.generatedDocumentId,
+        contentHash: input.contentHash, actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      });
+    }),
+
+  /** INTEGRATION-FINAL-02 — minuta composta do contrato (ou do termo de extinção) × versão vigente do termo. Somente leitura, escopo do órgão. */
+  contractComposedTerm: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), kind: z.enum(["contrato", "rescisao"]) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getContractComposedTerm({ organizationId: orgId, contractId: input.contractId, kind: input.kind });
+    }),
+
+  /**
+   * INTEGRATION-FINAL-02 — adota a minuta EXATA do CONTRATO composta por modelo (natureza do processo de origem; pin rascunho + hash) como
+   * nova versão do termo do contrato — a MESMA linhagem que a formalização pina e o parecer interno examina. Não ativa, não assina, não aprova.
+   */
+  adoptComposedContractTerm: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), generatedDocumentId: z.string().min(1).max(64), contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return adoptComposedContractTerm({
+        organizationId: orgId, contractId: input.contractId, generatedDocumentId: input.generatedDocumentId, contentHash: input.contentHash,
+        actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      });
+    }),
+
+  /** INTEGRATION-FINAL-02 — adota o TERMO DE EXTINÇÃO composto por modelo (pin rascunho + hash). O ATO de extinção segue em `extinguishContract`. */
+  adoptComposedExtinctionTerm: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), generatedDocumentId: z.string().min(1).max(64), contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return adoptComposedExtinctionTerm({
+        organizationId: orgId, contractId: input.contractId, generatedDocumentId: input.generatedDocumentId, contentHash: input.contentHash,
+        actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
+      });
+    }),
+
+  /** ADOPTION-FAST-01 — minuta composta do APOSTILAMENTO exato × versão vigente do termo. Somente leitura, escopo do órgão e do contrato. */
+  apostilleComposedTerm: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), apostilleId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getApostilleComposedTerm({ organizationId: orgId, contractId: input.contractId, apostilleId: input.apostilleId });
+    }),
+
+  /**
+   * ADOPTION-FAST-01 — adota a minuta EXATA do apostilamento composta por modelo (pin rascunho + hash) como nova versão do termo do
+   * apostilamento (linhagem do instrumento). Não formaliza (`formalizeApostille`), não assina e não aprova.
+   */
+  adoptComposedApostilleTerm: institutionalProcedure("manager")
+    .input(z.object({
+      contractId: z.string().min(1).max(20), apostilleId: z.string().min(1).max(20),
+      generatedDocumentId: z.string().min(1).max(64), contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+      idempotencyKey: z.string().trim().min(8).max(128),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return adoptComposedApostilleTerm({
+        organizationId: orgId, contractId: input.contractId, apostilleId: input.apostilleId, generatedDocumentId: input.generatedDocumentId,
         contentHash: input.contentHash, actorUserId: ctx.user.id, correlationId: ctx.correlationId, idempotencyKey: input.idempotencyKey,
       });
     }),
@@ -599,6 +669,7 @@ export const contractWorkspaceRouter = router({
         kind: z.enum(["parecer", "dispensa"]), reference: z.string().max(300), authorName: z.string().max(160), authorRole: z.string().max(160),
         actDate: z.string().max(10), basis: z.string().max(1000).optional(),
       }).strict().optional(),
+      endDate: z.string().max(10).optional(),
       notes: z.string().max(1000).optional(), idempotencyKey: z.string().trim().min(8).max(128),
     }).strict())
     .mutation(async ({ input, ctx }) => {
@@ -635,6 +706,8 @@ export const contractWorkspaceRouter = router({
           decisionReference: z.string().max(500).optional(), completionReference: z.string().max(500).optional(), legalBasis: z.string().max(500).optional(),
         }).strict(),
       }).strict(),
+      /** INTEGRATION-FINAL-02 — opcional: termo de extinção conferido (versão vigente + hash). */
+      termPin: z.object({ documentId: z.string().min(1).max(64), version: z.number().int().positive(), contentHash: z.string().regex(/^[0-9a-fA-F]{64}$/) }).strict().optional(),
       idempotencyKey: z.string().trim().min(8).max(128),
     }).strict())
     .mutation(async ({ input, ctx }) => {

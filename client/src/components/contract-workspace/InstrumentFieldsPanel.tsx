@@ -47,6 +47,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
     await query.refetch();
     void utils.contractWorkspace.instrumentFieldsState.invalidate();
     void utils.contractWorkspace.addendumComposedTerm.invalidate();
+    void utils.contractWorkspace.apostilleComposedTerm.invalidate();
   };
 
   if (!open) {

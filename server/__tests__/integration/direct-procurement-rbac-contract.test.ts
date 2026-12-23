@@ -141,6 +141,11 @@ const CALLS: Record<DirectProcurementProcedureName, (c: Caller) => Promise<unkno
     workspaceId: WS, decision: "ratificado", decidedByName: "Autoridade", decidedByRole: "Secretário(a)", decidedAt: "2026-09-30",
     basisReference: "Despacho 1/2026", justification: "Justificativa de teste RBAC.", expectedRevision: 0, idempotencyKey: "rbac-contract-rat-01",
   }),
+  recordPublicity: (c) => c.recordPublicity({
+    workspaceId: WS, authorityName: "Servidor", authorityRole: "Agente de contratação", reference: "PNCP 0001/2026", publishedOn: "2026-09-30",
+    expectedRevision: 0, idempotencyKey: "rbac-contract-pub-01",
+  }),
+  getPublicity: (c) => c.getPublicity({ workspaceId: WS }),
   getInstructionGovernance: (c) => c.getInstructionGovernance({ workspaceId: WS }),
   reopenInstruction: (c) => c.reopenInstruction({
     workspaceId: WS, decidedByName: "Responsável", decidedByRole: "Secretário(a)", decidedAt: "2026-09-30",

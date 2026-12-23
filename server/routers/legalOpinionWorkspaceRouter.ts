@@ -11,6 +11,7 @@
  * (legalOpinionAuthorityService). Papel (owner/admin/manager) ou admin de plataforma não substitui a atribuição.
  */
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
+import { requestStandaloneLegalOpinion } from "../services/processLegalOpinionService";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, tenantProcedure, orgRoleProcedure } from "../_core/trpc";
@@ -121,10 +122,24 @@ export const legalOpinionWorkspaceRouter = router({
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const reasoning = await loadWorkspaceReasoning({
-        workspaceId: input.workspaceId, organizationId: orgId, correlationId: ctx.correlationId,
+        workspaceId: input.workspaceId, organizationId: orgId, correlationId: ctx.correlationId, actorUserId: ctx.user.id,
       });
       return reasoning;
     }),
+
+  /**
+   * INTEGRATION-FINAL-02 — pedido de parecer AVULSO (sem processo/contrato de origem). A origem é só DECLARADA (texto livre, não verificada);
+   * nenhum vínculo é inventado e nenhum documento é referenciado. Segue a caixa e o fluxo governados (procurador designado).
+   */
+  requestStandalone: legalMutationProcedure.use(requireModuleLicense("parecer_juridico"))
+    .input(z.object({
+      title: z.string().min(3).max(200), question: z.string().min(10).max(4000), declaredOrigin: z.string().max(500).optional(),
+      requestType: z.enum(OPINION_TYPES).optional(),
+    }).strict())
+    .mutation(async ({ input, ctx }) => requestStandaloneLegalOpinion({
+      organizationId: ctx.organizationId!, title: input.title, question: input.question, declaredOrigin: input.declaredOrigin,
+      requestType: input.requestType ?? "LEGAL_OPINION_INITIAL", requestedBy: ctx.user.id, correlationId: ctx.correlationId,
+    })),
 
   /** Cria o rascunho do parecer (editável, nunca automático). */
   createDraft: legalMutationProcedure.use(requireModuleLicense("parecer_juridico"))

@@ -46,6 +46,12 @@ vi.mock("../../db/institutionalRequests", () => ({
   getResponseForRequest: vi.fn(async () => null),
 }));
 
+// ADOPTION-FAST-01 — o endurecimento do `createRequest` (contrato do órgão, licença do Parecer, documentos verificados) tem smoke próprio
+// em MySQL (adoption-fast-01-request-hardening); aqui só importa o piso de papel.
+vi.mock("../../db/contractWorkspace", () => ({ getContractWorkspace: vi.fn(async () => ({ id: "ctw-1", organizationId: 81001, status: "minuta" })) }));
+vi.mock("../../services/moduleLicenseEnforcement", () => ({ assertModuleLicenseForOperation: vi.fn(async () => undefined) }));
+vi.mock("../../services/institutionalRequestDocuments", () => ({ verifyRequestDocumentReferences: vi.fn(async () => []) }));
+
 import { institutionalRequestRouter } from "../../routers/institutionalRequestRouter";
 import * as svc from "../../services/institutionalRequestService";
 import * as reqDb from "../../db/institutionalRequests";

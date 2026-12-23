@@ -66,6 +66,12 @@ vi.mock("../../db/institutionalRequests", () => {
   };
 });
 
+// ADOPTION-FAST-01 — a referência de um pedido que parte de Contratos é verificada contra o contrato do próprio órgão (contrato sintético do tenant do teste).
+vi.mock("../../db/contractWorkspace", async (orig) => ({
+  ...(await orig<typeof import("../../db/contractWorkspace")>()),
+  getContractWorkspace: vi.fn(async (id: string, org: number) => (org === m.ORG ? { id, organizationId: org, status: "minuta" } : null)),
+}));
+
 vi.mock("../../db/legalOpinionWorkspace", async (orig) => ({
   ...(await orig<typeof import("../../db/legalOpinionWorkspace")>()),
   getLegalOpinionWorkspaceByRequest: vi.fn(async (requestId: string, org: number) => [...m.workspaces.values()].find((w) => w.requestId === requestId && w.organizationId === org) ?? null),

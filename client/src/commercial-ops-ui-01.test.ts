@@ -129,6 +129,8 @@ describe("garantias estáticas da tela", () => {
     expect(src).toMatch(/useEffect\(\(\) => \{ setAttest\(false\); setReference\(""\); setJustification\(""\); \}, \[s\?\.state, s\?\.revision, s\?\.requestedBy, target\]\)/);
     expect(src).toMatch(/useEffect\(\(\) => \{ if \(!actions\.confirm\) setAttest\(false\); \}, \[actions\.confirm\]\)/);
     expect(src).toMatch(/revoke: offered\.revoke/);
+    // O quadro que contém o botão "Revogar" não pode ser escondido pela inelegibilidade (as ações já são filtradas acima).
+    expect(src).toContain("{s && showActForm && (");
     expect(src).toContain("skipToken");
     expect(src).not.toMatch(/organizationId: 1,/);
     expect(src).toContain('/\\s*\\(ACCESS_RECOVERY_[A-Z_]+\\)\\s*$/');

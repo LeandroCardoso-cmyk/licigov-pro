@@ -13,19 +13,9 @@
 // `any` inevitável ao consumir a AST não-tipada do `marked` e as opções do PDFKit.
 import PDFDocument from "pdfkit";
 import { inspectLogoImage } from "./logoImageSafety";
-import { Lexer } from "marked";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, Table, TableRow, TableCell, WidthType, Footer, PageNumber, TableLayoutType, TableBorders } from "docx";
-
-// Strip inline markdown (bold, italic, links, code) to plain text
-function stripInline(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/__(.+?)__/g, "$1")
-    .replace(/_(.+?)_/g, "$1")
-    .replace(/`(.+?)`/g, "$1")
-    .replace(/\[(.+?)\]\(.+?\)/g, "$1");
-}
+import { classifyHtmlTag, decodeSafeEntities } from "../domain/documentExportHtml";
+import { Lexer, Marked, Tokenizer } from "marked";
+import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, Table, TableRow, TableCell, WidthType, LevelFormat, Footer, PageNumber, TableLayoutType, TableBorders } from "docx";
 
 /**
  * Converte Markdown para PDF usando pdfkit (pure-JS, sem Chromium).
@@ -63,46 +53,11 @@ export async function convertToPDF(
     }
 
     // ── Conteúdo Markdown → pdfkit ──────────────────────────────────────────
-    const tokens = Lexer.lex(content);
-
-    for (const token of tokens) {
-      switch (token.type) {
-        case "heading": {
-          const sizes: Record<number, number> = { 1: 16, 2: 13, 3: 11 };
-          const size = sizes[token.depth] ?? 11;
-          doc.moveDown(0.4)
-            .fontSize(size).font("Helvetica-Bold")
-            .text(stripInline(token.text), { paragraphGap: 4 });
-          break;
-        }
-        case "paragraph":
-          doc.fontSize(11).font("Helvetica")
-            .text(stripInline(token.text), { align: "justify", paragraphGap: 6, lineGap: 1 });
-          break;
-        case "list":
-          for (const item of token.items) {
-            const bullet = token.ordered ? `${item}. ` : "• ";
-            doc.fontSize(11).font("Helvetica")
-              .text(`${bullet}${stripInline(item.text)}`, { indent: 16, paragraphGap: 3 });
-          }
-          doc.moveDown(0.2);
-          break;
-        case "blockquote":
-          doc.fontSize(10).font("Helvetica-Oblique")
-            .text(stripInline(token.text), { indent: 24, paragraphGap: 4 });
-          break;
-        case "hr":
-          doc.moveDown(0.5)
-            .moveTo(56, doc.y).lineTo(56 + pageWidth, doc.y)
-            .strokeColor("#888").lineWidth(0.5).stroke()
-            .strokeColor("black").lineWidth(1)
-            .moveDown(0.5);
-          break;
-        case "space":
-          doc.moveDown(0.4);
-          break;
-      }
-    }
+    // DOC-EXPORT-FIDELITY-01 — mesmo modelo e mesmos blocos do renderer institucional: o laço próprio imprimia "[object Object]." no
+    // lugar do número da lista e descartava tabela, bloco de código e HTML sem aviso.
+    const model = buildInstitutionalModel(content, { documentTitle: "", statusLabel: "", isDraft: false, version: 0, exportedAtLabel: "" });
+    for (const n of model.meta.notices ?? []) doc.fontSize(10).font("Helvetica-BoldOblique").text(n).moveDown(0.3);
+    renderBlocksPDF(doc, model.blocks, pageWidth);
 
     // ── Rodapé de contato ───────────────────────────────────────────────────
     if (phone || email || website) {
@@ -292,7 +247,11 @@ export async function convertToDOCX(
 // APENAS apresentação: não modifica o conteúdo persistido.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface InlineRun { text: string; bold?: boolean; italic?: boolean }
+export interface InlineRun {
+  text: string; bold?: boolean; italic?: boolean;
+  /** Quebra de linha EXPLÍCITA (`br` do Markdown/HTML, linha de código): no DOCX vira `w:br`. O "\n" suave do texto não a recebe. */
+  br?: true;
+}
 /** F3-D — até 4 níveis de título no corpo (antes: 3; "####" virava o mesmo nível de "###" e a hierarquia do TR se perdia). */
 export type HeadingDepth = 1 | 2 | 3 | 4;
 /** Alinhamento declarado na tabela Markdown (`---:` ⇒ direita); `null` = padrão (esquerda). */
@@ -301,7 +260,8 @@ export type DocBlock =
   | { kind: "heading"; level: HeadingDepth; runs: InlineRun[] }
   // F3.1 — `keepWithNext`: o parágrafo fica na mesma página do bloco seguinte (encerramento/assinaturas; ver `markClosingBlocks`).
   | { kind: "paragraph"; runs: InlineRun[]; keepWithNext?: true }
-  | { kind: "list"; ordered: boolean; items: InlineRun[][] }
+  // `start`: número do 1º item (só lista ordenada). `children[i]`: blocos aninhados no item i (sublista, 2º parágrafo…), se houver.
+  | { kind: "list"; ordered: boolean; start?: number; items: InlineRun[][]; children?: (DocBlock[] | undefined)[] }
   | { kind: "notice"; runs: InlineRun[] } // blockquote → bloco de aviso destacado
   | { kind: "table"; header: InlineRun[][]; rows: InlineRun[][][]; align?: CellAlign[] } // tabela Markdown (GFM) — nunca descartada
   | { kind: "hr" };
@@ -374,24 +334,171 @@ export interface InstitutionalModel {
   blocks: DocBlock[];
 }
 
-/** Converte tokens inline do `marked` em runs com negrito/itálico (recursivo). */
-function tokensToRuns(tokens: any[] | undefined, bold = false, italic = false): InlineRun[] {
-  const runs: InlineRun[] = [];
-  for (const t of tokens ?? []) {
-    if (t.type === "strong") runs.push(...tokensToRuns(t.tokens, true, italic));
-    else if (t.type === "em") runs.push(...tokensToRuns(t.tokens, bold, true));
-    else if (t.type === "del" || t.type === "link") runs.push(...tokensToRuns(t.tokens ?? [{ type: "text", text: t.text }], bold, italic));
-    else if (t.type === "br") runs.push({ text: "\n", bold, italic });
-    else runs.push({ text: (t.text ?? t.raw ?? "").toString(), bold, italic });
-  }
-  return runs.filter((r) => r.text.length > 0);
+/**
+ * O MESMO `marked`, com um ajuste: "[REVISAR]: pendente" não é definição de link (o Markdown a tornaria invisível e tiraria os colchetes de
+ * todo [REVISAR] do texto). Só é definição quando o destino é um endereço e o rótulo não é marca de pendência.
+ */
+const MARKDOWN = new Marked({ tokenizer: {
+  def(src: string) {
+    const def = Tokenizer.prototype.def.call(this, src);
+    if (!def) return undefined;
+    const isLink = /^(?:https?:\/\/|mailto:|www\.|#)/i.test(def.href) && !/^\s*\[[^\]]*(?:revis|pend|preench|confer|complet)/i.test(def.raw);
+    return isLink ? def : undefined;
+  },
+} });
+
+/** Dentro de bloco HTML o asterisco/sublinhado simples é caractere do texto ("2*3*4"), não itálico; `**negrito**` segue aceito. */
+const HTML_BLOCK_MARKDOWN = new Marked({ tokenizer: {
+  emStrong(src: string, maskedSrc: string, prevChar?: string) {
+    return /^(?:\*\*|__)/.test(src) ? Tokenizer.prototype.emStrong.call(this, src, maskedSrc, prevChar) : undefined;
+  },
+} });
+const lexHtmlBlock = (src: string): any[] => Lexer.lexInline(src.trim(), HTML_BLOCK_MARKDOWN.defaults) as any[];
+
+/** Estado da conversão de UM documento: o que foi omitido (gera aviso no arquivo) e as listas HTML abertas entre blocos. */
+interface ConversionContext { omitted: boolean; readonly htmlLists: { ordered: boolean; next: number }[] }
+/** Estado de UMA sequência inline: `skipSpace` descarta o espaço que segue uma quebra vinda do HTML (indentação do código-fonte). */
+interface InlineState { readonly runs: InlineRun[]; readonly ctx: ConversionContext; readonly htmlBlock: boolean; skipSpace: boolean; htmlBreak: boolean; cellOpen: boolean }
+
+/** Converte tokens inline do `marked` em runs com negrito/itálico (recursivo). `htmlBlock`: os tokens vêm de um bloco HTML. */
+function tokensToRuns(tokens: any[] | undefined, ctx: ConversionContext, htmlBlock = false): InlineRun[] {
+  const st: InlineState = { runs: [], ctx, htmlBlock, skipSpace: htmlBlock, htmlBreak: false, cellOpen: false };
+  appendInline(tokens ?? [], st, false, false);
+  if (htmlBlock) trimTrailingSpace(st);
+  // Quebra produzida só pelo fechamento de uma tag de bloco no fim do trecho não vira linha em branco.
+  if (st.htmlBreak) while (st.runs.at(-1)?.br) st.runs.pop();
+  return st.runs.filter((r) => r.text.length > 0);
 }
 
-function runsFromText(text: string): InlineRun[] {
-  const inline = Lexer.lexInline(text) as any[];
-  const runs = tokensToRuns(inline);
-  return runs.length ? runs : [{ text }];
+/**
+ * Pares abertura → fechamento das tags HTML da sequência, em UMA passada (custo linear mesmo com milhares de tags sem fechamento).
+ * Interior de script/style é texto: vale o primeiro fechamento, sem aninhamento.
+ */
+function matchHtmlPairs(tokens: readonly any[]): Map<number, number> {
+  const pairs = new Map<number, number>();
+  const open = new Map<string, number[]>();
+  tokens.forEach((t, i) => {
+    if (t.type !== "html") return;
+    const m = /^<(\/?)([a-z][a-z0-9-]*)/i.exec((t.text ?? "").toString());
+    if (!m) return;
+    const name = m[2].toLowerCase();
+    const stack = open.get(name) ?? [];
+    if (!m[1]) { stack.push(i); open.set(name, stack); return; }
+    const raw = name === "script" || name === "style";
+    const start = raw ? stack[0] : stack.pop();
+    if (start === undefined) return;
+    if (raw) open.set(name, []);
+    pairs.set(start, i);
+    pairs.set(i, start);
+  });
+  return pairs;
 }
+
+/** Texto de bloco HTML: a indentação do código-fonte sai; as quebras entre linhas com texto ficam. */
+function htmlBlockText(text: string): string {
+  if (!text.includes("\n")) return text;
+  const lines = text.split("\n");
+  const body = lines.map((l, i) => (i === 0 ? l.trimEnd() : i === lines.length - 1 ? l.trimStart() : l.trim())).filter((l) => l.length > 0).join("\n");
+  if (!body) return " ";
+  return `${lines[0].trim() ? "" : " "}${body}${lines[lines.length - 1].trim() ? "" : " "}`;
+}
+
+function appendInline(tokens: readonly any[], st: InlineState, bold: boolean, italic: boolean): void {
+  let htmlBold = 0;
+  let htmlItalic = 0;
+  const pairs = matchHtmlPairs(tokens);
+  const push = (text: string): void => {
+    const t = st.skipSpace ? text.trimStart() : text;
+    if (!t) return;
+    st.skipSpace = false;
+    st.runs.push({ text: t, bold: bold || htmlBold > 0, italic: italic || htmlItalic > 0 });
+  };
+  const pushBreak = (): void => { st.runs.push({ text: "\n", bold, italic, br: true }); };
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type === "strong") appendInline(t.tokens ?? [], st, true, italic || htmlItalic > 0);
+    else if (t.type === "em") appendInline(t.tokens ?? [], st, bold || htmlBold > 0, true);
+    else if (t.type === "del" || t.type === "link") appendInline(t.tokens ?? [{ type: "text", text: t.text }], st, bold || htmlBold > 0, italic || htmlItalic > 0);
+    else if (t.type === "br") pushBreak();
+    else if (t.type === "image") { st.ctx.omitted = true; push((t.text ?? "").toString()); }
+    else if (t.type === "html") {
+      const raw = (t.text ?? t.raw ?? "").toString();
+      const tag = classifyHtmlTag(raw);
+      // "alínea <a>", "ver <p>": tag solta, sem atributo e sem par, é marca de lugar do texto — fica como está.
+      const placeholder = tag.needsPair && !pairs.has(i) && !(st.htmlBlock && (tag.kind === "block" || tag.kind === "cell"));
+      if (tag.kind === "literal" || placeholder) push(raw);
+      else if (tag.kind === "omit") {
+        // Elemento sem texto legível (script, mídia…): sai com o conteúdo SÓ se o fechamento existir; senão a tag fica como texto,
+        // para nunca levar junto o restante do documento.
+        const end = tag.void ? i : pairs.get(i) ?? -1;
+        if (end < 0) push(raw);
+        else { if (!tag.internal) st.ctx.omitted = true; if (tag.alt) push(tag.alt); i = end; }
+      }
+      else if (tag.kind === "bold") htmlBold = Math.max(0, htmlBold + (tag.closing ? -1 : 1));
+      else if (tag.kind === "italic") htmlItalic = Math.max(0, htmlItalic + (tag.closing ? -1 : 1));
+      else if (tag.kind === "break") { pushBreak(); st.skipSpace = true; }
+      else if (tag.kind === "cell") {
+        if (tag.closing) continue;
+        if (st.cellOpen) { trimTrailingSpace(st); st.runs.push({ text: " | ", bold: false, italic: false }); }
+        st.cellOpen = true;
+        st.skipSpace = true;
+      }
+      else if (tag.kind === "block") {
+        if (tag.heading && tag.closing) htmlBold = Math.max(0, htmlBold - 1);
+        startHtmlLine(st);
+        if (tag.heading && !tag.closing) htmlBold++;
+        if (tag.name === "ol" || tag.name === "ul") {
+          if (tag.closing) st.ctx.htmlLists.pop();
+          else st.ctx.htmlLists.push({ ordered: tag.name === "ol", next: tag.start ?? 1 });
+        } else if (tag.name === "li" && !tag.closing) {
+          const list = st.ctx.htmlLists.at(-1);
+          st.runs.push({ text: list?.ordered ? `${list.next++}. ` : "• ", bold: false, italic: false });
+          st.skipSpace = true;
+        }
+      }
+    }
+    else if (t.type === "text") {
+      const text = decodeSafeEntities((t.text ?? t.raw ?? "").toString());
+      push(st.htmlBlock ? htmlBlockText(text) : text);
+    }
+    else if (t.type !== "checkbox") push((t.text ?? t.raw ?? "").toString()); // a marca da tarefa é escrita pelo item
+  }
+}
+
+/** Tag de bloco do HTML: o texto seguinte começa em outra linha (sem linhas vazias repetidas), nunca colado ao anterior. */
+function startHtmlLine(st: InlineState): void {
+  trimTrailingSpace(st);
+  if (st.runs.length && !st.runs.at(-1)?.br) st.runs.push({ text: "\n", bold: false, italic: false, br: true });
+  st.htmlBreak = true;
+  st.skipSpace = true;
+  st.cellOpen = false;
+}
+
+function trimTrailingSpace(st: InlineState): void {
+  for (let last = st.runs.at(-1); last && !last.br; last = st.runs.at(-1)) {
+    const text = last.text.trimEnd();
+    if (text) { last.text = text; return; }
+    st.runs.pop();
+  }
+}
+
+/** Bloco HTML do Markdown → runs com o texto visível (o mesmo lexer inline já usado no restante; nenhum HTML é interpretado como DOM). */
+function htmlBlockRuns(raw: string, ctx: ConversionContext): InlineRun[] {
+  return tokensToRuns(lexHtmlBlock(raw), ctx, true);
+}
+
+/** Bloco de código (cercado ou recuado) → texto literal, linha a linha. */
+function codeTokens(text: string): any[] {
+  return text.split("\n").flatMap((l, i) => [...(i ? [{ type: "br" }] : []), { type: "escape", text: l }]);
+}
+
+/** Marca de item: número da lista ordenada (a partir de `start`) ou bullet. */
+function listMarker(b: Extract<DocBlock, { kind: "list" }>, index: number): string {
+  return b.ordered ? `${(b.start ?? 1) + index}. ` : "• ";
+}
+
+export const OMITTED_CONTENT_NOTICE =
+  "O texto de origem contém trecho que este arquivo não exibe (comentário, imagem ou conteúdo incorporado). Confira o texto integral no LiciGov Pro.";
 
 /**
  * Constrói o modelo institucional a partir do conteúdo (Markdown) + metadados.
@@ -400,14 +507,15 @@ function runsFromText(text: string): InlineRun[] {
 export function buildInstitutionalModel(content: string, meta: InstitutionalMeta): InstitutionalModel {
   // PROMPT 11 — texto em NFC: acentos decompostos (NFD, vindos de colagem/importação/IA) não existem na codificação da fonte
   // padrão do PDF e saíam sem acento. Só a forma de codificação muda; o texto (e o hash do documento persistido) não.
-  const tokens = Lexer.lex((content ?? "").normalize("NFC")) as any[];
+  const tokens = Lexer.lex((content ?? "").normalize("NFC"), MARKDOWN.defaults) as any[];
+  const ctx: ConversionContext = { omitted: false, htmlLists: [] };
   const blocks: DocBlock[] = [];
   const seenNotices = new Set<string>();
   let firstHeadingSeen = false;
-  for (const token of tokens) {
+  const convert = (source: readonly any[], blocks: DocBlock[]): void => { for (const token of source) {
     switch (token.type) {
       case "heading": {
-        const runs = tokensToRuns(token.tokens);
+        const runs = tokensToRuns(token.tokens, ctx);
         // PROMPT 11 / DOC — título repetido: o cabeçalho do arquivo já traz o título do documento; o 1º título de nível 1 do
         // conteúdo que repete esse título (ex.: "# DFD — Documento de Formalização da Demanda") não é reimpresso.
         const isFirst = !firstHeadingSeen;
@@ -417,19 +525,27 @@ export function buildInstitutionalModel(content: string, meta: InstitutionalMeta
         break;
       }
       case "paragraph":
-        blocks.push({ kind: "paragraph", runs: tokensToRuns(token.tokens) });
+      case "text": {
+        const runs = tokensToRuns(token.tokens ?? [token], ctx);
+        if (runs.length) blocks.push({ kind: "paragraph", runs });
+        break;
+      }
+      case "html": {
+        // Antes: bloco HTML descartado em silêncio, com o texto. Os marcadores internos `licigov:` continuam fora do arquivo.
+        const runs = htmlBlockRuns((token.text ?? token.raw ?? "").toString(), ctx);
+        if (runs.length) blocks.push({ kind: "paragraph", runs });
+        break;
+      }
+      case "code":
+        if (token.text) blocks.push({ kind: "paragraph", runs: tokensToRuns(codeTokens(token.text), ctx) });
         break;
       case "list":
-        blocks.push({
-          kind: "list",
-          ordered: !!token.ordered,
-          items: (token.items ?? []).map((it: any) => runsFromText((it.text ?? "").trim())),
-        });
+        blocks.push(listBlock(token));
         break;
       case "blockquote": {
         // blockquote agrupa blocos internos → concatena em um bloco de aviso.
         const inner = flattenInline(token.tokens ?? []);
-        const runs = tokensToRuns(inner);
+        const runs = tokensToRuns(inner, ctx);
         // PROMPT 11 / DOC — a MESMA advertência repetida (ex.: aviso de revisão por linha/seção) aparece uma vez por documento.
         const key = runs.map((r) => r.text).join("").replace(/\s+/g, " ").trim().toLowerCase();
         if (key && seenNotices.has(key)) break;
@@ -444,8 +560,8 @@ export function buildInstitutionalModel(content: string, meta: InstitutionalMeta
         // Tabela GFM: antes era descartada em silêncio (perda de conteúdo no DOCX/PDF). Células preservam o texto
         // exatamente como composto (inclusive "R$" e "(R$)") — apenas apresentação.
         const cellRuns = (c: any): InlineRun[] => {
-          const r = tokensToRuns(c.tokens);
-          return r.length ? r : [{ text: (c.text ?? "").toString() }];
+          const r = tokensToRuns(c.tokens, ctx);
+          return r.length ? r : [{ text: c.tokens ? "" : (c.text ?? "").toString() }];
         };
         blocks.push({
           kind: "table",
@@ -458,14 +574,35 @@ export function buildInstitutionalModel(content: string, meta: InstitutionalMeta
       default:
         break;
     }
-  }
+  } };
+  // Item: o 1º bloco de texto é o próprio item; o que vier depois (sublista, outro parágrafo, tabela…) fica aninhado nele.
+  const listBlock = (token: any): DocBlock => {
+    const items: InlineRun[][] = [];
+    const children: (DocBlock[] | undefined)[] = [];
+    for (const it of token.items ?? []) {
+      const parts = ((it.tokens ?? []) as any[]).filter((t) => t.type !== "space" && t.type !== "checkbox");
+      const head = parts[0];
+      const isText = !!head && (head.type === "text" || head.type === "paragraph" || head.type === "heading");
+      const runs = isText ? tokensToRuns(head.tokens ?? [head], ctx) : [];
+      const nested: DocBlock[] = [];
+      convert(isText ? parts.slice(1) : parts, nested);
+      items.push([...(it.task ? [{ text: it.checked ? "[x] " : "[ ] " }] : []), ...runs]);
+      children.push(nested.length ? nested : undefined);
+    }
+    return {
+      kind: "list", ordered: !!token.ordered, ...(token.ordered ? { start: Number(token.start) || 0 } : {}), items,
+      ...(children.some(Boolean) ? { children } : {}),
+    };
+  };
+  convert(tokens, blocks);
   // Bloco de ASSINATURA institucional (opcional) — anexado ao FINAL do documento como
   // blocos comuns (hr + heading + parágrafos), renderizados igualmente por DOCX e PDF.
   // É representação do ato assinado (metadado), nunca alteração do conteúdo jurídico.
   if (meta.signature?.signed) {
     blocks.push(...signatureBlocks(meta.signature));
   }
-  return { meta, blocks: markClosingBlocks(blocks) };
+  // O que o arquivo não consegue mostrar nunca some em silêncio: aviso de apresentação no cabeçalho (o conteúdo persistido não muda).
+  return { meta: ctx.omitted ? { ...meta, notices: [...(meta.notices ?? []), OMITTED_CONTENT_NOTICE] } : meta, blocks: markClosingBlocks(blocks) };
 }
 
 /** Título do conteúdo que apenas repete o título do documento (comparação sem acentos/caixa; um contém o outro). */
@@ -537,15 +674,30 @@ function signatureBlocks(sig: SignatureMeta): DocBlock[] {
   return out;
 }
 
-/** Achata tokens de bloco (ex.: parágrafos dentro de blockquote/list item) em inline. */
+/** Achata tokens de bloco dentro de um aviso (blockquote) em inline; lista, tabela, código e HTML viram linhas de texto, sem perda. */
 function flattenInline(blockTokens: any[]): any[] {
   const out: any[] = [];
+  // Sem `push(...lista)`: um bloco muito longo estouraria a pilha de argumentos.
+  const add = (items: readonly any[]): void => { for (const x of items) out.push(x); };
+  const literal = (text: string): any => ({ type: "escape", text });
   for (const t of blockTokens) {
-    if (t.tokens && (t.type === "paragraph" || t.type === "text")) {
-      out.push(...t.tokens);
+    if (t.type === "paragraph" || t.type === "text" || t.type === "heading") {
+      add(t.tokens ?? [t]);
       out.push({ type: "br" });
-    } else if (t.type === "text") {
-      out.push({ type: "text", text: t.text ?? "" });
+    } else if (t.type === "list") {
+      (t.items ?? []).forEach((it: any, i: number) => {
+        const mark = `${t.ordered ? `${(Number(t.start) || 0) + i}. ` : "• "}${it.task ? (it.checked ? "[x] " : "[ ] ") : ""}`;
+        out.push(literal(mark));
+        add(flattenInline(it.tokens ?? []));
+      });
+    } else if (t.type === "blockquote") add(flattenInline(t.tokens ?? []));
+    else if (t.type === "code") add([...codeTokens(t.text ?? ""), { type: "br" }]);
+    else if (t.type === "html") add([...lexHtmlBlock((t.text ?? "").toString()), { type: "br" }]);
+    else if (t.type === "table") {
+      for (const row of [t.header ?? [], ...(t.rows ?? [])]) {
+        row.forEach((c: any, i: number) => add([...(i ? [literal(" | ")] : []), ...(c.tokens ?? [])]));
+        out.push({ type: "br" });
+      }
     }
   }
   return out;
@@ -620,6 +772,69 @@ export async function renderInstitutionalDOCX(model: InstitutionalModel): Promis
   }
   paras.push(new Paragraph({ text: "", border: { bottom: { color: "1e40af", size: 6, style: BorderStyle.SINGLE, space: 1 } } }));
 
+  // Lista ordenada = numeração NATIVA do Word. Cada lista tem definição própria: começa no seu número e nunca continua a anterior.
+  const orderedLists: { reference: string; levels: { level: number; format: (typeof LevelFormat)[keyof typeof LevelFormat]; text: string; start: number; alignment: (typeof AlignmentType)[keyof typeof AlignmentType]; style: { paragraph: { indent: { left: number; hanging: number } } } }[] }[] = [];
+  const pushList = (b: Extract<DocBlock, { kind: "list" }>, depth: number): void => {
+    const level = Math.min(depth, LIST_MAX_LEVEL);
+    const reference = `licigov-lista-${orderedLists.length + 1}`;
+    const native = b.ordered && orderedLists.length < DOCX_MAX_NATIVE_LISTS;
+    if (native) {
+      orderedLists.push({ reference, levels: Array.from({ length: level + 1 }, (_, l) => ({
+        level: l, format: LevelFormat.DECIMAL, text: `%${l + 1}.`, start: l === level ? Math.max(b.start ?? 1, 1) : 1, alignment: AlignmentType.LEFT,
+        style: { paragraph: { indent: { left: LIST_INDENT_TWIPS * (l + 1), hanging: LIST_INDENT_TWIPS / 2 } } },
+      })) });
+    }
+    b.items.forEach((item, i) => {
+      // Item 0: a biblioteca `docx` troca início 0 por 1; o "0." vai como texto no mesmo recuo e a numeração nativa segue do 1.
+      const asText = b.ordered && (!native || (b.start === 0 && i === 0));
+      const layout = asText ? { indent: { left: LIST_INDENT_TWIPS * (level + 1), hanging: LIST_INDENT_TWIPS / 2 } }
+        : b.ordered ? { numbering: { reference, level } } : { bullet: { level } };
+      paras.push(new Paragraph({ ...layout, children: runsToDocx(asText ? [{ text: `${(b.start ?? 1) + i}.\t` }, ...item] : item) }));
+      for (const c of b.children?.[i] ?? []) {
+        if (c.kind === "list") pushList(c, depth + 1);
+        else if (c.kind === "paragraph") paras.push(new Paragraph({ indent: { left: LIST_INDENT_TWIPS * (level + 1) }, spacing: { after: 120 }, children: runsToDocx(c.runs) }));
+        else pushBlock(c);
+      }
+    });
+  };
+  const pushBlock = (b: DocBlock): void => {
+    if (b.kind === "hr") { paras.push(new Paragraph({ text: "", border: { bottom: { color: "888888", size: 3, style: BorderStyle.SINGLE, space: 1 } } })); return; }
+    if (b.kind === "heading") {
+      const level = [HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5][b.level - 1];
+      // F3-C/D — tamanho/negrito/"manter com o próximo" vêm do ESTILO do título (styles abaixo); o anexo começa em página nova.
+      // Negrito forçado nos runs: `tokensToRuns` grava bold=false explícito, que anularia o negrito do estilo.
+      paras.push(new Paragraph({
+        heading: level, ...(isAnnexHeading(b) ? { pageBreakBefore: true } : {}),
+        children: runsToDocx(b.runs.map((r) => ({ ...r, bold: true })), b.level === 4),
+      }));
+    } else if (b.kind === "paragraph") {
+      paras.push(new Paragraph({ spacing: { after: 120 }, children: runsToDocx(b.runs) }));
+    } else if (b.kind === "list") {
+      pushList(b, 0);
+    } else if (b.kind === "notice") {
+      paras.push(new Paragraph({ spacing: { before: 100, after: 100 }, children: [new TextRun({ text: "⚠ ", bold: true }), ...runsToDocx(trimTrailingBreaks(b.runs), true)] }));
+    } else if (b.kind === "table") {
+      // Qualidade documental F1 — célula de tabela no MESMO corpo do PDF (9 pt) e linha nunca partida entre páginas.
+      // F3-A — larguras PROPORCIONAIS ao conteúdo (mesmo cálculo do PDF): antes as colunas eram iguais e a descrição de uma tabela de
+      // 8 colunas partia palavras ("HOMOLO/GAÇÃO"). Grade fixa em twips; a fonte só diminui (8/7,5 pt) se as palavras não couberem.
+      const plan = planTableColumns(tableGrid(b.header, b.rows), CONTENT_WIDTH_PT, measureHelvetica, TABLE_CELL_PAD_PT);
+      const halfPoints = Math.round(plan.fontSize * 2);
+      const twips = plan.widths.map((w) => Math.floor(w * 20));
+      const cell = (runs: InlineRun[], header: boolean, i: number): TableCell => new TableCell({
+        width: { size: twips[i] ?? 0, type: WidthType.DXA },
+        children: [new Paragraph({ alignment: docxAlign(b.align?.[i]), children: runsToDocx(header ? runs.map((r) => ({ ...r, bold: true })) : runs, false, halfPoints) })],
+      });
+      const rows = [new TableRow({ tableHeader: true, cantSplit: true, children: b.header.map((c, i) => cell(c, true, i)) }),
+        ...b.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c, i) => cell(c, false, i)) }))];
+      const pad = TABLE_CELL_PAD_PT * 20;
+      paras.push(new Table({
+        width: { size: twips.reduce((a, w) => a + w, 0), type: WidthType.DXA }, columnWidths: twips, layout: TableLayoutType.FIXED,
+        margins: { left: pad, right: pad, top: 40, bottom: 40 }, rows,
+      }));
+      paras.push(new Paragraph({ text: "", spacing: { after: 120 } }));
+    }
+  };
+
   for (let bi = 0; bi < model.blocks.length; bi++) {
     const b = model.blocks[bi];
     if (b.kind === "paragraph" && b.keepWithNext) {
@@ -643,41 +858,7 @@ export async function renderInstitutionalDOCX(model: InstitutionalModel): Promis
       bi = end - 1;
       continue;
     }
-    if (b.kind === "hr") { paras.push(new Paragraph({ text: "", border: { bottom: { color: "888888", size: 3, style: BorderStyle.SINGLE, space: 1 } } })); continue; }
-    if (b.kind === "heading") {
-      const level = [HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5][b.level - 1];
-      // F3-C/D — tamanho/negrito/"manter com o próximo" vêm do ESTILO do título (styles abaixo); o anexo começa em página nova.
-      // Negrito forçado nos runs: `tokensToRuns` grava bold=false explícito, que anularia o negrito do estilo.
-      paras.push(new Paragraph({
-        heading: level, ...(isAnnexHeading(b) ? { pageBreakBefore: true } : {}),
-        children: runsToDocx(b.runs.map((r) => ({ ...r, bold: true })), b.level === 4),
-      }));
-    } else if (b.kind === "paragraph") {
-      paras.push(new Paragraph({ spacing: { after: 120 }, children: runsToDocx(b.runs) }));
-    } else if (b.kind === "list") {
-      for (const item of b.items) paras.push(new Paragraph({ bullet: { level: 0 }, children: runsToDocx(item) }));
-    } else if (b.kind === "notice") {
-      paras.push(new Paragraph({ spacing: { before: 100, after: 100 }, children: [new TextRun({ text: "⚠ ", bold: true }), ...runsToDocx(b.runs, true)] }));
-    } else if (b.kind === "table") {
-      // Qualidade documental F1 — célula de tabela no MESMO corpo do PDF (9 pt) e linha nunca partida entre páginas.
-      // F3-A — larguras PROPORCIONAIS ao conteúdo (mesmo cálculo do PDF): antes as colunas eram iguais e a descrição de uma tabela de
-      // 8 colunas partia palavras ("HOMOLO/GAÇÃO"). Grade fixa em twips; a fonte só diminui (8/7,5 pt) se as palavras não couberem.
-      const plan = planTableColumns(tableGrid(b.header, b.rows), CONTENT_WIDTH_PT, measureHelvetica, TABLE_CELL_PAD_PT);
-      const halfPoints = Math.round(plan.fontSize * 2);
-      const twips = plan.widths.map((w) => Math.floor(w * 20));
-      const cell = (runs: InlineRun[], header: boolean, i: number): TableCell => new TableCell({
-        width: { size: twips[i] ?? 0, type: WidthType.DXA },
-        children: [new Paragraph({ alignment: docxAlign(b.align?.[i]), children: runsToDocx(header ? runs.map((r) => ({ ...r, bold: true })) : runs, false, halfPoints) })],
-      });
-      const rows = [new TableRow({ tableHeader: true, cantSplit: true, children: b.header.map((c, i) => cell(c, true, i)) }),
-        ...b.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c, i) => cell(c, false, i)) }))];
-      const pad = TABLE_CELL_PAD_PT * 20;
-      paras.push(new Table({
-        width: { size: twips.reduce((a, w) => a + w, 0), type: WidthType.DXA }, columnWidths: twips, layout: TableLayoutType.FIXED,
-        margins: { left: pad, right: pad, top: 40, bottom: 40 }, rows,
-      }));
-      paras.push(new Paragraph({ text: "", spacing: { after: 120 } }));
-    }
+    pushBlock(b);
   }
 
   const institutional = institutionalFooterLine(meta);
@@ -690,6 +871,7 @@ export async function renderInstitutionalDOCX(model: InstitutionalModel): Promis
   ] });
   const doc = new Document({
     styles: DOCX_INSTITUTIONAL_STYLES,
+    ...(orderedLists.length ? { numbering: { config: orderedLists } } : {}),
     // F3 — mesma área útil do PDF (A4, margens de 56 pt): a largura das tabelas é calculada uma vez para os dois formatos.
     sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: PAGE_MARGIN_TWIPS, right: PAGE_MARGIN_TWIPS, bottom: PAGE_MARGIN_TWIPS, left: PAGE_MARGIN_TWIPS } } },
       children: paras, footers: { default: footer } }],
@@ -707,6 +889,12 @@ const PAGE_MARGIN_TWIPS = PAGE_MARGIN_PT * 20;
 /** Largura útil da página A4 (595,28 pt − margens), comum aos dois renderizadores. */
 const CONTENT_WIDTH_PT = 595.28 - PAGE_MARGIN_PT * 2;
 const TABLE_CELL_PAD_PT = 3;
+/** Listas: recuo por nível no DOCX (o mesmo do bullet padrão) e no PDF; o Word tem 9 níveis (0 a 8). */
+const LIST_INDENT_TWIPS = 720;
+const LIST_INDENT_PT = 18;
+const LIST_MAX_LEVEL = 8;
+/** A biblioteca `docx` reprocessa o arquivo inteiro por definição de numeração: acima deste teto o número vai como texto (mesmo recuo). */
+const DOCX_MAX_NATIVE_LISTS = 300;
 
 /** Estilos canônicos do DOCX institucional: Arial (métrica da Helvetica do PDF), corpo 11 pt, títulos com "manter com o próximo". */
 const DOCX_INSTITUTIONAL_STYLES = (() => {
@@ -799,7 +987,7 @@ export const DOCX_TABLE_FONT_HALF_POINTS = 18;
 
 function runsToDocx(runs: InlineRun[], forceItalic = false, size?: number): TextRun[] {
   const list = runs.length ? runs : [{ text: "" }];
-  return list.map((r) => new TextRun({ text: r.text, bold: r.bold, italics: forceItalic || r.italic, ...(size ? { size } : {}) }));
+  return list.map((r) => new TextRun({ ...(r.br ? { break: 1 } : { text: r.text }), bold: r.bold, italics: forceItalic || r.italic, ...(size ? { size } : {}) }));
 }
 
 /** Renderiza o modelo institucional para PDF. */
@@ -845,34 +1033,7 @@ export async function renderInstitutionalPDF(model: InstitutionalModel): Promise
     }
     doc.moveDown(0.4).moveTo(56, doc.y).lineTo(56 + pageWidth, doc.y).strokeColor("#1e40af").lineWidth(1.5).stroke().strokeColor("black").lineWidth(1).moveDown(0.6);
 
-    model.blocks.forEach((b, bi) => {
-      // F3.1 — início de um grupo de encerramento/assinaturas: reserva a altura MEDIDA do grupo inteiro (o grupo vai para a página
-      // seguinte se não couber; nunca é partido). Grupo maior que meia página não é reservado (sem vazio grande).
-      if (b.kind === "paragraph" && b.keepWithNext && !(bi > 0 && isKeptParagraph(model.blocks[bi - 1]))) {
-        const h = closingGroupHeightPt(model.blocks, bi);
-        if (h <= CLOSING_GROUP_MAX_HEIGHT_PT) ensureSpacePDF(doc, h);
-      }
-      if (b.kind === "hr") { doc.moveDown(0.4).moveTo(56, doc.y).lineTo(56 + pageWidth, doc.y).strokeColor("#888").lineWidth(0.5).stroke().strokeColor("black").lineWidth(1).moveDown(0.4); return; }
-      if (b.kind === "heading") {
-        const size = HEADING_SIZES_PT[b.level];
-        // F3-C — anexo em página nova (sem página em branco se já estiver no topo); demais títulos nunca isolados no fim da página.
-        if (isAnnexHeading(b)) { if (doc.y > doc.page.margins.top + 1) doc.addPage(); }
-        else {
-          doc.moveDown(0.3);
-          // F3.1 (auditoria P1) — título seguido de um grupo de encerramento: reserva título + grupo inteiro (senão o grupo mudava de
-          // página sozinho e o título ficava órfão no pé da página — ex.: "34. DOS ANEXOS", "Assinatura" do Parecer).
-          const next = model.blocks[bi + 1];
-          const groupH = next && next.kind === "paragraph" && next.keepWithNext ? closingGroupHeightPt(model.blocks, bi + 1) : 0;
-          const headingH = doc.fontSize(size).font(pdfFont(true, b.level === 4)).heightOfString(b.runs.map((r) => r.text).join("") || " ", { width: pageWidth }) + 3;
-          ensureSpacePDF(doc, groupH > 0 && groupH <= CLOSING_GROUP_MAX_HEIGHT_PT ? headingH + groupH : size * 1.4 + 11 * 1.2 * 3);
-        }
-        writeRunsPDF(doc, b.runs, size, true, { paragraphGap: 3 }, b.level === 4);
-      }
-      else if (b.kind === "paragraph") { writeRunsPDF(doc, b.runs, 11, false, { align: "justify", paragraphGap: 6 }); }
-      else if (b.kind === "list") { for (const item of b.items) { doc.fontSize(11).font("Helvetica").text("• ", { continued: true }); writeRunsPDF(doc, item, 11, false, { paragraphGap: 3 }); } doc.moveDown(0.2); }
-      else if (b.kind === "notice") { writeNoticePDF(doc, b.runs, pageWidth); }
-      else if (b.kind === "table") { writeTablePDF(doc, b.header, b.rows, pageWidth, b.align); }
-    });
+    renderBlocksPDF(doc, model.blocks, pageWidth);
     // Pós-M8 — rodapé em todas as páginas (páginas bufferizadas), escrito na margem inferior com a margem zerada só durante a escrita
     // (nunca dispara página nova).
     const range = doc.bufferedPageRange();
@@ -898,6 +1059,53 @@ export async function renderInstitutionalPDF(model: InstitutionalModel): Promise
     doc.fillColor("black");
     doc.end();
   });
+}
+
+/** Desenha os blocos do modelo — o MESMO laço para o PDF institucional e para o PDF simples (`convertToPDF`). */
+function renderBlocksPDF(doc: PDFKit.PDFDocument, blocks: readonly DocBlock[], pageWidth: number): void {
+  blocks.forEach((b, bi) => {
+    // F3.1 — início de um grupo de encerramento/assinaturas: reserva a altura MEDIDA do grupo inteiro (o grupo vai para a página
+    // seguinte se não couber; nunca é partido). Grupo maior que meia página não é reservado (sem vazio grande).
+    if (b.kind === "paragraph" && b.keepWithNext && !(bi > 0 && isKeptParagraph(blocks[bi - 1]))) {
+      const h = closingGroupHeightPt(blocks, bi);
+      if (h <= CLOSING_GROUP_MAX_HEIGHT_PT) ensureSpacePDF(doc, h);
+    }
+    if (b.kind === "hr") { doc.moveDown(0.4).moveTo(56, doc.y).lineTo(56 + pageWidth, doc.y).strokeColor("#888").lineWidth(0.5).stroke().strokeColor("black").lineWidth(1).moveDown(0.4); return; }
+    if (b.kind === "heading") {
+      const size = HEADING_SIZES_PT[b.level];
+      // F3-C — anexo em página nova (sem página em branco se já estiver no topo); demais títulos nunca isolados no fim da página.
+      if (isAnnexHeading(b)) { if (doc.y > doc.page.margins.top + 1) doc.addPage(); }
+      else {
+        doc.moveDown(0.3);
+        // F3.1 (auditoria P1) — título seguido de um grupo de encerramento: reserva título + grupo inteiro (senão o grupo mudava de
+        // página sozinho e o título ficava órfão no pé da página — ex.: "34. DOS ANEXOS", "Assinatura" do Parecer).
+        const next = blocks[bi + 1];
+        const groupH = next && next.kind === "paragraph" && next.keepWithNext ? closingGroupHeightPt(blocks, bi + 1) : 0;
+        const headingH = doc.fontSize(size).font(pdfFont(true, b.level === 4)).heightOfString(b.runs.map((r) => r.text).join("") || " ", { width: pageWidth }) + 3;
+        ensureSpacePDF(doc, groupH > 0 && groupH <= CLOSING_GROUP_MAX_HEIGHT_PT ? headingH + groupH : size * 1.4 + 11 * 1.2 * 3);
+      }
+      writeRunsPDF(doc, b.runs, size, true, { paragraphGap: 3 }, b.level === 4);
+    }
+    else if (b.kind === "paragraph") { writeRunsPDF(doc, b.runs, 11, false, { align: "justify", paragraphGap: 6 }); }
+    else if (b.kind === "list") { writeListPDF(doc, b, 0, pageWidth); doc.moveDown(0.2); }
+    else if (b.kind === "notice") { writeNoticePDF(doc, b.runs, pageWidth); }
+    else if (b.kind === "table") { writeTablePDF(doc, b.header, b.rows, pageWidth, b.align); }
+  });
+}
+
+/** Lista com número/bullet legível; sublistas e parágrafos do item saem recuados sob ele. */
+function writeListPDF(doc: PDFKit.PDFDocument, b: Extract<DocBlock, { kind: "list" }>, depth: number, pageWidth: number): void {
+  const left = PAGE_MARGIN_PT + LIST_INDENT_PT * Math.min(depth, LIST_MAX_LEVEL);
+  b.items.forEach((item, i) => {
+    doc.x = left;
+    writeRunsPDF(doc, [{ text: listMarker(b, i) }, ...item], 11, false, { paragraphGap: 3 });
+    for (const c of b.children?.[i] ?? []) {
+      if (c.kind === "list") writeListPDF(doc, c, depth + 1, pageWidth);
+      else if (c.kind === "paragraph") { doc.x = left + LIST_INDENT_PT; writeRunsPDF(doc, c.runs, 11, false, { paragraphGap: 3 }); }
+      else { doc.x = PAGE_MARGIN_PT; renderBlocksPDF(doc, [c], pageWidth); }
+    }
+  });
+  doc.x = PAGE_MARGIN_PT;
 }
 
 /** Fim (exclusivo) do grupo de encerramento que começa em `start`: os parágrafos `keepWithNext` + o parágrafo que os encerra. */
@@ -1047,14 +1255,34 @@ export function pdfRunSpacing(runs: readonly InlineRun[]): InlineRun[] {
   return kept.length ? kept : [{ text: "" }];
 }
 
+/**
+ * DOC-EXPORT-FIDELITY-01 — no PDFKit, "\n" dentro de uma sequência `continued` perde a quebra ("administrativa.\n" + "**Detalhar**" saía
+ * "administrativa.Detalhar") ou desloca o resto da linha por cima do texto (visto em avisos). Cada linha vira uma sequência própria.
+ */
+export function splitRunLines(runs: readonly InlineRun[]): InlineRun[][] {
+  const lines: InlineRun[][] = [[]];
+  for (const r of runs) {
+    r.text.split("\n").forEach((text, i) => {
+      if (i > 0) lines.push([]);
+      if (text) lines[lines.length - 1].push({ ...r, text });
+    });
+  }
+  // A quebra que ENCERRA o trecho não gera linha vazia.
+  while (lines.length > 1 && !lines[lines.length - 1].length) lines.pop();
+  return lines;
+}
+
 function writeRunsPDF(doc: PDFKit.PDFDocument, runs: InlineRun[], size: number, headingBold: boolean, opts: any = {}, forceItalic = false,
   at?: { x: number; y: number }): void {
-  const list = runs.length ? pdfRunSpacing(runs) : [{ text: "" }];
-  list.forEach((r, i) => {
-    const last = i === list.length - 1;
-    doc.fontSize(size).font(pdfFont(r.bold || headingBold, (r.italic || forceItalic) as boolean));
-    // `at` posiciona só o 1º segmento (caixa do aviso); os seguintes continuam na mesma linha/caixa (`continued`).
-    if (i === 0 && at) doc.text(r.text, at.x, at.y, { continued: !last, ...opts });
-    else doc.text(r.text, { continued: !last, ...opts });
+  splitRunLines(runs).forEach((line, li) => {
+    // Linha em branco no meio do trecho: "\n" sozinho avança uma linha (um texto vazio não avançaria).
+    const list = line.length ? pdfRunSpacing(line) : [{ text: "\n" } as InlineRun];
+    list.forEach((r, i) => {
+      const last = i === list.length - 1;
+      doc.fontSize(size).font(pdfFont(r.bold || headingBold, (r.italic || forceItalic) as boolean));
+      // `at` posiciona só o 1º segmento (caixa do aviso); os seguintes continuam na mesma caixa.
+      if (li === 0 && i === 0 && at) doc.text(r.text, at.x, at.y, { continued: !last, ...opts });
+      else doc.text(r.text, { continued: !last, ...opts });
+    });
   });
 }

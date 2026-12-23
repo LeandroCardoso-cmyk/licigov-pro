@@ -19,7 +19,7 @@
    2. Convidar a equipe (`/usuarios`) — papéis: Administrador, Gestor, Operador, Visualizador.
    3. Adotar os modelos distribuídos (`/modelos-institucionais`) — só os modelos distribuídos pela plataforma; candidatos não aparecem.
    4. Iniciar o primeiro processo (`/processos`).
-2. Quem não administra o órgão vê só "Iniciar o primeiro processo"; a autoridade real continua no backend.
+2. Gestor e operador veem só "Iniciar o primeiro processo"; o visualizador vê "Acompanhar os processos". A autoridade real continua no backend.
 
 ## 4. Quando o órgão vê "esta nova operação não está disponível"
 - Significa módulo não contratado, suspenso, agendado ou expirado **e** enforcement ligado para aquele órgão.

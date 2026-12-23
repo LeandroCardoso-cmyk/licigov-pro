@@ -43,6 +43,16 @@ export const CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION_MESSAGE =
   `"Registrar extinção". Nenhuma alteração foi gravada (${CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION}).`;
 const GOVERNED_ONLY_TARGETS: ReadonlySet<string> = new Set(["encerrado", "rescindido"]);
 
+/**
+ * `aditado`/`apostilado` (e a volta a `vigente` de contrato já formalizado) são EFEITO de instrumento formalizado (aditivo/apostila) — não
+ * se estampam pelo editor genérico (C3 DOMAIN-OPERATIONAL-CLOSURE-01). O editor segue livre para `arquivado` e para dados da minuta.
+ */
+export const CONTRACT_STATUS_REQUIRES_INSTRUMENT = "CONTRACT_STATUS_REQUIRES_INSTRUMENT";
+export const CONTRACT_STATUS_REQUIRES_INSTRUMENT_MESSAGE =
+  "O status \"aditado\"/\"apostilado\" é efeito de um aditivo ou apostilamento formalizado e não pode ser alterado pela edição genérica. " +
+  `Registre o instrumento no contrato. Nenhuma alteração foi gravada (${CONTRACT_STATUS_REQUIRES_INSTRUMENT}).`;
+const INSTRUMENT_EFFECT_TARGETS: ReadonlySet<string> = new Set(["aditado", "apostilado"]);
+
 const log = serviceLogger("contractActivationGuard");
 
 /** Pura: o pedido é a ATIVAÇÃO do contrato (`minuta → vigente`)? */
@@ -64,9 +74,14 @@ export async function assertNoGenericContractActivation(
   organizationId: number,
   ctx?: GenericActivationCallContext | null,
 ): Promise<void> {
-  if (input.status !== "vigente" && !GOVERNED_ONLY_TARGETS.has(input.status ?? "")) return;
+  if (input.status !== "vigente" && !GOVERNED_ONLY_TARGETS.has(input.status ?? "") && !INSTRUMENT_EFFECT_TARGETS.has(input.status ?? "")) return;
   const ws = await getContractWorkspace(input.contractId, organizationId);
   if (!ws) throw new TRPCError({ code: "NOT_FOUND", message: "Contrato não encontrado nesta organização." });
+  const instrumentEffect = INSTRUMENT_EFFECT_TARGETS.has(input.status ?? "") || (input.status === "vigente" && (ws.status === "aditado" || ws.status === "apostilado"));
+  if (instrumentEffect && ws.status !== input.status) {
+    log.warn("contract_generic_instrument_status_refused", { actorUserId: ctx?.user?.id ?? null, organizationId, contractId: input.contractId, correlationId: ctx?.correlationId ?? null });
+    throw new TRPCError({ code: "FORBIDDEN", message: CONTRACT_STATUS_REQUIRES_INSTRUMENT_MESSAGE });
+  }
   if (GOVERNED_ONLY_TARGETS.has(input.status ?? "") && ws.status !== input.status) {
     log.warn("contract_generic_extinction_refused", { actorUserId: ctx?.user?.id ?? null, organizationId, contractId: input.contractId, correlationId: ctx?.correlationId ?? null });
     throw new TRPCError({ code: "FORBIDDEN", message: CONTRACT_EXTINCTION_REQUIRES_GOVERNED_ACTION_MESSAGE });

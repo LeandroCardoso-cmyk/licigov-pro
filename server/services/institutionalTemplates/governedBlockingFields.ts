@@ -5,7 +5,7 @@
  * Nada é preenchido pelo servidor; documentos oficiais (document_ref) nunca entram (são escolhidos por pin).
  */
 import { readGovernedRecord } from "./governedFieldsStore";
-import { PROCESS_SCOPE_SOURCES, instrumentKindOfPath } from "../../domain/institutionalTemplates/governedSources";
+import { PROCESS_SCOPE_SOURCES, instrumentKindOfPath, isContractMinutePath, isExtinctionPath } from "../../domain/institutionalTemplates/governedSources";
 import { labelOfVariable } from "../../domain/institutionalTemplates/progressiveDraft";
 import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAuthority";
@@ -46,19 +46,37 @@ export interface GovernedCaptureView {
 /** `pendingPaths` = caminhos `vars.<nome>` ausentes (MISSING_REQUIRED do preflight BLOQUEADO ou lacunas da minuta progressiva). */
 export async function computeGovernedCapture(p: {
   readonly organizationId: number; readonly processId: string; readonly catalog: VariableCatalog2; readonly pendingPaths: readonly string[];
+  /**
+   * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — captura dos fatos da EXTINÇÃO de um contrato de origem Direta: o registro é o do próprio contrato
+   * (`<contrato>:extinction`), só os caminhos da extinção são oferecidos e a gravação usa `governed.recordContractExtinctionFields`. O registro
+   * da instrução (protegido) nunca é lido para gravação nem oferecido como destino.
+   */
+  readonly extinctionContractId?: string;
+  /**
+   * DIRECT-CONTRACT-MODEL-ADOPTION-01 — captura dos fatos da MINUTA contratual de um contrato de origem Direta: registro do próprio contrato
+   * (`<contrato>:contract`), só os caminhos da minuta (designações, garantia, reajuste, origem) e gravação por `governed.recordContractMinuteFields`.
+   * A instrução ratificada nunca é lida para gravação nem oferecida como destino; fato da instrução ausente continua pendência explícita.
+   */
+  readonly minuteContractId?: string;
 }): Promise<GovernedCaptureView> {
   const { catalog } = p;
   const byName = new Map<string, VariableDef2>(catalog.vars.map((v) => [v.name, v]));
   // Mesmo critério da gravação governada (governedSourceService.record): fora projeções canônicas, derivados e caminhos de instrumento.
   const replaced = (v: VariableDef2): boolean => !canonicalProjectedPaths(catalog.vars, v.source).has(v.path) && !ALWAYS_DERIVED(v.name)
     && !(v.source === "PROCESS" && instrumentKindOfPath(v.path) !== undefined);
-  const writable = (v: VariableDef2): boolean => replaced(v)
+  const extinction = p.extinctionContractId !== undefined;
+  const minute = p.minuteContractId !== undefined;
+  const instrumentRecord = extinction || minute;
+  const writable = (v: VariableDef2): boolean => instrumentRecord
+    // Origem Direta: SÓ os fatos da extinção / da minuta; a designação do gestor (parâmetro do TR nas licitações) é do contrato aqui.
+    ? v.source === "PROCESS" && (extinction ? isExtinctionPath(v.path) : isContractMinutePath(v.path)) && !canonicalProjectedPaths(catalog.vars, v.source).has(v.path) && !ALWAYS_DERIVED(v.name)
+    : replaced(v)
     // Variável com ORIGEM PRÓPRIA na Authority Matrix (Itens, Pesquisa/orçamento, Perfil, Configuração do certame…): o dado é registrado
     // uma só vez na origem — a captura genérica nunca cria um segundo caminho de escrita para ele.
     && authorityEntryOf(v.name) === undefined;
   const blockingFields = p.pendingPaths.flatMap((path) => {
     const def = byName.get(path.replace(/^vars\./, ""));
-    if (!def || def.type === "document_ref" || !(PROCESS_SCOPE_SOURCES as readonly string[]).includes(def.source) || !(SIMPLE_TYPES.has(def.type) || isCapturableStructure(def)) || !writable(def)) return [];
+    if (!def || def.type === "document_ref" || !(PROCESS_SCOPE_SOURCES as readonly string[]).includes(def.source) || !(SIMPLE_TYPES.has(def.type) || isCapturableStructure(def) || (instrumentRecord && def.type === "duration")) || !writable(def)) return [];
     return [{
       name: def.name, source: def.source, path: def.path, label: def.type === "table" ? tableLabel(labelOfVariable(def, def.name)) : labelOfVariable(def, def.name), type: def.type,
       ...(def.type === "enum" && def.enumValues ? { enumValues: def.enumValues } : {}),
@@ -66,11 +84,13 @@ export async function computeGovernedCapture(p: {
       ...(def.type === "list" ? { itemType: def.itemType ?? "string" } : {}),
     }];
   }).filter((f, i, all) => all.findIndex((x) => x.name === f.name) === i);
-  const record = await readGovernedRecord(p.organizationId, "PROCESS", p.processId, catalog).catch(() => undefined);
+  const record = await (instrumentRecord
+    ? readGovernedRecord(p.organizationId, "INSTRUMENT", extinction ? `${p.extinctionContractId}:extinction` : `${p.minuteContractId}:contract`, catalog)
+    : readGovernedRecord(p.organizationId, "PROCESS", p.processId, catalog)).catch(() => undefined);
   const currentBySource: Record<string, Record<string, unknown>> = {};
   for (const source of new Set(blockingFields.map((f) => f.source))) {
     // A gravação substitui a seção inteira: preserva TODO valor já registrado que ela substituiria (inclusive de origem própria).
-    const declared = new Set(catalog.vars.filter((v) => v.source === source && replaced(v)).map((v) => v.path));
+    const declared = new Set(catalog.vars.filter((v) => v.source === source && (instrumentRecord ? writable(v) : replaced(v))).map((v) => v.path));
     const section = (record?.payload.sections as Record<string, Record<string, unknown>> | undefined)?.[source] ?? {};
     currentBySource[source] = Object.fromEntries(Object.entries(section).filter(([path]) => declared.has(path)));
   }

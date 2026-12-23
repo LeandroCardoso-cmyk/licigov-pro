@@ -219,7 +219,7 @@ export default function ControlCenterAccessRecovery() {
             </Card>
           )}
 
-          {s && showActForm && !eligibility && (
+          {s && showActForm && (
             <Card className="mb-6">
               <CardHeader>
                 <CardTitle className="text-base">{actions.confirm ? "Conferir e confirmar" : actions.request ? "Registrar a solicitação" : "Revogar autorização"}</CardTitle>

@@ -5,15 +5,16 @@
  */
 import type { OfficialPin, RefKind } from "./directInstructionComposition";
 
-export type BoundKind = "dfd" | "etp" | "tr" | "pesquisa_precos" | "contrato";
+export type BoundKind = "dfd" | "etp" | "tr" | "pesquisa_precos" | "contrato" | "rescisao";
 
 export const BOUND_KIND_LABEL: Readonly<Record<BoundKind, string>> = {
-  dfd: "DFD", etp: "ETP", tr: "Termo de Referência", pesquisa_precos: "Relatório de Pesquisa de Preços", contrato: "Contrato",
+  dfd: "DFD", etp: "ETP", tr: "Termo de Referência", pesquisa_precos: "Relatório de Pesquisa de Preços", contrato: "Contrato", rescisao: "Termo de extinção",
 };
 
 /** Título estável da minuta (o mesmo pedido gera o mesmo M1 — idempotência do motor). */
 export function boundDraftTitle(kind: BoundKind, reference: string): string {
   const ref = reference.trim();
+  if (kind === "rescisao") return `Termo de extinção${ref ? ` — Contrato ${ref}` : ""}`;
   return kind === "contrato" ? `Minuta do Contrato${ref ? ` ${ref}` : ""}` : `${BOUND_KIND_LABEL[kind]}${ref ? ` — ${ref}` : ""}`;
 }
 
@@ -24,12 +25,15 @@ export function boundDraftTitle(kind: BoundKind, reference: string): string {
 export function boundComposeRequest(p: {
   kind: BoundKind; processId: string; title: string; pins: Partial<Record<RefKind, OfficialPin>>;
   draftHash: string | null; confirmReplace: boolean; contractId?: string;
+  /** Parecer já pinado no M1 da minuta atual (recomposição repete os mesmos pins); nunca escolhido pelo sistema. */
+  legalOpinionId?: string | null;
 }) {
-  if (p.kind === "contrato" && !p.contractId) throw new Error("contrato exige o sujeito (contractId)");
+  const isTerm = p.kind === "contrato" || p.kind === "rescisao";
+  if (isTerm && !p.contractId) throw new Error(`${p.kind} exige o sujeito (contractId)`);
   return {
-    processId: p.processId, documentKind: p.kind, documentType: p.kind, scope: {}, title: p.title,
+    processId: p.processId, documentKind: p.kind === "rescisao" ? "extincao" as const : p.kind, documentType: p.kind, scope: {}, title: p.title,
     officialPins: p.pins,
-    ...(p.kind === "contrato" ? { subjects: { contractId: p.contractId! } } : {}),
+    ...(isTerm ? { subjects: { contractId: p.contractId!, ...(p.kind === "rescisao" && p.legalOpinionId ? { legalOpinionId: p.legalOpinionId } : {}) } } : {}),
     ...(p.draftHash ? { recompose: { expectedContentHash: p.draftHash, ...(p.confirmReplace ? { confirmReplace: true } : {}) } } : {}),
   };
 }
@@ -38,4 +42,4 @@ export function boundComposeRequest(p: {
 export const SECTION_EDITABLE_KINDS: ReadonlySet<BoundKind> = new Set<BoundKind>(["pesquisa_precos"]);
 
 /** Chave de sujeito da minuta exportável (contrato: uma minuta por contrato; demais: uma por processo/tipo). */
-export const exportSubjectOf = (kind: BoundKind, contractId?: string): string | undefined => (kind === "contrato" && contractId ? `contract:${contractId}` : undefined);
+export const exportSubjectOf = (kind: BoundKind, contractId?: string): string | undefined => ((kind === "contrato" || kind === "rescisao") && contractId ? `contract:${contractId}` : undefined);

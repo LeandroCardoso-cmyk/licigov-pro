@@ -11,6 +11,7 @@ import { getRequest } from "../db/institutionalRequests";
 import { getContractWorkspace } from "../db/contractWorkspace";
 import { getDirectProcurementWorkspace } from "../db/directProcurement";
 import { getProcess } from "../db/procurement";
+import { STANDALONE_OPINION_REFERENCE_PREFIX } from "../domain/processLegalOpinion";
 
 export interface OpinionReference {
   /** Domínio de origem da solicitação (null quando a solicitação não é encontrada no tenant). */
@@ -54,6 +55,8 @@ export async function resolveOpinionReference(organizationId: number, requestId:
   const sourceDomain = req?.sourceDomain ?? null;
   const id = clean(referenceId);
   if (!sourceDomain || !id) return { sourceDomain, label: null };
+  // INTEGRATION-FINAL-02 — pedido AVULSO: a referência não é id de processo/contrato; a origem (se houver) foi só declarada na descrição.
+  if (id.startsWith(STANDALONE_OPINION_REFERENCE_PREFIX)) return { sourceDomain, label: "Pedido avulso (origem declarada pelo solicitante, sem vínculo no sistema)" };
   try {
     if (sourceDomain === "contratos") {
       const contract = await getContractWorkspace(id, organizationId);

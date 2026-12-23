@@ -155,7 +155,7 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
       }
       await mgr.institutionalTemplates.governed.recordContractFields({ contractId: ws.id, source: "CONTRACT", catalogVersion: pkg.catalog.version, fields: cFields, expectedRevision: ctrRev++, confirm: true, idempotencyKey: key(`ctr-${pkg.slug}`), decision: decision() } as any);
     }
-    const rq = await requestInstitutionalReview({ organizationId: ORG, sourceDomain: "processo_licitatorio", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: w.processId, title: "Parecer sintético", requestedBy: U[`${ORG}:manager`], correlationId: `cr01-par-${RUN}` } as any);
+    const rq = await requestInstitutionalReview({ organizationId: ORG, sourceDomain: "processo_licitatorio", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: w.processId, title: "Parecer sintético", requestedBy: U[`${ORG}:operator`], correlationId: `cr01-par-${RUN}` } as any);
     const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG, lawyerId: U[`${ORG}:manager`], correlationId: `cr01-par-ws-${RUN}` });
     // Fixture do banco DESCARTÁVEL: contrato posto em vigência por UPDATE (a ativação real da minuta segue decisão humana/jurídica pendente).
     await conn.execute("UPDATE contract_workspaces SET status = 'vigente' WHERE organization_id = ? AND id IN (?, ?)", [ORG, ws.id, wsOther.id]);
