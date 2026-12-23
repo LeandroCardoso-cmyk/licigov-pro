@@ -234,3 +234,30 @@ describe("DFD assistido — prefill a partir do Contexto Canônico", () => {
     expect(extractDFDAssertions(humanized, r.sources, ctx).some((x) => x.fieldKey === "justificativa")).toBe(false);
   });
 });
+
+describe("DFD-ITEMS-CONTEXT-REUSE-01 — quantidade e unidade do item andam juntas", () => {
+  const prefill = buildDFDPrefill(fixture());
+  const sources = writeMarkers([], prefillMarkers(prefill));
+  const content = renderDFDContent(prefill);
+  const key = `item:${K[0]}`;
+  const swap = (cellText: string) => content.replace("| Cadeira giratória | UN |", `| Cadeira giratória | ${cellText} |`);
+
+  it("unidade divergente: o par é apontado sem atribuir autoria e atualizado junto", () => {
+    const doc = swap("caixa");
+    expect(doc).not.toBe(content);
+    expect(stateOf(computeDFDFieldStates(doc, sources, prefill), key)).toMatchObject({ state: "conflict", documentValue: "30 caixa", contextValue: "30 UN", origin: null, reconcilable: true });
+    expect(reconcileDFDField(doc, sources, key, prefill)!.content).toBe(content);
+  });
+  it("célula de unidade vazia é apontada como falta, sem supor UN; grafia equivalente não é divergência", () => {
+    expect(stateOf(computeDFDFieldStates(swap(""), sources, prefill), key)).toMatchObject({ state: "conflict", documentValue: "30", contextValue: "30 UN" });
+    expect(stateOf(computeDFDFieldStates(swap("un"), sources, prefill), key).state).toBe("prefilled");
+  });
+  it("tabela com a coluna renomeada: nenhuma divergência inventada nem ação que falharia", () => {
+    const doc = content.replace("| Unidade | Quantidade prevista |", "| Unidade de medida | Quantidade prevista |");
+    expect(doc).not.toBe(content);
+    expect(stateOf(computeDFDFieldStates(doc, sources, prefill), key)).toMatchObject({ documentValue: "30", contextValue: "30" });
+  });
+  it("nenhum marcador novo por item (a coluna de fontes tem tamanho limitado)", () => {
+    expect(sources.filter((s) => s.includes(K[0]))).toHaveLength(2);
+  });
+});

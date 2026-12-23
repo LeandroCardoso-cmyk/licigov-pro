@@ -2,6 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 import GovernedFieldsCapture from "./GovernedFieldsCapture";
+import DemandQuantityNotice from "./DemandQuantityNotice";
 import { useSubjectScope } from "./contractingSubjectScope";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
@@ -163,6 +164,9 @@ export default function BoundTemplateDraftSection(props: Props) {
       )}
       {model.status === "BOUND" && view.governed && !isContract && (
         <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} />
+      )}
+      {model.status === "BOUND" && props.kind === "dfd" && view.itemsQuantity && (
+        <DemandQuantityNotice processId={processId} view={view.itemsQuantity} onRecorded={refresh} />
       )}
       {model.status === "BOUND" && !view.canCompose && view.compositionBlockedReason && preflight?.status !== "BLOCKED" && (
         <p className="text-xs text-amber-700 dark:text-amber-300">{plainMessage(view.compositionBlockedReason)}</p>
