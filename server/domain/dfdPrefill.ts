@@ -14,6 +14,7 @@ import {
   CANONICAL_CONTEXT_VERSION, factValueHash, normalizeText, itemPath, canonicalItemKey, isSourceAllowed,
   type ProcurementCanonicalContext, type CanonicalField, type ContextSourceType, type ContextPath, type FactValue,
 } from "./canonicalProcurementContext";
+import { canonicalUnit } from "./priceQuoteConsolidation";
 import { formatBRL } from "./money";
 
 export const DFD_PREFILL_VERSION = "dfd-prefill/1";
@@ -568,6 +569,8 @@ export function computeDFDFieldStates(content: string, sources: readonly string[
   const parsed = parseDFD(content);
   const linked = linkDFDRows(parsed, current.items, sources);
   const mk = readMarkers(sources);
+  const lines = content.split("\n");
+  const tableRows = itemTableRows(lines);
   // Lote por item só quando a tabela do DFD tem a coluna "Lote" e a contratação usa lotes.
   const lotCol = current.hasLots && parsed.items.length > 0 && hasLotColumn(content);
   const keys: string[] = [
@@ -586,6 +589,15 @@ export function computeDFDFieldStates(content: string, sources: readonly string[
     const base = { key, label, documentValue: doc, contextValue: ctx.value, contextOrigin: ctx.origin };
     // Campo sem fato canônico (narrativa) não tem "contexto" a reconciliar.
     const narrative = key === "justificativa";
+    // A quantidade só vale NA unidade do item: se a unidade escrita na linha diverge da origem, o par inteiro (quantidade + unidade) é
+    // apontado e atualizado junto. Não se atribui a divergência a ninguém: a linha não guarda quem escreveu a unidade.
+    const unit = key.startsWith("item:") && ctx.value !== null && !ctx.conflict ? unitDivergence(lines, tableRows, linked, key.slice(5), current) : null;
+    if (unit) {
+      return {
+        ...base, documentValue: doc === null ? null : `${doc} ${unit.document}`.trim(), contextValue: `${ctx.value} ${unit.item}`,
+        state: doc === null ? "available" as const : "conflict" as const, origin: null, reconcilable: true,
+      };
+    }
 
     if (ctx.conflict) return { ...base, state: "conflict" as const, origin: pf?.origin ?? null, reconcilable: false };
     if (ai && doc !== null && docH === ai.hash) return { ...base, state: "ai_draft" as const, origin: "ai_draft" as const, reconcilable: false };
@@ -666,7 +678,9 @@ export function reconcileDFDField(
     if (!next) return null;
     lines = next;
   } else if (key.startsWith("item:")) {
+    const unit = unitDivergence(lines, itemTableRows(lines), linkDFDRows(parseDFD(content), current.items, sources), key.slice(5), current);
     lines = reconcileItemRow(lines, content, sources, key.slice(5), current);
+    if (unit) lines = setItemUnit(lines, unit);
   } else return null;
   const mk = readMarkers(sources);
   mk.prefill[key] = { hash: hashOfField(key, ctx.value), origin: ctx.origin ?? "derived" };
@@ -675,6 +689,31 @@ export function reconcileDFDField(
   // A linha continua sendo o MESMO Item Canônico: a linhagem é regravada a partir do vínculo atual.
   if (key.startsWith("item")) newSources = refreshRowLineage(newContent, newSources, current.items);
   return { content: newContent, sources: newSources };
+}
+
+interface UnitDivergence { readonly rowIndex: number; readonly document: string; readonly item: string }
+
+/** Unidade ESCRITA na linha do item × unidade do item ("un" ≡ "UN"). `null` ⇒ concordam, item sem linha ou tabela sem coluna "Unidade". */
+function unitDivergence(
+  lines: readonly string[], rows: ReturnType<typeof itemTableRows>, linked: readonly LinkedDFDRow[], itemKey: string, current: DFDPrefill,
+): UnitDivergence | null {
+  const it = current.items.find((i) => i.key === itemKey);
+  const rowIndex = linked.findIndex((l) => l.itemId === itemKey);
+  const col = rows?.header.findIndex((x) => /^unidade$/i.test(x)) ?? -1;
+  if (!it || !rows || col < 0 || rows.data[rowIndex] === undefined) return null;
+  const document = rows.split(lines[rows.data[rowIndex]])[col] ?? "";
+  // Célula vazia é falta de unidade: `canonicalUnit("")` assumiria "UN".
+  return document !== "" && canonicalUnit(document) === canonicalUnit(cell(it.unit)) ? null : { rowIndex, document, item: cell(it.unit) };
+}
+
+/** Atualiza a célula "Unidade" da linha (as linhas da tabela não mudam de posição na reconciliação da quantidade). */
+function setItemUnit(lines: string[], u: UnitDivergence): string[] {
+  const rows = itemTableRows(lines);
+  const at = rows?.data[u.rowIndex];
+  if (!rows || at === undefined) return lines;
+  const c = rows.split(lines[at]);
+  c[rows.header.findIndex((x) => /^unidade$/i.test(x))] = u.item;
+  return lines.map((l, i) => (i === at ? `| ${c.join(" | ")} |` : l));
 }
 
 /** Atualiza a célula "Lote" da linha ligada ao item (o item e o id NÃO mudam — só o pertencimento exibido). */
@@ -713,11 +752,11 @@ function reconcileItemRow(lines: string[], content: string, sources: readonly st
   if (!it) return lines;
   const parsed = parseDFD(content);
   if (!parsed.hasItemsTable) {
-    // Sem tabela ainda: materializa a tabela com este item (nada do documento é removido).
+    // Sem tabela ainda: materializa a tabela com este item (nada do documento é removido). Linha em branco antes do texto seguinte (DOC-008).
     const s = sections(lines).find((x) => x.n === 4);
     if (!s) return lines;
     const body = lines.slice(s.start + 1, s.end).filter((l) => l.trim() !== "" && !/^Quantidade estimada:/.test(l));
-    return replaceSectionBody(lines, 4, [...itemsTable([it], current.hasLots), ...body]);
+    return replaceSectionBody(lines, 4, [...itemsTable([it], current.hasLots), "", ...body]);
   }
   const s = sections(lines).find((x) => x.n === 4)!;
   const tableRows: number[] = [];
