@@ -18925,8 +18925,8 @@
     "semantic_hash": ""
   },
   "client/src/dfd-frontend-fast-render.test.ts": {
-    "mtime": 1798056556.4570203,
-    "ast_hash": "5e14536f8014bc397115bd0cdd28f958",
+    "mtime": 1798056889.630511,
+    "ast_hash": "4e7748b8e65b0ecf633a25199bcca2f7",
     "semantic_hash": ""
   },
   "server/__tests__/integration/dfd-items-context-reuse-01-mysql-smoke.test.ts": {
