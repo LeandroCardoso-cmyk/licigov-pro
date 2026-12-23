@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1798034294.5629294,
-    "ast_hash": "f6094ba1968559bfd1ad52ab301e9e07",
+    "mtime": 1798035072.0736377,
+    "ast_hash": "4d7837dac304e7f8fbbf9ccf7e8ecb6f",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
