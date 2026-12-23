@@ -1155,8 +1155,8 @@
     "semantic_hash": ""
   },
   "client/src/components/ingestion/DocumentImportPanel.tsx": {
-    "mtime": 1797984536.9065561,
-    "ast_hash": "24b6bf25b1665b071d6ca816686ac53f",
+    "mtime": 1798049184.7636962,
+    "ast_hash": "cf34cdd7654343cf7409f31e13eea021",
     "semantic_hash": ""
   },
   "client/src/components/ingestion/DocumentIngestionLauncher.tsx": {
@@ -1770,8 +1770,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDFieldSources.test.ts": {
-    "mtime": 1797984536.9114928,
-    "ast_hash": "4b553d4780c98ac73a15c898fdddd949",
+    "mtime": 1798048868.4704084,
+    "ast_hash": "8f5aab8af168b4368f942d873baeaa2c",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDFieldSources.tsx": {
@@ -1780,8 +1780,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDWorkspace.tsx": {
-    "mtime": 1797984536.9114928,
-    "ast_hash": "04a53b3f710661a13af1d0c0237179da",
+    "mtime": 1798049184.762345,
+    "ast_hash": "1fd42d798fb4b3643652ca02762c606c",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DraftEditor.tsx": {
@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1798035072.0736377,
-    "ast_hash": "4d7837dac304e7f8fbbf9ccf7e8ecb6f",
+    "mtime": 1798048936.9259999,
+    "ast_hash": "119918eff336e7707de8e943d0bf9878",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
@@ -18917,6 +18917,26 @@
   "server/services/institutionalTemplates/demandQuantityService.ts": {
     "mtime": 1798034857.1860769,
     "ast_hash": "f43c19c758cd4fea8e68b6cc6c60f30f",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/DfdComplements.tsx": {
+    "mtime": 1798049184.762949,
+    "ast_hash": "be9b985e0bd9960f684422fd563d8d2c",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/DfdSourceFiles.tsx": {
+    "mtime": 1798049193.7498972,
+    "ast_hash": "d3b92c60efd66c9dfed02dfce3380bb1",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/dfdDraftView.ts": {
+    "mtime": 1798049184.7642028,
+    "ast_hash": "adab607c7dae17ad7abfb510cd237fa4",
+    "semantic_hash": ""
+  },
+  "client/src/dfd-frontend-fast-render.test.ts": {
+    "mtime": 1798049193.7502756,
+    "ast_hash": "5e14536f8014bc397115bd0cdd28f958",
     "semantic_hash": ""
   }
 }

@@ -246,7 +246,7 @@ export function DocumentImportPanel({ kind, processId, defaultOpen = false, onPr
               <AlertTitle>{label} importado é o rascunho do processo</AlertTitle>
               <AlertDescription>
                 {staging.promotionMode === "replace" ? "O rascunho anterior foi substituído (preservado no histórico). " : ""}
-                Revise e edite abaixo; a versão oficial só existe após a emissão interna por servidor com papel de gestor. Você pode importar outro arquivo se necessário.
+                Revise e edite a minuta nesta tela; a versão oficial só existe após a emissão interna por servidor com papel de gestor. Você pode importar outro arquivo se necessário.
               </AlertDescription>
             </Alert>
           )}
