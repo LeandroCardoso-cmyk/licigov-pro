@@ -651,7 +651,10 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
   const written = await ports.transactions.run("template.compose", params.organizationId, params.correlationId, async (tx: TemplateTxExecutor) => {
     // Frente C (auditoria P0-1) — instrução da Contratação Direta protegida (ratificada/reaberta): a composição é escrita de material
     // da instrução e passa pela MESMA guarda dos demais escritores, como primeira instrução da transação (trava a linha do workspace).
-    if (params.subjectKind === "direta") {
+    // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — o termo de extinção do CONTRATO derivado da Direta é pós-contratual: não é material da instrução
+    // (a minuta fica no sujeito `contract:<id>`; a instrução, suas decisões e seus documentos permanecem intactos e protegidos).
+    // DIRECT-CONTRACT-MODEL-ADOPTION-01 — idem a minuta do `contrato` do contrato derivado (rascunho `contract:<id>`; a instrução não é tocada).
+    if (params.subjectKind === "direta" && params.documentKind !== "extincao" && params.documentKind !== "contrato") {
       await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, params.organizationId, params.subjectId, "Composição por modelo institucional");
     }
     // PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: antes de qualquer leitura/escrita, trava as minutas referenciadas e reconfirma a

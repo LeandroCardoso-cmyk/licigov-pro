@@ -14,7 +14,7 @@ vi.mock("./lib/trpc", () => {
     procurementProcess: { boundTemplateComposition: { useQuery: query }, saveReviewableDraft: { useMutation: mutation } },
     contractWorkspace: { templateComposition: { useQuery: () => ({ data: null, isLoading: false }) } },
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: h.sessions } }) } },
-    institutionalTemplates: { compose: { generate: { useMutation: mutation } }, governed: { recordProcessFields: { useMutation: mutation } } },
+    institutionalTemplates: { compose: { generate: { useMutation: mutation } }, governed: { recordProcessFields: { useMutation: mutation }, recordContractExtinctionFields: { useMutation: mutation }, recordContractMinuteFields: { useMutation: mutation } } },
   } };
 });
 vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasInstitutionalRole: () => true, hasRole: () => true }) }));

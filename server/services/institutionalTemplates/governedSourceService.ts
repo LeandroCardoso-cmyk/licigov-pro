@@ -8,7 +8,7 @@
  */
 import type { TemplateIssue } from "../../domain/institutionalTemplates";
 import {
-  BUDGET_DISCLOSURES, GOVERNED_FIELDS_SCHEMA, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
+  BUDGET_DISCLOSURES, CONTRACT_ORIGIN_PATH, GOVERNED_FIELDS_SCHEMA, contradictoryDirectFormPaths, contradictsCanonicalOrigin, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
   type BudgetDisclosure, type GovernedPayload, type GovernedScope, type InstrumentKind,
 } from "../../domain/institutionalTemplates/governedSources";
 import { ALWAYS_DERIVED, DERIVED_VARIABLES } from "../../domain/institutionalTemplates/certameAuthority";
@@ -25,6 +25,7 @@ import {
   GOVERNED_DECISION_TYPE, GOVERNED_ORG_SUBJECT, GOVERNED_OUTCOME, GOVERNED_SUBJECT_TYPE, readGovernedRecord,
 } from "./governedFieldsStore";
 import type { VariableCatalogPort, WorkflowContext } from "./ports";
+import type { ContractingSubjectKind } from "../../domain/contractingSubject";
 
 const log = serviceLogger("GovernedSourceService");
 const toIssues = (issues: readonly TemplateIssue[]) => issues.map((i) => ({ code: i.code, path: i.path, message: i.message }));
@@ -54,6 +55,40 @@ export function instrumentSubject(p: { contractId: string; addendumId?: string; 
     : { subjectId: `${p.contractId}:apostille:${p.apostilleId}`, kind: "apostilamento" };
 }
 
+/** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — assunto do registro da EXTINÇÃO de um contrato de origem Direta (`<contratoId>:extinction`). */
+export function extinctionSubject(contractId: string): string {
+  if (!/^[A-Za-z0-9_-]{1,20}$/.test(contractId)) throw new TemplateWorkflowError("VALIDATION_FAILED", "identificador de contrato inválido");
+  return `${contractId}:extinction`;
+}
+/** DIRECT-CONTRACT-MODEL-ADOPTION-01 — assunto do registro dos fatos da MINUTA contratual de um contrato de origem Direta (`<contratoId>:contract`). */
+export function contractMinuteSubject(contractId: string): string {
+  if (!/^[A-Za-z0-9_-]{1,20}$/.test(contractId)) throw new TemplateWorkflowError("VALIDATION_FAILED", "identificador de contrato inválido");
+  return `${contractId}:contract`;
+}
+/**
+ * DOMAIN-ORIGIN-INTEGRITY-01 — recusa (nada gravado) a origem da contratação que contradiz o tipo canônico do processo. O tipo é resolvido pelo
+ * chamador no tenant (`getContractingSubjectView`); o campo ausente não é exigido nem preenchido.
+ */
+export function assertCanonicalOrigin(kind: ContractingSubjectKind, input: { readonly source: VariableSource2; readonly fields: unknown }): void {
+  if (input.source !== "PROCESS" || !input.fields || typeof input.fields !== "object" || Array.isArray(input.fields)) return;
+  if (!contradictsCanonicalOrigin(kind, (input.fields as Record<string, unknown>)[CONTRACT_ORIGIN_PATH])) return;
+  throw new TemplateWorkflowError("VALIDATION_FAILED", kind === "direta"
+    ? "a origem deste contrato é a Contratação Direta: a decisão de origem só pode ser \"contratacao_direta\""
+    : "este processo é uma Licitação: a decisão de origem do contrato só pode ser \"licitacao\"");
+}
+/**
+ * DIRECT-FORM-INTEGRITY-01 — recusa (nada gravado) a forma (dispensa/inexigibilidade) que contradiz o tipo canônico da Contratação Direta. O sujeito é
+ * resolvido pelo chamador no tenant (`getContractingSubjectView`); o campo ausente não é exigido nem preenchido.
+ */
+export function assertCanonicalDirectForm(
+  subject: { readonly kind: ContractingSubjectKind; readonly modality: string }, input: { readonly source: VariableSource2; readonly fields: unknown },
+): void {
+  if (input.source !== "PROCESS" || !input.fields || typeof input.fields !== "object" || Array.isArray(input.fields)) return;
+  if (contradictoryDirectFormPaths(subject, input.fields as Record<string, unknown>).length === 0) return;
+  throw new TemplateWorkflowError("VALIDATION_FAILED", `a forma da contratação direta informada não corresponde ao tipo deste processo (${subject.modality || "não identificado"}): corrija o campo da forma de contratação; nada foi gravado`);
+}
+type RecordOwner = InstrumentKind | "extincao" | "minuta";
+
 export class GovernedSourceService {
   constructor(private readonly catalogs: VariableCatalogPort) {}
 
@@ -63,7 +98,7 @@ export class GovernedSourceService {
     return c;
   }
 
-  private async record(ctx: WorkflowContext, scope: GovernedScope, subjectId: string, input: RecordFieldsInput, what: string, instrument?: InstrumentKind): Promise<RecordedDecision> {
+  private async record(ctx: WorkflowContext, scope: GovernedScope, subjectId: string, input: RecordFieldsInput, what: string, instrument?: RecordOwner): Promise<RecordedDecision> {
     assertHumanActor(ctx.actor);
     requireConfirmed(input, what);
     const catalog = this.catalog(input.catalogVersion);
@@ -72,12 +107,15 @@ export class GovernedSourceService {
     }
     // CONTRACTUAL-READINESS-01 (Frente A) — o fato de um termo (aditivo/apostilamento) pertence ao PRÓPRIO instrumento: nunca ao registro do
     // processo (seria compartilhado por todos os termos) nem ao de outro tipo de instrumento. Recusa explícita, nada gravado.
-    const ownerOf = (path: string): InstrumentKind | undefined => (input.source === "PROCESS" ? instrumentKindOfPath(path) : undefined);
+    // Extinção (origem Direta): os caminhos `extincao.*`/`decisoes.extincao*`/`gestorContrato` são do registro da EXTINÇÃO só quando este É o registro
+    // da extinção; no registro do processo (licitação) continuam fatos do processo e nos demais instrumentos são recusados (nunca ignorados).
+    const ownerOf = (path: string): RecordOwner | undefined => (input.source === "PROCESS"
+      ? (instrument === "extincao" && isExtinctionPath(path) ? "extincao" : instrument === "minuta" && isContractMinutePath(path) ? "minuta" : instrumentKindOfPath(path)) : undefined);
     if (input.fields && typeof input.fields === "object" && !Array.isArray(input.fields)) {
       const misplaced = Object.keys(input.fields).filter((path) => ownerOf(path) !== instrument);
       if (misplaced.length) {
         throw new TemplateWorkflowError("VALIDATION_FAILED", instrument
-          ? `${INSTRUMENT_FIELD_OWNED}: este registro aceita só os fatos do ${instrument === "aditivo" ? "termo aditivo" : "apostilamento"} informado`
+          ? `${INSTRUMENT_FIELD_OWNED}: este registro aceita só os fatos ${instrument === "extincao" ? "da extinção do contrato" : instrument === "minuta" ? "da minuta contratual (designações, garantia, reajuste e origem do contrato)" : instrument === "aditivo" ? "do termo aditivo informado" : "do apostilamento informado"}`
           : `${INSTRUMENT_FIELD_OWNED}: fatos de termo aditivo/apostilamento são registrados no PRÓPRIO instrumento, não no processo`,
           misplaced.slice(0, 20).map((path) => ({ code: INSTRUMENT_FIELD_OWNED, path: `${input.source}.${path}`, message: "caminho reservado ao registro do instrumento" })));
       }
@@ -147,6 +185,26 @@ export class GovernedSourceService {
   recordInstrumentFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string; addendumId?: string; apostilleId?: string }): Promise<RecordedDecision> {
     const { subjectId, kind } = instrumentSubject(input);
     return this.record(ctx, "INSTRUMENT", subjectId, input, `registrar os dados do ${kind === "aditivo" ? "termo aditivo" : "apostilamento"}`, kind);
+  }
+
+  /**
+   * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da EXTINÇÃO de um contrato originado de Contratação Direta ratificada: registro PRÓPRIO do contrato
+   * (assunto `<contratoId>:extinction`, escopo INSTRUMENT, mesmo ledger/CAS/idempotência). Nunca grava no registro da instrução (protegido). A
+   * origem Direta do contrato é verificada pelo chamador (router); aqui o lock do ledger valida contrato + órgão.
+   */
+  recordContractExtinctionFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string }): Promise<RecordedDecision> {
+    return this.record(ctx, "INSTRUMENT", extinctionSubject(input.contractId), input, "registrar os dados da extinção do contrato", "extincao");
+  }
+
+  /**
+   * DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos da MINUTA contratual de um contrato originado de Contratação Direta ratificada: registro PRÓPRIO do contrato
+   * (assunto `<contratoId>:contract`, escopo INSTRUMENT, mesmo ledger/CAS/idempotência). Nunca grava no registro da instrução (protegido). A origem
+   * Direta e a situação do contrato (minuta) são verificadas pelo chamador (router); aqui o lock do ledger valida contrato + órgão.
+   */
+  recordContractMinuteFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string }): Promise<RecordedDecision> {
+    // A origem do contrato é fato canônico do próprio registro (Contratação Direta): decisão contraditória não é aceita (nada de ramo de licitação em contrato de Direta).
+    assertCanonicalOrigin("direta", input);
+    return this.record(ctx, "INSTRUMENT", contractMinuteSubject(input.contractId), input, "registrar os dados da minuta contratual", "minuta");
   }
 
   /** DOC-MODELS (Frente C) — fatos do PARECER como sujeito documental próprio (assunto = id do workspace do parecer do órgão). */

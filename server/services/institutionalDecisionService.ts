@@ -171,3 +171,64 @@ export async function recordDirectInstructionReopening(request: Omit<DecisionReq
   });
   return { decision: outcome.decision, replayed: outcome.kind === "replay" };
 }
+
+
+/**
+ * C3 DOMAIN-OPERATIONAL-CLOSURE-01 — DIVULGAÇÃO DECLARADA da Contratação Direta (PNCP). Registro de ato externo (o sistema não publica nem consulta
+ * o portal), no mesmo ledger e com o mesmo CAS/idempotência da ratificação. Pré-condição: ratificação corrente "ratificado". Distinto de gerar
+ * documentos (que NÃO é divulgar). Nova divulgação supera a anterior (append-only, histórico preservado).
+ */
+export async function recordDirectProcurementPublicity(p: {
+  organizationId: number; workspaceId: string; recordedByUserId: number; correlationId: string; idempotencyKey: string; expectedRevision: number;
+  authorityName: string; authorityRole: string; reference: string; publishedOn: string; basisNote?: string; today: string;
+}): Promise<RecordDecisionResult> {
+  const reference = p.reference.trim();
+  const issues: string[] = [];
+  if (reference.length < 5 || reference.length > 300) issues.push("identifique a divulgação (nº de controle PNCP ou endereço; 5 a 300 caracteres)");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.publishedOn) || p.publishedOn > p.today) issues.push("data da divulgação inválida ou futura");
+  if (issues.length) throw new TRPCError({ code: "BAD_REQUEST", message: `DIRECT_PUBLICITY_EVIDENCE_REQUIRED: ${issues.join("; ")}. Nada foi registrado.` });
+  const replayKey = p.idempotencyKey.trim();
+  const request: DecisionRequest = {
+    organizationId: p.organizationId, subjectType: "direct_procurement.publicity", subjectId: p.workspaceId, decisionType: "direct_publicity",
+    outcome: "divulgacao_declarada", decidedByName: p.authorityName, decidedByRole: p.authorityRole, decidedByUserId: null, decidedAt: p.publishedOn,
+    basisReference: reference, reason: (p.basisNote ?? "").trim().length >= 10 ? p.basisNote!.trim() : `Divulgação da contratação direta registrada (declarada; não verificada no portal pelo sistema): ${reference}.`,
+    evidence: [`reference:${reference}`, `publishedOn:${p.publishedOn}`, "verifiedBySystem:false"],
+    recordedByUserId: p.recordedByUserId, expectedRevision: p.expectedRevision, idempotencyKey: replayKey, correlationId: p.correlationId,
+  };
+  const validation = validateDecisionRequest(request);
+  if (!validation.ok) throw new TRPCError({ code: "BAD_REQUEST", message: `${DECISION_MESSAGES[validation.code]} Nada foi registrado.` });
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível — divulgação não registrada (fail-closed)." });
+  try {
+    const outcome = await db.transaction(async (tx) => {
+      if (!(await lockDecisionSubject(tx, p.organizationId, request.subjectType, p.workspaceId))) return { kind: "missing" as const };
+      const [byKey, current] = await Promise.all([
+        getDecisionByIdempotencyKey(tx, p.organizationId, replayKey), getCurrentDecision(tx, p.organizationId, request.subjectType, p.workspaceId),
+      ]);
+      const plan = planDecision(request, { byIdempotencyKey: byKey, current });
+      if (plan.kind === "insert") {
+        // A ratificação é relida SOB a trava do workspace: divulgar instrução não ratificada é recusado.
+        // P1 (auditoria C3): instrução REABERTA mantém o resultado "ratificado" mas a ratificação deixou de se aplicar — divulgar exige nova decisão.
+        const facts = await loadDirectInstructionFacts(tx, p.organizationId, p.workspaceId, { locking: true });
+        const ratNow = facts.ratification;
+        if (!ratNow || ratNow.outcome !== "ratificado" || directInstructionState(facts).ratificationApplies !== true) return { kind: "not_ratified" as const };
+        // INTEGRATION-FINAL-02 (auditoria P1) — a divulgação fica VINCULADA à ratificação corrente (evidência `ratification:<id>`): após reabrir e
+        // ratificar de novo, a divulgação anterior não vale para a nova decisão (exige nova declaração). Replay (mesma chave) não passa por aqui.
+        await insertDecision(tx, { ...plan.decision, evidence: [...plan.decision.evidence, `ratification:${ratNow.id}`] });
+        await recordProcessEvent({
+          organizationId: p.organizationId, processId: p.workspaceId, eventType: "change", actor: String(p.recordedByUserId),
+          summary: `Divulgação registrada (rev. ${plan.decision.revision}): ${reference}, em ${p.publishedOn} (ato externo declarado; o sistema não publica nem verifica o portal).`,
+          refId: plan.decision.id, correlationId: p.correlationId, idempotencyKey: plan.decision.id,
+        }, tx);
+      }
+      return plan;
+    });
+    if (outcome.kind === "missing") throw new TRPCError({ code: "NOT_FOUND", message: "Processo de contratação direta não encontrado nesta organização." });
+    if (outcome.kind === "not_ratified") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DIRECT_PUBLICITY_REQUIRES_RATIFICATION: a divulgação só se registra depois da ratificação. Nada foi registrado." });
+    if (outcome.kind === "conflict") throw new TRPCError({ code: "CONFLICT", message: DECISION_MESSAGES[outcome.code] });
+    return { decision: outcome.decision, replayed: outcome.kind === "replay" };
+  } catch (err) {
+    if (err instanceof DecisionWriteRaceError) throw new TRPCError({ code: "CONFLICT", message: DECISION_MESSAGES[DECISION_STALE_REVISION] });
+    throw err;
+  }
+}

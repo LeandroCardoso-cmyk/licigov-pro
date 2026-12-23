@@ -19,7 +19,7 @@ import { computeLineageId } from "../domain/officialDocument";
 import { listVersions, getOfficialDocument } from "../db/officialDocuments";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
 import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
-import { resumeReceiveRequest, respondRequest } from "./institutionalRequestService";
+import { resumeReceiveRequest, respondRequest, archiveRequest } from "./institutionalRequestService";
 import { getMembership } from "./tenantService";
 import { getUserById } from "../db/users";
 import { resolveOpinionReference, type OpinionReference } from "./legalOpinionReference";
@@ -107,6 +107,12 @@ export async function openWorkspaceFromRequest(params: {
     logLegalOpinionAssignment("legal_opinion_receive_conflict", { ...trail, workspaceId });
     return new TRPCError({ code: "CONFLICT", message: LEGAL_OPINION_ALREADY_ASSIGNED_MESSAGE });
   };
+
+  // Autorrevisão proibida: quem PEDIU o parecer não pode ser o procurador que o recebe, redige e assina.
+  if (request.requestedBy === params.lawyerId) {
+    logLegalOpinionAssignment("legal_opinion_receive_conflict", { ...trail, workspaceId: "n/a" });
+    throw new TRPCError({ code: "FORBIDDEN", message: `Quem solicitou o parecer não pode recebê-lo nem assiná-lo; outro responsável deve atuar (${LEGAL_OPINION_SELF_REQUEST}).` });
+  }
 
   // 1) Leitura prévia (sem escrita): outro ator ⇒ CONFLICT; mesmo ator ⇒ replay (completo) ou RETOMADA (parcial).
   const existing = await getLegalOpinionWorkspaceByRequest(params.requestId, params.organizationId);
@@ -310,6 +316,26 @@ export function opinionReasoningRequest(p: { requestId?: string | null; requestT
 }
 
 /**
+ * INTEGRATION-FINAL-02 — ÂNCORA do apoio de IA: o objeto analisado é a versão EXATA referenciada pela solicitação (id + versão + hash
+ * do snapshot; conteúdo da versão quando disponível no tenant, truncado). Sem referência, declara-se a lacuna — a IA não presume
+ * objeto nem conclui: o parecer é da autoridade (procurador designado). Puro/determinístico.
+ */
+export function opinionReasoningAnchor(refs: ReadonlyArray<{ documentId: string; version: number; snapshot: string; title?: string; excerpt?: string | null }>): string {
+  if (refs.length === 0) {
+    return "Objeto da análise: NÃO há documento referenciado na solicitação (pedido sem versão exata). Declare essa lacuna; não presuma o documento nem emita conclusão — apresente apenas questões jurídicas a verificar, como minuta de apoio.";
+  }
+  const lines = refs.map((r, i) => [
+    `Documento ${i + 1}: ${r.title?.trim() || r.documentId} — id ${r.documentId}, versão ${r.version}, snapshot ${r.snapshot}.`,
+    r.excerpt ? `Conteúdo da versão (trecho): ${r.excerpt}` : "Conteúdo desta versão não disponível ao apoio: declare a limitação.",
+  ].join("\n"));
+  return [
+    "Analise EXCLUSIVAMENTE a(s) versão(ões) exata(s) abaixo; se o documento tiver sido emitido de novo, esta análise não se aplica à versão nova.",
+    ...lines,
+    "O apoio é minuta para o procurador: não conclua, não decida e não afirme revisão ou assinatura humana.",
+  ].join("\n");
+}
+
+/**
  * Carrega o Reasoning & Explainability (apoio à decisão) via Copiloto Jurídico —
  * Cognitive Kernel (RAG/Retrieval → LLM), SEMPRE pela porta (kernelAccessService).
  * Separado de `loadWorkspaceContext` porque é APOIO, não pré-condição para o
@@ -320,6 +346,8 @@ export async function loadWorkspaceReasoning(params: {
   workspaceId: string;
   organizationId: number;
   correlationId: string;
+  /** Ator humano que acionou o apoio (proveniência da execução cognitiva). */
+  actorUserId?: number;
   invoke?: (prompt: string) => Promise<string>;
 }): Promise<LegalOpinionReasoningBundle> {
   const ws = await getLegalOpinionWorkspace(params.workspaceId, params.organizationId);
@@ -330,11 +358,19 @@ export async function loadWorkspaceReasoning(params: {
   assertKernelAccess(DOMAIN, "copilot_infrastructure");
   assertKernelAccess(DOMAIN, "explainability");
   const reference = await resolveOpinionReference(params.organizationId, requestId, ws?.referenceProcessId);
+  // Âncora: a versão EXATA referenciada pela solicitação (tenant-scoped); conteúdo só se o documento oficial for do próprio órgão.
+  const refs = requestId ? await listDocumentReferences(requestId, params.organizationId) : [];
+  const anchored = await Promise.all(refs.slice(0, 5).map(async (r) => {
+    const doc = await getOfficialDocument(r.documentId, params.organizationId).catch(() => null);
+    return { documentId: r.documentId, version: r.version, snapshot: r.snapshot, title: r.title, excerpt: doc?.content ? doc.content.slice(0, 6000) : null };
+  }));
   const orchestration = await orchestrateMultiCopilot({
     organizationId: params.organizationId,
     request: opinionReasoningRequest({ requestId, requestType: ws?.requestType, referenceLabel: reference.label }),
     copilotTypes: ["juridico"],
     correlationId: params.correlationId,
+    instructions: opinionReasoningAnchor(anchored),
+    actorUserId: params.actorUserId,
     invoke: params.invoke,
   });
 
@@ -454,6 +490,9 @@ export async function updateOpinionDraft(params: {
   if (current.signed) {
     throw new TRPCError({ code: "CONFLICT", message: LEGAL_OPINION_ALREADY_SIGNED_MESSAGE });
   }
+  if (ws.currentStage === "ARCHIVED" || ws.currentStage === "RETURNED" || ws.currentStage === "SIGNED") {
+    throw new TRPCError({ code: "CONFLICT", message: `O trabalho de parecer não está em elaboração (etapa ${ws.currentStage}); edição recusada (${LEGAL_OPINION_WORKSPACE_CLOSED}).` });
+  }
   if (params.expectedVersion !== undefined && params.expectedVersion !== current.version) {
     throw new TRPCError({ code: "CONFLICT", message: `O parecer foi alterado por outra pessoa (versão atual ${current.version}); recarregue antes de salvar. Nada foi gravado (${LEGAL_OPINION_STALE_VERSION}).` });
   }
@@ -568,6 +607,29 @@ async function buildSignatureSnapshot(organizationId: number, signedBy: number, 
   };
 }
 
+/** Tokens estáveis (C3 DOMAIN-OPERATIONAL-CLOSURE-01): o parecer só é assinado completo e com o trabalho em curso. */
+export const LEGAL_OPINION_INCOMPLETE = "LEGAL_OPINION_INCOMPLETE";
+export const LEGAL_OPINION_WORKSPACE_CLOSED = "LEGAL_OPINION_WORKSPACE_CLOSED";
+export const LEGAL_OPINION_SELF_REQUEST = "LEGAL_OPINION_SELF_REQUEST";
+
+/**
+ * Pré-condições da PRIMEIRA assinatura: relatório, fundamentação e conclusão preenchidos e `conclusionType` definido
+ * (a devolução à origem depende dele) e workspace em DRAFT/REVIEW (nunca arquivado/devolvido). Fail-closed; nada é gravado.
+ */
+export function assertOpinionSignable(ws: LegalOpinionWorkspace, draft: LegalOpinionDraft): void {
+  if (ws.currentStage !== "DRAFT" && ws.currentStage !== "REVIEW") {
+    throw new TRPCError({ code: "CONFLICT", message: `O trabalho de parecer não está em elaboração (etapa ${ws.currentStage}); assinatura recusada (${LEGAL_OPINION_WORKSPACE_CLOSED}).` });
+  }
+  const missing: string[] = [];
+  if (!draft.report?.trim()) missing.push("relatório");
+  if (!draft.foundation?.trim()) missing.push("fundamentação");
+  if (!draft.conclusion?.trim()) missing.push("conclusão");
+  if (!draft.conclusionType) missing.push("tipo de conclusão (favorável, desfavorável ou com ressalvas)");
+  if (missing.length > 0) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Parecer incompleto: preencha ${missing.join(", ")} antes de assinar (${LEGAL_OPINION_INCOMPLETE}).` });
+  }
+}
+
 /** Executa a lógica CONVERGENTE de assinatura (recovery por estado) — usada DENTRO da idempotência canônica. */
 async function signOpinionConverge(
   ws: LegalOpinionWorkspace, draft: LegalOpinionDraft, signedBy: number, method: SignatureMethod, correlationId: string,
@@ -584,7 +646,12 @@ async function signOpinionConverge(
     const moved = await moveWorkspaceToSigned(ws);
     return { workspace: moved, draft };
   }
-  // Caminho NORMAL: primeira assinatura.
+  // Caminho NORMAL: primeira assinatura — só de parecer COMPLETO e de trabalho ainda em curso (P0 integridade).
+  assertOpinionSignable(ws, draft);
+  const origin = await getRequest(ws.requestId, ws.organizationId);
+  if (origin && origin.requestedBy === signedBy) {
+    throw new TRPCError({ code: "FORBIDDEN", message: `Quem solicitou o parecer não pode assiná-lo; outro responsável deve atuar (${LEGAL_OPINION_SELF_REQUEST}).` });
+  }
   const signed = signLegalOpinionDraft(draft, method, signedBy);
   // Persistência: só assina o que ainda não está assinado, na versão lida (CAS) — nunca regrava um assinado.
   const saved = await updateUnsignedLegalOpinionDraft(signed, draft.version);
@@ -692,7 +759,17 @@ export async function archiveWorkspace(params: {
 }): Promise<LegalOpinionWorkspace> {
   const ws = await getLegalOpinionWorkspace(params.workspaceId, params.organizationId);
   if (!ws) throw new Error("Workspace de parecer não encontrado.");
+  // Parecer ASSINADO e ainda não devolvido não é arquivável: arquivar deixaria o parecer oficial sem retorno à origem.
+  const draftNow = await getLegalOpinionDraftByWorkspace(params.workspaceId, params.organizationId);
+  if (ws.currentStage === "SIGNED" || (draftNow?.signed && ws.currentStage !== "RETURNED")) {
+    throw new TRPCError({ code: "CONFLICT", message: `Parecer assinado precisa ser devolvido à origem antes de arquivar (${LEGAL_OPINION_WORKSPACE_CLOSED}).` });
+  }
   const archived = transitionLegalStage(ws, "ARCHIVED");
+  // Fecha também a solicitação institucional (não devolvida): sai da Caixa do procurador e a origem passa a ver "arquivada".
+  const request = await getRequest(ws.requestId, params.organizationId);
+  if (request && request.status !== "RETURNED" && request.status !== "ARCHIVED" && canRequestTransition(request.status, "ARCHIVED")) {
+    await archiveRequest(ws.requestId, params.organizationId, params.userId, "legal_opinion_workspace");
+  }
   await updateLegalOpinionWorkspaceStage(archived.id, archived.organizationId, archived.currentStage, archived.status, archived.assignedLawyer, archived.updatedAt);
   await recordHistory(archived, "archived", String(params.userId), "Parecer arquivado.");
   return archived;

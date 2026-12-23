@@ -9,6 +9,7 @@ import { confirmationInvalidated, pinReviewSnapshot, type ReviewSnapshotIdentity
 import { promotionErrorPlan } from "./generationFollowUp";
 import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { canOfferEmission } from "./emissionGate";
+import ProcessLegalOpinionPanel from "./ProcessLegalOpinionPanel";
 
 /**
  * C.4B.1/C.4B.2 — OfficialPromotionSection (DFD/ETP/TR/Edital — DFD desde o PROMPT 15.2).
@@ -339,6 +340,9 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
         documentType={kind}
         consolidatedEdital={kind === "edital"}
       />
+
+      {/* INTEGRATION-FINAL-02 — parecer sobre a versão emitida (só processo licitatório; a Direta tem o próprio painel). */}
+      {enabled && businessDomain === "processo_licitatorio" && <ProcessLegalOpinionPanel processId={processId} kind={kind} kindLabel={KIND_LABEL[kind] ?? kind} />}
     </div>
   );
 }

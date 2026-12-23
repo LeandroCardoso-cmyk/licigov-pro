@@ -29,6 +29,7 @@ import {
   type SignatureMethod,
 } from "../domain/institutionalResponse";
 import { TRPCError } from "@trpc/server";
+import { draftContentHash } from "../domain/legalOpinionDraft";
 import { createRequestAssignment } from "../domain/requestAssignment";
 
 /** PROMPT 09 — solicitação vinculada a documento já registrada com a mesma identidade (nunca reaberta/estendida). */
@@ -270,10 +271,12 @@ export async function respondRequest(params: {
   return { request: returned, responseId: response.id };
 }
 
-export async function archiveRequest(id: string, orgId: number, userId: number): Promise<InstitutionalRequest> {
+export async function archiveRequest(
+  id: string, orgId: number, userId: number, authority?: "legal_opinion_workspace",
+): Promise<InstitutionalRequest> {
   const req = await getRequest(id, orgId);
   if (!req) throw new Error("Solicitação não encontrada.");
-  assertGenericPathAllowed(req);
+  if (authority !== "legal_opinion_workspace") assertGenericPathAllowed(req);
   const archived = transition(req, "ARCHIVED");
   await updateRequestStatus(archived.id, orgId, "ARCHIVED", archived.assignedTo, archived.updatedAt);
   await recordEvent({ request: archived, eventType: "archived", actor: String(userId), summary: "Solicitação arquivada." });
@@ -289,6 +292,19 @@ export interface LegalOpinionReadResult {
   readonly institutionalResponse: (StoredResponse & { readonly governedLegalOpinion: false }) | null;
   readonly legalOpinion: LegalOpinionProvenance;
   readonly documents: Awaited<ReturnType<typeof listDocumentReferences>>;
+  /** Identidade exata do parecer governado devolvido (versão + hash do conteúdo assinado) — para o consumidor comprovar o vínculo. */
+  readonly opinion: LegalOpinionIdentity | null;
+}
+
+export interface LegalOpinionIdentity {
+  readonly draftId: string;
+  readonly version: number;
+  readonly contentHash: string;
+  readonly conclusionType: string | null;
+  readonly signedBy: number | null;
+  readonly signedAt: string | null;
+  readonly reservations: readonly string[];
+  readonly recommendations: readonly string[];
 }
 
 /**
@@ -310,6 +326,11 @@ export async function readLegalOpinionForConsumer(requestId: string, orgId: numb
     institutionalResponse: response && !governed ? { ...response, governedLegalOpinion: false } : null,
     legalOpinion,
     documents: request ? documents : [],
+    opinion: governed && draft && draft.signed ? {
+      draftId: draft.id, version: draft.version, contentHash: draftContentHash(draft), conclusionType: draft.conclusionType ?? null,
+      signedBy: draft.signedBy ?? null, signedAt: draft.signedAt ?? null,
+      reservations: draft.reservations ?? [], recommendations: draft.recommendations ?? [],
+    } : null,
   };
 }
 

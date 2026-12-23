@@ -192,6 +192,24 @@ export async function releaseRecordExpiration(params: {
   return { releasedDate };
 }
 
+/**
+ * Retira os eventos AUTOMÁTICOS de vencimento/alertas de um contrato/aditivo/ata cuja vigência terminou por ato (ex.: extinção
+ * do contrato): nenhum alerta 90/60/30/15/7d de contrato já encerrado. Eventos manuais não são tocados; idempotente.
+ * `executor` (transação do chamador) grava vencimento e timeline ATOMICAMENTE com o ato que encerra a vigência.
+ */
+export async function closeExpiration(params: {
+  organizationId: number; kind: "contrato" | "aditivo" | "ata"; referenceId: string; title: string; actor: string; correlationId: string; reason: string;
+}, executor?: OperationExecutor): Promise<{ closedDate: string | null }> {
+  const closedDate = await getCurrentExpirationDate(params.organizationId, params.kind, params.referenceId, executor);
+  if (closedDate === null) return { closedDate: null };
+  await replaceExpirationEvents({ organizationId: params.organizationId, referenceType: params.kind, referenceId: params.referenceId, events: [] }, executor);
+  await recordTimeline({
+    organizationId: params.organizationId, actor: params.actor, action: "vigencia_encerrada", referenceType: params.kind, referenceId: params.referenceId,
+    summary: `Vencimento (${closedDate}) e alertas de ${params.title} encerrados (${params.reason}).`, correlationId: params.correlationId,
+  }, executor);
+  return { closedDate };
+}
+
 /** Liga o registro operacional ao contrato (complementa; nunca duplica) e registra o vínculo na timeline operacional. */
 export async function linkRecordToContract(params: {
   organizationId: number; recordId: string; contractId: string; actor: string; correlationId: string;

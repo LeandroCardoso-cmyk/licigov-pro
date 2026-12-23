@@ -329,7 +329,14 @@ describe("PR-12 · contractWorkspace.updateContract — CAS + campos econômicos
 
     vi.clearAllMocks();
     getWs().mockResolvedValue(contract("minuta"));
-    await expect(caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "aditado" })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Transição de contrato inválida: minuta → aditado" });
+    await expect(caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: "aditado" })).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("CONTRACT_STATUS_REQUIRES_INSTRUMENT") });
     expectNoWrites();
+    // C3 — vigente → aditado/apostilado também é efeito de instrumento formalizado: recusado no editor genérico, sem escrita.
+    for (const to of ["aditado", "apostilado"] as const) {
+      vi.clearAllMocks();
+      getWs().mockResolvedValue(contract("vigente"));
+      await expect(caller().updateContract({ contractId: "c", expectedUpdatedAt: REV, status: to })).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("CONTRACT_STATUS_REQUIRES_INSTRUMENT") });
+      expectNoWrites();
+    }
   });
 });

@@ -25,7 +25,7 @@ function startDownload(url: string, fileName: string): void {
 export default function DraftSnapshotExportDialog({
   processId, kind, open, onOpenChange, subject,
 }: {
-  processId: string; kind: "dfd" | "etp" | "tr" | "edital" | "instrucao_direta" | "pesquisa_precos" | "contrato"; open: boolean; onOpenChange: (open: boolean) => void;
+  processId: string; kind: "dfd" | "etp" | "tr" | "edital" | "instrucao_direta" | "pesquisa_precos" | "contrato" | "rescisao" | "aditivo" | "apostilamento"; open: boolean; onOpenChange: (open: boolean) => void;
   /** HOM-MODEL-JOURNEY-01 — minuta EXATA do sujeito (ex.: `contract:<id>`) quando o tipo admite várias minutas no processo. */
   subject?: string;
 }) {

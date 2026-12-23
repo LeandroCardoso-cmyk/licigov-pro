@@ -3,6 +3,7 @@ import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { APOSTILLE_KIND_LABELS } from "./labels";
 import InstrumentFieldsPanel from "./InstrumentFieldsPanel";
+import ComposedTermAdoption from "./ComposedTermAdoption";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 
 /**
@@ -104,6 +105,7 @@ export default function ApostilleWorkspace({ contractId, apostilles = [], eligib
               <p className="line-clamp-1 text-xs text-muted-foreground">{a.description}</p>
               {/* CONTRACTUAL-READINESS-01 — dados próprios do apostilamento e composição da minuta (sem formalização nesta etapa). */}
               <InstrumentFieldsPanel contractId={contractId} kind="apostilamento" instrumentId={a.id} />
+              <ComposedTermAdoption contractId={contractId} apostilleId={a.id} instrument="apostilamento" />
               <ApostilleFormalizeForm contractId={contractId} apostilleId={a.id} />
             </li>
           ))}
