@@ -32,7 +32,7 @@ export const DFD_PROPOSAL_POLICY: Readonly<Record<string, FieldPolicy>> = {
   "dfd.justificativaDataPretendida": { mode: "fact", question: "Por que a contratação precisa estar concluída nessa data?", instruction: "o motivo da data, copiado do documento", cue: /\b(pois|porque|para|antes|devido|motivo|visto|tendo\s+em\s+vista|a\s+fim)\b|raz[ãa]o|in[íi]cio/i, min: 15, max: 1000 },
   "dfd.dataPretendida": {
     mode: "fact", question: "Até que data a contratação precisa estar concluída?", instruction: "a data pretendida para a contratação ou entrega (nunca a data do próprio ofício)",
-    cue: /at[ée](?!\p{L})|prazo|necess|pretend|entreg|conclus|conclu[íi]r|in[íi]cio|precis|dispon[íi]v|limite/iu,
+    cue: /at[ée](?!\p{L})|prazo|necess|pretend|entreg|conclus|conclu[íi]r|in[íi]cio\s+d[ao]\s+(?:execu|presta|fornec|entrega|contrata)|precis|dispon[íi]v|limite|tenha\s+in[íi]cio|iniciar/iu,
   },
   "dfd.responsavelNome": { mode: "fact", question: "Quem é a pessoa responsável pela demanda?", instruction: "o nome de quem assina o documento como responsável", max: 160 },
   "dfd.responsavelCargo": { mode: "fact", question: "Qual o cargo de quem responde pela demanda?", instruction: "o cargo de quem assina o documento", max: 160 },
@@ -87,8 +87,17 @@ const PHONE = new RegExp(`(?<![\\d./-])(?:\\+?55\\s*)?(?:\\(0?\\d{2}\\)\\s*9?[\\
 const BARE_PHONE = /(?<![\d./-])(?:\d{2}\s9?\d{8}|\d{2}9\d{8}|9\d{8}|\d{10})(?![\d/-]|\.\d)/g;
 const LABELED_PHONE = new RegExp(`(${PHONE_LABEL})\\d{4,5}[-.\\s]?\\d{4}(?!\\d)`, "gi");
 const CPF = /(?<!\d)\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}(?!\d)/g;
+/** Celular nos demais formatos de uso comum (044 sem parênteses, travessão, espaços, sem DDD): só para omitir da IA, nunca proposto como contato. */
+const MOBILE = new RegExp([
+  // Com ou sem DDD, separador entre os blocos; "Processo nº 97123-2027" é número/ano, não telefone.
+  "(?<![\\d.-]|(?<!\\d{4})\\/|(?:processo|nf|n[ºo°.])\\s?(?:n[ºo°.]{1,2}\\s?)?)(?:(?:\\+?55\\s*)?\\(?0?\\d{2}\\)?[\\s./-]*)?9[\\s.-]?[6-9]\\d{3}\\s?[-\u2010-\u2015.]\\s?\\d{4}(?![\\d-]|\\/\\d{4}(?!\\d)|\\.\\d)",
+  "(?<![\\d.-]|(?<!\\d{4})\\/)\\(?0?\\d{2}\\)?[\\s./-]*9[\\s.-]?[6-9]\\d{3}\\s\\d{4}(?![\\d-]|\\.\\d)",
+  "(?<![\\d.-]|(?<!\\d{4})\\/)9\\s[6-9]\\d{3}\\s\\d{4}(?![\\d-]|\\.\\d)",
+  // Só dígitos: 55 + DDD ou 0 + DDD.
+  "(?<!\\d)(?:\\+?55|0)\\d{2}9[6-9]\\d{7}(?!\\d)",
+].join("|"), "gi");
 /** Minimização: contato e CPF não são necessários à IA; o contato é lido pelo próprio servidor. */
-export const maskPersonalData = (text: string): string => text.replace(EMAIL, "[contato]").replace(PHONE, "[contato]").replace(CPF, "[cpf]")
+export const maskPersonalData = (text: string): string => text.replace(EMAIL, "[contato]").replace(MOBILE, "[contato]").replace(PHONE, "[contato]").replace(CPF, "[cpf]")
   .replace(LABELED_PHONE, "$1[contato]").replace(BARE_PHONE, "[contato]");
 const MASK_MARK = /\[(?:contato|cpf)\]/i;
 
@@ -195,11 +204,21 @@ function contactOf(source: string): { value: string; excerpt: string } | { menti
 
 /** Linha quebrada pela extração (continua em minúscula, ou a anterior termina em preposição/dois-pontos antes do número) volta a ser uma frase. */
 const unwrap = (t: string): string => t.replace(/[ \t]*\n+[ \t]*(?=\p{Ll})/gu, " ").replace(/((?<!\p{L})(?:at[ée]|em|para|de|dia|a)|:)[ \t]*\n+[ \t]*(?=\d)/giu, "$1 ");
-/** A data pretendida precisa do pedido logo ANTES dela, na mesma frase e sem outra data no meio; a data do próprio ofício não serve. */
+/** Oração sobre outro assunto (contrato vigente, estoque, calendário letivo) ou fato passado: a data dela não é a pretendida. */
+const OTHER_DATE = /(?<!\p{L})(?:vig[êe]n|vigor|contrato\s+(?:n|em\s+curso)|(?:prazo|execu[çc][ãa]o)\s+do\s+contrato|pois|porque|uma\s+vez\s+que|j[áa]\s+que|visto\s+que|considerando|com\s+base|anterior|atual|ata\s+de|ap[óo]lice|garantia|inscri|or[çc]amento|resposta|documenta|presta[çc][ãa]o\s+de\s+contas|emenda|parecer|autoriza|manifesta|retorno|devolu|informa[çd]|cota[çc]|propostas?(?!\p{L})|prorroga|prestad|licen[çc]a|interditad|conforme|reuni|levantamento|of[íi]cio|lei(?!\p{L})|decreto|conv[êe]nio|aulas|letiv|f[ée]rias|estoque|saldo|suficien|recurso|valid|v[áa]lid|encerr|venc|houve|foi(?!\p{L})|(?!solicitou|precisou|necessitou)\p{L}{2,}(?:ou|eu|iu|aram|eram|iram)(?!\p{L}))/iu;
+/** O que o prazo rege: a entrega/contratação pedida ou o próprio pedido. "O fornecedor atual atende até…" não tem nada disso. */
+const SUBJECT = /entreg|receb|fornec|contrata[çc]|aquisi|adquir|compra\s+d|conclus|conclu[íi]|finaliz|instala|in[íi]cio|iniciar|precis|necess|solicit|requer|pretend|dispon[íi]v|(?:prazo|limite)[^.]{0,30}:\s*$/iu;
+/** Oração que é só o prazo ("…, até"): o assunto vem da oração anterior, que precisa ser um pedido. */
+const BARE = /^\W*(?:impreterivelmente\s+|no\s+m[áa]ximo\s+)?at[ée]\s*(?:o\s+)?(?:dia\s*)?$/iu;
+/**
+ * A data pretendida precisa ser o objeto do pedido: na mesma frase, o pedido vem ANTES dela e a oração imediata (sem outra data no meio) traz o
+ * prazo, o que ele rege, e não trata de outro assunto. Na dúvida vira pergunta; a data do próprio ofício não serve.
+ */
 function requestedDate(source: string, iso: string, cue: RegExp): boolean {
   return unwrap(source).split(/\n+|(?<=[.;!?])\s+(?=\p{Lu})/u).some((x) => datesAt(x).some((d, i, all) => {
-    const before = x.slice(Math.max(i > 0 ? all[i - 1].end : 0, d.start - 60), d.start);
-    return d.iso === iso && cue.test(before) && !/(?<!\p{L})data\W*$/iu.test(before);
+    const clause = x.slice(Math.max(i > 0 ? all[i - 1].end : 0, d.start - 100), d.start).split(/[,;](?!\s*de\s*$)/iu).pop() ?? "";
+    return d.iso === iso && cue.test(clause) && SUBJECT.test(BARE.test(clause) ? x.slice(0, d.start) : clause) && !OTHER_DATE.test(clause)
+      && !/(?<!\p{L})(?:data|(?<!partir\s)de)\W*$/iu.test(clause);
   }));
 }
 

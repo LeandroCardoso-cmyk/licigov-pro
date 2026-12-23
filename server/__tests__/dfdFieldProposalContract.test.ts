@@ -189,4 +189,46 @@ describe("proposta dos campos do DFD", () => {
     expect(run([["dfd.baseEstimativaQuantidade", text, text]], { source: text, pending: [f("dfd.baseEstimativaQuantidade")] }).proposals).toHaveLength(1);
     expect(run([[NAMES.qty, "200 caixas", "de 100 a 200 caixas"]], { source: "Precisamos de 100 a 200 caixas" }).proposals).toEqual([]);
   });
+
+  it("data de outro assunto ou de fato passado não é a pretendida; a do pedido continua aceita", () => {
+    const date = (source: string, iso: string) => of(run([[NAMES.date, iso, source]], { source }), NAMES.date)?.value;
+    for (const [s, iso] of [
+      ["Solicitamos a aquisição de 120 resmas de papel A4, pois as aulas terão início em 05/02/2026.", "2026-02-05"],
+      ["O contrato vigente tem prazo até 31/03/2026.", "2026-03-31"],
+      ["A última entrega ocorreu em 15/12/2025.", "2025-12-15"],
+      ["A necessidade foi identificada em reunião de 15/12/2025.", "2025-12-15"],
+      ["Precisamos de 120 resmas, conforme levantamento de 15/12/2025, até 30/06/2026.", "2025-12-15"],
+      ["Precisamos dos itens listados no Ofício 12, de 15/03/2025.", "2025-03-15"],
+      ["Precisamos de 120 resmas, pois o estoque atual é suficiente até 28/02/2026.", "2026-02-28"],
+      ["O empenho pode ocorrer até 28/02/2026.", "2026-02-28"],
+      ...[
+        "Solicitamos nova contratação, pois o contrato nº 15/2025 tem prazo até 30/06/2026.", "O prazo do contrato nº 15/2025 é até 30/06/2026.",
+        "O prazo de execução do contrato em curso termina em 30/06/2026.", "Solicitamos a compra de combustível, já que o fornecedor atual atende até 30/06/2026.",
+        "Solicitamos a contratação de seguro, pois a apólice cobre até 30/06/2026.", "A Ata de Registro de Preços permite compra até 30/06/2026.",
+        "Solicitamos o envio dos orçamentos até 30/06/2026.", "Solicitamos resposta a este pedido até 30/06/2026.", "A garantia dos equipamentos tem prazo até 30/06/2026.",
+        "O convênio permite despesas até 30/06/2026.", "As matrículas seguem abertas até 30/06/2026.",
+        "Solicitamos parecer jurídico até 30/06/2026.", "Solicitamos autorização do Prefeito até 30/06/2026 para prosseguimento.", "Solicitamos manifestação do setor de compras até 30/06/2026.",
+        "Solicitamos o retorno deste expediente até 30/06/2026.", "Solicitamos a devolução do processo até 30/06/2026.", "Solicitamos ainda que nos seja informada a dotação até 30/06/2026.",
+        "Necessitamos das informações sobre o consumo até 30/06/2026.", "As cotações deverão ser enviadas ao setor de compras até 30/06/2026.",
+        "As propostas dos fornecedores devem ser entregues até 30/06/2026.", "Solicitamos a prorrogação do contrato até 30/06/2026.",
+        "O serviço de transporte está sendo prestado pela empresa Alfa até 30/06/2026.", "Os materiais em almoxarifado durarão até 30/06/2026.", "A demanda cresce até 30/06/2026 por causa da campanha.",
+      ].map((t): [string, string] => [t, "2026-06-30"]),
+    ]) expect(date(s, iso), s).toBeUndefined();
+    for (const s of [
+      "Precisamos de 120 resmas, conforme levantamento de 15/12/2025, até 30/06/2026.", "Solicitamos a compra de 120 resmas, com entrega até 30/06/2026.",
+      "A contratação precisa estar concluída até 30/06/2026.", "Prazo de entrega: 30/06/2026", "O início da execução deve ocorrer em 30/06/2026.",
+      "Necessitamos do serviço a partir de 30/06/2026.", "Precisamos de 120 resmas até o dia 30/06/2026.", "Prazo: 30/06/2026", "Solicitamos a reforma do telhado, com conclusão até 30/06/2026.",
+      "A obra deverá ser finalizada até 30/06/2026.", "Os equipamentos devem ser instalados até 30/06/2026.", "A Secretaria Municipal de Saúde solicitou a compra de seringas com entrega até 30/06/2026.",
+      "Solicitamos que o fornecimento tenha início em 30/06/2026.", "O serviço deve iniciar em 30/06/2026.", "Informamos que os itens são necessários até 30/06/2026.", "Previsão de entrega: 30/06/2026",
+      "Os materiais devem estar disponíveis até 30/06/2026.", "Solicitamos que a aquisição seja concluída, impreterivelmente, até 30 de junho de 2026.",
+    ]) expect(date(s, "2026-06-30"), s).toBe("2026-06-30");
+  });
+
+  it("celular em formatos comuns é omitido da IA", () => {
+    for (const t of [
+      "Celular: 044 99999-1234", "(44) 99999–1234", "(44) 99999 - 1234", "Celular: 44 99999 1234", "WhatsApp 9 9999-1234", "Celular (WhatsApp): 99999-1234",
+      "(44) 9-9999-1234", "(44) 99999-1234/(44) 98888-1234", "(44) 99999-1234", "44 99999-1234/98888-4321", "+5544999991234", "5544999991234", "wa.me/5544999991234", "044998761234", "WhatsApp: 9 9876 1234", "Cel. 44/99876-1234", "(44) 99876\u20111234",
+    ]) expect(maskPersonalData(t), t).not.toMatch(/\d{4}/);
+    for (const t of ["Processo 9 2025-2026", "item 9 2500-3000", "10 2500-3000 folhas", "CEP 87370-000", "CNPJ 12.345.678/0001-90", "Processo 99999-1234/2026", "Processo nº 97123-2027", "NF 97654-2027", "99.750 unidades"]) expect(maskPersonalData(t)).toBe(t);
+  });
 });

@@ -25,7 +25,7 @@ vi.mock("../../storage", async (orig) => ({
   storageSignedUrl: async (key: string) => ({ key, url: `memory://${key}` }),
 }));
 
-import { acceptedEdits, applicableProposals, proposalNote } from "../../../client/src/components/procurement/dfdProposalView";
+import { acceptedEdits, applicableProposals, proposalNote, sameSource } from "../../../client/src/components/procurement/dfdProposalView";
 import { blockingFieldWrites } from "../../../client/src/lib/directInstructionComposition";
 import { importSessions } from "../../../drizzle/schema";
 import { runMigrations } from "../../bootstrap";
@@ -329,6 +329,35 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
     await register(mgr, p, set, ["dfd.responsavelCargo"]);
     expect(await err(compose(op, p, edited))).not.toBeNull();
     expect(await draft(p)).toBe(edited);
+  }, 240_000);
+
+  it("DB-F — ofício substituído entre a proposta e o aceite: a tela recusa; mesmo na corrida, o registro aponta o texto exato que gerou o valor", async () => {
+    const op = await caller("operator"), mgr = await caller("manager");
+    const p = await newProcess(op);
+    await ingest(ORG, p, await oficio());
+    const set = await propose(op, p);
+    const before = (await op.ingestion.getDocumentIntake({ procurementProcessId: p, kind: "dfd" })).staging;
+    expect(sameSource(set, before)).toBe(true);
+
+    await ingest(ORG, p, await oficio(["Trecho do ofício substituto."]), "oficio-substituto.docx");
+    const after = (await op.ingestion.getDocumentIntake({ procurementProcessId: p, kind: "dfd" })).staging;
+    expect(after.id).not.toBe(before.id);
+    expect(sameSource(set, after)).toBe(false);
+
+    // Corrida (troca depois da conferência da tela): o registro é atribuído ao ofício de origem, nunca ao substituto.
+    await register(mgr, p, set, ["dfd.responsavelNome"]);
+    const [d] = await rows("SELECT * FROM institutional_decisions WHERE organization_id = ? AND subject_id = ? ORDER BY revision DESC LIMIT 1", [ORG, p]);
+    const stored = JSON.stringify(d);
+    expect(stored).toContain(`documento importado ${before.id} rev. ${before.revision} (${before.contentHash.slice(0, 12)})`);
+    expect(stored).not.toContain(`documento importado ${after.id} `);
+    // O texto dessa revisão continua recuperável no histórico da importação, íntegro pelo hash.
+    const [ev] = await rows<{ contentHash: string; contentSnapshot: string }>(
+      "SELECT contentHash, contentSnapshot FROM import_document_review_ledger WHERE organizationId = ? AND documentStagingId = ? AND revision = ? ORDER BY sequence LIMIT 1", [ORG, before.id, before.revision]);
+    expect(ev.contentHash).toBe(before.contentHash);
+    expect(draftContentHash(ev.contentSnapshot)).toBe(before.contentHash);
+    expect(ev.contentSnapshot).toContain("Pessoa Sintética da Silva");
+    // Nova proposta parte do substituto.
+    expect((await propose(op, p)).source.stagingId).toBe(after.id);
   }, 240_000);
 
   it("DB-D — papel e escopo: leitor recusado, operador não registra, outro órgão e outro processo não enxergam o documento", async () => {
