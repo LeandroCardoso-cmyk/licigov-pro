@@ -1,5 +1,7 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
+import DemandQuantityNotice from "./DemandQuantityNotice";
+import DfdComplements from "./DfdComplements";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 import GovernedFieldsCapture from "./GovernedFieldsCapture";
 import { useSubjectScope } from "./contractingSubjectScope";
@@ -24,7 +26,7 @@ type Props =
   | { kind: Exclude<BoundKind, "contrato">; processId: string; reference: string; onComposed?: () => void | Promise<unknown> }
   | { kind: "contrato"; contractId: string; reference: string; onComposed?: () => void | Promise<unknown> };
 
-export default function BoundTemplateDraftSection(props: Props) {
+export default function BoundTemplateDraftSection(props: Props & { onModelBound?: (bound: boolean) => void }) {
   const scoped = useSubjectScope();
   const { hasRole } = useOrgRole();
   const canAuthor = hasRole("operator");
@@ -63,6 +65,10 @@ export default function BoundTemplateDraftSection(props: Props) {
   }, [editStale, liveDraft?.contentHash]);
   const reloadEdit = () => { if (liveDraft?.content != null) { setEditing(liveDraft.content); setEditBase({ hash: liveDraft.contentHash, content: liveDraft.content }); editKey.current = null; } };
   const stopEdit = () => { setEditing(null); setEditBase(null); editKey.current = null; };
+
+  const isDfd = props.kind === "dfd";
+  const modelBound = view?.model.status === "BOUND";
+  React.useEffect(() => { props.onModelBound?.(modelBound); }, [modelBound]);
 
   const refresh = async () => { await Promise.all([base.refetch(), pinned ? withPins.refetch() : Promise.resolve()]); await props.onComposed?.(); };
 
@@ -145,7 +151,7 @@ export default function BoundTemplateDraftSection(props: Props) {
         </fieldset>
       )}
 
-      {preflight?.status === "READY_FOR_COMPOSITION" && (preflight.missingValues.length + preflight.pendingDecisions.length + preflight.missingTableCells.length) > 0 && (
+      {!isDfd && preflight?.status === "READY_FOR_COMPOSITION" && (preflight.missingValues.length + preflight.pendingDecisions.length + preflight.missingTableCells.length) > 0 && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="bound-template-gaps">
           A minuta será elaborada com pendências explícitas ([REVISAR]) — nada é presumido:
           {preflight.pendingDecisions.length > 0 && <p className="mt-1">Decisões pendentes ({preflight.pendingDecisions.length}): {preflight.pendingDecisions.slice(0, 6).map(variableLabel).join("; ")}{preflight.pendingDecisions.length > 6 ? "…" : ""}</p>}
@@ -161,7 +167,10 @@ export default function BoundTemplateDraftSection(props: Props) {
           {preflight.issues.slice(0, 6).map((i, n) => <li key={n}>{plainMessage(i.message) || i.code}</li>)}
         </ul>
       )}
-      {model.status === "BOUND" && view.governed && !isContract && (
+      {model.status === "BOUND" && props.kind === "dfd" && view.itemsQuantity && (
+        <DemandQuantityNotice processId={processId} view={view.itemsQuantity} onRecorded={refresh} />
+      )}
+      {model.status === "BOUND" && view.governed && !isContract && !isDfd && (
         <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} />
       )}
       {model.status === "BOUND" && !view.canCompose && view.compositionBlockedReason && preflight?.status !== "BLOCKED" && (
@@ -169,9 +178,9 @@ export default function BoundTemplateDraftSection(props: Props) {
       )}
 
       {canAuthor && model.status === "BOUND" && view.canCompose && (
-        <div className="space-y-1">
+        <div className={isDfd ? "flex flex-wrap items-center gap-x-3 gap-y-1" : "space-y-1"}>
           <button type="button" disabled={!canCompose} onClick={() => void doCompose(false)}
-            className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            className={`rounded-md bg-indigo-600 font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground ${isDfd ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs"}`}>
             {compose.isPending ? "Elaborando…" : draft ? "Recompor minuta pelo modelo" : "Elaborar minuta pelo modelo"}
           </button>
           {needsReplaceConfirm && (
@@ -184,6 +193,9 @@ export default function BoundTemplateDraftSection(props: Props) {
         </div>
       )}
 
+      {isDfd && model.status === "BOUND" && draft?.composedByTemplate && !view.itemsQuantity?.draftOutdated && review?.issues.some((i) => i.code === "SOURCE_CHANGED") && (
+        <p role="status" data-testid="dfd-source-changed" className="text-xs text-amber-700 dark:text-amber-300">Há dados do processo mais recentes do que esta minuta. Recomponha para incluí-los; nada é alterado automaticamente.</p>
+      )}
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
 
       {draft && (
@@ -204,7 +216,7 @@ export default function BoundTemplateDraftSection(props: Props) {
               {review.unresolvedMarkers} pendência(s) [REVISAR] no texto — revisão humana obrigatória; a emissão é bloqueada enquanto existirem.
             </p>
           )}
-          {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && <p className="text-[11px] text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}
+          {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && !isDfd && <p className="text-[11px] text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}
           {editing !== null ? (
             <div className="space-y-2">
               {editStale && (
@@ -223,8 +235,12 @@ export default function BoundTemplateDraftSection(props: Props) {
           ) : (SECTION_EDITABLE_KINDS.has(props.kind) || isContract) && draft.content ? (
             <div className="max-h-80 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-2 text-xs text-foreground">{draft.content}</div>
           ) : null}
-          <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>
+          {/* No DFD o aviso de revisão obrigatória já acompanha a minuta, logo abaixo. */}
+          {!isDfd && <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>}
         </div>
+      )}
+      {isDfd && model.status === "BOUND" && (
+        <DfdComplements processId={processId} governed={view.governed} gaps={preflight?.status === "READY_FOR_COMPOSITION" ? preflight : null} blocked={preflight?.status === "BLOCKED"} onRecorded={refresh} />
       )}
       {exportOpen && draft && processId && (
         <DraftSnapshotExportDialog processId={processId} kind={props.kind} subject={exportSubjectOf(props.kind, isContract ? props.contractId : undefined)} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
