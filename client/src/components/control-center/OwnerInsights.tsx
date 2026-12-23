@@ -391,7 +391,7 @@ export function AlertsCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base"><BellRing className="h-4 w-4" /> Alertas do back-office</CardTitle>
         <CardDescription>
-          Calculados a partir do livro atual (contratos, notas, empenhos e licenças) e filtrados pelas áreas da sua conta.
+          Calculados a partir do livro atual (contratos, notas, empenhos e licenças) e filtrados pelas áreas da sua conta. Os alertas de coerência comercial (licença × cliente × contrato) são apenas informativos, só aparecem aqui e nunca alteram licença nem cliente.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

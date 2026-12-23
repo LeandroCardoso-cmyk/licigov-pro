@@ -15,8 +15,8 @@
     "semantic_hash": ""
   },
   "client/src/App.tsx": {
-    "mtime": 1797984536.8920724,
-    "ast_hash": "4c2551317a9078b71bf9c35015e716dd",
+    "mtime": 1798066240.5779707,
+    "ast_hash": "b651d48a4f64350f2f6646b28424cbbb",
     "semantic_hash": ""
   },
   "client/src/_core/hooks/useAuth.ts": {
@@ -3015,8 +3015,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/BemVindo.tsx": {
-    "mtime": 1797984536.9228983,
-    "ast_hash": "21fa96b743fa86ec061fc1aed6949077",
+    "mtime": 1798066240.5779707,
+    "ast_hash": "7c9cd4dd331dccc852b30573956fad17",
     "semantic_hash": ""
   },
   "client/src/pages/CentroOperacoes.tsx": {
@@ -3240,8 +3240,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/usuarios-role-submenu.test.ts": {
-    "mtime": 1797984536.9257762,
-    "ast_hash": "a81587989f3a7891bd4176a7172463c6",
+    "mtime": 1798066240.5779707,
+    "ast_hash": "6038efcba520517e49f63eb1c5f79866",
     "semantic_hash": ""
   },
   "client/src/pr-b-canonical-wiring.test.ts": {
@@ -5880,8 +5880,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/organizations-router-membership.test.ts": {
-    "mtime": 1797984537.2960725,
-    "ast_hash": "90585f457ba56972f07521ec2366dc50",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "1b1cc2dc1a27de7df132340ac4055318",
     "semantic_hash": ""
   },
   "server/__tests__/integration/organizations.test.ts": {
@@ -7015,8 +7015,8 @@
     "semantic_hash": ""
   },
   "server/db/organizations.ts": {
-    "mtime": 1797984537.329239,
-    "ast_hash": "3122e4b09e4d8019672f6b39aeb9a7da",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "8c6c5925380f19a798f4718891c6291e",
     "semantic_hash": ""
   },
   "server/db/platforms.ts": {
@@ -8885,8 +8885,8 @@
     "semantic_hash": ""
   },
   "server/routers/organizationsRouter.ts": {
-    "mtime": 1797984537.3565438,
-    "ast_hash": "dd8f8414600ca104fa87e274eb0665b6",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "d8fa5797fe0b038fd03c6c5593a78547",
     "semantic_hash": ""
   },
   "server/routers/passwordResetRouter.ts": {
@@ -9865,8 +9865,8 @@
     "semantic_hash": ""
   },
   "server/services/invitationService.ts": {
-    "mtime": 1797984537.4749537,
-    "ast_hash": "25cd4bec8dd42b39c7af603e0272b31a",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "b0c1aa926a21c93115b09b689e093654",
     "semantic_hash": ""
   },
   "server/services/itemAnalyticsService.ts": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1798059929.672993,
-    "ast_hash": "fca477c30fea0c180434c2f100be5024",
+    "mtime": 1798066240.5779707,
+    "ast_hash": "40f735cf54aab863b0ab5e4239234352",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -12840,8 +12840,8 @@
     "semantic_hash": ""
   },
   "server/db/institutionalDecisions.ts": {
-    "mtime": 1798059334.267885,
-    "ast_hash": "725b0aafd390de10f2f269017d1bdfef",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "a2a8db588e143bb3938b6a3d71d71944",
     "semantic_hash": ""
   },
   "server/db/legalOpinionAssignment.ts": {
@@ -12865,8 +12865,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalDecision.ts": {
-    "mtime": 1798059334.267885,
-    "ast_hash": "5f7a4f449dbbc0861ad57cca0eddf72b",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "c8fda7215e8d096d71a14e8ffb347ff9",
     "semantic_hash": ""
   },
   "server/domain/processLifecycle.ts": {
@@ -16490,8 +16490,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/AdminLayout.tsx": {
-    "mtime": 1797984536.903385,
-    "ast_hash": "870515e49d67e76effe3d44058fa4fff",
+    "mtime": 1798066240.5779707,
+    "ast_hash": "0c6da332d8ce90c06f477ce6dc9e3e9d",
     "semantic_hash": ""
   },
   "client/src/components/control-center/ControlCenterPage.tsx": {
@@ -16510,8 +16510,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center.test.ts": {
-    "mtime": 1797984536.919749,
-    "ast_hash": "ee9a4965dec953c5791771caf60122fe",
+    "mtime": 1798066240.5779707,
+    "ast_hash": "5743bc16a20d4ef7b36bcfe1b4633fa0",
     "semantic_hash": ""
   },
   "client/src/lib/controlCenterRequests.ts": {
@@ -16595,8 +16595,8 @@
     "semantic_hash": ""
   },
   "server/db/licenseGovernance.ts": {
-    "mtime": 1797984537.329239,
-    "ast_hash": "1eb9131ef185849d25e519c3980b84e1",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "cfea7859673327ff1f10a62b3d19b4ed",
     "semantic_hash": ""
   },
   "server/db/platformAuthority.ts": {
@@ -16620,13 +16620,13 @@
     "semantic_hash": ""
   },
   "server/routers/controlCenterRouter.ts": {
-    "mtime": 1797984537.3565438,
-    "ast_hash": "e20735b9f4ab087b3e24b363cd1b1cb2",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "a131ac0d29d6ed7011d9181eb974ff50",
     "semantic_hash": ""
   },
   "server/services/moduleLicenseEnforcement.ts": {
-    "mtime": 1798059334.2718852,
-    "ast_hash": "b3655c1aa914f7e242c73defc1211628",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "c3c8b283332c56de2960aec1cc5c8293",
     "semantic_hash": ""
   },
   "client/src/components/control-center/commercialUi.tsx": {
@@ -16760,8 +16760,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/OwnerInsights.tsx": {
-    "mtime": 1797984536.9034665,
-    "ast_hash": "5e4cba4cbb8bb00f31c2a75ebc0e8402",
+    "mtime": 1798066240.5779707,
+    "ast_hash": "713b7a77e08ed0835692ca8c4426fd52",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterSecurity.tsx": {
@@ -16780,8 +16780,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/admin-4-control-center-security-insights-mysql-smoke.test.ts": {
-    "mtime": 1797984537.2874532,
-    "ast_hash": "a5b338e5249d65da988c96462fe7d6ee",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "cff39ab55e993887f9f25394c1902bff",
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0325-migration-mysql-smoke.test.ts": {
@@ -16805,8 +16805,8 @@
     "semantic_hash": ""
   },
   "server/db/controlCenterInsights.ts": {
-    "mtime": 1797984537.3273456,
-    "ast_hash": "a6f7f2cd865bd5ede99e810cf9a191ea",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "bf3fbf7dc2b39ccdbfe67b02384d9d84",
     "semantic_hash": ""
   },
   "server/db/platformSecurity.ts": {
@@ -16820,8 +16820,8 @@
     "semantic_hash": ""
   },
   "server/domain/controlCenterAlerts.ts": {
-    "mtime": 1797984537.3322933,
-    "ast_hash": "220c8c31644fef7ec741526a3c44a46a",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "d82849025bff51281a8e8e102ada6273",
     "semantic_hash": ""
   },
   "server/domain/platformMfa.ts": {
@@ -16840,8 +16840,8 @@
     "semantic_hash": ""
   },
   "server/services/controlCenterAlertsService.ts": {
-    "mtime": 1797984537.3635857,
-    "ast_hash": "03fb91ff93d3915062021467ea57359c",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "9299b37e508137d5dd20ff49b0b35055",
     "semantic_hash": ""
   },
   "server/services/security/platformMfaCrypto.ts": {
@@ -17360,8 +17360,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts": {
-    "mtime": 1798059334.263885,
-    "ast_hash": "59ae24e42bca6aa1feca96bf790dbd8b",
+    "mtime": 1798066240.6419709,
+    "ast_hash": "ae68d47fa12ef5daf5e2acaafb07d9a3",
     "semantic_hash": ""
   },
   "server/__tests__/unit/doc-models-candidate-packages.test.ts": {
@@ -19042,6 +19042,96 @@
   "server/services/processLegalOpinionService.ts": {
     "mtime": 1798059334.2718852,
     "ast_hash": "88aacbadd382e279d3e592fa42e4eb45",
+    "semantic_hash": ""
+  },
+  "docs/audits/MODEL_COMPLETION_BATCH_02_REPORT.md": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "d53fb0838453e73517c171a6ee3d07c3",
+    "semantic_hash": ""
+  },
+  "client/src/commercial-ops-ui-01.test.ts": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "bda333be3018d94b1ecd280574d5c4e2",
+    "semantic_hash": ""
+  },
+  "client/src/components/control-center/accessRecoveryModel.ts": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "241bae7a2b06f4a1dd85334641302f79",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/ControlCenterAccessRecovery.tsx": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "3054782f49244b4f82150950f53f7fb3",
+    "semantic_hash": ""
+  },
+  "client/src/utils/firstSteps.test.ts": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "3ac558113433f255aaa8aad5490f1d47",
+    "semantic_hash": ""
+  },
+  "client/src/utils/firstSteps.ts": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "c8a80efd23c649093651593068cc2c75",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/commercial-governance-fast-01-d2-mysql-smoke.test.ts": {
+    "mtime": 1798066240.6419709,
+    "ast_hash": "e2aed19f41198734352e7c70d50d30a3",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/commercial-governance-fast-01-d2-domain.test.ts": {
+    "mtime": 1798066240.6419709,
+    "ast_hash": "ba5ec7d01f8d32b02d1f6a221e0efd53",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/commercial-governance-fast-01-d3.test.ts": {
+    "mtime": 1798066240.6419709,
+    "ast_hash": "c2e22b20efe7ee4d04d51411310153ee",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/commercial-readiness-01.test.ts": {
+    "mtime": 1798066240.6419709,
+    "ast_hash": "2c2f4302e2ef90ad62fddec59c3ebbfc",
+    "semantic_hash": ""
+  },
+  "server/domain/tenantAccessRecovery.ts": {
+    "mtime": 1798066240.6419709,
+    "ast_hash": "98bb4d0c711978e76463fd4e49063c48",
+    "semantic_hash": ""
+  },
+  "server/routers/controlCenterAccessRecoveryRouter.ts": {
+    "mtime": 1798066240.6419709,
+    "ast_hash": "5d7b1359d4b04f849975092da6a88674",
+    "semantic_hash": ""
+  },
+  "server/services/tenantAccessRecoveryGrant.ts": {
+    "mtime": 1798066240.6419709,
+    "ast_hash": "2112d6223d0b032c3d82143b8a229f6b",
+    "semantic_hash": ""
+  },
+  "server/services/tenantAccessRecoveryService.ts": {
+    "mtime": 1798066240.6419709,
+    "ast_hash": "1c14578b6d1b37444affeea8d4ee1140",
+    "semantic_hash": ""
+  },
+  "docs/audits/COMMERCIAL_GOVERNANCE_FAST_01_REPORT.md": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "65c33b008d7ff08d4bd553fc476585c1",
+    "semantic_hash": ""
+  },
+  "docs/audits/COMMERCIAL_OPS_UI_01_REPORT.md": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "d4d72946ea5f2f343ecdcc4993801c27",
+    "semantic_hash": ""
+  },
+  "docs/audits/COMMERCIAL_READINESS_01_REPORT.md": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "3957258e0a0106c607418532b4948b01",
+    "semantic_hash": ""
+  },
+  "docs/ops/GUIA_ONBOARDING_ORGAO_E_SUPORTE.md": {
+    "mtime": 1798066240.5779707,
+    "ast_hash": "ef89315301575e9eb7d9f69670b35ac0",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdAssistedProposals.tsx": {
