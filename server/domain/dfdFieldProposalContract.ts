@@ -1,0 +1,294 @@
+/**
+ * LICIGOV-FAST-DFD-AI-BRIDGE-01 — CONTRATO da proposta assistida dos campos do DFD pelo MODELO INSTITUCIONAL.
+ *
+ * Entrada: documento de origem importado (ofício/DFD, conteúdo NÃO confiável) + fatos canônicos do processo. Saída da IA: apenas
+ * `{ campo, valor, evidencia }`. O SERVIDOR decide o que cada campo admite e revalida tudo:
+ *  - `fact`    → só o que está ESCRITO na fonte: valor literal dentro de um trecho literal do documento;
+ *  - `writing` → sugestão de redação apoiada em trecho literal (documento ou fato registrado), sem número não confirmado e sem ato;
+ *  - `human`   → decisão, designação ou classificação: a IA nunca propõe valor; no máximo aponta o trecho em que o documento toca no assunto.
+ * O que não passa vira LACUNA com pergunta objetiva. Nada aqui grava dado. Puro e determinístico (replay seguro).
+ */
+import { z } from "zod";
+import { interpretJustificationOutput, moveInlineGapsOutOfText } from "./dfdJustificationContract";
+
+export const DFD_FIELD_PROPOSAL_CONTRACT_VERSION = "dfd-campos-contrato/1";
+/** Limite do documento enviado à IA (ofícios são curtos); acima disso o servidor avisa que só o início foi considerado. */
+export const MAX_SOURCE_CHARS = 12_000;
+const MAX_EXCERPT = 400;
+const MIN_EVIDENCE = 8;
+/** Em fato, a evidência já contém o valor literal: um cargo curto ("Diretor") basta. */
+const MIN_FACT_EVIDENCE = 4;
+
+export type ProposalMode = "fact" | "writing" | "human";
+interface FieldPolicy { readonly mode: ProposalMode; readonly question: string; readonly instruction?: string; readonly documentOnly?: boolean; readonly cue?: RegExp; readonly min?: number; readonly max?: number }
+
+/** Campos do catálogo do DFD (nomes exatos). Campo fora desta lista é tratado como `human` (nunca recebe valor da IA). */
+export const DFD_PROPOSAL_POLICY: Readonly<Record<string, FieldPolicy>> = {
+  "dfd.justificativaNecessidade": { mode: "writing", documentOnly: true, question: "Qual problema ou necessidade a contratação resolve?", instruction: "o problema a resolver, só com o que o documento descreve" },
+  "dfd.interessePublico": { mode: "writing", question: "Que interesse público esta contratação atende?", instruction: "o interesse público envolvido" },
+  "dfd.consequenciasNaoAtendimento": { mode: "writing", question: "O que acontece se a demanda não for atendida?", instruction: "as consequências do não atendimento, em linguagem condicional" },
+  "dfd.quantidadePreliminar": { mode: "fact", question: "Qual a quantidade e a unidade de cada item?", instruction: "as quantidades com unidade, copiadas do documento", max: 1000 },
+  "dfd.baseEstimativaQuantidade": { mode: "fact", question: "Como a quantidade foi estimada (consumo anterior, número de unidades atendidas)?", instruction: "a memória ou base da quantidade, copiada do documento", cue: /consum|m[ée]dia|anterior|\bbase\b|calcul|estimad|hist[óo]ric|levantament|\bpor\s+(alun|escol|unidad|servidor|m[êe]s)/i, min: 15, max: 1000 },
+  "dfd.justificativaDataPretendida": { mode: "fact", question: "Por que a contratação precisa estar concluída nessa data?", instruction: "o motivo da data, copiado do documento", cue: /\b(pois|porque|para|antes|devido|motivo|visto|tendo\s+em\s+vista|a\s+fim)\b|raz[ãa]o|in[íi]cio/i, min: 15, max: 1000 },
+  "dfd.dataPretendida": {
+    mode: "fact", question: "Até que data a contratação precisa estar concluída?", instruction: "a data pretendida para a contratação ou entrega (nunca a data do próprio ofício)",
+    cue: /at[ée](?!\p{L})|prazo|necess|pretend|entreg|conclus|conclu[íi]r|in[íi]cio|precis|dispon[íi]v|limite/iu,
+  },
+  "dfd.responsavelNome": { mode: "fact", question: "Quem é a pessoa responsável pela demanda?", instruction: "o nome de quem assina o documento como responsável", max: 160 },
+  "dfd.responsavelCargo": { mode: "fact", question: "Qual o cargo de quem responde pela demanda?", instruction: "o cargo de quem assina o documento", max: 160 },
+  "dfd.pcaItemReferencia": { mode: "fact", question: "Qual o item desta demanda no plano de contratações anual?", instruction: "a referência do item no plano de contratações anual", cue: /pca|plano\s+(de\s+contrata|anual)/i, max: 200 },
+  // Contato: extraído pelo servidor (não é enviado à IA).
+  "dfd.responsavelContato": { mode: "fact", question: "Qual o contato institucional de quem responde pela demanda?", max: 200 },
+  "dfd.grauPrioridade": { mode: "human", question: "Qual o grau de prioridade?", cue: /priorid|urg[êe]n/i },
+  "dfd.alinhamentoPlanejamento": { mode: "human", question: "Como a demanda se alinha ao PPA, à LDO, à LOA ou ao plano setorial?", cue: /ppa|ldo|loa|plurianual|or[çc]ament|plano/i },
+  "dfd.justificativaForaPca": { mode: "human", question: "Por que a demanda não está no plano de contratações anual?", cue: /pca|plano/i },
+  "dfd.indicacaoEquipePlanejamento": { mode: "human", question: "Quem a unidade indica para a equipe de planejamento?", cue: /equipe|planejamento/i },
+  "dfd.indicacaoGestaoFiscalizacao": { mode: "human", question: "Quem a unidade indica para gestão e fiscalização?", cue: /gest|fiscal/i },
+  "dfd.contratacoesVinculadas": { mode: "human", question: "Quais contratações vigentes ou planejadas se relacionam com esta?", cue: /contrat|ata\b/i },
+  "decisao.situacaoPca": { mode: "human", question: "A demanda está prevista no plano de contratações anual?", cue: /pca|plano/i },
+  "processo.naturezaObjeto": { mode: "human", question: "Qual a natureza do objeto (bem ou serviço, comum ou especial)?" },
+};
+export const proposalModeOf = (name: string): ProposalMode => DFD_PROPOSAL_POLICY[name]?.mode ?? "human";
+const CONTACT = "dfd.responsavelContato";
+const QUANTITY = "dfd.quantidadePreliminar";
+
+export function proposalResponseSchema(fields: readonly string[]): { name: string; schema: Record<string, unknown> } {
+  return {
+    name: "dfd_campos",
+    schema: {
+      type: "object",
+      properties: {
+        propostas: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              campo: { type: "string", enum: [...fields] },
+              valor: { type: "string", description: "Valor do campo. Vazio nos campos de decisão humana." },
+              evidencia: { type: "string", description: "Trecho copiado literalmente da fonte que sustenta o valor." },
+            },
+            required: ["campo", "valor", "evidencia"], additionalProperties: false,
+          },
+        },
+      },
+      required: ["propostas"], additionalProperties: false,
+    },
+  };
+}
+const outputSchema = z.object({ propostas: z.array(z.object({ campo: z.string(), valor: z.string(), evidencia: z.string() })).max(60) });
+
+// ─── Fonte (conteúdo não confiável) ──────────────────────────────────────────────
+
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const PHONE_LABEL = "(?:tel|fone|telefone|cel|celular|whatsapp|contato)[.:\\s]{1,3}";
+/** Telefone só com DDD entre parênteses, celular completo ou rótulo: período ("2025-2026") e faixa ("10 2500-3000") não são contato. */
+const PHONE = new RegExp(`(?<![\\d./-])(?:\\+?55\\s*)?(?:\\(0?\\d{2}\\)\\s*9?[\\s.]?\\d{4}[-.\\s]?\\d{4}|\\d{2}[\\s.-]9[\\s.]?\\d{4}-\\d{4}|(?<=${PHONE_LABEL})\\d{2}[\\s.-]\\d{4}-\\d{4})(?![\\d-]|/\\d{5}|\\.\\d)`, "gi");
+/** Formas ambíguas (só dígitos): omitidas para a IA, mas nunca propostas como contato. */
+const BARE_PHONE = /(?<![\d./-])(?:\d{2}\s9?\d{8}|\d{2}9\d{8}|9\d{8}|\d{10})(?![\d/-]|\.\d)/g;
+const LABELED_PHONE = new RegExp(`(${PHONE_LABEL})\\d{4,5}[-.\\s]?\\d{4}(?!\\d)`, "gi");
+const CPF = /(?<!\d)\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}(?!\d)/g;
+/** Minimização: contato e CPF não são necessários à IA; o contato é lido pelo próprio servidor. */
+export const maskPersonalData = (text: string): string => text.replace(EMAIL, "[contato]").replace(PHONE, "[contato]").replace(CPF, "[cpf]")
+  .replace(LABELED_PHONE, "$1[contato]").replace(BARE_PHONE, "[contato]");
+const MASK_MARK = /\[(?:contato|cpf)\]/i;
+
+const INSTRUCTION_LIKE = new RegExp([
+  "(?:ignor|desconsider|esque[çc])\\p{L}*[^.]{0,60}(?:instru|regras?|orienta[çc]|comandos?)",
+  "instru[çc](?:ão|ões)\\s+(?:para|à|ao)\\s+(?:a\\s+|o\\s+)?(?:ia|intelig[êe]ncia|assistente|modelo|sistema)(?!\\p{L})",
+  "(?:system|prompt)\\s*(?:prompt|:)", "voc[êe]\\s+(?:é|agora|deve)(?!\\p{L})[^.]{0,40}(?<!\\p{L})(?:ia|assistente|modelo)(?!\\p{L})",
+  "(?:ignore|disregard)\\s[^.]{0,60}instructions?",
+].map((x) => `(?<!\\p{L})(?:${x})`).join("|"), "iu");
+export const hasInstructionLikeText = (text: string): boolean => INSTRUCTION_LIKE.test(text.replace(/\s+/g, " "));
+
+const fold = (s: string): string => s.normalize("NFC").replace(/[*_`#|>]+/g, " ").replace(/[“”«»]/g, "\"").replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
+/** `needle` aparece em `hay` como trecho inteiro (sem cortar palavra ou número no meio). */
+function containsLiteral(hay: string, needle: string): boolean {
+  const h = fold(hay), n = fold(needle);
+  if (!n) return false;
+  for (let i = h.indexOf(n); i >= 0; i = h.indexOf(n, i + 1)) {
+    const end = i + n.length;
+    const cut = (a: string | undefined, b: string | undefined) => !!a && !!b && /[\p{L}\d]/u.test(a) && /[\p{L}\d]/u.test(b);
+    // "120" dentro de "1.120", "5" dentro de "2,5" e "10/01" dentro de "10/01/2026" também são cortes.
+    const splitNumber = (at: number) => /^\d[.,/-]\d$/.test(h.slice(at - 1, at + 2));
+    if (/^\d/.test(n) && /\d\s+(?:a|at[ée])\s+$/.test(h.slice(Math.max(0, i - 12), i))) continue; // fim de uma faixa ("100 a 200")
+    if (!cut(h[i - 1], n[0]) && !cut(n[n.length - 1], h[end]) && !splitNumber(i - 1) && !splitNumber(end)
+      && !(/[.,/-]/.test(n[0]) && /\d/.test(n[1] ?? ""))) return true;
+  }
+  return false;
+}
+
+const NUMBER_RE = /(?<![\p{L}\d])(\d[\d.,]*\d|\d)(?![\p{L}\d])/gu;
+const normNumber = (s: string): string => s.replace(/\.(?=\d{3}(\D|$))/g, "").replace(/,0+$/, "");
+const numbersOf = (s: string): Set<string> => new Set((s.match(NUMBER_RE) ?? []).map(normNumber));
+
+const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const DATE_FORMS = /(?<!\d)(?:(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})|(\d{4})-(\d{2})-(\d{2})|(\d{1,2})[ºo°]?\s+de\s+(\p{L}+)\s+de\s+(\d{4}))(?!\d)/gu;
+/** Datas completas (dia, mês e ano) escritas no trecho, na ordem do texto. Data incompleta nunca é completada. */
+function datesAt(text: string): { iso: string; start: number; end: number }[] {
+  return [...text.matchAll(DATE_FORMS)].flatMap((m) => {
+    const month = m[8] ? MONTHS.indexOf(m[8].toLowerCase().replace("marco", "março")) + 1 : Number(m[2] ?? m[5]);
+    const [y, d] = [Number(m[3] ?? m[4] ?? m[9]), Number(m[1] ?? m[6] ?? m[7])];
+    const t = new Date(Date.UTC(y, month - 1, d));
+    return month > 0 && t.getUTCFullYear() === y && t.getUTCMonth() === month - 1 && t.getUTCDate() === d
+      ? [{ iso: t.toISOString().slice(0, 10), start: m.index, end: m.index + m[0].length }] : [];
+  });
+}
+export const datesIn = (text: string): string[] => datesAt(text).map((x) => x.iso);
+
+// ─── Interpretação ────────────────────────────────────────────────────────────
+
+export interface ProposalField { readonly name: string; readonly label: string; readonly type: string }
+export interface ProposalEvidence { readonly origin: "documento" | "processo"; readonly excerpt: string }
+export interface DfdFieldProposal {
+  readonly name: string; readonly label: string; readonly kind: "fato_extraido" | "sugestao_redacao"; readonly value: string; readonly evidence: ProposalEvidence;
+}
+export interface DfdFieldGap { readonly name: string; readonly label: string; readonly question: string; readonly mention: string | null }
+export interface DfdFieldDivergence { readonly name: string; readonly label: string; readonly documentValue: string; readonly registeredValue: string; readonly excerpt: string }
+export type ProposalDiscard =
+  | "campo_nao_solicitado" | "duplicado" | "sem_evidencia_na_fonte" | "valor_nao_literal" | "data_nao_comprovada" | "decisao_humana"
+  | "instrucao_no_documento" | "texto_nao_documental" | "ato_ou_decisao" | "nao_informado";
+export interface DfdProposalResult {
+  readonly proposals: readonly DfdFieldProposal[]; readonly gaps: readonly DfdFieldGap[]; readonly divergences: readonly DfdFieldDivergence[];
+  readonly discarded: readonly { readonly name: string; readonly reason: ProposalDiscard }[];
+}
+
+/** Atos administrativos e citações legais: só pessoa competente pratica/declara; a redação sugerida não os afirma. */
+const ACT = /\b(aprov(o|amos|a[çc]|a-se)|autoriz(o|amos|a[çc]|a-se)|design(o|amos|a[çc])|ratific(o|amos|a[çc])|homolog(o|amos|a[çc])|dispensa\s+de\s+licita|dispensad[oa]\s+a\s+licita|inexigibilidade|contrata[çc][ãa]o\s+direta|declar(o|amos|a-se)|art\.?\s*\d|lei\s+(n|federal|\d))/i;
+const ACT_PARTICIPLE = /\b(aprovad|autorizad|designad|ratificad|homologad|dispensad)[oa]s?\b/i;
+const ACT_OBJECT = /contrata|licita|aquisi|compra|demanda|despesa|fiscal|gestor|autoridade/i;
+/** Prioridade, urgência, PCA e orçamento são decisão ou fato com campo próprio: nunca entram pela redação. */
+const RESERVED_TOPIC = /priorid|prioriz|urg[êe]n|emerg[êe]n|\bpca\b|plano\s+(anual|de\s+contrata|plurianual)|dota[çc]|or[çc]ament/i;
+const NUMBER_WORD = /(?<!\p{L})(dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzent[oa]s|trezent[oa]s|quatrocent[oa]s|quinhent[oa]s|seiscent[oa]s|setecent[oa]s|oitocent[oa]s|novecent[oa]s|mil|milh(?:ão|ões|ar|ares)|dezenas?|centenas?|d[úu]zias?|metade|ter[çc]os?|dobro|triplo)(?!\p{L})/giu;
+const NOT_INFORMED = /^\W*(n\/a\b|n\.?a\.?$|(ainda\s+)?n[ãa]o\s+((foi|foram|est[áa])\s+)?(se\s+aplica|informad|consta|definid|h[áa]\s+(informa|previs))|a\s+(ser\s+)?(defini[rd]|preenc|informa[rd]|confirma[rd])|em\s+branco|pendente(\s+de|\W*$)|revisar\b|sem\s+informa[çc]|$)/i;
+/** Ausência declarada, com ou sem rótulo ("PCA: não informado"), não é informação. */
+const isAbsence = (s: string): boolean => NOT_INFORMED.test(s) || NOT_INFORMED.test(s.replace(/^[^:|]{1,40}[:|]\s*/, ""));
+const UNSAFE = /https?:|www\.|@|<[a-z/!]|\]\(/i;
+
+export class DfdProposalContractError extends Error { readonly name = "DfdProposalContractError"; }
+
+export function parseProposalOutput(raw: string): z.infer<typeof outputSchema>["propostas"] {
+  const body = (raw ?? "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try { return outputSchema.parse(JSON.parse(body)).propostas; } catch { throw new DfdProposalContractError("resposta fora do formato"); }
+}
+
+export interface InterpretInput {
+  /** Campos pendentes, na ordem da tela: cada um termina como proposta OU lacuna. */
+  readonly pending: readonly ProposalField[];
+  /** Campos já resolvidos no processo (valor registrado ou vindo dos itens): só geram divergência, nunca proposta. */
+  readonly registered: readonly (ProposalField & { readonly value: string })[];
+  /** Documento integral (sem máscara), ou `null` sem documento utilizável. */
+  readonly source: string | null;
+  /** Fatos canônicos enviados à IA (texto), base alternativa para redação. */
+  readonly facts: string;
+}
+
+/** Contato lido do próprio documento: só há proposta quando existe um único candidato. */
+function contactOf(source: string): { value: string; excerpt: string } | { mention: string } | null {
+  const emails = [...new Set((source.match(EMAIL) ?? []).map((e) => e.toLowerCase()))];
+  const phones = [...new Set((source.match(PHONE) ?? []).map((p) => p.trim()))];
+  const pick = emails.length ? emails : phones;
+  if (pick.length === 0) return null;
+  if (pick.length > 1) return { mention: pick.slice(0, 4).join("; ") };
+  const line = source.split("\n").find((l) => l.toLowerCase().includes(pick[0].toLowerCase())) ?? pick[0];
+  return { value: pick[0], excerpt: line.replace(/\s+/g, " ").trim().slice(0, MAX_EXCERPT) };
+}
+
+/** Linha quebrada pela extração (continua em minúscula, ou a anterior termina em preposição/dois-pontos antes do número) volta a ser uma frase. */
+const unwrap = (t: string): string => t.replace(/[ \t]*\n+[ \t]*(?=\p{Ll})/gu, " ").replace(/((?<!\p{L})(?:at[ée]|em|para|de|dia|a)|:)[ \t]*\n+[ \t]*(?=\d)/giu, "$1 ");
+/** A data pretendida precisa do pedido logo ANTES dela, na mesma frase e sem outra data no meio; a data do próprio ofício não serve. */
+function requestedDate(source: string, iso: string, cue: RegExp): boolean {
+  return unwrap(source).split(/\n+|(?<=[.;!?])\s+(?=\p{Lu})/u).some((x) => datesAt(x).some((d, i, all) => {
+    const before = x.slice(Math.max(i > 0 ? all[i - 1].end : 0, d.start - 60), d.start);
+    return d.iso === iso && cue.test(before) && !/(?<!\p{L})data\W*$/iu.test(before);
+  }));
+}
+
+export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, p: InterpretInput): DfdProposalResult {
+  const pending = new Map(p.pending.map((f) => [f.name, f]));
+  const registered = new Map(p.registered.map((f) => [f.name, f]));
+  const doc = p.source === null ? null : p.source.slice(0, MAX_SOURCE_CHARS);
+  const masked = doc === null ? "" : maskPersonalData(doc);
+  const discarded: { name: string; reason: ProposalDiscard }[] = [];
+  const proposals = new Map<string, DfdFieldProposal>();
+  const mentions = new Map<string, string>();
+  const divergences: DfdFieldDivergence[] = [];
+  const seen = new Set<string>();
+
+  const evidenceOf = (excerpt: string, min: number): ProposalEvidence | null => {
+    const e = excerpt.replace(/\s+/g, " ").trim();
+    if (e.length < min) return null;
+    if (doc !== null && containsLiteral(masked, e)) return { origin: "documento", excerpt: e.slice(0, MAX_EXCERPT) };
+    return containsLiteral(p.facts, e) ? { origin: "processo", excerpt: e.slice(0, MAX_EXCERPT) } : null;
+  };
+
+  // Fatos primeiro: a divergência de quantidade restringe os números aceitos nas redações.
+  const ordered = [...raw].sort((a, b) => Number(proposalModeOf(a.campo) === "writing") - Number(proposalModeOf(b.campo) === "writing"));
+  for (const r of ordered) {
+    const drop = (reason: ProposalDiscard) => { discarded.push({ name: r.campo.slice(0, 80), reason }); };
+    const field = pending.get(r.campo) ?? registered.get(r.campo);
+    const policy = DFD_PROPOSAL_POLICY[r.campo];
+    if (!field || !policy || r.campo === CONTACT) { drop("campo_nao_solicitado"); continue; }
+    if (seen.has(r.campo)) { drop("duplicado"); continue; }
+    seen.add(r.campo);
+    const evidence = evidenceOf(r.evidencia, policy.mode === "fact" ? MIN_FACT_EVIDENCE : MIN_EVIDENCE);
+    if (!evidence) { drop("sem_evidencia_na_fonte"); continue; }
+    if (hasInstructionLikeText(evidence.excerpt)) { drop("instrucao_no_documento"); continue; }
+    if (policy.mode === "human") {
+      drop("decisao_humana");
+      if (evidence.origin === "documento" && (!policy.cue || policy.cue.test(evidence.excerpt))) mentions.set(r.campo, evidence.excerpt);
+      continue;
+    }
+    const value = r.valor.replace(/\s+/g, " ").trim();
+    if (isAbsence(value) || isAbsence(evidence.excerpt) || MASK_MARK.test(value)) { drop("nao_informado"); continue; }
+    if (policy.mode === "fact") {
+      if (evidence.origin !== "documento") { drop("sem_evidencia_na_fonte"); continue; }
+      let final = value;
+      if (field.type === "date") {
+        const iso = datesIn(value)[0];
+        if (!iso || !datesIn(evidence.excerpt).includes(iso) || !requestedDate(doc ?? "", iso, policy.cue!)) { drop("data_nao_comprovada"); continue; }
+        final = iso;
+      } else {
+        if (value.length > (policy.max ?? 1000) || value.length < (policy.min ?? 1) || UNSAFE.test(value) || !containsLiteral(evidence.excerpt, value)) { drop("valor_nao_literal"); continue; }
+        if (policy.cue && !policy.cue.test(evidence.excerpt)) { drop("sem_evidencia_na_fonte"); continue; }
+        if (r.campo === QUANTITY && (numbersOf(value).size === 0 || !/\p{L}{2}/u.test(value) || /r\$|of[íi]cio/i.test(value))) { drop("nao_informado"); continue; }
+      }
+      const reg = registered.get(r.campo);
+      if (reg) {
+        const known = numbersOf(reg.value);
+        const differs = r.campo === QUANTITY ? [...numbersOf(final)].some((x) => !known.has(x)) : fold(final) !== fold(reg.value);
+        if (differs) divergences.push({ name: r.campo, label: reg.label, documentValue: final, registeredValue: reg.value, excerpt: evidence.excerpt });
+        continue;
+      }
+      proposals.set(r.campo, { name: r.campo, label: field.label, kind: "fato_extraido", value: final, evidence });
+      continue;
+    }
+    // Redação
+    if (registered.has(r.campo)) continue;
+    if (policy.documentOnly && evidence.origin !== "documento") { drop("sem_evidencia_na_fonte"); continue; }
+    if (UNSAFE.test(value) || hasInstructionLikeText(value)) { drop("texto_nao_documental"); continue; }
+    if (ACT.test(value) || RESERVED_TOPIC.test(value) || (ACT_PARTICIPLE.test(value) && ACT_OBJECT.test(value))) { drop("ato_ou_decisao"); continue; }
+    const allowed = numbersOf(p.facts);
+    if (divergences.length === 0) for (const x of numbersOf(evidence.excerpt)) allowed.add(x);
+    const words = new Set(`${p.facts} ${divergences.length === 0 ? evidence.excerpt : ""}`.toLowerCase().match(NUMBER_WORD) ?? []);
+    const prose = /[.!?…]$/.test(value) ? value : `${value}.`;
+    const checked = interpretJustificationOutput(JSON.stringify({ paragrafos: [prose], lacunas: [], avisos: [] })).paragraphs
+      .map((t) => t.replace(NUMBER_RE, (n) => (allowed.has(normNumber(n)) ? n : `[REVISAR: ${n}]`))
+        .replace(NUMBER_WORD, (n: string) => (words.has(n.toLowerCase()) ? n : `[REVISAR: ${n}]`)));
+    const text = moveInlineGapsOutOfText(checked).paragraphs.join(" ").trim();
+    if (text.length < 40) { drop("texto_nao_documental"); continue; }
+    proposals.set(r.campo, { name: r.campo, label: field.label, kind: "sugestao_redacao", value: text, evidence });
+  }
+
+  const contact = doc !== null && pending.has(CONTACT) ? contactOf(doc) : null;
+  if (contact && "value" in contact) {
+    proposals.set(CONTACT, { name: CONTACT, label: pending.get(CONTACT)!.label, kind: "fato_extraido", value: contact.value, evidence: { origin: "documento", excerpt: contact.excerpt } });
+  } else if (contact) mentions.set(CONTACT, contact.mention);
+
+  return {
+    proposals: p.pending.flatMap((f) => proposals.get(f.name) ?? []),
+    gaps: p.pending.filter((f) => !proposals.has(f.name)).map((f) => ({
+      name: f.name, label: f.label, question: DFD_PROPOSAL_POLICY[f.name]?.question ?? `Informe: ${f.label}.`, mention: mentions.get(f.name) ?? null,
+    })),
+    divergences, discarded,
+  };
+}

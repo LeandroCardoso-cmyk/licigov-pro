@@ -11,7 +11,8 @@ vi.mock("./lib/trpc", () => {
   const mutation = () => ({ mutateAsync: async () => ({}), isPending: false });
   const query = () => ({ data: h.view, isLoading: false, error: null, refetch: async () => undefined });
   return { trpc: {
-    procurementProcess: { boundTemplateComposition: { useQuery: query }, saveReviewableDraft: { useMutation: mutation } },
+    useUtils: () => ({}),
+    procurementProcess: { proposeDFDFields: { useMutation: mutation }, boundTemplateComposition: { useQuery: query }, saveReviewableDraft: { useMutation: mutation } },
     contractWorkspace: { templateComposition: { useQuery: () => ({ data: null, isLoading: false }) } },
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: h.sessions } }) } },
     institutionalTemplates: { compose: { generate: { useMutation: mutation } }, governed: { recordProcessFields: { useMutation: mutation }, recordContractExtinctionFields: { useMutation: mutation }, recordContractMinuteFields: { useMutation: mutation } } },
