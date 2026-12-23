@@ -45,6 +45,7 @@ vi.mock("@/components/ingestion/DocumentImportPanel", () => ({ DocumentImportPan
 vi.mock("./OfficialPromotionSection", () => ({ default: () => null }));
 // HOM-MODEL-JOURNEY-01 — a seção do modelo institucional tem testes próprios (lógica pura + smoke MySQL); aqui só o fluxo do DFD.
 vi.mock("./BoundTemplateDraftSection", () => ({ default: () => null }));
+vi.mock("./DfdSourceFiles", () => ({ default: () => null }));
 
 import DFDWorkspace from "./DFDWorkspace";
 
@@ -233,5 +234,22 @@ describe("DFDWorkspace — regressão de UI (mesma página, mesmo fluxo)", () =>
     expect(html).toContain("Salvar rascunho");
     expect(html).not.toContain("Origem das informações");
     expect(html).not.toContain("Sugerir justificativa");
+  });
+
+  it("DFD com outra estrutura (modelo institucional): não oferece ações que escreveriam na seção errada", () => {
+    state.doc = { id: "d1", kind: "dfd", title: "DFD", content: "## 1. FUNDAMENTO\n\nTexto\n\n## 2. OBJETO DA DEMANDA\n\nTexto", status: "rascunho", sources: ["origem:template"], contentHash: "h" };
+    state.assist = { available: true, fields: [f({ state: "available", reconcilable: true })], stale: false };
+    const html = renderToStaticMarkup(createElement(DFDWorkspace, { processId: "p1" }));
+    expect(html).toContain("Salvar rascunho");
+    expect(html).not.toContain("Origem das informações");
+    expect(html).not.toContain("Sugerir justificativa");
+  });
+
+  it("a minuta abre em leitura formatada; o editor continua no DOM e a um clique", () => {
+    state.doc = { id: "d1", kind: "dfd", title: "DFD", content: "# DFD", status: "rascunho", sources: [], contentHash: "h" };
+    const html = renderToStaticMarkup(createElement(DFDWorkspace, { processId: "p1" }));
+    expect(html).toContain('data-testid="dfd-reading"');
+    expect(html).toContain("Editar texto</button>");
+    expect(html).toMatch(/<textarea[^>]*hidden=""/);
   });
 });

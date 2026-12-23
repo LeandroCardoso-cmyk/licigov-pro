@@ -635,7 +635,8 @@ jobs:
           server/__tests__/integration/model-document-journey-capture-mysql-smoke.test.ts \
           server/__tests__/integration/pp-structured-capture-mysql-smoke.test.ts \
           server/__tests__/integration/licigov-fast-ux-01-mysql-smoke.test.ts \
-          server/__tests__/integration/release-readiness-01-mysql-smoke.test.ts
+          server/__tests__/integration/release-readiness-01-mysql-smoke.test.ts \
+          server/__tests__/integration/dfd-items-context-reuse-01-mysql-smoke.test.ts
 
   # ── GATE OBRIGATÓRIO 4: build de produção real (vite build + esbuild) ──
   build:

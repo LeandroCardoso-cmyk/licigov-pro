@@ -1155,8 +1155,8 @@
     "semantic_hash": ""
   },
   "client/src/components/ingestion/DocumentImportPanel.tsx": {
-    "mtime": 1797725705.9982274,
-    "ast_hash": "24b6bf25b1665b071d6ca816686ac53f",
+    "mtime": 1798056556.4530203,
+    "ast_hash": "cf34cdd7654343cf7409f31e13eea021",
     "semantic_hash": ""
   },
   "client/src/components/ingestion/DocumentIngestionLauncher.tsx": {
@@ -1770,8 +1770,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDFieldSources.test.ts": {
-    "mtime": 1797725705.9982274,
-    "ast_hash": "4b553d4780c98ac73a15c898fdddd949",
+    "mtime": 1798056556.4570203,
+    "ast_hash": "8f5aab8af168b4368f942d873baeaa2c",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDFieldSources.tsx": {
@@ -1780,8 +1780,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDWorkspace.tsx": {
-    "mtime": 1797725705.9982274,
-    "ast_hash": "04a53b3f710661a13af1d0c0237179da",
+    "mtime": 1798056556.4570203,
+    "ast_hash": "1fd42d798fb4b3643652ca02762c606c",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DraftEditor.tsx": {
@@ -6610,8 +6610,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/dfd-prefill.test.ts": {
-    "mtime": 1797605596.062889,
-    "ast_hash": "c5384df2c38745e33e01b8d82ca50030",
+    "mtime": 1798056556.5490203,
+    "ast_hash": "6c33a61c07a126737dabefaa4162b7d5",
     "semantic_hash": ""
   },
   "server/__tests__/unit/dfd-responsible-demand.test.ts": {
@@ -7460,8 +7460,8 @@
     "semantic_hash": ""
   },
   "server/domain/dfdPrefill.ts": {
-    "mtime": 1797725706.215464,
-    "ast_hash": "860e17c5aa5781cde9f984eb03a907c3",
+    "mtime": 1798056556.5490203,
+    "ast_hash": "a9637e057981b5a46d2110de6590c7ec",
     "semantic_hash": ""
   },
   "server/domain/dfdState.ts": {
@@ -9515,8 +9515,8 @@
     "semantic_hash": ""
   },
   "server/services/documentConverter.ts": {
-    "mtime": 1797725706.243464,
-    "ast_hash": "104cbc9928950dea0bac0f6a87162f0f",
+    "mtime": 1798056556.5530202,
+    "ast_hash": "81e994483c6ab1ca758f6fdb527d24c6",
     "semantic_hash": ""
   },
   "server/services/documentDiffService.ts": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797814355.222585,
-    "ast_hash": "3734224a33ab82788136da82112214df",
+    "mtime": 1798056556.4530203,
+    "ast_hash": "6ae1a3a2f8c96702d226941e9002a12b",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -14520,8 +14520,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/editalContextReuse.ts": {
-    "mtime": 1797725706.247464,
-    "ast_hash": "0700f986a06d1296d527e62bdb5c454d",
+    "mtime": 1798056556.5930202,
+    "ast_hash": "a07b20756570a7559a73d28e4d51386f",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/licitacoesProfileService.ts": {
@@ -15380,8 +15380,8 @@
     "semantic_hash": ""
   },
   "shared/documentMarkers.ts": {
-    "mtime": 1797605596.1172197,
-    "ast_hash": "bec3d4b11b2bbb0c87b4dfae860d99a6",
+    "mtime": 1798056556.5930202,
+    "ast_hash": "454be1e6bfb6685ce194be7c4bc2d817",
     "semantic_hash": ""
   },
   "client/src/components/procurement/authoringSourcesView.ts": {
@@ -15845,8 +15845,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/f3-document-finishing.test.ts": {
-    "mtime": 1797725706.207464,
-    "ast_hash": "575575f7d70505eb773db8d14bc5e246",
+    "mtime": 1798056556.5490203,
+    "ast_hash": "5a758d0802bb34036c178636498d1c38",
     "semantic_hash": ""
   },
   "server/__tests__/unit/f31-signature-block-pagination.test.ts": {
@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1797813539.0501313,
-    "ast_hash": "82a1a8333f2109a4a3adbeed7f0b2b02",
+    "mtime": 1798056556.4570203,
+    "ast_hash": "73dbfd2181563efb56fea450ac6bb406",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
@@ -18675,8 +18675,8 @@
     "semantic_hash": ""
   },
   "server/services/boundDocumentCompositionService.ts": {
-    "mtime": 1797815825.9431229,
-    "ast_hash": "78d37b75c8a2947397b4c7e0dc8bb89b",
+    "mtime": 1798056556.5530202,
+    "ast_hash": "32aa25651cf425a1d956dcc7a06d722d",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/cdProgressiveFidelityCandidates.ts": {
@@ -18887,6 +18887,66 @@
   "client/src/components/streamdownRawHtml.render.test.ts": {
     "mtime": 1797984849.319345,
     "ast_hash": "a60234d9a11266a3d786e7c84cba36e0",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/doc-export-fidelity-01.test.ts": {
+    "mtime": 1798056556.5490203,
+    "ast_hash": "232a08167d56739407d691c4c6ffb1f5",
+    "semantic_hash": ""
+  },
+  "server/domain/documentExportHtml.ts": {
+    "mtime": 1798056556.5530202,
+    "ast_hash": "4779abf0869656a2e4b446bf567914bc",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/DemandQuantityNotice.tsx": {
+    "mtime": 1798056556.4570203,
+    "ast_hash": "3a1b8f73eb25c9462c33c1221eb7f79c",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/DfdComplements.tsx": {
+    "mtime": 1798056556.4570203,
+    "ast_hash": "be9b985e0bd9960f684422fd563d8d2c",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/DfdSourceFiles.tsx": {
+    "mtime": 1798056556.4570203,
+    "ast_hash": "d3b92c60efd66c9dfed02dfce3380bb1",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/dfdDraftView.ts": {
+    "mtime": 1798056556.4570203,
+    "ast_hash": "adab607c7dae17ad7abfb510cd237fa4",
+    "semantic_hash": ""
+  },
+  "client/src/dfd-demand-quantity-render.test.ts": {
+    "mtime": 1798056556.4570203,
+    "ast_hash": "e7bd9e23b7e2ba728ae435f62d28354d",
+    "semantic_hash": ""
+  },
+  "client/src/dfd-frontend-fast-render.test.ts": {
+    "mtime": 1798056556.4570203,
+    "ast_hash": "5e14536f8014bc397115bd0cdd28f958",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/dfd-items-context-reuse-01-mysql-smoke.test.ts": {
+    "mtime": 1798056556.5490203,
+    "ast_hash": "d0e0a4f9d328d365ae6948d289f466d0",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/demand-quantity.test.ts": {
+    "mtime": 1798056556.5490203,
+    "ast_hash": "021564195cd659527f34b2033152405f",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/demandQuantity.ts": {
+    "mtime": 1798056556.5530202,
+    "ast_hash": "ac1bc8910db2d7df10267bb4e33804b7",
+    "semantic_hash": ""
+  },
+  "server/services/institutionalTemplates/demandQuantityService.ts": {
+    "mtime": 1798056556.5930202,
+    "ast_hash": "f43c19c758cd4fea8e68b6cc6c60f30f",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/ComposedTermSlots.tsx": {
