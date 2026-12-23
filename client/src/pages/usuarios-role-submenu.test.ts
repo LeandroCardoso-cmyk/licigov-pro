@@ -48,7 +48,7 @@ describe("Usuarios · submenu Alterar papel", () => {
     // SECURITY-02 — piso admin + membership REAL (institutionalProcedure = orgRoleProcedure + autoridade persistida).
     expect(ROUTER).toMatch(/updateMemberRole: institutionalProcedure\("admin"\)/);
     expect(ROUTER).toContain("O papel de owner não pode ser alterado por esta API.");
-    expect(ROUTER).toContain("assertNotLastActiveAdmin");
+    expect(ROUTER).toContain("mutateGuardingLastAdmin"); // guard "último admin" na mesma transação, sob a trava do órgão
     expect(ROUTER).toContain("org.member_role_updated");
     // role de entrada nunca inclui owner (não é possível promover a owner por esta API)
     expect(ROUTER).toMatch(/role: z\.enum\(\["admin", "manager", "operator", "viewer"\]\)/);

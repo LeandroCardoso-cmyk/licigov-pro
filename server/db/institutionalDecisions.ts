@@ -67,6 +67,11 @@ export async function lockDecisionSubject(
       .for("update");
     return ad.length === 1;
   }
+  // D2 — recuperação excepcional de acesso: serializa TODA a cadeia (pedido, confirmação, revogação, convite e aceite) na linha do ÓRGÃO.
+  if (subjectType === "platform.access_recovery") {
+    const rows = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, organizationId)).for("update");
+    return rows.length === 1;
+  }
   // DOC-MODELS (Frente C) — campos governados do sujeito documental: lock da linha do PRÓPRIO sujeito (contrato / parecer), tenant-scoped.
   if (subjectType === "contract.subject_fields") {
     const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)

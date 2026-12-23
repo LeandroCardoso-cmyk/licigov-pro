@@ -18,21 +18,37 @@ vi.mock("../../db/platformAuthority", async (importOriginal) => {
       resolvePlatformAuthority({ role, grantedCapabilities: [], activeOwnerCount: 0 })),
   };
 });
-vi.mock("../../db/organizations", () => ({
-  getOrganizationById: vi.fn(),
-  getMembersOfOrg: vi.fn(),
-  getAllMembersOfOrg: vi.fn(),
-  addMemberToOrg: vi.fn(),
-  updateMemberRole: vi.fn(),
-  removeMemberFromOrg: vi.fn(),
-  getUserOrganizations: vi.fn(),
-  updateOrganization: vi.fn(),
-  createOrganization: vi.fn(),
-  countActiveAdmins: vi.fn(),
-  setMemberAtivo: vi.fn(),
-  getMembersWithUserInfo: vi.fn(),
-  getAllOrganizations: vi.fn(),
-}));
+vi.mock("../../db/organizations", () => {
+  // COMMERCIAL-GOVERNANCE-FAST-01 — a proteção "último admin" agora vive em `mutateMemberGuardingLastAdmin` (mesma transação, sob a
+  // trava do órgão; provada contra MySQL real no smoke D2). Aqui o guard é modelado com os mesmos mocks de membros/contagem, para
+  // continuar exercitando o CONTRATO do router (código estável, quando consulta, o que escreve).
+  class LastActiveAdminError extends Error {}
+  const fns = {
+    getOrganizationById: vi.fn(),
+    getMembersOfOrg: vi.fn(),
+    getAllMembersOfOrg: vi.fn(),
+    addMemberToOrg: vi.fn(),
+    updateMemberRole: vi.fn(),
+    removeMemberFromOrg: vi.fn(),
+    getUserOrganizations: vi.fn(),
+    updateOrganization: vi.fn(),
+    createOrganization: vi.fn(),
+    countActiveAdmins: vi.fn(),
+    setMemberAtivo: vi.fn(),
+    getMembersWithUserInfo: vi.fn(),
+    getAllOrganizations: vi.fn(),
+  };
+  return {
+    ...fns,
+    LastActiveAdminError,
+    mutateMemberGuardingLastAdmin: vi.fn(async (orgId: number, userId: number, mutate: (tx: unknown) => Promise<void>) => {
+      const all = [...((await fns.getMembersOfOrg(orgId)) ?? []), ...((await fns.getAllMembersOfOrg(orgId)) ?? [])] as Array<{ userId: number; role: string }>;
+      const target = all.find((m) => m.userId === userId);
+      if (target?.role === "admin" && (await fns.countActiveAdmins(orgId)) <= 1) throw new LastActiveAdminError("last_active_admin");
+      await mutate({});
+    }),
+  };
+});
 vi.mock("../../db", () => ({
   getUserByEmail: vi.fn(),
   // PR 0 (Security Emergency Closure): resolveTenant (server/_core/trpc.ts) agora valida
@@ -106,6 +122,7 @@ describe("organizationsRouter · updateMemberRole — proteção de último admi
     getAllMembersOfOrgMock.mockResolvedValue([]);
     const { getMembersOfOrg } = await import("../../db/organizations");
     vi.mocked(getMembersOfOrg).mockResolvedValue([member(10, "admin")]);
+    getAllMembersOfOrgMock.mockResolvedValue([member(10, "admin")]);
     countActiveAdminsMock.mockResolvedValue(1);
 
     await expect(caller().updateMemberRole({ userId: 10, role: "operator" })).rejects.toMatchObject({ message: "LAST_TENANT_ADMIN" });
@@ -115,15 +132,17 @@ describe("organizationsRouter · updateMemberRole — proteção de último admi
   it("rebaixar um admin quando HÁ outro admin/owner ativo (countActiveAdmins=2) → permitido", async () => {
     const { getMembersOfOrg } = await import("../../db/organizations");
     vi.mocked(getMembersOfOrg).mockResolvedValue([member(10, "admin")]);
+    getAllMembersOfOrgMock.mockResolvedValue([member(10, "admin")]);
     countActiveAdminsMock.mockResolvedValue(2);
 
     await expect(caller().updateMemberRole({ userId: 10, role: "operator" })).resolves.toEqual({ success: true });
-    expect(updateMemberRoleDbMock).toHaveBeenCalledWith(1, 10, "operator");
+    expect(updateMemberRoleDbMock).toHaveBeenCalledWith(1, 10, "operator", expect.anything());
   });
 
   it("promover (não rebaixar) nunca aciona a checagem de último admin", async () => {
     const { getMembersOfOrg } = await import("../../db/organizations");
     vi.mocked(getMembersOfOrg).mockResolvedValue([member(10, "operator")]);
+    getAllMembersOfOrgMock.mockResolvedValue([member(10, "operator")]);
     await caller().updateMemberRole({ userId: 10, role: "admin" });
     expect(countActiveAdminsMock).not.toHaveBeenCalled();
   });
@@ -133,6 +152,7 @@ describe("organizationsRouter · removeMember — proteção de último admin", 
   it("remover o ÚNICO admin ativo → LAST_TENANT_ADMIN", async () => {
     const { getMembersOfOrg } = await import("../../db/organizations");
     vi.mocked(getMembersOfOrg).mockResolvedValue([member(10, "admin")]);
+    getAllMembersOfOrgMock.mockResolvedValue([member(10, "admin")]);
     countActiveAdminsMock.mockResolvedValue(1);
     await expect(caller().removeMember({ userId: 10 })).rejects.toMatchObject({ message: "LAST_TENANT_ADMIN" });
     expect(removeMemberFromOrgMock).not.toHaveBeenCalled();
@@ -141,9 +161,10 @@ describe("organizationsRouter · removeMember — proteção de último admin", 
   it("remover um operator nunca aciona a checagem (não é admin)", async () => {
     const { getMembersOfOrg } = await import("../../db/organizations");
     vi.mocked(getMembersOfOrg).mockResolvedValue([member(10, "operator")]);
+    getAllMembersOfOrgMock.mockResolvedValue([member(10, "operator")]);
     await caller().removeMember({ userId: 10 });
     expect(countActiveAdminsMock).not.toHaveBeenCalled();
-    expect(removeMemberFromOrgMock).toHaveBeenCalledWith(1, 10);
+    expect(removeMemberFromOrgMock).toHaveBeenCalledWith(1, 10, expect.anything());
   });
 });
 
@@ -171,6 +192,7 @@ describe("organizationsRouter · deactivateMember", () => {
 
   it("último admin ativo → LAST_TENANT_ADMIN, não desativa", async () => {
     getAllMembersOfOrgMock.mockResolvedValue([member(10, "admin", true)]);
+    vi.mocked((await import("../../db/organizations")).getMembersOfOrg).mockResolvedValue([member(10, "admin", true)]);
     countActiveAdminsMock.mockResolvedValue(1);
     await expect(caller().deactivateMember({ userId: 10 })).rejects.toMatchObject({ message: "LAST_TENANT_ADMIN" });
     expect(setMemberAtivoMock).not.toHaveBeenCalled();
@@ -178,9 +200,10 @@ describe("organizationsRouter · deactivateMember", () => {
 
   it("caminho feliz: desativa e audita", async () => {
     getAllMembersOfOrgMock.mockResolvedValue([member(10, "operator", true)]);
+    vi.mocked((await import("../../db/organizations")).getMembersOfOrg).mockResolvedValue([member(10, "operator", true)]);
     const result = await caller().deactivateMember({ userId: 10 });
     expect(result).toEqual({ success: true });
-    expect(setMemberAtivoMock).toHaveBeenCalledWith(1, 10, false);
+    expect(setMemberAtivoMock).toHaveBeenCalledWith(1, 10, false, undefined, expect.anything());
   });
 });
 
