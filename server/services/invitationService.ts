@@ -38,6 +38,8 @@ import { logActivity } from "./activityLogService";
 import { serviceLogger } from "./observabilityService";
 import { requireInstitutionalAuthority, type AuthorityExecutor } from "./institutionalAuthorityService";
 import { SELF_GRANT_MESSAGE } from "../domain/institutionalAuthority";
+import { AccessRecoveryDeniedError, assertRecoveryGrantUnderLock, consumeRecoveryGrant, type RecoveryGrant } from "./tenantAccessRecoveryGrant";
+import type { ProcurementExecutor } from "../db/procurement";
 import {
   INVITATION_NOT_FOUND,
   INVITATION_EXPIRED,
@@ -78,6 +80,12 @@ export interface CreateInvitationInput {
    * um órgão sem nenhum membro ativo. Fora disso, todo convite exige autoridade REAL (admin+) de quem convida.
    */
   bootstrap?: "tenant_onboarding";
+  /**
+   * D2 (COMMERCIAL-GOVERNANCE-FAST-01) — SÓ a recuperação excepcional de acesso (`tenantAccessRecoveryService`) informa: convite `admin`
+   * emitido pela PLATAFORMA para órgão sem administrador ativo, mediante cadeia de dupla confirmação no ledger (revalidada sob a trava).
+   * Mutuamente exclusivo com `tenant_onboarding`.
+   */
+  accessRecovery?: boolean;
 }
 
 /** SECURITY-02 — códigos estáveis (não traduzir) das recusas de concessão de vínculo. */
@@ -157,17 +165,51 @@ async function assertBootstrapUnderLock(tx: AuthorityExecutor, row: Institutiona
  * SECURITY-02 — releitura DENTRO da transação do aceite: o emissor do convite (não-bootstrap) precisa continuar admin real até o
  * commit (FOR SHARE); o convite `owner` (bootstrap) é revalidado sob a trava da organização com a evidência do onboarding.
  */
-async function reassertGrantorInTx(tx: AuthorityExecutor, row: InstitutionalInvitation, correlationId?: string): Promise<void> {
+async function reassertGrantorInTx(tx: AuthorityExecutor, row: InstitutionalInvitation, correlationId?: string): Promise<RecoveryGrant | null> {
   if (row.role === "owner") {
     await assertBootstrapUnderLock(tx, row, correlationId);
-    return;
+    return null;
   }
   try {
     await requireInstitutionalAuthority({
       userId: row.createdByUserId!, organizationId: row.organizationId, minRole: "admin", operation: "invitation.accept", correlationId, executor: tx,
     });
+    return null;
   } catch {
+    // D2 — convite de RECUPERAÇÃO: o emissor é a plataforma (sem vínculo no órgão). A cadeia de dupla confirmação é revalidada AQUI, sob a
+    // trava do órgão e na mesma transação que cria o vínculo; sem ela (ou com administrador ativo no órgão) o aceite é recusado.
+    if (row.role === "admin") {
+      try {
+        return await assertRecoveryGrantUnderLock(tx as unknown as ProcurementExecutor, {
+          organizationId: row.organizationId, emailNormalized: row.emailNormalized, role: row.role, issuerUserId: row.createdByUserId,
+        });
+      } catch (err) {
+        log.warn("invitation_accept_denied", {
+          organizationId: row.organizationId, invitationId: row.id, reason: err instanceof AccessRecoveryDeniedError ? err.code : "recovery_check_failed", correlationId,
+        });
+      }
+    }
     throw new TRPCError({ code: "FORBIDDEN", message: GRANT_AUTHORITY_MESSAGE });
+  }
+}
+
+/** D2 — valida a cadeia de recuperação em transação curta (leitura sob trava); recusa ⇒ mesma mensagem genérica de concessão negada. */
+async function assertRecoveryInTransaction(
+  organizationId: number, emailNormalized: string, role: OrgRole, grantorUserId: number, correlationId?: string | null, cause?: unknown,
+): Promise<void> {
+  const db = await getDb();
+  try {
+    if (!db) throw new AccessRecoveryDeniedError("ACCESS_RECOVERY_ORG_NOT_FOUND");
+    await db.transaction(async (tx) => {
+      await assertRecoveryGrantUnderLock(tx as unknown as ProcurementExecutor, { organizationId, emailNormalized, role, issuerUserId: grantorUserId });
+    });
+  } catch (err) {
+    log.warn("invitation_grant_denied", {
+      organizationId, actorUserId: grantorUserId, reason: err instanceof AccessRecoveryDeniedError ? err.code : "recovery_check_failed",
+      correlationId: correlationId ?? undefined,
+    });
+    if (cause instanceof TRPCError) throw cause;
+    throw new TRPCError({ code: "FORBIDDEN", message: GRANT_AUTHORITY_MESSAGE, cause: err instanceof Error ? err : undefined });
   }
 }
 
@@ -183,7 +225,25 @@ async function assertGrantAuthority(p: {
    * logo em seguida); `{ emailNormalized }` (reenvio/aceite: exige a EVIDÊNCIA verificável do onboarding para esse e-mail).
    */
   bootstrap: false | "onboarding" | { emailNormalized: string };
+  /**
+   * D2 — `only`: emissão do convite de recuperação (a autoridade é a cadeia de dupla confirmação, não o vínculo do emissor);
+   * `fallback`: aceite/reenvio — tenta a autoridade institucional normal e, só se ela falhar para papel `admin`, a cadeia de recuperação.
+   */
+  recovery?: { mode: "only" | "fallback"; emailNormalized: string };
 }): Promise<void> {
+  if (p.recovery?.mode === "only") {
+    await assertRecoveryInTransaction(p.organizationId, p.recovery.emailNormalized, p.role, p.grantorUserId, p.correlationId);
+    return;
+  }
+  if (p.recovery?.mode === "fallback" && p.role === "admin") {
+    try {
+      await assertGrantAuthority({ ...p, recovery: undefined });
+      return;
+    } catch (err) {
+      await assertRecoveryInTransaction(p.organizationId, p.recovery.emailNormalized, p.role, p.grantorUserId, p.correlationId, err);
+      return;
+    }
+  }
   if (p.role === "owner") {
     const allowed = p.bootstrap !== false && await organizationHasNoActiveMembers(p.organizationId) && (
       p.bootstrap === "onboarding"
@@ -215,6 +275,7 @@ async function assertInvitationStillGranted(row: InstitutionalInvitation, accept
     await assertGrantAuthority({
       organizationId: row.organizationId, grantorUserId: row.createdByUserId, role: row.role, operation: "invitation.accept",
       correlationId, bootstrap: { emailNormalized: row.emailNormalized },
+      recovery: { mode: "fallback", emailNormalized: row.emailNormalized },
     });
   } catch {
     log.warn("invitation_accept_denied", { organizationId: row.organizationId, invitationId: row.id, reason: "grantor_without_authority", correlationId });
@@ -239,6 +300,7 @@ export async function createInvitation(input: CreateInvitationInput): Promise<In
   await assertGrantAuthority({
     organizationId: input.organizationId, grantorUserId: input.createdByUserId, role: input.role, operation: "invitation.create",
     correlationId: input.correlationId, bootstrap: input.bootstrap === "tenant_onboarding" ? "onboarding" : false,
+    recovery: input.accessRecovery && input.bootstrap !== "tenant_onboarding" ? { mode: "only", emailNormalized } : undefined,
   });
   if (targetUser) {
     const activeMembers = await getMembersOfOrg(input.organizationId);
@@ -573,9 +635,10 @@ export async function acceptInvitation(input: AcceptInvitationInput): Promise<Ac
   const openId = nanoid();
 
   let createdUserId!: number;
+  let recoveryUsed = false;
   try {
     await db.transaction(async tx => {
-      await reassertGrantorInTx(tx as unknown as AuthorityExecutor, row, input.correlationId);
+      const recoveryGrant = await reassertGrantorInTx(tx as unknown as AuthorityExecutor, row, input.correlationId);
       await tx.insert(users).values({
         openId,
         email: row.emailNormalized,
@@ -602,6 +665,12 @@ export async function acceptInvitation(input: AcceptInvitationInput): Promise<Ac
         .update(institutionalInvitations)
         .set({ status: "accepted", acceptedAt: now, acceptedByUserId: createdUserId, activeKey: null })
         .where(eq(institutionalInvitations.id, row.id));
+      if (recoveryGrant) {
+        await consumeRecoveryGrant(tx as unknown as ProcurementExecutor, recoveryGrant, {
+          acceptingUserId: createdUserId, acceptingName: input.name, invitationId: row.id, correlationId: input.correlationId ?? "",
+        });
+        recoveryUsed = true;
+      }
     });
   } catch (err) {
     if (isDuplicateEntryError(err)) {
@@ -618,6 +687,13 @@ export async function acceptInvitation(input: AcceptInvitationInput): Promise<Ac
     entityId: row.id,
     correlationId: input.correlationId,
   });
+
+  if (recoveryUsed) {
+    await logActivity({
+      userId: createdUserId, organizationId: row.organizationId, action: "tenant.access_recovery.completed", entityType: "invitation",
+      entityId: row.id, correlationId: input.correlationId,
+    });
+  }
 
   log.info("invitation_accepted_new_account", { organizationId: row.organizationId, userId: createdUserId, correlationId: input.correlationId });
 
@@ -657,8 +733,9 @@ export async function acceptExistingInvitation(input: AcceptExistingInvitationIn
     throw new TRPCError({ code: "CONFLICT", message: MEMBER_ALREADY_EXISTS });
   }
 
+  let recoveryUsed = false;
   await db.transaction(async tx => {
-    await reassertGrantorInTx(tx as unknown as AuthorityExecutor, row, input.correlationId);
+    const recoveryGrant = await reassertGrantorInTx(tx as unknown as AuthorityExecutor, row, input.correlationId);
     await tx
       .insert(organizationMembers)
       .values({
@@ -674,7 +751,21 @@ export async function acceptExistingInvitation(input: AcceptExistingInvitationIn
       .update(institutionalInvitations)
       .set({ status: "accepted", acceptedAt: now, acceptedByUserId: input.userId, activeKey: null })
       .where(eq(institutionalInvitations.id, row.id));
+    if (recoveryGrant) {
+      const [acceptor] = await tx.select({ name: users.name }).from(users).where(eq(users.id, input.userId)).limit(1);
+      await consumeRecoveryGrant(tx as unknown as ProcurementExecutor, recoveryGrant, {
+        acceptingUserId: input.userId, acceptingName: acceptor?.name ?? "", invitationId: row.id, correlationId: input.correlationId ?? "",
+      });
+      recoveryUsed = true;
+    }
   });
+
+  if (recoveryUsed) {
+    await logActivity({
+      userId: input.userId, organizationId: row.organizationId, action: "tenant.access_recovery.completed", entityType: "invitation",
+      entityId: row.id, correlationId: input.correlationId,
+    });
+  }
 
   await logActivity({
     userId: input.userId,

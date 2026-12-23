@@ -12,12 +12,13 @@ import {
   commercialContractsTable,
   commercialInvoicesTable,
   commercialReceiptsTable,
+  licensedModuleEventsTable,
   organizations,
 } from "../../drizzle/schema";
 import { requireControlCenterDb } from "./controlCenterShared";
 import { costMilliMicroUsd } from "../domain/aiCostMethodology";
 import { listPlatformLicensePairs } from "./licenseGovernance";
-import { calendarDateInSaoPaulo } from "../domain/licenseResolution";
+import { calendarDateInSaoPaulo, licenseStateAllowsNewOperations, type LicenseState } from "../domain/licenseResolution";
 import { calendarDaysBetween, type AlertSnapshot } from "../domain/controlCenterAlerts";
 import { getBusinessDomainDefinition, ALL_BUSINESS_DOMAIN_CODES, type BusinessDomainCode } from "../domain/businessDomain";
 
@@ -159,6 +160,58 @@ export async function getFinanceDashboard(now: Date = new Date()) {
   };
 }
 
+/**
+ * D3 (COMMERCIAL-GOVERNANCE-FAST-01) — retrato de coerência cliente × contrato × licença, SOMENTE LEITURA e derivado do
+ * estado canônico (nada é copiado nem persistido). Só entram órgãos com ao menos uma licença que concede novas operações
+ * (ativa / a vencer). A justificativa é o `reason` da última concessão/renovação da licença vigente (campo já existente).
+ */
+async function loadCoherenceSnapshot(
+  pairs: Awaited<ReturnType<typeof listPlatformLicensePairs>>,
+  moduleLabel: (code: string) => string,
+): Promise<NonNullable<AlertSnapshot["coherence"]>> {
+  const granting = pairs.filter((p) => licenseStateAllowsNewOperations(p.state as LicenseState));
+  if (granting.length === 0) return [];
+  const db = await requireControlCenterDb();
+  const orgIds = Array.from(new Set(granting.map((p) => p.organizationId)));
+  const orgs = await db.select({ id: organizations.id, nome: organizations.nome }).from(organizations).where(inArray(organizations.id, orgIds));
+  const clients = await db.select({
+    id: commercialClientsTable.id, legalName: commercialClientsTable.legalName, status: commercialClientsTable.commercialStatus,
+    organizationId: commercialClientsTable.organizationId,
+  }).from(commercialClientsTable).where(inArray(commercialClientsTable.organizationId, orgIds));
+  const clientIds = clients.map((c) => c.id);
+  const contracts = clientIds.length
+    ? await db.select({
+        id: commercialContractsTable.id, clientId: commercialContractsTable.clientId, contractNumber: commercialContractsTable.contractNumber,
+        status: commercialContractsTable.status, startsOn: commercialContractsTable.startsOn, endsOn: commercialContractsTable.endsOn,
+      }).from(commercialContractsTable).where(inArray(commercialContractsTable.clientId, clientIds))
+    : [];
+  const licenseIds = granting.map((p) => p.licenseId).filter((id): id is string => !!id);
+  const events = licenseIds.length
+    ? await db.select({
+        licensedModuleId: licensedModuleEventsTable.licensedModuleId, action: licensedModuleEventsTable.action,
+        reason: licensedModuleEventsTable.reason, id: licensedModuleEventsTable.id,
+      }).from(licensedModuleEventsTable)
+        .where(and(inArray(licensedModuleEventsTable.licensedModuleId, licenseIds), inArray(licensedModuleEventsTable.action, ["grant", "renew"])))
+        .orderBy(desc(licensedModuleEventsTable.id))
+    : [];
+  const latestReason = new Map<string, string | null>();
+  for (const e of events) if (!latestReason.has(e.licensedModuleId)) latestReason.set(e.licensedModuleId, e.reason);
+  const orgName = new Map(orgs.map((o) => [o.id, o.nome]));
+  return orgIds.map((organizationId) => {
+    const client = clients.find((c) => c.organizationId === organizationId) ?? null;
+    return {
+      organizationId,
+      organizationName: orgName.get(organizationId) ?? `Organização ${organizationId}`,
+      client: client ? { id: client.id, legalName: client.legalName, status: client.status } : null,
+      contracts: client ? contracts.filter((c) => c.clientId === client.id).map(({ clientId: _c, ...rest }) => rest) : [],
+      licenses: granting.filter((p) => p.organizationId === organizationId).map((p) => ({
+        moduleCode: p.code, moduleLabel: moduleLabel(p.code), state: p.state, plan: p.plan,
+        registeredReason: p.licenseId ? latestReason.get(p.licenseId) ?? null : null,
+      })),
+    };
+  }).sort((a, b) => a.organizationId - b.organizationId);
+}
+
 /** Retrato do livro para os alertas (contratos, notas, empenhos e licenças). */
 export async function getAlertSnapshot(now: Date = new Date()): Promise<AlertSnapshot> {
   const db = await requireControlCenterDb();
@@ -170,14 +223,17 @@ export async function getAlertSnapshot(now: Date = new Date()): Promise<AlertSna
     .where(eq(commercialContractsTable.status, "active"));
   const invoices = await issuedInvoicesWithReceived();
   const commitments = await commitmentsWithBalance();
-  const pairs = (await listPlatformLicensePairs(now)).filter((p) => p.state === "expiring_soon");
+  const allPairs = await listPlatformLicensePairs(now);
+  const pairs = allPairs.filter((p) => p.state === "expiring_soon");
   const orgIds = Array.from(new Set(pairs.map((p) => p.organizationId)));
   const orgs = orgIds.length ? await db.select({ id: organizations.id, nome: organizations.nome }).from(organizations).where(inArray(organizations.id, orgIds)) : [];
   const orgName = new Map(orgs.map((o) => [o.id, o.nome]));
   const moduleLabel = (code: string) =>
     (ALL_BUSINESS_DOMAIN_CODES as readonly string[]).includes(code) ? getBusinessDomainDefinition(code as BusinessDomainCode).name : code;
+  const coherence = await loadCoherenceSnapshot(allPairs, moduleLabel);
   return {
     contracts,
+    coherence,
     invoices: invoices.map((i) => ({
       id: i.id, contractId: i.contractId, invoiceNumber: i.invoiceNumber, clientName: i.clientName, status: i.status,
       dueOn: i.dueOn, netCents: i.netCents, receivedCents: i.receivedCents,

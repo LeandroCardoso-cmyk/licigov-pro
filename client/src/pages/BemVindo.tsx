@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { APP_LOGO, APP_TITLE } from "@/const";
 import { orgRoleLabel } from "@/utils/orgRoleLabels";
 import { hasSeenWelcome, markWelcomeSeen } from "@/utils/welcomeGate";
+import { firstStepsForRole } from "@/utils/firstSteps";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
 /**
@@ -27,9 +28,9 @@ export default function BemVindo() {
     if (alreadySeen) navigate("/dashboard");
   }, [alreadySeen, navigate]);
 
-  const enter = () => {
+  const enter = (path = "/dashboard") => {
     markWelcomeSeen(localStorage);
-    navigate("/dashboard");
+    navigate(path);
   };
 
   if (alreadySeen) return null;
@@ -76,10 +77,23 @@ export default function BemVindo() {
                   </div>
                 )}
               </div>
+              <div className="rounded-lg border p-4 text-left space-y-2" aria-label="Primeiros passos">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">Primeiros passos</p>
+                <ol className="space-y-2">
+                  {firstStepsForRole(role).map((step, i) => (
+                    <li key={step.key}>
+                      <button type="button" className="w-full text-left rounded-md p-2 hover:bg-muted/60" onClick={() => enter(step.path)}>
+                        <span className="font-medium text-foreground">{i + 1}. {step.title}</span>
+                        <span className="block text-sm text-muted-foreground">{step.hint}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
           )}
 
-          <Button className="w-full h-12 text-base font-semibold" size="lg" onClick={enter}>
+          <Button className="w-full h-12 text-base font-semibold" size="lg" onClick={() => enter()}>
             Entrar no sistema
           </Button>
         </CardContent>

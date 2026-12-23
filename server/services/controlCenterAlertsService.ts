@@ -27,7 +27,16 @@ export const ALERT_CAPABILITY: Record<ControlCenterAlertType, PlatformCapability
   invoice_overdue: "finance.manage",
   commitment_low_balance: "finance.manage",
   license_expiring: "licensing.manage",
+  // Coerência contrato × cliente × licença (COMMERCIAL-GOVERNANCE-FAST-01 D3): só painel, área de licenciamento.
+  license_without_client: "licensing.manage",
+  license_without_active_contract: "licensing.manage",
+  client_not_active_with_license: "licensing.manage",
 };
+
+/** Alertas de coerência são informativos e exclusivos do painel: não geram mensagem externa nova. */
+export const PANEL_ONLY_ALERT_TYPES: ReadonlySet<ControlCenterAlertType> = new Set<ControlCenterAlertType>([
+  "license_without_client", "license_without_active_contract", "client_not_active_with_license",
+]);
 
 export class ControlCenterAlertsDisabledError extends Error {
   constructor() {
@@ -51,7 +60,7 @@ export function alertsVisibleTo(alerts: readonly ControlCenterAlert[], can: (c: 
  */
 export async function enqueueAlertEmails(actor: ControlCenterActor, now: Date = new Date()) {
   if (!getControlCenterPolicyConfig().alertEmailsEnabled) throw new ControlCenterAlertsDisabledError();
-  const alerts = await listActiveAlerts(now);
+  const alerts = (await listActiveAlerts(now)).filter((a) => !PANEL_ONLY_ALERT_TYPES.has(a.type));
   const staff = await listPlatformStaff();
   const recipients: Array<{ userId: number; email: string; can: (c: PlatformCapability) => boolean }> = [];
   for (const member of staff) {

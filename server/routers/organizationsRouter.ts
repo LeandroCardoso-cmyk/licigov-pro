@@ -14,7 +14,9 @@ import {
   getUserWorkspaceMemberships,
   updateOrganization,
   createOrganization,
-  countActiveAdmins,
+  LastActiveAdminError,
+  mutateMemberGuardingLastAdmin,
+  type OrgWriteExecutor,
   setMemberAtivo,
 } from "../db/organizations";
 import { createAuditLog, getUserByEmail } from "../db";
@@ -33,14 +35,16 @@ import { SELF_GRANT_MESSAGE, roleRankAtLeast } from "../domain/institutionalAuth
  * pode deixar a organização sem nenhum admin/owner ATIVO. `owner` já é protegido separadamente
  * (nunca pode ser alterado/removido por esta API) — este guard cobre o caso de `admin`.
  */
-async function assertNotLastActiveAdmin(organizationId: number, targetRole: string): Promise<void> {
-  if (targetRole !== "admin") return; // owner já bloqueado antes de chegar aqui; demais papéis não contam
-  const activeAdmins = await countActiveAdmins(organizationId);
-  if (activeAdmins <= 1) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: LAST_TENANT_ADMIN,
-    });
+/**
+ * COMMERCIAL-GOVERNANCE-FAST-01 — a verificação e a mutação agora acontecem na MESMA transação, sob a trava do órgão
+ * (`mutateMemberGuardingLastAdmin`): duas desativações/rebaixamentos cruzados simultâneos não deixam mais o órgão sem admin.
+ */
+async function mutateGuardingLastAdmin(organizationId: number, targetUserId: number, mutate: (tx: OrgWriteExecutor) => Promise<void>, resultingRole?: string): Promise<void> {
+  try {
+    await mutateMemberGuardingLastAdmin(organizationId, targetUserId, mutate, resultingRole);
+  } catch (err) {
+    if (err instanceof LastActiveAdminError) throw new TRPCError({ code: "CONFLICT", message: LAST_TENANT_ADMIN });
+    throw err;
   }
 }
 
@@ -252,11 +256,8 @@ export const organizationsRouter = router({
     // PR A.1 — rebaixar o último admin ativo deixaria a organização sem ninguém que possa
     // gerenciar membros/convites. Só se aplica quando o alvo É admin hoje (owner já é bloqueado
     // acima; rebaixar operator/manager/viewer nunca reduz a contagem de admins).
-    if (target.role === "admin" && input.role !== "admin") {
-      await assertNotLastActiveAdmin(ctx.organizationId!, target.role);
-    }
-
-    await updateMemberRole(ctx.organizationId!, input.userId, input.role);
+    // Sempre pelo guard: ele relê o papel do alvo SOB a trava do órgão (o `target.role` lido acima pode estar defasado).
+    await mutateGuardingLastAdmin(ctx.organizationId!, input.userId, (tx) => updateMemberRole(ctx.organizationId!, input.userId, input.role, tx), input.role);
 
     await logFromCtx(ctx as TrpcAuditCtx, null, "org.member_role_updated", {
       entityType: "OrganizationMember",
@@ -295,9 +296,7 @@ export const organizationsRouter = router({
       });
     }
 
-    await assertNotLastActiveAdmin(ctx.organizationId!, target.role);
-
-    await removeMemberFromOrg(ctx.organizationId!, input.userId);
+    await mutateGuardingLastAdmin(ctx.organizationId!, input.userId, (tx) => removeMemberFromOrg(ctx.organizationId!, input.userId, tx));
 
     await logFromCtx(ctx as TrpcAuditCtx, null, "org.member_removed", {
       entityType: "OrganizationMember",
@@ -347,9 +346,7 @@ export const organizationsRouter = router({
       return { success: true }; // idempotente — já estava desativado
     }
 
-    await assertNotLastActiveAdmin(ctx.organizationId!, target.role);
-
-    await setMemberAtivo(ctx.organizationId!, input.userId, false);
+    await mutateGuardingLastAdmin(ctx.organizationId!, input.userId, (tx) => setMemberAtivo(ctx.organizationId!, input.userId, false, undefined, tx));
 
     await logFromCtx(ctx as TrpcAuditCtx, null, "member.deactivated", {
       entityType: "OrganizationMember",
