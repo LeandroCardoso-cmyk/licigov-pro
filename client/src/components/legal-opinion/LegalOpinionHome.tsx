@@ -4,6 +4,7 @@ import { ArrowLeft, Inbox } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import InstitutionalInbox from "./InstitutionalInbox";
 import LawyerDashboard from "./LawyerDashboard";
+import StandaloneOpinionRequest from "./StandaloneOpinionRequest";
 import RequestContextPanel from "./RequestContextPanel";
 import LegalOpinionEditor from "./LegalOpinionEditor";
 import LegalOpinionViewer from "./LegalOpinionViewer";
@@ -75,10 +76,11 @@ export default function LegalOpinionHome() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         {/* Coluna esquerda: caixa / painel */}
-        <div className="lg:col-span-2">
+        <div className="space-y-4 lg:col-span-2">
           {tab === "inbox"
             ? <InstitutionalInbox onOpenWorkspace={setWorkspaceId} />
             : <LawyerDashboard onOpenWorkspace={setWorkspaceId} />}
+          <StandaloneOpinionRequest />
         </div>
 
         {/* Coluna direita: trabalho sobre o parecer selecionado */}

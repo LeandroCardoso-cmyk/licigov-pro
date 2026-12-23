@@ -4,7 +4,7 @@ import DemandQuantityNotice from "./DemandQuantityNotice";
 import DfdComplements from "./DfdComplements";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 import GovernedFieldsCapture from "./GovernedFieldsCapture";
-import { useSubjectScope } from "./contractingSubjectScope";
+import { ContractingSubjectProvider, useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
 import { REF_LABEL, effectivePins, pendingResolutionHint, shortHash, variableLabel, type OfficialPin, type RefKind, type ReferenceView } from "@/lib/directInstructionComposition";
@@ -23,26 +23,28 @@ import { BOUND_KIND_LABEL, SECTION_EDITABLE_KINDS, boundComposeRequest, boundDra
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `btd-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 type Props =
-  | { kind: Exclude<BoundKind, "contrato">; processId: string; reference: string; onComposed?: () => void | Promise<unknown> }
-  | { kind: "contrato"; contractId: string; reference: string; onComposed?: () => void | Promise<unknown> };
+  | { kind: Exclude<BoundKind, "contrato" | "rescisao">; processId: string; reference: string; onComposed?: () => void | Promise<unknown> }
+  | { kind: "contrato" | "rescisao"; contractId: string; reference: string; onComposed?: () => void | Promise<unknown> };
 
 export default function BoundTemplateDraftSection(props: Props & { onModelBound?: (bound: boolean) => void }) {
   const scoped = useSubjectScope();
+  const { kind: scopedKind } = useContractingSubject();
   const { hasRole } = useOrgRole();
   const canAuthor = hasRole("operator");
   const [chosen, setChosen] = React.useState<Partial<Record<RefKind, OfficialPin>>>({});
-  const isContract = props.kind === "contrato";
+  const isContract = props.kind === "contrato" || props.kind === "rescisao";
+  const procId = "processId" in props ? props.processId : "";
   const prep = trpc.procurementProcess.boundTemplateComposition.useQuery(
-    scoped({ processId: isContract ? "" : props.processId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato"> }),
+    scoped({ processId: procId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato" | "rescisao"> }),
     { enabled: !isContract && !!(props as { processId?: string }).processId, retry: false },
   );
-  const contract = trpc.contractWorkspace.templateComposition.useQuery({ contractId: isContract ? props.contractId : "" }, { enabled: isContract, retry: false });
+  const contract = trpc.contractWorkspace.templateComposition.useQuery({ contractId: isContract ? props.contractId : "", kind: props.kind === "rescisao" ? "rescisao" : "contrato" }, { enabled: isContract, retry: false });
   const base = isContract ? contract : prep;
   const references = (base.data?.references ?? []) as ReferenceView[];
   const pins = effectivePins(references, chosen);
   const pinned = Object.keys(pins).length > 0;
   const withPins = trpc.procurementProcess.boundTemplateComposition.useQuery(
-    scoped({ processId: isContract ? "" : props.processId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato">, officialPins: pins }),
+    scoped({ processId: procId, documentKind: (isContract ? "dfd" : props.kind) as Exclude<BoundKind, "contrato" | "rescisao">, officialPins: pins }),
     { enabled: !isContract && pinned, retry: false },
   );
   const view = !isContract && pinned ? (withPins.data ?? base.data) : base.data;
@@ -86,7 +88,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
       // A rota comum identifica o sujeito pelo id (âncora tipada no servidor): o pedido não leva `subjectKind`.
       const r = await compose.mutateAsync(boundComposeRequest({
         kind: props.kind, processId, title: boundDraftTitle(props.kind, props.reference), pins, draftHash: draft?.contentHash ?? null, confirmReplace,
-        ...(isContract ? { contractId: props.contractId } : {}),
+        ...(isContract ? { contractId: props.contractId, legalOpinionId: (view as { legalOpinionId?: string | null }).legalOpinionId ?? null } : {}),
       }));
       setNeedsReplaceConfirm(false);
       await refresh();
@@ -173,6 +175,14 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
       {model.status === "BOUND" && view.governed && !isContract && !isDfd && (
         <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} />
       )}
+      {/* DIRECT-CONTRACT-EXTINCTION-DELTA-01 — extinção de contrato derivado da Direta: dados gravados no registro do próprio contrato (instrução protegida). */}
+      {model.status === "BOUND" && view.governed && isContract && (view as { governedTarget?: { kind: string; contractId: string } | null }).governedTarget?.kind === "contract_extinction" && (
+        <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} extinctionContractId={props.contractId} />
+      )}
+      {/* DIRECT-CONTRACT-MODEL-ADOPTION-01 — minuta contratual de contrato derivado da Direta: dados da minuta gravados no registro do próprio contrato. */}
+      {model.status === "BOUND" && view.governed && isContract && (view as { governedTarget?: { kind: string; contractId: string } | null }).governedTarget?.kind === "contract_minute" && (
+        <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} minuteContractId={props.contractId} />
+      )}
       {model.status === "BOUND" && !view.canCompose && view.compositionBlockedReason && preflight?.status !== "BLOCKED" && (
         <p className="text-xs text-amber-700 dark:text-amber-300">{plainMessage(view.compositionBlockedReason)}</p>
       )}
@@ -243,7 +253,10 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
         <DfdComplements processId={processId} governed={view.governed} gaps={preflight?.status === "READY_FOR_COMPOSITION" ? preflight : null} blocked={preflight?.status === "BLOCKED"} onRecorded={refresh} />
       )}
       {exportOpen && draft && processId && (
-        <DraftSnapshotExportDialog processId={processId} kind={props.kind} subject={exportSubjectOf(props.kind, isContract ? props.contractId : undefined)} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
+        // Contrato derivado da Direta: o sujeito tipado do processo de origem é declarado ao servidor (a Licitação mantém o payload inalterado).
+        <ContractingSubjectProvider kind={isContract && view.subjectKind === "direta" ? "direta" : scopedKind}>
+          <DraftSnapshotExportDialog processId={processId} kind={props.kind} subject={exportSubjectOf(props.kind, isContract ? props.contractId : undefined)} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
+        </ContractingSubjectProvider>
       )}
     </section>
   );

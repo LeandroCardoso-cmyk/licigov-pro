@@ -200,6 +200,16 @@ export const DIRECT_PROCUREMENT_RBAC_MATRIX = {
     rationale: "Registro da ratificação (ato institucional). manager+ é só o PISO técnico de quem REGISTRA; a autoridade que decidiu é declarada (decidedBy ≠ recordedBy) e sua competência não é validada pelo sistema (R4.2 pendente) — PR-07.",
     sideEffects: "institutional_decisions (INSERT append-only, revisão CAS, idempotência) + etapa RATIFICATION só se 'ratificado' + process_timeline(approval, id estável). Sem IA/notificação.",
   },
+  recordPublicity: {
+    rbacClass: "INSTITUTIONAL_DECISION", oldBuilder: "tenantProcedure", minRole: "manager", newBuilder: 'institutionalProcedure("manager")',
+    rationale: "C3 — registro da divulgação DECLARADA da contratação direta (ato externo; o sistema não publica nem verifica o portal). Mesmo piso técnico e mesma exigência de membership real da ratificação; exige ratificação corrente; autoridade declarada ≠ quem registra.",
+    sideEffects: "institutional_decisions (INSERT append-only, revisão CAS, idempotência) + process_timeline(change, id estável). Sem IA/notificação.",
+  },
+  getPublicity: {
+    rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
+    rationale: "C3 — leitura das divulgações declaradas da contratação direta, escopada pelo órgão do contexto.",
+    sideEffects: "Nenhum.",
+  },
   getInstructionGovernance: {
     rbacClass: "READ", oldBuilder: "tenantProcedure", minRole: null, newBuilder: "tenantProcedure",
     rationale: "PROMPT 15.1 — leitura da situação da instrução (em elaboração/protegida/reaberta/histórica) derivada dos atos registrados, escopada pelo órgão do contexto.",

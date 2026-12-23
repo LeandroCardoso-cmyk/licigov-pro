@@ -151,7 +151,12 @@ describe.skipIf(!DB)("NEW-007 — roteamento jurídico e proveniência do parece
 
   it("pedido técnico legítimo ao Controle Interno segue pelo genérico (criar → receber → responder ⇒ RETURNED)", async () => {
     const c = (await caller(U.operator)).institutionalRequest;
-    const { request } = await c.createRequest({ sourceDomain: "contratos", destinationDomain: "controle_interno", requestType: "CONTROL_REVIEW", referenceProcessId: `ctw-${RUN}`.slice(0, 20), title: "Revisão do Controle Interno" });
+    // ADOPTION-FAST-01 — a referência de um pedido que parte de Contratos passou a ser VERIFICADA: contrato SINTÉTICO do próprio órgão.
+    const { createContractWorkspace } = await import("../../domain/contractWorkspace");
+    const { insertContractWorkspace } = await import("../../db/contractWorkspace");
+    const ctw = createContractWorkspace({ organizationId: ORG_A, originType: "avulso", contractNumber: `CT-N7R-${RUN}`.slice(0, 30), contractor: "Fornecedor Sintético", object: "Objeto sintético", value: 1000, term: "12 meses", status: "minuta", correlationId: `n7r-ctw-${RUN}`, createdBy: U.operator });
+    await insertContractWorkspace(ctw);
+    const { request } = await c.createRequest({ sourceDomain: "contratos", destinationDomain: "controle_interno", requestType: "CONTROL_REVIEW", referenceProcessId: ctw.id, title: "Revisão do Controle Interno" });
     await c.receiveRequest({ requestId: request.id });
     const r = await c.respond({ requestId: request.id, responseType: "revisao", responseStatus: "com_ressalvas", comments: "Ressalvas técnicas." });
     expect(r.request.status).toBe("RETURNED");

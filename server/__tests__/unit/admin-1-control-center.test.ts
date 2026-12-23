@@ -207,16 +207,17 @@ describe("estrutura — Control Center isolado do tenant e enforcement central",
     expect(read("server/routers.ts")).toMatch(/controlCenter:\s*controlCenterRouter/);
   });
 
-  it("as 11 entradas exclusivas mapeadas aplicam requireModuleLicense com o domínio correto", () => {
+  it("as entradas exclusivas mapeadas aplicam requireModuleLicense com o domínio correto", () => {
     const expectations: Array<[string, string, number]> = [
       ["server/routers/procurementProcessRouter.ts", "processo_licitatorio", 1],
+      ["server/routers/procurementProcessRouter.ts", "parecer_juridico", 1],
       ["server/routers/directProcurementRouter.ts", "contratacao_direta", 1],
       ["server/routers/directProcurementRouter.ts", "parecer_juridico", 1],
       ["server/routers/directContractsRouter.ts", "contratacao_direta", 1],
       ["server/routers/contractsRouter.ts", "contratos", 1],
       ["server/routers/contractWorkspaceRouter.ts", "contratos", 2],
       ["server/routers/contractWorkspaceRouter.ts", "parecer_juridico", 1],
-      ["server/routers/legalOpinionWorkspaceRouter.ts", "parecer_juridico", 1],
+      ["server/routers/legalOpinionWorkspaceRouter.ts", "parecer_juridico", 2],
       ["server/routers/taskRouter.ts", "gestao_departamento", 1],
     ];
     let total = 0;
@@ -225,7 +226,7 @@ describe("estrutura — Control Center isolado do tenant e enforcement central",
       expect({ file, code, count }).toEqual({ file, code, count: n });
       total += n;
     }
-    expect(total).toBe(10);
+    expect(total).toBe(12);
     // ADMIN-6 — o contrato derivado da Contratação Direta aceita a licença de Contratos OU da Direta (11ª entrada).
     const ws = read("server/routers/contractWorkspaceRouter.ts");
     expect(ws).toMatch(/createFromDirectProcurement: orgRoleProcedure\("operator"\)\.use\(requireAnyModuleLicense\(\["contratos", "contratacao_direta"\]\)\)/);

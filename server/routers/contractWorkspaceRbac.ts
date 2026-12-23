@@ -117,6 +117,21 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
     rationale: "CONTRACTUAL-CLOSURE-01 (Frente C) — PREPARATÓRIO: adota a minuta EXATA composta por modelo institucional (pin rascunho + hash, M1 do MESMO aditivo, revalidação STRICT da emissão) como nova versão 'gerado' do termo do aditivo. NÃO formaliza, não assina e não muda status/vigência/valores; mesmo piso de createAddendum/formalizeAddendum.",
     sideEffects: ["official_documents (status gerado, linhagem do instrumento)", "template_manifests (M2)", "process_timeline", "idempotency_keys"],
   },
+  adoptComposedContractTerm: {
+    classes: ["INSTRUMENT_CREATION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "INTEGRATION-FINAL-02 — PREPARATÓRIO: adota a minuta EXATA do contrato composta por modelo institucional (pin rascunho + hash, M1 do MESMO contrato, revalidação STRICT da emissão) como nova versão 'gerado' da linhagem do contrato (a que a formalização pina e o parecer examina). Só com o contrato em minuta. NÃO formaliza, não assina e não ativa; mesmo piso do aditivo.",
+    sideEffects: ["official_documents (status gerado, linhagem do contrato)", "template_manifests (M2)", "process_timeline", "idempotency_keys"],
+  },
+  adoptComposedApostilleTerm: {
+    classes: ["INSTRUMENT_CREATION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "ADOPTION-FAST-01 — PREPARATÓRIO: adota a minuta EXATA do apostilamento composta por modelo institucional (pin rascunho + hash, M1 do MESMO apostilamento, revalidação STRICT da emissão) como nova versão 'gerado' da linhagem do instrumento (a que formalizeApostille pina). Só enquanto não formalizado. NÃO formaliza, não assina e não muda status/vigência/valores; mesmo piso do aditivo.",
+    sideEffects: ["official_documents (status gerado, linhagem do instrumento)", "template_manifests (M2)", "process_timeline", "idempotency_keys"],
+  },
+  adoptComposedExtinctionTerm: {
+    classes: ["INSTRUMENT_CREATION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
+    rationale: "INTEGRATION-FINAL-02 — PREPARATÓRIO: adota o termo de extinção composto por modelo (pin rascunho + hash, M1 do MESMO contrato, revalidação STRICT) como versão 'gerado' da linhagem do termo de extinção. NÃO registra o ato de extinção (extinguishContract), não muda status/vigência.",
+    sideEffects: ["official_documents (status gerado, linhagem do termo de extinção)", "template_manifests (M2)", "process_timeline", "idempotency_keys"],
+  },
   formalizeAddendum: {
     classes: ["STATE_CHANGE", "OFFICIAL_DECISION"], oldBuilder: null, minRole: "manager", requiresRealMembership: true,
     rationale: "PROMPT 08 / D-2 — REGISTRO da formalização (termo assinado fora do sistema: data + referência; parecer governado quando exigido; termo gerado). Único ponto que aplica efeitos: contrato → 'aditado' (máquina de estados) e, no prazo, vencimento/alertas. CAS do aditivo e do status, idempotente, auditado.",
@@ -144,6 +159,14 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
   addendumComposedTerm: {
     classes: ["READ"], oldBuilder: null, minRole: null,
     rationale: "CONTRACTUAL-READINESS-01 (Frente D) — leitura da minuta composta EXATA do aditivo (id, hash, revisão do modelo), das pendências da MESMA revalidação da emissão e da versão vigente do termo; escopo do tenant e do contrato; sem efeitos.", sideEffects: [],
+  },
+  apostilleComposedTerm: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "ADOPTION-FAST-01 — leitura da minuta composta EXATA do apostilamento (id, hash, revisão do modelo, trechos pendentes), das pendências da MESMA revalidação da emissão e da versão vigente do termo; escopo do tenant e do contrato; sem efeitos.", sideEffects: [],
+  },
+  contractComposedTerm: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "INTEGRATION-FINAL-02 — leitura da minuta composta do contrato (ou do termo de extinção): id, hash, revisão do modelo, pendências da MESMA revalidação da emissão e versão vigente do termo; escopo do tenant e do contrato; sem efeitos.", sideEffects: [],
   },
   instrumentFieldsState: {
     classes: ["READ"], oldBuilder: null, minRole: null,

@@ -311,7 +311,7 @@ describe.skipIf(!DB)("R3 / PR-06 — Create ≠ Reset: parecer e contrato (MySQL
     expect(await count(`SELECT COUNT(*) n FROM legal_opinion_drafts WHERE workspace_id = ? AND organization_id = ?`, [wsA, ORG_B])).toBe(0);
 
     // O mesmo payload num workspace do órgão B é uma criação independente.
-    const wsB = await openOpinionWorkspace(ORG_B, lawyerB, lawyerB);
+    const wsB = await openOpinionWorkspace(ORG_B, lawyerB, requesterA);
     const rB = await cB.legalOpinionWorkspace.createDraft({ workspaceId: wsB, ...DRAFT_PAYLOAD });
     expect(rB.draft.organizationId).toBe(ORG_B);
     expect(await opinionSnapshot(ORG_A, wsA)).toBe(beforeA);

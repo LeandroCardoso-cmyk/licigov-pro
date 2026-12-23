@@ -23,6 +23,7 @@ import { templateCanonicalJson, templateHash } from "./semanticHash";
 import { normalizeValue2 } from "./valueTypes2";
 import { canonicalizeIncisos, ppTableProblems } from "../../../shared/ppTableRules";
 import type { VariableCatalog2, VariableSource2 } from "./variableCatalog2";
+import type { ContractingSubjectKind } from "../contractingSubject";
 
 export const GOVERNED_FIELDS_SCHEMA = "governed-fields/1";
 export const BUDGET_DISCLOSURES = ["publico", "sigiloso"] as const;
@@ -60,6 +61,63 @@ export function instrumentKindOfPath(path: string): InstrumentKind | undefined {
     if (INSTRUMENT_PATH_PREFIXES[kind].some((prefix) => path.startsWith(prefix))) return kind;
   }
   return undefined;
+}
+/**
+ * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da EXTINÇÃO (fonte PROCESS do modelo `termo-extincao-contratual`) de um contrato originado de
+ * Contratação Direta RATIFICADA. São fatos pós-contratuais do próprio contrato: nunca entram no registro da instrução (protegido). Gravados no
+ * registro do instrumento `<contrato>:extinction` (escopo INSTRUMENT, mesmo ledger). Contrato de origem licitatória segue no registro do
+ * processo (comportamento inalterado) — por isso NÃO fazem parte de `INSTRUMENT_PATH_PREFIXES`.
+ */
+export const EXTINCTION_PATH_PREFIXES: readonly string[] = Object.freeze(["extincao.", "decisoes.extincao"]);
+/** Designação do gestor do contrato (fato pós-contratual; a instrução da Direta não o declara). */
+export const EXTINCTION_EXACT_PATHS: readonly string[] = Object.freeze(["gestorContrato"]);
+/** Caminho (fonte PROCESS) reservado ao registro da extinção do contrato de origem Direta. */
+export function isExtinctionPath(path: string): boolean {
+  return EXTINCTION_EXACT_PATHS.includes(path) || EXTINCTION_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+/**
+ * DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos PÓS-RATIFICAÇÃO da MINUTA CONTRATUAL (fonte PROCESS dos modelos `contrato-*`) de um contrato originado de
+ * Contratação Direta RATIFICADA: designações (gestor/fiscal), índice de reajuste, decisões de garantia e o ato/resumo de origem do contrato. A instrução
+ * ratificada é protegida e não os declara; ficam no registro do instrumento `<contrato>:contract` (escopo INSTRUMENT, mesmo ledger), com precedência
+ * sobre o registro do processo SÓ quando presentes (uma informação, um preenchimento). Contrato de origem licitatória segue no registro do processo
+ * (comportamento inalterado) — por isso NÃO fazem parte de `INSTRUMENT_PATH_PREFIXES`.
+ */
+export const CONTRACT_MINUTE_PATHS: readonly string[] = Object.freeze([
+  "fiscalContrato", "gestorContrato", "indiceReajuste", "percentualGarantiaContratual",
+  "contrato.atoAutorizacaoContratacao", "contrato.origemResumo", "formaContratacaoDireta",
+  "decisoes.exigeGarantiaContratual", "decisoes.garantiaObraSuperior", "decisoes.garantiaSeguroRetomada", "decisoes.origemContratacao", "decisoes.projetoExecutivoPosterior",
+]);
+/** Caminhos que SÓ os catálogos dos modelos de contrato declaram (ativam o registro da minuta; edital/TR/aditivo/extinção nunca o leem). */
+export const CONTRACT_MINUTE_MARKER_PATHS: readonly string[] = Object.freeze(["contrato.atoAutorizacaoContratacao", "contrato.origemResumo"]);
+/** Caminho (fonte PROCESS) reservado ao registro da minuta contratual do contrato de origem Direta. */
+export function isContractMinutePath(path: string): boolean {
+  return CONTRACT_MINUTE_PATHS.includes(path);
+}
+/**
+ * DOMAIN-ORIGIN-INTEGRITY-01 — a origem da contratação (`decisoes.origemContratacao`, fonte PROCESS dos modelos de contrato e do aditivo) escolhe os
+ * trechos "decorrente do Pregão nº…"/"decorrente de Dispensa nº…", os documentos vinculantes e o prazo de divulgação (art. 94). O registro humano nunca
+ * contradiz o TIPO canônico do processo (Licitação × Contratação Direta): a contradição é recusada na gravação e IGNORADA na leitura (valor legado fica
+ * como história no ledger; a origem volta a ser pendência explícita). Ausente continua ausente: nada é preenchido pelo sistema.
+ */
+export const CONTRACT_ORIGIN_PATH = "decisoes.origemContratacao";
+/** O valor registrado contradiz o tipo canônico do processo? (ausente ⇒ não) */
+export function contradictsCanonicalOrigin(kind: ContractingSubjectKind, value: unknown): boolean {
+  return value !== undefined && value !== (kind === "direta" ? "contratacao_direta" : "licitacao");
+}
+/**
+ * DIRECT-FORM-INTEGRITY-01 — a FORMA da contratação direta declarada nos modelos de contrato (`formaContratacaoDireta`) e na instrução/ata
+ * (`cd.formaContratacao`) repete o tipo do próprio processo (`modality` da visão do sujeito: "dispensa" | "inexigibilidade"), escolhido na criação e
+ * nunca alterado depois. Mesma regra da origem: contradição recusada na gravação e IGNORADA na leitura (legado fica como história e o campo volta a ser
+ * pendência explícita). O sistema nunca converte uma forma em outra nem preenche a ausente. Só vale para a Direta; tipo desconhecido ⇒ falha fechada.
+ */
+export const DIRECT_FORM_PATHS: readonly string[] = Object.freeze(["formaContratacaoDireta", "cd.formaContratacao"]);
+const DIRECT_FORM_BY_MODALITY: ReadonlyMap<string, string> = new Map([
+  ["dispensa", "Dispensa de licitação"], ["inexigibilidade", "Inexigibilidade de licitação"],
+]);
+/** Caminhos da forma cujo valor registrado contradiz o tipo canônico da Contratação Direta (ausente ⇒ nenhum). */
+export function contradictoryDirectFormPaths(subject: { readonly kind: ContractingSubjectKind; readonly modality: string }, fields: Readonly<Record<string, unknown>> | undefined): readonly string[] {
+  if (subject.kind !== "direta" || !fields) return [];
+  return DIRECT_FORM_PATHS.filter((path) => fields[path] !== undefined && fields[path] !== DIRECT_FORM_BY_MODALITY.get(subject.modality));
 }
 /** Recusa estável: fato de instrumento gravado no registro do PROCESSO (ou de outro tipo de instrumento). */
 export const INSTRUMENT_FIELD_OWNED = "INSTRUMENT_FIELD_OWNED";

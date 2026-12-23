@@ -414,7 +414,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     await publishCandidateModel(ORG_A, par.slug, key);
     revsCur = await seedCandidateGoverned(w, par.catalog as any, { tag: `par-${RUN}`, ...revsCur, orgRevision: orgRev, scenario: { ...E2E_SCENARIO } });
     orgRev = revsCur.orgRevision;
-    const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "processo_licitatorio", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: w.processId, title: "Parecer sintético", requestedBy: U[`${ORG_A}:manager`], correlationId: `dmc-par-${RUN}` } as any);
+    const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "processo_licitatorio", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: w.processId, title: "Parecer sintético", requestedBy: U[`${ORG_A}:operator`], correlationId: `dmc-par-${RUN}` } as any);
     const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG_A, lawyerId: U[`${ORG_A}:manager`], correlationId: `dmc-par-ws-${RUN}` });
     await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: par.catalog.version, fields: governedFieldsFor("LEGAL_OPINION", {}, par.catalog as any), expectedRevision: 0, confirm: true, idempotencyKey: key("par-ok"), decision: decision() } as any);
     const pin = { processId: w.processId, documentKind: "parecer", documentType: "parecer_inicial", scope: {}, title: "Parecer jurídico (sintético)" };
@@ -709,7 +709,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // Âncora coerente: instrução da Direta nunca sobre processo licitatório; Edital nunca sobre a Direta; outro órgão ⇒ inexistente.
     const inst = await compose("contratacao-direta", "contr_direta", { ETP: etpPin, PESQUISA: pesquisaPin, TR: trPin });
     // Parecer da Direta (art. 72, III): pedido institucional real do domínio da Direta → workspace do procurador (MECHANISM_ONLY).
-    const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "contratacao_direta", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: ws.id, title: "Parecer sintético da Direta", requestedBy: U[`${ORG_A}:manager`], correlationId: `dmc-cd-par-${RUN}` } as any);
+    const rq = await requestInstitutionalReview({ organizationId: ORG_A, sourceDomain: "contratacao_direta", destinationDomain: "parecer_juridico", requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: ws.id, title: "Parecer sintético da Direta", requestedBy: U[`${ORG_A}:operator`], correlationId: `dmc-cd-par-${RUN}` } as any);
     const op = await openWorkspaceFromRequest({ requestId: rq.request.id, organizationId: ORG_A, lawyerId: U[`${ORG_A}:manager`], correlationId: `dmc-cd-par-ws-${RUN}` });
     const instCatalog = MODEL_PACKAGES.find((x) => x.slug === "contratacao-direta" && !(x.modelKey === "EDITAL_PREGAO_ELETRONICO_BLL" && x.provenance.sourceLogicalVersion === "1.0.1-draft"))!.catalog as any;
     await mgr.institutionalTemplates.governed.recordLegalOpinionFields({ legalOpinionId: op.id, source: "LEGAL_OPINION", catalogVersion: instCatalog.version, fields: governedFieldsFor("LEGAL_OPINION", {}, instCatalog), expectedRevision: 0, confirm: true, idempotencyKey: key("cd-par"), decision: decision() } as any);
