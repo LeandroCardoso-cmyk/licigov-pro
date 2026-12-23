@@ -23,6 +23,7 @@ import { templateCanonicalJson, templateHash } from "./semanticHash";
 import { normalizeValue2 } from "./valueTypes2";
 import { canonicalizeIncisos, ppTableProblems } from "../../../shared/ppTableRules";
 import type { VariableCatalog2, VariableSource2 } from "./variableCatalog2";
+import type { ContractingSubjectKind } from "../contractingSubject";
 
 export const GOVERNED_FIELDS_SCHEMA = "governed-fields/1";
 export const BUDGET_DISCLOSURES = ["publico", "sigiloso"] as const;
@@ -91,6 +92,17 @@ export const CONTRACT_MINUTE_MARKER_PATHS: readonly string[] = Object.freeze(["c
 /** Caminho (fonte PROCESS) reservado ao registro da minuta contratual do contrato de origem Direta. */
 export function isContractMinutePath(path: string): boolean {
   return CONTRACT_MINUTE_PATHS.includes(path);
+}
+/**
+ * DOMAIN-ORIGIN-INTEGRITY-01 — a origem da contratação (`decisoes.origemContratacao`, fonte PROCESS dos modelos de contrato e do aditivo) escolhe os
+ * trechos "decorrente do Pregão nº…"/"decorrente de Dispensa nº…", os documentos vinculantes e o prazo de divulgação (art. 94). O registro humano nunca
+ * contradiz o TIPO canônico do processo (Licitação × Contratação Direta): a contradição é recusada na gravação e IGNORADA na leitura (valor legado fica
+ * como história no ledger; a origem volta a ser pendência explícita). Ausente continua ausente: nada é preenchido pelo sistema.
+ */
+export const CONTRACT_ORIGIN_PATH = "decisoes.origemContratacao";
+/** O valor registrado contradiz o tipo canônico do processo? (ausente ⇒ não) */
+export function contradictsCanonicalOrigin(kind: ContractingSubjectKind, value: unknown): boolean {
+  return value !== undefined && value !== (kind === "direta" ? "contratacao_direta" : "licitacao");
 }
 /** Recusa estável: fato de instrumento gravado no registro do PROCESSO (ou de outro tipo de instrumento). */
 export const INSTRUMENT_FIELD_OWNED = "INSTRUMENT_FIELD_OWNED";

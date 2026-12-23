@@ -32,11 +32,12 @@ import type { VariableDef2 } from "../../domain/institutionalTemplates/variableC
 import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import {
-  cleanupOrgs, decision, governedFieldsFor, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj,
+  cleanupOrgs, ctxOf, decision, governedFieldsFor, publishCandidateModel, seedCandidateGoverned, seedExtraProcess, setFlag, E2E_SCENARIO, syntheticCnpj,
 } from "../helpers/institutionalTemplatesE2eWorld";
 import { sampleValue } from "../helpers/institutionalTemplatesBllHarness";
 import { isContractMinutePath } from "../../domain/institutionalTemplates/governedSources";
 import { createFromProcurement } from "../../services/contractService";
+import { GovernedSourceService } from "../../services/institutionalTemplates/governedSourceService";
 
 const aiCalls = vi.hoisted(() => ({ llm: 0 }));
 vi.mock("../../_core/llm", async (orig) => {
@@ -302,5 +303,86 @@ describe.skipIf(!DB)("DIRECT-CONTRACT-MODEL-ADOPTION-01 — minuta contratual de
     }
     expect(await nDrafts()).toBe(1);
     expect(await directSnap()).toBe(snap0);
+  }, 600_000);
+
+  it("DOMAIN-ORIGIN-INTEGRITY-01 — origem registrada que contradiz o tipo do processo: recusada na rota, ignorada quando legada, nunca escolhe o ramo da minuta (Direta e Licitação)", async () => {
+    const mgr = await caller(U[`${ORG}:manager`], ORG);
+    const opr = await caller(U[`${ORG}:operator`], ORG);
+    const xmgr = await caller(U[`${ORG_X}:manager`], ORG_X);
+    const ctr = MODEL_PACKAGES.find((x) => x.slug === "contrato-prestacao-servicos")!;
+    const vars = (ctr.catalog as { vars: readonly VariableDef2[] }).vars;
+    const minuteNames = vars.filter((v) => v.source === "PROCESS" && isContractMinutePath(v.path)).map((v) => v.name);
+    const LICITACAO = /decorrente do Preg|e do edital|o edital do|20 \(vinte\) dias úteis/;
+    const DIRETA = /decorrente de Dispensa|ato que autorizou a contratação direta|10 \(dez\) dias úteis/;
+    const orgRevision = async () => Number((await rows("SELECT COALESCE(MAX(revision), 0) r FROM institutional_decisions WHERE organization_id = ? AND subject_type = 'institutional.policy' AND subject_id = 'governed-fields'", [ORG]))[0].r);
+    const record = async (processId: string) => {
+      const d = (await rows<{ revision: number; evidence: unknown }>("SELECT revision, evidence FROM institutional_decisions WHERE organization_id = ? AND subject_id = ? AND subject_type = 'procurement.source_fields' ORDER BY revision DESC LIMIT 1", [ORG, processId]))[0];
+      const ev = (typeof d.evidence === "string" ? JSON.parse(d.evidence) : d.evidence) as string[];
+      return { revision: d.revision, fields: JSON.parse(ev.find((e) => e.startsWith("payload:"))!.slice(8)).sections.PROCESS as Record<string, unknown> };
+    };
+    const putProcess = (as: any, processId: string, r: { revision: number; fields: Record<string, unknown> }, origem: string, k = key("orig")) => as.institutionalTemplates.governed.recordProcessFields({
+      processId, source: "PROCESS", catalogVersion: ctr.catalog.version, fields: { ...r.fields, "decisoes.origemContratacao": origem }, expectedRevision: r.revision, confirm: true, idempotencyKey: k, decision: decision(),
+    } as any) as Promise<any>;
+    // Registro LEGADO contraditório (gravado antes da recusa existir): só pelo serviço, na fixture descartável; a rota já não o aceita.
+    const seedLegacy = async (processId: string, origem: string) => {
+      const r = await record(processId);
+      await new GovernedSourceService(createTemplateWorkflowPorts().catalog).recordProcessFields(ctxOf(ORG), {
+        processId, source: "PROCESS", catalogVersion: ctr.catalog.version, fields: { ...r.fields, "decisoes.origemContratacao": origem }, expectedRevision: r.revision, confirm: true, idempotencyKey: key("legado"), decision: decision(),
+      });
+    };
+    const minuta = async (processId: string) => (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'contrato'", [ORG, processId]))[0].content;
+    const gen = (processId: string, contractId: string, over: Record<string, unknown> = {}) => mgr.institutionalTemplates.compose.generate({ processId, documentKind: "contrato", documentType: "contrato", scope: {}, title: "Minuta do Contrato (sintética)", subjects: { contractId }, ...over } as any) as Promise<any>;
+    const recompose = async (processId: string, contractId: string) => gen(processId, contractId, { recompose: { expectedContentHash: draftContentHash(await minuta(processId)), confirmReplace: true } });
+
+    // ── Contratação Direta ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    const dws = (await opr.directProcurement.createProcess({ processNumber: `${String((Date.now() + 5) % 100000).padStart(5, "0")}/2026`, object: "Contratação direta sintética (MECHANISM_ONLY)", procurementType: "inexigibilidade", startOption: "sem_dfd", legalBasis: "Art. 74, III, f" } as never)).workspace.id as string;
+    const scenario: Record<string, unknown> = { ...E2E_SCENARIO, "processo.naturezaObjeto": "serviço comum" };
+    for (const n of minuteNames) scenario[n] = undefined;
+    await seedCandidateGoverned({ org: ORG, processId: dws, items: [] } as any, ctr.catalog as any, { tag: `ori-d-${RUN}`, scenario, orgRevision: await orgRevision() } as any);
+    const r0 = await record(dws);
+    expect((await err(putProcess(mgr, dws, r0, "licitacao")))?.message).toMatch(/origem deste contrato é a Contratação Direta/);
+    expect((await err(putProcess(opr, dws, r0, "contratacao_direta")))?.code).toBe("FORBIDDEN");
+    expect((await err(putProcess(xmgr, dws, r0, "licitacao")))?.code).toBe("NOT_FOUND");                             // outro órgão: sem revelar o tipo do processo
+    expect((await record(dws)).revision).toBe(r0.revision);                                                         // nenhuma recusa gravou
+    await seedLegacy(dws, "licitacao");
+    const cur: any = await mgr.directProcurement.getRatificationDecision({ workspaceId: dws } as never);
+    await mgr.directProcurement.ratify({ workspaceId: dws, decision: "ratificado", decidedByName: "Autoridade Sintética", decidedByRole: "Secretário(a)", decidedAt: "2026-12-01", basisReference: "Despacho sintético", justification: "Registro sintético de teste (MECHANISM_ONLY).", expectedRevision: cur.currentRevision, idempotencyKey: key("rat") } as never);
+    const cws: any = await mgr.contractWorkspace.createFromDirectProcurement({ directWorkspaceId: dws, contractNumber: `${String((Date.now() + 6) % 100000).padStart(5, "0")}/2026`, contractor: "Fornecedora Sintética Ltda", value: 4567.89, term: "12 meses", idempotencyKey: key("ctr") } as never);
+    const contractId: string = (cws.workspace ?? cws).id;
+    const ratified = JSON.stringify(await rows("SELECT id, outcome, revision, evidence FROM institutional_decisions WHERE organization_id = ? AND subject_id = ? ORDER BY id", [ORG, dws]));
+    const view: any = await opr.contractWorkspace.templateComposition({ contractId, kind: "contrato" } as any);
+    expect((view.governed?.blockingFields ?? []).map((f: any) => f.path)).toContain("decisoes.origemContratacao");  // pendência explícita, com lugar para registrar
+    await gen(dws, contractId);
+    const pend = await minuta(dws);
+    expect(pend).not.toMatch(LICITACAO);
+    expect(pend).not.toMatch(DIRETA);                                                                                // o sistema não preenche a origem
+    expect(pend).toMatch(/\[REVISAR[^\]]*Origem do contrato/);
+    const k = key("ori-min");
+    const putMinute = (origem: string, idempotencyKey: string) => mgr.institutionalTemplates.governed.recordContractMinuteFields({ contractId, source: "PROCESS", catalogVersion: ctr.catalog.version, fields: { "decisoes.origemContratacao": origem }, expectedRevision: 0, confirm: true, idempotencyKey, decision: decision() } as any) as Promise<any>;
+    expect((await err(putMinute("licitacao", key("ori-min-x"))))?.message).toMatch(/Contratação Direta/);
+    expect((await putMinute("contratacao_direta", k)).replayed).toBe(false);
+    expect((await putMinute("contratacao_direta", k)).replayed).toBe(true);
+    await recompose(dws, contractId);
+    expect(await minuta(dws)).toMatch(DIRETA);
+    expect(await minuta(dws)).not.toMatch(LICITACAO);
+    expect(JSON.stringify(await rows("SELECT id, outcome, revision, evidence FROM institutional_decisions WHERE organization_id = ? AND subject_id = ? ORDER BY id", [ORG, dws]))).toBe(ratified);   // ratificação e histórico intactos
+
+    // ── Licitação (caso inverso) ────────────────────────────────────────────────────────────────────────────────────────────────────────
+    const w = await seedExtraProcess(ORG, `ori-l-${RUN}`, 73);
+    await seedCandidateGoverned(w, ctr.catalog as any, { tag: `ori-l-${RUN}`, scenario: { ...E2E_SCENARIO, "processo.naturezaObjeto": "serviço comum", "decisao.origemContratacao": undefined }, orgRevision: await orgRevision() } as any);
+    expect((await err(putProcess(mgr, w.processId, await record(w.processId), "contratacao_direta")))?.message).toMatch(/processo é uma Licitação/);
+    await seedLegacy(w.processId, "contratacao_direta");
+    const lic = await createFromProcurement({ organizationId: ORG, processId: w.processId, contractNumber: `${String((Date.now() + 7) % 100000).padStart(5, "0")}/2026`, contractor: "Outra Fornecedora Ltda", value: 10, correlationId: `ori-lic-${RUN}` });
+    await gen(w.processId, lic.id);
+    expect(await minuta(w.processId)).not.toMatch(DIRETA);
+    expect(await minuta(w.processId)).not.toMatch(LICITACAO);
+    const kl = key("ori-lic");
+    const rl = await record(w.processId);
+    expect((await putProcess(mgr, w.processId, rl, "licitacao", kl)).replayed).toBe(false);                          // correção legítima pela mesma rota (nova revisão)
+    expect((await putProcess(mgr, w.processId, rl, "licitacao", kl)).replayed).toBe(true);
+    expect((await err(putProcess(mgr, w.processId, rl, "licitacao")))?.code).toBe("CONFLICT");                       // CAS
+    await recompose(w.processId, lic.id);
+    expect(await minuta(w.processId)).toMatch(LICITACAO);
+    expect(await minuta(w.processId)).not.toMatch(DIRETA);
   }, 600_000);
 });

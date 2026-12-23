@@ -31,7 +31,7 @@ import { resolveActiveReferenceSet } from "../../../db/legalReference";
 import type { VariableCatalog2 } from "../../../domain/institutionalTemplates";
 import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTemplates/composer";
 import {
-  applyFieldsToData, CONTRACT_MINUTE_MARKER_PATHS, EXTINCTION_PATH_PREFIXES, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
+  applyFieldsToData, CONTRACT_MINUTE_MARKER_PATHS, CONTRACT_ORIGIN_PATH, contradictsCanonicalOrigin, EXTINCTION_PATH_PREFIXES, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
 } from "../../../domain/institutionalTemplates/governedSources";
 import { SUBJECT_BOUND_SOURCES_2, type VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
 import { canonicalDocumentItems, loadApprovedContextItems } from "../../authoring/authoringContext";
@@ -501,7 +501,11 @@ export async function resolveSourcesV2(
         const minuteSection = Object.fromEntries(Object.entries(minuteRecord?.payload.sections.PROCESS ?? {})
           .filter(([path]) => isContractMinutePath(path) && rc.catalog.vars.some((v) => v.source === "PROCESS" && v.path === path)));
         for (const path of Object.keys(minuteSection)) { skip.add(path); deleteNested(data, path); }
-        const governed = await govern(rc, memo, source, data, await processRecordOf(rc, memo), skip);
+        // DOMAIN-ORIGIN-INTEGRITY-01 — origem registrada no processo que contradiz o tipo canônico dele (legado) nunca escolhe o ramo do documento: fica
+        // pendente, e a pessoa a registra no lugar próprio. O registro histórico não é alterado.
+        const processRecord = await processRecordOf(rc, memo);
+        if (contradictsCanonicalOrigin(p.kind, processRecord?.payload.sections.PROCESS?.[CONTRACT_ORIGIN_PATH])) skip.add(CONTRACT_ORIGIN_PATH);
+        const governed = await govern(rc, memo, source, data, processRecord, skip);
         if (minute) {
           try { applyFieldsToData(governed, minuteSection); } catch (e) { throw unavailable(source, "GOVERNED_FIELD_CONFLICT", e instanceof Error ? e.message : "conflito de campos governados"); }
           // A fonte EFETIVA entra no snapshot (digest do M1/M2): a minuta de origem Direta nunca é confundida com a do processo.

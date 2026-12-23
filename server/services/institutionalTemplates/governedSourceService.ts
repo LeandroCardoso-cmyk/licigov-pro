@@ -8,7 +8,7 @@
  */
 import type { TemplateIssue } from "../../domain/institutionalTemplates";
 import {
-  BUDGET_DISCLOSURES, GOVERNED_FIELDS_SCHEMA, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
+  BUDGET_DISCLOSURES, CONTRACT_ORIGIN_PATH, GOVERNED_FIELDS_SCHEMA, contradictsCanonicalOrigin, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
   type BudgetDisclosure, type GovernedPayload, type GovernedScope, type InstrumentKind,
 } from "../../domain/institutionalTemplates/governedSources";
 import { ALWAYS_DERIVED, DERIVED_VARIABLES } from "../../domain/institutionalTemplates/certameAuthority";
@@ -25,6 +25,7 @@ import {
   GOVERNED_DECISION_TYPE, GOVERNED_ORG_SUBJECT, GOVERNED_OUTCOME, GOVERNED_SUBJECT_TYPE, readGovernedRecord,
 } from "./governedFieldsStore";
 import type { VariableCatalogPort, WorkflowContext } from "./ports";
+import type { ContractingSubjectKind } from "../../domain/contractingSubject";
 
 const log = serviceLogger("GovernedSourceService");
 const toIssues = (issues: readonly TemplateIssue[]) => issues.map((i) => ({ code: i.code, path: i.path, message: i.message }));
@@ -63,6 +64,17 @@ export function extinctionSubject(contractId: string): string {
 export function contractMinuteSubject(contractId: string): string {
   if (!/^[A-Za-z0-9_-]{1,20}$/.test(contractId)) throw new TemplateWorkflowError("VALIDATION_FAILED", "identificador de contrato inválido");
   return `${contractId}:contract`;
+}
+/**
+ * DOMAIN-ORIGIN-INTEGRITY-01 — recusa (nada gravado) a origem da contratação que contradiz o tipo canônico do processo. O tipo é resolvido pelo
+ * chamador no tenant (`getContractingSubjectView`); o campo ausente não é exigido nem preenchido.
+ */
+export function assertCanonicalOrigin(kind: ContractingSubjectKind, input: { readonly source: VariableSource2; readonly fields: unknown }): void {
+  if (input.source !== "PROCESS" || !input.fields || typeof input.fields !== "object" || Array.isArray(input.fields)) return;
+  if (!contradictsCanonicalOrigin(kind, (input.fields as Record<string, unknown>)[CONTRACT_ORIGIN_PATH])) return;
+  throw new TemplateWorkflowError("VALIDATION_FAILED", kind === "direta"
+    ? "a origem deste contrato é a Contratação Direta: a decisão de origem só pode ser \"contratacao_direta\""
+    : "este processo é uma Licitação: a decisão de origem do contrato só pode ser \"licitacao\"");
 }
 type RecordOwner = InstrumentKind | "extincao" | "minuta";
 
@@ -180,10 +192,7 @@ export class GovernedSourceService {
    */
   recordContractMinuteFields(ctx: WorkflowContext, input: RecordFieldsInput & { contractId: string }): Promise<RecordedDecision> {
     // A origem do contrato é fato canônico do próprio registro (Contratação Direta): decisão contraditória não é aceita (nada de ramo de licitação em contrato de Direta).
-    const origem = input.fields && typeof input.fields === "object" && !Array.isArray(input.fields) ? (input.fields as Record<string, unknown>)["decisoes.origemContratacao"] : undefined;
-    if (origem !== undefined && origem !== "contratacao_direta") {
-      throw new TemplateWorkflowError("VALIDATION_FAILED", "a origem deste contrato é a Contratação Direta: a decisão de origem da minuta só pode ser \"contratacao_direta\"");
-    }
+    assertCanonicalOrigin("direta", input);
     return this.record(ctx, "INSTRUMENT", contractMinuteSubject(input.contractId), input, "registrar os dados da minuta contratual", "minuta");
   }
 

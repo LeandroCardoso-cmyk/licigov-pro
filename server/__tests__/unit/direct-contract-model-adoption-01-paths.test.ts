@@ -4,8 +4,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
-import { CONTRACT_MINUTE_MARKER_PATHS, CONTRACT_MINUTE_PATHS, instrumentKindOfPath, isContractMinutePath, isExtinctionPath } from "../../domain/institutionalTemplates/governedSources";
-import { contractMinuteSubject } from "../../services/institutionalTemplates/governedSourceService";
+import { CONTRACT_MINUTE_MARKER_PATHS, CONTRACT_MINUTE_PATHS, CONTRACT_ORIGIN_PATH, contradictsCanonicalOrigin, instrumentKindOfPath, isContractMinutePath, isExtinctionPath } from "../../domain/institutionalTemplates/governedSources";
+import { assertCanonicalOrigin, contractMinuteSubject } from "../../services/institutionalTemplates/governedSourceService";
 
 type Cat = { vars: readonly { source: string; path: string; required?: boolean }[] };
 const processPaths = (c: Cat) => new Set(c.vars.filter((v) => v.source === "PROCESS").map((v) => v.path));
@@ -43,5 +43,24 @@ describe("DCM-01 — caminhos da minuta contratual", () => {
       // Os 3 caminhos obrigatórios que a instrução da Direta não declara estão entre os reservados.
       for (const required of ["contrato.atoAutorizacaoContratacao", "contrato.origemResumo", "decisoes.origemContratacao"]) expect(isContractMinutePath(required), `${slug}:${required}`).toBe(true);
     }
+  });
+});
+
+describe("DOMAIN-ORIGIN-INTEGRITY-01 — origem da contratação × tipo canônico do processo", () => {
+  it("só a contradição é recusada; ausente nunca é exigido nem preenchido; outras fontes não são afetadas", () => {
+    for (const [kind, ok, bad] of [["direta", "contratacao_direta", "licitacao"], ["licitacao", "licitacao", "contratacao_direta"]] as const) {
+      expect(contradictsCanonicalOrigin(kind, ok)).toBe(false);
+      expect(contradictsCanonicalOrigin(kind, undefined)).toBe(false);
+      expect(contradictsCanonicalOrigin(kind, bad)).toBe(true);
+      expect(() => assertCanonicalOrigin(kind, { source: "PROCESS", fields: { [CONTRACT_ORIGIN_PATH]: ok } })).not.toThrow();
+      expect(() => assertCanonicalOrigin(kind, { source: "PROCESS", fields: {} })).not.toThrow();
+      expect(() => assertCanonicalOrigin(kind, { source: "TR", fields: { [CONTRACT_ORIGIN_PATH]: bad } })).not.toThrow();
+      expect(() => assertCanonicalOrigin(kind, { source: "PROCESS", fields: { [CONTRACT_ORIGIN_PATH]: bad } })).toThrow(/origem/);
+    }
+  });
+  it("todo modelo que declara a origem usa o caminho e os dois valores canônicos na fonte PROCESS", () => {
+    const defs = MODEL_PACKAGES.flatMap((p) => (p.catalog as unknown as { vars: readonly { name: string; source: string; path: string; enumValues?: readonly string[] }[] }).vars.filter((v) => /origemContratacao/i.test(v.name)));
+    expect(defs.length).toBeGreaterThanOrEqual(4);
+    for (const v of defs) expect(v).toMatchObject({ source: "PROCESS", path: CONTRACT_ORIGIN_PATH, enumValues: ["licitacao", "contratacao_direta"] });
   });
 });

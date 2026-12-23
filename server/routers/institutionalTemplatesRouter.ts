@@ -14,7 +14,7 @@ import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { translatePersistenceError } from "../services/institutionalTemplates/adapters/errors";
 import { TemplateReviewService } from "../services/institutionalTemplates/reviewService";
 import { TemplateSlotResolutionService } from "../services/institutionalTemplates/slotResolutionService";
-import { GovernedSourceService } from "../services/institutionalTemplates/governedSourceService";
+import { GovernedSourceService, assertCanonicalOrigin } from "../services/institutionalTemplates/governedSourceService";
 import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { TRPCError } from "@trpc/server";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
@@ -260,9 +260,10 @@ const generateInput = z.object({
  * `contracting_subjects`) inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada
  * para um assunto alheio).
  */
-async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<void> {
+async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<ContractingSubjectKind> {
   const subject = await getContractingSubjectView(organizationId, processId);
   if (!subject || (opts.licitacaoOnly && subject.kind !== "licitacao")) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+  return subject.kind;
 }
 /** Auditoria P1-2 — decisões do CERTAME não existem na Contratação Direta (sem certame): recusa indistinguível de inexistente. */
 const CERTAME_ONLY_SOURCES: ReadonlySet<string> = new Set(["CERTAME_CONFIG"]);
@@ -597,7 +598,8 @@ export const institutionalTemplatesRouter = router({
   governed: router({
     recordProcessFields: templatesProcedure("govern").input(processFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
+        const kind = await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
+        assertCanonicalOrigin(kind, rest);
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
       })),
     /** DOC-MODELS (Frente C) — dados do contrato (sujeito próprio). Contrato de outro órgão é indistinguível de inexistente. */
