@@ -31,7 +31,7 @@ import { resolveActiveReferenceSet } from "../../../db/legalReference";
 import type { VariableCatalog2 } from "../../../domain/institutionalTemplates";
 import type { CanonicalSourceSnapshot } from "../../../domain/institutionalTemplates/composer";
 import {
-  applyFieldsToData, CONTRACT_MINUTE_MARKER_PATHS, CONTRACT_ORIGIN_PATH, contradictsCanonicalOrigin, EXTINCTION_PATH_PREFIXES, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
+  applyFieldsToData, CONTRACT_MINUTE_MARKER_PATHS, CONTRACT_ORIGIN_PATH, contradictoryDirectFormPaths, contradictsCanonicalOrigin, EXTINCTION_PATH_PREFIXES, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, participationRegimeFor, type BudgetDisclosure, type GovernedParticipation, type GovernedPayload, type InstrumentKind,
 } from "../../../domain/institutionalTemplates/governedSources";
 import { SUBJECT_BOUND_SOURCES_2, type VariableSource2 } from "../../../domain/institutionalTemplates/variableCatalog2";
 import { canonicalDocumentItems, loadApprovedContextItems } from "../../authoring/authoringContext";
@@ -505,6 +505,9 @@ export async function resolveSourcesV2(
         // pendente, e a pessoa a registra no lugar próprio. O registro histórico não é alterado.
         const processRecord = await processRecordOf(rc, memo);
         if (contradictsCanonicalOrigin(p.kind, processRecord?.payload.sections.PROCESS?.[CONTRACT_ORIGIN_PATH])) skip.add(CONTRACT_ORIGIN_PATH);
+        // DIRECT-FORM-INTEGRITY-01 — idem para a forma (dispensa/inexigibilidade): a contraditória não entra no documento, venha do processo ou do contrato.
+        for (const path of contradictoryDirectFormPaths(p, processRecord?.payload.sections.PROCESS)) skip.add(path);
+        for (const path of contradictoryDirectFormPaths(p, minuteSection)) delete minuteSection[path];
         const governed = await govern(rc, memo, source, data, processRecord, skip);
         if (minute) {
           try { applyFieldsToData(governed, minuteSection); } catch (e) { throw unavailable(source, "GOVERNED_FIELD_CONFLICT", e instanceof Error ? e.message : "conflito de campos governados"); }

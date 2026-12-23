@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1798034022.3068957,
-    "ast_hash": "8035765fd61509149eb8610094b5d173",
+    "mtime": 1798049908.4262004,
+    "ast_hash": "9257981d08784db8307eed714300199d",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -14185,8 +14185,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/governedSources.ts": {
-    "mtime": 1798034022.2977118,
-    "ast_hash": "7f43701aaafed90b594342ee8342a8d9",
+    "mtime": 1798049902.5705144,
+    "ast_hash": "c577dd72de90ee6e6c168bab7bc7bed7",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/masterCompiler.ts": {
@@ -14245,8 +14245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalSources.ts": {
-    "mtime": 1798034022.299021,
-    "ast_hash": "c6fb8f6b8576ece5bbc7aee2be43758b",
+    "mtime": 1798049902.5721896,
+    "ast_hash": "349d43937d29f32168a646c4fa14cd25",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/governanceAdapter.ts": {
@@ -14275,8 +14275,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedSourceService.ts": {
-    "mtime": 1798034022.2985024,
-    "ast_hash": "a37ba6a9f92b4fc93cfc54a6e368ded9",
+    "mtime": 1798050069.024524,
+    "ast_hash": "3c913b0ea451075f42b2d832564bef66",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/modelPackages.ts": {
@@ -18940,8 +18940,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-contract-model-adoption-01-mysql-smoke.test.ts": {
-    "mtime": 1798034106.2539425,
-    "ast_hash": "b134b329b87ec5de135791d47a07bf0c",
+    "mtime": 1798050069.0251205,
+    "ast_hash": "40570da1963e3597a9b16bb91133afb7",
     "semantic_hash": ""
   },
   "server/__tests__/integration/integration-final-02-contract-composed-mysql-smoke.test.ts": {
@@ -18965,8 +18965,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/direct-contract-model-adoption-01-paths.test.ts": {
-    "mtime": 1798034127.0739849,
-    "ast_hash": "ca241605e8687160cd8ae52785a2b591",
+    "mtime": 1798049902.574705,
+    "ast_hash": "cb6956e3a91362ae2a1c7e39432ba1b9",
     "semantic_hash": ""
   },
   "server/domain/processLegalOpinion.ts": {

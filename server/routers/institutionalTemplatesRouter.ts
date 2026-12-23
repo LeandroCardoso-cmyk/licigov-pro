@@ -9,12 +9,12 @@ import { z } from "zod";
 import { getProcess } from "../db/procurement";
 import { getContractingSubjectView } from "../db/contractingSubject";
 import { getContractWorkspace } from "../db/contractWorkspace";
-import type { ContractingSubjectKind } from "../domain/contractingSubject";
+import type { ContractingSubjectKind, ContractingSubjectView } from "../domain/contractingSubject";
 import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { translatePersistenceError } from "../services/institutionalTemplates/adapters/errors";
 import { TemplateReviewService } from "../services/institutionalTemplates/reviewService";
 import { TemplateSlotResolutionService } from "../services/institutionalTemplates/slotResolutionService";
-import { GovernedSourceService, assertCanonicalOrigin } from "../services/institutionalTemplates/governedSourceService";
+import { GovernedSourceService, assertCanonicalDirectForm, assertCanonicalOrigin } from "../services/institutionalTemplates/governedSourceService";
 import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { TRPCError } from "@trpc/server";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
@@ -260,10 +260,10 @@ const generateInput = z.object({
  * `contracting_subjects`) inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada
  * para um assunto alheio).
  */
-async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<ContractingSubjectKind> {
+async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<ContractingSubjectView> {
   const subject = await getContractingSubjectView(organizationId, processId);
   if (!subject || (opts.licitacaoOnly && subject.kind !== "licitacao")) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
-  return subject.kind;
+  return subject;
 }
 /** Auditoria P1-2 — decisões do CERTAME não existem na Contratação Direta (sem certame): recusa indistinguível de inexistente. */
 const CERTAME_ONLY_SOURCES: ReadonlySet<string> = new Set(["CERTAME_CONFIG"]);
@@ -598,8 +598,9 @@ export const institutionalTemplatesRouter = router({
   governed: router({
     recordProcessFields: templatesProcedure("govern").input(processFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        const kind = await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
-        assertCanonicalOrigin(kind, rest);
+        const subject = await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
+        assertCanonicalOrigin(subject.kind, rest);
+        assertCanonicalDirectForm(subject, rest);
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
       })),
     /** DOC-MODELS (Frente C) — dados do contrato (sujeito próprio). Contrato de outro órgão é indistinguível de inexistente. */
@@ -635,6 +636,8 @@ export const institutionalTemplatesRouter = router({
         if (ws.status !== "minuta") {
           throw new TemplateWorkflowError("VALIDATION_FAILED", "o contrato já não está em minuta: os dados da minuta contratual só são registrados enquanto ela é elaborada");
         }
+        const origin = await getContractingSubjectView(ctx.wctx.organizationId, ws.originProcess);
+        assertCanonicalDirectForm({ kind: "direta", modality: origin?.kind === "direta" ? origin.modality : "" }, rest);
         return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractMinuteFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados da minuta contratual", decision, note) });
       })),
     /**

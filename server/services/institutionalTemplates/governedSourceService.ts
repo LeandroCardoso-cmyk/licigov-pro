@@ -8,7 +8,7 @@
  */
 import type { TemplateIssue } from "../../domain/institutionalTemplates";
 import {
-  BUDGET_DISCLOSURES, CONTRACT_ORIGIN_PATH, GOVERNED_FIELDS_SCHEMA, contradictsCanonicalOrigin, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
+  BUDGET_DISCLOSURES, CONTRACT_ORIGIN_PATH, GOVERNED_FIELDS_SCHEMA, contradictoryDirectFormPaths, contradictsCanonicalOrigin, INSTRUMENT_FIELD_OWNED, allowedSources, instrumentKindOfPath, isContractMinutePath, isExtinctionPath, declaredPaths, encodeGovernedPayload, validateDefaults, validateGovernedPayload, validateGovernedSection, validateParticipation, validatePlatforms,
   type BudgetDisclosure, type GovernedPayload, type GovernedScope, type InstrumentKind,
 } from "../../domain/institutionalTemplates/governedSources";
 import { ALWAYS_DERIVED, DERIVED_VARIABLES } from "../../domain/institutionalTemplates/certameAuthority";
@@ -75,6 +75,17 @@ export function assertCanonicalOrigin(kind: ContractingSubjectKind, input: { rea
   throw new TemplateWorkflowError("VALIDATION_FAILED", kind === "direta"
     ? "a origem deste contrato é a Contratação Direta: a decisão de origem só pode ser \"contratacao_direta\""
     : "este processo é uma Licitação: a decisão de origem do contrato só pode ser \"licitacao\"");
+}
+/**
+ * DIRECT-FORM-INTEGRITY-01 — recusa (nada gravado) a forma (dispensa/inexigibilidade) que contradiz o tipo canônico da Contratação Direta. O sujeito é
+ * resolvido pelo chamador no tenant (`getContractingSubjectView`); o campo ausente não é exigido nem preenchido.
+ */
+export function assertCanonicalDirectForm(
+  subject: { readonly kind: ContractingSubjectKind; readonly modality: string }, input: { readonly source: VariableSource2; readonly fields: unknown },
+): void {
+  if (input.source !== "PROCESS" || !input.fields || typeof input.fields !== "object" || Array.isArray(input.fields)) return;
+  if (contradictoryDirectFormPaths(subject, input.fields as Record<string, unknown>).length === 0) return;
+  throw new TemplateWorkflowError("VALIDATION_FAILED", `a forma da contratação direta informada não corresponde ao tipo deste processo (${subject.modality || "não identificado"}): corrija o campo da forma de contratação; nada foi gravado`);
 }
 type RecordOwner = InstrumentKind | "extincao" | "minuta";
 

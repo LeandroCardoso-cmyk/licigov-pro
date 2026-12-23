@@ -84,7 +84,7 @@ export function isExtinctionPath(path: string): boolean {
  */
 export const CONTRACT_MINUTE_PATHS: readonly string[] = Object.freeze([
   "fiscalContrato", "gestorContrato", "indiceReajuste", "percentualGarantiaContratual",
-  "contrato.atoAutorizacaoContratacao", "contrato.origemResumo",
+  "contrato.atoAutorizacaoContratacao", "contrato.origemResumo", "formaContratacaoDireta",
   "decisoes.exigeGarantiaContratual", "decisoes.garantiaObraSuperior", "decisoes.garantiaSeguroRetomada", "decisoes.origemContratacao", "decisoes.projetoExecutivoPosterior",
 ]);
 /** Caminhos que SÓ os catálogos dos modelos de contrato declaram (ativam o registro da minuta; edital/TR/aditivo/extinção nunca o leem). */
@@ -103,6 +103,21 @@ export const CONTRACT_ORIGIN_PATH = "decisoes.origemContratacao";
 /** O valor registrado contradiz o tipo canônico do processo? (ausente ⇒ não) */
 export function contradictsCanonicalOrigin(kind: ContractingSubjectKind, value: unknown): boolean {
   return value !== undefined && value !== (kind === "direta" ? "contratacao_direta" : "licitacao");
+}
+/**
+ * DIRECT-FORM-INTEGRITY-01 — a FORMA da contratação direta declarada nos modelos de contrato (`formaContratacaoDireta`) e na instrução/ata
+ * (`cd.formaContratacao`) repete o tipo do próprio processo (`modality` da visão do sujeito: "dispensa" | "inexigibilidade"), escolhido na criação e
+ * nunca alterado depois. Mesma regra da origem: contradição recusada na gravação e IGNORADA na leitura (legado fica como história e o campo volta a ser
+ * pendência explícita). O sistema nunca converte uma forma em outra nem preenche a ausente. Só vale para a Direta; tipo desconhecido ⇒ falha fechada.
+ */
+export const DIRECT_FORM_PATHS: readonly string[] = Object.freeze(["formaContratacaoDireta", "cd.formaContratacao"]);
+const DIRECT_FORM_BY_MODALITY: ReadonlyMap<string, string> = new Map([
+  ["dispensa", "Dispensa de licitação"], ["inexigibilidade", "Inexigibilidade de licitação"],
+]);
+/** Caminhos da forma cujo valor registrado contradiz o tipo canônico da Contratação Direta (ausente ⇒ nenhum). */
+export function contradictoryDirectFormPaths(subject: { readonly kind: ContractingSubjectKind; readonly modality: string }, fields: Readonly<Record<string, unknown>> | undefined): readonly string[] {
+  if (subject.kind !== "direta" || !fields) return [];
+  return DIRECT_FORM_PATHS.filter((path) => fields[path] !== undefined && fields[path] !== DIRECT_FORM_BY_MODALITY.get(subject.modality));
 }
 /** Recusa estável: fato de instrumento gravado no registro do PROCESSO (ou de outro tipo de instrumento). */
 export const INSTRUMENT_FIELD_OWNED = "INSTRUMENT_FIELD_OWNED";

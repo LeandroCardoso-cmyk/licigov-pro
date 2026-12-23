@@ -4,8 +4,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
-import { CONTRACT_MINUTE_MARKER_PATHS, CONTRACT_MINUTE_PATHS, CONTRACT_ORIGIN_PATH, contradictsCanonicalOrigin, instrumentKindOfPath, isContractMinutePath, isExtinctionPath } from "../../domain/institutionalTemplates/governedSources";
-import { assertCanonicalOrigin, contractMinuteSubject } from "../../services/institutionalTemplates/governedSourceService";
+import { CONTRACT_MINUTE_MARKER_PATHS, CONTRACT_MINUTE_PATHS, CONTRACT_ORIGIN_PATH, DIRECT_FORM_PATHS, contradictoryDirectFormPaths, contradictsCanonicalOrigin, instrumentKindOfPath, isContractMinutePath, isExtinctionPath } from "../../domain/institutionalTemplates/governedSources";
+import { assertCanonicalDirectForm, assertCanonicalOrigin, contractMinuteSubject } from "../../services/institutionalTemplates/governedSourceService";
 
 type Cat = { vars: readonly { source: string; path: string; required?: boolean }[] };
 const processPaths = (c: Cat) => new Set(c.vars.filter((v) => v.source === "PROCESS").map((v) => v.path));
@@ -62,5 +62,36 @@ describe("DOMAIN-ORIGIN-INTEGRITY-01 — origem da contratação × tipo canôni
     const defs = MODEL_PACKAGES.flatMap((p) => (p.catalog as unknown as { vars: readonly { name: string; source: string; path: string; enumValues?: readonly string[] }[] }).vars.filter((v) => /origemContratacao/i.test(v.name)));
     expect(defs.length).toBeGreaterThanOrEqual(4);
     for (const v of defs) expect(v).toMatchObject({ source: "PROCESS", path: CONTRACT_ORIGIN_PATH, enumValues: ["licitacao", "contratacao_direta"] });
+  });
+});
+
+describe("DIRECT-FORM-INTEGRITY-01 — forma da contratação direta × tipo canônico do processo", () => {
+  const DISPENSA = "Dispensa de licitação";
+  const INEXIGIBILIDADE = "Inexigibilidade de licitação";
+  it("só a contradição é recusada, nas duas direções; ausente nunca é exigido nem preenchido; outras fontes não são afetadas", () => {
+    for (const [modality, ok, bad] of [["dispensa", DISPENSA, INEXIGIBILIDADE], ["inexigibilidade", INEXIGIBILIDADE, DISPENSA]] as const) {
+      const subject = { kind: "direta", modality } as const;
+      expect(contradictoryDirectFormPaths(subject, undefined)).toEqual([]);
+      expect(() => assertCanonicalDirectForm(subject, { source: "PROCESS", fields: {} })).not.toThrow();
+      for (const path of DIRECT_FORM_PATHS) {
+        expect(contradictoryDirectFormPaths(subject, { [path]: ok })).toEqual([]);
+        expect(contradictoryDirectFormPaths(subject, { [path]: bad })).toEqual([path]);
+        expect(() => assertCanonicalDirectForm(subject, { source: "PROCESS", fields: { [path]: ok } })).not.toThrow();
+        expect(() => assertCanonicalDirectForm(subject, { source: "TR", fields: { [path]: bad } })).not.toThrow();
+        expect(() => assertCanonicalDirectForm(subject, { source: "PROCESS", fields: { [path]: bad } })).toThrow(/forma da contratação direta/);
+      }
+    }
+  });
+  it("tipo desconhecido falha fechado; na Licitação a regra não se aplica", () => {
+    expect(contradictoryDirectFormPaths({ kind: "direta", modality: "" }, { formaContratacaoDireta: DISPENSA })).toEqual(["formaContratacaoDireta"]);
+    expect(contradictoryDirectFormPaths({ kind: "licitacao", modality: "pregao" }, { formaContratacaoDireta: DISPENSA })).toEqual([]);
+  });
+  it("todo modelo que declara a forma usa um dos caminhos governados e os dois valores canônicos na fonte PROCESS", () => {
+    const defs = MODEL_PACKAGES.flatMap((p) => (p.catalog as unknown as { vars: readonly { name: string; source: string; path: string; enumValues?: readonly string[] }[] }).vars.filter((v) => /formaContratacao/i.test(v.name)));
+    expect(defs.length).toBeGreaterThanOrEqual(5);
+    for (const v of defs) {
+      expect(DIRECT_FORM_PATHS, v.name).toContain(v.path);
+      expect(v).toMatchObject({ source: "PROCESS", enumValues: [DISPENSA, INEXIGIBILIDADE] });
+    }
   });
 });
