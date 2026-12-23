@@ -2,8 +2,8 @@
  * M8 (homologação visual) — marcadores INTERNOS do motor documental que nunca são conteúdo para o leitor humano.
  *
  * O conteúdo persistido (rascunho/versão oficial) continua íntegro — inclusive os marcadores, que delimitam o quadro
- * autoritativo de itens (`server/domain/authoritativeItems.ts`). Esta função atua só na APRESENTAÇÃO: a exportação
- * DOCX/PDF (`documentConverter`) já descarta blocos HTML; a visualização formatada faz o mesmo de forma explícita.
+ * autoritativo de itens (`server/domain/authoritativeItems.ts`). Esta função atua só na APRESENTAÇÃO da tela; a exportação
+ * DOCX/PDF (`documentConverter`) também omite estes marcadores, mas mantém o texto visível de HTML comum.
  */
 const INTERNAL_COMMENT = /<!--\s*licigov:[^>]*?-->[ \t]*\r?\n?/g;
 
