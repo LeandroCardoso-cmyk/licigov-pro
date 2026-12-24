@@ -61,19 +61,24 @@ export class MiniElement extends MiniNode {
     return this.childNodes.flatMap((c) => (c instanceof MiniElement ? [c, ...c.descendants()] : []));
   }
   byTag(tag: string): MiniElement[] { return this.descendants().filter((e) => e.tagName === tag.toUpperCase()); }
+  /** `<select>.options`: o React percorre as opções ao montar o campo. */
+  get options(): MiniElement[] { return this.byTag("option"); }
   byTestId(id: string): MiniElement | null { return this.descendants().find((e) => e.getAttribute("data-testid") === id) ?? null; }
 }
 
 class MiniDocument extends MiniNode {
   readonly documentElement: MiniElement;
+  readonly head: MiniElement;
   readonly body: MiniElement;
   activeElement: MiniElement | null = null;
   defaultView: unknown = null;
   constructor() {
     super(9, "#document", null);
     this.documentElement = new MiniElement("HTML", this);
+    this.head = new MiniElement("HEAD", this);
     this.body = new MiniElement("BODY", this);
     this.appendChild(this.documentElement);
+    this.documentElement.appendChild(this.head);
     this.documentElement.appendChild(this.body);
   }
   createElement(tag: string): MiniElement { return new MiniElement(tag.toUpperCase(), this); }

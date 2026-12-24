@@ -100,7 +100,11 @@ describe.each<Kind>(["dfd", "etp", "tr"])("Painel de emissão durante a recompos
     expect(el.byTestId("document-markdown-view")!.textContent).not.toContain("250");
     expect(enabled(EMIT)).toBe(false);
     show(kind, "h2", 300);
-    expect(h.invalidated).toEqual([kind === "dfd" ? "loadDFD" : "reviewableDraft", "officialSummary"]);
+    const reread = [kind === "dfd" ? "loadDFD" : "reviewableDraft", "officialSummary"];
+    expect(h.invalidated).toEqual(reread);
+    // se a releitura automática não resolver, a pessoa pode pedir outra (sem laço e sem ficar presa).
+    act(() => click(button("Atualizar")!));
+    expect(h.invalidated).toEqual([...reread, ...reread]);
 
     // 3. resumo relendo; depois chega com pendência; depois limpo.
     show(kind, "h2", 300, { isFetching: true });

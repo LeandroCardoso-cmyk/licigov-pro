@@ -127,12 +127,13 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
   const outOfSync = !!summary.data && !!reviewHash && !summaryMatchesReview;
   const resyncedPair = useRef<string | null>(null);
   useEffect(() => {
+    if (summaryMatchesReview) resyncedPair.current = null;
     if (!outOfSync || summary.isFetching || writeInFlight) return;
     const pair = `${summaryHash}|${reviewHash}`;
     if (resyncedPair.current === pair) return;
     resyncedPair.current = pair;
     invalidateReview();
-  }, [outOfSync, summary.isFetching, writeInFlight, summaryHash, reviewHash]);
+  }, [outOfSync, summaryMatchesReview, summary.isFetching, writeInFlight, summaryHash, reviewHash]);
 
   if (!enabled) return null;
 
@@ -160,6 +161,9 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
     summaryMatchesReview, writeInFlight,
   });
   const updating = hasReview && (writeInFlight || summary.isFetching || outOfSync);
+  const updatingText = writeInFlight ? "Há uma operação em andamento neste processo. A emissão fica disponível quando ela terminar."
+    : summary.isFetching ? "Atualizando as pendências deste documento. A emissão fica disponível quando a atualização terminar."
+      : "A prévia e as pendências ainda não correspondem à mesma versão. A emissão fica indisponível até a atualização.";
 
   // "Emitir documento oficial": entra em confirmação PINANDO a identidade do snapshot revisado agora.
   const startConfirm = () => {
@@ -341,7 +345,10 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
         </div>}
         {roleCanEmit && updating && !promote.isPending && (
           <p role="status" className="mt-2 text-xs text-muted-foreground" data-testid="emission-updating-notice">
-            Atualizando a prévia e as pendências deste documento. A emissão fica disponível quando a atualização terminar.
+            {updatingText}
+            {outOfSync && !summary.isFetching && !writeInFlight && (
+              <button type="button" onClick={invalidateReview} className="ml-2 font-medium underline">Atualizar</button>
+            )}
           </p>
         )}
         {pendingNotice && (

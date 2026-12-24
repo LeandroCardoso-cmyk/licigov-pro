@@ -99,6 +99,8 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
     } catch (e) {
       const err = e as { message?: string };
       if (isHumanEditOverwrite(err.message)) { setNeedsReplaceConfirm(true); return; }
+      // Resposta perdida ou conflito: o servidor pode já ter outra versão. Relê para a emissão não ficar disponível sobre o texto anterior.
+      await refresh();
       setNotice({ kind: "error", text: plainMessage(err.message) ?? "Não foi possível elaborar a minuta." });
     }
   };

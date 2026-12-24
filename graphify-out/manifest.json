@@ -1780,7 +1780,7 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDWorkspace.tsx": {
-    "mtime": 1798154958.8067305,
+    "mtime": 1798155578.5678992,
     "ast_hash": "7eed80f50b19ca77ee56f9c3f9679efa",
     "semantic_hash": ""
   },
@@ -1790,7 +1790,7 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/ETPWorkspace.tsx": {
-    "mtime": 1798154958.961116,
+    "mtime": 1798155578.570686,
     "ast_hash": "8da3f811e2f68160ebc23b9a36f2c148",
     "semantic_hash": ""
   },
@@ -1815,8 +1815,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/OfficialPromotionSection.tsx": {
-    "mtime": 1798154958.9624794,
-    "ast_hash": "eea5a4be3ca0811806936f309789c889",
+    "mtime": 1798155527.3299112,
+    "ast_hash": "c877351377ad5a2e6f238e2096ada6d8",
     "semantic_hash": ""
   },
   "client/src/components/procurement/PesquisaPrecosWorkspace.tsx": {
@@ -1855,7 +1855,7 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/TRWorkspace.tsx": {
-    "mtime": 1798154958.9615958,
+    "mtime": 1798155578.5732405,
     "ast_hash": "b5425010ea7d6259820ed556187c65e2",
     "semantic_hash": ""
   },
@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1798154958.9618528,
-    "ast_hash": "98500a2e30b469f7bb2699694660456c",
+    "mtime": 1798155527.32927,
+    "ast_hash": "0dccae5d7ea7a008dedb6de42a686986",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
@@ -19180,13 +19180,18 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/OfficialPromotionSection.sync.test.ts": {
-    "mtime": 1798155070.6084912,
-    "ast_hash": "f3f2ef6682c9f0712a553b2f2921eb66",
+    "mtime": 1798155527.3306372,
+    "ast_hash": "4bc3ed75e8dcd1adcf3a49d51caa0a29",
     "semantic_hash": ""
   },
   "client/src/test/miniDom.ts": {
-    "mtime": 1798155010.00813,
-    "ast_hash": "6827fa8ff8564f68a4b756c955d1e545",
+    "mtime": 1798155574.7461252,
+    "ast_hash": "f31124953d287388e6db220bc80a6a1b",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/workspaceDraftRefresh.test.ts": {
+    "mtime": 1798155574.7467954,
+    "ast_hash": "dca03d771f51f77b61e6ac7be413a8a8",
     "semantic_hash": ""
   }
 }
