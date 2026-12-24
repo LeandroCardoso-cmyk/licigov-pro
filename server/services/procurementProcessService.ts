@@ -86,7 +86,7 @@ const log = serviceLogger("ProcurementProcessService");
 // (generated_document + official_document + timeline + evento de processo + marcação da idempotency key
 // como COMPLETED) ocorre numa ÚNICA transação → rollback = nada persistido; e é IMPOSSÍVEL o cenário
 // "official commitado + idempotency failed". A cognição (rede/modelo) roda SEMPRE FORA da transação.
-const GENERATE_OP = "procurement.document.generate";
+export const GENERATE_OP = "procurement.document.generate";
 
 /**
  * Assinatura determinística de UM item aprovado — apenas campos do domínio atual
@@ -179,7 +179,7 @@ export function canonicalDocumentIdentity(p: {
  * efeitos documentais na transação; `saveIdempotencyResult` marca a chave COMPLETED na MESMA transação.
  * Replay (mesma chave+payload) → resposta cacheada, sem reexecutar cognição/persistência.
  */
-async function runReplaySafeGeneration<T>(
+export async function runReplaySafeGeneration<T>(
   ctx: { organizationId: number; actorUserId: number; idempotencyKey: string; payloadHash: string; processId?: string },
   reviveCached: (raw: unknown) => T,
   // C.4B.3A — `persist` retorna o SNAPSHOT CANÔNICO persistido (usado como resposta E cache da
@@ -224,7 +224,7 @@ async function runReplaySafeGeneration<T>(
 
 /** Normaliza a resposta cacheada da idempotência: objeto no MySQL 8 (JSON nativo), string no MariaDB
  *  (JSON = LONGTEXT). Garante que o replay reproduza o snapshot canônico em ambos. */
-function reviveIdempotent<T>(raw: unknown): T {
+export function reviveIdempotent<T>(raw: unknown): T {
   return (typeof raw === "string" ? JSON.parse(raw) : raw) as T;
 }
 
