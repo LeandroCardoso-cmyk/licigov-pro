@@ -1,6 +1,7 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
 import DemandQuantityNotice from "./DemandQuantityNotice";
+import DfdAssistedProposals from "./DfdAssistedProposals";
 import DfdComplements from "./DfdComplements";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 import GovernedFieldsCapture from "./GovernedFieldsCapture";
@@ -203,6 +204,9 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
         </div>
       )}
 
+      {isDfd && canAuthor && model.status === "BOUND" && draft?.status !== "aprovado" && view.governed && view.governed.blockingFields.length > 0 && (
+        <DfdAssistedProposals key={processId} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} />
+      )}
       {isDfd && model.status === "BOUND" && draft?.composedByTemplate && !view.itemsQuantity?.draftOutdated && review?.issues.some((i) => i.code === "SOURCE_CHANGED") && (
         <p role="status" data-testid="dfd-source-changed" className="text-xs text-amber-700 dark:text-amber-300">Há dados do processo mais recentes do que esta minuta. Recomponha para incluí-los; nada é alterado automaticamente.</p>
       )}

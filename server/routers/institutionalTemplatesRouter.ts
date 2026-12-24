@@ -15,6 +15,7 @@ import { translatePersistenceError } from "../services/institutionalTemplates/ad
 import { TemplateReviewService } from "../services/institutionalTemplates/reviewService";
 import { TemplateSlotResolutionService } from "../services/institutionalTemplates/slotResolutionService";
 import { GovernedSourceService, assertCanonicalDirectForm, assertCanonicalOrigin } from "../services/institutionalTemplates/governedSourceService";
+import { assertNoVerifiedProposalClaim, resolveDfdProposalAcceptance } from "../services/authoring/dfdProposalAcceptance";
 import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { TRPCError } from "@trpc/server";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
@@ -155,7 +156,7 @@ const adoptionSelectionInput = z.object({
 }).strict();
 
 /** LICIGOV-FAST: autoridade da decisão = a informada (fundamento institucional explícito) OU o registro eletrônico do usuário autenticado. */
-const authorityOf = (
+const electronicOrDeclared = (
   ctx: {
     user: { id: number; name?: string | null; email?: string | null }; orgMembership?: { role?: string | null } | null; ports: { clock: { now(): string } };
     institutionalAuthority?: { role: string } | null; platformAdminAccess?: boolean;
@@ -168,6 +169,11 @@ const authorityOf = (
   platformTechnicalAccess: !ctx.institutionalAuthority && ctx.platformAdminAccess === true,
   today: ctx.ports.clock.now().slice(0, 10), action, note,
 });
+/** Autoridade do ato com texto da PESSOA: a origem conferida de uma proposta de IA só é escrita pelo servidor (ver `recordProcessFields`). */
+const authorityOf: typeof electronicOrDeclared = (ctx, action, decision, note) => {
+  assertNoVerifiedProposalClaim(note, decision?.reason, decision?.basisReference, decision?.decidedByName, decision?.decidedByRole);
+  return electronicOrDeclared(ctx, action, decision, note);
+};
 
 const importInput = z.object({
   format: z.enum(["markdown", "docx"]),
@@ -217,6 +223,10 @@ const expectedRevision = z.number().int().min(0).max(1_000_000);
 const actBase = { confirm: z.boolean(), idempotencyKey: z.string().min(8).max(128), decision: decisionSchema.optional(), note: z.string().max(2000).optional(), expectedRevision };
 const governedFieldsBase = { catalogVersion: z.string().min(3).max(120), fields: z.record(z.string().min(1).max(200), z.unknown()), participation: z.unknown().optional(), ...actBase };
 const processFieldsInput = z.object({ processId: z.string().min(1).max(20), source: z.enum(["PROCESS", "TR", "ITEMS", "CERTAME_CONFIG", "NORMATIVE", "BUDGET", "LIFECYCLE"]), ...governedFieldsBase }).strict();
+/** Aceite de propostas da IA no DFD: só a chave da proposta e os nomes aceitos; a origem é resolvida e conferida pelo servidor. */
+const recordProcessFieldsInput = processFieldsInput.extend({
+  aiProposal: z.object({ proposalKey: z.string().min(8).max(128), accepted: z.array(z.string().min(1).max(120)).min(1).max(40) }).strict().optional(),
+}).strict().refine((v) => !v.aiProposal || (v.note === undefined && v.decision === undefined && v.participation === undefined), { message: "o aceite de proposta não admite observação, ato ou participação próprios" });
 /** DOC-MODELS (Frente C) — campos governados do SUJEITO documental (contrato / parecer), sempre o id exato do sujeito do órgão. */
 const contractFieldsInput = z.object({ contractId: z.string().min(1).max(20), source: z.literal("CONTRACT"), ...governedFieldsBase }).strict();
 /** CONTRACTUAL-READINESS-01 (Frente A) — fatos do termo aditivo OU apostilamento EXATO (seção PROCESS do catálogo do termo). */
@@ -596,12 +606,19 @@ export const institutionalTemplatesRouter = router({
    * LICIGOV-FAST (M8-UX-GOV-001): sem `decision` ⇒ autoridade ELETRÔNICA do usuário autenticado (nome, papel, data do servidor); ato formal completo prevalece.
    */
   governed: router({
-    recordProcessFields: templatesProcedure("govern").input(processFieldsInput)
-      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
+    recordProcessFields: templatesProcedure("govern").input(recordProcessFieldsInput)
+      .mutation(({ ctx, input: { note, decision, aiProposal, ...rest } }) => guarded(async () => {
         const subject = await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
         assertCanonicalOrigin(subject.kind, rest);
         assertCanonicalDirectForm(subject, rest);
-        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
+        const { catalog } = getTemplateWorkflowPorts();
+        if (aiProposal) {
+          const origin = await resolveDfdProposalAcceptance({ ...rest, ...aiProposal, organizationId: ctx.wctx.organizationId, userId: ctx.user.id, catalogs: catalog });
+          return new GovernedSourceService(catalog).recordProcessFields(ctx.wctx, {
+            ...rest, beforeInsert: origin.beforeInsert, decision: electronicOrDeclared(ctx, "Registro de dados do processo", undefined, origin.note),
+          });
+        }
+        return new GovernedSourceService(catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
       })),
     /** DOC-MODELS (Frente C) — dados do contrato (sujeito próprio). Contrato de outro órgão é indistinguível de inexistente. */
     recordContractFields: templatesProcedure("govern").input(contractFieldsInput)

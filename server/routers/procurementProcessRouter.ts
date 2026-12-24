@@ -5,6 +5,7 @@
  * consequência do fluxo. tenantProcedure, multi-tenant, timeline auditável.
  * Todo acesso ao Kernel ocorre via kernelAccessService (nos serviços).
  */
+import { proposeDfdFields } from "../services/authoring/dfdFieldProposalService";
 import type { PromotableKind } from "../services/documentPromotionService";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { requestProcessLegalOpinion, getProcessLegalOpinionTracking } from "../services/processLegalOpinionService";
@@ -693,6 +694,22 @@ export const procurementProcessRouter = router({
         idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
       });
       return { suggestion, explanation, current };
+    }),
+
+  /**
+   * LICIGOV-FAST-DFD-AI-BRIDGE-01 — PROPOSTA assistida dos campos pendentes do DFD pelo modelo institucional, a partir do documento importado e
+   * dos dados do processo (AIExecutionEngine). NÃO grava dado, não altera a minuta e não emite: cada proposta traz a evidência; só gestor
+   * registra o que conferir, por `institutionalTemplates.governed.recordProcessFields`.
+   */
+  proposeDFDFields: orgRoleProcedure("operator")
+    .input(z.object({ processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT, idempotencyKey: z.string().trim().min(8).max(128) }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const process = await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      return proposeDfdFields({
+        organizationId: orgId, processId: input.processId, object: process.object, subjectKind: process.kind,
+        actorUserId: ctx.user!.id, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+      });
     }),
 
   /**

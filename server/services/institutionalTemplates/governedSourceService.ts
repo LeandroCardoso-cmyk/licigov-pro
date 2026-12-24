@@ -19,7 +19,7 @@ import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/can
 import { isCatalogV2 } from "../../domain/institutionalTemplates/astVersions";
 import { serviceLogger } from "../observabilityService";
 import { assertHumanActor } from "./authority";
-import { recordHumanDecision, type DecisionActInput, type RecordedDecision } from "./decisionRecorder";
+import { recordHumanDecision, type DecisionActInput, type RecordDecisionSpec, type RecordedDecision } from "./decisionRecorder";
 import { TemplateWorkflowError } from "./errors";
 import {
   GOVERNED_DECISION_TYPE, GOVERNED_ORG_SUBJECT, GOVERNED_OUTCOME, GOVERNED_SUBJECT_TYPE, readGovernedRecord,
@@ -43,6 +43,8 @@ export interface RecordFieldsInput extends DecisionActInput {
   readonly expectedRevision: number;
   /** Regime de participação por item/lote (apenas escopo do processo, apenas junto da seção ITEMS). */
   readonly participation?: unknown;
+  /** Conferência adicional na transação da decisão (origem de proposta de IA). */
+  readonly beforeInsert?: RecordDecisionSpec["beforeInsert"];
 }
 
 /** Assunto do registro do instrumento: exatamente UM pin (aditivo OU apostilamento) — nunca escolhido pelo servidor. */
@@ -158,7 +160,7 @@ export class GovernedSourceService {
     const { evidence } = encodeGovernedPayload(GOVERNED_FIELDS_SCHEMA, merged);
     const out = await recordHumanDecision(ctx, {
       subjectType: GOVERNED_SUBJECT_TYPE[scope], decisionType: GOVERNED_DECISION_TYPE[scope], outcome: GOVERNED_OUTCOME[scope], mode: "revision",
-      subjectId, evidence, act: input, expectedRevision: input.expectedRevision,
+      subjectId, evidence, act: input, expectedRevision: input.expectedRevision, beforeInsert: input.beforeInsert,
     });
     log.info("governed_fields_recorded", { organizationId: ctx.organizationId, scope, source: input.source, subjectId, decisionId: out.decision.id, revision: out.decision.revision, replayed: out.replayed, actorUserId: ctx.actor.userId, correlationId: ctx.correlationId });
     return out;
