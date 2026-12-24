@@ -9785,8 +9785,8 @@
     "semantic_hash": ""
   },
   "server/services/idempotencyService.ts": {
-    "mtime": 1797984537.4680724,
-    "ast_hash": "7b691683dadee396dec4063ae19aa86c",
+    "mtime": 1798117520.573348,
+    "ast_hash": "95716b506e542cbb883e66752628d506",
     "semantic_hash": ""
   },
   "server/services/importAnalyticsService.ts": {
@@ -10150,8 +10150,8 @@
     "semantic_hash": ""
   },
   "server/services/procurementProcessService.ts": {
-    "mtime": 1798059571.0385492,
-    "ast_hash": "1ce4c173f5e53e5915936f99902a5148",
+    "mtime": 1798117520.576828,
+    "ast_hash": "38edeee996ca3ebf46627ac5914e3063",
     "semantic_hash": ""
   },
   "server/services/productionMonitoringService.ts": {
@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1798059334.267885,
-    "ast_hash": "9257981d08784db8307eed714300199d",
+    "mtime": 1798117878.3404136,
+    "ast_hash": "801abdcc0ecce1f8afd744ed0c406d80",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -14260,8 +14260,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/decisionRecorder.ts": {
-    "mtime": 1797984537.472635,
-    "ast_hash": "f4e9c4938cbcc3b2e4e67d9484cf4d4e",
+    "mtime": 1798117520.5782938,
+    "ast_hash": "9a5e2105f8c9499b0570a3c32415b8a4",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governanceService.ts": {
@@ -14275,8 +14275,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedSourceService.ts": {
-    "mtime": 1798059334.2718852,
-    "ast_hash": "3c913b0ea451075f42b2d832564bef66",
+    "mtime": 1798117520.578928,
+    "ast_hash": "0474b4d44a377c7b63da3e4169203386",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/modelPackages.ts": {
@@ -19135,18 +19135,18 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdAssistedProposals.tsx": {
-    "mtime": 1798060291.8593526,
-    "ast_hash": "aa6dd235706aed240084658084bce699",
+    "mtime": 1798117878.341091,
+    "ast_hash": "d12fdbe3f1123f516bd4a0d970139c8e",
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdProposalView.ts": {
-    "mtime": 1798059734.3190134,
-    "ast_hash": "872785bf64d20b9a0d000329a964b1ce",
+    "mtime": 1798117520.6001606,
+    "ast_hash": "9588ebd492a7d8980cb30b638ebbc787",
     "semantic_hash": ""
   },
   "client/src/dfd-assisted-proposals.test.ts": {
-    "mtime": 1798059929.993708,
-    "ast_hash": "8c0a57aeb8c84725600709762ac757d6",
+    "mtime": 1798117520.6028023,
+    "ast_hash": "473bc6e296c503edc1778a7d66a965c4",
     "semantic_hash": ""
   },
   "server/__tests__/dfdFieldProposalContract.test.ts": {
@@ -19155,8 +19155,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/dfd-ai-bridge-01-mysql-smoke.test.ts": {
-    "mtime": 1798063430.0600908,
-    "ast_hash": "f1ef9388a81478fab61f181683792e73",
+    "mtime": 1798117878.341831,
+    "ast_hash": "cea60e98096975acd94a987eff53cc87",
     "semantic_hash": ""
   },
   "server/domain/dfdFieldProposalContract.ts": {
@@ -19165,8 +19165,13 @@
     "semantic_hash": ""
   },
   "server/services/authoring/dfdFieldProposalService.ts": {
-    "mtime": 1798060291.859174,
-    "ast_hash": "b89e70109d8e0858c4f78f9c19a642cc",
+    "mtime": 1798117520.5778706,
+    "ast_hash": "e8d17f22ff59a9547d557c4ae76eba20",
+    "semantic_hash": ""
+  },
+  "server/services/authoring/dfdProposalAcceptance.ts": {
+    "mtime": 1798117878.3395941,
+    "ast_hash": "9741d1de69b74fd0434ca6adaf2e9029",
     "semantic_hash": ""
   }
 }

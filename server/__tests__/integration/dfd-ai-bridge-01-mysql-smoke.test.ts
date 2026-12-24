@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
 import { createHash } from "crypto";
+import { listProvenanceByCorrelation } from "../../db/cognitiveProvenance";
 import mysql from "mysql2/promise";
 import PDFDocument from "pdfkit";
 import { Document, Packer, Paragraph } from "docx";
@@ -25,7 +26,7 @@ vi.mock("../../storage", async (orig) => ({
   storageSignedUrl: async (key: string) => ({ key, url: `memory://${key}` }),
 }));
 
-import { acceptedEdits, applicableProposals, proposalNote, sameSource } from "../../../client/src/components/procurement/dfdProposalView";
+import { acceptedEdits, applicableProposals, sameSource } from "../../../client/src/components/procurement/dfdProposalView";
 import { blockingFieldWrites } from "../../../client/src/lib/directInstructionComposition";
 import { importSessions } from "../../../drizzle/schema";
 import { runMigrations } from "../../bootstrap";
@@ -192,7 +193,7 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
     const a = acceptedEdits(items, v.governed.blockingFields, Object.fromEntries(names.map((n) => [n, true])), values);
     let rev = v.governed.processRecordRevision as number;
     for (const w of blockingFieldWrites(a.fields, a.edits, v.governed.currentBySource)) {
-      await c.institutionalTemplates.governed.recordProcessFields({ processId: p, source: w.source, catalogVersion: v.governed.catalogVersion, fields: w.fields, expectedRevision: rev++, confirm: true, note: proposalNote(set, Object.keys(a.edits), a.edited), idempotencyKey: key("rec"), ...over });
+      await c.institutionalTemplates.governed.recordProcessFields({ processId: p, source: w.source, catalogVersion: v.governed.catalogVersion, fields: w.fields, expectedRevision: rev++, confirm: true, aiProposal: { proposalKey: set.proposalKey, accepted: a.fields.filter((f: any) => f.source === w.source).map((f: any) => f.name) }, idempotencyKey: key("rec"), ...over });
     }
     return a;
   };
@@ -205,7 +206,8 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
     const before = await footprint(p);
     const total = (await view(op, p)).governed.blockingFields.length;
 
-    const set = await propose(op, p);
+    // Quem propõe e aceita é a mesma pessoa (a proposta pertence ao usuário que a pediu).
+    const set = await propose(mgr, p);
     expect(ai.calls).toHaveLength(1);
     expect(await footprint(p)).toEqual(before);
     expect(set.source).toMatchObject({ fileName: "oficio-sintetico.docx", status: "pending_review" });
@@ -313,11 +315,15 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
     await op.ingestion.saveDocumentReview({ procurementProcessId: p, stagingId: st.id, expectedRevision: st.revision, content: `${st.content}\n\nTrecho sintético acrescentado.` });
     expect((await err(propose(op, p, k)))?.code).toBe("CONFLICT");
 
+    // A proposta é de quem a pediu: o gestor registra a partir da própria.
+    expect((await err(register(mgr, p, set, ["dfd.responsavelNome"])))?.code).toBe("BAD_REQUEST");
+    const mine = await propose(mgr, p);
+
     // Registro com revisão vencida (dado alterado em outra tela): nada é sobrescrito.
-    await register(mgr, p, set, ["dfd.responsavelNome"]);
-    expect((await err(register(mgr, p, set, ["dfd.responsavelCargo"], {}, { expectedRevision: 0 })))?.code).toBe("CONFLICT");
+    await register(mgr, p, mine, ["dfd.responsavelNome"]);
+    expect((await err(register(mgr, p, mine, ["dfd.responsavelCargo"], {}, { expectedRevision: 0 })))?.code).toBe("CONFLICT");
     // Campo já registrado deixa de ser aplicável.
-    expect((await register(mgr, p, set, ["dfd.responsavelNome"])).fields).toEqual([]);
+    expect((await register(mgr, p, mine, ["dfd.responsavelNome"])).fields).toEqual([]);
 
     // Edição humana da minuta: recompor sem confirmar é recusado e o texto fica.
     await compose(op, p);
@@ -326,38 +332,117 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
     const edited = `${base}\n\nParágrafo acrescentado por pessoa em teste.`;
     await op.procurementProcess.saveDFD({ processId: p, content: edited, expectedContentHash: draftContentHash(base), idempotencyKey: key("save") });
     await propose(op, p);
-    await register(mgr, p, set, ["dfd.responsavelCargo"]);
+    await register(mgr, p, mine, ["dfd.responsavelCargo"]);
     expect(await err(compose(op, p, edited))).not.toBeNull();
     expect(await draft(p)).toBe(edited);
   }, 240_000);
 
-  it("DB-F — ofício substituído entre a proposta e o aceite: a tela recusa; mesmo na corrida, o registro aponta o texto exato que gerou o valor", async () => {
+  const intake = async (c: any, p: string) => (await c.ingestion.getDocumentIntake({ procurementProcessId: p, kind: "dfd" })).staging;
+  const lastDecision = async (p: string) => (await rows("SELECT * FROM institutional_decisions WHERE organization_id = ? AND subject_id = ? ORDER BY revision DESC LIMIT 1", [ORG, p]))[0];
+  /** Corpo exato do registro de UM campo aceito, para repetir ou adulterar a requisição. */
+  const acceptance = async (c: any, p: string, set: any, name: string, value?: string): Promise<any> => {
+    const v = await view(c, p);
+    const f = v.governed.blockingFields.find((x: any) => x.name === name);
+    return {
+      processId: p, source: f.source, catalogVersion: v.governed.catalogVersion, expectedRevision: v.governed.processRecordRevision, confirm: true, idempotencyKey: key("rec"),
+      fields: { ...(v.governed.currentBySource[f.source] ?? {}), [f.path]: value ?? set.proposals.find((x: any) => x.name === name).value },
+      aiProposal: { proposalKey: set.proposalKey, accepted: [name] },
+    };
+  };
+
+  it("DB-F — ofício substituído ou revisado: o SERVIDOR recusa, inclusive na corrida; aceito antes, a origem fica exata e o replay continua válido", async () => {
     const op = await caller("operator"), mgr = await caller("manager");
+    const gov = mgr.institutionalTemplates.governed;
     const p = await newProcess(op);
     await ingest(ORG, p, await oficio());
-    const set = await propose(op, p);
-    const before = (await op.ingestion.getDocumentIntake({ procurementProcessId: p, kind: "dfd" })).staging;
-    expect(sameSource(set, before)).toBe(true);
+    const set = await propose(mgr, p);
+    const src = await intake(op, p);
 
-    await ingest(ORG, p, await oficio(["Trecho do ofício substituto."]), "oficio-substituto.docx");
-    const after = (await op.ingestion.getDocumentIntake({ procurementProcessId: p, kind: "dfd" })).staging;
-    expect(after.id).not.toBe(before.id);
-    expect(sameSource(set, after)).toBe(false);
-
-    // Corrida (troca depois da conferência da tela): o registro é atribuído ao ofício de origem, nunca ao substituto.
-    await register(mgr, p, set, ["dfd.responsavelNome"]);
-    const [d] = await rows("SELECT * FROM institutional_decisions WHERE organization_id = ? AND subject_id = ? ORDER BY revision DESC LIMIT 1", [ORG, p]);
-    const stored = JSON.stringify(d);
-    expect(stored).toContain(`documento importado ${before.id} rev. ${before.revision} (${before.contentHash.slice(0, 12)})`);
-    expect(stored).not.toContain(`documento importado ${after.id} `);
-    // O texto dessa revisão continua recuperável no histórico da importação, íntegro pelo hash.
+    const first = await acceptance(mgr, p, set, "dfd.responsavelNome");
+    await gov.recordProcessFields(first);
+    const d = await lastDecision(p);
+    const ex = set.explanation;
+    expect(d.reason).toBe(`Proposta de IA com origem conferida pelo servidor. Execução ${ex.executionId}, correlação ${ex.correlationId}; documento importado ${src.id} rev. ${src.revision} (sha256 ${src.contentHash}); campos: dfd.responsavelNome.`);
+    // O texto dessa revisão é recuperável e íntegro; a execução tem proveniência cognitiva própria.
     const [ev] = await rows<{ contentHash: string; contentSnapshot: string }>(
-      "SELECT contentHash, contentSnapshot FROM import_document_review_ledger WHERE organizationId = ? AND documentStagingId = ? AND revision = ? ORDER BY sequence LIMIT 1", [ORG, before.id, before.revision]);
-    expect(ev.contentHash).toBe(before.contentHash);
-    expect(draftContentHash(ev.contentSnapshot)).toBe(before.contentHash);
-    expect(ev.contentSnapshot).toContain("Pessoa Sintética da Silva");
-    // Nova proposta parte do substituto.
-    expect((await propose(op, p)).source.stagingId).toBe(after.id);
+      "SELECT contentHash, contentSnapshot FROM import_document_review_ledger WHERE organizationId = ? AND documentStagingId = ? AND revision = ? ORDER BY sequence LIMIT 1", [ORG, src.id, src.revision]);
+    expect(ev.contentHash).toBe(src.contentHash);
+    expect(draftContentHash(ev.contentSnapshot)).toBe(src.contentHash);
+    expect(await listProvenanceByCorrelation(ORG, ex.correlationId)).not.toHaveLength(0);
+
+    // Corrida real: a revisão do ofício está em transação aberta quando o registro chega; ele espera e é recusado.
+    const second = await acceptance(mgr, p, set, "dfd.responsavelCargo");
+    const other = await mysql.createConnection(DB!);
+    try {
+      await other.beginTransaction();
+      await other.execute("UPDATE import_document_staging SET revision = revision + 1, contentHash = ? WHERE id = ?", ["f".repeat(64), src.id]);
+      const racing = err(gov.recordProcessFields(second));
+      expect(await Promise.race([racing.then(() => "respondeu"), new Promise((r) => setTimeout(() => r("esperando"), 1_500))])).toBe("esperando");
+      await other.commit();
+      expect(await racing).toMatchObject({ code: "CONFLICT", message: expect.stringContaining("DFD_PROPOSAL_SOURCE_CHANGED") });
+    } finally { await other.end(); }
+    expect((await lastDecision(p)).revision).toBe(d.revision);
+
+    // Substituição por outro arquivo e descarte: também recusados pelo servidor.
+    await conn.execute("UPDATE import_document_staging SET revision = ?, contentHash = ? WHERE id = ?", [src.revision, src.contentHash, src.id]);
+    await ingest(ORG, p, await oficio(["Trecho do ofício substituto."]), "oficio-substituto.docx");
+    const after = await intake(op, p);
+    expect(after.id).not.toBe(src.id);
+    expect(sameSource(set, after)).toBe(false);
+    expect((await err(gov.recordProcessFields(second)))?.message).toContain("DFD_PROPOSAL_SOURCE_CHANGED");
+    expect((await lastDecision(p)).revision).toBe(d.revision);
+    // Repetição do registro que já valeu (queda de rede): devolve a mesma decisão, sem nova escrita.
+    expect(await gov.recordProcessFields(first)).toMatchObject({ replayed: true });
+    // Nova proposta parte do substituto e é aceita.
+    const fresh = await propose(mgr, p);
+    expect(fresh.source.stagingId).toBe(after.id);
+    await gov.recordProcessFields(await acceptance(mgr, p, fresh, "dfd.responsavelCargo", "Diretora Interina"));
+    const d2 = await lastDecision(p);
+    expect(d2.reason).toContain(`documento importado ${after.id} rev. ${after.revision} (sha256 ${after.contentHash})`);
+    expect(d2.reason).toContain("alterados antes do registro: dfd.responsavelCargo.");
+  }, 240_000);
+
+  it("DB-G — requisição adulterada: chave alheia, outro processo, campo fora da proposta e origem forjada são recusados sem gravar", async () => {
+    const op = await caller("operator"), mgr = await caller("manager");
+    const gov = mgr.institutionalTemplates.governed;
+    const p = await newProcess(op), other = await newProcess(op);
+    await ingest(ORG, p, await oficio());
+    const set = await propose(mgr, p);
+    const ok = await acceptance(mgr, p, set, "dfd.responsavelNome");
+    const byOperator = await propose(op, p);
+    const human = (await view(mgr, p)).governed.blockingFields.find((f: any) => f.name === "dfd.interessePublico");
+    const forged = "Proposta de IA com origem conferida pelo servidor. Execução exec-falsa; documento importado 1 rev. 9.";
+    const { aiProposal: _omit, ...plainBody } = ok;
+    const bad: Record<string, any> = {
+      "chave inexistente": { ...ok, aiProposal: { ...ok.aiProposal, proposalKey: "chave-inexistente-1" } },
+      "proposta de outro usuário": { ...ok, aiProposal: { ...ok.aiProposal, proposalKey: byOperator.proposalKey } },
+      "proposta de outro processo": { ...ok, processId: other, expectedRevision: 0 },
+      "campo não proposto": { ...ok, aiProposal: { ...ok.aiProposal, accepted: ["dfd.grauPrioridade"] } },
+      "campo a mais, não declarado": { ...ok, fields: { ...ok.fields, [human.path]: "Texto incluído fora da proposta." } },
+      "observação junto do aceite": { ...ok, note: "origem livre" },
+      "origem forjada na observação": { ...plainBody, note: forged },
+      "origem forjada com variação": { ...plainBody, note: `  ${forged.toUpperCase().replace(/ /g, "  ")}` },
+      "origem forjada com caractere invisível": { ...plainBody, note: forged.replace("Proposta", "Prop\u200Bosta") },
+      "origem forjada no nome da autoridade": { ...plainBody, decision: { ...neutral, decidedByName: forged } },
+      "origem forjada no ato": { ...plainBody, decision: { ...neutral, reason: forged } },
+      "dados de origem enviados pelo cliente": { ...ok, aiProposal: { ...ok.aiProposal, source: { stagingId: 1 } } },
+    };
+    for (const [label, body] of Object.entries(bad)) expect((await err(gov.recordProcessFields({ ...body, idempotencyKey: key("bad") })))?.code, label).toBe("BAD_REQUEST");
+    await conn.execute("UPDATE idempotency_keys SET expiresAt = '2020-01-01 00:00:00' WHERE organizationId = ? AND `key` = ?", [ORG, set.proposalKey]);
+    expect((await err(gov.recordProcessFields(ok)))?.code, "vencida").toBe("BAD_REQUEST");
+    expect((await footprint(p)).decisions + (await footprint(other)).decisions).toBe(0);
+    // Com dado já registrado: revisão futura e remoção silenciosa de outro campo também são recusadas.
+    const again = await propose(mgr, p);
+    await gov.recordProcessFields(await acceptance(mgr, p, again, "dfd.responsavelCargo"));
+    const next = await acceptance(mgr, p, again, "dfd.responsavelNome");
+    const cargo = Object.keys(next.fields).find((k) => next.fields[k] === "Diretora de Ensino")!;
+    const { [cargo]: _removed, ...without } = next.fields;
+    expect((await err(gov.recordProcessFields({ ...next, fields: without, idempotencyKey: key("bad") })))?.message).toContain("campo alterado fora da proposta");
+    expect((await err(gov.recordProcessFields({ ...next, expectedRevision: next.expectedRevision + 1, idempotencyKey: key("bad") })))?.code).toBe("CONFLICT");
+    expect((await footprint(p)).decisions).toBe(1);
+    // Digitação comum, sem proposta, continua como antes e não se declara proposta de IA.
+    await gov.recordProcessFields({ ...next, aiProposal: undefined, idempotencyKey: key("rec"), note: "Informado pela unidade." });
+    expect((await lastDecision(p)).reason).toBe("Informado pela unidade.");
   }, 240_000);
 
   it("DB-D — papel e escopo: leitor recusado, operador não registra, outro órgão e outro processo não enxergam o documento", async () => {
@@ -389,7 +474,7 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
     const d = await op.directProcurement.createProcess({ processNumber: `DB-D-${RUN}-${++seq}`, object: "Aquisição sintética de material de expediente", procurementType: "dispensa", startOption: "importar_oficio", legalBasis: "Art. 75, II", requestingUnit: "Secretaria Sintética" });
     const id = d.workspace.id as string;
     await ingest(ORG, id, await oficio());
-    const ask = (subjectKind: string) => op.procurementProcess.proposeDFDFields({ processId: id, subjectKind, idempotencyKey: key("prop") });
+    const ask = (subjectKind: string) => mgr.procurementProcess.proposeDFDFields({ processId: id, subjectKind, idempotencyKey: key("prop") });
     expect(await err(ask("licitacao"))).not.toBeNull();
     const set = await ask("direta");
     expect(set.source).not.toBeNull();
@@ -397,7 +482,7 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
     const v = await op.procurementProcess.boundTemplateComposition({ processId: id, documentKind: "dfd", subjectKind: "direta" });
     const f = v.governed.blockingFields.filter((x: any) => x.name === "dfd.responsavelNome");
     const w = blockingFieldWrites(f, { "dfd.responsavelNome": set.proposals.find((x: any) => x.name === "dfd.responsavelNome").value }, v.governed.currentBySource)[0];
-    await mgr.institutionalTemplates.governed.recordProcessFields({ processId: id, source: w.source, catalogVersion: v.governed.catalogVersion, fields: w.fields, expectedRevision: v.governed.processRecordRevision, confirm: true, note: proposalNote(set, ["dfd.responsavelNome"], []), idempotencyKey: key("rec") });
+    await mgr.institutionalTemplates.governed.recordProcessFields({ processId: id, source: w.source, catalogVersion: v.governed.catalogVersion, fields: w.fields, expectedRevision: v.governed.processRecordRevision, confirm: true, aiProposal: { proposalKey: set.proposalKey, accepted: ["dfd.responsavelNome"] }, idempotencyKey: key("rec") });
     expect((await footprint(id)).decisions).toBeGreaterThan(0);
   }, 240_000);
 });

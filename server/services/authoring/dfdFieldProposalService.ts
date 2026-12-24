@@ -43,6 +43,9 @@ export interface DfdProposalSource {
   readonly stagingId: number; readonly fileName: string; readonly status: string; readonly revision: number; readonly contentHash: string; readonly truncated: boolean;
 }
 export interface DfdFieldProposalView extends DfdProposalResult {
+  /** Processo e chave desta proposta: o registro os reapresenta e o servidor confere a origem pelo snapshot (`dfdProposalAcceptance`). */
+  readonly processId: string;
+  readonly proposalKey: string;
   /** `null` ⇒ nenhum documento importado legível: as propostas se apoiam só nos dados do processo. */
   readonly source: DfdProposalSource | null;
   readonly registered: readonly { readonly label: string; readonly value: string }[];
@@ -199,7 +202,7 @@ export async function proposeDfdFields(params: {
         ...(document !== null && hasInstructionLikeText(document) ? ["O documento contém texto que parece uma instrução para a IA. Ele foi tratado como conteúdo e não foi obedecido; confira o original."] : []),
       ];
       const view: DfdFieldProposalView = {
-        ...interpreted, source, warnings,
+        ...interpreted, processId: params.processId, proposalKey: params.idempotencyKey, source, warnings,
         registered: [
           ...(ctx.process.object.value ? [{ label: "Objeto", value: String(ctx.process.object.value) }] : []),
           ...(ctx.demand.requestingUnit.value ? [{ label: "Unidade demandante", value: String(ctx.demand.requestingUnit.value) }] : []),

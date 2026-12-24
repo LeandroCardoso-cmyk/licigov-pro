@@ -12,11 +12,12 @@ vi.mock("./lib/trpc", () => {
 vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasInstitutionalRole: () => h.manager, hasRole: () => true }) }));
 
 import DfdAssistedProposals from "./components/procurement/DfdAssistedProposals";
-import { acceptedEdits, applicableProposals, proposalNote, sameSource, type DfdProposalSet } from "./components/procurement/dfdProposalView";
+import { acceptedEdits, applicableProposals, sameSource, type DfdProposalSet } from "./components/procurement/dfdProposalView";
 
 const field = (name: string, label: string, type = "text") => ({ name, source: "PROCESS", path: name, label, type });
 const PENDING = [field("dfd.a", "Problema a ser resolvido (necessidade)"), field("dfd.b", "Data pretendida", "date"), field("dfd.c", "Grau de prioridade")];
 const SET: DfdProposalSet = {
+  proposalKey: "proposta-sintetica-1",
   proposals: [
     { name: "dfd.a", label: "Problema a ser resolvido (necessidade)", kind: "sugestao_redacao", value: "Texto sugerido sintético.", evidence: { origin: "documento", excerpt: "trecho sintético" } },
     { name: "dfd.b", label: "Data pretendida", kind: "fato_extraido", value: "2026-06-30", evidence: { origin: "documento", excerpt: "até 30/06/2026" } },
@@ -71,9 +72,6 @@ describe("dfdProposalView", () => {
     expect(a).toMatchObject({ edits: { "dfd.a": "Texto da pessoa." }, edited: ["dfd.a"] });
     expect(a.fields.map((f) => f.name)).toEqual(["dfd.a"]);
     expect(acceptedEdits(items, PENDING, { "dfd.a": true }, { "dfd.a": "  " }).fields).toEqual([]);
-    const note = proposalNote(SET, ["dfd.a"], ["dfd.a"]);
-    expect(note).toContain("Execução exec1; documento importado 7 rev. 1 (aaaaaaaaaaaa); campos: dfd.a; alterados antes do registro: dfd.a.");
-    expect(note).not.toMatch(/confer|revis(ad|ei)|aprov/i);
   });
   it("documento trocado, revisado ou retirado invalida as propostas", () => {
     const cur = { id: 7, revision: 1, contentHash: "a".repeat(64) };

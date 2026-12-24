@@ -6,6 +6,8 @@ export interface DfdProposal {
   readonly evidence: { readonly origin: "documento" | "processo"; readonly excerpt: string };
 }
 export interface DfdProposalSet {
+  /** Chave da proposta: no registro, o servidor confere por ela a execução, o documento, a revisão e o hash. */
+  readonly proposalKey: string;
   readonly proposals: readonly DfdProposal[];
   readonly gaps: readonly { readonly name: string; readonly label: string; readonly question: string; readonly mention: string | null }[];
   readonly divergences: readonly { readonly name: string; readonly label: string; readonly documentValue: string; readonly registeredValue: string; readonly excerpt: string }[];
@@ -38,12 +40,6 @@ export function acceptedEdits(
     if (v !== p.value) edited.push(p.name);
   }
   return { fields: pending.filter((f) => f.name in edits), edits, edited };
-}
-
-/** Origem do registro, gravada na observação do ato (ledger existente): execução, documento e quais campos a pessoa alterou. */
-export function proposalNote(set: DfdProposalSet, accepted: readonly string[], edited: readonly string[]): string {
-  const src = set.source ? `documento importado ${set.source.stagingId} rev. ${set.source.revision} (${set.source.contentHash.slice(0, 12)})` : "dados do processo, sem documento importado";
-  return `Valores propostos por IA e selecionados na tela. Execução ${set.explanation.executionId}; ${src}; campos: ${accepted.join(", ")}${edited.length ? `; alterados antes do registro: ${edited.join(", ")}` : ""}.`.slice(0, 2000);
 }
 
 /** A fonte continua a mesma que gerou as propostas? Documento trocado ou revisado exige nova proposta. */

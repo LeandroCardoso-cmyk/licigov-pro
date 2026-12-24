@@ -39,6 +39,8 @@ export interface RecordDecisionSpec {
    */
   readonly mode: "converge" | "revision";
   readonly expectedRevision?: number;
+  /** Conferência na MESMA transação, só quando a decisão será inserida (nunca em replay); recusa desfaz tudo. */
+  readonly beforeInsert?: (tx: TemplatesTx) => Promise<void>;
 }
 
 /** Pedido normalizado do ledger a partir do ato (ator/organização SEMPRE do contexto autenticado). */
@@ -83,6 +85,7 @@ export async function recordDecisionInTx(tx: TemplatesTx, ctx: WorkflowContext, 
   if (plan.kind === "conflict") {
     throw new TemplateWorkflowError(plan.code === "DECISION_STALE_REVISION" ? "STALE_STATE" : "DECISION_REJECTED", DECISION_MESSAGES[plan.code]);
   }
+  await spec.beforeInsert?.(tx);
   await insertDecision(tx, plan.decision);
   return { decision: plan.decision, replayed: false };
 }

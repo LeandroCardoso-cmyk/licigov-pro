@@ -86,7 +86,7 @@ const log = serviceLogger("ProcurementProcessService");
 // (generated_document + official_document + timeline + evento de processo + marcação da idempotency key
 // como COMPLETED) ocorre numa ÚNICA transação → rollback = nada persistido; e é IMPOSSÍVEL o cenário
 // "official commitado + idempotency failed". A cognição (rede/modelo) roda SEMPRE FORA da transação.
-const GENERATE_OP = "procurement.document.generate";
+export const GENERATE_OP = "procurement.document.generate";
 
 /**
  * Assinatura determinística de UM item aprovado — apenas campos do domínio atual

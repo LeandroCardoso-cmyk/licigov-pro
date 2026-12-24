@@ -6,7 +6,7 @@ import { blockingFieldWrites } from "@/lib/directInstructionComposition";
 import type { GovernedCapture } from "./GovernedFieldsCapture";
 import { useSubjectScope } from "./contractingSubjectScope";
 import { shortFieldLabel } from "./dfdDraftView";
-import { EVIDENCE_LABEL, PROPOSAL_KIND_LABEL, acceptedEdits, applicableProposals, proposalNote, sameSource, type DfdProposalSet } from "./dfdProposalView";
+import { EVIDENCE_LABEL, PROPOSAL_KIND_LABEL, acceptedEdits, applicableProposals, sameSource, type DfdProposalSet } from "./dfdProposalView";
 
 /**
  * LICIGOV-FAST-DFD-AI-BRIDGE-01 — a IA lê o documento importado e os dados do processo e PROPÕE os campos que faltam no DFD. Nada é marcado nem
@@ -14,6 +14,7 @@ import { EVIDENCE_LABEL, PROPOSAL_KIND_LABEL, acceptedEdits, applicableProposals
  * composta pelo motor comum. O que não tem base na fonte continua como pergunta.
  */
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `dfp-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+const SOURCE_CHANGED = "O documento importado mudou depois da proposta, que foi descartada. Confira os dados do processo e gere as propostas de novo.";
 const BTN = "rounded-md border border-input px-2 py-1 text-xs font-medium hover:bg-accent disabled:pointer-events-none disabled:text-muted-foreground";
 
 export default function DfdAssistedProposals({ processId, governed, onRecorded, onCompose, initial = null }: {
@@ -67,13 +68,12 @@ export default function DfdAssistedProposals({ processId, governed, onRecorded, 
       const staging = set.source ? (await utils.ingestion.getDocumentIntake.fetch(sx({ procurementProcessId: processId, kind: "dfd" as const }), { staleTime: 0 })).staging : null;
       if (!sameSource(set, staging)) {
         reset();
-        setNotice({ kind: "error", text: "O documento importado mudou depois da proposta. Nada foi registrado: gere as propostas de novo." });
+        setNotice({ kind: "error", text: SOURCE_CHANGED });
         return;
       }
       let rev = governed.processRecordRevision;
-      const note = proposalNote(set, Object.keys(accepted.edits), accepted.edited);
       for (const w of blockingFieldWrites(accepted.fields, accepted.edits, governed.currentBySource)) {
-        await record.mutateAsync({ processId, source: w.source as "PROCESS", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, note, idempotencyKey: (recordKeys.current[w.source] ??= newKey()) });
+        await record.mutateAsync({ processId, source: w.source as "PROCESS", catalogVersion: governed.catalogVersion, fields: w.fields, expectedRevision: rev, confirm: true, aiProposal: { proposalKey: set.proposalKey, accepted: accepted.fields.filter((f) => f.source === w.source).map((f) => f.name) }, idempotencyKey: (recordKeys.current[w.source] ??= newKey()) });
         rev += 1;
       }
       recordKeys.current = {};
@@ -85,6 +85,7 @@ export default function DfdAssistedProposals({ processId, governed, onRecorded, 
       const err = e as { message?: string; data?: { code?: string } };
       if (err.data?.code) recordKeys.current = {};
       await onRecorded();
+      if (/DFD_PROPOSAL_SOURCE_CHANGED/.test(err.message ?? "")) { reset(); setNotice({ kind: "error", text: SOURCE_CHANGED }); return; }
       setNotice({ kind: "error", text: err.data?.code === "CONFLICT" ? "Os dados do processo foram alterados em outra tela. Nada foi sobrescrito: confira e registre de novo." : plainMessage(err.message) ?? "Não foi possível registrar." });
     } finally { setBusy(false); }
   };
