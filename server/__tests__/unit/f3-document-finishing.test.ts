@@ -107,7 +107,9 @@ describe("F3-A — larguras de coluna proporcionais ao conteúdo (algoritmo comu
   it("[T1] DOCX: grade FIXA com larguras desiguais (twips), alinhamento numérico à direita, texto integral nas células", async () => {
     const model = buildInstitutionalModel(TR_CONTENT, { ...META, documentTitle: "TR — Termo de Referência" });
     const xml = readZipEntry(await renderInstitutionalDOCX(model), "word/document.xml") ?? "";
-    const tbl = xml.slice(xml.indexOf("Qtd. prevista") - 4000, xml.indexOf("Qtd. prevista"));
+    // Âncora na própria tabela (antes, uma janela fixa de 4000 caracteres alcançava a tabela do bloco de encerramento anterior).
+    const at = xml.indexOf("Qtd. prevista");
+    const tbl = xml.slice(xml.lastIndexOf("<w:tbl>", at), at);
     expect(tbl).toContain('<w:tblLayout w:type="fixed"/>');
     const cols = [...tbl.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map((m) => Number(m[1]));
     expect(cols).toHaveLength(8);

@@ -44,7 +44,9 @@ export default function DocumentMarkdownView({ content, className = "", ariaLabe
       data-testid="document-markdown-view"
       className={`prose prose-sm dark:prose-invert max-w-none break-words [&_h1]:mt-2 [&_h1]:text-xl [&_h2]:mt-4 [&_h2]:text-lg [&_h3]:text-base [&_h4]:text-sm ${className}`}
     >
+      {/* O Streamdown memoriza cada elemento pela POSIÇÃO, não pelo texto: sem a chave, conteúdo novo na mesma posição segue exibindo o antigo. */}
       <Streamdown
+        key={text}
         remarkPlugins={[defaultRemarkPlugins.gfm]}
         rehypePlugins={[]}
         skipHtml

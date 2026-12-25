@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useIsMutating } from "@tanstack/react-query";
 import { useProcessPermissions } from "@/_core/hooks/useProcessPermissions";
 import { trpc } from "../../lib/trpc";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -8,7 +9,8 @@ import { actorLabel, emissionOrdinalLabel, formatDateTimeBR } from "../../lib/pr
 import { confirmationInvalidated, pinReviewSnapshot, type ReviewSnapshotIdentity } from "./reviewSnapshotPin";
 import { promotionErrorPlan } from "./generationFollowUp";
 import { useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
-import { canOfferEmission } from "./emissionGate";
+import { canOfferEmission, isOtherWrite, summaryDescribesReview } from "./emissionGate";
+import ProcessLegalOpinionPanel from "./ProcessLegalOpinionPanel";
 
 /**
  * C.4B.1/C.4B.2 — OfficialPromotionSection (DFD/ETP/TR/Edital — DFD desde o PROMPT 15.2).
@@ -116,6 +118,23 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
     }
   }, [confirmPin, reviewSnapshot]);
 
+  // Prévia e resumo são consultas distintas: se descrevem conteúdos diferentes, um deles está atrasado. A emissão fica indisponível e as duas
+  // são relidas, uma vez por par de hashes (sem laço se a divergência persistir).
+  const writeInFlight = useIsMutating({ predicate: (m) => isOtherWrite(m.options.mutationKey) }) > 0;
+  const summaryHash = summary.data?.draft.contentHash ?? null;
+  const reviewHash = reviewSnapshot?.contentHash ?? null;
+  const summaryMatchesReview = summaryDescribesReview(summaryHash, reviewHash);
+  const outOfSync = !!summary.data && !!reviewHash && !summaryMatchesReview;
+  const resyncedPair = useRef<string | null>(null);
+  useEffect(() => {
+    if (summaryMatchesReview) resyncedPair.current = null;
+    if (!outOfSync || summary.isFetching || writeInFlight) return;
+    const pair = `${summaryHash}|${reviewHash}`;
+    if (resyncedPair.current === pair) return;
+    resyncedPair.current = pair;
+    invalidateReview();
+  }, [outOfSync, summaryMatchesReview, summary.isFetching, writeInFlight, summaryHash, reviewHash]);
+
   if (!enabled) return null;
 
   const s = summary.data;
@@ -139,7 +158,12 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
   const canEmit = canOfferEmission({
     roleCanEmit, summary: { isSuccess: summary.isSuccess, isFetching: summary.isFetching, hasData: !!s },
     hasReview, promotePending: promote.isPending, blockerCount: blockers.length, hasUnsavedEdits,
+    summaryMatchesReview, writeInFlight,
   });
+  const updating = hasReview && (writeInFlight || summary.isFetching || outOfSync);
+  const updatingText = writeInFlight ? "Há uma operação em andamento neste processo. A emissão fica disponível quando ela terminar."
+    : summary.isFetching ? "Atualizando as pendências deste documento. A emissão fica disponível quando a atualização terminar."
+      : "A prévia e as pendências ainda não correspondem à mesma versão. A emissão fica indisponível até a atualização.";
 
   // "Emitir documento oficial": entra em confirmação PINANDO a identidade do snapshot revisado agora.
   const startConfirm = () => {
@@ -153,7 +177,8 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
   const cancelConfirm = () => setConfirmPin(null);
 
   const doEmit = () => {
-    if (!processId || !confirmPin) return;
+    // A confirmação aberta obedece à MESMA condição da oferta: resumo ou prévia em atualização, edição não salva ou bloqueio novo ⇒ não emite.
+    if (!processId || !confirmPin || !canEmit) return;
     // Se o rascunho mudou entre "Emitir" e "Confirmar", NÃO emite — invalida a confirmação pinada e
     // exige nova revisão (defesa no clique, além do efeito reativo).
     if (confirmationInvalidated(confirmPin, reviewSnapshot ?? null)) {
@@ -302,7 +327,7 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
               <button
                 type="button"
                 onClick={doEmit}
-                disabled={promote.isPending}
+                disabled={!canEmit}
                 className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"
               >
                 {promote.isPending ? "Emitindo..." : "Confirmar"}
@@ -318,6 +343,14 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
             </div>
           )}
         </div>}
+        {roleCanEmit && updating && !promote.isPending && (
+          <p role="status" className="mt-2 text-xs text-muted-foreground" data-testid="emission-updating-notice">
+            {updatingText}
+            {outOfSync && !summary.isFetching && !writeInFlight && (
+              <button type="button" onClick={invalidateReview} className="ml-2 font-medium underline">Atualizar</button>
+            )}
+          </p>
+        )}
         {pendingNotice && (
           <p role="status" className="mt-2 text-sm text-amber-700 dark:text-amber-300" data-testid="promotion-pending-notice">
             {pendingNotice === "busy"
@@ -339,6 +372,9 @@ export default function OfficialPromotionSection({ processId = "", kind, reviewS
         documentType={kind}
         consolidatedEdital={kind === "edital"}
       />
+
+      {/* INTEGRATION-FINAL-02 — parecer sobre a versão emitida (só processo licitatório; a Direta tem o próprio painel). */}
+      {enabled && businessDomain === "processo_licitatorio" && <ProcessLegalOpinionPanel processId={processId} kind={kind} kindLabel={KIND_LABEL[kind] ?? kind} />}
     </div>
   );
 }

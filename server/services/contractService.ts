@@ -254,7 +254,7 @@ export async function createFromDirectProcurement(params: {
   return ws;
 }
 
-async function assertRatifiedDirectSource(organizationId: number, directWorkspaceId: string): Promise<void> {
+export async function assertRatifiedDirectSource(organizationId: number, directWorkspaceId: string): Promise<void> {
   const src = await getDirectProcurementWorkspace(directWorkspaceId, organizationId);
   if (!src) throw new TRPCError({ code: "NOT_FOUND", message: "Contratação Direta não encontrada neste órgão. Nada foi criado." });
   const ratification = await getCurrentDecision(null, organizationId, "direct_procurement.ratification", src.id);
@@ -264,6 +264,20 @@ async function assertRatifiedDirectSource(organizationId: number, directWorkspac
       code: "PRECONDITION_FAILED",
       message: "O contrato da Contratação Direta só é gerado depois da ratificação \"ratificado\" registrada pela autoridade competente e ainda aplicável à instrução atual. Nada foi criado.",
     });
+  }
+}
+
+/**
+ * Lastro da ORIGEM na formalização (C3 DOMAIN-OPERATIONAL-CLOSURE-01): contrato derivado de processo licitatório exige o processo existente
+ * no órgão; derivado de Contratação Direta exige a Direta existente e ratificada (instrução ainda aplicável). Avulso/externo/legado não
+ * têm origem a conferir. Só leitura; recusa ANTES de qualquer escrita. A minuta continua livre — a trava é na formalização.
+ */
+export async function assertContractOriginSource(ws: { originType: string; originProcess: string; organizationId: number }): Promise<void> {
+  if (ws.originType === "contratacao_direta") {
+    await assertRatifiedDirectSource(ws.organizationId, ws.originProcess);
+  } else if (ws.originType === "processo_licitatorio") {
+    const process = await getProcess(ws.originProcess, ws.organizationId);
+    if (!process) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "CONTRACT_ORIGIN_NOT_FOUND: o processo licitatório de origem não foi encontrado neste órgão. Nada foi registrado." });
   }
 }
 

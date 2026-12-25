@@ -3,7 +3,8 @@
  *
  *  - TR_PARAM    parâmetro estruturado do TR (fato `tr.param.<variável>` do Contexto Canônico; fonte `tr`, ator humano);
  *  - ORG_ROLE    papel institucional do Perfil de Licitações (nome/cargo/ato/vigência), projeção determinística por variável;
- *  - ORG_DEFAULT padrão institucional EXPLÍCITO (criado por ação humana) — só para variável elegível e valor válido.
+ *  - ORG_DEFAULT padrão institucional EXPLÍCITO (criado por ação humana) — só para variável elegível e valor válido;
+ *  - ITEMS (DFD) quantidade preliminar da demanda a partir dos Itens da contratação — só quando nenhuma pessoa declarou o valor.
  *
  * Usada pela composição (`canonicalSources`) e pela preparação (`editalPreparationService`): o que a tela mostra como "reaproveitado" é
  * exatamente o que o composer consome. Nada é inferido: sem dado ⇒ sem valor (a variável segue pendente, com a entrada correta).
@@ -26,6 +27,8 @@ import { TR_PARAMS_DIGEST_RE, resolveTrParams, trParamsDigest, type ResolvedTrPa
 import { validateDefaults } from "../../domain/institutionalTemplates/governedSources";
 import { templateHash } from "../../domain/institutionalTemplates/semanticHash";
 import type { VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
+import { DEMAND_QUANTITY_VARIABLE, demandQuantityFromItems, type DemandQuantity } from "../../domain/institutionalTemplates/demandQuantity";
+import type { ProcurementCanonicalContext } from "../../domain/canonicalProcurementContext";
 
 export type ReuseKind = "TR_PARAM" | "ORG_ROLE" | "ORG_DEFAULT" | "PLATFORM" | "ITEMS" | "BUDGET" | "LIFECYCLE" | "SCHEDULE";
 
@@ -69,6 +72,8 @@ export interface ReuseInputs {
   readonly processRecord?: GovernedRecord | null;
   /** Estrutura canônica dos Itens (item × lote); `null` = indisponível. */
   readonly items?: readonly ItemStructure[] | null;
+  /** Quantidade/unidade por item, projetada dos Itens da contratação (só o DFD declara a variável). */
+  readonly demandQuantity?: DemandQuantity | null;
 }
 
 const storedAt = (catalog: VariableCatalog2, record: GovernedRecord | null | undefined, name: string): unknown => {
@@ -188,6 +193,16 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
     }
   }
 
+  // DFD-ITEMS-CONTEXT-REUSE-01 — os itens cadastrados preenchem a quantidade do DFD SÓ onde não há valor declarado por pessoa (que prevalece;
+  // a divergência é indicada na tela). Itens ausentes/incompletos ⇒ sem valor: a variável segue pendente.
+  const demand = input.demandQuantity;
+  if (demand?.state === "READY" && catalog.vars.some((v) => v.name === DEMAND_QUANTITY_VARIABLE)) {
+    const declared = storedAt(catalog, input.processRecord, DEMAND_QUANTITY_VARIABLE);
+    if (typeof declared !== "string" || declared.trim() === "") {
+      values.set(DEMAND_QUANTITY_VARIABLE, { kind: "ITEMS", value: demand.text, origin: { label: "Itens da contratação (quantidade prevista e unidade)", ref: { items: demand.itemCount, contextDigest: demand.contextDigest.slice(0, 16) } } });
+    }
+  }
+
   // Cronograma: equivalência técnica SOMENTE por regra declarada no Perfil da plataforma (valor-base conhecido = decisão registrada ou padrão).
   const rule = platforms?.[BLL_PLATFORM]?.cronograma;
   if (rule) {
@@ -235,20 +250,23 @@ export async function loadContextReuse(p: {
   /** Registro governado do PROCESSO já lido (evita nova leitura); ausente ⇒ tratado como sem registro. */
   processRecord?: GovernedRecord | null;
 }): Promise<ContextReuse> {
-  const [facts, items] = await Promise.all([
+  const [facts, ctx] = await Promise.all([
     listContextFacts(p.organizationId, p.processId),
-    loadItemStructure(p.organizationId, p.processId),
+    resolveProcurementContext({ organizationId: p.organizationId, processId: p.processId }).catch(() => null),
   ]);
   return buildContextReuse({
     catalog: p.catalog, orgRecord: p.orgRecord, trAssertions: facts, asOf: p.asOf, processRecord: p.processRecord ?? null,
-    items,
+    items: ctx ? itemStructureOf(ctx) : null, demandQuantity: ctx ? demandQuantityFromItems(ctx) : null,
   });
 }
 
 /** Estrutura canônica dos Itens (item × lote), tenant-scoped; `null` quando o processo não pôde ser resolvido. */
 export async function loadItemStructure(organizationId: number, processId: string): Promise<ItemStructure[] | null> {
   const ctx = await resolveProcurementContext({ organizationId, processId }).catch(() => null);
-  if (!ctx) return null;
+  return ctx ? itemStructureOf(ctx) : null;
+}
+
+function itemStructureOf(ctx: ProcurementCanonicalContext): ItemStructure[] {
   const lotCode = new Map(ctx.lots.map((l) => [l.id, l.code] as const));
   return ctx.items.map((it) => ({ key: it.key, lotId: it.lotId, lotCode: it.lotId ? lotCode.get(it.lotId) ?? null : null }));
 }

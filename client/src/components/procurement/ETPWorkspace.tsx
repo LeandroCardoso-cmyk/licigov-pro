@@ -94,6 +94,12 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
       }
     },
   });
+  // Escrita fora do editor (recomposição pelo modelo, importação, dados estruturados): prévia, resumo de emissão e origem relidos juntos.
+  const refreshDraft = () => awaitReconciliation([
+    utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "etp" }),
+    utils.procurementProcess.officialSummary.invalidate({ processId, kind: "etp" }),
+    utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "etp" }),
+  ]);
   const draft = reviewable.data?.draft ?? null;
 
   // R5 — documento aprovado/oficial: sem regeneração direta (o botão fica indisponível e a tela explica).
@@ -122,7 +128,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
       </h1>
       <p className="text-sm text-muted-foreground">Art. 18 da Lei 14.133/2021</p>
       {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
-      {processId && <BoundTemplateDraftSection kind="etp" processId={processId} reference="" onComposed={() => utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "etp" })} />}
+      {processId && <BoundTemplateDraftSection kind="etp" processId={processId} reference="" onComposed={refreshDraft} />}
 
       <div className="mt-5 rounded-xl border border-border bg-card p-5">
         <h2 className="mb-1 font-medium text-foreground">Gerar ETP com base no processo</h2>
@@ -168,7 +174,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
         <div className="mt-5">
           <DocumentImportPanel
             kind="etp" processId={processId} defaultOpen={startWithImport}
-            onPromoted={() => utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "etp" })}
+            onPromoted={refreshDraft}
           />
         </div>
       )}

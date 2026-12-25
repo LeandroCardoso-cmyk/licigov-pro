@@ -72,7 +72,7 @@ describe.skipIf(!DB)("NEW-007 â€” legalOpinionWorkspace: autoridade por ATRIBUIÃ
     const { request } = await requestInstitutionalReview({
       organizationId: org, sourceDomain: "processo_licitatorio", destinationDomain: "parecer_juridico",
       requestType: "LEGAL_OPINION_INITIAL", referenceProcessId: `n7-${RUN}-${n}`.slice(0, 20), title: `Parecer NEW-007 ${n}`,
-      priority: "alta", requestedBy: U.owner || 1, correlationId: `corr-new007-req-${n}`,
+      priority: "alta", requestedBy: 1, // solicitante distinto de qualquer procurador do teste (C3: autorrevisÃ£o proibida) correlationId: `corr-new007-req-${n}`,
     });
     return request.id;
   }
@@ -354,7 +354,7 @@ describe.skipIf(!DB)("NEW-007 â€” legalOpinionWorkspace: autoridade por ATRIBUIÃ
     const req = await newRequest(ORG_A);
     const c = await lo(U.lawyer);
     const { workspace } = await c.receiveRequest({ requestId: req });
-    await c.createDraft({ workspaceId: workspace.id, opinionType: "LEGAL_OPINION_INITIAL", report: "R", conclusion: "C", conclusionType: "favoravel" });
+    await c.createDraft({ workspaceId: workspace.id, opinionType: "LEGAL_OPINION_INITIAL", report: "R", foundation: "F", conclusion: "C", conclusionType: "favoravel" });
     const key = `sigk3-${RUN}-001`;
     const results = await Promise.allSettled([
       c.signOpinion({ workspaceId: workspace.id, method: "manual", idempotencyKey: key }),

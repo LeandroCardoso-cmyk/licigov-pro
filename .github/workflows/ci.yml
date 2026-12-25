@@ -218,6 +218,14 @@ jobs:
       - name: Smoke — ADMIN-6 fechamento pré-comercial do Control Center
         run: pnpm exec vitest run server/__tests__/integration/admin-6-control-center-mysql-smoke.test.ts
 
+      # COMMERCIAL-GOVERNANCE-FAST-01 (D2) — recuperação EXCEPCIONAL de acesso de órgão sem administrador ativo: cadeia Owner +
+      # 2º Owner no ledger de decisões, convite canônico de `admin`, revalidação e consumo único SOB a trava do órgão no aceite,
+      # negativos (sem 2º Owner, administrador ativo, alvo inelegível, revogação, validade, rebaixamento do Owner), replay/CAS,
+      # concorrência, isolamento entre órgãos e a corrida "último admin" (duas desativações cruzadas). As "duas pessoas" são DUAS
+      # CONTAS TÉCNICAS de fixture: prova o MECANISMO, nunca a independência humana. Dados 100% sintéticos; e-mail só pelo provider fake.
+      - name: Smoke — D2 recuperação excepcional de acesso (dupla confirmação) e último admin
+        run: pnpm exec vitest run --no-file-parallelism server/__tests__/integration/commercial-governance-fast-01-d2-mysql-smoke.test.ts
+
       # ADMIN-UX-02 — experiência comercial e financeira: cenário de referência (bruto, retenções, líquido, saldo do
       # empenho pelo bruto e a receber pelo líquido) no contrato, na carteira e no painel; nota cancelada e recebimento
       # estornado fora dos totais; módulos ofertados e valor global da proposta; PDF da proposta SEM efeito colateral;
@@ -611,6 +619,15 @@ jobs:
           server/__tests__/integration/doc-models-candidates-mysql-smoke.test.ts \
           server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts \
           server/__tests__/integration/contractual-operational-final-01-mysql-smoke.test.ts \
+          server/__tests__/integration/c3-domain-operational-closure-mysql-smoke.test.ts \
+          server/__tests__/integration/c3-direct-publicity-mysql-smoke.test.ts \
+          server/__tests__/integration/integration-final-02-process-opinion-mysql-smoke.test.ts \
+          server/__tests__/integration/integration-final-02-contract-composed-mysql-smoke.test.ts \
+          server/__tests__/integration/adoption-fast-01-term-slots-mysql-smoke.test.ts \
+          server/__tests__/integration/adoption-fast-01-request-hardening-mysql-smoke.test.ts \
+          server/__tests__/integration/adoption-fast-01-direct-origin-mysql-smoke.test.ts \
+          server/__tests__/integration/direct-contract-extinction-delta-01-mysql-smoke.test.ts \
+          server/__tests__/integration/direct-contract-model-adoption-01-mysql-smoke.test.ts \
           server/__tests__/integration/operational-stabilization-01-mysql-smoke.test.ts \
           server/__tests__/integration/cdf01-contract-draft-fidelity-mysql-smoke.test.ts \
           server/__tests__/integration/operational-readiness-02-direct-justification-mysql-smoke.test.ts \
@@ -626,7 +643,9 @@ jobs:
           server/__tests__/integration/model-document-journey-capture-mysql-smoke.test.ts \
           server/__tests__/integration/pp-structured-capture-mysql-smoke.test.ts \
           server/__tests__/integration/licigov-fast-ux-01-mysql-smoke.test.ts \
-          server/__tests__/integration/release-readiness-01-mysql-smoke.test.ts
+          server/__tests__/integration/release-readiness-01-mysql-smoke.test.ts \
+          server/__tests__/integration/dfd-items-context-reuse-01-mysql-smoke.test.ts \
+          server/__tests__/integration/dfd-ai-bridge-01-mysql-smoke.test.ts
 
   # ── GATE OBRIGATÓRIO 4: build de produção real (vite build + esbuild) ──
   build:

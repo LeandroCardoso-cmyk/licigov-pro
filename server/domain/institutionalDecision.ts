@@ -66,8 +66,15 @@ export const DECISION_OUTCOMES = {
   contract_publication: ["divulgacao_pncp_registrada", "urgencia_art94_registrada"],
   // Extinção (arts. 137 a 139) por hipótese — nunca equivalentes entre si; o sistema não decide a extinção.
   contract_extinction: ["conclusao_objeto", "termino_vigencia", "extincao_unilateral", "extincao_consensual", "extincao_judicial_arbitral"],
+  // C3 DOMAIN-OPERATIONAL-CLOSURE-01 — divulgação DECLARADA da Contratação Direta (art. 72, parágrafo único / art. 94; PNCP ou sítio oficial): registro de ato
+  // externo praticado por quem divulgou; o sistema não publica nem verifica o portal. Distinto de "documentos gerados" (gerar não é divulgar).
+  direct_publicity: ["divulgacao_declarada"],
   // Formalização (registro assinado) do apostilamento (art. 136) — o instrumento anterior permanece intacto.
   apostille_formalization: ["formalizado"],
+  // COMMERCIAL-GOVERNANCE-FAST-01 (D2) — recuperação EXCEPCIONAL de acesso de órgão sem administrador institucional ativo, por convite
+  // `admin` emitido pela plataforma com dupla confirmação (solicitante + 2º Owner). É decisão da PLATAFORMA (registrada no ledger do órgão
+  // para rastreabilidade), nunca ato administrativo do órgão. Ver `domain/tenantAccessRecovery.ts`.
+  platform_access_recovery: ["solicitada", "confirmada", "executada", "revogada"],
 } as const satisfies Record<string, readonly string[]>;
 export type InstitutionalDecisionType = keyof typeof DECISION_OUTCOMES;
 
@@ -94,6 +101,8 @@ export const DECISION_SUBJECT_TYPES = [
   "institutional_template.legal_evidence",
   // PROMPT 16 — assunto = id do workspace da Direta (lock da MESMA linha da ratificação/reabertura).
   "direct_procurement.legal_opinion",
+  // C3 — assunto = id do workspace da Direta (lock da MESMA linha da ratificação): divulgação declarada.
+  "direct_procurement.publicity",
   // PROMPT 16 — assunto = `<contractId>:<addendumId>`; lock da linha do CONTRATO (a mesma primeira trava da formalização do aditivo).
   "contract_addendum.legal_opinion",
   // DOC-MODELS (Frente C) — campos governados do SUJEITO documental: assunto = id do Contract Workspace (lock da linha do contrato) /
@@ -111,6 +120,8 @@ export const DECISION_SUBJECT_TYPES = [
   "contract.extinction",
   // Assunto = `<contractId>:<apostilleId>`; lock contrato → apostilamento.
   "contract_apostille.formalization",
+  // D2 — assunto = sha256 do e-mail normalizado do administrador a restabelecer (lock da linha do ÓRGÃO).
+  "platform.access_recovery",
 ] as const;
 export type DecisionSubjectType = (typeof DECISION_SUBJECT_TYPES)[number];
 

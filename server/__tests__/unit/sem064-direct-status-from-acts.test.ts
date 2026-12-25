@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  deriveDirectProcurementStatus, describeFlagChange, setDirectStage, advanceDirectStage, markDirectPublished, createDirectProcurementWorkspace,
+  deriveDirectProcurementStatus, describeFlagChange, setDirectStage, advanceDirectStage, markDirectPublicationsGenerated, markDirectPublicityDeclared, createDirectProcurementWorkspace,
   DIRECT_STAGE_ORDER, type DirectProcurementStage, type DirectProcurementStatus, type DirectRecordedActs, type AdaptiveFlags,
 } from "../../domain/directProcurementWorkspace";
 
@@ -17,18 +17,24 @@ const stored = (status: DirectProcurementStatus, currentStage: DirectProcurement
 
 describe("SEM-064 — deriveDirectProcurementStatus", () => {
   it("'ratificado'/'publicado' gravados SEM ato ⇒ não afirmam o ato (em_andamento) e são marcados como não sustentados", () => {
-    expect(deriveDirectProcurementStatus(stored("ratificado", "RATIFICATION"), NONE)).toEqual({ status: "em_andamento", ratification: "NO_RECORDED_ACT", publication: "NO_RECORDED_ACT", unsupportedPointerClaims: ["ratificado"] });
+    expect(deriveDirectProcurementStatus(stored("ratificado", "RATIFICATION"), NONE)).toEqual({ status: "em_andamento", ratification: "NO_RECORDED_ACT", publication: "NO_RECORDED_ACT", publicity: "NOT_DECLARED", unsupportedPointerClaims: ["ratificado"] });
     expect(deriveDirectProcurementStatus(stored("publicado", "PUBLICATION"), NONE)).toMatchObject({ status: "em_andamento", unsupportedPointerClaims: ["publicado"] });
   });
   it("ratificação corrente 'ratificado' no ledger ⇒ 'ratificado' (mesmo se o ponteiro regrediu para aguardando_parecer)", () => {
     expect(deriveDirectProcurementStatus(stored("aguardando_parecer", "LEGAL_OPINION"), { ratification: RATIFIED, publicationCount: 0 }))
-      .toEqual({ status: "ratificado", ratification: "RECORDED_RATIFIED", publication: "NO_RECORDED_ACT", unsupportedPointerClaims: [] });
+      .toEqual({ status: "ratificado", ratification: "RECORDED_RATIFIED", publication: "NO_RECORDED_ACT", publicity: "NOT_DECLARED", unsupportedPointerClaims: [] });
   });
-  it("ratificado + publicações gravadas ⇒ 'publicado'; sem ratificação corrente, publicações sozinhas NÃO bastam", () => {
+  it("INTEGRATION-FINAL-02: documentos gerados NÃO bastam — 'publicado' só com divulgação DECLARADA + ratificação corrente", () => {
+    // documentos gerados, sem declaração (inclui legado gravado como "publicado"): fica "ratificado", sem inferência retroativa
     expect(deriveDirectProcurementStatus(stored("publicado", "PUBLICATION"), { ratification: RATIFIED, publicationCount: 2 }))
-      .toEqual({ status: "publicado", ratification: "RECORDED_RATIFIED", publication: "RECORDED", unsupportedPointerClaims: [] });
-    expect(deriveDirectProcurementStatus(stored("publicado", "PUBLICATION"), { ratification: null, publicationCount: 2 }))
-      .toMatchObject({ status: "em_andamento", publication: "RECORDED", unsupportedPointerClaims: ["publicado"] });
+      .toEqual({ status: "ratificado", ratification: "RECORDED_RATIFIED", publication: "RECORDED", publicity: "NOT_DECLARED", unsupportedPointerClaims: ["publicado"] });
+    expect(deriveDirectProcurementStatus(stored("ratificado", "PUBLICATION"), { ratification: RATIFIED, publicationCount: 2, publicityDeclared: true }))
+      .toEqual({ status: "publicado", ratification: "RECORDED_RATIFIED", publication: "RECORDED", publicity: "DECLARED", unsupportedPointerClaims: [] });
+    // declaração sem documentos gerados é possível (a divulgação independe da geração) e sem ratificação corrente nada vale
+    expect(deriveDirectProcurementStatus(stored("ratificado", "RATIFICATION"), { ratification: RATIFIED, publicationCount: 0, publicityDeclared: true }).status).toBe("publicado");
+    expect(deriveDirectProcurementStatus(stored("publicado", "PUBLICATION"), { ratification: null, publicationCount: 2, publicityDeclared: true }))
+      .toMatchObject({ status: "em_andamento", publicity: "NOT_DECLARED", unsupportedPointerClaims: ["publicado"] });
+    expect(deriveDirectProcurementStatus(stored("publicado", "PUBLICATION"), { ratification: RATIFIED, ratificationReopened: true, publicationCount: 1, publicityDeclared: true }).status).toBe("em_andamento");
   });
   it("'não ratificado' é uma BASE, não um status novo (HD-09): o status volta a em_andamento", () => {
     const d = deriveDirectProcurementStatus(stored("publicado", "PUBLICATION"), { ratification: NOT_RATIFIED, publicationCount: 2 });
@@ -56,8 +62,9 @@ describe("SEM-064 — o ponteiro de etapa não afirma atos", () => {
     expect(setDirectStage(ws, "PUBLICATION").status).toBe("em_andamento");
     expect(advanceDirectStage(setDirectStage(ws, "RATIFICATION")).status).toBe("em_andamento");
   });
-  it("só markDirectPublished (chamado após gravar as publicações) marca 'publicado'", () => {
-    expect(markDirectPublished(ws)).toMatchObject({ currentStage: "PUBLICATION", status: "publicado" });
+  it("gerar publicações move a etapa mas NÃO marca 'publicado'; só a divulgação declarada marca (etapa preservada)", () => {
+    expect(markDirectPublicationsGenerated(ws)).toMatchObject({ currentStage: "PUBLICATION", status: "ratificado" });
+    expect(markDirectPublicityDeclared({ ...ws, currentStage: "RATIFICATION" })).toMatchObject({ currentStage: "RATIFICATION", status: "publicado" });
   });
 });
 
@@ -85,11 +92,11 @@ describe("SEM-064 — describeFlagChange (evento de configureFlags)", () => {
 
 describe("SEM-064 — guards estáticos", () => {
   const read = (rel: string) => readFileSync(resolve(__dirname, "../../..", rel), "utf8");
-  it("publish só marca 'publicado' DEPOIS de gerar as publicações e não usa o extrato incondicional", () => {
+  it("publish só move a etapa DEPOIS de gerar as publicações e não usa o extrato incondicional", () => {
     const r = read("server/routers/directProcurementRouter.ts");
     const publish = r.slice(r.indexOf("  publish: institutionalProcedure"), r.indexOf("// NEW-005 — WORKFLOW_CONFIGURATION"));
     expect(publish.indexOf("generatePublications(")).toBeGreaterThan(-1);
-    expect(publish.indexOf("generatePublications(")).toBeLessThan(publish.indexOf("markDirectPublished("));
+    expect(publish.indexOf("generatePublications(")).toBeLessThan(publish.indexOf("markDirectPublicationsGenerated("));
     expect(publish).not.toContain('setDirectStage(ws, "PUBLICATION")');
     const svc = read("server/services/directProcurementService.ts");
     expect(svc).not.toContain('["aviso", "ratificacao", "extrato_contrato"]');

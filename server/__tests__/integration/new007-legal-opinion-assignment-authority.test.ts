@@ -221,6 +221,6 @@ describe("NEW-007 — arquitetura do router", () => {
     }
     const procs = legalOpinionWorkspaceRouter._def.procedures as Record<string, { _def: { type: string } }>;
     const mutations = Object.entries(procs).filter(([, p]) => p._def.type === "mutation").map(([k]) => k).sort();
-    expect(mutations).toEqual(["archiveOpinion", "createDraft", "receiveRequest", "returnOpinion", "signOpinion", "updateOpinion"]);
+    expect(mutations).toEqual(["archiveOpinion", "createDraft", "receiveRequest", "requestStandalone", "returnOpinion", "signOpinion", "updateOpinion"]);
   });
 });

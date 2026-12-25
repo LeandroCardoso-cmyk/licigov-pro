@@ -47,7 +47,7 @@ export async function lockDecisionSubject(
   tx: ProcurementExecutor, organizationId: number, subjectType: DecisionSubjectType, subjectId: string,
 ): Promise<boolean> {
   if (subjectType === "direct_procurement.ratification" || subjectType === "direct_procurement.instruction_reopening"
-    || subjectType === "direct_procurement.legal_opinion") {
+    || subjectType === "direct_procurement.legal_opinion" || subjectType === "direct_procurement.publicity") {
     const rows = await tx.select({ id: directProcurementWorkspacesTable.id }).from(directProcurementWorkspacesTable)
       .where(and(eq(directProcurementWorkspacesTable.id, subjectId), eq(directProcurementWorkspacesTable.organizationId, organizationId)))
       .for("update");
@@ -67,6 +67,11 @@ export async function lockDecisionSubject(
       .for("update");
     return ad.length === 1;
   }
+  // D2 — recuperação excepcional de acesso: serializa TODA a cadeia (pedido, confirmação, revogação, convite e aceite) na linha do ÓRGÃO.
+  if (subjectType === "platform.access_recovery") {
+    const rows = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, organizationId)).for("update");
+    return rows.length === 1;
+  }
   // DOC-MODELS (Frente C) — campos governados do sujeito documental: lock da linha do PRÓPRIO sujeito (contrato / parecer), tenant-scoped.
   if (subjectType === "contract.subject_fields") {
     const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
@@ -77,6 +82,15 @@ export async function lockDecisionSubject(
   // CONTRACTUAL-READINESS-01 (Frente A) — fatos do INSTRUMENTO: `<contractId>:addendum:<id>` | `<contractId>:apostille:<id>`. Primeira trava = linha
   // do CONTRATO, depois a do instrumento (ordem da formalização/adoção); instrumento de outro contrato/órgão é indistinguível de inexistente.
   if (subjectType === "contract.instrument_fields") {
+    // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da EXTINÇÃO do contrato (`<contractId>:extinction`): sem linha própria; trava só o contrato.
+    const parts = subjectId.split(":");
+    // DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos da MINUTA contratual (`<contractId>:contract`): mesma trava (só o contrato).
+    if (parts.length === 2 && (parts[1] === "extinction" || parts[1] === "contract")) {
+      const rows = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)
+        .where(and(eq(contractWorkspacesTable.id, parts[0]), eq(contractWorkspacesTable.organizationId, organizationId)))
+        .for("update");
+      return parts[0].length > 0 && rows.length === 1;
+    }
     const [contractId, tag, instrumentId, extra] = subjectId.split(":");
     if (!contractId || !instrumentId || extra !== undefined || (tag !== "addendum" && tag !== "apostille")) return false;
     const ws = await tx.select({ id: contractWorkspacesTable.id }).from(contractWorkspacesTable)

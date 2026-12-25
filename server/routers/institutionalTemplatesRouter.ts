@@ -8,12 +8,14 @@ import { TemplateAdoptionCoordinator } from "../services/institutionalTemplates/
 import { z } from "zod";
 import { getProcess } from "../db/procurement";
 import { getContractingSubjectView } from "../db/contractingSubject";
-import type { ContractingSubjectKind } from "../domain/contractingSubject";
+import { getContractWorkspace } from "../db/contractWorkspace";
+import type { ContractingSubjectKind, ContractingSubjectView } from "../domain/contractingSubject";
 import { TemplatePersistenceError } from "../db/institutionalTemplates";
 import { translatePersistenceError } from "../services/institutionalTemplates/adapters/errors";
 import { TemplateReviewService } from "../services/institutionalTemplates/reviewService";
 import { TemplateSlotResolutionService } from "../services/institutionalTemplates/slotResolutionService";
-import { GovernedSourceService } from "../services/institutionalTemplates/governedSourceService";
+import { GovernedSourceService, assertCanonicalDirectForm, assertCanonicalOrigin } from "../services/institutionalTemplates/governedSourceService";
+import { assertNoVerifiedProposalClaim, resolveDfdProposalAcceptance } from "../services/authoring/dfdProposalAcceptance";
 import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
 import { TRPCError } from "@trpc/server";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
@@ -154,7 +156,7 @@ const adoptionSelectionInput = z.object({
 }).strict();
 
 /** LICIGOV-FAST: autoridade da decisão = a informada (fundamento institucional explícito) OU o registro eletrônico do usuário autenticado. */
-const authorityOf = (
+const electronicOrDeclared = (
   ctx: {
     user: { id: number; name?: string | null; email?: string | null }; orgMembership?: { role?: string | null } | null; ports: { clock: { now(): string } };
     institutionalAuthority?: { role: string } | null; platformAdminAccess?: boolean;
@@ -167,6 +169,11 @@ const authorityOf = (
   platformTechnicalAccess: !ctx.institutionalAuthority && ctx.platformAdminAccess === true,
   today: ctx.ports.clock.now().slice(0, 10), action, note,
 });
+/** Autoridade do ato com texto da PESSOA: a origem conferida de uma proposta de IA só é escrita pelo servidor (ver `recordProcessFields`). */
+const authorityOf: typeof electronicOrDeclared = (ctx, action, decision, note) => {
+  assertNoVerifiedProposalClaim(note, decision?.reason, decision?.basisReference, decision?.decidedByName, decision?.decidedByRole);
+  return electronicOrDeclared(ctx, action, decision, note);
+};
 
 const importInput = z.object({
   format: z.enum(["markdown", "docx"]),
@@ -189,13 +196,23 @@ const acknowledgeDeviationInput = z.object({
  * E2 — resolução humana de trecho pendente do Edital: o texto/tipo vêm da pessoa; o PONTO do trecho, o M1, o ator e o órgão são resolvidos
  * pelo servidor (nada de posição/conteúdo completo enviados pelo cliente). CAS duplo: hash do rascunho visto + revisão da resolução.
  */
+/**
+ * ADOPTION-FAST-01 — minuta composta de um TERMO do contrato: só ids exatos (contrato e, nos termos próprios, aditivo/apostilamento). O rascunho,
+ * o processo, o M1 e o estado de congelamento são resolvidos pelo servidor; contrato/instrumento de outro órgão é indistinguível de inexistente.
+ */
+const termTargetInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.enum(["contrato", "rescisao"]), contractId: z.string().min(1).max(20) }).strict(),
+  z.object({ kind: z.enum(["aditivo", "apostilamento"]), contractId: z.string().min(1).max(20), instrumentId: z.string().min(1).max(20) }).strict(),
+]);
 const resolveSlotInput = z.object({
-  processId: z.string().min(1).max(64), manifestId: id, slotKey: z.string().min(1).max(80),
+  /** Edital: o processo. Termo do contrato: ausente (use `target`). Exatamente um dos dois. */
+  processId: z.string().min(1).max(64).optional(), target: termTargetInput.optional(),
+  manifestId: id, slotKey: z.string().min(1).max(80),
   resolution: z.enum(["HUMAN_TEXT", "DECLARED_NONE"]), text: z.string().max(8000).optional(),
   expectedContentHash: z.string().length(64), expectedRevision: z.number().int().min(0).max(1_000_000),
   // 64 = `generated_document_edits.idempotency_key` (a mesma chave identifica a edição e a decisão do mesmo ato)
   confirm: z.boolean(), idempotencyKey: z.string().min(8).max(64), decision: decisionSchema.optional(), note: z.string().max(2000).optional(),
-}).strict();
+}).strict().refine((v) => !v.processId !== !v.target, { message: "informe o processo do Edital OU o termo do contrato (exatamente um)" });
 
 const officialPin = z.object({ documentId: id, version: z.number().int().min(1), contentHash: z.string().length(64) }).strict();
 const expectedRevision = z.number().int().min(0).max(1_000_000);
@@ -206,11 +223,19 @@ const expectedRevision = z.number().int().min(0).max(1_000_000);
 const actBase = { confirm: z.boolean(), idempotencyKey: z.string().min(8).max(128), decision: decisionSchema.optional(), note: z.string().max(2000).optional(), expectedRevision };
 const governedFieldsBase = { catalogVersion: z.string().min(3).max(120), fields: z.record(z.string().min(1).max(200), z.unknown()), participation: z.unknown().optional(), ...actBase };
 const processFieldsInput = z.object({ processId: z.string().min(1).max(20), source: z.enum(["PROCESS", "TR", "ITEMS", "CERTAME_CONFIG", "NORMATIVE", "BUDGET", "LIFECYCLE"]), ...governedFieldsBase }).strict();
+/** Aceite de propostas da IA no DFD: só a chave da proposta e os nomes aceitos; a origem é resolvida e conferida pelo servidor. */
+const recordProcessFieldsInput = processFieldsInput.extend({
+  aiProposal: z.object({ proposalKey: z.string().min(8).max(128), accepted: z.array(z.string().min(1).max(120)).min(1).max(40) }).strict().optional(),
+}).strict().refine((v) => !v.aiProposal || (v.note === undefined && v.decision === undefined && v.participation === undefined), { message: "o aceite de proposta não admite observação, ato ou participação próprios" });
 /** DOC-MODELS (Frente C) — campos governados do SUJEITO documental (contrato / parecer), sempre o id exato do sujeito do órgão. */
 const contractFieldsInput = z.object({ contractId: z.string().min(1).max(20), source: z.literal("CONTRACT"), ...governedFieldsBase }).strict();
 /** CONTRACTUAL-READINESS-01 (Frente A) — fatos do termo aditivo OU apostilamento EXATO (seção PROCESS do catálogo do termo). */
 const instrumentFieldsInput = z.object({ contractId: z.string().min(1).max(20), addendumId: z.string().min(1).max(20).optional(), apostilleId: z.string().min(1).max(20).optional(), source: z.literal("PROCESS"), ...governedFieldsBase }).strict()
   .refine((v) => !v.addendumId !== !v.apostilleId, { message: "informe o termo aditivo OU o apostilamento exato (exatamente um)" });
+/** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da extinção do contrato de origem Direta (seção PROCESS do catálogo do termo de extinção). */
+const extinctionFieldsInput = z.object({ contractId: z.string().min(1).max(20), source: z.literal("PROCESS"), ...governedFieldsBase }).strict();
+/** DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos da minuta contratual do contrato de origem Direta (seção PROCESS do catálogo do modelo de contrato). */
+const contractMinuteFieldsInput = z.object({ contractId: z.string().min(1).max(20), source: z.literal("PROCESS"), ...governedFieldsBase }).strict();
 const legalOpinionFieldsInput = z.object({ legalOpinionId: z.string().min(1).max(20), source: z.literal("LEGAL_OPINION"), ...governedFieldsBase }).strict();
 const orgFieldsInput = z.object({ source: z.enum(["POLICY", "IDENTITY"]), ...governedFieldsBase }).strict();
 const profileInput = z.object({ catalogVersion: z.string().min(3).max(120), roles: z.unknown().optional(), defaults: z.unknown().optional(), platforms: z.unknown().optional(), ...actBase }).strict();
@@ -245,9 +270,10 @@ const generateInput = z.object({
  * `contracting_subjects`) inexistente OU de outra organização ⇒ NOT_FOUND indistinguível (a decisão governada nunca é gravada
  * para um assunto alheio).
  */
-async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<void> {
+async function assertProcessInTenant(processId: string, organizationId: number, opts: { readonly licitacaoOnly?: boolean } = {}): Promise<ContractingSubjectView> {
   const subject = await getContractingSubjectView(organizationId, processId);
   if (!subject || (opts.licitacaoOnly && subject.kind !== "licitacao")) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+  return subject;
 }
 /** Auditoria P1-2 — decisões do CERTAME não existem na Contratação Direta (sem certame): recusa indistinguível de inexistente. */
 const CERTAME_ONLY_SOURCES: ReadonlySet<string> = new Set(["CERTAME_CONFIG"]);
@@ -260,9 +286,22 @@ const CERTAME_ONLY_SOURCES: ReadonlySet<string> = new Set(["CERTAME_CONFIG"]);
  */
 async function assertCompositionAnchor(processId: string, organizationId: number, documentKind: TemplateDocumentKind): Promise<ContractingSubjectKind> {
   const subject = await getContractingSubjectView(organizationId, processId);
-  const admits = (k: ContractingSubjectKind) => documentKind === "contr_direta" ? k === "direta" : k === "licitacao" || DIRECT_PREPARATORY_KINDS.has(documentKind);
+  // DIRECT-CONTRACT-EXTINCTION-DELTA-01 — o termo de extinção (`extincao`) também se compõe sobre o workspace da Direta quando o CONTRATO pinado
+  // dele se originou (vínculo contrato↔processo validado pela fonte: SUBJECT_NOT_LINKED); DIRECT-CONTRACT-MODEL-ADOPTION-01 — idem a minuta do
+  // `contrato` (verificada em `assertDirectContractMinute`); os demais termos seguem só no Processo Licitatório.
+  const admits = (k: ContractingSubjectKind) => documentKind === "contr_direta" ? k === "direta" : k === "licitacao" || DIRECT_PREPARATORY_KINDS.has(documentKind) || ((documentKind === "extincao" || documentKind === "contrato") && k === "direta");
   if (!subject || !admits(subject.kind)) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
   return subject.kind;
+}
+
+/**
+ * DIRECT-CONTRACT-MODEL-ADOPTION-01 — a minuta do `contrato` composta sobre o workspace da Direta exige o CONTRATO exato pinado: do órgão, originado
+ * desta Direta e ainda em minuta (a elaboração termina com a minuta; os instrumentos posteriores seguem pelos termos próprios). Fail-closed.
+ */
+async function assertDirectContractMinute(processId: string, organizationId: number, contractId: string | undefined): Promise<void> {
+  const ws = contractId ? await getContractWorkspace(contractId, organizationId) : null;
+  if (!ws || ws.originType !== "contratacao_direta" || ws.originProcess !== processId) throw new TemplateWorkflowError("NOT_FOUND", "contrato não encontrado nesta organização");
+  if (ws.status !== "minuta") throw new TemplateWorkflowError("VALIDATION_FAILED", "o contrato já não está em minuta: a minuta pelo modelo só é composta enquanto o contrato é minuta");
 }
 
 function trpcCode(code: TemplateWorkflowErrorCode): TRPCError["code"] {
@@ -553,8 +592,9 @@ export const institutionalTemplatesRouter = router({
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() => new TemplateReviewService(getTemplateWorkflowPorts().manifests!).acknowledgeDeviation(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Reconhecimento de desvio estrutural do documento composto", decision, note) }))),
     resolveSlot: templatesProcedure("review").input(resolveSlotInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        if (!(await getProcess(rest.processId, ctx.wctx.organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
-        const action = rest.resolution === "DECLARED_NONE" ? "Declaração de ausência de conteúdo adicional em trecho do Edital" : "Registro da redação de trecho pendente do Edital";
+        if (rest.processId && !(await getProcess(rest.processId, ctx.wctx.organizationId))) throw new TemplateWorkflowError("NOT_FOUND", "processo não encontrado nesta organização");
+        const what = rest.target ? "do termo do contrato" : "do Edital";
+        const action = rest.resolution === "DECLARED_NONE" ? `Declaração de ausência de conteúdo adicional em trecho ${what}` : `Registro da redação de trecho pendente ${what}`;
         const out = await new TemplateSlotResolutionService(getTemplateCompositionPorts()).resolveSlot(ctx.wctx, { ...rest, decision: authorityOf(ctx, action, decision, note) });
         return { decisionId: out.decision.id, revision: out.decision.revision, replayed: out.replayed, contentHash: out.contentHash, documentChanged: out.documentChanged };
       })),
@@ -566,15 +606,57 @@ export const institutionalTemplatesRouter = router({
    * LICIGOV-FAST (M8-UX-GOV-001): sem `decision` ⇒ autoridade ELETRÔNICA do usuário autenticado (nome, papel, data do servidor); ato formal completo prevalece.
    */
   governed: router({
-    recordProcessFields: templatesProcedure("govern").input(processFieldsInput)
-      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
-        await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
-        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
+    recordProcessFields: templatesProcedure("govern").input(recordProcessFieldsInput)
+      .mutation(({ ctx, input: { note, decision, aiProposal, ...rest } }) => guarded(async () => {
+        const subject = await assertProcessInTenant(rest.processId, ctx.wctx.organizationId, { licitacaoOnly: CERTAME_ONLY_SOURCES.has(rest.source) });
+        assertCanonicalOrigin(subject.kind, rest);
+        assertCanonicalDirectForm(subject, rest);
+        const { catalog } = getTemplateWorkflowPorts();
+        if (aiProposal) {
+          const origin = await resolveDfdProposalAcceptance({ ...rest, ...aiProposal, organizationId: ctx.wctx.organizationId, userId: ctx.user.id, catalogs: catalog });
+          return new GovernedSourceService(catalog).recordProcessFields(ctx.wctx, {
+            ...rest, beforeInsert: origin.beforeInsert, decision: electronicOrDeclared(ctx, "Registro de dados do processo", undefined, origin.note),
+          });
+        }
+        return new GovernedSourceService(catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
       })),
     /** DOC-MODELS (Frente C) — dados do contrato (sujeito próprio). Contrato de outro órgão é indistinguível de inexistente. */
     recordContractFields: templatesProcedure("govern").input(contractFieldsInput)
       .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(() =>
         new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do contrato", decision, note) }))),
+    /**
+     * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — dados da EXTINÇÃO de contrato originado de Contratação Direta ratificada (registro próprio do contrato;
+     * nunca o da instrução, que continua protegido). Contrato de outro órgão ⇒ NOT_FOUND; contrato de origem licitatória ⇒ recusa explícita
+     * (a extinção dele é registrada no processo, comportamento inalterado).
+     */
+    recordContractExtinctionFields: templatesProcedure("govern").input(extinctionFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
+        const ws = await getContractWorkspace(rest.contractId, ctx.wctx.organizationId);
+        if (!ws) throw new TemplateWorkflowError("NOT_FOUND", "contrato não encontrado nesta organização");
+        if (ws.originType !== "contratacao_direta") {
+          throw new TemplateWorkflowError("VALIDATION_FAILED", "este registro é só de contrato originado de Contratação Direta; a extinção de contrato de origem licitatória é registrada nos dados do processo");
+        }
+        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractExtinctionFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados da extinção do contrato", decision, note) });
+      })),
+    /**
+     * DIRECT-CONTRACT-MODEL-ADOPTION-01 — dados da MINUTA CONTRATUAL de contrato originado de Contratação Direta ratificada (designações, garantia, reajuste e
+     * origem do contrato): registro próprio do contrato (`<contrato>:contract`); a instrução ratificada continua protegida e intacta. Contrato de outro órgão ⇒
+     * NOT_FOUND; contrato de origem licitatória ⇒ recusa explícita (os dados dele são do processo); contrato fora de minuta ⇒ recusa (a minuta já não é elaborada).
+     */
+    recordContractMinuteFields: templatesProcedure("govern").input(contractMinuteFieldsInput)
+      .mutation(({ ctx, input: { note, decision, ...rest } }) => guarded(async () => {
+        const ws = await getContractWorkspace(rest.contractId, ctx.wctx.organizationId);
+        if (!ws) throw new TemplateWorkflowError("NOT_FOUND", "contrato não encontrado nesta organização");
+        if (ws.originType !== "contratacao_direta") {
+          throw new TemplateWorkflowError("VALIDATION_FAILED", "este registro é só de contrato originado de Contratação Direta; os dados da minuta de contrato de origem licitatória são registrados nos dados do processo");
+        }
+        if (ws.status !== "minuta") {
+          throw new TemplateWorkflowError("VALIDATION_FAILED", "o contrato já não está em minuta: os dados da minuta contratual só são registrados enquanto ela é elaborada");
+        }
+        const origin = await getContractingSubjectView(ctx.wctx.organizationId, ws.originProcess);
+        assertCanonicalDirectForm({ kind: "direta", modality: origin?.kind === "direta" ? origin.modality : "" }, rest);
+        return new GovernedSourceService(getTemplateWorkflowPorts().catalog).recordContractMinuteFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados da minuta contratual", decision, note) });
+      })),
     /**
      * CONTRACTUAL-READINESS-01 (Frente A) — dados do termo aditivo / apostilamento EXATO (registro próprio do instrumento; nunca do processo).
      * Instrumento de outro contrato ou órgão é indistinguível de inexistente (lock do ledger: contrato → instrumento, tenant-scoped).
@@ -630,6 +712,7 @@ export const institutionalTemplatesRouter = router({
     generate: templatesProcedure("generate").input(generateInput)
       .mutation(({ ctx, input }) => guarded(async () => {
         const subjectKind = await assertCompositionAnchor(input.processId, ctx.wctx.organizationId, input.documentKind);
+        if (subjectKind === "direta" && input.documentKind === "contrato") await assertDirectContractMinute(input.processId, ctx.wctx.organizationId, input.subjects?.contractId);
         const ports = getTemplateCompositionPorts();
         const outputs = input.aiExecutionIds?.length ? await ports.review.loadAiOutputs(ctx.wctx.organizationId, input.aiExecutionIds) : [];
         if (outputs.length !== (input.aiExecutionIds?.length ?? 0)) {

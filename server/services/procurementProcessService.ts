@@ -7,6 +7,7 @@
  * rascunhos fundamentados que o servidor REVISA. Degrada graciosamente sem DB.
  */
 
+import { getDraftById } from "../db/draftRevisions";
 import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { assessJudgmentCriterion, isNewJudgmentCriterionSubmission, judgmentCriterionRefusalMessage } from "@shared/editalParameterSemantics";
@@ -85,7 +86,7 @@ const log = serviceLogger("ProcurementProcessService");
 // (generated_document + official_document + timeline + evento de processo + marcação da idempotency key
 // como COMPLETED) ocorre numa ÚNICA transação → rollback = nada persistido; e é IMPOSSÍVEL o cenário
 // "official commitado + idempotency failed". A cognição (rede/modelo) roda SEMPRE FORA da transação.
-const GENERATE_OP = "procurement.document.generate";
+export const GENERATE_OP = "procurement.document.generate";
 
 /**
  * Assinatura determinística de UM item aprovado — apenas campos do domínio atual
@@ -178,7 +179,7 @@ export function canonicalDocumentIdentity(p: {
  * efeitos documentais na transação; `saveIdempotencyResult` marca a chave COMPLETED na MESMA transação.
  * Replay (mesma chave+payload) → resposta cacheada, sem reexecutar cognição/persistência.
  */
-async function runReplaySafeGeneration<T>(
+export async function runReplaySafeGeneration<T>(
   ctx: { organizationId: number; actorUserId: number; idempotencyKey: string; payloadHash: string; processId?: string },
   reviveCached: (raw: unknown) => T,
   // C.4B.3A — `persist` retorna o SNAPSHOT CANÔNICO persistido (usado como resposta E cache da
@@ -223,7 +224,7 @@ async function runReplaySafeGeneration<T>(
 
 /** Normaliza a resposta cacheada da idempotência: objeto no MySQL 8 (JSON nativo), string no MariaDB
  *  (JSON = LONGTEXT). Garante que o replay reproduza o snapshot canônico em ambos. */
-function reviveIdempotent<T>(raw: unknown): T {
+export function reviveIdempotent<T>(raw: unknown): T {
   return (typeof raw === "string" ? JSON.parse(raw) : raw) as T;
 }
 
@@ -395,16 +396,23 @@ async function runGovernedDraftEdit(p: {
   afterPersist?: (tx: ProcurementExecutor, document: GeneratedDocument) => Promise<void>;
   /** Linhagem da edição gravada no ledger (`generated_document_edits.reason`) — ex.: aceite de sugestão de IA. */
   reason?: string;
+  /**
+   * ADOPTION-FAST-01 — rascunho identificado pelo ID (um por sujeito documental: contrato, termo de extinção, aditivo, apostilamento), além de
+   * org + processo + tipo. Ausente ⇒ o rascunho único do processo + tipo (comportamento anterior, inalterado).
+   */
+  targetDraftId?: string;
 }): Promise<{ document: GeneratedDocument; replayed: boolean }> {
   const payloadHash = createHash("sha256").update(JSON.stringify({
     op: p.op, o: p.organizationId, pr: p.processId, k: p.kind,
     exp: p.expectedContentHash, h: draftContentHash(p.content),
+    ...(p.targetDraftId ? { t: p.targetDraftId } : {}),
   })).digest("hex");
 
-  const doc = createGeneratedDocument({
+  const created = createGeneratedDocument({
     processId: p.processId, organizationId: p.organizationId, kind: p.kind,
     title: p.title, content: p.content, sources: p.sources, correlationId: p.correlationId,
   });
+  const doc: GeneratedDocument = p.targetDraftId ? { ...created, id: p.targetDraftId } : created;
 
   const check = await checkIdempotency(p.idempotencyKey, p.actorUserId, p.organizationId, p.op, payloadHash);
   if (check.status === "completed") {
@@ -430,11 +438,14 @@ async function runGovernedDraftEdit(p: {
     let persisted!: GeneratedDocument;
     await db.transaction(async (tx) => {
       // PROMPT 15.1 — edição de rascunho da Direta recusada com a instrução protegida (1ª trava; Licitação: no-op).
-      await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, p.organizationId, p.processId, "Edição do documento preparatório");
+      // ADOPTION-FAST-01 — o alvo por id (termo do CONTRATO: contrato/extinção/aditivo/apostilamento) NÃO é documento da instrução da Direta: a trava
+      // da instrução protegida não se aplica (o contrato derivado de Direta ratificada precisa resolver seus trechos para adotar a minuta).
+      if (!p.targetDraftId) await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, p.organizationId, p.processId, "Edição do documento preparatório");
       const { changed, document } = await applyDraftContentMutationTx(tx, {
         organizationId: p.organizationId, processId: p.processId, kind: p.kind,
         actorUserId: p.actorUserId, doc, operation: p.operation,
         expectedState, idempotencyKey: p.idempotencyKey, correlationId: p.correlationId, reason: p.reason ?? null,
+        ...(p.targetDraftId ? { targetById: true } : {}),
       });
       persisted = document;
       // NO-OP (changed=false): sem ledger/último-ator (garantido pelo primitive) E sem timeline de
@@ -904,13 +915,28 @@ export async function applyTemplateSlotResolutionEdit(params: {
   organizationId: number; processId: string; content: string; reason: string;
   actorUserId: number; expectedContentHash: string; idempotencyKey: string; correlationId: string;
   afterPersist: (tx: ProcurementExecutor, document: GeneratedDocument) => Promise<void>;
+  /**
+   * ADOPTION-FAST-01 — resolução em minuta composta de TERMO de contrato (contrato/extinção/aditivo/apostilamento): rascunho por id (localizado
+   * pelo servidor, com tipo e processo conferidos). Ausente ⇒ Edital do processo (inalterado).
+   */
+  target?: { draftId: string; kind: "contrato" | "rescisao" | "aditivo" | "apostilamento" };
 }): Promise<{ document: GeneratedDocument; replayed: boolean }> {
-  const existing = await getGeneratedDocumentByKind(params.processId, params.organizationId, "edital");
-  if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Rascunho inexistente — gere o documento antes de editar." });
+  const kind = params.target?.kind ?? "edital";
+  let title: string;
+  if (params.target) {
+    const row = await getDraftById(params.organizationId, params.target.draftId);
+    if (!row || row.kind !== kind || row.processId !== params.processId) throw new TRPCError({ code: "NOT_FOUND", message: "Rascunho inexistente — gere o documento antes de editar." });
+    title = row.title;
+  } else {
+    const existing = await getGeneratedDocumentByKind(params.processId, params.organizationId, "edital");
+    if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Rascunho inexistente — gere o documento antes de editar." });
+    title = existing.title;
+  }
   return runGovernedDraftEdit({
-    op: SLOT_RESOLUTION_EDIT_OP, operation: "human_edit", timelineSummary: "EDITAL: trecho pendente do modelo resolvido por pessoa (rascunho).",
-    organizationId: params.organizationId, processId: params.processId, kind: "edital",
-    title: existing.title, sources: ["edicao_humana"], content: params.content,
+    op: params.target ? `${SLOT_RESOLUTION_EDIT_OP}.term` : SLOT_RESOLUTION_EDIT_OP, operation: "human_edit",
+    timelineSummary: params.target ? `${kind.toUpperCase()}: trecho pendente do modelo resolvido por pessoa (rascunho).` : "EDITAL: trecho pendente do modelo resolvido por pessoa (rascunho).",
+    organizationId: params.organizationId, processId: params.processId, kind, ...(params.target ? { targetDraftId: params.target.draftId } : {}),
+    title, sources: ["edicao_humana"], content: params.content,
     actorUserId: params.actorUserId, expectedContentHash: params.expectedContentHash,
     idempotencyKey: params.idempotencyKey, correlationId: params.correlationId,
     reason: params.reason, afterPersist: params.afterPersist,

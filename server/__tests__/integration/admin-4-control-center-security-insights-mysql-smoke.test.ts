@@ -441,7 +441,8 @@ describe.skipIf(!DB)("ADMIN-4 — segurança, painel do Owner e alertas do Contr
 
     await a.controlCenter.staff.grant({ userId: users.adminB.id, capability: "licensing.manage", reason: "delegação sintética" });
     const b2 = await caller("adminB", { ip: "10.4.6.3" });
-    expect((await b2.controlCenter.alerts.list()).alerts.every((x) => x.type === "license_expiring")).toBe(true);
+    const licensingTypes = ["license_expiring", "license_without_client", "license_without_active_contract", "client_not_active_with_license"];
+    expect((await b2.controlCenter.alerts.list()).alerts.every((x) => licensingTypes.includes(x.type))).toBe(true);
     await a.controlCenter.staff.grant({ userId: users.adminB.id, capability: "finance.manage", reason: "delegação financeira sintética" });
     const b3 = await caller("adminB", { ip: "10.4.6.4" });
     expect((await b3.controlCenter.dashboard.finance()).receivables).toBeTruthy();

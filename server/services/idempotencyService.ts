@@ -206,6 +206,15 @@ export async function saveIdempotencyResult(
     );
 }
 
+/** Resposta já CONCLUÍDA e vigente desta chave e operação (só leitura; não reserva nem renova). Ausente, vencida ou de outra operação ⇒ `null`. */
+export async function getCompletedIdempotencyResponse(key: string, userId: number, organizationId: number, operation: string): Promise<unknown> {
+  const db = await getDb();
+  if (!db) return null;
+  const [row] = await db.select().from(idempotencyKeys)
+    .where(and(eq(idempotencyKeys.organizationId, organizationId), eq(idempotencyKeys.userId, userId), eq(idempotencyKeys.key, key))).limit(1);
+  return row && row.operation === operation && row.status === "completed" && row.expiresAt >= new Date() ? row.responsePayload : null;
+}
+
 /**
  * Marca chave como falha. Permite retry (não há resposta cacheada).
  */

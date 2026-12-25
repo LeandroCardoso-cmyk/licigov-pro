@@ -5,8 +5,11 @@
  * consequência do fluxo. tenantProcedure, multi-tenant, timeline auditável.
  * Todo acesso ao Kernel ocorre via kernelAccessService (nos serviços).
  */
+import { proposeDfdFields } from "../services/authoring/dfdFieldProposalService";
 import type { PromotableKind } from "../services/documentPromotionService";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
+import { requestProcessLegalOpinion, getProcessLegalOpinionTracking } from "../services/processLegalOpinionService";
+import { PROCESS_OPINION_DOCUMENT_KINDS } from "../domain/processLegalOpinion";
 import { displayLateBoundForDraft } from "../domain/institutionalTemplates/lifecycleLateBound";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -691,6 +694,22 @@ export const procurementProcessRouter = router({
         idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
       });
       return { suggestion, explanation, current };
+    }),
+
+  /**
+   * LICIGOV-FAST-DFD-AI-BRIDGE-01 — PROPOSTA assistida dos campos pendentes do DFD pelo modelo institucional, a partir do documento importado e
+   * dos dados do processo (AIExecutionEngine). NÃO grava dado, não altera a minuta e não emite: cada proposta traz a evidência; só gestor
+   * registra o que conferir, por `institutionalTemplates.governed.recordProcessFields`.
+   */
+  proposeDFDFields: orgRoleProcedure("operator")
+    .input(z.object({ processId: z.string().min(1).max(20), subjectKind: SUBJECT_KIND_INPUT, idempotencyKey: z.string().trim().min(8).max(128) }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const process = await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      return proposeDfdFields({
+        organizationId: orgId, processId: input.processId, object: process.object, subjectKind: process.kind,
+        actorUserId: ctx.user!.id, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+      });
     }),
 
   /**
@@ -1450,6 +1469,31 @@ export const procurementProcessRouter = router({
       });
       return { document };
     }),
+
+  /**
+   * INTEGRATION-FINAL-02 — PARECER JURÍDICO do processo: pede o parecer sobre a emissão oficial VIGENTE do documento determinante escolhido
+   * (TR, Edital, ETP…). O servidor resolve documento + versão + hash (o cliente só escolhe o TIPO; nada é copiado); pedido ativo para a
+   * mesma emissão é reaproveitado (idempotente). Não elabora parecer, não exige aprovação e não decide: o procurador designado responde
+   * no módulo Parecer Jurídico. Licença do módulo Parecer aplicada ao PEDIDO interno (parecer externo registrado não passa por aqui).
+   */
+  requestLegalOpinion: orgRoleProcedure("operator").use(requireModuleLicense("parecer_juridico"))
+    .input(z.object({
+      processId: z.string().min(1).max(20),
+      determinantKind: z.enum(PROCESS_OPINION_DOCUMENT_KINDS),
+      requestType: z.enum(["LEGAL_OPINION_INITIAL", "LEGAL_OPINION_FINAL"]).optional(),
+      purpose: z.string().max(2000).optional(),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      return requestProcessLegalOpinion({
+        organizationId: ctx.organizationId!, processId: input.processId, determinantKind: input.determinantKind,
+        requestType: input.requestType ?? "LEGAL_OPINION_INITIAL", requestedBy: ctx.user.id, purpose: input.purpose, correlationId: ctx.correlationId,
+      });
+    }),
+
+  /** INTEGRATION-FINAL-02 — pareceres do processo × emissão vigente (referência obsoleta sinalizada) e documentos emitidos elegíveis. Somente leitura. */
+  legalOpinionTracking: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => getProcessLegalOpinionTracking({ organizationId: ctx.organizationId!, processId: input.processId })),
 
   /**
    * C.4B.1 — Resumo da autoridade oficial de um documento (ETP/TR/Edital): hash do rascunho atual
