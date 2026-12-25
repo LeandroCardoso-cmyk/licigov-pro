@@ -73,7 +73,9 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   const modelBound = view?.model.status === "BOUND";
   React.useEffect(() => { props.onModelBound?.(modelBound); }, [modelBound]);
 
-  const refresh = async () => { await Promise.all([base.refetch(), pinned ? withPins.refetch() : Promise.resolve()]); await props.onComposed?.(); };
+  // As releituras da tela que hospeda a minuta começam JUNTO com as desta seção: em sequência, o painel de emissão ficava com o resumo
+  // anterior (e sem sinal de atualização) enquanto esta seção relia a composição.
+  const refresh = async () => { await Promise.all([props.onComposed?.(), base.refetch(), pinned ? withPins.refetch() : Promise.resolve()]); };
 
   if (base.isLoading) return <div className="h-16 animate-pulse rounded-lg bg-muted" />;
   if (base.error) return <p role="alert" className="text-xs text-red-700 dark:text-red-300">{plainMessage(base.error.message)}</p>;
@@ -97,6 +99,8 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
     } catch (e) {
       const err = e as { message?: string };
       if (isHumanEditOverwrite(err.message)) { setNeedsReplaceConfirm(true); return; }
+      // Resposta perdida ou conflito: o servidor pode já ter outra versão. Relê para a emissão não ficar disponível sobre o texto anterior.
+      await refresh();
       setNotice({ kind: "error", text: plainMessage(err.message) ?? "Não foi possível elaborar a minuta." });
     }
   };

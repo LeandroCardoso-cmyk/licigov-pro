@@ -111,6 +111,7 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
       utils.procurementProcess.loadDFD.invalidate({ processId }),
       utils.procurementProcess.dfdAssistState.invalidate({ processId }),
       utils.procurementProcess.loadProcess.invalidate({ processId }), // reflete na Visão Geral
+      utils.procurementProcess.officialSummary.invalidate({ processId, kind: "dfd" }), // pendências do painel de emissão
       utils.procurementProcess.boundTemplateComposition.invalidate(), // hash da minuta usado na recomposição (CAS) e pendências
       utils.ingestion.listSessionHistory.invalidate({ procurementProcessId: processId }), // documento original importado
     ]);

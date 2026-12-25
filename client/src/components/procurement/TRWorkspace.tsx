@@ -95,6 +95,12 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       }
     },
   });
+  // Escrita fora do editor (recomposição pelo modelo, importação, dados estruturados): prévia, resumo de emissão e origem relidos juntos.
+  const refreshDraft = () => awaitReconciliation([
+    utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" }),
+    utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" }),
+    utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" }),
+  ]);
   const draft = reviewable.data?.draft ?? null;
 
   // R5 — documento aprovado/oficial: sem regeneração direta (o botão fica indisponível e a tela explica).
@@ -123,7 +129,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       </h1>
       <p className="text-sm text-muted-foreground">Art. 6º, XXIII da Lei 14.133/2021</p>
       {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
-      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={() => utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" })} />}
+      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={refreshDraft} />}
 
       <div className="mt-5 space-y-4 rounded-xl border border-border bg-card p-5">
         <h2 className="font-medium text-foreground">Gerar TR com base no processo</h2>
@@ -162,7 +168,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
 
       {/* CONTEXT_REUSE 2.0 — camada estruturada do MESMO fluxo do TR: o Edital e o texto do TR consomem estes fatos. */}
       {/* PROMPT 15 — parâmetros estruturados (Edital) e dotação do certame são da Licitação. */}
-      {processId && isLicitacao && <TrStructuredParamsSection processId={processId} onChanged={() => utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" })} />}
+      {processId && isLicitacao && <TrStructuredParamsSection processId={processId} onChanged={refreshDraft} />}
       {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia) com registro único do processo. */}
       {processId && isLicitacao && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="drafting" />}
 
@@ -170,7 +176,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
         <div className="mt-5">
           <DocumentImportPanel
             kind="tr" processId={processId} defaultOpen={startWithImport}
-            onPromoted={() => utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" })}
+            onPromoted={refreshDraft}
           />
         </div>
       )}
