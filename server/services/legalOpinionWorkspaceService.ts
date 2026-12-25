@@ -16,6 +16,7 @@ import { assertKernelAccess } from "./kernelAccessService";
 import { generateOfficialDocument } from "./documentEngineService";
 import { runWithIdempotency } from "./idempotencyService";
 import { computeLineageId } from "../domain/officialDocument";
+import { opinionSupportReference } from "../domain/opinionSupportText";
 import { listVersions, getOfficialDocument } from "../db/officialDocuments";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
 import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
@@ -331,6 +332,7 @@ export function opinionReasoningAnchor(refs: ReadonlyArray<{ documentId: string;
   return [
     "Analise EXCLUSIVAMENTE a(s) versão(ões) exata(s) abaixo; se o documento tiver sido emitido de novo, esta análise não se aplica à versão nova.",
     ...lines,
+    "\"[contato]\" e \"[cpf]\" são dados pessoais omitidos do apoio: não tente reconstituí-los nem trate a omissão como falha do documento.",
     "O apoio é minuta para o procurador: não conclua, não decida e não afirme revisão ou assinatura humana.",
   ].join("\n");
 }
@@ -359,10 +361,11 @@ export async function loadWorkspaceReasoning(params: {
   assertKernelAccess(DOMAIN, "explainability");
   const reference = await resolveOpinionReference(params.organizationId, requestId, ws?.referenceProcessId);
   // Âncora: a versão EXATA referenciada pela solicitação (tenant-scoped); conteúdo só se o documento oficial for do próprio órgão.
+  // SEC-PARECER-AI-PII-01 — título e trecho seguem com CPF, e-mail e telefone omitidos; o texto bruto não sai daqui para a IA.
   const refs = requestId ? await listDocumentReferences(requestId, params.organizationId) : [];
   const anchored = await Promise.all(refs.slice(0, 5).map(async (r) => {
     const doc = await getOfficialDocument(r.documentId, params.organizationId).catch(() => null);
-    return { documentId: r.documentId, version: r.version, snapshot: r.snapshot, title: r.title, excerpt: doc?.content ? doc.content.slice(0, 6000) : null };
+    return opinionSupportReference(r, doc);
   }));
   const orchestration = await orchestrateMultiCopilot({
     organizationId: params.organizationId,
