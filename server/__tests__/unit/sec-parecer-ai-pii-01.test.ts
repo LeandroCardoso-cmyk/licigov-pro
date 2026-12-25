@@ -81,7 +81,7 @@ describe("SEC-PARECER-AI-PII-01 — payload do Copiloto Jurídico", () => {
   it("telefone colado a travessão, com rótulo em negrito, tabela ou HTML, e grafias quebradas também são omitidos (auditoria)", () => {
     for (const p of [
       "Telefone (44) 3333-4444–Moreira", "Celular (44) 99988-7766—WhatsApp", "Contato: (44) 99988-7766\\- Setor", "Fone–(44) 3333-4444", "(44) 3333-4444–(44) 3333-4444",
-      "(44) 99988-7766-Setor", "(44) 3333-4444/(44) 99988-7766", "Fone/44 3333-4444", "99988-7766- fim", "4433334444/ fim", "(44) 3333 4444&#45;fim", "**Telefone:** 44 3333-4444", "| Telefone | 44 3333-4444 |", "| Telefone | 3333-4444 |", "<strong>Telefone:</strong> 44 3333-4444",
+      "(44) 99988-7766-Setor", "(44) 3333-4444/(44) 99988-7766", "Fone/44 3333-4444", "99988-7766- fim", "4433334444/ fim", "(44) 99988-7766–99988-7766", "*Telefone:* 3333-4444", "Telefone comercial: 3333-4444", "Fone: 44 3333 4444", "Fone: 44.3333.4444", "( 44 ) 3333-4444", "(44) 3333&ndash;4444", "(44) 3333 4444&#45;fim", "**Telefone:** 44 3333-4444", "| Telefone | 44 3333-4444 |", "| Telefone | 3333-4444 |", "<strong>Telefone:</strong> 44 3333-4444",
       "Telefone/Fax: 44 3333-4444", "Telefone/Fax: 3333-4444", "(44) 3333 - 4444", "(44) 3333-4444 ou 3333-4444", "044 3333-4444", "+55 44 3333-4444", "44 3333–4444",
       "**111.222.333**-44", "111 222 333 - 44", "111222333/44", "111.222.333&#45;44", "111-222-333-44", "111.222.333-44–fim",
       "pessoa @ exemplo.test", "pessoa@\nexemplo.test", "**pessoa**@exemplo.test", "pessoa&#x40;exemplo.test", "joão.ficticia@exemplo.test", "<a href=\"mailto:pessoa@exemplo.test\">pessoa@exemplo.test</a>",
@@ -93,12 +93,23 @@ describe("SEC-PARECER-AI-PII-01 — payload do Copiloto Jurídico", () => {
     }
   });
 
+  it("nada que a máscara do DFD já omite volta a passar por causa da normalização (bordas × formatos)", async () => {
+    const { maskPersonalData } = await import("../../domain/dfdFieldProposalContract");
+    const leak = (s: string) => /\d{4}[.\s–-]*\d{4}|\d{3}[.\s-]*\d{3}[.\s-]*\d{3}|exemplo/.test(s);
+    const edges = ["", " ", "-", "–", "—", "‑", "\\-", "\\.", ".", ",", ":", "/", "|", "(", ")", "**", "_", "\n", "\u200b", "&nbsp;", "&#45;", "é", "<b>", "</b>", "nº 12–", "1/44–", "00–", "–12"];
+    const ids = [...PII.filter((p) => !/[\\&\u200B‑]/.test(p)), "99988-7766", "999887766", "9 9988-7766", "(44)3333.4444", "(44) 3333 4444", "4433334444", "044 99988-7766"];
+    for (const a of edges) for (const id of ids) for (const b of edges) {
+      const text = `Texto ${a}${id}${b} fim`;
+      if (!leak(maskPersonalData(text))) expect(leak(opinionSupportReference(ref(), doc(text)).excerpt ?? ""), text).toBe(false);
+    }
+  });
+
   it("números e textos legítimos do documento não são omitidos nem reescritos", () => {
     for (const t of [
-      "CNPJ 12.345.678/0001-90", "R$ 1.234.567,89", "R$ 123.456.789 / 12 meses", "biênio 2025-2026", "Lote 12 2025-2026", "10 2500-3000 folhas", "CEP 87370-000", "Processo nº 97123-2027",
+      "CNPJ 12.345.678/0001-90", "R$ 1.234.567,89", "R$ 123.456.789 / 12 meses", "R$ 150.000.000 - 10 meses", "item 12 – 3000-4000 horas", "Fonte 11 - 3390-3000", "biênio 2025-2026", "Lote 12 2025-2026", "10 2500-3000 folhas", "CEP 87370-000", "Processo nº 97123-2027",
       "autos nº 0001234-56.2026.8.16.0001", "dotação 02.001.12.361.0002.2005-3.3.90.30", "art. 6º, XXIII – vigência", "prazo de 12 – 24 meses por <nome do servidor>", "Contrato nº 12/2026 — aditivo 3",
       "assinatura: ____________", "de 01/02/2026 a 31/01/2027", "chave 3526 1212 3456 7800 0190 5500 1000 0001 2310 0000 1234",
-    ]) expect(opinionSupportReference(ref(), doc(t)).excerpt?.replace(/(?<=\d )-(?= \d)/g, "–"), t).toBe(t);
+    ]) expect(opinionSupportReference(ref(), doc(t)).excerpt, t).toBe(t);
   });
 
   it("identificador atravessando o corte do trecho ou da janela lida nunca sai parcial", () => {
