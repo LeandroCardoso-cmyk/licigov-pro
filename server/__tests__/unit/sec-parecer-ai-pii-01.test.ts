@@ -78,6 +78,29 @@ describe("SEC-PARECER-AI-PII-01 — payload do Copiloto Jurídico", () => {
     }
   });
 
+  it("telefone colado a travessão, com rótulo em negrito, tabela ou HTML, e grafias quebradas também são omitidos (auditoria)", () => {
+    for (const p of [
+      "Telefone (44) 3333-4444–Moreira", "Celular (44) 99988-7766—WhatsApp", "Contato: (44) 99988-7766\\- Setor", "Fone–(44) 3333-4444", "(44) 3333-4444–(44) 3333-4444",
+      "(44) 99988-7766-Setor", "(44) 3333-4444/(44) 99988-7766", "Fone/44 3333-4444", "99988-7766- fim", "4433334444/ fim", "(44) 3333 4444&#45;fim", "**Telefone:** 44 3333-4444", "| Telefone | 44 3333-4444 |", "| Telefone | 3333-4444 |", "<strong>Telefone:</strong> 44 3333-4444",
+      "Telefone/Fax: 44 3333-4444", "Telefone/Fax: 3333-4444", "(44) 3333 - 4444", "(44) 3333-4444 ou 3333-4444", "044 3333-4444", "+55 44 3333-4444", "44 3333–4444",
+      "**111.222.333**-44", "111 222 333 - 44", "111222333/44", "111.222.333&#45;44", "111-222-333-44", "111.222.333-44–fim",
+      "pessoa @ exemplo.test", "pessoa@\nexemplo.test", "**pessoa**@exemplo.test", "pessoa&#x40;exemplo.test", "joão.ficticia@exemplo.test", "<a href=\"mailto:pessoa@exemplo.test\">pessoa@exemplo.test</a>",
+    ]) {
+      for (const out of [opinionSupportReference(ref(), doc(`Texto ${p} segue.`)).excerpt ?? "", opinionSupportReference(ref({ title: p }), null).title ?? ""]) {
+        expect(out, p).toMatch(/\[(?:cpf|contato)\]/);
+        expect(out, p).not.toMatch(/\d{3}|pessoa|joã|exemplo/);
+      }
+    }
+  });
+
+  it("números e textos legítimos do documento não são omitidos nem reescritos", () => {
+    for (const t of [
+      "CNPJ 12.345.678/0001-90", "R$ 1.234.567,89", "R$ 123.456.789 / 12 meses", "biênio 2025-2026", "Lote 12 2025-2026", "10 2500-3000 folhas", "CEP 87370-000", "Processo nº 97123-2027",
+      "autos nº 0001234-56.2026.8.16.0001", "dotação 02.001.12.361.0002.2005-3.3.90.30", "art. 6º, XXIII – vigência", "prazo de 12 – 24 meses por <nome do servidor>", "Contrato nº 12/2026 — aditivo 3",
+      "assinatura: ____________", "de 01/02/2026 a 31/01/2027", "chave 3526 1212 3456 7800 0190 5500 1000 0001 2310 0000 1234",
+    ]) expect(opinionSupportReference(ref(), doc(t)).excerpt?.replace(/(?<=\d )-(?= \d)/g, "–"), t).toBe(t);
+  });
+
   it("identificador atravessando o corte do trecho ou da janela lida nunca sai parcial", () => {
     for (const p of ["111.222.333-44", "pessoa.ficticia@exemplo.test", "(44) 99988-7766"]) {
       for (const limit of [OPINION_EXCERPT_MAX_CHARS, 2 * OPINION_EXCERPT_MAX_CHARS]) {
