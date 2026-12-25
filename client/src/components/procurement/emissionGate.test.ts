@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { canOfferEmission, type EmissionGateInput } from "./emissionGate";
+import { canOfferEmission, isOtherWrite, summaryDescribesReview, type EmissionGateInput } from "./emissionGate";
 
 const stable: EmissionGateInput = {
   roleCanEmit: true, summary: { isSuccess: true, isFetching: false, hasData: true }, hasReview: true, promotePending: false, blockerCount: 0, hasUnsavedEdits: false,
+  summaryMatchesReview: true, writeInFlight: false,
 };
 
 describe("RELEASE-READINESS-01 (B) — oferta da emissão oficial falha fechada", () => {
@@ -21,5 +22,20 @@ describe("RELEASE-READINESS-01 (B) — oferta da emissão oficial falha fechada"
     expect(canOfferEmission({ ...stable, hasReview: false })).toBe(false);
     expect(canOfferEmission({ ...stable, roleCanEmit: false })).toBe(false);
     expect(canOfferEmission({ ...stable, promotePending: true })).toBe(false);
+  });
+  it("resumo de outro conteúdo ou gravação em curso ⇒ não oferecida", () => {
+    expect(canOfferEmission({ ...stable, summaryMatchesReview: false })).toBe(false);
+    expect(canOfferEmission({ ...stable, writeInFlight: true })).toBe(false);
+  });
+  it("resumo e prévia só combinam com os dois hashes presentes e iguais", () => {
+    expect(summaryDescribesReview("h1", "h1")).toBe(true);
+    expect(summaryDescribesReview("h1", "h2")).toBe(false);
+    expect(summaryDescribesReview(null, null)).toBe(false);
+    expect(summaryDescribesReview(undefined, "h1")).toBe(false);
+  });
+  it("só a própria emissão fica fora da contagem de gravações em curso (chave ausente conta: falha fechada)", () => {
+    expect(isOtherWrite([["procurementProcess", "promoteOfficial"]])).toBe(false);
+    expect(isOtherWrite([["institutionalTemplates", "compose", "generate"]])).toBe(true);
+    expect(isOtherWrite(undefined)).toBe(true);
   });
 });
