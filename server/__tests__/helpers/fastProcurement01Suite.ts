@@ -376,7 +376,7 @@ export const fastProcurementSuite = (STORED: ReadonlyMap<string, Buffer>) => des
   }, 240_000);
 
   /** Documento importado já extraído (linha sintética direta no banco; o worker de ingestão é coberto por dfd-ai-bridge-01). */
-  const importDoc = async (p: string, kind: Kind, content: string) => {
+  const importDoc = async (p: string, kind: Kind, content: string, status: "pending_review" | "rejected" = "pending_review") => {
     const hash = draftContentHash(content);
     const db = (await getDb())!;
     const [s] = await db.insert(importSessions).values({
@@ -385,7 +385,7 @@ export const fastProcurementSuite = (STORED: ReadonlyMap<string, Buffer>) => des
     }).$returningId();
     await db.insert(importDocumentStaging).values({
       importSessionId: s.id, parserType: "auto", parserVersion: "1", projectionVersion: "1", organizationId: ORG, procurementProcessId: p, documentKind: kind, contentHash: hash, rawContent: content, rawContentHash: hash,
-      originalFileName: `${kind}-sintetico.docx`, status: "pending_review", revision: 1, correlationId: key("stg"),
+      originalFileName: `${kind}-sintetico.docx`, status, revision: 1, correlationId: key("stg"),
     });
   };
 
@@ -406,6 +406,9 @@ export const fastProcurementSuite = (STORED: ReadonlyMap<string, Buffer>) => des
       expect((await err(gov.recordProcessFields(body)))?.message).toContain("DFD_PROPOSAL_SOURCE_CHANGED");
       expect(await decisions(p)).toBe(n);
       expect((await propose(mgr, p)).source).toMatchObject({ documentKind: "etp" });
+      // Rejeições posteriores, em qualquer número, não escondem o documento válido mais recente.
+      for (let i = 0; i < 5; i++) await importDoc(p, "etp", `Estudo sintético rejeitado ${i}.`, "rejected");
+      expect((await propose(mgr, p)).source).toMatchObject({ documentKind: "etp", fileName: "etp-sintetico.docx" });
 
       const spec = "Papel sulfite branco, formato A4, gramatura de 75 g/m², pacote com 500 folhas.";
       await importDoc(p, "tr", spec);

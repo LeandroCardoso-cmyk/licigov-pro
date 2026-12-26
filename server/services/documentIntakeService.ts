@@ -20,7 +20,7 @@
 import type { ProcurementExecutor } from "../db/procurement";
 import { assertDirectInstructionWritableTx } from "./directInstructionGuard";
 import { createHash } from "crypto";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getContractingSubjectView } from "../db/contractingSubject";
 import { getDb } from "../db/connection";
@@ -342,10 +342,11 @@ export async function getDocumentIntake(params: {
       eq(importDocumentStaging.organizationId, params.organizationId),
       eq(importDocumentStaging.procurementProcessId, params.processId),
       eq(importDocumentStaging.documentKind, params.kind),
+      ne(importDocumentStaging.status, "rejected"),
     ))
     .orderBy(desc(importDocumentStaging.id))
-    .limit(5);
-  const current = rows.find((r) => r.status !== "rejected") ?? null;
+    .limit(1);
+  const current = rows[0] ?? null;
   return { staging: current ? toView(current) : null, draft };
 }
 
