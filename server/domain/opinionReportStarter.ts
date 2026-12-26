@@ -26,11 +26,12 @@ const sentence = (s: string): string => (/[.!?…]$/.test(s) ? s : `${s}.`);
 export function buildOpinionReportStarter(p: {
   readonly title: string; readonly description: string; readonly referenceLabel: string | null; readonly documents: readonly StarterDocument[];
 }): OpinionReportStarter | null {
-  const title = clean(p.title);
+  // O assunto costuma vir como "Parecer — <assunto>": o texto já diz que se trata de parecer.
+  const title = clean(p.title).replace(/^Parecer(?: jurídico)?\s*[—–:-]\s*/i, "");
   const description = clean(p.description);
   const label = clean(p.referenceLabel);
   if (!title && !description && p.documents.length === 0) return null;
-  const lines: string[] = [`Trata-se de solicitação de parecer jurídico${title ? ` — ${title}` : ""}${label ? ` (${label})` : ""}.`];
+  const lines: string[] = [`Trata-se de solicitação de parecer jurídico${title ? ` — ${title}` : ""}${label && !title.includes(label.replace(/^\D+/, "") || label) ? ` (${label})` : ""}.`];
   if (description && description !== title) lines.push(`Consta da solicitação: ${sentence(description)}`);
   if (p.documents.length > 0) {
     lines.push(`${p.documents.length === 1 ? "Foi submetido à análise o seguinte documento" : "Foram submetidos à análise os seguintes documentos"}, na versão indicada:\n${p.documents.map((d, i) => `${i + 1}. ${clean(d.title) || "Documento sem título"}, versão ${d.version}`).join(";\n")}.`);

@@ -114,6 +114,7 @@ describe("instrumentFields — dados já registrados oferecidos ao termo (LG-OVE
     const none = f({ name: "d", path: "d", type: "string" });
     expect(usableSuggestions([blank, filled, divergent, none], {}).map((x) => x.path)).toEqual(["a"]);
     expect(usableSuggestions([blank], { a: "digitando" })).toEqual([]);
+    expect(usableSuggestions([f({ name: "t", path: "t", type: "table", suggestion: sug({ incomplete: true }) })], {})).toEqual([]);
   });
   it("o valor em centavos volta ao servidor igual ao sugerido", () => {
     const money = f({ name: "m", path: "m", type: "money", suggestion: sug({ value: 1350000, display: "R$ 13.500,00" }) });

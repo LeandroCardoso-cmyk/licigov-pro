@@ -12,7 +12,7 @@ import { findHypothesis } from "./directLegalBasisCatalog";
 import { extractProposedEndDate } from "./legacyContractContinuity";
 import { evaluateCondition2 } from "./institutionalTemplates/conditionalDsl2";
 import { formatBRL } from "./money";
-import { labelOfVariable } from "./institutionalTemplates/progressiveDraft";
+import { operationalLabel } from "./institutionalTemplates/operationalLabels";
 import { formatValue2, normalizeTableRowsForDraft, normalizeValue2 } from "./institutionalTemplates/valueTypes2";
 import type { VariableDef2 } from "./institutionalTemplates/variableCatalog2";
 
@@ -68,10 +68,17 @@ function sameValue(def: VariableDef2, a: unknown, b: unknown): boolean {
   return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 }
 
+/** Hipóteses da instrução, como a pessoa as lê (o código do catálogo perde a preposição). */
+const ENUM_TEXT: Readonly<Record<string, string>> = Object.freeze({
+  dispensa_valor: "Dispensa por valor", dispensa_deserta_fracassada: "Dispensa por licitação deserta ou fracassada", dispensa_emergencial: "Dispensa por emergência ou calamidade",
+  inexigibilidade_exclusivo: "Inexigibilidade por fornecedor exclusivo", inexigibilidade_artista: "Inexigibilidade para artista consagrado",
+  inexigibilidade_notoria_especializacao: "Inexigibilidade por notória especialização", inexigibilidade_imovel: "Inexigibilidade para imóvel",
+});
+
 const displayOf = (def: VariableDef2, value: unknown): string =>
   def.type === "table" ? `${(value as unknown[]).length} linha(s)` : def.type === "boolean" ? (value === true ? "Sim" : "Não")
     // Opção do catálogo vem como código ("dispensa_valor"): mostrada em palavras.
-    : def.type === "enum" ? String(value).replace(/_/g, " ") : formatValue2(def, value);
+    : def.type === "enum" ? ENUM_TEXT[String(value)] ?? String(value).replace(/_/g, " ") : formatValue2(def, value);
 
 /**
  * Confronta os fatos com o que o modelo declara e com o que já está registrado. Fato de campo que o modelo não tem, fora do tipo do catálogo ou de
@@ -106,7 +113,7 @@ export function matchRegisteredFacts(p: {
     if (!p.includeConditional && def.requiredWhen && !evaluateCondition2(def.requiredWhen, known).result) return [];
     const cur = p.current[def.source]?.[def.path];
     const base = {
-      name: def.name, label: labelOfVariable(def, def.name), source: def.source, path: def.path, value, display: displayOf(def, value), origin: f.origin, nature: f.nature,
+      name: def.name, label: operationalLabel(def), source: def.source, path: def.path, value, display: displayOf(def, value), origin: f.origin, nature: f.nature,
       ...(f.note ? { note: f.note } : {}), ...(incomplete ? { incomplete: true } : {}),
     };
     if (isAbsent(cur)) return [{ ...base, status: "SUGERIDO" }];

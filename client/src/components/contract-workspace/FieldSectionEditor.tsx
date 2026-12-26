@@ -31,11 +31,8 @@ export default function FieldSectionEditor({ testKey, title, note, section, edit
       )}
       {shown.map((f) => (
         <div key={f.path} className="text-[11px] text-foreground">
-          <label className="block">
-            <span className="font-medium">{f.label}{f.required ? " *" : ""}</span>
-            {f.hint && <span className="block text-muted-foreground">Exigido quando: {f.hint}</span>}
-            <PrepFieldControl field={f} value={edited(f) ? edits[f.path] : toFormValue(f, f.currentValue)} disabled={!canRecord || busy} onChange={(v) => onEdit(f, v)} />
-          </label>
+          <PrepFieldControl field={f} value={edited(f) ? edits[f.path] : toFormValue(f, f.currentValue)} disabled={!canRecord || busy} onChange={(v) => onEdit(f, v)} />
+          {f.hint && <p className="mt-0.5 text-muted-foreground">Exigido quando: {f.hint}</p>}
           {f.suggestion && (
             <p data-testid={`suggestion-${f.path}`} className={f.suggestion.status === "DIVERGENTE" ? "mt-0.5 text-amber-700 dark:text-amber-300" : "mt-0.5 text-muted-foreground"}>
               {f.suggestion.status === "DIVERGENTE" ? "Diverge do já registrado: " : f.suggestion.nature === "CALCULADO" ? "Calculado: " : "Já registrado: "}

@@ -58,7 +58,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
   const state = query.data;
   if (!state) return null;
   if (state.status === "UNAVAILABLE") {
-    return <p className="w-96 text-left text-[11px] text-amber-700 dark:text-amber-300" data-testid="instrument-fields-unavailable">Modelo do {KIND_LABEL[kind]} indisponível: {plainMessage(state.reason)}</p>;
+    return <p className="max-w-2xl text-left text-[11px] text-amber-700 dark:text-amber-300" data-testid="instrument-fields-unavailable">Modelo do {KIND_LABEL[kind]} indisponível: {plainMessage(state.reason)}</p>;
   }
 
   // Rótulo operacional também como nome acessível do controle (o descritor técnico pode vir vazio nos catálogos dos termos).
@@ -126,7 +126,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
 
   const draftStale = !!state.draft && state.review?.status === "BLOCKED";
   return (
-    <div className="mt-1 w-96 space-y-2 rounded-md border border-border p-2 text-left text-[11px]" data-testid="instrument-fields-panel">
+    <div className="mt-1 w-full max-w-2xl space-y-2 rounded-md border border-border p-2 text-left text-[11px]" data-testid="instrument-fields-panel">
       {state.canonical.length > 0 && (
         <dl className="grid grid-cols-2 gap-x-2 text-muted-foreground" data-testid="instrument-canonical">
           {state.canonical.map((c) => <React.Fragment key={c.label}><dt>{c.label}</dt><dd className="text-foreground">{c.value}</dd></React.Fragment>)}

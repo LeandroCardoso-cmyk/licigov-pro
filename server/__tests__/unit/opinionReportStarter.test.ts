@@ -11,6 +11,10 @@ describe("buildOpinionReportStarter", () => {
     expect(s.pointsToVerify).toEqual([]);
     expect(s.text).not.toMatch(/favor[áa]vel|opina|conclu|conferid|analisad[oa]s? por|art\./i);
   });
+  it("não repete a palavra parecer nem o número do processo que o assunto já traz", () => {
+    const s = buildOpinionReportStarter({ title: "Parecer — Termo de Referência do processo 2026/0001 (v1)", description: "", referenceLabel: "Processo nº 2026/0001", documents: [] })!;
+    expect(s.text).toBe("Trata-se de solicitação de parecer jurídico — Termo de Referência do processo 2026/0001 (v1).");
+  });
   it("versão nova, documento indisponível e vínculo não confirmado viram pontos a conferir — nunca texto", () => {
     const s = buildOpinionReportStarter({ title: "T", description: "", referenceLabel: null, documents: [{ ...DOC, newerVersion: 3 }, { ...DOC, title: "Anexo", available: false, bindingVerified: false }, { ...DOC, title: "TR", bindingVerified: false }] })!;
     expect(s.pointsToVerify).toHaveLength(5);

@@ -73,10 +73,11 @@ export function hasChanges(section: InstrumentSection, edits: SectionEdits): boo
 
 /**
  * Campos VISÍVEIS ainda em branco cujo dado já existe no sistema: preenchidos de uma vez no formulário (nada é gravado até a pessoa registrar).
- * O que já tem valor — registrado ou digitado — e o que diverge ficam de fora: só um a um, por escolha.
+ * O que já tem valor — registrado ou digitado — e o que diverge ficam de fora: só um a um, por escolha. Quadro que ainda exige completar (ex.: preço
+ * contratado) também: em lote, ele impediria registrar os demais.
  */
 export function usableSuggestions(fields: readonly InstrumentField[], edits: SectionEdits): InstrumentField[] {
-  return fields.filter((f) => f.suggestion?.status === "SUGERIDO" && !f.hasValue && !Object.prototype.hasOwnProperty.call(edits, f.path));
+  return fields.filter((f) => f.suggestion?.status === "SUGERIDO" && !f.suggestion.incomplete && !f.hasValue && !Object.prototype.hasOwnProperty.call(edits, f.path));
 }
 export const suggestionFormValue = (f: InstrumentField): FormValue => toFormValue(f, f.suggestion!.value);
 
