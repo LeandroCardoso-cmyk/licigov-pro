@@ -11,6 +11,8 @@ import { brasiliaDateIso } from "../../../domain/brazilianDateTime";
 import { getGeneratedDocumentByKind } from "../../../db/procurement";
 import { businessDomainForLineageRead, getContractingSubjectView } from "../../../db/contractingSubject";
 import { getLatestEmittedByOrigin, getOfficialDocument } from "../../../db/officialDocuments";
+import { listContextFacts } from "../../../db/procurementContext";
+import { trParamsLedgerDigest } from "../../../domain/trStructuredParams";
 import { snapshotInstitutionalIdentity } from "../../institutionalIdentityService";
 import { pinPreliminaryDocuments } from "../preliminaryReferenceService";
 import { isCatalogV2 } from "../../../domain/institutionalTemplates/astVersions";
@@ -40,6 +42,7 @@ function pinOf(organizationId: number, doc: { id: string; lineageId: string; ver
 
 export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
   return {
+    structuredParamsDigest: async (organizationId, subjectId) => trParamsLedgerDigest(await listContextFacts(organizationId, subjectId)),
     async resolveSources(organizationId, subjectId, sources, catalog, official, opts) {
       if (isCatalogV2(catalog)) return resolveSourcesV2({ organizationId, processId: subjectId, catalog, asOfDate: today(), ...(official ? { official } : {}), ...(opts?.pinned ? { pinned: true } : {}), ...(opts?.preliminary ? { preliminary: opts.preliminary } : {}), ...(opts?.subjects ? { subjects: opts.subjects } : {}), ...(opts?.documentKind ? { documentKind: opts.documentKind } : {}) }, sources);
       const out: Partial<Record<VariableSource2, CanonicalSourceSnapshot>> = {};

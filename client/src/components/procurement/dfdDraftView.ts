@@ -31,8 +31,8 @@ export const shortFieldLabel = (label: string): string => label.replace(/\s*\([^
 export interface DfdPending {
   /** Dados que a própria tela registra. */
   readonly fields: readonly string[];
-  /** Pendências sem campo nesta tela, com o lugar onde se resolvem quando conhecido. */
-  readonly elsewhere: readonly string[];
+  /** Pendências sem campo neste bloco, com o lugar onde se resolvem quando conhecido. */
+  readonly elsewhere: readonly { readonly label: string; readonly where: string | null }[];
   readonly total: number;
 }
 
@@ -40,10 +40,13 @@ export interface DfdPending {
 export function dfdPendingSummary(
   fields: readonly Pick<BlockingField, "name" | "label">[],
   gaps: { readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[] } | null,
+  /** Rótulo e lugar informados pelo servidor para o que tem origem própria. */
+  known: Readonly<Record<string, { readonly label: string; readonly where: string | null }>> = {},
 ): DfdPending {
   const captured = new Set(fields.map((f) => f.name));
   const cells = (gaps?.missingTableCells ?? []).map((c) => c.replace(/\.[^.]+$/, ""));
-  const others = [...new Set([...(gaps?.pendingDecisions ?? []), ...(gaps?.missingValues ?? []), ...cells])].filter((n) => !captured.has(n));
-  const elsewhere = others.map((n) => { const hint = pendingResolutionHint(n); return hint ? `${variableLabel(n)} (${hint})` : variableLabel(n); });
+  // Sem lacunas da minuta (elaboração impedida), o que falta em outro lugar vem só do servidor.
+  const others = [...new Set(gaps === null ? Object.keys(known) : [...(gaps?.pendingDecisions ?? []), ...(gaps?.missingValues ?? []), ...cells])].filter((n) => !captured.has(n));
+  const elsewhere = others.map((n) => ({ label: shortFieldLabel(known[n]?.label ?? variableLabel(n)), where: known[n]?.where ?? pendingResolutionHint(n) }));
   return { fields: fields.map((f) => shortFieldLabel(f.label)), elsewhere, total: fields.length + others.length };
 }

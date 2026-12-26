@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { hasChanges, liveFacts, missingNow, plainMessage, sectionPayload, visibility, type InstrumentField, type InstrumentSection } from "./instrumentFields";
+import { hasChanges, liveFacts, missingNow, plainMessage, sectionPayload, suggestionFormValue, usableSuggestions, visibility, type InstrumentField, type InstrumentSection } from "./instrumentFields";
 
 const f = (o: Partial<InstrumentField> & { name: string; path: string; type: string }): InstrumentField => ({
   source: "PROCESS", description: o.label ?? o.name, label: o.name, hint: null, clauseSwitch: false, required: false, conditional: false, requiredWhenVariables: [],
@@ -102,5 +102,22 @@ describe("InstrumentFieldsPanel — linguagem do servidor público, contexto som
   it("modelo indisponível: explica, não inventa campos", () => {
     st.data = { status: "UNAVAILABLE", instrument: READY.instrument, reason: "TEMPLATE_NOT_BOUND" };
     expect(render()).toContain("indisponível: TEMPLATE_NOT_BOUND");
+  });
+});
+
+describe("instrumentFields — dados já registrados oferecidos ao termo (LG-OVERNIGHT-C3-FAST-DOMAINS-01)", () => {
+  const sug = (over: Partial<NonNullable<InstrumentField["suggestion"]>> = {}) => ({ status: "SUGERIDO" as const, value: "12.500,00", display: "12.500,00", origin: "Aditivo", nature: "REGISTRADO" as const, ...over });
+  const blank = f({ name: "a", path: "a", type: "string", suggestion: sug() });
+  it("preenche em lote só o que está em branco e ninguém está digitando; divergência fica para escolha individual", () => {
+    const filled = f({ name: "b", path: "b", type: "string", hasValue: true, currentValue: "x", suggestion: sug() });
+    const divergent = f({ name: "c", path: "c", type: "string", hasValue: true, currentValue: "x", suggestion: sug({ status: "DIVERGENTE" }) });
+    const none = f({ name: "d", path: "d", type: "string" });
+    expect(usableSuggestions([blank, filled, divergent, none], {}).map((x) => x.path)).toEqual(["a"]);
+    expect(usableSuggestions([blank], { a: "digitando" })).toEqual([]);
+    expect(usableSuggestions([f({ name: "t", path: "t", type: "table", suggestion: sug({ incomplete: true }) })], {})).toEqual([]);
+  });
+  it("o valor em centavos volta ao servidor igual ao sugerido", () => {
+    const money = f({ name: "m", path: "m", type: "money", suggestion: sug({ value: 1350000, display: "R$ 13.500,00" }) });
+    expect(sectionPayload(section([money]), { m: suggestionFormValue(money) })).toEqual({ fields: { m: 1350000 }, errors: {} });
   });
 });

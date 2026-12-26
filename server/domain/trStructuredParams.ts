@@ -81,6 +81,20 @@ export function trParamsDigest(params: ReadonlyMap<string, ResolvedTrParam>): st
   return createHash("sha256").update(`${TR_PARAMS_VERSION}\n${rows.join("\n")}`).digest("hex");
 }
 
+/**
+ * O MESMO digest lido direto do ledger, sem catálogo: a minuta do TR composta por modelo grava-o como marcador e o Edital o compara com o
+ * que calcula pelo próprio catálogo (que declara todos os parâmetros do TR). `null` ⇒ nenhum parâmetro confirmado (sem marcador).
+ */
+export function trParamsLedgerDigest(assertions: readonly FactAssertion[]): string | null {
+  const paths = [...new Set(assertions.map((a) => a.path).filter(isTrParamPath))];
+  const params = new Map(paths.map((path) => {
+    const field = resolveField(path, assertions);
+    const name = path.slice(TR_PARAM_PREFIX.length);
+    return [name, { name, field, status: field.status === "conflict" ? "CONFLICT" : field.value === null ? "UNSET" : "SET" } satisfies ResolvedTrParam] as const;
+  }));
+  return [...params.values()].some((p) => p.status === "SET") ? trParamsDigest(params) : null;
+}
+
 /** Hash curto do valor codificado (base da superação consciente `basisValueHash`). */
 export const encodedValueHash = (encoded: string): string => factValueHash(encoded);
 

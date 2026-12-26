@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const h = vi.hoisted(() => ({ manager: true }));
 vi.mock("./lib/trpc", () => {
   const mutation = () => ({ mutateAsync: async () => ({}), isPending: false });
-  return { trpc: { useUtils: () => ({}), procurementProcess: { proposeDFDFields: { useMutation: mutation } }, institutionalTemplates: { governed: { recordProcessFields: { useMutation: mutation } } } } };
+  return { trpc: { useUtils: () => ({}), procurementProcess: { proposeDocumentFields: { useMutation: mutation } }, institutionalTemplates: { governed: { recordProcessFields: { useMutation: mutation } } } } };
 });
 vi.mock("@/_core/hooks/useOrgRole", () => ({ useOrgRole: () => ({ hasInstitutionalRole: () => h.manager, hasRole: () => true }) }));
 

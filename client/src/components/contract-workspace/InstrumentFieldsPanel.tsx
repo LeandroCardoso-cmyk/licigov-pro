@@ -1,10 +1,9 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
-import PrepFieldControl from "../procurement/PrepFieldControl";
-import { toFormValue } from "@/lib/editalPreparation";
+import FieldSectionEditor from "./FieldSectionEditor";
 import {
-  hasChanges, isHumanEditOverwrite, plainMessage, liveFacts, missingNow, sectionPayload, visibility,
+  isHumanEditOverwrite, plainMessage, liveFacts, sectionPayload,
   type FormValue, type InstrumentField, type InstrumentSection, type SectionEdits,
 } from "./instrumentFields";
 
@@ -15,6 +14,7 @@ import {
  *    cláusula correspondente é marcada. Dados que o sistema já conhece (contrato, termo) aparecem só para leitura — nunca redigitados.
  *  - Duas seções com registro e revisão próprios: "Dados deste termo" (registro do instrumento) e "Dados do contrato" (valem para todos os
  *    termos). Gravação pelas procedures governadas existentes (CAS, idempotência, RBAC); conflito de revisão ⇒ recarregar, nunca sobrescrever.
+ *  - O que o contrato, o próprio termo e os instrumentos formalizados já dizem aparece junto do campo, com a origem, para conferir e usar.
  *  - Compor / recompor a minuta pela rota existente; edição manual na minuta só é substituída com confirmação explícita (fica no histórico).
  *  - Valores antigos registrados no PROCESSO não são copiados: a tela avisa quais campos precisam ser registrados aqui.
  * Registrar dados ≠ aprovar, formalizar ou assinar o termo.
@@ -58,7 +58,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
   const state = query.data;
   if (!state) return null;
   if (state.status === "UNAVAILABLE") {
-    return <p className="w-96 text-left text-[11px] text-amber-700 dark:text-amber-300" data-testid="instrument-fields-unavailable">Modelo do {KIND_LABEL[kind]} indisponível: {plainMessage(state.reason)}</p>;
+    return <p className="max-w-2xl text-left text-[11px] text-amber-700 dark:text-amber-300" data-testid="instrument-fields-unavailable">Modelo do {KIND_LABEL[kind]} indisponível: {plainMessage(state.reason)}</p>;
   }
 
   // Rótulo operacional também como nome acessível do controle (o descritor técnico pode vir vazio nos catálogos dos termos).
@@ -117,38 +117,16 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
     }
   };
 
-  const renderSection = (key: (typeof SECTION_KEYS)[number], title: string, note: string) => {
-    const section = sections[key];
-    if (section.fields.length === 0) return null;
-    const e = edits[key] ?? {};
-    const shown = [...section.fields].sort((a, b) => Number(b.clauseSwitch) - Number(a.clauseSwitch)).filter((f) => visibility(f, known, facts) === "SHOWN");
-    const missing = missingNow(section, e, known, facts);
-    const busy = key === "instrument" ? recordInstrument.isPending : recordContract.isPending;
-    return (
-      <fieldset className="space-y-2 rounded-md border border-border p-2" data-testid={`instrument-section-${key}`}>
-        <legend className="px-1 text-[11px] font-semibold text-foreground">{title}</legend>
-        <p className="text-[11px] text-muted-foreground">{note}</p>
-        {missing.length > 0 && <p className="text-[11px] text-amber-700 dark:text-amber-300" data-testid={`instrument-missing-${key}`}>Falta(m) {missing.length}: {missing.slice(0, 4).map((f) => f.label).join("; ")}{missing.length > 4 ? "…" : ""}</p>}
-        {shown.map((f) => (
-          <label key={f.path} className="block text-[11px] text-foreground">
-            <span className="font-medium">{f.label}{f.required ? " *" : ""}</span>
-            {f.hint && <span className="block text-muted-foreground">Exigido quando: {f.hint}</span>}
-            <PrepFieldControl field={f} value={Object.prototype.hasOwnProperty.call(e, f.path) ? e[f.path] : toFormValue(f, f.currentValue)} disabled={!canRecord || busy} onChange={(v) => onEdit(key, f, v)} />
-          </label>
-        ))}
-        {canRecord ? (
-          <button type="button" disabled={busy || !hasChanges(section, e)} onClick={() => void save(key)}
-            className="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
-            {busy ? "Registrando…" : key === "instrument" ? `Registrar dados do ${KIND_LABEL[kind]}` : "Registrar dados do contrato"}
-          </button>
-        ) : <p className="text-[11px] text-muted-foreground">O registro destes dados é feito por gestor(a) do órgão.</p>}
-      </fieldset>
-    );
-  };
+  const renderSection = (key: (typeof SECTION_KEYS)[number], title: string, note: string) => (
+    <FieldSectionEditor testKey={key} title={title} note={note} section={sections[key]} edits={edits[key] ?? {}} known={known} facts={facts} canRecord={canRecord}
+      busy={key === "instrument" ? recordInstrument.isPending : recordContract.isPending}
+      saveLabel={key === "instrument" ? `Registrar dados do ${KIND_LABEL[kind]}` : "Registrar dados do contrato"}
+      onEdit={(f, v) => onEdit(key, f, v)} onSave={() => void save(key)} />
+  );
 
   const draftStale = !!state.draft && state.review?.status === "BLOCKED";
   return (
-    <div className="mt-1 w-96 space-y-2 rounded-md border border-border p-2 text-left text-[11px]" data-testid="instrument-fields-panel">
+    <div className="mt-1 w-full max-w-2xl space-y-2 rounded-md border border-border p-2 text-left text-[11px]" data-testid="instrument-fields-panel">
       {state.canonical.length > 0 && (
         <dl className="grid grid-cols-2 gap-x-2 text-muted-foreground" data-testid="instrument-canonical">
           {state.canonical.map((c) => <React.Fragment key={c.label}><dt>{c.label}</dt><dd className="text-foreground">{c.value}</dd></React.Fragment>)}

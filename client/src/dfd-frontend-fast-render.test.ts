@@ -12,7 +12,7 @@ vi.mock("./lib/trpc", () => {
   const query = () => ({ data: h.view, isLoading: false, error: null, refetch: async () => undefined });
   return { trpc: {
     useUtils: () => ({}),
-    procurementProcess: { proposeDFDFields: { useMutation: mutation }, boundTemplateComposition: { useQuery: query }, saveReviewableDraft: { useMutation: mutation } },
+    procurementProcess: { proposeDocumentFields: { useMutation: mutation }, boundTemplateComposition: { useQuery: query }, saveReviewableDraft: { useMutation: mutation } },
     contractWorkspace: { templateComposition: { useQuery: () => ({ data: null, isLoading: false }) } },
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: h.sessions } }) } },
     institutionalTemplates: { compose: { generate: { useMutation: mutation } }, governed: { recordProcessFields: { useMutation: mutation }, recordContractExtinctionFields: { useMutation: mutation }, recordContractMinuteFields: { useMutation: mutation } } },
@@ -33,7 +33,7 @@ const view = (over: object = {}) => ({
   preflight: { status: "READY_FOR_COMPOSITION", missingValues: ["dfd.a", "dfd.b", "dfd.c", "dfd.d"], pendingDecisions: ["dfd.e", "politica.x"], missingTableCells: [] },
   governed: { catalogVersion: "c", processRecordRevision: 0, currentBySource: {}, blockingFields: FIELDS }, draft: null, review: null, ...over,
 });
-const html = (kind: "dfd" | "etp" = "dfd") => renderToStaticMarkup(createElement(BoundTemplateDraftSection, { kind, processId: "p1", reference: "" }));
+const html = (kind: "dfd" | "etp" | "tr" | "pesquisa_precos" = "dfd") => renderToStaticMarkup(createElement(BoundTemplateDraftSection, { kind, processId: "p1", reference: "" }));
 
 describe("DFD — ação principal e pendências compactas", () => {
   beforeEach(() => { h.view = view(); h.sessions = []; });
@@ -61,15 +61,52 @@ describe("DFD — ação principal e pendências compactas", () => {
     const draft = { id: "d", title: "DFD", content: "x", contentHash: "a".repeat(64), status: "rascunho", composedByTemplate: true };
     h.view = view({ draft, review: { status: "BLOCKED", issues: [{ code: "SOURCE_CHANGED", message: "m" }], unresolvedMarkers: 2 } });
     expect(html()).toContain("dfd-source-changed");
-    expect(html()).toContain("2 pendência(s) [REVISAR] no texto");
+    expect(html()).toContain("2 trecho(s) [REVISAR] no texto");
     h.view = view({ draft, review: { status: "VALID", issues: [], unresolvedMarkers: 0 } });
     expect(html()).not.toContain("dfd-source-changed");
   });
   it("outros documentos mantêm a apresentação anterior", () => {
-    const out = html("etp");
+    const out = html("pesquisa_precos");
     expect(out).toContain("bound-template-gaps");
-    expect(out).toContain('data-testid="bound-template-capture-etp"');
-    expect(out).not.toContain("dfd-complementos");
+    expect(out).toContain('data-testid="bound-template-capture-pesquisa_precos"');
+    expect(out).not.toContain("complementos");
+  });
+  it.each(["etp", "tr"] as const)("LICIGOV-FAST-PROCUREMENT-01 — %s usa a mesma apresentação do DFD: contagem única, sem caixa longa de lacunas", (kind) => {
+    const out = html(kind);
+    expect(out.indexOf("Elaborar minuta pelo modelo")).toBeLessThan(out.indexOf("Complementar informações (6 pendentes)"));
+    expect(out).toContain(`data-testid="${kind}-complements" data-total="6"`);
+    expect(out).toContain(`data-testid="bound-template-capture-${kind}"`);
+    expect(out).toContain(`Propostas da IA para o ${kind.toUpperCase()}`);
+    expect(out).not.toContain("bound-template-gaps");
+    expect(out).not.toContain("itemsQuantity");
+  });
+  it("decisão que falta para elaborar aparece pelo nome, com o campo aberto; texto já registrado é oferecido, nunca preenchido", () => {
+    const choice = { ...field("decisao.x", "Contratações correlatas"), type: "boolean" };
+    const reuse = { ...field("etp.descricaoNecessidade", "Descrição da necessidade"), suggestedValue: "Texto sintético do DFD.", suggestedFrom: "justificativa da necessidade, no DFD" };
+    h.view = view({ canCompose: false, preflight: { status: "BLOCKED", issues: [{ code: "CHOICE_NOT_EXACTLY_ONE", message: "grupo excludente g (exactly-one): 0 ramo(s)" }] }, governed: { catalogVersion: "c", processRecordRevision: 0, currentBySource: {}, blockingFields: [choice, reuse] } });
+    const out = html("etp");
+    expect(out).toContain("Falta uma decisão para elaborar a minuta: Contratações correlatas.");
+    expect(out).not.toContain("grupo excludente");
+    expect(out).toContain("Informar o que falta para elaborar (2 pendentes)");
+    expect(out).toMatch(/aria-expanded="true" aria-controls="etp-complementos"/);
+    expect(out).toContain("Já registrado (justificativa da necessidade, no DFD): “Texto sintético do DFD.”");
+    expect(out).toMatch(/<textarea[^>]*data-field="etp.descricaoNecessidade"[^>]*><\/textarea>/);
+  });
+  it("texto diferente do documento anterior: mostra os dois, recolhido, sem trocar", () => {
+    const f = { ...field("etp.descricaoNecessidade", "Descrição da necessidade"), currentValue: "Texto atual do ETP.", suggestedValue: "Texto corrigido do DFD.", suggestedFrom: "justificativa da necessidade, no DFD" };
+    h.view = view({ textDivergences: { catalogVersion: "c", processRecordRevision: 1, currentBySource: {}, blockingFields: [f] } });
+    const out = html("etp");
+    expect(out).toContain("Texto diferente do documento anterior (1)");
+    expect(out).toMatch(/aria-expanded="false" aria-controls="etp-divergencias"/);
+    expect(out).toMatch(/<textarea[^>]*>Texto atual do ETP\.<\/textarea>/);
+    expect(out).toContain("Texto corrigido do DFD.");
+  });
+  it("pendência com origem própria aparece agrupada pelo lugar em que se resolve", () => {
+    h.view = view({ governed: { catalogVersion: "c", processRecordRevision: 0, currentBySource: {}, blockingFields: [], elsewhere: { "contratacao.a": { label: "Prazo de entrega", where: "Em outro lugar" }, "contratacao.b": { label: "Local de entrega", where: "Em outro lugar" } } }, preflight: { status: "READY_FOR_COMPOSITION", missingValues: ["contratacao.a", "contratacao.b"], pendingDecisions: [], missingTableCells: [] } });
+    const out = html("tr");
+    expect(out).toContain("Em outro lugar: Prazo de entrega; Local de entrega.");
+    expect(out).toContain("(2 pendentes)");
+    expect(out).not.toContain("Registrar dados");
   });
 });
 
@@ -99,8 +136,9 @@ describe("dfdDraftView", () => {
     expect(dfdReadingText("## 1. T\nObjeto: X\nSetor: Y\n\n| a | b |\n|---|---|\n- i\n- j")).toBe("## 1. T\nObjeto: X  \nSetor: Y\n\n| a | b |\n|---|---|\n- i\n- j");
   });
   it("pendência sem campo na tela é contada e indicada", () => {
-    expect(dfdPendingSummary([{ name: "a", label: "A" }], { missingValues: ["a", "politica.y"], pendingDecisions: [], missingTableCells: ["q.t.c1", "q.t.c2"] })).toMatchObject({ total: 3, fields: ["A"] });
+    expect(dfdPendingSummary([{ name: "a", label: "A" }], { missingValues: ["a", "politica.y"], pendingDecisions: [], missingTableCells: ["q.t.c1", "q.t.c2"] })).toMatchObject({ total: 3, fields: ["A"], elsewhere: [{ label: "Y", where: "Perfil de Licitações do órgão" }, { where: null }] });
     expect(dfdPendingSummary([], null).total).toBe(0);
+    expect(dfdPendingSummary([], null, { "politica.x": { label: "Política", where: "No Perfil" } })).toMatchObject({ total: 1, elsewhere: [{ label: "Política", where: "No Perfil" }] });
     expect(shortFieldLabel("Nome (observação)")).toBe("Nome");
   });
 });
