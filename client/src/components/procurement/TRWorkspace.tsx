@@ -63,6 +63,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   );
   // PR-09 (SEM-014) — regenerar sobre conteúdo humano exige confirmação explícita (diálogo).
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [modelBound, setModelBound] = useState(false);
   // R9 / SEM-057 — edição não salva no DraftEditor bloqueia a emissão oficial.
   const [editorDirty, setEditorDirty] = useState(false);
   useEffect(() => { onDirtyChange?.(editorDirty); }, [editorDirty, onDirtyChange]);
@@ -129,7 +130,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
       </h1>
       <p className="text-sm text-muted-foreground">Art. 6º, XXIII da Lei 14.133/2021</p>
       {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
-      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={refreshDraft} />}
+      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={refreshDraft} onModelBound={setModelBound} />}
 
       <div className="mt-5 space-y-4 rounded-xl border border-border bg-card p-5">
         <h2 className="font-medium text-foreground">Gerar TR com base no processo</h2>
@@ -168,7 +169,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
 
       {/* CONTEXT_REUSE 2.0 — camada estruturada do MESMO fluxo do TR: o Edital e o texto do TR consomem estes fatos. */}
       {/* PROMPT 15 — parâmetros estruturados (Edital) e dotação do certame são da Licitação. */}
-      {processId && isLicitacao && <TrStructuredParamsSection processId={processId} onChanged={refreshDraft} />}
+      {processId && isLicitacao && <TrStructuredParamsSection processId={processId} onChanged={refreshDraft} startCollapsed={modelBound} />}
       {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia) com registro único do processo. */}
       {processId && isLicitacao && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="drafting" />}
 

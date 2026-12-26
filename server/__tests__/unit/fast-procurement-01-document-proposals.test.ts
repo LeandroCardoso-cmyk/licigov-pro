@@ -64,6 +64,8 @@ describe("texto já registrado", () => {
     expect(s(undefined, "A")).toEqual([]);
     expect(s("A", undefined)).toEqual([]);
     expect(s("A", "B")).toEqual(["etp.descricaoNecessidade"]);
+    // Detalhar no TR o que o ETP exige é o esperado: não é tratado como diferença.
+    expect(divergentRegisteredTexts({ "tr.especificacaoTecnicaDetalhada": "Papel A4 75 g/m²", "etp.requisitosContratacao": "Material novo" })).toEqual([]);
     expect(divergentRegisteredTexts(undefined)).toEqual([]);
   });
 });

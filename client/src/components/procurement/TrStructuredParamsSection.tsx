@@ -13,6 +13,8 @@ export interface TrStructuredParamsSectionProps {
   processId: string;
   /** Chamado após confirmar parâmetros (o TR/Edital revalidam o que consomem). */
   onChanged?: () => void;
+  /** Com o modelo do TR vinculado, a tela já conta e indica estas pendências: a seção começa recolhida. */
+  startCollapsed?: boolean;
 }
 
 const ORIGIN_LABEL: Record<string, string> = { tr: "Confirmado no TR" };
@@ -34,7 +36,7 @@ function OriginLine({ f }: { f: TrParamViewModel }) {
  * "Parâmetros estruturados da contratação" — camada estruturada do MESMO fluxo do TR. Orientada por exceção: só pede o que o sistema
  * ainda não sabe; padrões institucionais aparecem como PROPOSTA (nunca aplicados sem confirmação); o Edital consome os mesmos fatos.
  */
-export default function TrStructuredParamsSection({ processId, onChanged }: TrStructuredParamsSectionProps) {
+export default function TrStructuredParamsSection({ processId, onChanged, startCollapsed = false }: TrStructuredParamsSectionProps) {
   const utils = trpc.useUtils();
   const query = trpc.procurementProcess.trStructuredParams.useQuery({ processId }, { enabled: !!processId });
   const record = trpc.procurementProcess.recordTrStructuredParams.useMutation();
@@ -96,7 +98,7 @@ export default function TrStructuredParamsSection({ processId, onChanged }: TrSt
   };
 
   return (
-    <details className="mt-5 rounded-xl border border-border bg-card" aria-label="Parâmetros estruturados da contratação">
+    <details open={startCollapsed ? undefined : pending.length > 0} className="mt-5 rounded-xl border border-border bg-card" aria-label="Parâmetros estruturados da contratação">
       <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-foreground">
         Parâmetros estruturados da contratação
         <span className="ml-2 text-xs font-normal text-muted-foreground">

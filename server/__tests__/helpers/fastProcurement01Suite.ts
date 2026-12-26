@@ -5,40 +5,35 @@
  *   FP-A  jornada sem IA, sem documento importado e sem modelo de Edital: o que o DFD/ETP já registrou é oferecido, contagens, DOCX/PDF, recomposição
  *   FP-B  propostas no ETP: nada gravado sem aceite; parcial, alterada e rejeitada; dado pessoal minimizado; replay sem segunda chamada
  *   FP-C  recusas do servidor: fonte alterada, adulteração, revisão vencida, papel, outro órgão e registros simultâneos
+ *   FP-E  documento importado: ordem de busca, vencimento quando chega o próprio e cópia literal no TR
  *   FP-D  a minuta do TR pelo modelo leva a linhagem dos parâmetros: o Edital a consome; parâmetro alterado exige recompor
+ * Suíte carregada por `integration/dfd-ai-bridge-01-mysql-smoke.test.ts` (já na cadeia da CI), que fornece o storage em memória e o lock global.
  * Evidência: MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED (valores sintéticos; nenhuma revisão humana, ato de órgão ou aprovação jurídica).
  */
-import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import * as mammoth from "mammoth";
 import mysql from "mysql2/promise";
-
-const STORED = vi.hoisted(() => new Map<string, Buffer>());
-vi.mock("../../storage", async (orig) => ({
-  ...(await orig<typeof import("../../storage")>()),
-  assertStorageUsable: () => undefined,
-  storagePut: async (key: string, data: Buffer | Uint8Array | string) => { STORED.set(key, Buffer.from(data as any)); return { key, url: `memory://${key}` }; },
-  storageSignedUrl: async (key: string) => ({ key, url: `memory://${key}` }),
-}));
-
 import { acceptedEdits, applicableProposals } from "../../../client/src/components/procurement/dfdProposalView";
 import { dfdPendingSummary } from "../../../client/src/components/procurement/dfdDraftView";
 import { blockingFieldWrites } from "../../../client/src/lib/directInstructionComposition";
+import { importDocumentStaging, importSessions } from "../../../drizzle/schema";
 import { runMigrations } from "../../bootstrap";
 import { setActiveProvider } from "../../_core/ai/providerAdapter";
 import type { AIGenerateOptions, AIProvider } from "../../_core/ai/types";
+import { getDb } from "../../db/connection";
 import { installGovernedLegalReferenceV1, approveAndActivateReferenceSet } from "../../db/legalReference";
 import { draftContentHash } from "../../domain/generatedDocument";
 import { GOVERNED_FIELDS_SCHEMA, decodeGovernedPayload } from "../../domain/institutionalTemplates/governedSources";
 import { PLATFORM_DISTRIBUTION_PINS } from "../../domain/institutionalTemplates/distributionEligibility";
 import { computeManifestHashes, LEGAL_REFERENCE_V1_META } from "../../domain/legalReference/manifestV1";
+import { invalidateFlagCache } from "../../services/featureFlagService";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../../services/institutionalTemplates/integration";
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
-import { completeProfile, fillEditalPreparation, fillTrParams, scenarioValueByName, setBudgetDisclosure, setItemsParticipation, type ReuseHarness } from "../helpers/contextReuseHelpers";
-import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
-import { cleanupOrgs, decision, publishBllModel, seedExtraProcess, setFlag, syntheticCnpj } from "../helpers/institutionalTemplatesE2eWorld";
+import { completeProfile, fillEditalPreparation, fillTrParams, scenarioValueByName, setBudgetDisclosure, setItemsParticipation, type ReuseHarness } from "./contextReuseHelpers";
+import { cleanupOrgs, decision, publishBllModel, seedExtraProcess, setFlag, syntheticCnpj } from "./institutionalTemplatesE2eWorld";
 
 const DB = process.env.DATABASE_URL;
 const EVIDENCE_DIR = process.env.FP01_EVIDENCE_DIR;
@@ -109,9 +104,7 @@ const FIXED: Record<string, string> = {
 };
 const typedValue = (f: any): string => FIXED[f.name] ?? (f.type === "boolean" ? "true" : f.type === "enum" ? f.enumValues[0] : f.type === "date" ? "2026-12-31" : f.type === "integer" || f.type === "number" ? "5" : `Informado em teste: ${f.name}`);
 
-useGlobalFixtureLock("legal_reference");
-
-describe.skipIf(!DB)("LICIGOV-FAST-PROCUREMENT-01 — ETP, TR e Edital com reaproveitamento (MySQL real, tenants sintéticos, IA simulada)", () => {
+export const fastProcurementSuite = (STORED: ReadonlyMap<string, Buffer>) => describe.skipIf(!DB)("LICIGOV-FAST-PROCUREMENT-01 — ETP, TR e Edital com reaproveitamento (MySQL real, tenants sintéticos, IA simulada)", () => {
   beforeAll(async () => {
     conn = await mysql.createConnection(DB!);
     await runMigrations(conn);
@@ -382,6 +375,53 @@ describe.skipIf(!DB)("LICIGOV-FAST-PROCUREMENT-01 — ETP, TR e Edital com reapr
     expect(await decisions(p)).toBe(n2);
   }, 240_000);
 
+  /** Documento importado já extraído (linha sintética direta no banco; o worker de ingestão é coberto por dfd-ai-bridge-01). */
+  const importDoc = async (p: string, kind: Kind, content: string) => {
+    const hash = draftContentHash(content);
+    const db = (await getDb())!;
+    const [s] = await db.insert(importSessions).values({
+      organizationId: ORG, uploadedBy: U[`${ORG}:operator`], sourceFileId: key("f"), sourceFileName: `${kind}-sintetico.docx`, sourceMimeType: "application/octet-stream", sourceSize: 1,
+      checksum: hash, procurementProcessId: p, importType: `document_${kind}` as any, parserType: "auto", status: "awaiting_review", stage: "extracted" as any, correlationId: key("imp"),
+    }).$returningId();
+    await db.insert(importDocumentStaging).values({
+      importSessionId: s.id, parserType: "auto", parserVersion: "1", projectionVersion: "1", organizationId: ORG, procurementProcessId: p, documentKind: kind, contentHash: hash, rawContent: content, rawContentHash: hash,
+      originalFileName: `${kind}-sintetico.docx`, status: "pending_review", revision: 1, correlationId: key("stg"),
+    });
+  };
+
+  it("FP-E — documento importado: o ETP usa o DFD importado na falta do próprio; chegando o do ETP, a proposta vence; no TR a especificação é só cópia", async () => {
+    const mgr = await caller("manager");
+    const gov = mgr.institutionalTemplates.governed;
+    await conn.execute("INSERT INTO tenant_feature_flags (organizationId, flagName, enabled, percentage) VALUES (?, 'FF_CANONICAL_INGESTION', 1, 100) ON DUPLICATE KEY UPDATE enabled = 1, percentage = 100", [ORG]);
+    invalidateFlagCache("FF_CANONICAL_INGESTION", ORG);
+    try {
+      const p = await readyForEtp();
+      await importDoc(p, "dfd", "A demanda hoje é atendida por compras avulsas das escolas municipais.");
+      ai.text = JSON.stringify({ propostas: [{ campo: "etp.situacaoAtual", valor: "A demanda é atendida por compras avulsas das escolas.", evidencia: "A demanda hoje é atendida por compras avulsas das escolas municipais" }] });
+      const set = await propose(mgr, p);
+      expect(set.source).toMatchObject({ documentKind: "dfd", fileName: "dfd-sintetico.docx" });
+      const body = await acceptance(mgr, p, set, ["etp.situacaoAtual"]);
+      await importDoc(p, "etp", "Estudo sintético próprio do ETP.");
+      const n = await decisions(p);
+      expect((await err(gov.recordProcessFields(body)))?.message).toContain("DFD_PROPOSAL_SOURCE_CHANGED");
+      expect(await decisions(p)).toBe(n);
+      expect((await propose(mgr, p)).source).toMatchObject({ documentKind: "etp" });
+
+      const spec = "Papel sulfite branco, formato A4, gramatura de 75 g/m², pacote com 500 folhas.";
+      await importDoc(p, "tr", spec);
+      const trAnswer = (valor: string) => JSON.stringify({ propostas: [{ campo: "tr.especificacaoTecnicaDetalhada", valor, evidencia: spec }, { campo: "julgamento.formaSelecaoFornecedor", valor: "Pregão", evidencia: spec }] });
+      ai.text = trAnswer(`${spec} Marca Sintética.`);
+      expect((await propose(mgr, p, "tr")).proposals).toEqual([]);
+      ai.text = trAnswer(spec);
+      const tr = await propose(mgr, p, "tr");
+      expect(tr.proposals.map((x: any) => [x.name, x.value])).toEqual([["tr.especificacaoTecnicaDetalhada", spec]]);
+    } finally {
+      await conn.execute("DELETE FROM tenant_feature_flags WHERE organizationId = ? AND flagName = 'FF_CANONICAL_INGESTION'", [ORG]);
+      invalidateFlagCache("FF_CANONICAL_INGESTION", ORG);
+      for (const t of ["import_document_staging", "import_sessions"]) await conn.query(`DELETE FROM ${t} WHERE organizationId = ${ORG}`);
+    }
+  }, 240_000);
+
   it("FP-D — TR pelo modelo → Edital: a linhagem dos parâmetros acompanha a minuta; mudança posterior exige recompor; emissão continua recusada", async () => {
     const op = await caller("operator", ORG_E), mgr = await caller("manager", ORG_E);
     const p = await newProcess(ORG_E);
@@ -430,7 +470,7 @@ describe.skipIf(!DB)("LICIGOV-FAST-PROCUREMENT-01 — ETP, TR e Edital com reapr
     await generate(await pinOf(), edital);
     expect((await draftOf(p, "edital")).content).toContain("Rua Nova, 200");
     const promo = await err(mgr.procurementProcess.promoteOfficial({ processId: p, kind: "edital", idempotencyKey: key("promo"), expectedContentHash: draftContentHash((await draftOf(p, "edital")).content), reason: "Verificação de recusa em teste automatizado (MECHANISM_ONLY)." }));
-    expect(promo).not.toBeNull();
+    expect(promo?.message).toMatch(/PRELIMINARY_REFERENCE_NOT_ISSUABLE|EMISSION_TR_NOT_EMITTED|REVISAR/);
     expect((await rows("SELECT COUNT(*) n FROM official_documents WHERE tenant_id = ? AND status = 'emitido'", [ORG_E]))[0].n).toBe(0);
   }, 240_000);
 });

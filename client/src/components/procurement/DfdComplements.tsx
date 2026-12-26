@@ -26,10 +26,10 @@ export default function DfdComplements({ kind = "dfd", processId, governed, gaps
     <div data-testid={`${kind}-complements`} data-total={p.total}>
       <Disclosure
         id={`${kind}-complementos`} open={open} onToggle={setOpen}
-        title={`Complementar informações (${p.total} ${p.total === 1 ? "pendente" : "pendentes"})`}
+        title={`${blocked ? "Informar o que falta para elaborar" : "Complementar informações"} (${p.total} ${p.total === 1 ? "pendente" : "pendentes"})`}
         hint={<>
           {names.slice(0, SHOWN).join("; ")}{names.length > SHOWN ? ` e mais ${names.length - SHOWN}` : ""}.{" "}
-          {blocked ? "Há dado que impede elaborar a minuta." : "Não impede elaborar, ler ou exportar a minuta: o que faltar aparece como [REVISAR]. A emissão oficial exige resolvê-las."}
+          {blocked ? "Há dado que impede elaborar a minuta. As demais pendências são contadas depois dele." : "Não impede elaborar, ler ou exportar a minuta: o que faltar aparece como [REVISAR]. A emissão oficial exige resolvê-las."}
         </>}
       >
         {[...new Set(p.elsewhere.map((e) => e.where))].map((where) => (

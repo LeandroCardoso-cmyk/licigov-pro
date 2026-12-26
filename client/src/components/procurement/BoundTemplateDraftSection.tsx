@@ -237,7 +237,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
           </div>
           {review && review.unresolvedMarkers > 0 && (
             <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="bound-template-markers">
-              {review.unresolvedMarkers} pendência(s) [REVISAR] no texto — revisão humana obrigatória; a emissão é bloqueada enquanto existirem.
+              {review.unresolvedMarkers} trecho(s) [REVISAR] no texto — revisão humana obrigatória; a emissão é bloqueada enquanto existirem.
             </p>
           )}
           {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && !fastKind && <p className="text-[11px] text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}

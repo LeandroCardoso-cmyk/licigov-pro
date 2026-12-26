@@ -93,6 +93,16 @@ export async function resolveDfdProposalAcceptance(p: {
       if (basis && processFactsDigest(await resolveProcurementContext({ organizationId: p.organizationId, processId: p.processId })) !== basis.contextDigest) {
         throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: o objeto, a unidade ou os itens do processo mudaram depois da proposta; nada foi registrado`);
       }
+      for (const kind of basis?.absentImports ?? []) {
+        const arrived = await tx.select({ raw: importDocumentStaging.rawContent, reviewed: importDocumentStaging.reviewedContent }).from(importDocumentStaging)
+          .where(and(
+            eq(importDocumentStaging.organizationId, p.organizationId), eq(importDocumentStaging.procurementProcessId, p.processId),
+            eq(importDocumentStaging.documentKind, kind), ne(importDocumentStaging.status, "rejected"),
+          )).orderBy(desc(importDocumentStaging.id)).limit(1).for("update");
+        if (arrived[0] && (arrived[0].reviewed ?? arrived[0].raw).trim()) {
+          throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: um documento foi importado depois da proposta; nada foi registrado`);
+        }
+      }
       if (!src) return;
       // Leitura com trava do MESMO documento que a tela usa (o mais recente não descartado): nova importação ou revisão espera esta transação.
       const [now] = await tx.select({ id: importDocumentStaging.id, revision: importDocumentStaging.revision, contentHash: importDocumentStaging.contentHash })

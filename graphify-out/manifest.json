@@ -1855,8 +1855,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/TRWorkspace.tsx": {
-    "mtime": 1798247883.7163725,
-    "ast_hash": "b5425010ea7d6259820ed556187c65e2",
+    "mtime": 1798249714.56392,
+    "ast_hash": "6b12c654144ba6488d6fa79086b08000",
     "semantic_hash": ""
   },
   "client/src/components/procurement/TimelinePanel.tsx": {
@@ -14470,8 +14470,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/TrStructuredParamsSection.tsx": {
-    "mtime": 1798248758.7540634,
-    "ast_hash": "aea2c3cad1bb76f69c2a32b68bb9200e",
+    "mtime": 1798249714.5636759,
+    "ast_hash": "511d5168fccb44bb99d1e3b7d3cf76ef",
     "semantic_hash": ""
   },
   "client/src/components/procurement/UseAsDefaultButton.tsx": {
@@ -14520,8 +14520,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/editalContextReuse.ts": {
-    "mtime": 1798248479.3403878,
-    "ast_hash": "21ac1b16dce5aa16b9a7e42e6e0dff83",
+    "mtime": 1798249714.5629046,
+    "ast_hash": "cc36915a890fce007cca65d4ed57139a",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/licitacoesProfileService.ts": {
@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1798248992.2466738,
-    "ast_hash": "8c46ff22bf8f895df20f7b4b779405c6",
+    "mtime": 1798250006.742981,
+    "ast_hash": "5bdd893b8158b453c331db43849a800c",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
@@ -18790,8 +18790,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/GovernedFieldsCapture.tsx": {
-    "mtime": 1798249007.4681187,
-    "ast_hash": "f712754e5ab9809a3318ecc09ee5bbe9",
+    "mtime": 1798249714.564537,
+    "ast_hash": "71ec6f5461a499b27d0bab905ee0f752",
     "semantic_hash": ""
   },
   "client/src/pp-structured-capture-render.test.ts": {
@@ -18905,8 +18905,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdComplements.tsx": {
-    "mtime": 1798248758.7529335,
-    "ast_hash": "0092d5d5ec82ed13614f7e8c7f3bce78",
+    "mtime": 1798249714.5634367,
+    "ast_hash": "772a1467d77de7a42a113d5cce24f80f",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdSourceFiles.tsx": {
@@ -18915,8 +18915,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdDraftView.ts": {
-    "mtime": 1798249202.3033116,
-    "ast_hash": "8f6d2dc58d2856f2e6046aea9d9d7c75",
+    "mtime": 1798249714.563194,
+    "ast_hash": "6e6af87ca43746e7fa56c7183203ca23",
     "semantic_hash": ""
   },
   "client/src/dfd-demand-quantity-render.test.ts": {
@@ -18925,8 +18925,8 @@
     "semantic_hash": ""
   },
   "client/src/dfd-frontend-fast-render.test.ts": {
-    "mtime": 1798249082.6943083,
-    "ast_hash": "6f8e3ae9a9ba57eb00e8074b4f2f0b43",
+    "mtime": 1798250079.472326,
+    "ast_hash": "3f7d30258baacaeb474d12c7b9f158ee",
     "semantic_hash": ""
   },
   "server/__tests__/integration/dfd-items-context-reuse-01-mysql-smoke.test.ts": {
@@ -19155,8 +19155,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/dfd-ai-bridge-01-mysql-smoke.test.ts": {
-    "mtime": 1798247884.1078093,
-    "ast_hash": "cea60e98096975acd94a987eff53cc87",
+    "mtime": 1798250203.974192,
+    "ast_hash": "beac349ab5f6b2b0019fb5050b0da249",
     "semantic_hash": ""
   },
   "server/domain/dfdFieldProposalContract.ts": {
@@ -19165,13 +19165,13 @@
     "semantic_hash": ""
   },
   "server/services/authoring/dfdFieldProposalService.ts": {
-    "mtime": 1798248429.1102982,
-    "ast_hash": "412ec9535a73a4697e6872901bfc861a",
+    "mtime": 1798249760.2370877,
+    "ast_hash": "71d46d7d5235037702214a73e6185053",
     "semantic_hash": ""
   },
   "server/services/authoring/dfdProposalAcceptance.ts": {
-    "mtime": 1798248429.110494,
-    "ast_hash": "3904034f057dd4502101342b177d71cb",
+    "mtime": 1798249760.2365243,
+    "ast_hash": "f127227b3a379d4c4929238b98ad21a6",
     "semantic_hash": ""
   },
   "client/src/components/documents/DocumentMarkdownView.rerender.test.ts": {
@@ -19205,18 +19205,18 @@
     "semantic_hash": ""
   },
   "server/domain/documentFieldProposals.ts": {
-    "mtime": 1798248992.2449918,
-    "ast_hash": "6825155ef870f45c23a9f2060d2d0b56",
-    "semantic_hash": ""
-  },
-  "server/__tests__/integration/fast-procurement-01-mysql-smoke.test.ts": {
-    "mtime": 1798249244.509469,
-    "ast_hash": "ef47c6466dfbc3236df64b44c2070cde",
+    "mtime": 1798249714.5619285,
+    "ast_hash": "cf44d6c5f12975d94d83f2b3093aa296",
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-procurement-01-document-proposals.test.ts": {
-    "mtime": 1798249193.2796361,
-    "ast_hash": "d3712bb9e9aa4a41e9e43587b33c45be",
+    "mtime": 1798249714.5646572,
+    "ast_hash": "93338d5c8381ec730a1effbbf9eedc36",
+    "semantic_hash": ""
+  },
+  "server/__tests__/helpers/fastProcurement01Suite.ts": {
+    "mtime": 1798250229.2837558,
+    "ast_hash": "9748bcdf5b885c563fb75bbd933bc59d",
     "semantic_hash": ""
   }
 }

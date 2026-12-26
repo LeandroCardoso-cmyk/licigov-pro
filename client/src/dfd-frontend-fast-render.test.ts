@@ -61,7 +61,7 @@ describe("DFD — ação principal e pendências compactas", () => {
     const draft = { id: "d", title: "DFD", content: "x", contentHash: "a".repeat(64), status: "rascunho", composedByTemplate: true };
     h.view = view({ draft, review: { status: "BLOCKED", issues: [{ code: "SOURCE_CHANGED", message: "m" }], unresolvedMarkers: 2 } });
     expect(html()).toContain("dfd-source-changed");
-    expect(html()).toContain("2 pendência(s) [REVISAR] no texto");
+    expect(html()).toContain("2 trecho(s) [REVISAR] no texto");
     h.view = view({ draft, review: { status: "VALID", issues: [], unresolvedMarkers: 0 } });
     expect(html()).not.toContain("dfd-source-changed");
   });
@@ -87,6 +87,7 @@ describe("DFD — ação principal e pendências compactas", () => {
     const out = html("etp");
     expect(out).toContain("Falta uma decisão para elaborar a minuta: Contratações correlatas.");
     expect(out).not.toContain("grupo excludente");
+    expect(out).toContain("Informar o que falta para elaborar (2 pendentes)");
     expect(out).toMatch(/aria-expanded="true" aria-controls="etp-complementos"/);
     expect(out).toContain("Já registrado (justificativa da necessidade, no DFD): “Texto sintético do DFD.”");
     expect(out).toMatch(/<textarea[^>]*data-field="etp.descricaoNecessidade"[^>]*><\/textarea>/);
@@ -137,6 +138,7 @@ describe("dfdDraftView", () => {
   it("pendência sem campo na tela é contada e indicada", () => {
     expect(dfdPendingSummary([{ name: "a", label: "A" }], { missingValues: ["a", "politica.y"], pendingDecisions: [], missingTableCells: ["q.t.c1", "q.t.c2"] })).toMatchObject({ total: 3, fields: ["A"], elsewhere: [{ label: "Y", where: "Perfil de Licitações do órgão" }, { where: null }] });
     expect(dfdPendingSummary([], null).total).toBe(0);
+    expect(dfdPendingSummary([], null, { "politica.x": { label: "Política", where: "No Perfil" } })).toMatchObject({ total: 1, elsewhere: [{ label: "Política", where: "No Perfil" }] });
     expect(shortFieldLabel("Nome (observação)")).toBe("Nome");
   });
 });

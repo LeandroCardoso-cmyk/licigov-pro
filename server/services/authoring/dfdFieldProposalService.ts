@@ -54,6 +54,8 @@ export interface ProposalBasis {
   readonly contextDigest: string;
   /** Textos do registro do processo usados como evidência: caminho → hash do valor. */
   readonly texts: Readonly<Record<string, string>>;
+  /** Documentos importados procurados antes do usado (ou todos, sem documento) e não encontrados: se um chegar, a proposta vence. */
+  readonly absentImports: readonly DocumentProposalKind[];
 }
 export interface DfdFieldProposalView extends DfdProposalResult {
   /** Processo e chave desta proposta: o registro os reapresenta e o servidor confere a origem pelo snapshot (`dfdProposalAcceptance`). */
@@ -148,6 +150,7 @@ export async function proposeDocumentFields(params: {
 
   const imported = intakes.find((i) => i.staging && i.staging.content.trim());
   const staging = imported?.staging ?? null;
+  const absentImports = ingestionEnabled ? profile.importKinds.slice(0, imported ? profile.importKinds.indexOf(imported.kind) : undefined) : [];
   const document = staging ? staging.content : null;
   const source: DfdProposalSource | null = staging ? {
     stagingId: staging.id, fileName: staging.originalFileName, status: staging.status, revision: staging.revision, contentHash: staging.contentHash,
@@ -168,7 +171,7 @@ export async function proposeDocumentFields(params: {
     return typeof value === "string" && value.trim() ? [{ ...e, value }] : [];
   });
   // Texto livre registrado por pessoa pode ter contato ou CPF: a IA recebe (e a evidência cita) a versão sem esses dados.
-  const facts = [...factLines(justificationFacts(ctx)), ...texts.map((t) => `${t.label}: ${maskPersonalData(t.value.replace(/\s+/g, " ").trim())}`)];
+  const facts = [...factLines(justificationFacts(ctx)).map(maskPersonalData), ...texts.map((t) => `${t.label}: ${maskPersonalData(t.value.replace(/\s+/g, " ").trim())}`)];
   // O contato é lido pelo servidor; sem documento, só a redação que admite apoio nos dados do processo é pedida.
   const asked = [...pending, ...(document === null ? [] : known)].filter((f) => {
     const policy = Object.hasOwn(profile.policy, f.name) ? profile.policy[f.name] : undefined;
@@ -242,7 +245,8 @@ export async function proposeDocumentFields(params: {
         ...interpreted, processId: params.processId, proposalKey: params.idempotencyKey, source, warnings,
         ...(isDfd ? {} : {
           documentKind: kind, catalogVersion: governed.catalogVersion,
-          basis: { contextDigest: processFactsDigest(ctx), texts: Object.fromEntries(texts.map((t) => [t.path, registeredTextHash(t.value)])) },
+          basis: { contextDigest: processFactsDigest(ctx), texts: Object.fromEntries(texts.map((t) => [t.path, registeredTextHash(t.value)])),
+            absentImports },
         }),
         registered: [
           ...(ctx.process.object.value ? [{ label: "Objeto", value: String(ctx.process.object.value) }] : []),

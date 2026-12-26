@@ -90,9 +90,9 @@ export const DOCUMENT_PROPOSAL_PROFILES: Readonly<Record<DocumentProposalKind, D
 };
 
 /** Texto registrado por pessoa em documento anterior (seção PROCESS) → campo equivalente do documento seguinte. */
-export const REGISTERED_TEXT_REUSE: Readonly<Record<string, { readonly path: string; readonly from: string }>> = {
-  "etp.descricaoNecessidade": { path: "dfd.justificativaNecessidade", from: "justificativa da necessidade, no DFD" },
-  "etp.memoriaCalculoQuantidades": { path: "dfd.baseEstimativaQuantidade", from: "base da estimativa de quantidade, no DFD" },
+export const REGISTERED_TEXT_REUSE: Readonly<Record<string, { readonly path: string; readonly from: string; /** Mesmo conteúdo nos dois documentos: a diferença posterior é mostrada. Nos demais, detalhar é o esperado. */ readonly same?: true }>> = {
+  "etp.descricaoNecessidade": { path: "dfd.justificativaNecessidade", from: "justificativa da necessidade, no DFD", same: true },
+  "etp.memoriaCalculoQuantidades": { path: "dfd.baseEstimativaQuantidade", from: "base da estimativa de quantidade, no DFD", same: true },
   "tr.especificacaoTecnicaDetalhada": { path: "etp.requisitosContratacao", from: "requisitos da contratação, no ETP" },
   "tr.garantiaProduto": { path: "etp.manutencaoAssistencia", from: "manutenção e assistência técnica, no ETP" },
 };
@@ -101,7 +101,7 @@ const sameText = (a: string, b: string): boolean => a.replace(/\s+/g, " ").trim(
 
 /** Campos cujo texto registrado difere HOJE do texto do documento anterior. A diferença pode ser intencional: só é mostrada. */
 export function divergentRegisteredTexts(processSection: Readonly<Record<string, unknown>> | undefined): readonly string[] {
-  return Object.keys(REGISTERED_TEXT_REUSE).filter((name) => {
+  return Object.keys(REGISTERED_TEXT_REUSE).filter((name) => REGISTERED_TEXT_REUSE[name].same).filter((name) => {
     const own = processSection && Object.hasOwn(processSection, name) ? processSection[name] : undefined;
     const source = registeredTextFor(name, processSection);
     return typeof own === "string" && own.trim() !== "" && source !== null && !sameText(own, source.value);

@@ -218,7 +218,7 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
   }
   // Objeto do processo no próprio TR, quando nenhum objeto completo foi confirmado nos parâmetros: é o que a tela mostra como suprido.
   const trObject = input.trObject?.replace(/\s+/g, " ").trim();
-  if (trObject && trParams.get(TR_OBJECT_VARIABLE)?.status === "UNSET") {
+  if (trObject && trParams.get(TR_OBJECT_VARIABLE)?.status === "UNSET" && !hasText(storedAt(catalog, input.processRecord, TR_OBJECT_VARIABLE))) {
     values.set(TR_OBJECT_VARIABLE, { kind: "TR_PARAM", value: trObject, origin: { label: "Objeto do processo", ref: {} } });
   }
 

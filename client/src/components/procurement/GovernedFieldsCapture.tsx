@@ -117,7 +117,8 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
       {governed.blockingFields.map((f) => {
         const Wrap = (f.type === "table" ? "div" : "label") as React.ElementType;
         return (
-        <Wrap key={f.name} className="block text-xs text-foreground">
+        <div key={f.name} data-reuse={f.name}>
+        <Wrap className="block text-xs text-foreground">
           <span className="font-medium">{f.label} *</span>
           {f.type === "table" ? (
             <TableEditor field={f} value={edits[f.name]} disabled={disabled || !canRecord || record.isPending} onChange={(v) => setEdits((x) => ({ ...x, [f.name]: v }))} />
@@ -164,13 +165,14 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
               className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
             />
           )}
-          {f.suggestedValue && edits[f.name] !== f.suggestedValue && (
-            <span className="mt-1 block rounded-md bg-muted/40 p-2 text-[11px] text-muted-foreground" data-testid="registered-text" data-from={f.name}>
-              Já registrado ({f.suggestedFrom}): “{f.suggestedValue}”{" "}
-              {canRecord && <button type="button" disabled={disabled || record.isPending} onClick={(e) => { e.preventDefault(); setEdits((x) => ({ ...x, [f.name]: f.suggestedValue! })); }} className="font-medium text-primary underline">Usar este texto</button>}
-            </span>
-          )}
         </Wrap>
+          {f.suggestedValue && edits[f.name] !== f.suggestedValue && (
+            <div className="mt-1 rounded-md bg-muted/40 p-2 text-[11px] text-muted-foreground" data-testid="registered-text" data-from={f.name}>
+              Já registrado ({f.suggestedFrom}): “{f.suggestedValue}”{" "}
+              {canRecord && <button type="button" disabled={disabled || record.isPending} onClick={(e) => { (e.currentTarget.closest("[data-reuse]")?.querySelector("[data-field]") as HTMLElement | null)?.focus(); setEdits((x) => ({ ...x, [f.name]: f.suggestedValue! })); }} className="font-medium text-primary underline">Usar este texto</button>}
+            </div>
+          )}
+        </div>
         );
       })}
       {canRecord ? (

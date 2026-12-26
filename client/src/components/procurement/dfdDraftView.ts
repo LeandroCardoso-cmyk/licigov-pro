@@ -45,7 +45,8 @@ export function dfdPendingSummary(
 ): DfdPending {
   const captured = new Set(fields.map((f) => f.name));
   const cells = (gaps?.missingTableCells ?? []).map((c) => c.replace(/\.[^.]+$/, ""));
-  const others = [...new Set([...(gaps?.pendingDecisions ?? []), ...(gaps?.missingValues ?? []), ...cells])].filter((n) => !captured.has(n));
+  // Sem lacunas da minuta (elaboração impedida), o que falta em outro lugar vem só do servidor.
+  const others = [...new Set(gaps === null ? Object.keys(known) : [...(gaps?.pendingDecisions ?? []), ...(gaps?.missingValues ?? []), ...cells])].filter((n) => !captured.has(n));
   const elsewhere = others.map((n) => ({ label: shortFieldLabel(known[n]?.label ?? variableLabel(n)), where: known[n]?.where ?? pendingResolutionHint(n) }));
   return { fields: fields.map((f) => shortFieldLabel(f.label)), elsewhere, total: fields.length + others.length };
 }
