@@ -30,7 +30,7 @@ import type { RequestedOfficialPin, TemplatePorts } from "./institutionalTemplat
 import {
   TEMPLATE_REVIEW_NOTICE, businessDomainFor, inspectTemplateReview, officialReferenceNeeds, preflightTemplatedDocument, resolveBoundTemplateForSubject,
 } from "./institutionalTemplates/templateCompositionService";
-import { computeGovernedCapture, type GovernedCaptureView } from "./institutionalTemplates/governedBlockingFields";
+import { computeGovernedCapture, computeTextDivergences, type GovernedCaptureView } from "./institutionalTemplates/governedBlockingFields";
 import { getDemandQuantityView, type DemandQuantityView } from "./institutionalTemplates/demandQuantityService";
 import type { VariableCatalog2 } from "../domain/institutionalTemplates/variableCatalog2";
 import { composedDraftState } from "./contractComposedTermService";
@@ -83,6 +83,8 @@ export interface BoundDocumentCompositionView {
   readonly preflight: BoundPreflightView;
   /** Dados obrigatórios do processo ainda não registrados + CAS do registro governado (só Licitação/Direta; contrato usa painel próprio). */
   readonly governed: GovernedCaptureView | null;
+  /** ETP/TR — textos registrados que diferem do documento anterior (a pessoa decide; nada é trocado sozinho). */
+  readonly textDivergences?: GovernedCaptureView | null;
   /** DFD-ITEMS-CONTEXT-REUSE-01 — quantidade do DFD × Itens da contratação (só DFD). */
   readonly itemsQuantity?: DemandQuantityView | null;
   readonly draft: BoundDraftView | null;
@@ -207,11 +209,13 @@ export async function getBoundDocumentComposition(p: {
     : preflight?.status !== "READY_FOR_COMPOSITION" ? "Pendências impedem a composição: veja os itens indicados."
     : null;
   const governed = catalog && pendingPaths.length
-    ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.processId, catalog, pendingPaths }) : null;
+    ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.processId, catalog, pendingPaths, guideElsewhere: subject.kind === "licitacao" }) : null;
+  const textDivergences = subject.kind === "licitacao" && catalog && draftRow?.status !== "aprovado" && (p.documentKind === "etp" || p.documentKind === "tr")
+    ? await computeTextDivergences({ organizationId: p.organizationId, processId: p.processId, catalog }) : null;
   const itemsQuantity = p.documentKind === "dfd" && catalog
     ? await getDemandQuantityView({ organizationId: p.organizationId, processId: p.processId, catalog, composed: state?.composedByTemplate && draftRow
       ? { content: draftRow.content, sourceChanged: state.revalidation.issues.some((i) => i.code === "SOURCE_CHANGED") } : null }) : null;
-  return { ...base, model, references, preflight, governed, itemsQuantity, draft: plainDraft(state), review, canCompose: blocked === null, compositionBlockedReason: blocked };
+  return { ...base, model, references, preflight, governed, textDivergences, itemsQuantity, draft: plainDraft(state), review, canCompose: blocked === null, compositionBlockedReason: blocked };
 }
 
 /** `<variável>.<coluna>` (célula obrigatória ausente de um quadro) → `<variável>`: a captura reabre o quadro inteiro. */

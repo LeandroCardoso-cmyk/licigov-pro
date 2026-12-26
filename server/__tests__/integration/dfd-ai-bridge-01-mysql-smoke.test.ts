@@ -42,6 +42,7 @@ import { enqueueImport } from "../../services/importQueueService";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../../services/institutionalTemplates/integration";
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { fastProcurementSuite } from "../helpers/fastProcurement01Suite";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { cleanupOrgs, decision, setFlag, syntheticCnpj } from "../helpers/institutionalTemplatesE2eWorld";
 
@@ -486,3 +487,6 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
     expect((await footprint(id)).decisions).toBeGreaterThan(0);
   }, 240_000);
 });
+
+// LICIGOV-FAST-PROCUREMENT-01 — mesma infraestrutura (IA simulada, storage em memória): ETP, TR e Edital depois do DFD.
+fastProcurementSuite(STORED);

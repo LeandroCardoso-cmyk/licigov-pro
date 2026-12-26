@@ -20,7 +20,7 @@ const MIN_EVIDENCE = 8;
 const MIN_FACT_EVIDENCE = 4;
 
 export type ProposalMode = "fact" | "writing" | "human";
-interface FieldPolicy { readonly mode: ProposalMode; readonly question: string; readonly instruction?: string; readonly documentOnly?: boolean; readonly cue?: RegExp; readonly min?: number; readonly max?: number }
+export interface FieldPolicy { readonly mode: ProposalMode; readonly question: string; readonly instruction?: string; readonly documentOnly?: boolean; readonly cue?: RegExp; readonly min?: number; readonly max?: number }
 
 /** Campos do catálogo do DFD (nomes exatos). Campo fora desta lista é tratado como `human` (nunca recebe valor da IA). */
 export const DFD_PROPOSAL_POLICY: Readonly<Record<string, FieldPolicy>> = {
@@ -48,13 +48,15 @@ export const DFD_PROPOSAL_POLICY: Readonly<Record<string, FieldPolicy>> = {
   "decisao.situacaoPca": { mode: "human", question: "A demanda está prevista no plano de contratações anual?", cue: /pca|plano/i },
   "processo.naturezaObjeto": { mode: "human", question: "Qual a natureza do objeto (bem ou serviço, comum ou especial)?" },
 };
-export const proposalModeOf = (name: string): ProposalMode => DFD_PROPOSAL_POLICY[name]?.mode ?? "human";
+/** Política por campo; sem política informada vale a do DFD. ETP e TR têm as próprias (`documentFieldProposals.ts`). */
+export type ProposalPolicy = Readonly<Record<string, FieldPolicy>>;
+export const proposalModeOf = (name: string, policy: ProposalPolicy = DFD_PROPOSAL_POLICY): ProposalMode => policy[name]?.mode ?? "human";
 const CONTACT = "dfd.responsavelContato";
 const QUANTITY = "dfd.quantidadePreliminar";
 
-export function proposalResponseSchema(fields: readonly string[]): { name: string; schema: Record<string, unknown> } {
+export function proposalResponseSchema(fields: readonly string[], name = "dfd_campos"): { name: string; schema: Record<string, unknown> } {
   return {
-    name: "dfd_campos",
+    name,
     schema: {
       type: "object",
       properties: {
@@ -189,6 +191,8 @@ export interface InterpretInput {
   readonly source: string | null;
   /** Fatos canônicos enviados à IA (texto), base alternativa para redação. */
   readonly facts: string;
+  /** Política do documento; ausente ⇒ DFD. */
+  readonly policy?: ProposalPolicy;
 }
 
 /** Contato lido do próprio documento: só há proposta quando existe um único candidato. */
@@ -223,6 +227,7 @@ function requestedDate(source: string, iso: string, cue: RegExp): boolean {
 }
 
 export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, p: InterpretInput): DfdProposalResult {
+  const rules = p.policy ?? DFD_PROPOSAL_POLICY;
   const pending = new Map(p.pending.map((f) => [f.name, f]));
   const registered = new Map(p.registered.map((f) => [f.name, f]));
   const doc = p.source === null ? null : p.source.slice(0, MAX_SOURCE_CHARS);
@@ -241,11 +246,11 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
   };
 
   // Fatos primeiro: a divergência de quantidade restringe os números aceitos nas redações.
-  const ordered = [...raw].sort((a, b) => Number(proposalModeOf(a.campo) === "writing") - Number(proposalModeOf(b.campo) === "writing"));
+  const ordered = [...raw].sort((a, b) => Number(proposalModeOf(a.campo, rules) === "writing") - Number(proposalModeOf(b.campo, rules) === "writing"));
   for (const r of ordered) {
     const drop = (reason: ProposalDiscard) => { discarded.push({ name: r.campo.slice(0, 80), reason }); };
     const field = pending.get(r.campo) ?? registered.get(r.campo);
-    const policy = DFD_PROPOSAL_POLICY[r.campo];
+    const policy = rules[r.campo];
     if (!field || !policy || r.campo === CONTACT) { drop("campo_nao_solicitado"); continue; }
     if (seen.has(r.campo)) { drop("duplicado"); continue; }
     seen.add(r.campo);
@@ -306,7 +311,7 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
   return {
     proposals: p.pending.flatMap((f) => proposals.get(f.name) ?? []),
     gaps: p.pending.filter((f) => !proposals.has(f.name)).map((f) => ({
-      name: f.name, label: f.label, question: DFD_PROPOSAL_POLICY[f.name]?.question ?? `Informe: ${f.label}.`, mention: mentions.get(f.name) ?? null,
+      name: f.name, label: f.label, question: rules[f.name]?.question ?? `Informe: ${f.label}.`, mention: mentions.get(f.name) ?? null,
     })),
     divergences, discarded,
   };

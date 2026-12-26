@@ -41,8 +41,8 @@ import { computeManifestHashes, LEGAL_REFERENCE_V1_META } from "../../domain/leg
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { confirmCanonicalItemsFromResearch } from "../helpers/canonicalItems";
 import { cleanupOrgs, decision, publishBllModel, setFlag, syntheticCnpj } from "../helpers/institutionalTemplatesE2eWorld";
-import { completeProfile, fillTrParams, scenarioValueByName, setBudgetDisclosure, setItemsParticipation, type ReuseHarness } from "../helpers/contextReuseHelpers";
-import { buildSavePlan, executeSavePlan, isStaleSave, livePendingItems, toFormValue, type PlannedWrite } from "../../../client/src/lib/editalPreparation";
+import { completeProfile, fillEditalPreparation, fillTrParams, setBudgetDisclosure, setItemsParticipation, type ReuseHarness } from "../helpers/contextReuseHelpers";
+import { buildSavePlan, executeSavePlan, isStaleSave, toFormValue, type PlannedWrite } from "../../../client/src/lib/editalPreparation";
 import { MECHANISM_ONLY_EMISSION_REASON, assertNoFictitiousReviewClaim, replaceReviewMarkersForMechanismOnly } from "../../../scripts/homologation-e2e";
 
 const DB = process.env.DATABASE_URL;
@@ -119,32 +119,6 @@ async function processWithTrDraft(org: number, seqNo: string) {
   await fillTrParams(h, {}, ["processo.objetoCompleto"]);
   const { document: tr } = await op.procurementProcess.generateTR({ processId: pid, object: OBJ, idempotencyKey: key("tr") });
   return { op, mgr, pid, h, tr };
-}
-
-/** Decisões do certame que a tela pede (mesmo plano de salvar da preparação), com o TR escolhido (oficial ou minuta). */
-async function fillPreparation(h: ReuseHarness, mgr: any, pins: Record<string, unknown>) {
-  const typed: string[] = [];
-  for (let round = 1; round <= 8; round++) {
-    const st = (await h.proc().editalTemplatePreparation({ processId: h.processId, ...WS, ...pins })) as any;
-    expect(st.status).toBe("READY_FOR_PREPARATION");
-    const pend = livePendingItems(st, {});
-    if (pend.length === 0) return { st, typed };
-    const edits: Record<string, Record<string, any>> = {};
-    for (const { section, field } of pend) { (edits[section.source] ??= {})[field.path] = toFormValue(field, scenarioValueByName(field.name)); typed.push(field.name); }
-    const plan = buildSavePlan(st, { edits: edits as any });
-    expect(plan.errors).toEqual({});
-    const out = await executeSavePlan(plan.writes, st.revisions, {
-      async write(w: PlannedWrite, expectedRevision: number) {
-        const base = { confirm: true as const, idempotencyKey: key(w.id), decision: decision(), expectedRevision, catalogVersion: st.catalogVersion, fields: w.fields ?? {} };
-        const r: any = w.kind === "ORG"
-          ? await mgr.institutionalTemplates.governed.recordOrganizationFields({ ...base, source: w.source as any })
-          : await mgr.institutionalTemplates.governed.recordCertameConfig({ ...base, processId: h.processId, source: w.source as any });
-        return { revision: r.decision.revision as number };
-      },
-    }, (e) => isStaleSave((e as any)?.data?.code, e instanceof Error ? e.message : String(e)));
-    expect(out.failed, JSON.stringify(out.failed)).toBeNull();
-  }
-  throw new Error("preparação não convergiu");
 }
 
 const editalDraft = async (org: number, pid: string) =>
@@ -234,7 +208,7 @@ describe.skipIf(!DB)("PROMPT 14.3 — Edital composto com a minuta EXATA do TR (
     await completeProfile(h);
     await setBudgetDisclosure(h);
     await setItemsParticipation(h);
-    const { st, typed } = await fillPreparation(h, mgr, P);
+    const { st, typed } = await fillEditalPreparation(h, P);
     expect(st.trPin).toEqual({ state: "PRELIMINARY", ref: draftPin });
     const trObject = st.canonicalFields.find((f: any) => f.name === "processo.objetoCompleto") ?? st.sections.flatMap((s: any) => s.fields).find((f: any) => f.name === "processo.objetoCompleto");
     if (trObject?.origin?.label) expect(trObject.origin.label).toContain("minuta preliminar");
@@ -385,7 +359,7 @@ describe.skipIf(!DB)("PROMPT 14.3 — Edital composto com a minuta EXATA do TR (
     await completeProfile(h);
     await setBudgetDisclosure(h);
     await setItemsParticipation(h);
-    const { st, typed } = await fillPreparation(h, mgr, P);
+    const { st, typed } = await fillEditalPreparation(h, P);
     for (const v of ["processo.numeroPregao", "processo.dataAbertura", "processo.horarioAbertura"]) expect(typed, v).not.toContain(v);
     expect(st.metrics.DEFERRED_PUBLICATION).toBeGreaterThan(0);
     const ed = (await op.procurementProcess.generateNotice({ processId: pid, object: OBJ, ...WS, ...P, idempotencyKey: key("r2-prelim") } as any)) as any;
@@ -448,7 +422,7 @@ describe.skipIf(!DB)("PROMPT 14.3 — Edital composto com a minuta EXATA do TR (
     };
     configureTemplateCompositionPorts(barrier);
     try {
-      const { op, mgr, pid, h, tr } = await processWithTrDraft(ORG_C, "0005");
+      const { op, pid, h, tr } = await processWithTrDraft(ORG_C, "0005");
       const editor = await caller(U[`${ORG_C}:editor`], ORG_C);
       await completeProfile(h);
       await setBudgetDisclosure(h);
@@ -470,7 +444,7 @@ describe.skipIf(!DB)("PROMPT 14.3 — Edital composto com a minuta EXATA do TR (
 
       const c1 = await candOf();
       const pin1 = pinOf(c1);
-      await fillPreparation(h, mgr, { preliminaryPins: { TR: pin1 } });
+      await fillEditalPreparation(h, { preliminaryPins: { TR: pin1 } });
       const e0 = await effects();
       const t0 = (await trContent()).content;
 

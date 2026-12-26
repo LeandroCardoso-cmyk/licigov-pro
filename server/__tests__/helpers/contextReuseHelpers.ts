@@ -8,7 +8,7 @@ import { expect } from "vitest";
 import type mysql from "mysql2/promise";
 import { getTemplateCompositionPorts } from "../../services/institutionalTemplates/portsRegistry";
 import { renderTrStructuredBlock } from "../../services/institutionalTemplates/trStructuredParamsService";
-import { buildSavePlan, executeSavePlan, isStaleSave, toFormValue, type PlannedWrite, type PreparationStateView, type SectionEdits } from "../../../client/src/lib/editalPreparation";
+import { buildSavePlan, executeSavePlan, isStaleSave, livePendingItems, toFormValue, type PlannedWrite, type PreparationStateView, type SectionEdits } from "../../../client/src/lib/editalPreparation";
 import type { RoleAssignments } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
 import { BLL_CATALOG, E2E_BUDGET_BASE_DATE, E2E_SCENARIO, SYNTHETIC_PLATFORMS, decision } from "./institutionalTemplatesE2eWorld";
 import { sampleValue } from "./institutionalTemplatesBllHarness";
@@ -150,4 +150,30 @@ export async function setBudgetDisclosure(h: ReuseHarness, disclosure: "publico"
   const st = await h.proc().budgetDisclosure({ processId: h.processId, ...h.ws });
   await h.tpl().governed.recordBudgetDisclosure({ confirm: true, idempotencyKey: h.key("disclosure"), decision: decision(), expectedRevision: st.revision, processId: h.processId, disclosure });
   if (opts.baseDate !== null && !st.baseDate) await setBudgetBaseDate(h, opts.baseDate ?? E2E_BUDGET_BASE_DATE);
+}
+
+/** Decisões do certame que a tela pede (mesmo plano de salvar da preparação), com o TR escolhido (oficial ou minuta). */
+export async function fillEditalPreparation(h: ReuseHarness, pins: Record<string, unknown>): Promise<{ st: any; typed: string[] }> {
+  const typed: string[] = [];
+  for (let round = 1; round <= 8; round++) {
+    const st = (await h.proc().editalTemplatePreparation({ processId: h.processId, ...h.ws, ...pins })) as any;
+    expect(st.status).toBe("READY_FOR_PREPARATION");
+    const pend = livePendingItems(st, {});
+    if (pend.length === 0) return { st, typed };
+    const edits: Record<string, Record<string, any>> = {};
+    for (const { section, field } of pend) { (edits[section.source] ??= {})[field.path] = toFormValue(field, scenarioValueByName(field.name)); typed.push(field.name); }
+    const plan = buildSavePlan(st, { edits: edits as any });
+    expect(plan.errors).toEqual({});
+    const out = await executeSavePlan(plan.writes, st.revisions, {
+      async write(w: PlannedWrite, expectedRevision: number) {
+        const base = { confirm: true as const, idempotencyKey: h.key(w.id), decision: decision(), expectedRevision, catalogVersion: st.catalogVersion, fields: w.fields ?? {} };
+        const r: any = w.kind === "ORG"
+          ? await h.tpl().governed.recordOrganizationFields({ ...base, source: w.source as any })
+          : await h.tpl().governed.recordCertameConfig({ ...base, processId: h.processId, source: w.source as any });
+        return { revision: r.decision.revision as number };
+      },
+    }, stale);
+    expect(out.failed, JSON.stringify(out.failed)).toBeNull();
+  }
+  throw new Error("preparação não convergiu");
 }

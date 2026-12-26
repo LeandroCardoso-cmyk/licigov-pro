@@ -45,6 +45,12 @@ export const DRAFT_SUBJECT_MARK = "sujeito:";
 export function draftSubjectKeyOf(sources: readonly string[]): string | undefined {
   return sources.find((x) => x.startsWith(DRAFT_SUBJECT_MARK))?.slice(DRAFT_SUBJECT_MARK.length);
 }
+/** Linhagem dos parâmetros confirmados do TR (mesmo marcador do TR gerado sem modelo; lido por `structuredParamsMarker`). */
+const TR_PARAMS_MARK = "trparams:";
+type MarkedDraft = Pick<Parameters<TemplateDraftPort["writeDraft"]>[0], "structuredParamsDigest">;
+const trParamsMark = (d: MarkedDraft): string[] => (d.structuredParamsDigest ? [`${TR_PARAMS_MARK}${d.structuredParamsDigest}`] : []);
+const sameTrParams = (sources: readonly string[], d: MarkedDraft): boolean =>
+  d.structuredParamsDigest === undefined || (sources.find((x) => x.startsWith(TR_PARAMS_MARK))?.slice(TR_PARAMS_MARK.length) ?? null) === d.structuredParamsDigest;
 /** O rascunho do sujeito pedido entre os do processo + tipo (sem sujeito ⇒ o rascunho sem marcador: o legado). */
 function pickDraftOfSubject<R extends { sources: string | null }>(rows: readonly R[], subjectKey: string | undefined): R | undefined {
   return rows.find((r) => draftSubjectKeyOf(parseSources(r.sources)) === subjectKey);
@@ -74,7 +80,10 @@ export function createTemplateDraftAdapter(): TemplateDraftPort {
       const existing = pickDraftOfSubject(rows, draft.subjectKey);
       if (existing) {
         // M1 reproduzido já existente e rascunho JÁ vinculado a ele ⇒ replay puro (o conteúdo vigente — inclusive edição humana — fica intacto).
-        if (draft.reuseExistingManifest && parseSources(existing.sources).includes(`tpl-m1:${draft.generationManifestId}`)) return false;
+        // (parâmetro do TR que só o Edital usa não muda o texto nem o M1: a linhagem do TR ainda assim precisa acompanhá-lo.)
+        if (draft.reuseExistingManifest && parseSources(existing.sources).includes(`tpl-m1:${draft.generationManifestId}`)) {
+          return sameTrParams(parseSources(existing.sources), draft) ? false : relinkIdenticalDraft(tx, existing, draft, kind);
+        }
         if (existing.id === draft.id && draftContentHash(existing.content ?? "") === draftContentHash(draft.content)) {
           return relinkIdenticalDraft(tx, existing, draft, kind);   // replay (mesmo M1) ou só o vínculo do M1 novo
         }
@@ -92,7 +101,7 @@ export function createTemplateDraftAdapter(): TemplateDraftPort {
       const now = new Date().toISOString();
       const doc: GeneratedDocument = {
         id: draft.id, processId: draft.subjectId, organizationId: draft.organizationId, kind, title: draft.title, content: draft.content,
-        status: "rascunho", sources: ["origem:template", `tpl-m1:${draft.generationManifestId}`, ...(draft.subjectKey ? [`${DRAFT_SUBJECT_MARK}${draft.subjectKey}`] : [])], modality: null, form: null, platform: null,
+        status: "rascunho", sources: ["origem:template", `tpl-m1:${draft.generationManifestId}`, ...(draft.subjectKey ? [`${DRAFT_SUBJECT_MARK}${draft.subjectKey}`] : []), ...trParamsMark(draft)], modality: null, form: null, platform: null,
         legalJustification: "", judgmentCriterion: null, executionRegime: null, authorUserId: draft.actorUserId,
         lastSubstantiveActorUserId: draft.actorUserId, lastSubstantiveAt: now, correlationId: draft.correlationId, createdAt: now, updatedAt: now,
       };
@@ -121,17 +130,20 @@ async function relinkIdenticalDraft(
 ): Promise<boolean> {
   const sources = parseSources(existing.sources);
   const link = `tpl-m1:${draft.generationManifestId}`;
-  if (!sources.includes("origem:template") || sources.includes(link)) return false;
+  const sameLink = sources.includes(link);
+  if (!sources.includes("origem:template") || (sameLink && sameTrParams(sources, draft))) return false;
   const block = officialRegenerationBlock(existing, await getLatestOfficialPromotion(draft.organizationId, draft.subjectId, kind, tx as unknown as PromotionExecutor));
+  if (block && sameLink) return false;   // documento oficial: a repetição do mesmo pedido continua sem efeito (a linhagem emitida não muda)
   if (block) throw new TRPCError({ code: "PRECONDITION_FAILED", message: officialRegenerationRefusalMessage(kind as "etp" | "tr" | "edital", block) });
   const previous = sources.find((x) => x.startsWith("tpl-m1:"))?.slice("tpl-m1:".length) ?? "—";
   await tx.update(generatedDocumentsTable).set({
-    sources: JSON.stringify([...sources.filter((x) => !x.startsWith("tpl-m1:")), link]),
+    sources: JSON.stringify([...sources.filter((x) => !x.startsWith("tpl-m1:") && !(draft.structuredParamsDigest !== undefined && x.startsWith(TR_PARAMS_MARK))), link, ...trParamsMark(draft)]),
     correlationId: draft.correlationId, updatedAt: toDbDatetime(new Date().toISOString()) ?? undefined,
   }).where(and(eq(generatedDocumentsTable.id, existing.id), eq(generatedDocumentsTable.organizationId, draft.organizationId)));
   await recordProcessEvent({
     organizationId: draft.organizationId, processId: draft.subjectId, eventType: "change", actor: String(draft.actorUserId),
-    summary: `Minuta ${kind.toUpperCase()} recomposta pelo modelo com texto idêntico; passa a se apoiar na composição vigente (${previous} → ${draft.generationManifestId}): fontes ou documentos oficiais referenciados mudaram — revise antes de emitir.`,
+    summary: sameLink ? `Minuta ${kind.toUpperCase()} mantida; passa a se apoiar nos parâmetros da contratação confirmados agora — revise antes de emitir.`
+      : `Minuta ${kind.toUpperCase()} recomposta pelo modelo com texto idêntico; passa a se apoiar na composição vigente (${previous} → ${draft.generationManifestId}): fontes ou documentos oficiais referenciados mudaram — revise antes de emitir.`,
     // único POR REVINCULAÇÃO (X → Y → X → Y pode revincular ao MESMO M1 mais de uma vez); o retry da mesma transação converge.
     refId: existing.id, correlationId: draft.correlationId, idempotencyKey: `tpl-relink:${previous}>${draft.generationManifestId}@${String(existing.updatedAt)}`,
   }, tx);
@@ -172,7 +184,7 @@ async function recomposeExisting(
   const now = new Date().toISOString();
   const doc: GeneratedDocument = {
     id: existing.id, processId: draft.subjectId, organizationId: draft.organizationId, kind, title: draft.title, content: draft.content,
-    status: "rascunho", sources: ["origem:template", `tpl-m1:${draft.generationManifestId}`, ...sources.filter((x) => x.startsWith(DRAFT_SUBJECT_MARK))],
+    status: "rascunho", sources: ["origem:template", `tpl-m1:${draft.generationManifestId}`, ...sources.filter((x) => x.startsWith(DRAFT_SUBJECT_MARK)), ...trParamsMark(draft)],
     modality: (existing.modality ?? null) as GeneratedDocument["modality"], form: (existing.form ?? null) as GeneratedDocument["form"],
     platform: (existing.platform ?? null) as GeneratedDocument["platform"], legalJustification: existing.legalJustification ?? "",
     judgmentCriterion: existing.judgmentCriterion ?? null, executionRegime: existing.executionRegime ?? null,
