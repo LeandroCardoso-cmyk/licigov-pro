@@ -4,7 +4,8 @@ import DemandQuantityNotice from "./DemandQuantityNotice";
 import DfdAssistedProposals from "./DfdAssistedProposals";
 import DfdComplements from "./DfdComplements";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
-import GovernedFieldsCapture from "./GovernedFieldsCapture";
+import Disclosure from "./Disclosure";
+import GovernedFieldsCapture, { type GovernedCapture } from "./GovernedFieldsCapture";
 import { ContractingSubjectProvider, useContractingSubject, useSubjectScope } from "./contractingSubjectScope";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
@@ -56,6 +57,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   const [needsReplaceConfirm, setNeedsReplaceConfirm] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null);
   const [exportOpen, setExportOpen] = React.useState(false);
+  const [divergencesOpen, setDivergencesOpen] = React.useState(false);
   const editKey = React.useRef<string | null>(null);
   // LICIGOV-FAST-UX-01 — a edição nasce de uma versão EXATA (hash + texto). Se a minuta persistida mudar (ex.: recomposição), o editor não fica com
   // o texto antigo: sem alteração local ele acompanha a nova versão; com alteração local mantém o texto, avisa e só oferece carregar a nova versão.
@@ -69,7 +71,8 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   const reloadEdit = () => { if (liveDraft?.content != null) { setEditing(liveDraft.content); setEditBase({ hash: liveDraft.contentHash, content: liveDraft.content }); editKey.current = null; } };
   const stopEdit = () => { setEditing(null); setEditBase(null); editKey.current = null; };
 
-  const isDfd = props.kind === "dfd";
+  // LICIGOV-FAST-PROCUREMENT-01 — DFD, ETP e TR com a mesma tela: minuta em primeiro plano e pendências recolhidas, contadas uma vez.
+  const fastKind = props.kind === "dfd" || props.kind === "etp" || props.kind === "tr" ? props.kind : null;
   const modelBound = view?.model.status === "BOUND";
   React.useEffect(() => { props.onModelBound?.(modelBound); }, [modelBound]);
 
@@ -83,6 +86,8 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   const { model, preflight, draft, review } = view;
   const label = BOUND_KIND_LABEL[props.kind];
   const processId = view.processId;
+  // Grupo excludente sem ramo: o servidor devolve as decisões que o controlam entre os campos a registrar.
+  const choices = (view.governed?.blockingFields ?? []).filter((f) => f.type === "boolean").map((f) => f.label);
   const canCompose = canAuthor && view.canCompose && !compose.isPending;
 
   const doCompose = async (confirmReplace: boolean) => {
@@ -158,7 +163,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
         </fieldset>
       )}
 
-      {!isDfd && preflight?.status === "READY_FOR_COMPOSITION" && (preflight.missingValues.length + preflight.pendingDecisions.length + preflight.missingTableCells.length) > 0 && (
+      {!fastKind && preflight?.status === "READY_FOR_COMPOSITION" && (preflight.missingValues.length + preflight.pendingDecisions.length + preflight.missingTableCells.length) > 0 && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="bound-template-gaps">
           A minuta será elaborada com pendências explícitas ([REVISAR]) — nada é presumido:
           {preflight.pendingDecisions.length > 0 && <p className="mt-1">Decisões pendentes ({preflight.pendingDecisions.length}): {preflight.pendingDecisions.slice(0, 6).map(variableLabel).join("; ")}{preflight.pendingDecisions.length > 6 ? "…" : ""}</p>}
@@ -171,13 +176,13 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
       )}
       {preflight?.status === "BLOCKED" && (
         <ul className="space-y-1 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" data-testid="bound-template-blocked">
-          {preflight.issues.slice(0, 6).map((i, n) => <li key={n}>{plainMessage(i.message) || i.code}</li>)}
+          {preflight.issues.slice(0, 6).map((i, n) => <li key={n}>{i.code === "CHOICE_NOT_EXACTLY_ONE" && choices.length > 0 ? `Falta uma decisão para elaborar a minuta: ${choices.join("; ")}.` : plainMessage(i.message) || i.code}</li>)}
         </ul>
       )}
       {model.status === "BOUND" && props.kind === "dfd" && view.itemsQuantity && (
         <DemandQuantityNotice processId={processId} view={view.itemsQuantity} onRecorded={refresh} />
       )}
-      {model.status === "BOUND" && view.governed && !isContract && !isDfd && (
+      {model.status === "BOUND" && view.governed && !isContract && !fastKind && (
         <GovernedFieldsCapture processId={processId} governed={view.governed} onRecorded={refresh} testId={`bound-template-capture-${props.kind}`} />
       )}
       {/* DIRECT-CONTRACT-EXTINCTION-DELTA-01 — extinção de contrato derivado da Direta: dados gravados no registro do próprio contrato (instrução protegida). */}
@@ -193,9 +198,9 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
       )}
 
       {canAuthor && model.status === "BOUND" && view.canCompose && (
-        <div className={isDfd ? "flex flex-wrap items-center gap-x-3 gap-y-1" : "space-y-1"}>
+        <div className={fastKind ? "flex flex-wrap items-center gap-x-3 gap-y-1" : "space-y-1"}>
           <button type="button" disabled={!canCompose} onClick={() => void doCompose(false)}
-            className={`rounded-md bg-indigo-600 font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground ${isDfd ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs"}`}>
+            className={`rounded-md bg-indigo-600 font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground ${fastKind ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs"}`}>
             {compose.isPending ? "Elaborando…" : draft ? "Recompor minuta pelo modelo" : "Elaborar minuta pelo modelo"}
           </button>
           {needsReplaceConfirm && (
@@ -208,11 +213,12 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
         </div>
       )}
 
-      {isDfd && canAuthor && model.status === "BOUND" && draft?.status !== "aprovado" && view.governed && view.governed.blockingFields.length > 0 && (
-        <DfdAssistedProposals key={processId} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} />
+      {/* Propostas no ETP e no TR: só na Licitação (na Contratação Direta, o painel continua restrito ao DFD). */}
+      {fastKind && (fastKind === "dfd" || scopedKind === "licitacao") && canAuthor && model.status === "BOUND" && draft?.status !== "aprovado" && view.governed && view.governed.blockingFields.length > 0 && (
+        <DfdAssistedProposals key={processId} kind={fastKind} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} />
       )}
-      {isDfd && model.status === "BOUND" && draft?.composedByTemplate && !view.itemsQuantity?.draftOutdated && review?.issues.some((i) => i.code === "SOURCE_CHANGED") && (
-        <p role="status" data-testid="dfd-source-changed" className="text-xs text-amber-700 dark:text-amber-300">Há dados do processo mais recentes do que esta minuta. Recomponha para incluí-los; nada é alterado automaticamente.</p>
+      {fastKind && model.status === "BOUND" && draft?.composedByTemplate && !view.itemsQuantity?.draftOutdated && review?.issues.some((i) => i.code === "SOURCE_CHANGED") && (
+        <p role="status" data-testid={`${fastKind}-source-changed`} className="text-xs text-amber-700 dark:text-amber-300">Há dados do processo mais recentes do que esta minuta. Recomponha para incluí-los; nada é alterado automaticamente.</p>
       )}
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
 
@@ -234,7 +240,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
               {review.unresolvedMarkers} pendência(s) [REVISAR] no texto — revisão humana obrigatória; a emissão é bloqueada enquanto existirem.
             </p>
           )}
-          {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && !isDfd && <p className="text-[11px] text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}
+          {!SECTION_EDITABLE_KINDS.has(props.kind) && !isContract && !fastKind && <p className="text-[11px] text-muted-foreground">A revisão do texto continua no editor desta tela.</p>}
           {editing !== null ? (
             <div className="space-y-2">
               {editStale && (
@@ -253,12 +259,20 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
           ) : (SECTION_EDITABLE_KINDS.has(props.kind) || isContract) && draft.content ? (
             <div className="max-h-80 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-2 text-xs text-foreground">{draft.content}</div>
           ) : null}
-          {/* No DFD o aviso de revisão obrigatória já acompanha a minuta, logo abaixo. */}
-          {!isDfd && <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>}
+          {/* No DFD, no ETP e no TR o aviso de revisão obrigatória já acompanha a minuta, logo abaixo. */}
+          {!fastKind && <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>}
         </div>
       )}
-      {isDfd && model.status === "BOUND" && (
-        <DfdComplements processId={processId} governed={view.governed} gaps={preflight?.status === "READY_FOR_COMPOSITION" ? preflight : null} blocked={preflight?.status === "BLOCKED"} onRecorded={refresh} />
+      {fastKind && model.status === "BOUND" && (
+        <DfdComplements kind={fastKind} processId={processId} governed={view.governed} gaps={preflight?.status === "READY_FOR_COMPOSITION" ? preflight : null} blocked={preflight?.status === "BLOCKED"} onRecorded={refresh} />
+      )}
+      {fastKind && model.status === "BOUND" && (view as { textDivergences?: GovernedCapture | null }).textDivergences && (
+        <Disclosure id={`${fastKind}-divergencias`} open={divergencesOpen} onToggle={setDivergencesOpen}
+          title={`Texto diferente do documento anterior (${(view as { textDivergences: GovernedCapture }).textDivergences.blockingFields.length})`}
+          hint={`${(view as { textDivergences: GovernedCapture }).textDivergences.blockingFields.map((f) => f.label).join("; ")}. O texto deste documento foi mantido.`}>
+          <GovernedFieldsCapture processId={processId} governed={(view as { textDivergences: GovernedCapture }).textDivergences} onRecorded={refresh} testId={`${fastKind}-text-divergences`}
+            legend="Textos registrados que diferem do documento anterior" note="A diferença pode ser intencional. Se quiser, use o texto do documento anterior ou ajuste o atual, registre e recomponha a minuta." />
+        </Disclosure>
       )}
       {exportOpen && draft && processId && (
         // Contrato derivado da Direta: o sujeito tipado do processo de origem é declarado ao servidor (a Licitação mantém o payload inalterado).

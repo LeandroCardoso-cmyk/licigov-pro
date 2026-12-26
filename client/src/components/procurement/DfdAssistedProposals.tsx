@@ -9,16 +9,17 @@ import { shortFieldLabel } from "./dfdDraftView";
 import { EVIDENCE_LABEL, PROPOSAL_KIND_LABEL, acceptedEdits, applicableProposals, sameSource, type DfdProposalSet } from "./dfdProposalView";
 
 /**
- * LICIGOV-FAST-DFD-AI-BRIDGE-01 — a IA lê o documento importado e os dados do processo e PROPÕE os campos que faltam no DFD. Nada é marcado nem
+ * LICIGOV-FAST-DFD-AI-BRIDGE-01 — a IA lê o documento importado e os dados do processo e PROPÕE os campos que faltam no DFD (e, desde a LICIGOV-FAST-PROCUREMENT-01, no ETP e no TR). Nada é marcado nem
  * gravado sozinho: a pessoa confere a evidência, ajusta, seleciona e registra pela rota governada existente (gestor); depois a minuta é
  * composta pelo motor comum. O que não tem base na fonte continua como pergunta.
  */
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `dfp-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-const SOURCE_CHANGED = "O documento importado mudou depois da proposta, que foi descartada. Confira os dados do processo e gere as propostas de novo.";
+const SOURCE_CHANGED = "A fonte (documento importado ou dado do processo) mudou depois da proposta, que foi descartada. Confira os dados do processo e gere as propostas de novo.";
 const BTN = "rounded-md border border-input px-2 py-1 text-xs font-medium hover:bg-accent disabled:pointer-events-none disabled:text-muted-foreground";
 
-export default function DfdAssistedProposals({ processId, governed, onRecorded, onCompose, initial = null }: {
-  processId: string; governed: GovernedCapture;
+export default function DfdAssistedProposals({ kind = "dfd", processId, governed, onRecorded, onCompose, initial = null }: {
+  /** Documento em elaboração (LICIGOV-FAST-PROCUREMENT-01: o mesmo painel serve DFD, ETP e TR). */
+  kind?: "dfd" | "etp" | "tr"; processId: string; governed: GovernedCapture;
   onRecorded: () => void | Promise<unknown>;
   /** Compõe a minuta pelo motor comum depois do registro (a confirmação ao substituir edição humana continua no fluxo comum). */
   onCompose: () => void | Promise<unknown>;
@@ -28,7 +29,7 @@ export default function DfdAssistedProposals({ processId, governed, onRecorded, 
   const sx = useSubjectScope();
   const utils = trpc.useUtils();
   const canRecord = useOrgRole().hasInstitutionalRole("manager");
-  const propose = trpc.procurementProcess.proposeDFDFields.useMutation();
+  const propose = trpc.procurementProcess.proposeDocumentFields.useMutation();
   const record = trpc.institutionalTemplates.governed.recordProcessFields.useMutation();
   const [set, setSet] = React.useState<DfdProposalSet | null>(initial);
   const [selected, setSelected] = React.useState<Record<string, boolean>>({});
@@ -44,7 +45,7 @@ export default function DfdAssistedProposals({ processId, governed, onRecorded, 
   const doPropose = async () => {
     setNotice(null);
     try {
-      const r = await propose.mutateAsync(sx({ processId, idempotencyKey: (proposeKey.current ??= newKey()) }));
+      const r = await propose.mutateAsync(sx({ processId, documentKind: kind, idempotencyKey: (proposeKey.current ??= newKey()) }));
       proposeKey.current = null;
       reset();
       setSet(r as DfdProposalSet);
@@ -65,7 +66,7 @@ export default function DfdAssistedProposals({ processId, governed, onRecorded, 
     setNotice(null);
     setBusy(true);
     try {
-      const staging = set.source ? (await utils.ingestion.getDocumentIntake.fetch(sx({ procurementProcessId: processId, kind: "dfd" as const }), { staleTime: 0 })).staging : null;
+      const staging = set.source ? (await utils.ingestion.getDocumentIntake.fetch(sx({ procurementProcessId: processId, kind: set.source.documentKind ?? "dfd" }), { staleTime: 0 })).staging : null;
       if (!sameSource(set, staging)) {
         reset();
         setNotice({ kind: "error", text: SOURCE_CHANGED });
@@ -91,7 +92,7 @@ export default function DfdAssistedProposals({ processId, governed, onRecorded, 
   };
 
   return (
-    <section aria-label="Propostas da IA para o DFD" data-testid="dfd-proposals" className="space-y-2 rounded-lg border border-border p-3 text-xs text-foreground">
+    <section aria-label={`Propostas da IA para o ${kind.toUpperCase()}`} data-testid={`${kind}-proposals`} className="space-y-2 rounded-lg border border-border p-3 text-xs text-foreground">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <button type="button" disabled={propose.isPending || busy} onClick={() => void doPropose()} className={BTN}>
           {propose.isPending ? "Lendo o documento…" : set ? "Propor de novo" : "Propor preenchimento com IA"}
@@ -107,10 +108,10 @@ export default function DfdAssistedProposals({ processId, governed, onRecorded, 
           </p>
           {set.warnings.map((w) => <p key={w} role="status" className="text-amber-700 dark:text-amber-300">{w}</p>)}
           {set.registered.length > 0 && (
-            <p data-testid="dfd-proposals-registered"><span className="font-medium">Já registrado, sem nova digitação:</span> {set.registered.map((r) => `${r.label}: ${r.value}`).join(" · ")}</p>
+            <p data-testid={`${kind}-proposals-registered`}><span className="font-medium">Já registrado, sem nova digitação:</span> {set.registered.map((r) => `${r.label}: ${r.value}`).join(" · ")}</p>
           )}
           {set.divergences.length > 0 && (
-            <div data-testid="dfd-proposals-divergences" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+            <div data-testid={`${kind}-proposals-divergences`} className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
               <p className="font-medium">O documento diverge do que está no processo. O valor do processo foi mantido.</p>
               <ul className="mt-1 space-y-1">
                 {set.divergences.map((d) => <li key={d.name}>{d.label}: no documento, “{d.documentValue}”; no processo, “{d.registeredValue}”.</li>)}
@@ -158,7 +159,7 @@ export default function DfdAssistedProposals({ processId, governed, onRecorded, 
             const pending = new Set(governed.blockingFields.map((f) => f.name));
             const gaps = set.gaps.filter((g) => pending.has(g.name));
             return gaps.length > 0 && (
-              <div data-testid="dfd-proposals-gaps">
+              <div data-testid={`${kind}-proposals-gaps`}>
                 <p className="font-medium">Sem base na fonte ou dependem de decisão ({gaps.length}). Informe em “Complementar informações”:</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">
                   {gaps.map((g) => <li key={g.name}>{g.question}{g.mention && <span className="text-muted-foreground"> O documento menciona: “{g.mention}”</span>}</li>)}

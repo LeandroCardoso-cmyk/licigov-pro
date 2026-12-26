@@ -15,6 +15,8 @@ export interface GovernedCapture {
   readonly catalogVersion: string; readonly processRecordRevision: number | null;
   readonly blockingFields: readonly BlockingField[];
   readonly currentBySource: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** Pendências com origem própria: rótulo e onde se resolvem (só orientação). */
+  readonly elsewhere?: Readonly<Record<string, { readonly label: string; readonly where: string | null }>>;
 }
 
 const DURATION_UNIT_OPTIONS: ReadonlyArray<readonly [string, string]> = [["day", "dias"], ["businessDay", "dias úteis"], ["month", "meses"], ["year", "anos"], ["hour", "horas"], ["minute", "minutos"]];
@@ -65,8 +67,8 @@ function TableEditor({ field, value, onChange, disabled }: { field: BlockingFiel
   );
 }
 
-export default function GovernedFieldsCapture({ processId, governed, onRecorded, testId, disabled = false, note, extinctionContractId, minuteContractId }: {
-  processId: string; governed: GovernedCapture; onRecorded: () => void | Promise<unknown>; testId?: string; disabled?: boolean; note?: string;
+export default function GovernedFieldsCapture({ processId, governed, onRecorded, testId, disabled = false, note, legend, extinctionContractId, minuteContractId }: {
+  processId: string; governed: GovernedCapture; onRecorded: () => void | Promise<unknown>; testId?: string; disabled?: boolean; note?: string; legend?: string;
   /** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — fatos da extinção de contrato de origem Direta: gravados no registro do PRÓPRIO contrato (a instrução ratificada é protegida). */
   extinctionContractId?: string;
   /** DIRECT-CONTRACT-MODEL-ADOPTION-01 — fatos da minuta contratual de contrato de origem Direta: gravados no registro do PRÓPRIO contrato. */
@@ -110,7 +112,7 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
 
   return (
     <fieldset className="space-y-2 rounded-md border border-amber-300 p-2" data-testid={testId ?? "governed-fields-capture"}>
-      <legend className="px-1 text-xs font-semibold text-foreground">{extinctionContractId ? "Dados da extinção ainda não registrados no contrato" : minuteContractId ? "Dados da minuta ainda não registrados no contrato" : "Dados obrigatórios ainda não registrados no processo"}</legend>
+      <legend className="px-1 text-xs font-semibold text-foreground">{legend ?? (extinctionContractId ? "Dados da extinção ainda não registrados no contrato" : minuteContractId ? "Dados da minuta ainda não registrados no contrato" : "Dados obrigatórios ainda não registrados no processo")}</legend>
       <p className="text-[11px] text-muted-foreground">{note ?? (extinctionContractId ? "Estes dados valem para a extinção deste contrato e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : minuteContractId ? "Estes dados valem para a minuta deste contrato (designações, garantia, reajuste e origem) e ficam no registro do próprio contrato; a instrução da Contratação Direta ratificada não é alterada. Nada é preenchido automaticamente." : "Informe uma só vez: o valor fica no processo e é reutilizado pelos demais documentos. Nada é preenchido automaticamente.")}</p>
       {governed.blockingFields.map((f) => {
         const Wrap = (f.type === "table" ? "div" : "label") as React.ElementType;
@@ -144,12 +146,16 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
               <option value="false">Não</option>
             </select>
           ) : f.type === "enum" && f.enumValues ? (
-            <select value={edits[f.name] ?? ""} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
+            <select value={edits[f.name] ?? (typeof f.currentValue === "string" ? f.currentValue : "")} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
               className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs">
               <option value="">— selecione —</option>
               {f.enumValues.map((v) => <option key={v} value={v}>{v}</option>)}
             </select>
+          ) : f.type === "text" ? (
+            <textarea rows={3} value={edits[f.name] ?? (typeof f.currentValue === "string" ? f.currentValue : "")} disabled={disabled || !canRecord || record.isPending} data-field={f.name}
+              onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
+              className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" />
           ) : (
             <input
               type={f.type === "date" ? "date" : f.type === "integer" || f.type === "number" ? "number" : "text"}
@@ -157,6 +163,12 @@ export default function GovernedFieldsCapture({ processId, governed, onRecorded,
               onChange={(e) => setEdits((x) => ({ ...x, [f.name]: e.target.value }))}
               className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
             />
+          )}
+          {f.suggestedValue && edits[f.name] !== f.suggestedValue && (
+            <span className="mt-1 block rounded-md bg-muted/40 p-2 text-[11px] text-muted-foreground" data-testid="registered-text" data-from={f.name}>
+              Já registrado ({f.suggestedFrom}): “{f.suggestedValue}”{" "}
+              {canRecord && <button type="button" disabled={disabled || record.isPending} onClick={(e) => { e.preventDefault(); setEdits((x) => ({ ...x, [f.name]: f.suggestedValue! })); }} className="font-medium text-primary underline">Usar este texto</button>}
+            </span>
           )}
         </Wrap>
         );

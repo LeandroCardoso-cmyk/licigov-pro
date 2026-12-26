@@ -4,36 +4,38 @@ import GovernedFieldsCapture, { type GovernedCapture } from "./GovernedFieldsCap
 import { dfdPendingSummary } from "./dfdDraftView";
 
 /**
- * LICIGOV-FAST-DFD-FRONTEND-01 — pendências do DFD em um bloco compacto: resumo sempre visível; campos sob demanda, pela MESMA captura
+ * LICIGOV-FAST-DFD-FRONTEND-01 — pendências do documento (DFD; desde a LICIGOV-FAST-PROCUREMENT-01, também ETP e TR) em um bloco compacto: resumo sempre visível; campos sob demanda, pela MESMA captura
  * governada das demais telas. Quando a falta impede a elaboração (BLOCKED no servidor), o bloco já vem aberto. Nada é dispensado aqui:
  * a emissão continua validada no servidor.
  */
 const NOTE = "Informe só o que falta: o valor fica no processo e é reutilizado pelos demais documentos. O que já está registrado entra na minuta sem nova digitação. Depois de registrar, recomponha a minuta para incluir os dados.";
 const SHOWN = 4;
 
-export default function DfdComplements({ processId, governed, gaps, blocked, onRecorded }: {
-  processId: string; governed: GovernedCapture | null;
+export default function DfdComplements({ kind = "dfd", processId, governed, gaps, blocked, onRecorded }: {
+  kind?: "dfd" | "etp" | "tr"; processId: string; governed: GovernedCapture | null;
   gaps: { readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[] } | null;
   blocked: boolean; onRecorded: () => void | Promise<unknown>;
 }) {
   const [open, setOpen] = React.useState(blocked);
   // Aberto por bloqueio, permanece aberto até a pessoa recolher (não some no meio do preenchimento).
   React.useEffect(() => { if (blocked) setOpen(true); }, [blocked]);
-  const p = dfdPendingSummary(governed?.blockingFields ?? [], gaps);
+  const p = dfdPendingSummary(governed?.blockingFields ?? [], gaps, governed?.elsewhere);
   if (p.total === 0) return null;
-  const names = [...p.fields, ...p.elsewhere];
+  const names = [...p.fields, ...p.elsewhere.map((e) => e.label)];
   return (
-    <div data-testid="dfd-complements" data-total={p.total}>
+    <div data-testid={`${kind}-complements`} data-total={p.total}>
       <Disclosure
-        id="dfd-complementos" open={open} onToggle={setOpen}
+        id={`${kind}-complementos`} open={open} onToggle={setOpen}
         title={`Complementar informações (${p.total} ${p.total === 1 ? "pendente" : "pendentes"})`}
         hint={<>
           {names.slice(0, SHOWN).join("; ")}{names.length > SHOWN ? ` e mais ${names.length - SHOWN}` : ""}.{" "}
           {blocked ? "Há dado que impede elaborar a minuta." : "Não impede elaborar, ler ou exportar a minuta: o que faltar aparece como [REVISAR]. A emissão oficial exige resolvê-las."}
         </>}
       >
-        {p.elsewhere.length > 0 && <p className="text-xs text-muted-foreground">Sem campo nesta tela: {p.elsewhere.join("; ")}.</p>}
-        {governed && <GovernedFieldsCapture processId={processId} governed={governed} onRecorded={onRecorded} testId="bound-template-capture-dfd" note={NOTE} />}
+        {[...new Set(p.elsewhere.map((e) => e.where))].map((where) => (
+          <p key={where ?? ""} className="text-xs text-muted-foreground">{where ?? "Sem campo nesta tela"}: {p.elsewhere.filter((e) => e.where === where).map((e) => e.label).join("; ")}.</p>
+        ))}
+        {governed && governed.blockingFields.length > 0 && <GovernedFieldsCapture processId={processId} governed={governed} onRecorded={onRecorded} testId={`bound-template-capture-${kind}`} note={NOTE} />}
       </Disclosure>
     </div>
   );

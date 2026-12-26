@@ -65,6 +65,8 @@ export interface BlockingField {
   /** PP-STRUCTURED-CAPTURE-01 — quadro (`table`) e lista (`list`) do processo. */
   readonly columns?: readonly BlockingColumn[]; readonly itemType?: string; readonly currentValue?: unknown;
   readonly suggestedRows?: ReadonlyArray<Readonly<Record<string, unknown>>>; readonly suggestionNote?: string;
+  /** Texto que uma pessoa já registrou em documento anterior e serve a este campo; só entra por escolha da pessoa. */
+  readonly suggestedValue?: string; readonly suggestedFrom?: string;
 }
 
 /** Linha em edição de um quadro: tudo texto digitado ("" = em branco); dinheiro em reais ("1.234,56"); Sim/Não como "true"/"false". */

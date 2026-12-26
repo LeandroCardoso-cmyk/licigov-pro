@@ -14470,8 +14470,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/TrStructuredParamsSection.tsx": {
-    "mtime": 1798247883.7163725,
-    "ast_hash": "1a8aca04e2749a06c0d06bf76dfd6904",
+    "mtime": 1798248758.7540634,
+    "ast_hash": "aea2c3cad1bb76f69c2a32b68bb9200e",
     "semantic_hash": ""
   },
   "client/src/components/procurement/UseAsDefaultButton.tsx": {
@@ -14490,8 +14490,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/contextReuseHelpers.ts": {
-    "mtime": 1798247884.1069062,
-    "ast_hash": "4f113f29c66430c7602da140386f2bd0",
+    "mtime": 1798248922.5578153,
+    "ast_hash": "15fc3f8a146c49ec3a53fedb75daa357",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-context-reuse-mysql-smoke.test.ts": {
@@ -16220,8 +16220,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/p143-preliminary-tr-edital-mysql-smoke.test.ts": {
-    "mtime": 1798247884.119342,
-    "ast_hash": "ead88c2000e53db12fee114500fc4556",
+    "mtime": 1798249050.903135,
+    "ast_hash": "83f6b984e9a58e93494c0e7d5c19e1e5",
     "semantic_hash": ""
   },
   "server/__tests__/unit/p143-preliminary-document-composition.test.ts": {
@@ -18620,8 +18620,8 @@
     "semantic_hash": ""
   },
   "client/src/lib/directInstructionComposition.ts": {
-    "mtime": 1798247883.7258105,
-    "ast_hash": "768d86d6dc4e54719c8b66b0a9796bb5",
+    "mtime": 1798248758.7534094,
+    "ast_hash": "c37e8a509c37b7d0c1d1e62be1c7c3ed",
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-instruction-composition-mysql-smoke.test.ts": {
@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1798247883.7163725,
-    "ast_hash": "0dccae5d7ea7a008dedb6de42a686986",
+    "mtime": 1798248992.2466738,
+    "ast_hash": "8c46ff22bf8f895df20f7b4b779405c6",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
@@ -18675,8 +18675,8 @@
     "semantic_hash": ""
   },
   "server/services/boundDocumentCompositionService.ts": {
-    "mtime": 1798247884.1833441,
-    "ast_hash": "32aa25651cf425a1d956dcc7a06d722d",
+    "mtime": 1798248992.2459412,
+    "ast_hash": "4b3b6058523f812c540a4ea1ac86c14e",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/cdProgressiveFidelityCandidates.ts": {
@@ -18790,8 +18790,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/GovernedFieldsCapture.tsx": {
-    "mtime": 1798247883.7163725,
-    "ast_hash": "dcaa981d549c9c1a8661b181dd4e0a80",
+    "mtime": 1798249007.4681187,
+    "ast_hash": "f712754e5ab9809a3318ecc09ee5bbe9",
     "semantic_hash": ""
   },
   "client/src/pp-structured-capture-render.test.ts": {
@@ -18815,8 +18815,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedBlockingFields.ts": {
-    "mtime": 1798248429.110696,
-    "ast_hash": "44548944afad3d50af69f49fe3887cc3",
+    "mtime": 1798249045.9713836,
+    "ast_hash": "08491c2c2909ee2bbfa97cb81d926d20",
     "semantic_hash": ""
   },
   "shared/ppTableRules.ts": {
@@ -18905,8 +18905,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdComplements.tsx": {
-    "mtime": 1798247883.7163725,
-    "ast_hash": "be9b985e0bd9960f684422fd563d8d2c",
+    "mtime": 1798248758.7529335,
+    "ast_hash": "0092d5d5ec82ed13614f7e8c7f3bce78",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdSourceFiles.tsx": {
@@ -18915,8 +18915,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdDraftView.ts": {
-    "mtime": 1798247883.7163725,
-    "ast_hash": "adab607c7dae17ad7abfb510cd237fa4",
+    "mtime": 1798249202.3033116,
+    "ast_hash": "8f6d2dc58d2856f2e6046aea9d9d7c75",
     "semantic_hash": ""
   },
   "client/src/dfd-demand-quantity-render.test.ts": {
@@ -18925,8 +18925,8 @@
     "semantic_hash": ""
   },
   "client/src/dfd-frontend-fast-render.test.ts": {
-    "mtime": 1798247883.7248049,
-    "ast_hash": "8b0cb385255d37b584617b87ef4c8de3",
+    "mtime": 1798249082.6943083,
+    "ast_hash": "6f8e3ae9a9ba57eb00e8074b4f2f0b43",
     "semantic_hash": ""
   },
   "server/__tests__/integration/dfd-items-context-reuse-01-mysql-smoke.test.ts": {
@@ -19135,18 +19135,18 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdAssistedProposals.tsx": {
-    "mtime": 1798247883.7163725,
-    "ast_hash": "d12fdbe3f1123f516bd4a0d970139c8e",
+    "mtime": 1798248758.7524962,
+    "ast_hash": "68b4e8dcb2d57d4417dfce54ccbcbacd",
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdProposalView.ts": {
-    "mtime": 1798247883.7163725,
-    "ast_hash": "9588ebd492a7d8980cb30b638ebbc787",
+    "mtime": 1798248758.75263,
+    "ast_hash": "53c54038b4cf4a3ac76590e5b0a76a6e",
     "semantic_hash": ""
   },
   "client/src/dfd-assisted-proposals.test.ts": {
-    "mtime": 1798247883.7248049,
-    "ast_hash": "473bc6e296c503edc1778a7d66a965c4",
+    "mtime": 1798248786.4349768,
+    "ast_hash": "c0307f35021b44cfdc2b8b399572a970",
     "semantic_hash": ""
   },
   "server/__tests__/dfdFieldProposalContract.test.ts": {
@@ -19205,8 +19205,18 @@
     "semantic_hash": ""
   },
   "server/domain/documentFieldProposals.ts": {
-    "mtime": 1798248429.0828545,
-    "ast_hash": "6127746397cae3bd3663db9e62fb6673",
+    "mtime": 1798248992.2449918,
+    "ast_hash": "6825155ef870f45c23a9f2060d2d0b56",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/fast-procurement-01-mysql-smoke.test.ts": {
+    "mtime": 1798249244.509469,
+    "ast_hash": "ef47c6466dfbc3236df64b44c2070cde",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/fast-procurement-01-document-proposals.test.ts": {
+    "mtime": 1798249193.2796361,
+    "ast_hash": "d3712bb9e9aa4a41e9e43587b33c45be",
     "semantic_hash": ""
   }
 }

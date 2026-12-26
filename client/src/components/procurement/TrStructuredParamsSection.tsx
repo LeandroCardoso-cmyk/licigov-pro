@@ -69,7 +69,6 @@ export default function TrStructuredParamsSection({ processId, onChanged }: TrSt
   const proposals = trProposals(live);
   const built = buildTrValues(live, edits);
   const changedCount = Object.keys(built.values).length;
-  const open = pending.length > 0;
 
   const save = async (values: Record<string, unknown>, fromDefaults?: string[]) => {
     setNotice(null);
@@ -78,6 +77,7 @@ export default function TrStructuredParamsSection({ processId, onChanged }: TrSt
       setEdits({}); setEditing({}); setConfirmProposals(false);
       setNotice({ kind: "ok", text: r.recorded > 0 ? `${r.recorded} parâmetro(s) confirmado(s). O Edital reaproveita estes dados.` : "Nada mudou." });
       await utils.procurementProcess.trStructuredParams.invalidate({ processId });
+      await utils.procurementProcess.boundTemplateComposition.invalidate();   // pendências da minuta do TR pelo modelo
       await utils.procurementProcess.editalTemplatePreparation.invalidate();
       await utils.procurementProcess.editalTemplatePreflight.invalidate();
       onChanged?.();
@@ -96,7 +96,7 @@ export default function TrStructuredParamsSection({ processId, onChanged }: TrSt
   };
 
   return (
-    <details open={open} className="mt-5 rounded-xl border border-border bg-card" aria-label="Parâmetros estruturados da contratação">
+    <details className="mt-5 rounded-xl border border-border bg-card" aria-label="Parâmetros estruturados da contratação">
       <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-foreground">
         Parâmetros estruturados da contratação
         <span className="ml-2 text-xs font-normal text-muted-foreground">

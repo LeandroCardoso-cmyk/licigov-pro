@@ -13,7 +13,7 @@ export interface DfdProposalSet {
   readonly divergences: readonly { readonly name: string; readonly label: string; readonly documentValue: string; readonly registeredValue: string; readonly excerpt: string }[];
   readonly registered: readonly { readonly label: string; readonly value: string }[];
   readonly warnings: readonly string[];
-  readonly source: { readonly stagingId: number; readonly fileName: string; readonly status: string; readonly revision: number; readonly contentHash: string } | null;
+  readonly source: { readonly stagingId: number; readonly fileName: string; readonly status: string; readonly revision: number; readonly contentHash: string; readonly documentKind?: "dfd" | "etp" | "tr" } | null;
   readonly explanation: { readonly executionId: string; readonly promptVersion: string };
 }
 

@@ -9,10 +9,13 @@ import { PROCESS_SCOPE_SOURCES, instrumentKindOfPath, isContractMinutePath, isEx
 import { labelOfVariable } from "../../domain/institutionalTemplates/progressiveDraft";
 import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAuthority";
-import { authorityEntryOf } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
+import { authorityEntryOf, type EntryPoint } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
 import type { VariableCatalog2, VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
+import { listContextFacts } from "../../db/procurementContext";
+import { ADJUDICATION_DECISION_TEXT, adjudicationFormSelection } from "../../domain/adjudicationFormSelection";
 import { listProcessQuotesForSources } from "../../db/procurement";
-import { DOCUMENT_PROPOSAL_PROFILES, registeredTextFor } from "../../domain/documentFieldProposals";
+import { DOCUMENT_PROPOSAL_PROFILES, divergentRegisteredTexts, registeredTextFor } from "../../domain/documentFieldProposals";
+import { TR_ADJUDICATION_VARIABLE } from "./editalContextReuse";
 import { ART23_PARAMETROS, PP_QUADRO_FONTES, PP_QUADRO_PARAMETROS } from "../../../shared/ppTableRules";
 
 const EVIDENCE_PATHS: readonly string[] = [...new Set(Object.values(DOCUMENT_PROPOSAL_PROFILES).flatMap((p) => p.evidence.map((e) => e.path)))];
@@ -48,11 +51,21 @@ export interface GovernedCaptureView {
   readonly currentBySource: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** Textos do registro do processo (de qualquer documento) que apoiam o reaproveitamento e as propostas; só leitura. */
   readonly registeredTexts?: Readonly<Record<string, string>>;
+  /** Licitação — pendências com origem própria (fora da captura): rótulo do catálogo e onde se resolvem. Só orientação. */
+  readonly elsewhere?: Readonly<Record<string, { readonly label: string; readonly where: string | null }>>;
 }
+
+const ENTRY_LABEL: Partial<Record<EntryPoint, string>> = {
+  TR_SECTION: "Em “Parâmetros estruturados da contratação”, na aba do TR", ORG_PROFILE: "No Perfil de Licitações do órgão", PLATFORM_PROFILE: "No Perfil de Licitações do órgão",
+  ITEMS: "Nos Itens da contratação", PRICE_RESEARCH: "Na Pesquisa de Preços e no orçamento", PROCESS_BUDGET: "Na dotação orçamentária do processo",
+  ORG_REGISTRY: "No cadastro do órgão", REQUESTING_UNIT: "Na unidade requisitante", CERTAME_CONFIG: "Na preparação do Edital",
+};
 
 /** `pendingPaths` = caminhos `vars.<nome>` ausentes (MISSING_REQUIRED do preflight BLOQUEADO ou lacunas da minuta progressiva). */
 export async function computeGovernedCapture(p: {
   readonly organizationId: number; readonly processId: string; readonly catalog: VariableCatalog2; readonly pendingPaths: readonly string[];
+  /** Orienta onde resolver o que tem origem própria (só Licitação: as telas indicadas são dela). */
+  readonly guideElsewhere?: boolean;
   /**
    * DIRECT-CONTRACT-EXTINCTION-DELTA-01 — captura dos fatos da EXTINÇÃO de um contrato de origem Direta: o registro é o do próprio contrato
    * (`<contrato>:extinction`), só os caminhos da extinção são oferecidos e a gravação usa `governed.recordContractExtinctionFields`. O registro
@@ -107,13 +120,44 @@ export async function computeGovernedCapture(p: {
   const processSection = instrumentRecord ? undefined : (record?.raw.sections as Record<string, Record<string, unknown>> | undefined)?.PROCESS;
   for (const f of blockingFields) {
     const text = f.type === "text" || f.type === "string" ? registeredTextFor(f.name, processSection) : null;
-    if (text) { enriched.push({ ...f, suggestedValue: text.value, suggestedFrom: text.from }); continue; }
+    if (text) {
+      const own = currentBySource[f.source]?.[f.path];
+      enriched.push({ ...f, ...(typeof own === "string" ? { currentValue: own } : {}), suggestedValue: text.value, suggestedFrom: text.from });
+      continue;
+    }
     if (f.type !== "table" && f.type !== "list") { enriched.push(f); continue; }
     const cur = currentBySource[f.source]?.[f.path];
     const withCurrent = cur !== undefined ? { ...f, currentValue: cur } : f;
     enriched.push(cur === undefined ? { ...withCurrent, ...(await suggestionsFor(f.name, p.organizationId, p.processId)) } : withCurrent);
   }
-  return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields: enriched, currentBySource, ...(processSection ? { registeredTexts: evidenceTexts(processSection) } : {}) };
+  const captured = new Set(enriched.map((f) => f.name));
+  const elsewhere = Object.fromEntries((p.guideElsewhere ? p.pendingPaths : []).flatMap((path) => {
+    const def = byName.get(path.replace(/^vars\./, ""));
+    if (!def || captured.has(def.name)) return [];
+    const entry = authorityEntryOf(def.name)?.entry;
+    return [[def.name, { label: labelOfVariable(def, def.name), where: def.type === "document_ref" ? "Em “Documentos citados”, quando houver versão oficial" : (entry && ENTRY_LABEL[entry]) ?? null }]];
+  }));
+  return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields: enriched, currentBySource, ...(processSection ? { registeredTexts: evidenceTexts(processSection) } : {}), ...(p.guideElsewhere ? { elsewhere } : {}) };
+}
+
+/**
+ * LICIGOV-FAST-PROCUREMENT-01 — textos do ETP/TR que diferem do documento anterior (ex.: a justificativa do DFD foi corrigida depois). A pessoa vê os dois
+ * e decide; nada é trocado sozinho. `null` ⇒ nenhuma diferença.
+ */
+export async function computeTextDivergences(p: { readonly organizationId: number; readonly processId: string; readonly catalog: VariableCatalog2 }): Promise<GovernedCaptureView | null> {
+  const record = await readGovernedRecord(p.organizationId, "PROCESS", p.processId, p.catalog).catch(() => undefined);
+  const section = (record?.raw.sections as Record<string, Record<string, unknown>> | undefined)?.PROCESS;
+  // Forma de adjudicação digitada no TR ≠ decisão confirmada depois nos Itens: mesma regra (mostra as duas, não troca).
+  const adjVar = p.catalog.vars.find((v) => v.name === TR_ADJUDICATION_VARIABLE && v.source === "PROCESS");
+  const declared = adjVar && section ? section[adjVar.path] : undefined;
+  const form = typeof declared === "string" && declared ? adjudicationFormSelection(await listContextFacts(p.organizationId, p.processId)).form : null;
+  const decided = form ? ADJUDICATION_DECISION_TEXT[form] : null;
+  const names = [...divergentRegisteredTexts(section), ...(decided && decided !== declared && adjVar!.enumValues?.includes(decided) ? [TR_ADJUDICATION_VARIABLE] : [])];
+  if (names.length === 0) return null;
+  const view = await computeGovernedCapture({ ...p, pendingPaths: names.map((n) => `vars.${n}`) });
+  const blockingFields = view.blockingFields.map((f) => (f.name === TR_ADJUDICATION_VARIABLE
+    ? { ...f, currentValue: declared, suggestedValue: decided!, suggestedFrom: "forma de adjudicação confirmada no processo" } : f));
+  return blockingFields.length ? { ...view, blockingFields } : null;
 }
 
 const evidenceTexts = (section: Readonly<Record<string, unknown>>): Record<string, string> => Object.fromEntries(

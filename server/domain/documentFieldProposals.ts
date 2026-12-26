@@ -97,6 +97,17 @@ export const REGISTERED_TEXT_REUSE: Readonly<Record<string, { readonly path: str
   "tr.garantiaProduto": { path: "etp.manutencaoAssistencia", from: "manutenção e assistência técnica, no ETP" },
 };
 
+const sameText = (a: string, b: string): boolean => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+
+/** Campos cujo texto registrado difere HOJE do texto do documento anterior. A diferença pode ser intencional: só é mostrada. */
+export function divergentRegisteredTexts(processSection: Readonly<Record<string, unknown>> | undefined): readonly string[] {
+  return Object.keys(REGISTERED_TEXT_REUSE).filter((name) => {
+    const own = processSection && Object.hasOwn(processSection, name) ? processSection[name] : undefined;
+    const source = registeredTextFor(name, processSection);
+    return typeof own === "string" && own.trim() !== "" && source !== null && !sameText(own, source.value);
+  });
+}
+
 /** Texto a oferecer para o campo, ou `null`. Texto vazio ou com pendência em aberto não é reaproveitado. */
 export function registeredTextFor(name: string, processSection: Readonly<Record<string, unknown>> | undefined): { readonly value: string; readonly from: string } | null {
   const reuse = Object.hasOwn(REGISTERED_TEXT_REUSE, name) ? REGISTERED_TEXT_REUSE[name] : undefined;
