@@ -10,6 +10,8 @@
  * Evidência: MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED (nenhum ato humano/jurídico é simulado como real).
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { documentReferenceSnapshot } from "../../domain/documentReference";
+import { EVIDENCE_SNAPSHOT_PREFIX } from "../../domain/directLegalOpinionTracking";
 import mysql from "mysql2/promise";
 
 vi.mock("../../storage", async (orig) => ({
@@ -374,6 +376,7 @@ describe.skipIf(!DB)("LG-OVERNIGHT-C3-FAST-DOMAINS-01 — reaproveitamento de da
     expect(nc.valorAtual).toMatchObject({ status: "DIVERGENTE", value: 1350000 });
     expect(nc["historico.instrumentosAnteriores"].value).toEqual(["Termo Aditivo nº 1 — alteração quantitativa (TA 1/2026 sintético)"]);
     expect(sugs(n, "instrument")).toMatchObject({ "decisoes.aditivoProrrogacaoVigencia": true, "aditivo.dataFimNovoPeriodo": "2027-12-31" });
+    expect(sugs(n, "instrument")["aditivo.valorAtualizadoPosterior"]).toBeUndefined();                 // valor registrado é de antes do 1º termo: nada é calculado sobre ele
   }, 240_000);
 
   it("D — parecer: abrir não executa IA; o relatório começa pelos fatos do pedido e a versão nova vira ponto a conferir", async () => {
@@ -402,9 +405,19 @@ describe.skipIf(!DB)("LG-OVERNIGHT-C3-FAST-DOMAINS-01 — reaproveitamento de da
     expect(ctx2.reportStarter.pointsToVerify).toEqual([expect.stringContaining(`já existe a versão ${tr.version + 1}`)]);
     await conn.execute("UPDATE document_references SET snapshot = REPEAT('0', 32) WHERE organization_id = ? AND request_id = ?", [ORG, r.requestId]);
     expect(((await mgr.legalOpinionWorkspace.loadContext({ workspaceId: workspace.id })) as any).reportStarter.pointsToVerify.join(" ")).toMatch(/não foi possível confirmar/);
-    const other: any = await xmgr.legalOpinionWorkspace.loadContext({ workspaceId: workspace.id }).catch(() => null);
-    expect(other?.reportStarter ?? null).toBeNull();                                                 // outro órgão não lê nada do pedido
-    expect(JSON.stringify(other ?? {})).not.toContain("Conferência jurídica");
+    // Evidência do checklist da Direta: conferida pelo hash do arquivo anexado, não como documento oficial.
+    const evId = `EV${RUN}`.slice(0, 20); const hash = "a".repeat(64);
+    const [{ origem }] = await rows("SELECT reference_process_id origem FROM legal_opinion_workspaces WHERE id = ? AND organization_id = ?", [workspace.id, ORG]);
+    await conn.execute("INSERT INTO required_documents (id, organization_id, workspace_id, name, status, content_hash) VALUES (?, ?, ?, 'Proposta sintética', 'validado', ?)", [evId, ORG, origem, hash]);
+    await conn.execute("UPDATE document_references SET origin_domain = 'contratacao_direta', document_id = ?, version = 1, snapshot = ? WHERE organization_id = ? AND request_id = ?",
+      [evId, documentReferenceSnapshot("contratacao_direta", evId, 1, `${EVIDENCE_SNAPSHOT_PREFIX}${hash}`), ORG, r.requestId]);
+    expect(((await mgr.legalOpinionWorkspace.loadContext({ workspaceId: workspace.id })) as any).reportStarter.pointsToVerify).toEqual([]);
+    await conn.execute("UPDATE required_documents SET content_hash = ? WHERE id = ? AND organization_id = ?", ["b".repeat(64), evId, ORG]);   // arquivo trocado depois do pedido
+    expect(((await mgr.legalOpinionWorkspace.loadContext({ workspaceId: workspace.id })) as any).reportStarter.pointsToVerify).toHaveLength(1);
+    const other: any = await xmgr.legalOpinionWorkspace.loadContext({ workspaceId: workspace.id });
+    expect(other.workspace).toBeNull();
+    expect(other.reportStarter).toBeNull();                                                 // outro órgão não lê nada do pedido
+    expect(JSON.stringify(other)).not.toContain("Conferência jurídica");
     expect((await rows("SELECT COUNT(*) n FROM legal_opinion_drafts WHERE organization_id = ? AND workspace_id = ?", [ORG, workspace.id]))[0].n).toBe(0);   // nada foi redigido pelo sistema
   }, 120_000);
 });

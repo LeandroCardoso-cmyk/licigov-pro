@@ -78,15 +78,15 @@ export const contractRecordsOf = (ws: ContractWorkspace): ContractRecords => ({
   manager: ws.manager ?? "", inspector: ws.inspector ?? "",
 });
 
-/** Instrumentos FORMALIZADOS do contrato (aditivo finalizado; apostilamento com ato registrado). `before` exclui o próprio termo e os posteriores do mesmo tipo. */
-export async function formalizedInstruments(organizationId: number, contractId: string, before?: { kind: PriorInstrument["kind"]; sequence: number }): Promise<PriorInstrument[]> {
+/** Instrumentos FORMALIZADOS do contrato (aditivo finalizado; apostilamento com ato registrado). `except` exclui o próprio termo; conta a formalização, não a numeração. */
+export async function formalizedInstruments(organizationId: number, contractId: string, except?: { kind: PriorInstrument["kind"]; sequence: number }): Promise<PriorInstrument[]> {
   const [addenda, apostilles] = await Promise.all([listContractAddenda(contractId, organizationId), listContractApostilles(contractId, organizationId)]);
   const acts = await Promise.all(apostilles.map(async (a) => ({ a, act: (await listDecisions(organizationId, APOSTILLE_FORMALIZATION_SUBJECT, apostilleFormalizationSubjectId(contractId, a.id))).at(-1) })));
   const all: PriorInstrument[] = [
-    ...addenda.filter((a) => a.status === "finalizado").map((a) => ({ kind: "aditivo" as const, sequence: a.sequence, subtype: a.addendumType, newValue: a.newValue, newTerm: a.newTerm ?? "", reference: a.documentReference })),
-    ...acts.flatMap(({ a, act }) => (act ? [{ kind: "apostilamento" as const, sequence: a.sequence, subtype: a.kind, newValue: a.newValue, newTerm: "", reference: act.basisReference }] : [])),
+    ...addenda.filter((a) => a.status === "finalizado").map((a) => ({ kind: "aditivo" as const, sequence: a.sequence, subtype: a.addendumType, newValue: a.newValue, newTerm: a.newTerm ?? "", reference: a.documentReference, formalizedAt: a.updatedAt })),
+    ...acts.flatMap(({ a, act }) => (act ? [{ kind: "apostilamento" as const, sequence: a.sequence, subtype: a.kind, newValue: a.newValue, newTerm: "", reference: act.basisReference, formalizedAt: act.decidedAt }] : [])),
   ];
-  return before ? all.filter((x) => x.kind !== before.kind || x.sequence < before.sequence) : all;
+  return except ? all.filter((x) => x.kind !== except.kind || x.sequence !== except.sequence) : all;
 }
 
 async function contractItems(organizationId: number, processId: string): Promise<ContractItemRecord[]> {
@@ -153,10 +153,12 @@ export async function getContractFieldsState(p: { organizationId: number; contra
       getContractingSubjectView(p.organizationId, ws.originProcess), getDirectInstructionState(p.organizationId, ws.originProcess),
       getCurrentDecision(null, p.organizationId, "direct_procurement.ratification", ws.originProcess),
     ]);
+    const managerChangePending = target === "contract_extinction" && (await listContractApostilles(ws.id, p.organizationId))
+      .some((a) => a.kind === "gestor" && !prior.some((x) => x.kind === "apostilamento" && x.sequence === a.sequence));
     const originWs = await getDirectProcurementWorkspace(ws.originProcess, p.organizationId);
     const writable = writableProcessPaths(catalog, target === "contract_extinction" ? "extinction" : "minute");
     const currentFields = only(sectionOf(ownRecord, "PROCESS"), writable);
-    const own = target === "contract_extinction" ? contractExtinctionFacts(contractRecordsOf(ws), prior) : directContractMinuteFacts({
+    const own = target === "contract_extinction" ? contractExtinctionFacts(contractRecordsOf(ws), managerChangePending) : directContractMinuteFacts({
       contract: contractRecordsOf(ws), procurementType: originWs?.procurementType ?? "", processNumber: originWs?.processNumber ?? "", legalBasis: originWs?.legalBasis ?? "",
       ratification: instruction?.ratificationApplies && ratification?.outcome === "ratificado" ? { decidedAt: ratification.decidedAt, basisReference: ratification.basisReference } : null,
     });

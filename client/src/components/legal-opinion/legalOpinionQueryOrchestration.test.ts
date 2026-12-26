@@ -8,6 +8,7 @@
  * "resultado cognitivo vazio válido" e "falha/indisponibilidade do apoio".
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   REASONING_QUERY_OPTIONS, reasoningQueryEnabled, reasoningViewState,
 } from "./legalOpinionQueryOrchestration";
@@ -41,6 +42,11 @@ describe("Parecer · orquestração de queries (anti-batching do httpBatchLink)"
   describe("apoio de IA só a pedido da pessoa", () => {
     it("abrir o trabalho (contexto carregado) NÃO aciona a IA", () => {
       expect(reasoningQueryEnabled({ workspaceSelected: true, contextLoaded: true, requested: false })).toBe(false);
+    });
+    it("trocar de trabalho sempre descarta o pedido de IA anterior (sair e voltar não reexecuta)", () => {
+      const src = readFileSync("client/src/components/legal-opinion/LegalOpinionHome.tsx", "utf8");
+      expect(src).toContain("const openWorkspace = (id: string) => { setReasoningRequestedFor(null); setWorkspaceId(id); };");
+      expect(src.match(/setWorkspaceId\b/g)).toHaveLength(2);   // declaração do estado e openWorkspace: nenhum outro caminho troca de trabalho
     });
     it("nenhum gatilho automático repete a execução (foco, remontagem, reconexão, nova tentativa)", () => {
       expect(REASONING_QUERY_OPTIONS).toEqual({ retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnMount: false, refetchOnReconnect: false });

@@ -46,6 +46,8 @@ export default function LegalOpinionHome() {
   const { hasRole, isLoading: roleLoading } = useOrgRole();
   const canReason = !roleLoading && hasRole("operator");
   const [reasoningRequestedFor, setReasoningRequestedFor] = React.useState<string | null>(null);
+  // Trocar de trabalho — inclusive sair e voltar ao mesmo — descarta o pedido anterior: a IA só executa por novo clique.
+  const openWorkspace = (id: string) => { setReasoningRequestedFor(null); setWorkspaceId(id); };
   const reasoningEnabled = canReason && reasoningQueryEnabled({ workspaceSelected: enabled, contextLoaded: Boolean(ctx), requested: enabled && reasoningRequestedFor === workspaceId });
   const {
     data: reasoning, isFetching: reasoningFetching, isError: reasoningIsError, refetch: refetchReasoning,
@@ -79,8 +81,8 @@ export default function LegalOpinionHome() {
         {/* Coluna esquerda: caixa / painel */}
         <div className="space-y-4 lg:col-span-2">
           {tab === "inbox"
-            ? <InstitutionalInbox onOpenWorkspace={setWorkspaceId} />
-            : <LawyerDashboard onOpenWorkspace={setWorkspaceId} />}
+            ? <InstitutionalInbox onOpenWorkspace={openWorkspace} />
+            : <LawyerDashboard onOpenWorkspace={openWorkspace} />}
           <StandaloneOpinionRequest />
         </div>
 
@@ -111,7 +113,7 @@ export default function LegalOpinionHome() {
                   workspace selecionado sem mutação e sem reload. */}
               <button
                 type="button"
-                onClick={() => setWorkspaceId("")}
+                onClick={() => openWorkspace("")}
                 className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition hover:text-foreground"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Voltar à caixa
@@ -149,7 +151,7 @@ export default function LegalOpinionHome() {
                 <div className="space-y-5">
                   <LegalOpinionEditor workspaceId={workspaceId} hasDraft={hasDraft} draft={ctx?.draft ?? null} loading={isLoading} reportStarter={signed ? null : ctx?.reportStarter ?? null} />
                   {hasDraft && <LegalOpinionViewer draft={ctx?.draft ?? null} />}
-                  <SignaturePanel workspaceId={workspaceId} signed={signed} onReturned={() => setWorkspaceId("")} />
+                  <SignaturePanel workspaceId={workspaceId} signed={signed} onReturned={() => openWorkspace("")} />
                 </div>
               </Section>
 

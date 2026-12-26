@@ -32,6 +32,13 @@ describe("Contratação Direta — instrução", () => {
     expect(f["cd.alineaServicoTecnico"]).toBe("c");
     expect(f["cd.incisoDispensaValor"]).toBeUndefined();
   });
+  it("contradição vale para qualquer redação, inclusive dispositivo fora do catálogo; e a origem resumida não a repete", () => {
+    for (const [procurementType, legalBasis] of [["dispensa", "Art. 74, III"], ["dispensa", "Art. 74 da Lei 14.133/2021"], ["dispensa", "art. 74, caput"], ["inexigibilidade", "Art. 75, IX"], ["inexigibilidade", "arts. 75, IV, e"]] as const) {
+      expect(byPath(directInstructionFacts(direct({ procurementType, legalBasis })))["fundamentoContratacaoDireta"], legalBasis).toBeUndefined();
+      expect(byPath(directContractMinuteFacts({ contract: CONTRACT, procurementType, processNumber: "1/2026", legalBasis, ratification: null }))["contrato.origemResumo"], legalBasis).toBeUndefined();
+    }
+    expect(byPath(directContractMinuteFacts({ contract: CONTRACT, procurementType: "dispensa", processNumber: "1/2026", legalBasis: "Art. 75, II, da Lei nº 14.133/2021", ratification: null }))["contrato.origemResumo"]).toBe("Dispensa de licitação — Processo nº 1/2026, Art. 75, II, da Lei nº 14.133/2021");
+  });
   it("fundamento de outro tipo (art. 74 numa dispensa) é contradição: nada dele é transcrito", () => {
     const f = byPath(directInstructionFacts(direct({ legalBasis: "art. 74, I" })));
     expect(f["fundamentoContratacaoDireta"]).toBeUndefined();
@@ -104,6 +111,20 @@ describe("Contrato", () => {
     expect(currentContractValue(CONTRACT, [prior(), prior({ kind: "apostilamento", subtype: "reajuste", newValue: 1250 })])).toBeUndefined();
     expect(byPath(contractFacts({ contract: CONTRACT, prior: [prior()], directContractor: null, items: [] }))["historico.valorInicialAtualizado"]).toBeUndefined();
   });
+  it("instrumento formalizado sem valor informado não é “sem alteração”: valor vigente e base ficam para a pessoa", () => {
+    for (const x of [prior({ newValue: 0 }), prior({ newValue: 0, subtype: "quantitativo" }), prior({ newValue: 0, subtype: "qualitativo" }), prior({ kind: "apostilamento", subtype: "legal", newValue: 0 })]) {
+      expect(currentContractValue(CONTRACT, [x])).toBeUndefined();
+      const f = byPath(contractFacts({ contract: CONTRACT, prior: [x], directContractor: null, items: [] }));
+      expect(f["valorAtual"]).toBeUndefined();
+      expect(f["historico.valorInicialAtualizado"]).toBeUndefined();
+    }
+    expect(currentContractValue(CONTRACT, [prior({ subtype: "prazo", newValue: 0 }), prior({ kind: "apostilamento", subtype: "gestor", newValue: 0 })])!.cents).toBe(100000);
+  });
+  it("formalização fora da ordem da numeração ⇒ nenhum valor vigente é presumido", () => {
+    const [a, b] = [prior({ sequence: 1, newValue: 1300 }), prior({ sequence: 2, newValue: 1200 })];
+    expect(currentContractValue(CONTRACT, [{ ...a, formalizedAt: "2026-05-02" }, { ...b, formalizedAt: "2026-05-01" }])).toBeUndefined();
+    expect(currentContractValue(CONTRACT, [{ ...a, formalizedAt: "2026-05-01" }, { ...b, formalizedAt: "2026-05-02" }])!.cents).toBe(120000);
+  });
   it("itens: descrição, unidade e quantidade da contratação; preço contratado nunca é presumido", () => {
     const items = [{ description: "Notebook", unit: "un", quantity: 3 }, { description: "Mouse", unit: "un", quantity: null }];
     const facts = contractFacts({ contract: CONTRACT, prior: [], directContractor: null, items });
@@ -124,9 +145,9 @@ describe("Contrato", () => {
     expect(f["gestorContrato"]).toBe("Gestor sintético");
     expect(byPath(directContractMinuteFacts({ ...p, ratification: null }))["contrato.atoAutorizacaoContratacao"]).toBeUndefined();
   });
-  it("extinção: só o gestor registrado, e nunca o que um apostilamento formalizado substituiu", () => {
-    expect(contractExtinctionFacts(CONTRACT, []).map((f) => f.path)).toEqual(["gestorContrato"]);
-    expect(contractExtinctionFacts(CONTRACT, [prior({ kind: "apostilamento", subtype: "gestor", newValue: 0 })])).toEqual([]);
+  it("extinção: só o gestor registrado, e nunca o de um apostilamento ainda não formalizado", () => {
+    expect(contractExtinctionFacts(CONTRACT, false).map((f) => f.path)).toEqual(["gestorContrato"]);
+    expect(contractExtinctionFacts(CONTRACT, true)).toEqual([]);
   });
 });
 
@@ -157,6 +178,24 @@ describe("Aditivo e apostilamento", () => {
     const f = add({ addendumType: "quantitativo", newValue: 1250 }, { instrument: { "decisoes.aditivoAcrescimoQuantitativo": false } });
     expect(f["aditivo.valorAcrescimo"]).toBeUndefined();
     expect(f["aditivo.listaAlteracoes"]).toBeUndefined();
+  });
+  it("valor registrado antes do último instrumento formalizado ⇒ nenhuma conta sobre base vencida", () => {
+    const stale = { contract: { valorAtual: 100000, "historico.valorInicialAtualizado": 100000 } };
+    const ta1 = prior({ subtype: "quantitativo", newValue: 1200 });
+    for (const newValue of [1500, 1100]) {
+      const f = add({ addendumType: "quantitativo", newValue }, stale, [ta1]);
+      expect(Object.keys(f).filter((k) => /Acrescimo|Supress|reflexo/i.test(k))).toEqual([]);
+      expect(f["aditivo.valorAtualizadoPosterior"]).toBe(newValue * 100);
+    }
+    expect(add({}, stale, [ta1])["aditivo.valorAtualizadoPosterior"]).toBeUndefined();
+    // Corrigido pela pessoa, volta a calcular: 1.200 → 1.100 é supressão.
+    expect(add({ addendumType: "quantitativo", newValue: 1100 }, { contract: { ...stale.contract, valorAtual: 120000 } }, [ta1])).toMatchObject({ "decisoes.aditivoSupressaoQuantitativa": true, "aditivo.valorSupressao": 10000, "aditivo.percentualSupressao": 10 });
+  });
+  it("reajuste formalizado depois muda a base: sem percentual; prorrogação anterior sem texto: sem vigência presumida", () => {
+    const f = add({ addendumType: "quantitativo", newValue: 1500 }, { contract: { "historico.valorInicialAtualizado": 100000 } }, [prior({ kind: "apostilamento", subtype: "reajuste", newValue: 1200 })]);
+    expect(f["aditivo.valorAcrescimo"]).toBe(30000);
+    expect(f["aditivo.percentualAcrescimo"]).toBeUndefined();
+    expect(add({ addendumType: "valor", newValue: 1500 }, {}, [prior({ subtype: "prazo", newValue: 0 })])["aditivo.vigenciaPosterior"]).toBeUndefined();
   });
   it("valor vigente ambíguo ⇒ nenhuma conta", () => {
     const f = add({ addendumType: "quantitativo", newValue: 1500 }, {}, [prior(), prior({ kind: "apostilamento", subtype: "reajuste", newValue: 1250 })]);

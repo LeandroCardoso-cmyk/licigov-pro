@@ -127,6 +127,15 @@ export const DIRECT_FORM_LABEL: Readonly<Record<string, string>> = Object.freeze
   dispensa: "Dispensa de licitação", inexigibilidade: "Inexigibilidade de licitação",
 });
 
+/**
+ * O fundamento cita artigo da OUTRA forma de contratação (art. 74 = inexigibilidade; art. 75 = dispensa)? Vale para qualquer redação, inclusive
+ * dispositivo que o catálogo de hipóteses não tem ("Art. 74, caput"): contradição se resolve no enquadramento, nunca é transcrita.
+ */
+export function contradictoryDirectBasis(procurementType: string, legalBasis: string): boolean {
+  const other = procurementType === "dispensa" ? "74" : procurementType === "inexigibilidade" ? "75" : null;
+  return other !== null && new RegExp(`\\bart(?:igos?|s)?\\.?\\s*${other}\\b`, "i").test(legalBasis);
+}
+
 /** Hipótese do catálogo legal → opção do modelo da instrução. Hipótese sem opção própria (ex.: credenciamento) ⇒ nenhuma sugestão. */
 function instructionHypothesis(id: string): string | undefined {
   if (id === "art75-I" || id === "art75-II") return "dispensa_valor";
@@ -158,9 +167,7 @@ export function directInstructionFacts(r: DirectInstructionRecords): RegisteredF
   };
   add("cd.formaContratacao", DIRECT_FORM_LABEL[r.procurementType], "Tipo do processo");
   const basis = clean(r.legalBasis);
-  // Fundamento de OUTRO tipo (ex.: art. 74 numa dispensa) é contradição a resolver no enquadramento: nada dele é transcrito.
-  const coherent = !basis || findHypothesis(r.procurementType, basis) !== null || findHypothesis("", basis) === null;
-  if (basis && coherent) {
+  if (basis && !contradictoryDirectBasis(r.procurementType, basis)) {
     add("fundamentoContratacaoDireta", basis, "Enquadramento registrado no processo");
     const h = findHypothesis(r.procurementType, basis);
     if (h) {
@@ -205,11 +212,16 @@ export interface ContractRecords {
   readonly manager: string;
   readonly inspector: string;
 }
-/** Instrumento já FORMALIZADO do contrato (minuta em elaboração não conta). `newValue` em reais; 0 = não altera valor. */
+/** Instrumento já FORMALIZADO do contrato (minuta em elaboração não conta). `newValue` em reais; 0 = valor NÃO INFORMADO (não é "sem alteração"). */
 export interface PriorInstrument {
   readonly kind: "aditivo" | "apostilamento"; readonly sequence: number; readonly subtype: string; readonly newValue: number; readonly newTerm: string;
   readonly reference: string;
+  /** Quando foi formalizado (ISO, comparável dentro do mesmo tipo): a numeração pode não seguir a ordem da formalização. */
+  readonly formalizedAt?: string;
 }
+/** Tipos que, por natureza, não mexem no valor. Os demais, sem valor informado, deixam o valor vigente DESCONHECIDO. */
+const VALUE_NEUTRAL: ReadonlySet<string> = new Set(["prazo", "gestor", "fiscal"]);
+const mayAlterValue = (x: PriorInstrument): boolean => reaisToCents(x.newValue) !== undefined || !VALUE_NEUTRAL.has(x.subtype);
 export interface ContractItemRecord { readonly description: string; readonly unit: string; readonly quantity: number | null }
 
 const ADDENDUM_SUBTYPE: Readonly<Record<string, string>> = { prazo: "prorrogação de prazo", valor: "alteração de valor", quantitativo: "alteração quantitativa", qualitativo: "alteração qualitativa" };
@@ -233,15 +245,20 @@ const sameName = (a: string, b: string): boolean => {
   return n(a) !== "" && n(a) === n(b);
 };
 
-/** Valor vigente antes do termo: o do último instrumento formalizado que alterou valor; aditivo e apostila com valor ao mesmo tempo ⇒ a pessoa informa. */
+/**
+ * Valor vigente antes do termo: o do último instrumento formalizado que alterou valor. Fica para a pessoa quando algum que pode ter alterado não
+ * informa o valor, quando há aditivo e apostila com valor, ou quando a ordem de formalização não segue a numeração.
+ */
 export function currentContractValue(c: ContractRecords, prior: readonly PriorInstrument[]): { cents: number; origin: string } | undefined {
-  const withValue = prior.filter((x) => reaisToCents(x.newValue) !== undefined);
+  const withValue = prior.filter(mayAlterValue);
   if (withValue.length === 0) {
     const cents = reaisToCents(c.value);
     return cents === undefined ? undefined : { cents, origin: "Valor registrado no contrato (nenhum instrumento formalizado alterou o valor)" };
   }
-  if (new Set(withValue.map((x) => x.kind)).size > 1) return undefined;
-  const last = [...withValue].sort((a, b) => b.sequence - a.sequence)[0];
+  if (withValue.some((x) => reaisToCents(x.newValue) === undefined) || new Set(withValue.map((x) => x.kind)).size > 1) return undefined;
+  const ordered = [...withValue].sort((a, b) => a.sequence - b.sequence);
+  if (ordered.some((x, i) => i > 0 && (x.formalizedAt ?? "") < (ordered[i - 1].formalizedAt ?? ""))) return undefined;
+  const last = ordered[ordered.length - 1];
   return { cents: reaisToCents(last.newValue)!, origin: `Valor do ${last.kind === "aditivo" ? "termo aditivo" : "apostilamento"} nº ${last.sequence}, já formalizado` };
 }
 
@@ -270,12 +287,12 @@ export function contractFacts(p: {
   if (current) add("valorAtual", current.cents, current.origin, historyKnown ? undefined : "O contrato não nasceu no sistema: confira se houve alteração de valor antes do cadastro.");
   if (prior.length > 0) {
     add("historico.instrumentosAnteriores", prior.map((x) => `${x.kind === "aditivo" ? "Termo Aditivo" : "Apostilamento"} nº ${x.sequence} — ${(x.kind === "aditivo" ? ADDENDUM_SUBTYPE : APOSTILLE_SUBTYPE)[x.subtype] ?? x.subtype}${clean(x.reference) ? ` (${clean(x.reference)})` : ""}`),
-      "Instrumentos formalizados neste contrato", historyKnown ? undefined : "O contrato não nasceu no sistema: confira se há instrumentos anteriores que não estão registrados aqui.");
+      "Instrumentos formalizados neste contrato", `Complete a data de cada um.${historyKnown ? "" : " O contrato não nasceu no sistema: confira se há instrumentos anteriores que não estão registrados aqui."}`);
   } else if (historyKnown) {
     add("historico.instrumentosAnteriores", ["não há"], "Nenhum aditivo ou apostilamento formalizado neste contrato");
   }
-  // Reequilíbrio, repactuação e reajuste mudam a base: só sem nenhum instrumento de valor a base é o próprio valor do contrato.
-  if (historyKnown && prior.every((x) => reaisToCents(x.newValue) === undefined)) add("historico.valorInicialAtualizado", reaisToCents(c.value), "Valor registrado no contrato", "Sem reajuste, repactuação ou reequilíbrio formalizado: o valor inicial atualizado é o próprio valor do contrato.");
+  // Reequilíbrio, repactuação e reajuste mudam a base: só sem nenhum instrumento que possa ter alterado valor a base é o próprio valor do contrato.
+  if (historyKnown && !prior.some(mayAlterValue)) add("historico.valorInicialAtualizado", reaisToCents(c.value), "Valor registrado no contrato", "Sem reajuste, repactuação ou reequilíbrio formalizado: o valor inicial atualizado é o próprio valor do contrato.");
   return out;
 }
 
@@ -290,7 +307,10 @@ export function directContractMinuteFacts(p: {
   const form = DIRECT_FORM_LABEL[p.procurementType];
   add("decisoes.origemContratacao", "contratacao_direta", "Origem do contrato");
   add("formaContratacaoDireta", form, "Tipo do processo de origem");
-  if (form && clean(p.processNumber)) add("contrato.origemResumo", `${form} — Processo nº ${clean(p.processNumber)}${clean(p.legalBasis) ? `, ${clean(p.legalBasis)}, da Lei nº 14.133/2021` : ""}`, "Processo de Contratação Direta de origem");
+  const basis = clean(p.legalBasis);
+  if (form && clean(p.processNumber) && !contradictoryDirectBasis(p.procurementType, basis)) {
+    add("contrato.origemResumo", `${form} — Processo nº ${clean(p.processNumber)}${basis ? `, ${basis}${/14\.?133/.test(basis) ? "" : ", da Lei nº 14.133/2021"}` : ""}`, "Processo de Contratação Direta de origem");
+  }
   if (p.ratification && clean(p.ratification.basisReference)) {
     const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(p.ratification.decidedAt);
     add("contrato.atoAutorizacaoContratacao", `Ratificação da contratação direta — ${clean(p.ratification.basisReference)}${d ? `, de ${d[3]}/${d[2]}/${d[1]}` : ""}`, "Decisão de ratificação registrada");
@@ -300,9 +320,12 @@ export function directContractMinuteFacts(p: {
   return out;
 }
 
-/** Extinção: só a designação do gestor já registrada (e não alterada por apostilamento formalizado). Forma, motivo, fatos, datas e valores da extinção são sempre da pessoa. */
-export function contractExtinctionFacts(contract: ContractRecords, prior: readonly PriorInstrument[]): RegisteredFact[] {
-  return clean(contract.manager) && !prior.some((x) => x.kind === "apostilamento" && x.subtype === "gestor") ? [{ source: "PROCESS", path: "gestorContrato", value: clean(contract.manager), origin: "Gestor registrado no contrato", nature: "REGISTRADO" }] : [];
+/**
+ * Extinção: só a designação do gestor já registrada. O apostilamento de gestor atualiza o contrato já na criação: enquanto não é formalizado
+ * (`managerChangePending`), o nome registrado ainda não tem ato e não é sugerido. Forma, motivo, fatos, datas e valores são sempre da pessoa.
+ */
+export function contractExtinctionFacts(contract: ContractRecords, managerChangePending: boolean): RegisteredFact[] {
+  return clean(contract.manager) && !managerChangePending ? [{ source: "PROCESS", path: "gestorContrato", value: clean(contract.manager), origin: "Gestor registrado no contrato", nature: "REGISTRADO" }] : [];
 }
 
 // ─── Termos: aditivo e apostilamento ─────────────────────────────────────────────────────────────────────────────
@@ -333,7 +356,10 @@ export function addendumFacts(p: {
   const own = `Termo aditivo nº ${a.sequence}`;
   const justification = clean(a.justification);
   const recordedCurrent = p.recorded.contract["valorAtual"];
-  const before = typeof recordedCurrent === "number" ? recordedCurrent : currentContractValue(p.contract, p.prior)?.cents;
+  // O valor registrado no contrato pode ser de antes do último instrumento formalizado: se difere do que os instrumentos dizem, nenhuma conta é feita
+  // (a divergência aparece no próprio campo e a pessoa resolve).
+  const known = currentContractValue(p.contract, p.prior)?.cents;
+  const before = recordedCurrent === undefined || recordedCurrent === known ? known : undefined;
   const informed = reaisToCents(a.newValue);
   const changesValue = a.addendumType === "valor" || a.addendumType === "quantitativo";
   // Prazo e qualitativo sem novo valor informado: o aditivo registrado não altera valor. Nos demais, valor não informado fica para a pessoa.
@@ -354,7 +380,8 @@ export function addendumFacts(p: {
   if (active.length) add("aditivo.listaAlteracoes", active, "Cláusulas marcadas neste termo");
 
   const isOn = (path: string) => (path in p.recorded.instrument ? p.recorded.instrument[path] === true : clauses.has(path));
-  const base = p.recorded.contract["historico.valorInicialAtualizado"];
+  // Reajuste, repactuação ou reequilíbrio formalizado depois do registro muda a base: o percentual fica para a pessoa.
+  const base = p.prior.some((x) => mayAlterValue(x) && x.subtype !== "quantitativo" && x.subtype !== "qualitativo") ? undefined : p.recorded.contract["historico.valorInicialAtualizado"];
   if (diff && diff > 0 && isOn("decisoes.aditivoAcrescimoQuantitativo")) {
     add("aditivo.valorAcrescimo", diff, `${own}: novo valor − valor vigente`, `${formatBRL(informed!)} − ${formatBRL(before!)}`, "CALCULADO");
     if (typeof base === "number" && base > 0) add("aditivo.percentualAcrescimo", Math.round((diff / base) * 1_000_000) / 10_000, "Acréscimo ÷ valor inicial atualizado", `${formatBRL(diff)} ÷ ${formatBRL(base)}; não considera acréscimos de termos anteriores`, "CALCULADO");
@@ -371,7 +398,7 @@ export function addendumFacts(p: {
   if (a.addendumType === "prazo") {
     add("aditivo.vigenciaPosterior", clean(a.newTerm), `${own}: nova vigência informada`);
     add("aditivo.dataFimNovoPeriodo", extractProposedEndDate(a.newTerm) ?? undefined, `${own}: novo término informado`);
-  } else if (!p.prior.some((x) => clean(x.newTerm))) {
+  } else if (!p.prior.some((x) => clean(x.newTerm) || x.subtype === "prazo")) {
     add("aditivo.vigenciaPosterior", clean(p.contract.term), "Prazo registrado no contrato", "O aditivo registrado não informa nova vigência: a do contrato é mantida.");
   }
   return out;

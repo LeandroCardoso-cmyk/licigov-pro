@@ -161,7 +161,7 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
       {eligibility && !eligibility.eligible ? (
         <p role="status" data-testid="instrument-not-eligible" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">{eligibility.reason}</p>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); if (justification.trim()) create.mutate({ contractId, addendumType, justification, newValue: newValue ? Number(newValue) : undefined, newTerm: newTerm || undefined, ...(addendumType === "prazo" && newEndDate ? { newEndDate } : {}), requestOrigin, idempotencyKey }); }} className="space-y-2">
+        <form onSubmit={(e) => { e.preventDefault(); if (justification.trim()) create.mutate({ contractId, addendumType, justification, newValue: addendumType !== "prazo" && newValue ? Number(newValue) : undefined, newTerm: addendumType === "prazo" && newTerm ? newTerm : undefined, ...(addendumType === "prazo" && newEndDate ? { newEndDate } : {}), requestOrigin, idempotencyKey }); }} className="space-y-2">
         <div className="flex flex-wrap gap-2">
           {TYPES.map((t) => (
             <button key={t} type="button" onClick={() => setAddendumType(t)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${addendumType === t ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>{ADDENDUM_TYPE_LABELS[t]}</button>
@@ -174,7 +174,8 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
         </label>
         <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={2} placeholder="Justificativa do aditivo…" className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
         <div className="grid grid-cols-2 gap-2">
-          {addendumType === "valor" && <input type="number" step="0.01" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder="Novo valor (R$)" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
+          {/* Quantitativo e qualitativo também podem mudar o valor: informado aqui, não é digitado de novo no termo. */}
+          {addendumType !== "prazo" && <input type="number" step="0.01" min="0" aria-label="Novo valor total do contrato (R$)" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder={addendumType === "valor" ? "Novo valor total do contrato (R$)" : "Novo valor total do contrato, se mudar (R$)"} className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
           {addendumType === "prazo" && <input value={newTerm} onChange={(e) => setNewTerm(e.target.value)} placeholder="Nova vigência (texto, ex.: 12 meses)" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
           {addendumType === "prazo" && (
             <label className="block text-xs font-medium text-foreground">Novo término da vigência

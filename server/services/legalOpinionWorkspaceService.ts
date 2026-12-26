@@ -19,10 +19,11 @@ import { computeLineageId } from "../domain/officialDocument";
 import { opinionSupportReference } from "../domain/opinionSupportText";
 import { buildOpinionReportStarter, type OpinionReportStarter } from "../domain/opinionReportStarter";
 import { contractTermSnapshotSource, officialContentHash } from "../domain/contractLifecycle";
-import { MATERIAL_FP_DOCUMENT_ID } from "../domain/directLegalOpinionTracking";
+import { EVIDENCE_SNAPSHOT_PREFIX, MATERIAL_FP_DOCUMENT_ID } from "../domain/directLegalOpinionTracking";
 import { documentReferenceSnapshot } from "../domain/documentReference";
 import { PROCESS_OPINION_DOCUMENT_KINDS, processDocumentSnapshotSource } from "../domain/processLegalOpinion";
 import { OFFICIAL_REFERENCE_SNAPSHOT_PREFIX } from "./institutionalRequestDocuments";
+import { listRequiredDocuments } from "../db/directProcurement";
 import { listVersions, getLatestByLineage, getOfficialDocument } from "../db/officialDocuments";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
 import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
@@ -299,7 +300,7 @@ export async function loadWorkspaceContext(params: {
   const draftVersions = draft ? await listLegalOpinionVersions(draft.id, params.organizationId) : versions;
 
   const snapshots = documents.map(d => d.snapshot).filter((s): s is string => Boolean(s));
-  const reportStarter = requestId && !draft?.signed ? await loadReportStarter(params.organizationId, requestId, reference, documents) : null;
+  const reportStarter = requestId && !draft?.signed ? await loadReportStarter(params.organizationId, requestId, reference, documents, ws?.referenceProcessId ?? "") : null;
 
   return {
     workspace: ws,
@@ -316,13 +317,20 @@ export async function loadWorkspaceContext(params: {
 
 /** Fatos da solicitação para iniciar o relatório: tudo lido no próprio tenant; documento de outro órgão nunca é encontrado. Sem IA. */
 async function loadReportStarter(
-  organizationId: number, requestId: string, reference: OpinionReference, documents: Awaited<ReturnType<typeof listDocumentReferences>>,
+  organizationId: number, requestId: string, reference: OpinionReference, documents: Awaited<ReturnType<typeof listDocumentReferences>>, originId: string,
 ): Promise<OpinionReportStarter | null> {
   const request = await getRequest(requestId, organizationId);
   if (!request) return null;
   // O vínculo técnico da instrução da Direta não é documento a relatar.
   const refs = documents.filter((d) => d.documentId !== MATERIAL_FP_DOCUMENT_ID);
+  // Evidência do checklist da Direta não é documento oficial: é conferida no próprio checklist da contratação de origem, pelo hash do arquivo.
+  const evidence = new Map((refs.some((d) => d.originDomain === "contratacao_direta") && originId ? await listRequiredDocuments(originId, organizationId) : []).map((e) => [e.id, e]));
   const starterDocuments = await Promise.all(refs.map(async (d) => {
+    const attached = evidence.get(d.documentId);
+    if (attached) {
+      const same = !!attached.contentHash && documentReferenceSnapshot(d.originDomain, d.documentId, d.version, `${EVIDENCE_SNAPSHOT_PREFIX}${attached.contentHash}`) === d.snapshot;
+      return { title: d.title, version: d.version, available: true, bindingVerified: same, newerVersion: null };
+    }
     const found = await getOfficialDocument(d.documentId, organizationId).catch(() => null);
     const doc = found && found.version === d.version ? found : null;
     const latest = doc ? await getLatestByLineage(doc.lineageId, organizationId).catch(() => null) : null;

@@ -40,7 +40,7 @@ export default function RegisteredFactsPanel({ target, view, onRecorded, disable
     } catch (e) {
       const err = e as { message?: string; data?: { code?: string } };
       if (err.data?.code) key.current = null;
-      if (err.data?.code === "CONFLICT") await onRecorded();
+      if (err.data?.code === "CONFLICT") { setChosen({}); await onRecorded(); }   // a lista mudou: a escolha anterior não vale para ela
       setNotice({ kind: "error", text: err.data?.code === "CONFLICT" ? "Os dados foram alterados em outra tela. Nada foi sobrescrito: confira a lista atualizada e registre de novo." : plainMessage(err.message) ?? "Não foi possível registrar os dados." });
     }
   };
@@ -48,7 +48,7 @@ export default function RegisteredFactsPanel({ target, view, onRecorded, disable
   return (
     <fieldset className="space-y-2 rounded-md border border-indigo-300 p-2 dark:border-indigo-800" data-testid="registered-facts-panel">
       <legend className="px-1 text-xs font-semibold text-foreground">Dados já registrados no sistema</legend>
-      {view.suggestions.length > 0 && <p className="text-[11px] text-muted-foreground">A minuta pede estes dados e alguém do órgão já os informou. Confira e registre de uma vez, sem digitar de novo.</p>}
+      {view.suggestions.length > 0 && <p className="text-[11px] text-muted-foreground">A minuta pede estes dados, e eles já constam do sistema ou resultam de valores registrados. Confira e registre de uma vez, sem digitar de novo.</p>}
       <ul className="space-y-1">
         {view.suggestions.map((s) => (
           <li key={s.path} className="text-xs text-foreground" data-testid={`registered-fact-${s.path}`} data-status={s.status}>
