@@ -5,7 +5,7 @@
  * consequência do fluxo. tenantProcedure, multi-tenant, timeline auditável.
  * Todo acesso ao Kernel ocorre via kernelAccessService (nos serviços).
  */
-import { proposeDfdFields } from "../services/authoring/dfdFieldProposalService";
+import { proposeDfdFields, proposeDocumentFields } from "../services/authoring/dfdFieldProposalService";
 import type { PromotableKind } from "../services/documentPromotionService";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { requestProcessLegalOpinion, getProcessLegalOpinionTracking } from "../services/processLegalOpinionService";
@@ -37,6 +37,7 @@ import { isTemplatePersistenceError } from "../db/institutionalTemplates";
 import { getEditalPreparationState } from "../services/institutionalTemplates/editalPreparationService";
 import { getLicitacoesProfileState, type LicitacoesProfileContext } from "../services/institutionalTemplates/licitacoesProfileService";
 import { getBudgetDisclosureState, getCertameConfigState, getItemsParticipationState } from "../services/institutionalTemplates/certameConfigService";
+import { DOCUMENT_PROPOSAL_KINDS } from "../domain/documentFieldProposals";
 import { getTrStructuredState, recordTrStructuredParams, renderBudgetAllocationForTr, renderTrStructuredBlock, resolveTrSelectionDecisions } from "../services/institutionalTemplates/trStructuredParamsService";
 import { getTemplateCompositionPorts, templateCompositionPortsConfigured } from "../services/institutionalTemplates/portsRegistry";
 import { describeEditalTrDraft, generateEditalRouted, listEditalTrCandidates, recoverComposedEditalContext, resolveEditalTemplate, type BridgeDeps } from "../services/institutionalTemplates/editalBridgeService";
@@ -708,6 +709,18 @@ export const procurementProcessRouter = router({
       const process = await requireContractingSubject(input.processId, orgId, input.subjectKind);
       return proposeDfdFields({
         organizationId: orgId, processId: input.processId, object: process.object, subjectKind: process.kind,
+        actorUserId: ctx.user!.id, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
+      });
+    }),
+
+  /** LICIGOV-FAST-PROCUREMENT-01 — a mesma proposta assistida, por documento (DFD, ETP ou TR). Não grava, não altera a minuta e não emite. */
+  proposeDocumentFields: orgRoleProcedure("operator")
+    .input(z.object({ processId: z.string().min(1).max(20), documentKind: z.enum(DOCUMENT_PROPOSAL_KINDS), subjectKind: SUBJECT_KIND_INPUT, idempotencyKey: z.string().trim().min(8).max(128) }))
+    .mutation(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      const process = await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      return proposeDocumentFields({
+        documentKind: input.documentKind, organizationId: orgId, processId: input.processId, object: process.object, subjectKind: process.kind,
         actorUserId: ctx.user!.id, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
       });
     }),

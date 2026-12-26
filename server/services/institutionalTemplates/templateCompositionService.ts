@@ -621,7 +621,13 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
   }
 
   // 1–4. Binding exato → revisão exata → fontes canônicas + pins → composição pura + M1 selado (passos COMPARTILHADOS com o preflight).
+  // TR — os parâmetros confirmados são lidos antes e depois da composição: iguais ⇒ são os que ela usou, e a minuta os leva como linhagem ao Edital.
+  const paramsDigest = async () => (params.documentType === "tr" ? await ports.canonical.structuredParamsDigest?.(params.organizationId, params.subjectId) : undefined);
+  const structuredParamsDigest = await paramsDigest();
   const prep = await prepareComposition(params, ports).catch(sourceUnavailableToPrecondition);
+  if (await paramsDigest() !== structuredParamsDigest) {
+    throw new TRPCError({ code: "CONFLICT", message: "Os parâmetros da contratação mudaram durante a elaboração. Nada foi gravado: elabore a minuta de novo." });
+  }
   const { composed, generatedDocumentId, subjectKey } = prep;
   if (!composed.ok) throw preconditionFailed(TEMPLATE_COMPOSITION_FAILED, codesOf(composed.issues));
   const m1 = composed.value.manifest;
@@ -677,7 +683,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
         id: generatedDocumentId, organizationId: params.organizationId, subjectId: params.subjectId, documentType: params.documentType,
         title: params.title, content: composed.value.content.text, actorUserId: params.actorUserId, correlationId: params.correlationId,
         generationManifestId: m1.id, reuseExistingManifest: true, ...(subjectKey ? { subjectKey } : {}),
-        ...(recompose ? { replace: recompose } : {}),
+        ...(recompose ? { replace: recompose } : {}), ...(structuredParamsDigest !== undefined ? { structuredParamsDigest } : {}),
       }, tx);
       // `replayed` = nada mudou; rascunho ressincronizado ao M1 existente ⇒ não é replay (nenhum M1/versão nova, mas a minuta mudou).
       return { official: null, replayed: changed !== true, manifest: existing as GenerationManifest };
@@ -686,7 +692,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
       id: generatedDocumentId, organizationId: params.organizationId, subjectId: params.subjectId, documentType: params.documentType,
       title: params.title, content: composed.value.content.text, actorUserId: params.actorUserId, correlationId: params.correlationId,
       generationManifestId: m1.id, ...(subjectKey ? { subjectKey } : {}),
-      ...(recompose ? { replace: recompose } : {}),
+      ...(recompose ? { replace: recompose } : {}), ...(structuredParamsDigest !== undefined ? { structuredParamsDigest } : {}),
     }, tx);
     // M1 ANTES da versão `gerado`: o INSERT é convergente (o mesmo M1 concorrente/repetido ⇒ `created = false`) e só quem o
     // criou gera a versão oficial — repetir ou competir nunca duplica a versão `gerado` (o rascunho/M1 já a representam).

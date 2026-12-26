@@ -275,6 +275,8 @@ export interface CanonicalReferencePort {
     organizationId: OrgId, subjectId: string, kinds: readonly DocRefKind2[], requested: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>,
   ): Promise<Partial<Record<DocRefKind2, PreliminaryDocumentPin>>>;
   identityFingerprint(organizationId: OrgId): Promise<string>;
+  /** LICIGOV-FAST-PROCUREMENT-01 — digest dos parâmetros confirmados do TR (linhagem TR → Edital); `null` ⇒ nenhum. Opcional nos fakes. */
+  structuredParamsDigest?(organizationId: OrgId, subjectId: string): Promise<string | null>;
 }
 
 export const TEMPLATE_SOURCE_UNAVAILABLE = "TEMPLATE_SOURCE_UNAVAILABLE";
@@ -317,6 +319,8 @@ export interface TemplateDraftPort {
      * conteúdo; sem ela ⇒ CONFLICT). Nunca cria M1 nem versão técnica nova.
      */
     readonly reuseExistingManifest?: boolean;
+    /** Só TR: digest dos parâmetros confirmados que participaram desta composição (marcador `trparams:`); `null` ⇒ nenhum. */
+    readonly structuredParamsDigest?: string | null;
   }, executor: TemplateTxExecutor): Promise<boolean | void>;   // `true` = o rascunho foi criado/alterado (conteúdo ou vínculo)
   /**
    * PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA da referência preliminar: dentro da transação da composição, trava cada minuta

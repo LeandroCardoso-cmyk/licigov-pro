@@ -123,7 +123,7 @@ export class TemplateUpdateService {
         lineage: { kind: "PLATFORM_PACKAGE", packageKey: l.target.modelKey, packageVersion: l.target.provenance.sourceLogicalVersion, sourceSha256: l.target.provenance.sourceSha256 },
       };
       try {
-        await new TemplateGovernanceService(this.ports).recordImportProvenance(ctx, {
+        const { replayed } = await new TemplateGovernanceService(this.ports).recordImportProvenance(ctx, {
           revisionId: revision.id, expectedVersion: 0, confirm: true, idempotencyKey: input.idempotencyKey, decision: input.decision,
           provenance: {
             templateKey: l.target.modelKey, sourceLogicalVersion: l.target.provenance.sourceLogicalVersion, sourceSha256: l.target.provenance.sourceSha256,
@@ -131,7 +131,8 @@ export class TemplateUpdateService {
             scope: l.prov.scope ?? readScope(l.target.declaredScope), origin,
           },
         });
-        provenance = { status: "RECORDED" };
+        // pedido idêntico concorrente que gravou primeiro: o ledger devolve o mesmo registro (nada novo foi gravado por este)
+        provenance = { status: replayed ? "ALREADY_RECORDED" : "RECORDED" };
       } catch (err) {
         // corrida com pedido idêntico concorrente: se a procedência já está no ledger, não é falha
         const now = await this.ports.governance!.listGovernanceDecisions(ctx.organizationId, IMPORT_PROVENANCE_SUBJECT, revision.id).catch(() => []);

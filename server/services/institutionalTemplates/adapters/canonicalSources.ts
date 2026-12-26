@@ -149,7 +149,7 @@ async function reuseOf(rc: SourceReadContext, m: Memo): Promise<ContextReuse> {
   if (!m.reuse) {
     const reuse = await loadContextReuse({
       organizationId: rc.organizationId, processId: rc.processId, catalog: rc.catalog, orgRecord: await orgRecordOf(rc, m), asOf: rc.asOfDate.slice(0, 10),
-      processRecord: await processRecordOf(rc, m)
+      processRecord: await processRecordOf(rc, m), ...(rc.documentKind ? { documentKind: rc.documentKind } : {}),
     });
     // INVARIANTE: TR oficial pinado + parâmetros estruturados do MESMO snapshot. Falha fechada; nunca usa o estado novo em silêncio.
     if (rc.pinned && rc.official?.TR) {
