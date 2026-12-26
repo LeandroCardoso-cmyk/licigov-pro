@@ -1,5 +1,6 @@
 /**
- * LICIGOV-FAST-DFD-AI-BRIDGE-01 — PROPOSTA assistida dos campos do DFD pelo modelo institucional (ponte entre mecanismos existentes):
+ * LICIGOV-FAST-DFD-AI-BRIDGE-01 — PROPOSTA assistida dos campos do DFD pelo modelo institucional (ponte entre mecanismos existentes);
+ * LICIGOV-FAST-PROCUREMENT-01 — a mesma ponte serve ETP e TR (`proposeDocumentFields` + perfil em `documentFieldProposals`):
  *   documento importado (`getDocumentIntake`) + Contexto Canônico + pendências da composição ⇒ AIExecutionEngine ⇒ contrato validado.
  *
  * NÃO grava dado do processo, não altera a minuta, não emite e não muda etapa: devolve propostas com a evidência de cada uma, divergências e
@@ -22,15 +23,18 @@ import { recordProcessEvent } from "../../db/procurement";
 import { canonicalDigest } from "../../domain/canonicalJson";
 import type { ContractingSubjectKind } from "../../domain/contractingSubject";
 import {
-  DFD_FIELD_PROPOSAL_CONTRACT_VERSION, DFD_PROPOSAL_POLICY, DfdProposalContractError, MAX_SOURCE_CHARS, hasInstructionLikeText, interpretProposals,
+  DfdProposalContractError, MAX_SOURCE_CHARS, hasInstructionLikeText, interpretProposals,
   maskPersonalData, parseProposalOutput, proposalModeOf, proposalResponseSchema, type DfdProposalResult, type ProposalField,
 } from "../../domain/dfdFieldProposalContract";
+import { DOCUMENT_PROPOSAL_PROFILES, type DocumentProposalKind, type DocumentProposalProfile } from "../../domain/documentFieldProposals";
 import { serviceLogger } from "../observabilityService";
 import { justificationFacts, type DFDJustificationFacts } from "./dfdJustificationAuthoring";
 
 const log = serviceLogger("DfdFieldProposalService");
-export const DFD_FIELD_PROPOSAL_PROMPT_VERSION = "dfd-campos/1";
+export const DFD_FIELD_PROPOSAL_PROMPT_VERSION = DOCUMENT_PROPOSAL_PROFILES.dfd.promptVersion;
 const QUANTITY = "dfd.quantidadePreliminar";
+/** Lido pelo próprio servidor; nunca pedido à IA. */
+const CONTACT = "dfd.responsavelContato";
 /** Fatos já registrados que valem a comparação com o documento (divergência é mostrada, nunca aplicada). */
 const COMPARABLE: Readonly<Record<string, { readonly label: string; readonly type: string }>> = {
   "dfd.responsavelNome": { label: "Responsável pela demanda: nome", type: "string" },
@@ -41,11 +45,24 @@ const COMPARABLE: Readonly<Record<string, { readonly label: string; readonly typ
 
 export interface DfdProposalSource {
   readonly stagingId: number; readonly fileName: string; readonly status: string; readonly revision: number; readonly contentHash: string; readonly truncated: boolean;
+  /** Tipo do documento importado; ausente ⇒ DFD. */
+  readonly documentKind?: DocumentProposalKind;
+}
+/** Dado do processo em que a proposta se apoiou: no registro, o servidor confere se continua o mesmo. */
+export interface ProposalBasis {
+  /** Fatos canônicos (objeto, unidade, itens). */
+  readonly contextDigest: string;
+  /** Textos do registro do processo usados como evidência: caminho → hash do valor. */
+  readonly texts: Readonly<Record<string, string>>;
 }
 export interface DfdFieldProposalView extends DfdProposalResult {
   /** Processo e chave desta proposta: o registro os reapresenta e o servidor confere a origem pelo snapshot (`dfdProposalAcceptance`). */
   readonly processId: string;
   readonly proposalKey: string;
+  /** Ausente ⇒ DFD. ETP e TR gravam também o catálogo e a base conferidos no registro. */
+  readonly documentKind?: DocumentProposalKind;
+  readonly catalogVersion?: string;
+  readonly basis?: ProposalBasis;
   /** `null` ⇒ nenhum documento importado legível: as propostas se apoiam só nos dados do processo. */
   readonly source: DfdProposalSource | null;
   readonly registered: readonly { readonly label: string; readonly value: string }[];
@@ -62,15 +79,20 @@ const factLines = (f: DFDJustificationFacts): string[] => [
   ...(f.itens.length ? [`Itens: ${f.itens.map((i) => `${i.descricao} (${i.unidade})`).join("; ")}`] : []),
 ];
 
-export function buildFieldProposalPrompt(p: { facts: readonly string[]; fields: readonly ProposalField[]; document: string | null }): string {
+/** Mesmo cálculo na proposta e no registro: qualquer mudança no objeto, na unidade ou nos itens muda o digest. */
+export const processFactsDigest = (ctx: Awaited<ReturnType<typeof resolveProcurementContext>>): string => canonicalDigest(factLines(justificationFacts(ctx)));
+export const registeredTextHash = (value: unknown): string => canonicalDigest(typeof value === "string" ? value : null);
+
+export function buildFieldProposalPrompt(p: { facts: readonly string[]; fields: readonly ProposalField[]; document: string | null; profile?: DocumentProposalProfile }): string {
+  const profile = p.profile ?? DOCUMENT_PROPOSAL_PROFILES.dfd;
   const line = (f: ProposalField): string => {
-    const policy = DFD_PROPOSAL_POLICY[f.name];
+    const policy = profile.policy[f.name];
     return policy.mode === "human"
       ? `- ${f.name}: decisão humana. Deixe "valor" vazio; se o documento tratar do assunto, copie só o trecho em "evidencia" (${policy.question})`
       : policy.mode === "fact" ? `- ${f.name}: FATO. Copie literalmente ${policy.instruction}.` : `- ${f.name}: REDAÇÃO. Uma a três frases sobre ${policy.instruction}.`;
   };
   return [
-    "Tarefa: propor o preenchimento de campos de um DFD (Documento de Formalização da Demanda). Um servidor confere cada proposta antes de registrar.",
+    `Tarefa: propor o preenchimento de campos de um ${profile.title}. Um servidor confere cada proposta antes de registrar.`,
     "",
     "Regras obrigatórias:",
     "- Responda só com o JSON {\"propostas\":[{\"campo\",\"valor\",\"evidencia\"}]}, no máximo uma proposta por campo.",
@@ -91,62 +113,77 @@ export function buildFieldProposalPrompt(p: { facts: readonly string[]; fields: 
 
 const executionKey = (clientKey: string): string => `dfdf:${createHash("sha256").update(clientKey, "utf8").digest("base64url")}`;
 
-export async function proposeDfdFields(params: {
+/** Compatibilidade da rota e dos consumidores do DFD. */
+export const proposeDfdFields = (params: Omit<Parameters<typeof proposeDocumentFields>[0], "documentKind">) => proposeDocumentFields({ ...params, documentKind: "dfd" });
+
+export async function proposeDocumentFields(params: {
+  documentKind: DocumentProposalKind;
   organizationId: number; processId: string; object: string; subjectKind: ContractingSubjectKind;
   actorUserId: number; idempotencyKey: string; correlationId: string;
   /** Seam determinístico (testes): substitui a chamada ao Engine. */
   invoke?: (prompt: string) => Promise<string>;
 }): Promise<DfdFieldProposalView & { replayed: boolean }> {
   const scope = { organizationId: params.organizationId, processId: params.processId };
+  const kind = params.documentKind;
+  const profile = DOCUMENT_PROPOSAL_PROFILES[kind];
+  const isDfd = kind === "dfd";
+  const label = kind.toUpperCase();
   // A flag de importação do órgão vale também para a LEITURA: desligada, nenhum documento importado antes é usado.
   const ingestionEnabled = await isFeatureEnabled(CANONICAL_INGESTION_FLAG, params.organizationId);
-  const [composition, intake, ctx] = await Promise.all([
-    getBoundDocumentComposition({ ...scope, documentKind: "dfd", actorUserId: params.actorUserId, correlationId: params.correlationId }),
-    ingestionEnabled ? getDocumentIntake({ ...scope, kind: "dfd" }) : null,
+  const [composition, intakes, ctx] = await Promise.all([
+    getBoundDocumentComposition({ ...scope, documentKind: kind, actorUserId: params.actorUserId, correlationId: params.correlationId }),
+    ingestionEnabled ? Promise.all(profile.importKinds.map(async (k) => ({ kind: k, staging: (await getDocumentIntake({ ...scope, kind: k })).staging }))) : [],
     resolveProcurementContext(scope),
   ]);
   if (composition.model.status !== "BOUND") {
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "O DFD deste processo não usa modelo institucional vinculado: a proposta assistida não se aplica." });
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `O ${label} deste processo não usa modelo institucional vinculado: a proposta assistida não se aplica.` });
   }
   if (composition.draft?.status === "aprovado") {
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "DFD_APPROVED: o DFD aprovado não recebe novas propostas." });
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${label}_APPROVED: o ${label} aprovado não recebe novas propostas.` });
   }
   const governed = composition.governed;
   if (!governed || governed.blockingFields.length === 0) {
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Não há informação pendente do DFD para propor." });
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Não há informação pendente do ${label} para propor.` });
   }
 
-  const staging = intake?.staging && intake.staging.content.trim() ? intake.staging : null;
+  const imported = intakes.find((i) => i.staging && i.staging.content.trim());
+  const staging = imported?.staging ?? null;
   const document = staging ? staging.content : null;
   const source: DfdProposalSource | null = staging ? {
     stagingId: staging.id, fileName: staging.originalFileName, status: staging.status, revision: staging.revision, contentHash: staging.contentHash,
-    truncated: staging.content.length > MAX_SOURCE_CHARS,
+    truncated: staging.content.length > MAX_SOURCE_CHARS, ...(isDfd ? {} : { documentKind: imported!.kind }),
   } : null;
 
-  const pending: ProposalField[] = governed.blockingFields.map((f) => ({ name: f.name, label: f.label, type: f.type }));
+  // Campo com texto já registrado em documento anterior é oferecido na captura, sem IA: não é pedido de novo aqui.
+  const pending: ProposalField[] = governed.blockingFields.filter((f) => f.suggestedValue === undefined).map((f) => ({ name: f.name, label: f.label, type: f.type }));
   const pendingNames = new Set(pending.map((f) => f.name));
-  const recorded = governed.currentBySource.PROCESS ?? {};
+  const recorded = isDfd ? governed.currentBySource.PROCESS ?? {} : {};
   const quantity = composition.itemsQuantity?.itemsText ?? (typeof recorded[QUANTITY] === "string" ? recorded[QUANTITY] as string : null);
-  const known = [
+  const known = !isDfd ? [] : [
     ...Object.entries(COMPARABLE).flatMap(([name, d]) => (!pendingNames.has(name) && typeof recorded[name] === "string" ? [{ name, ...d, value: recorded[name] as string }] : [])),
     ...(!pendingNames.has(QUANTITY) && quantity ? [{ name: QUANTITY, label: "Quantidade e unidade", type: "text", value: quantity }] : []),
   ];
-  const facts = factLines(justificationFacts(ctx));
+  const texts = profile.evidence.flatMap((e) => {
+    const value = governed.registeredTexts?.[e.path];
+    return typeof value === "string" && value.trim() ? [{ ...e, value }] : [];
+  });
+  // Texto livre registrado por pessoa pode ter contato ou CPF: a IA recebe (e a evidência cita) a versão sem esses dados.
+  const facts = [...factLines(justificationFacts(ctx)), ...texts.map((t) => `${t.label}: ${maskPersonalData(t.value.replace(/\s+/g, " ").trim())}`)];
   // O contato é lido pelo servidor; sem documento, só a redação que admite apoio nos dados do processo é pedida.
   const asked = [...pending, ...(document === null ? [] : known)].filter((f) => {
-    const policy = DFD_PROPOSAL_POLICY[f.name];
-    return !!policy && f.name !== "dfd.responsavelContato" && (document !== null || (policy.mode === "writing" && !policy.documentOnly));
+    const policy = Object.hasOwn(profile.policy, f.name) ? profile.policy[f.name] : undefined;
+    return !!policy && f.name !== CONTACT && (document !== null || (policy.mode === "writing" && !policy.documentOnly));
   });
   if (document === null && asked.length === 0) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Nenhum documento importado legível neste processo e nada pode ser proposto só com os dados registrados. Informe os campos em \"Complementar informações\"." });
   }
 
-  const prompt = buildFieldProposalPrompt({ facts, fields: asked, document: document === null ? null : maskPersonalData(document.slice(0, MAX_SOURCE_CHARS)) });
-  const inputDigest = canonicalDigest({ v: DFD_FIELD_PROPOSAL_PROMPT_VERSION, c: DFD_FIELD_PROPOSAL_CONTRACT_VERSION, prompt });
+  const prompt = buildFieldProposalPrompt({ facts, fields: asked, document: document === null ? null : maskPersonalData(document.slice(0, MAX_SOURCE_CHARS)), profile });
+  const inputDigest = canonicalDigest({ v: profile.promptVersion, c: profile.contractVersion, prompt });
   const payloadHash = generatePayloadHash({
-    ...scope, kind: "dfd", object: params.object,
+    ...scope, kind, object: params.object,
     sourcesDigest: canonicalDigest({
-      op: "dfd_field_proposal", input: inputDigest, ctx: ctx.digest, src: source ? `${source.stagingId}:${source.revision}:${source.contentHash}` : null,
+      op: `${kind}_field_proposal`, input: inputDigest, ctx: ctx.digest, src: source ? `${source.stagingId}:${source.revision}:${source.contentHash}` : null,
       rev: governed.processRecordRevision, cat: governed.catalogVersion,
     }),
   });
@@ -166,10 +203,10 @@ export async function proposeDfdFields(params: {
             const execution = await executeCognitiveTask({
               task: "GENERATE_DOCUMENT", tenantId: params.organizationId, userId: String(params.actorUserId), actorUserId: params.actorUserId,
               correlationId: params.correlationId, businessDomain: await businessDomainOfSubject(params.organizationId, params.processId, params.subjectKind),
-              processId: params.processId, stage: "DFD", query: prompt, responseType: "text", maxOutputTokens: 4096,
-              responseSchema: proposalResponseSchema(asked.map((f) => f.name)), idempotencyKey: executionKey(params.idempotencyKey),
+              processId: params.processId, stage: label, query: prompt, responseType: "text", maxOutputTokens: 4096,
+              responseSchema: proposalResponseSchema(asked.map((f) => f.name), `${kind}_campos`), idempotencyKey: executionKey(params.idempotencyKey),
               costBudget: openCognitiveBudget({
-                tenantId: params.organizationId, operation: "document_authoring:dfd_campos", correlationId: params.correlationId,
+                tenantId: params.organizationId, operation: `document_authoring:${kind}_campos`, correlationId: params.correlationId,
                 limitUsd: COGNITIVE_OPERATION_BUDGETS_USD.document_authoring,
               }),
             });
@@ -191,11 +228,11 @@ export async function proposeDfdFields(params: {
       if (asked.length > 0) {
         try { parsed = parseProposalOutput(raw); } catch (err) {
           if (!(err instanceof DfdProposalContractError)) throw err;
-          log.warn("dfd_field_proposal_rejected_by_contract", { ...scope, correlationId: params.correlationId, executionId });
+          log.warn(`${kind}_field_proposal_rejected_by_contract`, { ...scope, correlationId: params.correlationId, executionId });
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "A IA respondeu fora do formato esperado e a resposta foi descartada. Nada foi alterado. Tente de novo ou informe os campos manualmente." });
         }
       }
-      const interpreted = interpretProposals(parsed, { pending, registered: known, source: document, facts: facts.join("\n") });
+      const interpreted = interpretProposals(parsed, { pending, registered: known, source: document, facts: facts.join("\n"), policy: profile.policy });
       const warnings = [
         ...(source === null ? [`${ingestionEnabled ? "Nenhum documento importado legível" : "A importação de documentos não está habilitada neste órgão"}: as propostas se apoiam só nos dados do processo.`] : []),
         ...(source?.truncated ? ["O documento é longo: só o início foi considerado."] : []),
@@ -203,13 +240,18 @@ export async function proposeDfdFields(params: {
       ];
       const view: DfdFieldProposalView = {
         ...interpreted, processId: params.processId, proposalKey: params.idempotencyKey, source, warnings,
+        ...(isDfd ? {} : {
+          documentKind: kind, catalogVersion: governed.catalogVersion,
+          basis: { contextDigest: processFactsDigest(ctx), texts: Object.fromEntries(texts.map((t) => [t.path, registeredTextHash(t.value)])) },
+        }),
         registered: [
           ...(ctx.process.object.value ? [{ label: "Objeto", value: String(ctx.process.object.value) }] : []),
           ...(ctx.demand.requestingUnit.value ? [{ label: "Unidade demandante", value: String(ctx.demand.requestingUnit.value) }] : []),
           ...known.map((k) => ({ label: k.label, value: k.value })),
+          ...texts.map((t) => ({ label: t.label, value: t.value })),
         ],
         explanation: {
-          executionId, provider, model, promptVersion: DFD_FIELD_PROPOSAL_PROMPT_VERSION, contractVersion: DFD_FIELD_PROPOSAL_CONTRACT_VERSION,
+          executionId, provider, model, promptVersion: profile.promptVersion, contractVersion: profile.contractVersion,
           contextDigest: ctx.digest.slice(0, 16), inputDigest: inputDigest.slice(0, 16), correlationId: params.correlationId, generatedAt: new Date().toISOString(),
         },
       };
@@ -218,13 +260,13 @@ export async function proposeDfdFields(params: {
         persist: async (tx) => {
           await recordProcessEvent({
             organizationId: params.organizationId, processId: params.processId, eventType: "recommendation", actor: String(params.actorUserId),
-            summary: `Proposta de preenchimento do DFD gerada para conferência (${view.proposals.length} proposta(s), ${view.gaps.length} lacuna(s)${source ? `, documento ${source.stagingId} rev. ${source.revision}` : ", sem documento"}).`,
+            summary: `Proposta de preenchimento do ${label} gerada para conferência (${view.proposals.length} proposta(s), ${view.gaps.length} lacuna(s)${source ? `, documento ${source.stagingId} rev. ${source.revision}` : ", sem documento"}).`,
             refId: executionId, correlationId: params.correlationId,
           }, tx);
-          log.info("dfd_field_proposal_generated", {
+          log.info(`${kind}_field_proposal_generated`, {
             ...scope, correlationId: params.correlationId, actorUserId: params.actorUserId, executionId, provider, model, stagingId: source?.stagingId ?? null,
             proposals: view.proposals.length, gaps: view.gaps.length, divergences: view.divergences.length,
-            discarded: view.discarded.map((d) => d.reason), modes: view.proposals.map((x) => proposalModeOf(x.name)), persisted: false,
+            discarded: view.discarded.map((d) => d.reason), modes: view.proposals.map((x) => proposalModeOf(x.name, profile.policy)), persisted: false,
           });
           return view;
         },

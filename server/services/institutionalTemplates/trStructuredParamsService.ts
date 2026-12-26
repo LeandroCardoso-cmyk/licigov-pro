@@ -25,7 +25,7 @@ import { resolveField } from "../../domain/canonicalProcurementContext";
 import { recordContextAssertions } from "../canonicalContextService";
 import { serviceLogger } from "../observabilityService";
 import type { BridgeDeps } from "./editalBridgeService";
-import { loadEditalCatalog } from "./editalCatalogLoader";
+import { loadEditalCatalog, loadTrParamCatalog } from "./editalCatalogLoader";
 import type { SelectionDecisionState, TrSelectionDecisions } from "../../domain/authoring/selectionDecisions";
 import { adjudicationFormSelection, applyProcessAdjudication } from "../../domain/adjudicationFormSelection";
 import { trParamDefs, trParamProposals } from "./editalContextReuse";
@@ -84,7 +84,7 @@ async function requireTenantProcess(organizationId: number, processId: string): 
 
 export async function getTrStructuredState(deps: BridgeDeps, organizationId: number, processId: string, params: EditalBoundaryParams): Promise<TrStructuredState> {
   await requireTenantProcess(organizationId, processId);
-  const loaded = await loadEditalCatalog(deps, organizationId, params);
+  const loaded = await loadTrParamCatalog(deps, organizationId, processId, params);
   if (loaded.status !== "OK") return { status: "UNAVAILABLE", reason: loaded.reason };
   const { catalog } = loaded;
   const [facts, orgRecord, process, currentTr] = await Promise.all([
@@ -154,7 +154,7 @@ export interface RecordTrParamsResult { readonly recorded: number; readonly unch
 export async function recordTrStructuredParams(deps: BridgeDeps, input: RecordTrParamsInput): Promise<RecordTrParamsResult> {
   if (!Number.isInteger(input.actorUserId) || input.actorUserId <= 0) throw new TRPCError({ code: "FORBIDDEN", message: "Parâmetro estruturado do TR exige ator humano identificado." });
   await requireTenantProcess(input.organizationId, input.processId);
-  const loaded = await loadEditalCatalog(deps, input.organizationId, input.params);
+  const loaded = await loadTrParamCatalog(deps, input.organizationId, input.processId, input.params);
   if (loaded.status !== "OK") throw new TRPCError({ code: "PRECONDITION_FAILED", message: `TR_PARAMS_UNAVAILABLE: ${loaded.reason}` });
   const { catalog } = loaded;
   const defs = new Map(trParamDefs(catalog).map((d) => [d.name, d] as const));
@@ -206,7 +206,7 @@ export async function recordTrStructuredParams(deps: BridgeDeps, input: RecordTr
  * (como o quadro de itens): sem IA, sem inferência; só parâmetros com valor confirmado e condição ativa; vazio ⇒ `null`.
  */
 export async function renderTrStructuredBlock(deps: BridgeDeps, organizationId: number, processId: string, params: EditalBoundaryParams): Promise<TrStructuredBlock | null> {
-  const loaded = await loadEditalCatalog(deps, organizationId, params);
+  const loaded = await loadTrParamCatalog(deps, organizationId, processId, params);
   if (loaded.status !== "OK") return null;
   const defs = trParamDefs(loaded.catalog);
   const facts = await listContextFacts(organizationId, processId);

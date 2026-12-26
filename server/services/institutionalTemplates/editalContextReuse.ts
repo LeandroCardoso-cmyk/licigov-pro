@@ -11,7 +11,7 @@
  * Multi-tenant: tudo é lido por (organizationId[, processId]); nunca "último processo".
  */
 import { listContextFacts } from "../../db/procurementContext";
-import { adjudicationFormSelection, resolveAdjudicationForEdital } from "../../domain/adjudicationFormSelection";
+import { ADJUDICATION_DECISION_TEXT, adjudicationFormSelection, resolveAdjudicationForEdital } from "../../domain/adjudicationFormSelection";
 import { resolveProcurementContext } from "../canonicalContextService";
 import { getOfficialDocument } from "../../db/officialDocuments";
 import type { VariableCatalog2 } from "../../domain/institutionalTemplates";
@@ -74,7 +74,13 @@ export interface ReuseInputs {
   readonly items?: readonly ItemStructure[] | null;
   /** Quantidade/unidade por item, projetada dos Itens da contratação (só o DFD declara a variável). */
   readonly demandQuantity?: DemandQuantity | null;
+  /** Só na composição do PRÓPRIO TR: o objeto do processo (a emissão do TR registra este mesmo objeto). */
+  readonly trObject?: string | null;
 }
+
+export const TR_ADJUDICATION_VARIABLE = "tr.formaAdjudicacao";
+const TR_OBJECT_VARIABLE = "processo.objetoCompleto";
+const hasText = (v: unknown): boolean => typeof v === "string" && v.trim() !== "";
 
 const storedAt = (catalog: VariableCatalog2, record: GovernedRecord | null | undefined, name: string): unknown => {
   const v = catalog.vars.find((x) => x.name === name);
@@ -203,6 +209,19 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
     }
   }
 
+  // LICIGOV-FAST-PROCUREMENT-01 — forma de adjudicação já CONFIRMADA por pessoa no processo (Itens) entra no TR; valor declarado prevalece.
+  const adjudication = adjudicationFormSelection(input.trAssertions);
+  const adjVar = adjudication.form ? catalog.vars.find((v) => v.name === TR_ADJUDICATION_VARIABLE) : undefined;
+  const adjText = adjudication.form ? ADJUDICATION_DECISION_TEXT[adjudication.form] : "";
+  if (adjVar?.enumValues?.includes(adjText) && !hasText(storedAt(catalog, input.processRecord, TR_ADJUDICATION_VARIABLE))) {
+    values.set(TR_ADJUDICATION_VARIABLE, { kind: "ITEMS", value: adjText, origin: { label: "Decisão do processo · forma de adjudicação confirmada", ref: { decisionHash: adjudication.valueHash ?? "", actorUserId: adjudication.actorUserId ?? 0 } } });
+  }
+  // Objeto do processo no próprio TR, quando nenhum objeto completo foi confirmado nos parâmetros: é o que a tela mostra como suprido.
+  const trObject = input.trObject?.replace(/\s+/g, " ").trim();
+  if (trObject && trParams.get(TR_OBJECT_VARIABLE)?.status === "UNSET") {
+    values.set(TR_OBJECT_VARIABLE, { kind: "TR_PARAM", value: trObject, origin: { label: "Objeto do processo", ref: {} } });
+  }
+
   // Cronograma: equivalência técnica SOMENTE por regra declarada no Perfil da plataforma (valor-base conhecido = decisão registrada ou padrão).
   const rule = platforms?.[BLL_PLATFORM]?.cronograma;
   if (rule) {
@@ -249,6 +268,8 @@ export async function loadContextReuse(p: {
   organizationId: number; processId: string; catalog: VariableCatalog2; orgRecord: GovernedRecord | null; asOf: string;
   /** Registro governado do PROCESSO já lido (evita nova leitura); ausente ⇒ tratado como sem registro. */
   processRecord?: GovernedRecord | null;
+  /** Tipo do documento composto (`tr` ⇒ o objeto do processo supre o objeto completo). */
+  documentKind?: string;
 }): Promise<ContextReuse> {
   const [facts, ctx] = await Promise.all([
     listContextFacts(p.organizationId, p.processId),
@@ -257,6 +278,7 @@ export async function loadContextReuse(p: {
   return buildContextReuse({
     catalog: p.catalog, orgRecord: p.orgRecord, trAssertions: facts, asOf: p.asOf, processRecord: p.processRecord ?? null,
     items: ctx ? itemStructureOf(ctx) : null, demandQuantity: ctx ? demandQuantityFromItems(ctx) : null,
+    trObject: p.documentKind === "tr" && ctx?.process.object.value ? String(ctx.process.object.value) : null,
   });
 }
 

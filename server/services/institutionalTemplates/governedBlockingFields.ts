@@ -12,7 +12,10 @@ import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAutho
 import { authorityEntryOf } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
 import type { VariableCatalog2, VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { listProcessQuotesForSources } from "../../db/procurement";
+import { DOCUMENT_PROPOSAL_PROFILES, registeredTextFor } from "../../domain/documentFieldProposals";
 import { ART23_PARAMETROS, PP_QUADRO_FONTES, PP_QUADRO_PARAMETROS } from "../../../shared/ppTableRules";
+
+const EVIDENCE_PATHS: readonly string[] = [...new Set(Object.values(DOCUMENT_PROPOSAL_PROFILES).flatMap((p) => p.evidence.map((e) => e.path)))];
 
 /** Tipos que a tela registra com um campo simples (texto, data, número, lista de opções do catálogo, sim/não); os demais seguem para os painéis próprios. */
 const SIMPLE_TYPES: ReadonlySet<string> = new Set(["string", "text", "date", "integer", "number", "enum", "boolean"]);
@@ -33,6 +36,8 @@ export interface GovernedBlockingField {
   /** Linhas SUGERIDAS por dados já cadastrados (ex.: cotações do processo). Só leitura: viram dado do processo quando a pessoa confere e registra. */
   readonly suggestedRows?: ReadonlyArray<Readonly<Record<string, unknown>>>;
   readonly suggestionNote?: string;
+  /** LICIGOV-FAST-PROCUREMENT-01 — texto que uma pessoa JÁ registrou em documento anterior e serve a este campo. Só leitura: a pessoa escolhe usar. */
+  readonly suggestedValue?: string; readonly suggestedFrom?: string;
 }
 export interface GovernedCaptureView {
   readonly catalogVersion: string;
@@ -41,6 +46,8 @@ export interface GovernedCaptureView {
   readonly blockingFields: readonly GovernedBlockingField[];
   /** Valores JÁ registrados dos caminhos que a gravação da seção substitui: reenviados junto, nada é apagado. */
   readonly currentBySource: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** Textos do registro do processo (de qualquer documento) que apoiam o reaproveitamento e as propostas; só leitura. */
+  readonly registeredTexts?: Readonly<Record<string, string>>;
 }
 
 /** `pendingPaths` = caminhos `vars.<nome>` ausentes (MISSING_REQUIRED do preflight BLOQUEADO ou lacunas da minuta progressiva). */
@@ -96,14 +103,21 @@ export async function computeGovernedCapture(p: {
   }
   // Quadros/listas: reabre o valor registrado e oferece SUGESTÕES de dados já cadastrados (nunca gravadas pelo servidor).
   const enriched: GovernedBlockingField[] = [];
+  // O registro da instrução/instrumento da Direta tem assunto próprio: o reaproveitamento entre documentos é só do registro do processo.
+  const processSection = instrumentRecord ? undefined : (record?.raw.sections as Record<string, Record<string, unknown>> | undefined)?.PROCESS;
   for (const f of blockingFields) {
+    const text = f.type === "text" || f.type === "string" ? registeredTextFor(f.name, processSection) : null;
+    if (text) { enriched.push({ ...f, suggestedValue: text.value, suggestedFrom: text.from }); continue; }
     if (f.type !== "table" && f.type !== "list") { enriched.push(f); continue; }
     const cur = currentBySource[f.source]?.[f.path];
     const withCurrent = cur !== undefined ? { ...f, currentValue: cur } : f;
     enriched.push(cur === undefined ? { ...withCurrent, ...(await suggestionsFor(f.name, p.organizationId, p.processId)) } : withCurrent);
   }
-  return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields: enriched, currentBySource };
+  return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields: enriched, currentBySource, ...(processSection ? { registeredTexts: evidenceTexts(processSection) } : {}) };
 }
+
+const evidenceTexts = (section: Readonly<Record<string, unknown>>): Record<string, string> => Object.fromEntries(
+  EVIDENCE_PATHS.flatMap((path) => (typeof section[path] === "string" && (section[path] as string).trim() ? [[path, section[path] as string]] : [])));
 
 /** Sugestões por variável (só leitura). Quadro de parâmetros: a estrutura legal (I a V) sem a escolha; quadro de fontes: cotações cadastradas do processo. */
 async function suggestionsFor(name: string, organizationId: number, processId: string): Promise<Pick<GovernedBlockingField, "suggestedRows" | "suggestionNote">> {

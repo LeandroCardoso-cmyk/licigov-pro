@@ -8,7 +8,7 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { importDocumentStaging } from "../../../drizzle/schema";
 import type { TemplatesTx } from "../../db/institutionalTemplates";
-import { DFD_FIELD_PROPOSAL_CONTRACT_VERSION } from "../../domain/dfdFieldProposalContract";
+import { DOCUMENT_PROPOSAL_PROFILES } from "../../domain/documentFieldProposals";
 import { isCatalogV2 } from "../../domain/institutionalTemplates/astVersions";
 import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAuthority";
@@ -19,7 +19,8 @@ import { readGovernedRecord } from "../institutionalTemplates/governedFieldsStor
 import type { VariableSource2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import type { VariableCatalogPort } from "../institutionalTemplates/ports";
 import { GENERATE_OP, reviveIdempotent } from "../procurementProcessService";
-import type { DfdFieldProposalView } from "./dfdFieldProposalService";
+import { resolveProcurementContext } from "../canonicalContextService";
+import { processFactsDigest, registeredTextHash, type DfdFieldProposalView } from "./dfdFieldProposalService";
 
 /** Início reservado da observação montada pelo servidor: texto livre de pessoa não pode se apresentar como origem conferida. */
 export const VERIFIED_PROPOSAL_MARK = "Proposta de IA com origem conferida pelo servidor";
@@ -43,8 +44,9 @@ export async function resolveDfdProposalAcceptance(p: {
 }): Promise<DfdProposalAcceptance> {
   const raw = await getCompletedIdempotencyResponse(p.proposalKey, p.userId, p.organizationId, GENERATE_OP);
   const set = raw === null ? null : reviveIdempotent<Partial<DfdFieldProposalView> | null>(raw);
+  const profile = set && DOCUMENT_PROPOSAL_PROFILES[set.documentKind ?? "dfd"];
   // Outro usuário, órgão, processo ou operação: indistinguível de inexistente.
-  if (!set || set.explanation?.contractVersion !== DFD_FIELD_PROPOSAL_CONTRACT_VERSION || set.processId !== p.processId || !set.proposals) {
+  if (!set || !profile || set.explanation?.contractVersion !== profile.contractVersion || (set.catalogVersion !== undefined && set.catalogVersion !== p.catalogVersion) || set.processId !== p.processId || !set.proposals) {
     throw invalid("proposta não encontrada ou vencida para este processo: gere as propostas de novo");
   }
   const catalog = p.catalogs.byVersion(p.catalogVersion);
@@ -73,19 +75,31 @@ export async function resolveDfdProposalAcceptance(p: {
     if (outside.length) throw invalid(`campo alterado fora da proposta: ${outside.slice(0, 5).join(", ")}`);
   }
 
+  // ETP/TR — a proposta se apoiou em textos do registro: a revisão conferida aqui é a MESMA do CAS da gravação (transação).
+  const basis = set.basis ?? null;
+  if (basis && (current?.revision ?? 0) === p.expectedRevision) {
+    const now = current?.raw.sections?.PROCESS ?? {};
+    if (Object.entries(basis.texts).some(([path, hash]) => registeredTextHash(now[path]) !== hash)) {
+      throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: um dado do processo usado na proposta mudou; nada foi registrado`);
+    }
+  }
+
   const src = set.source ?? null;
   const origin = src ? `documento importado ${src.stagingId} rev. ${src.revision} (sha256 ${src.contentHash})` : "dados do processo, sem documento importado";
   return {
     note: `${VERIFIED_PROPOSAL_MARK}. Execução ${set.explanation.executionId}, correlação ${set.explanation.correlationId}; ${origin}; campos: ${accepted.join(", ")}`
       + `${edited.length ? `; alterados antes do registro: ${edited.join(", ")}` : ""}.`,
     beforeInsert: async (tx) => {
+      if (basis && processFactsDigest(await resolveProcurementContext({ organizationId: p.organizationId, processId: p.processId })) !== basis.contextDigest) {
+        throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: o objeto, a unidade ou os itens do processo mudaram depois da proposta; nada foi registrado`);
+      }
       if (!src) return;
       // Leitura com trava do MESMO documento que a tela usa (o mais recente não descartado): nova importação ou revisão espera esta transação.
       const [now] = await tx.select({ id: importDocumentStaging.id, revision: importDocumentStaging.revision, contentHash: importDocumentStaging.contentHash })
         .from(importDocumentStaging)
         .where(and(
           eq(importDocumentStaging.organizationId, p.organizationId), eq(importDocumentStaging.procurementProcessId, p.processId),
-          eq(importDocumentStaging.documentKind, "dfd"), ne(importDocumentStaging.status, "rejected"),
+          eq(importDocumentStaging.documentKind, src.documentKind ?? "dfd"), ne(importDocumentStaging.status, "rejected"),
         ))
         .orderBy(desc(importDocumentStaging.id)).limit(1).for("update");
       if (!now || now.id !== src.stagingId || now.revision !== src.revision || now.contentHash !== src.contentHash) {
