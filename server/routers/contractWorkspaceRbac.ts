@@ -168,6 +168,10 @@ export const CONTRACT_WORKSPACE_RBAC_MATRIX = {
     classes: ["READ"], oldBuilder: null, minRole: null,
     rationale: "INTEGRATION-FINAL-02 — leitura da minuta composta do contrato (ou do termo de extinção): id, hash, revisão do modelo, pendências da MESMA revalidação da emissão e versão vigente do termo; escopo do tenant e do contrato; sem efeitos.", sideEffects: [],
   },
+  contractFieldsState: {
+    classes: ["READ"], oldBuilder: null, minRole: null,
+    rationale: "LG-OVERNIGHT-C3-FAST-DOMAINS-01 — leitura dos dados da minuta do contrato (ou do termo de extinção) e do que já está registrado sobre eles, com origem e revisão; escopo do tenant e do contrato; sem efeitos (a escrita segue nas procedures governadas, piso manager).", sideEffects: [],
+  },
   instrumentFieldsState: {
     classes: ["READ"], oldBuilder: null, minRole: null,
     rationale: "CONTRACTUAL-READINESS-01 (complemento) — leitura dos campos a registrar de UM termo (aditivo/apostilamento) e do contrato, do mesmo modelo da composição, com valores e revisão dos registros governados; escopo do tenant e do contrato; sem efeitos (a escrita segue nas procedures governadas, piso manager).", sideEffects: [],

@@ -13,7 +13,7 @@ import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
  *
  * O CONTEÚDO OPERACIONAL (documentos, snapshots) vem de `loadContext` e aparece
  * imediatamente. O Reasoning & Explainability (apoio) chega SEPARADO, guiado por
- * `reasoningState` (idle → loading → ready | error): enquanto o Copiloto Jurídico
+ * `reasoningState` (idle = ainda não pedido, com botão → loading → ready | error): enquanto o Copiloto Jurídico
  * processa, só o bloco de reasoning mostra skeleton; se FALHAR, um estado
  * institucional explícito é exibido (nunca confiança 0% / "sem reasoning" como se
  * fosse resultado válido) e o conteúdo operacional permanece plenamente utilizável.
@@ -41,15 +41,19 @@ export interface RequestContextPanelProps {
   loading?: boolean;
   /** Estado do bloco de apoio cognitivo (carregado à parte de loadContext). */
   reasoningState?: ReasoningViewState;
+  /** Pedido explícito do apoio de IA (estado `idle`). Ausente ⇒ o perfil não aciona a IA. */
+  onRequestReasoning?: () => void;
   /** Ação de "Tentar novamente" (refetch do TanStack Query), oferecida só no estado de erro. */
   onRetryReasoning?: () => void;
 }
 
 export default function RequestContextPanel({
   documents = [], reasoning, explainability = "", risks = [], recommendations = [], snapshots = [], analysis = null,
-  loading = false, reasoningState = "ready", onRetryReasoning,
+  loading = false, reasoningState = "ready", onRequestReasoning, onRetryReasoning,
 }: RequestContextPanelProps) {
-  const reasoningLoading = reasoningState === "loading" || reasoningState === "idle";
+  const reasoningLoading = reasoningState === "loading";
+  // Apoio ainda não pedido: a tela mostra o convite, nunca um "processando" que não existe.
+  const reasoningIdle = reasoningState === "idle";
   const reasoningError = reasoningState === "error";
   if (loading) {
     return (
@@ -92,7 +96,7 @@ export default function RequestContextPanel({
             <span className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-indigo-500 ring-1 ring-inset ring-indigo-200 dark:ring-indigo-800">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400" /> processando…
             </span>
-          ) : (
+          ) : reasoningIdle ? null : (
             <CopilotAnalysisBadge analysis={analysis} />
           )}
         </div>
@@ -113,6 +117,16 @@ export default function RequestContextPanel({
               </button>
             )}
           </div>
+        ) : reasoningIdle ? (
+          <div className="space-y-2" data-testid="reasoning-idle">
+            <p className="text-sm text-foreground">O parecer pode ser elaborado sem IA. Se quiser, peça sugestões de pontos jurídicos sobre os documentos vinculados.</p>
+            {onRequestReasoning && (
+              <button type="button" onClick={onRequestReasoning}
+                className="inline-flex items-center rounded-md border border-indigo-300 bg-card px-2.5 py-1 text-xs font-medium text-indigo-800 transition hover:bg-indigo-100 dark:text-indigo-200 dark:hover:bg-indigo-900">
+                Solicitar apoio da IA
+              </button>
+            )}
+          </div>
         ) : reasoningLoading ? (
           <div className="animate-pulse space-y-2">
             <div className="h-4 w-3/4 rounded bg-indigo-100 dark:bg-indigo-900" />
@@ -130,7 +144,7 @@ export default function RequestContextPanel({
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {!reasoningIdle && <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <section className="rounded-lg border border-border bg-card p-4">
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Riscos</h4>
           {reasoningError ? (
@@ -151,7 +165,7 @@ export default function RequestContextPanel({
             <ul className="space-y-1 text-sm text-foreground">{recommendations.map((r, i) => <li key={i}>• {r}</li>)}</ul>
           )}
         </section>
-      </div>
+      </div>}
 
       {snapshots.length > 0 && (
         <p className="text-[11px] text-muted-foreground">Snapshots de integridade: {snapshots.length} documento(s) verificável(is).</p>

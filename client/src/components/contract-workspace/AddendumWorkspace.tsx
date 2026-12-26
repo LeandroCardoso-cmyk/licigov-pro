@@ -161,7 +161,7 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
       {eligibility && !eligibility.eligible ? (
         <p role="status" data-testid="instrument-not-eligible" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">{eligibility.reason}</p>
       ) : (
-        <form onSubmit={(e) => { e.preventDefault(); if (justification.trim()) create.mutate({ contractId, addendumType, justification, newValue: newValue ? Number(newValue) : undefined, newTerm: newTerm || undefined, ...(addendumType === "prazo" && newEndDate ? { newEndDate } : {}), requestOrigin, idempotencyKey }); }} className="space-y-2">
+        <form onSubmit={(e) => { e.preventDefault(); if (justification.trim()) create.mutate({ contractId, addendumType, justification, newValue: addendumType !== "prazo" && newValue ? Number(newValue) : undefined, newTerm: addendumType === "prazo" && newTerm ? newTerm : undefined, ...(addendumType === "prazo" && newEndDate ? { newEndDate } : {}), requestOrigin, idempotencyKey }); }} className="space-y-2">
         <div className="flex flex-wrap gap-2">
           {TYPES.map((t) => (
             <button key={t} type="button" onClick={() => setAddendumType(t)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${addendumType === t ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200" : "border-border text-muted-foreground hover:border-indigo-300"}`}>{ADDENDUM_TYPE_LABELS[t]}</button>
@@ -174,7 +174,8 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
         </label>
         <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={2} placeholder="Justificativa do aditivo…" className="w-full resize-y rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />
         <div className="grid grid-cols-2 gap-2">
-          {addendumType === "valor" && <input type="number" step="0.01" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder="Novo valor (R$)" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
+          {/* Quantitativo e qualitativo também podem mudar o valor: informado aqui, não é digitado de novo no termo. */}
+          {addendumType !== "prazo" && <input type="number" step="0.01" min="0" aria-label="Novo valor total do contrato (R$)" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder={addendumType === "valor" ? "Novo valor total do contrato (R$)" : "Novo valor total do contrato, se mudar (R$)"} className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
           {addendumType === "prazo" && <input value={newTerm} onChange={(e) => setNewTerm(e.target.value)} placeholder="Nova vigência (texto, ex.: 12 meses)" className="rounded-md border border-border px-2 py-1.5 text-sm focus:border-indigo-400 focus:outline-none" />}
           {addendumType === "prazo" && (
             <label className="block text-xs font-medium text-foreground">Novo término da vigência
@@ -201,19 +202,21 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
       {addenda.length > 0 && (
         <ul className="divide-y divide-border">
           {addenda.map((a) => (
-            <li key={a.id} className="flex items-center justify-between py-2 text-sm">
-              <div>
-                <p className="font-medium text-foreground">Aditivo {a.sequence} — {ADDENDUM_TYPE_LABELS[a.addendumType] ?? a.addendumType}</p>
-                <p className="line-clamp-1 text-xs text-muted-foreground">{a.justification}</p>
-                {a.requestOrigin && <p className="text-[11px] text-muted-foreground">Origem: {ORIGIN_LABELS[a.requestOrigin] ?? a.requestOrigin}{a.requestOrigin === "documento_externo" ? " · declarado, não verificado" : ""}</p>}
+            <li key={a.id} className="space-y-2 py-2 text-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium text-foreground">Aditivo {a.sequence} — {ADDENDUM_TYPE_LABELS[a.addendumType] ?? a.addendumType}</p>
+                  <p className="line-clamp-1 text-xs text-muted-foreground">{a.justification}</p>
+                  {a.requestOrigin && <p className="text-[11px] text-muted-foreground">Origem: {ORIGIN_LABELS[a.requestOrigin] ?? a.requestOrigin}{a.requestOrigin === "documento_externo" ? " · declarado, não verificado" : ""}</p>}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{ADDENDUM_STATUS_LABELS[a.status] ?? a.status}</span>
+                  {(a.status === "minuta" || a.status === "aguardando_parecer") && <ComposedTermAdoption contractId={contractId} addendumId={a.id} />}
+                  {(a.status === "minuta" || a.status === "aguardando_parecer") && <FormalizeAddendumForm contractId={contractId} addendum={a} />}
+                  {a.status === "finalizado" && a.documentReference && <p className="max-w-xs text-right text-[11px] text-muted-foreground">{a.documentReference}</p>}
+                </div>
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{ADDENDUM_STATUS_LABELS[a.status] ?? a.status}</span>
-                {(a.status === "minuta" || a.status === "aguardando_parecer") && <InstrumentFieldsPanel contractId={contractId} kind="aditivo" instrumentId={a.id} />}
-                {(a.status === "minuta" || a.status === "aguardando_parecer") && <ComposedTermAdoption contractId={contractId} addendumId={a.id} />}
-                {(a.status === "minuta" || a.status === "aguardando_parecer") && <FormalizeAddendumForm contractId={contractId} addendum={a} />}
-                {a.status === "finalizado" && a.documentReference && <p className="max-w-xs text-right text-[11px] text-muted-foreground">{a.documentReference}</p>}
-              </div>
+              {(a.status === "minuta" || a.status === "aguardando_parecer") && <InstrumentFieldsPanel contractId={contractId} kind="aditivo" instrumentId={a.id} />}
             </li>
           ))}
         </ul>

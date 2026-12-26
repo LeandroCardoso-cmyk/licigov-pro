@@ -628,6 +628,7 @@ jobs:
           server/__tests__/integration/adoption-fast-01-direct-origin-mysql-smoke.test.ts \
           server/__tests__/integration/direct-contract-extinction-delta-01-mysql-smoke.test.ts \
           server/__tests__/integration/direct-contract-model-adoption-01-mysql-smoke.test.ts \
+          server/__tests__/integration/fast-domains-registered-facts-mysql-smoke.test.ts \
           server/__tests__/integration/operational-stabilization-01-mysql-smoke.test.ts \
           server/__tests__/integration/cdf01-contract-draft-fidelity-mysql-smoke.test.ts \
           server/__tests__/integration/operational-readiness-02-direct-justification-mysql-smoke.test.ts \

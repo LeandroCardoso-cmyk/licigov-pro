@@ -69,8 +69,9 @@ describe("V1 UI/UX · afordância de Voltar em workspaces/subfluxos", () => {
   it("Parecer: workspace aberto oferece 'Voltar à caixa' que limpa o workspace sem mutação", () => {
     const src = read("client/src/components/legal-opinion/LegalOpinionHome.tsx");
     expect(src).toMatch(/Voltar à caixa/);
-    // O retorno é puramente de estado (limpa workspaceId) — sem mutação, sem reload.
-    expect(src).toMatch(/onClick=\{\(\)\s*=>\s*setWorkspaceId\(""\)\}/);
+    // O retorno é puramente de estado (limpa workspaceId e o pedido de IA) — sem mutação, sem reload.
+    expect(src).toMatch(/onClick=\{\(\)\s*=>\s*openWorkspace\(""\)\}/);
+    expect(src).toContain("const openWorkspace = (id: string) => { setReasoningRequestedFor(null); setWorkspaceId(id); };");
   });
 
   it("PageHeader canônico provê 'Voltar' (BackToDashboard) quando showBack", () => {

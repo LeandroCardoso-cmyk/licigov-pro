@@ -32,6 +32,8 @@ export interface LegalOpinionEditorProps {
   draft?: LegalOpinionDraftView | null;
   /** O contexto ainda está carregando — o editor não aceita envio antes de hidratar. */
   loading?: boolean;
+  /** Fatos da solicitação para iniciar o Relatório (sem IA) e o que conferir. Só o Relatório: fundamentação e conclusão são do procurador. */
+  reportStarter?: { text: string; pointsToVerify: readonly string[] } | null;
   onSaved?: (workspaceId: string) => void;
 }
 
@@ -44,7 +46,7 @@ const CONCLUSIONS: ConclusionType[] = ["favoravel", "desfavoravel", "com_ressalv
 /** Vazio NEUTRO: nenhum campo decisório tem default (conclusão não escolhida = ""). */
 const EMPTY = { report: "", foundation: "", conclusion: "", conclusionType: "" };
 
-export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false, draft = null, loading = false, onSaved }: LegalOpinionEditorProps) {
+export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false, draft = null, loading = false, reportStarter = null, onSaved }: LegalOpinionEditorProps) {
   const enabled = workspaceId.trim().length > 0;
   const utils = trpc.useUtils();
 
@@ -100,6 +102,26 @@ export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false,
           </select>
         )}
       </div>
+
+      {reportStarter && form.ready && (!report?.trim() || reportStarter.pointsToVerify.length > 0) && (
+        <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs" data-testid="opinion-report-starter">
+          {!report?.trim() && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-foreground">O relatório pode começar com o assunto, a origem e os documentos do pedido.</p>
+              <button type="button" disabled={busy} onClick={() => form.setField("report", reportStarter.text)}
+                className="rounded-md border border-indigo-400 px-2.5 py-1 font-medium text-indigo-800 hover:bg-indigo-50 disabled:pointer-events-none dark:text-indigo-200 dark:hover:bg-indigo-950">
+                Iniciar relatório com os dados do pedido
+              </button>
+            </div>
+          )}
+          {reportStarter.pointsToVerify.length > 0 && (
+            <div className="text-amber-800 dark:text-amber-200" data-testid="opinion-points-to-verify">
+              <p className="font-medium">Pontos a conferir</p>
+              <ul className="list-disc pl-4">{reportStarter.pointsToVerify.map((x) => <li key={x}>{x}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
 
       <label className="block text-xs font-medium text-foreground">Relatório
         <textarea value={report ?? ""} onChange={(e) => form.setField("report", e.target.value)} rows={4}

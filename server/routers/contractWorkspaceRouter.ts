@@ -55,6 +55,7 @@ import { ContractApostilleAssignmentInvalidError } from "../domain/contractWorks
 import { proposeContractInheritance } from "../services/contractInheritanceService";
 import { adoptComposedAddendumTerm, adoptComposedApostilleTerm, adoptComposedContractTerm, adoptComposedExtinctionTerm, getAddendumComposedTerm, getApostilleComposedTerm, getContractComposedTerm } from "../services/contractComposedTermService";
 import { getInstrumentFieldsState } from "../services/contractInstrumentFieldsService";
+import { getContractFieldsState } from "../services/registeredFactsService";
 import { activateContract, extinguishContract, formalizeApostille, getContractLifecycleState, registerContractPublication } from "../services/contractLifecycleService";
 
 /** Signatário do instrumento assinado (Administração e contratado) — declarado por quem registra. */
@@ -555,6 +556,18 @@ export const contractWorkspaceRouter = router({
       const orgId = ctx.organizationId!;
       await requireContract(input.contractId, orgId);
       return getInstrumentFieldsState({ organizationId: orgId, ...input });
+    }),
+
+  /**
+   * LG-OVERNIGHT-C3-FAST-DOMAINS-01 — dados do CONTRATO pedidos pelo modelo da minuta/extinção, com o que já está registrado no sistema e a origem.
+   * Só leitura; a escrita segue em `institutionalTemplates.governed.recordContractFields` / `recordContractMinuteFields` / `recordContractExtinctionFields`.
+   */
+  contractFieldsState: tenantProcedure
+    .input(z.object({ contractId: z.string().min(1).max(20), kind: z.enum(["contrato", "rescisao"]) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireContract(input.contractId, orgId);
+      return getContractFieldsState({ organizationId: orgId, ...input });
     }),
 
   listAddendumLegalOpinions: tenantProcedure
