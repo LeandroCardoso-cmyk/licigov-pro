@@ -3,9 +3,11 @@
  * Reutiliza a conversão tipada e a DSL de condições da preparação do Edital (`@/lib/editalPreparation`): nenhuma segunda regra de valor.
  * O servidor é a autoridade (catálogo, tipos, CAS, RBAC, tenant); aqui só se decide o que mostrar e se monta a seção COMPLETA a enviar.
  */
-import { buildSectionFields, evaluateCond, parseField, type Cond, type FormValue, type PrepField, type PrepSection, type SectionEdits } from "@/lib/editalPreparation";
+import { buildSectionFields, evaluateCond, parseField, toFormValue, type Cond, type FormValue, type PrepField, type PrepSection, type SectionEdits } from "@/lib/editalPreparation";
 
-export type InstrumentField = PrepField & { label: string; hint: string | null; clauseSwitch: boolean };
+export type InstrumentField = PrepField & { label: string; hint: string | null; clauseSwitch: boolean; suggestion?: FieldSuggestion };
+/** Dado já registrado em outro lugar do sistema (servidor): com a origem, para a pessoa conferir e usar. */
+export interface FieldSuggestion { status: "SUGERIDO" | "DIVERGENTE"; value: unknown; display: string; origin: string; nature: "REGISTRADO" | "CALCULADO"; note?: string; incomplete?: boolean }
 export interface InstrumentSection { revision: number; fields: readonly InstrumentField[]; pendingRequired: number }
 
 const isAbsent = (v: unknown): boolean => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
@@ -68,6 +70,16 @@ export function hasChanges(section: InstrumentSection, edits: SectionEdits): boo
     return r.ok && JSON.stringify(r.value ?? null) !== JSON.stringify(f.hasValue ? f.currentValue : null);
   });
 }
+
+/**
+ * Campos VISÍVEIS ainda em branco cujo dado já existe no sistema: preenchidos de uma vez no formulário (nada é gravado até a pessoa registrar).
+ * O que já tem valor — registrado ou digitado — e o que diverge ficam de fora: só um a um, por escolha. Quadro que ainda exige completar (ex.: preço
+ * contratado) também: em lote, ele impediria registrar os demais.
+ */
+export function usableSuggestions(fields: readonly InstrumentField[], edits: SectionEdits): InstrumentField[] {
+  return fields.filter((f) => f.suggestion?.status === "SUGERIDO" && !f.suggestion.incomplete && !f.hasValue && !Object.prototype.hasOwnProperty.call(edits, f.path));
+}
+export const suggestionFormValue = (f: InstrumentField): FormValue => toFormValue(f, f.suggestion!.value);
 
 /** Recusa do servidor que pede confirmação explícita (edição manual seria substituída; nunca sobrescrita silenciosa). */
 export const isHumanEditOverwrite = (message: string | undefined): boolean => !!message && /HUMAN_EDIT_WOULD_BE_OVERWRITTEN/.test(message);

@@ -13,7 +13,7 @@ import TimelinePanel from "./TimelinePanel";
 import OpinionHistory from "./OpinionHistory";
 import OfficialDocumentPanel from "../documents/OfficialDocumentPanel";
 import { stageLabel, STAGE_CLASSES } from "./labels";
-import { reasoningQueryEnabled, reasoningViewState } from "./legalOpinionQueryOrchestration";
+import { REASONING_QUERY_OPTIONS, reasoningQueryEnabled, reasoningViewState } from "./legalOpinionQueryOrchestration";
 import { Section } from "@/components/ui/Section";
 
 /**
@@ -38,19 +38,22 @@ export default function LegalOpinionHome() {
     { enabled },
   );
   // Reasoning & Explainability (APOIO) — Copiloto Jurídico (Kernel → RAG/LLM). Consulta
-  // SEPARADA e progressiva. Só habilita APÓS o SUCCESS de loadContext: com o
+  // SEPARADA e acionada só pelo botão "Solicitar apoio da IA" (abrir o trabalho não executa IA; trocar de trabalho exige novo pedido). Só habilita APÓS o SUCCESS de loadContext: com o
   // `httpBatchLink` global, habilitar junto agruparia as duas na MESMA requisição HTTP e a
   // resposta operacional ficaria refém do LLM. Adiar a habilitação força uma 2ª requisição,
   // fora do batch inicial — sem tocar no transporte global.
   // PROMPT 11.2 (RBAC) — o Reasoning aciona a IA (piso operator no servidor): só é solicitado por quem pode acioná-lo.
   const { hasRole, isLoading: roleLoading } = useOrgRole();
   const canReason = !roleLoading && hasRole("operator");
-  const reasoningEnabled = canReason && reasoningQueryEnabled({ workspaceSelected: enabled, contextLoaded: Boolean(ctx) });
+  const [reasoningRequestedFor, setReasoningRequestedFor] = React.useState<string | null>(null);
+  // Trocar de trabalho — inclusive sair e voltar ao mesmo — descarta o pedido anterior: a IA só executa por novo clique.
+  const openWorkspace = (id: string) => { setReasoningRequestedFor(null); setWorkspaceId(id); };
+  const reasoningEnabled = canReason && reasoningQueryEnabled({ workspaceSelected: enabled, contextLoaded: Boolean(ctx), requested: enabled && reasoningRequestedFor === workspaceId });
   const {
     data: reasoning, isFetching: reasoningFetching, isError: reasoningIsError, refetch: refetchReasoning,
   } = trpc.legalOpinionWorkspace.loadReasoning.useQuery(
     { workspaceId },
-    { enabled: reasoningEnabled },
+    { ...REASONING_QUERY_OPTIONS, enabled: reasoningEnabled },
   );
   const reasoningState = reasoningViewState({
     enabled: reasoningEnabled, isFetching: reasoningFetching, isError: reasoningIsError, hasData: Boolean(reasoning),
@@ -78,8 +81,8 @@ export default function LegalOpinionHome() {
         {/* Coluna esquerda: caixa / painel */}
         <div className="space-y-4 lg:col-span-2">
           {tab === "inbox"
-            ? <InstitutionalInbox onOpenWorkspace={setWorkspaceId} />
-            : <LawyerDashboard onOpenWorkspace={setWorkspaceId} />}
+            ? <InstitutionalInbox onOpenWorkspace={openWorkspace} />
+            : <LawyerDashboard onOpenWorkspace={openWorkspace} />}
           <StandaloneOpinionRequest />
         </div>
 
@@ -110,7 +113,7 @@ export default function LegalOpinionHome() {
                   workspace selecionado sem mutação e sem reload. */}
               <button
                 type="button"
-                onClick={() => setWorkspaceId("")}
+                onClick={() => openWorkspace("")}
                 className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition hover:text-foreground"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Voltar à caixa
@@ -139,15 +142,16 @@ export default function LegalOpinionHome() {
                   snapshots={ctx?.snapshots ?? []}
                   analysis={reasoning?.analysis ?? null}
                   reasoningState={reasoningState}
+                  onRequestReasoning={canReason ? () => setReasoningRequestedFor(workspaceId) : undefined}
                   onRetryReasoning={() => { void refetchReasoning(); }}
                 />
               </Section>
 
               <Section title="Elaboração e assinatura" description="Redija o parecer, revise a versão e assine.">
                 <div className="space-y-5">
-                  <LegalOpinionEditor workspaceId={workspaceId} hasDraft={hasDraft} draft={ctx?.draft ?? null} loading={isLoading} />
+                  <LegalOpinionEditor workspaceId={workspaceId} hasDraft={hasDraft} draft={ctx?.draft ?? null} loading={isLoading} reportStarter={signed ? null : ctx?.reportStarter ?? null} />
                   {hasDraft && <LegalOpinionViewer draft={ctx?.draft ?? null} />}
-                  <SignaturePanel workspaceId={workspaceId} signed={signed} onReturned={() => setWorkspaceId("")} />
+                  <SignaturePanel workspaceId={workspaceId} signed={signed} onReturned={() => openWorkspace("")} />
                 </div>
               </Section>
 

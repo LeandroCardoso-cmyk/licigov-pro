@@ -2,6 +2,7 @@ import React from "react";
 import { trpc } from "../../lib/trpc";
 import DraftSnapshotExportDialog from "@/components/procurement/DraftSnapshotExportDialog";
 import { useSubjectScope } from "@/components/procurement/contractingSubjectScope";
+import RegisteredFactsPanel from "@/components/registered-facts/RegisteredFactsPanel";
 import GovernedFieldsCapture from "@/components/procurement/GovernedFieldsCapture";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
 import {
@@ -137,6 +138,10 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
         <ul className="space-y-1 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" data-testid="direct-instruction-blocked">
           {preflight.issues.slice(0, 6).map((i, n) => <li key={n}>{plainMessage(i.message) || i.code}</li>)}
         </ul>
+      )}
+
+      {view.registeredFacts && writable && (
+        <RegisteredFactsPanel target={{ kind: "process", processId: workspaceId }} view={view.registeredFacts} onRecorded={refresh} />
       )}
 
       {view.governed && view.governed.blockingFields.length > 0 && (

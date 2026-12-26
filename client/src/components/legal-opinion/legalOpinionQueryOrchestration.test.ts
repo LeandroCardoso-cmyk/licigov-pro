@@ -8,33 +8,48 @@
  * "resultado cognitivo vazio válido" e "falha/indisponibilidade do apoio".
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import {
-  reasoningQueryEnabled, reasoningViewState,
+  REASONING_QUERY_OPTIONS, reasoningQueryEnabled, reasoningViewState,
 } from "./legalOpinionQueryOrchestration";
 
 describe("Parecer · orquestração de queries (anti-batching do httpBatchLink)", () => {
   describe("reasoningQueryEnabled — loadReasoning fica em requisição SEPARADA", () => {
     it("ANTES de loadContext retornar, loadReasoning NÃO está habilitado", () => {
       // Workspace selecionado, mas conteúdo operacional ainda não chegou.
-      expect(reasoningQueryEnabled({ workspaceSelected: true, contextLoaded: false })).toBe(false);
+      expect(reasoningQueryEnabled({ workspaceSelected: true, contextLoaded: false, requested: true })).toBe(false);
     });
 
     it("DEPOIS do SUCCESS de loadContext, loadReasoning passa a poder executar", () => {
-      expect(reasoningQueryEnabled({ workspaceSelected: true, contextLoaded: true })).toBe(true);
+      expect(reasoningQueryEnabled({ workspaceSelected: true, contextLoaded: true, requested: true })).toBe(true);
     });
 
     it("sem workspace selecionado, loadReasoning nunca executa (nem em batch)", () => {
-      expect(reasoningQueryEnabled({ workspaceSelected: false, contextLoaded: false })).toBe(false);
+      expect(reasoningQueryEnabled({ workspaceSelected: false, contextLoaded: false, requested: true })).toBe(false);
       // Guard defensivo: mesmo com um contextLoaded residual, sem workspace não roda.
-      expect(reasoningQueryEnabled({ workspaceSelected: false, contextLoaded: true })).toBe(false);
+      expect(reasoningQueryEnabled({ workspaceSelected: false, contextLoaded: true, requested: true })).toBe(false);
     });
 
     it("INVARIANTE anti-batch: enquanto o contexto não carregou, o gate é sempre false", () => {
       // Se algum refactor re-habilitasse reasoning junto de loadContext (mesmo batch),
       // este caso — contexto ainda não carregado — passaria a true e QUEBRARIA aqui.
       for (const workspaceSelected of [true, false]) {
-        expect(reasoningQueryEnabled({ workspaceSelected, contextLoaded: false })).toBe(false);
+        expect(reasoningQueryEnabled({ workspaceSelected, contextLoaded: false, requested: true })).toBe(false);
       }
+    });
+  });
+
+  describe("apoio de IA só a pedido da pessoa", () => {
+    it("abrir o trabalho (contexto carregado) NÃO aciona a IA", () => {
+      expect(reasoningQueryEnabled({ workspaceSelected: true, contextLoaded: true, requested: false })).toBe(false);
+    });
+    it("trocar de trabalho sempre descarta o pedido de IA anterior (sair e voltar não reexecuta)", () => {
+      const src = readFileSync("client/src/components/legal-opinion/LegalOpinionHome.tsx", "utf8");
+      expect(src).toContain("const openWorkspace = (id: string) => { setReasoningRequestedFor(null); setWorkspaceId(id); };");
+      expect(src.match(/setWorkspaceId\b/g)).toHaveLength(2);   // declaração do estado e openWorkspace: nenhum outro caminho troca de trabalho
+    });
+    it("nenhum gatilho automático repete a execução (foco, remontagem, reconexão, nova tentativa)", () => {
+      expect(REASONING_QUERY_OPTIONS).toEqual({ retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnMount: false, refetchOnReconnect: false });
     });
   });
 
