@@ -17,7 +17,13 @@ import { generateOfficialDocument } from "./documentEngineService";
 import { runWithIdempotency } from "./idempotencyService";
 import { computeLineageId } from "../domain/officialDocument";
 import { opinionSupportReference } from "../domain/opinionSupportText";
-import { listVersions, getOfficialDocument } from "../db/officialDocuments";
+import { buildOpinionReportStarter, type OpinionReportStarter } from "../domain/opinionReportStarter";
+import { contractTermSnapshotSource, officialContentHash } from "../domain/contractLifecycle";
+import { MATERIAL_FP_DOCUMENT_ID } from "../domain/directLegalOpinionTracking";
+import { documentReferenceSnapshot } from "../domain/documentReference";
+import { PROCESS_OPINION_DOCUMENT_KINDS, processDocumentSnapshotSource } from "../domain/processLegalOpinion";
+import { OFFICIAL_REFERENCE_SNAPSHOT_PREFIX } from "./institutionalRequestDocuments";
+import { listVersions, getLatestByLineage, getOfficialDocument } from "../db/officialDocuments";
 import { orchestrateMultiCopilot } from "./workspaceOrchestratorService";
 import type { CopilotAnalysisSummary } from "@shared/copilotAnalysis";
 import { resumeReceiveRequest, respondRequest, archiveRequest } from "./institutionalRequestService";
@@ -246,6 +252,8 @@ export interface LegalOpinionContextBundle {
   readonly snapshots: readonly string[];
   /** M8 — origem legível (ex.: "Contrato nº X — Processo nº AAAA/NNNN"); label null = origem não identificada (declarado). */
   readonly reference: OpinionReference;
+  /** Início do relatório com os fatos da solicitação + pontos a conferir. Texto oferecido à pessoa; nunca gravado aqui. */
+  readonly reportStarter: OpinionReportStarter | null;
 }
 
 /**
@@ -291,6 +299,7 @@ export async function loadWorkspaceContext(params: {
   const draftVersions = draft ? await listLegalOpinionVersions(draft.id, params.organizationId) : versions;
 
   const snapshots = documents.map(d => d.snapshot).filter((s): s is string => Boolean(s));
+  const reportStarter = requestId && !draft?.signed ? await loadReportStarter(params.organizationId, requestId, reference, documents) : null;
 
   return {
     workspace: ws,
@@ -301,7 +310,35 @@ export async function loadWorkspaceContext(params: {
     versions: draftVersions,
     snapshots,
     reference,
+    reportStarter,
   };
+}
+
+/** Fatos da solicitação para iniciar o relatório: tudo lido no próprio tenant; documento de outro órgão nunca é encontrado. Sem IA. */
+async function loadReportStarter(
+  organizationId: number, requestId: string, reference: OpinionReference, documents: Awaited<ReturnType<typeof listDocumentReferences>>,
+): Promise<OpinionReportStarter | null> {
+  const request = await getRequest(requestId, organizationId);
+  if (!request) return null;
+  // O vínculo técnico da instrução da Direta não é documento a relatar.
+  const refs = documents.filter((d) => d.documentId !== MATERIAL_FP_DOCUMENT_ID);
+  const starterDocuments = await Promise.all(refs.map(async (d) => {
+    const found = await getOfficialDocument(d.documentId, organizationId).catch(() => null);
+    const doc = found && found.version === d.version ? found : null;
+    const latest = doc ? await getLatestByLineage(doc.lineageId, organizationId).catch(() => null) : null;
+    return {
+      title: d.title || doc?.title || "", version: d.version, available: doc !== null, bindingVerified: doc !== null && referenceBindingMatches(d, doc.content),
+      newerVersion: latest && latest.version > d.version ? latest.version : null,
+    };
+  }));
+  return buildOpinionReportStarter({ title: request.title, description: request.description, referenceLabel: reference.label, documents: starterDocuments });
+}
+
+/** O snapshot gravado no pedido corresponde ao conteúdo atual da versão? Recomputa com as fórmulas de vínculo existentes (nenhuma nova). */
+function referenceBindingMatches(ref: { originDomain: string; documentId: string; version: number; snapshot: string }, content: string): boolean {
+  const hash = officialContentHash(content);
+  const sources = [`${OFFICIAL_REFERENCE_SNAPSHOT_PREFIX}${hash}`, contractTermSnapshotSource(hash), ...PROCESS_OPINION_DOCUMENT_KINDS.map((kind) => processDocumentSnapshotSource(kind, hash))];
+  return sources.some((source) => documentReferenceSnapshot(ref.originDomain, ref.documentId, ref.version, source) === ref.snapshot);
 }
 
 /**

@@ -83,6 +83,11 @@ vi.mock("../../services/contractInstrumentFieldsService", () => ({
   getInstrumentFieldsState: vi.fn(async () => ({ status: "UNAVAILABLE", instrument: { kind: "aditivo", id: "adt-1", sequence: 1, status: "minuta", contractId: "c", contractNumber: "1/2026" }, reason: "sintético" })),
 }));
 
+// LG-OVERNIGHT-C3-FAST-DOMAINS-01 — dados da minuta/extinção já registrados: mockado (aqui só importa o piso de papel).
+vi.mock("../../services/registeredFactsService", () => ({
+  getContractFieldsState: vi.fn(async () => ({ status: "UNAVAILABLE", kind: "contrato", reason: "mock" })),
+}));
+
 // PROMPT 16 — registro de parecer externo do aditivo: mockado (aqui só importa o piso de papel).
 vi.mock("../../services/externalLegalOpinionService", () => ({
   recordAddendumExternalLegalOpinion: vi.fn(async () => ({ decision: null, replayed: false })),
@@ -167,6 +172,7 @@ const VALID_INPUT: Record<ContractWorkspaceProcedureName, unknown> = {
   createAddendum: { contractId: CID, addendumType: "prazo", justification: "prorrogação", idempotencyKey: "new006-cmd-add" },
   addendumComposedTerm: { contractId: CID, addendumId: "adt-1" },
   instrumentFieldsState: { contractId: CID, addendumId: "adt-1" },
+  contractFieldsState: { contractId: CID, kind: "contrato" },
   templateComposition: { contractId: CID },
   adoptComposedAddendumTerm: { contractId: CID, addendumId: "adt-1", generatedDocumentId: "gd-1", contentHash: "a".repeat(64), idempotencyKey: "new006-cmd-adopt" },
   contractComposedTerm: { contractId: CID, kind: "contrato" },
@@ -246,7 +252,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
 
   it("a matriz cobre EXATAMENTE as procedures do router (nova procedure ⇒ atualizar a matriz deliberadamente)", () => {
     expect(Object.keys(CONTRACT_WORKSPACE_RBAC_MATRIX).sort()).toEqual(procedures);
-    expect(procedures).toHaveLength(37); // ADOPTION-FAST-01 — + apostilleComposedTerm (leitura) e adoptComposedApostilleTerm (manager);  HOM-MODEL-JOURNEY-01 — + templateComposition (leitura); CONTRACTUAL-OPERATIONAL-FINAL-01 — + estado do ciclo de vida, controle jurídico da minuta (registro e download), ativação, divulgação, extinção e formalização do apostilamento; CONTRACTUAL-READINESS-01 — + addendumComposedTerm e instrumentFieldsState (leituras); CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); INTEGRATION-FINAL-02 — + contractComposedTerm (leitura), adoptComposedContractTerm e adoptComposedExtinctionTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
+    expect(procedures).toHaveLength(38); // LG-OVERNIGHT-C3-FAST-DOMAINS-01 — + contractFieldsState (leitura); ADOPTION-FAST-01 — + apostilleComposedTerm (leitura) e adoptComposedApostilleTerm (manager);  HOM-MODEL-JOURNEY-01 — + templateComposition (leitura); CONTRACTUAL-OPERATIONAL-FINAL-01 — + estado do ciclo de vida, controle jurídico da minuta (registro e download), ativação, divulgação, extinção e formalização do apostilamento; CONTRACTUAL-READINESS-01 — + addendumComposedTerm e instrumentFieldsState (leituras); CONTRACTUAL-CLOSURE-01 — + adoptComposedAddendumTerm (manager); INTEGRATION-FINAL-02 — + contractComposedTerm (leitura), adoptComposedContractTerm e adoptComposedExtinctionTerm (manager); PROMPT 08 / D-2 — + formalizeAddendum (manager, membership real); PROMPT 09 — + listAddendumLegalOpinions (leitura); PROMPT 16 — + registro/leitura/download do parecer externo do aditivo
   });
 
   it("o builder declarado no código-fonte confere com a matriz, procedure a procedure", () => {
@@ -258,7 +264,7 @@ describe("NEW-006 — matriz RBAC congelada do contractWorkspaceRouter", () => {
     }
     // Nenhuma mutation ficou em tenantProcedure.
     const tenantDecls = [...src.matchAll(/\n  (\w+): tenantProcedure\b/g)].map(m => m[1]).sort();
-    expect(tenantDecls).toEqual(["addendumComposedTerm", "apostilleComposedTerm", "contractComposedTerm", "contractLifecycleState", "getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getContractExternalLegalOpinionDownload", "getLegalOpinion", "instrumentFieldsState", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance", "templateComposition"]);
+    expect(tenantDecls).toEqual(["addendumComposedTerm", "apostilleComposedTerm", "contractComposedTerm", "contractFieldsState", "contractLifecycleState", "getAddendumExternalLegalOpinion", "getAddendumExternalLegalOpinionDownload", "getContractExternalLegalOpinionDownload", "getLegalOpinion", "instrumentFieldsState", "listAddendumLegalOpinions", "listContracts", "listImported", "loadContract", "proposeInheritance", "templateComposition"]);
   });
 
   it("todas as mutations exigem pelo menos operator; as leituras seguem tenantProcedure", () => {

@@ -24,6 +24,7 @@ import {
 } from "./institutionalTemplates/templateCompositionService";
 import { serviceLogger } from "./observabilityService";
 import { computeGovernedCapture } from "./institutionalTemplates/governedBlockingFields";
+import { getDirectInstructionFacts, type RegisteredFactsView } from "./registeredFactsService";
 import type { VariableCatalog2 } from "../domain/institutionalTemplates/variableCatalog2";
 
 const log = serviceLogger("DirectInstructionCompositionService");
@@ -66,6 +67,8 @@ export interface DirectInstructionCompositionView {
      */
     readonly currentBySource: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   } | null;
+  /** Dados já registrados no processo (enquadramento, contratado, proposta, preço) que o modelo pede: sugestões com origem, nunca gravadas aqui. */
+  readonly registeredFacts: RegisteredFactsView | null;
   readonly references: readonly DirectInstructionReferenceView[];
   readonly preflight:
     | {
@@ -101,7 +104,7 @@ export async function getDirectInstructionComposition(p: {
 
   if (!templateCompositionPortsConfigured()) {
     return {
-      model: { status: "UNAVAILABLE", reason: "Modelos institucionais indisponíveis neste ambiente." }, governed: null, references: [], preflight: null,
+      model: { status: "UNAVAILABLE", reason: "Modelos institucionais indisponíveis neste ambiente." }, governed: null, registeredFacts: null, references: [], preflight: null,
       draft: draft ? viewOfDraft(draft, null) : null, review: null, instruction, reviewNotice: TEMPLATE_REVIEW_NOTICE,
     };
   }
@@ -167,6 +170,8 @@ export async function getDirectInstructionComposition(p: {
     ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.workspaceId, catalog, pendingPaths })
     : null;
 
+  const registeredFacts = catalog ? await getDirectInstructionFacts({ organizationId: p.organizationId, workspaceId: p.workspaceId, catalog }) : null;
+
   // 3. Minuta vigente + revisão (leitura nunca falha pela revalidação: vira pendência visível).
   let review: DirectInstructionCompositionView["review"] = null;
   let state: Awaited<ReturnType<typeof inspectTemplateReview>> | null = null;
@@ -184,7 +189,7 @@ export async function getDirectInstructionComposition(p: {
     }
   }
 
-  return { model, governed, references, preflight, draft: draft ? viewOfDraft(draft, state) : null, review, instruction, reviewNotice: TEMPLATE_REVIEW_NOTICE };
+  return { model, governed, registeredFacts, references, preflight, draft: draft ? viewOfDraft(draft, state) : null, review, instruction, reviewNotice: TEMPLATE_REVIEW_NOTICE };
 }
 
 function viewOfDraft(
