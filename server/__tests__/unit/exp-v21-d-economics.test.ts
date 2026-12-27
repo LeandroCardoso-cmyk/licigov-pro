@@ -7,9 +7,9 @@ import {
 import { computeEconomicAlerts, type EconomicSnapshot } from "../../domain/controlCenterAlerts";
 import { ALERT_CAPABILITY, alertsVisibleTo, PANEL_ONLY_ALERT_TYPES } from "../../services/controlCenterAlertsService";
 import { controlCenterInsightsRouters } from "../../routers/controlCenterInsightsRouter";
-import { parseClientCounts, usdTextToMicro } from "../../../client/src/components/control-center/economics/ScenariosTab";
-import { toExpenseInput } from "../../../client/src/components/control-center/economics/ExpensesTab";
-import { changeText, known } from "../../../client/src/components/control-center/economics/parts";
+import { parseClientCounts, usdTextToMicro } from "../../../client/src/pages/control-center/economics/ScenariosTab";
+import { toExpenseInput } from "../../../client/src/pages/control-center/economics/ExpensesTab";
+import { changeText, known } from "../../../client/src/pages/control-center/economics/parts";
 
 vi.mock("@/lib/trpc", () => ({ trpc: {} }));
 

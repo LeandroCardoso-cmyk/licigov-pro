@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { ErrorBlock, LoadingBlock } from "../ControlCenterPage";
-import { costLabel, formatMicroUsd, formatMonth, Kpi } from "../OwnerInsights";
+import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
+import { costLabel, formatMicroUsd, formatMonth, Kpi } from "@/components/control-center/OwnerInsights";
 import { changeText, currentMonth, INT, isMonth, MonthField, UsageTable } from "./parts";
 
 const seconds = (ms: number): string => `${(ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
@@ -26,8 +26,8 @@ export function AiBreakdownTab() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Kpi label="Custo estimado no mês" value={costLabel(d.total)} hint={changeText(d.total.costMicroUsd, d.history[d.history.length - 2]?.usage.costMicroUsd ?? 0)} />
             <Kpi label="Chamadas medidas" value={INT.format(d.total.calls)} />
-            <Kpi label="Processos com vínculo" value={d.processes ? INT.format(d.processes.count) : "Nenhum"}
-              hint={d.processes ? `Custo médio ${formatMicroUsd(d.processes.averageMicroUsd)}; maior ${formatMicroUsd(d.processes.highestMicroUsd)}` : "Nenhuma chamada do mês informa o processo."} />
+            <Kpi label="Processos com vínculo" value={d.linkedProcesses ? INT.format(d.linkedProcesses.count) : "Nenhum"}
+              hint={d.linkedProcesses ? `Custo médio ${formatMicroUsd(d.linkedProcesses.averageMicroUsd)}; maior ${formatMicroUsd(d.linkedProcesses.highestMicroUsd)}` : "Nenhuma chamada do mês informa o processo."} />
             <Kpi label="Execuções sem medição" value={INT.format(d.metering.missing)} hint={`de ${INT.format(d.metering.executions)} concluídas no mês, em todos os órgãos`} tone={d.metering.missing > 0 ? "warning" : undefined} />
           </div>
           <UsageTable title="Por tarefa" nameHeader="Tarefa" rows={d.byTask} extra={{

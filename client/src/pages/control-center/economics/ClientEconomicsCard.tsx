@@ -2,9 +2,9 @@
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ErrorBlock, LoadingBlock, formatCalendarDate } from "../ControlCenterPage";
-import { formatCents } from "../commercialUi";
-import { costLabel, formatMonth, Kpi } from "../OwnerInsights";
+import { ErrorBlock, LoadingBlock, formatCalendarDate } from "@/components/control-center/ControlCenterPage";
+import { formatCents } from "@/components/control-center/commercialUi";
+import { costLabel, formatMonth, Kpi } from "@/components/control-center/OwnerInsights";
 import { FxNote, INT, known, PartialMark, percentOf, Registered, Unavailable } from "./parts";
 
 export function ClientEconomicsCard({ clientId }: { clientId: number }) {

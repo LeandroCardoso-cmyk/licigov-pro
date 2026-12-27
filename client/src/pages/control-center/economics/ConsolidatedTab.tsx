@@ -1,9 +1,9 @@
 /** EXP-V21 D3/D4 — consolidado gerencial de 12 meses. Contrato, nota e recebimento são eventos distintos: nunca somados. */
 import { trpc } from "@/lib/trpc";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ErrorBlock, LoadingBlock } from "../ControlCenterPage";
-import { formatCents } from "../commercialUi";
-import { formatMicroUsd, formatMonth, Kpi } from "../OwnerInsights";
+import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
+import { formatCents } from "@/components/control-center/commercialUi";
+import { formatMicroUsd, formatMonth, Kpi } from "@/components/control-center/OwnerInsights";
 import { FxNote, known, Notice, PartialMark, Registered, Unavailable } from "./parts";
 
 const SOURCE = { none: "", estimate: "estimativa", invoice: "fatura", mixed: "fatura e estimativa" } as const;

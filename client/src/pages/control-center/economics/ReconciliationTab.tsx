@@ -4,8 +4,8 @@ import { trpc } from "@/lib/trpc";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { StatusTone } from "@/components/ui/statusStyles";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ErrorBlock, LoadingBlock } from "../ControlCenterPage";
-import { costLabel, formatMicroUsd } from "../OwnerInsights";
+import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
+import { costLabel, formatMicroUsd } from "@/components/control-center/OwnerInsights";
 import { currentMonth, isMonth, MonthField, percentOf, Unavailable } from "./parts";
 
 const STATES: Record<string, { label: string; tone: StatusTone }> = {

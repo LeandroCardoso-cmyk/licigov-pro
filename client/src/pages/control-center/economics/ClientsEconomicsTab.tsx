@@ -3,9 +3,9 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ErrorBlock, LoadingBlock } from "../ControlCenterPage";
-import { formatCents } from "../commercialUi";
-import { costLabel, Kpi } from "../OwnerInsights";
+import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
+import { formatCents } from "@/components/control-center/commercialUi";
+import { costLabel, Kpi } from "@/components/control-center/OwnerInsights";
 import { currentMonth, FxNote, isMonth, known, MonthField, PartialMark, percentOf, Registered, Unavailable } from "./parts";
 
 export function ClientsEconomicsTab() {

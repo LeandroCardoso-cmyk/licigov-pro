@@ -11,12 +11,12 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ControlCenterPage, EmptyBlock, ErrorBlock, LoadingBlock, formatCalendarDate } from "@/components/control-center/ControlCenterPage";
 import { CONTRACT_STATE_TONES, formatCents } from "@/components/control-center/commercialUi";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ConsolidatedTab } from "@/components/control-center/economics/ConsolidatedTab";
-import { AiBreakdownTab } from "@/components/control-center/economics/AiBreakdownTab";
-import { ClientsEconomicsTab } from "@/components/control-center/economics/ClientsEconomicsTab";
-import { ExpensesTab } from "@/components/control-center/economics/ExpensesTab";
-import { ScenariosTab } from "@/components/control-center/economics/ScenariosTab";
-import { ReconciliationTab } from "@/components/control-center/economics/ReconciliationTab";
+import { ConsolidatedTab } from "./economics/ConsolidatedTab";
+import { AiBreakdownTab } from "./economics/AiBreakdownTab";
+import { ClientsEconomicsTab } from "./economics/ClientsEconomicsTab";
+import { ExpensesTab } from "./economics/ExpensesTab";
+import { ScenariosTab } from "./economics/ScenariosTab";
+import { ReconciliationTab } from "./economics/ReconciliationTab";
 
 const TABS = [
   ["carteira", "Carteira", PortfolioTab], ["resultado", "Resultado gerencial", ConsolidatedTab], ["clientes", "Por cliente", ClientsEconomicsTab], ["ia", "Consumo de IA", AiBreakdownTab],

@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ErrorBlock, LoadingBlock } from "../ControlCenterPage";
-import { centsToReaisInput, formatCents } from "../commercialUi";
-import { formatMonth, Kpi } from "../OwnerInsights";
+import { ErrorBlock, LoadingBlock } from "@/components/control-center/ControlCenterPage";
+import { centsToReaisInput, formatCents } from "@/components/control-center/commercialUi";
+import { formatMonth, Kpi } from "@/components/control-center/OwnerInsights";
 import { known, Notice, rateText } from "./parts";
 
 interface Form { clients: string; ticket: string; aiUsd: string; fx: string; usage: string; tariff: string; support: string; other: string; fixed: string }

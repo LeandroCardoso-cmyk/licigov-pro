@@ -16520,8 +16520,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterClientDetail.tsx": {
-    "mtime": 1798402542.5807402,
-    "ast_hash": "0d25422450480c03daa0905151c1c2e3",
+    "mtime": 1798404315.724247,
+    "ast_hash": "90e890a449ddbeb052cc022a6841922b",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterClients.tsx": {
@@ -16710,8 +16710,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterFinance.tsx": {
-    "mtime": 1798402542.580411,
-    "ast_hash": "668ae00899f46c09be5c25f89bc27468",
+    "mtime": 1798404315.7251244,
+    "ast_hash": "22fd487c8178b7479f03ab545bf34024",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/ControlCenterFinanceContract.tsx": {
@@ -19389,59 +19389,59 @@
     "ast_hash": "1281a29021bbf40bb23fde0451106854",
     "semantic_hash": ""
   },
-  "client/src/components/control-center/economics/AiBreakdownTab.tsx": {
-    "mtime": 1798403001.5129936,
-    "ast_hash": "d0cc73dd52a0cb49834951e864566e10",
-    "semantic_hash": ""
-  },
-  "client/src/components/control-center/economics/ClientEconomicsCard.tsx": {
-    "mtime": 1798403742.252783,
-    "ast_hash": "95e5ab545191c34e6cd6987eda95bb8d",
-    "semantic_hash": ""
-  },
-  "client/src/components/control-center/economics/ClientsEconomicsTab.tsx": {
-    "mtime": 1798403936.1739976,
-    "ast_hash": "ae92c1cf202402cec7d4562f9e0e4695",
-    "semantic_hash": ""
-  },
-  "client/src/components/control-center/economics/ConsolidatedTab.tsx": {
-    "mtime": 1798403742.2523215,
-    "ast_hash": "04cad9848054419ee835c6af6d2358ba",
-    "semantic_hash": ""
-  },
-  "client/src/components/control-center/economics/ExpensesTab.tsx": {
-    "mtime": 1798403742.2534034,
-    "ast_hash": "14c4bfc93d9030645daa50549dfce142",
-    "semantic_hash": ""
-  },
-  "client/src/components/control-center/economics/ReconciliationTab.tsx": {
-    "mtime": 1798403742.2529607,
-    "ast_hash": "38e7b51a9e8a2bfacb2186e65fd53828",
-    "semantic_hash": ""
-  },
-  "client/src/components/control-center/economics/ScenariosTab.tsx": {
-    "mtime": 1798403742.253127,
-    "ast_hash": "7952c8b2484d9123208249d21ea5145d",
-    "semantic_hash": ""
-  },
-  "client/src/components/control-center/economics/parts.tsx": {
-    "mtime": 1798403742.252072,
-    "ast_hash": "e7711596bba9880e886310b95927f217",
-    "semantic_hash": ""
-  },
   "server/__tests__/unit/exp-v21-d-economics.test.ts": {
-    "mtime": 1798403806.343883,
-    "ast_hash": "3a27e8a9f739d04e854a97c4df44e442",
+    "mtime": 1798404315.7284539,
+    "ast_hash": "96a76fdb703c2f9aa0363392bec949ba",
     "semantic_hash": ""
   },
   "server/db/controlCenterEconomics.ts": {
-    "mtime": 1798403806.3432157,
-    "ast_hash": "a109aaa04b5362e7b66c75ac04dcc6c5",
+    "mtime": 1798404342.5328138,
+    "ast_hash": "d44bcdad91a0dc0cb4fb99d47f22a2f5",
     "semantic_hash": ""
   },
   "server/domain/controlCenterEconomics.ts": {
     "mtime": 1798403742.248915,
     "ast_hash": "845cdc03f03f6eb542df1b6c3c53295a",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/AiBreakdownTab.tsx": {
+    "mtime": 1798404342.5302787,
+    "ast_hash": "7e65b8054f989243c4244fdc5081e2e6",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/ClientEconomicsCard.tsx": {
+    "mtime": 1798404309.203139,
+    "ast_hash": "9ac3027ffb148af491e67222cb1af4f3",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/ClientsEconomicsTab.tsx": {
+    "mtime": 1798404309.2035804,
+    "ast_hash": "d9c16e677841aafbfb5adef1360c3d26",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/ConsolidatedTab.tsx": {
+    "mtime": 1798404309.2038157,
+    "ast_hash": "0b9c1da41f1d312b5ee4d8105f529e76",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/ExpensesTab.tsx": {
+    "mtime": 1798404309.2041345,
+    "ast_hash": "843bd24371939fa55f4e69eda581c3ee",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/ReconciliationTab.tsx": {
+    "mtime": 1798404309.20442,
+    "ast_hash": "07399ac61fd15863f1a9d3f97428fc6e",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/ScenariosTab.tsx": {
+    "mtime": 1798404309.204614,
+    "ast_hash": "7a62eba0fa1fd46250d5cd61bac81b0c",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/parts.tsx": {
+    "mtime": 1798404309.2049208,
+    "ast_hash": "9089f5601c3c5f03c159e092909c2ebc",
     "semantic_hash": ""
   }
 }

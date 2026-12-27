@@ -29,7 +29,7 @@ import { commercialClientStatusLabel } from "@shared/commercialClientStatus";
 import { ClientInteractionsCard } from "./client-commercial/ClientInteractionsCard";
 import { ClientProposalsCard } from "./client-commercial/ClientProposalsCard";
 import { ClientContractsCard } from "./client-commercial/ClientContractsCard";
-import { ClientEconomicsCard } from "@/components/control-center/economics/ClientEconomicsCard";
+import { ClientEconomicsCard } from "./economics/ClientEconomicsCard";
 import { useControlCenterAuthority } from "@/components/control-center/useControlCenterAuthority";
 
 type ClientStatus = "prospect" | "onboarding" | "active" | "suspended" | "terminated";

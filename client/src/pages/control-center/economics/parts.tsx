@@ -3,8 +3,8 @@ import { AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatCents } from "../commercialUi";
-import { costLabel, formatMicroUsd, formatMonth } from "../OwnerInsights";
+import { formatCents } from "@/components/control-center/commercialUi";
+import { costLabel, formatMicroUsd, formatMonth } from "@/components/control-center/OwnerInsights";
 
 export const INT = new Intl.NumberFormat("pt-BR");
 export type Usage = { calls: number; costMicroUsd: number; unpricedCalls: number; unmeteredCalls: number };

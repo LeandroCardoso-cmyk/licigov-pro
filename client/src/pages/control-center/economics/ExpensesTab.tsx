@@ -13,9 +13,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ErrorBlock, LoadingBlock, newIdempotencyKey } from "../ControlCenterPage";
-import { centsToReaisInput, formatCents } from "../commercialUi";
-import { formatMonth } from "../OwnerInsights";
+import { ErrorBlock, LoadingBlock, newIdempotencyKey } from "@/components/control-center/ControlCenterPage";
+import { centsToReaisInput, formatCents } from "@/components/control-center/commercialUi";
+import { formatMonth } from "@/components/control-center/OwnerInsights";
 import { brDay, currentMonth, isMonth, known, MonthField, Notice, rateText, Unavailable } from "./parts";
 
 type Expense = inferRouterOutputs<AppRouter>["controlCenter"]["economics"]["expenses"]["list"]["expenses"][number];

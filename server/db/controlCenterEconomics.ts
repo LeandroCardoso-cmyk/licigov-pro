@@ -136,7 +136,7 @@ export async function getAiBreakdown(month: string, organizationId?: number) {
     byStage: group((r) => text(r.stage)).map((g) => ({ ...g, label: g.key && /^(dfd|etp|tr)$/i.test(g.key) ? g.key.toUpperCase() : g.key ?? moduleLabel(null) })),
     byOrganization: group((r) => text(r.organization_id)).map((g) => ({ ...g, label: g.key === null ? "Sem órgão (chamada de sistema)" : names.get(g.key) ?? `Órgão ${g.key}` })),
     byModel: group((r) => `${text(r.provider) ?? "—"} · ${text(r.model) ?? "—"}`).map((g) => ({ ...g, label: g.key })),
-    processes: processes.length === 0 ? null : {
+    linkedProcesses: processes.length === 0 ? null : {
       count: processes.length, averageMicroUsd: Math.round(linkedCost / processes.length), highestMicroUsd: processes[0].usage.costMicroUsd,
     },
     metering: coverage,
