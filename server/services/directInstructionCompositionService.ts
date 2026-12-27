@@ -10,6 +10,7 @@
  *  - minuta: rascunho canônico `instrucao_direta` do workspace + revisão (`inspectTemplateReview`: marcadores, M1, revalidação).
  * Não grava, não chama IA, não altera etapa, não emite. Tenant-scoped (workspace de outro órgão ⇒ NOT_FOUND pelo chamador).
  */
+import type { AppliedDraftFact } from "../domain/institutionalTemplates/composer";
 import { TRPCError } from "@trpc/server";
 import { getLatestEmittedByOrigin } from "../db/officialDocuments";
 import { getGeneratedDocumentByKind } from "../db/procurement";
@@ -72,7 +73,7 @@ export interface DirectInstructionCompositionView {
   readonly references: readonly DirectInstructionReferenceView[];
   readonly preflight:
     | {
-      readonly status: "READY_FOR_COMPOSITION"; readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[];
+      readonly status: "READY_FOR_COMPOSITION"; readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[]; readonly draftFacts?: readonly AppliedDraftFact[];
       /** Documentos citáveis sem versão oficial escolhida: a minuta os traz como lacuna explícita (nenhuma versão presumida). */
       readonly pendingReferences: readonly DocRefKind2[];
     }
@@ -147,7 +148,7 @@ export async function getDirectInstructionComposition(p: {
         officialPins: pins, subjectKind: "direta",
       }, ports);
       preflight = r.status === "READY_FOR_COMPOSITION"
-        ? { status: "READY_FOR_COMPOSITION", missingValues: r.draftGaps?.missingValues ?? [], pendingDecisions: r.draftGaps?.pendingDecisions ?? [], missingTableCells: r.draftGaps?.missingTableCells ?? [], pendingReferences }
+        ? { status: "READY_FOR_COMPOSITION", missingValues: r.draftGaps?.missingValues ?? [], pendingDecisions: r.draftGaps?.pendingDecisions ?? [], missingTableCells: r.draftGaps?.missingTableCells ?? [], pendingReferences, ...(r.draftFacts ? { draftFacts: r.draftFacts } : {}) }
         : { status: "BLOCKED", issues: r.issues.map((i) => ({ code: i.code, message: i.message })) };
       if (r.status === "BLOCKED") {
         preflightIssuePaths = [
@@ -165,7 +166,7 @@ export async function getDirectInstructionComposition(p: {
   // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 (auditoria P1) — também os dados que a minuta progressiva deixa como LACUNA (ex.: número do
   // DFD): não impedem elaborar, mas a emissão (STRICT) os exige — a tela oferece o registro governado deles (helper compartilhado).
   const pendingPaths = preflight?.status === "BLOCKED" ? (preflightIssuePaths ?? [])
-    : preflight?.status === "READY_FOR_COMPOSITION" ? [...preflight.missingValues, ...preflight.pendingDecisions, ...preflight.missingTableCells.map((c) => c.replace(/\.[^.]+$/, ""))].map((n) => `vars.${n}`) : [];
+    : preflight?.status === "READY_FOR_COMPOSITION" ? [...preflight.missingValues, ...preflight.pendingDecisions, ...preflight.missingTableCells.map((c) => c.replace(/\.[^.]+$/, "")), ...(preflight.draftFacts ?? []).map((f) => f.variable)].map((n) => `vars.${n}`) : [];
   const governed: DirectInstructionCompositionView["governed"] = catalog
     ? await computeGovernedCapture({ organizationId: p.organizationId, processId: p.workspaceId, catalog, pendingPaths })
     : null;

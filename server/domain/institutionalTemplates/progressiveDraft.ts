@@ -73,8 +73,8 @@ export function controlVariables2(ast: TemplateAST2, catalog: VariableCatalog2, 
  *    id, versão, hash ou título é presumido; referência informada continua validada pelo pin exato (fail-closed).
  *  - `governedLifecycle`: no sujeito SEM máquina de ciclo de vida (ex.: workspace da Contratação Direta), a fonte LIFECYCLE é só um dado
  *    governado pré-existente (ex.: número do DFD), não ato posterior à emissão: sua ausência é lacuna. Campos late-bound não são afetados.
- *  - `absentItems` (LICIGOV-FAST MINUTA PRIMEIRO): processo ainda SEM nenhum item cadastrado ⇒ o quadro de itens vira lacuna explícita. Item
- *    existente nunca é omitido e item sem quantidade prevista continua recusado; a emissão (STRICT, sem escopo) segue exigindo os itens (HD-01).
+ *  - `absentItems` (LICIGOV-FAST MINUTA PRIMEIRO): processo ainda SEM nenhum item cadastrado ⇒ o quadro de itens (e o de preços) vira lacuna explícita. Item
+ *    existente nunca é omitido e a quantidade prevista ausente fica pendente na própria linha; a emissão (STRICT, sem escopo) segue exigindo os itens (HD-01).
  */
 export interface ProgressiveScope {
   readonly absentDocumentRefs?: boolean;
@@ -86,7 +86,7 @@ export interface ProgressiveScope {
 export function isDeferrableGap(def: VariableDef2, controls: ReadonlySet<string>, scope: ProgressiveScope = {}): boolean {
   if (!def.renderable || controls.has(def.name)) return false;
   if (def.type === "document_ref") return scope.absentDocumentRefs === true;
-  if (def.source === "ITEMS" && def.type === "table") return scope.absentItems === true;
+  if ((def.source === "ITEMS" || def.source === "PRICE_RESEARCH") && def.type === "table") return scope.absentItems === true;
   if (def.source === "LIFECYCLE" && scope.governedLifecycle === true) return true;
   return !isNeverDeferred(def);
 }

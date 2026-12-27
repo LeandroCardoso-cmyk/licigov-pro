@@ -166,7 +166,10 @@ export function sourceRefreshRecompositionAllowed(previous: GenerationManifest |
   if (!previous || previous.stage !== "GENERATION") return false;
   if (previous.organizationId !== next.organizationId) return false;
   if (previous.templateRevisionId !== next.templateRevisionId || previous.templateSemanticHash !== next.templateSemanticHash) return false;
-  return changedAuthorities(previous, next).length > 0;
+  if (changedAuthorities(previous, next).length > 0) return true;
+  // MINUTA PRIMEIRO — mesmas fontes e narrativas, mas o sistema passou a redigir o modelo de outra forma (ex.: afirmação sem registro virou
+  // pendência). Sem este caminho, a minuta anterior ficaria recusada na emissão e sem como ser recomposta.
+  return previous.composedOutputHash !== next.composedOutputHash && JSON.stringify(previous.aiNarratives) === JSON.stringify(next.aiNarratives);
 }
 
 /** Cadeia de edições: começa no texto composto, é contígua e termina exatamente no conteúdo emitido. */

@@ -15,6 +15,10 @@ vi.mock("../../storage", async (orig) => ({
 const llm = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("../../_core/llm", async (orig) => ({ ...(await orig<any>()), invokeLLM: async () => { llm.calls += 1; throw new Error("IA não pode ser acionada ao elaborar a minuta pelo modelo"); } }));
 
+/** Provedor de fatos da fatia substituído por um sintético: prova o gancho da base sem depender da C2 ou da C3. */
+const facts = vi.hoisted(() => ({ list: [] as any[] }));
+vi.mock("../../services/institutionalTemplates/draftFacts.procurement", () => ({ procurementDraftFacts: async (q: any) => (q.documentKind === "etp" ? facts.list : []) }));
+
 import { openMinutaWorld, SYNTHETIC_OBJECT, type MinutaWorld } from "../helpers/minutaPrimeiroWorld";
 
 const ORG = 995511;
@@ -27,26 +31,23 @@ describe.skipIf(!process.env.DATABASE_URL)("minuta primeiro — base comum", () 
   beforeAll(async () => { w = await openMinutaWorld({ databaseUrl: process.env.DATABASE_URL!, tag: "fmp", orgs: [ORG, OTHER], stored: STORED }); }, 180_000);
   afterAll(async () => { await w?.close(); });
 
-  it("contexto escasso: DFD, ETP e TR saem com um pedido cada, o quadro de itens fica pendente e nada é emitido", async () => {
+  it("contexto escasso: DFD, ETP, Pesquisa e TR saem com um pedido cada, o quadro de itens fica pendente e nada é emitido", async () => {
     const op = await w.caller("operator");
     const p = await w.scarceProcess();
-    for (const kind of ["dfd", "etp", "tr"] as const) {
+    for (const kind of ["dfd", "etp", "pesquisa_precos", "tr"] as const) {
       expect((await w.view(op, p, kind)).canCompose, kind).toBe(true);
       await w.compose(op, p, kind);
       const { content } = (await w.draftOf(p, kind))!;
       expect(content).toContain(SYNTHETIC_OBJECT);
       expect(content).toContain("[REVISAR:");
-      if (kind !== "dfd") expect(content).toContain(ITEMS_GAP);
+      if (kind === "etp" || kind === "tr") expect(content).toContain(ITEMS_GAP);
       expect(await w.tryIssue(await w.caller("manager"), p, kind), kind).not.toBeNull();
     }
     const etp = (await w.draftOf(p, "etp"))!.content;
     expect(etp).toMatch(/\[REVISAR: trecho condicionado a decisão pendente — Há contratações vinculadas[^\]]*nenhuma alternativa foi escolhida\]/);
     expect(etp).not.toContain("A contratação é compatível com as leis orçamentárias");
     expect(etp).not.toContain("A estimativa do valor foi elaborada");
-    // Sem itens não há o que pesquisar: a Pesquisa de Preços pede só isso, com motivo legível.
-    const pp = await w.view(op, p, "pesquisa_precos");
-    expect(pp.canCompose).toBe(false);
-    expect(pp.preflight.issues.map((i: any) => i.code)).toEqual(["CANONICAL_ITEMS_REQUIRED"]);
+    expect((await w.draftOf(p, "pesquisa_precos"))!.content).toMatch(/\[REVISAR: Quadro[^\]]*não informado\]/);
     expect(await w.issuedCount()).toBe(0);
     expect(llm.calls).toBe(0);
   }, 120_000);
@@ -67,6 +68,38 @@ describe.skipIf(!process.env.DATABASE_URL)("minuta primeiro — base comum", () 
     const before = (await w.draftOf(p, "etp"))!;
     await w.compose(op, p, "etp", "etp", before.content);
     expect((await w.draftOf(p, "etp"))!.content).toBe(before.content);
+  }, 120_000);
+
+  it("item sem quantidade prevista: a linha sai com a quantidade pendente, sem total presumido, e a emissão é recusada", async () => {
+    const op = await w.caller("operator");
+    const p = await w.richProcess();
+    await w.rows("DELETE FROM procurement_context_facts WHERE process_id = ? AND path LIKE 'items.%.plannedQuantity'", [p]);
+    for (const kind of ["etp", "pesquisa_precos", "tr"] as const) {
+      await w.compose(op, p, kind);
+      const { content } = (await w.draftOf(p, kind))!;
+      expect(content, kind).toMatch(/\[REVISAR: [^\]]*[Qq]uantidade[^\]]*\]/);
+      expect(await w.tryIssue(await w.caller("manager"), p, kind), kind).not.toBeNull();
+    }
+  }, 120_000);
+
+  it("dado já registrado em outro ponto entra na minuta com origem, não vira registro e a emissão continua exigindo o registro", async () => {
+    const op = await w.caller("operator");
+    const p = await w.scarceProcess();
+    const text = "Necessidade sintética já descrita no DFD.";
+    facts.list = [
+      { source: "PROCESS", path: "etp.descricaoNecessidade", value: text, origin: "DFD — descrição da necessidade" },
+      { source: "PROCESS", path: "decisoes.indicacaoMarca", value: true, origin: "não pode decidir" },
+      { source: "PROCESS", path: "etp.inexistente", value: "x", origin: "fora do modelo" },
+    ];
+    try {
+      const before = (await w.rows<{ n: number }>("SELECT COUNT(*) n FROM procurement_context_facts WHERE organization_id = ?", [ORG]))[0].n;
+      const pre = (await w.view(op, p, "etp")).preflight;
+      expect(pre.draftFacts).toEqual([{ variable: "etp.descricaoNecessidade", label: expect.any(String), origin: "DFD — descrição da necessidade" }]);
+      await w.compose(op, p, "etp");
+      expect((await w.draftOf(p, "etp"))!.content).toContain(text);
+      expect((await w.rows<{ n: number }>("SELECT COUNT(*) n FROM procurement_context_facts WHERE organization_id = ?", [ORG]))[0].n).toBe(before);
+      expect(await w.tryIssue(await w.caller("manager"), p, "etp")).not.toBeNull();
+    } finally { facts.list = []; }
   }, 120_000);
 
   it("Contratação Direta só com o objeto: a instrução não afirma consulta, declaração, habilitação nem ausência de fracionamento", async () => {

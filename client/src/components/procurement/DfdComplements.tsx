@@ -13,7 +13,7 @@ const SHOWN = 4;
 
 export default function DfdComplements({ kind = "dfd", processId, governed, gaps, blocked, onRecorded, target = {}, disabled = false }: {
   kind?: string; processId: string; governed: GovernedCapture | null;
-  gaps: { readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[] } | null;
+  gaps: { readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[]; readonly draftFacts?: readonly { readonly variable: string; readonly label: string; readonly origin: string }[] } | null;
   blocked: boolean; onRecorded: () => void | Promise<unknown>;
   /** Registro próprio do contrato, quando os dados não são do processo. */
   target?: { readonly extinctionContractId?: string; readonly minuteContractId?: string };
@@ -24,6 +24,7 @@ export default function DfdComplements({ kind = "dfd", processId, governed, gaps
   React.useEffect(() => { if (blocked) setOpen(true); }, [blocked]);
   const p = dfdPendingSummary(governed?.blockingFields ?? [], gaps, governed?.elsewhere);
   if (p.total === 0) return null;
+  const reused = gaps?.draftFacts ?? [];
   const names = [...p.fields, ...p.elsewhere.map((e) => e.label)];
   return (
     <div data-testid={`${kind}-complements`} data-total={p.total}>
@@ -35,6 +36,11 @@ export default function DfdComplements({ kind = "dfd", processId, governed, gaps
           {blocked ? "Há dado que impede elaborar a minuta. As demais pendências são contadas depois dele." : "Não impede elaborar, ler ou exportar a minuta: o que faltar aparece como [REVISAR]. A emissão oficial exige resolvê-las."}
         </>}
       >
+        {reused.length > 0 && (
+          <p className="text-xs text-muted-foreground" data-testid={`${kind}-draft-facts`}>
+            Já entrou na minuta, vindo de outros registros do processo: {reused.map((f) => `${f.label} (${f.origin})`).join("; ")}. Falta só registrar no documento antes de emitir.
+          </p>
+        )}
         {[...new Set(p.elsewhere.map((e) => e.where))].map((where) => (
           <p key={where ?? ""} className="text-xs text-muted-foreground">{where ?? "Sem campo nesta tela"}: {p.elsewhere.filter((e) => e.where === where).map((e) => e.label).join("; ")}.</p>
         ))}

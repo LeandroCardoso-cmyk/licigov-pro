@@ -674,6 +674,9 @@ export function revalidationIssueMessage(i: { code: string; path: string; messag
     case "COMPOSITION_DRIFT":
       // Inclui a atualização da APRESENTAÇÃO do modelo (ex.: M8 P2.1 — referência do Anexo I sem id/hash): minutas compostas antes dela.
       return "O texto não corresponde mais ao que o modelo institucional compõe hoje (os dados ou a apresentação do modelo mudaram desde a composição) — recomponha a minuta pelo modelo e revise antes de emitir.";
+    // MINUTA PRIMEIRO — a mensagem do servidor já traz o rótulo e a origem do dado.
+    case "DRAFT_FACT_NOT_REGISTERED":
+      return i.message;
     case "MISSING_REQUIRED":
       return `Falta uma informação obrigatória para este modelo: ${variableOriginLabel(i.path)}.`;
     case "VALUE_TYPE_INVALID":

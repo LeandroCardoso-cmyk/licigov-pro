@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Inline2 } from "../../domain/institutionalTemplates/ast2";
 import { flattenInline } from "../../domain/institutionalTemplates/candidateDerivation";
 import { guardUnprovenClaims, UNPROVEN_CLAIM_RULES, type ClaimValues } from "../../domain/institutionalTemplates/unprovenClaims";
+import { withDraftFacts, type DraftFact } from "../../services/institutionalTemplates/draftFacts";
 import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
 
 const paragraphs = (ast: unknown): Inline2[][] => {
@@ -62,5 +63,28 @@ describe("afirmação sem registro", () => {
   it("parágrafo que não é exatamente o do modelo fica intacto", () => {
     const edited: Inline2[] = [{ t: "text", v: "Foram consultados o CEIS e o CNEP em data informada pela pessoa." }];
     expect(guardUnprovenClaims(edited, {})).toBe(edited);
+  });
+});
+
+describe("fato já registrado na minuta", () => {
+  const catalog = {
+    version: "t/1", vars: [
+      { name: "etp.a", source: "PROCESS", path: "etp.a", type: "text" }, { name: "etp.b", source: "PROCESS", path: "etp.b", type: "text" },
+      { name: "decisao.x", source: "PROCESS", path: "decisoes.x", type: "boolean" }, { name: "org.nome", source: "IDENTITY", path: "nome", type: "string" },
+    ],
+  } as never;
+  const fact = (path: string, value: unknown, source = "PROCESS") => ({ source, path, value, origin: "Registro sintético" }) as DraftFact;
+  const apply = (sources: object, facts: DraftFact[], requested = ["PROCESS", "IDENTITY"]) => withDraftFacts(7, catalog, sources as never, requested as never, facts);
+
+  it("preenche só o ausente, com origem; o valor registrado prevalece e a fonte original não é alterada", () => {
+    const original = { PROCESS: { organizationId: 7, data: { etp: { a: "registrado" } } } };
+    const out = apply(original, [fact("etp.a", "outro"), fact("etp.b", "reaproveitado")]);
+    expect(out.PROCESS!.data).toEqual({ etp: { a: "registrado", b: "reaproveitado" } });
+    expect(out.PROCESS!.draftFacts!.map((f) => [f.variable, f.origin])).toEqual([["etp.b", "Registro sintético"]]);
+    expect(original.PROCESS.data).toEqual({ etp: { a: "registrado" } });
+  });
+  it("nunca preenche decisão, identidade do órgão, caminho fora do modelo, tipo inválido nem fonte não pedida", () => {
+    expect(apply({}, [fact("decisoes.x", true), fact("nome", "Outro órgão", "IDENTITY"), fact("etp.z", "x"), fact("etp.a", 12)])).toEqual({});
+    expect(apply({}, [fact("etp.a", "x")], ["IDENTITY"])).toEqual({});
   });
 });

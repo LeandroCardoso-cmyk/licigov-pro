@@ -43,6 +43,7 @@ import { resolveEditalProjections, type ProjectedValue } from "../editalProjecti
 import {
   TR_PRELIMINARY_LINEAGE_MESSAGE, TR_STRUCTURED_LINEAGE_MESSAGE, checkPreliminaryTrLineage, checkTrStructuredLineage, currentTrDigest, hasStructuredTrParams, loadContextReuse, profileFingerprint, setNestedIfAbsent, type ContextReuse,
 } from "../editalContextReuse";
+import { loadDraftFacts, withDraftFacts } from "../draftFacts";
 import type { DocRefKind2 } from "../../../domain/institutionalTemplates/ast2";
 import type { OfficialDocumentPin } from "../../../domain/institutionalTemplates/composer";
 import type { PreliminaryDocumentPin } from "../../../domain/institutionalTemplates/preliminaryReference";
@@ -79,6 +80,8 @@ export interface SourceReadContext {
   readonly documentKind?: string;
   /** LICIGOV-FAST MINUTA PRIMEIRO — só na composição da MINUTA (escopo `absentItems`): processo sem nenhum item não interrompe a leitura das fontes. */
   readonly allowAbsentItems?: boolean;
+  /** LICIGOV-FAST MINUTA PRIMEIRO — só na MINUTA: caminho ausente recebe o fato já registrado no processo (`draftFacts.ts`). */
+  readonly includeDraftFacts?: boolean;
 }
 
 /** DOC-MODELS (Frente C) — ids EXATOS dos sujeitos documentais próprios (Contract Workspace / workspace do parecer) do órgão. */
@@ -212,7 +215,7 @@ async function shadowedPaths(rc: SourceReadContext, m: Memo, source: VariableSou
 // ─── ITEMS ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 interface ItemRow {
-  item: string; descricao: string; codigoCatalogacao?: string; unidade: string; quantidade: number; regimeParticipacao?: string;
+  item: string; descricao: string; codigoCatalogacao?: string; unidade: string; quantidade?: number; regimeParticipacao?: string;
   valorUnitarioEstimado?: number; valorTotalEstimado?: number;
 }
 
@@ -226,26 +229,29 @@ async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | nu
   if (ctx.items.length === 0) throw unavailable("ITEMS", "CANONICAL_ITEMS_REQUIRED", "o processo não possui Itens da contratação canônicos (HD-01)");
   const { approvedItems } = await loadApprovedContextItems({ organizationId: rc.organizationId, processId: rc.processId });
   const { items, state } = canonicalDocumentItems(ctx, approvedItems);
-  if (state.missingPlannedQuantity.length > 0) {
+  // Na minuta, a quantidade ausente fica como célula pendente do próprio item; a emissão recusa.
+  if (state.missingPlannedQuantity.length > 0 && !rc.allowAbsentItems) {
     throw unavailable("ITEMS", "PLANNED_QUANTITY_MISSING", `${state.missingPlannedQuantity.length} item(ns) sem quantidade prevista canônica (ou em conflito) — a quantidade nunca vem de cotação/IA`);
   }
   const showValues = disclosure === "publico";
+  const undefinedQuantity = new Set(state.missingPlannedQuantity.map((q) => q.id));
   return items.map((it, i): ItemRow => {
+    const quantified = !undefinedQuantity.has(it.id);
     const priced = showValues && !it.priceBlockedReason && it.averagePriceCents > 0;
     const regime = participationRegimeFor(participation, { itemKey: it.id, lotCode: it.lotCode ?? null });
     return {
       item: it.lotCode ? `Lote ${it.lotCode} — ${i + 1}` : String(i + 1),
-      descricao: it.description, unidade: it.unit, quantidade: it.quantity,
+      descricao: it.description, unidade: it.unit, ...(quantified ? { quantidade: it.quantity } : {}),
       ...(it.confirmedCatalogCode ? { codigoCatalogacao: it.confirmedCatalogCode } : {}),
       ...(regime ? { regimeParticipacao: regime } : {}),
-      ...(priced ? { valorUnitarioEstimado: it.averagePriceCents, valorTotalEstimado: Math.round(it.averagePriceCents * it.quantity) } : {}),
+      ...(priced ? { valorUnitarioEstimado: it.averagePriceCents, ...(quantified ? { valorTotalEstimado: Math.round(it.averagePriceCents * it.quantity) } : {}) } : {}),
     };
   });
 }
 
 /** Linha do quadro da pesquisa de preços (valores em centavos; ausentes quando sigiloso ou não autoritativos). */
 export interface PriceResearchRow {
-  readonly item: string; readonly descricao: string; readonly unidade: string; readonly quantidade: number;
+  readonly item: string; readonly descricao: string; readonly unidade: string; readonly quantidade?: number;
   readonly precoReferenciaUnitario?: number; readonly valorTotalReferencia?: number;
   /** REFERENCIA_GOVERNADA | SIGILOSO | SEM_DECISAO_DIVULGACAO (nenhum valor) | PENDENTE (preço não autoritativo — nunca vira preço válido). */
   readonly situacaoPreco: "REFERENCIA_GOVERNADA" | "SIGILOSO" | "SEM_DECISAO_DIVULGACAO" | "PENDENTE";
@@ -255,19 +261,23 @@ async function priceResearchRows(rc: SourceReadContext, disclosure: BudgetDisclo
   const ctx = await resolveProcurementContext({ organizationId: rc.organizationId, processId: rc.processId }).catch(() => {
     throw unavailable("PRICE_RESEARCH", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
   });
+  if (ctx.items.length === 0 && rc.allowAbsentItems) return [];
   if (ctx.items.length === 0) throw unavailable("PRICE_RESEARCH", "CANONICAL_ITEMS_REQUIRED", "o processo não possui Itens da contratação canônicos");
   const { approvedItems } = await loadApprovedContextItems({ organizationId: rc.organizationId, processId: rc.processId });
   const { items, state } = canonicalDocumentItems(ctx, approvedItems);
   // Mesma regra do quadro de itens: sem quantidade prevista canônica não há total (nunca R$ 0 presumido como referência governada).
-  if (state.missingPlannedQuantity.length > 0) {
+  // Na minuta, a célula fica pendente.
+  if (state.missingPlannedQuantity.length > 0 && !rc.allowAbsentItems) {
     throw unavailable("PRICE_RESEARCH", "PLANNED_QUANTITY_MISSING", `${state.missingPlannedQuantity.length} item(ns) sem quantidade prevista canônica (ou em conflito) — a quantidade nunca vem de cotação/IA`);
   }
+  const undefinedQuantity = new Set(state.missingPlannedQuantity.map((q) => q.id));
   return items.map((it, i): PriceResearchRow => {
-    const base = { item: it.lotCode ? `Lote ${it.lotCode} — ${i + 1}` : String(i + 1), descricao: it.description, unidade: it.unit, quantidade: it.quantity };
+    const quantified = !undefinedQuantity.has(it.id);
+    const base = { item: it.lotCode ? `Lote ${it.lotCode} — ${i + 1}` : String(i + 1), descricao: it.description, unidade: it.unit, ...(quantified ? { quantidade: it.quantity } : {}) };
     if (disclosure === null) return { ...base, situacaoPreco: "SEM_DECISAO_DIVULGACAO" };
     if (disclosure !== "publico") return { ...base, situacaoPreco: "SIGILOSO" };
     if (it.priceBlockedReason || !(it.averagePriceCents > 0)) return { ...base, situacaoPreco: "PENDENTE" };
-    return { ...base, precoReferenciaUnitario: it.averagePriceCents, valorTotalReferencia: Math.round(it.averagePriceCents * it.quantity), situacaoPreco: "REFERENCIA_GOVERNADA" };
+    return { ...base, precoReferenciaUnitario: it.averagePriceCents, ...(quantified ? { valorTotalReferencia: Math.round(it.averagePriceCents * it.quantity) } : {}), situacaoPreco: "REFERENCIA_GOVERNADA" };
   });
 }
 
@@ -659,7 +669,9 @@ export async function resolveSourcesV2(
       default: throw unavailable(String(source), "UNKNOWN_SOURCE", "fonte fora do contrato");
     }
   }
-  return out;
+  if (!rc.includeDraftFacts || !rc.documentKind) return out;
+  const facts = await loadDraftFacts({ organizationId: rc.organizationId, subjectId: rc.processId, documentKind: rc.documentKind, catalog: rc.catalog, ...(rc.subjects ? { subjects: rc.subjects } : {}) });
+  return withDraftFacts(rc.organizationId, rc.catalog, out, sources, facts);
 }
 
 export type { GovernedPayload };

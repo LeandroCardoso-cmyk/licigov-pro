@@ -252,6 +252,12 @@ describe("R3 — recomposição por atualização das fontes (revisões sem a ca
     expect(sourceRefreshRecompositionAllowed(pending, declared)).toBe(true);           // dotação registrada depois ⇒ fonte PROCESS mudou
     expect(sourceRefreshRecompositionAllowed(pending, m1Of(BASE_SCENARIO, [DOT, FON]))).toBe(false);   // nada mudou ⇒ legado (CONFLICT)
   });
+  it("R3-1b mesmas fontes, mas o sistema passou a redigir o modelo de outra forma ⇒ elegível; narrativa de IA diferente, não", () => {
+    const now = m1Of(BASE_SCENARIO, [DOT, FON]);
+    const older = { ...now, composedOutputHash: "a".repeat(64) } as typeof now;
+    expect(sourceRefreshRecompositionAllowed(older, now)).toBe(true);
+    expect(sourceRefreshRecompositionAllowed({ ...older, aiNarratives: [{ slotKey: "s", executionId: "e", outputHash: "b".repeat(64) }] } as typeof now, now)).toBe(false);
+  });
   it("R3-2 nunca elegível sem M1 anterior, com outra revisão do modelo ou outro órgão", () => {
     const pending = m1Of(BASE_SCENARIO, [DOT, FON]);
     const declared = m1Of({ ...BASE_SCENARIO, [DOT]: "02.001", [FON]: "Livre" });
