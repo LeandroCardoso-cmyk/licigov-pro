@@ -171,8 +171,9 @@ async function suggestionsFor(name: string, organizationId: number, processId: s
   }
   if (name === PP_QUADRO_FONTES) {
     const sources = await loadPriceSources(organizationId, processId).catch(() => null);
-    if (!sources || sources.rows.length === 0) return {};
+    if (!sources) return {};
     const gaps = describePriceSourceGaps(sources, "foram sugeridas");
+    if (sources.rows.length === 0) return gaps ? { suggestionNote: `Nenhuma cotação cadastrada pôde ser aproveitada: ${gaps}.` } : {};
     return {
       suggestedRows: sources.rows.map((r) => ({ ...r })),
       suggestionNote: `Cotações já cadastradas no processo (declaradas, não verificadas): ${sources.rows.length}.${gaps ? ` ${gaps}.` : ""} Complete o que faltar: inciso, data de acesso, documento de suporte e situação.`,
