@@ -14435,8 +14435,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-edital-preparation-model.test.ts": {
-    "mtime": 1798337751.9710999,
-    "ast_hash": "56972f3ed86eaf424b0c6f5468a85e5f",
+    "mtime": 1798342926.7555163,
+    "ast_hash": "443fe48c709ffcb00bcff48dc1449334",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/editalPreparationModel.ts": {
