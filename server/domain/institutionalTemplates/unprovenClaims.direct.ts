@@ -27,9 +27,38 @@ const withinLimit = (v: ClaimValues): boolean => {
   const [spent, total, limit] = ["cd.somatorioExercicio", "cd.totalExercicioComContratacao", "normativo.limiteDispensaAplicavel"].map((n) => cents(v[n]));
   return spent !== undefined && total !== undefined && limit !== undefined && total >= spent && total <= limit;
 };
+const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const daysInMonth = (y: number, m: number): number => (m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);
+/** Datas escritas no texto (ISO, dd/mm/aaaa ou por extenso), em AAAA-MM-DD; data impossível é ignorada. */
+const datesIn = (v: unknown): string[] => {
+  const day = (y: string, m: number, d: string): string[] =>
+    m >= 1 && m <= 12 && Number(d) >= 1 && Number(d) <= daysInMonth(Number(y), m) ? [`${y}-${String(m).padStart(2, "0")}-${d.padStart(2, "0")}`] : [];
+  const text = normalized(v);
+  return [
+    ...[...text.matchAll(/\b(\d{4})-(\d{2})-(\d{2})/g)].flatMap((x) => day(x[1], Number(x[2]), x[3])),
+    ...[...text.matchAll(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g)].flatMap((x) => day(x[3], Number(x[2]), x[1])),
+    ...[...text.matchAll(/\b(\d{1,2})[ºo°]? de ([a-z]+) de (\d{4})\b/g)].flatMap((x) => day(x[3], MONTHS.indexOf(x[2]) + 1, x[1])),
+  ];
+};
+/**
+ * Licitação anterior com UMA data no próprio registro (o campo pede modalidade, número e data) e menos de 1 ano antes das datas canônicas que o
+ * documento já tem: a data-base do orçamento e, na emissão, a do documento. Sem data para comparar, não há prova.
+ */
+const previousTenderWithinYear = (v: ClaimValues): boolean => {
+  const tender = datesIn(v["cd.licitacaoAnterior"]);
+  const references = [v["julgamento.dataOrcamentoEstimado"], v["documento.dataEmissao"]].flatMap(datesIn);
+  return tender.length === 1 && references.length > 0 && references.every((r) => r < `${Number(tender[0].slice(0, 4)) + 1}${tender[0].slice(4)}`);
+};
 const claim = (c: UnprovenClaim): UnprovenClaim => Object.freeze(c);
 
 export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freeze([
+  {
+    paragraph: "A despesa foi estimada na forma do art. 23 da Lei nº 14.133/2021, conforme o Relatório de Pesquisa de Preços {{pesquisaPrecos.referencia}}, no valor total de {{julgamento.valorEstimado}}, com data-base em {{julgamento.dataOrcamentoEstimado}}.",
+    claims: [claim({
+      claim: "A despesa foi estimada na forma do art. 23 da Lei nº 14.133/2021, conforme o Relatório de Pesquisa de Preços ", after: " Relatório de Pesquisa de Preços: ",
+      missing: "estimativa da despesa (art. 23 da Lei nº 14.133/2021) ainda sem pesquisa de preços oficial", proven: allRecorded("pesquisaPrecos.referencia", "julgamento.valorEstimado"),
+    })],
+  },
   {
     paragraph: "A despesa é compatível com a previsão de recursos orçamentários e correrá à conta da dotação {{julgamento.dotacaoOrcamentaria}} — Fonte de recursos: {{julgamento.fonteRecursos}}, conforme manifestação do setor de contabilidade {{cd.referenciaDisponibilidadeOrcamentaria}}.",
     claims: [claim({
@@ -83,6 +112,10 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     paragraph: "Dispensa em razão do valor (art. 75, {{cd.incisoDispensaValor}}). O valor da contratação está dentro do limite de {{normativo.limiteDispensaAplicavel}}, atualizado pelo {{normativo.atoAtualizacaoLimites}}. Para a aferição do limite, foi considerado o somatório do que já foi despendido no exercício pela unidade gestora com objetos de mesma natureza, entendidos como os do mesmo ramo de atividade, no valor de {{cd.somatorioExercicio}}, que, acrescido desta contratação, totaliza {{cd.totalExercicioComContratacao}}. Não houve fracionamento de despesa.",
     claims: [
       claim({ claim: "O valor da contratação está dentro do limite de ", after: " Limite: ", missing: "enquadramento do valor no limite legal ainda não demonstrado com os valores do exercício", proven: withinLimit }),
+      claim({
+        claim: "Para a aferição do limite, foi considerado o somatório do que já foi despendido no exercício pela unidade gestora com objetos de mesma natureza, entendidos como os do mesmo ramo de atividade, no valor de ",
+        after: " Somatório: ", missing: "despesas do exercício com objetos de mesma natureza ainda sem levantamento registrado", proven: recorded("cd.somatorioExercicio"),
+      }),
       claim({ claim: "Não houve fracionamento de despesa", missing: "ausência de fracionamento de despesa ainda não demonstrada com o somatório do exercício", proven: withinLimit }),
     ],
   },
@@ -107,16 +140,17 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     ],
   },
   {
-    // O modelo não tem campo próprio para "mesmas condições": a licitação anterior e o resultado identificados são o registro que a pessoa faz.
+    // LACUNA DO MODELO: não há campo para "mesmas condições do edital". A frase só volta com a licitação identificada, datada e com resultado; a
+    // conferência das condições continua sendo de quem revisa.
     paragraph: "Dispensa por licitação deserta ou fracassada (art. 75, III). A licitação {{cd.licitacaoAnterior}}, realizada há menos de 1 (um) ano, {{cd.resultadoLicitacaoAnterior}}, e esta contratação mantém todas as condições definidas no respectivo edital.",
     claims: [
       claim({
         claim: ", realizada há menos de 1 (um) ano, ", before: " ", after: " Resultado: ",
-        missing: "data da licitação anterior ainda sem registro (menos de 1 ano)", proven: allRecorded("cd.licitacaoAnterior"),
+        missing: "licitação anterior há menos de 1 ano ainda não demonstrada; informe modalidade, número e data", proven: previousTenderWithinYear,
       }),
       claim({
         claim: ", e esta contratação mantém todas as condições definidas no respectivo edital", before: "; ",
-        missing: "manutenção das condições do edital anterior a demonstrar", proven: allRecorded("cd.licitacaoAnterior", "cd.resultadoLicitacaoAnterior"),
+        missing: "manutenção das condições do edital anterior a demonstrar", proven: (v) => previousTenderWithinYear(v) && isRecorded(v["cd.resultadoLicitacaoAnterior"]),
       }),
     ],
   },

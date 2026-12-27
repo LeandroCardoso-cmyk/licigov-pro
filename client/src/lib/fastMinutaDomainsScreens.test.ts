@@ -20,7 +20,7 @@ describe("a minuta vem antes dos formulários", () => {
   });
   it("Contrato: minuta pelo modelo antes dos dados; sem modelo, a geração existente continua em primeiro plano", () => {
     const text = source("contract-workspace/DocumentsWorkspace.tsx");
-    inOrder(text, ["{!modelBound && generateButtons}", "<BoundTemplateDraftSection kind=\"contrato\"", "<ContractFieldsPanel contractId={contractId} kind=\"contrato\"", "{modelBound && ("]);
+    inOrder(text, ["generateButtons(kinds.filter((k) => !byModel(k)))", "<BoundTemplateDraftSection kind=\"contrato\"", "<ContractFieldsPanel contractId={contractId} kind=\"contrato\"", "{kinds.some(byModel) && ("]);
   });
   it("Parecer: o relatório parte dos dados do pedido, sem chamar IA ao abrir e sem sugerir conclusão", () => {
     const text = source("legal-opinion/LegalOpinionEditor.tsx");

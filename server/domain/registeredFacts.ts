@@ -402,7 +402,7 @@ export function addendumFacts(p: {
   if (justificationPath) add(justificationPath, justification, `${own}: justificativa registrada`);
 
   if (a.addendumType === "prazo") {
-    add("aditivo.vigenciaPosterior", clean(a.newTerm), `${own}: nova vigência informada`);
+    add("aditivo.vigenciaPosterior", clean(a.newTerm), `${own}: nova vigência informada`, extractProposedEndDate(a.newTerm) ? undefined : "O registro não traz a data de término: confira se é a vigência total ou só o acréscimo.");
     add("aditivo.dataFimNovoPeriodo", extractProposedEndDate(a.newTerm) ?? undefined, `${own}: novo término informado`);
   } else if (!p.prior.some((x) => clean(x.newTerm) || x.subtype === "prazo")) {
     add("aditivo.vigenciaPosterior", clean(p.contract.term), "Prazo registrado no contrato", "O aditivo registrado não informa nova vigência: a do contrato é mantida.");

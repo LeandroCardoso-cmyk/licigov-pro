@@ -52,7 +52,7 @@ function writableProcessPaths(catalog: VariableCatalog2, target: "process" | "mi
 }
 
 /** Registros da Contratação Direta lidos uma vez, para a sugestão e para a primeira minuta. */
-async function loadDirectInstructionFacts(organizationId: number, ws: NonNullable<Awaited<ReturnType<typeof getDirectProcurementWorkspace>>>): Promise<{ facts: RegisteredFact[]; priceWithinReference: boolean }> {
+async function loadDirectInstructionFacts(organizationId: number, ws: NonNullable<Awaited<ReturnType<typeof getDirectProcurementWorkspace>>>): Promise<{ facts: RegisteredFact[]; priceSupported: boolean }> {
   const [choice, proposals, price, etp] = await Promise.all([
     getContractorChoice(ws.id, organizationId), listProposalCollections(ws.id, organizationId), getPriceJustification(ws.id, organizationId),
     getLatestEmittedByOrigin(organizationId, "contratacao_direta", ws.id, "etp"),
@@ -62,8 +62,9 @@ async function loadDirectInstructionFacts(organizationId: number, ws: NonNullabl
     procurementType: ws.procurementType, legalBasis: ws.legalBasis ?? "", choice, proposals,
     price: price ? { justification: price.justification, referenceValue: reuse.value } : null, etpEmitted: etp !== null,
   });
-  // O domínio só compara com proposta escolhida e referência ainda válida: `false` = comparada e não superior ao estimado.
-  return { facts, priceWithinReference: facts.some((f) => f.path === "decisoes.precoAcimaEstimado" && f.value === false) };
+  // O domínio só compara com proposta escolhida e referência ainda válida: `false` = comparada e não superior ao estimado. Se a escolha já foi
+  // refeita, a justificativa pode falar da proposta anterior: sem vínculo entre as duas, ela espera a conferência da pessoa.
+  return { facts, priceSupported: choice?.version === 1 && facts.some((f) => f.path === "decisoes.precoAcimaEstimado" && f.value === false) };
 }
 
 /** Instrução da Contratação Direta: o que já foi registrado no processo e ainda não está (ou diverge) no registro usado pelo modelo. */
@@ -199,10 +200,11 @@ export async function getContractFieldsState(p: { organizationId: number; contra
 
 /**
  * Só a transcrição do que uma pessoa registrou entra sozinha na minuta. Conta feita pelo sistema e dado com ressalva de conferência (`note`)
- * continuam como sugestão na tela; decisão nunca entra (o gancho também a descarta).
+ * continuam como sugestão na tela; decisão nunca entra (o gancho também a descarta). Texto com CPF também espera a escolha da pessoa.
  */
+const CPF_IN_TEXT = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/;
 const transcribed = (facts: readonly RegisteredFact[]): DraftFact[] =>
-  facts.filter((f) => f.nature === "REGISTRADO" && !f.note && !f.path.startsWith("decisoes.")).map(({ source, path, value, origin }) => ({ source, path, value, origin }));
+  facts.filter((f) => f.nature === "REGISTRADO" && !f.note && !f.path.startsWith("decisoes.") && !CPF_IN_TEXT.test(JSON.stringify(f.value))).map(({ source, path, value, origin }) => ({ source, path, value, origin }));
 
 /**
  * Campo que uma pessoa já registrou nunca é preenchido por aqui: se a leitura o descartou (ex.: forma que contradiz o tipo da contratação), a
@@ -223,11 +225,11 @@ export async function registeredDraftFacts(q: DraftFactQuery): Promise<readonly 
   if (q.documentKind === "contr_direta") {
     const ws = await getDirectProcurementWorkspace(q.subjectId, q.organizationId);
     if (!ws) return [];
-    const { facts, priceWithinReference } = await loadDirectInstructionFacts(q.organizationId, ws);
+    const { facts, priceSupported } = await loadDirectInstructionFacts(q.organizationId, ws);
     // CPF não entra sozinho no documento: a exibição de dado de pessoa física é escolha de quem registra.
     const personal = (f: DraftFact) => f.path === "cd.contratadoDocumento" && String(f.value).replace(/\D/g, "").length !== 14;
     // O modelo usa a justificativa para afirmar que o preço é compatível com o estimado: sem essa comparação feita, ela fica como sugestão.
-    return withoutRecorded(q, transcribed(facts).filter((f) => !personal(f) && (priceWithinReference || f.path !== "cd.justificativaPreco")), [["PROCESS", ws.id]]);
+    return withoutRecorded(q, transcribed(facts).filter((f) => !personal(f) && (priceSupported || f.path !== "cd.justificativaPreco")), [["PROCESS", ws.id]]);
   }
   const { contractId, addendumId, apostilleId } = q.subjects ?? {};
   if (!contractId || !["contrato", "extincao", "aditivo", "apostilamento"].includes(q.documentKind)) return [];
@@ -246,6 +248,8 @@ export async function registeredDraftFacts(q: DraftFactQuery): Promise<readonly 
       ...await loadContractFacts(q.organizationId, ws, prior, { withItems: false }),
     ]);
   }
+  // Contrato que já saiu da minuta: gestor, fiscal e valores atuais podem vir de alteração posterior, que não pertence ao contrato original.
+  if (q.documentKind === "contrato" && ws.status !== "minuta") return [];
   const formalized = await formalizedInstruments(q.organizationId, ws.id);
   if (q.documentKind === "apostilamento") {
     const row = apostilleId ? await getContractApostilleById(apostilleId, ws.id, q.organizationId) : null;

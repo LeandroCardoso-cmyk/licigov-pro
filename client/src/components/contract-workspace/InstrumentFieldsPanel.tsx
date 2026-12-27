@@ -133,7 +133,8 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
     </Disclosure>
   );
 
-  const draftStale = !!state.draft && state.review?.status === "BLOCKED";
+  // Lacuna normal da minuta já aparece no texto e na contagem; aqui só o que impede usar a versão atual (dados mudaram, versão divergente…).
+  const staleIssues = state.draft && state.review?.status === "BLOCKED" ? state.review.issues.filter((i) => !/^DRAFT_GAP_|^UNRESOLVED_MARKERS$/.test(i.code)) : [];
   return (
     <div className="mt-1 w-full max-w-2xl space-y-2 rounded-md border border-border p-2 text-left text-[11px]" data-testid="instrument-fields-panel">
       {state.canonical.length > 0 && (
@@ -146,9 +147,9 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
           Há dados deste tipo registrados no processo antes do registro por termo ({state.legacyProcessFields.slice(0, 3).join("; ")}{state.legacyProcessFields.length > 3 ? "…" : ""}). Eles não são usados nem copiados: registre aqui os dados deste {KIND_LABEL[kind]}.
         </p>
       )}
-      {draftStale && (
+      {staleIssues.length > 0 && (
         <p className="text-amber-700 dark:text-amber-300" data-testid="instrument-draft-stale">
-          A minuta atual não corresponde aos dados registrados ou tem pendências ({state.review!.issues.slice(0, 2).map((i) => plainMessage(i.message)).join("; ") || `${state.review!.unresolvedMarkers} trecho(s) a revisar`}). Ela continua preservada no histórico; recomponha para usar os dados atuais.
+          A minuta atual não corresponde aos dados registrados ({staleIssues.slice(0, 2).map((i) => plainMessage(i.message)).join("; ")}). Ela continua preservada no histórico; recomponha para usar os dados atuais.
         </p>
       )}
       {canCompose && (

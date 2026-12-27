@@ -27,7 +27,7 @@ const SUPPLIER = "Fornecedora Sintética Ltda";
 const REASON = "Razão sintética da escolha registrada (MECHANISM_ONLY).";
 const DIRETA = { subjectKind: "direta" };
 /** Fatos que o modelo afirma em texto fixo e que ninguém registrou. */
-const UNPROVEN = ["Foram consultados", "sem registro de sanção", "emitidas as certidões", "O contratado declarou", "O contratado comprovou", "Não houve fracionamento", "A despesa é compatível"];
+const UNPROVEN = ["Foram consultados", "sem registro de sanção", "emitidas as certidões", "O contratado declarou", "O contratado comprovou", "Não houve fracionamento", "A despesa é compatível", "A despesa foi estimada", "foi considerado o somatório"];
 
 let w: MinutaWorld;
 let number = 0;
@@ -210,8 +210,8 @@ describe.skipIf(!process.env.DATABASE_URL)("minuta primeiro — Contratação Di
     await mgr.institutionalTemplates.governed.recordInstrumentFields({ contractId, addendumId, source: "PROCESS", catalogVersion: state.catalogVersion, fields: { "decisoes.aditivoProrrogacaoVigencia": true, "decisoes.aditivoTipoProrrogacao": "continuo" }, expectedRevision: 0, confirm: true, idempotencyKey: w.key("if") });
     await op.institutionalTemplates.compose.generate({ processId, documentKind: "aditivo", documentType: "aditivo", scope: {}, title: "aditivo sintético", subjects: { contractId, addendumId }, recompose: { expectedContentHash: draftContentHash(addendum) } });
     const { content } = (await load()).draft;
-    expect(content).toContain("[REVISAR: vantajosidade da prorrogação ainda sem demonstração registrada]");
-    expect(content).not.toContain("a autoridade competente atestou");
+    expect(content).toContain("[REVISAR: previsão contratual e vantajosidade da prorrogação ainda sem demonstração registrada]");
+    for (const claim of ["a autoridade competente atestou", "está prevista no contrato", "manifestou concordância"]) expect(content).not.toContain(claim);
     expect(await snapshot()).toBe(before);
 
     // Troca de gestor: o modelo não tem campo próprio; a designação registrada entra na lista de registros da apostila.
