@@ -1,12 +1,14 @@
 import React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "../../lib/trpc";
+import DfdComplements from "@/components/procurement/DfdComplements";
+import Disclosure from "@/components/procurement/Disclosure";
 import DraftSnapshotExportDialog from "@/components/procurement/DraftSnapshotExportDialog";
 import { useSubjectScope } from "@/components/procurement/contractingSubjectScope";
 import RegisteredFactsPanel from "@/components/registered-facts/RegisteredFactsPanel";
-import GovernedFieldsCapture from "@/components/procurement/GovernedFieldsCapture";
 import { isHumanEditOverwrite, plainMessage } from "@/components/contract-workspace/instrumentFields";
 import {
-  REF_LABEL, composeRequest, effectivePins, shortHash, variableLabel,
+  REF_LABEL, composeRequest, effectivePins, shortHash,
   type OfficialPin, type RefKind, type ReferenceView,
 } from "@/lib/directInstructionComposition";
 
@@ -16,6 +18,8 @@ import {
  *  - a pessoa escolhe a versão oficial EXATA de cada documento citado (o servidor nunca escolhe "a última");
  *  - compor/recompor pela rota comum `institutionalTemplates.compose.generate` (M1, idempotência, CAS, guarda da instrução protegida);
  *  - pendências preservadas como `[REVISAR: …]` (nada é inventado); revisão = leitura + edição governada; exportação pela rota comum.
+ * LICIGOV-FAST MINUTA PRIMEIRO — ordem da tela: elaborar, minuta (ler, revisar, exportar) e só depois, recolhidos, documentos citados e dados a
+ * complementar. O que já foi registrado no processo entra na minuta com a origem; a emissão continua exigindo o registro.
  * Elaborar a minuta NÃO ratifica, NÃO emite, NÃO publica, NÃO altera a etapa e NÃO chama IA.
  * Deve ficar dentro de `ContractingSubjectProvider kind="direta"` (exportação e edição declaram o sujeito tipado).
  */
@@ -36,9 +40,19 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
   const save = trpc.procurementProcess.saveReviewableDraft.useMutation();
   const [notice, setNotice] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [needsReplaceConfirm, setNeedsReplaceConfirm] = React.useState(false);
-  const [editing, setEditing] = React.useState<string | null>(null);
+  // A edição nasce de uma versão EXATA: se a minuta mudar enquanto a pessoa escreve, o texto fica na tela e o servidor recusa gravar por cima.
+  const [editing, setEditing] = React.useState<{ text: string; baseHash: string; baseText: string } | null>(null);
+  const [referencesOpen, setReferencesOpen] = React.useState<boolean | null>(null);
+  const [registeredOpen, setRegisteredOpen] = React.useState<boolean | null>(null);
   const [exportOpen, setExportOpen] = React.useState(false);
   const editKey = React.useRef<string | null>(null);
+
+  // Hipótese, itens, proposta e justificativa são salvos em outros painéis desta página: qualquer gravação concluída relê o que a minuta já pode usar.
+  const client = useQueryClient();
+  const utils = trpc.useUtils();
+  React.useEffect(() => client.getMutationCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "success") void utils.directProcurement.getInstructionComposition.invalidate({ workspaceId });
+  }), [client, utils, workspaceId]);
 
   const refresh = async () => { await Promise.all([base.refetch(), pinned ? withPins.refetch() : Promise.resolve()]); };
 
@@ -51,6 +65,11 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
   // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — documento citado não emitido/selecionado NÃO impede elaborar: vira lacuna explícita na
   // minuta. A emissão continua exigindo as referências oficiais exatas (revalidação STRICT no servidor).
   const canCompose = canAuthor && writable && model.status === "BOUND" && preflight?.status === "READY_FOR_COMPOSITION" && !compose.isPending;
+
+  const selectable = references.some((r) => r.current && !pins[r.kind]);
+  const registered = view.registeredFacts?.suggestions ?? [];
+  // Divergência nunca fica escondida: o bloco vem aberto.
+  const divergent = registered.some((x) => x.status === "DIVERGENTE");
 
   const doCompose = async (confirmReplace: boolean) => {
     setNotice(null);
@@ -71,7 +90,7 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
     setNotice(null);
     const idempotencyKey = (editKey.current ??= newKey());
     try {
-      await save.mutateAsync(scoped({ processId: workspaceId, kind: "instrucao_direta" as const, content: editing, expectedContentHash: draft.contentHash, idempotencyKey }));
+      await save.mutateAsync(scoped({ processId: workspaceId, kind: "instrucao_direta" as const, content: editing.text, expectedContentHash: editing.baseHash, idempotencyKey }));
       editKey.current = null;
       setEditing(null);
       await refresh();
@@ -79,7 +98,7 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
     } catch (e) {
       const err = e as { message?: string; data?: { code?: string } };
       if (err.data?.code) editKey.current = null;
-      setNotice({ kind: "error", text: err.data?.code === "CONFLICT" ? "A minuta mudou desde que você a abriu. Nada foi gravado: recarregue e refaça a alteração." : plainMessage(err.message) ?? "Não foi possível salvar." });
+      setNotice({ kind: "error", text: err.data?.code === "CONFLICT" ? "A minuta mudou desde que você a abriu. Nada foi gravado: copie seu texto, cancele a edição e refaça sobre a versão atual." : plainMessage(err.message) ?? "Não foi possível salvar." });
     }
   };
 
@@ -100,59 +119,16 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
         <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">{instruction.message} Leitura e exportação continuam disponíveis.</p>
       )}
 
-      {model.status === "BOUND" && references.length > 0 && (
-        <fieldset className="space-y-2 rounded-md border border-border p-2">
-          <legend className="px-1 text-xs font-semibold text-foreground">Documentos citados na instrução</legend>
-          {references.map((r) => (
-            <label key={r.kind} className="block text-xs text-foreground">
-              <span className="font-medium">{REF_LABEL[r.kind]}{r.required ? "" : " (somente se elaborado)"}</span>
-              {r.current ? (
-                <>
-                <select
-                  className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" disabled={!canAuthor}
-                  value={pins[r.kind] ? r.current.documentId : ""}
-                  onChange={(e) => setChosen((c) => ({ ...c, [r.kind]: e.target.value && r.current ? { documentId: r.current.documentId, version: r.current.version, contentHash: r.current.contentHash } : undefined }))}
-                >
-                  <option value="">— selecione a versão oficial —</option>
-                  <option value={r.current.documentId}>{r.current.title} — versão oficial {r.current.version} · {shortHash(r.current.contentHash)}</option>
-                </select>
-                {!pins[r.kind] && <span className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">Versão oficial disponível e não selecionada: sem seleção, a referência fica pendente na minuta.</span>}
-                </>
-              ) : (
-                <span className="mt-1 block text-amber-700 dark:text-amber-300">Sem versão oficial emitida neste processo — a minuta traz a referência como pendência; a emissão exigirá a versão oficial.</span>
-              )}
-            </label>
-          ))}
-        </fieldset>
-      )}
-
-      {preflight?.status === "READY_FOR_COMPOSITION" && (preflight.missingValues.length + preflight.pendingDecisions.length + preflight.missingTableCells.length + preflight.pendingReferences.length) > 0 && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="direct-instruction-gaps">
-          A minuta será elaborada com pendências explícitas ([REVISAR]) — nada é presumido:
-          {preflight.pendingDecisions.length > 0 && <p className="mt-1">Decisões pendentes ({preflight.pendingDecisions.length}): {preflight.pendingDecisions.slice(0, 6).map(variableLabel).join("; ")}{preflight.pendingDecisions.length > 6 ? "…" : ""}</p>}
-          {preflight.pendingReferences.length > 0 && <p className="mt-1">Documentos sem versão oficial escolhida ({preflight.pendingReferences.length}): {preflight.pendingReferences.map((k) => REF_LABEL[k as RefKind]).join("; ")}</p>}
-          {preflight.missingValues.length > 0 && <p className="mt-1">Dados não informados ({preflight.missingValues.length}): {preflight.missingValues.slice(0, 6).map(variableLabel).join("; ")}{preflight.missingValues.length > 6 ? "…" : ""}</p>}
-        </div>
-      )}
       {preflight?.status === "BLOCKED" && (
         <ul className="space-y-1 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" data-testid="direct-instruction-blocked">
           {preflight.issues.slice(0, 6).map((i, n) => <li key={n}>{plainMessage(i.message) || i.code}</li>)}
         </ul>
       )}
 
-      {view.registeredFacts && writable && (
-        <RegisteredFactsPanel target={{ kind: "process", processId: workspaceId }} view={view.registeredFacts} onRecorded={refresh} />
-      )}
-
-      {view.governed && view.governed.blockingFields.length > 0 && (
-        <GovernedFieldsCapture processId={workspaceId} governed={view.governed} onRecorded={refresh} disabled={!writable} testId="direct-instruction-blocking-fields"
-          note="A minuta pode ser elaborada sem eles (ficam como pendência); a emissão os exigirá." />
-      )}
-
       {canAuthor && model.status === "BOUND" && writable && (
         <div className="space-y-1">
           <button type="button" disabled={!canCompose} onClick={() => void doCompose(false)}
-            className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
             {compose.isPending ? "Elaborando…" : draft ? "Recompor minuta com os dados atuais" : "Elaborar minuta pelo modelo"}
           </button>
           {needsReplaceConfirm && (
@@ -161,7 +137,7 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
               <button type="button" onClick={() => void doCompose(true)} className="ml-2 font-medium underline">Substituir e recompor</button>
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground">Elaborar a minuta não ratifica, não emite, não publica, não altera a etapa do processo e não usa IA.</p>
+          <p className="text-[11px] text-muted-foreground">O que falta sai como [REVISAR]; nada é presumido. Elaborar a minuta não ratifica, não emite, não publica, não altera a etapa do processo e não usa IA.</p>
         </div>
       )}
 
@@ -176,10 +152,13 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
             <span className="flex gap-2">
               <button type="button" onClick={() => setExportOpen(true)} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Exportar PDF/DOCX</button>
               {canAuthor && writable && editing === null && (
-                <button type="button" onClick={() => { setEditing(draft.content); editKey.current = null; }} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Revisar texto</button>
+                <button type="button" onClick={() => { setEditing({ text: draft.content, baseHash: draft.contentHash, baseText: draft.content }); editKey.current = null; }} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent">Revisar texto</button>
               )}
             </span>
           </div>
+          <p className="text-xs font-medium text-foreground" data-testid="direct-instruction-not-an-act">
+            Minuta de trabalho: não é ato de autorização. O texto “AUTORIZO” só vale quando a autoridade competente assinar o documento emitido.
+          </p>
           {review && review.unresolvedMarkers.count > 0 && (
             <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="direct-instruction-markers">
               {review.unresolvedMarkers.count} pendência(s) [REVISAR] no texto — revisão humana obrigatória; a emissão é bloqueada enquanto existirem.
@@ -187,10 +166,13 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
           )}
           {editing !== null ? (
             <div className="space-y-2">
-              <textarea aria-label="Texto da minuta" value={editing} onChange={(e) => setEditing(e.target.value)} rows={18}
+              {editing.baseHash !== draft.contentHash && (
+                <p role="alert" data-testid="direct-instruction-stale" className="text-xs text-amber-700 dark:text-amber-300">A minuta foi atualizada depois que você começou a editar. Seu texto continua abaixo e não será gravado sobre a nova versão: copie o que precisar, cancele e refaça sobre a versão atual.</p>
+              )}
+              <textarea aria-label="Texto da minuta" value={editing.text} onChange={(e) => { const text = e.target.value; setEditing((c) => (c ? { ...c, text } : c)); }} rows={18}
                 className="w-full rounded-md border border-input bg-background p-2 font-mono text-xs" />
               <div className="flex gap-2">
-                <button type="button" disabled={save.isPending || editing === draft.content || !editing.trim()} onClick={() => void doSave()}
+                <button type="button" disabled={save.isPending || editing.baseHash !== draft.contentHash || editing.text === editing.baseText || !editing.text.trim()} onClick={() => void doSave()}
                   className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white disabled:bg-muted disabled:text-muted-foreground">{save.isPending ? "Salvando…" : "Salvar alterações"}</button>
                 <button type="button" onClick={() => { setEditing(null); editKey.current = null; }} className="rounded-md border border-border px-3 py-1.5 text-xs">Cancelar</button>
               </div>
@@ -200,6 +182,40 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
           )}
           <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>
         </div>
+      )}
+      {model.status === "BOUND" && references.length > 0 && (
+        <Disclosure id="contr_direta-documentos-citados" open={referencesOpen ?? selectable} onToggle={setReferencesOpen} title={`Documentos citados (${references.length})`}
+          hint={selectable ? "Há versão oficial disponível para escolher." : "Sem versão oficial escolhida, a citação fica como pendência na minuta."}>
+          {references.map((r) => (
+            <label key={r.kind} className="block text-xs text-foreground">
+              <span className="font-medium">{REF_LABEL[r.kind]}{r.required ? "" : " (somente se elaborado)"}</span>
+              {r.current ? (
+                <select
+                  className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1 text-xs" disabled={!canAuthor}
+                  value={pins[r.kind] ? r.current.documentId : ""}
+                  onChange={(e) => setChosen((c) => ({ ...c, [r.kind]: e.target.value && r.current ? { documentId: r.current.documentId, version: r.current.version, contentHash: r.current.contentHash } : undefined }))}
+                >
+                  <option value="">— selecione a versão oficial —</option>
+                  <option value={r.current.documentId}>{r.current.title} — versão oficial {r.current.version} · {shortHash(r.current.contentHash)}</option>
+                </select>
+              ) : (
+                <span className="mt-1 block text-amber-700 dark:text-amber-300">Sem versão oficial emitida neste processo — a minuta traz a referência como pendência; a emissão exigirá a versão oficial.</span>
+              )}
+            </label>
+          ))}
+        </Disclosure>
+      )}
+
+      {view.registeredFacts && writable && registered.length > 0 && (
+        <Disclosure id="contr_direta-registrados" open={registeredOpen ?? divergent} onToggle={setRegisteredOpen} title={`Registrar dados que o processo já tem (${registered.length})`}
+          hint="A minuta já aproveita o que foi registrado por pessoa. Registre aqui, de uma vez, para poder emitir.">
+          <RegisteredFactsPanel target={{ kind: "process", processId: workspaceId }} view={view.registeredFacts} onRecorded={refresh} />
+        </Disclosure>
+      )}
+
+      {model.status === "BOUND" && (
+        <DfdComplements kind="contr_direta" processId={workspaceId} governed={view.governed ?? null} gaps={preflight?.status === "READY_FOR_COMPOSITION" ? preflight : null}
+          blocked={writable && preflight?.status === "BLOCKED"} onRecorded={refresh} disabled={!writable} />
       )}
       {exportOpen && draft && <DraftSnapshotExportDialog processId={workspaceId} kind="instrucao_direta" open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />}
     </section>

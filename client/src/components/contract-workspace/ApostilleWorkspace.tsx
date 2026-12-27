@@ -72,6 +72,9 @@ export default function ApostilleWorkspace({ contractId, apostilles = [], eligib
     onSuccess: () => { rotate(); void utils.contractWorkspace.loadContract.invalidate({ contractId }); setDescription(""); setNewValue(""); setNewManager(""); setNewInspector(""); },
   });
 
+  // A minuta do apostilamento mais recente já vem aberta; as demais abrem sob demanda.
+  const current = apostilles.reduce<{ id: string; sequence: number } | null>((last, a) => (!last || a.sequence > last.sequence ? a : last), null)?.id;
+
   return (
     <div className="space-y-4 rounded-lg border border-border bg-card p-4">
       <h3 className="text-sm font-semibold text-foreground">Apostilamentos</h3>
@@ -104,7 +107,7 @@ export default function ApostilleWorkspace({ contractId, apostilles = [], eligib
               <p className="font-medium text-foreground">Apostilamento {a.sequence} — {APOSTILLE_KIND_LABELS[a.kind] ?? a.kind}</p>
               <p className="line-clamp-1 text-xs text-muted-foreground">{a.description}</p>
               {/* CONTRACTUAL-READINESS-01 — dados próprios do apostilamento e composição da minuta (sem formalização nesta etapa). */}
-              <InstrumentFieldsPanel contractId={contractId} kind="apostilamento" instrumentId={a.id} />
+              <InstrumentFieldsPanel contractId={contractId} kind="apostilamento" instrumentId={a.id} defaultOpen={a.id === current} />
               <ComposedTermAdoption contractId={contractId} apostilleId={a.id} instrument="apostilamento" />
               <ApostilleFormalizeForm contractId={contractId} apostilleId={a.id} />
             </li>

@@ -92,6 +92,14 @@ export default function DirectProcurementHome() {
             {statusBasisNote(data?.statusBasis) && <p className="mt-1 text-xs text-muted-foreground">{statusBasisNote(data?.statusBasis)}</p>}
           </div>
 
+          {/* DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instrução pelo motor documental compartilhado (modelo institucional
+              vinculado). Vem primeiro (MINUTA PRIMEIRO): elaborar não depende das seções abaixo, que completam a minuta, e não altera a etapa. */}
+          <ContractingSubjectProvider kind="direta" object={ws.object}>
+            <Section title="Instrução da contratação" description="Elabore a minuta com o que já está registrado. As seções abaixo completam o que faltar.">
+              <DirectInstructionDraftSection workspaceId={ws.id} processNumber={ws.processNumber} canAuthor={canAuthor} />
+            </Section>
+          </ContractingSubjectProvider>
+
           {/* Fases institucionais do processo (agrupamento de NÍVEL 1) — reduz o efeito
               "vários formulários independentes" sem alterar componentes/mutações. */}
           <Section title="Fundamentação" description="Base legal, necessidade e justificativas.">
@@ -131,14 +139,6 @@ export default function DirectProcurementHome() {
               <RequiredDocumentsWorkspace workspaceId={ws.id} documents={data?.requiredDocuments ?? []} readOnly={!canAuthor} />
             </div>
           </Section>
-
-          {/* DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instrução pelo motor documental compartilhado (modelo institucional
-              vinculado). Elaborar não depende de ratificação, parecer ou publicação e não altera a etapa. */}
-          <ContractingSubjectProvider kind="direta" object={ws.object}>
-            <Section title="Instrução da contratação" description="Minuta da instrução composta pelo modelo institucional vinculado — revisar e exportar.">
-              <DirectInstructionDraftSection workspaceId={ws.id} processNumber={ws.processNumber} canAuthor={canAuthor} />
-            </Section>
-          </ContractingSubjectProvider>
 
           <Section title="Encerramento" description="Ratificação, geração dos documentos e declaração da divulgação.">
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

@@ -1,6 +1,9 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
+import Disclosure from "../procurement/Disclosure";
+import DraftSnapshotExportDialog from "../procurement/DraftSnapshotExportDialog";
+import { ContractingSubjectProvider } from "../procurement/contractingSubjectScope";
 import FieldSectionEditor from "./FieldSectionEditor";
 import {
   isHumanEditOverwrite, plainMessage, liveFacts, sectionPayload,
@@ -17,6 +20,7 @@ import {
  *  - O que o contrato, o próprio termo e os instrumentos formalizados já dizem aparece junto do campo, com a origem, para conferir e usar.
  *  - Compor / recompor a minuta pela rota existente; edição manual na minuta só é substituída com confirmação explícita (fica no histórico).
  *  - Valores antigos registrados no PROCESSO não são copiados: a tela avisa quais campos precisam ser registrados aqui.
+ *  - LICIGOV-FAST MINUTA PRIMEIRO: elaborar vem antes; a minuta aparece na própria tela e os dados a completar ficam recolhidos, com a contagem.
  * Registrar dados ≠ aprovar, formalizar ou assinar o termo.
  */
 type Kind = "aditivo" | "apostilamento";
@@ -35,6 +39,8 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
   const [edits, setEdits] = React.useState<Record<string, SectionEdits>>({});
   const [notice, setNotice] = React.useState<{ kind: "ok" | "error" | "conflict"; text: string } | null>(null);
   const [needsReplaceConfirm, setNeedsReplaceConfirm] = React.useState(false);
+  const [exportOpen, setExportOpen] = React.useState(false);
+  const [sectionOpen, setSectionOpen] = React.useState<Partial<Record<(typeof SECTION_KEYS)[number], boolean>>>({});
   // Uma chave por TENTATIVA lógica de cada gravação (retry após falha de rede reutiliza; sucesso ou recusa do servidor descartam).
   const keys = React.useRef<Record<string, string>>({});
   const recordInstrument = trpc.institutionalTemplates.governed.recordInstrumentFields.useMutation();
@@ -51,7 +57,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
   };
 
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="text-[11px] font-medium text-indigo-700 underline dark:text-indigo-300">Dados do {KIND_LABEL[kind]}</button>;
+    return <button type="button" onClick={() => setOpen(true)} className="text-[11px] font-medium text-indigo-700 underline dark:text-indigo-300">Minuta do {KIND_LABEL[kind]}</button>;
   }
   if (query.isLoading) return <p className="text-[11px] text-muted-foreground">Carregando dados do {KIND_LABEL[kind]}…</p>;
   if (query.error) return <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">{query.error.message}</p>;
@@ -104,7 +110,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
       });
       setNeedsReplaceConfirm(false);
       await refresh();
-      setNotice({ kind: "ok", text: r.replayed ? "A minuta já corresponde aos dados registrados." : state.draft ? "Minuta recomposta com os dados atuais; a versão anterior fica no histórico." : "Minuta composta." });
+      setNotice({ kind: "ok", text: r.replayed ? "A minuta já corresponde aos dados registrados." : state.draft ? "Minuta recomposta com os dados atuais; a versão anterior fica no histórico." : "Minuta elaborada pelo modelo. Revise as pendências marcadas com [REVISAR]." });
     } catch (e) {
       const err = e as { message?: string; data?: { code?: string } };
       if (isHumanEditOverwrite(err.message)) { setNeedsReplaceConfirm(true); return; }
@@ -117,11 +123,14 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
     }
   };
 
-  const renderSection = (key: (typeof SECTION_KEYS)[number], title: string, note: string) => (
-    <FieldSectionEditor testKey={key} title={title} note={note} section={sections[key]} edits={edits[key] ?? {}} known={known} facts={facts} canRecord={canRecord}
-      busy={key === "instrument" ? recordInstrument.isPending : recordContract.isPending}
-      saveLabel={key === "instrument" ? `Registrar dados do ${KIND_LABEL[kind]}` : "Registrar dados do contrato"}
-      onEdit={(f, v) => onEdit(key, f, v)} onSave={() => void save(key)} />
+  const renderSection = (key: (typeof SECTION_KEYS)[number], title: string, note: string) => sections[key].fields.length > 0 && (
+    <Disclosure id={`${kind}-${instrumentId}-${key}`} open={sectionOpen[key] ?? sections[key].fields.some((f) => f.suggestion?.status === "DIVERGENTE")} onToggle={(o) => setSectionOpen((p) => ({ ...p, [key]: o }))}
+      title={`${title} (${sections[key].pendingRequired} ${sections[key].pendingRequired === 1 ? "pendente" : "pendentes"})`} hint="Não impede elaborar a minuta: o que faltar sai como [REVISAR].">
+      <FieldSectionEditor testKey={key} title={title} note={note} section={sections[key]} edits={edits[key] ?? {}} known={known} facts={facts} canRecord={canRecord}
+        busy={key === "instrument" ? recordInstrument.isPending : recordContract.isPending}
+        saveLabel={key === "instrument" ? `Registrar dados do ${KIND_LABEL[kind]}` : "Registrar dados do contrato"}
+        onEdit={(f, v) => onEdit(key, f, v)} onSave={() => void save(key)} />
+    </Disclosure>
   );
 
   const draftStale = !!state.draft && state.review?.status === "BLOCKED";
@@ -137,8 +146,6 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
           Há dados deste tipo registrados no processo antes do registro por termo ({state.legacyProcessFields.slice(0, 3).join("; ")}{state.legacyProcessFields.length > 3 ? "…" : ""}). Eles não são usados nem copiados: registre aqui os dados deste {KIND_LABEL[kind]}.
         </p>
       )}
-      {renderSection("instrument", `Dados deste ${KIND_LABEL[kind]}`, `Valem só para o ${KIND_LABEL[kind]} nº ${state.instrument.sequence}.`)}
-      {renderSection("contract", "Dados do contrato", "Informados uma vez e reutilizados por todos os termos deste contrato.")}
       {draftStale && (
         <p className="text-amber-700 dark:text-amber-300" data-testid="instrument-draft-stale">
           A minuta atual não corresponde aos dados registrados ou tem pendências ({state.review!.issues.slice(0, 2).map((i) => plainMessage(i.message)).join("; ") || `${state.review!.unresolvedMarkers} trecho(s) a revisar`}). Ela continua preservada no histórico; recomponha para usar os dados atuais.
@@ -146,8 +153,8 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
       )}
       {canCompose && (
         <button type="button" disabled={compose.isPending} onClick={() => void doCompose(false)}
-          className="w-full rounded-md border border-indigo-400 px-3 py-1.5 text-[11px] font-medium text-indigo-800 hover:bg-indigo-50 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground dark:text-indigo-200 dark:hover:bg-indigo-950">
-          {compose.isPending ? "Compondo…" : state.draft ? "Recompor a minuta com os dados registrados" : "Compor a minuta com os dados registrados"}
+          className="w-full rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+          {compose.isPending ? "Elaborando…" : state.draft ? "Recompor a minuta com os dados atuais" : "Elaborar a minuta pelo modelo"}
         </button>
       )}
       {needsReplaceConfirm && (
@@ -161,6 +168,22 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
           <p>{notice.text}</p>
           {notice.kind === "conflict" && <button type="button" onClick={() => { setEdits({}); setNotice(null); void refresh(); }} className="mt-1 underline">Recarregar dados atuais</button>}
         </div>
+      )}
+      {state.draft && (
+        <div className="space-y-1 rounded-md border border-border p-2" data-testid="instrument-draft">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-muted-foreground">{state.draft.title}{state.review && state.review.unresolvedMarkers > 0 ? ` · ${state.review.unresolvedMarkers} pendência(s) [REVISAR]` : ""}</p>
+            <button type="button" onClick={() => setExportOpen(true)} className="rounded-md border border-border px-2 py-1 font-medium hover:bg-accent">Exportar PDF/DOCX</button>
+          </div>
+          <div className="max-h-80 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-2 text-xs text-foreground">{state.draft.content}</div>
+        </div>
+      )}
+      {renderSection("instrument", `Dados deste ${KIND_LABEL[kind]}`, `Valem só para o ${KIND_LABEL[kind]} nº ${state.instrument.sequence}.`)}
+      {renderSection("contract", "Dados do contrato", "Informados uma vez e reutilizados por todos os termos deste contrato.")}
+      {exportOpen && state.draft && (
+        <ContractingSubjectProvider kind={state.draft.subjectKind}>
+          <DraftSnapshotExportDialog processId={state.draft.processId} kind={kind} subject={`contract:${contractId}:${kind === "aditivo" ? "addendum" : "apostille"}:${instrumentId}`} open onOpenChange={(o) => { if (!o) setExportOpen(false); }} />
+        </ContractingSubjectProvider>
       )}
       <p className="text-muted-foreground">Registrar dados e compor a minuta não aprova, não formaliza e não assina o termo.</p>
     </div>

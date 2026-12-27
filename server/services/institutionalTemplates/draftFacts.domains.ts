@@ -1,7 +1,12 @@
 /**
- * LICIGOV-FAST MINUTA PRIMEIRO — fatos já registrados para a minuta da Contratação Direta, dos contratos, dos termos e do parecer
- * (dono: fatia da C3). Contrato em `draftFacts.ts`. A base não fornece nenhum; a fatia liga aqui as leituras do próprio domínio.
+ * LICIGOV-FAST MINUTA PRIMEIRO — fatos já registrados para a minuta da Contratação Direta, dos contratos, dos termos e da extinção
+ * (dono: fatia da C3). Contrato em `draftFacts.ts`; leituras e regras em `registeredFactsService.ts`, as mesmas das sugestões da tela.
+ * O parecer não entra: a conclusão é da pessoa e o relatório já parte dos dados do pedido na própria tela.
  */
-import type { DraftFactProvider } from "./draftFacts";
+import { registeredDraftFacts } from "../registeredFactsService";
+import type { DraftFact, DraftFactQuery } from "./draftFacts";
 
-export const domainDraftFacts: DraftFactProvider = async () => [];
+// Declaração de função (não constante): o serviço de composição e este provedor se importam mutuamente.
+export async function domainDraftFacts(query: DraftFactQuery): Promise<readonly DraftFact[]> {
+  return registeredDraftFacts(query);
+}

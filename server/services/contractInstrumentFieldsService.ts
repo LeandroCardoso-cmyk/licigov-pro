@@ -72,6 +72,9 @@ export async function getInstrumentFieldsState(p: { organizationId: number; cont
     kind: subject.kind, id: row.id, sequence: row.sequence, status: "status" in row ? String(row.status) : null, contractId: ws.id, contractNumber: ws.contractNumber ?? "", processId: ws.originProcess,
   };
 
+  // A rota de composição só aceita estes termos sobre Processo Licitatório: dito aqui, antes de a pessoa preencher ou pedir a minuta.
+  if (ws.originType === "contratacao_direta") return { status: "UNAVAILABLE", instrument, reason: "a elaboração por modelo deste termo ainda não alcança contrato originado de Contratação Direta. Siga com o termo gerado a partir do registro." };
+
   // Mesmo modelo que a composição usaria AGORA (nenhuma segunda regra): sem vínculo/natureza ⇒ a tela explica e não inventa campos.
   const ports = getTemplateCompositionPorts();
   let bound: Awaited<ReturnType<typeof resolveBoundTemplateForSubject>>;

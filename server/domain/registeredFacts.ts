@@ -289,11 +289,17 @@ export function contractFacts(p: {
     add("historico.instrumentosAnteriores", prior.map((x) => `${x.kind === "aditivo" ? "Termo Aditivo" : "Apostilamento"} nº ${x.sequence} — ${(x.kind === "aditivo" ? ADDENDUM_SUBTYPE : APOSTILLE_SUBTYPE)[x.subtype] ?? x.subtype}${clean(x.reference) ? ` (${clean(x.reference)})` : ""}`),
       "Instrumentos formalizados neste contrato", `Complete a data de cada um.${historyKnown ? "" : " O contrato não nasceu no sistema: confira se há instrumentos anteriores que não estão registrados aqui."}`);
   } else if (historyKnown) {
-    add("historico.instrumentosAnteriores", ["não há"], "Nenhum aditivo ou apostilamento formalizado neste contrato");
+    add("historico.instrumentosAnteriores", ["não há"], "Nenhum aditivo ou apostilamento formalizado neste contrato", "Confira se não há instrumento formalizado fora do sistema.");
   }
   // Reequilíbrio, repactuação e reajuste mudam a base: só sem nenhum instrumento que possa ter alterado valor a base é o próprio valor do contrato.
   if (historyKnown && !prior.some(mayAlterValue)) add("historico.valorInicialAtualizado", reaisToCents(c.value), "Valor registrado no contrato", "Sem reajuste, repactuação ou reequilíbrio formalizado: o valor inicial atualizado é o próprio valor do contrato.");
   return out;
+}
+
+/** Gestor e fiscal registrados na linha do contrato (qualquer origem). */
+export function contractAssignmentFacts(contract: ContractRecords): RegisteredFact[] {
+  return ([["gestorContrato", contract.manager, "Gestor"], ["fiscalContrato", contract.inspector, "Fiscal"]] as const)
+    .filter(([, name]) => clean(name) !== "").map(([path, name, role]) => ({ source: "PROCESS", path, value: clean(name), origin: `${role} registrado no contrato`, nature: "REGISTRADO" }));
 }
 
 /** Fatos da minuta contratual de contrato originado da Contratação Direta (registro próprio do contrato). */
@@ -315,9 +321,7 @@ export function directContractMinuteFacts(p: {
     const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(p.ratification.decidedAt);
     add("contrato.atoAutorizacaoContratacao", `Ratificação da contratação direta — ${clean(p.ratification.basisReference)}${d ? `, de ${d[3]}/${d[2]}/${d[1]}` : ""}`, "Decisão de ratificação registrada");
   }
-  add("gestorContrato", clean(p.contract.manager), "Gestor registrado no contrato");
-  add("fiscalContrato", clean(p.contract.inspector), "Fiscal registrado no contrato");
-  return out;
+  return [...out, ...contractAssignmentFacts(p.contract)];
 }
 
 /**
@@ -377,7 +381,9 @@ export function addendumFacts(p: {
   if (diff) add("decisoes.aditivoReflexoFinanceiro", true, `${own}: novo valor informado`, `${formatBRL(before!)} antes × ${formatBRL(informed!)} depois`, "CALCULADO");
 
   const active = ADDENDUM_CLAUSE_LABEL.filter(([path]) => (path in p.recorded.instrument ? p.recorded.instrument[path] === true : clauses.has(path))).map(([, label]) => label);
-  if (active.length) add("aditivo.listaAlteracoes", active, "Cláusulas marcadas neste termo");
+  // Sentido da alteração quantitativa vem de conta, não do que a pessoa marcou: a lista não pode passar por transcrição.
+  const inferred = a.addendumType === "quantitativo" && [...clauses].some((path) => !(path in p.recorded.instrument));
+  if (active.length) add("aditivo.listaAlteracoes", active, "Cláusulas marcadas neste termo", undefined, inferred ? "CALCULADO" : "REGISTRADO");
 
   const isOn = (path: string) => (path in p.recorded.instrument ? p.recorded.instrument[path] === true : clauses.has(path));
   // Reajuste, repactuação ou reequilíbrio formalizado depois do registro muda a base: o percentual fica para a pessoa.
@@ -405,7 +411,7 @@ export function addendumFacts(p: {
 }
 
 export function apostilleFacts(p: {
-  readonly apostille: { readonly sequence: number; readonly kind: string; readonly description: string; readonly newValue: number };
+  readonly apostille: { readonly sequence: number; readonly kind: string; readonly description: string; readonly newValue: number; readonly newManager?: string; readonly newInspector?: string };
 }): RegisteredFact[] {
   const { apostille: a } = p;
   const own = `Apostilamento nº ${a.sequence}`;
@@ -413,6 +419,11 @@ export function apostilleFacts(p: {
   if (a.kind === "reajuste") out.push({ source: "PROCESS", path: "decisoes.apostilaReajuste", value: true, origin: `${own}: tipo reajuste`, nature: "REGISTRADO" });
   const value = reaisToCents(a.newValue);
   if (value !== undefined) out.push({ source: "PROCESS", path: "apostila.valorPosterior", value, origin: `${own}: novo valor informado`, nature: "REGISTRADO" });
-  if (clean(a.description)) out.push({ source: "PROCESS", path: "apostila.listaRegistros", value: [clean(a.description).replace(/\s*\n+\s*/g, " ")], origin: `${own}: descrição registrada`, nature: "REGISTRADO" });
+  // O modelo não tem campo para gestor ou fiscal: a designação registrada no apostilamento entra na lista de registros, sem repetir a descrição.
+  const description = clean(a.description).replace(/\s*\n+\s*/g, " ");
+  const [role, person] = a.kind === "gestor" ? ["gestor", clean(a.newManager)] : a.kind === "fiscal" ? ["fiscal", clean(a.newInspector)] : ["", ""];
+  const assignment = person && !description.toLowerCase().includes(person.toLowerCase()) ? `designação de ${person} como ${role} do contrato` : "";
+  const records = [description, assignment].filter(Boolean);
+  if (records.length) out.push({ source: "PROCESS", path: "apostila.listaRegistros", value: records, origin: `${own}: ${assignment ? `novo ${role} informado` : "descrição registrada"}`, nature: "REGISTRADO" });
   return out;
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  addendumFacts, apostilleFacts, contractExtinctionFacts, contractFacts, currentContractValue, directContractMinuteFacts, directInstructionFacts, matchRegisteredFacts, parsePlainDuration, reaisToCents,
+  addendumFacts, apostilleFacts, contractAssignmentFacts, contractExtinctionFacts, contractFacts, currentContractValue, directContractMinuteFacts, directInstructionFacts, matchRegisteredFacts, parsePlainDuration, reaisToCents,
   type ContractRecords, type DirectInstructionRecords, type PriorInstrument, type RegisteredFact,
 } from "../../domain/registeredFacts";
 import type { VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
@@ -205,6 +205,20 @@ describe("Aditivo e apostilamento", () => {
   it("apostilamento: reajuste, valor e descrição registrados; gestor não vira reajuste", () => {
     expect(byPath(apostilleFacts({ apostille: { sequence: 1, kind: "reajuste", description: "Reajuste\nanual", newValue: 1050 } }))).toEqual({ "decisoes.apostilaReajuste": true, "apostila.valorPosterior": 105000, "apostila.listaRegistros": ["Reajuste anual"] });
     expect(byPath(apostilleFacts({ apostille: { sequence: 1, kind: "gestor", description: "Troca", newValue: 0 } }))).toEqual({ "apostila.listaRegistros": ["Troca"] });
+  });
+  it("apostilamento de gestor ou fiscal: a designação registrada entra na lista, sem repetir a descrição nem trocar os papéis", () => {
+    const list = (o: object) => byPath(apostilleFacts({ apostille: { sequence: 1, kind: "gestor", description: "Troca", newValue: 0, ...o } }))["apostila.listaRegistros"];
+    expect(list({ newManager: "Novo Gestor" })).toEqual(["Troca", "designação de Novo Gestor como gestor do contrato"]);
+    expect(list({ kind: "fiscal", newInspector: "Nova Fiscal", newManager: "Outro" })).toEqual(["Troca", "designação de Nova Fiscal como fiscal do contrato"]);
+    expect(list({ description: "Designa NOVO GESTOR", newManager: "Novo Gestor" })).toEqual(["Designa NOVO GESTOR"]);
+    expect(list({ kind: "reajuste", newManager: "Novo Gestor" })).toEqual(["Troca"]);
+  });
+  it("o que depende de conta ou de conferência não é transcrição: fica como sugestão, fora da primeira minuta", () => {
+    const natureOf = (addendumType: string, instrument: Record<string, unknown> = {}) => addendumFacts({ contract: CONTRACT, prior: [], addendum: { sequence: 1, addendumType, justification: "M.", newValue: 1250, newTerm: "" }, recorded: { instrument, contract: {} } }).find((f) => f.path === "aditivo.listaAlteracoes")?.nature;
+    expect(natureOf("quantitativo")).toBe("CALCULADO");
+    expect(natureOf("prazo")).toBe("REGISTRADO");
+    expect(contractFacts({ contract: CONTRACT, prior: [], directContractor: null, items: [] }).find((f) => f.path === "historico.instrumentosAnteriores")?.note).toMatch(/Confira/);
+    expect(contractAssignmentFacts({ ...CONTRACT, inspector: " " }).map((f) => [f.path, f.value])).toEqual([["gestorContrato", "Gestor sintético"]]);
   });
   it("todos os fatos dos termos são aceitos pelos catálogos reais", () => {
     const facts = addendumFacts({ contract: CONTRACT, prior: [], addendum: { sequence: 1, addendumType: "quantitativo", justification: "M.", newValue: 1250, newTerm: "" }, recorded: { instrument: {}, contract: { "historico.valorInicialAtualizado": 100000 } } });

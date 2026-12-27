@@ -2,6 +2,7 @@
  * Afirmações de fato do modelo da Instrução da Contratação Direta e o registro que as sustenta (P1 do HOM-FAST-UI-436).
  * A fonte é sempre a governada que já existe: quadro de habilitação, manifestação da contabilidade, justificativa do preço e somatório do exercício.
  */
+import { CONTRACT_UNPROVEN_CLAIMS } from "./unprovenClaims.contracts";
 import { isRecorded, type ClaimValues, type UnprovenClaim, type UnprovenClaimRule } from "./unprovenClaimTypes";
 
 type Row = Readonly<Record<string, unknown>>;
@@ -19,6 +20,7 @@ const NOT_VALID = /\b(vencid|irregular|invalid|pendente|nao apresentad|nao confe
 const hasRow = (v: ClaimValues, test: RegExp, ok: (r: Row) => boolean = () => true): boolean => completeRows(v).some((r) => test.test(normalized(r.documento)) && ok(r));
 
 const recorded = (name: string) => (v: ClaimValues): boolean => isRecorded(v[name]);
+const allRecorded = (...names: readonly string[]) => (v: ClaimValues): boolean => names.every((n) => isRecorded(v[n]));
 const cents = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 /** Somatório, total e limite registrados, com total coerente e dentro do limite. */
 const withinLimit = (v: ClaimValues): boolean => {
@@ -104,4 +106,48 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       }),
     ],
   },
+  {
+    // O modelo não tem campo próprio para "mesmas condições": a licitação anterior e o resultado identificados são o registro que a pessoa faz.
+    paragraph: "Dispensa por licitação deserta ou fracassada (art. 75, III). A licitação {{cd.licitacaoAnterior}}, realizada há menos de 1 (um) ano, {{cd.resultadoLicitacaoAnterior}}, e esta contratação mantém todas as condições definidas no respectivo edital.",
+    claims: [
+      claim({
+        claim: ", realizada há menos de 1 (um) ano, ", before: " ", after: " Resultado: ",
+        missing: "data da licitação anterior ainda sem registro (menos de 1 ano)", proven: allRecorded("cd.licitacaoAnterior"),
+      }),
+      claim({
+        claim: ", e esta contratação mantém todas as condições definidas no respectivo edital", before: "; ",
+        missing: "manutenção das condições do edital anterior a demonstrar", proven: allRecorded("cd.licitacaoAnterior", "cd.resultadoLicitacaoAnterior"),
+      }),
+    ],
+  },
+  {
+    paragraph: "Inexigibilidade — profissional do setor artístico (art. 74, II). O artista {{cd.nomeArtista}} é consagrado pela crítica especializada ou pela opinião pública, conforme {{cd.comprovacaoConsagracao}}. A contratação é feita por meio do empresário exclusivo {{cd.contratadoRazaoSocial}}, conforme {{cd.documentoEmpresarioExclusivo}}, que representa o artista de forma permanente e contínua, não restrita a evento ou local específico.",
+    claims: [claim({
+      claim: " é consagrado pela crítica especializada ou pela opinião pública, conforme ", before: ": ", after: " Comprovação: ",
+      missing: "consagração do artista ainda sem comprovação registrada", proven: allRecorded("cd.comprovacaoConsagracao"),
+    })],
+  },
+  {
+    paragraph: "Inexigibilidade — serviço técnico especializado de natureza predominantemente intelectual (art. 74, III, \"{{cd.alineaServicoTecnico}}\"). O serviço está entre os relacionados no art. 74, III, e o contratado tem notória especialização, demonstrada por {{cd.comprovacaoNotoriaEspecializacao}}, de modo que o seu trabalho é essencial e reconhecidamente adequado à plena satisfação do objeto. É vedada a subcontratação ou a atuação de profissionais distintos dos que justificaram a inexigibilidade: {{cd.profissionaisIndicados}}.",
+    claims: [
+      claim({
+        claim: "O serviço está entre os relacionados no art. 74, III, e o contratado tem notória especialização, demonstrada por ", after: " Comprovação: ",
+        missing: "enquadramento do serviço e notória especialização do contratado ainda sem comprovação registrada", proven: allRecorded("cd.alineaServicoTecnico", "cd.comprovacaoNotoriaEspecializacao"),
+      }),
+      claim({
+        claim: ", de modo que o seu trabalho é essencial e reconhecidamente adequado à plena satisfação do objeto", before: "; ",
+        missing: "adequação do trabalho do contratado ao objeto a demonstrar", proven: allRecorded("cd.comprovacaoNotoriaEspecializacao"),
+      }),
+    ],
+  },
+  {
+    paragraph: "Inexigibilidade — aquisição ou locação de imóvel (art. 74, V). As características de instalações e de localização do imóvel {{cd.identificacaoImovel}} tornam necessária a sua escolha, conforme: I — avaliação prévia do bem, do seu estado de conservação, dos custos de adaptações e do prazo de amortização dos investimentos — {{cd.avaliacaoImovel}}; II — certificação da inexistência de imóveis públicos vagos e disponíveis que atendam ao objeto — {{cd.certificacaoImoveisPublicos}}; III — justificativas que demonstram a singularidade do imóvel e a vantagem para a Administração — {{cd.singularidadeImovel}}.",
+    claims: [claim({
+      claim: " tornam necessária a sua escolha, conforme: ", before: ": ", after: " Elementos: ",
+      missing: "necessidade da escolha do imóvel ainda sem avaliação, certificação e justificativa registradas",
+      proven: allRecorded("cd.avaliacaoImovel", "cd.certificacaoImoveisPublicos", "cd.singularidadeImovel"),
+    })],
+  },
+  // Termos dos contratos (mesmo dono e mesmo contrato de regra).
+  ...CONTRACT_UNPROVEN_CLAIMS,
 ]);
