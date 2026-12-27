@@ -1,6 +1,7 @@
 /** LICIGOV-FAST MINUTA ASSISTIDA 01 — linhas do quadro de fontes da Pesquisa de Preços: só o registrado entra, divergência aparece e nada é presumido. */
 import { describe, expect, it } from "vitest";
 import { buildPriceSources, describePriceSourceGaps, type SourceContractItem, type SourceItem, type SourceQuote } from "../../domain/priceResearchSources";
+import { parsePriceResearchText } from "../../domain/priceResearchParser";
 import { PESQUISA_PRECOS_PROPOSAL_POLICY } from "../../domain/documentProposalPolicies/pesquisaPrecos";
 
 const quote = (id: string, over: Partial<SourceQuote> = {}): SourceQuote => ({
@@ -8,6 +9,7 @@ const quote = (id: string, over: Partial<SourceQuote> = {}): SourceQuote => ({
 });
 const item = (over: Partial<SourceItem> = {}): SourceItem => ({ id: "i1", description: "Papel A4", unit: "resma", quantity: 120, status: "aprovado", sourceState: "current", suppliers: [], ...over });
 const contract = (over: Partial<SourceContractItem> = {}): SourceContractItem => ({ description: "Papel A4", unit: "resma", plannedQuantity: 120, intelligentItemIds: ["i1"], ...over });
+const REVIEWED = [{ name: "Fornecedor a", value: 20, quoteId: "a" }, { name: "Fornecedor b", value: 20, quoteId: "b" }];
 const build = (p: Partial<Parameters<typeof buildPriceSources>[0]>) => buildPriceSources({ quotes: [], items: [], contractItems: [], researches: [{ researchId: "r1", document: null }], ...p });
 
 describe("quadro de fontes da Pesquisa de Preços", () => {
@@ -38,10 +40,39 @@ describe("quadro de fontes da Pesquisa de Preços", () => {
   });
 
   it("preço alterado depois da revisão do item espera confirmação; o inalterado permanece", () => {
-    const suppliers = [{ name: "Fornecedor a", value: 20, quoteId: "a" }, { name: "Fornecedor b", value: 20, quoteId: "b" }];
-    const r = build({ quotes: [quote("a", { valueCents: 9900 }), quote("b")], items: [item({ sourceState: "source_changed", suppliers })] });
+    const r = build({ quotes: [quote("a", { valueCents: 9900 }), quote("b")], items: [item({ sourceState: "source_changed", suppliers: REVIEWED })] });
     expect(r.rows.map((x) => x.precoUnitario)).toEqual([undefined, 2000]);
     expect(r.awaitingReview).toBe(1);
+  });
+
+  it("vínculo segue o que o item conhece: cotação pendente, id reaproveitado na correção e identidade ambígua não passam por conferidos", () => {
+    const pendingSuppliers = [{ name: "Fornecedor a", value: 20, quoteId: "a" }];
+    // Item do DFD já decidido, sem quantidade, que recebeu a cotação só como pendente.
+    const derived = item({ quantity: 0, sourceState: "source_changed", pendingSuppliers });
+    expect(build({ quotes: [quote("a")], items: [derived] })).toMatchObject({ awaitingReview: 1, fewerThanThree: ["Papel A4 (resma)"] });
+    expect(build({ quotes: [quote("a")], items: [{ ...derived, status: "rejeitado" }] }).excluded.item_rejeitado).toBe(1);
+    // Reimportação com outra quantidade, preço ou fornecedor: mesmo id, item antigo ainda "atual"; a ordem dos itens não muda o resultado.
+    const old = item({ suppliers: REVIEWED }), fresh = item({ id: "i0", quantity: 100, status: "pendente", suppliers: [{ name: "Fornecedor a", value: 30, quoteId: "a" }] });
+    for (const items of [[old, fresh], [fresh, old]]) expect(build({ quotes: [quote("a", { quantity: 100, valueCents: 3000 })], items })).toMatchObject({ awaitingReview: 0, rows: [{ precoUnitario: 3000 }] });
+    expect(build({ quotes: [quote("a", { supplier: "Outro" })], items: [item({ sourceState: "source_changed", suppliers: REVIEWED })] }).awaitingReview).toBe(1);
+    expect(build({ quotes: [quote("a", { quantity: 100, valueCents: 3000 })], items: [{ ...old, status: "rejeitado" }] })).toMatchObject({ awaitingReview: 1, excluded: { item_rejeitado: 0 } });
+    expect(build({ quotes: [quote("a")], items: [item({ quantity: 7, sourceState: "review_required" })] }).awaitingReview).toBe(1);
+  });
+
+  it("data com hora e data de cotação promovida de arquivo são aproveitadas; validade da proposta não vira data", () => {
+    const date = (observations: string) => build({ quotes: [quote("a", { observations })] }).rows[0].dataAcesso;
+    expect(date("Data: 10/12/2026 — origem: ingestão sessão 9, item 3, correção rev 1")).toBe("10/12/2026");
+    expect(date("Marca: X | Data: 10/12/2026 14:30")).toBe("10/12/2026 14:30");
+    expect(date("Prazo de entrega: 10/12/2026")).toBeUndefined();
+    const { items } = parsePriceResearchText("1. Papel A4 — 120 resmas\nFornecedor: Papelaria Alfa\nValidade: 10/01/2027\nValor unitário: R$ 20,00");
+    expect(JSON.stringify(items)).not.toContain("10/01/2027");
+  });
+
+  it("unidade em conflito não gera divergência falsa e item repetido em outro lote não aparece como sem preços", () => {
+    const three = [quote("a"), quote("b"), quote("c")];
+    const r = build({ quotes: three, contractItems: [contract({ unit: null, intelligentItemIds: [] }), contract({ intelligentItemIds: [] })] });
+    expect(r.rows.map((x) => x.item)).toEqual(["Papel A4", "Papel A4", "Papel A4"]);
+    expect(r.fewerThanThree).toEqual([]);
   });
 
   it("conta itens com menos de três preços sem somar unidade diferente, cotação sem preço ou preço à espera de revisão", () => {
@@ -69,6 +100,8 @@ describe("política das propostas assistidas da Pesquisa", () => {
     // Quadro de itens da pesquisa: trecho com preço não serve de fonte.
     const cue = PESQUISA_PRECOS_PROPOSAL_POLICY["processo.quadroItensContratacao"].cue!;
     expect(cue.test("Solicitamos 120 resmas de papel A4.")).toBe(true);
-    expect(cue.test("120 resmas de papel A4 a R$ 25,00 cada.")).toBe(false);
+    for (const priced of ["120 resmas de papel A4 a R$ 25,00 cada.", "120 resmas a 25,00 cada", "120 resmas a 25 reais"]) expect(cue.test(priced)).toBe(false);
+    // O modo técnico é o que descarta preço, mercado e consulta no contrato comum.
+    expect(PESQUISA_PRECOS_PROPOSAL_POLICY["pesquisaPrecos.analiseEscalaLocal"].mode).toBe("technical");
   });
 });

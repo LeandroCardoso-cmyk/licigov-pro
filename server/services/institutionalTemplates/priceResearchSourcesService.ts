@@ -13,7 +13,7 @@ export async function loadPriceSources(organizationId: number, processId: string
   return buildPriceSources({
     quotes, items, researches,
     contractItems: ctx.items.map((i) => ({
-      description: String(i.description.value ?? ""), unit: String(i.unit.value ?? ""),
+      description: String(i.description.value ?? ""), unit: i.unit.status === "conflict" || !i.unit.value ? null : String(i.unit.value),
       plannedQuantity: i.plannedQuantity.status === "conflict" ? null : i.plannedQuantity.value, intelligentItemIds: i.priceContext.intelligentItemIds,
     })),
   });
