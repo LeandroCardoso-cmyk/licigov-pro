@@ -1,8 +1,7 @@
 /**
  * Central de Julgamento Inteligente — tabelas próprias do módulo.
  *
- * Arquivo separado de `drizzle/schema.ts`: o registro no schema raiz e a migration numerada são feitos na integração. O DDL
- * proposto está em `server/db/bidJudgment.proposed.sql` (só tabelas novas; nada existente é alterado).
+ * Arquivo separado de `drizzle/schema.ts`, que só o reexporta. A migration é a 0332 (só tabelas novas; nada existente é alterado).
  *
  * Quatro tabelas: a central de um processo, os documentos recebidos, o texto lido página a página (ponto de retomada) e os
  * registros versionados, que nunca são alterados: cada mudança é uma revisão nova.
