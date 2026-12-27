@@ -22,6 +22,7 @@ import { migrateWithAdvisoryLock } from "../../db/releaseMigrate";
 import { collectSchemaProblems } from "../../bootstrap";
 import { checkForeignKeyContract } from "../../db/schemaForeignKeyGuard";
 import { INSTITUTIONAL_TEMPLATES_TABLES } from "../../db/institutionalTemplates/schemaContract";
+import { EXCEPT_LATER_COLUMNS, EXCEPT_LATER_INDEXES } from "../helpers/laterMigrations";
 
 const DB = process.env.DATABASE_URL;
 const DRZ = path.join(process.cwd(), "drizzle");
@@ -74,9 +75,9 @@ const LATER_INDEX_FILTER = " AND NOT (TABLE_NAME = 'licensed_modules' AND INDEX_
 async function signature(c: mysql.Connection, tables: string[] | "EXISTING"): Promise<string> {
   const filter = tables === "EXISTING" ? `NOT IN (${inList([...NEW, LATER_MIGRATION_TABLES].flat())})` : `IN (${inList(tables)})`;
   const cols = await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, COLLATION_NAME k, EXTRA e, GENERATION_EXPRESSION g
-    FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME ${filter}${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`);
+    FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME ${filter}${LATER_COLUMN_FILTER}${EXCEPT_LATER_COLUMNS} ORDER BY TABLE_NAME, ORDINAL_POSITION`);
   const idx = await rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c, MIN(NON_UNIQUE) nu FROM INFORMATION_SCHEMA.STATISTICS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME ${filter}${LATER_INDEX_FILTER} GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`);
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME ${filter}${LATER_INDEX_FILTER}${EXCEPT_LATER_INDEXES} GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`);
   const fks = await rows(c, `SELECT rc.TABLE_NAME t, rc.CONSTRAINT_NAME n, rc.REFERENCED_TABLE_NAME r, rc.DELETE_RULE d, rc.UPDATE_RULE u FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS rc
     WHERE rc.CONSTRAINT_SCHEMA = DATABASE() AND rc.TABLE_NAME ${filter} ORDER BY rc.TABLE_NAME, rc.CONSTRAINT_NAME`);
   return JSON.stringify([cols, idx, fks]);

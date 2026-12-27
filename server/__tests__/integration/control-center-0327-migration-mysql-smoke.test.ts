@@ -18,6 +18,7 @@ import { drizzle } from "drizzle-orm/mysql2";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { migrateWithAdvisoryLock } from "../../db/releaseMigrate";
 import { collectSchemaProblems } from "../../bootstrap";
+import { EXCEPT_LATER_COLUMNS, EXCEPT_LATER_INDEXES, LATER_AI_USAGE_COLUMNS } from "../helpers/laterMigrations";
 
 const DB = process.env.DATABASE_URL;
 const DRZ = path.join(process.cwd(), "drizzle");
@@ -33,9 +34,9 @@ const urlFor = (dbName: string): string => { const u = new URL(DB!); u.pathname 
 type Row = mysql.RowDataPacket;
 const rows = async (c: mysql.Connection, sql: string, a: unknown[] = []) => (await c.query<Row[]>(sql, a))[0];
 const columns = async (c: mysql.Connection) => rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, EXTRA e
-  FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION`);
+  FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE()${EXCEPT_LATER_COLUMNS} ORDER BY TABLE_NAME, ORDINAL_POSITION`);
 const indexes = async (c: mysql.Connection) => rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, NON_UNIQUE u, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c
-  FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() GROUP BY TABLE_NAME, INDEX_NAME, NON_UNIQUE ORDER BY TABLE_NAME, INDEX_NAME`);
+  FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE()${EXCEPT_LATER_INDEXES} GROUP BY TABLE_NAME, INDEX_NAME, NON_UNIQUE ORDER BY TABLE_NAME, INDEX_NAME`);
 const ledgerCount = async (c: mysql.Connection) => Number((await rows(c, "SELECT COUNT(*) n FROM __drizzle_migrations"))[0].n);
 const USER_INSERT = "INSERT INTO users (openId, name, email, role, passwordHash) VALUES (?, 'Sintético', ?, 'admin', '$2b$10$sintetico')";
 
@@ -130,7 +131,8 @@ describe.skipIf(!DB)("migration 0327 — identidade do fornecedor e dimensões d
       // Proposta antiga: sem identidade do fornecedor e sem condições (lacuna explícita; nunca preenchida com dados atuais).
       expect(proposalsAfter.find((r) => r.id === sentId)).toMatchObject({ conditions_json: null, issuer_snapshot_json: null, issuer_snapshot_sha256: null });
       const usageAfter = await rows(c, "SELECT * FROM ai_usage_ledger ORDER BY id");
-      expect(usageAfter.map((r) => strip(r, ["reasoning_tokens", "cached_input_tokens"]))).toEqual(usageBefore);
+      expect(usageAfter.map((r) => strip(r, ["reasoning_tokens", "cached_input_tokens", ...LATER_AI_USAGE_COLUMNS]))).toEqual(usageBefore);
+      for (const r of usageAfter) for (const k of LATER_AI_USAGE_COLUMNS) expect(r[k], k).toBeNull(); // sem preenchimento retroativo
       for (const r of usageAfter) expect([r.reasoning_tokens, r.cached_input_tokens]).toEqual([null, null]);
       expect(Number((await rows(c, "SELECT COUNT(*) n FROM platform_company_profile"))[0].n)).toBe(0);
       expect(await collectSchemaProblems(c)).toEqual([]);
