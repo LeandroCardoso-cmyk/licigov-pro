@@ -12,10 +12,11 @@
  *  - depende SÓ dos valores canônicos, nunca do modo: a minuta e a revalidação da emissão produzem o mesmo texto (sem `COMPOSITION_DRIFT`).
  *
  * A evidência é a existência do registro feito por pessoa; não é conferência do conteúdo, que continua humana.
- * Cada domínio mantém as próprias regras (`unprovenClaims.direct.ts`, `unprovenClaims.procurement.ts`).
+ * Cada domínio mantém as próprias regras (`unprovenClaims.direct.ts`, `unprovenClaims.contracts.ts`, `unprovenClaims.procurement.ts`).
  */
 import type { Inline2 } from "./ast2";
 import { flattenInline } from "./candidateDerivation";
+import { CONTRACT_UNPROVEN_CLAIMS } from "./unprovenClaims.contracts";
 import { DIRECT_UNPROVEN_CLAIMS } from "./unprovenClaims.direct";
 import { PROCUREMENT_UNPROVEN_CLAIMS } from "./unprovenClaims.procurement";
 import type { ClaimValues, UnprovenClaimRule } from "./unprovenClaimTypes";
@@ -23,7 +24,7 @@ import type { ClaimValues, UnprovenClaimRule } from "./unprovenClaimTypes";
 export type { ClaimValues, UnprovenClaim, UnprovenClaimRule } from "./unprovenClaimTypes";
 
 /** Regras em vigor (uma por parágrafo de modelo). */
-export const UNPROVEN_CLAIM_RULES: readonly UnprovenClaimRule[] = Object.freeze([...DIRECT_UNPROVEN_CLAIMS, ...PROCUREMENT_UNPROVEN_CLAIMS]);
+export const UNPROVEN_CLAIM_RULES: readonly UnprovenClaimRule[] = Object.freeze([...DIRECT_UNPROVEN_CLAIMS, ...CONTRACT_UNPROVEN_CLAIMS, ...PROCUREMENT_UNPROVEN_CLAIMS]);
 
 const BY_PARAGRAPH: ReadonlyMap<string, UnprovenClaimRule> = new Map(UNPROVEN_CLAIM_RULES.map((r) => [r.paragraph, r]));
 
@@ -33,6 +34,7 @@ export const unprovenClaimMark = (missing: string): string => `[REVISAR: ${missi
 function replaceClaim(inline: readonly Inline2[], claim: string, text: string): Inline2[] {
   return inline.map((x): Inline2 => {
     if (x.t === "text") return x.v.includes(claim) ? { ...x, v: x.v.split(claim).join(text) } : x;
+    if (x.t === "when") return { ...x, then: replaceClaim(x.then, claim, text) };
     if (x.t === "strong" || x.t === "em") return { ...x, v: replaceClaim(x.v, claim, text) };
     return x;
   });

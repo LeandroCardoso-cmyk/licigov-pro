@@ -7,6 +7,7 @@
  *  - decisão, valor derivado de autoridade própria, citação de documento e valor fora do contrato do catálogo são descartados;
  *  - nada é gravado. O que entrou é devolvido com rótulo e origem, para a tela mostrar e pedir o registro antes da emissão.
  */
+import { serviceLogger } from "../observabilityService";
 import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAuthority";
 import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import type { AppliedDraftFact, CanonicalSourceSnapshot } from "../../domain/institutionalTemplates/composer";
@@ -16,6 +17,8 @@ import type { VariableCatalog2, VariableDef2, VariableSource2 } from "../../doma
 import { domainDraftFacts } from "./draftFacts.domains";
 import { procurementDraftFacts } from "./draftFacts.procurement";
 import { setNestedIfAbsent } from "./editalContextReuse";
+
+const log = serviceLogger("DraftFacts");
 
 export interface DraftFactQuery {
   readonly organizationId: number;
@@ -41,7 +44,11 @@ const PROVIDERS: readonly DraftFactProvider[] = [procurementDraftFacts, domainDr
 const FILLABLE_SOURCES: ReadonlySet<VariableSource2> = new Set(["PROCESS", "CONTRACT", "TR", "LIFECYCLE", "PRICE_RESEARCH", "CERTAME_CONFIG"]);
 
 export async function loadDraftFacts(query: DraftFactQuery): Promise<readonly DraftFact[]> {
-  return (await Promise.all(PROVIDERS.map((provider) => provider(query)))).flat();
+  return (await Promise.all(PROVIDERS.map((provider) => provider(query).catch((e: unknown) => {
+    // Leitura auxiliar: se falhar, o dado fica como pendência na minuta em vez de impedir a elaboração.
+    log.warn("draft_facts_unavailable", { organizationId: query.organizationId, subjectId: query.subjectId, documentKind: query.documentKind, error: e instanceof Error ? e.message : "erro" });
+    return [];
+  })))).flat();
 }
 
 /** Valor no contrato do catálogo. Quadro com célula obrigatória vazia mantém as linhas: a célula vira pendência na minuta, como no quadro de itens. */

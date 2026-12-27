@@ -11,7 +11,7 @@ const paragraphs = (ast: unknown): Inline2[][] => {
   JSON.stringify(ast, (_k, v) => { if (v && v.t === "paragraph") out.push(v.inline); return v; });
   return out;
 };
-const texts = (inline: readonly Inline2[]): string[] => inline.flatMap((x) => (x.t === "text" ? [x.v] : x.t === "strong" || x.t === "em" ? texts(x.v) : []));
+const texts = (inline: readonly Inline2[]): string[] => inline.flatMap((x) => (x.t === "text" ? [x.v] : x.t === "strong" || x.t === "em" ? texts(x.v) : x.t === "when" ? texts(x.then) : []));
 const all = MODEL_PACKAGES.flatMap((p) => paragraphs(p.ast));
 const ruleOf = (start: string) => UNPROVEN_CLAIM_RULES.find((r) => r.paragraph.startsWith(start))!;
 const render = (start: string, values: ClaimValues): string => {

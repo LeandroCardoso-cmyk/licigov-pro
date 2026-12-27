@@ -2,7 +2,6 @@
  * Afirmações de fato do modelo da Instrução da Contratação Direta e o registro que as sustenta (P1 do HOM-FAST-UI-436).
  * A fonte é sempre a governada que já existe: quadro de habilitação, manifestação da contabilidade, justificativa do preço e somatório do exercício.
  */
-import { CONTRACT_UNPROVEN_CLAIMS } from "./unprovenClaims.contracts";
 import { isRecorded, type ClaimValues, type UnprovenClaim, type UnprovenClaimRule } from "./unprovenClaimTypes";
 
 type Row = Readonly<Record<string, unknown>>;
@@ -162,6 +161,9 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     claims: [claim({
       claim: " é consagrado pela crítica especializada ou pela opinião pública, conforme ", before: ": ", after: " Comprovação: ",
       missing: "consagração do artista ainda sem comprovação registrada", proven: allRecorded("cd.comprovacaoConsagracao"),
+    }), claim({
+      claim: ", que representa o artista de forma permanente e contínua, não restrita a evento ou local específico", before: "; ",
+      missing: "representação permanente e contínua do artista pelo empresário ainda sem documento registrado", proven: allRecorded("cd.documentoEmpresarioExclusivo"),
     })],
   },
   {
@@ -185,6 +187,4 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       proven: allRecorded("cd.avaliacaoImovel", "cd.certificacaoImoveisPublicos", "cd.singularidadeImovel"),
     })],
   },
-  // Termos dos contratos (mesmo dono e mesmo contrato de regra).
-  ...CONTRACT_UNPROVEN_CLAIMS,
 ]);

@@ -21,7 +21,7 @@ describe("afirmações com registro parcial e completo", () => {
     ["A despesa foi estimada", { "julgamento.valorEstimado": 100 }, { "julgamento.valorEstimado": 100, "pesquisaPrecos.referencia": { documentId: "d", version: 1 } }, "A despesa foi estimada"],
     ["Os emitentes da garantia", {}, { "extincao.dataNotificacaoGarantidor": "2026-10-01" }, "foram notificados"],
     ["As alterações quantitativas e qualitativas", { "contrato.quadroLimitesArt125": [] }, { "contrato.quadroLimitesArt125": [{ rubrica: "Acréscimos" }] }, "observam os limites"],
-    ["Inexigibilidade — profissional do setor artístico", { "cd.nomeArtista": "Artista Sintético" }, { "cd.comprovacaoConsagracao": "clipping sintético" }, "é consagrado"],
+    ["Inexigibilidade — profissional do setor artístico", { "cd.nomeArtista": "Artista Sintético" }, { "cd.comprovacaoConsagracao": "clipping sintético", "cd.documentoEmpresarioExclusivo": "contrato sintético" }, "de forma permanente e contínua"],
     ["Inexigibilidade — serviço técnico", { "cd.comprovacaoNotoriaEspecializacao": "acervo sintético" }, { "cd.comprovacaoNotoriaEspecializacao": "acervo sintético", "cd.alineaServicoTecnico": "c" }, "tem notória especialização"],
     ["Inexigibilidade — aquisição ou locação de imóvel", { "cd.avaliacaoImovel": "laudo" }, { "cd.avaliacaoImovel": "laudo", "cd.certificacaoImoveisPublicos": "certidão", "cd.singularidadeImovel": "razões" }, "tornam necessária a sua escolha"],
     ["Fica prorrogado o prazo de vigência do contrato", { "aditivo.demonstracaoVantajosidade": " " }, { "aditivo.demonstracaoVantajosidade": "pesquisa sintética" }, "permanecem vantajosos"],

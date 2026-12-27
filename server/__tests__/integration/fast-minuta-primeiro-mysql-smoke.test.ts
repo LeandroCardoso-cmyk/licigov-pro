@@ -19,12 +19,14 @@ vi.mock("../../_core/llm", async (orig) => ({ ...(await orig<any>()), invokeLLM:
 const facts = vi.hoisted(() => ({ list: [] as any[] }));
 vi.mock("../../services/institutionalTemplates/draftFacts.procurement", () => ({ procurementDraftFacts: async (q: any) => (q.documentKind === "etp" ? facts.list : []) }));
 
+import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { openMinutaWorld, SYNTHETIC_OBJECT, type MinutaWorld } from "../helpers/minutaPrimeiroWorld";
 
 const ORG = 995511;
 const OTHER = 995512;
 const ITEMS_GAP = "[REVISAR: Quadro de itens/lotes não informado]";
 let w: MinutaWorld;
+useGlobalFixtureLock("legal_reference");
 const err = (p: Promise<unknown>) => p.then(() => null, (e: { code?: string; message: string }) => e);
 
 describe.skipIf(!process.env.DATABASE_URL)("minuta primeiro — base comum", () => {
