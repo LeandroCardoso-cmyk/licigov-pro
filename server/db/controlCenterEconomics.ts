@@ -31,11 +31,12 @@ async function affected(ex: Pick<DbExecutor, "execute">, q: SQL): Promise<{ affe
   return { affectedRows: num(h.affectedRows), insertId: num(h.insertId) };
 }
 
-/** Tabela ainda não criada (migration 0332 pendente no ambiente). Qualquer outro erro segue como erro. */
-export function isMissingTable(err: unknown): boolean {
-  for (let e = err, i = 0; e && i < 4; e = (e as { cause?: unknown }).cause, i++) if ((e as { code?: string }).code === "ER_NO_SUCH_TABLE") return true;
+function hasDriverCode(err: unknown, code: string): boolean {
+  for (let e = err, i = 0; e && i < 4; e = (e as { cause?: unknown }).cause, i++) if ((e as { code?: string }).code === code) return true;
   return false;
 }
+/** Tabela ainda não criada (migration 0332 pendente no ambiente). Qualquer outro erro segue como erro. */
+export const isMissingTable = (err: unknown): boolean => hasDriverCode(err, "ER_NO_SUCH_TABLE");
 
 // ─── Consumo de IA ──────────────────────────────────────────────────────────
 
@@ -69,17 +70,17 @@ const single = (column: string): SQL => {
   const c = sql.raw(`p.\`${column}\``);
   return sql`IF(COUNT(DISTINCT ${c}) = 1 AND COUNT(${c}) = COUNT(*), MAX(${c}), NULL)`;
 };
-const linkedProvenance = (month: string): SQL => sql`(SELECT p.organization_id, p.correlation_id, p.task,
+const linkedProvenance = (month: string, organizationId?: number): SQL => sql`(SELECT p.organization_id, p.correlation_id, p.task,
     ${single("business_domain")} module, ${single("stage")} stage, ${single("process_id")} process_id
   FROM cognitive_provenance p
-  WHERE p.correlation_id <> '' AND p.is_replay = 0 AND p.created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND p.created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY)
+  WHERE p.correlation_id <> '' AND p.is_replay = 0 AND p.created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND p.created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY)${organizationId === undefined ? sql`` : sql` AND p.organization_id = ${organizationId}`}
   GROUP BY p.organization_id, p.correlation_id, p.task)`;
 
-/** Execuções concluídas do mês e quantas delas não têm linha no medidor. */
+/** Execuções que produziram saída no mês (degradada também consome IA) e quantas delas não têm linha no medidor. */
 async function loadMeteringCoverage(month: string) {
   const [r] = await rows(await requireControlCenterDb(), sql`SELECT COUNT(*) executions, COALESCE(SUM(l.n IS NULL), 0) missing FROM
     (SELECT organization_id, correlation_id, task FROM cognitive_provenance WHERE created_at >= ${start(month)} AND created_at < ${start(addMonths(month, 1))}
-       AND is_replay = 0 AND execution_mode = 'cognitive' AND execution_status = 'completed' AND correlation_id <> '' GROUP BY organization_id, correlation_id, task) p
+       AND is_replay = 0 AND execution_mode = 'cognitive' AND execution_status IN ('completed', 'completed_degraded') AND correlation_id <> '' GROUP BY organization_id, correlation_id, task) p
     LEFT JOIN (SELECT organization_id, correlation_id, task, COUNT(*) n FROM ai_usage_ledger
        WHERE created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY) GROUP BY organization_id, correlation_id, task) l
       ON l.organization_id = p.organization_id AND l.correlation_id = p.correlation_id AND l.task = p.task`);
@@ -94,12 +95,12 @@ export async function getAiBreakdown(month: string, organizationId?: number) {
   const [detail, latency, outcomes, coverage, cells] = await Promise.all([
     rows(db, sql`SELECT l.task, v.module, v.stage, v.process_id, l.organization_id, o.nome organization_name, l.provider, l.model, ${USAGE},
         COALESCE(SUM(l.input_tokens), 0) input_tokens, COALESCE(SUM(l.output_tokens), 0) output_tokens
-      FROM ai_usage_ledger l LEFT JOIN ${linkedProvenance(month)} v ON v.organization_id = l.organization_id AND v.correlation_id = l.correlation_id AND v.task = l.task
+      FROM ai_usage_ledger l LEFT JOIN ${linkedProvenance(month, organizationId)} v ON v.organization_id = l.organization_id AND v.correlation_id = l.correlation_id AND v.task = l.task
       LEFT JOIN organizations o ON o.id = l.organization_id
       WHERE l.created_at >= ${start(month)} AND l.created_at < ${until}${org("l")}
       GROUP BY l.task, v.module, v.stage, v.process_id, l.organization_id, o.nome, l.provider, l.model`),
     rows(db, sql`SELECT x.task, COUNT(*) n, AVG(x.latency_ms) average, MAX(x.latency_ms) slowest FROM cognitive_observability x
-      WHERE x.created_at >= ${start(month)} AND x.created_at < ${until} AND x.latency_ms > 0 AND x.execution_status = 'completed'${org("x", "tenant_id")} GROUP BY x.task`),
+      WHERE x.created_at >= ${start(month)} AND x.created_at < ${until} AND x.latency_ms > 0 AND x.execution_status IN ('completed', 'completed_degraded')${org("x", "tenant_id")} GROUP BY x.task`),
     rows(db, sql`SELECT p.task, COALESCE(SUM(p.execution_status = 'failed'), 0) failed, COALESCE(SUM(p.is_replay = 1), 0) reused FROM cognitive_provenance p
       WHERE p.created_at >= ${start(month)} AND p.created_at < ${until}${org("p")} GROUP BY p.task`),
     loadMeteringCoverage(month),
@@ -123,12 +124,12 @@ export async function getAiBreakdown(month: string, organizationId?: number) {
   const latencyOf = new Map(latency.map((r) => [String(r.task), { samples: num(r.n), averageMs: Math.round(num(r.average)), slowestMs: num(r.slowest) }]));
   const outcomeOf = new Map(outcomes.map((r) => [String(r.task), { failed: num(r.failed), reused: num(r.reused) }]));
   const tasks = group((r) => text(r.task));
-  const onlyFailed = [...outcomeOf].filter(([t, o]) => o.failed > 0 && !tasks.some((x) => x.key === t)).map(([t]) => ({ key: t as string | null, usage: NO_USAGE, inputTokens: 0, outputTokens: 0 }));
+  const withoutCalls = [...outcomeOf].filter(([t, o]) => o.failed + o.reused > 0 && !tasks.some((x) => x.key === t)).map(([t]) => ({ key: t as string | null, usage: NO_USAGE, inputTokens: 0, outputTokens: 0 }));
 
   return {
     month, total: sumUsage(scoped.filter((c) => c.month === month)),
     history: Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5)).map((m) => ({ month: m, usage: sumUsage(scoped.filter((c) => c.month === m)) })),
-    byTask: [...tasks, ...onlyFailed].map((g) => ({
+    byTask: [...tasks, ...withoutCalls].map((g) => ({
       ...g, label: taskLabel(g.key), latency: latencyOf.get(g.key ?? "") ?? null, failed: outcomeOf.get(g.key ?? "")?.failed ?? 0, reused: outcomeOf.get(g.key ?? "")?.reused ?? 0,
     })),
     byModule: group((r) => text(r.module)).map((g) => ({ ...g, label: moduleLabel(g.key) })),
@@ -194,9 +195,9 @@ export async function loadExpenseBook(): Promise<ExpenseBook> {
   }
 }
 
-/** Câmbio que vale no mês: o declarado para ele ou, na falta, o último anterior. A tela mostra sempre de qual mês veio, com fonte e data. */
+/** Câmbio que vale no mês: o declarado para ele ou, na falta, o último dos três meses anteriores. A tela mostra de qual mês veio, com fonte e data. */
 export const fxFor = (book: Pick<ExpenseBook, "fx">, month: string): FxRecord | null =>
-  book.fx.filter((f) => f.competence <= month).sort((a, b) => b.competence.localeCompare(a.competence))[0] ?? null;
+  book.fx.filter((f) => f.competence <= month && f.competence >= addMonths(month, -3)).sort((a, b) => b.competence.localeCompare(a.competence))[0] ?? null;
 
 export interface ExpenseFields {
   readonly vendor: string; readonly description: string; readonly category: ExpenseCategory; readonly behavior: Expense["behavior"]; readonly recurrence: Expense["recurrence"];
@@ -220,6 +221,7 @@ function assertCoherent(f: ExpenseFields): void {
 async function writable<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } catch (err) {
     if (isMissingTable(err)) throw new CommercialRecordError("INVALID_TRANSITION", UNAVAILABLE);
+    if (hasDriverCode(err, "ER_LOCK_DEADLOCK")) throw new CommercialRecordError("VERSION_CONFLICT", "Outra pessoa gravou ao mesmo tempo. Recarregue antes de continuar.");
     throw err;
   }
 }
@@ -322,13 +324,13 @@ export function clientMonth(client: Pick<LedgerClient, "id" | "organizationId">,
   const known = inForce.filter((c) => c.monthlyCents !== null);
   const cells = ledger.cells.filter((c) => c.month === month);
   const usage = client.organizationId === null ? null : sumUsage(cells.filter((c) => c.organizationId === client.organizationId));
-  return {
-    month, revenueBaseCents: known.length ? known.reduce((s, c) => s + (c.monthlyCents ?? 0), 0) : null, contracts: inForce.length, withoutMonthlyValue: inForce.length - known.length, usage,
-    ...clientEconomics({
-      revenueBaseCents: known.length ? known.reduce((s, c) => s + (c.monthlyCents ?? 0), 0) : null, usage, meterActive: cells.length > 0,
-      directExpenses: ledger.book.expenses.filter((e) => e.clientId === client.id), competence: month, fx: fxFor(ledger.book, month),
-    }),
-  };
+  const revenueBaseCents = known.length ? known.reduce((s, c) => s + (c.monthlyCents ?? 0), 0) : null;
+  const withoutMonthlyValue = inForce.length - known.length;
+  const economics = clientEconomics({
+    revenueBaseCents, withoutMonthlyValue, usage, meterActive: cells.length > 0,
+    directExpenses: ledger.book.expenses.filter((e) => e.clientId === client.id), competence: month, fx: fxFor(ledger.book, month),
+  });
+  return { month, revenueBaseCents, contracts: inForce.length, withoutMonthlyValue, usage, ...economics, complete: economics.complete && ledger.book.available };
 }
 
 /** Situação gerencial por cliente no mês, com o mês anterior para comparação, e o consolidado do mesmo recorte. */
@@ -339,16 +341,18 @@ export async function getClientsEconomics(month: string, now: Date = new Date())
   const ledger = { contracts, cells, book };
   const all = clients.map((c) => ({ clientId: c.id, clientName: c.name, status: c.status, current: clientMonth(c, month, today, ledger), previous: clientMonth(c, previous, today, ledger) }));
   // Cliente sem contrato em vigor, sem consumo e sem custo direto não tem o que mostrar.
-  const listed = all.filter((c) => c.current.contracts > 0 || (c.current.usage?.calls ?? 0) > 0 || c.current.directCents > 0);
+  const listed = all.filter((c) => c.current.contracts > 0 || (c.current.usage?.calls ?? 0) > 0 || c.current.directCount > 0);
   const comparable = listed.filter((c) => c.current.balanceCents !== null);
+  /** Nenhum cliente com conta possível ⇒ desconhecido, não zero. */
+  const total = (value: (m: (typeof all)[number]["current"]) => number | null): number | null => (comparable.length === 0 ? null : comparable.reduce((s, c) => s + (value(c.current) ?? 0), 0));
   const linked = new Set(clients.map((c) => c.organizationId).filter((id) => id !== null));
   return {
     month, today, expensesAvailable: book.available, fx: fxView(fxFor(book, month)), clients: listed,
     /** Só clientes com base e custo conhecidos entram no total; os demais são contados à parte. */
     totals: {
       included: comparable.length, excluded: listed.length - comparable.length,
-      revenueCents: comparable.reduce((s, c) => s + (c.current.revenueBaseCents ?? 0), 0), aiCents: comparable.reduce((s, c) => s + (c.current.aiCents ?? 0), 0),
-      directCents: comparable.reduce((s, c) => s + c.current.directCents, 0), balanceCents: comparable.reduce((s, c) => s + (c.current.balanceCents ?? 0), 0),
+      revenueCents: total((m) => m.revenueBaseCents), aiCents: total((m) => m.aiCents), directCents: total((m) => m.directCents), balanceCents: total((m) => m.balanceCents),
+      complete: book.available && comparable.length === listed.length && comparable.every((c) => c.current.complete),
     },
     /** Consumo de órgão sem cliente comercial ou de sistema: não é atribuído a ninguém. */
     unassignedUsage: sumUsage(cells.filter((c) => c.month === month && (c.organizationId === null || !linked.has(c.organizationId)))),
@@ -405,15 +409,15 @@ export async function getConsolidated(now: Date = new Date()) {
     const ai = aiCostOfMonth(byProvider(cells.filter((c) => c.month === month)), book.expenses, month, fx);
     const expenses = expenseTotals(book.expenses, month, fx);
     const variable = ai.cents === null ? null : ai.cents + expenses.variableDirectCents + expenses.variableSharedCents;
-    const complete = book.available && expenses.withoutFx === 0 && ai.gaps.length === 0;
+    const complete = book.available && expenses.withoutFx === 0 && ai.gaps.length === 0 && revenue.withoutMonthlyValue === 0;
+    const after = (cost: number): number | null => (variable === null || revenue.mrrCents === null ? null : revenue.mrrCents - variable - cost);
     return {
       month, ...revenue, billedNetCents: net.get(month) ?? 0, receivedCents: received.get(month) ?? 0, ai, expenses, fx: fxView(fx),
-      afterVariableCents: variable === null ? null : revenue.mrrCents - variable,
-      afterRegisteredCents: variable === null ? null : revenue.mrrCents - variable - expenses.fixedCents, complete,
+      afterVariableCents: after(0), afterRegisteredCents: after(expenses.fixedCents), complete,
     };
   });
   const current = months[months.length - 1];
-  return { today, expensesAvailable: book.available, months, mrrCents: current.mrrCents, arrCents: current.mrrCents * 12, contracts: current.contracts, withoutMonthlyValue: current.withoutMonthlyValue };
+  return { today, expensesAvailable: book.available, months, mrrCents: current.mrrCents, arrCents: current.mrrCents === null ? null : current.mrrCents * 12, contracts: current.contracts, withoutMonthlyValue: current.withoutMonthlyValue };
 }
 
 export async function listExpenses() {
@@ -426,12 +430,13 @@ export async function listExpenses() {
   };
 }
 
-export async function getReconciliation(month: string) {
+export async function getReconciliation(month: string, now: Date = new Date()) {
+  const open = month >= now.toISOString().slice(0, 7);
   const [cells, book] = await Promise.all([loadUsage(month, month), loadExpenseBook()]);
   const estimates = byProvider(cells);
   const invoiced = book.expenses.filter((e) => e.aiProvider !== null && expenseAppliesTo(e, month)).map((e) => e.aiProvider as string);
   const fx = fxFor(book, month);
-  return { month, available: book.available, fx: fxView(fx), rows: [...new Set([...estimates.keys(), ...invoiced])].sort().map((p) => reconcile(p, month, estimates.get(p) ?? NO_USAGE, book.expenses, fx)) };
+  return { month, available: book.available, fx: fxView(fx), rows: [...new Set([...estimates.keys(), ...invoiced])].sort().map((p) => reconcile(p, month, estimates.get(p) ?? NO_USAGE, book.expenses, fx, open)) };
 }
 
 /** Sugestão inicial da simulação, só com o que está registrado. O que não existe volta `null` e a pessoa informa. */
@@ -445,7 +450,7 @@ export async function getScenarioDefaults(now: Date = new Date()) {
     month, fx: fxView(fxFor(book, addMonths(month, 1))), payingClients: paying.length, measuredClients: measured.length,
     averageTicketCents: paying.length ? Math.round(paying.reduce((s, c) => s + (c.current.revenueBaseCents ?? 0), 0) / paying.length) : null,
     averageAiMicroUsd: measured.length ? Math.round(measured.reduce((s, c) => s + (c.current.usage?.costMicroUsd ?? 0), 0) / measured.length) : null,
-    fixedCents: book.available && fixed.count > 0 && fixed.withoutFx === 0 ? fixed.fixedCents : null,
+    fixedCents: book.available && fixed.fixedCount > 0 && fixed.withoutFx === 0 ? fixed.fixedCents : null,
   };
 }
 
@@ -455,8 +460,10 @@ export async function getEconomicSnapshot(configuredModel: EconomicSnapshot["con
   const today = calendarDateInSaoPaulo(now);
   const month = today.slice(0, 7);
   const closed = addMonths(month, -1);
-  const [clients, contracts, cells, book, coverage, models] = await Promise.all([
+  const [clients, contracts, cells, book, coverage, [tokens], models] = await Promise.all([
     loadClients(), loadContracts(), loadUsage(addMonths(month, -3), month), loadExpenseBook(), loadMeteringCoverage(month),
+    // Só as chamadas do motor cognitivo, o mesmo universo das execuções com que são comparadas.
+    rows(db, sql`SELECT COUNT(*) n FROM ai_usage_ledger l WHERE l.created_at >= ${start(month)} AND l.created_at < ${start(addMonths(month, 1))} AND l.source = 'cognitive_task' AND l.usage_reported = 0`),
     rows(db, sql`SELECT l.provider, l.model, COUNT(*) calls FROM ai_usage_ledger l WHERE l.created_at >= ${start(month)} AND l.created_at < ${start(addMonths(month, 1))}
       AND l.usage_reported = 1 AND l.cost_micro_usd IS NULL GROUP BY l.provider, l.model`),
   ]);
@@ -464,11 +471,13 @@ export async function getEconomicSnapshot(configuredModel: EconomicSnapshot["con
   const names = new Map(orgIds.length ? (await rows(db, sql`SELECT id, nome FROM organizations WHERE id IN (${sql.join(orgIds.map((id) => sql`${id}`), sql`, `)})`)).map((r) => [num(r.id), String(r.nome)]) : []);
   const costOf = (org: number, m: string): number => sumUsage(cells.filter((c) => c.organizationId === org && c.month === m)).costMicroUsd;
   const ledger = { contracts, cells, book };
-  const fixed = (m: string): number => expenseTotals(book.expenses, m, fxFor(book, m)).fixedCents;
+  const fixed = (m: string) => expenseTotals(book.expenses, m, fxFor(book, m));
+  const [fixedBefore, fixedAfter] = [fixed(closed), fixed(month)];
+  const [mrrBefore, mrrNow] = [recurringRevenue(contracts, referenceDay(closed, today)), recurringRevenue(contracts, today)];
   const reconciliations = [month, closed].flatMap((m) => {
     const estimates = byProvider(cells.filter((c) => c.month === m));
     return [...new Set(book.expenses.filter((e) => e.aiProvider !== null && expenseAppliesTo(e, m)).map((e) => e.aiProvider as string))]
-      .map((p) => reconcile(p, m, estimates.get(p) ?? NO_USAGE, book.expenses, fxFor(book, m)));
+      .map((p) => reconcile(p, m, estimates.get(p) ?? NO_USAGE, book.expenses, fxFor(book, m), m === month));
   });
   return {
     month, configuredModel,
@@ -477,14 +486,16 @@ export async function getEconomicSnapshot(configuredModel: EconomicSnapshot["con
       currentMicroUsd: costOf(id, month), previousMicroUsd: [1, 2, 3].map((n) => costOf(id, addMonths(month, -n))),
     })),
     unpricedModels: models.map((r) => ({ provider: text(r.provider) ?? "—", model: text(r.model) ?? "—", calls: num(r.calls) })),
-    metering: { ...coverage, withoutTokens: sumUsage(cells.filter((c) => c.month === month)).unmeteredCalls },
-    mrr: { previousCents: recurringRevenue(contracts, referenceDay(closed, today)).mrrCents, currentCents: recurringRevenue(contracts, today).mrrCents },
+    metering: { ...coverage, withoutTokens: num(tokens?.n) },
+    mrr: mrrBefore.mrrCents === null || mrrNow.mrrCents === null || mrrNow.withoutMonthlyValue > mrrBefore.withoutMonthlyValue
+      ? null : { previousCents: mrrBefore.mrrCents, currentCents: mrrNow.mrrCents },
     clientBalances: clients.map((c) => {
       const before = clientMonth(c, addMonths(closed, -1), today, ledger);
       const after = clientMonth(c, closed, today, ledger);
-      return { clientId: c.id, clientName: c.name, month: closed, beforeCents: before.balanceCents, afterCents: after.balanceCents, label: after.balanceLabel };
+      return { clientId: c.id, clientName: c.name, month: closed, beforeCents: before.complete ? before.balanceCents : null, afterCents: after.complete ? after.balanceCents : null, label: after.balanceLabel };
     }),
-    fixedCosts: book.available ? { beforeCents: fixed(closed), afterCents: fixed(month), month } : null,
+    // Lançamento sem câmbio em um dos meses deixa a comparação sem sentido.
+    fixedCosts: book.available && fixedBefore.withoutFx + fixedAfter.withoutFx === 0 ? { beforeCents: fixedBefore.fixedCents, afterCents: fixedAfter.fixedCents, month } : null,
     divergences: reconciliations.filter((r) => r.state === "divergente" || r.state === "sem_estimativa").map((r) => ({ provider: r.provider, month: r.competence, note: r.note, differenceBp: r.differenceBp })),
   };
 }

@@ -21,7 +21,7 @@ const expense = (over: Partial<Expense> = {}): Expense => ({
 });
 const invoice = (over: Partial<Expense> = {}) => expense({ category: "ia", behavior: "variable", recurrence: "one_off", aiProvider: "gemini", currency: "USD", amountCents: 1_000, competence: "2026-12", ...over });
 const client = (over: Partial<Parameters<typeof clientEconomics>[0]> = {}) =>
-  clientEconomics({ revenueBaseCents: 150_000, usage: usage(10, 1_000_000), meterActive: true, directExpenses: [], competence: "2026-12", fx: FX, ...over });
+  clientEconomics({ revenueBaseCents: 150_000, withoutMonthlyValue: 0, usage: usage(10, 1_000_000), meterActive: true, directExpenses: [], competence: "2026-12", fx: FX, ...over });
 
 describe("exemplo do blueprint: 5 clientes de R$ 1.500", () => {
   // Custos de IA de R$ 42, 87, 156, 69 e 135, a R$ 5,00 por dólar.
@@ -61,7 +61,13 @@ describe("ausência não é zero", () => {
     expect(client({ usage: NO_USAGE })).toMatchObject({ aiCents: 0, balanceCents: 150_000, gaps: [] });
   });
   it("custo parcial é mostrado como piso", () => {
-    expect(client({ usage: usage(10, 1_000_000, 2) })).toMatchObject({ aiCents: 500, gaps: ["custo_parcial"] });
+    expect(client({ usage: usage(10, 1_000_000, 2) })).toMatchObject({ aiCents: 500, gaps: ["custo_parcial"], complete: false });
+  });
+  it("saldo só é completo sem nenhuma lacuna conhecida", () => {
+    expect(client().complete).toBe(true);
+    expect(client({ withoutMonthlyValue: 1 })).toMatchObject({ balanceCents: 149_500, complete: false });
+    expect(client({ directExpenses: [expense({ allocation: "direct", clientId: 1, currency: "USD" })], fx: null, usage: NO_USAGE })).toMatchObject({ balanceCents: 150_000, directCount: 1, directWithoutFx: 1, complete: false });
+    expect(client({ revenueBaseCents: null }).complete).toBe(false);
   });
   it("o rótulo do saldo diz o que foi descontado, nunca lucro", () => {
     const direct = client({ directExpenses: [expense({ allocation: "direct", clientId: 1 }), expense({ id: 2, allocation: "direct", clientId: 1, currency: "USD" })], fx: null, usage: NO_USAGE });
@@ -82,6 +88,8 @@ describe("receita recorrente", () => {
   });
   it("contrato sem valor mensal é contado à parte, sem estimativa", () => {
     expect(recurringRevenue([c({}), c({ monthlyCents: null }), c({ startsOn: "2027-01-01" })], "2026-12-27")).toEqual({ mrrCents: 100, contracts: 2, withoutMonthlyValue: 1 });
+    expect(recurringRevenue([c({ monthlyCents: null })], "2026-12-27").mrrCents).toBeNull(); // nenhum informa: desconhecida
+    expect(recurringRevenue([], "2026-12-27").mrrCents).toBe(0);
   });
   it("mês corrente usa hoje; mês fechado usa o último dia", () => {
     expect(referenceDay("2026-12", "2026-12-27")).toBe("2026-12-27");
@@ -95,7 +103,7 @@ describe("despesas e custo de IA sem dupla contagem", () => {
       expense(), expense({ competenceEnd: "2026-11" }), expense({ status: "cancelled" }), expense({ recurrence: "one_off", competence: "2026-12", behavior: "variable" }),
       expense({ behavior: "variable", allocation: "direct", clientId: 1 }), expense({ currency: "USD" }), invoice(),
     ];
-    expect(expenseTotals(list, "2026-12", null)).toEqual({ fixedCents: 10_000, variableSharedCents: 10_000, variableDirectCents: 10_000, count: 4, withoutFx: 1 });
+    expect(expenseTotals(list, "2026-12", null)).toEqual({ fixedCents: 10_000, variableSharedCents: 10_000, variableDirectCents: 10_000, fixedCount: 2, variableCount: 2, withoutFx: 1 });
     expect(expenseTotals(list, "2026-12", FX).fixedCents).toBe(60_000);
   });
   it("a fatura substitui a estimativa do mesmo provedor e soma só os demais", () => {
@@ -122,6 +130,8 @@ describe("conciliação", () => {
     expect(at(usage(1, 20_000_000), [invoice()]).note).toContain("abaixo");
     expect(at(usage(1, 10_000_000), [invoice({ currency: "BRL", amountCents: 5_000 })])).toMatchObject({ state: "dentro", differenceMicroUsd: 0 });
     expect(at(usage(1, 10_000_000), [invoice({ currency: "BRL" })], null).state).toBe("fatura_sem_cambio");
+    expect(reconcile("gemini", "2026-12", usage(1, 1_000_000), [invoice()], FX, true).state).toBe("em_andamento");
+    expect(reconcile("gemini", "2026-12", NO_USAGE, [invoice()], FX, true).state).toBe("em_andamento");
   });
 });
 
@@ -136,6 +146,11 @@ describe("cenários", () => {
     expect(r.rows.map((x) => [x.clients, x.balanceCents])).toEqual([[5, -350_000], [10, 300_000]]);
   });
   it("uso e tarifa se multiplicam", () => expect(simulate({ ...p, usageChangePercent: 50, tariffChangePercent: 20 }).rows[0].aiCents).toBe(5 * 18_000));
+  it("arredonda só o resultado: fração de centavo por cliente não se multiplica", () => {
+    const r = simulate({ ...p, clients: [1, 100], aiMicroUsdPerClient: 900, supportCentsPerClient: 0 }); // 0,45 centavo por cliente
+    expect(r.rows.map((x) => x.aiCents)).toEqual([0, 45]);
+    expect(simulate({ ...p, clients: [1], ticketCents: 1, aiMicroUsdPerClient: 900, supportCentsPerClient: 0, fixedCents: 55 }).breakEvenClients).toBe(100);
+  });
   it("premissa ausente não vira zero e custo acima do preço não tem equilíbrio", () => {
     const r = simulate({ ...p, brlPerUsdMicro: null, supportCentsPerClient: null });
     expect(r.breakEvenClients).toBeNull();
@@ -160,6 +175,7 @@ describe("alertas econômicos", () => {
     expect(types(org(9_000_000, [0, 0, 0]))).toEqual([]); // sem histórico não há "atípico"
     expect(types({ mrr: { previousCents: 100, currentCents: 95 } })).toEqual(["mrr_drop"]);
     expect(types({ mrr: { previousCents: 100, currentCents: 96 } })).toEqual([]);
+    expect(types({ mrr: null })).toEqual([]); // contrato deixou de informar valor: não é queda
     expect(types({ metering: { executions: 100, missing: 4, withoutTokens: 1 } })).toEqual(["ai_metering_gap"]);
     expect(types({ metering: { executions: 2, missing: 2, withoutTokens: 0 } })).toEqual([]);
     expect(types({ fixedCosts: { beforeCents: 100, afterCents: 120, month: "2026-12" } })).toEqual(["infrastructure_cost_rise"]);

@@ -88,14 +88,16 @@ export function contractInForce(c: ContractForRevenue, on: string): boolean {
   return c.status === "terminated" && c.terminatedOn !== null && c.terminatedOn > on;
 }
 
-export interface RecurringRevenue { readonly mrrCents: number; readonly contracts: number; readonly withoutMonthlyValue: number }
+/** `mrrCents` `null` = há contrato em vigor, mas nenhum informa valor mensal. */
+export interface RecurringRevenue { readonly mrrCents: number | null; readonly contracts: number; readonly withoutMonthlyValue: number }
 
 /** Receita recorrente mensal: soma do valor MENSAL declarado nos contratos em vigor. Contrato sem valor mensal é contado à parte. */
 export function recurringRevenue(contracts: readonly ContractForRevenue[], on: string): RecurringRevenue {
   const inForce = contracts.filter((c) => contractInForce(c, on));
+  const withoutMonthlyValue = inForce.filter((c) => c.monthlyCents === null).length;
   return {
-    mrrCents: inForce.reduce((s, c) => s + (c.monthlyCents ?? 0), 0), contracts: inForce.length,
-    withoutMonthlyValue: inForce.filter((c) => c.monthlyCents === null).length,
+    mrrCents: inForce.length > 0 && withoutMonthlyValue === inForce.length ? null : inForce.reduce((s, c) => s + (c.monthlyCents ?? 0), 0),
+    contracts: inForce.length, withoutMonthlyValue,
   };
 }
 
@@ -134,17 +136,19 @@ export function expenseBrlCents(e: Expense, fx: FxPremise | null): number | null
 }
 
 export interface ExpenseTotals {
-  readonly fixedCents: number; readonly variableSharedCents: number; readonly variableDirectCents: number; readonly count: number;
+  readonly fixedCents: number; readonly variableSharedCents: number; readonly variableDirectCents: number;
+  /** Quantidade de lançamentos de cada tipo, com ou sem câmbio: zero lançamento não é custo zero. */
+  readonly fixedCount: number; readonly variableCount: number;
   /** Lançamentos em dólar sem câmbio: fora da soma, à vista. */
   readonly withoutFx: number;
 }
 
 /** Totais do mês, SEM as faturas de provedor de IA (tratadas em `aiCostOfMonth`). */
 export function expenseTotals(expenses: readonly Expense[], competence: string, fx: FxPremise | null): ExpenseTotals {
-  const t = { fixedCents: 0, variableSharedCents: 0, variableDirectCents: 0, count: 0, withoutFx: 0 };
+  const t = { fixedCents: 0, variableSharedCents: 0, variableDirectCents: 0, fixedCount: 0, variableCount: 0, withoutFx: 0 };
   for (const e of expenses) {
     if (e.aiProvider !== null || !expenseAppliesTo(e, competence)) continue;
-    t.count += 1;
+    if (e.behavior === "fixed") t.fixedCount += 1; else t.variableCount += 1;
     const cents = expenseBrlCents(e, fx);
     if (cents === null) t.withoutFx += 1;
     else if (e.behavior === "fixed") t.fixedCents += cents;
@@ -199,6 +203,8 @@ export function aiCostOfMonth(usageByProvider: ReadonlyMap<string, AiUsage>, exp
 export interface ClientEconomicsInput {
   /** Valor mensal declarado dos contratos em vigor; `null` = nenhum contrato em vigor informa valor mensal. */
   readonly revenueBaseCents: number | null;
+  /** Contratos em vigor sem valor mensal: a base mostrada é só a parte conhecida. */
+  readonly withoutMonthlyValue: number;
   /** `null` = cliente sem órgão. */
   readonly usage: AiUsage | null;
   /** O medidor registrou algo na plataforma neste mês? Sem isso, "zero chamadas" não prova consumo zero. */
@@ -208,7 +214,9 @@ export interface ClientEconomicsInput {
   readonly fx: FxPremise | null;
 }
 export interface ClientEconomics {
-  readonly aiCents: number | null; readonly aiShareBp: number | null; readonly directCents: number; readonly balanceCents: number | null;
+  readonly aiCents: number | null; readonly aiShareBp: number | null; readonly directCents: number; readonly directCount: number; readonly directWithoutFx: number; readonly balanceCents: number | null;
+  /** Nada do que deveria entrar no saldo ficou de fora. Falso ⇒ o saldo é mostrado como parcial e não gera alerta. */
+  readonly complete: boolean;
   readonly balanceLabel: string; readonly gaps: readonly AiCostGap[]; readonly missing: readonly string[];
 }
 
@@ -229,11 +237,13 @@ export function clientEconomics(i: ClientEconomicsInput): ClientEconomics {
   const direct = i.directExpenses.filter((e) => e.aiProvider === null && e.allocation === "direct" && expenseAppliesTo(e, i.competence));
   const values = direct.map((e) => expenseBrlCents(e, i.fx));
   const directCents = values.reduce<number>((s, v) => s + (v ?? 0), 0);
+  const directWithoutFx = values.filter((v) => v === null).length;
+  const balanceCents = i.revenueBaseCents === null || aiCents === null ? null : i.revenueBaseCents - aiCents - directCents;
   const missing = ["custos compartilhados", "suporte e armazenamento, se não lançados", "impostos"];
-  if (values.includes(null)) missing.unshift("custo direto em dólar sem câmbio");
+  if (directWithoutFx > 0) missing.unshift("custo direto em dólar sem câmbio");
   return {
-    aiCents, aiShareBp: basisPoints(aiCents, i.revenueBaseCents), directCents,
-    balanceCents: i.revenueBaseCents === null || aiCents === null ? null : i.revenueBaseCents - aiCents - directCents,
+    aiCents, aiShareBp: basisPoints(aiCents, i.revenueBaseCents), directCents, directCount: direct.length, directWithoutFx, balanceCents,
+    complete: balanceCents !== null && gaps.length === 0 && directWithoutFx === 0 && i.withoutMonthlyValue === 0,
     balanceLabel: direct.length > 0 ? BALANCE_AFTER_AI_AND_DIRECT : BALANCE_AFTER_AI, gaps, missing,
   };
 }
@@ -263,31 +273,37 @@ export interface ScenarioResult {
 
 export function simulate(p: ScenarioPremises): ScenarioResult {
   const missing: string[] = [];
-  let aiCents: number | null = null;
+  // Fração exata (centavos por cliente × SCALE): só o resultado de cada quantidade é arredondado, para o erro não crescer com os clientes.
+  const SCALE = 100_000_000_000_000n;
+  let aiScaled: bigint | null = null;
   if (p.aiMicroUsdPerClient === null) missing.push("custo de IA por cliente");
-  else if (p.aiMicroUsdPerClient === 0) aiCents = 0;
+  else if (p.aiMicroUsdPerClient === 0) aiScaled = 0n;
   else if (p.brlPerUsdMicro === null) missing.push("câmbio");
   else {
-    const factor = BigInt(100 + p.usageChangePercent) * BigInt(100 + p.tariffChangePercent);
-    aiCents = divRound(BigInt(p.aiMicroUsdPerClient) * factor * BigInt(p.brlPerUsdMicro), 100_000_000_000_000n);
+    aiScaled = BigInt(p.aiMicroUsdPerClient) * BigInt(100 + p.usageChangePercent) * BigInt(100 + p.tariffChangePercent) * BigInt(p.brlPerUsdMicro);
   }
   if (p.supportCentsPerClient === null) missing.push("suporte por cliente");
   if (p.otherVariableCentsPerClient === null) missing.push("outros custos variáveis por cliente");
-  const variable = aiCents === null || p.supportCentsPerClient === null || p.otherVariableCentsPerClient === null
-    ? null : aiCents + p.supportCentsPerClient + p.otherVariableCentsPerClient;
-  const unit = variable === null ? null : p.ticketCents - variable;
+  const others = p.supportCentsPerClient === null || p.otherVariableCentsPerClient === null ? null : p.supportCentsPerClient + p.otherVariableCentsPerClient;
+  const aiFor = (n: number): number | null => (aiScaled === null ? null : divRound(BigInt(n) * aiScaled, SCALE));
+  const variableFor = (n: number): number | null => { const ai = aiFor(n); return ai === null || others === null ? null : ai + n * others; };
+  const variable = variableFor(1);
+  const unitScaled = aiScaled === null || others === null ? null : BigInt(p.ticketCents - others) * SCALE - aiScaled;
   if (p.fixedCents === null) missing.push("custos fixos");
   let breakEvenClients: number | null = null;
   let breakEvenReason: string | null = null;
-  if (unit === null || p.fixedCents === null) breakEvenReason = `Não calculado: falta informar ${missing.join(", ")}.`;
-  else if (unit <= 0) breakEvenReason = "Não há ponto de equilíbrio: cada cliente custa tanto quanto paga, ou mais.";
-  else breakEvenClients = Math.ceil(p.fixedCents / unit);
+  if (unitScaled === null || p.fixedCents === null) breakEvenReason = `Não calculado: falta informar ${missing.join(", ")}.`;
+  else if (unitScaled <= 0n) breakEvenReason = "Não há ponto de equilíbrio: cada cliente custa tanto quanto paga, ou mais.";
+  else breakEvenClients = Number((BigInt(p.fixedCents) * SCALE + unitScaled - 1n) / unitScaled);
   return {
-    variablePerClientCents: variable, unitBalanceCents: unit, breakEvenClients, breakEvenReason, missing,
-    rows: [...new Set(p.clients)].sort((a, b) => a - b).map((n) => ({
-      clients: n, revenueCents: n * p.ticketCents, aiCents: aiCents === null ? null : n * aiCents, variableCents: variable === null ? null : n * variable,
-      fixedCents: p.fixedCents, balanceCents: unit === null || p.fixedCents === null ? null : n * unit - p.fixedCents,
-    })),
+    variablePerClientCents: variable, unitBalanceCents: variable === null ? null : p.ticketCents - variable, breakEvenClients, breakEvenReason, missing,
+    rows: [...new Set(p.clients)].sort((a, b) => a - b).map((n) => {
+      const variableCents = variableFor(n);
+      return {
+        clients: n, revenueCents: n * p.ticketCents, aiCents: aiFor(n), variableCents, fixedCents: p.fixedCents,
+        balanceCents: variableCents === null || p.fixedCents === null ? null : n * p.ticketCents - variableCents - p.fixedCents,
+      };
+    }),
   };
 }
 
@@ -298,11 +314,12 @@ export const RECONCILIATION_TOLERANCE_BP = 1_500; // 15%
 export interface Reconciliation {
   readonly provider: string; readonly competence: string; readonly estimate: AiUsage; readonly invoiceIds: readonly number[];
   readonly invoicedMicroUsd: number | null; readonly differenceMicroUsd: number | null; readonly differenceBp: number | null;
-  readonly state: "sem_fatura" | "sem_estimativa" | "fatura_sem_cambio" | "dentro" | "divergente"; readonly note: string;
+  readonly state: "sem_fatura" | "sem_estimativa" | "fatura_sem_cambio" | "em_andamento" | "dentro" | "divergente"; readonly note: string;
 }
 
-/** Fatura em dólar é comparada direto; em real, pelo câmbio do lançamento (ou do mês). Divergência é sinal de lacuna, não de erro do provedor. */
-export function reconcile(provider: string, competence: string, estimate: AiUsage, expenses: readonly Expense[], fx: FxPremise | null): Reconciliation {
+/** Fatura em dólar é comparada direto; em real, pelo câmbio do lançamento (ou do mês). Divergência é sinal de lacuna, não de erro do provedor.
+ * `open`: mês ainda em andamento, em que fatura e estimativa não cobrem o mesmo período. */
+export function reconcile(provider: string, competence: string, estimate: AiUsage, expenses: readonly Expense[], fx: FxPremise | null, open = false): Reconciliation {
   const invoices = expenses.filter((e) => e.aiProvider === provider && expenseAppliesTo(e, competence));
   const base = { provider, competence, estimate, invoiceIds: invoices.map((e) => e.id) };
   const none = { invoicedMicroUsd: null, differenceMicroUsd: null, differenceBp: null };
@@ -315,10 +332,11 @@ export function reconcile(provider: string, competence: string, estimate: AiUsag
   if (values.includes(null)) return { ...base, ...none, state: "fatura_sem_cambio", note: "Fatura em reais sem câmbio: não é possível comparar com a estimativa em dólar." };
   const invoicedMicroUsd = values.reduce<number>((s, v) => s + (v ?? 0), 0);
   const differenceMicroUsd = invoicedMicroUsd - estimate.costMicroUsd;
-  if (estimate.costMicroUsd === 0) {
+  if (estimate.costMicroUsd === 0 && !open) {
     return { ...base, invoicedMicroUsd, differenceMicroUsd, differenceBp: null, state: "sem_estimativa", note: "Há fatura, mas nenhuma chamada com custo medido deste provedor no mês." };
   }
   const differenceBp = basisPoints(differenceMicroUsd, estimate.costMicroUsd);
+  if (open) return { ...base, invoicedMicroUsd, differenceMicroUsd, differenceBp, state: "em_andamento", note: "Mês em andamento: a comparação só é conclusiva depois que ele fechar." };
   const divergent = Math.abs(differenceBp ?? 0) > RECONCILIATION_TOLERANCE_BP;
   return {
     ...base, invoicedMicroUsd, differenceMicroUsd, differenceBp, state: divergent ? "divergente" : "dentro",

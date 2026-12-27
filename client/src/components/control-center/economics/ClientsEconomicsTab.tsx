@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ErrorBlock, LoadingBlock } from "../ControlCenterPage";
 import { formatCents } from "../commercialUi";
 import { costLabel, Kpi } from "../OwnerInsights";
-import { currentMonth, FxNote, isMonth, known, MonthField, percentOf, Unavailable } from "./parts";
+import { currentMonth, FxNote, isMonth, known, MonthField, PartialMark, percentOf, Registered, Unavailable } from "./parts";
 
 export function ClientsEconomicsTab() {
   const [month, setMonth] = useState(currentMonth);
@@ -20,10 +20,10 @@ export function ClientsEconomicsTab() {
       {d && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi label="Base mensal dos contratos" value={formatCents(d.totals.revenueCents)} hint={`${d.totals.included} cliente(s) com conta completa${d.totals.excluded ? `; ${d.totals.excluded} fora da soma` : ""}`} tone={d.totals.excluded > 0 ? "warning" : undefined} />
-            <Kpi label="Custo de IA" value={formatCents(d.totals.aiCents)} hint={[d.totals.revenueCents > 0 ? `${percentOf(Math.round((d.totals.aiCents * 10_000) / d.totals.revenueCents))} da base` : null, d.clients.some((c) => c.current.balanceCents !== null && c.current.gaps.includes("custo_parcial")) ? "valor mínimo, há chamadas sem custo conhecido" : null].filter(Boolean).join("; ")} />
-            <Kpi label="Custos diretos registrados" value={d.expensesAvailable ? formatCents(d.totals.directCents) : "Desconhecido"} />
-            <Kpi label="Saldo após IA e custos diretos" value={formatCents(d.totals.balanceCents)} hint="Sem custos compartilhados nem impostos" />
+            <Kpi label="Base mensal dos contratos" value={known(d.totals.revenueCents)} hint={`${d.totals.included} cliente(s) com conta possível${d.totals.excluded ? `; ${d.totals.excluded} fora da soma` : ""}`} tone={d.totals.excluded > 0 ? "warning" : undefined} />
+            <Kpi label="Custo de IA" value={known(d.totals.aiCents)} hint={[d.totals.revenueCents !== null && d.totals.aiCents !== null && d.totals.revenueCents > 0 ? `${percentOf(Math.round((d.totals.aiCents * 10_000) / d.totals.revenueCents))} da base` : null, d.clients.some((c) => c.current.balanceCents !== null && c.current.gaps.includes("custo_parcial")) ? "valor mínimo, há chamadas sem custo conhecido" : null].filter(Boolean).join("; ")} />
+            <Kpi label="Custos diretos registrados" value={!d.expensesAvailable ? "Desconhecido" : d.clients.every((c) => c.current.directCount === 0) ? "Sem lançamento" : known(d.totals.directCents)} />
+            <Kpi label="Saldo após IA e custos diretos" value={known(d.totals.balanceCents)} hint={`${d.totals.balanceCents !== null && !d.totals.complete ? "Parcial. " : ""}Sem custos compartilhados nem impostos`} />
           </div>
           <Unavailable available={d.expensesAvailable} />
           <FxNote fx={d.fx} month={month} />
@@ -41,13 +41,13 @@ export function ClientsEconomicsTab() {
                         <Link href={`/admin/clientes/${c.clientId}`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-300">{c.clientName}</Link>
                         {c.current.gaps.length > 0 && <span className="block text-xs text-muted-foreground">{c.current.gaps.map((g) => d.gapLabels[g]).join(" ")}</span>}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{c.current.contracts === 0 ? "Sem contrato em vigor" : c.current.revenueBaseCents === null ? "Não informada" : formatCents(c.current.revenueBaseCents)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{c.current.contracts === 0 ? "Sem contrato em vigor" : c.current.revenueBaseCents === null ? "Não informada" : formatCents(c.current.revenueBaseCents)}{c.current.revenueBaseCents !== null && c.current.withoutMonthlyValue > 0 && <span className="block text-xs text-muted-foreground">{c.current.withoutMonthlyValue} contrato(s) sem valor mensal</span>}</TableCell>
                       <TableCell className="text-right tabular-nums">{c.current.usage ? costLabel(c.current.usage) : "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{known(c.current.aiCents)}</TableCell>
                       <TableCell className="text-right tabular-nums">{percentOf(c.current.aiShareBp)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{d.expensesAvailable ? formatCents(c.current.directCents) : "Desconhecido"}</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">{known(c.current.balanceCents)}</TableCell>
-                      <TableCell className="text-right tabular-nums text-muted-foreground">{known(c.previous.balanceCents)}</TableCell>
+                      <TableCell className="text-right tabular-nums"><Registered available={d.expensesAvailable} count={c.current.directCount} cents={c.current.directCents} withoutFx={c.current.directWithoutFx} /></TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">{known(c.current.balanceCents)}<PartialMark show={c.current.balanceCents !== null && !c.current.complete} /></TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">{known(c.previous.balanceCents)}<PartialMark show={c.previous.balanceCents !== null && !c.previous.complete} /></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

@@ -266,9 +266,9 @@ export interface EconomicSnapshot {
   readonly configuredModel: { provider: string; model: string; priced: boolean; nextPriceFrom: string | null };
   readonly unpricedModels: ReadonlyArray<{ provider: string; model: string; calls: number }>;
   readonly metering: { executions: number; missing: number; withoutTokens: number };
-  /** Receita recorrente no fim do mês anterior e hoje. */
-  readonly mrr: { previousCents: number; currentCents: number };
-  /** Dois últimos meses FECHADOS, por cliente; `null` = não calculável. */
+  /** Receita recorrente no fim do mês anterior e hoje; `null` = não comparável (contrato passou a não informar valor mensal). */
+  readonly mrr: { previousCents: number; currentCents: number } | null;
+  /** Dois últimos meses FECHADOS, por cliente; `null` = não calculável ou parcial: saldo com lacuna não sustenta alerta de queda. */
   readonly clientBalances: ReadonlyArray<{ clientId: number; clientName: string; month: string; beforeCents: number | null; afterCents: number | null; label: string }>;
   readonly fixedCosts: { beforeCents: number; afterCents: number; month: string } | null;
   readonly divergences: ReadonlyArray<{ provider: string; month: string; note: string; differenceBp: number | null }>;
@@ -318,7 +318,7 @@ export function computeEconomicAlerts(s: EconomicSnapshot, today: string): Contr
       `${s.metering.missing} execução(ões) sem registro de consumo e ${s.metering.withoutTokens} chamada(s) sem contagem de tokens, em ${s.metering.executions} execução(ões).`);
   }
 
-  if (fellBy(s.mrr.previousCents, s.mrr.currentCents, c.mrrDropPercent)) {
+  if (s.mrr && fellBy(s.mrr.previousCents, s.mrr.currentCents, c.mrrDropPercent)) {
     add("mrr_drop", "mrr", s.month, "warning", "Receita recorrente mensal em queda",
       `De ${brl(s.mrr.previousCents)} no fim do mês anterior para ${brl(s.mrr.currentCents)} hoje, pelos contratos em vigor.`);
   }

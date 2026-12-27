@@ -23,7 +23,11 @@ import { getAlertSnapshot } from "../db/controlCenterInsights";
 import { getEconomicSnapshot } from "../db/controlCenterEconomics";
 import { insertControlCenterAudit, requireControlCenterDb, type ControlCenterActor } from "../db/controlCenterShared";
 import { listPlatformStaff, loadPlatformAuthority } from "../db/platformAuthority";
+import { redactForLog } from "../_core/errorShape";
 import { enqueueEmail } from "./email/emailOutboxService";
+import { serviceLogger } from "./observabilityService";
+
+const log = serviceLogger("controlCenterAlerts");
 
 export const ALERT_CAPABILITY: Record<ControlCenterAlertType, PlatformCapability> = {
   contract_expiring: "finance.manage",
@@ -64,11 +68,17 @@ export async function listActiveAlerts(now: Date = new Date(), withEconomics = f
   return computeControlCenterAlerts({ ...snapshot, economics }, calendarDateInSaoPaulo(now));
 }
 
+/** Falha no retrato econômico não esconde os alertas de contrato, nota e licença: fica no log e só os econômicos deixam de aparecer. */
 async function loadEconomics(now: Date) {
   const { provider, model } = AI_CONFIG;
-  return getEconomicSnapshot({
-    provider, model, priced: priceAt(model, now, { provider }) !== null, nextPriceFrom: priceEntryView(nextPriceAfter(model, now, { provider }))?.effectiveFrom ?? null,
-  }, now);
+  try {
+    return await getEconomicSnapshot({
+      provider, model, priced: priceAt(model, now, { provider }) !== null, nextPriceFrom: priceEntryView(nextPriceAfter(model, now, { provider }))?.effectiveFrom ?? null,
+    }, now);
+  } catch (err) {
+    log.error("economic_alerts_unavailable", { message: err instanceof Error ? redactForLog(err.message) : "erro desconhecido" });
+    return undefined;
+  }
 }
 
 /** Alertas visíveis para quem tem a capacidade de cada área. */

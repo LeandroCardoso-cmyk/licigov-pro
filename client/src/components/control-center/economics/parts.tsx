@@ -12,6 +12,16 @@ export type Fx = { competence: string; brlPerUsdMicro: number; source: string; r
 
 export const currentMonth = (): string => new Date().toISOString().slice(0, 7);
 export const known = (cents: number | null): string => (cents === null ? "Desconhecido" : formatCents(cents));
+/** Saldo que deixou algo conhecido de fora leva a marca ao lado do número, não só num aviso distante. */
+export function PartialMark({ show }: { show: boolean }) {
+  return show ? <span className="block text-xs font-normal text-amber-700 dark:text-amber-400">parcial</span> : null;
+}
+/** Soma de lançamentos: sem registro de despesas é desconhecida; sem lançamento não é zero. */
+export function Registered({ available, count, cents, withoutFx = 0 }: { available: boolean; count: number; cents: number; withoutFx?: number }) {
+  if (!available) return <>Desconhecido</>;
+  if (count === 0) return <>Sem lançamento</>;
+  return <>{withoutFx === count ? "Falta câmbio" : formatCents(cents)}{withoutFx > 0 && withoutFx < count && <span className="block text-xs text-muted-foreground">{withoutFx} sem câmbio</span>}</>;
+}
 export const percentOf = (bp: number | null): string => (bp === null ? "—" : `${(bp / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
 export const rateText = (micro: number): string => (micro / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 export const brDay = (iso: string): string => iso.split("-").reverse().join("/");
@@ -36,7 +46,7 @@ export function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export function FxNote({ fx, month }: { fx: Fx; month: string }) {
-  if (!fx) return <Notice>Sem câmbio registrado até {formatMonth(month)}. O custo de IA fica em dólar e não é convertido. Informe o câmbio na aba Despesas.</Notice>;
+  if (!fx) return <Notice>Sem câmbio registrado para {formatMonth(month)} nem para os três meses anteriores. O custo de IA fica em dólar e não é convertido. Informe o câmbio na aba Despesas.</Notice>;
   return (
     <p className="text-xs text-muted-foreground" data-testid="fx-note">
       Câmbio usado: R$ {rateText(fx.brlPerUsdMicro)} por dólar, {fx.source}, em {brDay(fx.referenceOn)}{fx.competence !== month ? ` (registrado para ${formatMonth(fx.competence)})` : ""}.

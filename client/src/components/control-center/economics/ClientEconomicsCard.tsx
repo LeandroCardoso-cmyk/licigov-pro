@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ErrorBlock, LoadingBlock, formatCalendarDate } from "../ControlCenterPage";
 import { formatCents } from "../commercialUi";
 import { costLabel, formatMonth, Kpi } from "../OwnerInsights";
-import { FxNote, INT, known, percentOf, Unavailable } from "./parts";
+import { FxNote, INT, known, PartialMark, percentOf, Registered, Unavailable } from "./parts";
 
 export function ClientEconomicsCard({ clientId }: { clientId: number }) {
   const q = trpc.controlCenter.economics.client.useQuery({ clientId }, { retry: false });
@@ -27,7 +27,7 @@ export function ClientEconomicsCard({ clientId }: { clientId: number }) {
                 hint={`${d.revenue.contractsInForce} contrato(s) em vigor${d.revenue.nextEndsOn ? `; próximo término em ${formatCalendarDate(d.revenue.nextEndsOn)}` : ""}`} />
               <Kpi label="Valor contratado" value={formatCents(d.revenue.contractedTotalCents)} hint="Total dos contratos em vigor" />
               <Kpi label="Faturado líquido" value={formatCents(d.revenue.billedNetCents)} hint={`Recebido ${formatCents(d.revenue.receivedCents)}; a receber ${formatCents(d.revenue.outstandingCents)}`} />
-              <Kpi label={now.balanceLabel} value={known(now.balanceCents)} hint={`IA: ${known(now.aiCents)} (${percentOf(now.aiShareBp)} da base), mês em andamento`} />
+              <Kpi label={now.balanceLabel} value={known(now.balanceCents)} hint={`${now.balanceCents !== null && !now.complete ? "Parcial. " : ""}IA: ${known(now.aiCents)} (${percentOf(now.aiShareBp)} da base), mês em andamento`} />
             </div>
             <Unavailable available={d.expensesAvailable} />
             {now.gaps.length > 0 && <p className="text-sm text-muted-foreground">{now.gaps.map((g) => d.gapLabels[g]).join(" ")}</p>}
@@ -44,8 +44,8 @@ export function ClientEconomicsCard({ clientId }: { clientId: number }) {
                       <TableCell className="text-right tabular-nums">{m.usage ? INT.format(m.usage.calls) : "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{m.usage ? costLabel(m.usage) : "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{known(m.aiCents)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{d.expensesAvailable ? formatCents(m.directCents) : "Desconhecido"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{known(m.balanceCents)}</TableCell>
+                      <TableCell className="text-right tabular-nums"><Registered available={d.expensesAvailable} count={m.directCount} cents={m.directCents} withoutFx={m.directWithoutFx} /></TableCell>
+                      <TableCell className="text-right tabular-nums">{known(m.balanceCents)}<PartialMark show={m.balanceCents !== null && !m.complete} /></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

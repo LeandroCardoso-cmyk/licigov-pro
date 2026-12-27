@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ErrorBlock, LoadingBlock, newIdempotencyKey } from "../ControlCenterPage";
 import { centsToReaisInput, formatCents } from "../commercialUi";
 import { formatMonth } from "../OwnerInsights";
-import { brDay, currentMonth, isMonth, known, MonthField, rateText, Unavailable } from "./parts";
+import { brDay, currentMonth, isMonth, known, MonthField, Notice, rateText, Unavailable } from "./parts";
 
 type Expense = inferRouterOutputs<AppRouter>["controlCenter"]["economics"]["expenses"]["list"]["expenses"][number];
 type ExpenseInput = inferRouterInputs<AppRouter>["controlCenter"]["economics"]["expenses"]["create"]["expense"];
@@ -58,8 +58,8 @@ function Choice({ id, label, value, options, onChange }: { id: string; label: st
   );
 }
 
-function ExpenseDialog({ initial, target, clients, categories, onClose, onSaved }: {
-  initial: Form; target: Expense | null; clients: ReadonlyArray<{ id: number; name: string }>; categories: Record<string, string>; onClose: () => void; onSaved: () => void;
+function ExpenseDialog({ initial, target, expenses, clients, categories, onClose, onSaved }: {
+  initial: Form; target: Expense | null; expenses: readonly Expense[]; clients: ReadonlyArray<{ id: number; name: string }>; categories: Record<string, string>; onClose: () => void; onSaved: () => void;
 }) {
   const [f, setF] = useState(initial);
   const [key] = useState(() => newIdempotencyKey("exp"));
@@ -71,6 +71,7 @@ function ExpenseDialog({ initial, target, clients, categories, onClose, onSaved 
     <div className="grid content-start gap-1.5"><Label htmlFor={`ex-${k}`}>{label}</Label><Input id={`ex-${k}`} value={f[k]} onChange={(e) => set(k)(e.target.value)} {...props} /></div>
   );
   const invoice = f.aiProvider !== "";
+  const sameInvoice = invoice && expenses.some((e) => e.id !== target?.id && e.status === "active" && e.aiProvider === f.aiProvider && e.competence === f.competence);
   const needsFx = f.currency === "USD" || invoice;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -108,6 +109,8 @@ function ExpenseDialog({ initial, target, clients, categories, onClose, onSaved 
               {text("fxRate", "R$ por dólar", { inputMode: "decimal", placeholder: "5,4321" })}{text("fxSource", "Fonte", { maxLength: 120 })}{text("fxReferenceOn", "Data", { type: "date" })}
             </fieldset>
           )}
+          {sameInvoice && <Notice>Já há fatura deste provedor em {formatMonth(f.competence)}. As duas serão somadas: siga só se forem cobranças diferentes.</Notice>}
+          {!invoice && f.category === "ia" && <Notice>Se for a cobrança do provedor de IA, marque a opção no topo. Sem isso o valor é somado à estimativa medida e o custo conta duas vezes.</Notice>}
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Voltar</Button><Button type="submit" disabled={create.isPending || update.isPending || !isMonth(f.competence)}>{target ? "Salvar correção" : "Registrar despesa"}</Button></DialogFooter>
         </form>
       </DialogContent>
@@ -186,7 +189,7 @@ export function ExpensesTab() {
                     <TableCell className="text-right tabular-nums">{e.currency === "USD" ? `US$ ${centsToReaisInput(e.amountCents)}` : formatCents(e.amountCents)}</TableCell>
                     <TableCell className="text-right tabular-nums">{e.brlCents === null ? "Falta câmbio" : known(e.brlCents)}</TableCell>
                     <TableCell className="whitespace-nowrap text-right">
-                      {e.status === "active" && <><Button size="sm" variant="ghost" onClick={() => setEditing({ form: fromExpense(e), target: e })}>Corrigir</Button><Button size="sm" variant="ghost" onClick={() => setCancelling(e)}>Cancelar</Button></>}
+                      {e.status === "active" && <><Button size="sm" variant="ghost" aria-label={`Corrigir ${e.vendor}, ${e.description}`} onClick={() => setEditing({ form: fromExpense(e), target: e })}>Corrigir</Button><Button size="sm" variant="ghost" aria-label={`Cancelar ${e.vendor}, ${e.description}`} onClick={() => setCancelling(e)}>Cancelar</Button></>}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -195,7 +198,7 @@ export function ExpensesTab() {
           </div>
         )}
       </section>
-      {editing && <ExpenseDialog key={editing.target?.id ?? "new"} initial={editing.form} target={editing.target} clients={d.clients} categories={d.categoryLabels} onClose={() => setEditing(null)} onSaved={saved} />}
+      {editing && <ExpenseDialog key={editing.target?.id ?? "new"} initial={editing.form} target={editing.target} expenses={d.expenses} clients={d.clients} categories={d.categoryLabels} onClose={() => setEditing(null)} onSaved={saved} />}
       {cancelling && <CancelDialog expense={cancelling} onClose={() => setCancelling(null)} onSaved={saved} />}
     </div>
   );

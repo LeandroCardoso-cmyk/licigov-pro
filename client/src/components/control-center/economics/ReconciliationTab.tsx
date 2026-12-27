@@ -10,7 +10,7 @@ import { currentMonth, isMonth, MonthField, percentOf, Unavailable } from "./par
 
 const STATES: Record<string, { label: string; tone: StatusTone }> = {
   sem_fatura: { label: "Sem fatura", tone: "neutral" }, sem_estimativa: { label: "Sem estimativa", tone: "warning" }, fatura_sem_cambio: { label: "Falta câmbio", tone: "warning" },
-  dentro: { label: "Dentro da tolerância", tone: "success" }, divergente: { label: "Divergente", tone: "warning" },
+  em_andamento: { label: "Mês em andamento", tone: "neutral" }, dentro: { label: "Dentro da tolerância", tone: "success" }, divergente: { label: "Divergente", tone: "warning" },
 };
 
 export function ReconciliationTab() {

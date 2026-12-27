@@ -61,6 +61,7 @@ export function ScenariosTab() {
   );
   const month = formatMonth(defaults.data.month);
   const r = result.data;
+  const outdated = submitted !== null && JSON.stringify(form) !== JSON.stringify(submitted);
   return (
     <div className="space-y-5">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setSubmitted(form); }}>
@@ -81,6 +82,7 @@ export function ScenariosTab() {
       {result.error && <ErrorBlock title="Não foi possível simular" message={result.error.message} />}
       {valid && r && (
         <div className="space-y-4" data-testid="scenario-result">
+          {outdated && <Notice>As premissas mudaram depois da última simulação. Os números abaixo são os da anterior: simule de novo.</Notice>}
           <div className="grid gap-3 sm:grid-cols-3">
             <Kpi label="Custo variável por cliente" value={known(r.variablePerClientCents)} />
             <Kpi label="Saldo por cliente" value={known(r.unitBalanceCents)} hint="Antes dos custos fixos" />

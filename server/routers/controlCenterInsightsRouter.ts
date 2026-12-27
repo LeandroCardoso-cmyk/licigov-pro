@@ -36,12 +36,15 @@ import {
 } from "../domain/controlCenterEconomics";
 import { alertsVisibleTo, ControlCenterAlertsDisabledError, enqueueAlertEmails, listActiveAlerts } from "../services/controlCenterAlertsService";
 import { rateLimitMiddleware } from "../services/rateLimiter";
+import { parseCalendarDate } from "../domain/licenseResolution";
 import { actorOf, calendarDate, cents, guard as commercialGuard, id, idempotencyKey, reaisText } from "./controlCenterCommercialRouter";
 
 const finance = platformCapabilityProcedure("finance.manage");
 const reason = z.string().trim().min(5).max(500);
 const code = z.string().trim().min(6).max(20);
-const competence = z.string().regex(COMPETENCE, "Mês no formato AAAA-MM");
+const competence = z.string().regex(COMPETENCE, "Mês no formato AAAA-MM").refine((v) => v >= "2020-01" && v <= "2100-12", "Mês fora do período aceito.");
+/** Data que existe no calendário (31/02 é recusado). */
+const realDate = calendarDate.refine((v) => parseCalendarDate(v) === v, "Data inexistente no calendário.");
 const rowVersion = z.number().int().min(0);
 /** Valores e câmbio chegam como texto e são convertidos aqui: nada de ponto flutuante vindo do navegador. */
 const expenseInput = z.object({
@@ -49,7 +52,7 @@ const expenseInput = z.object({
   behavior: z.enum(["fixed", "variable"]), recurrence: z.enum(["recurring", "one_off"]), clientId: id.nullable(),
   /** Preenchido só quando o lançamento é a fatura mensal do provedor de IA (conciliação). */
   aiProvider: z.enum(["gemini", "claude", "openai"]).nullable(),
-  currency: z.enum(["BRL", "USD"]), amount: reaisText, fxRate: z.string().max(12).nullable(), fxSource: z.string().trim().max(120).nullable(), fxReferenceOn: calendarDate.nullable(),
+  currency: z.enum(["BRL", "USD"]), amount: reaisText, fxRate: z.string().max(12).nullable(), fxSource: z.string().trim().max(120).nullable(), fxReferenceOn: realDate.nullable(),
   competence, competenceEnd: competence.nullable(), documentRef: z.string().trim().max(100).nullable(),
 });
 
@@ -60,7 +63,9 @@ function fxRate(text: string): number {
 }
 
 function expenseFields(i: z.infer<typeof expenseInput>): ExpenseFields {
-  const own = i.currency === "USD" || i.aiProvider !== null ? i.fxRate?.trim() || null : null;
+  const usesFx = i.currency === "USD" || i.aiProvider !== null;
+  const own = usesFx ? i.fxRate?.trim() || null : null;
+  if (usesFx && !own && (i.fxSource || i.fxReferenceOn)) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o câmbio junto com a fonte e a data, ou deixe os três em branco." });
   return {
     vendor: i.vendor, description: i.description, category: i.category, behavior: i.behavior, recurrence: i.recurrence, allocation: i.clientId === null ? "shared" : "direct",
     clientId: i.clientId, aiProvider: i.aiProvider, currency: i.currency, amountCents: cents(i.amount, "Valor"),
@@ -155,7 +160,7 @@ export const controlCenterInsightsRouters = {
         return { success: true as const };
       }),
     }),
-    setFx: finance.input(z.object({ competence, rate: z.string().max(12), source: z.string().trim().min(3).max(120), referenceOn: calendarDate, expectedRowVersion: rowVersion }))
+    setFx: finance.input(z.object({ competence, rate: z.string().max(12), source: z.string().trim().min(3).max(120), referenceOn: realDate, expectedRowVersion: rowVersion }))
       .mutation(async ({ ctx, input }) => {
         const { rate, expectedRowVersion, ...rest } = input;
         await commercialGuard(async () => setFxPremise(actorOf(ctx), { ...rest, brlPerUsdMicro: fxRate(rate) }, expectedRowVersion));
