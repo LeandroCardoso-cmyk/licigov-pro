@@ -103,23 +103,66 @@ function citedArticles(text: string): Set<string> {
   }
   return out;
 }
-const KIND = "ac[óo]rd[ãa]o|s[úu]mula|prejulgado|decreto(?:-lei)?|medida provis[óo]ria|instru[çc][ãa]o normativa|lei|portaria|resolu[çc][ãa]o";
-/** Palavras que podem ficar entre o tipo da norma e o número: órgão, colegiado, esfera, "nº". Lista fechada: "lei de 1º de abril" não é citação. */
-const BETWEEN = "(?:\\s|[-–/,]|\\b(?:n[ºo°.]*|n[úu]mero|d[oa]|SEGES|SLTI|ME|MPOG|MGI|MP|TCU|TCE|TCM|TJ|STF|STJ|CNJ|AGU|CGU|PGE|PR|SP|MG|RS|SC|RJ|plen[áa]rio|primeira|segunda|[12][ªa]|c[âa]mara|federal|estadual|municipal|complementar|ordin[áa]ria|vinculante|conjunta|interministerial)\\b\\.?|[ºo°.])*?";
-const NORM = new RegExp(`\\b(${KIND})\\b(${BETWEEN})(\\d[\\d.]*)`, "gi");
+const KIND = "ac[óo]rd[ãa]os?|ac[óo]rd[õo]es|s[úu]mulas?|prejulgados?|decretos?(?:-lei)?|medidas? provis[óo]rias?|instru[çc](?:[ãa]o|[õo]es) normativas?|orienta[çc](?:[ãa]o|[õo]es) normativas?|leis?|portarias?|resolu[çc](?:[ãa]o|[õo]es)";
+const KIND_AT = new RegExp(`(?<![\\p{L}\\d])(?:${KIND})(?![\\p{L}\\d])`, "giu");
+/** Palavras que podem ficar entre o tipo da norma e o número. Lista fechada; qualquer outra encerra a leitura. */
+const BETWEEN = new Set(("n no numero numeros do da dos das de seges slti me mpog mgi mp tcu tce tcm tj stf stj cnj agu cgu pge plenario primeira segunda camara federal federais estadual estaduais municipal municipais complementar complementares "
+  + "ordinaria vinculante vinculantes conjunta interministerial tribunal contas uniao estado parana conselho nacional justica superior supremo advocacia geral pr sp mg rs sc rj").split(" "));
 /** Siglas em maiúsculas viram o nome da norma ("in", "mp" minúsculos são outra coisa). */
-const expandAcronyms = (t: string): string => t.replace(/\bIN\b(?=[^.;\n]{0,30}\d)/g, "Instrução Normativa").replace(/\bLC\b(?=\s*(?:n\S*\s*)?\d)/g, "Lei Complementar").replace(/\bMP\b(?=\s*(?:n\S*\s*)?\d)/g, "Medida Provisória");
-const normKey = (kind: string, number: string): string => `${fold(kind).split(/[ -]/)[0]}:${number.replace(/\D/g, "")}`;
-function citedDecisions(text: string): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const m of expandAcronyms(text).matchAll(NORM)) if (/\d/.test(m[3]!)) out.set(normKey(m[1]!, m[3]!), m[0].replace(/\s+/g, " ").replace(/\.$/, "").trim());
+const expandAcronyms = (t: string): string => t.replace(/\bIN\b(?=[^.;\n]{0,30}\d)/g, "Instrução Normativa").replace(/\bLC\b(?=\s{0,3}(?:n\S{0,3}\s{0,3})?\d)/g, "Lei Complementar").replace(/\bMP\b(?=\s{0,3}(?:n\S{0,3}\s{0,3})?\d)/g, "Medida Provisória");
+const kindOf = (raw: string): string => fold(raw).split(/[ -]/)[0]!.replace(/oes$/, "ao").replace(/^acordaos$/, "acordao").replace(/s$/, "");
+
+interface NormMention { readonly key: string; readonly label: string; readonly start: number; readonly end: number }
+/**
+ * Normas e decisões citadas, por percurso de palavras (custo linear: o texto pode vir de um anexo hostil).
+ * "Acórdão do Tribunal de Contas da União nº 1234/2020" e "Leis nº 8.987 e 9.999" são lidos; "lei de 1º de abril" não é citação.
+ */
+function normMentions(text: string): NormMention[] {
+  const out: NormMention[] = [];
+  for (const m of text.matchAll(KIND_AT)) {
+    const start = m.index!;
+    const from = start + m[0].length;
+    const window = text.slice(from, from + 120);
+    const plural = /s$/i.test(m[0].split(/[\s-]/)[0]!);
+    let found = false;
+    let words = 0;
+    let previous = "";
+    for (const t of window.matchAll(/\d[\d.]*(?:\/\d{2,4})?[ºª°]?|[\p{L}ºª°]+\.?[ºª°]?|[^\s]/gu)) {
+      const raw = t[0];
+      if (/^\d/.test(raw)) {
+        if (/[ºª°]$/.test(raw)) { if (/^[12]/.test(raw) && raw.length === 2 && previous !== "de") { previous = "camara"; continue; } break; }
+        const digits = raw.split("/")[0]!.replace(/\D/g, "");
+        const end = from + t.index! + raw.length;
+        out.push({ key: `${kindOf(m[0])}:${digits}`, label: `${m[0]} ${found ? "" : window.slice(0, t.index)}${raw}`.replace(/\s+/g, " ").replace(/[./]$/, "").trim(), start, end });
+        found = true; previous = "#";
+        continue;
+      }
+      if (found) { if (plural && (raw === "," || raw.toLowerCase() === "e" || raw.toLowerCase() === "ou")) { previous = raw; continue; } break; }
+      if (/^[-–/]$/.test(raw)) continue;
+      const word = fold(raw).replace(/[ºª°.]/g, "");
+      if (!BETWEEN.has(word) || ++words > 10 || (raw.endsWith(".") && word !== "n")) break;
+      previous = word;
+    }
+  }
   return out;
 }
-/** "art. 73 da Lei nº 8.666": o artigo pertence a um diploma, e o número sozinho não basta. */
-const ARTICLE_OF = new RegExp(`\\bart(?:igo)?\\.?\\s*(\\d{1,4})(?!\\d)[^.;\\n]{0,40}?\\bd[ao]\\s+((${KIND})\\b${BETWEEN}(\\d[\\d.]*))`, "gi");
+const citedDecisions = (text: string): Map<string, string> => new Map(normMentions(expandAcronyms(text)).map((x) => [x.key, x.label]));
+
+/** O que pode ficar entre o artigo e o diploma: "art. 75, § 1º, inciso II, alínea a, da Lei…". */
+const SUBDIVISION = /^(?:§+|\d{1,3}[ºo°]?|[ivxlcdm]+|incisos?|al[ií]neas?|["“'‘]?[a-z]["”'’]?|caput|par[áa]grafos?|[úu]nico|e)?$/i;
+/** "arts. 72 e 73 da Lei nº 8.666": o artigo pertence a um diploma, e o número sozinho não basta. */
 function articlesByNorm(text: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const m of expandAcronyms(text).matchAll(ARTICLE_OF)) out.set(`${Number(m[1])}@${normKey(m[3]!, m[4]!)}`, `art. ${m[1]} da ${m[2]!.replace(/\s+/g, " ").replace(/\.$/, "").trim()}`.replace(/ da (decreto|ac|prejulgado)/i, " do $1"));
+  const t = expandAcronyms(text);
+  const norms = normMentions(t);
+  for (const m of t.matchAll(/\bart(?:igo)?s?\.?\s{0,3}(\d{1,4}(?:[^\S\n]?(?:,|e)[^\S\n]?\d{1,4}){0,8})(?!\d)[ºo°]?/gi)) {
+    const from = m.index! + m[0].length;
+    const norm = norms.find((x) => x.start > from && x.start <= from + 60);
+    if (!norm) continue;
+    const link = /^([\s\S]*?)[\s,]+d[ao]s?\s*$/.exec(t.slice(from, norm.start));
+    if (!link || !link[1]!.split(/[\s,]+/).every((w) => SUBDIVISION.test(w))) continue;
+    for (const n of m[1]!.matchAll(/\d{1,4}/g)) out.set(`${Number(n[0])}@${norm.key}`, `art. ${Number(n[0])}, ${norm.label}`);
+  }
   return out;
 }
 
@@ -145,11 +188,16 @@ export function findUnsupportedCitations(answer: string, material: readonly stri
   return bad.slice(0, 10);
 }
 
-/** A própria resposta declara que não encontrou base? O selo não pode dizer o contrário. */
+/**
+ * A própria resposta declara que as FONTES não bastam? O selo não pode dizer o contrário. "Não há norma que proíba…" é conclusão
+ * jurídica, não falta de base, e fica de fora.
+ */
 export function declaresInsufficiency(answer: string): boolean {
   const q = fold(answer).slice(0, 400);
-  return /\bnao (?:ha|encontrei|localizei|consta|existe|foi possivel|foram? (?:encontrad|localizad|identificad)\w*|identifiquei|tenho)\b[^.]{0,80}\b(?:fundament|evidencia|fontes?\b|base\b|trecho|informac|norma)/.test(q)
-    || /\b(?:evidencias|trechos|fontes|normas)\b[^.]{0,60}\b(?:nao (?:trat|sao suficient|permit|abord|mencion|traz|cont[ee]m|inform|respond)|insuficient)/.test(q);
+  return /\bnao (?:ha|encontrei|localizei|identifiquei|existem?|tenho|disponho|foi possivel|foram)\b[^.]{0,60}\b(?:evidencias?|trechos?|fontes?|acervo|informac\w+|fundamento suficiente|base (?:oficial|suficiente|documental|normativa))\b/.test(q)
+    || /\bnao (?:encontrei|localizei|identifiquei)\b[^.]{0,40}\bnormas?\b/.test(q)
+    || /\b(?:evidencias|trechos|fontes|acervo|material)\b[^.]{0,50}\bnao (?:trat|sao suficient|permitem (?:responder|concluir|afirmar)|abord|mencion|traz|cont[ei]|inform|respond|esclarec)/.test(q)
+    || /\b(?:evidencias|trechos|fontes)\b[^.]{0,30}\binsuficient/.test(q);
 }
 
 // ── Reabertura ───────────────────────────────────────────────────────────────

@@ -40,14 +40,15 @@ export function groupBlocks(blocks: readonly DocumentBlock[]): AttachmentBlock[]
   return out;
 }
 
-const MAX_WAITING = 5;
-let waiting = 0;
+const MAX_WAITING = 10;
+const reading = new Set<string>();
 let queue: Promise<unknown> = Promise.resolve();
-/** A leitura roda no processo do servidor: uma por vez, com fila curta, para um pico de anexos não disputar memória com o resto. */
-function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
-  if (waiting >= MAX_WAITING) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Há muitos anexos sendo lidos agora. Tente de novo em instantes." });
-  waiting++;
-  const run = queue.then(work).finally(() => { waiting--; });
+/** A leitura roda no processo do servidor: uma por vez e uma por pessoa, para um pico de anexos não disputar memória nem prender os demais. */
+function oneAtATime<T>(person: string, work: () => Promise<T>): Promise<T> {
+  if (reading.has(person)) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Seu anexo anterior ainda está sendo lido. Aguarde ele terminar." });
+  if (reading.size >= MAX_WAITING) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Há muitos anexos sendo lidos agora. Tente de novo em instantes." });
+  reading.add(person);
+  const run = queue.then(work).finally(() => { reading.delete(person); });
   queue = run.catch(() => undefined);
   return run;
 }
@@ -63,7 +64,7 @@ export async function ingestAttachment(owner: ConversationOwner, file: { buffer:
   const parser = parserRegistry.getForMimeType(mime);
   if (!parser) throw new TRPCError({ code: "UNSUPPORTED_MEDIA_TYPE", message: "Formato não suportado." });
   if (mime === DOCX && docxTooHeavy(file.buffer)) throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: "Este DOCX é pesado demais para uma dúvida pontual. Anexe só a parte que interessa ou salve como PDF." });
-  const result = await oneAtATime(() => parser.safeParse(file.buffer, {
+  const result = await oneAtATime(`${owner.organizationId}:${owner.userId}`, () => parser.safeParse(file.buffer, {
     importSessionId: 0, organizationId: owner.organizationId, sourceFileId: id, sourceFileName: fileName, sourceMimeType: mime, sourceChecksum: checksum, extractionMode: "document",
   }));
   const base = {

@@ -57,6 +57,7 @@ export default function TirarDuvidasHome() {
   const process: LinkedProcess | null = conversationId ? opened.data?.process ?? null : newProcess;
   const showOutgoing = !!outgoing && !turns.some((t) => t.state === "processing" && t.question === outgoing.message);
   const readOnly = !!previousId && !conversationId;
+  const place = conversationId ?? previousId ?? "";
   const empty = !conversationId && !previousId && !outgoing;
 
   // A última pergunta fica no alto da tela, com a resposta logo abaixo; o campo de escrita é fixo e cobriria o fim da lista.
@@ -68,21 +69,30 @@ export default function TirarDuvidasHome() {
   }, [draft]);
 
   const goTo = (path: string) => {
-    viewRef.current += 1;
-    setOutgoing(null); setNewAttachments([]); setNewProcess(null); setDraft(""); setUploading(null); setHistoryOpen(false);
+    setHistoryOpen(false);
+    if ((path.split("=")[1] ?? "") === place) { // "Nova conversa" já estando em uma: recomeça do zero
+      viewRef.current += 1;
+      setOutgoing(null); setNewAttachments([]); setNewProcess(null); setDraft(""); setUploading(null);
+    }
     navigate(path);
     inputRef.current?.focus();
   };
 
-  // Voltar/avançar do navegador também troca de conversa: envio, rascunho e anexo soltos ficam na conversa em que nasceram.
-  const placeRef = useRef(conversationId ?? previousId);
+  // O que está sendo escrito pertence à conversa aberta: ao trocar (histórico ou voltar do navegador) fica guardado e volta com ela.
+  const placeRef = useRef(place);
+  const composing = useRef({ draft, newAttachments, newProcess });
+  // Envio em andamento já levou o anexo e o processo: eles não voltam como soltos.
+  composing.current = outgoing && !outgoing.failed ? { draft, newAttachments: [], newProcess: null } : { draft, newAttachments, newProcess };
+  const parked = useRef(new Map<string, typeof composing.current>());
   useEffect(() => {
-    const place = conversationId ?? previousId;
     if (place === placeRef.current) return;
+    parked.current.set(placeRef.current, composing.current);
     placeRef.current = place;
+    const back = parked.current.get(place);
     viewRef.current += 1;
-    setOutgoing(null); setNewAttachments([]); setNewProcess(null); setDraft(""); setUploading(null);
-  }, [conversationId, previousId]);
+    setOutgoing(null); setUploading(null);
+    setDraft(back?.draft ?? ""); setNewAttachments(back?.newAttachments ?? []); setNewProcess(back?.newProcess ?? null);
+  }, [place]);
 
   const deliver = async (o: Outgoing) => {
     const view = viewRef.current;
@@ -102,6 +112,15 @@ export default function TirarDuvidasHome() {
     } catch (e) {
       if (viewRef.current === view) setOutgoing({ ...o, failed: e instanceof Error ? e.message : "Não consegui enviar." });
     }
+  };
+
+  /** Anexo ou processo escolhido depois da falha entra na nova tentativa (outro envio, com outra chave). */
+  const retry = (o: Outgoing) => {
+    if (uploading) return void toast.info("Aguarde terminar a leitura do anexo para enviar.");
+    const attachmentIds = newAttachments.map((a) => a.id);
+    const processId = o.conversationId ? null : newProcess?.id ?? null;
+    const same = attachmentIds.join() === o.attachmentIds.join() && processId === o.processId;
+    void deliver(same ? o : { ...o, key: nanoid(24), attachmentIds, processId });
   };
 
   /** Só o envio do campo limpa o rascunho; repetir uma pergunta antiga não apaga o que está sendo escrito. */
@@ -196,7 +215,7 @@ export default function TirarDuvidasHome() {
               {outgoing.failed ? (
                 <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-foreground">
                   <p>{outgoing.failed}</p>
-                  <Button size="sm" variant="outline" onClick={() => void deliver(outgoing)}>Tentar de novo</Button>
+                  <Button size="sm" variant="outline" onClick={() => retry(outgoing)}>Tentar de novo</Button>
                   <Button size="sm" variant="ghost" onClick={() => { setDraft(outgoing.message); setOutgoing(null); }}>Editar mensagem</Button>
                 </div>
               ) : <Thinking />}
