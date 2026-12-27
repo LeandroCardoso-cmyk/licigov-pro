@@ -144,6 +144,8 @@ export function pinIssues(req: TemplateComposeRequest): ComposeIssue[] {
 /** Referências oficiais e narrativas de IA: mesmo tenant, pins completos, slots existentes no AST. */
 export function pinsAndNarrativesCheck(
   req: TemplateComposeRequest, aiSlots: readonly string[],
+  /** MINUTA ASSISTIDA — chaves `campo:<variável>` admitidas (só o compositor v2 as informa). */
+  fieldKeys: ReadonlySet<string> = new Set(),
 ): { readonly issues: ComposeIssue[]; readonly narratives: Map<string, AiNarrativeOutput> } {
   const issues: ComposeIssue[] = [];
   for (const [kind, pin] of Object.entries(req.officialDocuments) as [string, OfficialDocumentPin | undefined][]) {
@@ -166,7 +168,7 @@ export function pinsAndNarrativesCheck(
   req.aiNarratives.forEach((a, i) => {
     const p = `aiNarratives[${i}]`;
     if (a.organizationId !== req.organizationId) issues.push({ code: "CROSS_TENANT_REFERENCE", path: p, message: "narrativa de IA de outra organização" });
-    if (!aiSlots.includes(a.slotKey)) issues.push({ code: "AI_SLOT_UNKNOWN", path: p, message: `slot de IA inexistente na revisão: ${String(a.slotKey)}` });
+    if (!aiSlots.includes(a.slotKey) && !fieldKeys.has(a.slotKey)) issues.push({ code: "AI_SLOT_UNKNOWN", path: p, message: `slot de IA inexistente na revisão: ${String(a.slotKey)}` });
     if (!a.executionId || typeof a.text !== "string" || !a.text.trim()) issues.push({ code: "AI_OUTPUT_INVALID", path: p, message: "narrativa exige executionId e texto" });
     if (narratives.has(a.slotKey)) issues.push({ code: "AI_OUTPUT_INVALID", path: p, message: `mais de uma narrativa para o slot ${a.slotKey}` });
     narratives.set(a.slotKey, a);

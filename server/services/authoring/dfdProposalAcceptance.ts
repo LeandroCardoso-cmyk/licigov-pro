@@ -5,8 +5,6 @@
  * servidor gravou ao gerar a proposta (idempotência existente, por órgão + usuário). O ofício é reconferido com trava na MESMA transação da decisão:
  * substituição ou revisão concorrente recusa o registro. Nenhuma tabela, ledger ou caminho de gravação novo.
  */
-import { and, desc, eq, ne } from "drizzle-orm";
-import { importDocumentStaging } from "../../../drizzle/schema";
 import type { TemplatesTx } from "../../db/institutionalTemplates";
 import { DOCUMENT_PROPOSAL_PROFILES } from "../../domain/documentFieldProposals";
 import { isCatalogV2 } from "../../domain/institutionalTemplates/astVersions";
@@ -19,8 +17,8 @@ import { readGovernedRecord } from "../institutionalTemplates/governedFieldsStor
 import type { VariableSource2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import type { VariableCatalogPort } from "../institutionalTemplates/ports";
 import { GENERATE_OP, reviveIdempotent } from "../procurementProcessService";
-import { resolveProcurementContext } from "../canonicalContextService";
-import { processFactsDigest, registeredTextHash, type DfdFieldProposalView } from "./dfdFieldProposalService";
+import type { DfdFieldProposalView } from "./dfdFieldProposalService";
+import { basisTextsChanged, proposalBasisChange } from "./proposalBasis";
 
 /** Início reservado da observação montada pelo servidor: texto livre de pessoa não pode se apresentar como origem conferida. */
 export const VERIFIED_PROPOSAL_MARK = "Proposta de IA com origem conferida pelo servidor";
@@ -79,42 +77,20 @@ export async function resolveDfdProposalAcceptance(p: {
   const basis = set.basis ?? null;
   if (basis && (current?.revision ?? 0) === p.expectedRevision) {
     const now = current?.raw.sections?.PROCESS ?? {};
-    if (Object.entries(basis.texts).some(([path, hash]) => registeredTextHash(now[path]) !== hash)) {
+    if (basisTextsChanged(basis, now)) {
       throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: um dado do processo usado na proposta mudou; nada foi registrado`);
     }
   }
 
   const src = set.source ?? null;
+  const technical = accepted.filter((name) => set.proposals!.find((x) => x.name === name)?.kind === "sugestao_tecnica");
   const origin = src ? `documento importado ${src.stagingId} rev. ${src.revision} (sha256 ${src.contentHash})` : "dados do processo, sem documento importado";
   return {
     note: `${VERIFIED_PROPOSAL_MARK}. Execução ${set.explanation.executionId}, correlação ${set.explanation.correlationId}; ${origin}; campos: ${accepted.join(", ")}`
-      + `${edited.length ? `; alterados antes do registro: ${edited.join(", ")}` : ""}.`,
+      + `${edited.length ? `; alterados antes do registro: ${edited.join(", ")}` : ""}${technical.length ? `; sugestão técnica, sem apoio em documento: ${technical.join(", ")}` : ""}.`,
     beforeInsert: async (tx) => {
-      if (basis && processFactsDigest(await resolveProcurementContext({ organizationId: p.organizationId, processId: p.processId })) !== basis.contextDigest) {
-        throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: o objeto, a unidade ou os itens do processo mudaram depois da proposta; nada foi registrado`);
-      }
-      for (const kind of basis?.absentImports ?? []) {
-        const arrived = await tx.select({ raw: importDocumentStaging.rawContent, reviewed: importDocumentStaging.reviewedContent }).from(importDocumentStaging)
-          .where(and(
-            eq(importDocumentStaging.organizationId, p.organizationId), eq(importDocumentStaging.procurementProcessId, p.processId),
-            eq(importDocumentStaging.documentKind, kind), ne(importDocumentStaging.status, "rejected"),
-          )).orderBy(desc(importDocumentStaging.id)).limit(1).for("update");
-        if (arrived[0] && (arrived[0].reviewed ?? arrived[0].raw).trim()) {
-          throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: um documento foi importado depois da proposta; nada foi registrado`);
-        }
-      }
-      if (!src) return;
-      // Leitura com trava do MESMO documento que a tela usa (o mais recente não descartado): nova importação ou revisão espera esta transação.
-      const [now] = await tx.select({ id: importDocumentStaging.id, revision: importDocumentStaging.revision, contentHash: importDocumentStaging.contentHash })
-        .from(importDocumentStaging)
-        .where(and(
-          eq(importDocumentStaging.organizationId, p.organizationId), eq(importDocumentStaging.procurementProcessId, p.processId),
-          eq(importDocumentStaging.documentKind, src.documentKind ?? "dfd"), ne(importDocumentStaging.status, "rejected"),
-        ))
-        .orderBy(desc(importDocumentStaging.id)).limit(1).for("update");
-      if (!now || now.id !== src.stagingId || now.revision !== src.revision || now.contentHash !== src.contentHash) {
-        throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: o documento importado mudou depois da proposta; nada foi registrado`);
-      }
+      const change = await proposalBasisChange(tx, { organizationId: p.organizationId, processId: p.processId, basis, source: src });
+      if (change) throw new TemplateWorkflowError("STALE_STATE", `${PROPOSAL_SOURCE_CHANGED}: ${change}; nada foi registrado`);
     },
   };
 }

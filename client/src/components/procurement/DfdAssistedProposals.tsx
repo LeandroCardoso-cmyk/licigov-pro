@@ -17,7 +17,7 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
 const SOURCE_CHANGED = "A fonte (documento importado ou dado do processo) mudou depois da proposta, que foi descartada. Confira os dados do processo e gere as propostas de novo.";
 const BTN = "rounded-md border border-input px-2 py-1 text-xs font-medium hover:bg-accent disabled:pointer-events-none disabled:text-muted-foreground";
 
-export default function DfdAssistedProposals({ kind = "dfd", processId, governed, onRecorded, onCompose, initial = null }: {
+export default function DfdAssistedProposals({ kind = "dfd", processId, governed, onRecorded, onCompose, initial = null, provided = null }: {
   /** Documento em elaboração (LICIGOV-FAST-PROCUREMENT-01: o mesmo painel serve DFD, ETP e TR). */
   kind?: "dfd" | "etp" | "tr"; processId: string; governed: GovernedCapture;
   onRecorded: () => void | Promise<unknown>;
@@ -25,6 +25,8 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
   onCompose: () => void | Promise<unknown>;
   /** Propostas já obtidas (testes de apresentação). */
   initial?: DfdProposalSet | null;
+  /** Propostas da minuta assistida recém-elaborada: conferidas e registradas aqui, sem nova chamada de IA. */
+  provided?: DfdProposalSet | null;
 }) {
   const sx = useSubjectScope();
   const utils = trpc.useUtils();
@@ -40,6 +42,7 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
   const recordKeys = React.useRef<Record<string, string>>({});
 
   const reset = () => { setSet(null); setSelected({}); setValues({}); recordKeys.current = {}; };
+  React.useEffect(() => { if (provided) { reset(); setNotice(null); setSet(provided); } }, [provided]);
   const change = (fn: () => void) => { recordKeys.current = {}; fn(); };
 
   const doPropose = async () => {
@@ -134,11 +137,11 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
                       onChange={(e) => { const v = e.target.value; change(() => setValues((s) => ({ ...s, [p.name]: v }))); }}
                       className="mt-1 rounded-md border border-input bg-background px-2 py-1" />
                   ) : (
-                    <textarea aria-label={shortFieldLabel(p.label)} rows={p.kind === "sugestao_redacao" ? 3 : 1} value={values[p.name] ?? p.value} disabled={!canRecord || busy}
+                    <textarea aria-label={shortFieldLabel(p.label)} rows={p.kind === "fato_extraido" ? 1 : 3} value={values[p.name] ?? p.value} disabled={!canRecord || busy}
                       onChange={(e) => { const v = e.target.value; change(() => setValues((s) => ({ ...s, [p.name]: v }))); }}
                       className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1" />
                   )}
-                  <p className="mt-1 text-muted-foreground">{EVIDENCE_LABEL[p.evidence.origin]}: “{p.evidence.excerpt}”</p>
+                  <p className="mt-1 text-muted-foreground">{EVIDENCE_LABEL[p.evidence.origin]}{p.evidence.origin === "nenhuma" ? ": confirme se se aplica a esta contratação." : <>: “{p.evidence.excerpt}”</>}</p>
                 </div>
               ))}
               {canRecord ? (

@@ -3,6 +3,7 @@ import DocumentMarkdownView from "@/components/documents/DocumentMarkdownView";
 import { trpc } from "../../lib/trpc";
 import DemandQuantityNotice from "./DemandQuantityNotice";
 import DfdAssistedProposals from "./DfdAssistedProposals";
+import type { DfdProposalSet } from "./dfdProposalView";
 import DfdComplements from "./DfdComplements";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 import Disclosure from "./Disclosure";
@@ -21,7 +22,8 @@ import { BOUND_KIND_LABEL, SECTION_EDITABLE_KINDS, boundComposeRequest, boundDra
  *  - a pessoa escolhe a versão oficial EXATA de cada documento citado (o servidor nunca escolhe "a última");
  *  - compor/recompor pela rota comum `institutionalTemplates.compose.generate` (M1, idempotência, CAS, confirmação ao substituir edição
  *    humana); pendências preservadas como `[REVISAR: …]`; exportação pela rota comum.
- * Compor a minuta NÃO emite, NÃO publica, NÃO altera etapa e NÃO chama IA (trechos de IA do modelo ficam como pendência).
+ * Compor a minuta NÃO emite, NÃO publica e NÃO altera etapa. Só a ação "Elaborar minuta assistida" chama IA (LICIGOV-FAST MINUTA ASSISTIDA 01): as
+ * propostas aparecem na própria minuta, marcadas com a origem, e nada é registrado; sem IA a composição determinística continua disponível.
  */
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `btd-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
@@ -53,6 +55,12 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   const view = !isContract && pinned ? (withPins.data ?? base.data) : base.data;
 
   const compose = trpc.institutionalTemplates.compose.generate.useMutation();
+  const propose = trpc.procurementProcess.proposeDocumentFields.useMutation();
+  const [proposalSet, setProposalSet] = React.useState<DfdProposalSet | null>(null);
+  const proposeKey = React.useRef<string | null>(null);
+  /** Proposta a usar quando a pessoa confirmar a substituição da minuta editada. */
+  const pendingExecution = React.useRef<string | null>(null);
+  const [assisting, setAssisting] = React.useState(false);
   const save = trpc.procurementProcess.saveReviewableDraft.useMutation();
   const [notice, setNotice] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [needsReplaceConfirm, setNeedsReplaceConfirm] = React.useState(false);
@@ -97,26 +105,55 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   const capturable = !isContract || Object.keys(captureTarget).length > 0;
   // Grupo excludente sem ramo: o servidor devolve as decisões que o controlam entre os campos a registrar.
   const choices = (view.governed?.blockingFields ?? []).filter((f) => f.type === "boolean").map((f) => f.label);
-  const canCompose = canAuthor && view.canCompose && !compose.isPending;
+  const canCompose = canAuthor && view.canCompose && !compose.isPending && !assisting;
+  const assist = (view as { assist?: { available: boolean; executionId: string | null; suggestions: number; current: boolean } | null }).assist ?? null;
+  const keptExecution = assist?.current ? assist.executionId : null;
+  const assistedStale = !!assist?.executionId && !assist.current;
 
-  const doCompose = async (confirmReplace: boolean) => {
+  const doCompose = async (confirmReplace: boolean, execution: string | null = keptExecution, okText?: string) => {
     setNotice(null);
     try {
       // A rota comum identifica o sujeito pelo id (âncora tipada no servidor): o pedido não leva `subjectKind`.
       const r = await compose.mutateAsync(boundComposeRequest({
-        kind: props.kind, processId, title: boundDraftTitle(props.kind, props.reference), pins, draftHash: draft?.contentHash ?? null, confirmReplace,
+        kind: props.kind, processId, title: boundDraftTitle(props.kind, props.reference), pins, draftHash: draft?.contentHash ?? null, confirmReplace, aiExecutionId: execution,
         ...(isContract ? { contractId: props.contractId, legalOpinionId: (view as { legalOpinionId?: string | null }).legalOpinionId ?? null } : {}),
       }));
       setNeedsReplaceConfirm(false);
       await refresh();
-      setNotice({ kind: "ok", text: r.replayed ? "A minuta já corresponde aos dados atuais." : draft ? "Minuta recomposta pelo modelo; a versão anterior fica no histórico." : "Minuta elaborada pelo modelo institucional. Revise as pendências antes de qualquer emissão." });
+      setNotice({ kind: "ok", text: okText ? okText : r.replayed ? "A minuta já corresponde aos dados atuais." : draft ? "Minuta recomposta pelo modelo; a versão anterior fica no histórico." : "Minuta elaborada pelo modelo institucional. Revise as pendências antes de qualquer emissão." });
     } catch (e) {
       const err = e as { message?: string };
-      if (isHumanEditOverwrite(err.message)) { setNeedsReplaceConfirm(true); return; }
+      if (isHumanEditOverwrite(err.message)) { pendingExecution.current = execution; setNeedsReplaceConfirm(true); return; }
       // Resposta perdida ou conflito: o servidor pode já ter outra versão. Relê para a emissão não ficar disponível sobre o texto anterior.
       await refresh();
       setNotice({ kind: "error", text: plainMessage(err.message) ?? "Não foi possível elaborar a minuta." });
     }
+  };
+
+  const doAssist = async () => {
+    setNotice(null);
+    setAssisting(true);
+    try {
+      let set: DfdProposalSet;
+      try {
+        set = await propose.mutateAsync(scoped({ processId: processId!, documentKind: props.kind as "dfd", idempotencyKey: (proposeKey.current ??= newKey()) })) as DfdProposalSet;
+        proposeKey.current = null;
+      } catch (e) {
+        const err = e as { message?: string; data?: { code?: string } };
+        // Resposta do servidor encerra a tentativa; queda de rede ou pedido em andamento repete a MESMA chave (sem segunda chamada de IA).
+        if (err.data?.code && !/GENERATION_IN_PROGRESS/.test(err.message ?? "")) proposeKey.current = null;
+        const why = plainMessage(err.message) ?? "A IA não respondeu.";
+        // Sem IA a minuta sai com os dados do processo; a que já existe não é tocada.
+        if (!draft) await doCompose(false, null, `Minuta elaborada só com os dados do processo, sem sugestões da IA. ${why}`);
+        else setNotice({ kind: "error", text: `${why} A minuta atual foi mantida.` });
+        return;
+      }
+      setProposalSet(set);
+      const n = set.proposals.length;
+      await doCompose(false, n > 0 ? set.assistedDraftId ?? null : null, n > 0
+        ? `Minuta assistida elaborada com ${n} ${n === 1 ? "sugestão marcada" : "sugestões marcadas"} para conferência. Nada foi registrado no processo.`
+        : "A IA não encontrou o que propor; a minuta foi elaborada só com os dados do processo.");
+    } finally { setAssisting(false); }
   };
 
   const doSave = async () => {
@@ -165,26 +202,43 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
 
       {canAuthor && model.status === "BOUND" && view.canCompose && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {assist?.available && (
+            <button type="button" disabled={!canCompose} onClick={() => void doAssist()} data-testid={`${props.kind}-assisted-draft`}
+              className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
+              {assisting ? "Elaborando com IA…" : assist.executionId ? "Refazer minuta assistida" : "Elaborar minuta assistida"}
+            </button>
+          )}
           <button type="button" disabled={!canCompose} onClick={() => void doCompose(false)}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground">
-            {compose.isPending ? "Elaborando…" : draft ? "Recompor minuta pelo modelo" : "Elaborar minuta pelo modelo"}
+            className={assist?.available
+              ? "rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent disabled:pointer-events-none disabled:text-muted-foreground"
+              : "rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground"}>
+            {compose.isPending && !assisting ? "Elaborando…" : draft ? "Recompor minuta pelo modelo" : "Elaborar minuta pelo modelo"}
           </button>
+          {(assist?.suggestions ?? 0) > 0 && (
+            <button type="button" disabled={!canCompose} onClick={() => void doCompose(false, null, "Sugestões da IA retiradas da minuta; a versão anterior fica no histórico.")} className="text-xs font-medium underline disabled:text-muted-foreground">Retirar sugestões da IA</button>
+          )}
           {needsReplaceConfirm && (
             <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
               A minuta atual tem conteúdo de outra origem ou alterações feitas por pessoa. Recompor substitui o texto atual (a versão anterior fica no histórico).
-              <button type="button" onClick={() => void doCompose(true)} className="ml-2 font-medium underline">Substituir e recompor</button>
+              <button type="button" onClick={() => void doCompose(true, pendingExecution.current)} className="ml-2 font-medium underline">Substituir e recompor</button>
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground">Elaborar a minuta pelo modelo não emite, não publica, não altera a etapa e não usa IA.</p>
+          <p className="text-[11px] text-muted-foreground">
+            {assist?.available ? "A minuta assistida faz uma chamada de IA: lê o documento importado e os dados do processo e marca cada sugestão para conferência. " : ""}
+            Elaborar a minuta pelo modelo não emite, não publica, não altera a etapa e não usa IA.
+          </p>
         </div>
       )}
 
       {/* Propostas no ETP e no TR: só na Licitação (na Contratação Direta, o painel continua restrito ao DFD). */}
       {fastKind && (fastKind === "dfd" || scopedKind === "licitacao") && canAuthor && model.status === "BOUND" && draft?.status !== "aprovado" && view.governed && view.governed.blockingFields.length > 0 && (
-        <DfdAssistedProposals key={processId} kind={fastKind} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} />
+        <DfdAssistedProposals key={processId} kind={fastKind} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} provided={proposalSet} />
       )}
       {fastKind && model.status === "BOUND" && draft?.composedByTemplate && !view.itemsQuantity?.draftOutdated && review?.issues.some((i) => i.code === "SOURCE_CHANGED") && (
         <p role="status" data-testid={`${fastKind}-source-changed`} className="text-xs text-amber-700 dark:text-amber-300">Há dados do processo mais recentes do que esta minuta. Recomponha para incluí-los; nada é alterado automaticamente.</p>
+      )}
+      {assistedStale && (
+        <p role="status" data-testid={`${props.kind}-assisted-stale`} className="text-xs text-amber-700 dark:text-amber-300">O documento importado ou os dados do processo mudaram depois das sugestões da IA que estão na minuta. Ao recompor, elas saem; para obter novas, refaça a minuta assistida.</p>
       )}
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={`text-xs ${notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}`}>{notice.text}</p>}
 

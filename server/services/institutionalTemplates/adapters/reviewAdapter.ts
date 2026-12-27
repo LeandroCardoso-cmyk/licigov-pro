@@ -13,6 +13,7 @@ import { getDb } from "../../../db/connection";
 import { listDecisionsBySubjectPrefix } from "../../../db/institutionalDecisions";
 import { TemplatePersistenceError } from "../../../db/institutionalTemplates";
 import type { AiNarrativeAcceptance, HumanEditLink, StructuralDeviationAcknowledgment, StructuralDeviationKind } from "../../../domain/institutionalTemplates/revalidation";
+import { SUGGESTION_KINDS } from "../../../domain/institutionalTemplates/assistedDraft";
 import type { AiNarrativeOutput } from "../../../domain/institutionalTemplates/composer";
 import { SLOT_RESOLUTION_TYPES, type SlotResolutionRecord, type SlotResolutionType } from "../../../domain/institutionalTemplates/slotResolution";
 import type { TemplateReviewPort } from "../ports";
@@ -47,6 +48,13 @@ export function createTemplateReviewAdapter(): TemplateReviewPort {
         const narrative = asObject(asObject(r.outputs)?.templateNarrative);
         if (narrative && typeof narrative.slotKey === "string" && typeof narrative.text === "string") {
           out.push({ organizationId, slotKey: narrative.slotKey, executionId: r.id, text: narrative.text });
+        }
+        // MINUTA ASSISTIDA — propostas da mesma execução, uma por campo; entrada fora do formato é ignorada.
+        const fields = asObject(r.outputs)?.templateFields;
+        for (const raw of Array.isArray(fields) ? fields : []) {
+          const f = asObject(raw);
+          const kind = SUGGESTION_KINDS.find((k) => k === f?.kind);
+          if (f && kind && typeof f.slotKey === "string" && typeof f.text === "string" && f.text.trim()) out.push({ organizationId, slotKey: f.slotKey, executionId: r.id, text: f.text, kind });
         }
       }
       return out;

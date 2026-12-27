@@ -7,6 +7,7 @@
  * Aceite exato = (manifest M1, slot, execução, hash do texto): o chamador ecoa execução e hash e eles precisam coincidir
  * com o que o M1 registrou; qualquer divergência recusa sem escrever. Assuntos: `<manifestId>:<sha256(chave)[0..16]>`.
  */
+import { isFieldSuggestion } from "../../domain/institutionalTemplates/assistedDraft";
 import { createHash } from "crypto";
 import type { DecisionSubjectType } from "../../domain/institutionalDecision";
 import type { StructuralDeviationKind } from "../../domain/institutionalTemplates/revalidation";
@@ -39,6 +40,7 @@ export class TemplateReviewService {
   ): Promise<RecordedReview> {
     assertHumanActor(ctx.actor);
     if (input.confirm !== true) throw new TemplateWorkflowError("CONFIRMATION_REQUIRED", "confirmação humana explícita obrigatória para aceitar a narrativa (nada foi alterado)");
+    if (isFieldSuggestion(input.slotKey)) throw new TemplateWorkflowError("VALIDATION_FAILED", "proposta de campo não se aceita no texto: registre o dado no processo e recomponha a minuta");
     const m1 = await this.manifests.getManifest(ctx.organizationId as OrgId, input.manifestId);
     if (!m1 || m1.stage !== "GENERATION" || m1.organizationId !== ctx.organizationId) throw new TemplateWorkflowError("NOT_FOUND", "manifest não encontrado nesta organização");
     const narrative = m1.aiNarratives.find((n) => n.slotKey === input.slotKey);

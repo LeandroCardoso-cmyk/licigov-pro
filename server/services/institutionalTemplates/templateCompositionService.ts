@@ -433,6 +433,8 @@ export interface GenerateTemplatedDocumentParams {
   readonly preliminaryPins?: Partial<Record<DocRefKind2, RequestedPreliminaryPin>>;
   /** Recomposição governada do rascunho existente (nova versão do rascunho; ver `TemplateDraftPort.writeDraft`). */
   readonly recompose?: { readonly expectedContentHash: string; readonly confirmReplace?: boolean };
+  /** MINUTA ASSISTIDA — conferência, na transação da gravação, de que a base das propostas continua a mesma (recusa ⇒ nada é escrito). */
+  readonly beforeWrite?: (tx: TemplateTxExecutor) => Promise<void>;
 }
 
 export interface GenerateTemplatedDocumentResult {
@@ -680,6 +682,7 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
     if (params.subjectKind === "direta" && params.documentKind !== "extincao" && params.documentKind !== "contrato") {
       await assertDirectInstructionWritableTx(tx as unknown as ProcurementExecutor, params.organizationId, params.subjectId, "Composição por modelo institucional");
     }
+    await params.beforeWrite?.(tx);
     // PROMPT 14.3.1 (Frente A) — PONTO DE CONSISTÊNCIA: antes de qualquer leitura/escrita, trava as minutas referenciadas e reconfirma a
     // referência exata do M1 (inclusive no replay/ressincronização). Mudou desde a validação ⇒ nada é gravado.
     if (m1.preliminaryDocRefs?.length) {
@@ -778,6 +781,10 @@ export interface PromotionTemplateIssuanceHook {
     readonly content: string; readonly contentHash: string; readonly actorUserId: number; readonly correlationId: string;
   }): Promise<TemplateIssuancePreparation | null>;
 }
+
+/** Só as saídas que o M1 registrou: a execução assistida tem uma por campo e a minuta pode ter usado parte delas. */
+const narrativesOf = (m1: GenerationManifest, outputs: readonly AiNarrativeOutput[]): AiNarrativeOutput[] =>
+  outputs.filter((o) => m1.aiNarratives.some((n) => n.executionId === o.executionId && n.slotKey === o.slotKey));
 
 /** Recompõe com as fontes ATUAIS a mesma revisão/rascunho/narrativas do M1 (para a revalidação). */
 /**
@@ -897,7 +904,7 @@ export async function inspectTemplateReview(
   }
   await assertEnabled(ports, input.organizationId);
   const t = await loadExactTemplate(ports, input.organizationId, m1.templateIdentityId, m1.templateRevisionId);
-  const outputs = m1.aiNarratives.length ? await ports.review.loadAiOutputs(input.organizationId, m1.aiNarratives.map((n) => n.executionId)) : [];
+  const outputs = m1.aiNarratives.length ? narrativesOf(m1, await ports.review.loadAiOutputs(input.organizationId, m1.aiNarratives.map((n) => n.executionId))) : [];
   const [humanEdits, aiAcceptances, acknowledgments, slotResolutions] = await Promise.all([
     ports.review.listHumanEdits(input.organizationId, m1.generatedDocumentId, m1.composedOutputHash),
     ports.review.listAiAcceptances(input.organizationId, m1.id),
@@ -1034,7 +1041,7 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
 
       // Narrativas de IA auditáveis: o texto recarregado precisa ser EXATAMENTE o registrado no M1.
       const outputs = m1.aiNarratives.length
-        ? await ports.review.loadAiOutputs(input.organizationId, m1.aiNarratives.map((n) => n.executionId))
+        ? narrativesOf(m1, await ports.review.loadAiOutputs(input.organizationId, m1.aiNarratives.map((n) => n.executionId)))
         : [];
       for (const n of m1.aiNarratives) {
         const o = outputs.find((x) => x.executionId === n.executionId && x.slotKey === n.slotKey && x.organizationId === input.organizationId);

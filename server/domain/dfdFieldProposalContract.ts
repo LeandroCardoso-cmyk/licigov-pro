@@ -5,11 +5,14 @@
  * `{ campo, valor, evidencia }`. O SERVIDOR decide o que cada campo admite e revalida tudo:
  *  - `fact`    → só o que está ESCRITO na fonte: valor literal dentro de um trecho literal do documento;
  *  - `writing` → sugestão de redação apoiada em trecho literal (documento ou fato registrado), sem número não confirmado e sem ato;
+ *  - `technical` → sugestão técnica usual para o objeto, SEM apoio em documento e identificada assim: só texto genérico, sem fato, número, ato,
+ *                 norma, preço, consulta, marca ou conclusão (LICIGOV-FAST MINUTA ASSISTIDA 01);
  *  - `human`   → decisão, designação ou classificação: a IA nunca propõe valor; no máximo aponta o trecho em que o documento toca no assunto.
  * O que não passa vira LACUNA com pergunta objetiva. Nada aqui grava dado. Puro e determinístico (replay seguro).
  */
 import { z } from "zod";
 import { interpretJustificationOutput, moveInlineGapsOutOfText } from "./dfdJustificationContract";
+import type { SuggestionKind } from "./institutionalTemplates/assistedDraft";
 
 export const DFD_FIELD_PROPOSAL_CONTRACT_VERSION = "dfd-campos-contrato/1";
 /** Limite do documento enviado à IA (ofícios são curtos); acima disso o servidor avisa que só o início foi considerado. */
@@ -19,9 +22,14 @@ const MIN_EVIDENCE = 8;
 /** Em fato, a evidência já contém o valor literal: um cargo curto ("Diretor") basta. */
 const MIN_FACT_EVIDENCE = 4;
 
-export type ProposalMode = "fact" | "writing" | "human";
+export type ProposalMode = "fact" | "writing" | "technical" | "human";
 export interface FieldPolicy { readonly mode: ProposalMode; readonly question: string; readonly instruction?: string; readonly documentOnly?: boolean; readonly cue?: RegExp; readonly min?: number; readonly max?: number }
 
+/** Unidade requisitante escrita no documento: aparece na minuta como extraída; o registro continua sendo na unidade do processo. */
+export const REQUESTING_UNIT_POLICY: FieldPolicy = {
+  mode: "fact", question: "Qual unidade solicita a contratação?", instruction: "o nome da unidade, setor ou secretaria que solicita a contratação", max: 200,
+  cue: /unidade|secretaria|setor|departamento|diretoria|funda[çc]|coordena/i,
+};
 /** Campos do catálogo do DFD (nomes exatos). Campo fora desta lista é tratado como `human` (nunca recebe valor da IA). */
 export const DFD_PROPOSAL_POLICY: Readonly<Record<string, FieldPolicy>> = {
   "dfd.justificativaNecessidade": { mode: "writing", documentOnly: true, question: "Qual problema ou necessidade a contratação resolve?", instruction: "o problema a resolver, só com o que o documento descreve" },
@@ -46,6 +54,7 @@ export const DFD_PROPOSAL_POLICY: Readonly<Record<string, FieldPolicy>> = {
   "dfd.indicacaoGestaoFiscalizacao": { mode: "human", question: "Quem a unidade indica para gestão e fiscalização?", cue: /gest|fiscal/i },
   "dfd.contratacoesVinculadas": { mode: "human", question: "Quais contratações vigentes ou planejadas se relacionam com esta?", cue: /contrat|ata\b/i },
   "decisao.situacaoPca": { mode: "human", question: "A demanda está prevista no plano de contratações anual?", cue: /pca|plano/i },
+  "processo.secretariaRequisitante": REQUESTING_UNIT_POLICY,
   "processo.naturezaObjeto": { mode: "human", question: "Qual a natureza do objeto (bem ou serviço, comum ou especial)?" },
 };
 /** Política por campo; sem política informada vale a do DFD. ETP e TR têm as próprias (`documentFieldProposals.ts`). */
@@ -149,9 +158,10 @@ export const datesIn = (text: string): string[] => datesAt(text).map((x) => x.is
 // ─── Interpretação ────────────────────────────────────────────────────────────
 
 export interface ProposalField { readonly name: string; readonly label: string; readonly type: string }
-export interface ProposalEvidence { readonly origin: "documento" | "processo"; readonly excerpt: string }
+/** `nenhuma` ⇒ sugestão técnica: não há trecho que a sustente e a tela diz isso. */
+export interface ProposalEvidence { readonly origin: "documento" | "processo" | "nenhuma"; readonly excerpt: string }
 export interface DfdFieldProposal {
-  readonly name: string; readonly label: string; readonly kind: "fato_extraido" | "sugestao_redacao"; readonly value: string; readonly evidence: ProposalEvidence;
+  readonly name: string; readonly label: string; readonly kind: SuggestionKind; readonly value: string; readonly evidence: ProposalEvidence;
 }
 export interface DfdFieldGap { readonly name: string; readonly label: string; readonly question: string; readonly mention: string | null }
 export interface DfdFieldDivergence { readonly name: string; readonly label: string; readonly documentValue: string; readonly registeredValue: string; readonly excerpt: string }
@@ -173,6 +183,20 @@ const NUMBER_WORD = /(?<!\p{L})(dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|n
 const NOT_INFORMED = /^\W*(n\/a\b|n\.?a\.?$|(ainda\s+)?n[ãa]o\s+((foi|foram|est[áa])\s+)?(se\s+aplica|informad|consta|definid|h[áa]\s+(informa|previs))|a\s+(ser\s+)?(defini[rd]|preenc|informa[rd]|confirma[rd])|em\s+branco|pendente(\s+de|\W*$)|revisar\b|sem\s+informa[çc]|$)/i;
 /** Ausência declarada, com ou sem rótulo ("PCA: não informado"), não é informação. */
 const isAbsence = (s: string): boolean => NOT_INFORMED.test(s) || NOT_INFORMED.test(s.replace(/^[^:|]{1,40}[:|]\s*/, ""));
+/**
+ * Sugestão técnica não afirma fato, ato, consulta, preço, norma, fornecedor, habilitação, decisão do certame nem conclusão: nada disso existe sem fonte.
+ * Na dúvida o texto é descartado e o campo continua pendente.
+ */
+const TECHNICAL_FORBIDDEN = new RegExp([
+  "(?:foi|foram|houve|havia|haver[áa]\\s+sido|tem\\s+sido|realizou|realizaram|constatou|constataram|verificou|verificaram|consultou|consultaram|levantou|pesquisou|comprovou|demonstrou|apurou|identificou)(?:-se)?(?!\\p{L})",
+  "(?:conforme|segundo|de\\s+acordo\\s+com)\\s+(?:o\\s+|a\\s+|os\\s+|as\\s+)?(?:pesquisa|levantamento|estudo|parecer|laudo|consulta|hist[óo]rico|dados|contrato|relat[óo]rio|of[íi]cio|documento)",
+  "norma\\p{L}*\\s+(?:t[ée]cnic|regulament|legal|vigente)", "nbr", "abnt", "iso(?!\\p{L})", "inmetro", "anvisa", "conama", "resolu[çc][ãa]o", "decreto", "portaria", "instru[çc][ãa]o\\s+normativa", "lei(?!\\p{L})", "leis(?!\\p{L})", "legisla[çc]", "artigo", "s[úu]mula", "ac[óo]rd[ãa]o",
+  "pre[çc]o", "cota[çc]", "valor\\s+(?:estimad|de\\s+mercado|m[ée]dio|total)", "r\\$", "mercado", "vantajos", "economicidade", "mais\\s+econ[ôo]mic", "menor\\s+custo",
+  "vi[áa]vel", "viabilidade", "invi[áa]vel", "n[ãa]o\\s+se\\s+aplica", "inaplic[áa]vel", "n[ãa]o\\s+h[áa]", "inexist",
+  "marca(?!\\p{L})", "marcas(?!\\p{L})", "fabricante\\s+\\p{Lu}", "habilita[çc]", "atestado", "certid", "certifica", "qualifica[çc][ãa]o\\s+(?:t[ée]cnica|econ[ôo]mic)",
+  "preg[ãa]o", "concorr[êe]ncia", "modalidade", "crit[ée]rio\\s+de\\s+julgamento", "maior\\s+desconto", "registro\\s+de\\s+pre", "parcelament", "fracionament", "lote\\s+[úu]nico", "consórcio", "subcontrat",
+  "assinad", "assinatura", "parecer", "autoridade\\s+competente\\s+\\p{L}+(?:ou|iu|eu)(?!\\p{L})",
+].map((x) => `(?<!\\p{L})(?:${x})`).join("|"), "iu");
 const UNSAFE = /https?:|www\.|@|<[a-z/!]|\]\(/i;
 
 export class DfdProposalContractError extends Error { readonly name = "DfdProposalContractError"; }
@@ -246,7 +270,8 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
   };
 
   // Fatos primeiro: a divergência de quantidade restringe os números aceitos nas redações.
-  const ordered = [...raw].sort((a, b) => Number(proposalModeOf(a.campo, rules) === "writing") - Number(proposalModeOf(b.campo, rules) === "writing"));
+  const isProse = (campo: string) => ["writing", "technical"].includes(proposalModeOf(campo, rules));
+  const ordered = [...raw].sort((a, b) => Number(isProse(a.campo)) - Number(isProse(b.campo)));
   for (const r of ordered) {
     const drop = (reason: ProposalDiscard) => { discarded.push({ name: r.campo.slice(0, 80), reason }); };
     const field = pending.get(r.campo) ?? registered.get(r.campo);
@@ -254,7 +279,8 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
     if (!field || !policy || r.campo === CONTACT) { drop("campo_nao_solicitado"); continue; }
     if (seen.has(r.campo)) { drop("duplicado"); continue; }
     seen.add(r.campo);
-    const evidence = evidenceOf(r.evidencia, policy.mode === "fact" ? MIN_FACT_EVIDENCE : MIN_EVIDENCE);
+    const technical = policy.mode === "technical";
+    const evidence: ProposalEvidence | null = technical ? { origin: "nenhuma", excerpt: "" } : evidenceOf(r.evidencia, policy.mode === "fact" ? MIN_FACT_EVIDENCE : MIN_EVIDENCE);
     if (!evidence) { drop("sem_evidencia_na_fonte"); continue; }
     if (hasInstructionLikeText(evidence.excerpt)) { drop("instrucao_no_documento"); continue; }
     if (policy.mode === "human") {
@@ -263,7 +289,7 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
       continue;
     }
     const value = r.valor.replace(/\s+/g, " ").trim();
-    if (isAbsence(value) || isAbsence(evidence.excerpt) || MASK_MARK.test(value)) { drop("nao_informado"); continue; }
+    if (isAbsence(value) || (!technical && isAbsence(evidence.excerpt)) || MASK_MARK.test(value)) { drop("nao_informado"); continue; }
     if (policy.mode === "fact") {
       if (evidence.origin !== "documento") { drop("sem_evidencia_na_fonte"); continue; }
       let final = value;
@@ -291,6 +317,7 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
     if (policy.documentOnly && evidence.origin !== "documento") { drop("sem_evidencia_na_fonte"); continue; }
     if (UNSAFE.test(value) || hasInstructionLikeText(value)) { drop("texto_nao_documental"); continue; }
     if (ACT.test(value) || RESERVED_TOPIC.test(value) || (ACT_PARTICIPLE.test(value) && ACT_OBJECT.test(value))) { drop("ato_ou_decisao"); continue; }
+    if (technical && TECHNICAL_FORBIDDEN.test(value)) { drop("ato_ou_decisao"); continue; }
     const allowed = numbersOf(p.facts);
     if (divergences.length === 0) for (const x of numbersOf(evidence.excerpt)) allowed.add(x);
     const words = new Set(`${p.facts} ${divergences.length === 0 ? evidence.excerpt : ""}`.toLowerCase().match(NUMBER_WORD) ?? []);
@@ -300,7 +327,7 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
         .replace(NUMBER_WORD, (n: string) => (words.has(n.toLowerCase()) ? n : `[REVISAR: ${n}]`)));
     const text = moveInlineGapsOutOfText(checked).paragraphs.join(" ").trim();
     if (text.length < 40) { drop("texto_nao_documental"); continue; }
-    proposals.set(r.campo, { name: r.campo, label: field.label, kind: "sugestao_redacao", value: text, evidence });
+    proposals.set(r.campo, { name: r.campo, label: field.label, kind: technical ? "sugestao_tecnica" : "sugestao_redacao", value: text, evidence });
   }
 
   const contact = doc !== null && pending.has(CONTACT) ? contactOf(doc) : null;

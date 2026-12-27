@@ -16,6 +16,7 @@
  * O M2 é DERIVADO do M1 (INSERT-only; o M1 nunca é reescrito) com `documentContentHash`, `humanEditRefs` e o registro
  * da revalidação (`checkedAt` fora de qualquer hash). Id do M2 determinístico ⇒ retry da transação não duplica efeito.
  */
+import { isFieldSuggestion } from "./assistedDraft";
 import { sha256Hex } from "../canonicalJson";
 import type { ComposedDocument, ComposeIssue } from "./composer";
 import {
@@ -169,7 +170,9 @@ export function sourceRefreshRecompositionAllowed(previous: GenerationManifest |
   if (changedAuthorities(previous, next).length > 0) return true;
   // MINUTA PRIMEIRO — mesmas fontes e narrativas, mas o sistema passou a redigir o modelo de outra forma (ex.: afirmação sem registro virou
   // pendência). Sem este caminho, a minuta anterior ficaria recusada na emissão e sem como ser recomposta.
-  return previous.composedOutputHash !== next.composedOutputHash && JSON.stringify(previous.aiNarratives) === JSON.stringify(next.aiNarratives);
+  // MINUTA ASSISTIDA — proposta de campo (`campo:`) entra e sai da minuta por ação da pessoa; não é narrativa aceita de trecho do modelo.
+  const narratives = (m: GenerationManifest) => JSON.stringify(m.aiNarratives.filter((n) => !isFieldSuggestion(n.slotKey)));
+  return previous.composedOutputHash !== next.composedOutputHash && narratives(previous) === narratives(next);
 }
 
 /** Cadeia de edições: começa no texto composto, é contígua e termina exatamente no conteúdo emitido. */
