@@ -233,7 +233,7 @@ export default function TirarDuvidasHome() {
                 <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-foreground">
                   <p>{outgoing.failed}</p>
                   <Button size="sm" variant="outline" onClick={() => retry(outgoing)}>Tentar de novo</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { editedKeys.current = [outgoing.key, ...outgoing.replaces].slice(0, 5); setDraft(outgoing.message); setOutgoing(null); }}>Editar mensagem</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { editedKeys.current = [outgoing.key, ...outgoing.replaces].slice(0, 5); setDraft(outgoing.message); setOutgoing(null); inputRef.current?.focus(); }}>Editar mensagem</Button>
                 </div>
               ) : <Thinking />}
             </div>

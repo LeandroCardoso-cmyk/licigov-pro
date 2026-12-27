@@ -2220,8 +2220,8 @@
     "semantic_hash": ""
   },
   "client/src/components/tirar-duvidas/TirarDuvidasHome.tsx": {
-    "mtime": 1798404342.847333,
-    "ast_hash": "646985e6dd6f82e6d084d2ec13ebc86f",
+    "mtime": 1798404823.8069797,
+    "ast_hash": "98c30e70bd890d670b50463ab5c4f748",
     "semantic_hash": ""
   },
   "client/src/components/tr-items/ExistingItemsList.tsx": {
@@ -5100,7 +5100,7 @@
     "semantic_hash": ""
   },
   "drizzle/meta/_journal.json": {
-    "mtime": 1798404219.6681118,
+    "mtime": 1798404823.6909797,
     "ast_hash": "5456e9e41233bf240b1981dc3cb1fab6",
     "semantic_hash": ""
   },
@@ -5110,7 +5110,7 @@
     "semantic_hash": ""
   },
   "drizzle/schema.ts": {
-    "mtime": 1798404219.6681118,
+    "mtime": 1798404823.6909797,
     "ast_hash": "609394eb05c0e5434a7c7ae8ee244490",
     "semantic_hash": ""
   },
@@ -10570,7 +10570,7 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1798404219.6629438,
+    "mtime": 1798404823.6909797,
     "ast_hash": "9a52490ab3123c13fc4ebd4bcd497f0b",
     "semantic_hash": ""
   },
@@ -13735,7 +13735,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-t2-schema-guard.test.ts": {
-    "mtime": 1798404219.7589438,
+    "mtime": 1798404823.7989798,
     "ast_hash": "63d57100189f083bad0746db56f36e59",
     "semantic_hash": ""
   },
@@ -14870,7 +14870,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-governance-v2-transition.test.ts": {
-    "mtime": 1798404219.7589438,
+    "mtime": 1798404823.7989798,
     "ast_hash": "69de1a6853f2e4e77b0394a4d2326e93",
     "semantic_hash": ""
   },
@@ -17055,7 +17055,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0327-migration-mysql-smoke.test.ts": {
-    "mtime": 1798404219.7589438,
+    "mtime": 1798404823.7989798,
     "ast_hash": "2f35cb19424baba1815ff6f2e963aa01",
     "semantic_hash": ""
   },
@@ -19385,7 +19385,7 @@
     "semantic_hash": ""
   },
   "docs/audits/EXPANSAO_V21_COORDINATION.md": {
-    "mtime": 1798404219.6629438,
+    "mtime": 1798404823.6909797,
     "ast_hash": "1281a29021bbf40bb23fde0451106854",
     "semantic_hash": ""
   },
@@ -19450,12 +19450,12 @@
     "semantic_hash": ""
   },
   "server/domain/assistantConversation.ts": {
-    "mtime": 1798404342.8458762,
+    "mtime": 1798404590.8829658,
     "ast_hash": "b1e2fa4a1a54f6a94d5a9efaecf178f7",
     "semantic_hash": ""
   },
   "server/domain/assistantHandoff.ts": {
-    "mtime": 1798404342.8460784,
+    "mtime": 1798404590.8829658,
     "ast_hash": "b9401ba496d9b0292861faba807fb39f",
     "semantic_hash": ""
   },
@@ -19465,7 +19465,7 @@
     "semantic_hash": ""
   },
   "server/routers/assistantRouter.ts": {
-    "mtime": 1798404342.8466127,
+    "mtime": 1798404590.8829658,
     "ast_hash": "072ff0ece7bcc41fce1ed7e1f42f4914",
     "semantic_hash": ""
   },
@@ -19485,7 +19485,7 @@
     "semantic_hash": ""
   },
   "server/services/assistantConversationService.ts": {
-    "mtime": 1798404342.846385,
+    "mtime": 1798404590.8829658,
     "ast_hash": "326dc346e2f556895ed265f23fcb1b5c",
     "semantic_hash": ""
   },
@@ -19495,17 +19495,17 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-e-audit-fixes.test.ts": {
-    "mtime": 1798404439.926772,
+    "mtime": 1798404590.8789659,
     "ast_hash": "c350438a2a8f5d86c39a34e09be17764",
     "semantic_hash": ""
   },
   "server/services/assistantDocxGuard.ts": {
-    "mtime": 1798404439.9263637,
+    "mtime": 1798404590.8829658,
     "ast_hash": "75965737e2b7baadf063ebea2d0c13e5",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/laterMigrations.ts": {
-    "mtime": 1798404219.7589438,
+    "mtime": 1798404823.7949798,
     "ast_hash": "a3366ca2b0531883d768f9fbdbdee64f",
     "semantic_hash": ""
   }
