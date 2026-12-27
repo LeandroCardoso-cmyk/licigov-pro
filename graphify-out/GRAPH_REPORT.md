@@ -1,7 +1,7 @@
 # Graph Report - wt-mcp  (2026-12-27)
 
 ## Corpus Check
-- 3851 files · ~7,086,037 words
+- 3851 files · ~7,086,059 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5318ca4a`
+- Built from commit: `fd4ad5fc`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

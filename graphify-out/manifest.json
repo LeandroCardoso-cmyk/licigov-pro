@@ -19480,8 +19480,8 @@
     "semantic_hash": ""
   },
   "server/routers/mcpConnectionsRouter.ts": {
-    "mtime": 1798403534.8131266,
-    "ast_hash": "f265eb5ecac34bf26b1d2455b2d1514a",
+    "mtime": 1798404551.8264792,
+    "ast_hash": "2003ea6989e641cab5b5c2750d574074",
     "semantic_hash": ""
   },
   "server/services/mcp/authorizationService.ts": {

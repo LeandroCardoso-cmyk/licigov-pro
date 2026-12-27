@@ -89,12 +89,13 @@ export const mcpConnectionsRouter = router({
       const action = `politica.${input.enabled ? "ligada" : "desligada"}`;
       const mode = input.enabled && input.writeEnabled ? "escrita" : "consulta";
       await audit(ctx.organizationId, ctx.user.id, action, mode, ctx.correlationId, "started"); // sem trilha, a política não muda
+      const finish = (outcome: "ok" | "denied") => audit(ctx.organizationId, ctx.user.id, action, mode, ctx.correlationId, outcome).catch(() => undefined);
       const saved = await deps.store.savePolicy({
         organizationId: ctx.organizationId, enabled: input.enabled, writeEnabled: input.enabled && input.writeEnabled,
         expectedRowVersion: input.expectedRowVersion, userId: ctx.user.id, correlationId: ctx.correlationId,
       });
+      await finish(saved ? "ok" : "denied");
       if (!saved) throw new TRPCError({ code: "CONFLICT", message: "A política foi alterada por outra pessoa. Recarregue a página." });
-      await audit(ctx.organizationId, ctx.user.id, action, mode, ctx.correlationId).catch(() => undefined);
       return { success: true };
     }),
 
@@ -108,8 +109,8 @@ export const mcpConnectionsRouter = router({
   }),
 });
 
-async function audit(organizationId: number, userId: number, tool: string, objectRef: string, correlationId: string, outcome: "started" | "ok" = "ok"): Promise<void> {
-  await deps.store.appendLog({ organizationId, userId, connectionId: "", clientId: "licigov", tool, outcome, errorCode: null, objectRef, correlationId, durationMs: 0 });
+async function audit(organizationId: number, userId: number, tool: string, objectRef: string, correlationId: string, outcome: "started" | "ok" | "denied" = "ok"): Promise<void> {
+  await deps.store.appendLog({ organizationId, userId, connectionId: "", clientId: "licigov", tool, outcome, errorCode: outcome === "denied" ? "CONFLICT" : null, objectRef, correlationId, durationMs: 0 });
 }
 
 async function revoke(p: { id: string; organizationId: number; userId?: number; actor: number; reason: string; correlationId: string }): Promise<void> {
