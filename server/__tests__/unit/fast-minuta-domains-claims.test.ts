@@ -40,7 +40,7 @@ describe("afirmações com registro parcial e completo", () => {
 it("licitação deserta: menos de 1 ano só com data no registro e referência do próprio processo", () => {
   const text = (previous: string, base?: string, issued?: string) => render("Dispensa por licitação deserta", { "cd.licitacaoAnterior": previous, "cd.resultadoLicitacaoAnterior": "foi deserta", "julgamento.dataOrcamentoEstimado": base, "documento.dataEmissao": issued });
   for (const ok of ["PE 1/2026, de 10/03/2026", "PE 1/2026 (2026-03-10)", "PE 1/2026, de 10 de março de 2026"]) expect(text(ok, "2026-10-01")).toContain("realizada há menos de 1 (um) ano");
-  for (const [previous, base, issued] of [["PE 1/2026", "2026-10-01"], ["Pregão 10/2019, de 01/02/2019", "2026-10-01"], ["PE 1/2026, de 10/03/2026"], ["PE 1/2026, de 31/02/2026", "2026-10-01"], ["PE 1/2026, de 10/03/2026", "2026-10-01", "2027-03-11"]])
+  for (const [previous, base, issued] of [["PE 1/2026", "2026-10-01"], ["Pregão 10/2019, de 01/02/2019", "2026-10-01"], ["PE 1/2026, de 10/03/2026"], ["PE 1/2026, de 31/02/2026", "2026-10-01"], ["PE 1/2026, de 10/03/2026", "2026-02-01"], ["PE 1/2026, sessão em 10/03/2026, publicado em 01/03/2026", "2026-10-01"], ["PE 1/2026, de 10/03/2026", "2026-10-01", "2027-03-11"]])
     expect(text(previous, base, issued), previous).not.toContain("realizada há menos");
 });
 

@@ -133,8 +133,8 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
     </Disclosure>
   );
 
-  // Lacuna normal da minuta já aparece no texto e na contagem; aqui só o que impede usar a versão atual (dados mudaram, versão divergente…).
-  const staleIssues = state.draft && state.review?.status === "BLOCKED" ? state.review.issues.filter((i) => !/^DRAFT_GAP_|^UNRESOLVED_MARKERS$/.test(i.code)) : [];
+  // Lacuna ou dado reaproveitado na primeira minuta já aparece no texto e na contagem; aqui só o que impede usar a versão atual (dados mudaram, versão divergente…).
+  const staleIssues = state.draft && state.review?.status === "BLOCKED" ? state.review.issues.filter((i) => !/^DRAFT_GAP_|^DRAFT_FACT_NOT_REGISTERED$|^UNRESOLVED_MARKERS$/.test(i.code)) : [];
   return (
     <div className="mt-1 w-full max-w-2xl space-y-2 rounded-md border border-border p-2 text-left text-[11px]" data-testid="instrument-fields-panel">
       {state.canonical.length > 0 && (

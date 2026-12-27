@@ -91,7 +91,7 @@ describe("InstrumentFieldsPanel — linguagem do servidor público, contexto som
     expect(html).toContain("não aprova, não formaliza e não assina");
   });
   it("minuta primeiro: elaborar e ler vêm antes; os dados ficam recolhidos, com a contagem, e a divergência já vem aberta", () => {
-    st.data = { ...READY, draft: { id: "d1", title: "Minuta sintética", content: "Cláusula sintética [REVISAR: prazo]", contentHash: "h", processId: "p1", subjectKind: "licitacao" }, review: { status: "BLOCKED", issues: [{ code: "DRAFT_GAP_MISSING_VALUE", message: "aditivo.x: dado ainda não informado" }], unresolvedMarkers: 1 } };
+    st.data = { ...READY, draft: { id: "d1", title: "Minuta sintética", content: "Cláusula sintética [REVISAR: prazo]", contentHash: "h", processId: "p1", subjectKind: "licitacao" }, review: { status: "BLOCKED", issues: [{ code: "DRAFT_GAP_MISSING_VALUE", message: "aditivo.x: dado ainda não informado" }, { code: "DRAFT_FACT_NOT_REGISTERED", message: "registre para emitir" }], unresolvedMarkers: 1 } };
     const html = render();
     expect(html).not.toContain("instrument-draft-stale");   // lacuna da primeira minuta não é minuta desatualizada
     st.data = { ...(st.data as object), review: { status: "BLOCKED", issues: [{ code: "SOURCE_CHANGED", message: "as fontes mudaram" }], unresolvedMarkers: 1 } };

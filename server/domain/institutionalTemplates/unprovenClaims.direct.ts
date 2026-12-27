@@ -42,12 +42,15 @@ const datesIn = (v: unknown): string[] => {
 };
 /**
  * Licitação anterior com UMA data no próprio registro (o campo pede modalidade, número e data) e menos de 1 ano antes das datas canônicas que o
- * documento já tem: a data-base do orçamento e, na emissão, a do documento. Sem data para comparar, não há prova.
+ * documento tem; ao menos uma delas precisa ser posterior à licitação, senão nada foi comparado. LACUNA: na Contratação Direta a data de emissão
+ * não chega à composição, então a referência é a data-base do orçamento; o prazo até a emissão continua sendo conferência de quem revisa.
  */
 const previousTenderWithinYear = (v: ClaimValues): boolean => {
   const tender = datesIn(v["cd.licitacaoAnterior"]);
   const references = [v["julgamento.dataOrcamentoEstimado"], v["documento.dataEmissao"]].flatMap(datesIn);
-  return tender.length === 1 && references.length > 0 && references.every((r) => r < `${Number(tender[0].slice(0, 4)) + 1}${tender[0].slice(4)}`);
+  if (tender.length !== 1) return false;
+  const limit = `${Number(tender[0].slice(0, 4)) + 1}${tender[0].slice(4)}`;
+  return references.some((r) => r >= tender[0]) && references.every((r) => r < limit);
 };
 const claim = (c: UnprovenClaim): UnprovenClaim => Object.freeze(c);
 
@@ -146,7 +149,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     claims: [
       claim({
         claim: ", realizada há menos de 1 (um) ano, ", before: " ", after: " Resultado: ",
-        missing: "licitação anterior há menos de 1 ano ainda não demonstrada; informe modalidade, número e data", proven: previousTenderWithinYear,
+        missing: "licitação anterior há menos de 1 ano ainda não demonstrada; informe modalidade, número e uma única data", proven: previousTenderWithinYear,
       }),
       claim({
         claim: ", e esta contratação mantém todas as condições definidas no respectivo edital", before: "; ",

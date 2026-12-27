@@ -202,9 +202,9 @@ export async function getContractFieldsState(p: { organizationId: number; contra
  * Só a transcrição do que uma pessoa registrou entra sozinha na minuta. Conta feita pelo sistema e dado com ressalva de conferência (`note`)
  * continuam como sugestão na tela; decisão nunca entra (o gancho também a descarta). Texto com CPF também espera a escolha da pessoa.
  */
-const CPF_IN_TEXT = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/;
+const CPF_IN_TEXT = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/;
 const transcribed = (facts: readonly RegisteredFact[]): DraftFact[] =>
-  facts.filter((f) => f.nature === "REGISTRADO" && !f.note && !f.path.startsWith("decisoes.") && !CPF_IN_TEXT.test(JSON.stringify(f.value))).map(({ source, path, value, origin }) => ({ source, path, value, origin }));
+  facts.filter((f) => f.nature === "REGISTRADO" && !f.note && !f.path.startsWith("decisoes.") && (typeof f.value === "number" || !CPF_IN_TEXT.test(JSON.stringify(f.value)))).map(({ source, path, value, origin }) => ({ source, path, value, origin }));
 
 /**
  * Campo que uma pessoa já registrou nunca é preenchido por aqui: se a leitura o descartou (ex.: forma que contradiz o tipo da contratação), a
