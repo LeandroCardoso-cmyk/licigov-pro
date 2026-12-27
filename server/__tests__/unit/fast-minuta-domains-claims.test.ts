@@ -15,18 +15,15 @@ const render = (start: string, values: ClaimValues): string => {
 };
 const markers = (text: string) => (text.match(/\[REVISAR:/g) ?? []).length;
 
+const limites = (acrescimos: number, supressoes: number, limite = 25) => [{ rubrica: "Valor inicial atualizado" }, { rubrica: "Acréscimos acumulados", percentual: acrescimos }, { rubrica: "Supressões acumuladas", percentual: supressoes }, { rubrica: "Limite aplicável", percentual: limite }];
+
 describe("afirmações com registro parcial e completo", () => {
   it.each<[string, ClaimValues, ClaimValues, string]>([
-    ["Dispensa por licitação deserta", { "cd.licitacaoAnterior": "PE 1/2026, de 10/03/2026" }, { "cd.licitacaoAnterior": "PE 1/2026, de 10/03/2026", "cd.resultadoLicitacaoAnterior": "foi deserta", "julgamento.dataOrcamentoEstimado": "2026-10-01" }, "mantém todas as condições"],
     ["A despesa foi estimada", { "julgamento.valorEstimado": 100 }, { "julgamento.valorEstimado": 100, "pesquisaPrecos.referencia": { documentId: "d", version: 1 } }, "A despesa foi estimada"],
     ["Os emitentes da garantia", {}, { "extincao.dataNotificacaoGarantidor": "2026-10-01" }, "foram notificados"],
-    ["As alterações quantitativas e qualitativas", { "contrato.quadroLimitesArt125": [] }, { "contrato.quadroLimitesArt125": [{ rubrica: "Acréscimos" }] }, "observam os limites"],
+    ["As alterações quantitativas e qualitativas", { "contrato.quadroLimitesArt125": [] }, { "contrato.quadroLimitesArt125": limites(10, 0) }, "observam os limites"],
     ["Inexigibilidade — profissional do setor artístico", { "cd.nomeArtista": "Artista Sintético" }, { "cd.comprovacaoConsagracao": "clipping sintético", "cd.documentoEmpresarioExclusivo": "contrato sintético" }, "de forma permanente e contínua"],
-    ["Inexigibilidade — serviço técnico", { "cd.comprovacaoNotoriaEspecializacao": "acervo sintético" }, { "cd.comprovacaoNotoriaEspecializacao": "acervo sintético", "cd.alineaServicoTecnico": "c" }, "tem notória especialização"],
     ["Inexigibilidade — aquisição ou locação de imóvel", { "cd.avaliacaoImovel": "laudo" }, { "cd.avaliacaoImovel": "laudo", "cd.certificacaoImoveisPublicos": "certidão", "cd.singularidadeImovel": "razões" }, "tornam necessária a sua escolha"],
-    ["Fica prorrogado o prazo de vigência do contrato", { "aditivo.demonstracaoVantajosidade": " " }, { "aditivo.demonstracaoVantajosidade": "pesquisa sintética" }, "permanecem vantajosos"],
-    ["O pedido foi formulado", { "aditivo.dataPedidoReequilibrio": "2026-10-01" }, { "aditivo.dataPedidoReequilibrio": "2026-10-01", "aditivo.referenciaAnaliseReequilibrio": "NT 1" }, "instruído com a demonstração"],
-    ["O evento não se insere", { "aditivo.eventoReequilibrio": "evento" }, { "aditivo.eventoReequilibrio": "evento", "aditivo.referenciaAnaliseReequilibrio": "NT 1" }, "não se insere entre os riscos"],
     ["O CONTRATADO foi notificado", { "extincao.dataNotificacao": "2026-10-01", "extincao.referenciaDecisao": "D 1" }, { "extincao.dataNotificacao": "2026-10-01", "extincao.prazoDefesa": "15 dias", "extincao.situacaoDefesa": "apresentado defesa", "extincao.referenciaDecisao": "D 1" }, "assegurados o contraditório"],
     ["Não há, na data deste termo", {}, { "extincao.ressalvaApuracoes": "nenhuma" }, "Não há, na data deste termo"],
   ])("%s", (start, partial, complete, claim) => {
@@ -55,4 +52,54 @@ it("extinção unilateral sem registro: nem notificação nem análise da defesa
 
 it("tipo de documento de outro domínio não recebe fato nem consulta o banco", async () => {
   expect(await domainDraftFacts({ organizationId: 1, subjectId: "x", documentKind: "parecer", subjects: {} } as never)).toEqual([]);
+});
+
+describe("registro de um fato não comprova outro", () => {
+  it("prorrogação de contrato contínuo: a demonstração sustenta só a vantajosidade; previsão, ateste e concordância seguem pendentes", () => {
+    const text = render("Fica prorrogado o prazo de vigência do contrato", { "aditivo.demonstracaoVantajosidade": "pesquisa sintética", "aditivo.referenciaAnuenciaContratado": "anuência a supressão", "aditivo.referenciaJustificativa": "NT 1" });
+    expect(text).toContain("que as condições e os preços permanecem vantajosos para a Administração, conforme");
+    for (const claim of ["está prevista no contrato", "a autoridade competente atestou", "manifestou concordância"]) expect(text).not.toContain(claim);
+    for (const pending of ["previsão da prorrogação no contrato", "ateste da autoridade competente a juntar", "concordância do CONTRATADO a juntar"]) expect(text).toContain(`[REVISAR: ${pending}`);
+    expect(markers(text)).toBe(3);
+    expect(render("Fica prorrogado o prazo de vigência do contrato", {})).toContain("[REVISAR: vantajosidade da prorrogação ainda sem demonstração registrada]");
+  });
+  it("licitação deserta: identificação, data e resultado não comprovam a manutenção das condições do edital", () => {
+    const text = render("Dispensa por licitação deserta", { "cd.licitacaoAnterior": "PE 1/2026, de 10/03/2026", "cd.resultadoLicitacaoAnterior": "foi deserta", "julgamento.dataOrcamentoEstimado": "2026-10-01" });
+    expect(text).toContain("realizada há menos de 1 (um) ano");
+    expect(text).not.toContain("mantém todas as condições");
+    expect(text).toContain("[REVISAR: manutenção das condições do edital anterior a demonstrar]");
+  });
+  it("reequilíbrio: a análise técnica sustenta a instrução do pedido, não o prazo do pedido nem a alocação do risco", () => {
+    const v = { "aditivo.dataPedidoReequilibrio": "2026-10-01", "aditivo.eventoReequilibrio": "evento", "aditivo.referenciaAnaliseReequilibrio": "NT 1" };
+    const text = render("O pedido foi formulado", v);
+    expect(text).toContain("instruído com a demonstração");
+    expect(text).not.toContain("durante a vigência");
+    expect(markers(text)).toBe(1);
+    expect(markers(render("O pedido foi formulado", { "aditivo.dataPedidoReequilibrio": "2026-10-01" }))).toBe(2);
+    expect(render("O evento não se insere", v)).toMatch(/^\[REVISAR: alocação do risco[^\]]*\]\.$/);
+  });
+  it("extinção: decisão registrada sem defesa apresentada não vira defesa analisada", () => {
+    const v = { "extincao.dataNotificacao": "2026-10-01", "extincao.prazoDefesa": "15 dias", "extincao.situacaoDefesa": "deixado transcorrer o prazo sem manifestação", "extincao.referenciaDecisao": "D 1" };
+    expect(render("O CONTRATADO foi notificado", v)).not.toContain("A defesa foi analisada");
+    expect(render("O CONTRATADO foi notificado", v)).toContain("assegurados o contraditório");
+  });
+  it("art. 125: quadro que excede o limite, sem limite ou sem percentual não demonstra a observância", () => {
+    const text = (rows: unknown) => render("As alterações quantitativas e qualitativas", { "contrato.quadroLimitesArt125": rows });
+    expect(text(limites(25, 25))).toContain("observam os limites");
+    for (const rows of [limites(30, 0), limites(0, 26), limites(10, 0).slice(0, 3), [{ rubrica: "Acréscimos" }], limites(10, 0).map(({ rubrica }) => ({ rubrica }))]) expect(text(rows)).not.toContain("observam os limites");
+  });
+  it("exclusividade e notória especialização: o documento não comprova a própria verificação nem a adequação ao objeto", () => {
+    const exclusive = render("Inexigibilidade — fornecedor exclusivo", { "cd.documentoExclusividade": "declaração sintética" });
+    expect(exclusive).toContain("O objeto só pode ser fornecido por produtor");
+    expect(exclusive).not.toContain("foi verificada quanto à autenticidade");
+    const expert = render("Inexigibilidade — serviço técnico", { "cd.comprovacaoNotoriaEspecializacao": "acervo sintético", "cd.alineaServicoTecnico": "c" });
+    expect(expert).toContain("tem notória especialização");
+    expect(expert).not.toContain("essencial e reconhecidamente adequado");
+    expect(render("Inexigibilidade — serviço técnico", { "cd.comprovacaoNotoriaEspecializacao": "acervo sintético" })).not.toContain("tem notória especialização");
+  });
+  it("preço: a justificativa não torna compatível um valor acima do estimado", () => {
+    const price = (value: number, estimated?: number) => render("O preço contratado", { "cd.justificativaPreco": "razões", "cd.valorContratacao": value, "julgamento.valorEstimado": estimated });
+    expect(price(100, 100)).toContain("é compatível com o valor estimado");
+    for (const text of [price(101, 100), price(100)]) expect(text).not.toContain("é compatível");
+  });
 });

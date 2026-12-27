@@ -1,4 +1,5 @@
 import React from "react";
+import DocumentMarkdownView from "@/components/documents/DocumentMarkdownView";
 import { trpc } from "../../lib/trpc";
 import DemandQuantityNotice from "./DemandQuantityNotice";
 import DfdAssistedProposals from "./DfdAssistedProposals";
@@ -222,7 +223,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
               </div>
             </div>
           ) : (SECTION_EDITABLE_KINDS.has(props.kind) || isContract) && draft.content ? (
-            <div className="max-h-80 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-2 text-xs text-foreground">{draft.content}</div>
+            <div className="max-h-[32rem] overflow-auto rounded-md border border-border p-3"><DocumentMarkdownView content={draft.content} ariaLabel="Minuta elaborada" /></div>
           ) : null}
           {/* No DFD, no ETP e no TR o aviso de revisão obrigatória já acompanha a minuta, logo abaixo. */}
           {!fastKind && <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>}

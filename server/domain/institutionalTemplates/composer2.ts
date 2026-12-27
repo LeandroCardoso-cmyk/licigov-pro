@@ -28,7 +28,7 @@ import type {
   ProtectedFragment, StructuralBlock, TemplateComposeRequest,
 } from "./composer";
 import {
-  cell, deepFreeze, inlineText, isAbsent, manifestSourceRefs, MISSING_VALUE_MARK, narrativeWordCount, neutralizeNarrative,
+  cell, deepFreeze, inlineText, isAbsent, manifestSourceRefs, narrativeWordCount, neutralizeNarrative,
   PENDING_AI_SLOT_MARK, pinIssues, pinsAndNarrativesCheck, readCatalogPath, sealComposedManifest,
 } from "./composerShared";
 import { conditionVariables, evaluateCondition2, type Cond2 } from "./conditionalDsl2";
@@ -321,7 +321,7 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
           // R1 (gate do PR #342): a pendência NÃO é campo do manifesto (formato M1/M2 inalterado ⇒ leitores anteriores compatíveis); o
           // registro auditável é o próprio texto com o marcador, selado por `composedOutputHash` (M1) e `documentContentHash` (M2).
           const pending = isContentPendingVariable(def) ? CONTENT_PENDING_VARIABLES[def.name]!.absentText : undefined;
-          pushStr(out, def.absentText ?? pending ?? MISSING_VALUE_MARK(x.name));
+          pushStr(out, def.absentText ?? pending ?? draftGapMark(def, x.name));
           break;
         }
         const text = formatValue2(def, v);
@@ -450,7 +450,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
       const def = findVariable2(ctx.catalog, n.source);
       const rows = ctx.values[n.source] as readonly Record<string, unknown>[] | undefined;
       if (def && rows === undefined && ctx.gaps.has(n.source)) return [{ k: "paragraph", text: [draftGapMark(def, n.source)], num: null }];
-      if (!def || rows === undefined) return [{ k: "paragraph", text: [def?.absentText ?? MISSING_VALUE_MARK(n.tableKey)], num: null }];
+      if (!def || rows === undefined) return [{ k: "paragraph", text: [def?.absentText ?? draftGapMark(def, n.tableKey)], num: null }];
       // HOM20-COMP-01 — coluna condicionada a decisão PENDENTE: não é exibida (nunca presume, ex.: orçamento sigiloso) e o marcador fica explícito.
       const pendingColumns: string[] = [];
       // Colunas condicionais (ex.: valores estimados só com orçamento público): a condição é avaliada UMA vez por tabela.

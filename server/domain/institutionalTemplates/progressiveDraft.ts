@@ -23,7 +23,7 @@ import type { Inline2, TemplateAST2, TemplateNode2 } from "./ast2";
 import type { ModelRules } from "./modelRules";
 import { ruleVariables } from "./modelRules";
 import type { VariableCatalog2, VariableDef2, VariableSource2 } from "./variableCatalog2";
-import { operationalText } from "./operationalLabels";
+import { operationalLabel, operationalText } from "./operationalLabels";
 import { humanizeVariableName, parseCatalogDescription } from "./readingView";
 
 /** Fontes cuja ausência NUNCA é diferida na minuta: ciclo de vida e resultado (atos posteriores à emissão). */
@@ -95,7 +95,9 @@ const clean = (s: string): string => s.replace(/[[\]\n\r]/g, " ").replace(/\s+/g
 /** Rótulo que o servidor lê na minuta e na tela: descrição do catálogo sem notas de curadoria; senão o nome humanizado. */
 const labelOf = (def: VariableDef2 | undefined, name: string): string => {
   const described = parseCatalogDescription(def?.description).label ?? "";
-  return clean(operationalText(described) || described || humanizeVariableName(name));
+  // Descrição só com nota de curadoria (termos): vale o trecho que descreve o dado, nunca a nota nem o código interno.
+  const fromNote = def && !operationalText(described) ? operationalLabel(def) : "";
+  return clean(operationalText(described) || (fromNote !== name ? fromNote : "") || described || humanizeVariableName(name));
 };
 
 /** Marcador de dado textual ausente na minuta progressiva (rótulo legível; o nome técnico fica no `draftGaps`). */

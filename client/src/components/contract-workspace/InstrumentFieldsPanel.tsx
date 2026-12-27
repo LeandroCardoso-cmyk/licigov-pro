@@ -1,4 +1,5 @@
 import React from "react";
+import DocumentMarkdownView from "@/components/documents/DocumentMarkdownView";
 import { trpc } from "../../lib/trpc";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
 import Disclosure from "../procurement/Disclosure";
@@ -176,7 +177,7 @@ export default function InstrumentFieldsPanel({ contractId, kind, instrumentId, 
             <p className="text-muted-foreground">{state.draft.title}{state.review && state.review.unresolvedMarkers > 0 ? ` · ${state.review.unresolvedMarkers} pendência(s) [REVISAR]` : ""}</p>
             <button type="button" onClick={() => setExportOpen(true)} className="rounded-md border border-border px-2 py-1 font-medium hover:bg-accent">Exportar PDF/DOCX</button>
           </div>
-          <div className="max-h-80 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-2 text-xs text-foreground">{state.draft.content}</div>
+          <div className="max-h-[32rem] overflow-auto rounded-md border border-border p-3"><DocumentMarkdownView content={state.draft.content} ariaLabel="Minuta do termo" /></div>
         </div>
       )}
       {renderSection("instrument", `Dados deste ${KIND_LABEL[kind]}`, `Valem só para o ${KIND_LABEL[kind]} nº ${state.instrument.sequence}.`)}

@@ -2,7 +2,7 @@
  * Afirmações de fato do modelo da Instrução da Contratação Direta e o registro que as sustenta (P1 do HOM-FAST-UI-436).
  * A fonte é sempre a governada que já existe: quadro de habilitação, manifestação da contabilidade, justificativa do preço e somatório do exercício.
  */
-import { isRecorded, type ClaimValues, type UnprovenClaim, type UnprovenClaimRule } from "./unprovenClaimTypes";
+import { isRecorded, NO_EVIDENCE_FIELD, type ClaimValues, type UnprovenClaim, type UnprovenClaimRule } from "./unprovenClaimTypes";
 
 type Row = Readonly<Record<string, unknown>>;
 const normalized = (v: unknown): string => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -64,6 +64,11 @@ const unexpired = (v: ClaimValues) => (r: Row): boolean => {
   const latest = [...completeRows(v).map((x) => x.emissao), v["julgamento.dataOrcamentoEstimado"], v["documento.dataEmissao"]].flatMap(datesIn).sort().at(-1);
   const until = datesIn(r.validade);
   return until.length === 1 && (latest === undefined || until[0] >= latest);
+};
+/** Justificativa registrada E preço que não passa do estimado: a justificativa, sozinha, não torna compatível um preço acima da pesquisa. */
+const priceWithinEstimate = (v: ClaimValues): boolean => {
+  const [value, estimated] = [cents(v["cd.valorContratacao"]), cents(v["julgamento.valorEstimado"])];
+  return isRecorded(v["cd.justificativaPreco"]) && value !== undefined && estimated !== undefined && value <= estimated;
 };
 /** Certidões do art. 91, § 4º: a consulta ao CEIS/CNEP e a declaração do contratado têm registro próprio e não as substituem. */
 const isCertificate = (r: Row): boolean => !/^declara|\bceis\b|\bcnep\b|cadastro nacional de empresas/.test(normalized(r.documento).trim());
@@ -132,7 +137,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     paragraph: "O preço contratado, de {{cd.valorContratacao}}, é compatível com o valor estimado na pesquisa de preços e com os praticados pelo mercado, pelas seguintes razões: {{cd.justificativaPreco}}.",
     claims: [claim({
       claim: ", é compatível com o valor estimado na pesquisa de preços e com os praticados pelo mercado, pelas seguintes razões: ", before: ": ", after: " Razões: ",
-      missing: "compatibilidade do preço com a pesquisa e com o mercado ainda sem justificativa registrada", proven: (v) => isRecorded(v["cd.justificativaPreco"]) && isRecorded(v["cd.valorContratacao"]),
+      missing: "compatibilidade do preço com a pesquisa e com o mercado ainda não demonstrada", proven: priceWithinEstimate,
     })],
   },
   {
@@ -182,14 +187,15 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
         missing: "exclusividade do fornecedor ainda sem documento registrado", proven: recorded("cd.documentoExclusividade"),
       }),
       claim({
+        // LACUNA DO MODELO: não há campo para a conferência da autenticidade nem da abrangência; ter o documento não é tê-lo verificado.
         claim: ", e foi verificada quanto à autenticidade e à abrangência territorial", before: "; ",
-        missing: "autenticidade e abrangência territorial da exclusividade a verificar", proven: recorded("cd.documentoExclusividade"),
+        missing: "autenticidade e abrangência territorial da exclusividade a verificar", proven: NO_EVIDENCE_FIELD,
       }),
     ],
   },
   {
-    // LACUNA DO MODELO: não há campo para "mesmas condições do edital". A frase só volta com a licitação identificada, datada e com resultado; a
-    // conferência das condições continua sendo de quem revisa.
+    // LACUNA DO MODELO: não há campo para "mesmas condições do edital". Identificação, data e resultado da licitação
+    // anterior não dizem que as condições foram mantidas: a pendência permanece até a pessoa conferir o edital anterior.
     paragraph: "Dispensa por licitação deserta ou fracassada (art. 75, III). A licitação {{cd.licitacaoAnterior}}, realizada há menos de 1 (um) ano, {{cd.resultadoLicitacaoAnterior}}, e esta contratação mantém todas as condições definidas no respectivo edital.",
     claims: [
       claim({
@@ -198,7 +204,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       }),
       claim({
         claim: ", e esta contratação mantém todas as condições definidas no respectivo edital", before: "; ",
-        missing: "manutenção das condições do edital anterior a demonstrar", proven: (v) => previousTenderWithinYear(v) && isRecorded(v["cd.resultadoLicitacaoAnterior"]),
+        missing: "manutenção das condições do edital anterior a demonstrar", proven: NO_EVIDENCE_FIELD,
       }),
     ],
   },
@@ -221,7 +227,8 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       }),
       claim({
         claim: ", de modo que o seu trabalho é essencial e reconhecidamente adequado à plena satisfação do objeto", before: "; ",
-        missing: "adequação do trabalho do contratado ao objeto a demonstrar", proven: allRecorded("cd.comprovacaoNotoriaEspecializacao"),
+        // LACUNA DO MODELO: a notória especialização é da pessoa; a adequação a ESTE objeto é outra conclusão e não tem campo próprio.
+        missing: "adequação do trabalho do contratado a este objeto a demonstrar", proven: NO_EVIDENCE_FIELD,
       }),
     ],
   },

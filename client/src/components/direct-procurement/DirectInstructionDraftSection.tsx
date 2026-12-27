@@ -1,4 +1,5 @@
 import React from "react";
+import DocumentMarkdownView from "@/components/documents/DocumentMarkdownView";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "../../lib/trpc";
 import DfdComplements from "@/components/procurement/DfdComplements";
@@ -178,7 +179,7 @@ export default function DirectInstructionDraftSection({ workspaceId, processNumb
               </div>
             </div>
           ) : (
-            <div className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-2 text-xs text-foreground">{draft.content}</div>
+            <div className="max-h-[32rem] overflow-auto rounded-md border border-border p-3"><DocumentMarkdownView content={draft.content} ariaLabel="Minuta da instrução" /></div>
           )}
           <p className="text-[11px] text-muted-foreground">{view.reviewNotice}</p>
         </div>

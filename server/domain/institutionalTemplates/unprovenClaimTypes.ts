@@ -22,3 +22,9 @@ export interface UnprovenClaimRule {
 /** Valor efetivamente registrado (texto em branco e quadro vazio não contam). */
 export const isRecorded = (v: unknown): boolean =>
   v !== undefined && v !== null && (typeof v !== "string" || v.trim() !== "") && (!Array.isArray(v) || v.length > 0);
+
+/**
+ * O modelo afirma o fato, mas o catálogo não tem campo que o registre. A pendência permanece sempre: registro de outro fato não o comprova, ainda
+ * que trate do mesmo assunto. Só uma pessoa, com o documento em mãos, substitui a pendência; a lacuna do modelo está descrita em cada regra.
+ */
+export const NO_EVIDENCE_FIELD = (): boolean => false;

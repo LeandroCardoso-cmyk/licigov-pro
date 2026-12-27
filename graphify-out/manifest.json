@@ -14040,8 +14040,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-ast2-composer.test.ts": {
-    "mtime": 1798247842.927485,
-    "ast_hash": "17febb117bb538f6b7af62e1e5e6a787",
+    "mtime": 1798343898.2097166,
+    "ast_hash": "b1e873ac9cd03b9a6683003e2c8e6509",
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-ast2-contract.test.ts": {
@@ -14115,8 +14115,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer2.ts": {
-    "mtime": 1798336030.8985517,
-    "ast_hash": "f77f5025292747a7fe241ccb306c262c",
+    "mtime": 1798343597.732165,
+    "ast_hash": "d86fe9c050100bdba46030d771b114a9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composerRequirements.ts": {
@@ -17175,8 +17175,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/progressiveDraft.ts": {
-    "mtime": 1798337550.2156894,
-    "ast_hash": "8781e0c91be22ec2654ab41d953c295f",
+    "mtime": 1798343597.7323892,
+    "ast_hash": "f9e0ed4b94499f46a51b75ff47634862",
     "semantic_hash": ""
   },
   "docs/audits/DOC_MODELS_RECONCILIATION_2026-12.md": {
@@ -18320,13 +18320,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts": {
-    "mtime": 1798342681.719387,
-    "ast_hash": "297c92f4d3cda1c45e7fa01e923ff3d0",
+    "mtime": 1798344220.98597,
+    "ast_hash": "1e853ba8987f30a0483e63c879109929",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/InstrumentFieldsPanel.tsx": {
-    "mtime": 1798341610.1620798,
-    "ast_hash": "a2ac508ae926a481cc867f52662190d4",
+    "mtime": 1798343597.7336574,
+    "ast_hash": "b60cf1a17d5e4481f8bf7576ff7b9c11",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/instrumentFields.test.ts": {
@@ -18610,8 +18610,8 @@
     "semantic_hash": ""
   },
   "client/src/components/direct-procurement/DirectInstructionDraftSection.tsx": {
-    "mtime": 1798341610.1620798,
-    "ast_hash": "6aa82106ed3f89879cd9eef1767fc690",
+    "mtime": 1798343597.7328458,
+    "ast_hash": "ed9ce65303885da2277723144c00ff31",
     "semantic_hash": ""
   },
   "client/src/lib/directInstructionComposition.test.ts": {
@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1798336606.73087,
-    "ast_hash": "2900a96426aa8b6e7821f660834c9eae",
+    "mtime": 1798343597.7333612,
+    "ast_hash": "d82688c9c166beed205c1d7450b619d5",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
@@ -19300,13 +19300,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaimTypes.ts": {
-    "mtime": 1798336001.5735116,
-    "ast_hash": "46c13d4db13bebf15d6f2a734faa2a4c",
+    "mtime": 1798343819.4986942,
+    "ast_hash": "657981727ba37b712c7a42071d8e7681",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.direct.ts": {
-    "mtime": 1798342546.6834414,
-    "ast_hash": "e217d8a7b76195b0dcbf3559708ebfeb",
+    "mtime": 1798343819.5007539,
+    "ast_hash": "338d63ff4fb3c3c05425e5b4a51f241c",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.procurement.ts": {
@@ -19360,8 +19360,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/fast-minuta-domains-mysql-smoke.test.ts": {
-    "mtime": 1798341610.1620798,
-    "ast_hash": "7065aee0a88b636d2cda6f79068ba57b",
+    "mtime": 1798344109.3942838,
+    "ast_hash": "d47aee7e16c4b9427727d5d4114e6033",
     "semantic_hash": ""
   },
   "server/__tests__/unit/draft-document-texts.test.ts": {
@@ -19370,8 +19370,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-domains-claims.test.ts": {
-    "mtime": 1798341658.4999282,
-    "ast_hash": "5ec1145cf08214a802b1caf6192624db",
+    "mtime": 1798343876.592913,
+    "ast_hash": "a3442be869df4bffc2c31292aa779190",
     "semantic_hash": ""
   },
   "server/domain/draftDocumentTexts.ts": {
@@ -19380,8 +19380,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.contracts.ts": {
-    "mtime": 1798341610.1620798,
-    "ast_hash": "8769b74d81f3fa5ff181f08a16a2bf92",
+    "mtime": 1798343819.500211,
+    "ast_hash": "fc3f5c538d32a81e6fe863666236c60f",
     "semantic_hash": ""
   }
 }

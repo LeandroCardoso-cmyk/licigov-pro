@@ -94,7 +94,8 @@ describe.skipIf(!process.env.DATABASE_URL)("minuta primeiro — Contratação Di
     expect(await decisions()).toBe(before);
     const { docx, pdf } = await w.exportDraft(op, id, "instrucao_direta", DIRETA);
     for (const text of [content, docx, pdf]) {
-      for (const fact of [SUPPLIER, "1.234,56", REASON, "é compatível com o valor estimado"]) expect(text).toContain(fact);
+      for (const fact of [SUPPLIER, "1.234,56", REASON, "Justificativa sintética do preço"]) expect(text).toContain(fact);
+      expect(text).not.toContain("é compatível com o valor estimado");                 // há justificativa, mas a pesquisa oficial ainda não existe
       expect(text).not.toContain("Concorrente Sintética");
       for (const claim of UNPROVEN) expect(text).not.toContain(claim);
     }
@@ -210,7 +211,7 @@ describe.skipIf(!process.env.DATABASE_URL)("minuta primeiro — Contratação Di
     await mgr.institutionalTemplates.governed.recordInstrumentFields({ contractId, addendumId, source: "PROCESS", catalogVersion: state.catalogVersion, fields: { "decisoes.aditivoProrrogacaoVigencia": true, "decisoes.aditivoTipoProrrogacao": "continuo" }, expectedRevision: 0, confirm: true, idempotencyKey: w.key("if") });
     await op.institutionalTemplates.compose.generate({ processId, documentKind: "aditivo", documentType: "aditivo", scope: {}, title: "aditivo sintético", subjects: { contractId, addendumId }, recompose: { expectedContentHash: draftContentHash(addendum) } });
     const { content } = (await load()).draft;
-    expect(content).toContain("[REVISAR: previsão contratual e vantajosidade da prorrogação ainda sem demonstração registrada]");
+    for (const pending of ["previsão da prorrogação no contrato", "ateste da autoridade competente a juntar", "vantajosidade da prorrogação ainda sem demonstração registrada", "concordância do CONTRATADO a juntar"]) expect(content).toContain(`[REVISAR: ${pending}`);
     for (const claim of ["a autoridade competente atestou", "está prevista no contrato", "manifestou concordância"]) expect(content).not.toContain(claim);
     expect(await snapshot()).toBe(before);
 
