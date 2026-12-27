@@ -7,13 +7,14 @@
  */
 import { getDraftByProcessKind } from "../../db/draftRevisions";
 import { getCurrentDecision } from "../../db/institutionalDecisions";
-import { listProcessQuotesForSources } from "../../db/procurement";
 import type { CanonicalField } from "../../domain/canonicalProcurementContext";
 import { registeredTextFor, REGISTERED_TEXT_REUSE } from "../../domain/documentFieldProposals";
 import { draftDocumentTexts, type DraftTextDocumentKind } from "../../domain/draftDocumentTexts";
+import { describePriceSourceGaps } from "../../domain/priceResearchSources";
 import { resolveProcurementContext } from "../canonicalContextService";
 import type { DraftFact, DraftFactProvider, DraftFactQuery } from "./draftFacts";
 import { readGovernedRecord } from "./governedFieldsStore";
+import { loadPriceSources } from "./priceResearchSourcesService";
 
 const PRIORITY: Readonly<Record<string, string>> = { baixa: "baixo", baixo: "baixo", "média": "médio", "médio": "médio", media: "médio", medio: "médio", alta: "alto", alto: "alto" };
 const DOCUMENT_NAME: Readonly<Record<DraftTextDocumentKind, string>> = { dfd: "texto da minuta do DFD", etp: "texto da minuta do ETP" };
@@ -77,15 +78,19 @@ function reusedFrom(section: Readonly<Record<string, unknown>>, origin: (from: s
   });
 }
 
-/** Pesquisa de Preços — cotações cadastradas, sem as declaradas fictícias. O preço só acompanha a linha quando a divulgação foi registrada como pública. */
+/** Pesquisa de Preços — cotações cadastradas com origem comprovada. O preço só acompanha a linha quando a divulgação foi registrada como pública. */
 async function quoteFacts(q: DraftFactQuery): Promise<DraftFact[]> {
-  const [quotes, disclosure] = await Promise.all([
-    listProcessQuotesForSources(q.organizationId, q.subjectId), getCurrentDecision(null, q.organizationId, "procurement.budget_disclosure", q.subjectId),
+  const [sources, disclosure] = await Promise.all([
+    loadPriceSources(q.organizationId, q.subjectId), getCurrentDecision(null, q.organizationId, "procurement.budget_disclosure", q.subjectId),
   ]);
-  if (quotes.rows.length === 0) return [];
-  return [processFact("pesquisaPrecos.quadroFontes", quotes.rows.map((r, i) => ({
-    numero: String(i + 1), item: r.description, fonte: r.supplier, ...(disclosure?.outcome === "publico" && r.valueCents > 0 ? { precoUnitario: r.valueCents } : {}),
-  })), "cotações cadastradas no processo")];
+  if (!sources || sources.rows.length === 0) return [];
+  const gaps = describePriceSourceGaps(sources);
+  const rows = disclosure?.outcome === "publico" ? sources.rows : sources.rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== "precoUnitario")));
+  return [
+    processFact("pesquisaPrecos.quadroFontes", rows, `cotações cadastradas no processo${gaps ? ` — ${gaps}` : ""}`),
+    // Só chega à minuta quando a pessoa registrou que os preços são insuficientes (condição do próprio catálogo).
+    ...(sources.fewerThanThree.length > 0 ? [processFact("pesquisaPrecos.itensMenosDeTresPrecos", sources.fewerThanThree, "contagem das cotações cadastradas com preço")] : []),
+  ];
 }
 
 export const procurementDraftFacts: DraftFactProvider = async (q) => {
