@@ -8,7 +8,7 @@
  *  - nada aqui consulta o órgão emissor: autenticidade fica sempre para conferência.
  */
 import {
-  ageCheck, AGE_LABEL, bad, citedIn, continuationCheck, councilOf, doubt, holderOf, isCertificateKind, natureOf, ok, partsOf, registrationOf, scopeOf, validityCheck, validityOf, voidOf, VALID_DAYS, VALID_UNTIL, VALIDITY_LABEL,
+  ageCheck, AGE_LABEL, bad, citedIn, continuationCheck, councilOf, doubt, holderOf, isCertificateKind, natureOf, ok, OTHER_SUBJECT, partsOf, registrationOf, scopeOf, validityCheck, validityOf, voidOf, VALID_DAYS, VALID_UNTIL, VALIDITY_LABEL,
   type CertificateKind, type Check, type DocumentPart, type Validity,
 } from "./documentParts";
 import { balanceChecks, financialChecks, mentionsBalance } from "./statements";
@@ -82,7 +82,13 @@ function loosePositive(i: AnalysisInput, parts: readonly DocumentPart[], kind: C
 function certificate(i: AnalysisInput, kind: CertificateKind): Candidate | null {
   const parts = i.pages.flatMap(partsOf), mine = parts.filter((x) => x.kind === kind).map((x) => certificateCandidate(i, x, kind));
   const own = mine.filter((c) => outcomeOf(c, "Titular do documento") !== "falha");
-  if (own.length) { const c = pickCertificate(own, i.settings.referenceDate); return { ...c, checks: [...c.checks, ...loosePositive(i, parts, kind)] }; }
+  // Certidão deste licitante cujo tipo não foi reconhecido pode ser justamente esta, mais nova: nesse caso ninguém é acusado.
+  const court = /judicia|distribui|civel|civeis|tribunal/, unknown = parts.find((x) => x.form === "certidao" && x.kind === null && !/acervo/.test(x.title) && holderOf(x.text, i.bidder).outcome !== "falha" && (kind === "falencia" ? court.test(x.folded) : !court.test(x.title)));
+  if (own.length) {
+    const picked = pickCertificate(own, i.settings.referenceDate), rival = unknown && !OTHER_SUBJECT.test(unknown.title) && picked.checks.some((x) => x.outcome === "falha");
+    const c = rival ? { ...picked, checks: [...picked.checks.map((x) => (x.outcome === "falha" ? { ...x, outcome: "duvida" as const } : x)), doubt("Outra certidão no pacote", `Página ${unknown.page.page}: há outra certidão, de tipo não reconhecido. Confira se é a versão atual desta.`)] } : picked;
+    return { ...c, checks: [...c.checks, ...loosePositive(i, parts, kind)] };
+  }
   if (mine.length) return mine[mine.length - 1];
   const re = MENTION[kind];
   const protocol = parts.find((x) => x.form === "protocolo" && findAll(x.folded, re).length);
@@ -95,7 +101,6 @@ function certificate(i: AnalysisInput, kind: CertificateKind): Candidate | null 
     if (hit) return { checks: [doubt(GENERIC_CERTIFICATE, `Página ${p.page}: há menção a esta certidão, mas o documento em si não foi reconhecido.`)], evidences: [evidenceAt(p, hit.index, hit.length)] };
   }
   // Há certidão deste licitante cujo tipo não foi reconhecido: pode ser esta, então nunca se diz que falta.
-  const court = /judicia|distribui|civel|civeis|tribunal/, unknown = parts.find((x) => x.form === "certidao" && x.kind === null && !/acervo/.test(x.title) && holderOf(x.text, i.bidder).outcome !== "falha" && (kind === "falencia" ? court.test(x.folded) : !court.test(x.title)));
   if (unknown) return { checks: [doubt(GENERIC_CERTIFICATE, `Página ${unknown.page.page}: há uma certidão cujo tipo não foi reconhecido ("${unknown.page.text.slice(unknown.titleAt, unknown.titleAt + 90).split("\n")[0].trim()}"). Confira se é esta.`)], evidences: [evidenceAt(unknown.page, unknown.titleAt, unknown.title.length)] };
   return null;
 }

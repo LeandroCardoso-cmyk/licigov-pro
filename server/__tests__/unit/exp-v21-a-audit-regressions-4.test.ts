@@ -56,3 +56,34 @@ describe("planilha", () => {
     const t = readItemTable(rows)!; expect(t.lotTotals).toEqual([]); expect(t.notes.filter((n) => /subtotal/i.test(n))).toHaveLength(1);
   });
 });
+describe("quinta conferência", () => {
+  it.each(["Certifico que nada consta em nome da empresa, salvo os autos nº 1234/2026 de recuperação judicial da 1ª Vara Cível.", "Nada consta, a não ser recuperação judicial concedida.", "Nada consta, à exceção da recuperação judicial em trâmite.", "Não constam pedidos de falência e que há recuperação judicial em trâmite."])("exceção na mesma frase: %s", (b) => expect(run("falencia", [court(b)])).not.toBe("conforme"));
+  it("a negação depois do rótulo e os espaços duplos não geram dúvida", () => {
+    expect(run("falencia", [court("Natureza: falência e recuperação judicial\nResultado: NADA CONSTA")])).toBe("conforme");
+    expect(run("falencia", [court("Certifico que NADA  CONSTA  quanto a  falência  ou  recuperação  judicial.")])).toBe("conforme");
+    for (const b of ["Pendências: NENHUMA", "Débitos em aberto: 0"]) expect(run("cnd_municipal", [city(NEG, b)]), b).toBe("conforme");
+    expect(run("cnd_municipal", [page(`PREFEITURA MUNICIPAL DE CIDADE SINTÉTICA\nAv. Água Verde, 10\n${NEG}\nDADOS CADASTRAIS\n${WHO}\nNada consta.\n${VALID}`)])).toBe("conforme");
+  });
+  it("certidão vencida ao lado de outra do licitante, sem tipo reconhecido, é dúvida; ao lado de uma ambiental, continua divergência", () => {
+    const old = { ...page(`PREFEITURA MUNICIPAL DE CIDADE SINTÉTICA\n${NEG}\n${WHO}\nNada consta.\nEmitida em 02/01/2026.\nVálida até 02/04/2026.`), documentId: "velha" };
+    expect(run("cnd_municipal", [old, page(`CERTIDÃO DE REGULARIDADE GERAL\n${WHO}\n${VALID}`)])).toBe("inconclusivo");
+    expect(run("cnd_municipal", [old, city("CERTIDÃO NEGATIVA DE DÉBITOS AMBIENTAIS")])).toBe("divergencia");
+  });
+  const books = (l: string) => [2026, 2025].flatMap((y) => [`${balanceSheet(y, V)}`, incomeStatement(y)]).map((t, i) => page(`${t.split("\n").filter((x) => !/junta|recibo|sped|autentica|escritura/i.test(x)).join("\n")}\n${l}`, i + 1));
+  it.each(["Empresa optante pelo Simples Nacional, dispensada da entrega da Escrituração Contábil Digital (ECD)", "Última alteração contratual registrada na Junta Comercial do Paraná em 15/01/2027"])("citação não prova o registro do balanço: %s", (l) => expect(run("balanco", books(l))).not.toBe("conforme"));
+  it("carimbo da Junta em duas linhas e conta de perdas estimadas", () => expect(run("balanco", books("Perdas Estimadas em Créditos de Liquidação Duvidosa 1.000,00\nJunta Comercial do Paraná\nRegistro em 15/01/2027"))).toBe("conforme"));
+  it("BDI depois do subtotal, etapa sem total geral e desconto", () => {
+    const head = ["Item", "Descrição", "Unidade", "Quantidade", "Valor unitário", "Valor total"], a = ["1", "Piso", "m2", "10", "100,00", "1.000,00"];
+    const bdi = readItemTable([head, a, ["", "SUBTOTAL", "", "", "", "1.000,00"], ["", "BDI (20%)", "", "", "", "200,00"], ["", "TOTAL GERAL", "", "", "", "1.200,00"]]);
+    expect(bdi.lotTotals).toEqual([]); expect(bdi.declaredTotalCents).toBe(120000); expect(bdi.items.reduce((t, i) => t + i.totalCents!, 0)).toBe(120000);
+    expect(readItemTable([head, a, ["", "TOTAL DA ETAPA 1", "", "", "", "1.000,00"], ["2", "Meio-fio", "m", "1", "50,00", "50,00"]]).declaredTotalCents).toBeNull();
+    expect(readItemTable([head, a, ["", "Desconto", "", "", "", "100,00"], ["", "TOTAL GERAL", "", "", "", "900,00"]]).declaredTotalCents).toBeNull();
+    const k = (number: string) => itemKey({ lot: "", number }); for (const x of ["1.1.", "Item 1.1", "1.1)"]) expect(k(x)).toBe(k("1.1"));
+  });
+  it("cláusula com outro verbo de ausência de prazo é supletiva", () => expect(clause(`${FAL}emitida nos últimos 90 dias, caso o documento não consigne prazo de validade.`).params).toEqual({ defaultValidityDays: 90 }));
+  it("conselho: quitação negada e advertência padrão", () => {
+    const CREA = { title: "Registro da empresa no CREA", excerpt: "Registro da empresa no CREA" };
+    expect(run("registro_profissional", [council("Registro ativo. Quitação: NÃO")], CREA)).not.toBe("conforme");
+    expect(run("registro_profissional", [council("Registro ativo. Quite com as anuidades. O registro será cancelado se não houver pagamento por dois anos.")], CREA)).not.toBe("divergencia");
+  });
+});

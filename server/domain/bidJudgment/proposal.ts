@@ -16,7 +16,7 @@ export interface ProposalComparison {
 }
 
 /** "01.01", "1,1" (coluna numérica da planilha) e "1.1" são o mesmo item. */
-const codeOf = (n: string): string => n.trim().toLowerCase().replace(/^\d+(,\d+)+$/, (x) => x.replace(/,/g, ".")).split(".").map((s) => s.replace(/^0+(?=\d)/, "")).join(".");
+const codeOf = (n: string): string => n.trim().toLowerCase().replace(/^item\s+/, "").replace(/[.)º°-]+$/, "").replace(/^\d+(,\d+)+$/, (x) => x.replace(/,/g, ".")).split(".").map((s) => s.replace(/^0+(?=\d)/, "")).join(".");
 export const itemKey = (i: Pick<PriceItem, "lot" | "number">): string => `${(fold(i.lot).match(/\d+/)?.[0] ?? fold(i.lot)).replace(/^0+(?=\d)/, "")}/${codeOf(i.number)}`;
 const nameOf = (i: Pick<PriceItem, "lot" | "number">): string => (i.lot ? `${i.lot}, item ${i.number}` : `Item ${i.number}`);
 const lineTotal = (i: PriceItem): number | null => (i.quantity !== null && i.unitCents !== null ? multiplyQuantityCents(i.quantity, i.unitCents) : i.totalCents);
@@ -151,16 +151,18 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
   }
   if (start < 0) return { items: [], lines: [], lotTotals: [], declaredTotalCents: null, notes: ["Não foi encontrada a linha de cabeçalho com descrição e preço."] };
   const at = (row: readonly Cell[], f: keyof typeof columns): Cell => (columns[f] === undefined ? null : row[columns[f]!]);
-  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = [], /** Quantos itens já haviam sido lidos em cada subtotal. */ marks: number[] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0;
+  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = [], /** Quantos itens já haviam sido lidos em cada subtotal. */ marks: number[] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0, discount = false;
   for (const row of rows.slice(start)) {
     const joined = fold(row.map(cellText).join(" ")); if (!joined) continue;
     const total = cellCents(at(row, "totalCents"));
     const header = /^(lote|grupo)\s*(?:n[o.]*\s*)?(\d+)/.exec(joined);
-    if (/^(sub ?total|total)|\b(sub ?total|total geral|valor global)\b/.test(joined) && cellText(at(row, "quantity")) === "") {
+    if (/^(sub ?total|total)|\b(sub ?total|total geral|valor global|(soma|valor) d[ao] (etapa|fase|meta|grupo))\b/.test(joined) && cellText(at(row, "quantity")) === "") {
       const last = [...row].reverse().map(cellCents).find((v) => v !== null) ?? null;
-      if (last !== null) { if (/sub ?total|total d[oe] lote/.test(joined)) { lotTotals.push({ lot, totalCents: last }); marks.push(items.length); } else declaredTotalCents = last; }
+      if (last !== null) { if (/sub ?total|(total|soma|valor) d[aoe] (lote|etapa|fase|meta|grupo)/.test(joined)) { lotTotals.push({ lot, totalCents: last }); marks.push(items.length); } else declaredTotalCents = last; }
       continue;
     }
+    // Desconto não soma: sem saber como ele entra na conta, o total declarado deixa de ser conferido.
+    if (/^(\W|\d)*desconto\b/.test(joined) && cellText(at(row, "quantity")) === "") { discount = true; continue; }
     if (header && cellText(at(row, "quantity")) === "" && total === null) { lot = `Lote ${header[2]}`; continue; }
     const description = cellText(at(row, "description")), unitCents = cellCents(at(row, "unitCents"));
     if (!description || (unitCents === null && total === null)) { skipped++; continue; }
@@ -191,8 +193,9 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
   if (unsure.length) notes.push(`A(s) linha(s) ${unsure.slice(0, 10).join(", ")} parece(m) etapa, mas o valor não é a soma das linhas abaixo: entraram como item. Confira.`);
   const lines = items.map((i, k) => ({ code: (i.lot ? `${i.lot} ${i.number}` : i.number).slice(0, 30), description: i.description.slice(0, 600), unit: i.unit, quantity: i.quantity, costCents: costs[k], priceCents: i.unitCents, totalCents: i.totalCents, isGroup: isGroup[k] }));
   if (isGroup.some(Boolean)) notes.push(`${isGroup.filter(Boolean).length} linha(s) de etapa foram tratadas como subtotal, não como item: ${items.filter((_, k) => isGroup[k]).slice(0, 10).map((i) => i.number).join(", ")}. Confira se alguma é item de verdade.`);
-  // Vários subtotais sem lote são por etapa: cada um cobre só as linhas desde o anterior.
-  const perStage = lotTotals.map((t, n) => ({ t, n })).filter(({ t }) => lotTotals.filter((x) => x.lot === t.lot).length > 1);
+  if (discount) { notes.push("Há linha de desconto: ela não entrou como item e o total declarado não foi conferido pela soma."); declaredTotalCents = null; }
+  // Vários subtotais (ou um com linhas depois dele, como o BDI) sem lote são por etapa: cada um cobre só as linhas desde o anterior.
+  const perStage = lotTotals.map((t, n) => ({ t, n })).filter(({ t, n }) => lotTotals.filter((x) => x.lot === t.lot).length > 1 || items.slice(marks[n]).some((i) => i.lot === t.lot));
   for (const { t, n } of perStage) {
     const from = n ? marks[n - 1] : 0, own = items.slice(from, marks[n]).filter((_, k) => !isGroup[from + k]), sum = own.reduce((a, i) => a + (i.totalCents ?? 0), 0);
     if (Math.abs(sum - t.totalCents) > own.length) notes.push(`O subtotal de ${formatBRL(t.totalCents)} não fecha com as linhas acima dele, que somam ${formatBRL(sum)}. Confira.`);

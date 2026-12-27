@@ -59,9 +59,9 @@ const COUNCILS: readonly [string, RegExp][] = [
 export const councilsOf = (folded: string): string[] => COUNCILS.filter(([, re]) => re.test(folded)).map(([n]) => n);
 
 /** Certidão de outro assunto do mesmo emissor: não prova a regularidade fiscal da empresa. */
-const OTHER_SUBJECT = /ambienta|cadastra(l|is)|penalidade|sanc(ao|oes)|impediment|inidone|licitar|\bagua\b|esgoto|transito|\bobras?\b|construcao civil|\bitbi\b|\bitcmd\b|\bipva\b|regularidade tecnica|farmac|sanitari|criminal|criminais|eleitora|protesto|antecedente|imovel rural|territorial rural|contribuicoes previdenciarias|baixa de|localizacao|uso do solo|numero oficial|tempo de|contribuicao previdenciaria de servidor/;
+export const OTHER_SUBJECT = /ambienta|(?<!dados )cadastra(l|is)|contribuicao de melhoria|alvara|posturas|\bcustas\b|\bder\b|penalidade|sanc(ao|oes)|impediment|inidone|licitar|\bagua\b|esgoto|transito|\bobras?\b|construcao civil|^(?!.*(\bicms\b|\biss|\biptu\b|tribut)).*\b(itbi|itcmd|ipva|multas?)\b|regularidade tecnica|farmac|sanitari|criminal|criminais|eleitora|protesto|antecedente|imovel rural|territorial rural|contribuicoes previdenciarias|baixa de|localizacao|uso do solo|numero oficial|tempo de|contribuicao previdenciaria de servidor/;
 /** Título que fala de tributo ou débito em geral; "certidão negativa" sozinha também serve. */
-const TAX_TITLE = /debito|tribut|fiscal|fazenda|divida ativa|\biss(qn)?\b|imposto|\biptu\b|\bicms\b|quitacao|^[^a-z0-9]*(certidao|certificado|cndt?)( conjunta)?( estadual| municipal| federal)?( negativa| positiva)?( com efeitos? de negativa)?( de regularidade)?\W*((numero|n[o.º°]*)? ?[\d./-]+)?\W*$/;
+const TAX_TITLE = /debito|tribut|fiscal|fazenda|divida ativa|\biss(qn)?\b|imposto|\biptu\b|\bicms\b|quitacao|negativa (municipal|estadual|federal)|^[^a-z0-9]*(certidao|certificado|cndt?)( conjunta)?( estadual| municipal| federal)?( negativa| positiva)?( com efeitos? de negativa)?( de regularidade)?\W*((numero|n[o.º°]*)? ?[\d./-]+)?\W*$/;
 /** Tipo pela ordem do mais específico ao mais geral. O emissor só decide quando o título não diz. */
 function classify(title: string, issuer: string, above = issuer): CertificateKind | null {
   // "Certidão de Distribuições Cíveis" pode ou não abranger falência: quem decide é a pessoa.
@@ -73,7 +73,7 @@ function classify(title: string, issuer: string, above = issuer): CertificateKin
   if (/justica|judiciario|tribunal|distribuidor|judicial|civel/.test(both) && !/fazenda|tribut/.test(both)) return null;
   if (OTHER_SUBJECT.test(title) || !TAX_TITLE.test(title)) return null;
   // Saneamento, meio ambiente e trânsito emitem certidão própria com o nome do órgão no topo.
-  if (/\bagua\b|esgoto|saneamento|meio ambiente|ambienta|\bdetran\b|fornecedores/.test(above) && !/tribut|municipa(l|is)|estadua(l|is)/.test(title)) return null;
+  if (/agua e esgoto|servico autonomo|companhia de agua|\bsaae\b|saneamento|meio ambiente|ambienta|\bdetran\b|fornecedores/.test(above) && !/tribut|municipa(l|is)|estadua(l|is)/.test(title)) return null;
   if (/tributos federais|divida ativa da uniao|creditos tributarios federais|fazenda nacional/.test(title)) return "cnd_federal";
   const state = /estadua(l|is)|\bicms\b|divida ativa do estado/.test(title), city = /municipa(l|is)|\biptu\b|mobiliari|\biss(qn)?\b/.test(title);
   if (state !== city) return state ? "cnd_estadual" : "cnd_municipal";
@@ -164,17 +164,22 @@ const RESERVATION = rx("\\b(porem|exceto|entretanto|todavia|contudo)\\b|(?<!\\d)
 /** Frases do corpo. Campo novo ("Recuperação judicial: ...") e adversativa abrem frase: a negação de uma não vale para a outra. */
 function sentencesOf(part: DocumentPart): string[] {
   const body = part.text.slice(part.titleAt - part.start + part.title.length);
-  return body.split("\n").map((l) => foldKeep(l).trim()).join("\n").replace(/\n(?=[^\n:]{2,45}:)/g, ". ").replace(/\n/g, " ").split(/[.;](?=\s|$)|\b(?:mas|porem|exceto|contudo|entretanto|todavia|embora)\b/).map((s) => s.trim()).filter(Boolean);
+  return body.split("\n").map((l) => foldKeep(l).replace(/\s+/g, " ").trim()).join("\n").replace(/\n(?=[^\n:]{2,45}:)/g, ". ").replace(/\n/g, " ").split(/[.;](?=\s|$)|\b(?:mas|porem|exceto|contudo|entretanto|todavia|embora|salvo|a nao ser|(?:a|com) excecao|(?:e )?(?:que )?ha(?= (?:a |o |uma? |\d|recuperac|falencia|pedido|registro|processo|acao|debito))(?<!nao ha)|havendo|tendo sido)\b/).map((s) => s.trim()).filter(Boolean);
 }
 const NEGATION = /\b(nao|nada|sem|nenhuma?|nem|inexist\w*|isent\w*|ressalvad\w*|ausencia|negativa)\b/;
 const RISK = /\bem (debito|atraso|aberto)\b|(?<!pessoas naturais e juridicas )inadimplen|inadimplid|\birregular|\bpendentes?\b|\bpendencias?\b|debitos?(\(s\))? ?: ?(sim|existent|consta)|apresenta(m)? (debito|pendencia)|consta(\(m\)|m)? (debito|pendencia)/;
 const INSOLVENCY_WORD = /falencia|\brecuperac(ao|oes) (judicia|extrajudicia)|concordata|insolvencia/;
+/** "Pendências: nenhuma": a negação vem depois do rótulo. */
+const DENIED_AFTER = /^[^a-z0-9]*(nenhum|nao|nada|inexist|zero|0(?![\d,.]*[1-9])|r\$ ?0)/;
+/** "Natureza: falência e recuperação judicial" só diz o que foi pesquisado. */
+const SEARCH_LABEL = /^(natureza|tipo|finalidade|especie|classe|pesquisa|assunto|modelo|abrangencia)[^:]{0,40}:/;
+const RUNNING = /em tramite|\bconcedid|\bautos n/;
 const DENIES_EXISTENCE = /nada const|nao const|nao exist|inexist|\bnao ha\b|nenhum|negativ|nao (foi|foram) (encontrad|localizad|identificad|distribuid)|nao (possui|figura|responde)/;
 /** Sinal contrário que não esteja sob negação na própria frase. Na falta de prova, devolve a frase para uma pessoa conferir. */
 export function contraryOf(part: DocumentPart): string | null {
   for (const s of sentencesOf(part)) {
-    const m = RISK.exec(s); if (m && !NEGATION.test(s.slice(0, m.index))) return s;
-    if (part.kind === "falencia" && ((INSOLVENCY_WORD.test(s) && !DENIES_EXISTENCE.test(s)) || /(?<!\d)\d{1,3} (\([^)]*\) )?(processo|acao|acoes|registro|distribuic|ocorrencia)/.test(s))) return s;
+    const m = RISK.exec(s); if (m && !NEGATION.test(s.slice(0, m.index)) && !DENIED_AFTER.test(s.slice(m.index + m[0].length))) return s;
+    if (part.kind === "falencia" && ((!SEARCH_LABEL.test(s) && INSOLVENCY_WORD.test(s) && !DENIES_EXISTENCE.test(s)) || (RUNNING.test(s) && !DENIES_EXISTENCE.test(s)) || /(?<!\d)\d{1,3} (\([^)]*\) )?(processo|acao|acoes|registro|distribuic|ocorrencia)/.test(s))) return s;
   }
   return null;
 }
@@ -211,9 +216,9 @@ export function continuationCheck(part: DocumentPart, pages: readonly PageText[]
 /** Certidão de conselho profissional: registro ativo e anuidade em dia. */
 export function registrationOf(part: DocumentPart): Check {
   const label = "Situação do registro", f = part.folded;
-  if (findAll(f, rx("(registro|situacao|inscricao)[^.]{0,40}(cancelad|suspens|interromp|baixad|inativ|irregular)")).length) return bad(label, "O registro consta como cancelado, suspenso, baixado ou irregular.");
+  if (findAll(f, rx("(registro|situacao|inscricao)[^.]{0,40}(cancelad|suspens|interromp|baixad|inativ|irregular)")).some((m) => !/\b(sera|podera|sob pena)\b/.test(f.slice(m.index, m.index + m.length)))) return bad(label, "O registro consta como cancelado, suspenso, baixado ou irregular.");
   if (findAll(f, rx(`${DENIED}(com |possui |consta(m)? |ha )(debitos?|anuidades? em (atraso|aberto)|pendencias?)`)).length) return bad(label, "O documento aponta débito ou pendência no conselho.");
-  const contrary = contraryOf(part) ?? (findAll(f, rx("nao (foi )?(pag|quitad)[ao]|debitos?\\s*:\\s*(?!nao|nada|nenhum|inexist|r\\$\\s*0|0|\\s)|sem responsavel tecnico|\\bvencid[ao]")).length ? "débito, vencimento ou falta de responsável técnico" : null) ?? (findAll(f, rx("nao (se encontra |esta |encontra-se )?(quite|em dia|regular)")).length ? "não quite" : null);
+  const contrary = contraryOf(part) ?? (findAll(f, rx("nao (foi )?(pag|quitad)[ao]|quitacao\\s*:\\s*nao|debitos?\\s*:\\s*(?!nao|nada|nenhum|inexist|r\\$\\s*0|0|\\s)|sem responsavel tecnico|\\bvencid[ao]")).length ? "débito, vencimento ou falta de responsável técnico" : null) ?? (findAll(f, rx("nao (se encontra |esta |encontra-se )?(quite|em dia|regular)")).length ? "não quite" : null);
   if (contrary) return doubt(label, `O texto traz um sinal que precisa de conferência: "${contrary.slice(0, 160)}".`);
   // Registro ativo e anuidade em dia são duas provas: uma não supre a outra.
   const active = findAll(f, rx("registro ativo|situacao[: ]{0,3}(ativ|regular)|encontra-se (regular|registrad|ativ)|regularmente (registrad|inscrit)")).length > 0;
