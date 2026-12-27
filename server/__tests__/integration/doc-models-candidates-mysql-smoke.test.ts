@@ -26,6 +26,7 @@ vi.mock("../../storage", async (orig) => ({
 
 import * as mammoth from "mammoth";
 import { runMigrations } from "../../bootstrap";
+import { neutralizePesquisaPending } from "../helpers/neutralizePendingText";
 import { registerSyntheticAddendumDispensa, todaySaoPaulo } from "../helpers/addendumLegalControl";
 import { draftContentHash } from "../../domain/generatedDocument";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
@@ -316,7 +317,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     // dela no ETP; ETP emitido citado no TR e no Projeto Básico. Sem pin ⇒ falha fechada (o servidor nunca escolhe "o último").
     const emit = async (kind: string) => {
       const d = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, kind]))[0];
-      const r = (await mgr.procurementProcess.promoteOfficial({ processId: w.processId, kind, idempotencyKey: key(`emit-${kind}`), expectedContentHash: draftContentHash(d.content), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
+      const r = (await mgr.procurementProcess.promoteOfficial({ processId: w.processId, kind, idempotencyKey: key(`emit-${kind}`), expectedContentHash: draftContentHash(await neutralizePesquisaPending(mgr, { processId: w.processId, kind, content: d.content, idempotencyKey: key(`edit-${kind}`) })), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
       return { documentId: r.officialDocument.id as string, version: r.officialDocument.version as number, contentHash: r.officialDocument.contentHash as string };
     };
     const published = new Set<string>();
@@ -745,7 +746,7 @@ describe.skipIf(!DB)("DOC-MODELS — candidatos curados compostos pelo motor com
     const contentOf = async (kind: string) => (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, ws.id, kind]))[0].content;
     // Emissão pelo MESMO pipeline da Licitação, com o sujeito tipado da Direta (linhagem `contratacao_direta`; MECHANISM_ONLY).
     const emit = async (kind: string) => {
-      const r = (await mgr.procurementProcess.promoteOfficial({ processId: ws.id, subjectKind: "direta", kind, idempotencyKey: key(`cd-emit-${kind}`), expectedContentHash: draftContentHash(await contentOf(kind)), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
+      const r = (await mgr.procurementProcess.promoteOfficial({ processId: ws.id, subjectKind: "direta", kind, idempotencyKey: key(`cd-emit-${kind}`), expectedContentHash: draftContentHash(await neutralizePesquisaPending(mgr, { processId: ws.id, subjectKind: "direta", kind, content: await contentOf(kind), idempotencyKey: key(`cd-edit-${kind}`) })), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
       return { documentId: r.officialDocument.id as string, version: r.officialDocument.version as number, contentHash: r.officialDocument.contentHash as string };
     };
 

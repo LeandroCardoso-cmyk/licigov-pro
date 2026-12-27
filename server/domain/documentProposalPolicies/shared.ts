@@ -1,17 +1,17 @@
 /** Regras iguais em mais de um documento: o mesmo campo tem a mesma pergunta e a mesma instrução no ETP, no TR e no Edital. */
 import type { FieldPolicy } from "../dfdFieldProposalContract";
 
-/** Itens escritos no documento: aparecem na minuta como extraídos; o quadro continua sendo preenchido em Itens da contratação. Preço, prazo e saldo de estoque não são item pedido. */
+/** Itens escritos no documento: aparecem na minuta como extraídos; o quadro continua sendo preenchido em Itens da contratação. Preço (com ou sem "R$"), prazo, compra passada e saldo de estoque não são item pedido. */
 export const ITEMS_AS_WRITTEN: FieldPolicy = {
   mode: "fact", question: "Quais são os itens, com quantidade e unidade?", instruction: "os itens pedidos, com quantidade e unidade, em um único trecho contínuo, sem preço",
-  cue: /^(?!.*(?:r\$|\d\s*%|\d+\s*(?:\([^)]*\)\s*)?(?:dias?|m[êe]s(?:es)?|anos?|horas?)(?!\p{L})|em\s+estoque|saldo|rest(?:am|a|ou|aram)(?!\p{L})|dispon[íi]ve(?:l|is))).*\d+\s+\p{L}{2,}/iu, min: 5, max: 1000,
+  cue: /^(?!.*(?:r\$|\d\s*reais|,\d{2}(?!\d)(?!\s*(?:mm?|cm|m[²³]|kg|g|ml|l)(?!\p{L}))|(?:valor|pre[çc]o)|(?:foi|foram)\s|(?:ano|exerc[íi]cio|m[êe]s)\s+(?:passado|anterior)|\d\s*%|\d+\s*(?:\([^)]*\)\s*)?(?:dias?|m[êe]s(?:es)?|anos?|horas?)(?!\p{L})|em\s+estoque|saldo|rest(?:am|a|ou|aram)(?!\p{L})|dispon[íi]ve(?:l|is))).*\d+\s+\p{L}{2,}/iu, min: 5, max: 1000,
 };
 
 /**
  * Entrega: o trecho de apoio precisa tratar da entrega ou execução pedida, e não de outro prazo do documento, de fato contado DEPOIS da entrega nem do
- * fornecedor atual (na dúvida, o campo continua pendente).
+ * fornecedor atual, nem estar negado ("não será aceita entrega parcelada"). Na dúvida, o campo continua pendente.
  */
-const DELIVERY = /^(?!.*(?:pagamento|nota\s+fiscal|fatura|liquida[çc]|vig[êe]ncia|garantia|validade|resposta|proposta|or[çc]amento|(?:ap[óo]s|depois\s+d|contad\p{L}*\s+d|a\s+partir\s+d)[aeo]?\s*(?:a\s+|o\s+)?(?:entrega|execu[çc][ãa]o|fornecimento)(?!\p{L})|(?:fornecedor|contratad[oa]|contrato|empresa)\s+(?:atual|vigente|anterior)|atualmente)).*(?:entreg|execu|fornec)/iu;
+const DELIVERY = /^(?!.*(?:(?<!\p{L})(?:n[ãa]o|vedad[ao]|proibid[ao]|exceto|salvo)(?!\p{L})|pagamento|nota\s+fiscal|fatura|liquida[çc]|vig[êe]ncia|garantia|validade|resposta|proposta|or[çc]amento|(?:ap[óo]s|depois\s+d|contad\p{L}*\s+d|a\s+partir\s+d)[aeo]?\s*(?:a\s+|o\s+)?(?:entrega|execu[çc][ãa]o|fornecimento)(?!\p{L})|(?:fornecedor|contratad[oa]|contrato|empresa)\s+(?:atual|vigente|anterior)|atualmente)).*(?:entreg|execu|fornec)/iu;
 /** O marco exige, no mesmo trecho, a entrega e o evento que inicia a contagem. */
 const START = new RegExp(`${DELIVERY.source}(?<=^.*(?:contad|a\\s+partir|ap[óo]s).*)`, "iu");
 export const DELIVERY_POLICIES = {

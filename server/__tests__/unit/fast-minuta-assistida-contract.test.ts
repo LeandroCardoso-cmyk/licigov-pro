@@ -22,12 +22,31 @@ describe("sugestão técnica", () => {
     "O julgamento deve adotar o pregão com critério de julgamento pelo menor preço por item.",
     "O objeto não se aplica a critérios de sustentabilidade e por isso nada será exigido aqui.",
     "Há dotação orçamentária suficiente para a despesa com a aquisição do material pretendido.",
+    "A Secretaria aprova a solução e autoriza o prosseguimento da contratação.",
+    "O julgamento se dará pelo menor valor global e a disputa será aberta.",
+    "A participação é exclusiva para microempresas e empresas de pequeno porte da região.",
+    "O contratado deve apresentar registro no conselho profissional e capital social integralizado.",
+    "O contratado deve comprovar experiência anterior em fornecimento semelhante ao órgão.",
+    "O contratado, regularmente habilitado e idôneo, fornece o material conforme pedido.",
+    "O contratado deve manter sede ou filial no Município para atender aos chamados.",
+    "O contratado deve entregar papel da linha Alfa ou Beta em caixas lacradas.",
+    "A solução é a que melhor atende às necessidades da Secretaria e apresenta o melhor custo-benefício.",
+    "O estoque da Secretaria está esgotado e as escolas estão sem material de expediente.",
+    "O contratado deve entregar o objeto em uma semana e repor em meia hora qualquer falta.",
+    "A Administração consulta regularmente os fornecedores locais e recebe respostas favoráveis ao objeto.",
     "O licitante deve apresentar atestado de capacidade para fornecer o material pretendido.",
   ])("descarta afirmação que exige fonte ou decisão: %s", (texto) => {
     const r = run(texto);
     expect(r.proposals).toEqual([]);
     expect(r.gaps.map((g) => g.name)).toContain("x.tecnico");
   });
+  it.each([
+    "O contratado deve entregar o material em embalagem original, íntegra e lacrada, e substituir o que estiver em desconformidade.",
+    "O contratante deve conferir a quantidade e a qualidade do material no recebimento e registrar as ocorrências.",
+    "O papel deve ser guardado em local seco e, após o uso, encaminhado à coleta seletiva para reciclagem.",
+    "Os documentos usuais são a nota fiscal, o termo de recebimento e o atesto do fiscal.",
+    "O fiscal confere a entrega, registra as ocorrências e comunica as desconformidades ao contratado.",
+  ])("mantém texto usual do ramo: %s", (texto) => { expect(run(texto).proposals).toHaveLength(1); });
   it("forma de entrega só é citada com fonte; opções a avaliar podem citar as formas possíveis", () => {
     const text = "A entrega única no almoxarifado tende a concentrar o frete e pode reduzir o custo do fornecimento.";
     expect(run(text).proposals).toEqual([]);
@@ -41,6 +60,31 @@ describe("sugestão técnica", () => {
 });
 
 const def = (type: string, extra: Partial<VariableDef2> = {}): VariableDef2 => ({ name: "x", type, source: "PROCESS", renderable: true, ...extra }) as VariableDef2;
+describe("redação apoiada em trecho", () => {
+  const W: ProposalPolicy = { "x.redacao": { mode: "writing", question: "?" } };
+  const write = (valor: string, evidencia: string) => interpretProposals([{ campo: "x.redacao", valor, evidencia }], { pending: [{ name: "x.redacao", label: "Redação", type: "text" }], registered: [], source: evidencia, facts: "", policy: W }).proposals;
+  it.each([
+    "Foi realizada pesquisa de mercado com fornecedores da região e a contratação é viável e a mais vantajosa.",
+    "O parecer jurídico concluiu pela regularidade da contratação por pregão eletrônico.",
+    "Não há fracionamento de despesa e os licitantes habilitados comprovaram regularidade.",
+  ])("trecho qualquer não sustenta ato, pesquisa ou conclusão: %s", (texto) => { expect(write(texto, "Solicitamos a aquisição de papel A4 para a Secretaria.")).toEqual([]); });
+  it("o que está escrito no próprio trecho pode ser reescrito", () => {
+    expect(write("A unidade informa que o estoque de papel está esgotado e precisa ser reposto.", "O estoque de papel está esgotado.")).toHaveLength(1);
+  });
+});
+
+describe("fato extraído com sentido trocado", () => {
+  const policy = DOCUMENT_PROPOSAL_PROFILES.tr.policy;
+  const fact = (campo: string, valor: string, source: string, evidencia = source) => interpretProposals([{ campo, valor, evidencia }], { pending: [{ name: campo, label: campo, type: "text" }], registered: [], source, facts: "", policy }).proposals;
+  it("forma de entrega negada, preço sem R$ e compra passada não viram fato", () => {
+    expect(fact("contratacao.formaFornecimento", "entrega parcelada", "Não será aceita entrega parcelada do material.")).toEqual([]);
+    expect(fact("contratacao.formaFornecimento", "entrega única", "O fornecimento será em entrega única.")).toHaveLength(1);
+    for (const priced of ["500 resmas de papel A4 a 25,90 reais cada", "500 resmas de papel A4, valor unitário 25,90, total 12.950,00"]) expect(fact("processo.quadroItensContratacao", priced, priced)).toEqual([]);
+    expect(fact("processo.quadroItensContratacao", "500 resmas de papel A4", "No ano passado foram compradas 500 resmas de papel A4.", "500 resmas de papel A4")).toEqual([]);
+    expect(fact("processo.quadroItensContratacao", "20 tubos de 2,50 m", "Solicitamos 20 tubos de 2,50 m.")).toHaveLength(1);
+  });
+});
+
 describe("texto da proposta na minuta", () => {
   it("respeita o tipo: data ISO, opção do catálogo e prazo só quando copiado do documento", () => {
     expect(suggestionText(def("date"), "2027-06-30", "fato_extraido")).toMatch(/30/);

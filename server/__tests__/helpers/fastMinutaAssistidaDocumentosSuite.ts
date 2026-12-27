@@ -15,6 +15,7 @@ import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setActiveProvider } from "../../_core/ai/providerAdapter";
 import { draftContentHash } from "../../domain/generatedDocument";
+import { narrativesAwaitingAcceptance } from "../../../client/src/lib/editalPreparation";
 import { SUGGESTION_MARK } from "../../domain/institutionalTemplates/assistedDraft";
 import { invalidateFlagCache } from "../../services/featureFlagService";
 import { publishBllModel } from "./institutionalTemplatesE2eWorld";
@@ -225,6 +226,21 @@ export const fastMinutaAssistidaDocumentosSuite = (STORED: Map<string, Buffer>) 
     await op.procurementProcess.saveReviewableDraft({ processId: p, kind: "edital", content: clean, expectedContentHash: draftContentHash(content), idempotencyKey: w.key("save") });
     expect(await w.tryIssue(mgr, p, "edital")).not.toBeNull();
     expect(await w.tryIssue(op, p, "edital")).not.toBeNull();
+    // O trecho do modelo escrito pela IA tem caminho próprio: a tela lista o que falta aceitar, e o aceite exato retira só aquela recusa.
+    const waiting = async () => {
+      const s = await mgr.procurementProcess.editalTemplateReviewState({ processId: p });
+      return { s, refused: s.revalidation.issues.filter((i: any) => i.code === "AI_NARRATIVE_NOT_ACCEPTED").map((i: any) => i.path) as string[] };
+    };
+    const before = await waiting();
+    const slot = narrativesAwaitingAcceptance(before.s).find((n) => n.slotKey === "obrigacoes-especificas-contratado")!;
+    expect(slot.label).not.toBe(slot.slotKey);
+    expect(before.refused).toContain(`aiNarratives.${slot.slotKey}`);
+    const act = { manifestId: before.s.generationManifestId!, slotKey: slot.slotKey, executionId: slot.executionId, confirm: true, idempotencyKey: w.key("accept") };
+    expect(await err(mgr.institutionalTemplates.reviews.acceptAiNarrative({ ...act, outputHash: "0".repeat(64) }))).not.toBeNull();
+    await mgr.institutionalTemplates.reviews.acceptAiNarrative({ ...act, outputHash: slot.outputHash });
+    const after = await waiting();
+    expect(after.refused).toEqual(before.refused.filter((x) => x !== `aiNarratives.${slot.slotKey}`));
+    expect(await w.tryIssue(mgr, p, "edital")).not.toBeNull();
     await compose(op, p, "edital", undefined, clean, true);
     const plain = await text(p, "edital");
     for (const mark of Object.values(SUGGESTION_MARK)) expect(plain).not.toContain(mark);

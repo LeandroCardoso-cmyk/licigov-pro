@@ -197,11 +197,25 @@ const TECHNICAL_FORBIDDEN = new RegExp([
   "preg[ãa]o", "concorr[êe]ncia", "modalidade", "crit[ée]rio\\s+de\\s+julgamento", "maior\\s+desconto", "registro\\s+de\\s+pre", "parcelament", "fracionament", "lote\\s+[úu]nico", "consórcio", "subcontrat",
   "(?:mais|melhor)\\s+(?:adequad|indicad|alternativa|solu[çc])", "(?:solu[çc][ãa]o|alternativa)\\s+(?:escolhid|adotad|selecionad|recomendad)", "deve(?:r[áa])?\\s+ser\\s+a\\s+(?:solu[çc][ãa]o|alternativa)", "ap[óo]s\\s+compara",
   "j[áa]\\s+(?:est[áa]|existe|disp[õo]e|possui|h[áa])(?!\\p{L})", "(?:probabilidade|impacto)\\s+(?:alt|m[ée]di|baix)", "multa", "garantia\\s+(?:contratual|de\\s+execu)",
+  "consultam?(?!\\p{L})", "planejamento\\s+(?:d[aoe]|anual|municipal|estrat[ée]gico)", "selos?(?!\\p{L})", "aprovam?(?!\\p{L})", "autorizam?(?!\\p{L})", "julgamento", "menor\\s+(?:valor|pre)", "disputa", "exclusiv", "microempresa", "pequeno\\s+porte", "(?:sede|filial)(?!\\p{L})", "capital\\s+social", "conselho\\s+(?:profissional|regional|de\\s+classe)",
+  "experi[êe]ncia\\s+(?:anterior|pr[ée]via|comprovad|m[íi]nima)", "habilitad", "id[ôo]ne", "amostras?(?!\\p{L})", "cau[çc][ãa]o", "penalidade", "san[çc](?:[ãa]o|[õo]es)", "custo[\\s-]+benef", "melhor\\s+atend", "atendem?\\s+(?:plena|integral)mente", "praticad[oa]s?(?!\\p{L})",
+  "licitad", "licitantes?(?!\\p{L})", "fracionad", "esgotad", "est(?:á|ão)\\s+(?:sem|em\\s+falta)", "uma\\s+(?:hora|semana)", "meia\\s+hora", "um\\s+(?:dia|m[êe]s|ano)",
   "assinad", "assinatura", "parecer", "autoridade\\s+competente\\s+\\p{L}+(?:ou|iu|eu)(?!\\p{L})",
 ].map((x) => `(?<!\\p{L})(?:${x})`).join("|"), "iu");
 const DELIVERY_FORM = /(?<!\p{L})(?:entregas?|fornecimentos?|execu[çc][ãa]o|execu[çc][õo]es)\s+(?:[úu]nic[ao]s?|parcelad[ao]s?|cont[íi]nu[ao]s?|imediat[ao]s?|mensa(?:l|is)|semana(?:l|is))(?!\p{L})/giu;
 /** Lista de opções ainda a comparar: citar as formas possíveis não escolhe nenhuma. */
 const OPTIONS_TO_ASSESS = /^alternativas?\s+a\s+avaliar:/i;
+/** Marca pela linha comercial: só com inicial maiúscula ("linha Alfa"), para não confundir com "linha de produção". */
+const PRODUCT_LINE = /(?<!\p{L})linhas?\s+\p{Lu}/u;
+const FORBIDDEN_ALL = new RegExp(TECHNICAL_FORBIDDEN.source, "giu");
+/**
+ * Redação apoiada em trecho: ato, consulta, preço, norma, parecer, fornecedor ou conclusão só entram quando estão no PRÓPRIO trecho citado. Um
+ * trecho qualquer do documento não sustenta afirmação sobre outra coisa.
+ */
+const claimsBeyondEvidence = (value: string, excerpt: string): boolean => {
+  const source = fold(excerpt);
+  return (value.match(FORBIDDEN_ALL) ?? []).some((m) => !source.includes(fold(m)));
+};
 const UNSAFE = /https?:|www\.|@|<[a-z/!]|\]\(/i;
 
 export class DfdProposalContractError extends Error { readonly name = "DfdProposalContractError"; }
@@ -329,7 +343,7 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
     if (policy.documentOnly && evidence.origin !== "documento") { drop("sem_evidencia_na_fonte"); continue; }
     if (UNSAFE.test(value) || hasInstructionLikeText(value)) { drop("texto_nao_documental"); continue; }
     if (ACT.test(value) || RESERVED_TOPIC.test(value) || (ACT_PARTICIPLE.test(value) && ACT_OBJECT.test(value))) { drop("ato_ou_decisao"); continue; }
-    if (technical && TECHNICAL_FORBIDDEN.test(value)) { drop("ato_ou_decisao"); continue; }
+    if (technical ? TECHNICAL_FORBIDDEN.test(value) || PRODUCT_LINE.test(value) : claimsBeyondEvidence(value, evidence.excerpt)) { drop("ato_ou_decisao"); continue; }
     // Forma de entrega é decisão da contratação: a sugestão técnica só a cita quando ela está escrita no documento ou no processo.
     if (technical && !OPTIONS_TO_ASSESS.test(value) && (value.match(DELIVERY_FORM) ?? []).some((form) => !containsLiteral(masked, form) && !containsLiteral(p.facts, form))) { drop("sem_evidencia_na_fonte"); continue; }
     const allowed = numbersOf(p.facts);

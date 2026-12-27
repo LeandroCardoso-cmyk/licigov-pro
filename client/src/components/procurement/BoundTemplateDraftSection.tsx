@@ -150,6 +150,8 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
       }
       setProposalSet(set);
       const n = set.proposals.length;
+      // Nada novo a mostrar sobre minuta existente: ela fica como está (recompor retiraria as sugestões anteriores sem a pessoa pedir).
+      if (n === 0 && draft) { setNotice({ kind: "ok", text: "A IA não encontrou o que propor. A minuta atual foi mantida." }); return; }
       await doCompose(false, n > 0 ? set.assistedDraftId ?? null : null, n > 0
         ? `Minuta assistida elaborada com ${n} ${n === 1 ? "sugestão marcada" : "sugestões marcadas"} para conferência. Nada foi registrado no processo.`
         : "A IA não encontrou o que propor; a minuta foi elaborada só com os dados do processo.");

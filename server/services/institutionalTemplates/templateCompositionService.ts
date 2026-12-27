@@ -827,7 +827,7 @@ export interface TemplateReviewState {
   readonly structuralDeviations: readonly { readonly blockId: string; readonly kind: StructuralDeviationKind; readonly acknowledged: boolean }[];
   /** Campos de SISTEMA do ciclo de vida (ex.: data de emissão): atribuídos no ato oficial da emissão — informativo, sem ação humana. */
   readonly lateBound?: readonly { readonly variable: string; readonly label: string; readonly message: string }[];
-  readonly aiNarratives: readonly { readonly slotKey: string; readonly executionId: string; readonly humanAccepted: boolean }[];
+  readonly aiNarratives: readonly { readonly slotKey: string; readonly executionId: string; readonly outputHash: string; readonly label: string; readonly humanAccepted: boolean }[];
   /** E2 — trechos pendentes do modelo (slots de IA sem narrativa) e a resolução humana de cada um (mesma regra da emissão). */
   readonly slots?: readonly TemplateSlotView[];
   /**
@@ -915,7 +915,7 @@ export async function inspectTemplateReview(
     ports.review.listSlotResolutions(input.organizationId, m1.id),
   ]);
   const aiNarratives = m1.aiNarratives.map((n) => ({
-    slotKey: n.slotKey, executionId: n.executionId,
+    slotKey: n.slotKey, executionId: n.executionId, outputHash: n.outputHash, label: slotPolicy(n.slotKey).label,
     humanAccepted: aiAcceptances.some((a) => a.organizationId === input.organizationId && a.manifestId === m1.id && a.slotKey === n.slotKey && a.executionId === n.executionId && a.outputHash === n.outputHash),
   }));
   const prelimRefs = m1.preliminaryDocRefs ?? [];

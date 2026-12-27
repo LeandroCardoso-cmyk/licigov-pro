@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import EditalGenerateCta, { type EditalGenerateCtaProps } from "./EditalGenerateCta";
 import { ASSISTED_SOURCE_CHANGED_MESSAGE, assistedExecutionOf, EditalSuggestionList, isAssistedSourceChanged, proposalAttemptEnded } from "./EditalAssistedDraft";
-import { aiSuggestionSummary } from "./EditalTemplateReviewPanel";
+import type { ReviewStateView } from "@/lib/editalPreparation";
+import { aiSuggestionSummary, EditalTemplateReviewView } from "./EditalTemplateReviewPanel";
 import type { DfdProposalSet } from "./dfdProposalView";
 
 beforeAll(() => { (globalThis as unknown as { React: typeof React }).React = React; });
@@ -75,6 +76,26 @@ describe("sugestões apresentadas", () => {
     const text = aiSuggestionSummary([{ slotKey: "campo:x", executionId: "e", humanAccepted: false }, { slotKey: "y", executionId: "e", humanAccepted: true }]);
     expect(text).toContain("Sugestões da IA nesta minuta: 2 (1 aguardando conferência de uma pessoa; 1 aceita por pessoa)");
     expect(text).not.toContain("campo:");
+  });
+});
+
+describe("aceite do trecho escrito pela IA", () => {
+  const state = (humanAccepted: boolean): ReviewStateView => ({
+    composedByTemplate: true, generationManifestId: "m", unresolvedMarkers: { count: 0, slots: [], samples: [] }, structuralDeviations: [], revalidation: { status: "PASSED", issues: [] },
+    aiNarratives: [{ slotKey: "obrigacoes-x", executionId: "e", outputHash: "h", label: "Obrigações do contratado", humanAccepted }, { slotKey: "campo:y", executionId: "e", outputHash: "h2", label: "Prazo", humanAccepted: false }],
+  });
+  const render = (s: ReviewStateView, extra = {}) => renderToStaticMarkup(React.createElement(EditalTemplateReviewView, { state: s, selected: new Set<string>(), onToggle: () => {}, onAcknowledge: () => {}, onAcknowledgeSelected: () => {}, onAcceptNarrative: () => {}, ...extra }));
+  it("oferece o aceite do trecho do modelo e nunca o de proposta de campo", () => {
+    const html = render(state(false));
+    expect(html).toContain("Obrigações do contratado");
+    expect(html.match(/Li e aceito este trecho/g)).toHaveLength(1);
+    expect(html).not.toContain("Prazo");
+    expect(render(state(true))).not.toContain("Li e aceito este trecho");
+  });
+  it("com alteração não salva o aceite fica desabilitado, com o motivo", () => {
+    const html = render(state(false), { slotDisabledReason: "Salve antes." });
+    expect(html).toContain("Salve antes.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Li e aceito este trecho/);
   });
 });
 

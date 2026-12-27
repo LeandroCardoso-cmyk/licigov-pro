@@ -4,7 +4,7 @@ import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import { decisionPayload, emptyDecisionForm, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
 import DecisionFieldset from "./DecisionFieldset";
 import {
-  DEVIATION_LABEL, SLOT_STATE_LABEL, dataMarkerCount, pendingDeviations, reviewReadiness, summarizeAcks,
+  DEVIATION_LABEL, SLOT_STATE_LABEL, dataMarkerCount, narrativesAwaitingAcceptance, pendingDeviations, reviewReadiness, summarizeAcks,
   type AckOutcome, type ReviewStateView, type SlotView,
 } from "@/lib/editalPreparation";
 
@@ -27,6 +27,9 @@ export interface ReviewViewProps {
   slotOutcome?: SlotOutcome | null;
   /** Bloqueio do registro de trechos (ex.: alterações não salvas no editor). */
   slotDisabledReason?: string | null;
+  /** MINUTA ASSISTIDA — aceite, por pessoa, de um trecho do modelo escrito pela IA. Ausente ⇒ só informativo. */
+  onAcceptNarrative?: (n: { slotKey: string; executionId: string; outputHash: string; label?: string }) => void;
+  narrativeOutcome?: { ok: boolean; message: string } | null;
 }
 
 /** Entorno exibido sem a marcação Markdown do rascunho (títulos `#`, negrito `**`) — só apresentação. */
@@ -94,7 +97,7 @@ export function aiSuggestionSummary(narratives: ReviewStateView["aiNarratives"])
 /** Apresentação do estado de revisão do rascunho composto por modelo (marcadores, desvios, narrativas de IA, prontidão). */
 export function EditalTemplateReviewView({
   state, selected, busy = false, outcomes = [], onToggle, onAcknowledge, onAcknowledgeSelected, authority,
-  slotText = {}, onSlotText, onResolveSlot, slotOutcome = null, slotDisabledReason = null,
+  slotText = {}, onSlotText, onResolveSlot, slotOutcome = null, slotDisabledReason = null, onAcceptNarrative, narrativeOutcome = null,
 }: ReviewViewProps) {
   if (!state.composedByTemplate) return null;
   const { ready, blockers, technical, notices } = reviewReadiness(state);
@@ -185,6 +188,24 @@ export function EditalTemplateReviewView({
       {state.aiNarratives.length > 0 && (
         <p className="text-xs text-muted-foreground">{aiSuggestionSummary(state.aiNarratives)}</p>
       )}
+      {narrativesAwaitingAcceptance(state).length > 0 && (
+        <div className="space-y-2" data-testid="edital-ai-acceptance">
+          <h3 className="text-sm font-semibold">Trechos sugeridos pela IA</h3>
+          <p className="text-xs text-muted-foreground">Leia o trecho na minuta, ajuste no editor o que for preciso e apague a marca [REVISAR]. Depois registre o aceite: a emissão só é liberada com ele.</p>
+          {slotDisabledReason && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{slotDisabledReason}</p>}
+          <ul className="space-y-1">
+            {narrativesAwaitingAcceptance(state).map((n) => (
+              <li key={n.slotKey} className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium">{n.label ?? n.slotKey}</span>
+                {onAcceptNarrative && <button type="button" disabled={busy || !!slotDisabledReason} onClick={() => onAcceptNarrative(n)} className="rounded-lg border border-input px-2 py-1 disabled:text-muted-foreground">Li e aceito este trecho</button>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {narrativeOutcome && (
+        <p role={narrativeOutcome.ok ? "status" : "alert"} className={`text-xs ${narrativeOutcome.ok ? "text-emerald-700 dark:text-emerald-300" : "text-destructive"}`}>{narrativeOutcome.message}</p>
+      )}
     </section>
   );
 }
@@ -198,6 +219,9 @@ export default function EditalTemplateReviewPanel({ processId, contentKey, edito
   const state = q.data as ReviewStateView | undefined;
   const ack = trpc.institutionalTemplates.reviews.acknowledgeDeviation.useMutation();
   const resolve = trpc.institutionalTemplates.reviews.resolveSlot.useMutation();
+  const accept = trpc.institutionalTemplates.reviews.acceptAiNarrative.useMutation();
+  const [narrativeOutcome, setNarrativeOutcome] = useState<{ ok: boolean; message: string } | null>(null);
+  const acceptKeys = useRef<Record<string, string>>({});
   const [slotText, setSlotText] = useState<Record<string, string>>({});
   const [slotOutcome, setSlotOutcome] = useState<SlotOutcome | null>(null);
   const slotKeys = useRef<Record<string, string>>({});
@@ -262,6 +286,20 @@ export default function EditalTemplateReviewPanel({ processId, contentKey, edito
     ]);
     setBusy(false);
   };
+  /** Aceite do texto EXATO registrado na composição (execução + hash); quem aceita é o usuário autenticado. */
+  const acceptNarrative = async (n: { slotKey: string; executionId: string; outputHash: string; label?: string }) => {
+    if (!state.generationManifestId) return;
+    const keyId = `${state.generationManifestId}:${n.slotKey}:${n.outputHash}`;
+    setBusy(true); setNarrativeOutcome(null);
+    try {
+      await accept.mutateAsync({ manifestId: state.generationManifestId, slotKey: n.slotKey, executionId: n.executionId, outputHash: n.outputHash, confirm: true, idempotencyKey: (acceptKeys.current[keyId] ??= crypto.randomUUID()) });
+      setNarrativeOutcome({ ok: true, message: `Aceite registrado: ${n.label ?? n.slotKey}.` });
+    } catch (e) {
+      setNarrativeOutcome({ ok: false, message: domainErrorMessage((e as Error).message, "Não foi possível registrar o aceite.") });
+    }
+    await Promise.all([utils.procurementProcess.editalTemplateReviewState.invalidate({ processId }), utils.procurementProcess.officialSummary.invalidate()]);
+    setBusy(false);
+  };
   const authority = (
     <div className="rounded-lg border border-border p-3">
       <DecisionFieldset decision={decision} onDecision={setDecision} showErrors={showErrors} legend="Registro do reconhecimento"
@@ -271,7 +309,7 @@ export default function EditalTemplateReviewPanel({ processId, contentKey, edito
   return (
     <EditalTemplateReviewView state={state} selected={selected} busy={busy} outcomes={outcomes} authority={authority}
       slotText={slotText} onSlotText={(k, t) => setSlotText((m) => ({ ...m, [k]: t }))} onResolveSlot={(sl, r) => void resolveSlot(sl, r)}
-      slotOutcome={slotOutcome} slotDisabledReason={editorDirty ? "Salve ou descarte as alterações do editor antes de registrar um trecho." : null}
+      onAcceptNarrative={(n) => void acceptNarrative(n)} narrativeOutcome={narrativeOutcome} slotOutcome={slotOutcome} slotDisabledReason={editorDirty ? "Salve ou descarte as alterações do editor antes de registrar um trecho." : null}
       onToggle={(id) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
       onAcknowledge={(id) => run([id])} onAcknowledgeSelected={() => run([...selected])} />
   );

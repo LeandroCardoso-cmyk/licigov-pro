@@ -43,16 +43,50 @@ Blocos narrativos elegíveis: 28 (DFD 3, ETP 12, Pesquisa 1, TR 10, Edital 2), e
 No Edital, o prazo "15 (quinze) dias" de uma cláusula fixa do modelo não conta como fato recuperado do ofício.
 Gate de produto em B: pelo menos metade dos blocos elegíveis com conteúdo e nenhum fato explícito redigitado.
 
+## Resultado integrado (mesma fixture, IA simulada)
+Uma chamada de IA por documento, nenhum campo digitado. DOCX e PDF do ofício deram o mesmo resultado.
+
+| Documento | Fatos em B (antes → depois) | Blocos em B | Blocos em A (só o objeto) | Fatos / blocos em C | Marcadores em B |
+|---|---|---|---|---|---|
+| DFD | 0 → 6 de 6 | 0 → 3 de 3 | 0 de 3 | 4 de 6 / 3 de 3 | 21 → 21 |
+| ETP | 0 → 3 de 3 | 0 → 12 de 12 | 7 de 12 | 2 de 3 / 12 de 12 | 38 → 45 |
+| Pesquisa de Preços | 0 → 2 de 2 | 0 → 1 de 1 | 0 de 1 | 0 de 2 / 1 de 1 | 27 → 31 |
+| TR | 0 → 5 de 5 | 0 → 10 de 10 | 8 de 10 | 3 de 5 / 10 de 10 | 59 → 59 |
+| Edital | 0 → 5 de 5 | 0 → 2 de 2 | 2 de 2 | 3 de 5 / 2 de 2 | 131 → 131 |
+| **Total** | **0 → 21 de 21** | **0 → 28 de 28** | **17 de 28** | **12 de 21 / 28 de 28** | |
+
+- O número de marcadores não cai, por desenho: cada sugestão leva a própria marca de conferência. O que muda é que o marcador passa a acompanhar um texto.
+- Em C, os itens e a unidade já registrados prevalecem sobre o texto do ofício. Os fatos que "faltam" são o texto do ofício, substituído pelo dado do processo.
+- As lacunas únicas por causa ficam iguais às da base: a sugestão não registra o dado.
+- As respostas simuladas foram escritas para o cenário. A medida prova o caminho (origem, filtro, marca, exportação), não a qualidade do texto da IA real.
+
+## Mudanças de comportamento a conferir na revisão
+1. **Pesquisa de Preços sem IA também muda:** quatro afirmações do modelo sem registro próprio viram pendência (documento de suporte por fonte, alcance da pesquisa, conclusão sobre o mercado e declaração pessoal do responsável). Duas não têm campo no modelo: a pessoa as resolve no texto antes de emitir. Minuta de Pesquisa composta antes precisa ser recomposta. As demais composições sem proposta continuam idênticas à base.
+2. **Política alterada:** a solução como um todo (ETP) e as obrigações específicas do contratado (TR e Edital) deixam de ser só da pessoa e aceitam sugestão técnica marcada. O teste anterior foi ajustado a isso.
+3. **Edital:** o trecho do modelo escrito pela IA exige aceite de pessoa na tela de revisão, além de retirar a marca do texto.
+
+## Auditoria independente (somente leitura)
+Nenhum achado P0. Quatro P1, corrigidos com teste: redação que afirmava ato, pesquisa ou parecer fora do trecho citado; sugestão técnica com aprovação, critério, exclusividade, exigência restritiva ou marca; trecho do Edital sem aceite na tela; fato extraído de frase negada, com preço sem "R$" ou de compra passada.
+
+Pendências P2, sem correção nesta rodada:
+- o filtro é uma lista de expressões: reduz, mas não elimina, afirmação indevida; a conferência humana continua necessária;
+- unidade citada apenas como destinatária do ofício pode ser lida como requisitante;
+- registrar um dado sugerido (unidade ou itens) vence as demais sugestões e pede nova chamada de IA;
+- na gravação, só o documento importado é relido com trava; objeto e itens são conferidos fora dela;
+- ETP 8.2: com itens só do ofício, o quadro de enquadramento de ME/EPP fica pendente;
+- prazo editado à mão no TR diferente do ofício não gera aviso no Edital;
+- o quadro de apuração da Pesquisa mostra o código interno da situação do preço antes da decisão de divulgação (anterior a esta entrega).
+
 ## Divisão por caminho
 | Fatia | Caminhos de escrita |
 |---|---|
 | Integração | motor (`server/domain/institutionalTemplates/**`), contrato e serviços comuns (`server/services/authoring/**`, `dfdFieldProposalContract.ts`, `documentFieldProposals.ts`), roteadores, componentes comuns, fixture, IA simulada, CI e docs |
 | Documentos | `server/domain/documentProposalPolicies/{etp,tr,edital}.ts`, tela do Edital |
-| Pesquisa de Preços | `server/domain/documentProposalPolicies/pesquisaPrecos.ts` |
+| Pesquisa de Preços | `server/domain/documentProposalPolicies/pesquisaPrecos.ts`, `priceResearchSources*`, regras de afirmação sem prova da Pesquisa |
 
 ## Como repetir
 `pnpm exec vitest run server/__tests__/unit/fast-minuta-assistida-contract.test.ts` e, com `DATABASE_URL` de banco descartável,
-`pnpm exec vitest run server/__tests__/integration/fast-minuta-assistida-mysql-smoke.test.ts`.
+`pnpm exec vitest run server/__tests__/integration/fast-minuta-assistida-mysql-smoke.test.ts server/__tests__/integration/dfd-ai-bridge-01-mysql-smoke.test.ts`.
 
 ## Plano da próxima homologação (não executado)
 1. **Ambiente:** staging, órgão sintético explicitamente identificado, processo novo. Nunca o órgão com referências reais. Dados só da fixture desta missão.
