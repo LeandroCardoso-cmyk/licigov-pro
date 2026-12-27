@@ -230,7 +230,7 @@ export function assessedOf(c: Central, bidderKey: string, basis: Basis): Assesse
   });
 }
 /** Página conferida por pessoa como sem conteúdo deixa de contar como lacuna. */
-export const coveredPages = (c: Central, pages: readonly PageText[]): PageText[] => pages.map((p) => (!isReadable(p.state) && c.acks.has(`${p.documentId}:${p.page}`) ? { ...p, state: "texto_nativo" as const, text: "" } : p));
+export const coveredPages = (c: Central, pages: readonly PageText[]): PageText[] => pages.map((p) => (!isReadable(p.state) && c.acks.has(`${p.documentId}:${p.page}`) ? { ...p, state: "texto_nativo" as const } : p));
 
 /** Verificação por regras de todas as exigências. Só grava o que mudou; o resultado anterior fica no histórico. */
 export async function analyzeBidder(scope: Scope, bidderKey: string, actor: Actor): Promise<{ analyzed: number; changed: number; pendingChanges: number }> {
@@ -318,8 +318,10 @@ const openPendings = (c: Central, bidderKey: string): Pending[] => [...c.pending
 /** Lacunas do edital em si. Valem para a minuta, o relatório e o resumo que outros módulos leem. */
 export const noticeUnread = (c: Central): number => (c.matrix?.value.unreadPages ?? []).filter((p) => !c.acks.has(`${p.documentId}:${p.page}`)).length;
 export const matrixOutdated = (c: Central): boolean => !!c.matrix && !sameSources(c);
+/** Edital ou retificação que alguém deixou de fora ao cancelar a leitura. */
+export const noticeSkipped = (c: Central): number => current(c).filter((d) => d.status === "cancelado" && (d.role === "instrumento" || d.role === "retificacao")).length;
 function noticeGapsOf(c: Central): string[] {
-  const n = noticeUnread(c), skipped = current(c).filter((d) => d.status === "cancelado" && (d.role === "instrumento" || d.role === "retificacao")).length;
+  const n = noticeUnread(c), skipped = noticeSkipped(c);
   return [...(matrixOutdated(c) ? ["o edital mudou e a matriz de requisitos ainda não foi remontada"] : []), ...(n ? [`${n} página(s) do edital sem leitura`] : []), ...(skipped ? [`${skipped} documento(s) do edital deixado(s) de fora, com a leitura cancelada`] : [])];
 }
 /** O que ainda falta verificar antes de alguém usar uma minuta de decisão. */

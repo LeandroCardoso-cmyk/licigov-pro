@@ -75,6 +75,24 @@ describe("segunda conferência", () => {
   it("a máscara preserva a evidência técnica", () => { const t = maskForModel("R. Social: ALFA. Atesta 1.500 m² de pavimentação. Conta 1.500 metros."); expect(t).toContain("1.500 m²"); expect(t).toContain("1.500 metros"); });
 });
 
+describe("terceira conferência", () => {
+  const body = (b: string) => run("cnd_municipal", [city(`${WHO}\n${b}\n${VALID}`)]).result;
+  it.each(["O contribuinte não quitou os débitos de 2025.", "O contribuinte não faz jus à certidão, por possuir débitos.", "Certidão não liberada em razão de débitos.", "As informações disponíveis não são suficientes para a emissão da certidão, por existirem débitos.", "O contribuinte não está livre de débitos.", "Não é certificada a inexistência de débitos.", "Contribuinte não apresentou defesa no processo administrativo fiscal."])("negação que não é de existência de débito: %s", (b) => expect(body(b)).not.toBe("conforme"));
+  it.each(["Resultado: POSITIVA", "Foram apurados débitos de ISSQN.", "ISSQN 2025 1.234,56 ABERTO", "Débitos vencidos de ISSQN no valor de R$ 5.000,00, ressalvado o direito de parcelamento.", "A dívida de ISSQN 2025 refere-se a tributo vencido."])("contradição ao lado da afirmação: %s", (b) => expect(body(`${OK}\n${b}`)).not.toBe("conforme"));
+  it.each(["Certificamos que não constam débitos, ressalvado o direito de cobrar débitos futuros.", "Certificamos que o contribuinte não é devedor da Fazenda Municipal, ressalvando-se a esta o direito de cobrar dívidas apuradas depois.", `${OK}\nValor do documento: R$ 12,50`])("redação comum: %s", (b) => expect(body(b)).toBe("conforme"));
+  it.each(["CONTRATO Nº 12/2026\nValor global: R$ 500.000,00", "CARTEIRA DE TRABALHO\nSalário R$ 5.000,00", "PLANILHA ORÇAMENTÁRIA\nItem 1 R$ 5.000,00"])("outro documento logo depois não vira continuação: %s", (next) => expect(run("cnd_municipal", [city(`${WHO}\n${OK}\n${VALID}`), page(next, 2)]).result).toBe("conforme"));
+  it("titular sem pontuação e representante na linha seguinte", () => { expect(run("cnd_municipal", [city(`Contribuinte: BETA SINTETICA OBRAS LTDA\nCPF/CNPJ nº 99000002000148\nRepresentante legal:\nALFA SINTETICA LTDA CNPJ ${fmt(ALFA)}\n${OK}\n${VALID}`)]).result).not.toBe("conforme"); });
+  it("empresa sem responsável técnico", () => {
+    const crea = (b: string) => run("registro_profissional", [page(`CONSELHO REGIONAL DE ENGENHARIA E AGRONOMIA - CREA-PR\nCERTIDÃO DE REGISTRO DE PESSOA JURÍDICA E NEGATIVA DE DÉBITOS\n${WHO}\nA empresa encontra-se registrada neste Conselho e não possui débitos.\n${b}\n${VALID}`)]).checks.find((c) => c.label === "Situação do registro")?.outcome;
+    expect(crea("Não possui débitos nem seus responsáveis técnicos.")).toBe("ok");
+    for (const b of ["A empresa não possui em seu quadro técnico responsável técnico.", "A empresa não possui no momento responsável técnico.", "Responsável técnico: nenhum"]) expect(crea(b), b).not.toBe("ok");
+  });
+  it("página com imagem não lida: o texto próprio vale, e a lacuna continua contada", () => {
+    const text = city(`${WHO}\n${OK}\n${VALID}`).text, r = run("cnd_municipal", [page(text, 1, { state: "ilegivel" })]); expect(r).toMatchObject({ result: "inconclusivo", coverageComplete: false }); expect(r.rationale).toContain("imagem que não foi lida");
+  });
+  it("máscara de endereço, identidade e conta", () => { const t = maskForModel("End.: R. 7 de Setembro, nº 200\nAv. Brasil, 123\nPraça Central, 10\nRG nº: 12.345.678-9\nRG: MG-12.345.678\nConta: 12345-6"); for (const x of ["Setembro", "Brasil", "Central", "345", "12345"]) expect(t).not.toContain(x); });
+});
+
 describe("custo de texto hostil", () => {
   const timed = (f: () => unknown): number => { const t = performance.now(); f(); return performance.now() - t; };
   it("sequência longa de dígitos e de letras é lida em tempo linear", () => {

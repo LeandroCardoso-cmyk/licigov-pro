@@ -15,7 +15,7 @@ import { balanceChecks, financialChecks, mentionsBalance } from "./statements";
 import { br, compareDecimal, evidenceAt, findAll, fold, foldKeep, looksLikeInstruction, parseDecimal, rx, sumDecimal } from "./textTools";
 import { normalizeUnit, QUANTITY_RE } from "./requirementMatrix";
 import {
-  isReadable, type Bidder, type CheckResult, type Evidence, type Finding, type JudgmentSettings, type PageText, type Recommendation, type Requirement, type RequirementKind,
+  hasText, isReadable, type Bidder, type CheckResult, type Evidence, type Finding, type JudgmentSettings, type PageText, type Recommendation, type Requirement, type RequirementKind,
 } from "./types";
 
 export { computeIndices, readFigures } from "./statements";
@@ -49,6 +49,7 @@ const GENERIC_CERTIFICATE = "Tipo do documento";
 
 const readingChecks = (p: PageText): Check[] => [
   ...(p.state === "ocr" && (p.confidence ?? 0) < MIN_OCR_CONFIDENCE ? [doubt("Qualidade da leitura", `Página lida por OCR com confiança de ${p.confidence ?? 0}%.`)] : []),
+  ...(isReadable(p.state) ? [] : [doubt("Qualidade da leitura", "A página traz também uma imagem que não foi lida. Confira no original.")]),
   ...(looksLikeInstruction(p.text) ? [doubt("Conteúdo da página", "A página contém texto que parece uma instrução para sistemas. Ele não foi obedecido; confira o original.")] : []),
 ];
 
@@ -232,8 +233,8 @@ export function contextOf(k: RequirementKind, s: JudgmentSettings, b: Bidder): s
 export const appliesToBidder = (r: Requirement, b: Bidder): boolean => !r.lot || b.lots.length === 0 || b.lots.some((l) => lotsMatch(l, r.lot));
 
 export function analyzeRequirement(i: AnalysisInput): RuleFinding {
-  const r = i.requirement, readable = i.pages.filter((p) => isReadable(p.state));
-  const unread = i.pages.length - readable.length;
+  const r = i.requirement, readable = i.pages.filter(hasText);
+  const unread = i.pages.filter((p) => !isReadable(p.state)).length;
   const coverageComplete = i.documentCount > 0 && i.unreadDocuments === 0 && unread === 0;
   const base = { evidences: [] as Evidence[], coverageComplete };
   if (r.applicability === "nao_aplicavel") return { ...base, result: "nao_aplicavel", recommendation: "nenhuma", rationale: "Marcado como não aplicável na matriz.", checks: [] };

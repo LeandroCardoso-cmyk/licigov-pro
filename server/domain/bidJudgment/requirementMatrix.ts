@@ -7,7 +7,7 @@
  */
 import { canonicalDigest } from "../canonicalJson";
 import { fold, looksLikeInstruction, parseDecimal } from "./textTools";
-import { isReadable, type Block, type PageText, type Requirement, type RequirementKind, type RequirementMatrix } from "./types";
+import { hasText, isReadable, type Block, type PageText, type Requirement, type RequirementKind, type RequirementMatrix } from "./types";
 
 export const MATRIX_EXTRACTOR_VERSION = "matriz-3";
 
@@ -59,7 +59,7 @@ export function readClauses(pages: readonly PageText[]): Clause[] {
   const out: { id: string; page: number; documentId: string; text: string; section: string; inScope: boolean }[] = [];
   let section = "", inSection = false, root: string | null = null, parent = "", doc = "";
   const top = (id: string) => id.split(".")[0];
-  for (const p of pages.filter((x) => isReadable(x.state))) {
+  for (const p of pages.filter(hasText)) {
     if (p.documentId !== doc) { doc = p.documentId; section = ""; inSection = false; root = null; parent = ""; }
     for (const rawLine of p.text.split(/\r?\n/)) {
       // Edital elaborado aqui chega em Markdown: tira só a marcação, nunca o texto.
@@ -195,7 +195,7 @@ export function extractMatrix(pages: readonly PageText[], sources: RequirementMa
   const rectifiers = new Set(sources.filter((x) => x.role === "retificacao").map((x) => x.documentId));
   // Retificação avulsa (o edital original continua valendo): todo trecho é mostrado, porque nenhum é aplicado sozinho.
   const standalone = sources.some((x) => x.role === "instrumento");
-  for (const p of pages.filter((x) => rectifiers.has(x.documentId) && isReadable(x.state))) {
+  for (const p of pages.filter((x) => rectifiers.has(x.documentId) && hasText(x))) {
     const chunks: string[] = [];
     for (const raw of p.text.split(/\r?\n/)) { const line = raw.trim(); if (!line) continue; const last = chunks.length - 1; if (last < 0 || CLAUSE.test(line) || HEADING.test(line) || CORRECTION.test(fold(line)) || chunks[last].length + line.length > 590) chunks.push(line); else chunks[last] += ` ${line}`; }
     for (const excerpt of chunks) if (standalone ? excerpt.length >= 6 : CORRECTION.test(fold(excerpt))) {

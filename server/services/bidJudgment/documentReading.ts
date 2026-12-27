@@ -70,8 +70,8 @@ const HEADER_ONLY = 300;
 function mergeScan(read: PageOut, native: string | undefined): PageOut {
   if (native === undefined) return read;
   const size = native.trim().length, body = size >= HEADER_ONLY, own: PageOut = { page: read.page, state: "texto_nativo", confidence: null, text: native };
-  // Texto com corpo nunca é trocado por página vazia, nem quando o OCR falta ou falha.
-  if (read.state !== "ocr") return body ? own : read;
+  // A imagem não foi lida: a página conta como sem leitura, mas o texto próprio com corpo continua valendo para a conferência.
+  if (read.state !== "ocr") return body ? { ...read, text: native } : read;
   // Sem conteúdo novo: com corpo, era brasão ou marca d'água; só com cabeçalho, o documento está na imagem e não foi lido.
   if (read.text.trim().length - size < Math.max(80, size / 5)) return body ? own : { page: read.page, state: "ilegivel", confidence: read.confidence, text: "" };
   return body ? { ...read, text: `${native}\n${read.text}`.slice(0, MAX_PAGE_CHARS) } : read;

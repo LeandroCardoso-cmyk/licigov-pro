@@ -9,12 +9,12 @@ import { findWorkspaceByProcess, pageStates } from "../../db/bidJudgmentReposito
 import { effectiveResult } from "../../domain/bidJudgment/pendencies";
 import { isReadable, PENDING_LABEL, RECOMMENDATION_LABEL, RESULT_LABEL, type CheckResult } from "../../domain/bidJudgment/types";
 import { isJudgmentCentralEnabled } from "./availability";
-import { assessedOf, basisOf, comparisonOf, engineeringOf, loadCentral, matrixOutdated, noticeUnread } from "./judgmentService";
+import { assessedOf, basisOf, comparisonOf, engineeringOf, loadCentral, matrixOutdated, noticeSkipped, noticeUnread } from "./judgmentService";
 
 export const JUDGMENT_READ_CONTRACT = "julgamento-leitura-1";
 export interface JudgmentSummary {
   readonly contract: typeof JUDGMENT_READ_CONTRACT; readonly exists: boolean; readonly link: string; readonly matrixRevision: number | null; readonly matrixReviewed: boolean;
-  /** Edital mudou depois da matriz; páginas do edital sem leitura. */ readonly matrixOutdated: boolean; readonly noticeUnreadPages: number;
+  /** Edital mudou depois da matriz; páginas do edital sem leitura. */ readonly matrixOutdated: boolean; readonly noticeUnreadPages: number; /** Edital ou retificação deixado de fora por alguém. */ readonly noticeSkippedDocuments: number;
   readonly bidders: readonly {
     readonly key: string; readonly name: string; readonly results: Readonly<Partial<Record<CheckResult, number>>>; readonly outdated: number; readonly toConfirm: number; readonly unreadPages: number; /** Documentos que falta terminar de ler ou que não abriram. */ readonly pendingDocuments: number;
     readonly pendings: readonly { readonly code: string; readonly title: string; readonly state: string }[]; readonly proposalPoints: number; readonly engineeringPoints: number;
@@ -29,7 +29,7 @@ export const judgmentLink = (processId: string, bidderKey?: string, requirementK
 
 export async function getJudgmentSummary(p: { organizationId: number; processId: string }): Promise<JudgmentSummary> {
   const row = (await isJudgmentCentralEnabled(p.organizationId)) ? await findWorkspaceByProcess(p.organizationId, p.processId) : null, link = judgmentLink(p.processId);
-  if (!row) return { contract: JUDGMENT_READ_CONTRACT, exists: false, link, matrixRevision: null, matrixReviewed: false, matrixOutdated: false, noticeUnreadPages: 0, bidders: [], notice: NOTICE };
+  if (!row) return { contract: JUDGMENT_READ_CONTRACT, exists: false, link, matrixRevision: null, matrixReviewed: false, matrixOutdated: false, noticeUnreadPages: 0, noticeSkippedDocuments: 0, bidders: [], notice: NOTICE };
   const c = await loadCentral({ organizationId: p.organizationId, workspaceId: row.id });
   const bidders = await Promise.all([...c.bidders].map(async ([key, b]) => {
     const { basis, docs } = await basisOf(c, key), assessed = assessedOf(c, key, basis), results: Partial<Record<CheckResult, number>> = {};
@@ -42,7 +42,7 @@ export async function getJudgmentSummary(p: { organizationId: number; processId:
       proposalPoints: comparisonOf(c, key)?.points.filter((x) => x.severity === "divergencia").length ?? 0, engineeringPoints: engineeringOf(c, key)?.points.filter((x) => x.severity === "divergencia" || x.severity === "risco").length ?? 0,
     };
   }));
-  return { contract: JUDGMENT_READ_CONTRACT, exists: true, link, matrixRevision: c.matrix?.revision ?? null, matrixReviewed: c.matrix?.value.reviewed ?? false, matrixOutdated: matrixOutdated(c), noticeUnreadPages: noticeUnread(c), bidders, notice: NOTICE };
+  return { contract: JUDGMENT_READ_CONTRACT, exists: true, link, matrixRevision: c.matrix?.revision ?? null, matrixReviewed: c.matrix?.value.reviewed ?? false, matrixOutdated: matrixOutdated(c), noticeUnreadPages: noticeUnread(c), noticeSkippedDocuments: noticeSkipped(c), bidders, notice: NOTICE };
 }
 
 export interface FindingExplanation { readonly contract: typeof JUDGMENT_READ_CONTRACT; readonly requirement: string; readonly clause: string; readonly result: string; readonly recommendation: string; readonly rationale: string; readonly where: readonly string[]; readonly outdated: boolean; readonly confirmedByPerson: boolean; readonly link: string; readonly notice: string }

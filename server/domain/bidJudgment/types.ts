@@ -210,6 +210,8 @@ export interface PageText { readonly documentId: string; readonly fileName: stri
 export const PAGE_STATES = ["texto_nativo", "ocr", "ilegivel", "ocr_indisponivel", "falha"] as const;
 export type PageState = (typeof PAGE_STATES)[number];
 export const isReadable = (s: PageState): boolean => s === "texto_nativo" || s === "ocr";
+/** Página mista cuja imagem não foi lida conserva o texto do arquivo: entra na conferência e continua contada como sem leitura. */
+export const hasText = (p: { readonly state: PageState; readonly text: string }): boolean => isReadable(p.state) || p.text.trim().length > 0;
 
 export const DOCUMENT_ROLES = ["instrumento", "retificacao", "termo_referencia", "orcamento", "cronograma_referencia", "habilitacao", "reapresentacao", "proposta", "proposta_ajustada", "planilha", "cronograma"] as const;
 export type DocumentRole = (typeof DOCUMENT_ROLES)[number];

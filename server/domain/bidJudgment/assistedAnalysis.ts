@@ -31,8 +31,9 @@ export function selectPages(r: Requirement, pages: readonly PageText[], limit = 
 /** Além de CPF e contato: identidade civil e endereço não ajudam a comparar exigência e não saem do servidor. */
 export const maskForModel = (t: string): string => maskPersonalData(t)
   .replace(/\b(RG|R\.G\.|c[ée]dula de identidade|carteira de identidade|identidade|CNH|CTPS|PIS|NIT|t[íi]tulo de eleitor|ag[êe]ncia|conta (?:corrente|poupan[çc]a|banc[áa]ria))(\s*(?:sob\s+(?:o\s+)?)?(?:n[ºo°.]*|:)?\s*)[\dXx][\d.\-/ Xx]{4,16}/gi, "$1$2[documento]")
-  .replace(/\b(residente|domiciliad[oa]|endere[çc]o|rua|avenida|av\.|travessa|alameda|rodovia)\b[^\n;]{3,160}/gi, "$1 [endereço]")
-  .replace(/\bR\.\s+(?!Social)(?=\p{Lu}|d[aeo]s?\s)[^\n;]{3,120}?\d(?:[^\n;:]|(?<=bairro|cidade|cep|munic[íi]pio):){0,80}/gu, "[endereço]").replace(/\b\d{5}-\d{3}\b/g, "[endereço]")
+  .replace(/\bRG\b[^\n\d;]{0,14}\d[\d.\-/Xx]{4,16}/gi, "RG [documento]").replace(/\bconta\b[^\n\da-z;]{0,4}(?:n[ºo°.]*[^\n\da-z;]{0,3})?\d[\d.]*-[\dx]\b/gi, "conta [documento]")
+  .replace(/\b(residente|domiciliad[oa]|endere[çc]o|rua|avenida|av\.|travessa|alameda|rodovia|pra[çc]a|logradouro)(?=[\s:])[^\n;]{3,160}/gi, "$1 [endereço]")
+  .replace(/\bR\.\s+(?!Social)(?=\p{Lu}|\d|s[ãa]o\s|santa\s|d[aeo]s?\s)[^\n;]{3,120}?\d(?:[^\n;:]|(?<=bairro|cidade|cep|munic[íi]pio):){0,80}/gu, "[endereço]").replace(/\b\d{5}-\d{3}\b/g, "[endereço]")
   .replace(/\b(nascid[oa] em|data de nascimento|filia[çc][ãa]o|filh[oa] de|nome da m[ãa]e|nome do pai)\b[^\n;]{3,120}/gi, "$1 [omitido]");
 /** Duas palavras soltas não sustentam conclusão. */
 const isMeaningful = (s: string): boolean => s.trim().length >= 20 && (s.match(/[\p{L}\d]{4,}/gu) ?? []).length >= 3;

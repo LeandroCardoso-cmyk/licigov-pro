@@ -360,7 +360,8 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     expect(await unreadOf(letterhead)).toMatchObject({ status: "lido", ocrPages: 0, unread: [] }); expect(silent.asked).toEqual([]); expect(Date.now() - began).toBeLessThan(15_000);
     const broken = await pdfWithScan(`${header} Via 3.`), middle = broken.indexOf("/Subtype /Image") + 4000; broken.fill(7, middle, middle + 4000);
     const damaged = await attach(w, p, "corrompido.pdf", broken, "habilitacao", A); await readAll(w, damaged); expect(await unreadOf(damaged)).toMatchObject({ status: "lido", unread: [{ page: 1, state: "ilegivel" }] });
-    const long = await attach(w, p, "texto-e-imagem.pdf", await pdfWithScan("Declaração sintética do licitante para fins de teste. ".repeat(8)), "habilitacao", A); await readAll(w, long); expect(await unreadOf(long)).toMatchObject({ status: "lido", ocrPages: 0, unread: [] });
+    const long = await attach(w, p, "texto-e-imagem.pdf", await pdfWithScan("Declaração sintética do licitante para fins de teste. ".repeat(8)), "habilitacao", A); await readAll(w, long); expect(await unreadOf(long)).toMatchObject({ status: "lido", ocrPages: 0, unread: [{ page: 1, state: "ilegivel" }] });
+    expect((await (await import("../../services/bidJudgment/judgmentService")).pageForViewing({ organizationId: ORG, workspaceId: w }, long, 1))?.text).toContain("Declaração sintética do licitante");
     const word = async (name: string, bytes: Buffer) => (await op.attachDocument({ workspaceId: w, sessionId: await upload(ORG, p, name, bytes, W), role: "habilitacao", bidderKey: A, lot: "", supersedesId: null })).documentId;
     const line = "<w:p><w:r><w:t>Segue a certidão digitalizada abaixo.</w:t></w:r></w:p>", scanned = await word("imagem.docx", await docxOf(line, scanImage())); await readAll(w, scanned);
     expect((await unreadOf(scanned)).unread).toEqual([{ page: 2, state: "ilegivel" }]);
