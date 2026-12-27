@@ -17,13 +17,20 @@ describe.skipIf(!url)("Smoke MySQL real — migrations 0330 e 0331", () => {
   afterAll(async () => { await c.query("DELETE FROM ai_usage_ledger WHERE source = 'exp-v21-smoke'"); await c.end(); });
   const shape = async (): Promise<unknown> => (await c.query("SELECT TABLE_NAME t, COLUMN_NAME n, COLUMN_TYPE y, IS_NULLABLE u FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY 1, ORDINAL_POSITION"))[0];
 
-  it("tabelas, colunas, nulidade e índices batem com o schema declarado", async () => {
+  it("tabelas, colunas, tipos, nulidade, unicidade e composição dos índices batem com o schema declarado", async () => {
     for (const t of TABLES) {
       const cfg = getTableConfig(t);
-      const [cols] = await c.query<mysql.RowDataPacket[]>("SELECT COLUMN_NAME n, IS_NULLABLE u FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", [cfg.name]);
+      const [cols] = await c.query<mysql.RowDataPacket[]>("SELECT COLUMN_NAME n, COLUMN_TYPE y, IS_NULLABLE u FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", [cfg.name]);
       expect(Object.fromEntries(cols.map((x) => [x.n, x.u === "YES"])), cfg.name).toEqual(Object.fromEntries(cfg.columns.map((x) => [x.name, !x.notNull && !x.primary])));
-      const [idx] = await c.query<mysql.RowDataPacket[]>("SELECT DISTINCT INDEX_NAME n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", [cfg.name]);
-      expect(idx.map((x) => x.n), cfg.name).toEqual(expect.arrayContaining([...cfg.indexes.map((i) => i.config.name), ...cfg.uniqueConstraints.map((u) => u.name)]));
+      expect(Object.fromEntries(cols.map((x) => [x.n, x.y])), `${cfg.name}: tipos`).toEqual(Object.fromEntries(cfg.columns.map((x) => [x.name, x.getSQLType() === "boolean" ? "tinyint(1)" : x.getSQLType()])));
+      const [idx] = await c.query<mysql.RowDataPacket[]>(
+        "SELECT INDEX_NAME n, MAX(NON_UNIQUE) nu, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) cs FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? GROUP BY INDEX_NAME", [cfg.name]);
+      const names = (list: readonly unknown[]) => list.map((x) => (x as { name: string }).name).join(",");
+      const declared = [
+        ...cfg.indexes.map((i) => [i.config.name, i.config.unique ? 0 : 1, names(i.config.columns)]),
+        ...cfg.uniqueConstraints.map((u) => [u.name, 0, names(u.columns)]),
+      ];
+      expect(idx.map((x) => [x.n, Number(x.nu), x.cs]), `${cfg.name}: índices`).toEqual(expect.arrayContaining(declared));
     }
   });
 
