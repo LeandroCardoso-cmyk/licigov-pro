@@ -54,10 +54,37 @@ describe("afirmação sem registro", () => {
     expect(render("O contratado declarou", quadro(row("Declaração de inexistência de impedimentos do art. 14", "Apresentada"), row("Declaração de reserva de cargos", "Apresentada")))).toContain("O contratado declarou não incorrer");
     expect(render("O contratado comprovou", quadro(row("Certidão federal", "Vencida")))).toContain("[REVISAR: habilitação");
     expect(render("O contratado comprovou", quadro(row("Certidão federal", "Regular")))).toContain("O contratado comprovou");
-    const v = (total: number) => ({ "cd.somatorioExercicio": 100, "cd.totalExercicioComContratacao": total, "normativo.limiteDispensaAplicavel": 500 });
+    const v = (total: number) => ({ "cd.somatorioExercicio": 100, "cd.valorContratacao": 300, "cd.totalExercicioComContratacao": total, "normativo.limiteDispensaAplicavel": 500 });
     expect(render("Dispensa em razão", v(400))).toContain("Não houve fracionamento de despesa.");
+    expect(render("Dispensa em razão", v(450))).not.toContain("Não houve fracionamento");                 // total não é a soma
     expect(render("Dispensa em razão", v(501))).not.toContain("Não houve fracionamento");
     expect(render("Dispensa em razão", v(50))).not.toContain("Não houve fracionamento");
+  });
+
+  it("redação com palavra favorável e sentido contrário, documento vencido e registro de outra natureza não comprovam", () => {
+    for (const s of ["Não regular", "Expirada", "Consta sanção vigente", "Sem registro de regularidade; consta suspensão", "Vigente a sanção"]) {
+      expect(render("O contratado comprovou", quadro(row("Certidão federal", s)))).toContain("[REVISAR: habilitação");
+      expect(render("Foram consultados o Cadastro", quadro(row("Consulta CEIS", s), row("Consulta CNEP")))).not.toContain("Foram consultados");
+    }
+    for (const s of ["Válida", "Regular e válida", "Positiva com efeitos de negativa", "Sem registro de sanção"]) expect(render("O contratado comprovou", quadro(row("Certidão federal", s)))).toContain("O contratado comprovou");
+    expect(render("O contratado comprovou", quadro(row("Certidão federal", "Regular"), { ...row("CRF do FGTS", "Regular"), emissao: "2026-10-01", validade: "2026-11-01" }))).toContain("[REVISAR: habilitação");
+    // uma consulta limpa não encobre outra do mesmo cadastro com ocorrência
+    expect(render("Foram consultados o Cadastro", quadro(row("Consulta CEIS/CNEP"), row("Consulta CEIS filial", "Consta suspensão")))).not.toContain("Foram consultados");
+    const art91 = "e emitidas as certidões de que trata o art. 91";
+    const cndt = row("Certidão de débitos trabalhistas", "Negativa");
+    expect(render("Foram consultados o Cadastro", quadro(row("CEIS — Cadastro Nacional de Empresas Inidôneas"), row("Declaração de ausência de impedimentos"), cndt))).not.toContain(art91);
+    expect(render("Foram consultados o Cadastro", quadro(row("Certidão de inidoneidade", "Negativa"), row("Certidão de impedimento", "Negativa"), cndt))).toContain(art91);
+  });
+
+  it("aviso, proposta mais vantajosa e regularidade mantida dependem do registro", () => {
+    const aviso = { "cd.dataAvisoDispensa": "2026-12-01", "cd.prazoAvisoDispensa": "3 dias úteis", "cd.valorContratacao": 100 };
+    const propostas = (...xs: [number, string][]) => ({ ...aviso, "cd.quadroPropostasRecebidas": xs.map(([valor, situacao]) => ({ valor, situacao })) });
+    expect(render("A contratação foi precedida", propostas([100, "Aceita"], [120, "Aceita"], [90, "Desclassificada"]))).toContain("tendo sido selecionada a mais vantajosa");
+    expect(render("A contratação foi precedida", propostas([100, "Aceita"], [90, "Aceita"]))).toContain("[REVISAR: seleção da proposta");
+    expect(render("A contratação foi precedida", {})).not.toContain("foi precedida");
+    const keep = "Mantém-se a comprovação";
+    expect(render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Regular"), row("Certidão da Seguridade Social", "Negativa")))).toContain(keep);
+    expect(render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Regular")))).not.toContain(keep);
   });
 
   it("parágrafo que não é exatamente o do modelo fica intacto", () => {
@@ -71,6 +98,7 @@ describe("fato já registrado na minuta", () => {
     version: "t/1", vars: [
       { name: "etp.a", source: "PROCESS", path: "etp.a", type: "text" }, { name: "etp.b", source: "PROCESS", path: "etp.b", type: "text" },
       { name: "q.t", source: "PROCESS", path: "q.t", type: "table", columns: [{ key: "item", label: "Item", type: "string" }, { key: "inciso", label: "Inciso", type: "string" }] },
+      { name: "etp.c", source: "PROCESS", path: "etp.c", type: "text", requiredWhen: { op: "eq", var: "decisao.tipo", value: "escopo" } }, { name: "decisao.tipo", source: "PROCESS", path: "decisoes.tipo", type: "string" },
       { name: "decisao.x", source: "PROCESS", path: "decisoes.x", type: "boolean" }, { name: "org.nome", source: "IDENTITY", path: "nome", type: "string" },
     ],
   } as never;
@@ -87,6 +115,13 @@ describe("fato já registrado na minuta", () => {
   it("quadro parcial mantém as linhas; quadro malformado não entra", () => {
     expect(apply({}, [fact("q.t", [{ item: "Papel" }])]).PROCESS!.data).toEqual({ q: { t: [{ item: "Papel" }] } });
     expect(apply({}, [fact("q.t", [{ item: { a: 1 } }]), fact("q.t", "x")])).toEqual({});
+  });
+  it("fato que não se aplica à configuração registrada ou que o modelo não alcança fica de fora", () => {
+    const tipo = (t: string) => ({ PROCESS: { organizationId: 7, data: { decisoes: { tipo: t } } } });
+    expect(apply(tipo("escopo"), [fact("etp.c", "x")]).PROCESS!.data).toMatchObject({ etp: { c: "x" } });
+    expect(apply(tipo("continuo"), [fact("etp.c", "x")]).PROCESS!.draftFacts).toBeUndefined();
+    expect(apply({}, [fact("etp.c", "x")])).toEqual({});
+    expect(withDraftFacts(7, catalog, {}, ["PROCESS"], [fact("etp.a", "x")], new Set(["etp.b"]))).toEqual({});
   });
   it("nunca preenche decisão, identidade do órgão, caminho fora do modelo, tipo inválido nem fonte não pedida", () => {
     expect(apply({}, [fact("decisoes.x", true), fact("nome", "Outro órgão", "IDENTITY"), fact("etp.z", "x"), fact("etp.a", 12)])).toEqual({});

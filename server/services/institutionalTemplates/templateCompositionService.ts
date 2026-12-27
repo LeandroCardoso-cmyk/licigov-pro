@@ -182,8 +182,8 @@ function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog
 }
 
 /** Definições do catálogo alcançadas pelo AST (fecho das condições `requiredWhen` no v2) — só o que a composição realmente consulta. */
-function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableCatalog): Array<{ readonly source: string; readonly path?: string }> {
-  const out: Array<{ readonly source: string; readonly path?: string }> = [];
+function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableCatalog): Array<{ readonly name: string; readonly source: string; readonly path?: string }> {
+  const out: Array<{ readonly name: string; readonly source: string; readonly path?: string }> = [];
   const seen = new Set<string>();
   const work = [...referencedVariablesAny(revision.ast)];
   while (work.length) {
@@ -192,7 +192,7 @@ function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableC
     seen.add(name);
     const def = findAnyVariable(catalog, name);
     if (!def) continue;
-    out.push(def as { readonly source: string; readonly path?: string });
+    out.push(def as { readonly name: string; readonly source: string; readonly path?: string });
     if (isCatalogV2(catalog) && "requiredWhen" in def && def.requiredWhen) work.push(...conditionVariables(def.requiredWhen));
   }
   return out;
@@ -312,7 +312,7 @@ async function loadCanonicalInputs(
     .map(([src]) => src));
   const sources = await ports.canonical.resolveSources(
     organizationId, subjectId, requiredSources(t.revision, t.catalog).filter((s) => !conditionalSubjectSources.has(s)), t.catalog, officialDocuments,
-    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}), documentKind: t.identity.documentKind, ...(allowAbsentItems ? { allowAbsentItems } : {}), ...(includeDraftFacts ? { includeDraftFacts } : {}) },
+    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}), documentKind: t.identity.documentKind, ...(allowAbsentItems ? { allowAbsentItems } : {}), ...(includeDraftFacts ? { includeDraftFacts: reached.map((d) => d.name) } : {}) },
   );
   return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
 }

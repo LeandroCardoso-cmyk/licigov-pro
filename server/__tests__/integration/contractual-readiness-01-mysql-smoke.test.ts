@@ -167,7 +167,14 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     const adOther = (await createAddendum({ organizationId: ORG, contractId: wsOther.id, actorUserId: U[`${ORG}:manager`], addendumType: "prazo", justification: "Outro contrato", newTerm: "6 meses", correlationId: `cr01-ad3-${RUN}`, idempotencyKey: key("ad3") })).addendum;
 
     // ── A: registro governado POR INSTRUMENTO (recusas antes de qualquer efeito) ─────────────────────────────────────────────────────
-    const facts = (kind: "aditivo" | "apostilamento", tag: string) => instrumentFieldsFor(kind, kind === "aditivo"
+    // AD1 é prorrogação de contrato CONTÍNUO: o motivo da prorrogação por escopo não se aplica e não pode ser exigido nem reaproveitado na minuta.
+    const facts = (kind: "aditivo" | "apostilamento", tag: string) => {
+      const fields = allFacts(kind, tag);
+      if (!tag.startsWith("AD1")) return fields;
+      const { "aditivo.motivoProrrogacaoEscopo": _escopo, ...rest } = fields;
+      return { ...rest, "decisoes.aditivoProrrogacaoVigencia": true, "decisoes.aditivoTipoProrrogacao": "continuo" };
+    };
+    const allFacts = (kind: "aditivo" | "apostilamento", tag: string) => instrumentFieldsFor(kind, kind === "aditivo"
       ? { "aditivo.finalidadeResumida": `Finalidade sintética ${tag}`, "aditivo.referenciaJustificativa": `Justificativa sintética ${tag}`, "aditivo.valorAtualizadoPosterior": tag === "AD1" ? 5000000 : 5500000, "aditivo.listaAlteracoes": [`Alteração sintética ${tag}`] }
       : { "apostila.listaRegistros": [`Registro sintético ${tag}`], "apostila.valorPosterior": tag === "AP1" ? 5100000 : 5200000 }, (kind === "aditivo" ? adt : apo).catalog as any);
     const record = (pin: Record<string, string>, kind: "aditivo" | "apostilamento", fields: Record<string, unknown>, expectedRevision: number, as = mgr) =>

@@ -13815,8 +13815,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
-    "mtime": 1798337550.2130013,
-    "ast_hash": "b13f46635cdfe1eb0af5756ce5fb3cfd",
+    "mtime": 1798342433.6602652,
+    "ast_hash": "fef3a23a60fca13346e2a0c870edb969",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/draftAdapter.ts": {
@@ -13885,8 +13885,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/ports.ts": {
-    "mtime": 1798337550.2124667,
-    "ast_hash": "9e88896d7d6ca11c6a7751624c1fb3f4",
+    "mtime": 1798342433.656875,
+    "ast_hash": "dad7051595863f4141bd289ed931e4f5",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/portsRegistry.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1798338311.9085367,
-    "ast_hash": "234ca7e095850c80e9b3680f73efe13e",
+    "mtime": 1798342475.1492598,
+    "ast_hash": "0d7c0e67f46bb7150558c7269076865f",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14245,8 +14245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalSources.ts": {
-    "mtime": 1798337561.1630034,
-    "ast_hash": "8729281dee87b3e4e45fed5ef7ecc7d0",
+    "mtime": 1798342433.6621509,
+    "ast_hash": "a5c4dc7b50ad23e8f175aae6a945475a",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/governanceAdapter.ts": {
@@ -18320,8 +18320,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/contractual-readiness-01-mysql-smoke.test.ts": {
-    "mtime": 1798247842.891485,
-    "ast_hash": "3ebe74ff146acda8d518aa9895ac7c61",
+    "mtime": 1798342681.719387,
+    "ast_hash": "297c92f4d3cda1c45e7fa01e923ff3d0",
     "semantic_hash": ""
   },
   "client/src/components/contract-workspace/InstrumentFieldsPanel.tsx": {
@@ -18620,8 +18620,8 @@
     "semantic_hash": ""
   },
   "client/src/lib/directInstructionComposition.ts": {
-    "mtime": 1798335590.1338065,
-    "ast_hash": "c37e8a509c37b7d0c1d1e62be1c7c3ed",
+    "mtime": 1798342546.6824715,
+    "ast_hash": "ab404bd58b616d876d8d00f63bc4de05",
     "semantic_hash": ""
   },
   "server/__tests__/integration/direct-instruction-composition-mysql-smoke.test.ts": {
@@ -18915,8 +18915,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdDraftView.ts": {
-    "mtime": 1798335590.1338065,
-    "ast_hash": "6e6af87ca43746e7fa56c7183203ca23",
+    "mtime": 1798342482.146111,
+    "ast_hash": "b639773e305d753248ecec5bb68737c0",
     "semantic_hash": ""
   },
   "client/src/dfd-demand-quantity-render.test.ts": {
@@ -19295,8 +19295,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-primeiro-base.test.ts": {
-    "mtime": 1798341658.4977255,
-    "ast_hash": "4331b7a97435744a63af5282a9c25aff",
+    "mtime": 1798342546.6997395,
+    "ast_hash": "c3ed45818e84ae444e79468764d782f4",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaimTypes.ts": {
@@ -19305,13 +19305,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.direct.ts": {
-    "mtime": 1798341623.595703,
-    "ast_hash": "9836d08029f619b4ea47ea002189d259",
+    "mtime": 1798342546.6834414,
+    "ast_hash": "e217d8a7b76195b0dcbf3559708ebfeb",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.procurement.ts": {
-    "mtime": 1798336001.5761724,
-    "ast_hash": "c38963b7cb4613f0965cb5ccfe79b4b9",
+    "mtime": 1798342546.6837275,
+    "ast_hash": "d4b08025eb658bb67e92a1e472e08bb2",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.ts": {
@@ -19330,8 +19330,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdComplementsDraftFacts.test.ts": {
-    "mtime": 1798338099.1748292,
-    "ast_hash": "00bd8c51a26cd873f65d032b11acecdf",
+    "mtime": 1798342546.7025144,
+    "ast_hash": "d7c8d7af788b9810de12aa43306b96d4",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/draftFacts.domains.ts": {
@@ -19345,8 +19345,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/draftFacts.ts": {
-    "mtime": 1798341623.5967476,
-    "ast_hash": "c0173bbab70770b92219003c7192d297",
+    "mtime": 1798342724.8054652,
+    "ast_hash": "22ce6bb0d69193454f57a41f84972cf6",
     "semantic_hash": ""
   },
   "client/src/lib/fastMinutaDomainsScreens.test.ts": {

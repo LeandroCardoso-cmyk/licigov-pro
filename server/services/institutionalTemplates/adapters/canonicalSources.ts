@@ -80,8 +80,8 @@ export interface SourceReadContext {
   readonly documentKind?: string;
   /** LICIGOV-FAST MINUTA PRIMEIRO — só na composição da MINUTA (escopo `absentItems`): processo sem nenhum item não interrompe a leitura das fontes. */
   readonly allowAbsentItems?: boolean;
-  /** LICIGOV-FAST MINUTA PRIMEIRO — só na MINUTA: caminho ausente recebe o fato já registrado no processo (`draftFacts.ts`). */
-  readonly includeDraftFacts?: boolean;
+  /** LICIGOV-FAST MINUTA PRIMEIRO — só na MINUTA: caminho ausente recebe o fato já registrado no processo (`draftFacts.ts`), só nas variáveis que o modelo alcança. */
+  readonly includeDraftFacts?: readonly string[];
 }
 
 /** DOC-MODELS (Frente C) — ids EXATOS dos sujeitos documentais próprios (Contract Workspace / workspace do parecer) do órgão. */
@@ -671,7 +671,7 @@ export async function resolveSourcesV2(
   }
   if (!rc.includeDraftFacts || !rc.documentKind) return out;
   const facts = await loadDraftFacts({ organizationId: rc.organizationId, subjectId: rc.processId, documentKind: rc.documentKind, catalog: rc.catalog, ...(rc.subjects ? { subjects: rc.subjects } : {}) });
-  return withDraftFacts(rc.organizationId, rc.catalog, out, sources, facts);
+  return withDraftFacts(rc.organizationId, rc.catalog, out, sources, facts, new Set(rc.includeDraftFacts));
 }
 
 export type { GovernedPayload };

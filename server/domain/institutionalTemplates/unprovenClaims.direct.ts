@@ -12,19 +12,24 @@ const completeRows = (v: ClaimValues): Row[] => {
   const rows = v["cd.quadroHabilitacao"];
   return Array.isArray(rows) ? (rows as Row[]).filter((r) => COLUMNS.every((k) => isRecorded(r[k]))) : [];
 };
-/** Situações que, por si, afastam impedimento. Redação diferente destas fica para a pessoa. */
-const CLEAR = /^(sem registro|sem sancao|sem sancoes|sem ocorrencia|nada consta|nao consta|negativa|regular)\b/;
-const clear = (r: Row): boolean => CLEAR.test(normalized(r.situacao).trim());
-const NOT_VALID = /\b(vencid|irregular|invalid|pendente|nao apresentad|nao conferid|positiva(?! com efeito))/;
+/**
+ * Situações reconhecidas, sempre pela redação INTEIRA: "Sem registro de regularidade; consta suspensão" ou "Não regular" não podem passar por
+ * conterem uma palavra favorável. Redação diferente destas fica para a pessoa.
+ */
+const CLEAR = /^((sem|nao constam?|nada consta de) (registros?|sancao|sancoes|ocorrencias?|impedimentos?|restricao|restricoes)( de (sancao|sancoes|ocorrencias?|impedimentos?))?|nada consta|nao consta|(certidao )?negativa|regular)$/;
+const VALID = /^((documento |certidao )?valid[oa]|vigente|(certidao )?(regular|positiva com efeitos? de negativa)|(situacao )?ativ[oa]|apresentad[oa]|conferid[oa]|atendid[oa]|em dia)$/;
+const parts = (r: Row): string[] => normalized(r.situacao).split(/\s*[,;.]\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean);
+const clear = (r: Row): boolean => parts(r).length > 0 && parts(r).every((x) => CLEAR.test(x));
+const valid = (r: Row): boolean => parts(r).length > 0 && parts(r).every((x) => VALID.test(x) || CLEAR.test(x));
 const hasRow = (v: ClaimValues, test: RegExp, ok: (r: Row) => boolean = () => true): boolean => completeRows(v).some((r) => test.test(normalized(r.documento)) && ok(r));
 
 const recorded = (name: string) => (v: ClaimValues): boolean => isRecorded(v[name]);
 const allRecorded = (...names: readonly string[]) => (v: ClaimValues): boolean => names.every((n) => isRecorded(v[n]));
 const cents = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-/** Somatório, total e limite registrados, com total coerente e dentro do limite. */
+/** Somatório, valor da contratação, total e limite registrados; o total é a soma exata e cabe no limite. */
 const withinLimit = (v: ClaimValues): boolean => {
-  const [spent, total, limit] = ["cd.somatorioExercicio", "cd.totalExercicioComContratacao", "normativo.limiteDispensaAplicavel"].map((n) => cents(v[n]));
-  return spent !== undefined && total !== undefined && limit !== undefined && total >= spent && total <= limit;
+  const [spent, value, total, limit] = ["cd.somatorioExercicio", "cd.valorContratacao", "cd.totalExercicioComContratacao", "normativo.limiteDispensaAplicavel"].map((n) => cents(v[n]));
+  return spent !== undefined && value !== undefined && total !== undefined && limit !== undefined && Math.round(total - spent - value) === 0 && total <= limit;
 };
 const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const daysInMonth = (y: number, m: number): number => (m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);
@@ -51,6 +56,26 @@ const previousTenderWithinYear = (v: ClaimValues): boolean => {
   const limit = `${Number(tender[0].slice(0, 4)) + 1}${tender[0].slice(4)}`;
   return references.some((r) => r >= tender[0]) && references.every((r) => r < limit);
 };
+/**
+ * Documento vencido antes da data mais recente que o processo conhece (emissão de outro documento do quadro ou data-base do orçamento) não estava
+ * válido no Termo. LACUNA: a data de emissão não chega à composição; o vencimento posterior a essa referência é conferência de quem revisa.
+ */
+const unexpired = (v: ClaimValues) => (r: Row): boolean => {
+  const latest = [...completeRows(v).map((x) => x.emissao), v["julgamento.dataOrcamentoEstimado"], v["documento.dataEmissao"]].flatMap(datesIn).sort().at(-1);
+  const until = datesIn(r.validade);
+  return until.length === 1 && (latest === undefined || until[0] >= latest);
+};
+/** Certidões do art. 91, § 4º: a consulta ao CEIS/CNEP e a declaração do contratado têm registro próprio e não as substituem. */
+const isCertificate = (r: Row): boolean => !/^declara|\bceis\b|\bcnep\b|cadastro nacional de empresas/.test(normalized(r.documento).trim());
+const certificate = (v: ClaimValues, test: RegExp): boolean => hasRow(v, test, (r) => isCertificate(r) && valid(r) && unexpired(v)(r));
+/** A proposta contratada é a de menor valor entre as aceitas no quadro do aviso. */
+const lowestAccepted = (v: ClaimValues): boolean => {
+  const rows = v["cd.quadroPropostasRecebidas"];
+  const value = cents(v["cd.valorContratacao"]);
+  if (!Array.isArray(rows) || value === undefined) return false;
+  const accepted = (rows as Row[]).filter((r) => normalized(r.situacao).trim() === "aceita").map((r) => cents(r.valor));
+  return accepted.length > 0 && accepted.every((x) => x !== undefined && x >= value) && accepted.includes(value);
+};
 const claim = (c: UnprovenClaim): UnprovenClaim => Object.freeze(c);
 
 export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freeze([
@@ -76,7 +101,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       proven: (v) => {
         const all = v["cd.quadroHabilitacao"];
         const rows = completeRows(v);
-        return Array.isArray(all) && all.length > 0 && rows.length === all.length && rows.every((r) => !NOT_VALID.test(normalized(r.situacao)));
+        return Array.isArray(all) && all.length > 0 && rows.length === all.length && rows.every((r) => valid(r) && unexpired(v)(r));
       },
     })],
   },
@@ -86,12 +111,12 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       claim({
         claim: "Foram consultados o Cadastro Nacional de Empresas Inidôneas e Suspensas (CEIS) e o Cadastro Nacional de Empresas Punidas (CNEP), sem registro de sanção que impeça a contratação",
         missing: "consultas ao CEIS e ao CNEP sem resultado registrado no processo; realizar e registrar no quadro de habilitação",
-        proven: (v) => hasRow(v, /\bceis\b/, clear) && hasRow(v, /\bcnep\b/, clear),
+        proven: (v) => [/\bceis\b/, /\bcnep\b/].every((t) => hasRow(v, t) && completeRows(v).every((r) => !t.test(normalized(r.documento)) || clear(r))),
       }),
       claim({
         claim: ", e emitidas as certidões de que trata o art. 91, § 4º, da Lei nº 14.133/2021", before: "; ",
         missing: "certidões do art. 91, § 4º, da Lei nº 14.133/2021 (inidoneidade, impedimento e débitos trabalhistas) sem registro no processo",
-        proven: (v) => hasRow(v, /inidone/, clear) && hasRow(v, /impediment/, clear) && hasRow(v, /trabalhist|\bcndt\b/, clear),
+        proven: (v) => certificate(v, /inidone/) && certificate(v, /impediment/) && certificate(v, /trabalhist|\bcndt\b/),
       }),
     ],
   },
@@ -120,6 +145,27 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       }),
       claim({ claim: "Não houve fracionamento de despesa", missing: "ausência de fracionamento de despesa ainda não demonstrada com o somatório do exercício", proven: withinLimit }),
     ],
+  },
+  {
+    paragraph: "A contratação foi precedida de aviso divulgado em sítio eletrônico oficial em {{cd.dataAvisoDispensa}}, pelo prazo de {{cd.prazoAvisoDispensa}}, com a especificação do objeto e a manifestação de interesse em obter propostas adicionais. As propostas recebidas foram as seguintes, tendo sido selecionada a mais vantajosa:",
+    claims: [
+      claim({
+        claim: "A contratação foi precedida de aviso divulgado em sítio eletrônico oficial em ", after: " Aviso em sítio eletrônico oficial: ",
+        missing: "divulgação do aviso de dispensa ainda sem data e prazo registrados", proven: allRecorded("cd.dataAvisoDispensa", "cd.prazoAvisoDispensa"),
+      }),
+      claim({
+        claim: ", tendo sido selecionada a mais vantajosa", before: "; ",
+        missing: "seleção da proposta mais vantajosa ainda não demonstrada no quadro de propostas", proven: lowestAccepted,
+      }),
+    ],
+  },
+  {
+    paragraph: "Nos termos do art. 70, III, da Lei nº 14.133/2021, foram dispensados os seguintes documentos de habilitação, por se tratar de {{cd.hipoteseHabilitacaoSimplificada}}: {{cd.documentosDispensados}}. Mantém-se a comprovação da regularidade perante a Seguridade Social e o FGTS.",
+    claims: [claim({
+      claim: "Mantém-se a comprovação da regularidade perante a Seguridade Social e o FGTS",
+      missing: "regularidade perante a Seguridade Social e o FGTS sem documento válido registrado",
+      proven: (v) => certificate(v, /\bfgts\b/) && certificate(v, /seguridade|previdenci|\binss\b|tributos federais|fazenda federal|receita federal/),
+    })],
   },
   {
     paragraph: "Dispensa de licitação ({{processo.fundamentoContratacaoDireta}}). Os requisitos da hipótese legal estão atendidos, conforme a demonstração a seguir, com os documentos indicados: {{cd.demonstracaoRequisitos}}.",

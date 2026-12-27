@@ -4,10 +4,14 @@
  * Gancho único: cada domínio lê os próprios registros e devolve fatos com origem; aqui só se preenche o caminho AUSENTE. Regras:
  *  - vale só na composição e na inspeção da minuta. A emissão nunca chama este serviço e continua exigindo o registro governado;
  *  - valor registrado sempre prevalece; divergência não é resolvida aqui;
+ *  - só entra variável que o modelo alcança e que se aplica à configuração registrada (`requiredWhen` verdadeiro). Um fato sem lugar no
+ *    documento não teria campo para ser registrado e deixaria a emissão recusada para sempre por fonte divergente;
  *  - decisão, valor derivado de autoridade própria, citação de documento e valor fora do contrato do catálogo são descartados;
  *  - nada é gravado. O que entrou é devolvido com rótulo e origem, para a tela mostrar e pedir o registro antes da emissão.
  */
 import { serviceLogger } from "../observabilityService";
+import { conditionVariables, evaluateCondition2 } from "../../domain/institutionalTemplates/conditionalDsl2";
+import { readCatalogPath } from "../../domain/institutionalTemplates/composerShared";
 import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAuthority";
 import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import type { AppliedDraftFact, CanonicalSourceSnapshot } from "../../domain/institutionalTemplates/composer";
@@ -60,13 +64,29 @@ function draftValue(def: VariableDef2, raw: unknown): unknown {
   return rows.ok ? rows.value : undefined;
 }
 
+/** A variável condicional se aplica ao que já está REGISTRADO? Decisão ausente ⇒ não se aplica ainda (nenhum ramo é presumido). */
+function applies(def: VariableDef2, byName: ReadonlyMap<string, VariableDef2>, sources: Partial<Record<VariableSource2, CanonicalSourceSnapshot>>): boolean {
+  if (!def.requiredWhen) return true;
+  const values: Record<string, unknown> = {};
+  for (const name of conditionVariables(def.requiredWhen)) {
+    const control = byName.get(name);
+    const raw = control ? readCatalogPath(sources[control.source]?.data ?? {}, control.path) : undefined;
+    const value = control && raw !== undefined && raw !== null ? normalizeValue2(control, raw) : undefined;
+    if (value?.ok) values[name] = value.value;
+  }
+  return evaluateCondition2(def.requiredWhen, values, `vars.${def.name}.requiredWhen`).result;
+}
+
 /** Preenche os caminhos ausentes das fontes PEDIDAS e anota, por fonte, o que entrou. Pura sobre os fatos já lidos. */
 export function withDraftFacts(
   organizationId: number, catalog: VariableCatalog2, sources: Partial<Record<VariableSource2, CanonicalSourceSnapshot>>,
   requested: readonly VariableSource2[], facts: readonly DraftFact[],
+  /** Variáveis que o modelo alcança; sem a lista, todo o catálogo. */
+  reached?: ReadonlySet<string>,
 ): Partial<Record<VariableSource2, CanonicalSourceSnapshot>> {
   const out = { ...sources };
   const defs = new Map((catalog.vars as readonly VariableDef2[]).map((v) => [`${v.source}|${v.path}`, v] as const));
+  const byName = new Map([...defs.values()].map((v) => [v.name, v] as const));
   for (const source of requested) {
     if (!FILLABLE_SOURCES.has(source)) continue;
     const canonical = canonicalProjectedPaths(catalog.vars, source);
@@ -75,6 +95,7 @@ export function withDraftFacts(
     for (const fact of facts) {
       const def = fact.source === source ? defs.get(`${source}|${fact.path}`) : undefined;
       if (!def || def.type === "document_ref" || fact.path.startsWith("decisoes.") || canonical.has(fact.path) || ALWAYS_DERIVED(def.name)) continue;
+      if ((reached && !reached.has(def.name)) || !applies(def, byName, sources)) continue;
       const value = draftValue(def, fact.value);
       if (value === undefined || !setNestedIfAbsent(data, fact.path, value)) continue;
       applied.push({ variable: def.name, label: operationalLabel(def), origin: fact.origin });

@@ -253,8 +253,8 @@ export interface CanonicalReferencePort {
       readonly documentKind?: string;
       /** LICIGOV-FAST MINUTA PRIMEIRO — minuta progressiva com escopo `absentItems`; nunca informado na revalidação da emissão. */
       readonly allowAbsentItems?: boolean;
-      /** LICIGOV-FAST MINUTA PRIMEIRO — preenche dado ausente com fato já registrado no processo (`draftFacts.ts`); nunca informado na emissão. */
-      readonly includeDraftFacts?: boolean;
+      /** LICIGOV-FAST MINUTA PRIMEIRO — preenche dado ausente com fato já registrado no processo (`draftFacts.ts`), só nas variáveis listadas (as que o modelo alcança); nunca informado na emissão. */
+      readonly includeDraftFacts?: readonly string[];
     },
   ): Promise<Partial<Record<VariableSource2, CanonicalSourceSnapshot>>>;
   /**
