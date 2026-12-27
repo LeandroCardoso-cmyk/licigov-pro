@@ -25,7 +25,7 @@ Precisa de um arquivo da C1? Publique no registro o patch e o motivo. A C1 aplic
 ## Banco
 
 - Só a C1 escreve `drizzle/schema.ts`, migrations e journal. Só mudança aditiva, provada em MySQL descartável.
-- Números reservados: **0329** E, **0330** A, **0331** B, **0332** D. Reserva não usada não vira migration.
+- Números definitivos: **0329** E, **0330** B (MCP), **0331** D (Control Center), **0332** A (Central), todos publicados pela C1 em `integration/expansao-v21`. A troca em relação à reserva inicial evita um buraco no journal enquanto a Central não pede tabelas.
 - C2 e C3 publicam a tabela pedida (colunas, chaves, índices, por quê não serve uma existente) e programam contra uma interface de
   repositório, com implementação em memória nos testes, até a C1 publicar a migration na base.
 - Toda tabela de órgão tem `organization_id NOT NULL`, e toda consulta filtra por ele.

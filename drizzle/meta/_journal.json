@@ -2222,6 +2222,20 @@
       "when": 1798400559267,
       "tag": "0329_consultation_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 330,
+      "version": "5",
+      "when": 1798402416679,
+      "tag": "0330_mcp_gateway",
+      "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "5",
+      "when": 1798402418561,
+      "tag": "0331_platform_expenses_ai_attribution",
+      "breakpoints": true
     }
   ]
 }

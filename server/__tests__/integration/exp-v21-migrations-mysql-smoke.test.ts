@@ -1,0 +1,42 @@
+/** EXP-V21 — 0330 e 0331 em MySQL real: estrutura igual ao schema declarado, reaplicação sem efeito e linhas antigas do medidor preservadas. */
+import { readFileSync } from "node:fs";
+import { getTableConfig } from "drizzle-orm/mysql-core";
+import mysql from "mysql2/promise";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import * as schema from "../../../drizzle/schema";
+
+const url = process.env.DATABASE_URL;
+const TABLES = [
+  schema.mcpOrgPoliciesTable, schema.mcpConnectionsTable, schema.mcpAuthorizationCodesTable, schema.mcpTokensTable, schema.mcpAccessLogTable,
+  schema.platformExpensesTable, schema.platformFxPremisesTable, schema.aiUsageLedgerTable,
+];
+
+describe.skipIf(!url)("Smoke MySQL real — migrations 0330 e 0331", () => {
+  let c: mysql.Connection;
+  beforeAll(async () => { c = await mysql.createConnection(url!); });
+  afterAll(async () => { await c.query("DELETE FROM ai_usage_ledger WHERE source = 'exp-v21-smoke'"); await c.end(); });
+  const shape = async (): Promise<unknown> => (await c.query("SELECT TABLE_NAME t, COLUMN_NAME n, COLUMN_TYPE y, IS_NULLABLE u FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY 1, ORDINAL_POSITION"))[0];
+
+  it("tabelas, colunas, nulidade e índices batem com o schema declarado", async () => {
+    for (const t of TABLES) {
+      const cfg = getTableConfig(t);
+      const [cols] = await c.query<mysql.RowDataPacket[]>("SELECT COLUMN_NAME n, IS_NULLABLE u FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", [cfg.name]);
+      expect(Object.fromEntries(cols.map((x) => [x.n, x.u === "YES"])), cfg.name).toEqual(Object.fromEntries(cfg.columns.map((x) => [x.name, !x.notNull && !x.primary])));
+      const [idx] = await c.query<mysql.RowDataPacket[]>("SELECT DISTINCT INDEX_NAME n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", [cfg.name]);
+      expect(idx.map((x) => x.n), cfg.name).toEqual(expect.arrayContaining([...cfg.indexes.map((i) => i.config.name), ...cfg.uniqueConstraints.map((u) => u.name)]));
+    }
+  });
+
+  it("reaplicar não muda a estrutura nem as linhas; chave de execução repetida é recusada e NULL não conflita", async () => {
+    const add = (key: string | null) => c.query("INSERT INTO ai_usage_ledger (source, execution_key) VALUES ('exp-v21-smoke', ?)", [key]);
+    await add(null); await add(null); await add("exp-v21-smoke-1");
+    await expect(add("exp-v21-smoke-1")).rejects.toThrow(/Duplicate/);
+    const before = await shape();
+    for (const tag of ["0330_mcp_gateway", "0331_platform_expenses_ai_attribution"]) {
+      for (const sql of readFileSync(`drizzle/${tag}.sql`, "utf8").split("--> statement-breakpoint")) await c.query(sql);
+    }
+    expect(await shape()).toEqual(before);
+    const [[row]] = await c.query<mysql.RowDataPacket[]>("SELECT COUNT(*) n FROM ai_usage_ledger WHERE source = 'exp-v21-smoke'");
+    expect(row!.n).toBe(3);
+  });
+});
