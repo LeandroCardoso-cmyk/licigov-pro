@@ -19285,7 +19285,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/minutaPrimeiroWorld.ts": {
-    "mtime": 1798336664.0073311,
+    "mtime": 1798344799.4242423,
     "ast_hash": "9b9022b18f9f12ce9118035097186a56",
     "semantic_hash": ""
   },
@@ -19295,18 +19295,18 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-primeiro-base.test.ts": {
-    "mtime": 1798342546.6997395,
-    "ast_hash": "c3ed45818e84ae444e79468764d782f4",
+    "mtime": 1798344654.181384,
+    "ast_hash": "97ca1ff7a031b3781c128f151220d974",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaimTypes.ts": {
-    "mtime": 1798343819.4986942,
-    "ast_hash": "657981727ba37b712c7a42071d8e7681",
+    "mtime": 1798344654.1779144,
+    "ast_hash": "493bc92a265f34c39e14a20f210ed3d2",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.direct.ts": {
-    "mtime": 1798343819.5007539,
-    "ast_hash": "338d63ff4fb3c3c05425e5b4a51f241c",
+    "mtime": 1798344654.180894,
+    "ast_hash": "a852199484608beb1e0ddc8d723c8d58",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.procurement.ts": {
@@ -19315,8 +19315,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.ts": {
-    "mtime": 1798341623.5953526,
-    "ast_hash": "30cebff33eeb4fd6e9eafea44ea1a51c",
+    "mtime": 1798344654.1787112,
+    "ast_hash": "a2f43cb96564fa602d18f1ab30bbf7c2",
     "semantic_hash": ""
   },
   "docs/architecture/LICIGOV_FAST_MINUTA_PRIMEIRO.md": {
@@ -19325,8 +19325,8 @@
     "semantic_hash": ""
   },
   "docs/audits/FAST_MINUTA_PRIMEIRO_COORDINATION.md": {
-    "mtime": 1798338311.909376,
-    "ast_hash": "883612975abf36a958e36d3a63d38ca7",
+    "mtime": 1798345034.953511,
+    "ast_hash": "413fded2c4058b4c1110e3c4af0e6ccf",
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdComplementsDraftFacts.test.ts": {
@@ -19370,8 +19370,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-domains-claims.test.ts": {
-    "mtime": 1798343876.592913,
-    "ast_hash": "a3442be869df4bffc2c31292aa779190",
+    "mtime": 1798344654.1811244,
+    "ast_hash": "5d1905de2aa6eada26e01082e53e92db",
     "semantic_hash": ""
   },
   "server/domain/draftDocumentTexts.ts": {
@@ -19380,8 +19380,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.contracts.ts": {
-    "mtime": 1798343819.500211,
-    "ast_hash": "fc3f5c538d32a81e6fe863666236c60f",
+    "mtime": 1798344654.1799903,
+    "ast_hash": "f1eab860638d2e4c2da2acbcf8490823",
     "semantic_hash": ""
   }
 }

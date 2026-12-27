@@ -11,6 +11,8 @@ export interface UnprovenClaim {
   readonly after?: string;
   /** Há registro que sustenta o trecho? Só valores canônicos; na dúvida, `false`. */
   readonly proven: (values: ClaimValues) => boolean;
+  /** Registro completo que mostra OUTRO desfecho do mesmo fato: texto fixo que o descreve, sem pendência. `undefined` ⇒ marcador. */
+  readonly otherwise?: (values: ClaimValues) => string | undefined;
 }
 
 export interface UnprovenClaimRule {

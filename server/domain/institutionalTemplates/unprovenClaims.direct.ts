@@ -71,14 +71,24 @@ const priceWithinEstimate = (v: ClaimValues): boolean => {
   return isRecorded(v["cd.justificativaPreco"]) && value !== undefined && estimated !== undefined && value <= estimated;
 };
 /** Certidões do art. 91, § 4º: a consulta ao CEIS/CNEP e a declaração do contratado têm registro próprio e não as substituem. */
-const isCertificate = (r: Row): boolean => !/^declara|\bceis\b|\bcnep\b|cadastro nacional de empresas/.test(normalized(r.documento).trim());
-const certificate = (v: ClaimValues, test: RegExp): boolean => hasRow(v, test, (r) => isCertificate(r) && valid(r) && unexpired(v)(r));
+const isDeclaration = (r: Row): boolean => /declara/.test(normalized(r.documento));
+const isCertificate = (r: Row): boolean => !isDeclaration(r) && !/\bceis\b|\bcnep\b|cadastro nacional de empresas/.test(normalized(r.documento).trim());
+const certificate = (v: ClaimValues, test: RegExp): boolean => hasRow(v, test, (r) => isCertificate(r) && !/sem registro|nao consta/.test(normalized(r.situacao)) && valid(r) && unexpired(v)(r));
+/** Consulta ao cadastro com resultado limpo; QUALQUER linha do quadro sobre o mesmo cadastro com outro resultado, ainda que incompleta, afasta. */
+const cleanLookup = (v: ClaimValues, test: RegExp): boolean => {
+  const rows = v["cd.quadroHabilitacao"];
+  const about = Array.isArray(rows) ? (rows as Row[]).filter((r) => test.test(normalized(r.documento)) && !isDeclaration(r)) : [];
+  return hasRow(v, test, (r) => !isDeclaration(r)) && about.every(clear);
+};
 /** A proposta contratada é a de menor valor entre as aceitas no quadro do aviso. */
 const lowestAccepted = (v: ClaimValues): boolean => {
   const rows = v["cd.quadroPropostasRecebidas"];
   const value = cents(v["cd.valorContratacao"]);
   if (!Array.isArray(rows) || value === undefined) return false;
-  const accepted = (rows as Row[]).filter((r) => normalized(r.situacao).trim() === "aceita").map((r) => cents(r.valor));
+  const situation = (r: Row): string => normalized(r.situacao).trim();
+  // Proposta nem aceita nem desclassificada ainda está em aberto: não há o que comparar.
+  if (!(rows as Row[]).every((r) => situation(r) === "aceita" || situation(r).startsWith("desclassificada"))) return false;
+  const accepted = (rows as Row[]).filter((r) => situation(r) === "aceita").map((r) => cents(r.valor));
   return accepted.length > 0 && accepted.every((x) => x !== undefined && x >= value) && accepted.includes(value);
 };
 const claim = (c: UnprovenClaim): UnprovenClaim => Object.freeze(c);
@@ -99,6 +109,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     })],
   },
   {
+    // LACUNA DO MODELO: o catálogo não lista os documentos exigidos; conferir se o quadro está completo continua sendo de quem revisa.
     paragraph: "O contratado comprovou os requisitos de habilitação e a qualificação mínima necessária, com os seguintes documentos, válidos na data deste Termo:",
     claims: [claim({
       claim: "O contratado comprovou os requisitos de habilitação e a qualificação mínima necessária, com os seguintes documentos, válidos na data deste Termo:",
@@ -106,7 +117,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       proven: (v) => {
         const all = v["cd.quadroHabilitacao"];
         const rows = completeRows(v);
-        return Array.isArray(all) && all.length > 0 && rows.length === all.length && rows.every((r) => valid(r) && unexpired(v)(r));
+        return Array.isArray(all) && all.length > 0 && rows.length === all.length && rows.some(isCertificate) && rows.every((r) => valid(r) && unexpired(v)(r));
       },
     })],
   },
@@ -116,7 +127,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       claim({
         claim: "Foram consultados o Cadastro Nacional de Empresas Inidôneas e Suspensas (CEIS) e o Cadastro Nacional de Empresas Punidas (CNEP), sem registro de sanção que impeça a contratação",
         missing: "consultas ao CEIS e ao CNEP sem resultado registrado no processo; realizar e registrar no quadro de habilitação",
-        proven: (v) => [/\bceis\b/, /\bcnep\b/].every((t) => hasRow(v, t) && completeRows(v).every((r) => !t.test(normalized(r.documento)) || clear(r))),
+        proven: (v) => cleanLookup(v, /\bceis\b/) && cleanLookup(v, /\bcnep\b/),
       }),
       claim({
         claim: ", e emitidas as certidões de que trata o art. 91, § 4º, da Lei nº 14.133/2021", before: "; ",
@@ -128,9 +139,12 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
   {
     paragraph: "O contratado declarou não incorrer nos impedimentos do art. 14 da Lei nº 14.133/2021 e cumprir a reserva de cargos e as demais exigências legais aplicáveis.",
     claims: [claim({
-      claim: "O contratado declarou não incorrer nos impedimentos do art. 14 da Lei nº 14.133/2021 e cumprir a reserva de cargos e as demais exigências legais aplicáveis",
-      missing: "declarações do contratado (impedimentos do art. 14 da Lei nº 14.133/2021, reserva de cargos e demais exigências legais) sem registro no processo",
-      proven: (v) => hasRow(v, /declara.*(impediment|art\.? ?14)/) && hasRow(v, /declara.*reserva de cargos/),
+      claim: "O contratado declarou não incorrer nos impedimentos do art. 14 da Lei nº 14.133/2021 e cumprir a reserva de cargos",
+      missing: "declarações do contratado (impedimentos do art. 14 da Lei nº 14.133/2021 e reserva de cargos) sem registro no processo",
+      proven: (v) => hasRow(v, /declara.*(impediment|art\.? ?14)/, valid) && hasRow(v, /declara.*reserva de cargos/, valid),
+    }), claim({
+      claim: " e as demais exigências legais aplicáveis", before: "; ", missing: "declaração do contratado quanto às demais exigências legais sem registro no processo",
+      proven: (v) => hasRow(v, /declara.*(exigencias legais|demais exigencias)/, valid),
     })],
   },
   {
@@ -187,7 +201,12 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
         missing: "exclusividade do fornecedor ainda sem documento registrado", proven: recorded("cd.documentoExclusividade"),
       }),
       claim({
-        // LACUNA DO MODELO: não há campo para a conferência da autenticidade nem da abrangência; ter o documento não é tê-lo verificado.
+        claim: "A exclusividade refere-se ao objeto definido pela necessidade da Administração, sem preferência por marca específica",
+        missing: "vínculo da exclusividade com o objeto e ausência de preferência por marca a demonstrar", proven: NO_EVIDENCE_FIELD,
+      }),
+      claim({
+        // LACUNA DO MODELO: `cd.documentoExclusividade` guarda numa só referência o documento "e confirmação"; o texto livre não distingue se a
+        // autenticidade e a abrangência territorial foram conferidas. Ter o documento não é tê-lo verificado.
         claim: ", e foi verificada quanto à autenticidade e à abrangência territorial", before: "; ",
         missing: "autenticidade e abrangência territorial da exclusividade a verificar", proven: NO_EVIDENCE_FIELD,
       }),

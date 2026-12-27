@@ -52,6 +52,9 @@ describe("afirmação sem registro", () => {
   it("declaração, habilitação e fracionamento dependem do próprio registro", () => {
     expect(render("O contratado declarou", quadro(row("Certidão federal", "Regular")))).toContain("[REVISAR: declarações");
     expect(render("O contratado declarou", quadro(row("Declaração de inexistência de impedimentos do art. 14", "Apresentada"), row("Declaração de reserva de cargos", "Apresentada")))).toContain("O contratado declarou não incorrer");
+    expect(render("O contratado declarou", quadro(row("Declaração do art. 14", "Não apresentada"), row("Declaração de reserva de cargos", "Recusada")))).not.toContain("O contratado declarou");
+    expect(render("O contratado declarou", quadro(row("Declaração do art. 14", "Apresentada"), row("Declaração de reserva de cargos", "Apresentada")))).toContain("[REVISAR: declaração do contratado quanto às demais exigências legais");
+    expect(render("O contratado comprovou", quadro(row("Consulta CEIS")))).toContain("[REVISAR: habilitação");     // consulta não é habilitação
     expect(render("O contratado comprovou", quadro(row("Certidão federal", "Vencida")))).toContain("[REVISAR: habilitação");
     expect(render("O contratado comprovou", quadro(row("Certidão federal", "Regular")))).toContain("O contratado comprovou");
     const v = (total: number) => ({ "cd.somatorioExercicio": 100, "cd.valorContratacao": 300, "cd.totalExercicioComContratacao": total, "normativo.limiteDispensaAplicavel": 500 });
@@ -70,6 +73,8 @@ describe("afirmação sem registro", () => {
     expect(render("O contratado comprovou", quadro(row("Certidão federal", "Regular"), { ...row("CRF do FGTS", "Regular"), emissao: "2026-10-01", validade: "2026-11-01" }))).toContain("[REVISAR: habilitação");
     // uma consulta limpa não encobre outra do mesmo cadastro com ocorrência
     expect(render("Foram consultados o Cadastro", quadro(row("Consulta CEIS/CNEP"), row("Consulta CEIS filial", "Consta suspensão")))).not.toContain("Foram consultados");
+    expect(render("Foram consultados o Cadastro", quadro(row("Declaração do contratado de que não consta no CEIS e no CNEP")))).not.toContain("Foram consultados");
+    expect(render("Foram consultados o Cadastro", quadro(row("Consulta CEIS/CNEP"), { documento: "Consulta CEIS", situacao: "Consta suspensão" }))).not.toContain("Foram consultados");
     const art91 = "e emitidas as certidões de que trata o art. 91";
     const cndt = row("Certidão de débitos trabalhistas", "Negativa");
     expect(render("Foram consultados o Cadastro", quadro(row("CEIS — Cadastro Nacional de Empresas Inidôneas"), row("Declaração de ausência de impedimentos"), cndt))).not.toContain(art91);
@@ -81,10 +86,12 @@ describe("afirmação sem registro", () => {
     const propostas = (...xs: [number, string][]) => ({ ...aviso, "cd.quadroPropostasRecebidas": xs.map(([valor, situacao]) => ({ valor, situacao })) });
     expect(render("A contratação foi precedida", propostas([100, "Aceita"], [120, "Aceita"], [90, "Desclassificada"]))).toContain("tendo sido selecionada a mais vantajosa");
     expect(render("A contratação foi precedida", propostas([100, "Aceita"], [90, "Aceita"]))).toContain("[REVISAR: seleção da proposta");
+    for (const other of ["Classificada", "Aceita com ressalvas", "Em análise"]) expect(render("A contratação foi precedida", propostas([100, "Aceita"], [80, other]))).toContain("[REVISAR: seleção da proposta");
     expect(render("A contratação foi precedida", {})).not.toContain("foi precedida");
     const keep = "Mantém-se a comprovação";
     expect(render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Regular"), row("Certidão da Seguridade Social", "Negativa")))).toContain(keep);
     expect(render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Regular")))).not.toContain(keep);
+    expect(render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Não consta"), row("Certidão da Seguridade Social", "Sem registro")))).not.toContain(keep);
   });
 
   it("parágrafo que não é exatamente o do modelo fica intacto", () => {

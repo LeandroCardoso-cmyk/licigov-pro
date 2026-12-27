@@ -56,3 +56,51 @@ Mudança necessária em arquivo de outra conta: descrever a causa e o patch no P
 - C3: a instrução da Direta ainda mostra lacunas e captura acima do botão; sugestões só atualizam após recarregar a página; o item 8.2 traz "AUTORIZO" como texto do ato.
 
 Pendência que bloqueie o início das fatias: nenhuma.
+
+## Resultado da integração
+
+Evidência: `MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED`. Órgão sintético em banco descartável; nenhuma emissão, publicação, parecer ou ato foi praticado.
+
+### Antes e depois no navegador (1366 × 768, processo só com o objeto)
+
+| Documento | Antes (staging `7e2a5c84`) | Depois |
+| --- | --- | --- |
+| DFD | Elabora em 2 cliques | Igual |
+| ETP | Não elabora: exige itens e pesquisa oficial | Elabora em 2 cliques |
+| Pesquisa de Preços | Não elabora sem itens; com itens, botão a 3.640 px do topo | Elabora em 2 cliques; botão a 283 px |
+| TR | Não elabora: exige itens e documentos oficiais | Elabora em 2 cliques |
+| Edital (modelo BLL) | Botão desligado, a 2.659 px | Elabora a partir da minuta do TR; botão a 975 px |
+| Instrução da Direta | Botão a 6.996 px | Botão a 459 px |
+| Contrato | Botão a 718 px | Botão a 496 px |
+| Aditivo, apostilamento e extinção | Botão só depois de abrir "Minuta composta por modelo" | Botão visível na própria aba |
+
+Nenhum campo digitado para obter a primeira minuta. No Edital a pessoa ainda escolhe forma e plataforma. Edital sem modelo institucional vinculado segue pela
+geração por IA, que continua exigindo itens.
+
+### Afirmação do modelo só com o próprio registro
+
+Texto fixo que afirma um fato vira pendência quando falta o registro **daquele** fato. Registro de assunto próximo não serve de prova. A regra está em
+`server/domain/institutionalTemplates/unprovenClaims.*.ts`. Lacunas do modelo, em que não há campo para registrar o fato e a pendência é permanente:
+
+| Modelo | Fato sem campo |
+| --- | --- |
+| Aditivo, contrato contínuo | Previsão da prorrogação no contrato e no edital, ateste da autoridade, concordância do contratado |
+| Aditivo e extinção, reequilíbrio | Pedido feito dentro da vigência; alocação do risco e natureza da variação (aditivo) |
+| Direta, licitação deserta ou fracassada | Manutenção das condições do edital anterior |
+| Direta, fornecedor exclusivo | Vínculo com o objeto sem preferência por marca; conferência da autenticidade e da abrangência |
+| Direta, notória especialização | Adequação do trabalho a este objeto |
+
+Consequências:
+
+- na Direta, a pessoa confere o documento e substitui a pendência na edição da minuta, com histórico;
+- nos termos de contrato não há edição livre da minuta. Prorrogação de contrato contínuo e reequilíbrio saem como minuta e podem ser exportados, mas não podem ser
+  adotados pelo modelo até o catálogo ganhar esses campos;
+- a data de emissão não chega à composição. Validade de documentos e "há menos de 1 ano" são conferidas contra a data mais recente registrada no processo; a conferência na
+  data do Termo continua humana.
+
+### Fora do escopo, para decisão futura
+
+- Campos novos no catálogo do aditivo, da extinção e da Direta para as lacunas acima.
+- Aditivo e apostilamento por modelo para contrato originado da Contratação Direta.
+- "Os pedidos, as respostas e a ausência de resposta estão registrados no processo", na Pesquisa de Preços, ainda é texto fixo sem verificação própria.
+- Texto digitado durante o instante em que o modelo do ETP ou do TR termina de carregar pode se perder no painel de importação.

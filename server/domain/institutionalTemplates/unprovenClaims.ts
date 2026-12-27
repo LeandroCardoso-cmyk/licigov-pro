@@ -45,5 +45,5 @@ export function guardUnprovenClaims(inline: readonly Inline2[], values: ClaimVal
   const rule = BY_PARAGRAPH.get(flattenInline(inline));
   if (!rule) return inline;
   return rule.claims.reduce<readonly Inline2[]>(
-    (acc, c) => (c.proven(values) ? acc : replaceClaim(acc, c.claim, `${c.before ?? ""}${unprovenClaimMark(c.missing)}${c.after ?? ""}`)), inline);
+    (acc, c) => (c.proven(values) ? acc : replaceClaim(acc, c.claim, c.otherwise?.(values) ?? `${c.before ?? ""}${unprovenClaimMark(c.missing)}${c.after ?? ""}`)), inline);
 }

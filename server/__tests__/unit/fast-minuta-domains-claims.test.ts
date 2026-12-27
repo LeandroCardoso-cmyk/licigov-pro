@@ -82,20 +82,32 @@ describe("registro de um fato não comprova outro", () => {
     const v = { "extincao.dataNotificacao": "2026-10-01", "extincao.prazoDefesa": "15 dias", "extincao.situacaoDefesa": "deixado transcorrer o prazo sem manifestação", "extincao.referenciaDecisao": "D 1" };
     expect(render("O CONTRATADO foi notificado", v)).not.toContain("A defesa foi analisada");
     expect(render("O CONTRATADO foi notificado", v)).toContain("assegurados o contraditório");
+    expect(render("O CONTRATADO foi notificado", v)).toContain("Sem defesa a analisar, foi proferida a decisão {{extincao.referenciaDecisao}}, que concluiu pela extinção");
+    expect(markers(render("O CONTRATADO foi notificado", v))).toBe(0);                      // desfecho registrado não é pendência
+    expect(markers(render("O CONTRATADO foi notificado", { ...v, "extincao.referenciaDecisao": undefined }))).toBeGreaterThan(0);
   });
   it("art. 125: quadro que excede o limite, sem limite ou sem percentual não demonstra a observância", () => {
     const text = (rows: unknown) => render("As alterações quantitativas e qualitativas", { "contrato.quadroLimitesArt125": rows });
     expect(text(limites(25, 25))).toContain("observam os limites");
-    for (const rows of [limites(30, 0), limites(0, 26), limites(10, 0).slice(0, 3), [{ rubrica: "Acréscimos" }], limites(10, 0).map(({ rubrica }) => ({ rubrica }))]) expect(text(rows)).not.toContain("observam os limites");
+    for (const rows of [limites(30, 0), limites(0, 26), limites(10, 0).slice(0, 3), [...limites(20, 0), { rubrica: "Acréscimos — 2º aditivo", percentual: 20 }], [...limites(10, 0), { rubrica: "Total de acréscimos", percentual: 40 }], [{ rubrica: "Acréscimos" }], limites(10, 0).map(({ rubrica }) => ({ rubrica }))]) expect(text(rows)).not.toContain("observam os limites");
   });
   it("exclusividade e notória especialização: o documento não comprova a própria verificação nem a adequação ao objeto", () => {
     const exclusive = render("Inexigibilidade — fornecedor exclusivo", { "cd.documentoExclusividade": "declaração sintética" });
     expect(exclusive).toContain("O objeto só pode ser fornecido por produtor");
     expect(exclusive).not.toContain("foi verificada quanto à autenticidade");
+    expect(exclusive).not.toContain("sem preferência por marca");
     const expert = render("Inexigibilidade — serviço técnico", { "cd.comprovacaoNotoriaEspecializacao": "acervo sintético", "cd.alineaServicoTecnico": "c" });
     expect(expert).toContain("tem notória especialização");
     expect(expert).not.toContain("essencial e reconhecidamente adequado");
     expect(render("Inexigibilidade — serviço técnico", { "cd.comprovacaoNotoriaEspecializacao": "acervo sintético" })).not.toContain("tem notória especialização");
+  });
+  it("limite de 10 anos conferido pelo valor; pedido na extinção não é dado como feito na vigência só pela data", () => {
+    const total = (amount: number, unit: string) => render("A vigência total do contrato", { "aditivo.vigenciaTotalAcumulada": { amount, unit } });
+    for (const text of [total(10, "year"), total(120, "month"), total(60, "month")]) expect(text).toContain("dentro do limite de 10 (dez) anos");
+    for (const text of [total(12, "year"), total(121, "month"), total(1, "hour"), render("A vigência total do contrato", {})]) expect(text).toContain("[REVISAR: observância do limite");
+    const request = render("O pedido de restabelecimento", { "extincao.dataPedidoReequilibrio": "2026-10-01" });
+    expect(request).toContain("([REVISAR: pedido formulado dentro da vigência do contrato a conferir]) será decidido");
+    expect(request).not.toContain("durante a vigência");
   });
   it("preço: a justificativa não torna compatível um valor acima do estimado", () => {
     const price = (value: number, estimated?: number) => render("O preço contratado", { "cd.justificativaPreco": "razões", "cd.valorContratacao": value, "julgamento.valorEstimado": estimated });

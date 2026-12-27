@@ -4,6 +4,8 @@
  * Cada trecho responde ao PRÓPRIO registro: a demonstração de um fato não comprova outro. Fato sem campo no modelo fica sempre pendente.
  * LACUNA DE FLUXO: a minuta de termo não tem edição livre na plataforma; a pendência sem campo impede adotar o termo pelo modelo até o catálogo
  * ganhar o campo. A minuta, a exportação e o termo gerado sem modelo continuam disponíveis.
+ * O que o próprio termo declara ou conclui ao ser assinado (a alteração não transfigura o objeto; o evento é posterior à proposta, como pede o campo;
+ * a autorização é escrita e fundamentada, como pede o campo) segue como texto do ato e depende de quem o revisa e assina.
  * Declaração feita pelo contratado no ato da assinatura ("O CONTRATADO declara que mantém…") não é fato passado e segue como cláusula.
  */
 import { isRecorded, NO_EVIDENCE_FIELD, type ClaimValues, type UnprovenClaim, type UnprovenClaimRule } from "./unprovenClaimTypes";
@@ -16,10 +18,18 @@ const withinArt125 = (v: ClaimValues): boolean => {
   const percents = (test: RegExp): unknown[] => (rows as Readonly<Record<string, unknown>>[])
     .filter((r) => test.test(String(r.rubrica ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim())).map((r) => r.percentual);
   const [limits, added, removed] = [percents(/^limite/i), percents(/^acrescimo/i), percents(/^supress/i)];
-  if (!limits.length || !added.length || !removed.length) return false;
+  // O modelo pede o ACUMULADO: parcelas por aditivo (várias linhas) ou rubrica redigida de outro modo não são somadas nem interpretadas aqui.
+  const mentions = percents(/acrescim|supress/i);
+  if (!limits.length || added.length !== 1 || removed.length !== 1 || mentions.length !== 2) return false;
   const all = [...limits, ...added, ...removed];
   if (!all.every((x): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0)) return false;
   return Math.max(...(added as number[]), ...(removed as number[])) <= Math.min(...(limits as number[]));
+};
+const MAX_IN_UNIT: Readonly<Record<string, number>> = { year: 10, month: 120, day: 3650 };
+const withinTenYears = (v: unknown): boolean => {
+  const d = v as { amount?: unknown; unit?: unknown } | null | undefined;
+  const max = typeof d?.unit === "string" ? MAX_IN_UNIT[d.unit] : undefined;
+  return max !== undefined && typeof d?.amount === "number" && d.amount > 0 && d.amount <= max;
 };
 const claim = (c: UnprovenClaim): UnprovenClaim => Object.freeze(c);
 
@@ -67,8 +77,10 @@ export const CONTRACT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.fre
         claim: "O CONTRATADO foi notificado em ", after: " Data: ", missing: "notificação do CONTRATADO ainda sem registro", proven: allRecorded("extincao.dataNotificacao"),
       }),
       claim({
-        claim: "A defesa foi analisada na decisão ", after: " Decisão: ", missing: "análise da defesa sem defesa apresentada ou sem decisão registrada", 
-        // Prazo transcorrido sem manifestação: não houve defesa a analisar.
+        claim: "A defesa foi analisada na decisão ", after: " Decisão: ", missing: "análise da defesa ainda sem situação da defesa ou decisão registrada", 
+        // Prazo transcorrido sem manifestação é desfecho registrado, não pendência: o texto diz que não houve defesa.
+        otherwise: (v) => (isRecorded(v["extincao.referenciaDecisao"]) && v["extincao.situacaoDefesa"] === "deixado transcorrer o prazo sem manifestação"
+          ? "Sem defesa a analisar, foi proferida a decisão " : undefined),
         proven: (v) => isRecorded(v["extincao.referenciaDecisao"]) && v["extincao.situacaoDefesa"] === "apresentado defesa",
       }),
       claim({
@@ -102,6 +114,20 @@ export const CONTRACT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.fre
       claim: "As alterações quantitativas e qualitativas com reflexo no valor, acumuladas desde a assinatura, observam os limites do art. 125 da Lei nº 14.133/2021, conforme o quadro a seguir:",
       before: "Quadro das alterações acumuladas desde a assinatura: ", missing: "observância dos limites do art. 125 da Lei nº 14.133/2021 ainda não demonstrada no quadro de limites",
       proven: withinArt125,
+    })],
+  },
+  {
+    paragraph: "A vigência total do contrato, com esta prorrogação, é de {{aditivo.vigenciaTotalAcumulada}}, dentro do limite de 10 (dez) anos.",
+    claims: [claim({
+      claim: ", dentro do limite de 10 (dez) anos", before: "; ", missing: "observância do limite de 10 (dez) anos de vigência ainda não demonstrada",
+      proven: (v) => withinTenYears(v["aditivo.vigenciaTotalAcumulada"]),
+    })],
+  },
+  {
+    // LACUNA DO MODELO: como no aditivo, a data do pedido não diz, sozinha, que ele foi feito dentro da vigência.
+    paragraph: "O pedido de restabelecimento do equilíbrio econômico-financeiro formulado pelo CONTRATADO em {{extincao.dataPedidoReequilibrio}}, durante a vigência, será decidido em processo próprio e, se reconhecido, será indenizado por meio de termo indenizatórioNão há pedido de restabelecimento do equilíbrio econômico-financeiro pendente de decisão.",
+    claims: [claim({
+      claim: ", durante a vigência, ", before: " (", after: ") ", missing: "pedido formulado dentro da vigência do contrato a conferir", proven: NO_EVIDENCE_FIELD,
     })],
   },
 ]);
