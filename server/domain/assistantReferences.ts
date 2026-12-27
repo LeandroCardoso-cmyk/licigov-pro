@@ -18,8 +18,24 @@ export const ATTACHMENTS_PER_CONVERSATION = 5;
 
 const STOP = new Set("a o as os um uma de do da dos das e em no na nos nas que para por com se ao aos ou qual quais como quando este esta esse essa isso isto documento arquivo anexo pdf processo sobre diz consta esta sao foi ser tem ha me meu minha".split(" "));
 const words = (s: string): string[] => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
+const foldLines = (s: string): string => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 /** Radical simples: "prazos"/"prazo", "entregar"/"entrega". */
 const stem = (w: string): string => (w.length > 5 ? w.slice(0, Math.max(5, w.length - 3)) : w.replace(/s$/, ""));
+
+const ORDINALS = ["primeir", "segund", "terceir", "quart", "quint", "sext", "setim", "oitav", "non", "decim"];
+const ordinalOf = (n: number): string | null => (n <= 10 ? `${ORDINALS[n - 1]}[oa]` : n < 20 ? `decim[oa][ -]?${ORDINALS[n - 11]}[oa]` : null);
+/** "cláusula 8", "item 5.2", "página 12": a pessoa aponta o lugar exato, e palavra solta não o encontra. */
+function pointedPlaces(question: string): { heading: RegExp[]; pages: number[] } {
+  const heading: RegExp[] = [];
+  const pages: number[] = [];
+  for (const m of foldLines(question).matchAll(/\b(clausula|item|subitem|artigo|art|secao|capitulo|pagina|pag)\b\.?\s*(?:n\S{0,2}\s*)?(\d{1,3}(?:\.\d{1,3})*)/g)) {
+    if (m[1]!.startsWith("pag")) { pages.push(Number(m[2])); continue; }
+    const num = m[2]!.replace(/\./g, "\\.");
+    const ordinal = m[2]!.includes(".") ? null : ordinalOf(Number(m[2]));
+    heading.push(new RegExp(`\\b(?:clausula|item|subitem|artigo|art|secao|capitulo)\\b\\.?\\s*(?:n\\S{0,2}\\s*)?(?:0?${num}(?!\\d|\\.\\d)${ordinal ? `|${ordinal}\\b` : ""})|^[ \\t]*0?${num}(?:\\s*[-.)–:]\\s|\\s+[a-z])`, "m"));
+  }
+  return { heading, pages };
+}
 
 export interface ReferenceExcerpt { readonly locator: string; readonly text: string }
 export interface ExcerptSelection {
@@ -65,14 +81,17 @@ const locatorOf = (b: AttachmentBlock, i: number): string => (b.page ? `página 
 
 export function selectExcerpts(blocks: readonly AttachmentBlock[], question: string, budget: number): ExcerptSelection {
   const terms = [...new Set(words(question).map(stem))];
-  const chunks: { locator: string; text: string; order: number }[] = [];
+  const places = pointedPlaces(question);
+  const chunks: { locator: string; text: string; order: number; page: number | null }[] = [];
   blocks.forEach((b, i) => {
-    for (let at = 0; at < b.text.length; at += EXCERPT_CHARS) chunks.push({ locator: locatorOf(b, i), text: b.text.slice(at, at + EXCERPT_CHARS), order: chunks.length });
+    for (let at = 0; at < b.text.length; at += EXCERPT_CHARS) chunks.push({ locator: locatorOf(b, i), text: b.text.slice(at, at + EXCERPT_CHARS), order: chunks.length, page: b.page });
   });
   const total = chunks.reduce((n, c) => n + c.text.length, 0);
-  const scored = chunks.map((c) => {
+  const pointed = chunks.map((c) => places.pages.includes(c.page ?? -1) || places.heading.some((r) => r.test(foldLines(c.text))));
+  const scored = chunks.map((c, i) => {
     const have = new Set(words(c.text).map(stem));
-    return { ...c, score: terms.filter((t) => have.has(t)).length };
+    // O lugar apontado vem primeiro; o trecho seguinte entra junto porque a cláusula pode continuar nele.
+    return { ...c, score: terms.filter((t) => have.has(t)).length + (pointed[i] ? 100 : i > 0 && pointed[i - 1] ? 50 : 0) };
   });
   const fitsWhole = total <= budget;
   const matched = scored.some((c) => c.score > 0);
@@ -95,6 +114,8 @@ export interface ReferenceMaterial {
   readonly block: string | null;
   readonly uses: readonly TurnReferenceUse[];
   readonly limitations: readonly string[];
+  /** Há conteúdo ligado à pergunta? Dados de identificação do processo, sozinhos, não fundamentam resposta. */
+  readonly relevant: boolean;
 }
 
 /** Aspas triplas dentro do documento não podem fechar o bloco delimitado. */
@@ -127,5 +148,5 @@ export function buildAttachmentMaterial(attachments: readonly AttachmentRecord[]
     if (a.status === "partial" && a.statusDetail) limitations.push(`Anexo "${a.fileName}": ${a.statusDetail}`);
     if (sel.excerpts.some((e) => hasInstructionLikeText(e.text))) limitations.push(`O anexo "${a.fileName}" contém texto em forma de instrução para a IA; ele foi tratado apenas como conteúdo do documento.`);
   }
-  return { block: parts.length ? parts.join("\n\n") : null, uses, limitations };
+  return { block: parts.length ? parts.join("\n\n") : null, uses, limitations, relevant: parts.length > 0 };
 }

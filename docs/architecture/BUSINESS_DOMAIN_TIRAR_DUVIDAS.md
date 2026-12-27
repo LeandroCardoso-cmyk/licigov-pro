@@ -16,10 +16,11 @@ A tela passou a ser uma conversa, sobre o **mesmo** motor de consulta. Cada mens
 - **Contexto:** o tema de uma pergunta curta vem das perguntas anteriores da própria pessoa. Respostas anteriores da IA entram como contexto,
   nunca como fonte.
 - **Anexo pontual (PDF com texto ou DOCX, até 10 MB):** guarda texto por página ou bloco, hash e cobertura; o arquivo original não é guardado.
-  CPF, e-mail e telefone são mascarados antes de guardar. Isso não é anonimização completa. Página sem texto é declarada; não há OCR.
-- **Processo vinculado:** leitura de dados básicos, por escolha da pessoa. O chat não cria nem altera processo, requisito, julgamento ou ato.
+  CPF, e-mail e telefone são mascarados antes de guardar. Isso não é anonimização completa. Página sem texto é declarada; não há OCR. Remover o anexo apaga o texto guardado, mas os trechos já usados continuam nas respostas dadas, como prova.
+- **Processo vinculado:** leitura dos dados de identificação e, quando ligados à pergunta, de trechos das minutas de DFD, ETP, TR e
+  Edital, que vão à IA mascarados. Sempre por escolha da pessoa. O chat não cria nem altera processo, requisito, julgamento ou ato.
 - **Encaminhamento:** análise completa de licitante vai para a Central de Julgamento; DFD, ETP, TR, Edital e parecer vão para os módulos
-  próprios, sem chamar IA.
+  próprios, sem chamar IA. O reconhecimento é por regras: na dúvida, a mensagem é tratada como pergunta.
 - **Conferência automática:** artigo ou norma citada que não está no material consultado rebaixa o selo e aparece como ressalva. Valor em
   reais do texto da Lei nº 14.133 sai com aviso da atualização anual. É conferência de citação, não revisão jurídica.
 - **Envio duplo:** a mesma chave de envio nunca gera duas chamadas.

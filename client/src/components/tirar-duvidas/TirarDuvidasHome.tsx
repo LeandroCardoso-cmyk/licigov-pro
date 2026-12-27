@@ -31,6 +31,8 @@ export default function TirarDuvidasHome() {
   const [newAttachments, setNewAttachments] = useState<Attachment[]>([]);
   const [newProcess, setNewProcess] = useState<LinkedProcess | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
+  /** Só a resposta nova é lida em voz alta; reabrir uma conversa não anuncia o histórico inteiro. */
+  const [announcement, setAnnouncement] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const lastRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -72,17 +74,31 @@ export default function TirarDuvidasHome() {
     inputRef.current?.focus();
   };
 
+  // Voltar/avançar do navegador também troca de conversa: envio, rascunho e anexo soltos ficam na conversa em que nasceram.
+  const placeRef = useRef(conversationId ?? previousId);
+  useEffect(() => {
+    const place = conversationId ?? previousId;
+    if (place === placeRef.current) return;
+    placeRef.current = place;
+    viewRef.current += 1;
+    setOutgoing(null); setNewAttachments([]); setNewProcess(null); setDraft(""); setUploading(null);
+  }, [conversationId, previousId]);
+
   const deliver = async (o: Outgoing) => {
     const view = viewRef.current;
     setOutgoing({ ...o, failed: null });
     try {
-      const { conversation } = await send.mutateAsync({ message: o.message, clientKey: o.key, conversationId: o.conversationId, attachmentIds: o.attachmentIds, processId: o.processId });
+      const { conversation, turn } = await send.mutateAsync({ message: o.message, clientKey: o.key, conversationId: o.conversationId, attachmentIds: o.attachmentIds, processId: o.processId });
       await utils.assistant.open.invalidate({ id: conversation.id });
       await utils.assistant.open.prefetch({ id: conversation.id });
       void utils.assistant.list.invalidate();
       if (viewRef.current !== view) return; // a pessoa já foi para outra conversa: a resposta está no histórico
       setOutgoing(null); setNewAttachments([]); setNewProcess(null);
-      if (o.conversationId !== conversation.id) navigate(`/tirar-duvidas?conversa=${conversation.id}`, { replace: true });
+      setAnnouncement(turn.answer);
+      if (o.conversationId !== conversation.id) {
+        placeRef.current = conversation.id; // mesma conversa, agora com endereço próprio
+        navigate(`/tirar-duvidas?conversa=${conversation.id}`, { replace: true });
+      }
     } catch (e) {
       if (viewRef.current === view) setOutgoing({ ...o, failed: e instanceof Error ? e.message : "Não consegui enviar." });
     }
@@ -153,7 +169,8 @@ export default function TirarDuvidasHome() {
           </Sheet>
         </div>
 
-        <div className="mx-auto w-full max-w-3xl flex-1 space-y-7 pb-6" aria-live="polite">
+        <div className="mx-auto w-full max-w-3xl flex-1 space-y-7 pb-6">
+          <p role="status" className="sr-only">{announcement}</p>
           {empty && (
             <div className="pt-6">
               <h2 className="text-lg font-semibold text-foreground">Qual é a sua dúvida?</h2>
@@ -198,7 +215,7 @@ export default function TirarDuvidasHome() {
                     <li key={a.id} className={`flex max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs text-foreground ${a.status === "ready" ? "border-border bg-muted" : "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950"}`}>
                       <FileText className="size-3.5 shrink-0" aria-hidden />
                       <span className="min-w-0"><span className="block truncate font-medium">{a.fileName}</span><span className="block text-muted-foreground">{attachmentCoverageText(a)}</span></span>
-                      <button type="button" disabled={waiting} aria-label={`Remover ${a.fileName}`} onClick={() => void detach(a)} className="rounded p-0.5 hover:bg-muted"><X className="size-3.5" aria-hidden /></button>
+                      <button type="button" disabled={waiting} aria-label={`Remover ${a.fileName}`} onClick={() => void detach(a)} className="rounded p-1.5 hover:bg-muted"><X className="size-3.5" aria-hidden /></button>
                     </li>
                   ))}
                   {uploading && <li role="status" className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground">Lendo {uploading}…</li>}

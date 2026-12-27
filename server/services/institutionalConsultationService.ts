@@ -18,7 +18,7 @@ import {
   type InstitutionalConsultationAnswer, type ConsultationRecord, type ConsultationSource, type ListOpts,
 } from "../domain/institutionalConsultation";
 import { getConsultationRepository } from "./institutionalConsultationRepository";
-import { findUnsupportedCitations, type AnswerDepth, type TurnPresentation, type TurnReferenceUse } from "../domain/assistantConversation";
+import { declaresInsufficiency, findUnsupportedCitations, type AnswerDepth, type TurnPresentation, type TurnReferenceUse } from "../domain/assistantConversation";
 import { getOrganizationInstitutionalProfile } from "../db/organizations";
 
 /** Corpus oficial memoizado (build determinístico único por processo — não é RAG/cache paralelo). */
@@ -109,11 +109,15 @@ export interface ConsultationTurnContext {
   readonly priorTurnsUsed: number;
   readonly depth: AnswerDepth;
   readonly referenceMaterial: string | null;
+  /** O material tem relação com a pergunta e pode sustentar uma resposta sem norma localizada. */
+  readonly materialGrounds: boolean;
+  /** A pessoa anexou documento: "o que diz este documento?" tem assunto, não pede esclarecimento. */
+  readonly hasAttachment: boolean;
+  /** Pergunta e contexto enviados à IA, com CPF, e-mail e telefone omitidos. */
+  readonly promptQuestion: string;
   readonly references: readonly TurnReferenceUse[];
   /** Limitações já conhecidas antes da execução (ex.: anexo ilegível, processo indisponível). */
   readonly limitations: readonly string[];
-  /** Perguntas da própria pessoa: citar um artigo que ELA mencionou não é invenção do modelo. */
-  readonly userQuestions: readonly string[];
 }
 
 export interface AnswerConsultationParams {
@@ -135,7 +139,7 @@ export interface AnswerConsultationParams {
  */
 const STATUTORY_VALUES_NOTE = "Os valores em reais do texto da Lei nº 14.133/2021 são atualizados todo ano por decreto (art. 182). O decreto do ano não está no acervo consultado: confirme o valor vigente antes de usar.";
 const quotesStatutoryValue = (a: InstitutionalConsultationAnswer): boolean =>
-  /R\$\s?\d/.test(a.answer) && a.passages.some((p) => /R\$\s?\d/.test(p.text) && a.documents.some((d) => d.documentId === p.documentId && /14\.?133/.test(d.title)));
+  /R\$\s?\d|\d\s*(?:mil|milh(?:ão|ões))\s*(?:de\s+)?reais/i.test(a.answer) && a.passages.some((p) => /R\$\s?\d/.test(p.text) && a.documents.some((d) => d.documentId === p.documentId && /14\.?133/.test(d.title)));
 
 /**
  * Conferência determinística da resposta de um turno: citação que não está em nenhum material fornecido rebaixa o selo e vira
@@ -149,17 +153,21 @@ function reviewTurnAnswer(a: InstitutionalConsultationAnswer, turn: Consultation
   if (showsModelText) {
     if (evidenceSufficiency === "insuficiente") evidenceSufficiency = "parcial"; // apoiada só no material da pessoa
     // Com material da pessoa e nenhuma norma citada no texto, a base é o material: o selo de base oficial afirmaria demais.
-    if (turn.referenceMaterial && !/\b(art(igo|s)?\b\.?|lei|decreto|lc|instru[cç][aã]o normativa|prejulgado|s[uú]mula|ac[oó]rd[aã]o)/i.test(a.answer)) evidenceSufficiency = "parcial";
+    const materialOnly = !!turn.referenceMaterial && !/\b(art(igo|s)?\b\.?|lei|decreto|lc|instru[cç][aã]o normativa|prejulgado|s[uú]mula|ac[oó]rd[aã]o)/i.test(a.answer);
+    if (materialOnly) {
+      evidenceSufficiency = "parcial";
+      if (a.evidenceSufficiency !== "insuficiente") limitations.push("A resposta se apoia no material que você indicou e não cita norma do acervo.");
+    }
     // Ressalvas que mudam o uso da resposta saem juntas em primeiro lugar: a tela mostra a primeira limitação aberta.
     const notices: string[] = [];
     const unsupported = findUnsupportedCitations(a.answer, [
-      ...a.passages.map((p) => `${p.identifier}\n${p.text}`), ...a.citations.map((c) => c.reference), ...a.documents.map((d) => d.title),
-      turn.referenceMaterial ?? "", ...turn.userQuestions,
-    ]);
+      ...a.citations.map((c) => c.reference), turn.referenceMaterial ?? "",
+    ], a.documents.map((d) => ({ title: d.title, text: a.passages.filter((p) => p.documentId === d.documentId).map((p) => `${p.identifier}\n${p.text}`).join("\n") })));
     if (unsupported.length > 0) {
       evidenceSufficiency = "parcial";
       notices.push(`A resposta cita ${unsupported.join(", ")}, que não está entre os trechos consultados. Confira no texto oficial antes de usar.`);
     }
+    if (declaresInsufficiency(a.answer)) evidenceSufficiency = "insuficiente";
     if (quotesStatutoryValue(a)) notices.push(STATUTORY_VALUES_NOTE);
     if (notices.length > 0) limitations.unshift(notices.join(" "));
   }
@@ -224,10 +232,10 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     // SOURCE-SCOPE-ROUTER-001 (lacuna 3) — pergunta ambígua: NÃO gerar resposta (sem retrieval
     // conclusivo, sem chamada ao provider). A resposta é a solicitação de esclarecimento montada por
     // buildConsultationAnswer a partir do escopo. Evita custo e qualquer alucinação sobre evidência vazia.
-    const isAmbiguous = (contextPackage.metadata as { sourceScope?: { ambiguous?: boolean } }).sourceScope?.ambiguous === true;
+    const isAmbiguous = !turn?.hasAttachment && (contextPackage.metadata as { sourceScope?: { ambiguous?: boolean } }).sourceScope?.ambiguous === true;
 
     // Conversa: sem norma localizada E sem material da pessoa, a resposta seria descartada — não se paga por ela.
-    const nothingToGround = !!turn && contextPackage.retrievedPassages.length === 0 && !turn.referenceMaterial;
+    const nothingToGround = !!turn && contextPackage.retrievedPassages.length === 0 && !turn.materialGrounds;
     const conversation = turn ? { priorTurns: turn.priorTurns, referenceMaterial: turn.referenceMaterial, depth: turn.depth } : undefined;
     const baseOutputTokens = turn?.depth === "detailed" ? Math.min(Math.round(CONSULTATION_MAX_OUTPUT_TOKENS * MAX_TOKENS_RETRY_BUDGET_MULTIPLIER), MAX_TOKENS_RETRY_BUDGET_CEILING) : CONSULTATION_MAX_OUTPUT_TOKENS;
     const aiCalled = !isAmbiguous && !nothingToGround;
@@ -241,13 +249,13 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
       // é um replay (replayId/replayOfExecutionId são reservados a replay EXPLÍCITO pelo usuário) e não
       // cria/duplica nenhum registro de histórico — só a chamada ao provider é repetida.
       let execution: CognitiveExecution = await executeCognitiveTask({
-        task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: question,
+        task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: turn?.promptQuestion ?? question,
         correlationId: params.correlationId, contextPackage, maxOutputTokens: baseOutputTokens, conversation,
       });
       if (execution.context.outcome.finishReason === "max_tokens") {
         const retryBudget = Math.min(Math.round(baseOutputTokens * MAX_TOKENS_RETRY_BUDGET_MULTIPLIER), MAX_TOKENS_RETRY_BUDGET_CEILING);
         execution = await executeCognitiveTask({
-          task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: question,
+          task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: turn?.promptQuestion ?? question,
           correlationId: params.correlationId, contextPackage, maxOutputTokens: retryBudget, conversation,
         });
       }
@@ -263,7 +271,7 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     const built = buildConsultationAnswer({
       tenantId: params.organizationId, userId: params.userId, question, engineContent,
       contextPackage, executionId, replayId, replayOfExecutionId, createdAt, generationTruncated, providerIsMock,
-      hasReferenceMaterial: !!turn?.referenceMaterial,
+      hasReferenceMaterial: !!turn?.materialGrounds,
     });
     const answer = turn ? reviewTurnAnswer(built, turn, { isAmbiguous, engineContent }) : built;
     const presentation: TurnPresentation | undefined = turn && {

@@ -44,6 +44,12 @@ const STAGE_LABEL: Record<string, string> = {
 const DOC_STATUS_LABEL: Record<string, string> = { rascunho: "em elaboração", em_revisao: "em revisão", aprovado: "aprovado" };
 const READABLE_KINDS = ["dfd", "etp", "tr", "edital"] as const;
 
+/** Conversa é relida inteira ao abrir; o teto evita uma tela e uma consulta sem limite. */
+const TURNS_PER_CONVERSATION = 100;
+
+/** Texto que vai à IA e à telemetria sem CPF, e-mail e telefone. A mensagem original fica só no registro da própria pessoa. */
+const forPrompt = (text: string): string => maskBlocks([{ page: null, text }]).blocks[0]?.text ?? "(texto omitido: continha dados pessoais que não puderam ser separados)";
+
 const notFound = (what: string): TRPCError => new TRPCError({ code: "NOT_FOUND", message: `${what} não encontrada.` });
 
 export interface SendMessageParams {
@@ -73,29 +79,26 @@ export async function sendMessage(p: SendMessageParams): Promise<SendMessageResu
   const repeated = await loadRepeated(owner, turnId, message, p.conversationId ?? null);
   if (repeated) return repeated;
 
-  // ── Conversa (nova ou existente, sempre do próprio usuário) ──
-  let conversation: ConversationRecord | null;
-  if (p.conversationId) {
-    conversation = await repo.findConversation(owner, p.conversationId);
-    if (!conversation) throw notFound("Conversa");
-  } else {
-    if (p.processId && !(await _processReader.getProcess(p.processId, owner.organizationId))) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado neste órgão." });
-    const at = new Date(now()).toISOString();
-    const id = computeConversationId(owner.organizationId, owner.userId, p.clientKey);
-    await repo.ensureConversation({
-      id, organizationId: owner.organizationId, userId: owner.userId, title: conversationTitle(message), turnCount: 0, processId: p.processId ?? null, createdAt: at, lastMessageAt: at,
-    });
-    conversation = await repo.findConversation(owner, id);
-    if (!conversation) throw notFound("Conversa");
-  }
-
-  // ── Anexos: do próprio usuário, ainda soltos ou já desta conversa ──
+  // ── Conversa e anexos: tudo é conferido ANTES de criar a conversa (erro não deixa conversa vazia no histórico) ──
+  const conversationId = p.conversationId ?? computeConversationId(owner.organizationId, owner.userId, p.clientKey);
+  let conversation = p.conversationId ? await repo.findConversation(owner, conversationId) : null;
+  if (p.conversationId && !conversation) throw notFound("Conversa");
+  if (conversation && conversation.turnCount >= TURNS_PER_CONVERSATION) throw new TRPCError({ code: "BAD_REQUEST", message: "Esta conversa ficou muito longa. Comece uma nova conversa para continuar." });
   const ids = [...new Set(p.attachmentIds ?? [])];
   const incoming = ids.length ? await repo.listAttachments(owner, { ids }) : [];
-  if (incoming.length !== ids.length || incoming.some((a) => a.conversationId && a.conversationId !== conversation!.id)) throw new TRPCError({ code: "NOT_FOUND", message: "Anexo não encontrado." });
-  const already = (await repo.listAttachments(owner, { conversationId: conversation.id })).filter((a) => a.status !== "removed");
+  if (incoming.length !== ids.length || incoming.some((a) => a.conversationId && a.conversationId !== conversationId)) throw new TRPCError({ code: "NOT_FOUND", message: "Anexo não encontrado." });
+  const already = conversation ? (await repo.listAttachments(owner, { conversationId })).filter((a) => a.status !== "removed") : [];
   const attachments: AttachmentRecord[] = [...already, ...incoming.filter((a) => !already.some((b) => b.id === a.id) && a.status !== "removed")];
   if (attachments.length > ATTACHMENTS_PER_CONVERSATION) throw new TRPCError({ code: "BAD_REQUEST", message: `Cada conversa aceita até ${ATTACHMENTS_PER_CONVERSATION} anexos. Remova um para incluir outro.` });
+  if (!conversation) {
+    if (p.processId && !(await _processReader.getProcess(p.processId, owner.organizationId))) throw new TRPCError({ code: "NOT_FOUND", message: "Processo não encontrado neste órgão." });
+    const at = new Date(now()).toISOString();
+    await repo.ensureConversation({
+      id: conversationId, organizationId: owner.organizationId, userId: owner.userId, title: conversationTitle(message), turnCount: 0, processId: p.processId ?? null, createdAt: at, lastMessageAt: at,
+    });
+    conversation = await repo.findConversation(owner, conversationId);
+    if (!conversation) throw notFound("Conversa");
+  }
 
   // ── Reserva do turno ──
   const createdAt = new Date(now()).toISOString();
@@ -106,7 +109,6 @@ export async function sendMessage(p: SendMessageParams): Promise<SendMessageResu
     documentsCount: 0, passagesCount: 0, retrievalDurationMs: 0, executionDurationMs: 0, totalDurationMs: 0, contextSnapshot: null, errorCode: "", errorMessage: "",
     createdAt, startedAt: null, completedAt: null, failedAt: null, updatedAt: createdAt, conversationId: conversation.id, conversationTurn: null,
   };
-  const history = await repo.listTurns(owner, conversation.id);
   let claim;
   try {
     claim = await repo.claimTurn(owner, conversation.id, pending, new Date(now() - TURN_STALE_MS).toISOString());
@@ -122,9 +124,11 @@ export async function sendMessage(p: SendMessageParams): Promise<SendMessageResu
     throw new TRPCError({ code: "CONFLICT", message: "A resposta anterior ainda está sendo preparada. Aguarde ela terminar para enviar outra mensagem." });
   }
   const record: ConsultationRecord = { ...pending, conversationTurn: claim.turn };
-  await repo.bindAttachments(owner, ids, conversation.id);
 
   try {
+    await repo.bindAttachments(owner, ids, conversation.id);
+    // Lido depois da reserva: outra aba pode ter concluído uma resposta entre a abertura da tela e este envio.
+    const history = (await repo.listTurns(owner, conversation.id)).filter((t) => t.id !== turnId);
     const local = localReply(message, p.handoffAvailability);
     if (local) await saveLocalReply(record, local, now);
     else await runConsultation(record, conversation, history, attachments, message, now);
@@ -174,8 +178,11 @@ async function saveLocalReply(record: ConsultationRecord, r: LocalReply, now: ()
 async function runConsultation(record: ConsultationRecord, conversation: ConversationRecord, history: readonly ConsultationRecord[], attachments: readonly AttachmentRecord[], message: string, now: () => number): Promise<void> {
   // Contexto: só turnos respondidos COM conteúdo de dúvida; encaminhamento, cortesia e esclarecimento não viram antecedente de resposta.
   const useful = history.filter((t) => (t.status === "completed" || t.status === "limited") && t.answer && (readPresentation(t.contextSnapshot)?.kind ?? "answer") === "answer");
-  const questions = useful.map((t) => t.question);
-  const { query } = buildRetrievalQuery(message, questions);
+  const last = history[history.length - 1];
+  const clarified = last && readPresentation(last.contextSnapshot)?.kind === "clarification" ? last : null;
+  const context = (clarified ? [...useful, clarified] : useful).map((t) => ({ question: forPrompt(t.question), answer: forPrompt(t.answer) }));
+  const promptQuestion = forPrompt(message);
+  const { query } = buildRetrievalQuery(promptQuestion, context.map((t) => t.question), !!clarified);
   const fromAttachments = buildAttachmentMaterial(attachments, query, conversation.processId && attachments.length ? Math.floor(REFERENCE_TOTAL_CHARS * 0.6) : REFERENCE_TOTAL_CHARS);
   const fromProcess = conversation.processId
     ? await processMaterial(conversation.organizationId, conversation.processId, query, attachments.length ? Math.floor(REFERENCE_TOTAL_CHARS * 0.4) : REFERENCE_TOTAL_CHARS) : null;
@@ -183,9 +190,9 @@ async function runConsultation(record: ConsultationRecord, conversation: Convers
   await answerConsultation({
     organizationId: record.tenantId, userId: record.userId, question: message, correlationId: record.correlationId, now,
     turn: {
-      record, retrievalQuery: query, priorTurns: renderConversationBlock(useful), priorTurnsUsed: Math.min(useful.length, 3), depth: detectAnswerDepth(message),
+      record, retrievalQuery: query, priorTurns: renderConversationBlock(context), priorTurnsUsed: Math.min(context.length, 3), promptQuestion, depth: detectAnswerDepth(message),
       referenceMaterial: blocks.length ? blocks.join("\n\n") : null, references: [...fromAttachments.uses, ...(fromProcess?.uses ?? [])],
-      limitations: [...fromAttachments.limitations, ...(fromProcess?.limitations ?? [])], userQuestions: [...questions, message],
+      limitations: [...fromAttachments.limitations, ...(fromProcess?.limitations ?? [])], materialGrounds: fromAttachments.relevant || !!fromProcess?.relevant, hasAttachment: fromAttachments.relevant,
     },
   });
 }
@@ -193,7 +200,7 @@ async function runConsultation(record: ConsultationRecord, conversation: Convers
 /** Contexto do processo vinculado: identificação, situação dos documentos e trechos das minutas ligados à pergunta. Só leitura. */
 async function processMaterial(orgId: number, processId: string, question: string, budget: number): Promise<ReferenceMaterial> {
   const process = await _processReader.getProcess(processId, orgId);
-  if (!process) return { block: null, uses: [], limitations: ["O processo vinculado não está mais disponível para consulta e não foi considerado."] };
+  if (!process) return { block: null, uses: [], limitations: ["O processo vinculado não está mais disponível para consulta e não foi considerado."], relevant: false };
   const docs = await _processReader.listDocuments(processId, orgId);
   const facts = [
     `Número: ${process.processNumber || "não informado"}`, `Objeto: ${process.object || "não informado"}`, `Modalidade registrada: ${process.modality ?? "não definida"}`,
@@ -215,7 +222,9 @@ async function processMaterial(orgId: number, processId: string, question: strin
   }
   const label = `Processo ${process.processNumber || process.id}`;
   const coverage = read.length ? `dados do processo e trechos de ${read.join(", ")}, na versão atual` : "somente dados de identificação e situação do processo";
-  return { block: renderMaterial(label, coverage, parts), uses: [{ kind: "process", id: process.id, label, coverage, excerpts: parts }], limitations: [] };
+  return { block: renderMaterial(label, coverage, parts), uses: [{ kind: "process", id: process.id, label, coverage, excerpts: parts }], limitations: [],
+    relevant: read.length > 0 || /\b(processo|objeto|modalidade|etapa|andamento|situa[çc][ãa]o|documentos?)\b/i.test(question),
+  };
 }
 
 // ── Leituras e ajustes da conversa ───────────────────────────────────────────

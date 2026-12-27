@@ -114,8 +114,11 @@ describe("verdict — critérios de PASS", () => {
 });
 
 describe("ledger esperado e prefixo do journal", () => {
-  it("agregado do journal do código bate com o valor publicado no roteiro (329 migrations)", () => {
-    expect(expectedLedger(DRZ, JOURNAL).aggregate).toBe("8dc8a81f1fd0fcdffc88ad4853e42c535b115661494a0a6453951820dde87c98");
+  it("agregado da cadeia já publicada bate com o valor do roteiro (329 migrations, até a 0328)", () => {
+    // Migration nova entra DEPOIS deste prefixo e não altera o valor publicado; mexer em qualquer uma das 329 altera.
+    const published = JOURNAL.slice(0, 329);
+    expect(published[328]!.tag).toBe("0328_institutional_template_scope_nature");
+    expect(expectedLedger(DRZ, published).aggregate).toBe("8dc8a81f1fd0fcdffc88ad4853e42c535b115661494a0a6453951820dde87c98");
     expect(aggregateHash([])).toBe("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
   });
   it("prefixo para a migration medida contém exatamente as anteriores", () => {

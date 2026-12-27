@@ -38,8 +38,8 @@ export function AssistantTurn({ turn, onRetry }: { turn: Turn; onRetry?: () => v
     );
   }
   const seal = turn.evidenceSufficiency ? SEAL[turn.evidenceSufficiency] : null;
-  const [firstLimit, ...otherLimits] = turn.limitations;
-  const notes = [...otherLimits, ...turn.observations];
+  const openLimits = turn.limitations.slice(0, 2);
+  const notes = [...turn.limitations.slice(2), ...turn.observations];
   const copy = async () => {
     try { await navigator.clipboard.writeText(turn.answer); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* sem permissão da área de transferência */ }
   };
@@ -54,7 +54,7 @@ export function AssistantTurn({ turn, onRetry }: { turn: Turn; onRetry?: () => v
         ? <Link href={turn.handoff.href} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">Abrir {turn.handoff.label} <ArrowRight className="size-4" aria-hidden /></Link>
         : <Button size="sm" variant="outline" disabled>{turn.handoff.label} ainda não disponível</Button>)}
 
-      {firstLimit && <p className="border-l-2 border-amber-400 pl-3 text-sm text-foreground dark:border-amber-600">{firstLimit}</p>}
+      {openLimits.length > 0 && <div className="space-y-1 border-l-2 border-amber-400 pl-3 text-sm text-foreground dark:border-amber-600">{openLimits.map((l) => <p key={l}>{l}</p>)}</div>}
 
       <div className="flex flex-wrap items-start gap-x-5 gap-y-2">
         {seal && <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${seal.className}`}>{seal.label}</span>}

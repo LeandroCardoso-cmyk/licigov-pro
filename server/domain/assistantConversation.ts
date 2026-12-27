@@ -36,24 +36,29 @@ export function conversationTitle(message: string): string {
 const fold = (s: string): string => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 
 // ── Follow-up ────────────────────────────────────────────────────────────────
-/** Matéria identificável na própria mensagem ("me" solto fica de fora: é pronome em "me dê um exemplo"). */
-const TOPIC = /licitac|dispensa|inexig|contrat|pregao|concorrencia|leilao|dialogo competitivo|edital|registro de prec|\bsrp\b|microempres|pequeno porte|\bme ?\/ ?epp\b|\bepp\b|aditivo|habilitac|proposta|julgamento|sancao|sancoes|penalidad|credenciamento|convenio|\bobras?\b|\bservico|\bcompras?\b|\bata\b|recurso|impugnac|impugnar|orcament|garantia|fiscal|pesquisa de prec|termo de referencia|estudo tecnico|\bdfd\b|\betp\b|\btr\b|parecer|\bart(?:igo|\.)? ?\d|\blei (?:n\S* )?\d|decreto|acordao|prejulgado/;
+/** Matéria que se sustenta sozinha ("me" solto fica de fora: é pronome em "me dê um exemplo"). */
+const TOPIC = /dispensa|inexig|contratac\w+ direta|prorrog|reajust|reequilibr|rescis|extinc|pregao|concorrencia|leilao|dialogo competitivo|edital|registro de prec|\bsrp\b|microempres|pequeno porte|\bme ?\/ ?epp\b|\bepp\b|aditivo|habilitac|sancao|sancoes|penalidad|credenciamento|convenio|recurso|impugnac|impugnar|garantia|fiscaliz|pesquisa de prec|termo de referencia|estudo tecnico|\bdfd\b|\betp\b|\btr\b|parecer|\bart(?:igo|\.)? ?\d|\blei (?:n\S* )?\d|decreto|acordao|prejulgado/;
+/** Matéria que, numa frase curta, costuma só qualificar o assunto anterior ("Para obras?", "Qual o limite para compras?"). */
+const QUALIFIER = /licitac|contrat|proposta|julgamento|\bobras?\b|\bservico|\bcompras?\b|\bata\b|orcament|fiscal/;
+const SHORT_WORDS = 8;
 const ANAPHORA = /^(?:mas |entao |nesse|neste|nessa|nesta|mesmo assim|tambem|isso|isto|esse|essa|este|esta)|\b(?:isso|isto|disso|disto|nisso|nesse caso|neste caso|nessa hipotese|nesta hipotese|esse caso|este caso|essa regra|esse prazo|esse valor|esse limite|esse artigo|o mesmo|a mesma|dele|dela|deles|delas|que voce (?:disse|citou|mencionou)|sua resposta)\b/;
 
 /** A mensagem depende do que veio antes? ("E se for obra?" continua; "É obrigatório o ETP na dispensa?" é autônoma.) */
 export function isFollowUp(message: string): boolean {
   if (/^\s*e\s/i.test(message)) return true;
   const q = fold(message);
-  return ANAPHORA.test(q) || !TOPIC.test(q);
+  if (ANAPHORA.test(q)) return true;
+  return !TOPIC.test(q) && (!QUALIFIER.test(q) || q.split(" ").length <= SHORT_WORDS);
 }
 
 /**
  * Consulta usada na RECUPERAÇÃO de fontes. Pergunta autônoma vai sozinha (assunto anterior não contamina a busca); follow-up
  * herda o assunto das perguntas anteriores da PESSOA — nunca o texto gerado pela IA, que é inferência e não vira fonte.
  */
-export function buildRetrievalQuery(message: string, priorQuestions: readonly string[]): { query: string; inheritedQuestions: number } {
+export function buildRetrievalQuery(message: string, priorQuestions: readonly string[], answersClarification = false): { query: string; inheritedQuestions: number } {
   const flat = message.replace(/\s+/g, " ").trim();
-  if (priorQuestions.length === 0 || !isFollowUp(message)) return { query: flat, inheritedQuestions: 0 };
+  // Resposta a um pedido de esclarecimento completa a pergunta anterior, mesmo que pareça autônoma ("dispensa").
+  if (priorQuestions.length === 0 || (!answersClarification && !isFollowUp(message))) return { query: flat, inheritedQuestions: 0 };
   const inherited: string[] = [];
   for (const q of [...priorQuestions].reverse()) {
     inherited.unshift(q.replace(/\s+/g, " ").trim().slice(0, PRIOR_QUESTION_CHARS));
@@ -79,8 +84,8 @@ export function renderConversationBlock(turns: readonly { question: string; answ
 export type AnswerDepth = "brief" | "standard" | "detailed";
 export function detectAnswerDepth(message: string): AnswerDepth {
   const q = fold(message);
-  if (/\b(?:em (?:uma|1|duas|2|poucas) (?:frase|linha|palavra)s?|resum\w*|resposta (?:curta|rapida|direta)|(?:seja )?(?:breve|direto|objetivo)\b|mais curto|sim ou nao)/.test(q)) return "brief";
-  if (/\b(?:detalh\w*|passo a passo|aprofund\w*|explicacao completa|explique melhor|com exemplos?|de um exemplo|me de um exemplo|completa(?:mente)?)\b/.test(q)) return "detailed";
+  if (/\b(?:em (?:uma|1|duas|2|poucas) (?:frase|linha|palavra)s?|resum\w*|resposta (?:curta|rapida|direta)|seja (?:mais )?(?:breve|direto|objetivo)\b|mais curto|sim ou nao)/.test(q)) return "brief";
+  if (/\b(?:detalh\w*|passo a passo|aprofund\w*|explicacao completa|explique melhor|com exemplos?|de um exemplo|me de um exemplo|(?:resposta|orientacao) completa)\b/.test(q)) return "detailed";
   return "standard";
 }
 
@@ -98,23 +103,53 @@ function citedArticles(text: string): Set<string> {
   }
   return out;
 }
+const KIND = "ac[óo]rd[ãa]o|s[úu]mula|prejulgado|decreto(?:-lei)?|medida provis[óo]ria|instru[çc][ãa]o normativa|lei|portaria|resolu[çc][ãa]o";
+/** Palavras que podem ficar entre o tipo da norma e o número: órgão, colegiado, esfera, "nº". Lista fechada: "lei de 1º de abril" não é citação. */
+const BETWEEN = "(?:\\s|[-–/,]|\\b(?:n[ºo°.]*|n[úu]mero|d[oa]|SEGES|SLTI|ME|MPOG|MGI|MP|TCU|TCE|TCM|TJ|STF|STJ|CNJ|AGU|CGU|PGE|PR|SP|MG|RS|SC|RJ|plen[áa]rio|primeira|segunda|[12][ªa]|c[âa]mara|federal|estadual|municipal|complementar|ordin[áa]ria|vinculante|conjunta|interministerial)\\b\\.?|[ºo°.])*?";
+const NORM = new RegExp(`\\b(${KIND})\\b(${BETWEEN})(\\d[\\d.]*)`, "gi");
+/** Siglas em maiúsculas viram o nome da norma ("in", "mp" minúsculos são outra coisa). */
+const expandAcronyms = (t: string): string => t.replace(/\bIN\b(?=[^.;\n]{0,30}\d)/g, "Instrução Normativa").replace(/\bLC\b(?=\s*(?:n\S*\s*)?\d)/g, "Lei Complementar").replace(/\bMP\b(?=\s*(?:n\S*\s*)?\d)/g, "Medida Provisória");
+const normKey = (kind: string, number: string): string => `${fold(kind).split(/[ -]/)[0]}:${number.replace(/\D/g, "")}`;
 function citedDecisions(text: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const m of text.matchAll(/\b(ac[óo]rd[ãa]o|s[úu]mula|prejulgado|decreto|instru[çc][ãa]o normativa|lei(?: complementar| municipal| estadual| federal)?|portaria|resolu[çc][ãa]o)\s*(?:(?:SEGES(?:\s*\/\s*ME)?|TCU|TCE(?:[-/]\w{2})?|n\.?\s*[ºo°]?|n[úu]mero)\s*)*(\d[\d.]*)/gi)) {
-    const digits = m[2]!.replace(/\D/g, "");
-    if (digits) out.set(`${fold(m[1]!).split(" ")[0]}:${digits}`, m[0].trim());
-  }
+  for (const m of expandAcronyms(text).matchAll(NORM)) if (/\d/.test(m[3]!)) out.set(normKey(m[1]!, m[3]!), m[0].replace(/\s+/g, " ").replace(/\.$/, "").trim());
+  return out;
+}
+/** "art. 73 da Lei nº 8.666": o artigo pertence a um diploma, e o número sozinho não basta. */
+const ARTICLE_OF = new RegExp(`\\bart(?:igo)?\\.?\\s*(\\d{1,4})(?!\\d)[^.;\\n]{0,40}?\\bd[ao]\\s+((${KIND})\\b${BETWEEN}(\\d[\\d.]*))`, "gi");
+function articlesByNorm(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of expandAcronyms(text).matchAll(ARTICLE_OF)) out.set(`${Number(m[1])}@${normKey(m[3]!, m[4]!)}`, `art. ${m[1]} da ${m[2]!.replace(/\s+/g, " ").replace(/\.$/, "").trim()}`.replace(/ da (decreto|ac|prejulgado)/i, " do $1"));
   return out;
 }
 
+/** Norma do acervo fornecida ao modelo: título e textos lidos. */
+export interface CitedSource { readonly title: string; readonly text: string }
+
 /** Dispositivos citados na resposta que não aparecem em nenhum material fornecido ao modelo. Não corrige o texto: sinaliza. */
-export function findUnsupportedCitations(answer: string, material: readonly string[]): string[] {
-  const base = material.join("\n");
+export function findUnsupportedCitations(answer: string, material: readonly string[], sources: readonly CitedSource[] = []): string[] {
+  const base = [...material, ...sources.flatMap((x) => [x.title, x.text])].join("\n");
   const arts = citedArticles(base);
   const decisions = citedDecisions(base);
   const bad = [...citedArticles(answer)].filter((a) => !arts.has(a)).map((a) => `art. ${a}`);
   for (const [k, label] of citedDecisions(answer)) if (!decisions.has(k)) bad.push(label);
+  if (sources.length > 0) {
+    const pairs = articlesByNorm(base);
+    for (const [k, label] of articlesByNorm(answer)) {
+      const [art, norm] = k.split("@") as [string, string];
+      if (pairs.has(k) || bad.includes(`art. ${art}`) || !decisions.has(norm)) continue;
+      const own = sources.filter((x) => citedDecisions(x.title).has(norm));
+      if (!own.some((x) => citedArticles(x.text).has(art))) bad.push(label);
+    }
+  }
   return bad.slice(0, 10);
+}
+
+/** A própria resposta declara que não encontrou base? O selo não pode dizer o contrário. */
+export function declaresInsufficiency(answer: string): boolean {
+  const q = fold(answer).slice(0, 400);
+  return /\bnao (?:ha|encontrei|localizei|consta|existe|foi possivel|foram? (?:encontrad|localizad|identificad)\w*|identifiquei|tenho)\b[^.]{0,80}\b(?:fundament|evidencia|fontes?\b|base\b|trecho|informac|norma)/.test(q)
+    || /\b(?:evidencias|trechos|fontes|normas)\b[^.]{0,60}\b(?:nao (?:trat|sao suficient|permit|abord|mencion|traz|cont[ee]m|inform|respond)|insuficient)/.test(q);
 }
 
 // ── Reabertura ───────────────────────────────────────────────────────────────

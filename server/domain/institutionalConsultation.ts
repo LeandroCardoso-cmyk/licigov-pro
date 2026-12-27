@@ -396,7 +396,8 @@ export function buildConsultationAnswer(params: {
     limitations.push("Provedor de IA real indisponível: resposta produzida por mock (apenas em ambiente de desenvolvimento/teste). Não classificada como oficial.");
   }
   let answer: string;
-  if (scopeMeta?.ambiguous) {
+  // Com documento anexado, "o que diz este documento?" tem assunto: a ambiguidade é só da busca de normas.
+  if (scopeMeta?.ambiguous && !(params.hasReferenceMaterial && params.engineContent.trim().length > 0)) {
     // LACUNA 3 — pergunta ambígua: solicitar esclarecimento; NÃO executa retrieval conclusivo nem
     // apresenta fundamento. Não é "fundamentada" nem afirma ausência de base — pede a matéria.
     answer = scopeMeta.clarificationPrompt

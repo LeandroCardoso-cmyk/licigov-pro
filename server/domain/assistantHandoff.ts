@@ -53,34 +53,58 @@ export interface HandoffDecision {
 
 const fold = (s: string): string => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 
-/** Pedido de execução dirigido ao assistente (imperativo, "quero que você…", "pode elaborar…"). */
-const ACTION = "(?:elabor|redij|redig|ger|cri|mont|faz|fac|produz|escrev|prepar|minut|complet|preench)\\w*";
-const LEAD = "(?:(?:por favor|ola|oi|bom dia|boa tarde|boa noite)[,!. ]+)*";
-const ASK_TO_DO = "(?:(?:voce )?(?:pode|poderia|consegue)(?: me)?(?: ajudar a)? |(?:eu )?(?:quero|preciso|gostaria)(?: de)? que (?:voce )?|me |ja )?";
-const COMMAND = new RegExp(`(?:^|[.!?;] )${LEAD}${ASK_TO_DO}(?:me )?(${ACTION})(?: para mim| pra mim|-me)? (?:(?:o|a|os|as|um|uma|esse|essa|este|esta|meu|minha|novo|nova|minuta|documento|completo|completa|do|da|de|formal) ){0,5}`, "g");
+/**
+ * Reconhece PEDIDO de execução, frase a frase. As formas verbais são listadas: por radical, "elaborei o ETP" (relato) viraria pedido.
+ * Na dúvida, a mensagem segue como dúvida: desviar uma pergunta deixa a pessoa sem resposta.
+ */
+const MAKE = { imperative: "elabor[ea]|redij[ao]|redige|ger[ea]|cri[ea]|mont[ea]|faca|faz|produz[a]?|escrev[ae]|prepar[ea]|minute|complete|preench[ae]|emit[ae]", infinitive: "elaborar|redigir|gerar|criar|montar|fazer|produzir|escrever|preparar|minutar|completar|preencher|emitir" };
+const JUDGE = { imperative: "analis[ea]|confir[ae]|confere|verifi(?:que|ca)|julg(?:ue|a)|avali[ea]|examin[ea]|compar[ea]|habilit[ea]|inabilit[ea]|classifi(?:que|ca)|desclassifi(?:que|ca)|homolog(?:ue|a)|adjudi(?:que|ca)", infinitive: "analisar|conferir|verificar|julgar|avaliar|examinar|comparar|habilitar|inabilitar|classificar|desclassificar|homologar|adjudicar" };
+const LEAD = "(?:(?:por favor|ola|oi|bom dia|boa tarde|boa noite)[,!]? )*";
+/** "você pode…", "me ajuda a…", "quero…", "preciso…" antes de um infinitivo. */
+const INTRO = "(?:(?:voce )?(?:pode|poderia|consegue)(?: me)?(?: ajudar a)?|(?:me )?ajud[ae](?:-me)? a|(?:eu )?(?:quero|queria|preciso|gostaria)(?: de)?)";
+const SUBJUNCTIVE_INTRO = "(?:(?:eu )?(?:quero|queria|preciso|gostaria)(?: de)? que (?:voce )?)?";
+const FILLER = "(?:(?:para|pra) mim |me )?(?:(?:o|a|os|as|um|uma|esse|essa|este|esta|meu|minha|novo|nova|minuta|documento|completo|completa|do|da|de|formal) ){0,5}";
+/** Infinitivo solto só é pedido quando a frase não afirma nada ("Gerar edital" × "Elaborar um ETP exige pesquisa"). */
+const STATEMENT = /\b(?:exig\w*|dev\w+|pode\w*|precis\w+|requer\w*|depend\w+|demand\w+|sem|antes|depois|e|foi|sao|cabe|vale)\b/;
 
-/** Imperativo afirmativo; "fazer/elaborar" no infinitivo solto só conta depois de "pode…/me…". */
-function commandObject(q: string): string | null {
-  for (const m of q.matchAll(COMMAND)) {
-    const verb = m[1]!;
-    const introduced = /(?:pode|poderia|consegue|que (?:voce )?|me )/.test(m[0].slice(0, m[0].indexOf(verb)));
-    if (/r$/.test(verb) && !introduced) continue; // "elaborar um ETP exige…" é assunto, não pedido
-    if (/^(?:criterio|montante|geral|gerencia|fazenda|preparo|criacao|elaboracao|geracao)/.test(verb)) continue;
-    return q.slice(m.index! + m[0].length, m.index! + m[0].length + 80);
-  }
-  return null;
+function requestedObject(sentence: string, verbs: { imperative: string; infinitive: string }): string | null {
+  const strict = new RegExp(`^${LEAD}(?:${SUBJUNCTIVE_INTRO}(?:me )?(?:${verbs.imperative})(?:-me)?|${INTRO} (?:${verbs.infinitive})) (?!d[aeo]s? |se )${FILLER}`).exec(sentence);
+  if (strict) return sentence.slice(strict[0].length);
+  const loose = new RegExp(`^${LEAD}(?:${verbs.infinitive}) (?!d[aeo]s? |se )${FILLER}`).exec(sentence);
+  return loose && !STATEMENT.test(sentence) ? sentence.slice(loose[0].length) : null;
 }
 
 const DOC = /^(?:dfd|etp|tr|edital|termo de referencia|estudo tecnico preliminar|documento de formalizacao)\b/;
 const OPINION = /^(?:parecer|analise juridica formal)\b/;
 const CONTRACT = /^(?:contrato|aditivo|termo aditivo|apostilamento|apostila)\b/;
 const DIRECT = /^(?:dispensa|inexigibilidade|contratacao direta)\b/;
+const MATRIX = /^matriz\b[^.?!]{0,30}\b(?:habilitac|requisit|julgament|proposta)/;
+/** "Preciso de um parecer jurídico", "Quero um ETP": só quando a frase termina no pedido. */
+const WANTED = new RegExp(`^${LEAD}(?:eu )?(?:quero|queria|preciso de|gostaria de) (?:um|uma) ${FILLER}(.+)$`);
+const SHORT_OBJECT = /^(?:dfd|etp|tr|edital|termo de referencia|estudo tecnico preliminar|parecer(?: juridico)?|contrato|aditivo|termo aditivo|apostilamento)$/;
 
-const ALL_DOCS = /\b(?:analis|confer|verifi|julg|avali|examin)\w*\b[^.?!]{0,40}\b(?:todos?|todas|conjunto|pacote|completa)\b[^.?!]{0,60}\b(?:document|habilitac|proposta|empresa|licitante)/;
-const JUDGE_BIDDER = /\b(?:habilite|inabilite|classifique|desclassifique|julgue|homologue|adjudique)\b[^.?!]{0,60}\b(?:empresa|licitante|proposta|fornecedor|item|lote|certame|licitacao)/;
-const MATRIX = /\b(?:mont|ger|fac|faz|cri|elabor)\w*\b[^.?!]{0,30}\bmatriz\b[^.?!]{0,30}\b(?:habilitac|requisit|julgament|proposta)/;
-/** "Como / o que / quando / quais…": dúvida, mesmo que cite documentos ou julgamento. */
-const QUESTION_LEAD = /^(?:e )?(?:se |como|o que|oque|que |quando|qual|quais|quem|onde|por que|porque|para que|quanto|em que|preciso analis|precisa|devo|e (?:obrigatori|necessari|possivel|permitido)|posso|pode-se|existe|ha )/;
+const BIDDER = "(?:licitante|empresa|fornecedor|participante|vencedor|concorrente)";
+/** Conjunto de documentos ou proposta de licitante. "Analise este trecho do atestado" é dúvida pontual e fica no chat. */
+const BIDDER_WORK = new RegExp(`^(?:(?:tod[oa]s?|conjunto|pacote|completa) (?:o |a |os |as |de |da |do )*[^.?!]{0,40}(?:document|habilitac|proposta|${BIDDER})|(?:propostas?|habilitac\\w*|documentac\\w*|documentos)\\b[^.?!]{0,40}\\b(?:${BIDDER}|inicia[li]|ajustada|comercial)|${BIDDER})`);
+const DECIDE = /\b(?:habilit(?:e|ar)|inabilit(?:e|ar)|classifi(?:que|car)|desclassifi(?:que|car)|julg(?:ue|ar)|homolog(?:ue|ar)|adjudi(?:que|car))\b/;
+const DECIDED = /^(?:[^.?!]{0,40}\b)?(?:empresa|licitante|proposta|fornecedor|item|itens|lote|certame|licitacao)/;
+
+/** "Como / o que / quando / quais…": dúvida, mesmo sem ponto de interrogação. */
+const QUESTION_LEAD = /^(?:e )?(?:se |como|o que|oque|que |quando|qual|quais|quem|onde|por que|porque|para que|quanto|em que|devo|posso|pode-se|existe|ha |(?:e|seria) (?:obrigatori|necessari|possivel|permitido))/;
+const POLITE_ASK = new RegExp(`^${LEAD}(?:voce )?(?:pode|poderia|consegue) `);
+
+function targetOf(sentence: string): HandoffTargetId | null {
+  const judged = requestedObject(sentence, JUDGE);
+  if (judged !== null && (BIDDER_WORK.test(judged) || (DECIDE.test(sentence) && DECIDED.test(judged)))) return "judgment_central";
+  const wanted = WANTED.exec(sentence)?.[1] ?? null;
+  const object = requestedObject(sentence, MAKE) ?? (wanted && SHORT_OBJECT.test(wanted) ? wanted : null);
+  if (!object) return null;
+  if (MATRIX.test(object)) return "judgment_central";
+  if (DOC.test(object)) return "procurement_documents";
+  if (OPINION.test(object)) return "legal_opinion";
+  if (CONTRACT.test(object)) return "contracts";
+  return DIRECT.test(object) ? "direct_procurement" : null;
+}
 
 /** Módulos disponíveis para o órgão. A Central só fica disponível quando integrada E habilitada. */
 export type HandoffAvailability = Partial<Record<HandoffTargetId, boolean>>;
@@ -100,16 +124,12 @@ export function resolveHandoff(id: HandoffTargetId, availability: HandoffAvailab
 
 /** Decide se a mensagem é um pedido de execução que pertence a outro módulo. `null` = dúvida, segue no chat. */
 export function detectHandoff(message: string, availability: HandoffAvailability = {}): HandoffDecision | null {
-  const q = fold(message);
-  if (!q) return null;
-  if (!QUESTION_LEAD.test(q)) {
-    if (ALL_DOCS.test(q) || JUDGE_BIDDER.test(q) || MATRIX.test(q)) return resolveHandoff("judgment_central", availability);
+  const sentences = [...fold(message).matchAll(/([^.!?;]+)([.!?;]*)/g)].map((m) => ({ text: m[1]!.trim(), asks: m[2]!.includes("?") })).filter((x) => x.text);
+  // Havendo uma pergunta de verdade na mensagem, ela é respondida aqui.
+  if (sentences.some((x) => QUESTION_LEAD.test(x.text) || (x.asks && !POLITE_ASK.test(x.text)))) return null;
+  for (const { text } of sentences) {
+    const target = targetOf(text);
+    if (target) return resolveHandoff(target, availability);
   }
-  const object = commandObject(q);
-  if (!object) return null;
-  if (DOC.test(object)) return resolveHandoff("procurement_documents", availability);
-  if (OPINION.test(object)) return resolveHandoff("legal_opinion", availability);
-  if (CONTRACT.test(object)) return resolveHandoff("contracts", availability);
-  if (DIRECT.test(object)) return resolveHandoff("direct_procurement", availability);
   return null;
 }

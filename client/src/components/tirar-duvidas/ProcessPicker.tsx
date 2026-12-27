@@ -20,7 +20,7 @@ export function ProcessPicker({ value, onChange, disabled }: { value: LinkedProc
       <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-1 text-xs text-foreground">
         <FolderOpen className="size-3.5 shrink-0" aria-hidden />
         <span className="truncate" title={value.label}>{value.available === false ? "Processo indisponível" : value.label}</span>
-        <button type="button" disabled={disabled} onClick={() => onChange(null)} aria-label="Desvincular processo" className="rounded p-0.5 hover:bg-muted"><X className="size-3.5" aria-hidden /></button>
+        <button type="button" disabled={disabled} onClick={() => onChange(null)} aria-label="Desvincular processo" className="rounded p-1.5 hover:bg-muted"><X className="size-3.5" aria-hidden /></button>
       </span>
     );
   }

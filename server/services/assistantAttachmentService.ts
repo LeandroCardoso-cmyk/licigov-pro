@@ -9,6 +9,7 @@ import type { AttachmentBlock, AttachmentRecord, ConversationOwner } from "../do
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_CHARS, maskBlocks } from "../domain/assistantReferences";
 import type { DocumentBlock } from "../domain/documentProjection";
 import { parserRegistry } from "../parsers/parserRegistry";
+import { docxTooHeavy } from "./assistantDocxGuard";
 import { getConversationRepository } from "./assistantConversationRepository";
 import { newAttachmentId, toAttachmentView, type AttachmentView } from "./assistantConversationService";
 import { validateUploadContent } from "./ingestionUploadService";
@@ -39,6 +40,18 @@ export function groupBlocks(blocks: readonly DocumentBlock[]): AttachmentBlock[]
   return out;
 }
 
+const MAX_WAITING = 5;
+let waiting = 0;
+let queue: Promise<unknown> = Promise.resolve();
+/** A leitura roda no processo do servidor: uma por vez, com fila curta, para um pico de anexos não disputar memória com o resto. */
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  if (waiting >= MAX_WAITING) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Há muitos anexos sendo lidos agora. Tente de novo em instantes." });
+  waiting++;
+  const run = queue.then(work).finally(() => { waiting--; });
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 export async function ingestAttachment(owner: ConversationOwner, file: { buffer: Buffer; mimeType: string; fileName: string }): Promise<AttachmentView> {
   const fileName = displayFileName(file.fileName);
   const mime = /\.docx$/i.test(fileName) ? DOCX : /\.pdf$/i.test(fileName) ? PDF : file.mimeType;
@@ -49,9 +62,10 @@ export async function ingestAttachment(owner: ConversationOwner, file: { buffer:
   const id = newAttachmentId();
   const parser = parserRegistry.getForMimeType(mime);
   if (!parser) throw new TRPCError({ code: "UNSUPPORTED_MEDIA_TYPE", message: "Formato não suportado." });
-  const result = await parser.safeParse(file.buffer, {
+  if (mime === DOCX && docxTooHeavy(file.buffer)) throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: "Este DOCX é pesado demais para uma dúvida pontual. Anexe só a parte que interessa ou salve como PDF." });
+  const result = await oneAtATime(() => parser.safeParse(file.buffer, {
     importSessionId: 0, organizationId: owner.organizationId, sourceFileId: id, sourceFileName: fileName, sourceMimeType: mime, sourceChecksum: checksum, extractionMode: "document",
-  });
+  }));
   const base = {
     id, organizationId: owner.organizationId, userId: owner.userId, conversationId: null, fileName, mimeType: mime, sizeBytes: size, contentHash: checksum,
     createdAt: new Date().toISOString(),
@@ -86,7 +100,7 @@ function assess(result: Awaited<ReturnType<NonNullable<ReturnType<typeof parserR
   const pagesWithText = paged ? new Set(blocks.map((b) => b.page)).size : null;
   const problems: string[] = [];
   if (pagesTotal !== null && pagesWithText !== null && pagesWithText < pagesTotal) problems.push(`${pagesTotal - pagesWithText} de ${pagesTotal} página(s) sem texto legível não foram lidas.`);
-  if (cut || projection!.stats.truncated) problems.push("o documento é muito longo; só a parte inicial foi lida.");
+  if (cut || projection!.stats.truncated || result.warnings.some((w) => w.code === "PAGE_LIMIT")) problems.push("o documento é muito longo; só a parte inicial foi lida.");
   if (omitted > 0) problems.push(`${omitted} trecho(s) foram omitidos por segurança.`);
   return { status: problems.length ? "partial" : "ready", statusDetail: problems.join(" ").slice(0, 500), pagesTotal, pagesWithText, blocks };
 }

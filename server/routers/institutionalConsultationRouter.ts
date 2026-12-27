@@ -7,6 +7,7 @@
  * institucional (ContextPackage + AIExecutionEngine). Sem caminhos alternativos.
  */
 
+import { rateLimitMiddleware } from "../services/rateLimiter";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, tenantProcedure } from "../_core/trpc";
@@ -25,7 +26,7 @@ export const institutionalConsultationRouter = router({
   })),
 
   /** Envia uma dúvida e recebe uma resposta fundamentada, explicável e auditável (persistida). */
-  ask: tenantProcedure
+  ask: tenantProcedure.use(rateLimitMiddleware("assistantMessage"))
     .input(z.object({ question: z.string().min(3, "Digite sua dúvida.").max(2000) }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;

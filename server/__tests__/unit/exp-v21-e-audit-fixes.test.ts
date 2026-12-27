@@ -1,0 +1,154 @@
+/** EXP-V21 (E) — cada achado da auditoria independente vira um caso. Provider espião; nenhuma IA real. */
+import { deflateRawSync } from "zlib";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { setActiveProvider } from "../../_core/ai/providerAdapter";
+import { buildRetrievalQuery, declaresInsufficiency, detectAnswerDepth, findUnsupportedCitations } from "../../domain/assistantConversation";
+import { detectHandoff } from "../../domain/assistantHandoff";
+import { selectExcerpts } from "../../domain/assistantReferences";
+import { ingestAttachment } from "../../services/assistantAttachmentService";
+import { InMemoryConversationRepository, setConversationRepository } from "../../services/assistantConversationRepository";
+import { listConversations, openConversation, sendMessage, setProcessReaderForTests, type SendMessageParams } from "../../services/assistantConversationService";
+import { docxTooHeavy } from "../../services/assistantDocxGuard";
+import { InMemoryConsultationRepository, resetConsultationRepository, setConsultationRepository } from "../../services/institutionalConsultationRepository";
+import { setInstitutionalProfileResolverForTests } from "../../services/institutionalConsultationService";
+import { docxOf, spyProvider, textPdf, type SpyProvider } from "../helpers/assistantFixtures";
+
+const ANA = { organizationId: 910_071, userId: 11 };
+let ai: SpyProvider;
+let conversations: InMemoryConversationRepository;
+let n = 0;
+const say = (message: string, over: Partial<SendMessageParams> = {}) => sendMessage({ owner: ANA, message, clientKey: `auditoria-sintetica-${++n}-000000`, correlationId: `a-${n}`, ...over });
+
+beforeEach(() => {
+  const repo = new InMemoryConsultationRepository();
+  conversations = new InMemoryConversationRepository(repo);
+  setConsultationRepository(repo);
+  setConversationRepository(conversations);
+  setInstitutionalProfileResolverForTests(async () => ({ state: "PR", municipality: "Município Sintético" }));
+  setProcessReaderForTests(null);
+  ai = spyProvider();
+  setActiveProvider(ai);
+});
+afterAll(() => { setActiveProvider(null); setConversationRepository(null); resetConsultationRepository(); setInstitutionalProfileResolverForTests(null); setProcessReaderForTests(null); });
+
+describe("encaminhamento", () => {
+  it.each([
+    "O pregoeiro deve analisar todas as propostas antes da habilitação?", "No pregão, quando devo conferir todos os documentos do licitante?",
+    "Verifiquei todos os documentos da empresa e falta a CND. Posso diligenciar?", "Conferi todas as propostas e duas empataram. Como desempatar?",
+    "Elaborei o ETP sem pesquisa de preços. Tem problema?", "Gerei o contrato antes do parecer. Tem problema?", "Verifique se o edital pode exigir atestado da empresa",
+    "Analise este trecho do atestado", "Análise da proposta exige planilha", "Preciso de parecer jurídico para aditivo de prazo?", "Quero elaborar um ETP, por onde começo?", "Explique a cláusula 8 do edital",
+    "Verifique a documentação que o edital exige", "O fiscal emite parecer sobre o contrato",
+  ])("dúvida não é desviada: %s", (m) => { expect(detectHandoff(m)).toBeNull(); });
+  it.each([
+    ["Confira as propostas dos licitantes", "judgment_central"], ["Compare a proposta inicial com a ajustada", "judgment_central"], ["Analise a habilitação da empresa Alfa", "judgment_central"],
+    ["Você pode analisar todas as propostas?", "judgment_central"], ["Quero elaborar um ETP", "procurement_documents"], ["Me ajuda a fazer o ETP", "procurement_documents"], ["Gerar edital", "procurement_documents"],
+    ["Preciso de um parecer jurídico", "legal_opinion"], ["Emita um parecer jurídico", "legal_opinion"], ["Bom dia! Elabore o TR", "procurement_documents"],
+  ])("pedido é encaminhado: %s", (m, target) => { expect(detectHandoff(m)?.targetId).toBe(target); });
+});
+
+describe("citações e selo", () => {
+  const sources = [{ title: "LEI Nº 14.133, DE 1º DE ABRIL DE 2021", text: "Art. 75\nÉ dispensável a licitação, na forma do art. 73. Revoga a Lei nº 8.666, de 1993." }];
+  it.each([
+    "Acórdão TCU-Plenário 1234/2020", "Acórdão do TCU nº 1234/2020", "Súmula do TCU nº 247", "IN SEGES nº 58/2022", "LC 123/2006", "Decreto Federal nº 10.024/2019", "Medida Provisória nº 1.167", "Resolução CNJ nº 5", "Súmula Vinculante 13",
+  ])("aponta %s, ausente do material", (c) => { expect(findUnsupportedCitations(`Conforme ${c}, é permitido.`, [], sources)).toHaveLength(1); });
+  it("o artigo é conferido junto com o diploma", () => {
+    expect(findUnsupportedCitations("Veja o art. 73 da Lei nº 8.666.", [], sources)).toEqual(["art. 73 da Lei nº 8.666"]);
+    expect(findUnsupportedCitations("Veja o art. 75, II, da Lei nº 14.133/2021, na forma da lei de 1º de abril.", [], sources)).toEqual([]);
+  });
+  it("norma que só a pessoa citou não vira confirmação com selo de base oficial", async () => {
+    ai.reply = "Sim, o Acórdão 9999/2020 permite a dispensa por valor.";
+    const { turn } = await say("O Acórdão 9999/2020 do TCU permite dispensa de licitação por valor?");
+    expect(turn.evidenceSufficiency).toBe("parcial");
+    expect(turn.limitations[0]).toContain("Acórdão 9999");
+  });
+  it("resposta que declara falta de base não recebe selo de base oficial", async () => {
+    expect(declaresInsufficiency("A dispensa por valor cabe até o limite legal. Não há parcelamento.")).toBe(false);
+    ai.reply = "Não há fundamento suficiente nas evidências para responder.";
+    expect((await say("Quando é cabível a dispensa de licitação por valor?")).turn.evidenceSufficiency).toBe("insuficiente");
+  });
+  it("processo vinculado sem relação com a pergunta não autoriza resposta sem fonte", async () => {
+    setProcessReaderForTests({ getProcess: async () => ({ id: "p1", processNumber: "1/2026", object: "Cadeiras", modality: null, currentStage: "DFD", status: "ativo" }), listDocuments: async () => [], getDocument: async () => null });
+    const { turn } = await say("xyzzy plugh quuxfoo?", { processId: "p1" });
+    expect(ai.calls).toHaveLength(0);
+    expect(turn.evidenceSufficiency).not.toBe("fundamentada");
+    expect((await say("Qual é o objeto do processo?", { processId: "p1" })).turn.state).toBe("answered");
+    expect(ai.calls).toHaveLength(1);
+  });
+});
+
+describe("continuação do assunto", () => {
+  it.each(["Para obras?", "Qual o limite para compras?", "É uma obra de R$ 80 mil"])("%s mantém a dispensa", (m) => {
+    expect(buildRetrievalQuery(m, ["Quando cabe dispensa de licitação por valor?"]).query).toContain("dispensa");
+  });
+  it("resposta ao pedido de esclarecimento completa a pergunta original", async () => {
+    const a = await say("O que diz a legislação sobre o tema?");
+    expect(a.turn.kind).toBe("clarification");
+    const b = await say("dispensa de licitação por valor", { conversationId: a.conversation.id });
+    expect(b.turn.kind).toBe("answer");
+    expect(ai.calls[0]!.user).toContain("O que diz a legislação sobre o tema?");
+  });
+  it("tamanho não é deduzido de palavra técnica", () => {
+    expect(detectAnswerDepth("Qual o critério objetivo de julgamento?")).toBe("standard");
+    expect(detectAnswerDepth("Contratação completa de obra")).toBe("standard");
+  });
+});
+
+describe("anexo", () => {
+  it("lugar apontado pela pessoa é lido: cláusula por número, por extenso e página", () => {
+    const pages = Array.from({ length: 30 }, (_, i) => ({ page: i + 1, text: `${i + 1}. ASSUNTO ${i + 1}\nTexto do edital ${"palavra ".repeat(150)}` }));
+    expect(selectExcerpts(pages, "Explique a cláusula 8 do edital", 9000).excerpts.map((e) => e.locator)).toContain("página 8");
+    expect(selectExcerpts(pages, "O que diz a página 27?", 9000).excerpts.map((e) => e.locator)).toContain("página 27");
+    const contract = pages.map((p) => ({ ...p, text: p.page === 19 ? `CLÁUSULA OITAVA — DO PRAZO ${"palavra ".repeat(150)}` : `Texto ${"palavra ".repeat(150)}` }));
+    expect(selectExcerpts(contract, "Explique a cláusula 8", 9000).excerpts[0]!.locator).toBe("página 19");
+  });
+  it("pergunta sobre o documento anexado não vira pedido de esclarecimento", async () => {
+    ai.reply = "O documento trata de cadeiras.";
+    const a = await ingestAttachment(ANA, { buffer: await textPdf([["Objeto: cadeiras escolares sinteticas."]]), mimeType: "application/pdf", fileName: "a.pdf" });
+    const { turn } = await say("O que este documento diz sobre o assunto?", { attachmentIds: [a.id] });
+    expect(turn).toMatchObject({ kind: "answer", answer: "O documento trata de cadeiras." });
+  });
+  it("anexo inválido não deixa conversa vazia no histórico", async () => {
+    await expect(say("Quando cabe dispensa?", { attachmentIds: ["f".repeat(32)] })).rejects.toThrow("Anexo não encontrado");
+    expect(await listConversations(ANA, { limit: 10, offset: 0 })).toEqual([]);
+  });
+  it("falha ao vincular o anexo libera a conversa na hora", async () => {
+    const bind = conversations.bindAttachments.bind(conversations);
+    conversations.bindAttachments = async () => { throw new Error("banco indisponível"); };
+    const a = await say("Quando é cabível a dispensa de licitação por valor?");
+    expect(a.turn.state).toBe("failed");
+    conversations.bindAttachments = bind;
+    expect((await say("Quando é cabível a dispensa de licitação por valor?", { conversationId: a.conversation.id })).turn.state).toBe("answered");
+  });
+});
+
+describe("dado pessoal digitado", () => {
+  it("não vai à IA, e a pessoa continua vendo o que escreveu", async () => {
+    const q = "Quando cabe dispensa de licitação por valor? Interessado CPF 123.456.789-09";
+    const a = await say(q);
+    await say("E se for obra?", { conversationId: a.conversation.id });
+    for (const c of ai.calls) expect(c.user).not.toContain("123.456.789-09");
+    expect((await openConversation(ANA, a.conversation.id)).turns[0]!.question).toBe(q);
+  });
+});
+
+/** ZIP mínimo com uma entrada comprimida. */
+function zipOf(name: string, content: Buffer): Buffer {
+  const data = deflateRawSync(content);
+  const file = Buffer.from(name);
+  const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(content.length, 22); local.writeUInt16LE(file.length, 26);
+  const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(8, 10); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(content.length, 24); central.writeUInt16LE(file.length, 28);
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + file.length, 12); end.writeUInt32LE(30 + file.length + data.length, 16);
+  return Buffer.concat([local, file, data, central, file, end]);
+}
+describe("DOCX que esgotaria a memória", () => {
+  it("recusa pelo custo real, não pelo tamanho do arquivo", async () => {
+    const heavy = zipOf("word/document.xml", Buffer.from("<w:p><w:r><w:t>a</w:t></w:r></w:p>".repeat(60_000)));
+    expect(heavy.length).toBeLessThan(60_000);
+    expect(docxTooHeavy(heavy)).toBe(true);
+    expect(docxTooHeavy(zipOf("word/media/a.bin", Buffer.alloc(41 * 1024 * 1024)))).toBe(true);
+    const zip64 = zipOf("word/document.xml", Buffer.from("<a/>")); zip64.writeUInt32LE(0xffffffff, zip64.length - 6);
+    expect(docxTooHeavy(zip64)).toBe(true);
+    expect(docxTooHeavy(Buffer.from("não é zip"))).toBe(true);
+    expect(docxTooHeavy(await docxOf(Array.from({ length: 3000 }, (_, i) => `Parágrafo ${i} do edital sintético`)))).toBe(false);
+  });
+});
