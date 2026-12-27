@@ -27,7 +27,7 @@ import { adoptsLegacyDraft, canRecomposeDraft, generateReady, reviewReadiness, t
 import type { StageTarget } from "@/lib/editalPreparation";
 import {
   bridgeAllowsGeneration, composedTrCandidateId, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinOf, trPinsPayload, TR_DRAFT_SELECTION_PREFIX,
-  TR_REQUIRED_MESSAGE, type TemplateResolutionView, type TrCandidateView, type TrDraftCandidateView, type TrReferencePin,
+  TR_REQUIRED_MESSAGE, soleTrSelectionId, type TemplateResolutionView, type TrCandidateView, type TrDraftCandidateView, type TrReferencePin,
 } from "@/lib/editalTemplateBridge";
 import {
   editalParamsComplete, editalParamsDiffer, editalScopeToRecord, isEditalParametersChangedRefusal, isHumanEditRefusal,
@@ -196,7 +196,10 @@ export default function EditalWorkspace({
       void utils.procurementProcess.editalScopeSelection.invalidate({ processId });
     },
   });
-  const effective = resolveEditalFormValues<Modality, Form, Platform>(proposed, persisted ?? composedParams ?? recordedScope);
+  // Modalidade informada na abertura do processo: só preenche a tela enquanto não há escolha do Edital; forma e plataforma seguem com a pessoa.
+  const processModality = processQuery.data?.process?.modality;
+  const processScope = processModality && Object.hasOwn(MODALITY_LABELS, processModality) ? { modality: processModality as Modality, form: null, platform: null } : null;
+  const effective = resolveEditalFormValues<Modality, Form, Platform>(proposed, persisted ?? composedParams ?? recordedScope ?? processScope);
   const { modality, form, platform } = effective;
   const scopeToRecord = editalScopeToRecord<Modality, Form, Platform>({ effective, proposed, persisted, composed: composedParams, recorded: recordedScope });
   const scopeKey = scopeToRecord ? JSON.stringify(scopeToRecord) : null;
@@ -270,7 +273,10 @@ export default function EditalWorkspace({
   const trDraft = (bound ? trDraftQuery.data ?? null : null) as TrDraftCandidateView | null;
   const composedTrId = composedTrCandidateId(trCandidates, composed?.trPin ?? null);
   const composedDraftId = composedTrDraftSelectionId(trDraft, composed?.trPreliminaryPin ?? null);
-  const effectiveTrId = selectedTrId ?? composedTrId ?? composedDraftId;
+  // Sem escolha e sem minuta composta sobre outro TR: a única versão utilizável já vem selecionada (visível e trocável). Minuta composta sobre
+  // versão superada não ganha outra em silêncio: os avisos abaixo pedem a escolha.
+  const soleTrId = composed?.trPin || composed?.trPreliminaryPin ? null : soleTrSelectionId(trCandidates, trDraft);
+  const effectiveTrId = selectedTrId ?? composedTrId ?? composedDraftId ?? soleTrId;
   // PROMPT 14.3.1 (Frente C) — ciência de minuta DEVOLVIDA presa à seleção exata (id + versão + hash): outra seleção/versão zera.
   const [returnedAckFor, setReturnedAckFor] = useState<string | null>(null);
   const returnedAck = !!effectiveTrId && returnedAckFor === effectiveTrId;
@@ -376,8 +382,8 @@ export default function EditalWorkspace({
     <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
       <h1 className="text-xl font-semibold text-foreground">Edital</h1>
       <p className="text-sm text-muted-foreground">
-        Prepare uma minuta com base no TR e nas demais fontes do processo. Confira modalidade,
-        forma, plataforma e pendências [REVISAR]. A decisão e a revisão são humanas.
+        Elabore a minuta a partir do TR (oficial ou minuta) e do que o processo já tem. O que faltar sai marcado com
+        [REVISAR] para completar depois; a emissão oficial exige o TR emitido e a revisão de uma pessoa.
       </p>
 
       {!roleLoading && !canRecordScope && <ReadOnlyNotice className="mt-4" />}
@@ -572,6 +578,7 @@ export default function EditalWorkspace({
             resolution={resolution} candidates={trCandidates} selectedTrId={effectiveTrId} onSelectTr={setSelectedTrId}
             candidatesLoading={bound && (trQuery.isLoading || trDraftQuery.isLoading)} draftCandidate={trDraft}
             returnedDraftAcknowledged={returnedAck} onAcknowledgeReturnedDraft={(ack) => setReturnedAckFor(ack ? effectiveTrId : null)}
+            soleSelection={!!effectiveTrId && effectiveTrId === soleTrId && !selectedTrId}
           />
         )}
         {!bridgeGate.allowed && bridgeGate.reason && resolution?.status === "BOUND" && !(coreComplete && trCandidates.length === 0 && bridgeGate.reason === TR_REQUIRED_MESSAGE) && <p className="text-xs text-amber-600 dark:text-amber-400">{bridgeGate.reason}</p>}
@@ -595,16 +602,6 @@ export default function EditalWorkspace({
         )}
         {bound && selectedTrId && trCandidates.some((c) => c.documentId === selectedTrId && !c.current) && (
           <p role="alert" className="text-xs text-destructive">O TR oficial selecionado foi substituído por uma versão mais recente. Selecione o TR oficial exato novamente — nenhuma versão é escolhida automaticamente.</p>
-        )}
-        {bound && (
-          <div className="pt-2">
-            <EditalPreparationPanel processId={processId} params={boundParams} trPin={trPin} onOpenTr={onOpenTr} onOpenStage={onOpenStage} onChanged={() => { void utils.procurementProcess.editalTemplatePreflight.invalidate(); }} />
-            {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia a geração) com registro único do processo. */}
-            <div className="pt-2"><BudgetPendingNotice processId={processId} documentLabel="Edital" variant="drafting" /></div>
-          </div>
-        )}
-        {bound && (
-          <EditalPreflightCard preflight={preflight} loading={preflightQuery.isFetching} hasTrPin={!!trPin} onRecheck={() => { void preflightQuery.refetch(); }} />
         )}
         {/* CTA: com pendências, o protagonismo é "Resolver pendências"; a geração existe, desabilitada, com o motivo visível. */}
         {canRecordScope && <EditalGenerateCta
@@ -670,6 +667,16 @@ export default function EditalWorkspace({
             <DraftEditor processId={processId} kind="edital" content={draft.content} contentHash={draft.contentHash} onDirtyChange={setEditorDirty} />
           </div>
         </div>
+      )}
+
+      {/* Complementos: dados reaproveitados, decisões do certame e verificação das fontes. Não são condição para a primeira minuta. */}
+      {bound && (
+        <fieldset disabled={!canRecordScope} aria-label="Preparação do Edital" className="mt-5 min-w-0 space-y-4">
+          <EditalPreparationPanel processId={processId} params={boundParams} trPin={trPin} onOpenTr={onOpenTr} onOpenStage={onOpenStage} onChanged={() => { void utils.procurementProcess.editalTemplatePreflight.invalidate(); }} />
+          {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia a geração) com registro único do processo. */}
+          <BudgetPendingNotice processId={processId} documentLabel="Edital" variant="drafting" />
+          <EditalPreflightCard preflight={preflight} loading={preflightQuery.isFetching} hasTrPin={!!trPin} onRecheck={() => { void preflightQuery.refetch(); }} />
+        </fieldset>
       )}
 
       {draft && <div className="mt-6"><EditalTemplateReviewPanel processId={processId} contentKey={draft.contentHash} editorDirty={editorDirty} /></div>}

@@ -2,7 +2,7 @@ import type { TemplateResolutionView, TrCandidateView, TrDraftCandidateView } fr
 import { TR_SELECTION_ANCHOR } from "@/lib/editalReadiness";
 import {
   LEGACY_GENERATOR_MESSAGE, MODEL_NOT_ENABLED_HINT, NOT_BOUND_MESSAGE, PARAMETERS_INCOMPLETE_HINT, TR_DRAFT_STATUS_LABEL, TR_PRELIMINARY_NOTICE, TR_REQUIRED_MESSAGE,
-  TR_RETURNED_DRAFT_ACK_LABEL, TR_RETURNED_DRAFT_WARNING, isReturnedTrDraft, scopeLabel, shortHash, trDraftSelectionId, trDraftUnverifiableReason,
+  TR_SOLE_SELECTION_NOTICE, TR_RETURNED_DRAFT_ACK_LABEL, TR_RETURNED_DRAFT_WARNING, isReturnedTrDraft, scopeLabel, shortHash, trDraftSelectionId, trDraftUnverifiableReason,
 } from "@/lib/editalTemplateBridge";
 
 export interface EditalTemplateBridgeCardProps {
@@ -16,13 +16,15 @@ export interface EditalTemplateBridgeCardProps {
   /** PROMPT 14.3.1 — ciência da minuta devolvida para ajustes, presa à versão exibida (a tela zera ao trocar a seleção). */
   returnedDraftAcknowledged?: boolean;
   onAcknowledgeReturnedDraft?: (acknowledged: boolean) => void;
+  /** A seleção exibida veio de não haver outra versão utilizável (não de um clique): a tela diz isso. */
+  soleSelection?: boolean;
 }
 
 /**
  * Mostra, ANTES de gerar, qual motor o servidor usará: modelo institucional (BOUND) ou o fluxo governado atual. Em BOUND exige a
  * confirmação humana do TR oficial EXATO (versão + hash vêm do servidor). Presentacional: não decide nada.
  */
-export default function EditalTemplateBridgeCard({ resolution, candidates, selectedTrId, onSelectTr, candidatesLoading = false, draftCandidate = null, returnedDraftAcknowledged = false, onAcknowledgeReturnedDraft }: EditalTemplateBridgeCardProps) {
+export default function EditalTemplateBridgeCard({ resolution, candidates, selectedTrId, onSelectTr, candidatesLoading = false, draftCandidate = null, returnedDraftAcknowledged = false, onAcknowledgeReturnedDraft, soleSelection = false }: EditalTemplateBridgeCardProps) {
   if (!resolution) return null;
   if (resolution.status === "FEATURE_OFF" || resolution.status === "NOT_BOUND") {
     // P14 — fallback explícito: o servidor público sabe que a minuta sairá do gerador resumido (não do modelo completo).
@@ -57,7 +59,7 @@ export default function EditalTemplateBridgeCard({ resolution, candidates, selec
         <p className="text-xs text-muted-foreground">Escopo {scopeLabel(t.scope)}</p>
       </div>
       <fieldset id={TR_SELECTION_ANCHOR} tabIndex={-1} className="space-y-1 scroll-mt-20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-        <legend className="text-xs font-medium text-foreground">TR oficial exato ou minuta exata do TR (confirme a versão que serve de base)</legend>
+        <legend className="text-xs font-medium text-foreground">TR que serve de base (oficial exato ou minuta atual)</legend>
         {candidatesLoading ? <p className="text-xs text-muted-foreground">Carregando TR…</p>
           : candidates.length === 0 && !draftCandidate ? <p role="alert" className="text-xs text-destructive" data-code="TR_OFICIAL_EXATO_NECESSARIO">{TR_REQUIRED_MESSAGE}</p>
           : (
@@ -88,6 +90,7 @@ export default function EditalTemplateBridgeCard({ resolution, candidates, selec
               )}
             </ul>
           )}
+        {soleSelection && <p role="status" data-testid="edital-tr-sole-selection" className="text-xs text-muted-foreground">{TR_SOLE_SELECTION_NOTICE}</p>}
         {candidates.length > 0 && selectable.length === 0 && !draftCandidate && <p className="text-xs text-destructive">Nenhuma versão vigente do TR oficial.</p>}
         {draftCandidate && selectedTrId === trDraftSelectionId(draftCandidate) && isReturnedTrDraft(draftCandidate) && (
           <div role="alert" data-testid="edital-tr-returned-warning" className="space-y-1 rounded border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs">

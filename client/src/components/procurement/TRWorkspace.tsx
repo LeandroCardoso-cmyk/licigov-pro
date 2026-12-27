@@ -11,6 +11,7 @@ import OfficialPromotionSection from "./OfficialPromotionSection";
 import DemonstrativePriceNotice from "./DemonstrativePriceNotice";
 import TrStructuredParamsSection from "./TrStructuredParamsSection";
 import { BudgetPendingNotice } from "./BudgetPendingNotice";
+import Disclosure from "./Disclosure";
 import DraftEditor from "./DraftEditor";
 import GroundingNotice from "./GroundingNotice";
 import RegenerationConfirmDialog from "./RegenerationConfirmDialog";
@@ -64,6 +65,8 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
   // PR-09 (SEM-014) — regenerar sobre conteúdo humano exige confirmação explícita (diálogo).
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [modelBound, setModelBound] = useState(false);
+  // Com modelo vinculado, a minuta pelo modelo é a ação principal; gerar com IA e importar ficam recolhidos (abertos quando a pessoa entrou por "Importar").
+  const [otherWays, setOtherWays] = useState(startWithImport);
   // R9 / SEM-057 — edição não salva no DraftEditor bloqueia a emissão oficial.
   const [editorDirty, setEditorDirty] = useState(false);
   useEffect(() => { onDirtyChange?.(editorDirty); }, [editorDirty, onDirtyChange]);
@@ -101,6 +104,7 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
     utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "tr" }),
     utils.procurementProcess.officialSummary.invalidate({ processId, kind: "tr" }),
     utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "tr" }),
+    utils.procurementProcess.boundTemplateComposition.invalidate(), // hash da minuta usado ao recompor e pendências
   ]);
   const draft = reviewable.data?.draft ?? null;
 
@@ -123,15 +127,8 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
     }));
   };
 
-  return (
-    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
-      <h1 className="text-xl font-semibold text-foreground">
-        TR — Termo de Referência
-      </h1>
-      <p className="text-sm text-muted-foreground">Art. 6º, XXIII da Lei 14.133/2021</p>
-      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
-      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={refreshDraft} onModelBound={setModelBound} />}
-
+  const otherStarts = (
+    <>
       <div className="mt-5 space-y-4 rounded-xl border border-border bg-card p-5">
         <h2 className="font-medium text-foreground">Gerar TR com base no processo</h2>
         {processId && object.trim() && <AuthoringSourcesSummary processId={processId} kind="tr" object={object} regenerationBlock={reviewable.isLoading ? "loading" : regenerationBlock} />}
@@ -167,12 +164,6 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
         )}
       </div>
 
-      {/* CONTEXT_REUSE 2.0 — camada estruturada do MESMO fluxo do TR: o Edital e o texto do TR consomem estes fatos. */}
-      {/* PROMPT 15 — parâmetros estruturados (Edital) e dotação do certame são da Licitação. */}
-      {processId && isLicitacao && <TrStructuredParamsSection processId={processId} onChanged={refreshDraft} startCollapsed={modelBound} />}
-      {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia) com registro único do processo. */}
-      {processId && isLicitacao && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="drafting" />}
-
       {processId && (
         <div className="mt-5">
           <DocumentImportPanel
@@ -181,6 +172,17 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
           />
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
+      <h1 className="text-xl font-semibold text-foreground">
+        TR — Termo de Referência
+      </h1>
+      <p className="text-sm text-muted-foreground">Art. 6º, XXIII da Lei 14.133/2021</p>
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
+      {processId && <BoundTemplateDraftSection kind="tr" processId={processId} reference="" onComposed={refreshDraft} onModelBound={setModelBound} />}
 
       {draft && (
         <div className="mt-6">
@@ -193,6 +195,23 @@ export default function TRWorkspace({ processId = "", startWithImport = false, o
             {/* C.4B.3B — edição humana governada do rascunho persistido. */}
             <DraftEditor processId={processId} kind="tr" content={draft.content} contentHash={draft.contentHash} onDirtyChange={setEditorDirty} />
           </div>
+        </div>
+      )}
+
+      {!modelBound && otherStarts}
+
+      {/* CONTEXT_REUSE 2.0 — camada estruturada do MESMO fluxo do TR: o Edital e o texto do TR consomem estes fatos. */}
+      {/* PROMPT 15 — parâmetros estruturados (Edital) e dotação do certame são da Licitação. */}
+      {processId && isLicitacao && <TrStructuredParamsSection processId={processId} onChanged={refreshDraft} startCollapsed={modelBound} />}
+      {/* LICIGOV-FAST PR-2 — dotação/fonte: pendência informativa (não bloqueia) com registro único do processo. */}
+      {processId && isLicitacao && <BudgetPendingNotice processId={processId} documentLabel="TR" variant="drafting" />}
+
+      {modelBound && (
+        <div className="mt-5">
+          <Disclosure id="tr-outras-formas" open={otherWays} onToggle={setOtherWays} title="Outras formas de começar"
+            hint="Gerar TR com IA a partir do processo ou importar um TR pronto.">
+            {otherStarts}
+          </Disclosure>
         </div>
       )}
 

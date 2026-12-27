@@ -60,6 +60,7 @@ function LegacyPriceResearchPanel({ processId, onReviewItems }: { processId: str
     onSuccess: () => {
       void utils.procurementProcess.loadProcess.invalidate({ processId });
       void utils.procurementProcess.listItems.invalidate({ processId });
+      void utils.procurementProcess.boundTemplateComposition.invalidate();   // as cotações entram na minuta do relatório
       void utils.ingestion.listSessionHistory.invalidate();
     },
   });
@@ -257,9 +258,9 @@ export default function PesquisaPrecosWorkspace({ processId = "", onReviewItems 
         </p>
       </div>
 
-      {processId && <BudgetDisclosureCard processId={processId} />}
       {/* HOM-MODEL-JOURNEY-01 — Relatório de Pesquisa pelo modelo vinculado, sobre a pesquisa/itens EXISTENTES (lacunas explícitas; nada vira estimativa oficial). */}
       {processId && <BoundTemplateDraftSection kind="pesquisa_precos" processId={processId} reference="" />}
+      {processId && <BudgetDisclosureCard processId={processId} />}
 
       {readOnly ? (
         <div className="space-y-3">

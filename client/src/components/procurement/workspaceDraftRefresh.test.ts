@@ -85,3 +85,28 @@ describe.each(["dfd", "etp", "tr"] as const)("Recomposição pelo modelo — %s"
     expectReread();
   });
 });
+
+describe.each(["etp", "tr"] as const)("Minuta primeiro na tela — %s", (kind) => {
+  const label = `Gerar ${kind.toUpperCase()} com base no processo`;
+  const show = async (props: Record<string, unknown> = {}) => {
+    const { default: Workspace } = await SCREENS[kind].load();
+    await act(async () => { root.render(createElement(Workspace as React.ComponentType<{ processId: string }>, { processId: "p1", ...props })); });
+    const buttons = el.byTag("button");
+    return { compose: buttons.findIndex((b) => b.textContent === "Elaborar minuta pelo modelo"), generate: buttons.findIndex((b) => b.textContent === label), other: buttons.find((b) => (b.textContent ?? "").includes("Outras formas de começar")) };
+  };
+  it("com modelo vinculado: elaborar pelo modelo vem antes e a geração com IA fica recolhida", async () => {
+    const s = await show();
+    expect(s.compose).toBeGreaterThanOrEqual(0);
+    expect(s.compose).toBeLessThan(s.generate);
+    expect(s.other!.getAttribute("aria-expanded")).toBe("false");
+  });
+  it("quem entrou por importar encontra a importação aberta", async () => {
+    expect((await show({ startWithImport: true })).other!.getAttribute("aria-expanded")).toBe("true");
+  });
+  it("sem modelo vinculado a entrada é a de sempre", async () => {
+    h.data = {};
+    const s = await show();
+    expect(s.generate).toBeGreaterThanOrEqual(0);
+    expect(s.other).toBeUndefined();
+  });
+});
