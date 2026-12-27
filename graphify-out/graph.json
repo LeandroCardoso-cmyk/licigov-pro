@@ -72883,7 +72883,7 @@
       "_origin": "ast",
       "id": "server_tests_helpers_latermigrations",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "latermigrations.ts"
     },
     {
@@ -72894,7 +72894,7 @@
       "_origin": "ast",
       "id": "server_tests_helpers_latermigrations_tables",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "tables"
     },
     {
@@ -72905,7 +72905,7 @@
       "_origin": "ast",
       "id": "server_tests_helpers_latermigrations_columns",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "columns"
     },
     {
@@ -72916,7 +72916,7 @@
       "_origin": "ast",
       "id": "server_tests_helpers_latermigrations_indexes",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "indexes"
     },
     {
@@ -72927,7 +72927,7 @@
       "_origin": "ast",
       "id": "server_tests_helpers_latermigrations_list",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "list()"
     },
     {
@@ -72938,7 +72938,7 @@
       "_origin": "ast",
       "id": "server_tests_helpers_latermigrations_except",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "except()"
     },
     {
@@ -72949,7 +72949,7 @@
       "_origin": "ast",
       "id": "server_tests_helpers_latermigrations_except_later_columns",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "except_later_columns"
     },
     {
@@ -72960,7 +72960,7 @@
       "_origin": "ast",
       "id": "server_tests_helpers_latermigrations_except_later_indexes",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "except_later_indexes"
     },
     {
@@ -78647,7 +78647,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "control-center-0324-migration-mysql-smoke.test.ts"
     },
     {
@@ -78658,7 +78658,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_drz",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "drz"
     },
     {
@@ -78669,7 +78669,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_new_tables",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "new_tables"
     },
     {
@@ -78680,7 +78680,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_later_0325_tables",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "later_0325_tables"
     },
     {
@@ -78691,7 +78691,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_later_0326_columns",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "later_0326_columns"
     },
     {
@@ -78702,7 +78702,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_urlfor",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "urlfor()"
     },
     {
@@ -78713,7 +78713,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_row",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "row"
     },
     {
@@ -78724,7 +78724,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_rows",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "rows()"
     },
     {
@@ -78735,7 +78735,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_columns",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "columns()"
     },
     {
@@ -78746,7 +78746,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_indexes",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "indexes()"
     },
     {
@@ -78757,7 +78757,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_control_center_0324_migration_mysql_smoke_test_ledgercount",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "ledgercount()"
     },
     {
@@ -97710,7 +97710,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "proposal-requests-0320-migration-mysql-smoke.test.ts"
     },
     {
@@ -97721,7 +97721,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_drz",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "drz"
     },
     {
@@ -97732,7 +97732,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_plan_columns",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "plan_columns"
     },
     {
@@ -97743,7 +97743,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_urlfor",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "urlfor()"
     },
     {
@@ -97754,7 +97754,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_row",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "row"
     },
     {
@@ -97765,7 +97765,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_rows",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "rows()"
     },
     {
@@ -97776,7 +97776,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_legacyproposalrows",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "legacyproposalrows()"
     },
     {
@@ -97787,7 +97787,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_columns",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "columns()"
     },
     {
@@ -97798,7 +97798,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_indexes",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "indexes()"
     },
     {
@@ -97809,7 +97809,7 @@
       "_origin": "ast",
       "id": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test_ledgercount",
       "community": 996,
-      "community_name": "control-center-0324-migration-mysql-smoke.test.ts",
+      "community_name": "laterMigrations.ts",
       "norm_label": "ledgercount()"
     },
     {
@@ -101548,8 +101548,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_sem043_migration_0315_mysql_smoke_test",
-      "community": 923,
-      "community_name": "migrateWithAdvisoryLock",
+      "community": 1081,
+      "community_name": "sem043-migration-0315-mysql-smoke.test.ts",
       "norm_label": "sem043-migration-0315-mysql-smoke.test.ts"
     },
     {
@@ -101559,8 +101559,8 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "server_tests_integration_sem043_migration_0315_mysql_smoke_test_drz",
-      "community": 923,
-      "community_name": "migrateWithAdvisoryLock",
+      "community": 1081,
+      "community_name": "sem043-migration-0315-mysql-smoke.test.ts",
       "norm_label": "drz"
     },
     {
@@ -101570,8 +101570,8 @@
       "source_location": "L29",
       "_origin": "ast",
       "id": "server_tests_integration_sem043_migration_0315_mysql_smoke_test_urlfor",
-      "community": 923,
-      "community_name": "migrateWithAdvisoryLock",
+      "community": 1081,
+      "community_name": "sem043-migration-0315-mysql-smoke.test.ts",
       "norm_label": "urlfor()"
     },
     {
@@ -101581,8 +101581,8 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "server_tests_integration_sem043_migration_0315_mysql_smoke_test_ledger",
-      "community": 923,
-      "community_name": "migrateWithAdvisoryLock",
+      "community": 1081,
+      "community_name": "sem043-migration-0315-mysql-smoke.test.ts",
       "norm_label": "ledger()"
     },
     {
@@ -101592,8 +101592,8 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "server_tests_integration_sem043_migration_0315_mysql_smoke_test_cols",
-      "community": 923,
-      "community_name": "migrateWithAdvisoryLock",
+      "community": 1081,
+      "community_name": "sem043-migration-0315-mysql-smoke.test.ts",
       "norm_label": "cols()"
     },
     {
@@ -101603,8 +101603,8 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "server_tests_integration_sem043_migration_0315_mysql_smoke_test_idx",
-      "community": 923,
-      "community_name": "migrateWithAdvisoryLock",
+      "community": 1081,
+      "community_name": "sem043-migration-0315-mysql-smoke.test.ts",
       "norm_label": "idx()"
     },
     {
@@ -101614,8 +101614,8 @@
       "source_location": "L41",
       "_origin": "ast",
       "id": "server_tests_integration_sem043_migration_0315_mysql_smoke_test_tableexists",
-      "community": 923,
-      "community_name": "migrateWithAdvisoryLock",
+      "community": 1081,
+      "community_name": "sem043-migration-0315-mysql-smoke.test.ts",
       "norm_label": "tableexists()"
     },
     {
@@ -101625,8 +101625,8 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "server_tests_integration_sem043_migration_0315_mysql_smoke_test_dump",
-      "community": 923,
-      "community_name": "migrateWithAdvisoryLock",
+      "community": 1081,
+      "community_name": "sem043-migration-0315-mysql-smoke.test.ts",
       "norm_label": "dump()"
     },
     {
@@ -103591,7 +103591,7 @@
       "label": "DRZ",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L27",
+      "source_location": "L28",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_drz",
       "community": 524,
@@ -103602,7 +103602,7 @@
       "label": "NEW",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L32",
+      "source_location": "L33",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_new",
       "community": 524,
@@ -103613,7 +103613,7 @@
       "label": "STATEMENTS",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L33",
+      "source_location": "L34",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_statements",
       "community": 524,
@@ -103624,7 +103624,7 @@
       "label": "urlFor()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L36",
+      "source_location": "L37",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_urlfor",
       "community": 524,
@@ -103635,7 +103635,7 @@
       "label": "Row",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L41",
+      "source_location": "L42",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_row",
       "community": 524,
@@ -103646,7 +103646,7 @@
       "label": "rows()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L42",
+      "source_location": "L43",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_rows",
       "community": 524,
@@ -103657,7 +103657,7 @@
       "label": "ledger()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L43",
+      "source_location": "L44",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_ledger",
       "community": 524,
@@ -103668,7 +103668,7 @@
       "label": "inList()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L44",
+      "source_location": "L45",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_inlist",
       "community": 524,
@@ -103679,7 +103679,7 @@
       "label": "newTablesPresent()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L45",
+      "source_location": "L46",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_newtablespresent",
       "community": 524,
@@ -103690,7 +103690,7 @@
       "label": "codes()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L47",
+      "source_location": "L48",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_codes",
       "community": 524,
@@ -103701,7 +103701,7 @@
       "label": "sqlCode()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L48",
+      "source_location": "L49",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_sqlcode",
       "community": 524,
@@ -103712,7 +103712,7 @@
       "label": "LATER_MIGRATION_TABLES",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L54",
+      "source_location": "L55",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_later_migration_tables",
       "community": 524,
@@ -103723,7 +103723,7 @@
       "label": "signature()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L76",
+      "source_location": "L77",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_signature",
       "community": 524,
@@ -103734,7 +103734,7 @@
       "label": "dump()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L86",
+      "source_location": "L87",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0316_migration_mysql_smoke_test_dump",
       "community": 524,
@@ -103756,7 +103756,7 @@
       "label": "DRZ",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L27",
+      "source_location": "L28",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_drz",
       "community": 931,
@@ -103767,7 +103767,7 @@
       "label": "NEW",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L32",
+      "source_location": "L33",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_new",
       "community": 931,
@@ -103778,7 +103778,7 @@
       "label": "STATEMENTS",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L33",
+      "source_location": "L34",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_statements",
       "community": 931,
@@ -103789,7 +103789,7 @@
       "label": "urlFor()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L36",
+      "source_location": "L37",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_urlfor",
       "community": 931,
@@ -103800,7 +103800,7 @@
       "label": "Row",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L41",
+      "source_location": "L42",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_row",
       "community": 931,
@@ -103811,7 +103811,7 @@
       "label": "rows()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L42",
+      "source_location": "L43",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_rows",
       "community": 931,
@@ -103822,7 +103822,7 @@
       "label": "ledger()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L43",
+      "source_location": "L44",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_ledger",
       "community": 931,
@@ -103833,7 +103833,7 @@
       "label": "inList()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L44",
+      "source_location": "L45",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_inlist",
       "community": 931,
@@ -103844,7 +103844,7 @@
       "label": "sqlCode()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L45",
+      "source_location": "L46",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_sqlcode",
       "community": 931,
@@ -103855,7 +103855,7 @@
       "label": "dump()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L46",
+      "source_location": "L47",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_dump",
       "community": 931,
@@ -103866,7 +103866,7 @@
       "label": "LATER_MIGRATION_TABLES",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L52",
+      "source_location": "L53",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_later_migration_tables",
       "community": 931,
@@ -103877,7 +103877,7 @@
       "label": "signature()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L74",
+      "source_location": "L75",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_signature",
       "community": 931,
@@ -103888,7 +103888,7 @@
       "label": "fkSignature()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L84",
+      "source_location": "L85",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_fksignature",
       "community": 931,
@@ -103899,7 +103899,7 @@
       "label": "H",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L87",
+      "source_location": "L88",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_h",
       "community": 931,
@@ -103910,7 +103910,7 @@
       "label": "seedParents()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L88",
+      "source_location": "L89",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_seedparents",
       "community": 931,
@@ -103921,7 +103921,7 @@
       "label": "bind()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L93",
+      "source_location": "L94",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0317_migration_mysql_smoke_test_bind",
       "community": 931,
@@ -103935,85 +103935,85 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
-      "community": 1015,
-      "community_name": "templates-0318-migration-mysql-smoke.test.ts",
+      "community": 996,
+      "community_name": "laterMigrations.ts",
       "norm_label": "templates-0318-migration-mysql-smoke.test.ts"
     },
     {
       "label": "DRZ",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L21",
+      "source_location": "L22",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0318_migration_mysql_smoke_test_drz",
-      "community": 1015,
-      "community_name": "templates-0318-migration-mysql-smoke.test.ts",
+      "community": 996,
+      "community_name": "laterMigrations.ts",
       "norm_label": "drz"
     },
     {
       "label": "STATEMENTS",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L25",
+      "source_location": "L26",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0318_migration_mysql_smoke_test_statements",
-      "community": 1015,
-      "community_name": "templates-0318-migration-mysql-smoke.test.ts",
+      "community": 996,
+      "community_name": "laterMigrations.ts",
       "norm_label": "statements"
     },
     {
       "label": "urlFor()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L27",
+      "source_location": "L28",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0318_migration_mysql_smoke_test_urlfor",
-      "community": 1015,
-      "community_name": "templates-0318-migration-mysql-smoke.test.ts",
+      "community": 996,
+      "community_name": "laterMigrations.ts",
       "norm_label": "urlfor()"
     },
     {
       "label": "Row",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L28",
+      "source_location": "L29",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0318_migration_mysql_smoke_test_row",
-      "community": 1015,
-      "community_name": "templates-0318-migration-mysql-smoke.test.ts",
+      "community": 996,
+      "community_name": "laterMigrations.ts",
       "norm_label": "row"
     },
     {
       "label": "rows()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L29",
+      "source_location": "L30",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0318_migration_mysql_smoke_test_rows",
-      "community": 1015,
-      "community_name": "templates-0318-migration-mysql-smoke.test.ts",
+      "community": 996,
+      "community_name": "laterMigrations.ts",
       "norm_label": "rows()"
     },
     {
       "label": "signature()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L56",
+      "source_location": "L57",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0318_migration_mysql_smoke_test_signature",
-      "community": 1015,
-      "community_name": "templates-0318-migration-mysql-smoke.test.ts",
+      "community": 996,
+      "community_name": "laterMigrations.ts",
       "norm_label": "signature()"
     },
     {
       "label": "marker()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L62",
+      "source_location": "L63",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0318_migration_mysql_smoke_test_marker",
-      "community": 1015,
-      "community_name": "templates-0318-migration-mysql-smoke.test.ts",
+      "community": 996,
+      "community_name": "laterMigrations.ts",
       "norm_label": "marker()"
     },
     {
@@ -104031,7 +104031,7 @@
       "label": "DRZ",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L26",
+      "source_location": "L27",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_drz",
       "community": 520,
@@ -104042,7 +104042,7 @@
       "label": "STATEMENTS",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L32",
+      "source_location": "L33",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_statements",
       "community": 520,
@@ -104053,7 +104053,7 @@
       "label": "urlFor()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L35",
+      "source_location": "L36",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_urlfor",
       "community": 520,
@@ -104064,7 +104064,7 @@
       "label": "Row",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L36",
+      "source_location": "L37",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_row",
       "community": 520,
@@ -104075,7 +104075,7 @@
       "label": "rows()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L37",
+      "source_location": "L38",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_rows",
       "community": 520,
@@ -104086,7 +104086,7 @@
       "label": "ledger()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L38",
+      "source_location": "L39",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_ledger",
       "community": 520,
@@ -104097,7 +104097,7 @@
       "label": "sqlCode()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L39",
+      "source_location": "L40",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_sqlcode",
       "community": 520,
@@ -104108,7 +104108,7 @@
       "label": "othersSignature()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L41",
+      "source_location": "L42",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_otherssignature",
       "community": 520,
@@ -104119,7 +104119,7 @@
       "label": "keys()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L50",
+      "source_location": "L51",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_keys",
       "community": 520,
@@ -104130,7 +104130,7 @@
       "label": "H",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L52",
+      "source_location": "L53",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_h",
       "community": 520,
@@ -104141,7 +104141,7 @@
       "label": "seedParents()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L53",
+      "source_location": "L54",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_seedparents",
       "community": 520,
@@ -104152,7 +104152,7 @@
       "label": "bindOld()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L59",
+      "source_location": "L60",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_bindold",
       "community": 520,
@@ -104163,7 +104163,7 @@
       "label": "bindNature()",
       "file_type": "code",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L62",
+      "source_location": "L63",
       "_origin": "ast",
       "id": "server_tests_integration_templates_0328_migration_mysql_smoke_test_bindnature",
       "community": 520,
@@ -279185,8 +279185,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "architecture_document_engine",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 60,
+      "community_name": "PRODUCT_NORTH_STAR.md",
       "norm_label": "document_engine.md"
     },
     {
@@ -279196,8 +279196,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "architecture_document_engine_motor_documental_document_engine",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "motor documental \u2014 document engine"
     },
     {
@@ -279207,8 +279207,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "architecture_document_engine_vis\u00e3o_geral",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "visao geral"
     },
     {
@@ -279218,8 +279218,8 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "architecture_document_engine_aggregate_documentolicitatorio",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "aggregate: documentolicitatorio"
     },
     {
@@ -279229,8 +279229,8 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "architecture_document_engine_workflow_state_machine",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "workflow state machine"
     },
     {
@@ -279240,8 +279240,8 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "architecture_document_engine_policyengine_14_a\u00e7\u00f5es",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "policyengine \u2014 14 acoes"
     },
     {
@@ -279251,8 +279251,8 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "architecture_document_engine_retentionpolicy_por_tipo",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "retentionpolicy por tipo"
     },
     {
@@ -279262,8 +279262,8 @@
       "source_location": "L66",
       "_origin": "ast",
       "id": "architecture_document_engine_integridade_criptogr\u00e1fica",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "integridade criptografica"
     },
     {
@@ -279273,8 +279273,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "architecture_document_engine_concorr\u00eancia_colaborativa",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "concorrencia colaborativa"
     },
     {
@@ -279284,8 +279284,8 @@
       "source_location": "L80",
       "_origin": "ast",
       "id": "architecture_document_engine_render_pipeline",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 1080,
+      "community_name": "Motor Documental \u2014 Document Engine",
       "norm_label": "render pipeline"
     },
     {
@@ -279295,8 +279295,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "architecture_domain_overview",
-      "community": 1077,
-      "community_name": "docs/README.md",
+      "community": 60,
+      "community_name": "PRODUCT_NORTH_STAR.md",
       "norm_label": "domain_overview.md"
     },
     {
@@ -279570,8 +279570,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "architecture_multi_tenant_model",
-      "community": 197,
-      "community_name": "LiciGov Pro \u2014 Modelo Multi-tenant",
+      "community": 60,
+      "community_name": "PRODUCT_NORTH_STAR.md",
       "norm_label": "multi_tenant_model.md"
     },
     {
@@ -287040,7 +287040,7 @@
       "_origin": "ast",
       "id": "docs_architecture_canonical_procurement_context",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "canonical_procurement_context.md"
     },
     {
@@ -288261,7 +288261,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "dfd_canonical_prefill.md"
     },
     {
@@ -288272,7 +288272,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill_dfd_assistido_1o_consumidor_do_contexto_can\u00f4nico",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "dfd assistido \u2014 1o consumidor do contexto canonico"
     },
     {
@@ -288283,7 +288283,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill_1_fluxo",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "1. fluxo"
     },
     {
@@ -288294,7 +288294,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill_2_estados_por_campo",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "2. estados por campo"
     },
     {
@@ -288305,7 +288305,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill_3_linhagem_no_documento_zero_schema_novo_para_o_dfd",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "3. linhagem no documento (zero schema novo para o dfd)"
     },
     {
@@ -288316,7 +288316,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill_4_garantias",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "4. garantias"
     },
     {
@@ -288327,7 +288327,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill_5_ia_supervisionada_justificativa",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "5. ia supervisionada (justificativa)"
     },
     {
@@ -288338,7 +288338,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill_6_api_procurementprocess",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "6. api (procurementprocess)"
     },
     {
@@ -288349,7 +288349,7 @@
       "_origin": "ast",
       "id": "docs_architecture_dfd_canonical_prefill_7_itens_da_contrata\u00e7\u00e3o_0306",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "7. itens da contratacao (0306)"
     },
     {
@@ -288359,8 +288359,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official",
-      "community": 60,
-      "community_name": "PRODUCT_NORTH_STAR.md",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "document_engine_official.md"
     },
     {
@@ -288370,8 +288370,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_document_engine_componente_permanente_do_cognitive_kernel_rc_3",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "document engine \u2014 componente permanente do cognitive kernel (rc-3)"
     },
     {
@@ -288381,8 +288381,8 @@
       "source_location": "L13",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_pipeline_\u00fanico",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "pipeline unico"
     },
     {
@@ -288392,8 +288392,8 @@
       "source_location": "L29",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_modelo_uniforme_officialdocument",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "modelo uniforme (`officialdocument`)"
     },
     {
@@ -288403,8 +288403,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_formatos_oficiais",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "formatos oficiais"
     },
     {
@@ -288414,8 +288414,8 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_ciclo_de_vida_via_officialdocumentlifecycleservice_rc_3_5_1",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "ciclo de vida via officialdocumentlifecycleservice (rc-3.5.1)"
     },
     {
@@ -288425,8 +288425,8 @@
       "source_location": "L69",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_servi\u00e7o_e_router",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "servico e router"
     },
     {
@@ -288436,8 +288436,8 @@
       "source_location": "L80",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_integra\u00e7\u00e3o_dos_business_domains",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "integracao dos business domains"
     },
     {
@@ -288447,8 +288447,8 @@
       "source_location": "L92",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_frontend_experi\u00eancia_\u00fanica",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "frontend (experiencia unica)"
     },
     {
@@ -288458,8 +288458,8 @@
       "source_location": "L98",
       "_origin": "ast",
       "id": "docs_architecture_document_engine_official_fora_de_escopo_future_evolution",
-      "community": 982,
-      "community_name": "Document Engine \u2014 Componente Permanente do Cognitive Kernel (RC-3)",
+      "community": 203,
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "fora de escopo (future evolution)"
     },
     {
@@ -289372,7 +289372,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "docs/architecture/import_engine.md"
     },
     {
@@ -289383,7 +289383,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_licigov_pro_arquitetura_do_motor_de_importa\u00e7\u00e3o_ingest\u00e3o_can\u00f4nica",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "licigov pro \u2014 arquitetura do motor de importacao (ingestao canonica)"
     },
     {
@@ -289394,7 +289394,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_princ\u00edpio_inegoci\u00e1vel",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "principio inegociavel"
     },
     {
@@ -289405,7 +289405,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_camadas",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "camadas"
     },
     {
@@ -289416,7 +289416,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_estado_do_schema_pr_b_2_1",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "estado do schema (pr b.2.1)"
     },
     {
@@ -289427,7 +289427,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_feature_flag",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "feature flag"
     },
     {
@@ -289438,7 +289438,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_upload_de_bytes_multipart_streaming_fora_do_trpc",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "upload de bytes (multipart streaming, fora do trpc)"
     },
     {
@@ -289449,7 +289449,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_fila_e_replay_safety",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "fila e replay-safety"
     },
     {
@@ -289460,7 +289460,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_fora_do_escopo_da_b_2_1",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "fora do escopo da b.2.1"
     },
     {
@@ -289471,7 +289471,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_reconstru\u00e7\u00e3o_tabular_geom\u00e9trica_layout_v2",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "reconstrucao tabular geometrica (layout v2)"
     },
     {
@@ -289482,7 +289482,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_reprocessamento_seguro_da_extra\u00e7\u00e3o_layout_v2",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "reprocessamento seguro da extracao (layout v2)"
     },
     {
@@ -289493,7 +289493,7 @@
       "_origin": "ast",
       "id": "docs_architecture_import_engine_revis\u00e3o_por_item_l\u00f3gico_pesquisa_de_pre\u00e7os",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "revisao por item logico (pesquisa de precos)"
     },
     {
@@ -290020,8 +290020,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_institutional_knowledge_framework_rc_4_7",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "institutional knowledge framework (rc-4.7)"
     },
     {
@@ -290031,8 +290031,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_o_que_\u00e9",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "o que e"
     },
     {
@@ -290042,8 +290042,8 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_componentes",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "componentes"
     },
     {
@@ -290053,8 +290053,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_block_system_part_2",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "block system (part 2)"
     },
     {
@@ -290064,8 +290064,8 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_renderer_part_4",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "renderer (part 4)"
     },
     {
@@ -290075,8 +290075,8 @@
       "source_location": "L52",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_lifecycle_versionamento_parts_5_e_6",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "lifecycle & versionamento (parts 5 e 6)"
     },
     {
@@ -290086,8 +290086,8 @@
       "source_location": "L58",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_garantias",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "garantias"
     },
     {
@@ -290097,8 +290097,8 @@
       "source_location": "L67",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_garantias_por_teste_rc47_institutional_knowledge_framework_test_ts_org_13300",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "garantias por teste (`rc47-institutional-knowledge-framework.test.ts`, org 13300)"
     },
     {
@@ -290108,8 +290108,8 @@
       "source_location": "L75",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_estabilidade_da_camada_cognitiva",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "estabilidade da camada cognitiva"
     },
     {
@@ -290119,8 +290119,8 @@
       "source_location": "L82",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_framework_orquestra\u00e7\u00e3o_pelo_pipeline_rc_4_8",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1015,
+      "community_name": "Institutional Knowledge Framework (RC-4.7)",
       "norm_label": "orquestracao pelo pipeline (rc-4.8)"
     },
     {
@@ -290130,8 +290130,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_architecture_institutional_knowledge_integration",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 60,
+      "community_name": "PRODUCT_NORTH_STAR.md",
       "norm_label": "institutional_knowledge_integration.md"
     },
     {
@@ -291978,8 +291978,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_knowledge_binding_framework_rc_4_6_2",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "knowledge binding framework (rc-4.6.2)"
     },
     {
@@ -291989,8 +291989,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_o_que_\u00e9",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "o que e"
     },
     {
@@ -292000,8 +292000,8 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_componentes",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "componentes"
     },
     {
@@ -292011,8 +292011,8 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_binding_types_part_3",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "binding types (part 3)"
     },
     {
@@ -292022,8 +292022,8 @@
       "source_location": "L44",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_versionamento_part_4",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "versionamento (part 4)"
     },
     {
@@ -292033,8 +292033,8 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_compatibilidade_futura_part_10",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "compatibilidade futura (part 10)"
     },
     {
@@ -292044,8 +292044,8 @@
       "source_location": "L57",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_garantias",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "garantias"
     },
     {
@@ -292055,8 +292055,8 @@
       "source_location": "L66",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_garantias_por_teste_rc462_knowledge_binding_framework_test_ts_org_13200",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "garantias por teste (`rc462-knowledge-binding-framework.test.ts`, org 13200)"
     },
     {
@@ -292066,8 +292066,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_vis\u00e3o_de_longo_prazo",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "visao de longo prazo"
     },
     {
@@ -292077,8 +292077,8 @@
       "source_location": "L81",
       "_origin": "ast",
       "id": "docs_architecture_knowledge_binding_framework_padr\u00e3o_do_conhecimento_vinculado_rc_4_7",
-      "community": 307,
-      "community_name": "Institutional Knowledge Integration Layer (RC-5.0)",
+      "community": 1062,
+      "community_name": "Knowledge Binding Framework (RC-4.6.2)",
       "norm_label": "padrao do conhecimento vinculado (rc-4.7)"
     },
     {
@@ -292187,8 +292187,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_architecture_legacy_inventory",
-      "community": 60,
-      "community_name": "PRODUCT_NORTH_STAR.md",
+      "community": 173,
+      "community_name": "Invent\u00e1rio de C\u00f3digo Legado (RC-2)",
       "norm_label": "legacy_inventory.md"
     },
     {
@@ -292661,7 +292661,7 @@
       "_origin": "ast",
       "id": "docs_architecture_ocr_local",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "ocr_local.md"
     },
     {
@@ -293090,7 +293090,7 @@
       "_origin": "ast",
       "id": "docs_architecture_p0_pilot_foundation",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "p0_pilot_foundation.md"
     },
     {
@@ -293650,8 +293650,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_architecture_production_monitoring_production_monitoring_rc_4_2_2",
-      "community": 1062,
-      "community_name": "Production Monitoring (RC-4.2.2)",
+      "community": 491,
+      "community_name": "Cognitive Pipeline \u2014 Pipeline Oficial (RC-4.0)",
       "norm_label": "production monitoring (rc-4.2.2)"
     },
     {
@@ -293661,8 +293661,8 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "docs_architecture_production_monitoring_production_health_engine",
-      "community": 1062,
-      "community_name": "Production Monitoring (RC-4.2.2)",
+      "community": 491,
+      "community_name": "Cognitive Pipeline \u2014 Pipeline Oficial (RC-4.0)",
       "norm_label": "production health engine"
     },
     {
@@ -293672,8 +293672,8 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "docs_architecture_production_monitoring_m\u00f3dulos_avaliados",
-      "community": 1062,
-      "community_name": "Production Monitoring (RC-4.2.2)",
+      "community": 491,
+      "community_name": "Cognitive Pipeline \u2014 Pipeline Oficial (RC-4.0)",
       "norm_label": "modulos avaliados"
     },
     {
@@ -293683,8 +293683,8 @@
       "source_location": "L33",
       "_origin": "ast",
       "id": "docs_architecture_production_monitoring_health_score_determin\u00edstico",
-      "community": 1062,
-      "community_name": "Production Monitoring (RC-4.2.2)",
+      "community": 491,
+      "community_name": "Cognitive Pipeline \u2014 Pipeline Oficial (RC-4.0)",
       "norm_label": "health score (deterministico)"
     },
     {
@@ -293694,8 +293694,8 @@
       "source_location": "L47",
       "_origin": "ast",
       "id": "docs_architecture_production_monitoring_endpoint_institucional",
-      "community": 1062,
-      "community_name": "Production Monitoring (RC-4.2.2)",
+      "community": 491,
+      "community_name": "Cognitive Pipeline \u2014 Pipeline Oficial (RC-4.0)",
       "norm_label": "endpoint institucional"
     },
     {
@@ -293705,8 +293705,8 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "docs_architecture_production_monitoring_observabilidade_do_health_check",
-      "community": 1062,
-      "community_name": "Production Monitoring (RC-4.2.2)",
+      "community": 491,
+      "community_name": "Cognitive Pipeline \u2014 Pipeline Oficial (RC-4.0)",
       "norm_label": "observabilidade do health check"
     },
     {
@@ -293716,8 +293716,8 @@
       "source_location": "L61",
       "_origin": "ast",
       "id": "docs_architecture_production_monitoring_garantias_por_teste_rc422_production_monitoring_test_ts_org_12100",
-      "community": 1062,
-      "community_name": "Production Monitoring (RC-4.2.2)",
+      "community": 491,
+      "community_name": "Cognitive Pipeline \u2014 Pipeline Oficial (RC-4.0)",
       "norm_label": "garantias por teste (`rc422-production-monitoring.test.ts`, org 12100)"
     },
     {
@@ -294508,8 +294508,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_architecture_tira_duvidas_knowledge_curation",
-      "community": 60,
-      "community_name": "PRODUCT_NORTH_STAR.md",
+      "community": 1073,
+      "community_name": "Tira D\u00favidas \u2014 curadoria inicial do conhecimento (EXP-V21)",
       "norm_label": "tira_duvidas_knowledge_curation.md"
     },
     {
@@ -317664,7 +317664,7 @@
       "_origin": "ast",
       "id": "docs_imports_readme",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "docs/imports/readme.md"
     },
     {
@@ -323274,7 +323274,7 @@
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook",
       "community": 203,
-      "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
+      "community_name": "LiciGov Pro \u2014 Arquitetura do Motor de Importa\u00e7\u00e3o (Ingest\u00e3o Can\u00f4nica)",
       "norm_label": "ingestion_runbook.md"
     },
     {
@@ -323284,7 +323284,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_runbook_ingest\u00e3o_can\u00f4nica_pr_b_2_1",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "runbook \u2014 ingestao canonica (pr b.2.1)"
     },
@@ -323295,7 +323295,7 @@
       "source_location": "L6",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_habilitar_desabilitar_por_tenant",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "habilitar/desabilitar por tenant"
     },
@@ -323306,7 +323306,7 @@
       "source_location": "L29",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_sintomas_causa_prov\u00e1vel_a\u00e7\u00e3o",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "sintomas \u2192 causa provavel \u2192 acao"
     },
@@ -323317,7 +323317,7 @@
       "source_location": "L48",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_dedup_e_idempot\u00eancia",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "dedup e idempotencia"
     },
@@ -323328,7 +323328,7 @@
       "source_location": "L63",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_fila_in_memory_e_recupera\u00e7\u00e3o",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "fila (in-memory) e recuperacao"
     },
@@ -323339,7 +323339,7 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_desfechos_da_extra\u00e7\u00e3o_pesquisa_de_pre\u00e7os_itens_u2a",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "desfechos da extracao (pesquisa de precos / itens) \u2014 u2a"
     },
@@ -323350,7 +323350,7 @@
       "source_location": "L89",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_ocr_local_de_pdf_digitalizado_u2a_ocr",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "ocr local de pdf digitalizado (u2a-ocr)"
     },
@@ -323361,7 +323361,7 @@
       "source_location": "L113",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_pdf_digital_layout_aware_e_reprocessamento_seguro_layout_v2",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "pdf digital layout-aware e reprocessamento seguro (layout v2)"
     },
@@ -323372,7 +323372,7 @@
       "source_location": "L149",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_revis\u00e3o_por_item_l\u00f3gico_pesquisa_de_pre\u00e7os",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "revisao por item logico (pesquisa de precos)"
     },
@@ -323383,7 +323383,7 @@
       "source_location": "L172",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_upload_multipart_streaming",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "upload (multipart streaming)"
     },
@@ -323394,7 +323394,7 @@
       "source_location": "L181",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_schema_can\u00f4nico_e_migration_0288_reconciliadora",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "schema canonico e migration 0288 (reconciliadora)"
     },
@@ -323405,7 +323405,7 @@
       "source_location": "L211",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_observa\u00e7\u00f5es",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "observacoes"
     },
@@ -323416,7 +323416,7 @@
       "source_location": "L219",
       "_origin": "ast",
       "id": "docs_ops_ingestion_runbook_p0_piloto_importa\u00e7\u00e3o_documental_e_itens_inteligentes",
-      "community": 203,
+      "community": 982,
       "community_name": "Runbook \u2014 Ingest\u00e3o Can\u00f4nica (PR B.2.1)",
       "norm_label": "p0 piloto \u2014 importacao documental e itens inteligentes"
     },
@@ -560897,6 +560897,54 @@
       "confidence_score": 1.0
     },
     {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
+      "source_location": "L25",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
+      "source_location": "L25",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
+      "source_location": "L19",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
+      "source_location": "L24",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations",
+      "confidence_score": 1.0
+    },
+    {
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
@@ -560996,6 +561044,54 @@
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
+      "source_location": "L25",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations_except_later_columns",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
+      "source_location": "L25",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations_except_later_columns",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
+      "source_location": "L19",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations_except_later_columns",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
+      "source_location": "L24",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations_except_later_columns",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/contracting-subjects-0321-migration-mysql-smoke.test.ts",
       "source_location": "L27",
       "weight": 1.0,
@@ -561085,6 +561181,54 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_proposal_requests_0320_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations_except_later_indexes",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
+      "source_location": "L25",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations_except_later_indexes",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
+      "source_location": "L25",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations_except_later_indexes",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
+      "source_location": "L19",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
+      "target": "server_tests_helpers_latermigrations_except_later_indexes",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
+      "source_location": "L24",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
       "target": "server_tests_helpers_latermigrations_except_later_indexes",
       "confidence_score": 1.0
     },
@@ -677378,7 +677522,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L47",
+      "source_location": "L48",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677389,7 +677533,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L27",
+      "source_location": "L28",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677400,7 +677544,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L86",
+      "source_location": "L87",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677411,7 +677555,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L44",
+      "source_location": "L45",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677422,7 +677566,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L54",
+      "source_location": "L55",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677433,7 +677577,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L43",
+      "source_location": "L44",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677444,7 +677588,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677455,7 +677599,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L45",
+      "source_location": "L46",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677466,7 +677610,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L41",
+      "source_location": "L42",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677477,7 +677621,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L42",
+      "source_location": "L43",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677488,7 +677632,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L76",
+      "source_location": "L77",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677499,7 +677643,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L48",
+      "source_location": "L49",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677510,7 +677654,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L33",
+      "source_location": "L34",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677521,7 +677665,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L36",
+      "source_location": "L37",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test",
@@ -677533,7 +677677,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L86",
+      "source_location": "L87",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_dump",
@@ -677545,34 +677689,10 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L43",
+      "source_location": "L44",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_ledger",
-      "target": "server_tests_integration_templates_0316_migration_mysql_smoke_test_rows",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L45",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_newtablespresent",
-      "target": "server_tests_integration_templates_0316_migration_mysql_smoke_test_rows",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L78",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_signature",
       "target": "server_tests_integration_templates_0316_migration_mysql_smoke_test_rows",
       "confidence_score": 1.0
     },
@@ -677585,6 +677705,30 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_newtablespresent",
+      "target": "server_tests_integration_templates_0316_migration_mysql_smoke_test_rows",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
+      "source_location": "L79",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_signature",
+      "target": "server_tests_integration_templates_0316_migration_mysql_smoke_test_rows",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
+      "source_location": "L47",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_newtablespresent",
       "target": "server_tests_integration_templates_0316_migration_mysql_smoke_test_inlist",
       "confidence_score": 1.0
     },
@@ -677593,7 +677737,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L77",
+      "source_location": "L78",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_signature",
@@ -677605,7 +677749,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts",
-      "source_location": "L47",
+      "source_location": "L48",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0316_migration_mysql_smoke_test_codes",
@@ -677712,7 +677856,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L93",
+      "source_location": "L94",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677723,7 +677867,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L27",
+      "source_location": "L28",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677734,7 +677878,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L46",
+      "source_location": "L47",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677745,7 +677889,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L84",
+      "source_location": "L85",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677756,7 +677900,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L87",
+      "source_location": "L88",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677767,7 +677911,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L44",
+      "source_location": "L45",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677778,7 +677922,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L52",
+      "source_location": "L53",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677789,7 +677933,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L43",
+      "source_location": "L44",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677800,7 +677944,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677811,7 +677955,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L41",
+      "source_location": "L42",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677822,7 +677966,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L42",
+      "source_location": "L43",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677833,7 +677977,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L88",
+      "source_location": "L89",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677844,7 +677988,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L74",
+      "source_location": "L75",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677855,7 +677999,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L45",
+      "source_location": "L46",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677866,7 +678010,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L33",
+      "source_location": "L34",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677877,7 +678021,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L36",
+      "source_location": "L37",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test",
@@ -677889,7 +678033,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L46",
+      "source_location": "L47",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test_dump",
@@ -677901,7 +678045,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L84",
+      "source_location": "L85",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test_fksignature",
@@ -677913,7 +678057,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L43",
+      "source_location": "L44",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test_ledger",
@@ -677925,7 +678069,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L76",
+      "source_location": "L77",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test_signature",
@@ -677937,7 +678081,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts",
-      "source_location": "L75",
+      "source_location": "L76",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0317_migration_mysql_smoke_test_signature",
@@ -678020,7 +678164,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L21",
+      "source_location": "L22",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
@@ -678031,7 +678175,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L62",
+      "source_location": "L63",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
@@ -678042,7 +678186,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L28",
+      "source_location": "L29",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
@@ -678053,7 +678197,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L29",
+      "source_location": "L30",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
@@ -678064,7 +678208,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L56",
+      "source_location": "L57",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
@@ -678075,7 +678219,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L25",
+      "source_location": "L26",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
@@ -678086,7 +678230,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L27",
+      "source_location": "L28",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test",
@@ -678098,7 +678242,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L62",
+      "source_location": "L63",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test_marker",
@@ -678110,7 +678254,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts",
-      "source_location": "L57",
+      "source_location": "L58",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0318_migration_mysql_smoke_test_signature",
@@ -678193,7 +678337,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L62",
+      "source_location": "L63",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678204,7 +678348,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L59",
+      "source_location": "L60",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678215,7 +678359,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L26",
+      "source_location": "L27",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678226,7 +678370,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L52",
+      "source_location": "L53",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678237,7 +678381,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L50",
+      "source_location": "L51",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678248,7 +678392,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L38",
+      "source_location": "L39",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678259,7 +678403,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L41",
+      "source_location": "L42",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678270,7 +678414,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L36",
+      "source_location": "L37",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678281,7 +678425,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L37",
+      "source_location": "L38",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678292,7 +678436,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L53",
+      "source_location": "L54",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678303,7 +678447,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L39",
+      "source_location": "L40",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678314,7 +678458,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L32",
+      "source_location": "L33",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678325,7 +678469,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L35",
+      "source_location": "L36",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test",
@@ -678337,7 +678481,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L50",
+      "source_location": "L51",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test_keys",
@@ -678349,7 +678493,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L38",
+      "source_location": "L39",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test_ledger",
@@ -678361,7 +678505,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts",
-      "source_location": "L42",
+      "source_location": "L43",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_tests_integration_templates_0328_migration_mysql_smoke_test_otherssignature",
@@ -1239767,5 +1239911,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "4e070381e7002b489aa4ec9563c53cb5d069e620"
+  "built_at_commit": "16ab7e69ed5c5ad7c489a035aefd6af375550b80"
 }
