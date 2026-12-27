@@ -201,6 +201,24 @@ describe("dado pessoal digitado", () => {
   });
 });
 
+describe("achados da auditoria do conjunto", () => {
+  it.each([
+    "Pode fazer um contrato verbal?", "Pode fazer um contrato por prazo indeterminado?", "Pode fazer um aditivo de prazo e valor juntos?", "Pode fazer uma dispensa para duas secretarias?",
+  ])("pergunta se é permitido, e é respondida aqui: %s", (q) => expect(detectHandoff(q)).toBeNull());
+  it.each(["Pode elaborar um ETP para 3 veículos?", "Pode fazer o aditivo?", "Pode redigir um parecer jurídico?", "Pode fazer a dispensa?"])("pede o trabalho, e é encaminhado: %s", (q) => expect(detectHandoff(q)).not.toBeNull());
+
+  const material = ["art. 72. Texto. art. 75. Texto."];
+  it.each([
+    "Os art. 75 e 300 tratam do tema.", "O artigo 75, 72 e 300 tratam do tema.", "Veja o art. 75 ou 300.", "Veja o art. 75/300 da norma.", "Conforme arts. 72, 75 e 300 vigentes.",
+  ])("acusa o artigo que não veio das fontes: %s", (a) => expect(findUnsupportedCitations(a, material)).toEqual(["art. 300"]));
+  it.each(["Pelos arts. 72 e 75, 3 orçamentos bastam.", "Pelo art. 75, 60 (sessenta) dias.", "Pelo art. 75 e 2 anexos.", "Veja o art. 75/2021."])("quantidade não é artigo: %s", (a) => expect(findUnsupportedCitations(a, material)).toEqual([]));
+
+  it("conclusão negativa não é falta de fonte; falta de fonte continua reconhecida", () => {
+    for (const a of ["Não há base normativa para exigir marca específica.", "Não foi encontrada irregularidade no trecho.", "Não foram identificados impedimentos à prorrogação."]) expect(declaresInsufficiency(a), a).toBe(false);
+    for (const a of ["Não há base normativa para responder.", "Não há base suficiente nas fontes.", "Não foi encontrada norma sobre o tema.", "Não há informações para definir o prazo."]) expect(declaresInsufficiency(a), a).toBe(true);
+  });
+});
+
 /** ZIP mínimo com uma entrada comprimida. */
 function zipOf(name: string, content: Buffer): Buffer {
   const data = deflateRawSync(content);
