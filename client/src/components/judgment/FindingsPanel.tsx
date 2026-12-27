@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Textarea } from "@/components/ui/textarea";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { judgmentApi, type BidderState, type FindingRow } from "@/components/judgment/api";
-import { ADVICE, BLOCK, formatDate, RESULT } from "@/components/judgment/view";
+import { ADVICE, BLOCK, formatDate, RESULT, resultLabel } from "@/components/judgment/view";
 import type { CheckResult } from "../../../../server/domain/bidJudgment/types";
 import { Choice, TextField, useAct, type Target } from "./shared";
 
@@ -28,7 +28,7 @@ function Finding({ workspaceId, bidderKey, row, canWrite, open, onToggle, onOpen
         {row.stale && <StatusBadge label="Desatualizada" tone="warning" />}
         {f.origin === "ia" && !row.reviewed && <StatusBadge label="Sugestão da IA, falta conferir" tone="cognitive" />}
         {row.reviewed && <StatusBadge label="Conferida" tone="neutral" />}
-        <StatusBadge label={RESULT[row.effective].label} tone={RESULT[row.effective].tone} />
+        <StatusBadge label={resultLabel(row.effective, !!row.reviewed)} tone={RESULT[row.effective].tone} />
       </button>
       {open && <div className="space-y-4 px-3 pb-4">
         <p className="text-sm">{f.rationale}</p>

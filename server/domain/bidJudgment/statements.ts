@@ -42,7 +42,7 @@ export interface Figures { readonly values: Partial<Record<FigureKey, number>>; 
 export function readFigures(pages: readonly PageText[]): Figures {
   const values: Partial<Record<FigureKey, number>> = {}, conflicts = new Set<FigureKey>(), ambiguous = new Set<FigureKey>(), evidences: Evidence[] = []; let columns = false, scaled = false;
   for (const p of pages) {
-    if (/em (milhares|milhoes)|r\$ ?mil\b|\(mil\)|reais mil|em mil reais/.test(foldKeep(p.text).replace(/ +/g, " "))) scaled = true;
+    if (/em (milhares|milhoes)|em r\$ 1\.000\b(?!,|\.)|r\$ 1\.000,00\)|r\$ ?mil\b|\(mil\)|reais mil|em mil reais/.test(foldKeep(p.text).replace(/ +/g, " "))) scaled = true;
     let offset = 0;
     for (const line of p.text.split("\n")) {
       const f = foldKeep(line);
@@ -86,7 +86,7 @@ function meets(v: Partial<Record<FigureKey, number>>, name: IndexResult["name"],
 
 const BALANCE_TITLE = /^[^a-z0-9]{0,4}(balanco patrimonial)\b/, RESULT_TITLE = /^[^a-z0-9]{0,4}(demonstra(cao|coes) d[oe]s? resultados?|\bdre\b)/;
 /** Balanço de meio de ano, de abertura ou minuta não é a demonstração do exercício encerrado. */
-const NOT_FINAL = /semestr|trimestr|bimestr|janeiro (a|ate) (?!dezembro)|(?<![\d/])0?1\/20\d{2} (a|ate) (?!12\/)|posicao (em|ate) (?!31 ?(\/12|de dezembro))|intermediari|balancete|balanco (patrimonial )?de abertura|\bminuta\b|rascunho|sem assinatura|sem valor/;
+const NOT_FINAL = /consolidad|nao auditad|sujeit[ao]s? a ajuste|encerramento d[ae]s? atividade|em liquidacao|projetad|provisori|estimad|previsao|pro forma|semestr|trimestr|bimestr|janeiro (a|ate) (?!dezembro)|(?<![\d/])0?1\/20\d{2} (a|ate) (?!12\/)|posicao (em|ate) (?!31 ?(\/12|de dezembro))|intermediari|balancete|balanco (patrimonial )?de abertura|\bminuta\b|rascunho|sem assinatura|sem valor/;
 const YEAR_LINE = /exercicio|encerrad|findo|periodo|31 de dezembro|31\/12/;
 interface Statement { readonly page: PageText; readonly year: number | null; readonly comparative: boolean; /** Por que não parece a demonstração do exercício encerrado em 31/12. */ readonly partial: string | null; readonly at: number; readonly length: number }
 /** Demonstração é página com o título no começo da linha e valores: citação do nome não conta. */
@@ -151,9 +151,13 @@ export function balanceChecks(i: StatementInput): { checks: Check[]; evidences: 
   if (results.length) { const h = worstHolder(results, i.bidder); if (h.outcome !== "ok") checks.push({ ...h, label: "Titular da demonstração do resultado" }); }
   checks.push(...partialCheck([...sheets, ...results]));
   for (const y of wanted) { const c = equationCheck(readFigures(withNext(sheets.filter((s) => s.year === y), i.pages)))[0]; checks.push({ ...c, label: `${c.label} de ${y}` }); }
-  // Cada exercício precisa do seu registro: o recibo de um ano não prova o do outro.
-  const proof = rx("recibo de entrega|escrituracao contabil digital|\\bsped\\b|junta comercial|termo de autenticacao", ""), denied = rx("nao (foi |esta |se encontra |possui )?(registr|autentic|transmiti|entreg)|pendente de registro|aguardando registro", "");
-  const registered = (y: number): boolean => { const own = sheets.filter((s) => s.year === y); return registryPages(i.pages, own, withNext(own, i.pages), y, i.bidder).map((p) => foldKeep(p.text)).some((t) => proof.test(t) && !denied.test(t)); };
+  // Cada exercício precisa do seu registro. Data de registro da empresa (NIRE) ou protocolo não provam o do balanço.
+  const digital = /recibo de entrega de (escrituracao|livro)|escrituracao contabil digital|\bsped\b|termos? de autenticacao/, board = /(registrad|autenticad|arquivad|registro|autenticacao)[^\n]{0,60}junta comercial|junta comercial[^\n]{0,60}(registrad|autenticad|arquivad|registro|autenticacao)/;
+  const refused = /\b(nao|sem|falta|pendente|aguardando|protocolo)\b[^\n]{0,40}(registr|autentic|transmiti|entreg|escriturac|junta)/;
+  const proves = (l: string, y: number): boolean => { const f = foldKeep(l); return !refused.test(f) && (digital.test(f) || (board.test(f) && !/\bnire\b/.test(f) && datesIn(l).some((d) => d > `${y}-12-31`))); };
+  // Sem data, só vale o registro escrito na folha do próprio balanço, e nunca o da empresa ou do contrato social.
+  const stamped = (p: PageText, y: number): boolean => sheets.some((s) => s.year === y && s.page === p) && p.text.split("\n").some((l) => { const f = foldKeep(l); return !refused.test(f) && !datesIn(l).length && /^\W*(registrad|autenticad|arquivad)o[^\n]{0,60}junta comercial[^\n]{0,40}\bsob\b/.test(f) && !/\bnire\b|empresa|sociedade|contrato/.test(f); });
+  const registered = (y: number): boolean => { const own = sheets.filter((s) => s.year === y); return registryPages(i.pages, own, withNext(own, i.pages), y, i.bidder).some((p) => stamped(p, y) || p.text.split("\n").some((l) => proves(l, y))); };
   const loose = wanted.length ? wanted.filter((y) => !registered(y)) : [0];
   checks.push(!loose.length ? ok("Registro ou transmissão", "O próprio balanço, ou o termo ou recibo do livro, indica registro em junta comercial ou escrituração digital.")
     : doubt("Registro ou transmissão", `Não foi localizada indicação de registro em junta ou de recibo da escrituração digital${wanted.length ? ` para ${list(loose)}` : ""}.`));
@@ -178,7 +182,8 @@ export function financialChecks(i: StatementInput, kind: "indices" | "patrimonio
     for (const l of limits) {
       const x = computed.find((c) => c.name === l.index)!, word = `${l.op === "min" ? (l.strict ? "deve superar" : "mínimo") : l.strict ? "deve ficar abaixo de" : "máximo"} ${br(l.value)}`;
       if (x.value === null) { checks.push(doubt(`Índice ${x.name}`, x.why)); continue; }
-      checks.push((meets(fig.values, l.index, l) ? ok : bad)(`Índice ${x.name}`, `${br(x.value)} = ${x.formula}; ${word}.`));
+      // Com mais de uma coluna, a primeira pode ser o saldo inicial: não acusa ninguém por ela.
+      checks.push((meets(fig.values, l.index, l) ? ok : fig.columns ? doubt : bad)(`Índice ${x.name}`, `${br(x.value)} = ${x.formula}; ${word}.`));
       for (const y of years.slice(1).filter((v): v is number => v !== null)) {
         const older = readFigures(withNext(sheets.filter((s) => s.year === y), i.pages)), o = computeIndices(older.values).find((c) => c.name === l.index)!;
         if (o.value !== null && !meets(older.values, l.index, l)) checks.push(doubt(`Índice ${x.name} em ${y}`, `No exercício ${y} o índice é ${br(o.value)}, fora do limite. Confira se o instrumento cobra também esse exercício.`));
@@ -192,7 +197,7 @@ export function financialChecks(i: StatementInput, kind: "indices" | "patrimonio
     else {
       const have = percent(BigInt(pl), BigInt(est)), enough = BigInt(pl) * 100n * 10n ** 8n >= BigInt(est) * toScaled(pct);
       const detail = `${formatBRL(pl)}${have === null ? "" : `, ${br(have)}% do valor estimado (${formatBRL(est)})`}; mínimo ${br(pct)}%.`;
-      checks.push(est === 0 ? doubt(label, "O valor estimado informado é zero.") : enough ? ok(label, detail) : bad(label, detail));
+      checks.push(est === 0 ? doubt(label, "O valor estimado informado é zero.") : enough ? ok(label, detail) : fig.columns ? doubt(label, detail) : bad(label, detail));
     }
     if (pct && compareDecimal(pct, "10") > 0) checks.push(doubt("Percentual exigido", `O instrumento pede ${br(pct)}%, acima do limite de 10% da Lei 14.133/2021 (art. 69, § 4º). Leve à autoridade.`));
   }

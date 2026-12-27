@@ -112,7 +112,10 @@ export const normalizeUnit = (u: string): string => {
 };
 
 /** A certidão não traz prazo próprio: "não constando validade", "na falta desta", "que não apresentarem prazo". */
-const NO_OWN_TERM = /\b(nao|sem) (const|contiver|contenha|conter|contend|houver|haver|havend|tiver|tenh|tendo|trouxer|trag|trazend|apresent|mencion|express|indic|estabelec|fix|possu|inform|estiver)|\bna (falta|ausencia)\b|omiss|\bsem (prazo|validade|indicacao|data)/;
+const ABSENT = "(?:nao|sem) (?:const|contiver|contenha|conter|contend|houver|haver|havend|tiver|tenh|tendo|trouxer|trag|trazend|apresent|mencion|express|indic|estabelec|fix|possu|inform|estiver)[a-z]*", TERM = "(?:prazo|validade|vigencia)";
+const NO_OWN_TERM = new RegExp(`\\b${ABSENT}[^.;,]{0,40}\\b${TERM}|\\b${TERM}[^.;]{0,40}\\b${ABSENT}|\\b(?:nao|sem) ${TERM}|\\bna (?:falta|ausencia)\\b[^.;]{0,30}(?:${TERM}|dest[ae]|dess[ae])|omiss[ao][^.;]{0,30}${TERM}|${TERM}[^.;]{0,30}omiss`);
+/** Só estas formas dizem, sem dúvida, que o prazo é limite de emissão. */
+const AGE_FORM = /\bultimos\b|no maximo|maxim[ao]|nao superior|anteceder|antecedem|antecedencia|anteriores|\bantes\b|\bate\b \d|ha menos de/;
 const ISSUE_WORD = /expedi|emiti|emissao|emissoes|datad|antecede|anterior/;
 /**
  * Prazo da cláusula: limite de emissão ("expedida nos últimos 90 dias", vale sempre) ou validade supletiva ("não constando
@@ -125,7 +128,7 @@ function readTerm(f: string, params: Requirement["params"], ambiguities: string[
   if (supplementary) {
     params.defaultValidityDays = days[0];
     if (/nao (sera|serao)[^.;]{0,30}(aceit|admitid)|vedad|\bmenor\b/.test(f)) ambiguities.push(`Confira se ${days[0]} dias é limite de emissão ou só validade de certidão sem prazo.`);
-  } else if (issue && !/validade|valida/.test(f)) params.maxAgeDays = days[0];
+  } else if (issue && AGE_FORM.test(f) && !/validade|valida|vigencia|assinalad|\bou\b[^.;]{0,40}\bprazo/.test(f)) params.maxAgeDays = days[0];
   else {
     if (issue) params.maxAgeDays = days[0]; else params.defaultValidityDays = days[0];
     ambiguities.push(`Confira o sentido de ${days[0]} dias: limite de emissão ou validade de certidão sem prazo próprio.`);

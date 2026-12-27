@@ -15,7 +15,9 @@ export interface ProposalComparison {
   readonly totals: { readonly referenceCents: number | null; readonly initialCents: number | null; readonly adjustedCents: number | null; readonly finalBidCents: number | null };
 }
 
-export const itemKey = (i: Pick<PriceItem, "lot" | "number">): string => `${(fold(i.lot).match(/\d+/)?.[0] ?? fold(i.lot)).replace(/^0+(?=\d)/, "")}/${i.number.trim().toLowerCase().replace(/^0+(?=\d)/, "")}`;
+/** "01.01", "1,1" (coluna numérica da planilha) e "1.1" são o mesmo item. */
+const codeOf = (n: string): string => n.trim().toLowerCase().replace(/^\d+(,\d+)+$/, (x) => x.replace(/,/g, ".")).split(".").map((s) => s.replace(/^0+(?=\d)/, "")).join(".");
+export const itemKey = (i: Pick<PriceItem, "lot" | "number">): string => `${(fold(i.lot).match(/\d+/)?.[0] ?? fold(i.lot)).replace(/^0+(?=\d)/, "")}/${codeOf(i.number)}`;
 const nameOf = (i: Pick<PriceItem, "lot" | "number">): string => (i.lot ? `${i.lot}, item ${i.number}` : `Item ${i.number}`);
 const lineTotal = (i: PriceItem): number | null => (i.quantity !== null && i.unitCents !== null ? multiplyQuantityCents(i.quantity, i.unitCents) : i.totalCents);
 export const sumItems = (p: Pick<Proposal, "items">): number | null => {
@@ -149,14 +151,14 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
   }
   if (start < 0) return { items: [], lines: [], lotTotals: [], declaredTotalCents: null, notes: ["Não foi encontrada a linha de cabeçalho com descrição e preço."] };
   const at = (row: readonly Cell[], f: keyof typeof columns): Cell => (columns[f] === undefined ? null : row[columns[f]!]);
-  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0;
+  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = [], /** Quantos itens já haviam sido lidos em cada subtotal. */ marks: number[] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0;
   for (const row of rows.slice(start)) {
     const joined = fold(row.map(cellText).join(" ")); if (!joined) continue;
     const total = cellCents(at(row, "totalCents"));
     const header = /^(lote|grupo)\s*(?:n[o.]*\s*)?(\d+)/.exec(joined);
     if (/^(sub ?total|total)|\b(sub ?total|total geral|valor global)\b/.test(joined) && cellText(at(row, "quantity")) === "") {
       const last = [...row].reverse().map(cellCents).find((v) => v !== null) ?? null;
-      if (last !== null) { if (/sub ?total|total d[oe] lote/.test(joined)) lotTotals.push({ lot, totalCents: last }); else declaredTotalCents = last; }
+      if (last !== null) { if (/sub ?total|total d[oe] lote/.test(joined)) { lotTotals.push({ lot, totalCents: last }); marks.push(items.length); } else declaredTotalCents = last; }
       continue;
     }
     if (header && cellText(at(row, "quantity")) === "" && total === null) { lot = `Lote ${header[2]}`; continue; }
@@ -181,14 +183,22 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
   const codes = items.map(code), below = codes.map((c) => codes.flatMap((d, j) => (d.startsWith(`${c}.`) ? [j] : []))), leaves = below.map((xs) => xs.filter((j) => !below[j].length));
   const sums = leaves.map((xs) => { let t = 0; for (const j of xs) { const v = items[j].totalCents; if (v === null) return null; t += v; } return t; });
   /** Etapa sem código que ligue às filhas ("I", "Etapa 1"): sem quantidade nem unitário, com valor igual à soma das linhas até a próxima etapa. */
-  const heads = (i: PriceItem) => i.quantity === null && i.unitCents === null && i.totalCents !== null;
+  const named = (i: PriceItem) => /^([ivxlc]+|(etapa|meta|fase|grupo)\b.*)\.?$/i.test(i.number.trim());
+  const heads = (i: PriceItem) => i.totalCents !== null && ((i.quantity === null && i.unitCents === null) || (named(i) && (i.quantity === null || i.quantity === "1")));
   const sumsNext = (k: number): boolean => { let t = 0, n = 0; for (let j = k + 1; j < items.length && !heads(items[j]); j++) { const v = items[j].totalCents; if (v === null) return false; t += v; n++; } return n > 0 && Math.abs(t - items[k].totalCents!) <= n; };
   const isGroup = items.map((i, k) => (heads(i) && sumsNext(k)) || (below[k].length > 0 && (i.quantity === null || (i.totalCents !== null && sums[k] !== null && Math.abs(i.totalCents - sums[k]!) <= leaves[k].length))));
   const unsure = items.filter((_, k) => !isGroup[k] && (below[k].length > 0 || heads(items[k]))).map((i) => i.number);
   if (unsure.length) notes.push(`A(s) linha(s) ${unsure.slice(0, 10).join(", ")} parece(m) etapa, mas o valor não é a soma das linhas abaixo: entraram como item. Confira.`);
   const lines = items.map((i, k) => ({ code: (i.lot ? `${i.lot} ${i.number}` : i.number).slice(0, 30), description: i.description.slice(0, 600), unit: i.unit, quantity: i.quantity, costCents: costs[k], priceCents: i.unitCents, totalCents: i.totalCents, isGroup: isGroup[k] }));
-  if (isGroup.some(Boolean)) notes.push(`${isGroup.filter(Boolean).length} linha(s) de etapa foram tratadas como subtotal, não como item.`);
-  return { items: items.filter((_, k) => !isGroup[k]), lines, lotTotals, declaredTotalCents, notes };
+  if (isGroup.some(Boolean)) notes.push(`${isGroup.filter(Boolean).length} linha(s) de etapa foram tratadas como subtotal, não como item: ${items.filter((_, k) => isGroup[k]).slice(0, 10).map((i) => i.number).join(", ")}. Confira se alguma é item de verdade.`);
+  // Vários subtotais sem lote são por etapa: cada um cobre só as linhas desde o anterior.
+  const perStage = lotTotals.map((t, n) => ({ t, n })).filter(({ t }) => lotTotals.filter((x) => x.lot === t.lot).length > 1);
+  for (const { t, n } of perStage) {
+    const from = n ? marks[n - 1] : 0, own = items.slice(from, marks[n]).filter((_, k) => !isGroup[from + k]), sum = own.reduce((a, i) => a + (i.totalCents ?? 0), 0);
+    if (Math.abs(sum - t.totalCents) > own.length) notes.push(`O subtotal de ${formatBRL(t.totalCents)} não fecha com as linhas acima dele, que somam ${formatBRL(sum)}. Confira.`);
+  }
+  const single = lotTotals.filter((t) => !perStage.some((x) => x.t === t));
+  return { items: items.filter((_, k) => !isGroup[k]), lines, lotTotals: single, declaredTotalCents, notes };
 }
 
 /** Uma linha de texto em células: tabulação, barra, ponto e vírgula (CSV brasileiro, com ou sem aspas) ou colunas espaçadas. */

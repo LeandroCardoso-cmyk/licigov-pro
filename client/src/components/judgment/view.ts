@@ -7,6 +7,8 @@ export const RESULT: Readonly<Record<CheckResult, { label: string; tone: StatusT
   conforme: { label: "Conforme", tone: "success" }, divergencia: { label: "Divergência", tone: "danger" }, nao_localizado: { label: "Não localizado", tone: "warning" },
   inconclusivo: { label: "Inconclusivo", tone: "warning" }, nao_aplicavel: { label: "Não aplicável", tone: "neutral" }, nao_analisado: { label: "Não analisado", tone: "neutral" },
 };
+/** Enquanto ninguém confere, o "conforme" é só o que a leitura automática achou: a tela não pode parecer um atesto. */
+export const resultLabel = (r: CheckResult, reviewed: boolean): string => (r === "conforme" && !reviewed ? "Conforme na leitura automática" : RESULT[r].label);
 export const ADVICE: Readonly<Record<Recommendation, string>> = {
   nenhuma: "Nenhuma providência sugerida", conferir: "Conferir no documento original", diligencia: "Avaliar diligência",
   regularizacao_me_epp: "Avaliar o prazo de regularização de ME/EPP (LC 123/2006, art. 43, § 1º)", apoio_tecnico: "Pedir apoio técnico",

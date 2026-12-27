@@ -54,11 +54,13 @@ interface Candidate { readonly checks: Check[]; readonly evidences: Evidence[]; 
 const score = (c: Candidate): number => c.checks.reduce((a, x) => a - (x.outcome === "falha" ? 100 : x.outcome === "duvida" ? 1 : 0), 0);
 const outcomeOf = (c: Candidate, label: string) => c.checks.find((x) => x.label === label)?.outcome;
 
+/** Enquanto a cláusula tem dúvida em aberto, o prazo dela não acusa ninguém. */
+const unsettled = (r: Requirement, c: Check): Check => (c.outcome === "falha" && r.ambiguities.length ? { ...c, outcome: "duvida" } : c);
 function certificateCandidate(i: AnalysisInput, part: DocumentPart, kind: CertificateKind): Candidate {
   const validity = validityOf(part, i.requirement.params.defaultValidityDays ?? i.requirement.params.maxAgeDays), maxAge = i.requirement.params.maxAgeDays, valid = findAll(part.folded, VALID_UNTIL)[0] ?? findAll(part.folded, VALID_DAYS)[0], titleLength = part.title.length;
   return {
     validity,
-    checks: [ok(GENERIC_CERTIFICATE, `Página ${part.page.page}`), holderOf(part.text, i.bidder), validityCheck(validity, i.settings.referenceDate), ...(maxAge ? [ageCheck(validity, maxAge, i.settings.referenceDate)] : []), ...(kind === "registro_profissional" ? [registrationOf(part), ...councilOf(part, `${i.requirement.title} ${i.requirement.excerpt}`)] : [natureOf(part)]), ...scopeOf(part), ...voidOf(part), ...continuationCheck(part, i.pages), ...readingChecks(part.page)],
+    checks: [ok(GENERIC_CERTIFICATE, `Página ${part.page.page}`), holderOf(part.text, i.bidder), validityCheck(validity, i.settings.referenceDate), ...(maxAge ? [unsettled(i.requirement, ageCheck(validity, maxAge, i.settings.referenceDate))] : []), ...(kind === "registro_profissional" ? [registrationOf(part), ...councilOf(part, `${i.requirement.title} ${i.requirement.excerpt}`)] : [natureOf(part)]), ...scopeOf(part), ...voidOf(part), ...continuationCheck(part, i.pages), ...readingChecks(part.page)],
     evidences: [evidenceAt(part.page, part.titleAt, titleLength), ...(valid ? [evidenceAt(part.page, part.start + valid.index, valid.length, 60)] : [])],
   };
 }

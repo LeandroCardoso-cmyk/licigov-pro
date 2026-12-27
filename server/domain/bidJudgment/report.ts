@@ -30,7 +30,7 @@ export function buildReport(r: ReportInput): string {
     out.push(`### ${BLOCK_LABEL[b]}`, "", "| Requisito | Resultado | Conferência | Providência sugerida |", "| --- | --- | --- | --- |");
     for (const a of rows) {
       const seen = a.review?.findingRevision === a.findingRevision;
-      out.push(`| ${a.requirement.key}. ${cell(a.requirement.title)} (${cell(a.requirement.clause)}) | ${RESULT_LABEL[effectiveResult(a)]}${a.stale ? " (desatualizado)" : ""} | ${seen ? "Conferido por pessoa" : a.finding.origin === "ia" ? "Pendente; análise assistida" : "Pendente"} | ${RECOMMENDATION_LABEL[a.finding.recommendation]} |`);
+      out.push(`| ${a.requirement.key}. ${cell(a.requirement.title)} (${cell(a.requirement.clause)}) | ${RESULT_LABEL[effectiveResult(a)]}${!seen && effectiveResult(a) === "conforme" ? " na leitura automática" : ""}${a.stale ? " (desatualizado)" : ""} | ${seen ? "Conferido por pessoa" : a.finding.origin === "ia" ? "Pendente; análise assistida" : "Pendente"} | ${RECOMMENDATION_LABEL[a.finding.recommendation]} |`);
     }
     for (const m of missing) out.push(`| ${m.key}. ${cell(m.title)} (${cell(m.clause)}) | ${RESULT_LABEL[m.applicability === "nao_aplicavel" ? "nao_aplicavel" : "nao_analisado"]} | Pendente | ${m.applicability === "nao_aplicavel" ? "Nenhuma providência sugerida" : "Analisar"} |`);
     out.push("");
