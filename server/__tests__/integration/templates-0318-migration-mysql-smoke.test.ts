@@ -16,6 +16,7 @@ import { migrate } from "drizzle-orm/mysql2/migrator";
 import { migrateWithAdvisoryLock } from "../../db/releaseMigrate";
 import { collectSchemaProblems } from "../../bootstrap";
 import { isLegacyTemplateOrganization } from "../../domain/institutionalTemplates/governance/templateGovernanceV2";
+import { EXCEPT_LATER_COLUMNS, EXCEPT_LATER_INDEXES } from "../helpers/laterMigrations";
 
 const DB = process.env.DATABASE_URL;
 const DRZ = path.join(process.cwd(), "drizzle");
@@ -55,9 +56,9 @@ const LATER_TABLES = "'template_governance_transitions', 'contracting_subjects',
   + "'platform_user_mfa', 'ai_usage_ledger', 'platform_security_tickets', 'platform_company_profile'";
 const signature = async (c: mysql.Connection): Promise<string> => JSON.stringify([
   await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, EXTRA e FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_COLUMN_FILTER} ORDER BY TABLE_NAME, ORDINAL_POSITION`),
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_COLUMN_FILTER}${EXCEPT_LATER_COLUMNS} ORDER BY TABLE_NAME, ORDINAL_POSITION`),
   await rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c FROM INFORMATION_SCHEMA.STATISTICS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_INDEX_FILTER} GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`),
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME NOT IN (${LATER_TABLES})${LATER_INDEX_FILTER}${EXCEPT_LATER_INDEXES} GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`),
 ]);
 const marker = async (c: mysql.Connection) => rows(c, "SELECT marker_key, cutover_at_iso, recorded_by FROM template_governance_transitions");
 

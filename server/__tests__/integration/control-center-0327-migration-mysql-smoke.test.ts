@@ -18,7 +18,7 @@ import { drizzle } from "drizzle-orm/mysql2";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { migrateWithAdvisoryLock } from "../../db/releaseMigrate";
 import { collectSchemaProblems } from "../../bootstrap";
-import { EXCEPT_LATER_COLUMNS, EXCEPT_LATER_INDEXES } from "../helpers/laterMigrations";
+import { EXCEPT_LATER_COLUMNS, EXCEPT_LATER_INDEXES, LATER_AI_USAGE_COLUMNS } from "../helpers/laterMigrations";
 
 const DB = process.env.DATABASE_URL;
 const DRZ = path.join(process.cwd(), "drizzle");
@@ -131,7 +131,8 @@ describe.skipIf(!DB)("migration 0327 — identidade do fornecedor e dimensões d
       // Proposta antiga: sem identidade do fornecedor e sem condições (lacuna explícita; nunca preenchida com dados atuais).
       expect(proposalsAfter.find((r) => r.id === sentId)).toMatchObject({ conditions_json: null, issuer_snapshot_json: null, issuer_snapshot_sha256: null });
       const usageAfter = await rows(c, "SELECT * FROM ai_usage_ledger ORDER BY id");
-      expect(usageAfter.map((r) => strip(r, ["reasoning_tokens", "cached_input_tokens"]))).toEqual(usageBefore);
+      expect(usageAfter.map((r) => strip(r, ["reasoning_tokens", "cached_input_tokens", ...LATER_AI_USAGE_COLUMNS]))).toEqual(usageBefore);
+      for (const r of usageAfter) for (const k of LATER_AI_USAGE_COLUMNS) expect(r[k], k).toBeNull(); // sem preenchimento retroativo
       for (const r of usageAfter) expect([r.reasoning_tokens, r.cached_input_tokens]).toEqual([null, null]);
       expect(Number((await rows(c, "SELECT COUNT(*) n FROM platform_company_profile"))[0].n)).toBe(0);
       expect(await collectSchemaProblems(c)).toEqual([]);

@@ -8,9 +8,11 @@ const TABLES = [
   "mcp_org_policies", "mcp_connections", "mcp_authorization_codes", "mcp_tokens", "mcp_access_log", // 0330
   "platform_expenses", "platform_fx_premises", // 0331
 ];
+/** 0331, anuláveis: linha antiga do medidor fica NULL. */
+export const LATER_AI_USAGE_COLUMNS = ["execution_key", "module_code", "process_ref", "latency_ms", "outcome", "attempts"];
 const COLUMNS: Record<string, string[]> = {
   institutional_consultations: ["conversation_id", "conversation_turn"], // 0329, anuláveis
-  ai_usage_ledger: ["execution_key", "module_code", "process_ref", "latency_ms", "outcome", "attempts"], // 0331, anuláveis
+  ai_usage_ledger: LATER_AI_USAGE_COLUMNS,
 };
 const INDEXES: Record<string, string[]> = {
   institutional_consultations: ["uq_institutional_consultations_turn"], // 0329
