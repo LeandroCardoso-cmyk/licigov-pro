@@ -92,3 +92,6 @@ export function opinionSupportReference(
     excerpt: doc?.content && doc.version === ref.version ? maskWindow(doc.content, OPINION_EXCERPT_MAX_CHARS) : null,
   };
 }
+
+/** EXP-V21 (E) — a mesma máscara para trechos de anexo/processo enviados ao Tira Dúvidas. `null` = trecho omitido (fail-closed). */
+export const maskSupportExcerpt = (text: string, maxChars: number = OPINION_EXCERPT_MAX_CHARS): string | null => maskWindow(text, maxChars);
