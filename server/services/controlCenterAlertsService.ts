@@ -17,7 +17,10 @@ import {
 } from "../domain/controlCenterAlerts";
 import { hasPlatformCapability, type PlatformCapability } from "../domain/platformCapabilities";
 import { calendarDateInSaoPaulo } from "../domain/licenseResolution";
+import { AI_CONFIG } from "../config/ai";
+import { nextPriceAfter, priceAt, priceEntryView } from "../domain/aiCostMethodology";
 import { getAlertSnapshot } from "../db/controlCenterInsights";
+import { getEconomicSnapshot } from "../db/controlCenterEconomics";
 import { insertControlCenterAudit, requireControlCenterDb, type ControlCenterActor } from "../db/controlCenterShared";
 import { listPlatformStaff, loadPlatformAuthority } from "../db/platformAuthority";
 import { enqueueEmail } from "./email/emailOutboxService";
@@ -31,11 +34,21 @@ export const ALERT_CAPABILITY: Record<ControlCenterAlertType, PlatformCapability
   license_without_client: "licensing.manage",
   license_without_active_contract: "licensing.manage",
   client_not_active_with_license: "licensing.manage",
+  // EXP-V21 D5 — economia gerencial: receita, custo e margem internos, só para quem tem `finance.manage`.
+  ai_cost_atypical: "finance.manage",
+  ai_tariff_missing: "finance.manage",
+  ai_tariff_change: "finance.manage",
+  ai_metering_gap: "finance.manage",
+  mrr_drop: "finance.manage",
+  client_balance_drop: "finance.manage",
+  infrastructure_cost_rise: "finance.manage",
+  ai_invoice_divergence: "finance.manage",
 };
 
-/** Alertas de coerência são informativos e exclusivos do painel: não geram mensagem externa nova. */
+/** Alertas de coerência e econômicos são informativos e exclusivos do painel: não geram mensagem externa nova. */
 export const PANEL_ONLY_ALERT_TYPES: ReadonlySet<ControlCenterAlertType> = new Set<ControlCenterAlertType>([
   "license_without_client", "license_without_active_contract", "client_not_active_with_license",
+  "ai_cost_atypical", "ai_tariff_missing", "ai_tariff_change", "ai_metering_gap", "mrr_drop", "client_balance_drop", "infrastructure_cost_rise", "ai_invoice_divergence",
 ]);
 
 export class ControlCenterAlertsDisabledError extends Error {
@@ -45,8 +58,17 @@ export class ControlCenterAlertsDisabledError extends Error {
   }
 }
 
-export async function listActiveAlerts(now: Date = new Date()): Promise<ControlCenterAlert[]> {
-  return computeControlCenterAlerts(await getAlertSnapshot(now), calendarDateInSaoPaulo(now));
+/** `withEconomics`: o retrato econômico só é lido quando alguém autorizado vai vê-lo (os e-mails nunca o usam). */
+export async function listActiveAlerts(now: Date = new Date(), withEconomics = false): Promise<ControlCenterAlert[]> {
+  const [snapshot, economics] = await Promise.all([getAlertSnapshot(now), withEconomics ? loadEconomics(now) : undefined]);
+  return computeControlCenterAlerts({ ...snapshot, economics }, calendarDateInSaoPaulo(now));
+}
+
+async function loadEconomics(now: Date) {
+  const { provider, model } = AI_CONFIG;
+  return getEconomicSnapshot({
+    provider, model, priced: priceAt(model, now, { provider }) !== null, nextPriceFrom: priceEntryView(nextPriceAfter(model, now, { provider }))?.effectiveFrom ?? null,
+  }, now);
 }
 
 /** Alertas visíveis para quem tem a capacidade de cada área. */

@@ -29,6 +29,8 @@ import { commercialClientStatusLabel } from "@shared/commercialClientStatus";
 import { ClientInteractionsCard } from "./client-commercial/ClientInteractionsCard";
 import { ClientProposalsCard } from "./client-commercial/ClientProposalsCard";
 import { ClientContractsCard } from "./client-commercial/ClientContractsCard";
+import { ClientEconomicsCard } from "@/components/control-center/economics/ClientEconomicsCard";
+import { useControlCenterAuthority } from "@/components/control-center/useControlCenterAuthority";
 
 type ClientStatus = "prospect" | "onboarding" | "active" | "suspended" | "terminated";
 const REASON_REQUIRED: readonly string[] = ["suspended", "terminated"];
@@ -44,6 +46,7 @@ export default function ControlCenterClientDetail() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
   const utils = trpc.useUtils();
+  const { can } = useControlCenterAuthority();
   const detail = trpc.controlCenter.clients.get.useQuery({ id }, { enabled: Number.isSafeInteger(id) && id > 0, retry: false });
   const statuses = trpc.controlCenter.clients.statuses.useQuery(undefined, { staleTime: Infinity });
   const orgsWithoutClient = trpc.controlCenter.clients.organizationsWithoutClient.useQuery(undefined, { retry: false });
@@ -283,6 +286,7 @@ export default function ControlCenterClientDetail() {
       )}
       {client && detail.data && (
         <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
+          {can("finance.manage") && <div className="xl:col-span-2"><ClientEconomicsCard clientId={id} /></div>}
           <ClientProposalsCard clientId={id} />
           <ClientContractsCard clientId={id} />
           <div className="xl:col-span-2"><ClientInteractionsCard clientId={id} /></div>

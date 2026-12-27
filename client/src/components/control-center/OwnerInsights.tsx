@@ -84,7 +84,7 @@ export function retroLabel(row: { retroCalls: number; retroCostMicroUsd: number 
   return `+ ${formatMicroUsd(row.retroCostMicroUsd)} estimativa retrospectiva (${INT.format(row.retroCalls)} chamada(s), não somada)`;
 }
 
-function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "warning" }) {
+export function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "warning" }) {
   return (
     <div className={`rounded-lg border p-4 ${tone === "warning" ? "border-amber-500/40 bg-amber-500/5" : "border-border bg-card"}`}>
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>

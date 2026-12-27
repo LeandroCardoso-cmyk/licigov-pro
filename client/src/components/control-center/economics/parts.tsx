@@ -1,0 +1,93 @@
+/** EXP-V21 D — peças comuns das telas de economia gerencial. Valor desconhecido aparece como tal, nunca como zero. */
+import { AlertTriangle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatCents } from "../commercialUi";
+import { costLabel, formatMicroUsd, formatMonth } from "../OwnerInsights";
+
+export const INT = new Intl.NumberFormat("pt-BR");
+export type Usage = { calls: number; costMicroUsd: number; unpricedCalls: number; unmeteredCalls: number };
+export type Fx = { competence: string; brlPerUsdMicro: number; source: string; referenceOn: string } | null;
+
+export const currentMonth = (): string => new Date().toISOString().slice(0, 7);
+export const known = (cents: number | null): string => (cents === null ? "Desconhecido" : formatCents(cents));
+export const percentOf = (bp: number | null): string => (bp === null ? "—" : `${(bp / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
+export const rateText = (micro: number): string => (micro / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+export const brDay = (iso: string): string => iso.split("-").reverse().join("/");
+
+export function MonthField({ value, onChange, id = "month", label = "Mês", max }: { value: string; onChange: (v: string) => void; id?: string; label?: string; max?: string }) {
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type="month" className="w-44" value={value} max={max} placeholder="AAAA-MM" onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+export const isMonth = (v: string): boolean => /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+
+export function Notice({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+export function FxNote({ fx, month }: { fx: Fx; month: string }) {
+  if (!fx) return <Notice>Sem câmbio registrado até {formatMonth(month)}. O custo de IA fica em dólar e não é convertido. Informe o câmbio na aba Despesas.</Notice>;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="fx-note">
+      Câmbio usado: R$ {rateText(fx.brlPerUsdMicro)} por dólar, {fx.source}, em {brDay(fx.referenceOn)}{fx.competence !== month ? ` (registrado para ${formatMonth(fx.competence)})` : ""}.
+    </p>
+  );
+}
+
+export function Unavailable({ available }: { available: boolean }) {
+  return available ? null : <Notice>O registro de despesas ainda não existe neste ambiente. Despesas e câmbio aparecem como desconhecidos, não como zero.</Notice>;
+}
+
+/** Tabela ordenada por custo com barra de magnitude de um só tom: o número continua legível sem a barra. */
+export function UsageTable({ title, nameHeader, rows, extra }: {
+  title: string; nameHeader: string; rows: ReadonlyArray<{ key: string | null; label: string; usage: Usage; inputTokens: number; outputTokens: number }>;
+  extra?: { header: string; cell: (index: number) => string };
+}) {
+  const top = Math.max(0, ...rows.map((r) => r.usage.costMicroUsd));
+  return (
+    <section className="min-w-0">
+      <h3 className="mb-2 text-sm font-medium">{title}</h3>
+      {rows.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma chamada registrada no mês.</p> : (
+        <div className="overflow-x-auto rounded-md border border-border">
+          <Table>
+            <TableHeader><TableRow>
+              <TableHead>{nameHeader}</TableHead><TableHead className="text-right">Chamadas</TableHead><TableHead className="text-right">Tokens</TableHead>
+              {extra && <TableHead>{extra.header}</TableHead>}<TableHead className="text-right">Custo estimado</TableHead>
+            </TableRow></TableHeader>
+            <TableBody>
+              {rows.map((r, i) => (
+                <TableRow key={r.key ?? "sem"}>
+                  <TableCell className="min-w-40 whitespace-normal">
+                    {r.label}
+                    {top > 0 && <span className="mt-1 block h-1.5 rounded-full bg-muted" aria-hidden><span className="block h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" style={{ width: `${(r.usage.costMicroUsd / top) * 100}%` }} /></span>}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{INT.format(r.usage.calls)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{INT.format(r.inputTokens + r.outputTokens)}</TableCell>
+                  {extra && <TableCell className="min-w-40 whitespace-normal text-xs text-muted-foreground">{extra.cell(i)}</TableCell>}
+                  <TableCell className="text-right tabular-nums">{costLabel(r.usage)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Variação contra o mês anterior, sempre com o valor de partida; sem base, diz que não há base. */
+export function changeText(current: number, previous: number): string {
+  if (previous === 0) return current === 0 ? "sem custo nos dois meses" : "sem custo no mês anterior para comparar";
+  const pct = Math.round(((current - previous) / previous) * 1000) / 10;
+  return `${pct > 0 ? "+" : ""}${pct.toLocaleString("pt-BR")}% sobre ${formatMicroUsd(previous)} no mês anterior`;
+}
