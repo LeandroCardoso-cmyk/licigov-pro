@@ -15,7 +15,12 @@ import { ATTACHMENT_ACCEPT, attachmentCoverageText, uploadAttachment, type Attac
  * EXP-V21 (E) — Tira Dúvidas em conversa contínua. A pessoa escreve livremente e continua perguntando; fontes e limites ficam em
  * cada resposta. Reabrir uma conversa é só leitura. Anexo e processo são opcionais e escolhidos pela pessoa.
  */
-interface Outgoing { key: string; message: string; conversationId: string | null; attachmentIds: string[]; processId: string | null; failed: string | null }
+interface Outgoing {
+  key: string; message: string; conversationId: string | null; attachments: Attachment[]; process: LinkedProcess | null; failed: string | null;
+  /** Tentativas anteriores desta mensagem: a rede pode ter caído depois de o servidor responder. */
+  replaces: string[];
+}
+interface Composing { draft: string; newAttachments: Attachment[]; newProcess: LinkedProcess | null; outgoing: Outgoing | null }
 
 const MAX_CHARS = 2000;
 const POLL_MS = 3000;
@@ -80,17 +85,21 @@ export default function TirarDuvidasHome() {
 
   // O que está sendo escrito pertence à conversa aberta: ao trocar (histórico ou voltar do navegador) fica guardado e volta com ela.
   const placeRef = useRef(place);
-  const composing = useRef({ draft, newAttachments, newProcess });
+  const composing = useRef<Composing>({ draft, newAttachments, newProcess, outgoing });
   // Envio em andamento já levou o anexo e o processo: eles não voltam como soltos.
-  composing.current = outgoing && !outgoing.failed ? { draft, newAttachments: [], newProcess: null } : { draft, newAttachments, newProcess };
-  const parked = useRef(new Map<string, typeof composing.current>());
+  composing.current = outgoing && !outgoing.failed ? { draft, newAttachments: [], newProcess: null, outgoing: null } : { draft, newAttachments, newProcess, outgoing };
+  const parked = useRef(new Map<string, Composing>());
+  /** "Editar mensagem" depois de uma falha: se o texto voltar igual, o servidor reconhece o envio anterior. */
+  const editedKeys = useRef<string[]>([]);
   useEffect(() => {
     if (place === placeRef.current) return;
     parked.current.set(placeRef.current, composing.current);
     placeRef.current = place;
     const back = parked.current.get(place);
+    parked.current.delete(place); // devolvido à tela: guardado de novo só se a pessoa sair sem enviar
     viewRef.current += 1;
-    setOutgoing(null); setUploading(null);
+    editedKeys.current = [];
+    setOutgoing(back?.outgoing ?? null); setUploading(null);
     setDraft(back?.draft ?? ""); setNewAttachments(back?.newAttachments ?? []); setNewProcess(back?.newProcess ?? null);
   }, [place]);
 
@@ -98,29 +107,35 @@ export default function TirarDuvidasHome() {
     const view = viewRef.current;
     setOutgoing({ ...o, failed: null });
     try {
-      const { conversation, turn } = await send.mutateAsync({ message: o.message, clientKey: o.key, conversationId: o.conversationId, attachmentIds: o.attachmentIds, processId: o.processId });
+      const { conversation, turn } = await send.mutateAsync({ message: o.message, clientKey: o.key, replacesKeys: o.replaces, conversationId: o.conversationId, attachmentIds: o.attachments.map((a) => a.id), processId: o.process?.id ?? null });
       await utils.assistant.open.invalidate({ id: conversation.id });
       await utils.assistant.open.prefetch({ id: conversation.id });
       void utils.assistant.list.invalidate();
       if (viewRef.current !== view) return; // a pessoa já foi para outra conversa: a resposta está no histórico
-      setOutgoing(null); setNewAttachments([]); setNewProcess(null);
+      // Anexo que não entrou neste envio (a resposta era a da tentativa anterior) continua à espera da próxima mensagem.
+      const bound = utils.assistant.open.getData({ id: conversation.id })?.attachments ?? o.attachments;
+      setOutgoing(null); setNewAttachments((list) => list.filter((a) => !bound.some((b) => b.id === a.id))); setNewProcess(null);
       setAnnouncement(turn.answer);
       if (o.conversationId !== conversation.id) {
         placeRef.current = conversation.id; // mesma conversa, agora com endereço próprio
         navigate(`/tirar-duvidas?conversa=${conversation.id}`, { replace: true });
       }
     } catch (e) {
-      if (viewRef.current === view) setOutgoing({ ...o, failed: e instanceof Error ? e.message : "Não consegui enviar." });
+      const failed = { ...o, failed: e instanceof Error ? e.message : "Não consegui enviar." };
+      const from = o.conversationId ?? "";
+      if (viewRef.current === view) setOutgoing(failed);
+      else if (placeRef.current === from) toast.error("Sua mensagem anterior não foi enviada.");
+      else parked.current.set(from, { draft: parked.current.get(from)?.draft ?? "", newAttachments: o.attachments, newProcess: o.process, outgoing: failed });
     }
   };
 
   /** Anexo ou processo escolhido depois da falha entra na nova tentativa (outro envio, com outra chave). */
   const retry = (o: Outgoing) => {
     if (uploading) return void toast.info("Aguarde terminar a leitura do anexo para enviar.");
-    const attachmentIds = newAttachments.map((a) => a.id);
-    const processId = o.conversationId ? null : newProcess?.id ?? null;
-    const same = attachmentIds.join() === o.attachmentIds.join() && processId === o.processId;
-    void deliver(same ? o : { ...o, key: nanoid(24), attachmentIds, processId });
+    const process = o.conversationId ? null : newProcess;
+    const ids = (list: Attachment[]) => list.map((a) => a.id).join();
+    const same = ids(newAttachments) === ids(o.attachments) && process?.id === o.process?.id;
+    void deliver(same ? o : { ...o, key: nanoid(24), replaces: [o.key, ...o.replaces].slice(0, 5), attachments: newAttachments, process });
   };
 
   /** Só o envio do campo limpa o rascunho; repetir uma pergunta antiga não apaga o que está sendo escrito. */
@@ -129,7 +144,9 @@ export default function TirarDuvidasHome() {
     if (uploading) return void toast.info("Aguarde terminar a leitura do anexo para enviar.");
     if (message.length < 2 || waiting) return;
     if (text === draft) setDraft("");
-    void deliver({ key: nanoid(24), message, conversationId, attachmentIds: newAttachments.map((a) => a.id), processId: conversationId ? null : newProcess?.id ?? null, failed: null });
+    const replaces = editedKeys.current;
+    editedKeys.current = [];
+    void deliver({ key: nanoid(24), message, conversationId, attachments: newAttachments, process: conversationId ? null : newProcess, failed: null, replaces });
   };
 
   const attach = async (file: File | undefined) => {
@@ -216,7 +233,7 @@ export default function TirarDuvidasHome() {
                 <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-foreground">
                   <p>{outgoing.failed}</p>
                   <Button size="sm" variant="outline" onClick={() => retry(outgoing)}>Tentar de novo</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setDraft(outgoing.message); setOutgoing(null); }}>Editar mensagem</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { editedKeys.current = [outgoing.key, ...outgoing.replaces].slice(0, 5); setDraft(outgoing.message); setOutgoing(null); }}>Editar mensagem</Button>
                 </div>
               ) : <Thinking />}
             </div>

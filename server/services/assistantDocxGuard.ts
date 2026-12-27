@@ -9,12 +9,20 @@ import { inflateRawSync } from "zlib";
 const MAX_INFLATED = 40 * 1024 * 1024;
 /** Um documento de cem páginas costuma ter dezenas de milhares de marcações. */
 const MAX_TAGS = 250_000;
+const MAX_ATTRIBUTES = 500_000;
+/** Conteúdo que encolhe mais de três vezes é texto ou XML (foto não encolhe): vira objetos em memória e tem teto próprio. */
+const MAX_DENSE = 12 * 1024 * 1024;
 const EOCD = 0x06054b50;
 const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 const LT = 0x3c;
+const EQUALS = 0x3d;
 
-const isImage = (b: Buffer): boolean => b.length > 4 && ((b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) || (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff));
+function occurrences(data: Buffer, byte: number, max: number): number {
+  let n = 0;
+  for (let p = data.indexOf(byte); p !== -1 && n <= max; p = data.indexOf(byte, p + 1)) n++;
+  return n;
+}
 
 /** `true` quando o arquivo é grande demais, usa zip64 ou não pôde ser medido com segurança. */
 export function docxTooHeavy(buf: Buffer): boolean {
@@ -25,9 +33,12 @@ export function docxTooHeavy(buf: Buffer): boolean {
     if (end < floor) return true;
     const entries = buf.readUInt16LE(end + 10);
     let at = buf.readUInt32LE(end + 16);
-    if (entries === 0xffff || at === 0xffffffff) return true;
+    // Qualquer campo fora do comum faz o leitor de ZIP procurar outro diretório (ZIP64, vários discos, deslocamento): só passa o ZIP simples.
+    if (buf.readUInt32LE(end + 4) !== 0 || buf.readUInt16LE(end + 8) !== entries || entries === 0xffff || at + buf.readUInt32LE(end + 12) !== end) return true;
     let inflated = 0;
+    let dense = 0;
     let tags = 0;
+    let attributes = 0;
     // O leitor de ZIP percorre o diretório inteiro, não só o total declarado: a contagem tem de fechar exatamente no fim dele.
     let seen = 0;
     while (at < end) {
@@ -44,8 +55,12 @@ export function docxTooHeavy(buf: Buffer): boolean {
       const data = method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: left });
       inflated += data.length;
       if (inflated > MAX_INFLATED) return true;
-      // O documento principal pode ter qualquer nome ou extensão. Só imagem fica de fora: nela "<" é byte solto e o conteúdo não é XML.
-      if (!isImage(data)) for (let p = data.indexOf(LT); p !== -1; p = data.indexOf(LT, p + 1)) if (++tags > MAX_TAGS) return true;
+      // Conta em toda entrada: nome, extensão e primeiros bytes não provam que o conteúdo é imagem. Foto real tem um "<" a cada 256 bytes,
+      // e o teto de tamanho a mantém abaixo do limite de marcações.
+      if (data.length > raw.length * 3) dense += data.length;
+      tags += occurrences(data, LT, MAX_TAGS);
+      attributes += occurrences(data, EQUALS, MAX_ATTRIBUTES);
+      if (dense > MAX_DENSE || tags > MAX_TAGS || attributes > MAX_ATTRIBUTES) return true;
     }
     return seen !== entries || at !== end;
   } catch {

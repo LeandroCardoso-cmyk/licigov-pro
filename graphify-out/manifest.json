@@ -2220,8 +2220,8 @@
     "semantic_hash": ""
   },
   "client/src/components/tirar-duvidas/TirarDuvidasHome.tsx": {
-    "mtime": 1798403202.0268834,
-    "ast_hash": "49ac0c41dba1e3094d61d2b21da793b8",
+    "mtime": 1798404342.847333,
+    "ast_hash": "646985e6dd6f82e6d084d2ec13ebc86f",
     "semantic_hash": ""
   },
   "client/src/components/tr-items/ExistingItemsList.tsx": {
@@ -5100,7 +5100,7 @@
     "semantic_hash": ""
   },
   "drizzle/meta/_journal.json": {
-    "mtime": 1798403725.368694,
+    "mtime": 1798404219.6681118,
     "ast_hash": "5456e9e41233bf240b1981dc3cb1fab6",
     "semantic_hash": ""
   },
@@ -5110,7 +5110,7 @@
     "semantic_hash": ""
   },
   "drizzle/schema.ts": {
-    "mtime": 1798403725.368694,
+    "mtime": 1798404219.6681118,
     "ast_hash": "609394eb05c0e5434a7c7ae8ee244490",
     "semantic_hash": ""
   },
@@ -10570,7 +10570,7 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1798403725.3629143,
+    "mtime": 1798404219.6629438,
     "ast_hash": "9a52490ab3123c13fc4ebd4bcd497f0b",
     "semantic_hash": ""
   },
@@ -13690,7 +13690,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0316-migration-mysql-smoke.test.ts": {
-    "mtime": 1798403725.509393,
+    "mtime": 1798403865.8589227,
     "ast_hash": "5f26da53fdb0197e4d683a7bb620d186",
     "semantic_hash": ""
   },
@@ -13735,7 +13735,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-t2-schema-guard.test.ts": {
-    "mtime": 1798403725.4589145,
+    "mtime": 1798404219.7589438,
     "ast_hash": "63d57100189f083bad0746db56f36e59",
     "semantic_hash": ""
   },
@@ -14020,7 +14020,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0317-migration-mysql-smoke.test.ts": {
-    "mtime": 1798403725.5102265,
+    "mtime": 1798403865.8589227,
     "ast_hash": "07f085f233f1b58ee0de73286e8a2674",
     "semantic_hash": ""
   },
@@ -14865,12 +14865,12 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0318-migration-mysql-smoke.test.ts": {
-    "mtime": 1798403725.510931,
+    "mtime": 1798403865.8589227,
     "ast_hash": "1aa62edd2b285f97094a604fcff08a46",
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-governance-v2-transition.test.ts": {
-    "mtime": 1798403725.4589145,
+    "mtime": 1798404219.7589438,
     "ast_hash": "69de1a6853f2e4e77b0394a4d2326e93",
     "semantic_hash": ""
   },
@@ -17055,7 +17055,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/control-center-0327-migration-mysql-smoke.test.ts": {
-    "mtime": 1798403492.0549006,
+    "mtime": 1798404219.7589438,
     "ast_hash": "2f35cb19424baba1815ff6f2e963aa01",
     "semantic_hash": ""
   },
@@ -18260,7 +18260,7 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-0328-migration-mysql-smoke.test.ts": {
-    "mtime": 1798403725.5115862,
+    "mtime": 1798403865.8589227,
     "ast_hash": "a0795e3bc737bbcfbaef0efd5f697e48",
     "semantic_hash": ""
   },
@@ -19385,7 +19385,7 @@
     "semantic_hash": ""
   },
   "docs/audits/EXPANSAO_V21_COORDINATION.md": {
-    "mtime": 1798403725.3629143,
+    "mtime": 1798404219.6629438,
     "ast_hash": "1281a29021bbf40bb23fde0451106854",
     "semantic_hash": ""
   },
@@ -19450,13 +19450,13 @@
     "semantic_hash": ""
   },
   "server/domain/assistantConversation.ts": {
-    "mtime": 1798403202.1108832,
-    "ast_hash": "9cc394d04cc8a49e859239d0e82e3b0d",
+    "mtime": 1798404342.8458762,
+    "ast_hash": "b1e2fa4a1a54f6a94d5a9efaecf178f7",
     "semantic_hash": ""
   },
   "server/domain/assistantHandoff.ts": {
-    "mtime": 1798403202.1108832,
-    "ast_hash": "5af8d918291c421a7bef15b5681fc627",
+    "mtime": 1798404342.8460784,
+    "ast_hash": "b9401ba496d9b0292861faba807fb39f",
     "semantic_hash": ""
   },
   "server/domain/assistantReferences.ts": {
@@ -19465,8 +19465,8 @@
     "semantic_hash": ""
   },
   "server/routers/assistantRouter.ts": {
-    "mtime": 1798400935.0747485,
-    "ast_hash": "65c07b84f83ed1ab5aa03ccb6b8cb4df",
+    "mtime": 1798404342.8466127,
+    "ast_hash": "072ff0ece7bcc41fce1ed7e1f42f4914",
     "semantic_hash": ""
   },
   "server/routes/assistantAttachmentRoute.ts": {
@@ -19485,8 +19485,8 @@
     "semantic_hash": ""
   },
   "server/services/assistantConversationService.ts": {
-    "mtime": 1798403202.1108832,
-    "ast_hash": "ee0ebd311a81d750ac668a554a94ef36",
+    "mtime": 1798404342.846385,
+    "ast_hash": "326dc346e2f556895ed265f23fcb1b5c",
     "semantic_hash": ""
   },
   "docs/architecture/TIRA_DUVIDAS_KNOWLEDGE_CURATION.md": {
@@ -19495,17 +19495,17 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-e-audit-fixes.test.ts": {
-    "mtime": 1798403202.1108832,
-    "ast_hash": "374893a4b294d987f64c5a076799e99e",
+    "mtime": 1798404439.926772,
+    "ast_hash": "c350438a2a8f5d86c39a34e09be17764",
     "semantic_hash": ""
   },
   "server/services/assistantDocxGuard.ts": {
-    "mtime": 1798403202.1108832,
-    "ast_hash": "bdcc26f2062fbcd5cbaef9a133e3a938",
+    "mtime": 1798404439.9263637,
+    "ast_hash": "75965737e2b7baadf063ebea2d0c13e5",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/laterMigrations.ts": {
-    "mtime": 1798403725.4549143,
+    "mtime": 1798404219.7589438,
     "ast_hash": "a3366ca2b0531883d768f9fbdbdee64f",
     "semantic_hash": ""
   }

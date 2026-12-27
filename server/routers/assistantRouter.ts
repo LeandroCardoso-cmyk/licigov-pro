@@ -23,6 +23,7 @@ export const assistantRouter = router({
     .input(z.object({
       message: z.string().min(1).max(MESSAGE_MAX_CHARS * 2),
       clientKey: z.string().min(16).max(64),
+      replacesKeys: z.array(z.string().min(16).max(64)).max(5).optional(),
       conversationId: conversationId.nullish(),
       attachmentIds: z.array(attachmentId).max(ATTACHMENTS_PER_CONVERSATION).optional(),
       processId: processId.nullish(),

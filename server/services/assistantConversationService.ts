@@ -57,6 +57,8 @@ export interface SendMessageParams {
   readonly message: string;
   /** Chave gerada pela tela para ESTE envio; repetir a chave devolve o mesmo turno. */
   readonly clientKey: string;
+  /** Chaves de tentativas anteriores DESTA mensagem: se uma delas chegou a ser atendida, devolve aquele turno em vez de gastar de novo. */
+  readonly replacesKeys?: readonly string[];
   readonly correlationId: string;
   readonly conversationId?: string | null;
   readonly attachmentIds?: readonly string[];
@@ -78,6 +80,13 @@ export async function sendMessage(p: SendMessageParams): Promise<SendMessageResu
   const turnId = computeTurnId(owner.organizationId, owner.userId, p.clientKey);
   const repeated = await loadRepeated(owner, turnId, message, p.conversationId ?? null);
   if (repeated) return repeated;
+  for (const key of p.replacesKeys ?? []) {
+    const id = computeTurnId(owner.organizationId, owner.userId, key);
+    const earlier = await getConsultationRepository().findByIdForTenant(owner.organizationId, id);
+    if (earlier?.question !== message) continue; // nunca chegou, ou a pessoa editou o texto
+    const answered = await loadRepeated(owner, id, message, p.conversationId ?? null);
+    if (answered) return answered;
+  }
 
   // ── Conversa e anexos: tudo é conferido ANTES de criar a conversa (erro não deixa conversa vazia no histórico) ──
   const conversationId = p.conversationId ?? computeConversationId(owner.organizationId, owner.userId, p.clientKey);

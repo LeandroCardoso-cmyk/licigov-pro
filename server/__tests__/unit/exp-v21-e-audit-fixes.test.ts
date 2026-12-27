@@ -1,4 +1,5 @@
 /** EXP-V21 (E) — cada achado da auditoria independente vira um caso. Provider espião; nenhuma IA real. */
+import { randomBytes } from "crypto";
 import { deflateRawSync } from "zlib";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { setActiveProvider } from "../../_core/ai/providerAdapter";
@@ -38,12 +39,15 @@ describe("encaminhamento", () => {
     "Elaborei o ETP sem pesquisa de preços. Tem problema?", "Gerei o contrato antes do parecer. Tem problema?", "Verifique se o edital pode exigir atestado da empresa",
     "Analise este trecho do atestado", "Análise da proposta exige planilha", "Preciso de parecer jurídico para aditivo de prazo?", "Quero elaborar um ETP, por onde começo?", "Explique a cláusula 8 do edital",
     "Preciso fazer um aditivo de 30% no contrato, tem limite", "Quero desclassificar a proposta inexequível, qual o procedimento", "Preciso fazer contrato para compra de pequeno valor ou basta empenho", "Analise a proposta de aditivo do fornecedor",
+    "Pode habilitar empresa com certidão vencida?", "Pode homologar licitação com um licitante?", "Pode fazer contrato verbal?", "Pode fazer aditivo depois do vencimento?",
+    "Pode fazer um aditivo de 30%?", "Pode elaborar o ETP depois do TR?",
     "Verifique a documentação que o edital exige", "O fiscal emite parecer sobre o contrato",
   ])("dúvida não é desviada: %s", (m) => { expect(detectHandoff(m)).toBeNull(); });
   it.each([
     ["Confira as propostas dos licitantes", "judgment_central"], ["Compare a proposta inicial com a ajustada", "judgment_central"], ["Analise a habilitação da empresa Alfa", "judgment_central"],
     ["Você pode analisar todas as propostas?", "judgment_central"], ["Quero elaborar um ETP", "procurement_documents"], ["Me ajuda a fazer o ETP", "procurement_documents"], ["Gerar edital", "procurement_documents"],
     ["Preciso de um parecer jurídico", "legal_opinion"], ["Emita um parecer jurídico", "legal_opinion"], ["Bom dia! Elabore o TR", "procurement_documents"],
+    ["Pode elaborar o ETP?", "procurement_documents"], ["Pode fazer um parecer jurídico, por favor?", "legal_opinion"], ["Pode me fazer um aditivo?", "contracts"], ["Pode analisar todas as propostas?", "judgment_central"],
     ["Faça a análise completa da proposta", "judgment_central"], ["Faça o julgamento das propostas", "judgment_central"], ["Analise os documentos de habilitação em anexo", "judgment_central"],
     ["Preciso de um ETP para compra de cadeiras", "procurement_documents"], ["Gostaria que você elaborasse o edital", "procurement_documents"], ["Olá, tudo bem? Elabore um ETP", "procurement_documents"],
   ])("pedido é encaminhado: %s", (m, target) => { expect(detectHandoff(m)?.targetId).toBe(target); });
@@ -63,6 +67,18 @@ describe("citações e selo", () => {
     const material = ["Decreto nº 12.343/2024"];
     for (const ok of ["O art. 75, com os valores do Decreto nº 12.343/2024, permite.", "Nos termos da lei, 3 orçamentos bastam.", "Conforme a lei. 2 propostas são suficientes.", "A Lei nº 14.133, de 1º de abril de 2021, trata disso em 15 dias."]) expect(findUnsupportedCitations(ok, material, sources), ok).toEqual([]);
   });
+  it.each(["o art. **300**", "a Lei nº **7.777**", "os arts. 75; 300", "a Lei (nº 7.777)", "o Ac. 1234/2020", "o Decreto Legislativo nº 9.999", "a Lei nº 14.133/2099", "a Lei nº 14.133, de 5 de maio de 1999"])("formatação, abreviação e ano não escondem: %s", (c) => {
+    expect(findUnsupportedCitations(`Conforme ${c}, é permitido.`, [], sources)).toHaveLength(1);
+  });
+  it("quantidade depois do artigo e ano certo não são citação nova", () => {
+    for (const ok of ["Junte o art. 75 e 2 anexos.", "Pelo artigo 75, 3 orçamentos bastam.", "Segundo a lei - 60 dias úteis.", "A **Lei nº 14.133/2021** e a Lei nº 14.133/21.", "A lei (3 orçamentos) basta."]) expect(findUnsupportedCitations(ok, [], sources), ok).toEqual([]);
+  });
+  it("custo linear com muitos artigos e muitas normas", () => {
+    const h = "art. 1 ".repeat(28_000) + "lei 1 ".repeat(33_000);
+    const t0 = performance.now();
+    findUnsupportedCitations(h, [h], [{ title: "Lei 1", text: h }]);
+    expect(performance.now() - t0).toBeLessThan(3000);
+  });
   it("custo linear com texto hostil", () => {
     const hostile = [`Lei ${"SP. ".repeat(5000)}`, `Lei ${"da. ".repeat(5000)}`, "Lei ".repeat(5000), `art. ${"1, ".repeat(5000)}`, `Acórdão ${"do TCU ".repeat(3000)}`, `art. 1 ${"a ".repeat(5000)}`, "IN ".repeat(5000)];
     const t0 = performance.now();
@@ -70,8 +86,8 @@ describe("citações e selo", () => {
     expect(performance.now() - t0).toBeLessThan(3000);
   });
   it("conclusão jurídica negativa não é falta de base", () => {
-    for (const ok of ["Sim. Não há norma que proíba a dispensa por valor; ela cabe até o limite do art. 75.", "Não há fundamento legal para exigir marca.", "As normas não permitem fracionar a despesa."]) expect(declaresInsufficiency(ok), ok).toBe(false);
-    for (const no of ["O acervo não contém essa regra.", "Não disponho de informações sobre isso.", "Os trechos consultados não esclarecem o ponto."]) expect(declaresInsufficiency(no), no).toBe(true);
+    for (const ok of ["Sim. Não há norma que proíba a dispensa por valor; ela cabe até o limite do art. 75.", "Não há fundamento legal para exigir marca.", "As normas não permitem fracionar a despesa.", "Não há limite de fontes de pesquisa de preços.", "Não há necessidade de publicar todas as informações do ETP.", "Não há impedimento, desde que as informações constem do ETP."]) expect(declaresInsufficiency(ok), ok).toBe(false);
+    for (const no of ["O acervo não contém essa regra.", "Não disponho de informações sobre isso.", "Os trechos consultados não esclarecem o ponto.", "Não consta nas fontes a resposta.", "Não foi localizada norma sobre isso.", "Não há, nas fontes consultadas, essa regra."]) expect(declaresInsufficiency(no), no).toBe(true);
   });
   it("o artigo é conferido junto com o diploma", () => {
     expect(findUnsupportedCitations("Veja o art. 73 da Lei nº 8.666.", [], sources)).toEqual(["art. 73, Lei nº 8.666"]);
@@ -153,6 +169,18 @@ describe("anexo", () => {
     await expect(say("Quando cabe dispensa?", { attachmentIds: ["f".repeat(32)] })).rejects.toThrow("Anexo não encontrado");
     expect(await listConversations(ANA, { limit: 10, offset: 0 })).toEqual([]);
   });
+  it("repetir com outro anexo depois de a resposta se perder na rede devolve a resposta pronta, sem novo gasto", async () => {
+    const pdf = { buffer: await textPdf([["Objeto: cadeiras sinteticas."]]), mimeType: "application/pdf", fileName: "a.pdf" };
+    const [a, b] = [await ingestAttachment(ANA, pdf), await ingestAttachment(ANA, pdf)];
+    const q = "Quando é cabível a dispensa de licitação por valor?";
+    const first = await say(q, { attachmentIds: [a.id], clientKey: "tentativa-perdida-000001" });
+    const again = await say(q, { attachmentIds: [a.id, b.id], replacesKeys: ["nunca-chegou-0000000001", "tentativa-perdida-000001"] });
+    expect(again.turn.id).toBe(first.turn.id);
+    expect(ai.calls).toHaveLength(1);
+    // Texto editado é outra pergunta; chave de outra pessoa não devolve nada.
+    expect((await say("E a inexigibilidade de licitação?", { replacesKeys: ["tentativa-perdida-000001"] })).turn.id).not.toBe(first.turn.id);
+    expect((await say(q, { owner: { ...ANA, userId: 12 }, replacesKeys: ["tentativa-perdida-000001"] })).turn.id).not.toBe(first.turn.id);
+  });
   it("falha ao vincular o anexo libera a conversa na hora", async () => {
     const bind = conversations.bindAttachments.bind(conversations);
     conversations.bindAttachments = async () => { throw new Error("banco indisponível"); };
@@ -193,6 +221,16 @@ describe("DOCX que esgotaria a memória", () => {
     expect(docxTooHeavy(zipOf("word/media/a.bin", Buffer.alloc(41 * 1024 * 1024)))).toBe(true);
     const zip64 = zipOf("word/document.xml", Buffer.from("<a/>")); zip64.writeUInt32LE(0xffffffff, zip64.length - 6);
     expect(docxTooHeavy(zip64)).toBe(true);
+    const xml = Buffer.from("<w:p/>".repeat(300_000));
+    for (const magic of [[0xff, 0xd8, 0xff, 0xe0], [0x89, 0x50, 0x4e, 0x47]]) expect(docxTooHeavy(zipOf("word/document.xml", Buffer.concat([Buffer.from(magic), xml])))).toBe(true); // imagem falsa
+    for (const [offset, size] of [[4, 2], [6, 2], [8, 2], [12, 4]] as const) { // cada campo que manda o leitor procurar o diretório ZIP64
+      const z = zipOf("word/document.xml", Buffer.from("<a/>"));
+      z.fill(0xff, z.length - 22 + offset, z.length - 22 + offset + size);
+      expect(docxTooHeavy(z), `campo +${offset}`).toBe(true);
+    }
+    expect(docxTooHeavy(zipOf("word/document.xml", Buffer.from(`<w:p ${'a="" '.repeat(600_000)}/>`)))).toBe(true); // uma marcação, muitos atributos
+    expect(docxTooHeavy(zipOf("word/document.xml", Buffer.from(`<w:t>${"texto ".repeat(2_200_000)}</w:t>`)))).toBe(true); // texto muito comprimido
+    expect(docxTooHeavy(zipOf("word/media/foto.jpg", randomBytes(30 * 1024 * 1024)))).toBe(false); // foto grande real
     expect(docxTooHeavy(Buffer.from("não é zip"))).toBe(true);
     expect(docxTooHeavy(await docxOf(Array.from({ length: 3000 }, (_, i) => `Parágrafo ${i} do edital sintético`)))).toBe(false);
   });
