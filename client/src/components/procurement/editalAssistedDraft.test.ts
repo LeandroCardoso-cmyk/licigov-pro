@@ -85,6 +85,12 @@ describe("tela do Edital", () => {
     expect(src).toContain("aiExecutionIds: [execution]");
     expect(src).toContain("handleGenerate(true, pendingRequest.current.execution, pendingRequest.current.okText)");
   });
+  it("proposta recebida e ainda não usada é reaproveitada; sem proposta nova ou sem o estado da minuta, a atual não é recomposta", () => {
+    const hook = readFileSync(path.resolve("client/src/components/procurement/EditalAssistedDraft.tsx"), "utf8");
+    expect(hook).toContain("if (unused.current?.scope === scope) return");
+    expect(src).toContain("if (n === 0 && latestDraft.current)");
+    expect(src).toContain("assisting || reviewUnknown ||");
+  });
   it("a IA só é chamada pela ação da pessoa: nenhum efeito dispara a proposta", () => {
     expect(src.match(/handleAssist\(\)/g)).toHaveLength(1);
     expect(src).not.toMatch(/useEffect\([^;]*handleAssist/);

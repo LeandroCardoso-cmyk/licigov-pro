@@ -341,6 +341,11 @@ export default function EditalWorkspace({
   const keptExecution = bound ? assistedExecutionOf(reviewQuery.data as ReviewStateView | undefined) : null;
   const pendingRequest = useRef<{ execution: string | null; okText?: string }>({ execution: null });
   const [assisting, setAssisting] = useState(false);
+  // Sem o estado da minuta atual não se sabe se ela tem sugestões: recompor agora poderia retirá-las sem aviso.
+  const reviewUnknown = bound && !!draft && !reviewQuery.data;
+  // A IA demora: ao terminar vale a minuta de AGORA (edição salva no intervalo exige confirmação para ser substituída).
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
   const handleGenerate = (confirmed = false, execution: string | null = keptExecution, okText?: string) => {
     if (!processId || !object.trim() || !paramsComplete) return;
     objectSent.current = object.trim();
@@ -350,7 +355,7 @@ export default function EditalWorkspace({
       pendingRequest.current = { execution, okText };
       if (!okText) assisted.setNotice(null);
       // Sugestões entrando ou saindo ⇒ a minuta vista sempre segue no pedido (o servidor decide se recompõe).
-      const seenHash = execution !== null || keptExecution !== null ? draft?.contentHash : recomposeHash;
+      const seenHash = execution !== null || keptExecution !== null ? latestDraft.current?.contentHash : recomposeHash;
       draftAtRequest.current = draft;
       followUp.clear();
       generateNotice.mutate({
@@ -364,7 +369,8 @@ export default function EditalWorkspace({
         ...(confirmed && seenHash ? { confirmReplace: true } : {}),
         ...(execution ? { aiExecutionIds: [execution] } : {}),
       }, {
-        onSuccess: () => { if (execution === null) assisted.clearSet(); if (okText) assisted.setNotice({ kind: "ok", text: okText }); },
+        onSuccess: () => { assisted.forgetUnused(); if (execution === null) assisted.clearSet(); if (okText) assisted.setNotice({ kind: "ok", text: okText }); },
+        onError: (e) => { if (isAssistedSourceChanged(e.message)) assisted.forgetUnused(); },
       });
       return;
     }
@@ -398,14 +404,17 @@ export default function EditalWorkspace({
     if (!bound || !trPin || assisting) return;
     setAssisting(true);
     try {
-      const { set, why } = await assisted.request({ ...boundParams, ...trPinsPayload(trPin) });
+      const answer = await assisted.request({ ...boundParams, ...trPinsPayload(trPin) });
+      if (!answer) return;
+      const { set, why } = answer;
       if (!set) {
         // Sem IA a minuta sai com os dados do processo; a que já existe não é tocada.
-        if (draft) assisted.setNotice({ kind: "error", text: `${why} A minuta atual foi mantida.` });
+        if (latestDraft.current) assisted.setNotice({ kind: "error", text: `${why} A minuta atual foi mantida.` });
         else handleGenerate(false, null, `Minuta elaborada só com os dados do processo, sem sugestões da IA. ${why}`);
         return;
       }
       const n = set.proposals.length;
+      if (n === 0 && latestDraft.current) { assisted.setNotice({ kind: "ok", text: "A IA não encontrou o que propor. A minuta atual foi mantida." }); return; }
       handleGenerate(false, n > 0 ? set.assistedDraftId ?? null : null, n > 0
         ? `Minuta assistida elaborada com ${n} ${n === 1 ? "sugestão marcada" : "sugestões marcadas"} para conferência. Nada foi registrado no processo.`
         : "A IA não encontrou o que propor; a minuta foi elaborada só com os dados do processo.");
@@ -642,8 +651,8 @@ export default function EditalWorkspace({
         )}
         {/* CTA: com pendências, o protagonismo é "Resolver pendências"; a geração existe, desabilitada, com o motivo visível. */}
         {canRecordScope && <EditalGenerateCta
-          cta={cta} bound={bound} pending={generateNotice.isPending} reason={generateBlockedReason} onGenerate={() => handleGenerate()}
-          disabled={!processId || !object.trim() || !paramsComplete || assisting || generateNotice.isPending || followUp.following || !bridgeGate.allowed || !genReady.ready || !!regenerationBlock}
+          cta={cta} bound={bound} pending={generateNotice.isPending} reason={generateBlockedReason ?? (reviewUnknown ? "Aguardando o estado da minuta atual. Se demorar, recarregue a página." : undefined)} onGenerate={() => handleGenerate()}
+          disabled={!processId || !object.trim() || !paramsComplete || assisting || reviewUnknown || generateNotice.isPending || followUp.following || !bridgeGate.allowed || !genReady.ready || !!regenerationBlock}
           assist={bound ? {
             pending: assisting || (generateNotice.isPending && !!generateNotice.variables?.aiExecutionIds?.length && generateNotice.variables.aiExecutionIds[0] !== keptExecution),
             hasSuggestions: keptExecution !== null, onAssist: () => void handleAssist(),

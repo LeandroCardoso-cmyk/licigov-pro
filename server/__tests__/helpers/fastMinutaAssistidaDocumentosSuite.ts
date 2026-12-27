@@ -31,7 +31,6 @@ const ORG_R2 = 995533;
 const WS = { modality: "pregao", form: "eletronico", platform: "bll" } as const;
 const EVIDENCE_DIR = process.env.MA02_EVIDENCE_DIR;
 const BLANK = "A unidade precisa repor o estoque de material de expediente para manter o expediente administrativo em funcionamento.";
-const OBJECT_LINE = `Objeto: ${SYNTHETIC_OBJECT}`;
 const technical = (valor: string): FakeAnswer => ({ valor, evidencia: "" });
 
 const CONTRACTOR = "Entregar o material novo, em embalagem íntegra e identificada, substituir o que apresentar defeito ou divergência e orientar a unidade sobre a guarda adequada.";
@@ -52,7 +51,7 @@ export const DOCUMENT_ANSWERS: Record<"etp" | "tr" | "edital", Record<string, Fa
     "etp.publicoAtendido": writing(`As unidades administrativas atendidas pela ${UNIT}.`, `Unidade solicitante: ${UNIT}`),
     "etp.requisitosContratacao": writing("O material deve ser novo, sem uso anterior, e vir na embalagem original do fabricante.", MATERIAL),
     "etp.resultadosPretendidos": writing("Manter o estoque de material de expediente abastecido e o expediente administrativo sem interrupção."),
-    "etp.descricaoSolucao": writing(SOLUTION),
+    "etp.descricaoSolucao": technical(SOLUTION),
     "etp.quadroAlternativas": technical("Alternativas a avaliar: compra com entrega única; compra com entregas parceladas; e atendimento por contrato já existente no órgão, se houver."),
     "etp.cicloVidaObjeto": technical(LIFE), "etp.criteriosSustentabilidade": technical(GREEN),
     "etp.impactosAmbientais": technical("O uso e o descarte do material podem gerar resíduos de papel, plástico e embalagem."),
@@ -61,7 +60,7 @@ export const DOCUMENT_ANSWERS: Record<"etp" | "tr" | "edital", Record<string, Fa
     "etp.mapaRiscos": technical("Riscos usuais: atraso na entrega, tratado com acompanhamento e cobrança formal; material em desacordo, tratado com conferência e substituição; e consumo acima do previsto, tratado com controle de estoque."),
   },
   tr: {
-    ...delivery, "etp.descricaoSolucao": writing(SOLUTION), "etp.cicloVidaObjeto": technical(LIFE), "etp.criteriosSustentabilidade": technical(GREEN),
+    ...delivery, "etp.descricaoSolucao": technical(SOLUTION), "etp.cicloVidaObjeto": technical(LIFE), "etp.criteriosSustentabilidade": technical(GREEN),
     "tr.especificacaoTecnicaDetalhada": factAnswers.material,
     "tr.requisitosQualidadeDesempenho": writing("O material deve ser novo, sem uso anterior, e chegar em condições normais de uso.", MATERIAL),
     "contratacao.obrigacoesEspecificasContratado": technical(CONTRACTOR), "contratacao.obrigacoesEspecificasContratante": technical(CONTRACTING),
@@ -144,7 +143,6 @@ export const fastMinutaAssistidaDocumentosSuite = (STORED: Map<string, Buffer>) 
     const p = await w.scarceProcess();
     for (const kind of CHAIN) {
       useAnswers(kind);
-      if (kind === "etp" || kind === "tr") ai.state.extra = { ...ai.state.extra, "etp.descricaoSolucao": writing(SOLUTION, OBJECT_LINE) };
       const set = await propose(op, p, kind);
       expect(set.proposals.filter((x: any) => x.kind === "fato_extraido")).toEqual([]);
       await compose(op, p, kind, set.assistedDraftId);
@@ -280,14 +278,16 @@ export const fastMinutaAssistidaDocumentosSuite = (STORED: Map<string, Buffer>) 
     const DELIVERY_LINE = factAnswers.deliveryTerm.evidencia;
     const cases: Record<"etp" | "tr" | "edital", Record<string, FakeAnswer>> = {
       etp: {
-        "etp.descricaoSolucao": writing("A solução escolhida foi aprovada pela autoridade competente e é a contratação mais adequada."),
+        "etp.descricaoSolucao": technical("A solução é a mais vantajosa após comparação com as alternativas e deve atender às normas ABNT."),
         "etp.quadroAlternativas": technical("Foi realizado levantamento de mercado com três fornecedores e a compra direta é mais vantajosa."),
         "etp.criteriosSustentabilidade": technical("Exigir certificação do Inmetro e atendimento à norma técnica ABNT vigente para o material."),
         "decisao.etpConclusao": technical("A contratação é viável e deve prosseguir para a licitação na modalidade pregão."),
       },
       tr: {
-        "contratacao.prazoExecucao": { valor: "30 dias", evidencia: payment }, "contratacao.formaFornecimento": { valor: "entrega parcelada", evidencia: DELIVERY_LINE },
-        "contratacao.localEntrega": { valor: "setor de compras", evidencia: payment },
+        "contratacao.prazoExecucao": { valor: "30 dias", evidencia: "30 dias após a entrega" }, "contratacao.formaFornecimento": { valor: "entrega parcelada", evidencia: DELIVERY_LINE },
+        "contratacao.localEntrega": { valor: "setor de compras", evidencia: "após a entrega no setor de compras" },
+        "contratacao.marcoInicialExecucao": { valor: "após a entrega", evidencia: payment },
+        "processo.quadroItensContratacao": { valor: "30 dias", evidencia: payment },
         "contratacao.criterioMedicao": technical("A medição seguirá o valor estimado de R$ 10.000,00 e o preço de mercado do material."),
         "julgamento.formaSelecaoFornecedor": { valor: "Pregão eletrônico pelo menor preço", evidencia: DELIVERY_LINE },
       },

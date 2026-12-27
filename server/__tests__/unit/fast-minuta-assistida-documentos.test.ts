@@ -29,8 +29,33 @@ describe("fatos de entrega", () => {
   });
 });
 
+describe("trecho recortado pela IA ou de outro assunto", () => {
+  it.each([
+    ["contratacao.prazoExecucao", "30 dias", "30 dias após a entrega"],
+    ["contratacao.localEntrega", "setor de compras", "após a entrega no setor de compras"],
+    ["contratacao.prazoExecucao", "45 dias", "O fornecedor atual entrega em 45 dias"],
+    ["contratacao.marcoInicialExecucao", "recebimento da nota fiscal", "contado do recebimento da nota fiscal"],
+    ["contratacao.marcoInicialExecucao", "assinatura do contrato", "A vigência será contada a partir da assinatura do contrato"],
+    ["contratacao.marcoInicialExecucao", "assinatura do contrato", "a partir da assinatura do contrato"],
+    ["processo.quadroItensContratacao", "15 dias", "no prazo de 15 dias"],
+    ["processo.quadroItensContratacao", "20 resmas", "Restam em estoque 20 resmas de papel"],
+    ["processo.quadroItensContratacao", "100 resmas de papel a R$ 25,00 cada", "Aquisição de 100 resmas de papel a R$ 25,00 cada"],
+  ])("%s não aceita %s de: %s", (campo, valor, trecho) => {
+    expect(value(TR_PROPOSAL_POLICY, campo, valor, trecho)).toBeNull();
+  });
+  it("o pedido legítimo continua aceito", () => {
+    const start = "A entrega será em 15 dias, contados do recebimento da ordem de fornecimento.";
+    expect(value(TR_PROPOSAL_POLICY, "contratacao.prazoExecucao", "15 dias", start)).toBe("15 dias");
+    expect(value(TR_PROPOSAL_POLICY, "contratacao.marcoInicialExecucao", "recebimento da ordem de fornecimento", start)).toBe("recebimento da ordem de fornecimento");
+    const items = "Solicitamos a aquisição de 120 resmas de papel A4 e 300 canetas azuis.";
+    expect(value(TR_PROPOSAL_POLICY, "processo.quadroItensContratacao", "120 resmas de papel A4 e 300 canetas azuis", items)).not.toBeNull();
+  });
+});
+
 describe("sugestões técnicas", () => {
   it.each([
+    ["etp.descricaoSolucao", "A solução escolhida é o fornecimento parcelado, a mais vantajosa após comparação com as alternativas."],
+    ["etp.descricaoSolucao", "O material deve atender às normas ABNT, conforme pesquisa de mercado realizada pelo órgão."],
     ["etp.criteriosSustentabilidade", "Exigir certificação do Inmetro para todos os materiais entregues ao órgão."],
     ["etp.quadroAlternativas", "Foi feita pesquisa com três fornecedores e a compra direta se mostrou a melhor alternativa."],
     ["etp.mapaRiscos", "Risco de atraso, já que o contrato anterior registrou o preço de R$ 10,00 por unidade."],

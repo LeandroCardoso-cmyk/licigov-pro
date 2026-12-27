@@ -8,7 +8,7 @@ import type { VariableDef2 } from "./variableCatalog2";
 export function operationalText(raw: string): string {
   let t = raw.split(" — ")[0].split(";")[0];
   t = t.replace(/\[[^\]]*\]?/g, " ")
-    .replace(/\(([^()]*)\)/g, (m, inner: string) => (/[A-Z]{2,}_[A-Z_]+|mestre|nasce desativad|PENDÊNCIA|exibição conforme/i.test(inner) ? "" : m))
+    .replace(/\(([^()]*)\)/g, (m, inner: string) => (/[A-Z]{2,}_[A-Z_]+|mestre|nasce desativad|PENDÊNCIA|PENDENTE:|exibição conforme/i.test(inner) ? "" : m))
     .replace(/\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/g, " ");
   if ((t.match(/\(/g) ?? []).length > (t.match(/\)/g) ?? []).length) t = t.slice(0, t.lastIndexOf("("));
   t = t.replace(/:\s*(?:[A-ZÀ-Ú]{3,}\s*){2,}$/u, "");   // ex.: ": PADRÃO ATIVO" (nota de curadoria, não pergunta)

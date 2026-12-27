@@ -1795,8 +1795,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalWorkspace.tsx": {
-    "mtime": 1798398431.3445833,
-    "ast_hash": "330f5e9df554fa95de4fb51e5a5ea333",
+    "mtime": 1798400298.8428092,
+    "ast_hash": "ea7e849751283ad96cc665f65c931f11",
     "semantic_hash": ""
   },
   "client/src/components/procurement/GroundingNotice.tsx": {
@@ -7035,8 +7035,8 @@
     "semantic_hash": ""
   },
   "server/db/procurement.ts": {
-    "mtime": 1798247842.9431832,
-    "ast_hash": "bc878780bed0325089e33fdfc66a4715",
+    "mtime": 1798400288.1299703,
+    "ast_hash": "9262491c9ea59a199c059bf3f040ef25",
     "semantic_hash": ""
   },
   "server/db/procurementContext.ts": {
@@ -14115,8 +14115,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer2.ts": {
-    "mtime": 1798395486.1557436,
-    "ast_hash": "99d6424f3f56d9369d2986a203258a39",
+    "mtime": 1798400326.6748393,
+    "ast_hash": "9ae8aaea9b745c8b3edae748c1c52386",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composerRequirements.ts": {
@@ -14985,8 +14985,8 @@
     "semantic_hash": ""
   },
   "server/domain/priceResearchParser.ts": {
-    "mtime": 1798247842.973141,
-    "ast_hash": "a8e03a839a5f3164252db4128cbbd2ce",
+    "mtime": 1798400314.4306211,
+    "ast_hash": "7b29d0d4aa110d69648d177a310f11ad",
     "semantic_hash": ""
   },
   "server/__tests__/unit/m8-dfd-justification-contract.test.ts": {
@@ -18815,8 +18815,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedBlockingFields.ts": {
-    "mtime": 1798394771.7523773,
-    "ast_hash": "08491c2c2909ee2bbfa97cb81d926d20",
+    "mtime": 1798400288.1299703,
+    "ast_hash": "23f93030522b6d2021cf9767a213e3e8",
     "semantic_hash": ""
   },
   "shared/ppTableRules.ts": {
@@ -19155,13 +19155,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/dfd-ai-bridge-01-mysql-smoke.test.ts": {
-    "mtime": 1798398431.3445833,
-    "ast_hash": "10a51b8612277a6ee92232d44d036792",
+    "mtime": 1798400314.4320922,
+    "ast_hash": "fba3903007e8e0cbeea6f753a222b52b",
     "semantic_hash": ""
   },
   "server/domain/dfdFieldProposalContract.ts": {
-    "mtime": 1798395615.3393147,
-    "ast_hash": "353b48f7bf11c0eae30f71d2ba9973d6",
+    "mtime": 1798400298.8462832,
+    "ast_hash": "25a611da5c25920e5bbc178f0e3fd771",
     "semantic_hash": ""
   },
   "server/services/authoring/dfdFieldProposalService.ts": {
@@ -19260,8 +19260,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/operationalLabels.ts": {
-    "mtime": 1798394771.7443774,
-    "ast_hash": "10238b0956c32706f838b36aa9adac2d",
+    "mtime": 1798400298.8620577,
+    "ast_hash": "d6035ee57ea5a96987a61b99a94ab80e",
     "semantic_hash": ""
   },
   "server/domain/opinionReportStarter.ts": {
@@ -19310,8 +19310,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.procurement.ts": {
-    "mtime": 1798394771.7443774,
-    "ast_hash": "7bb8ed14f46e053269e6aa9e0673fc57",
+    "mtime": 1798400298.8620875,
+    "ast_hash": "4e918b7c3ceb6bb90d61d07f0f9c808d",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.ts": {
@@ -19340,8 +19340,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/draftFacts.procurement.ts": {
-    "mtime": 1798394771.7523773,
-    "ast_hash": "d307359af9d415e51a326d69c18abb15",
+    "mtime": 1798400288.1299703,
+    "ast_hash": "8b2618c4163f13c4d516c7889f4881c2",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/draftFacts.ts": {
@@ -19385,8 +19385,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/minutaAssistidaAi.ts": {
-    "mtime": 1798396138.8174484,
-    "ast_hash": "1e6033224603e224040f683246061ecf",
+    "mtime": 1798400298.8620577,
+    "ast_hash": "bf71871eade2f3e7c735d7df0d2e54e0",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/minutaAssistidaFixture.ts": {
@@ -19410,8 +19410,8 @@
     "semantic_hash": ""
   },
   "server/domain/documentProposalPolicies/etp.ts": {
-    "mtime": 1798398431.3485835,
-    "ast_hash": "7cd93cd8afffe07e249f1f6b6f2f40b3",
+    "mtime": 1798400298.8428304,
+    "ast_hash": "de0f5a794f07e3ade11cc77f4efcad41",
     "semantic_hash": ""
   },
   "server/domain/documentProposalPolicies/human.ts": {
@@ -19420,13 +19420,13 @@
     "semantic_hash": ""
   },
   "server/domain/documentProposalPolicies/pesquisaPrecos.ts": {
-    "mtime": 1798395615.338697,
-    "ast_hash": "82cce7ac503b6edad96cb555410b3e89",
+    "mtime": 1798400288.1299703,
+    "ast_hash": "48051f96cd18372bd77eb24784ddaa45",
     "semantic_hash": ""
   },
   "server/domain/documentProposalPolicies/tr.ts": {
-    "mtime": 1798398431.3485835,
-    "ast_hash": "f269f593313da35e16ab54fa7b659c4e",
+    "mtime": 1798400298.8428767,
+    "ast_hash": "11d80b8ff6a01292b61e8f1d475cc40c",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/assistedDraft.ts": {
@@ -19455,28 +19455,53 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalAssistedDraft.tsx": {
-    "mtime": 1798398431.3445833,
-    "ast_hash": "7e52f2139fafc1a1fe55d432a48194b7",
+    "mtime": 1798400298.8427613,
+    "ast_hash": "907650928af10d811f48c85aa046aaa5",
     "semantic_hash": ""
   },
   "client/src/components/procurement/editalAssistedDraft.test.ts": {
-    "mtime": 1798398431.3445833,
-    "ast_hash": "8d5f9bc8da60e84b0c7232a0c698436c",
+    "mtime": 1798400298.8428304,
+    "ast_hash": "b0d29f435b00b688655b19d3cdd86e6d",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/fastMinutaAssistidaDocumentosSuite.ts": {
-    "mtime": 1798398505.6543376,
-    "ast_hash": "cf79a87df1af3f2fda4beb0fdac5660e",
+    "mtime": 1798400298.8428304,
+    "ast_hash": "e1feaa9275157d37bf1cd5f72826373d",
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-assistida-documentos.test.ts": {
-    "mtime": 1798398431.3445833,
-    "ast_hash": "b7c0603c90155d7ceea432b0605b970a",
+    "mtime": 1798400298.8428304,
+    "ast_hash": "cf6b9989c5a79bc3b0b84e90997dffbf",
     "semantic_hash": ""
   },
   "server/domain/documentProposalPolicies/shared.ts": {
-    "mtime": 1798398431.3485835,
-    "ast_hash": "1d8b321b0aab5924e57b6276d63e4c50",
+    "mtime": 1798400298.8428712,
+    "ast_hash": "3f0fa2455b4724c401911d3b91615326",
+    "semantic_hash": ""
+  },
+  "server/__tests__/helpers/minutaAssistidaPesquisaSuite.ts": {
+    "mtime": 1798400288.1299703,
+    "ast_hash": "217649694d6f4e03a11cbea4f863908d",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/fast-minuta-price-sources.test.ts": {
+    "mtime": 1798400288.1299703,
+    "ast_hash": "68a502b72953fc27780fdcb74e36bcf1",
+    "semantic_hash": ""
+  },
+  "server/db/priceResearchSources.ts": {
+    "mtime": 1798400288.1299703,
+    "ast_hash": "aac6a144e231c054483425d001e9227e",
+    "semantic_hash": ""
+  },
+  "server/domain/priceResearchSources.ts": {
+    "mtime": 1798400288.1299703,
+    "ast_hash": "188995901107c5df456cdfac477ddf19",
+    "semantic_hash": ""
+  },
+  "server/services/institutionalTemplates/priceResearchSourcesService.ts": {
+    "mtime": 1798400288.1299703,
+    "ast_hash": "285748c959975238f80ef516a81e3e0d",
     "semantic_hash": ""
   }
 }

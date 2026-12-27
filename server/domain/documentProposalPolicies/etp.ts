@@ -1,7 +1,7 @@
 /** ETP — política das propostas assistidas por campo do catálogo (nomes exatos). Puro. */
 import { REQUESTING_UNIT_POLICY, type ProposalPolicy } from "../dfdFieldProposalContract";
 import { human } from "./human";
-import { ITEMS_AS_WRITTEN, SOLUTION_LIFE_CYCLE, SUSTAINABILITY } from "./shared";
+import { ITEMS_AS_WRITTEN, SOLUTION_AS_A_WHOLE, SOLUTION_LIFE_CYCLE, SUSTAINABILITY } from "./shared";
 
 /** Campo fora da lista = decisão humana (nunca recebe valor; a tela mostra a pergunta com o rótulo do catálogo). */
 export const ETP_PROPOSAL_POLICY: ProposalPolicy = {
@@ -16,7 +16,7 @@ export const ETP_PROPOSAL_POLICY: ProposalPolicy = {
   "etp.memoriaCalculoQuantidades": { mode: "fact", question: "Como as quantidades foram calculadas?", instruction: "a memória de cálculo das quantidades, copiada do documento", cue: /consum|m[ée]dia|anterior|\bbase\b|calcul|estimad|hist[óo]ric|levantament|\bpor\s+(alun|escol|unidad|servidor|m[êe]s)/i, min: 15, max: 400 },
   "etp.documentosSuporteQuantidades": { mode: "fact", question: "Que documentos comprovam as quantidades?", instruction: "os documentos que dão suporte às quantidades, copiados do documento", cue: /document|planilha|relat[óo]rio|anexo|levantament|mapa|controle/i, min: 8, max: 1000 },
   "etp.manutencaoAssistencia": { mode: "fact", question: "Que manutenção ou assistência técnica será exigida?", instruction: "a manutenção ou assistência técnica exigida, copiada do documento", cue: /assist[êe]ncia|manuten/i, min: 8, max: 400 },
-  "etp.descricaoSolucao": { mode: "writing", question: "Qual solução atende à necessidade, como um todo?", instruction: "a solução pedida como um todo, a partir do objeto e do que a fonte descreve (fornecimento, entrega e uso), como proposta a confirmar e sem afirmar que foi escolhida, comparada ou considerada vantajosa" },
+  "etp.descricaoSolucao": SOLUTION_AS_A_WHOLE,
   "etp.quadroAlternativas": { mode: "technical", question: "Que alternativas de solução foram avaliadas?", instruction: "as alternativas de solução a avaliar para esse tipo de objeto, começando por \"Alternativas a avaliar:\", sem indicar escolha, resultado nem fornecedor" },
   "etp.cicloVidaObjeto": SOLUTION_LIFE_CYCLE,
   "etp.criteriosSustentabilidade": SUSTAINABILITY,

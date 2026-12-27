@@ -27,7 +27,10 @@ export const ASSISTED_ANSWERS: Record<AssistedKind, Record<string, FakeAnswer>> 
     "dfd.interessePublico": writing("A contratação contribui para a continuidade do expediente administrativo e do atendimento prestado à população."),
     "dfd.consequenciasNaoAtendimento": writing("Sem a reposição do estoque, as rotinas administrativas tendem a ficar prejudicadas pela falta de material."),
   },
-  etp: {}, pesquisa_precos: {}, tr: {}, edital: {},
+  etp: {}, pesquisa_precos: {
+    "processo.secretariaRequisitante": unit, "processo.quadroItensContratacao": quantity,
+    "pesquisaPrecos.analiseEscalaLocal": writing("A entrega única no almoxarifado tende a concentrar o frete e pode reduzir o custo do fornecimento.", DELIVERY_LINE),
+  }, tr: {}, edital: {},
 };
 
 export function fakeAssistedAi() {

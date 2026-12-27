@@ -1,17 +1,23 @@
 /** Regras iguais em mais de um documento: o mesmo campo tem a mesma pergunta e a mesma instrução no ETP, no TR e no Edital. */
 import type { FieldPolicy } from "../dfdFieldProposalContract";
 
-/** Itens escritos no documento: aparecem na minuta como extraídos; o quadro continua sendo preenchido em Itens da contratação. */
+/** Itens escritos no documento: aparecem na minuta como extraídos; o quadro continua sendo preenchido em Itens da contratação. Preço, prazo e saldo de estoque não são item pedido. */
 export const ITEMS_AS_WRITTEN: FieldPolicy = {
-  mode: "fact", question: "Quais são os itens, com quantidade e unidade?", instruction: "os itens pedidos, com quantidade e unidade, em um único trecho contínuo", cue: /\d+\s+\p{L}{2,}/u, min: 5, max: 1000,
+  mode: "fact", question: "Quais são os itens, com quantidade e unidade?", instruction: "os itens pedidos, com quantidade e unidade, em um único trecho contínuo, sem preço",
+  cue: /^(?!.*(?:r\$|\d\s*%|\d+\s*(?:\([^)]*\)\s*)?(?:dias?|m[êe]s(?:es)?|anos?|horas?)(?!\p{L})|em\s+estoque|saldo|rest(?:am|a|ou|aram)(?!\p{L})|dispon[íi]ve(?:l|is))).*\d+\s+\p{L}{2,}/iu, min: 5, max: 1000,
 };
 
-/** Entrega: o trecho de apoio precisa tratar de entrega ou execução e não de outro prazo do mesmo documento (na dúvida, o campo continua pendente). */
-const DELIVERY = /^(?!.*(?:pagamento|vig[êe]ncia|garantia|validade|resposta|proposta|or[çc]amento)).*(?:entreg|execu|fornec)/iu;
+/**
+ * Entrega: o trecho de apoio precisa tratar da entrega ou execução pedida, e não de outro prazo do documento, de fato contado DEPOIS da entrega nem do
+ * fornecedor atual (na dúvida, o campo continua pendente).
+ */
+const DELIVERY = /^(?!.*(?:pagamento|nota\s+fiscal|fatura|liquida[çc]|vig[êe]ncia|garantia|validade|resposta|proposta|or[çc]amento|(?:ap[óo]s|depois\s+d|contad\p{L}*\s+d|a\s+partir\s+d)[aeo]?\s*(?:a\s+|o\s+)?(?:entrega|execu[çc][ãa]o|fornecimento)(?!\p{L})|(?:fornecedor|contratad[oa]|contrato|empresa)\s+(?:atual|vigente|anterior)|atualmente)).*(?:entreg|execu|fornec)/iu;
+/** O marco exige, no mesmo trecho, a entrega e o evento que inicia a contagem. */
+const START = new RegExp(`${DELIVERY.source}(?<=^.*(?:contad|a\\s+partir|ap[óo]s).*)`, "iu");
 export const DELIVERY_POLICIES = {
   "contratacao.formaFornecimento": { mode: "fact", question: "O fornecimento será em entrega única ou parcelada?", instruction: "só a forma de fornecimento (por exemplo, entrega única ou parcelada)", cue: DELIVERY, min: 5, max: 120 },
   "contratacao.prazoExecucao": { mode: "fact", question: "Qual o prazo de entrega ou de execução?", instruction: "só o prazo de entrega ou de execução: o número e a unidade de tempo", cue: DELIVERY, min: 4, max: 40 },
-  "contratacao.marcoInicialExecucao": { mode: "fact", question: "A partir de que evento o prazo de entrega é contado?", instruction: "o evento a partir do qual o prazo de entrega é contado", cue: /contad|a\s+partir|ap[óo]s/i, min: 5, max: 200 },
+  "contratacao.marcoInicialExecucao": { mode: "fact", question: "A partir de que evento o prazo de entrega é contado?", instruction: "o evento a partir do qual o prazo de entrega é contado", cue: START, min: 5, max: 200 },
   "contratacao.localEntrega": { mode: "fact", question: "Onde o objeto será entregue ou executado?", instruction: "só o local de entrega ou de execução", cue: DELIVERY, min: 5, max: 250 },
 } as const satisfies Readonly<Record<string, FieldPolicy>>;
 
@@ -26,4 +32,8 @@ export const CONTRACTOR_DUTIES: FieldPolicy = {
 };
 export const CONTRACTING_PARTY_DUTIES: FieldPolicy = {
   mode: "technical", question: "Que obrigações são próprias do contratante neste objeto?", instruction: "as obrigações do contratante próprias desse tipo de objeto, além das cláusulas gerais do modelo",
+};
+/** Texto genérico derivado do objeto: passa pelo filtro das sugestões técnicas (sem norma, pesquisa, comparação ou vantagem). */
+export const SOLUTION_AS_A_WHOLE: FieldPolicy = {
+  mode: "technical", question: "Qual é a solução contratada, como um todo?", instruction: "a solução pedida como um todo, a partir do objeto (fornecimento, entrega e uso), como proposta a confirmar e sem afirmar que foi escolhida, comparada ou considerada vantajosa",
 };

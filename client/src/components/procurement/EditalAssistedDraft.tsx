@@ -31,28 +31,35 @@ export interface AssistedNotice { readonly kind: "ok" | "error"; readonly text: 
 export function useEditalAssistedDraft(processId: string) {
   const propose = trpc.procurementProcess.proposeDocumentFields.useMutation();
   const attempt = React.useRef<{ scope: string; key: string } | null>(null);
+  /** Proposta já recebida que ainda não entrou na minuta (confirmação cancelada, conflito): o próximo pedido igual a reaproveita, sem nova chamada de IA. */
+  const unused = React.useRef<{ scope: string; set: DfdProposalSet } | null>(null);
+  const current = React.useRef(processId);
+  current.current = processId;
   const [set, setSet] = React.useState<DfdProposalSet | null>(null);
   const [notice, setNotice] = React.useState<AssistedNotice | null>(null);
-  React.useEffect(() => { attempt.current = null; setSet(null); setNotice(null); }, [processId]);
+  React.useEffect(() => { attempt.current = null; unused.current = null; setSet(null); setNotice(null); }, [processId]);
 
-  /** `null` ⇒ a IA não respondeu (o motivo vem em `why`). */
-  const request = async (edital: NonNullable<ProposeInput["edital"]>): Promise<{ readonly set: DfdProposalSet | null; readonly why: string }> => {
+  /** `set` nulo ⇒ a IA não respondeu (o motivo vem em `why`); resultado nulo ⇒ a tela já é de outro processo. */
+  const request = async (edital: NonNullable<ProposeInput["edital"]>): Promise<{ readonly set: DfdProposalSet | null; readonly why: string } | null> => {
     setNotice(null);
     // Outra escolha de modelo ou de TR é outro pedido.
     const scope = JSON.stringify([processId, edital]);
+    if (unused.current?.scope === scope) return { set: unused.current.set, why: "" };
     if (attempt.current?.scope !== scope) attempt.current = { scope, key: crypto.randomUUID() };
     try {
       const r = await propose.mutateAsync({ processId, documentKind: "edital", idempotencyKey: attempt.current.key, edital }) as DfdProposalSet;
+      if (current.current !== processId) return null;
       attempt.current = null;
-      setSet(r);
+      if (r.proposals.length > 0) { unused.current = { scope, set: r }; setSet(r); }
       return { set: r, why: "" };
     } catch (e) {
+      if (current.current !== processId) return null;
       const err = e as { message?: string; data?: { code?: string } };
       if (proposalAttemptEnded(err)) attempt.current = null;
-      return { set: null, why: err.data?.code ? plainMessage(err.message) ?? "A IA não respondeu." : "A IA não respondeu." };
+      return { set: null, why: (err.data?.code ? plainMessage(err.message) ?? "A IA não respondeu" : "A IA não respondeu").replace(/\s*[.!]*$/, ".") };
     }
   };
-  return { proposing: propose.isPending, set, clearSet: () => setSet(null), notice, setNotice, request };
+  return { proposing: propose.isPending, set, clearSet: () => setSet(null), forgetUnused: () => { unused.current = null; }, notice, setNotice, request };
 }
 
 /** Sugestões que acabaram de entrar na minuta, com a origem de cada uma. Só leitura: a conferência é no texto da minuta. */

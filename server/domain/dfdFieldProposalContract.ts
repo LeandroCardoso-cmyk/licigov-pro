@@ -195,6 +195,8 @@ const TECHNICAL_FORBIDDEN = new RegExp([
   "vi[áa]vel", "viabilidade", "invi[áa]vel", "n[ãa]o\\s+se\\s+aplica", "inaplic[áa]vel", "n[ãa]o\\s+h[áa]", "inexist",
   "marca(?!\\p{L})", "marcas(?!\\p{L})", "fabricante\\s+\\p{Lu}", "habilita[çc]", "atestado", "certid", "certifica", "qualifica[çc][ãa]o\\s+(?:t[ée]cnica|econ[ôo]mic)",
   "preg[ãa]o", "concorr[êe]ncia", "modalidade", "crit[ée]rio\\s+de\\s+julgamento", "maior\\s+desconto", "registro\\s+de\\s+pre", "parcelament", "fracionament", "lote\\s+[úu]nico", "consórcio", "subcontrat",
+  "(?:mais|melhor)\\s+(?:adequad|indicad|alternativa|solu[çc])", "(?:solu[çc][ãa]o|alternativa)\\s+(?:escolhid|adotad|selecionad|recomendad)", "deve(?:r[áa])?\\s+ser\\s+a\\s+(?:solu[çc][ãa]o|alternativa)", "ap[óo]s\\s+compara",
+  "j[áa]\\s+(?:est[áa]|existe|disp[õo]e|possui|h[áa])(?!\\p{L})", "(?:probabilidade|impacto)\\s+(?:alt|m[ée]di|baix)", "multa", "garantia\\s+(?:contratual|de\\s+execu)",
   "assinad", "assinatura", "parecer", "autoridade\\s+competente\\s+\\p{L}+(?:ou|iu|eu)(?!\\p{L})",
 ].map((x) => `(?<!\\p{L})(?:${x})`).join("|"), "iu");
 const UNSAFE = /https?:|www\.|@|<[a-z/!]|\]\(/i;
@@ -250,6 +252,13 @@ function requestedDate(source: string, iso: string, cue: RegExp): boolean {
   }));
 }
 
+/** O trecho pode vir recortado: a regra do campo vale para a frase inteira do documento de onde ele saiu. Trecho com mais de uma frase vale como veio. */
+function cueHolds(source: string, excerpt: string, cue: RegExp): boolean {
+  if (!cue.test(excerpt)) return false;
+  const sentences = unwrap(source).split(/\n+|(?<=[.;!?])\s+(?=\p{Lu})/u).filter((x) => containsLiteral(x, excerpt));
+  return sentences.length === 0 || sentences.some((x) => cue.test(x));
+}
+
 export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, p: InterpretInput): DfdProposalResult {
   const rules = p.policy ?? DFD_PROPOSAL_POLICY;
   const pending = new Map(p.pending.map((f) => [f.name, f]));
@@ -299,7 +308,7 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
         final = iso;
       } else {
         if (value.length > (policy.max ?? 1000) || value.length < (policy.min ?? 1) || UNSAFE.test(value) || !containsLiteral(evidence.excerpt, value)) { drop("valor_nao_literal"); continue; }
-        if (policy.cue && !policy.cue.test(evidence.excerpt)) { drop("sem_evidencia_na_fonte"); continue; }
+        if (policy.cue && !cueHolds(doc ?? "", evidence.excerpt, policy.cue)) { drop("sem_evidencia_na_fonte"); continue; }
         if (r.campo === QUANTITY && (numbersOf(value).size === 0 || !/\p{L}{2}/u.test(value) || /r\$|of[íi]cio/i.test(value))) { drop("nao_informado"); continue; }
       }
       const reg = registered.get(r.campo);

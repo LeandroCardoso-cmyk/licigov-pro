@@ -1,13 +1,13 @@
 /** TR — política das propostas assistidas por campo do catálogo (nomes exatos). Puro. */
 import { REQUESTING_UNIT_POLICY, type ProposalPolicy } from "../dfdFieldProposalContract";
 import { human } from "./human";
-import { CONTRACTING_PARTY_DUTIES, CONTRACTOR_DUTIES, DELIVERY_POLICIES, ITEMS_AS_WRITTEN, SOLUTION_LIFE_CYCLE, SUSTAINABILITY } from "./shared";
+import { CONTRACTING_PARTY_DUTIES, CONTRACTOR_DUTIES, DELIVERY_POLICIES, ITEMS_AS_WRITTEN, SOLUTION_AS_A_WHOLE, SOLUTION_LIFE_CYCLE, SUSTAINABILITY } from "./shared";
 
 export const TR_PROPOSAL_POLICY: ProposalPolicy = {
   "processo.secretariaRequisitante": REQUESTING_UNIT_POLICY,
   "processo.quadroItensContratacao": ITEMS_AS_WRITTEN,
   ...DELIVERY_POLICIES,
-  "etp.descricaoSolucao": { mode: "writing", question: "Qual é a solução contratada, como um todo?", instruction: "a solução pedida como um todo, a partir do objeto e do que a fonte descreve (fornecimento, entrega e uso), como proposta a confirmar e sem afirmar que foi escolhida, comparada ou considerada vantajosa" },
+  "etp.descricaoSolucao": SOLUTION_AS_A_WHOLE,
   "etp.cicloVidaObjeto": SOLUTION_LIFE_CYCLE,
   "etp.criteriosSustentabilidade": SUSTAINABILITY,
   "tr.especificacaoTecnicaDetalhada": { mode: "fact", question: "Qual a especificação técnica do objeto?", instruction: "a especificação técnica, copiada do documento", min: 20, max: 400 },

@@ -518,7 +518,9 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
     case "dataTable": {
       const def = findVariable2(ctx.catalog, n.source);
       const rows = ctx.values[n.source] as readonly Record<string, unknown>[] | undefined;
-      if (def && rows === undefined && ctx.gaps.has(n.source)) return [{ k: "paragraph", text: [fieldSuggestion(def, ctx) ?? draftGapMark(def, n.source)], num: null }];
+      // O texto extraído já apareceu no primeiro quadro; o segundo pede outra coisa (ex.: enquadramento de cada item) e a repetição pareceria respondê-la.
+      const shownAbove = ctx.suggested.recorded.has(fieldSuggestionKey(n.source));
+      if (def && rows === undefined && ctx.gaps.has(n.source)) return [{ k: "paragraph", text: [(shownAbove ? null : fieldSuggestion(def, ctx)) ?? draftGapMark(def, n.source)], num: null }];
       if (!def || rows === undefined) return [{ k: "paragraph", text: [def?.absentText ?? draftGapMark(def, n.tableKey)], num: null }];
       // HOM20-COMP-01 — coluna condicionada a decisão PENDENTE: não é exibida (nunca presume, ex.: orçamento sigiloso) e o marcador fica explícito.
       const pendingColumns: string[] = [];
