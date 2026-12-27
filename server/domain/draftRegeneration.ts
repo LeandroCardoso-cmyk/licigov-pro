@@ -111,7 +111,7 @@ export function humanEditRefusalMessage(
   kind: "etp" | "tr" | "edital", state: DraftHumanState, confirmReplace: boolean | undefined,
 ): string | null {
   if (!state.human || confirmReplace === true) return null;
-  return `${HUMAN_EDIT_WOULD_BE_OVERWRITTEN}: o rascunho do ${KIND_LABELS[kind]} contém ${REASON_LABELS[state.reason]} — `
+  return `${HUMAN_EDIT_WOULD_BE_OVERWRITTEN}: o rascunho do ${(KIND_LABELS as Record<string, string | undefined>)[kind] ?? "documento"} contém ${REASON_LABELS[state.reason]} — `
     + "regenerar substituiria esse conteúdo. Confirme a substituição (o conteúdo atual fica preservado no histórico) ou continue editando.";
 }
 

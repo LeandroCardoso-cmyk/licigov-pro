@@ -17,13 +17,13 @@ const run = (policy: typeof ETP_PROPOSAL_POLICY, list: Array<{ campo: string; va
 describe("política por documento", () => {
   it("decisão de mérito nunca recebe valor; campo fora da política é decisão humana", () => {
     for (const [policy, names] of [
-      [ETP_PROPOSAL_POLICY, ["decisao.etpConclusao", "decisao.etpParcelamento", "etp.descricaoSolucao", "etp.justificativaSolucaoEscolhida", "etp.fundamentosConclusao"]],
-      [TR_PROPOSAL_POLICY, ["julgamento.formaSelecaoFornecedor", "contratacao.obrigacoesEspecificasContratado", "decisao.fundamentacaoEtp", "campo.inexistente", "constructor"]],
+      [ETP_PROPOSAL_POLICY, ["decisao.etpConclusao", "decisao.etpParcelamento", "etp.justificativaSolucaoEscolhida", "etp.fundamentosConclusao"]],
+      [TR_PROPOSAL_POLICY, ["julgamento.formaSelecaoFornecedor", "julgamento.justificativaCriterioJulgamento", "decisao.fundamentacaoEtp", "campo.inexistente", "constructor"]],
     ] as const) for (const n of names) expect(proposalModeOf(n, policy), n).toBe("human");
     const src = "A solução escolhida é a compra direta de material, conforme conclusão do estudo.";
-    const r = run(ETP_PROPOSAL_POLICY, [{ campo: "etp.descricaoSolucao", valor: "compra direta de material", evidencia: src }], src);
+    const r = run(ETP_PROPOSAL_POLICY, [{ campo: "etp.justificativaSolucaoEscolhida", valor: "compra direta de material", evidencia: src }], src);
     expect(r.proposals).toEqual([]);
-    expect(r.gaps.map((g) => g.name)).toContain("etp.descricaoSolucao");
+    expect(r.gaps.map((g) => g.name)).toContain("etp.justificativaSolucaoEscolhida");
   });
   it("redação sem evidência, com número novo ou só com dado do processo onde se exige documento é descartada", () => {
     const facts = "Justificativa da necessidade (DFD): O estoque atual não cobre as atividades das escolas municipais.";

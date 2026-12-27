@@ -19,6 +19,7 @@ import EditalPreparationPanel from "./EditalPreparationPanel";
 import EditalPreflightCard from "./EditalPreflightCard";
 import { useEditalPreparationState } from "./useEditalPreparationState";
 import EditalGenerateCta from "./EditalGenerateCta";
+import { ASSISTED_SOURCE_CHANGED_MESSAGE, assistedExecutionOf, EditalSuggestionList, isAssistedSourceChanged, useEditalAssistedDraft } from "./EditalAssistedDraft";
 import { buildEditalReadiness, generationCta, publicationPending } from "@/lib/editalReadiness";
 import { PublicationPendingNotice } from "./PublicationPendingNotice";
 import { BudgetPendingNotice } from "./BudgetPendingNotice";
@@ -335,12 +336,26 @@ export default function EditalWorkspace({
   // HOM20-PERSIST-01 — minuta do gerador anterior: o MESMO hash visto adota o modelo (nova versão; a anterior fica no histórico).
   const recomposeHash = canRecomposeDraft(preparationState, reviewQuery.data as ReviewStateView | undefined)
     || adoptsLegacyDraft(draft, reviewQuery.data as ReviewStateView | undefined) ? draft?.contentHash : undefined;
-  const handleGenerate = (confirmed = false) => {
+  // MINUTA ASSISTIDA — a proposta usada na minuta atual acompanha a recomposição; a confirmação de substituição repete o MESMO pedido.
+  const assisted = useEditalAssistedDraft(processId);
+  const keptExecution = bound ? assistedExecutionOf(reviewQuery.data as ReviewStateView | undefined) : null;
+  const pendingRequest = useRef<{ execution: string | null; okText?: string }>({ execution: null });
+  const [assisting, setAssisting] = useState(false);
+  // Sem o estado da minuta atual não se sabe se ela tem sugestões: recompor agora poderia retirá-las sem aviso.
+  const reviewUnknown = bound && !!draft && !reviewQuery.data;
+  // A IA demora: ao terminar vale a minuta de AGORA (edição salva no intervalo exige confirmação para ser substituída).
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
+  const handleGenerate = (confirmed = false, execution: string | null = keptExecution, okText?: string) => {
     if (!processId || !object.trim() || !paramsComplete) return;
     objectSent.current = object.trim();
     if (bound) {
       // Motor institucional (decidido pelo servidor): o TR oficial EXATO confirmado segue no payload; sem confirmação ⇒ nada é enviado.
       if (!trPin || regenerationBlock) return;
+      pendingRequest.current = { execution, okText };
+      if (!okText) assisted.setNotice(null);
+      // Sugestões entrando ou saindo ⇒ a minuta vista sempre segue no pedido (o servidor decide se recompõe).
+      const seenHash = execution !== null || keptExecution !== null ? latestDraft.current?.contentHash : recomposeHash;
       draftAtRequest.current = draft;
       followUp.clear();
       generateNotice.mutate({
@@ -350,8 +365,12 @@ export default function EditalWorkspace({
         // Rascunho já composto E revisão com a capability (derivada do catálogo): o hash que a pessoa viu habilita a RECOMPOSIÇÃO governada
         // (nova versão; o anterior fica no histórico). Edição humana ⇒ o servidor recusa e a tela pede confirmação (confirmReplace).
         // O SERVIDOR é a autoridade: sem a capability ele ignora estes campos (comportamento legado).
-        ...(recomposeHash ? { expectedContentHash: recomposeHash } : {}),
-        ...(confirmed && recomposeHash ? { confirmReplace: true } : {}),
+        ...(seenHash ? { expectedContentHash: seenHash } : {}),
+        ...(confirmed && seenHash ? { confirmReplace: true } : {}),
+        ...(execution ? { aiExecutionIds: [execution] } : {}),
+      }, {
+        onSuccess: () => { assisted.forgetUnused(); if (execution === null) assisted.clearSet(); if (okText) assisted.setNotice({ kind: "ok", text: okText }); },
+        onError: (e) => { if (isAssistedSourceChanged(e.message)) assisted.forgetUnused(); },
       });
       return;
     }
@@ -379,6 +398,27 @@ export default function EditalWorkspace({
       expectedContentHash: draft?.contentHash,
       idempotencyKey: editalKey,
     });
+  };
+
+  const handleAssist = async () => {
+    if (!bound || !trPin || assisting) return;
+    setAssisting(true);
+    try {
+      const answer = await assisted.request({ ...boundParams, ...trPinsPayload(trPin) });
+      if (!answer) return;
+      const { set, why } = answer;
+      if (!set) {
+        // Sem IA a minuta sai com os dados do processo; a que já existe não é tocada.
+        if (latestDraft.current) assisted.setNotice({ kind: "error", text: `${why} A minuta atual foi mantida.` });
+        else handleGenerate(false, null, `Minuta elaborada só com os dados do processo, sem sugestões da IA. ${why}`);
+        return;
+      }
+      const n = set.proposals.length;
+      if (n === 0 && latestDraft.current) { assisted.setNotice({ kind: "ok", text: "A IA não encontrou o que propor. A minuta atual foi mantida." }); return; }
+      handleGenerate(false, n > 0 ? set.assistedDraftId ?? null : null, n > 0
+        ? `Minuta assistida elaborada com ${n} ${n === 1 ? "sugestão marcada" : "sugestões marcadas"} para conferência. Nada foi registrado no processo.`
+        : "A IA não encontrou o que propor; a minuta foi elaborada só com os dados do processo.");
+    } finally { setAssisting(false); }
   };
 
   return (
@@ -611,9 +651,15 @@ export default function EditalWorkspace({
         )}
         {/* CTA: com pendências, o protagonismo é "Resolver pendências"; a geração existe, desabilitada, com o motivo visível. */}
         {canRecordScope && <EditalGenerateCta
-          cta={cta} bound={bound} pending={generateNotice.isPending} reason={generateBlockedReason} onGenerate={() => handleGenerate()}
-          disabled={!processId || !object.trim() || !paramsComplete || generateNotice.isPending || followUp.following || !bridgeGate.allowed || !genReady.ready || !!regenerationBlock}
+          cta={cta} bound={bound} pending={generateNotice.isPending} reason={generateBlockedReason ?? (reviewUnknown ? "Aguardando o estado da minuta atual. Se demorar, recarregue a página." : undefined)} onGenerate={() => handleGenerate()}
+          disabled={!processId || !object.trim() || !paramsComplete || assisting || reviewUnknown || generateNotice.isPending || followUp.following || !bridgeGate.allowed || !genReady.ready || !!regenerationBlock}
+          assist={bound ? {
+            pending: assisting || (generateNotice.isPending && !!generateNotice.variables?.aiExecutionIds?.length && generateNotice.variables.aiExecutionIds[0] !== keptExecution),
+            hasSuggestions: keptExecution !== null, onAssist: () => void handleAssist(),
+            onRemove: () => handleGenerate(false, null, "Sugestões da IA retiradas da minuta; a versão anterior fica no histórico."),
+          } : null}
         />}
+        {assisted.notice && <p role={assisted.notice.kind === "error" ? "alert" : "status"} data-testid="edital-assisted-notice" className={`text-xs ${assisted.notice.kind === "error" ? "text-destructive" : "text-green-700 dark:text-green-300"}`}>{assisted.notice.text}</p>}
         {!processId && (
           <p className="text-xs text-amber-600 dark:text-amber-400">
             Selecione um processo para gerar o edital.
@@ -624,7 +670,7 @@ export default function EditalWorkspace({
         {generateNotice.isError && !isHumanEditRefusal(generateNotice.error.message) && !isEditalParametersChangedRefusal(generateNotice.error.message)
           && followUp.status === "idle" && generationFollowUp(generateNotice.error.data?.code, generateNotice.error.message) === "error" && (
           <p className="text-sm text-destructive">
-            {domainErrorMessage(generateNotice.error.message, "Falha ao gerar o edital.")}
+            {isAssistedSourceChanged(generateNotice.error.message) ? ASSISTED_SOURCE_CHANGED_MESSAGE : domainErrorMessage(generateNotice.error.message, "Falha ao gerar o edital.")}
           </p>
         )}
       </fieldset>
@@ -667,6 +713,7 @@ export default function EditalWorkspace({
           <PublicationPendingNotice pending={publicationPendingView} variant="drafting" />
           <DemonstrativePriceNotice notice={reviewable.data?.draft?.priceNotice} />
           <DraftReviewNotice />
+          <EditalSuggestionList set={keptExecution !== null && assisted.set?.assistedDraftId === keptExecution ? assisted.set : null} />
           <div className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-2 font-semibold text-foreground">{draft.title}</h2>
             {/* C.4B.3B — edição humana governada do rascunho persistido. */}
@@ -685,13 +732,13 @@ export default function EditalWorkspace({
         </fieldset>
       )}
 
-      {draft && <div className="mt-6"><EditalTemplateReviewPanel processId={processId} contentKey={draft.contentHash} editorDirty={editorDirty} /></div>}
+      {draft && <div className="mt-6"><EditalTemplateReviewPanel processId={processId} contentKey={draft.contentHash} editorDirty={editorDirty} canAccept={canRecordScope} /></div>}
 
       <RegenerationConfirmDialog
         open={confirmOpen} onOpenChange={setConfirmOpen} documentLabel="Edital"
         humanEdit={draft?.humanEdit ?? null} currentLength={draft?.content.length}
         parameterChange={persisted && paramsChanged ? { current: describeParams(persisted, persisted), proposed: describeParams(effective, effectiveText) } : null}
-        pending={generateNotice.isPending} onConfirm={() => handleGenerate(true)}
+        pending={generateNotice.isPending} onConfirm={() => (bound ? handleGenerate(true, pendingRequest.current.execution, pendingRequest.current.okText) : handleGenerate(true))}
       />
 
       {draft && <div className="mt-6"><PublicationPendingNotice pending={publicationPendingView} variant="finalizing" /></div>}

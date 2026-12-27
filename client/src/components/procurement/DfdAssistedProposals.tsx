@@ -1,6 +1,7 @@
 import React from "react";
 import { trpc } from "../../lib/trpc";
 import { useOrgRole } from "@/_core/hooks/useOrgRole";
+import Disclosure from "./Disclosure";
 import { plainMessage } from "@/components/contract-workspace/instrumentFields";
 import { blockingFieldWrites } from "@/lib/directInstructionComposition";
 import type { GovernedCapture } from "./GovernedFieldsCapture";
@@ -17,7 +18,7 @@ const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? 
 const SOURCE_CHANGED = "A fonte (documento importado ou dado do processo) mudou depois da proposta, que foi descartada. Confira os dados do processo e gere as propostas de novo.";
 const BTN = "rounded-md border border-input px-2 py-1 text-xs font-medium hover:bg-accent disabled:pointer-events-none disabled:text-muted-foreground";
 
-export default function DfdAssistedProposals({ kind = "dfd", processId, governed, onRecorded, onCompose, initial = null }: {
+export default function DfdAssistedProposals({ kind = "dfd", processId, governed, onRecorded, onCompose, initial = null, provided = null, viaAssistedDraft = false }: {
   /** Documento em elaboração (LICIGOV-FAST-PROCUREMENT-01: o mesmo painel serve DFD, ETP e TR). */
   kind?: "dfd" | "etp" | "tr"; processId: string; governed: GovernedCapture;
   onRecorded: () => void | Promise<unknown>;
@@ -25,6 +26,10 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
   onCompose: () => void | Promise<unknown>;
   /** Propostas já obtidas (testes de apresentação). */
   initial?: DfdProposalSet | null;
+  /** Propostas da minuta assistida recém-elaborada: conferidas e registradas aqui, sem nova chamada de IA. */
+  provided?: DfdProposalSet | null;
+  /** A ação principal da minuta já faz a mesma leitura: sem proposta aberta, este painel não repete o botão. */
+  viaAssistedDraft?: boolean;
 }) {
   const sx = useSubjectScope();
   const utils = trpc.useUtils();
@@ -36,10 +41,12 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
   const [values, setValues] = React.useState<Record<string, string>>({});
   const [notice, setNotice] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
   const proposeKey = React.useRef<string | null>(null);
   const recordKeys = React.useRef<Record<string, string>>({});
 
   const reset = () => { setSet(null); setSelected({}); setValues({}); recordKeys.current = {}; };
+  React.useEffect(() => { if (provided) { reset(); setNotice(null); setSet(provided); } }, [provided]);
   const change = (fn: () => void) => { recordKeys.current = {}; fn(); };
 
   const doPropose = async () => {
@@ -91,14 +98,16 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
     } finally { setBusy(false); }
   };
 
-  return (
+  if (viaAssistedDraft && !set && !notice) return null;
+  const fromDraft = !!set && set === provided;
+  const panel = (
     <section aria-label={`Propostas da IA para o ${kind.toUpperCase()}`} data-testid={`${kind}-proposals`} className="space-y-2 rounded-lg border border-border p-3 text-xs text-foreground">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {!fromDraft && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <button type="button" disabled={propose.isPending || busy} onClick={() => void doPropose()} className={BTN}>
           {propose.isPending ? "Lendo o documento…" : set ? "Propor de novo" : "Propor preenchimento com IA"}
         </button>
         {!set && <p className="text-muted-foreground">Lê o documento importado e os dados do processo e sugere o que falta. Nada é registrado sem a sua seleção.</p>}
-      </div>
+      </div>}
       {notice && <p role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "text-red-700 dark:text-red-300" : "text-green-700 dark:text-green-300"}>{notice.text}</p>}
 
       {set && (
@@ -134,11 +143,11 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
                       onChange={(e) => { const v = e.target.value; change(() => setValues((s) => ({ ...s, [p.name]: v }))); }}
                       className="mt-1 rounded-md border border-input bg-background px-2 py-1" />
                   ) : (
-                    <textarea aria-label={shortFieldLabel(p.label)} rows={p.kind === "sugestao_redacao" ? 3 : 1} value={values[p.name] ?? p.value} disabled={!canRecord || busy}
+                    <textarea aria-label={shortFieldLabel(p.label)} rows={p.kind === "fato_extraido" ? 1 : 3} value={values[p.name] ?? p.value} disabled={!canRecord || busy}
                       onChange={(e) => { const v = e.target.value; change(() => setValues((s) => ({ ...s, [p.name]: v }))); }}
                       className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1" />
                   )}
-                  <p className="mt-1 text-muted-foreground">{EVIDENCE_LABEL[p.evidence.origin]}: “{p.evidence.excerpt}”</p>
+                  <p className="mt-1 text-muted-foreground">{EVIDENCE_LABEL[p.evidence.origin]}{p.evidence.origin === "nenhuma" ? ": confirme se se aplica a esta contratação." : <>: “{p.evidence.excerpt}”</>}</p>
                 </div>
               ))}
               {canRecord ? (
@@ -171,4 +180,9 @@ export default function DfdAssistedProposals({ kind = "dfd", processId, governed
       )}
     </section>
   );
+  // Depois da minuta assistida a leitura principal é a própria minuta: as propostas ficam recolhidas, para quem quiser registrá-las nos dados do processo.
+  return fromDraft ? (
+    <Disclosure id={`${kind}-propostas`} open={open} onToggle={setOpen} title={`Sugestões usadas na minuta (${set.proposals.length})`}
+      hint={canRecord ? "Confira o trecho de origem e registre nos dados do processo o que estiver certo." : "Confira o trecho de origem. O registro nos dados do processo cabe à gestão do órgão."}>{panel}</Disclosure>
+  ) : panel;
 }

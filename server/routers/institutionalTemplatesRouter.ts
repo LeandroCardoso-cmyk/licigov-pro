@@ -4,6 +4,7 @@
  * ações institucionais exigem ator humano + confirmação explícita; módulo atrás da flag tenant-scoped (default OFF).
  * Persistência e composição entram por ports (`getTemplateWorkflowPorts`): sem integração ⇒ falha fechada.
  */
+import { loadAssistedNarratives } from "../services/authoring/assistedDraftService";
 import { TemplateAdoptionCoordinator } from "../services/institutionalTemplates/adoptionCoordinatorService";
 import { z } from "zod";
 import { getProcess } from "../db/procurement";
@@ -714,14 +715,11 @@ export const institutionalTemplatesRouter = router({
         const subjectKind = await assertCompositionAnchor(input.processId, ctx.wctx.organizationId, input.documentKind);
         if (subjectKind === "direta" && input.documentKind === "contrato") await assertDirectContractMinute(input.processId, ctx.wctx.organizationId, input.subjects?.contractId);
         const ports = getTemplateCompositionPorts();
-        const outputs = input.aiExecutionIds?.length ? await ports.review.loadAiOutputs(ctx.wctx.organizationId, input.aiExecutionIds) : [];
-        if (outputs.length !== (input.aiExecutionIds?.length ?? 0)) {
-          throw new TemplateWorkflowError("VALIDATION_FAILED", "execução de IA inexistente ou sem narrativa de modelo nesta organização");
-        }
+        const assisted = await loadAssistedNarratives(ports, { organizationId: ctx.wctx.organizationId, processId: input.processId, documentKind: input.documentKind, executionIds: input.aiExecutionIds });
         const result = await generateTemplatedDocument({
           organizationId: ctx.wctx.organizationId, subjectId: input.processId, documentKind: input.documentKind, documentType: input.documentType,
           scope: input.scope, ...(input.asOf ? { asOf: input.asOf } : {}), title: input.title, actorUserId: ctx.wctx.actor.userId, correlationId: ctx.wctx.correlationId,
-          aiNarratives: outputs, ...(input.officialPins ? { officialPins: input.officialPins } : {}), ...(input.subjects ? { subjects: input.subjects } : {}), subjectKind,
+          ...assisted, ...(input.officialPins ? { officialPins: input.officialPins } : {}), ...(input.subjects ? { subjects: input.subjects } : {}), subjectKind,
           ...(input.recompose ? { recompose: { expectedContentHash: input.recompose.expectedContentHash, ...(input.recompose.confirmReplace ? { confirmReplace: true } : {}) } } : {}),
         }, ports);
         return {

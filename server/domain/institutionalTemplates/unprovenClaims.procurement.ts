@@ -14,6 +14,17 @@ const everyPriceAnalysed = (v: ClaimValues): boolean => {
   return rows.length > 0 && rows.every((r) => isRecorded(r.situacao));
 };
 
+/** Toda linha do quadro aponta o documento de suporte. */
+const everySourceDocumented = (v: ClaimValues): boolean => {
+  const rows = rowsOf(v, "pesquisaPrecos.quadroFontes");
+  return rows.length > 0 && rows.every((r) => isRecorded(r.documentoSuporte));
+};
+/** Todo item da apuração tem preço de referência governado. */
+const everyItemPriced = (v: ClaimValues): boolean => {
+  const rows = rowsOf(v, "pesquisaPrecos.quadroPesquisaPrecos");
+  return rows.length > 0 && rows.every((r) => r.situacaoPreco === "REFERENCIA_GOVERNADA" || r.situacaoPreco === "SIGILOSO");
+};
+
 export const PROCUREMENT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freeze([
   {
     paragraph: "A contratação é compatível com as leis orçamentárias e com o planejamento do Município: {{dfd.alinhamentoPlanejamento}}.",
@@ -60,5 +71,26 @@ export const PROCUREMENT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.
       claim: "Os preços obtidos foram analisados criticamente, item a item, e excluídos os que se mostraram inexequíveis, excessivamente elevados, desatualizados ou referentes a objeto, quantidade ou condição de fornecimento não comparáveis, segundo os seguintes critérios: ",
       after: " Critérios: ", missing: "análise crítica dos preços ainda sem a situação de cada fonte registrada", proven: everyPriceAnalysed,
     }],
+  },
+  {
+    paragraph: "As fontes consultadas, com o preço obtido por item, a data e, quando eletrônica, a hora de acesso, constam do quadro abaixo. Cada linha corresponde a um documento de suporte juntado ao processo.",
+    claims: [{ claim: "Cada linha corresponde a um documento de suporte juntado ao processo", missing: "documento de suporte de cada fonte ainda sem registro", proven: everySourceDocumented }],
+  },
+  {
+    // LACUNA DO MODELO: não há campo que registre o porte dos consultados.
+    paragraph: "A pesquisa não se restringiu a microempresas ou empresas de pequeno porte, nem a potenciais interessados em participar da licitação, inclusive quando a contratação for destinada exclusivamente a esses segmentos.",
+    claims: [{ claim: "A pesquisa não se restringiu a microempresas ou empresas de pequeno porte, nem a potenciais interessados em participar da licitação", before: "Abrangência da pesquisa: ", missing: "alcance da pesquisa, sem restrição a microempresas, empresas de pequeno porte ou interessados, a conferir", proven: NO_EVIDENCE_FIELD }],
+  },
+  {
+    paragraph: "A estimativa apurada reflete os preços praticados pelo mercado para o objeto, nas quantidades e nas condições da contratação, e está apta a subsidiar o Estudo Técnico Preliminar, o {{processo.documentoDefinicaoObjeto}} e a definição do critério de aceitabilidade de preços.",
+    claims: [{
+      claim: "A estimativa apurada reflete os preços praticados pelo mercado para o objeto, nas quantidades e nas condições da contratação, e está apta a subsidiar o Estudo Técnico Preliminar, o ",
+      after: " A estimativa subsidiará o Estudo Técnico Preliminar, o ", missing: "conclusão sobre os preços de mercado ainda sem apuração completa e análise crítica registradas", proven: (v) => everyItemPriced(v) && everyPriceAnalysed(v),
+    }],
+  },
+  {
+    // LACUNA DO MODELO: declaração pessoal de quem pesquisou; não há campo que a registre.
+    paragraph: "O responsável pela pesquisa declara que não possui vínculo de parentesco, societário ou comercial com os fornecedores consultados e que todos os documentos de suporte estão juntados ao processo.",
+    claims: [{ claim: "O responsável pela pesquisa declara que não possui vínculo de parentesco, societário ou comercial com os fornecedores consultados e que todos os documentos de suporte estão juntados ao processo", before: "Declaração do responsável: ", missing: "declaração pessoal do responsável pela pesquisa ainda não feita", proven: NO_EVIDENCE_FIELD }],
   },
 ]);

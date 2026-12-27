@@ -27,12 +27,14 @@ export function boundComposeRequest(p: {
   draftHash: string | null; confirmReplace: boolean; contractId?: string;
   /** Parecer já pinado no M1 da minuta atual (recomposição repete os mesmos pins); nunca escolhido pelo sistema. */
   legalOpinionId?: string | null;
+  /** MINUTA ASSISTIDA — proposta da IA a mostrar na minuta (o servidor confere processo, documento e fonte). */
+  aiExecutionId?: string | null;
 }) {
   const isTerm = p.kind === "contrato" || p.kind === "rescisao";
   if (isTerm && !p.contractId) throw new Error(`${p.kind} exige o sujeito (contractId)`);
   return {
     processId: p.processId, documentKind: p.kind === "rescisao" ? "extincao" as const : p.kind, documentType: p.kind, scope: {}, title: p.title,
-    officialPins: p.pins,
+    officialPins: p.pins, ...(p.aiExecutionId ? { aiExecutionIds: [p.aiExecutionId] } : {}),
     ...(isTerm ? { subjects: { contractId: p.contractId!, ...(p.kind === "rescisao" && p.legalOpinionId ? { legalOpinionId: p.legalOpinionId } : {}) } } : {}),
     ...(p.draftHash ? { recompose: { expectedContentHash: p.draftHash, ...(p.confirmReplace ? { confirmReplace: true } : {}) } } : {}),
   };

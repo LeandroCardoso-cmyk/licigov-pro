@@ -42,8 +42,10 @@ import { enqueueImport } from "../../services/importQueueService";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../../services/institutionalTemplates/integration";
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { fastMinutaAssistidaDocumentosSuite } from "../helpers/fastMinutaAssistidaDocumentosSuite";
 import { fastMinutaPrimeiroProcurementSuite } from "../helpers/fastMinutaPrimeiroProcurementSuite";
 import { fastProcurementSuite } from "../helpers/fastProcurement01Suite";
+import { minutaAssistidaPesquisaSuite } from "../helpers/minutaAssistidaPesquisaSuite";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { cleanupOrgs, decision, setFlag, syntheticCnpj } from "../helpers/institutionalTemplatesE2eWorld";
 
@@ -494,3 +496,7 @@ fastProcurementSuite(STORED);
 
 // LICIGOV-FAST MINUTA PRIMEIRO — primeira minuta de cada documento com o que o processo já tem.
 fastMinutaPrimeiroProcurementSuite(STORED);
+
+// LICIGOV-FAST MINUTA ASSISTIDA 01 — ofício, cotações e evidência documental na primeira minuta.
+fastMinutaAssistidaDocumentosSuite(STORED);
+minutaAssistidaPesquisaSuite(STORED);
