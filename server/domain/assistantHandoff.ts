@@ -99,7 +99,15 @@ const JUDGE_NOUN = new RegExp(`^(?:julgamento|analise complet\\w*|conferencia co
 const ASIDE_QUESTION = /^(?:tem|ha|basta|pode|precisa|cabe)\b/;
 const SMALL_TALK = /^(?:ola|oi|bom dia|boa tarde|boa noite|tudo bem|tudo bom|como vai)(?:[, ]+(?:tudo bem|tudo bom|como vai))?$/;
 
+/** "Pode fazer aditivo depois do vencimento?" pergunta se é permitido; "pode fazer o aditivo?" pede. Sem "você", "me" ou "por favor", só o pedido curto e com artigo conta. */
+const BARE_CAN = new RegExp(`^${LEAD}(?:pode|poderia) (?!me |ajudar )`);
+const CAN_REQUEST = new RegExp(`^${LEAD}(?:pode|poderia) \\w+ (?:o|a|os|as|um|uma|esse|essa|este|esta|meu|minha|tod[oa]s) `);
+const CONDITION = /\b(?:com|sem|antes|depois|apos|durante|se|quando|mesmo|so|somente|apenas|ja|ate|acima|abaixo|fora)\b/;
+const asksPermission = (sentence: string): boolean => BARE_CAN.test(sentence) && !sentence.includes("por favor")
+  && (!CAN_REQUEST.test(sentence) || CONDITION.test(sentence) || DECIDE.test(sentence) || /\d/.test(sentence));
+
 function targetOf(sentence: string): HandoffTargetId | null {
+  if (asksPermission(sentence)) return null;
   const judged = requestedObject(sentence, JUDGE);
   if (judged !== null && (BIDDER_WORK.test(judged) || (DECIDE.test(sentence) && DECIDED.test(judged)))) return "judgment_central";
   const wanted = WANTED.exec(sentence)?.[1] ?? null;
