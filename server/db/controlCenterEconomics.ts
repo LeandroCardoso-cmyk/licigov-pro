@@ -2,7 +2,7 @@
  * EXP-V21 D — dados da economia gerencial do Control Center. Acesso só por procedures com `finance.manage`.
  *
  * Reúne o que JÁ existe (contratos, notas, recebimentos, medidor `ai_usage_ledger`, proveniência e observabilidade cognitivas) e duas
- * tabelas novas da migration 0332, escrita pela C1: `platform_expenses` e `platform_fx_premises`. Sem as tabelas, as leituras respondem
+ * tabelas novas da migration 0331, escrita pela C1: `platform_expenses` e `platform_fx_premises`. Sem as tabelas, as leituras respondem
  * `expensesAvailable: false` (custo desconhecido, nunca zero) e as escritas são recusadas. Meses em UTC, como no medidor.
  */
 import { sql, type SQL } from "drizzle-orm";
@@ -35,7 +35,7 @@ function hasDriverCode(err: unknown, code: string): boolean {
   for (let e = err, i = 0; e && i < 4; e = (e as { cause?: unknown }).cause, i++) if ((e as { code?: string }).code === code) return true;
   return false;
 }
-/** Tabela ainda não criada (migration 0332 pendente no ambiente). Qualquer outro erro segue como erro. */
+/** Tabela ainda não criada (migration 0331 pendente no ambiente). Qualquer outro erro segue como erro. */
 export const isMissingTable = (err: unknown): boolean => hasDriverCode(err, "ER_NO_SUCH_TABLE");
 
 // ─── Consumo de IA ──────────────────────────────────────────────────────────
@@ -161,7 +161,7 @@ async function loadClients(): Promise<LedgerClient[]> {
   }));
 }
 
-// ─── Despesas e câmbio (0332) ───────────────────────────────────────────────
+// ─── Despesas e câmbio (0331) ───────────────────────────────────────────────
 
 export interface ExpenseRecord extends Expense {
   readonly fxSource: string | null; readonly fxReferenceOn: string | null; readonly documentRef: string | null; readonly statusReason: string | null; readonly rowVersion: number;

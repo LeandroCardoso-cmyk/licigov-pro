@@ -1,5 +1,5 @@
 /**
- * EXP-V21 B1 — contrato de persistência do MCP Gateway (tabelas reservadas na migration 0331).
+ * EXP-V21 B1 — contrato de persistência do MCP Gateway (tabelas reservadas na migration 0330).
  *
  * As operações de uso único (código e token de renovação) são ATÔMICAS por contrato: entre duas chamadas concorrentes, só uma
  * recebe `true`. Todo método que lê dado de órgão recebe `organizationId` explícito.

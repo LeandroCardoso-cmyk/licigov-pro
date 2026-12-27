@@ -1,5 +1,5 @@
 /**
- * EXP-V21 B1 — persistência MySQL do MCP Gateway (tabelas da migration 0331, escrita pela C1).
+ * EXP-V21 B1 — persistência MySQL do MCP Gateway (tabelas da migration 0330, escrita pela C1).
  *
  * SQL sempre parametrizado. As datas entram e saem como texto UTC com milissegundos, sem depender do fuso do driver. Uso único por
  * UPDATE condicional dentro de transação; a linha da conexão é travada antes, para que revogar e renovar não se cruzem.

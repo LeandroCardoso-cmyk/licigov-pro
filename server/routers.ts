@@ -80,6 +80,7 @@ import { documentEngineRouter } from "./routers/documentEngineRouter";
 import { adaptiveRecommendationRouter } from "./routers/adaptiveRecommendationRouter";
 import { institutionalConsultationRouter } from "./routers/institutionalConsultationRouter";
 import { assistantRouter } from "./routers/assistantRouter";
+import { mcpConnectionsRouter } from "./routers/mcpConnectionsRouter";
 import { passwordResetRouter } from "./routers/passwordResetRouter";
 import { invitationsRouter } from "./routers/invitationsRouter";
 import { tenantOnboardingRouter } from "./routers/tenantOnboardingRouter";
@@ -170,6 +171,7 @@ export const appRouter = router({
   documentEngine: documentEngineRouter,
   institutionalConsultation: institutionalConsultationRouter,
   assistant: assistantRouter,
+  mcpConnections: mcpConnectionsRouter,
   ingestion: ingestionRouter,
   featureFlagAdmin: featureFlagAdminRouter,
 });

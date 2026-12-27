@@ -601,6 +601,7 @@ async function executeCognitiveCore(input: CognitiveTaskInput): Promise<Cognitiv
   await recordAiUsage({
     source: "cognitive_task", organizationId: input.tenantId, userId: Number(input.userId) || null, task: String(input.task),
     provider: resolution.provider.name, model: resolution.provider.modelId ?? null, usage: generated.usage, correlationId: input.correlationId,
+    moduleCode: input.businessDomain, processRef: input.processId, latencyMs, attempts: attemptsStarted,
   });
   const tokens = generated.usage ?? { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
   // RAG-QUALITY-002 — antes descartado: se o provider cortar a geração por limite de tokens

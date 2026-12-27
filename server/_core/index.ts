@@ -16,6 +16,7 @@ import { registerHealthRoutes } from "./health";
 import { expressErrorHandler, logTrpcInternalError } from "./errorLogging";
 import { registerIngestionUploadRoute } from "../routes/ingestionUploadRoute";
 import { registerAssistantAttachmentRoute } from "../routes/assistantAttachmentRoute";
+import { registerMcpGateway } from "../mcp/gateway";
 import { recoverStuckImportSessions } from "../services/importQueueService";
 import { recoverStaleEnrichment } from "../services/itemMaterializationService";
 import { EMAIL_CONFIG } from "../config/email";
@@ -61,6 +62,8 @@ async function startServer() {
 
   // Correlação ANTES do body-parser: um corpo inválido também é respondido/logado com o correlationId (Frente B).
   app.use(correlationMiddleware);
+  // EXP-V21 (B) — MCP Gateway: antes dos leitores globais de corpo, para valerem os limites próprios. Desligado por flag e política do órgão.
+  registerMcpGateway(app);
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ limit: "10mb", extended: true }));
 
