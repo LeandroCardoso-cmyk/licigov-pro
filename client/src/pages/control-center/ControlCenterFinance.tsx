@@ -10,8 +10,36 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ControlCenterPage, EmptyBlock, ErrorBlock, LoadingBlock, formatCalendarDate } from "@/components/control-center/ControlCenterPage";
 import { CONTRACT_STATE_TONES, formatCents } from "@/components/control-center/commercialUi";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ConsolidatedTab } from "./economics/ConsolidatedTab";
+import { AiBreakdownTab } from "./economics/AiBreakdownTab";
+import { ClientsEconomicsTab } from "./economics/ClientsEconomicsTab";
+import { ExpensesTab } from "./economics/ExpensesTab";
+import { ScenariosTab } from "./economics/ScenariosTab";
+import { ReconciliationTab } from "./economics/ReconciliationTab";
 
+const TABS = [
+  ["carteira", "Carteira", PortfolioTab], ["resultado", "Resultado gerencial", ConsolidatedTab], ["clientes", "Por cliente", ClientsEconomicsTab], ["ia", "Consumo de IA", AiBreakdownTab],
+  ["despesas", "Despesas", ExpensesTab], ["cenarios", "Cenários", ScenariosTab], ["conciliacao", "Conciliação de IA", ReconciliationTab],
+] as const;
+
+/** EXP-V21 D — a carteira segue como estava; a economia gerencial entra em abas da mesma tela. */
 export default function ControlCenterFinance() {
+  return (
+    <ControlCenterPage
+      title="Financeiro"
+      description="Contratos, notas e recebimentos registrados, e a economia gerencial do serviço. Sem emissão de nota, cobrança ou integração bancária."
+      icon={Wallet}
+    >
+      <Tabs defaultValue="carteira">
+        <div className="mb-4 overflow-x-auto pb-1"><TabsList>{TABS.map(([v, label]) => <TabsTrigger key={v} value={v}>{label}</TabsTrigger>)}</TabsList></div>
+        {TABS.map(([v, , Tab]) => <TabsContent key={v} value={v}><Tab /></TabsContent>)}
+      </Tabs>
+    </ControlCenterPage>
+  );
+}
+
+function PortfolioTab() {
   const catalog = trpc.controlCenter.finance.catalog.useQuery(undefined, { staleTime: Infinity, retry: false });
   const list = trpc.controlCenter.finance.contracts.list.useQuery(undefined, { retry: false });
   const stateLabel = (s: string) => (catalog.data?.contractStateLabels as Record<string, string> | undefined)?.[s] ?? s;
@@ -20,11 +48,7 @@ export default function ControlCenterFinance() {
   const sum = (k: SumKey) => rows.reduce((s, r) => s + r[k], 0);
 
   return (
-    <ControlCenterPage
-      title="Financeiro"
-      description="Empenhos recebidos, notas fiscais emitidas (fora do sistema) e recebimentos, por contrato comercial. Registro do que já aconteceu — sem emissão de nota, cobrança ou integração bancária."
-      icon={Wallet}
-    >
+    <>
       {list.isLoading && <LoadingBlock />}
       {list.error && <ErrorBlock message={list.error.message} />}
       {list.data && rows.length === 0 && (
@@ -78,6 +102,6 @@ export default function ControlCenterFinance() {
           </div>
         </>
       )}
-    </ControlCenterPage>
+    </>
   );
 }
