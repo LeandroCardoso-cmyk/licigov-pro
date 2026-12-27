@@ -2,6 +2,7 @@
  * Afirmações de fato do modelo da Instrução da Contratação Direta e o registro que as sustenta (P1 do HOM-FAST-UI-436).
  * A fonte é sempre a governada que já existe: quadro de habilitação, manifestação da contabilidade, justificativa do preço e somatório do exercício.
  */
+import { CONTRACT_UNPROVEN_CLAIMS } from "./unprovenClaims.contracts";
 import { isRecorded, type ClaimValues, type UnprovenClaim, type UnprovenClaimRule } from "./unprovenClaimTypes";
 
 type Row = Readonly<Record<string, unknown>>;
@@ -19,15 +20,48 @@ const NOT_VALID = /\b(vencid|irregular|invalid|pendente|nao apresentad|nao confe
 const hasRow = (v: ClaimValues, test: RegExp, ok: (r: Row) => boolean = () => true): boolean => completeRows(v).some((r) => test.test(normalized(r.documento)) && ok(r));
 
 const recorded = (name: string) => (v: ClaimValues): boolean => isRecorded(v[name]);
+const allRecorded = (...names: readonly string[]) => (v: ClaimValues): boolean => names.every((n) => isRecorded(v[n]));
 const cents = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 /** Somatório, total e limite registrados, com total coerente e dentro do limite. */
 const withinLimit = (v: ClaimValues): boolean => {
   const [spent, total, limit] = ["cd.somatorioExercicio", "cd.totalExercicioComContratacao", "normativo.limiteDispensaAplicavel"].map((n) => cents(v[n]));
   return spent !== undefined && total !== undefined && limit !== undefined && total >= spent && total <= limit;
 };
+const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const daysInMonth = (y: number, m: number): number => (m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);
+/** Datas escritas no texto (ISO, dd/mm/aaaa ou por extenso), em AAAA-MM-DD; data impossível é ignorada. */
+const datesIn = (v: unknown): string[] => {
+  const day = (y: string, m: number, d: string): string[] =>
+    m >= 1 && m <= 12 && Number(d) >= 1 && Number(d) <= daysInMonth(Number(y), m) ? [`${y}-${String(m).padStart(2, "0")}-${d.padStart(2, "0")}`] : [];
+  const text = normalized(v);
+  return [
+    ...[...text.matchAll(/\b(\d{4})-(\d{2})-(\d{2})/g)].flatMap((x) => day(x[1], Number(x[2]), x[3])),
+    ...[...text.matchAll(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g)].flatMap((x) => day(x[3], Number(x[2]), x[1])),
+    ...[...text.matchAll(/\b(\d{1,2})[ºo°]? de ([a-z]+) de (\d{4})\b/g)].flatMap((x) => day(x[3], MONTHS.indexOf(x[2]) + 1, x[1])),
+  ];
+};
+/**
+ * Licitação anterior com UMA data no próprio registro (o campo pede modalidade, número e data) e menos de 1 ano antes das datas canônicas que o
+ * documento tem; ao menos uma delas precisa ser posterior à licitação, senão nada foi comparado. LACUNA: na Contratação Direta a data de emissão
+ * não chega à composição, então a referência é a data-base do orçamento; o prazo até a emissão continua sendo conferência de quem revisa.
+ */
+const previousTenderWithinYear = (v: ClaimValues): boolean => {
+  const tender = datesIn(v["cd.licitacaoAnterior"]);
+  const references = [v["julgamento.dataOrcamentoEstimado"], v["documento.dataEmissao"]].flatMap(datesIn);
+  if (tender.length !== 1) return false;
+  const limit = `${Number(tender[0].slice(0, 4)) + 1}${tender[0].slice(4)}`;
+  return references.some((r) => r >= tender[0]) && references.every((r) => r < limit);
+};
 const claim = (c: UnprovenClaim): UnprovenClaim => Object.freeze(c);
 
 export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freeze([
+  {
+    paragraph: "A despesa foi estimada na forma do art. 23 da Lei nº 14.133/2021, conforme o Relatório de Pesquisa de Preços {{pesquisaPrecos.referencia}}, no valor total de {{julgamento.valorEstimado}}, com data-base em {{julgamento.dataOrcamentoEstimado}}.",
+    claims: [claim({
+      claim: "A despesa foi estimada na forma do art. 23 da Lei nº 14.133/2021, conforme o Relatório de Pesquisa de Preços ", after: " Relatório de Pesquisa de Preços: ",
+      missing: "estimativa da despesa (art. 23 da Lei nº 14.133/2021) ainda sem pesquisa de preços oficial", proven: allRecorded("pesquisaPrecos.referencia", "julgamento.valorEstimado"),
+    })],
+  },
   {
     paragraph: "A despesa é compatível com a previsão de recursos orçamentários e correrá à conta da dotação {{julgamento.dotacaoOrcamentaria}} — Fonte de recursos: {{julgamento.fonteRecursos}}, conforme manifestação do setor de contabilidade {{cd.referenciaDisponibilidadeOrcamentaria}}.",
     claims: [claim({
@@ -81,6 +115,10 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     paragraph: "Dispensa em razão do valor (art. 75, {{cd.incisoDispensaValor}}). O valor da contratação está dentro do limite de {{normativo.limiteDispensaAplicavel}}, atualizado pelo {{normativo.atoAtualizacaoLimites}}. Para a aferição do limite, foi considerado o somatório do que já foi despendido no exercício pela unidade gestora com objetos de mesma natureza, entendidos como os do mesmo ramo de atividade, no valor de {{cd.somatorioExercicio}}, que, acrescido desta contratação, totaliza {{cd.totalExercicioComContratacao}}. Não houve fracionamento de despesa.",
     claims: [
       claim({ claim: "O valor da contratação está dentro do limite de ", after: " Limite: ", missing: "enquadramento do valor no limite legal ainda não demonstrado com os valores do exercício", proven: withinLimit }),
+      claim({
+        claim: "Para a aferição do limite, foi considerado o somatório do que já foi despendido no exercício pela unidade gestora com objetos de mesma natureza, entendidos como os do mesmo ramo de atividade, no valor de ",
+        after: " Somatório: ", missing: "despesas do exercício com objetos de mesma natureza ainda sem levantamento registrado", proven: recorded("cd.somatorioExercicio"),
+      }),
       claim({ claim: "Não houve fracionamento de despesa", missing: "ausência de fracionamento de despesa ainda não demonstrada com o somatório do exercício", proven: withinLimit }),
     ],
   },
@@ -104,4 +142,49 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       }),
     ],
   },
+  {
+    // LACUNA DO MODELO: não há campo para "mesmas condições do edital". A frase só volta com a licitação identificada, datada e com resultado; a
+    // conferência das condições continua sendo de quem revisa.
+    paragraph: "Dispensa por licitação deserta ou fracassada (art. 75, III). A licitação {{cd.licitacaoAnterior}}, realizada há menos de 1 (um) ano, {{cd.resultadoLicitacaoAnterior}}, e esta contratação mantém todas as condições definidas no respectivo edital.",
+    claims: [
+      claim({
+        claim: ", realizada há menos de 1 (um) ano, ", before: " ", after: " Resultado: ",
+        missing: "licitação anterior há menos de 1 ano ainda não demonstrada; informe modalidade, número e uma única data", proven: previousTenderWithinYear,
+      }),
+      claim({
+        claim: ", e esta contratação mantém todas as condições definidas no respectivo edital", before: "; ",
+        missing: "manutenção das condições do edital anterior a demonstrar", proven: (v) => previousTenderWithinYear(v) && isRecorded(v["cd.resultadoLicitacaoAnterior"]),
+      }),
+    ],
+  },
+  {
+    paragraph: "Inexigibilidade — profissional do setor artístico (art. 74, II). O artista {{cd.nomeArtista}} é consagrado pela crítica especializada ou pela opinião pública, conforme {{cd.comprovacaoConsagracao}}. A contratação é feita por meio do empresário exclusivo {{cd.contratadoRazaoSocial}}, conforme {{cd.documentoEmpresarioExclusivo}}, que representa o artista de forma permanente e contínua, não restrita a evento ou local específico.",
+    claims: [claim({
+      claim: " é consagrado pela crítica especializada ou pela opinião pública, conforme ", before: ": ", after: " Comprovação: ",
+      missing: "consagração do artista ainda sem comprovação registrada", proven: allRecorded("cd.comprovacaoConsagracao"),
+    })],
+  },
+  {
+    paragraph: "Inexigibilidade — serviço técnico especializado de natureza predominantemente intelectual (art. 74, III, \"{{cd.alineaServicoTecnico}}\"). O serviço está entre os relacionados no art. 74, III, e o contratado tem notória especialização, demonstrada por {{cd.comprovacaoNotoriaEspecializacao}}, de modo que o seu trabalho é essencial e reconhecidamente adequado à plena satisfação do objeto. É vedada a subcontratação ou a atuação de profissionais distintos dos que justificaram a inexigibilidade: {{cd.profissionaisIndicados}}.",
+    claims: [
+      claim({
+        claim: "O serviço está entre os relacionados no art. 74, III, e o contratado tem notória especialização, demonstrada por ", after: " Comprovação: ",
+        missing: "enquadramento do serviço e notória especialização do contratado ainda sem comprovação registrada", proven: allRecorded("cd.alineaServicoTecnico", "cd.comprovacaoNotoriaEspecializacao"),
+      }),
+      claim({
+        claim: ", de modo que o seu trabalho é essencial e reconhecidamente adequado à plena satisfação do objeto", before: "; ",
+        missing: "adequação do trabalho do contratado ao objeto a demonstrar", proven: allRecorded("cd.comprovacaoNotoriaEspecializacao"),
+      }),
+    ],
+  },
+  {
+    paragraph: "Inexigibilidade — aquisição ou locação de imóvel (art. 74, V). As características de instalações e de localização do imóvel {{cd.identificacaoImovel}} tornam necessária a sua escolha, conforme: I — avaliação prévia do bem, do seu estado de conservação, dos custos de adaptações e do prazo de amortização dos investimentos — {{cd.avaliacaoImovel}}; II — certificação da inexistência de imóveis públicos vagos e disponíveis que atendam ao objeto — {{cd.certificacaoImoveisPublicos}}; III — justificativas que demonstram a singularidade do imóvel e a vantagem para a Administração — {{cd.singularidadeImovel}}.",
+    claims: [claim({
+      claim: " tornam necessária a sua escolha, conforme: ", before: ": ", after: " Elementos: ",
+      missing: "necessidade da escolha do imóvel ainda sem avaliação, certificação e justificativa registradas",
+      proven: allRecorded("cd.avaliacaoImovel", "cd.certificacaoImoveisPublicos", "cd.singularidadeImovel"),
+    })],
+  },
+  // Termos dos contratos (mesmo dono e mesmo contrato de regra).
+  ...CONTRACT_UNPROVEN_CLAIMS,
 ]);
