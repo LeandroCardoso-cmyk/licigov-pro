@@ -86,4 +86,9 @@ describe("quinta conferência", () => {
     expect(run("registro_profissional", [council("Registro ativo. Quitação: NÃO")], CREA)).not.toBe("conforme");
     expect(run("registro_profissional", [council("Registro ativo. Quite com as anuidades. O registro será cancelado se não houver pagamento por dois anos.")], CREA)).not.toBe("divergencia");
   });
+  it.each(["Débitos: SIM\nNada consta em dívida ativa.", "Situação: DEVEDOR", "Situação: COM DÉBITOS", "Total devido: R$ 1.250,00", "Não constam débitos inscritos, constando débitos em aberto de ISS."])("corpo contrário em outras palavras: %s", (b) => expect(run("cnd_municipal", [city(NEG, b)])).not.toBe("conforme"));
+  it("ressalva de recuperação judicial e balanço ainda não transmitido", () => {
+    expect(run("falencia", [court("Nada consta, ressalvada a recuperação judicial em trâmite na 2ª Vara.")])).not.toBe("conforme");
+    for (const l of ["Balanço a ser transmitido via SPED", "SPED ainda em elaboração", "Prazo de entrega da Escrituração Contábil Digital: 31/05/2027"]) expect(run("balanco", books(l)), l).not.toBe("conforme");
+  });
 });
