@@ -26,9 +26,13 @@ interface Line { readonly at: number; readonly raw: string; readonly f: string }
 const linesOf = (t: string): Line[] => { let at = 0; return t.split("\n").map((raw) => { const l = { at, raw, f: foldKeep(raw).trim() }; at += raw.length + 1; return l; }); };
 const lead = "^[^a-z0-9]{0,4}";
 const CERTIFICATE_TITLE = new RegExp(`${lead}(certidao|certificado|cndt?\\b|crf\\b)`);
-const CERTIFICATE_WORDS = /negativa|positiva|regularidade|debito|nada consta|falencia|recuperacao judicial|concordata|registro|quitacao|distribui|tributos|judicial|civel/;
+const CERTIFICATE_WORDS = /negativa|positiva|regularidade|debito|nada consta|falencia|recuperacao judicial|concordata|registro|quitacao|distribui|tribut|fiscal|judicial|civel|^[^a-z0-9]{0,4}cndt?\b/;
 /** Frase do corpo que começa com "Certidão ...": não abre documento novo. */
 const SENTENCE = /^[^a-z0-9]{0,4}(certidao|certificado)( negativa| positiva)?( de debitos)? (emitid|expedid|e? ?valid|so |sera|tem |nao |obtid|pode|deve|requerid|solicitad|anterior|acima|via |(numero|n[o.º]*) ?[\d./-]+,? (foi|e|esta|sera|emitid|expedid|valid))/;
+/** "CERTIDÃO" ou "CERTIDÃO Nº 55/2027" sozinha: o que ela é vem na linha seguinte. */
+const BARE_TITLE = /^[^a-z0-9]{0,4}(certidao|certificado)( (numero|n[o.º°]*)? ?[\d./-]+)?[^a-z0-9]*$/;
+/** Modelo de certidão estadual cujo título não tem a palavra "certidão". */
+const DEBT_TITLE = new RegExp(`${lead}debitos tributarios (nao )?inscritos`);
 const PROTOCOL_TITLE = new RegExp(`${lead}(protocolo|comprovante de (solicitacao|protocolo|requerimento|agendamento)|recibo (de|do) (solicitacao|protocolo|requerimento|pedido)|requerimento (de|para) (certidao|emissao)|requerimento$|solicitacao (de|para)|pedido de (certidao|emissao))`);
 const DECLARATION_TITLE = new RegExp(`${lead}(declaracao|declaracoes|termo de (declaracao|compromisso))`);
 const OTHER_TITLE = new RegExp(`${lead}(guia de|boleto|gps\\b|darf\\b|documento de arrecadacao|atestado|contrato social|balanco patrimonial|demonstra(cao|coes) d|comprovante de inscricao|procuracao|proposta|nota fiscal|recibo de entrega|indice\\b|sumario\\b)`);
@@ -36,11 +40,14 @@ const ISSUER = /prefeitura|municipio de|governo|secretaria|ministerio|receita (f
 
 const ISSUER_LINE = /^[^a-z0-9]{0,4}(estado d[aoe] |prefeitura|municipio de|governo|secretaria|ministerio|receita|poder judiciario|tribunal|justica|procuradoria|conselho)/;
 
-const titleForm = (l: Line): DocumentPart["form"] | null => {
+const titleForm = (l: Line, next: string): DocumentPart["form"] | null => {
   const upper = /^[^\p{L}\d]*\p{Lu}/u.test(l.raw); if (!upper || l.f.length > 220) return null;
   if (PROTOCOL_TITLE.test(l.f)) return "protocolo";
   if (DECLARATION_TITLE.test(l.f)) return "declaracao";
-  if (CERTIFICATE_TITLE.test(l.f) && CERTIFICATE_WORDS.test(l.f) && !SENTENCE.test(l.f)) return "certidao";
+  // Linha toda em maiúsculas é título, ainda que siga "emitida em ..." nela mesma.
+  const capitals = !/\p{Ll}/u.test(l.raw), named = CERTIFICATE_WORDS.test(l.f) || (BARE_TITLE.test(l.f) && CERTIFICATE_WORDS.test(next));
+  if (CERTIFICATE_TITLE.test(l.f) && named && (capitals || BARE_TITLE.test(l.f) || !SENTENCE.test(l.f))) return "certidao";
+  if (DEBT_TITLE.test(l.f)) return "certidao";
   return OTHER_TITLE.test(l.f) ? "outro" : null;
 };
 
@@ -73,7 +80,7 @@ function classify(title: string, issuer: string): CertificateKind | null {
 export function partsOf(page: PageText): DocumentPart[] {
   const lines = linesOf(page.text), marks: { i: number; first: number; form: DocumentPart["form"] }[] = [];
   lines.forEach((l, i) => {
-    const form = titleForm(l); if (!form) return;
+    const form = titleForm(l, lines[i + 1]?.f ?? ""); if (!form) return;
     // O nome da certidão logo abaixo de "PROTOCOLO" diz o que foi pedido, não é a certidão.
     // Título em duas linhas ("CERTIDÃO NEGATIVA" / "Certidão de débitos trabalhistas") continua o mesmo documento.
     const prev = marks[marks.length - 1]; if (prev && form === "certidao" && (prev.form === "certidao" ? i - prev.i <= 1 : prev.form === "protocolo" && i - prev.i <= 3)) return;
@@ -90,7 +97,7 @@ export function partsOf(page: PageText): DocumentPart[] {
     const issuer = lines.slice(m.first, m.i).map((l) => l.f).join(" ");
     // Emissor longe do título (endereço no meio, ou só no rodapé): só consultado quando o título e o topo não bastam.
     const floor = k ? marks[k - 1].i + 1 : 0, around = [...lines.slice(floor, m.i), ...lines.slice(m.i + 1, last)].filter((l) => l.f.length <= 90 && ISSUER_LINE.test(l.f)).map((l) => l.f).join(" ");
-    return { page, titleAt: lines[m.i].at, start, end, text, folded: foldKeep(text), title, form: m.form, kind: m.form === "certidao" ? classify(title, issuer) ?? (around ? classify(title, `${issuer} ${around}`) : null) : null };
+    return { page, titleAt: lines[m.i].at, start, end, text, folded: foldKeep(text), title, form: m.form, kind: m.form === "certidao" ? classify(title, issuer) ?? (around ? classify(title, `${issuer} ${around}`) : null) ?? (/registro|quitacao/.test(title) && /conselho\s+(regional|federal)/.test(foldKeep(text)) ? "registro_profissional" : null) : null };
   });
 }
 
@@ -111,7 +118,7 @@ export function holderOf(text: string, bidder: Bidder): Check {
     const digits = m[0].replace(/\D/g, ""), full = digits.length === 14;
     // Só a raiz ("12.345.678") vale como CNPJ quando o campo diz isso.
     const lineStart = text.lastIndexOf("\n", m.index - 1), before = folded.slice(Math.max(0, text.lastIndexOf("\n", Math.max(0, lineStart - 1)), m.index - 120), m.index);
-    if (!full && !/cnpj[^a-z0-9]{0,12}$/.test(before)) continue;
+    if (!full && !/cnpj( raiz| base)?[^a-z0-9]{0,12}$/.test(before)) continue;
     if (NOT_HOLDER.test(before)) { if (cnpjRoot(digits) === cnpjRoot(bidder.cnpj)) onlyCited = true; continue; }
     if (cnpjRoot(digits) !== cnpjRoot(bidder.cnpj) && ISSUER_FIELD.test(before)) continue;
     holders.add(digits);
@@ -143,6 +150,8 @@ const ADVERSE = rx(`${DENIED}\\bconsta(m|r)? (a |o |as |os |em seu nome |contra 
 const FAVOURABLE = rx("nada consta|nao consta(m)?|nao existe(m)?|inexiste(m)?|situacao regular|encontra-se regular");
 const EFFECT = /positiv[ao]\b[^.]{0,140}? com efeitos? (de |da )?negativ[ao]/;
 /** Ressalva no corpo ou número de processo: numa certidão de distribuição, quase sempre é ação existente. */
+/** Em certidão de falência, verbo de existência sem negação basta para uma pessoa conferir, mesmo havendo "nada consta" em outro trecho. */
+const INSOLVENCY = rx(`${DENIED}\\bconsta(m|r)?\\b|(falencia|recuperacao judicial|recuperacao extrajudicial|concordata) ?[:-] ?consta|\\b(tramita|deferid|decretad|ajuizad|homologad|distribuida (a |o )?(acao|pedido|recuperacao|falencia)|figura como|em curso|em andamento|convolad)`);
 const RESERVATION = rx("\\b(porem|exceto|entretanto|todavia|contudo)\\b|(?<!\\d)\\d{7}-\\d{2}\\.\\d{4}\\.\\d");
 
 /** Lê a natureza no título; o corpo só confirma ou levanta dúvida. */
@@ -150,10 +159,10 @@ export function natureOf(part: DocumentPart): Check {
   const label = "Situação declarada", { title, folded } = part, adverse = findAll(folded, ADVERSE).length > 0, good = findAll(folded, FAVOURABLE).length > 0;
   if (EFFECT.test(title)) return ok(label, "Positiva com efeitos de negativa.");
   if (part.kind === "crf_fgts" && findAll(folded, rx("nao sao suficientes|impediment")).length) return doubt(label, "O documento cita impedimento ou informações insuficientes. Confira na Caixa.");
-  if (part.kind === "falencia" && findAll(folded, RESERVATION).length) return doubt(label, "O texto traz ressalva ou número de processo. Confira se há ação de falência ou recuperação judicial.");
   const positive = /positiv[ao]/.test(title), negative = /negativ[ao]/.test(title);
   if (positive && negative) return doubt(label, "O título cita as duas naturezas, positiva e negativa. Confira no original.");
   if (positive) return bad(label, "Certidão positiva: há débito ou registro apontado.");
+  if (part.kind === "falencia" && !adverse && (findAll(folded, RESERVATION).length || findAll(folded, INSOLVENCY).length)) return doubt(label, "O texto traz ressalva ou número de processo. Confira se há ação de falência ou recuperação judicial.");
   if (part.kind === "crf_fgts") return adverse ? bad(label, "O documento indica situação irregular.") : ok(label, "Certificado de regularidade.");
   if (negative) return adverse ? doubt(label, "O título é de certidão negativa, mas o texto cita débito, ação ou pendência. Confira no original.") : ok(label, "Negativa.");
   if (adverse && good) return doubt(label, "O texto traz sinais contrários (algo consta e algo não consta). Confira no original.");
@@ -163,9 +172,14 @@ export function natureOf(part: DocumentPart): Check {
 /** Texto da página seguinte antes de qualquer título: continuação do último documento da página. */
 export function continuationCheck(part: DocumentPart, pages: readonly PageText[]): Check[] {
   if (part.end !== part.page.text.length) return [];
-  const next = pages.find((p) => p.documentId === part.page.documentId && p.page === part.page.page + 1); if (!next) return [];
-  const first = partsOf(next)[0], lead = foldKeep(next.text.slice(0, first ? first.start : 3000));
-  return findAll(lead, ADVERSE).length ? [doubt("Continuação do documento", `A página ${next.page}, logo depois, cita débito, ação ou pendência. Confira se é continuação desta certidão.`)] : [];
+  // Segue até a página que abre outro documento.
+  for (let n = part.page.page + 1; n <= part.page.page + 10; n++) {
+    const next = pages.find((p) => p.documentId === part.page.documentId && p.page === n); if (!next) return [];
+    const first = partsOf(next)[0], lead = foldKeep(next.text.slice(0, first ? first.start : 3000));
+    if (findAll(lead, ADVERSE).length) return [doubt("Continuação do documento", `A página ${n} cita débito, ação ou pendência. Confira se é continuação desta certidão.`)];
+    if (first || /^[^a-z0-9]{0,4}(\d+a? )?(cadastro nacional|comprovante|instrumento|[a-z]+ alteracao|alteracao|estatuto|contrato)/.test(lead)) return [];
+  }
+  return [];
 }
 /** Certidão de conselho profissional: registro ativo e anuidade em dia. */
 export function registrationOf(part: DocumentPart): Check {
@@ -181,20 +195,22 @@ export function councilOf(part: DocumentPart, demanded: string): Check[] {
   if (!asked.length) checks.push(doubt(label, "A exigência não diz de qual conselho é o registro. Confira se é a entidade competente para o serviço."));
   else if (!mine.length) checks.push(doubt(label, "O conselho emissor não foi lido no documento."));
   else checks.push(mine.some((c) => asked.includes(c)) ? ok(label, mine.join(", ")) : bad(label, `O documento é do ${mine.join(", ")}; a exigência cita ${asked.join(" ou ")}.`));
-  if (/pessoa fisica/.test(part.title) || (!/pessoa juridica/.test(part.title) && findAll(part.folded.slice(0, 900), rx("pessoa fisica|titulo profissional|\\brnp\\b|\\bcpf\\b|carteira profissional")).length > 0)) checks.push(doubt("Titular do registro", "O documento parece ser o registro do profissional, não o da empresa."));
+  // Só "pessoa jurídica" ou "empresa" no título diz que o registro é da empresa: citar o CNPJ não basta.
+  if (!/pessoa juridica|\bempresa\b/.test(part.title) && !findAll(part.folded, rx("pessoa juridica registrada|registro (de|da) (pessoa juridica|empresa)")).length) checks.push(doubt("Titular do registro", "O título não diz que o registro é da empresa (pessoa jurídica). Confira se não é o do profissional."));
   return checks;
 }
 /** Certidão que cobre só parte do que se exige: imóvel (IPTU) ou apenas os débitos inscritos, ou não inscritos. */
 export function scopeOf(part: DocumentPart): Check[] {
   const label = "Abrangência da certidão";
   if (part.kind === "cnd_municipal" && /\biptu\b|\bimove(l|is)\b|\bimobiliari/.test(part.title)) return [doubt(label, "A certidão trata de imóvel. Confira se cobre os tributos da empresa.")];
+  if (findAll(part.folded, rx("(somente|apenas|exclusivamente|unicamente)[^.]{0,60}(inscrit|iptu|imove(l|is)|imobiliari)|tributos?\\s*:\\s*iptu")).length) return [doubt(label, "O texto diz que a certidão cobre só parte dos débitos. Confira se atende à exigência.")];
   if (part.kind === "cnd_estadual" && /inscrit/.test(part.title)) return [doubt(label, "A certidão cobre só parte dos débitos (inscritos ou não inscritos em dívida ativa). Confira se a outra parte foi apresentada.")];
   return [];
 }
 /** "Cancelada", "sem efeito" e afins; "exigibilidade suspensa" e o aviso de rasura são texto padrão e não contam. */
 export function voidOf(part: DocumentPart): Check[] {
   const line = part.folded.length ? part.text.split("\n").map((l) => foldKeep(l).trim()).some((l) => l.length <= 70 && /cancelad[ao]|sem efeito|\banulad[ao]|\brevogad[ao]|sem validade|\binvalid[ao]\b|\bamostra\b|\bmodelo\b/.test(l) && !/tornara|exigibilidade|rasura|emenda|registro/.test(l)) : false;
-  return line || findAll(part.folded, rx("(certidao|certificado|documento)[^.]{0,40}(foi |esta |encontra-se )?(cancelad[ao]|anulad[ao]|revogad[ao]|suspens[ao]|tornad[ao] sem efeito)|nao (vale|serve|tem valor|substitui) (como |a )?(certidao|comprovante|documento oficial)|(certidao|documento) sem valor")).length
+  return line || findAll(part.folded, rx("(certidao|certificado|documento)((?!exigibilidade)[^.]){0,40}(foi |esta |encontra-se )?(cancelad[ao]|anulad[ao]|revogad[ao]|suspens[ao]|tornad[ao] sem efeito)|nao (vale|serve|tem valor|substitui) (como |a )?(certidao|comprovante|documento oficial)|(certidao|documento) sem valor")).length
     ? [doubt("Vigência do documento", "O documento traz indicação de cancelado, suspenso, sem efeito ou sem valor de certidão. Confira no órgão emissor.")] : [];
 }
 
@@ -203,23 +219,26 @@ export function voidOf(part: DocumentPart): Check[] {
 const DAY = "(\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}|\\d{1,2}o? de [a-z]+ de \\d{4})";
 export const VALID_UNTIL = rx(`(\\bvalid[ao]\\b|\\bvalidade\\b|\\bvencimento\\b)[^\\d.;]{0,40}${DAY}( (a|ate) (\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}))?`);
 export const VALID_DAYS = rx("(\\bvalid[ao]\\b|\\bvalidade\\b|\\bprazo de\\b)[^\\d.;]{0,30}(\\d{2,3}) (\\([^)]{1,30}\\) )?dias");
-const ISSUED = rx(`(emitid[ao]|emissao|expedid[ao]|expedicao)[^.;]{0,60}?(?<!\\d)${DAY}`);
+const ISSUED = rx(`(emitid[ao]|emissao|expedid[ao]|expedicao|liberacao)[^.;]{0,60}?(?<!\\d)${DAY}`);
 /** "Moreira, 15 de março de 2027" sozinha na linha, ou "Data: 15/03/2027": data do documento, ainda que sem a palavra "emitida". */
-const DATED_LINE = /^[^a-z0-9]*(?:data(?: d[ae] (?:emissao|expedicao|certidao))?\s*:|[a-z][a-z' ]{2,40}(?:\s*[-/(]\s*[a-z]{2}\)?)?\s*,(?:\s*(?:em|aos))?)\s*(?=\d)/;
-const NOT_A_TERM = /autentic|verificad|consult|impress|emiti|emissao|expedi/;
-const NOT_THE_DOCUMENT = /guia|boleto|parcela|proximo|pagamento|anuidade|\bart\b/;
+const DATED_LINE = /^[^a-z0-9]*(?:data(?: d[ae] (?:emissao|expedicao|liberacao|certidao))?\s*:|[a-z][a-z' ]{2,40}(?:\s*[-/(]\s*[a-z]{2}\)?)?\s*,(?:\s*(?:em|aos))?)\s*(?=\d)/;
+const NOT_A_TERM = /autentic|conferid|verificad|consult|impress|emiti|emissao|expedi/;
+/** Data de norma citada no texto ("nos termos da Instrução Normativa nº 3, de 10/02/2015") não é a da certidão. */
+const NORM = /portaria|\blei\b|decreto|com base|instruca|resoluca|provimento|\bato\b|norma|nos termos|conforme|regulament|codigo|convenio|deliberaca/;
+const NOT_THE_DOCUMENT = /carteira|guia|boleto|parcela|proximo|pagamento|anuidade|\bart\b/;
 
 export interface Validity { readonly until: string | null; readonly issued: string | null; /** A mais tardia das datas de emissão lidas. */ readonly latest: string | null; readonly how: string; readonly conflict: readonly string[] }
 export function validityOf(part: Pick<DocumentPart, "text" | "folded">, defaultDays: number | undefined): Validity {
   const { text, folded } = part, near = (i: number) => folded.slice(Math.max(0, i - 30), i).split(/[.;]\s/).pop() ?? "";
   // "Emitida com base na Portaria nº ..., de 2/10/2014" traz a data da norma, não a da certidão.
-  const issuedAll = [...new Set(findAll(folded, ISSUED).filter((h) => !/portaria|\blei\b|decreto|com base/.test(folded.slice(h.index, h.index + h.length)) && !NOT_THE_DOCUMENT.test(near(h.index)))
+  const issuedAll = [...new Set(findAll(folded, ISSUED).filter((h) => !NORM.test(folded.slice(h.index, h.index + h.length)) && !NOT_THE_DOCUMENT.test(near(h.index)))
     .map((h) => datesIn(text.slice(h.index, h.index + h.length))[0]).filter((d) => !!d))];
   const terms = findAll(folded, VALID_UNTIL).filter((h) => { const s = folded.slice(h.index, h.index + h.length); return !NOT_THE_DOCUMENT.test(near(h.index)) && !NOT_THE_DOCUMENT.test(s) && !NOT_A_TERM.test(s); }).map((h) => datesIn(text.slice(h.index, h.index + h.length)));
   // "Validade: 15/03/2027 a 13/04/2027": o primeiro dia é a emissão.
   if (!issuedAll.length) issuedAll.push(...new Set(terms.filter((d) => d.length > 1).map((d) => d[0])));
-  if (!issuedAll.length) issuedAll.push(...new Set(text.split("\n").filter((l) => l.length <= 120 && DATED_LINE.test(foldKeep(l))).flatMap((l) => datesIn(l).slice(0, 1))));
-  const issued = issuedAll.length === 1 ? issuedAll[0] : null, latest = issuedAll.length ? issuedAll.reduce((a, b) => (b > a ? b : a)) : null;
+  for (const d of new Set(text.split("\n").filter((l) => l.length <= 120 && DATED_LINE.test(foldKeep(l))).flatMap((l) => datesIn(l).slice(0, 1)))) if (!issuedAll.includes(d)) issuedAll.push(d);
+  // Emissão e assinatura em dias próximos são o mesmo ato; datas distantes não dizem qual é a emissão.
+  const latest = issuedAll.length ? issuedAll.reduce((a, b) => (b > a ? b : a)) : null, issued = latest && issuedAll.every((d) => daysBetween(d, latest) <= 3) ? latest : null;
   const until = [...new Set(terms.filter((d) => d.length).map((d) => d[d.length - 1]))];
   if (until.length > 1) return { until: null, issued, latest, how: "", conflict: until.sort() };
   const days = [...new Set([...folded.matchAll(VALID_DAYS)].map((m) => m[2]))];

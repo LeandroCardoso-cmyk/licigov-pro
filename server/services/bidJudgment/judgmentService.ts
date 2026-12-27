@@ -255,6 +255,8 @@ export async function analyzeBidder(scope: Scope, bidderKey: string, actor: Acto
 /** A análise anterior continua valendo? Compara o que ela concluiu e em que se apoiou, não o pacote inteiro. */
 function keepsPrevious(c: Central, key: string, old: Versioned<Finding>, now: Finding, r: Requirement, docs: { added: readonly PageText[]; removed: boolean; currentIds: ReadonlySet<string> }): boolean {
   const before = old.value; if (before.basis.requirementHash !== now.basis.requirementHash || before.context !== now.context) return false;
+  // Retificação à espera de conferência atinge também o que a análise assistida sugeriu.
+  const awaiting = (x: Finding) => x.checks.some((k) => k.label === "Retificação não consolidada"); if (awaiting(now) && !awaiting(before) && before.result === "conforme") return false;
   const related = () => selectPages(r, docs.added).length > 0;
   if (before.origin === "ia") return (now.result === "nao_analisado" || now.result === "inconclusivo") && before.coverageComplete === now.coverageComplete && before.evidences.every((e) => docs.currentIds.has(e.documentId)) && !related();
   const content = (f: Finding) => canonicalDigest({ r: f.result, a: f.recommendation, c: f.checks, e: f.evidences, v: f.coverageComplete } as unknown as CanonicalValue);

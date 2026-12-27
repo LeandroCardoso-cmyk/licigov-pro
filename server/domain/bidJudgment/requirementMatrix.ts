@@ -111,6 +111,27 @@ export const normalizeUnit = (u: string): string => {
   return map[f] ?? f;
 };
 
+/** A certidão não traz prazo próprio: "não constando validade", "na falta desta", "que não apresentarem prazo". */
+const NO_OWN_TERM = /\b(nao|sem) (const|contiver|contenha|conter|contend|houver|haver|havend|tiver|tenh|tendo|trouxer|trag|trazend|apresent|mencion|express|indic|estabelec|fix|possu|inform|estiver)|\bna (falta|ausencia)\b|omiss|\bsem (prazo|validade|indicacao|data)/;
+const ISSUE_WORD = /expedi|emiti|emissao|emissoes|datad|antecede|anterior/;
+/**
+ * Prazo da cláusula: limite de emissão ("expedida nos últimos 90 dias", vale sempre) ou validade supletiva ("não constando
+ * prazo, 90 dias"). Só escolhe quando a frase traz um sentido; nos demais casos registra a dúvida para uma pessoa decidir.
+ */
+function readTerm(f: string, params: Requirement["params"], ambiguities: string[]): void {
+  const days = [...new Set([...f.matchAll(/(\d{2,3})\s*(?:\([^)]*\)\s*)?dias(?! uteis)/g)].map((m) => Number(m[1])).filter((d) => d >= 1 && d <= 730))], supplementary = NO_OWN_TERM.test(f), issue = ISSUE_WORD.test(f);
+  if (days.length > 1) { ambiguities.push(`Há mais de um prazo na cláusula (${days.slice(0, 4).join(", ")} dias): informe o limite de emissão e a validade supletiva.`); return; }
+  if (!days.length) { if (issue && /\b(dias|mes|meses)\b/.test(f)) ambiguities.push("A cláusula fala em prazo de emissão que não foi lido: informe o número de dias."); return; }
+  if (supplementary) {
+    params.defaultValidityDays = days[0];
+    if (/nao (sera|serao)[^.;]{0,30}(aceit|admitid)|vedad|\bmenor\b/.test(f)) ambiguities.push(`Confira se ${days[0]} dias é limite de emissão ou só validade de certidão sem prazo.`);
+  } else if (issue && !/validade|valida/.test(f)) params.maxAgeDays = days[0];
+  else {
+    if (issue) params.maxAgeDays = days[0]; else params.defaultValidityDays = days[0];
+    ambiguities.push(`Confira o sentido de ${days[0]} dias: limite de emissão ou validade de certidão sem prazo próprio.`);
+  }
+}
+
 function paramsOf(kind: RequirementKind, textValue: string): { params: Requirement["params"]; ambiguities: string[] } {
   const f = fold(textValue); const params: Requirement["params"] = {}; const ambiguities: string[] = [];
   if (kind === "atestado") {
@@ -129,17 +150,7 @@ function paramsOf(kind: RequirementKind, textValue: string): { params: Requireme
     else if (found.length > 1) ambiguities.push(`Há mais de um percentual nesta cláusula (${found.slice(0, 4).join(", ")}): informe qual é o mínimo.`);
     else if (found.length) params.minPercentOfEstimate = found[0]; else ambiguities.push("O percentual mínimo não foi identificado no texto.");
   }
-  const days = [...new Set([...f.matchAll(/(?:validade|expedid|emitid)[^.;]{0,120}?(\d{2,3})\s*(?:\([^)]*\)\s*)?dias|(\d{2,3})\s*(?:\([^)]*\)\s*)?dias[^.;]{0,60}(?:validade|expedi|emiss)/g)].map((m) => Number(m[1] ?? m[2])))];
-  if (/(expedid|emitid)[^.;]{0,40}\bdias\b|\bdias\b[^.;]{0,40}(anterior|antes)/.test(f) && !days.length) ambiguities.push("A cláusula fala em prazo de emissão que não foi lido: confira o número de dias.");
-  if (days.length && ["cnd_federal", "cnd_estadual", "cnd_municipal", "crf_fgts", "cndt", "falencia"].includes(kind)) {
-    if (days.length > 1) ambiguities.push(`Há mais de um prazo de validade na cláusula (${days.slice(0, 4).join(", ")} dias): informe qual vale.`);
-    else if (days[0] >= 1 && days[0] <= 730) {
-      // Supletivo ("quando não constar validade, 90 dias") × limite que vale sempre ("expedida nos últimos 90 dias").
-      const supplementary = /\b(quando|caso|se|na ausencia|na falta)\b[^.;]{0,80}(validade|prazo|vigencia)|(nao (conste|constar|constem|houver|tiver|trouxer|mencion|expresse|indique)|omiss|sem) [^.;]{0,30}(validade|prazo)|(validade|prazo)[^.;]{0,30}\b(nao|omiss)/.test(f);
-      const age = /(expedid|emitid|emissao|expedicao)/.test(f) && /ultimos|no maximo|\bate\b|nao superior|inferior|anterior|antecedencia|antes d|ha menos|mais de/.test(f);
-      if (supplementary) params.defaultValidityDays = days[0]; else if (age) params.maxAgeDays = days[0]; else params.defaultValidityDays = days[0];
-    }
-  }
+  if (["cnd_federal", "cnd_estadual", "cnd_municipal", "crf_fgts", "cndt", "falencia"].includes(kind)) readTerm(f, params, ambiguities);
   return { params, ambiguities };
 }
 
@@ -206,6 +217,9 @@ export function extractMatrix(pages: readonly PageText[], sources: RequirementMa
     const vague = /regularidade[^.;]{0,20} fiscal|fazendas?\b/.test(f) && picked.some((r) => r.kind === "crf_fgts" || r.kind === "cndt") && !picked.some((r) => r.kind.startsWith("cnd_"));
     for (const r of picked) {
       const { params, ambiguities } = paramsOf(r.kind, c.text);
+      // Patrimônio exigido em função de índice baixo só vale para quem não o atinge.
+      const byIndex = !conditional && r.kind === "patrimonio_liquido" && /\bindices?\b|liquidez|solvencia|\bi?(lg|sg|lc)\b/.test(f);
+      if (byIndex) ambiguities.push("O patrimônio parece exigido só de quem não atinge os índices: confirme se se aplica.");
       if (vague) ambiguities.push("A cláusula também cita regularidade fiscal sem dizer com qual fazenda: inclua o que faltar.");
       if (rules.length === 0) ambiguities.push("Exigência não reconhecida pelas regras: confira o assunto e o bloco.");
       if (waived) ambiguities.push("O texto parece dispensar a exigência: confirme se ela não se aplica.");
@@ -216,7 +230,7 @@ export function extractMatrix(pages: readonly PageText[], sources: RequirementMa
       found.push({
         kind: r.kind, block: r.block, title: r.title.slice(0, 200), excerpt: c.text.slice(0, 2000), documentId: c.documentId, clause: c.id.slice(0, 40), page: c.page,
         phase: "habilitacao", lot: lot ? `${fold(lot[1]).replace(/s$/, "").replace("iten", "item")} ${lot[2].replace(/\s+/g, " ")}`.slice(0, 40) : "",
-        applicability: conditional ? "a_definir" : "aplicavel", ambiguities, params, origin: "extraido",
+        applicability: conditional || byIndex ? "a_definir" : "aplicavel", ambiguities, params, origin: "extraido",
       });
     }
   }

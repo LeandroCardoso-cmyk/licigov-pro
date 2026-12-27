@@ -63,10 +63,24 @@ function certificateCandidate(i: AnalysisInput, part: DocumentPart, kind: Certif
   };
 }
 
+/** Linha de certidão positiva que não foi reconhecida como documento deste ou de outro tipo: nunca passa em silêncio. */
+const LOOSE_POSITIVE = /^.{0,25}\bpositiva de (debito|falencia|distribui|tributo)/;
+function loosePositive(i: AnalysisInput, parts: readonly DocumentPart[], kind: CertificateKind): Check[] {
+  for (const p of i.pages) {
+    let at = 0;
+    for (const raw of p.text.split("\n")) {
+      const f = foldKeep(raw).trim(), inside = parts.find((x) => x.page === p && at >= x.start && at < x.end);
+      if (LOOSE_POSITIVE.test(f) && !/efeitos? (de )?negativ/.test(f) && inside?.kind !== kind && (!inside || inside.kind === null || !/positiv/.test(inside.title)) && holderOf(inside?.text ?? p.text, i.bidder).outcome !== "falha")
+        return [doubt("Outra certidão no pacote", `Página ${p.page}: há uma certidão positiva cujo tipo não foi reconhecido. Confira se é a mesma exigência.`)];
+      at += raw.length + 1;
+    }
+  }
+  return [];
+}
 function certificate(i: AnalysisInput, kind: CertificateKind): Candidate | null {
   const parts = i.pages.flatMap(partsOf), mine = parts.filter((x) => x.kind === kind).map((x) => certificateCandidate(i, x, kind));
   const own = mine.filter((c) => outcomeOf(c, "Titular do documento") !== "falha");
-  if (own.length) return pickCertificate(own, i.settings.referenceDate);
+  if (own.length) { const c = pickCertificate(own, i.settings.referenceDate); return { ...c, checks: [...c.checks, ...loosePositive(i, parts, kind)] }; }
   if (mine.length) return mine[mine.length - 1];
   const re = MENTION[kind];
   const protocol = parts.find((x) => x.form === "protocolo" && findAll(x.folded, re).length);
@@ -194,7 +208,8 @@ export function lotsMatch(a: string, b: string): boolean {
 export function contextOf(k: RequirementKind, s: JudgmentSettings, b: Bidder): string {
   if (k === "patrimonio_liquido") return `marco ${s.referenceDate ?? "-"}; estimado ${s.estimatedValueCents ?? "-"}`;
   if (k === "balanco") return `marco ${s.referenceDate ?? "-"}; constituição recente ${b.recentCompany ?? "-"}`;
-  return isCertificateKind(k) || k === "indices" ? `marco ${s.referenceDate ?? "-"}` : "";
+  // Contrato social, atestado, acervo e cartão do CNPJ não vencem; todo o resto pode ter prazo, inclusive o que só uma pessoa confere.
+  return ["ato_constitutivo", "atestado", "acervo", "cnpj"].includes(k) ? "" : `marco ${s.referenceDate ?? "-"}`;
 }
 export const appliesToBidder = (r: Requirement, b: Bidder): boolean => !r.lot || b.lots.length === 0 || b.lots.some((l) => lotsMatch(l, r.lot));
 
@@ -229,12 +244,13 @@ export function analyzeRequirement(i: AnalysisInput): RuleFinding {
   if (i.pendingCorrection) checks.push(doubt("Retificação não consolidada", "Há retificação do instrumento que ainda não foi conferida na matriz."));
   if (r.applicability === "a_definir") checks.push(doubt("Aplicabilidade", "A matriz ainda não diz se a exigência se aplica."));
   const failed = checks.filter((c) => c.outcome === "falha"), unsure = checks.filter((c) => c.outcome === "duvida");
-  const result: CheckResult = failed.length ? "divergencia" : unsure.length ? "inconclusivo" : "conforme";
+  const result: CheckResult = failed.length && r.applicability !== "a_definir" ? "divergencia" : unsure.length ? "inconclusivo" : "conforme";
   const curable = failed.length > 0 && failed.every((c) => c.label === "Situação declarada" || c.label === VALIDITY_LABEL || c.label === AGE_LABEL);
   const recommendation: Recommendation = result === "conforme" ? "nenhuma" : result === "inconclusivo" ? "conferir"
     : FISCAL.includes(k) && i.bidder.size === "me_epp" && curable ? "regularizacao_me_epp" : "diligencia";
   const why = (failed.length ? failed : unsure).map((c) => c.detail).join(" ");
-  const authenticity = isCertificateKind(k) || k === "cnpj" ? " A autenticidade não foi verificada no órgão emissor." : "";
+  const place = k === "cnd_municipal" ? " Confira se é do município da sede do licitante." : k === "cnd_estadual" ? " Confira se é do estado da sede do licitante." : "";
+  const authenticity = isCertificateKind(k) || k === "cnpj" ? ` A autenticidade não foi verificada no órgão emissor.${place}` : "";
   return {
     result, recommendation, checks, evidences: best.evidences.slice(0, 20), coverageComplete,
     rationale: `${result === "conforme" ? `Todas as ${checks.length} verificações passaram.` : why}${authenticity}`.slice(0, 1500),

@@ -1,5 +1,5 @@
 /** Leitura determinística de trechos: normalização, trecho literal, CNPJ, datas e decimais. Sem IA e sem rede. */
-import { datesIn, hasInstructionLikeText } from "../dfdFieldProposalContract";
+import { datesIn as readDates, hasInstructionLikeText } from "../dfdFieldProposalContract";
 import type { Evidence, PageText } from "./types";
 
 /** Minúsculas, sem acento, espaços simples. Preserva o comprimento só aproximadamente: use para achar, nunca para citar. */
@@ -31,7 +31,8 @@ export const cnpjsIn = (t: string): string[] => [...new Set((t.match(CNPJ_RE) ??
 export const cnpjRoot = (c: string): string => c.slice(0, 8);
 export const formatCnpj = (c: string): string => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 
-export { datesIn };
+/** Inclui a data por extenso em maiúsculas ("02 DE MARÇO DE 2027"). */
+export const datesIn = (t: string): string[] => readDates(t.replace(/\bDE\b/g, "de"));
 export const formatDate = (iso: string): string => iso.split("-").reverse().join("/");
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10);

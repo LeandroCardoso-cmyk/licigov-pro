@@ -176,11 +176,15 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
   if (skipped) notes.push(`${skipped} linha(s) sem descrição ou sem preço foram ignoradas.`);
   if (inexact) notes.push(`${inexact} linha(s) têm preço com mais de duas casas decimais: o valor foi arredondado ou não foi lido. Confira no original.`);
   // Etapa encabeça outras linhas ("1" ou "1.0" com "1.1"). É subtotal quando não tem quantidade ou quando seu valor é a soma das filhas.
-  const code = (i: PriceItem) => `${i.lot}|${i.number.trim().replace(/\.$/, "").replace(/(\.0+)+$/, "").split(".").map((s) => s.replace(/^0+(?=\d)/, "")).join(".")}`;
+  // A planilha eletrônica entrega a coluna numérica como 1,1.
+  const code = (i: PriceItem) => `${i.lot}|${i.number.trim().replace(/^\d+(,\d+)+$/, (n) => n.replace(/,/g, ".")).replace(/\.$/, "").replace(/(\.0+)+$/, "").split(".").map((s) => s.replace(/^0+(?=\d)/, "")).join(".")}`;
   const codes = items.map(code), below = codes.map((c) => codes.flatMap((d, j) => (d.startsWith(`${c}.`) ? [j] : []))), leaves = below.map((xs) => xs.filter((j) => !below[j].length));
   const sums = leaves.map((xs) => { let t = 0; for (const j of xs) { const v = items[j].totalCents; if (v === null) return null; t += v; } return t; });
-  const isGroup = items.map((i, k) => below[k].length > 0 && (i.quantity === null || (i.totalCents !== null && sums[k] !== null && Math.abs(i.totalCents - sums[k]!) <= leaves[k].length)));
-  const unsure = items.filter((_, k) => below[k].length > 0 && !isGroup[k]).map((i) => i.number);
+  /** Etapa sem código que ligue às filhas ("I", "Etapa 1"): sem quantidade nem unitário, com valor igual à soma das linhas até a próxima etapa. */
+  const heads = (i: PriceItem) => i.quantity === null && i.unitCents === null && i.totalCents !== null;
+  const sumsNext = (k: number): boolean => { let t = 0, n = 0; for (let j = k + 1; j < items.length && !heads(items[j]); j++) { const v = items[j].totalCents; if (v === null) return false; t += v; n++; } return n > 0 && Math.abs(t - items[k].totalCents!) <= n; };
+  const isGroup = items.map((i, k) => (heads(i) && sumsNext(k)) || (below[k].length > 0 && (i.quantity === null || (i.totalCents !== null && sums[k] !== null && Math.abs(i.totalCents - sums[k]!) <= leaves[k].length))));
+  const unsure = items.filter((_, k) => !isGroup[k] && (below[k].length > 0 || heads(items[k]))).map((i) => i.number);
   if (unsure.length) notes.push(`A(s) linha(s) ${unsure.slice(0, 10).join(", ")} parece(m) etapa, mas o valor não é a soma das linhas abaixo: entraram como item. Confira.`);
   const lines = items.map((i, k) => ({ code: (i.lot ? `${i.lot} ${i.number}` : i.number).slice(0, 30), description: i.description.slice(0, 600), unit: i.unit, quantity: i.quantity, costCents: costs[k], priceCents: i.unitCents, totalCents: i.totalCents, isGroup: isGroup[k] }));
   if (isGroup.some(Boolean)) notes.push(`${isGroup.filter(Boolean).length} linha(s) de etapa foram tratadas como subtotal, não como item.`);
