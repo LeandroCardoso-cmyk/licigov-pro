@@ -70,6 +70,7 @@ describe("fato já registrado na minuta", () => {
   const catalog = {
     version: "t/1", vars: [
       { name: "etp.a", source: "PROCESS", path: "etp.a", type: "text" }, { name: "etp.b", source: "PROCESS", path: "etp.b", type: "text" },
+      { name: "q.t", source: "PROCESS", path: "q.t", type: "table", columns: [{ key: "item", label: "Item", type: "string" }, { key: "inciso", label: "Inciso", type: "string" }] },
       { name: "decisao.x", source: "PROCESS", path: "decisoes.x", type: "boolean" }, { name: "org.nome", source: "IDENTITY", path: "nome", type: "string" },
     ],
   } as never;
@@ -82,6 +83,10 @@ describe("fato já registrado na minuta", () => {
     expect(out.PROCESS!.data).toEqual({ etp: { a: "registrado", b: "reaproveitado" } });
     expect(out.PROCESS!.draftFacts!.map((f) => [f.variable, f.origin])).toEqual([["etp.b", "Registro sintético"]]);
     expect(original.PROCESS.data).toEqual({ etp: { a: "registrado" } });
+  });
+  it("quadro parcial mantém as linhas; quadro malformado não entra", () => {
+    expect(apply({}, [fact("q.t", [{ item: "Papel" }])]).PROCESS!.data).toEqual({ q: { t: [{ item: "Papel" }] } });
+    expect(apply({}, [fact("q.t", [{ item: { a: 1 } }]), fact("q.t", "x")])).toEqual({});
   });
   it("nunca preenche decisão, identidade do órgão, caminho fora do modelo, tipo inválido nem fonte não pedida", () => {
     expect(apply({}, [fact("decisoes.x", true), fact("nome", "Outro órgão", "IDENTITY"), fact("etp.z", "x"), fact("etp.a", 12)])).toEqual({});

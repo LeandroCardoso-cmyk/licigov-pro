@@ -11,7 +11,7 @@ import { ALWAYS_DERIVED } from "../../domain/institutionalTemplates/certameAutho
 import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import type { AppliedDraftFact, CanonicalSourceSnapshot } from "../../domain/institutionalTemplates/composer";
 import { operationalLabel } from "../../domain/institutionalTemplates/operationalLabels";
-import { normalizeValue2 } from "../../domain/institutionalTemplates/valueTypes2";
+import { normalizeTableRowsForDraft, normalizeValue2 } from "../../domain/institutionalTemplates/valueTypes2";
 import type { VariableCatalog2, VariableDef2, VariableSource2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { domainDraftFacts } from "./draftFacts.domains";
 import { procurementDraftFacts } from "./draftFacts.procurement";
@@ -44,6 +44,15 @@ export async function loadDraftFacts(query: DraftFactQuery): Promise<readonly Dr
   return (await Promise.all(PROVIDERS.map((provider) => provider(query)))).flat();
 }
 
+/** Valor no contrato do catálogo. Quadro com célula obrigatória vazia mantém as linhas: a célula vira pendência na minuta, como no quadro de itens. */
+function draftValue(def: VariableDef2, raw: unknown): unknown {
+  const strict = normalizeValue2(def, raw);
+  if (strict.ok) return strict.value;
+  if (def.type !== "table") return undefined;
+  const rows = normalizeTableRowsForDraft(def.columns ?? [], raw);
+  return rows.ok ? rows.value : undefined;
+}
+
 /** Preenche os caminhos ausentes das fontes PEDIDAS e anota, por fonte, o que entrou. Pura sobre os fatos já lidos. */
 export function withDraftFacts(
   organizationId: number, catalog: VariableCatalog2, sources: Partial<Record<VariableSource2, CanonicalSourceSnapshot>>,
@@ -59,8 +68,8 @@ export function withDraftFacts(
     for (const fact of facts) {
       const def = fact.source === source ? defs.get(`${source}|${fact.path}`) : undefined;
       if (!def || def.type === "document_ref" || fact.path.startsWith("decisoes.") || canonical.has(fact.path) || ALWAYS_DERIVED(def.name)) continue;
-      const value = normalizeValue2(def, fact.value);
-      if (!value.ok || !setNestedIfAbsent(data, fact.path, value.value)) continue;
+      const value = draftValue(def, fact.value);
+      if (value === undefined || !setNestedIfAbsent(data, fact.path, value)) continue;
       applied.push({ variable: def.name, label: operationalLabel(def), origin: fact.origin });
     }
     if (applied.length) out[source] = { organizationId, data, draftFacts: applied };

@@ -151,6 +151,12 @@ export const fastMinutaPrimeiroProcurementSuite = (STORED: ReadonlyMap<string, B
     expect(hidden.map((r) => r.numero)).toEqual(["1", "2", "3", "4"]);
     expect(hidden.map((r) => `${r.item} — ${r.fonte}`).sort()).toEqual(["Caneta esferográfica azul — Fornecedor A", "Caneta esferográfica azul — Fornecedor B", "Papel sulfite A4 75g — Fornecedor A", "Papel sulfite A4 75g — Fornecedor B"]);
     for (const row of hidden) expect(Object.keys(row).sort()).toEqual(["fonte", "item", "numero"]);   // inciso, acesso, suporte, situação e preço não são presumidos
+    await w.compose(op, p, "pesquisa_precos");
+    const draft = await text(p, "pesquisa_precos");
+    for (const row of hidden) expect(draft).toContain(row.fonte);
+    expect(draft).toMatch(/\[REVISAR: [^\]]*\]/);
+    expect(draft).not.toMatch(/25,50|1,75/);   // sem divulgação registrada, nenhum preço no texto
+    expect(await w.tryIssue(mgr, p, "pesquisa_precos")).not.toBeNull();
     await setBudgetDisclosure({ org: ORG, proc: () => op.procurementProcess, tpl: () => mgr.institutionalTemplates, ws: WS, processId: p, key: w.key });
     expect((await quotes(p))!.map((r) => r.precoUnitario).sort()).toEqual([175, 175, 2550, 2550]);
     expect(await quotes(p, OTHER)).toBeUndefined();
