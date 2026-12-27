@@ -1155,8 +1155,8 @@
     "semantic_hash": ""
   },
   "client/src/components/ingestion/DocumentImportPanel.tsx": {
-    "mtime": 1798247842.4533124,
-    "ast_hash": "cf34cdd7654343cf7409f31e13eea021",
+    "mtime": 1798396697.7891514,
+    "ast_hash": "2ff5a298a139c39e89a132e579362260",
     "semantic_hash": ""
   },
   "client/src/components/ingestion/DocumentIngestionLauncher.tsx": {
@@ -1780,8 +1780,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DFDWorkspace.tsx": {
-    "mtime": 1798247842.4593062,
-    "ast_hash": "7eed80f50b19ca77ee56f9c3f9679efa",
+    "mtime": 1798396712.5241356,
+    "ast_hash": "b53db93ca53c4569a3c181e63cabde2d",
     "semantic_hash": ""
   },
   "client/src/components/procurement/DraftEditor.tsx": {
@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1798395996.0644448,
-    "ast_hash": "a93d8d8554dc075d2dc547f0b9711a4d",
+    "mtime": 1798396697.7910113,
+    "ast_hash": "dd092042d632ee51030a0897070c3988",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
@@ -19135,8 +19135,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdAssistedProposals.tsx": {
-    "mtime": 1798395813.470833,
-    "ast_hash": "079358d099d2044caba70725c1469da2",
+    "mtime": 1798396789.1783414,
+    "ast_hash": "003a92851626d96d73b2a8c988896554",
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdProposalView.ts": {
@@ -19452,6 +19452,11 @@
   "docs/audits/FAST_MINUTA_ASSISTIDA_COORDINATION.md": {
     "mtime": 1798396373.1536503,
     "ast_hash": "6ccbd0f1ccff52fccb2ed71cc3b84e92",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/zz-browser-tmp.test.ts": {
+    "mtime": 1798396712.524496,
+    "ast_hash": "cea2d260414a605a4e74368487f6ed6c",
     "semantic_hash": ""
   }
 }

@@ -232,7 +232,7 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
 
       {/* Propostas no ETP e no TR: só na Licitação (na Contratação Direta, o painel continua restrito ao DFD). */}
       {fastKind && (fastKind === "dfd" || scopedKind === "licitacao") && canAuthor && model.status === "BOUND" && draft?.status !== "aprovado" && view.governed && view.governed.blockingFields.length > 0 && (
-        <DfdAssistedProposals key={processId} kind={fastKind} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} provided={proposalSet} />
+        <DfdAssistedProposals key={processId} kind={fastKind} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} provided={proposalSet} viaAssistedDraft={!!assist?.available && !assist.executionId} />
       )}
       {fastKind && model.status === "BOUND" && draft?.composedByTemplate && !view.itemsQuantity?.draftOutdated && review?.issues.some((i) => i.code === "SOURCE_CHANGED") && (
         <p role="status" data-testid={`${fastKind}-source-changed`} className="text-xs text-amber-700 dark:text-amber-300">Há dados do processo mais recentes do que esta minuta. Recomponha para incluí-los; nada é alterado automaticamente.</p>

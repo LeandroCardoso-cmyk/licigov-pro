@@ -96,13 +96,14 @@ export function DocumentImportPanel({ kind, processId, defaultOpen = false, onPr
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2"><FileText className="size-4" aria-hidden="true" /> Importar {label} existente</span>
+          <span className="flex items-center gap-2"><FileText className="size-4" aria-hidden="true" /> Importar {label} existente{kind === "dfd" ? " ou ofício da demanda" : ""}</span>
           {!open && <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Importar {label}</Button>}
         </CardTitle>
         <CardDescription>
           Traga o {label} que a Secretaria já elaborou (PDF com texto ou DOCX). O texto é extraído sem IA, você
           revisa e aprova, e ele vira o rascunho deste processo — o mesmo usado pelas próximas etapas.
           PDF escaneado exige OCR, ainda indisponível. O formato antigo .doc não é suportado.
+          {kind === "dfd" && " Para a minuta assistida basta enviar o arquivo: revisar, aprovar e promover só são necessários se o próprio texto for virar o DFD."}
         </CardDescription>
       </CardHeader>
       {open && (
