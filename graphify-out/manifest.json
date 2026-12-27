@@ -19495,23 +19495,23 @@
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/drafts.ts": {
-    "mtime": 1798403728.4871738,
-    "ast_hash": "69a43eb6a77ee2f9a6ecafc349912be8",
+    "mtime": 1798404487.614364,
+    "ast_hash": "adadee4fea2ed3a2f921c3945d35a69d",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/engineering.ts": {
-    "mtime": 1798403768.2573457,
-    "ast_hash": "3015fbae17af06e2992d3944dff538a9",
+    "mtime": 1798404487.613856,
+    "ast_hash": "ae886a3d5f4195769b3acf2e892fe187",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/pendencies.ts": {
-    "mtime": 1798403728.4869614,
-    "ast_hash": "031eaf075948e2addebe0157f7e1911b",
+    "mtime": 1798404502.4868102,
+    "ast_hash": "86dd425fd1566b68dee3d4df3523905d",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/proposal.ts": {
-    "mtime": 1798403768.2570467,
-    "ast_hash": "39ba98528d2210a0149e6a6326079825",
+    "mtime": 1798404487.614798,
+    "ast_hash": "dacdf37a5458656f9c1d44c0d310fdff",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/qualification.ts": {

@@ -41,7 +41,7 @@ export interface EngineeringAnalysis {
   readonly recommendation: string;
 }
 
-export const BDI_FORMULA = "[(1 + AC + S + R + G) × (1 + DF) × (1 + L) ÷ (1 − T) − 1] × 100";
+export const BDI_FORMULA = "[(1 + AC + S + R + G) × (1 + DF) × (1 + L) ÷ (1 - T) - 1] × 100";
 const ONE = 10n ** 12n; // fração com 12 casas
 const frac = (percentText: string): bigint => decimalPercentToScaled(percentText);
 
@@ -160,6 +160,7 @@ function budget(e: EngineeringInput, r: EngineeringInput | null, total: number |
     push({ area, severity: below ? "risco" : "conferir", message: `${over.length} item(ns) com preço unitário acima do orçamento: ${codes(over)}. Nas quantidades da proposta, a diferença é de ${formatBRL(excess)}.${below ? " O total da proposta não supera o do orçamento: há itens acima compensados por itens abaixo, o que pesa em futuros aditivos de quantidade." : ""}`, basis: "Comparação de preços unitários" });
   }
   const est = s.estimatedValueCents ?? refTotal;
+  if (s.engineeringWork && s.estimatedValueCents && refTotal !== null && Math.abs(s.estimatedValueCents - refTotal) > s.toleranceCents) push({ area, severity: "conferir", message: `O valor estimado do certame é ${formatBRL(s.estimatedValueCents)} e o orçamento informado soma ${formatBRL(refTotal)}. Os percentuais de 75% e 85% usam o valor estimado: confira se os dois tratam do mesmo lote ou objeto.`, basis: "" });
   if (!s.engineeringWork || total === null || !est) return;
   const pct = ratio(BigInt(total) * 100n, BigInt(est), 2)!;
   if (BigInt(total) * 100n < BigInt(est) * 75n) push({ area, severity: "risco", message: `A proposta vale ${br(pct)}% do valor orçado, abaixo de 75%. A lei trata essa faixa como indício de inexequibilidade em obras e serviços de engenharia; antes de decidir, avalie diligência para o licitante demonstrar que consegue executar.`, basis: "Lei 14.133/2021, art. 59, §§ 2º e 4º. Entendimento dos tribunais de contas a conferir em fonte primária." });

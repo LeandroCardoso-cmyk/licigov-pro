@@ -105,6 +105,7 @@ function resubmissionState(old: Pending, a: Assessed, result: CheckResult): Pend
 /** Pendência que ainda pede providência. */
 export const isOpen = (p: Pending): boolean => p.state !== "sanada" && p.state !== "encerrada";
 
+const end = (t: string): string => t.trim().replace(/[.;]+$/, "");
 /** Só o que mudou entre duas análises da mesma exigência, em frases. */
 export function findingDelta(before: Finding, after: Finding): string[] {
   const out: string[] = [];
@@ -112,7 +113,7 @@ export function findingDelta(before: Finding, after: Finding): string[] {
   for (const c of after.checks) {
     const b = before.checks.find((x) => x.label === c.label);
     if (!b) out.push(`Nova verificação: ${c.label}. ${c.detail}`.trim());
-    else if (b.outcome !== c.outcome || b.detail !== c.detail) out.push(`${c.label}: antes, ${b.detail || b.outcome} Agora, ${c.detail || c.outcome}`);
+    else if (b.outcome !== c.outcome || b.detail !== c.detail) out.push(`${c.label}: antes, ${end(b.detail || b.outcome)}; agora, ${end(c.detail || c.outcome)}.`);
   }
   for (const b of before.checks) if (!after.checks.some((c) => c.label === b.label)) out.push(`Deixou de ser verificado: ${b.label}.`);
   return out;

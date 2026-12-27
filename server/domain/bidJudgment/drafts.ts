@@ -23,7 +23,7 @@ export const pointOfPending = (p: Pending): DraftPoint => ({
 const RELEVANT = ["divergencia", "risco", "conferir"];
 export const pointsOfProposal = (c: ProposalComparison | null, e: EngineeringAnalysis | null): DraftPoint[] => [
   ...(c?.points ?? []).filter((p) => RELEVANT.includes(p.severity)).map((p) => ({ code: p.code, ref: plain(p.item), title: p.field, problem: plain(p.message), request: `Esclarecer ou corrigir: ${p.field.toLowerCase()}.`, where: "" })),
-  ...(e?.points ?? []).filter((p) => RELEVANT.includes(p.severity)).map((p) => ({ code: p.code, ref: p.area.toLowerCase(), title: p.area, problem: plain(p.message), request: "Demonstrar a composição ou corrigir a planilha.", where: "" })),
+  ...(e?.points ?? []).filter((p) => RELEVANT.includes(p.severity)).map((p) => ({ code: p.code, ref: "planilha", title: p.area, problem: plain(p.message), request: "Demonstrar a composição ou corrigir a planilha.", where: "" })),
 ];
 export const isProposalDraft = (k: DraftKind): boolean => k === "aceitacao" || k === "desclassificacao";
 

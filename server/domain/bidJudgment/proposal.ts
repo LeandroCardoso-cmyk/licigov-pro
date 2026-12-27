@@ -16,7 +16,7 @@ export interface ProposalComparison {
 }
 
 export const itemKey = (i: Pick<PriceItem, "lot" | "number">): string => `${(fold(i.lot).match(/\d+/)?.[0] ?? fold(i.lot)).replace(/^0+(?=\d)/, "")}/${i.number.trim().toLowerCase().replace(/^0+(?=\d)/, "")}`;
-const nameOf = (i: Pick<PriceItem, "lot" | "number">): string => `${i.lot ? `${i.lot}, ` : ""}item ${i.number}`;
+const nameOf = (i: Pick<PriceItem, "lot" | "number">): string => (i.lot ? `${i.lot}, item ${i.number}` : `Item ${i.number}`);
 const lineTotal = (i: PriceItem): number | null => (i.quantity !== null && i.unitCents !== null ? multiplyQuantityCents(i.quantity, i.unitCents) : i.totalCents);
 export const sumItems = (p: Pick<Proposal, "items">): number | null => {
   if (!p.items.length) return null; let t = 0;
@@ -78,7 +78,7 @@ export function compareProposal(p: { reference: Proposal | null; initial: Propos
   }
   if (reference && current) for (const { reference: r, initial: i, adjusted: a } of rows) if (r && !i && !a) push({ item: nameOf(r), field: "Item", severity: "conferir", message: "Item da referência sem proposta deste licitante. Confira se ele disputa este lote ou item." });
   const cs = current ? current.declaredTotalCents ?? sumItems(current) : null;
-  if (p.finalBidCents !== null && adjusted && cs !== null && cs > p.finalBidCents + tol) push({ item: "Proposta", field: "Lance final", severity: "divergencia", message: `A proposta ajustada soma ${formatBRL(cs)}, acima do lance final declarado de ${formatBRL(p.finalBidCents)}.` });
+  if (p.finalBidCents !== null && adjusted && cs !== null && cs > p.finalBidCents + tol) push({ item: "Proposta", field: "Lance final", severity: "divergencia", message: `A proposta ajustada totaliza ${formatBRL(cs)}, acima do lance final declarado de ${formatBRL(p.finalBidCents)}.` });
   if (current) terms(current, reference, p.settings, push);
   if (initial && adjusted) changedTerms(initial, adjusted, push);
   return {
