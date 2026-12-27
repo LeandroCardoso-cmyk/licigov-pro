@@ -58,6 +58,18 @@ export const RATE_LIMITS = {
     message: 'Limite de gerações de documentos atingido. Tente novamente em 1 hora.',
   },
 
+  // EXP-V21 (E) — mensagens do Tira Dúvidas: 60 por hora por pessoa (cada uma pode chamar a IA).
+  assistantMessage: {
+    windowMs: 60 * 60 * 1000,
+    max: 60,
+    message: 'Limite de mensagens do Tira Dúvidas atingido.',
+  },
+  assistantAttachment: {
+    windowMs: 60 * 60 * 1000,
+    max: 30,
+    message: 'Limite de anexos do Tira Dúvidas atingido.',
+  },
+
   // API geral: 100 requisições por minuto
   api: {
     windowMs: 60 * 1000,

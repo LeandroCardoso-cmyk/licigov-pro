@@ -6,7 +6,7 @@
  * TODA query exige tenantId como boundary; nenhum método busca por id sem validar o tenant.
  */
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { getDb } from "./connection";
 import { institutionalConsultationsTable, institutionalConsultationSourcesTable } from "../../drizzle/schema";
 import type { ConsultationRecord, ConsultationSource, ConsultationRepository, ConsultationStatus, ListOpts } from "../domain/institutionalConsultation";
@@ -33,7 +33,7 @@ export function fromDbDatetime(v: string | null | undefined): string | null {
   return `${v.replace(" ", "T")}Z`;
 }
 
-function rowToRecord(r: Row): ConsultationRecord {
+export function rowToRecord(r: Row): ConsultationRecord {
   return {
     id: r.id, tenantId: r.organizationId, userId: r.userId, question: r.question ?? "", normalizedQuestion: r.normalizedQuestion ?? "",
     answer: r.answer ?? "", status: r.status as ConsultationStatus, limitationReason: r.limitationReason,
@@ -44,6 +44,7 @@ function rowToRecord(r: Row): ConsultationRecord {
     executionDurationMs: r.executionDurationMs, totalDurationMs: r.totalDurationMs, contextSnapshot: r.contextSnapshot ?? null,
     errorCode: r.errorCode, errorMessage: r.errorMessage, createdAt: fromDbDatetime(r.createdAt) ?? "", startedAt: fromDbDatetime(r.startedAt),
     completedAt: fromDbDatetime(r.completedAt), failedAt: fromDbDatetime(r.failedAt), updatedAt: fromDbDatetime(r.updatedAt) ?? "",
+    conversationId: r.conversationId ?? null, conversationTurn: r.conversationTurn ?? null,
   };
 }
 function rowToSource(r: SrcRow): ConsultationSource {
@@ -54,7 +55,7 @@ function rowToSource(r: SrcRow): ConsultationSource {
     lineage: r.lineage, sourceOrder: r.sourceOrder, createdAt: fromDbDatetime(r.createdAt) ?? "",
   };
 }
-function recordValues(rec: ConsultationRecord) {
+export function recordValues(rec: ConsultationRecord) {
   return {
     id: rec.id, organizationId: rec.tenantId, userId: rec.userId, question: rec.question, normalizedQuestion: rec.normalizedQuestion,
     answer: rec.answer, status: rec.status, limitationReason: rec.limitationReason, contextPackageVersion: rec.contextPackageVersion,
@@ -64,6 +65,7 @@ function recordValues(rec: ConsultationRecord) {
     executionDurationMs: rec.executionDurationMs, totalDurationMs: rec.totalDurationMs, contextSnapshot: rec.contextSnapshot,
     errorCode: rec.errorCode, errorMessage: rec.errorMessage, createdAt: toDbDatetime(rec.createdAt) ?? undefined, startedAt: toDbDatetime(rec.startedAt),
     completedAt: toDbDatetime(rec.completedAt), failedAt: toDbDatetime(rec.failedAt), updatedAt: toDbDatetime(rec.updatedAt) ?? undefined,
+    conversationId: rec.conversationId ?? null, conversationTurn: rec.conversationTurn ?? null,
   };
 }
 
@@ -140,7 +142,11 @@ export const mysqlConsultationRepository: ConsultationRepository = {
     const db = await getDb();
     if (!db) return [];
     const rows = await db.select().from(institutionalConsultationsTable)
-      .where(eq(institutionalConsultationsTable.organizationId, tenantId))
+      .where(and(
+        eq(institutionalConsultationsTable.organizationId, tenantId),
+        opts.viewerUserId === undefined ? undefined
+          : or(isNull(institutionalConsultationsTable.conversationId), eq(institutionalConsultationsTable.userId, opts.viewerUserId)),
+      ))
       .orderBy(desc(institutionalConsultationsTable.createdAt)).limit(opts.limit ?? 50).offset(opts.offset ?? 0);
     return rows.map(rowToRecord);
   },
