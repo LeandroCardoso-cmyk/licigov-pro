@@ -69,7 +69,7 @@ describe("conferência de citações", () => {
     expect(findUnsupportedCitations("Conforme o artigo 75 da Lei 14.133/2021, os arts. 72 e 73 e o Prejulgado 27.", material)).toEqual([]);
   });
   it("aponta artigo, acórdão e decreto que não estão no material", () => {
-    expect(findUnsupportedCitations("Veja o art. 999, o Acórdão 1234/2020 e o Decreto nº 11.462/2023.", material)).toEqual(["art. 999", "Acórdão 1234", "Decreto nº 11.462"]);
+    expect(findUnsupportedCitations("Veja o art. 999, o Acórdão 1234/2020 e o Decreto nº 11.462/2023.", material)).toEqual(["art. 999", "Acórdão 1234/2020", "Decreto nº 11.462/2023"]);
   });
 });
 

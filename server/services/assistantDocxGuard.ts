@@ -14,6 +14,8 @@ const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 const LT = 0x3c;
 
+const isImage = (b: Buffer): boolean => b.length > 4 && ((b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) || (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff));
+
 /** `true` quando o arquivo é grande demais, usa zip64 ou não pôde ser medido com segurança. */
 export function docxTooHeavy(buf: Buffer): boolean {
   try {
@@ -26,12 +28,13 @@ export function docxTooHeavy(buf: Buffer): boolean {
     if (entries === 0xffff || at === 0xffffffff) return true;
     let inflated = 0;
     let tags = 0;
-    for (let i = 0; i < entries; i++) {
-      if (buf.readUInt32LE(at) !== CENTRAL) return true;
+    // O leitor de ZIP percorre o diretório inteiro, não só o total declarado: a contagem tem de fechar exatamente no fim dele.
+    let seen = 0;
+    while (at < end) {
+      if (buf.readUInt32LE(at) !== CENTRAL || ++seen > entries) return true;
       const method = buf.readUInt16LE(at + 10);
       const compressed = buf.readUInt32LE(at + 20);
       const local = buf.readUInt32LE(at + 42);
-      const name = buf.toString("utf8", at + 46, at + 46 + buf.readUInt16LE(at + 28));
       at += 46 + buf.readUInt16LE(at + 28) + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
       if (compressed === 0xffffffff || local === 0xffffffff || buf.readUInt32LE(local) !== LOCAL) return true;
       const from = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
@@ -41,9 +44,10 @@ export function docxTooHeavy(buf: Buffer): boolean {
       const data = method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: left });
       inflated += data.length;
       if (inflated > MAX_INFLATED) return true;
-      if (/\.(?:xml|rels)$/i.test(name)) for (let p = data.indexOf(LT); p !== -1; p = data.indexOf(LT, p + 1)) if (++tags > MAX_TAGS) return true;
+      // O documento principal pode ter qualquer nome ou extensão. Só imagem fica de fora: nela "<" é byte solto e o conteúdo não é XML.
+      if (!isImage(data)) for (let p = data.indexOf(LT); p !== -1; p = data.indexOf(LT, p + 1)) if (++tags > MAX_TAGS) return true;
     }
-    return false;
+    return seen !== entries || at !== end;
   } catch {
     return true;
   }

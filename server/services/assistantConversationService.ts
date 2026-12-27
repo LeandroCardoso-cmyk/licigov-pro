@@ -178,7 +178,8 @@ async function saveLocalReply(record: ConsultationRecord, r: LocalReply, now: ()
 async function runConsultation(record: ConsultationRecord, conversation: ConversationRecord, history: readonly ConsultationRecord[], attachments: readonly AttachmentRecord[], message: string, now: () => number): Promise<void> {
   // Contexto: só turnos respondidos COM conteúdo de dúvida; encaminhamento, cortesia e esclarecimento não viram antecedente de resposta.
   const useful = history.filter((t) => (t.status === "completed" || t.status === "limited") && t.answer && (readPresentation(t.contextSnapshot)?.kind ?? "answer") === "answer");
-  const last = history[history.length - 1];
+  const settled = history.filter((t) => t.status === "completed" || t.status === "limited"); // repetir após falha ainda responde ao esclarecimento
+  const last = settled[settled.length - 1];
   const clarified = last && readPresentation(last.contextSnapshot)?.kind === "clarification" ? last : null;
   const context = (clarified ? [...useful, clarified] : useful).map((t) => ({ question: forPrompt(t.question), answer: forPrompt(t.answer) }));
   const promptQuestion = forPrompt(message);

@@ -77,6 +77,9 @@ export function maskBlocks(blocks: readonly AttachmentBlock[]): { blocks: Attach
   return { blocks: out, omitted };
 }
 
+/** O nome do arquivo também pode trazer CPF ou e-mail; a tela mostra o original, a IA recebe este. */
+const promptName = (name: string): string => maskBlocks([{ page: null, text: name }]).blocks[0]?.text ?? "documento";
+
 const locatorOf = (b: AttachmentBlock, i: number): string => (b.page ? `página ${b.page}` : `trecho ${i + 1}`);
 
 export function selectExcerpts(blocks: readonly AttachmentBlock[], question: string, budget: number): ExcerptSelection {
@@ -141,7 +144,7 @@ export function buildAttachmentMaterial(attachments: readonly AttachmentRecord[]
     const sel = selectExcerpts(a.blocks!, question, each);
     if (sel.excerpts.length === 0) { limitations.push(`O anexo "${a.fileName}" não teve trecho que pudesse ser usado com segurança.`); continue; }
     const coverage = attachmentCoverage(a, sel);
-    parts.push(renderMaterial(`Anexo: ${a.fileName}`, coverage, sel.excerpts));
+    parts.push(renderMaterial(`Anexo: ${promptName(a.fileName)}`, coverage, sel.excerpts));
     uses.push({ kind: "attachment", id: a.id, label: a.fileName, contentHash: a.contentHash, coverage, excerpts: sel.excerpts });
     if (!sel.complete && !sel.matched) limitations.push(`Nenhum trecho do anexo "${a.fileName}" combinou diretamente com a pergunta; consultei só o começo do documento.`);
     else if (!sel.complete) limitations.push(`Do anexo "${a.fileName}" consultei só os trechos ligados à pergunta, não o documento inteiro.`);
