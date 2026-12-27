@@ -59,7 +59,9 @@ async function ocrPages(reader: PdfReader, numbers: readonly number[]): Promise<
   }
 }
 
-const cellToText = (c: MatrixCell): string => (c === null ? "" : c instanceof Date ? c.toISOString().slice(0, 10) : String(c));
+/** Número nativo vira texto com vírgula decimal: "1.234" seria relido como milhar. */
+export const cellToText = (c: MatrixCell): string => (c === null ? "" : c instanceof Date ? c.toISOString().slice(0, 10)
+  : typeof c === "number" ? (Number.isInteger(c) ? String(c) : c.toFixed(8).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",")) : String(c));
 /** Cada aba da planilha ocupa uma ou mais "páginas" de até 200 linhas. */
 async function spreadsheetPages(bytes: Buffer): Promise<PageOut[]> {
   const r = await readWorkbookIsolated(bytes, DEFAULT_SPREADSHEET_LIMITS); if (!r.ok) throw new TRPCError({ code: "BAD_REQUEST", message: r.message });
@@ -100,7 +102,7 @@ async function progress(s: Scope, id: string, busy = false): Promise<ReadingProg
 }
 
 /** Lê o próximo lote. `budgetMs` é o tempo máximo desta chamada; o que não couber fica para a próxima. */
-export async function readNextBatch(s: Scope, id: string, budgetMs = 20_000): Promise<ReadingProgress> {
+export async function readNextBatch(s: Scope, id: string, budgetMs = 8_000): Promise<ReadingProgress> {
   const doc = await getDocument(s, id);
   if (!doc) throw new TRPCError({ code: "NOT_FOUND", message: "Documento não encontrado nesta central." });
   if (doc.status === "lido" || doc.status === "cancelado") return progress(s, id);

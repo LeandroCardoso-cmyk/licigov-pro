@@ -61,7 +61,7 @@ export function SetupPanel({ state, processId, hasOfficialNotice, canWrite, bidd
           {canWrite && (adding || !state.bidders.length) && <BidderForm key="novo" state={state} bidder={null} onDone={(k) => { setAdding(false); onBidder(k); }} />}
           {!canWrite && !state.bidders.length && <p className="text-sm text-muted-foreground">Nenhum licitante incluído.</p>}
           {bidder && !adding && <>{canWrite && <BidderForm key={`${bidder.key}:${bidder.revision}`} state={state} bidder={bidder} onDone={onBidder} />}
-            <DocumentsPanel key={bidder.key} workspaceId={state.workspaceId} processId={processId} bidderKey={bidder.key} documents={state.documents} roles={BIDDER_ROLES} canWrite={canWrite} onOpen={onOpen} /></>}
+            <DocumentsPanel key={bidder.key} workspaceId={state.workspaceId} processId={processId} bidderKey={bidder.key} documents={state.documents} lots={bidder.value.lots} roles={BIDDER_ROLES} canWrite={canWrite} onOpen={onOpen} /></>}
         </div>
       </Section>
     </div>

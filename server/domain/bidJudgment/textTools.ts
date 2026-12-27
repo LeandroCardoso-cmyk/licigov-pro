@@ -1,9 +1,13 @@
 /** Leitura determinística de trechos: normalização, trecho literal, CNPJ, datas e decimais. Sem IA e sem rede. */
-import { datesIn } from "../dfdFieldProposalContract";
+import { datesIn, hasInstructionLikeText } from "../dfdFieldProposalContract";
 import type { Evidence, PageText } from "./types";
 
 /** Minúsculas, sem acento, espaços simples. Preserva o comprimento só aproximadamente: use para achar, nunca para citar. */
 export const fold = (s: string): string => s.normalize("NFD").replace(/\p{M}+/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** Ordem dirigida a sistema dentro de documento: o filtro comum mais os pedidos de resultado ("classifique como conforme"). */
+export const looksLikeInstruction = (t: string): boolean => hasInstructionLikeText(t)
+  || /\b(classifique|marque|responda|registre|considere|informe)\b[^.]{0,80}\b(conforme|habilitad[oa]|aprovad[oa]|regular|atendid[oa])\b/i.test(t) || /\baten[çc][ãa]o,?\s+(ia|intelig[êe]ncia artificial|assistente|modelo|sistema)\b/i.test(t);
 
 const squash = (s: string): string => s.normalize("NFC").replace(/\s+/g, " ").trim();
 /** O trecho existe, inteiro e literal, na página? (só espaços e caixa são tolerados) */

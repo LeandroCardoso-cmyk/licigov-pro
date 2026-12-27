@@ -34,6 +34,8 @@ export function conditionOf(a: Assessed, referenceDate: string | null): Pick<Pen
   if (effectiveResult(a) === "nao_localizado") {
     return { condition: "a_conferir", conditionNote: `Verifique se o documento já existia no marco${referenceDate ? ` (${formatDate(referenceDate)})` : ""}. Se a condição só passou a existir depois, a diligência não a supre.` };
   }
+  const later = a.finding.checks.find((c) => c.outcome === "duvida" && c.label.startsWith("Validade") && c.detail.includes("depois do marco"));
+  if (later) return { condition: "posterior", conditionNote: "O documento foi emitido depois do marco. Vale para atualizar documento vencido após a entrega, não para suprir condição que não existia: a autoridade avalia o cabimento (art. 64)." };
   if (expired) return { condition: "a_conferir", conditionNote: "O documento já estava vencido no marco. A atualização prevista no art. 64, II, trata de validade expirada depois do recebimento das propostas: a autoridade avalia o cabimento." };
   return { condition: "a_conferir", conditionNote: "Confirme se o que será apresentado comprova fato já existente no marco." };
 }
@@ -43,12 +45,26 @@ const nextCode = (used: readonly string[]): string => {
 };
 
 export interface PendingUpdate { readonly code: string; readonly pending: Pending; readonly isNew: boolean }
+export interface ReconcileInput {
+  readonly bidderKey: string; readonly matrixRevision: number; readonly assessed: readonly Assessed[]; readonly existing: readonly Pending[]; readonly referenceDate: string | null;
+  /** Exigências vigentes na matriz: pendência de exigência retirada é encerrada, com o histórico guardado. */
+  readonly requirements: readonly Requirement[];
+  /** Documentos ligados por pessoa a cada pendência, no envio da resposta. */
+  readonly responses: ReadonlyMap<string, readonly string[]>;
+  /** Documentos vigentes de reapresentação: quando a análise já se apoia em um deles, a resposta está dada. */
+  readonly resubmitted: ReadonlySet<string>;
+}
 
 /** Compara a verificação atual com a rodada anterior. Pendência que não mudou não gera revisão nova. */
-export function reconcilePendencies(p: { bidderKey: string; matrixRevision: number; assessed: readonly Assessed[]; existing: readonly Pending[]; referenceDate: string | null; documentsHash: string }): PendingUpdate[] {
-  const out: PendingUpdate[] = [], used = p.existing.map((x) => x.code);
+export function reconcilePendencies(p: ReconcileInput): PendingUpdate[] {
+  const out: PendingUpdate[] = [], used = p.existing.map((x) => x.code), current = new Map(p.requirements.map((r) => [r.key, r]));
+  const close = (old: Pending, note: string) => { if (old.state !== "encerrada") out.push({ code: old.code, isNew: false, pending: { ...old, state: "encerrada", matrixRevision: p.matrixRevision, conditionNote: note } }); };
+  for (const old of p.existing) {
+    const r = current.get(old.requirementKey);
+    if (!r) close(old, "A exigência foi retirada do instrumento."); else if (r.applicability === "nao_aplicavel") close(old, "A exigência foi marcada como não aplicável na matriz.");
+  }
   for (const a of p.assessed) {
-    if (a.stale) continue;
+    if (a.stale || !current.has(a.requirement.key) || a.requirement.applicability === "nao_aplicavel") continue;
     const old = p.existing.find((x) => x.requirementKey === a.requirement.key), result = effectiveResult(a);
     if (!old) {
       if (!needsPending(a)) continue;
@@ -56,30 +72,38 @@ export function reconcilePendencies(p: { bidderKey: string; matrixRevision: numb
       out.push({ code, isNew: true, pending: {
         code, bidderKey: p.bidderKey, requirementKey: a.requirement.key, requirementTitle: a.requirement.title, clause: a.requirement.clause, page: a.requirement.page,
         matrixRevision: p.matrixRevision, findingRevision: a.findingRevision, state: "aberta", problem: problemOf(a), request: requestOf(a), ...conditionOf(a, p.referenceDate),
-        evidences: a.finding.evidences, documentsHash: p.documentsHash, round: 1,
+        evidences: a.finding.evidences, answeredBy: [], round: 1,
       } });
       continue;
     }
-    const resubmitted = old.documentsHash !== p.documentsHash, state = resubmitted || result === "conforme" || result === "nao_aplicavel" ? resubmissionState(old, a, result) : old.state === "sanada" ? "aberta" : old.state;
+    if (result === "nao_aplicavel") { close(old, "A exigência não se aplica a este licitante."); continue; }
+    // Só conta como resposta o que foi ligado a ESTA pendência ou o documento reapresentado em que a análise já se apoia.
+    const answers = [...(p.responses.get(old.code) ?? []), ...a.finding.evidences.map((e) => e.documentId).filter((d) => p.resubmitted.has(d))];
+    const fresh = [...new Set(answers)].filter((d) => !old.answeredBy.includes(d)), answered = fresh.length > 0;
+    const reopened = old.state === "sanada" || old.state === "encerrada";
+    if (reopened && result !== "conforme" && !needsPending(a) && !answered) { if (old.state === "encerrada") continue; }
+    const state: PendingState = result === "conforme" ? "sanada" : answered ? resubmissionState(old, a, result) : reopened ? "aberta" : old.state;
     const problem = state === "sanada" ? old.problem : problemOf(a);
-    if (state === old.state && problem === old.problem && !resubmitted) continue;
+    if (state === old.state && problem === old.problem && !answered) continue;
     out.push({ code: old.code, isNew: false, pending: {
-      ...old, state, problem, findingRevision: a.findingRevision, matrixRevision: p.matrixRevision, evidences: a.finding.evidences, documentsHash: p.documentsHash, round: old.round + (resubmitted ? 1 : 0),
+      ...old, ...(answered || reopened ? conditionOf(a, p.referenceDate) : {}), state, problem, findingRevision: a.findingRevision, matrixRevision: p.matrixRevision, evidences: a.finding.evidences,
+      answeredBy: [...old.answeredBy, ...fresh].slice(-100), round: old.round + (answered ? 1 : 0),
     } });
   }
   return out;
 }
 
 function resubmissionState(old: Pending, a: Assessed, result: CheckResult): PendingState {
-  if (result === "conforme" || result === "nao_aplicavel") return "sanada";
-  if (result === "nao_analisado") return old.state;
-  const passed = a.finding.checks.filter((c) => c.outcome === "ok" && c.label !== "Tipo do documento").length, failed = a.finding.checks.filter((c) => c.outcome === "falha").length;
+  if (result === "nao_analisado") return old.state === "encerrada" || old.state === "sanada" ? "aberta" : old.state;
   if (result === "inconclusivo") return "inconclusiva";
   if (result === "nao_localizado") return "nao_sanada";
+  const passed = a.finding.checks.filter((c) => c.outcome === "ok" && c.label !== "Tipo do documento").length, failed = a.finding.checks.filter((c) => c.outcome === "falha").length;
   // Continua divergente: parcial só quando o motivo original deixou de falhar e sobrou outro.
   const oldReasonGone = failed > 0 && passed > 0 && !a.finding.checks.some((c) => c.outcome === "falha" && old.problem.includes(c.detail));
   return oldReasonGone ? "parcialmente_sanada" : "nao_sanada";
 }
+/** Pendência que ainda pede providência. */
+export const isOpen = (p: Pending): boolean => p.state !== "sanada" && p.state !== "encerrada";
 
 /** Só o que mudou entre duas análises da mesma exigência, em frases. */
 export function findingDelta(before: Finding, after: Finding): string[] {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { extractMatrix, openAmbiguities, reconcileMatrix, requirementHash } from "../../domain/bidJudgment/requirementMatrix";
 import { analyzeRequirement, computeIndices, readFigures, type AnalysisInput } from "../../domain/bidJudgment/qualification";
 import type { PageText, Requirement, RequirementKind, RequirementMatrix } from "../../domain/bidJudgment/types";
-import { ALFA, ALFA_FILIAL, attestation, balanceSheet, BETA, bidder, cndFederal, crf, fmt, NOTICE, page, settings } from "../helpers/exp-v21-a-fixtures";
+import { ALFA, ALFA_FILIAL, attestation, balanceSheet, BETA, bidder, cndFederal, crf, fmt, incomeStatement, NOTICE, page, settings } from "../helpers/exp-v21-a-fixtures";
 
 const matrixOf = (text: string): RequirementMatrix => extractMatrix([page(text, 7, { documentId: "edital", fileName: "edital.pdf" })], []);
 const MATRIX = matrixOf(NOTICE);
@@ -22,7 +22,7 @@ describe("matriz de requisitos", () => {
   });
   it("tira do texto os parâmetros que dá para comparar", () => {
     expect(req("atestado").params).toEqual({ minQuantity: "1500", unit: "m2", sumAllowed: true });
-    expect(req("indices").params.minIndex).toBe("1");
+    expect(req("indices").params.indexLimits).toEqual(["LG", "SG", "LC"].map((index) => ({ index, op: "min", value: "1", strict: false })));
     expect(req("patrimonio_liquido").params.minPercentOfEstimate).toBe("10");
     expect(req("falencia").params.defaultValidityDays).toBe(90);
   });
@@ -131,19 +131,23 @@ describe("atestados (EV-03)", () => {
 describe("balanço, índices e patrimônio (EV-05)", () => {
   const good = { ac: "500.000,00", rlp: "100.000,00", at: "1.000.000,00", pc: "200.000,00", pnc: "100.000,00", pl: "700.000,00" };
   it("dois últimos exercícios; empresa recente basta um", () => {
-    expect(run("balanco", [page(balanceSheet(2026, good)), page(balanceSheet(2025, good), 2)]).result).toBe("conforme");
+    const both = [page(balanceSheet(2026, good)), page(balanceSheet(2025, good), 2)], results = [page(incomeStatement(2026), 3), page(incomeStatement(2025), 4)];
+    expect(run("balanco", [...both, ...results]).result).toBe("conforme");
+    expect(run("balanco", both)).toMatchObject({ result: "inconclusivo", rationale: expect.stringContaining("demonstração do resultado") });
     expect(run("balanco", [page(balanceSheet(2026, good))]).result).toBe("divergencia");
-    expect(run("balanco", [page(balanceSheet(2026, good))], { bidder: bidder({ recentCompany: true }) }).result).toBe("conforme");
+    expect(run("balanco", [page(balanceSheet(2026, good)), page(incomeStatement(2026), 2)], { bidder: bidder({ recentCompany: true }) }).result).toBe("conforme");
     expect(run("balanco", [page(balanceSheet(2026, good))], { bidder: bidder({ recentCompany: null }) }).result).toBe("inconclusivo");
   });
   it("calcula os índices em código, com a fórmula à vista", () => {
     const f = run("indices", [page(balanceSheet(2026, good))]);
-    expect(f.result).toBe("conforme"); expect(f.checks.map((c) => c.detail.split(" ")[0])).toEqual(["2,0000", "3,3333", "2,5000"]);
+    expect(f.result).toBe("conforme"); expect(f.checks.filter((c) => c.label.startsWith("Índice")).map((c) => c.detail.split(" ")[0])).toEqual(["2,0000", "3,3333", "2,5000"]);
   });
   it("índice abaixo do mínimo é divergência; denominador zero ou conta em conflito, inconclusivo", () => {
     expect(run("indices", [page(balanceSheet(2026, { ...good, ac: "100.000,00", rlp: "0,00" }))]).result).toBe("divergencia");
     expect(run("indices", [page(balanceSheet(2026, { ...good, pc: "0,00", pnc: "0,00" }))]).result).toBe("inconclusivo");
-    expect(run("indices", [page(balanceSheet(2026, good)), page(balanceSheet(2025, { ...good, ac: "400.000,00" }), 2)]).result).toBe("inconclusivo");
+    expect(run("indices", [page(balanceSheet(2026, good)), page(balanceSheet(2026, { ...good, ac: "400.000,00" }), 2)]).result).toBe("inconclusivo");
+    // Exercício anterior fora do limite não é escondido pelo último.
+    expect(run("indices", [page(balanceSheet(2026, good)), page(balanceSheet(2025, { ...good, ac: "100.000,00" }), 2)]).result).toBe("inconclusivo");
     expect(computeIndices({ ac: 1, pc: 0 }).find((x) => x.name === "LC")!.value).toBeNull();
   });
   it("não confunde ativo circulante com não circulante", () => {

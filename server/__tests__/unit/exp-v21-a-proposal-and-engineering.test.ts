@@ -50,7 +50,7 @@ describe("leitura de tabela", () => {
 const eng = (x: Partial<EngineeringInput> = {}): EngineeringInput => ({
   lines: [{ code: "1", description: "Serviços", unit: "", quantity: null, costCents: null, priceCents: null, totalCents: 250_000, isGroup: true },
     { code: "1.1", description: "Escavação", unit: "m3", quantity: "10", costCents: 8000, priceCents: 10_000, totalCents: 100_000, isGroup: false }, { code: "1.2", description: "Base", unit: "m2", quantity: "10", costCents: 12_000, priceCents: 15_000, totalCents: 150_000, isGroup: false }],
-  declaredTotalCents: 250_000, bdiPercent: "25", bdiParts: null, chargesHourPercent: null, chargesMonthPercent: null, schedule: null, ...x,
+  declaredTotalCents: 250_000, bdiPercent: "25", bdiParts: null, chargesHourPercent: null, chargesMonthPercent: null, schedule: null, priceBase: "", taxRegime: "", ...x,
 });
 const analyze = (p: EngineeringInput, reference: EngineeringInput | null = eng(), s = {}) => analyzeEngineering({ proposal: p, reference, settings: settings(s), alertPp: "5" });
 const line = (k: number, x: object): EngineeringInput["lines"] => eng().lines.map((l, i) => (i === k ? { ...l, ...x } : l));

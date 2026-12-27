@@ -29,7 +29,7 @@ export const BLOCK_LABEL: Readonly<Record<Block, string>> = {
 
 export const REQUIREMENT_KINDS = [
   "ato_constitutivo", "cnpj", "cnd_federal", "cnd_estadual", "cnd_municipal", "crf_fgts", "cndt", "decl_menor",
-  "atestado", "registro_profissional", "vinculo_profissional", "visita_tecnica",
+  "representacao", "atestado", "acervo", "registro_profissional", "vinculo_profissional", "visita_tecnica",
   "balanco", "indices", "patrimonio_liquido", "falencia", "outro",
 ] as const;
 export type RequirementKind = (typeof REQUIREMENT_KINDS)[number];
@@ -43,7 +43,8 @@ export const requirementParamsSchema = z.object({
   minQuantity: decimalText.optional(), unit: text(20).optional(),
   /** O instrumento admite somar atestados? Sem resposta ⇒ ambíguo. */
   sumAllowed: z.boolean().optional(),
-  minIndex: decimalText.optional(),
+  /** Um limite por índice, com o sentido da comparação. `strict` ⇒ "superior a", sem admitir o próprio valor. */
+  indexLimits: z.array(z.object({ index: z.enum(["LG", "SG", "LC", "EG"]), op: z.enum(["min", "max"]), value: decimalText, strict: z.boolean() }).strict()).max(12).optional(),
   minPercentOfEstimate: decimalText.optional(),
   /** Validade a considerar quando a certidão não traz prazo próprio, se o instrumento fixar. */
   defaultValidityDays: z.number().int().min(1).max(730).optional(),
@@ -69,11 +70,17 @@ export type Requirement = z.infer<typeof requirementSchema>;
 export const matrixSchema = z.object({
   sources: z.array(z.object({ documentId: text(20), sha256: z.string().length(64), role: text(24) }).strict()).max(20),
   extractorVersion: text(40),
+  /** Maior número de chave já usado: chave de exigência retirada nunca volta para outra. */
+  lastKey: z.number().int().min(0).max(999),
   /** Uma pessoa revisou as ambiguidades desta revisão. */
   reviewed: z.boolean(),
   /** Páginas do instrumento que não puderam ser lidas: a matriz pode estar incompleta. */
   unreadPages: z.array(z.object({ documentId: text(20), page: z.number().int() }).strict()).max(500),
   requirements: z.array(requirementSchema).max(400),
+  /** Cláusulas que podem ser exigência e ficaram fora: nada some sem aviso. */
+  skipped: z.array(z.object({ documentId: text(20), clause: text(40), page: z.number().int(), excerpt: text(600), reason: z.enum(["sem_obrigacao", "fora_da_secao", "limite"]) }).strict()).max(200),
+  /** Trechos de retificação ("onde se lê, leia-se") que a leitura não aplica sozinha. */
+  corrections: z.array(z.object({ documentId: text(20), page: z.number().int(), excerpt: text(600) }).strict()).max(50),
 }).strict();
 export type RequirementMatrix = z.infer<typeof matrixSchema>;
 
@@ -119,6 +126,15 @@ export const findingSchema = z.object({
 }).strict();
 export type Finding = z.infer<typeof findingSchema>;
 
+/** Última passada de análise de um licitante: quais revisões continuam valendo para o pacote de documentos de então. */
+export const scanSchema = z.object({
+  packageHash: z.string().length(64), settingsHash: z.string().length(64), documentIds: z.array(text(20)).max(2000), revisions: z.record(z.string(), z.number().int().min(1)),
+}).strict();
+export type Scan = z.infer<typeof scanSchema>;
+/** Documento enviado em resposta a pendências escolhidas por pessoa. */
+export const responseSchema = z.object({ bidderKey: text(20), documentId: text(20), codes: z.array(z.string().regex(/^P-\d{2,3}$/)).min(1).max(200) }).strict();
+export type PendingResponse = z.infer<typeof responseSchema>;
+
 export const humanReviewSchema = z.object({
   /** Revisão da análise que a pessoa viu. */
   findingRevision: z.number().int().min(1),
@@ -126,10 +142,11 @@ export const humanReviewSchema = z.object({
 }).strict();
 export type HumanReview = z.infer<typeof humanReviewSchema>;
 
-export const PENDING_STATES = ["aberta", "sanada", "parcialmente_sanada", "nao_sanada", "inconclusiva"] as const;
+export const PENDING_STATES = ["aberta", "sanada", "parcialmente_sanada", "nao_sanada", "inconclusiva", "encerrada"] as const;
 export type PendingState = (typeof PENDING_STATES)[number];
 export const PENDING_LABEL: Readonly<Record<PendingState, string>> = {
   aberta: "Aberta", sanada: "Sanada, a confirmar", parcialmente_sanada: "Parcialmente sanada", nao_sanada: "Não sanada", inconclusiva: "Inconclusiva",
+  encerrada: "Encerrada: a exigência saiu ou não se aplica",
 };
 export const pendingSchema = z.object({
   code: z.string().regex(/^P-\d{2,3}$/), bidderKey: text(20), requirementKey: text(10), requirementTitle: text(200), clause: text(40), page: z.number().int().min(0),
@@ -138,27 +155,29 @@ export const pendingSchema = z.object({
   /** Quando existia o que foi pedido: relevante para o art. 64 da Lei 14.133/2021. */
   condition: z.enum(["preexistente", "posterior", "a_conferir"]), conditionNote: text(600),
   evidences: z.array(evidenceSchema).max(20),
-  /** Documentos do licitante quando a pendência foi avaliada: sem documento novo não há rodada nova nem "não sanada". */
-  documentsHash: z.string().length(64),
+  /** Documentos apresentados em resposta a ESTA pendência: sem resposta não há rodada nova nem "não sanada". */
+  answeredBy: z.array(text(20)).max(100),
   round: z.number().int().min(1),
 }).strict();
 export type Pending = z.infer<typeof pendingSchema>;
 
-export const DRAFT_KINDS = ["diligencia", "esclarecimento", "habilitacao", "inabilitacao", "aceitacao", "desclassificacao"] as const;
+export const DRAFT_KINDS = ["diligencia", "esclarecimento", "habilitacao", "inabilitacao", "aceitacao", "desclassificacao", "suspensao", "convocacao"] as const;
 export type DraftKind = (typeof DRAFT_KINDS)[number];
 export const DRAFT_LABEL: Readonly<Record<DraftKind, string>> = {
   diligencia: "Pedido de diligência", esclarecimento: "Pedido de esclarecimento", habilitacao: "Minuta de habilitação", inabilitacao: "Minuta de inabilitação",
-  aceitacao: "Minuta de aceitação da proposta", desclassificacao: "Minuta de desclassificação",
+  aceitacao: "Minuta de aceitação da proposta", desclassificacao: "Minuta de desclassificação", suspensao: "Minuta de suspensão da sessão", convocacao: "Minuta de convocação",
 };
 export const draftSchema = z.object({
-  kind: z.enum(DRAFT_KINDS), bidderKey: text(20), pendingCodes: z.array(text(6)).max(200),
-  full: text(60000), short: text(20000), editedByPerson: z.boolean(),
+  kind: z.enum(DRAFT_KINDS), bidderKey: text(20), pendingCodes: z.array(text(8)).max(400),
+  full: text(120000), short: text(60000), editedByPerson: z.boolean(),
+  /** O que a versão curta deixou de fora, por código. Vazio ⇒ nada foi omitido. */
+  omitted: z.array(text(300)).max(200),
 }).strict();
 export type JudgmentDraft = z.infer<typeof draftSchema>;
 
 /** Ato já praticado fora do sistema e apenas registrado: quem decidiu, quando e onde consta. */
 export const declaredFactSchema = z.object({
-  type: z.enum(["habilitacao", "inabilitacao", "aceitacao", "desclassificacao", "diligencia_enviada", "lance_final"]),
+  type: z.enum(["habilitacao", "inabilitacao", "aceitacao", "desclassificacao", "diligencia_enviada", "lance_final", "manifestacao_tecnica"]),
   bidderKey: text(20).min(1), lot: text(40), authority: text(200).min(3), date: isoDate, reference: text(300).min(3), valueCents: z.number().int().nonnegative().nullable(),
 }).strict();
 export type DeclaredFact = z.infer<typeof declaredFactSchema>;

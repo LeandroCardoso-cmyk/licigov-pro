@@ -51,7 +51,9 @@ Certificação Número: 2027030100000000000000`;
 export const attestation = (qty: string, c = ALFA) => `ATESTADO DE CAPACIDADE TÉCNICA
 Atestamos que a empresa Alfa Sintética Ltda, CNPJ ${fmt(c)}, executou para esta entidade sintética
 o serviço de pavimentação em blocos, no total de ${qty}, com qualidade satisfatória.`;
-export const balanceSheet = (year: number, v: { ac: string; rlp: string; at: string; pc: string; pnc: string; pl: string }) => `BALANÇO PATRIMONIAL
+export const balanceSheet = (year: number, v: { ac: string; rlp: string; at: string; pc: string; pnc: string; pl: string }, c = ALFA) => `BALANÇO PATRIMONIAL
+Empresa: ALFA SINTETICA LTDA
+CNPJ: ${fmt(c)}
 Exercício encerrado em 31/12/${year}
 Ativo Circulante ${v.ac}
 Realizável a Longo Prazo ${v.rlp}
@@ -60,3 +62,9 @@ Passivo Circulante ${v.pc}
 Passivo Não Circulante ${v.pnc}
 Patrimônio Líquido ${v.pl}
 Recibo de entrega de escrituração contábil digital`;
+export const incomeStatement = (year: number, c = ALFA) => `DEMONSTRAÇÃO DO RESULTADO DO EXERCÍCIO
+Empresa: ALFA SINTETICA LTDA
+CNPJ: ${fmt(c)}
+Período encerrado em 31/12/${year}
+Receita líquida 900.000,00
+Lucro líquido 120.000,00`;

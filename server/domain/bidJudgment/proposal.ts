@@ -65,7 +65,10 @@ export function compareProposal(p: { reference: Proposal | null; initial: Propos
       if (c.unitCents !== null && r.unitCents !== null && c.unitCents > r.unitCents) push({ item: nameOf(c), field: "Preço unitário", severity: "conferir", message: `Proposta: ${formatBRL(c.unitCents)}, acima da referência de ${formatBRL(r.unitCents)}. Confira o critério de aceitabilidade do instrumento.` });
       if (fold(c.description) !== fold(r.description)) push({ item: nameOf(c), field: "Descrição", severity: "conferir", message: c.description ? "O texto da proposta não é igual ao da referência: confira a especificação." : "A proposta não traz a descrição do item." });
     }
+    for (const [x, stage] of [[i, "Proposta inicial"], [a, "Proposta ajustada"]] as const) if (x && x.unitCents === 0) push({ item: nameOf(x), field: "Preço unitário", severity: "conferir", message: `${stage}: preço unitário zero. Confira se é erro ou item sem custo.` });
     if (i && a) {
+      if (fold(i.description) !== fold(a.description)) push({ item: nameOf(a), field: "Descrição", severity: "conferir", message: "A descrição mudou da proposta inicial para a ajustada. Compare as duas." });
+      if (i.unit && a.unit && normalizeUnit(i.unit) !== normalizeUnit(a.unit)) push({ item: nameOf(a), field: "Unidade", severity: "divergencia", message: `Inicial: ${i.unit}; ajustada: ${a.unit}.` });
       for (const [field, x, y] of [["Marca", i.brand, a.brand], ["Modelo", i.model, a.model]] as const) {
         if (fold(x) !== fold(y)) push({ item: nameOf(a), field, severity: x && y ? "divergencia" : "conferir", message: `Inicial: ${x || "não informado"}; ajustada: ${y || "não informado"}.` });
       }
@@ -77,6 +80,7 @@ export function compareProposal(p: { reference: Proposal | null; initial: Propos
   const cs = current ? current.declaredTotalCents ?? sumItems(current) : null;
   if (p.finalBidCents !== null && adjusted && cs !== null && cs > p.finalBidCents + tol) push({ item: "Proposta", field: "Lance final", severity: "divergencia", message: `A proposta ajustada soma ${formatBRL(cs)}, acima do lance final declarado de ${formatBRL(p.finalBidCents)}.` });
   if (current) terms(current, reference, p.settings, push);
+  if (initial && adjusted) changedTerms(initial, adjusted, push);
   return {
     points: raw.map((x, n) => ({ ...x, code: `V-${String(n + 1).padStart(2, "0")}` })), rows,
     totals: { referenceCents: reference ? sumItems(reference) : null, initialCents: initial ? sumItems(initial) : null, adjustedCents: adjusted ? sumItems(adjusted) : null, finalBidCents: p.finalBidCents },
@@ -98,11 +102,20 @@ function terms(c: Proposal, r: Proposal | null, s: JudgmentSettings, push: (x: O
   if (r.terms.packaging && fold(r.terms.packaging) !== fold(c.terms.packaging)) push({ item: at, field: "Embalagem", severity: "conferir", message: `Referência: ${r.terms.packaging}; proposta: ${c.terms.packaging || "não informada"}.` });
 }
 
+/** Condição que mudou da inicial para a ajustada aparece sempre, mesmo sem referência do certame. */
+function changedTerms(i: Proposal, a: Proposal, push: (x: Omit<ProposalPoint, "code">) => void): void {
+  const show = (v: number | string | null, unit: string) => (v === null || v === "" ? "não informado" : `${v}${unit}`);
+  for (const [field, x, y, unit] of [["Prazo de entrega", i.terms.deliveryDays, a.terms.deliveryDays, " dias"], ["Garantia", i.terms.warrantyMonths, a.terms.warrantyMonths, " meses"], ["Validade da proposta", i.terms.validityDays, a.terms.validityDays, " dias"], ["Embalagem", i.terms.packaging, a.terms.packaging, ""]] as const) {
+    if (typeof x === "string" ? fold(x) !== fold(String(y)) : x !== y) push({ item: "Condições", field, severity: x === null || x === "" || y === null || y === "" ? "conferir" : "divergencia", message: `Inicial: ${show(x, unit)}; ajustada: ${show(y, unit)}.` });
+  }
+}
+
 // ─── Leitura de tabela (planilha ou texto colado) ────────────────────────────
 
 type Cell = string | number | boolean | Date | null | undefined;
-const HEADERS: readonly { readonly field: "number" | "lot" | "description" | "unit" | "quantity" | "unitCents" | "totalCents" | "brand" | "model"; readonly re: RegExp }[] = [
+const HEADERS: readonly { readonly field: "number" | "lot" | "description" | "unit" | "quantity" | "costCents" | "unitCents" | "totalCents" | "brand" | "model"; readonly re: RegExp }[] = [
   { field: "lot", re: /^(lote|grupo)\b/ }, { field: "number", re: /^(item|no|n|cod(igo)?|ordem)\b\.?/ }, { field: "description", re: /descricao|especificacao|objeto|servico|produto/ },
+  { field: "costCents", re: /custo[^a-z]*(unit|unitario)|(unit|unitario)[^a-z]*(sem|s\/)[^a-z]*bdi/ },
   { field: "unitCents", re: /(preco|valor|vlr|custo)[^a-z]*(unit|unitario)|^(unitario|p\.? ?unit)/ }, { field: "totalCents", re: /(preco|valor|vlr|custo)[^a-z]*total|^total/ },
   { field: "unit", re: /^(un|und|unid|unidade|medida)\b/ }, { field: "quantity", re: /^(qtd|qtde|quant|quantidade)/ }, { field: "brand", re: /^marca/ }, { field: "model", re: /^modelo/ },
 ];
@@ -113,17 +126,22 @@ const cellCents = (c: Cell): number | null => {
   const t = cellText(c); return t ? parseBRL(t) : null;
 };
 
+/** Linha da planilha com o que a proposta por item não guarda: custo sem BDI e se é etapa (subtotal). */
+export interface SheetLine { readonly code: string; readonly description: string; readonly unit: string; readonly quantity: string | null; readonly costCents: number | null; readonly priceCents: number | null; readonly totalCents: number | null; readonly isGroup: boolean }
+export interface ItemTable { items: PriceItem[]; lines: SheetLine[]; lotTotals: Proposal["lotTotals"]; declaredTotalCents: number | null; notes: string[] }
 /** Linhas de itens de uma matriz de células. Sem cabeçalho reconhecido ⇒ nenhuma linha (nunca adivinha coluna). */
-export function readItemTable(rows: readonly (readonly Cell[])[]): { items: PriceItem[]; lotTotals: Proposal["lotTotals"]; declaredTotalCents: number | null; notes: string[] } {
+export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
   const notes: string[] = []; let columns: Partial<Record<(typeof HEADERS)[number]["field"], number>> = {}, start = -1;
   for (let r = 0; r < Math.min(rows.length, 60) && start < 0; r++) {
     const found: typeof columns = {};
     rows[r].forEach((c, k) => { const f = fold(cellText(c)); const h = f && HEADERS.find((x) => x.re.test(f) && found[x.field] === undefined); if (h) found[h.field] = k; });
+    // Só há coluna de custo: ela é o preço da tabela.
+    if (found.costCents !== undefined && found.unitCents === undefined) { found.unitCents = found.costCents; delete found.costCents; }
     if (found.description !== undefined && (found.unitCents !== undefined || found.totalCents !== undefined)) { columns = found; start = r + 1; }
   }
-  if (start < 0) return { items: [], lotTotals: [], declaredTotalCents: null, notes: ["Não foi encontrada a linha de cabeçalho com descrição e preço."] };
+  if (start < 0) return { items: [], lines: [], lotTotals: [], declaredTotalCents: null, notes: ["Não foi encontrada a linha de cabeçalho com descrição e preço."] };
   const at = (row: readonly Cell[], f: keyof typeof columns): Cell => (columns[f] === undefined ? null : row[columns[f]!]);
-  const items: PriceItem[] = [], lotTotals: Proposal["lotTotals"] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0;
+  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0;
   for (const row of rows.slice(start)) {
     const joined = fold(row.map(cellText).join(" ")); if (!joined) continue;
     const total = cellCents(at(row, "totalCents"));
@@ -137,6 +155,9 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): { items: Pric
     const description = cellText(at(row, "description")), unitCents = cellCents(at(row, "unitCents"));
     if (!description || (unitCents === null && total === null)) { skipped++; continue; }
     const own = cellText(at(row, "lot"));
+    // Preço com mais de duas casas (ou número ambíguo) não vira valor em silêncio.
+    if (["unitCents", "totalCents"].some((f) => { const c = at(row, f as "unitCents"); return typeof c === "number" ? Math.abs(c * 100 - Math.round(c * 100)) > 1e-6 : /\d,\d{3,}$/.test(cellText(c)); })) inexact++;
+    costs.push(cellCents(at(row, "costCents")));
     items.push({
       number: (cellText(at(row, "number")) || String(items.length + 1)).slice(0, 20), lot: (own ? (/^\d+$/.test(own) ? `Lote ${own}` : own) : lot).slice(0, 40), description: description.slice(0, 2000),
       unit: cellText(at(row, "unit")).slice(0, 20), quantity: cellDecimal(at(row, "quantity")), unitCents, totalCents: total, brand: cellText(at(row, "brand")).slice(0, 160), model: cellText(at(row, "model")).slice(0, 160),
@@ -145,11 +166,20 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): { items: Pric
   }
   if (columns.number === undefined) notes.push("A tabela não tem coluna de item: foi usada a ordem das linhas.");
   if (skipped) notes.push(`${skipped} linha(s) sem descrição ou sem preço foram ignoradas.`);
-  return { items, lotTotals, declaredTotalCents, notes };
+  if (inexact) notes.push(`${inexact} linha(s) têm preço com mais de duas casas decimais: o valor foi arredondado ou não foi lido. Confira no original.`);
+  // Etapa é a linha sem quantidade cujo código encabeça outras ("1" com "1.1"): soma dos itens, não item.
+  const codes = items.map((i) => `${i.lot}|${i.number.replace(/\.$/, "")}`), isGroup = items.map((i, k) => i.quantity === null && codes.some((c, j) => j !== k && c.startsWith(`${codes[k]}.`)));
+  const lines = items.map((i, k) => ({ code: (i.lot ? `${i.lot} ${i.number}` : i.number).slice(0, 30), description: i.description.slice(0, 600), unit: i.unit, quantity: i.quantity, costCents: costs[k], priceCents: i.unitCents, totalCents: i.totalCents, isGroup: isGroup[k] }));
+  if (isGroup.some(Boolean)) notes.push(`${isGroup.filter(Boolean).length} linha(s) de etapa foram tratadas como subtotal, não como item.`);
+  return { items: items.filter((_, k) => !isGroup[k]), lines, lotTotals, declaredTotalCents, notes };
 }
 
-export const readPastedTable = (textValue: string) => {
-  const lines = textValue.split(/\r?\n/).filter((l) => l.trim()), sep = lines[0]?.includes("\t") ? "\t" : lines[0]?.includes("|") ? "|" : ";";
-  return readItemTable(lines.map((l) => l.replace(/^\|/, "").replace(/\|\s*$/, "").split(sep).map((c) => c.trim())));
-};
+/** Uma linha de texto em células: tabulação, barra, ponto e vírgula (CSV brasileiro, com ou sem aspas) ou colunas espaçadas. */
+export function splitRow(l: string): string[] {
+  if (l.includes("\t")) return l.split("\t").map((s) => s.trim());
+  if (l.includes("|")) return l.replace(/^\s*\||\|\s*$/g, "").split("|").map((s) => s.trim());
+  if (l.includes(";")) return [...l.matchAll(/(?:^|;)\s*(?:"((?:[^"]|"")*)"|([^;]*))/g)].map((m) => (m[1] !== undefined ? m[1].replace(/""/g, "\"") : m[2] ?? "").trim());
+  return l.split(/\s{2,}/).map((s) => s.trim());
+}
+export const readPastedTable = (textValue: string): ItemTable => readItemTable(textValue.split(/\r?\n/).filter((l) => l.trim()).map(splitRow));
 export const shareOf = (part: number, whole: number): string | null => percent(BigInt(part), BigInt(whole));

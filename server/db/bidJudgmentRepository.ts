@@ -3,7 +3,7 @@
  * alterado nem apagado: `appendRecord` grava a revisão seguinte e a chave única recusa quem partiu de uma revisão antiga.
  */
 import { randomUUID } from "crypto";
-import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "./connection";
 import { isDuplicateKeyError } from "./procurement";
@@ -181,8 +181,9 @@ export async function currentRecords(s: Scope, kinds: readonly string[]): Promis
     .where(and(eq(judgmentRecords.organizationId, s.organizationId), eq(judgmentRecords.workspaceId, s.workspaceId))).orderBy(asc(judgmentRecords.kind), asc(judgmentRecords.entityKey));
   return rows.map((x) => x.r);
 }
-export async function recordHistory(s: Scope, kind: string, entityKey: string, after = 0): Promise<RecordRow[]> {
+/** As 200 revisões mais recentes, da mais antiga para a mais nova. */
+export async function recordHistory(s: Scope, kind: string, entityKey: string): Promise<RecordRow[]> {
   const db = await database();
-  return db.select().from(judgmentRecords).where(and(eq(judgmentRecords.organizationId, s.organizationId), eq(judgmentRecords.workspaceId, s.workspaceId), eq(judgmentRecords.kind, kind), eq(judgmentRecords.entityKey, entityKey), gt(judgmentRecords.revision, after)))
-    .orderBy(asc(judgmentRecords.revision)).limit(200);
+  return (await db.select().from(judgmentRecords).where(and(eq(judgmentRecords.organizationId, s.organizationId), eq(judgmentRecords.workspaceId, s.workspaceId), eq(judgmentRecords.kind, kind), eq(judgmentRecords.entityKey, entityKey)))
+    .orderBy(desc(judgmentRecords.revision)).limit(200)).reverse();
 }

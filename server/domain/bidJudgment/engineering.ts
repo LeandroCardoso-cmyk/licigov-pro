@@ -25,6 +25,8 @@ export const scheduleSchema = z.object({ rows: z.array(z.object({ name: z.string
 export const engineeringInputSchema = z.object({
   lines: z.array(budgetLineSchema).max(3000), declaredTotalCents: cents.nullable(), bdiPercent: decimalText.nullable(), bdiParts: bdiPartsSchema.nullable(),
   chargesHourPercent: decimalText.nullable(), chargesMonthPercent: decimalText.nullable(), schedule: scheduleSchema.nullable(),
+  /** Data-base dos preços e regime de contribuição, como declarados na planilha. */
+  priceBase: z.string().trim().max(60), taxRegime: z.enum(["", "desonerado", "nao_desonerado"]),
 }).strict();
 export type EngineeringInput = z.infer<typeof engineeringInputSchema>;
 export type BdiParts = z.infer<typeof bdiPartsSchema>;
@@ -71,6 +73,7 @@ export function analyzeEngineering(p: { proposal: EngineeringInput; reference: E
   const computed = bdi(proposal, reference, push);
   charges(proposal, reference, push);
   const total = budgetTotal(proposal), refTotal = reference ? budgetTotal(reference) : null;
+  comparability(proposal, reference, push);
   budget(proposal, reference, total, refTotal, p.settings, push);
   const curve = schedule(proposal, reference, total, tol, p.alertPp, push);
   return {
@@ -133,21 +136,28 @@ function charges(e: EngineeringInput, r: EngineeringInput | null, push: Push): v
   }
 }
 
+/** Preços de datas ou regimes diferentes não são comparáveis sem ajuste: avisar antes de qualquer conclusão. */
+function comparability(e: EngineeringInput, r: EngineeringInput | null, push: Push): void {
+  if (!r) return; const word = { "": "não informado", desonerado: "desonerado", nao_desonerado: "não desonerado" } as const;
+  if (r.priceBase && e.priceBase.toLowerCase() !== r.priceBase.toLowerCase()) push({ area: "Orçamento", severity: "conferir", message: `Data-base dos preços: orçamento, ${r.priceBase}; proposta, ${e.priceBase || "não informada"}. Confira antes de comparar.`, basis: "" });
+  if (r.taxRegime && e.taxRegime !== r.taxRegime) push({ area: "Encargos", severity: "conferir", message: `Regime de contribuição: orçamento, ${word[r.taxRegime]}; proposta, ${word[e.taxRegime]}. Encargos e BDI mudam com o regime.`, basis: "" });
+}
+
 function budget(e: EngineeringInput, r: EngineeringInput | null, total: number | null, refTotal: number | null, s: JudgmentSettings, push: Push): void {
   const area = "Orçamento" as const;
   if (!r) { push({ area, severity: "conferir", message: "Sem orçamento de referência: a comparação de preços não foi feita.", basis: "" }); return; }
-  const R = new Map(leaves(r).map((l) => [itemKey({ lot: "", number: l.code }), l])), over: BudgetLine[] = []; const seen = new Set<string>();
+  let excess = 0; const R = new Map(leaves(r).map((l) => [itemKey({ lot: "", number: l.code }), l])), over: BudgetLine[] = []; const seen = new Set<string>();
   for (const l of leaves(e)) {
     const k = itemKey({ lot: "", number: l.code }), o = R.get(k); seen.add(k);
     if (!o) { push({ area, severity: "divergencia", message: `Item ${l.code} da proposta não existe no orçamento.`, basis: "" }); continue; }
     if (l.quantity !== null && o.quantity !== null && compareDecimal(l.quantity, o.quantity) !== 0) push({ area, severity: "divergencia", message: `Item ${l.code}: quantidade ${br(l.quantity)} na proposta e ${br(o.quantity)} no orçamento.`, basis: "" });
-    if (l.priceCents !== null && o.priceCents !== null && l.priceCents > o.priceCents) over.push(l);
+    if (l.priceCents !== null && o.priceCents !== null && l.priceCents > o.priceCents) { over.push(l); if (l.quantity !== null) excess += multiplyQuantityCents(l.quantity, l.priceCents - o.priceCents); }
   }
   const missing = leaves(r).filter((l) => !seen.has(itemKey({ lot: "", number: l.code })));
   if (missing.length) push({ area, severity: "divergencia", message: `${missing.length} item(ns) do orçamento não estão na proposta: ${codes(missing)}.`, basis: "" });
   if (over.length) {
     const below = total !== null && refTotal !== null && total <= refTotal;
-    push({ area, severity: below ? "risco" : "conferir", message: `${over.length} item(ns) com preço unitário acima do orçamento: ${codes(over)}.${below ? " O total da proposta não supera o do orçamento: há itens acima compensados por itens abaixo, o que pesa em futuros aditivos de quantidade." : ""}`, basis: "Comparação de preços unitários" });
+    push({ area, severity: below ? "risco" : "conferir", message: `${over.length} item(ns) com preço unitário acima do orçamento: ${codes(over)}. Nas quantidades da proposta, a diferença é de ${formatBRL(excess)}.${below ? " O total da proposta não supera o do orçamento: há itens acima compensados por itens abaixo, o que pesa em futuros aditivos de quantidade." : ""}`, basis: "Comparação de preços unitários" });
   }
   const est = s.estimatedValueCents ?? refTotal;
   if (!s.engineeringWork || total === null || !est) return;
@@ -182,7 +192,7 @@ function schedule(e: EngineeringInput, r: EngineeringInput | null, total: number
   const top = deviations.reduce<{ d: bigint; k: number } | null>((a, d, k) => (d !== null && d > 0n && (!a || d > a.d) ? { d, k } : a), null);
   if (top) {
     const over = top.d >= (decimalPercentToScaled(alertPp) * 10n ** 6n) / ONE;
-    push({ area, severity: over ? "risco" : "informacao", message: `A proposta concentra desembolso no início: até o período ${top.k + 1}, ${br(pp(mine[top.k]))}% acumulados contra ${br(pp(mine[top.k] - top.d))}% no orçamento (+${br(pp(top.d))} p.p.).`, basis: `Curvas acumuladas normalizadas. Alerta configurado em ${br(alertPp)} p.p., sem valor normativo.` });
+    push({ area, severity: over ? "risco" : "informacao", message: `A proposta concentra desembolso no início: até o período ${top.k + 1}, ${br(pp(mine[top.k]))}% acumulados contra ${br(pp(mine[top.k] - top.d))}% no orçamento (+${br(pp(top.d))} p.p., cerca de ${formatBRL(Number((top.d * whole) / 10n ** 6n))} antecipados).`, basis: `Curvas acumuladas normalizadas. Alerta configurado em ${br(alertPp)} p.p., sem valor normativo.` });
   }
   return mine.map((m, k) => ({ period: k + 1, proposalPercent: pp(m), referencePercent: ref ? pp(m - deviations[k]!) : null, deviationPp: ref ? pp(deviations[k]!) : null }));
 }

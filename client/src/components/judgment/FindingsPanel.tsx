@@ -8,7 +8,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { judgmentApi, type BidderState, type FindingRow } from "@/components/judgment/api";
 import { ADVICE, BLOCK, formatDate, RESULT } from "@/components/judgment/view";
 import type { CheckResult } from "../../../../server/domain/bidJudgment/types";
-import { Choice, useAct, type Target } from "./shared";
+import { Choice, TextField, useAct, type Target } from "./shared";
 
 const MARK = { ok: "Atende", falha: "Não atende", duvida: "Em dúvida" } as const;
 
@@ -39,7 +39,7 @@ function Finding({ workspaceId, bidderKey, row, canWrite, open, onToggle, onOpen
         {canWrite && !row.stale && <form className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-[13rem_minmax(0,1fr)_auto] md:items-end" onSubmit={(e) => { e.preventDefault(); void act("conferir", () => review.mutateAsync({ workspaceId, bidderKey, items: [{ requirementKey: r.key, findingRevision: row.findingRevision, result, note }] }), "Conferência registrada.").then((x) => { if (x !== undefined) setNote(""); }); }}>
           <Choice id={`rr-${r.key}`} label="O que você verificou" value={result} onChange={setResult} options={(Object.keys(RESULT) as CheckResult[]).filter((k) => k !== "nao_analisado").map((k) => [k, RESULT[k].label] as const)} />
           <div className="space-y-1"><label htmlFor={`rn-${r.key}`} className="text-xs text-muted-foreground">{needsNote ? "Por quê (obrigatório)" : "Observação"}</label><Textarea id={`rn-${r.key}`} rows={1} value={note} onChange={(e) => setNote(e.target.value)} /></div>
-          <Button type="submit" variant="outline" disabled={!!busy || (needsNote && note.trim().length < 3)}>Registrar conferência</Button>
+          <Button type="submit" variant="outline" disabled={!!busy || (needsNote && note.trim().length < 5)}>Registrar conferência</Button>
         </form>}
         <Button size="sm" variant="ghost" onClick={() => setHistory((h) => !h)}>{history ? "Ocultar histórico" : "Ver histórico"}</Button>
         {history && <History workspaceId={workspaceId} bidderKey={bidderKey} requirementKey={r.key} />}
@@ -49,25 +49,39 @@ function Finding({ workspaceId, bidderKey, row, canWrite, open, onToggle, onOpen
 }
 
 export function FindingsPanel({ workspaceId, b, hasMatrix, canWrite, requirement, onRequirement, onOpen }: { workspaceId: string; b: BidderState; hasMatrix: boolean; canWrite: boolean; requirement: string | null; onRequirement: (k: string | null) => void; onOpen: (t: Target) => void }) {
-  const analyze = judgmentApi.analyze.useMutation(), assist = judgmentApi.assist.useMutation(), { act, busy } = useAct(), key = useIdempotencyKey();
+  const analyze = judgmentApi.analyze.useMutation(), assist = judgmentApi.assist.useMutation(), { act, busy } = useAct(), key = useIdempotencyKey(), [filter, setFilter] = useState<CheckResult | "todos">("todos");
   const run = () => act("analisar", () => analyze.mutateAsync({ workspaceId, bidderKey: b.bidderKey }), "Análise atualizada.");
   if (!hasMatrix) return <EmptyState icon={SearchCheck} title="Falta a lista de requisitos" description="Monte os requisitos do edital para comparar com os documentos deste licitante." />;
   if (!b.findings.length) return <EmptyState icon={SearchCheck} title="Documentos ainda não analisados" description="A análise compara cada requisito com os documentos lidos e mostra onde está cada evidência." action={canWrite ? { label: "Analisar documentos", onClick: () => void run() } : undefined} />;
-  const stale = b.findings.filter((f) => f.stale).length + b.notAnalyzed.length, toAssist = b.findings.filter((f) => f.finding.origin === "regra" && f.effective === "inconclusivo" && !f.stale).length, c = b.coverage;
+  const stale = b.findings.filter((f) => f.stale).length + b.notAnalyzed.length, toAssist = b.assistable.length, c = b.coverage;
   const count = (k: CheckResult) => b.findings.filter((f) => f.effective === k).length;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        {(["conforme", "divergencia", "nao_localizado", "inconclusivo"] as const).map((k) => <span key={k}><strong className="tabular-nums">{count(k)}</strong> {RESULT[k].label.toLowerCase()}</span>)}
+        {(["conforme", "divergencia", "nao_localizado", "inconclusivo"] as const).map((k) => <button key={k} type="button" aria-pressed={filter === k} className={`rounded px-1 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${filter === k ? "bg-muted font-medium" : ""}`} onClick={() => setFilter(filter === k ? "todos" : k)}><strong className="tabular-nums">{count(k)}</strong> {RESULT[k].label.toLowerCase()}</button>)}
+        {filter !== "todos" && <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => setFilter("todos")}>Mostrar todos</button>}
         <span className="text-muted-foreground">{c.native + c.ocr} de {c.pagesTotal} páginas lidas, {c.ocr} da imagem{c.unread ? `, ${c.unread} sem leitura` : ""}{c.acknowledged ? `, ${c.acknowledged} conferida(s) no original` : ""}</span>
         {canWrite && <span className="ml-auto flex flex-wrap gap-2">
-          {toAssist > 0 && <Button size="sm" variant="outline" disabled={!!busy} title="A IA lê só os requisitos inconclusivos e aponta trechos. Nada muda sem a sua conferência." onClick={() => void act("ia", () => assist.mutateAsync({ workspaceId, bidderKey: b.bidderKey, idempotencyKey: key.key }), (r) => `${r.suggested} sugestão(ões) para conferir.`).then((r) => { if (r) key.rotate(); })}>{busy === "ia" ? "Consultando a IA…" : `Pedir ajuda da IA em ${toAssist} inconclusivo(s)`}</Button>}
+          {toAssist > 0 && <Button size="sm" variant="outline" disabled={!!busy} title="A IA lê só os requisitos que a regra não conseguiu concluir e aponta trechos. Nada muda sem a sua conferência." onClick={() => void act("ia", () => assist.mutateAsync({ workspaceId, bidderKey: b.bidderKey, idempotencyKey: key.key }), (r) => `${r.suggested} sugestão(ões) para conferir.`).then((r) => { if (r) key.rotate(); })}>{busy === "ia" ? "Consultando a IA…" : `Pedir ajuda da IA em ${toAssist} requisito(s)`}</Button>}
           <Button size="sm" variant={stale ? "default" : "outline"} disabled={!!busy} onClick={() => void run()}>{busy === "analisar" ? "Analisando…" : stale ? `Atualizar ${stale} análise(s)` : "Analisar de novo"}</Button></span>}
       </div>
-      {(["A", "B", "C", "D", "P"] as const).map((block) => { const rows = b.findings.filter((f) => f.requirement.block === block); return rows.length > 0 && <section key={block}><h3 className="mb-2 text-sm font-semibold">{BLOCK[block]}</h3>
+      {(["A", "B", "C", "D", "P"] as const).map((block) => { const rows = b.findings.filter((f) => f.requirement.block === block && (filter === "todos" || f.effective === filter || requirement === f.requirement.key)); return rows.length > 0 && <section key={block}><h3 className="mb-2 text-sm font-semibold">{BLOCK[block]}</h3>
         <ul className="divide-y divide-border rounded-md border border-border">{rows.map((f) => <Finding key={`${b.bidderKey}:${f.requirement.key}:${f.findingRevision}:${f.review?.findingRevision ?? 0}`} workspaceId={workspaceId} bidderKey={b.bidderKey} row={f} canWrite={canWrite} open={requirement === f.requirement.key} onToggle={() => onRequirement(requirement === f.requirement.key ? null : f.requirement.key)} onOpen={onOpen} />)}</ul></section>; })}
+      {canWrite && <DeclareFact key={b.facts.length} workspaceId={workspaceId} b={b} />}
       {b.facts.length > 0 && <section><h3 className="mb-2 text-sm font-semibold">Fatos registrados</h3><ul className="space-y-1 text-sm">{b.facts.map((f) => <li key={`${f.value.type}:${f.value.lot}`}>{FACT[f.value.type]}{f.value.lot ? ` (${f.value.lot})` : ""}, por {f.value.authority}, em {formatDate(f.value.date)}. {f.value.reference}</li>)}</ul></section>}
     </div>
   );
 }
-export const FACT = { habilitacao: "Habilitação declarada", inabilitacao: "Inabilitação declarada", aceitacao: "Aceitação declarada", desclassificacao: "Desclassificação declarada", diligencia_enviada: "Diligência enviada", lance_final: "Lance final informado" } as const;
+export const FACT = { habilitacao: "Habilitação declarada", inabilitacao: "Inabilitação declarada", aceitacao: "Aceitação declarada", desclassificacao: "Desclassificação declarada", diligencia_enviada: "Diligência enviada", lance_final: "Lance final informado", manifestacao_tecnica: "Manifestação técnica recebida" } as const;
+
+/** Ato já praticado fora do sistema: aqui só se registra quem decidiu, quando e onde consta. */
+function DeclareFact({ workspaceId, b }: { workspaceId: string; b: BidderState }) {
+  type Kind = Exclude<keyof typeof FACT, "lance_final">;
+  const [open, setOpen] = useState(false), [type, setType] = useState<Kind>("diligencia_enviada"), [lot, setLot] = useState(""), [authority, setAuthority] = useState(""), [date, setDate] = useState(""), [reference, setReference] = useState("");
+  const save = judgmentApi.declareFact.useMutation(), { act, busy } = useAct(), saved = b.facts.find((f) => f.value.type === type && f.value.lot === lot.trim());
+  if (!open) return <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Registrar um ato já praticado</Button>;
+  return <form className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end" onSubmit={(e) => { e.preventDefault(); void act("fato", () => save.mutateAsync({ workspaceId, expectedRevision: saved?.revision ?? 0, fact: { type, bidderKey: b.bidderKey, lot: lot.trim(), authority, date, reference, valueCents: null } }), "Ato registrado."); }}>
+    <Choice id="fact" label="O que aconteceu" value={type} onChange={setType} options={(Object.keys(FACT) as (keyof typeof FACT)[]).filter((k): k is Kind => k !== "lance_final").map((k) => [k, FACT[k]] as const)} />
+    <TextField id="fact-lot" label="Lote (vazio: todos)" value={lot} onChange={setLot} /><TextField id="fact-by" label="Quem praticou o ato" value={authority} onChange={setAuthority} /><TextField id="fact-date" label="Data" type="date" value={date} onChange={setDate} /><TextField id="fact-ref" label="Onde consta" placeholder="Ata da sessão, item 7" value={reference} onChange={setReference} />
+    <div className="flex gap-2"><Button type="submit" variant="outline" disabled={!!busy || authority.trim().length < 3 || reference.trim().length < 3 || !date}>Registrar</Button><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button></div></form>;
+}

@@ -1,6 +1,5 @@
 /** Textos e contas de tela da Central de Julgamento. Puro: sem rede e sem React. */
-import type { CheckResult, DocumentRole, DraftKind, PendingState, Proposal, Recommendation } from "../../../../server/domain/bidJudgment/types";
-import type { EngineeringInput } from "../../../../server/domain/bidJudgment/engineering";
+import type { CheckResult, DocumentRole, DraftKind, PendingState, Recommendation } from "../../../../server/domain/bidJudgment/types";
 import type { StatusTone } from "@/components/ui/statusStyles";
 import { previewReaisInputCents } from "@shared/moneyInput";
 
@@ -15,12 +14,15 @@ export const ADVICE: Readonly<Record<Recommendation, string>> = {
 export const PENDING: Readonly<Record<PendingState, { label: string; tone: StatusTone }>> = {
   aberta: { label: "Aberta", tone: "info" }, sanada: { label: "Sanada, a confirmar", tone: "success" }, parcialmente_sanada: { label: "Parcialmente sanada", tone: "warning" },
   nao_sanada: { label: "Não sanada", tone: "danger" }, inconclusiva: { label: "Inconclusiva", tone: "warning" },
+  encerrada: { label: "Encerrada, a exigência saiu ou não se aplica", tone: "neutral" },
 };
+/** Pendência que ainda pede providência; as demais ficam só como histórico. */
+export const isOpenPending = (s: PendingState): boolean => s !== "sanada" && s !== "encerrada";
 export const CONDITION: Readonly<Record<"preexistente" | "posterior" | "a_conferir", string>> = { preexistente: "Condição anterior à sessão", posterior: "Condição posterior à sessão", a_conferir: "Data da condição a conferir" };
 export const BLOCK: Readonly<Record<"A" | "B" | "C" | "D" | "P", string>> = { A: "Habilitação jurídica", B: "Regularidade fiscal, social e trabalhista", C: "Qualificação técnica", D: "Qualificação econômico-financeira", P: "Proposta" };
 export const DRAFT: Readonly<Record<DraftKind, string>> = {
   diligencia: "Pedido de diligência", esclarecimento: "Pedido de esclarecimento", habilitacao: "Minuta de habilitação", inabilitacao: "Minuta de inabilitação",
-  aceitacao: "Minuta de aceitação da proposta", desclassificacao: "Minuta de desclassificação",
+  aceitacao: "Minuta de aceitação da proposta", desclassificacao: "Minuta de desclassificação", suspensao: "Minuta de suspensão da sessão", convocacao: "Minuta de convocação",
 };
 export const ROLE: Readonly<Record<DocumentRole, string>> = {
   instrumento: "Edital ou aviso", retificacao: "Retificação do edital", termo_referencia: "Termo de referência", orcamento: "Orçamento de referência", cronograma_referencia: "Cronograma de referência",
@@ -30,7 +32,8 @@ export const NOTICE_ROLES: readonly DocumentRole[] = ["instrumento", "retificaca
 export const BIDDER_ROLES: readonly DocumentRole[] = ["habilitacao", "reapresentacao", "proposta", "proposta_ajustada", "planilha", "cronograma"];
 export const PAGE_STATE: Readonly<Record<string, string>> = { texto_nativo: "Texto do próprio arquivo", ocr: "Texto lido da imagem (OCR)", ilegivel: "Ilegível", ocr_indisponivel: "Leitura de imagem indisponível", falha: "Falha de leitura" };
 export const FAILURE: Readonly<Record<string, string>> = {
-  HASH_DIVERGENTE: "O arquivo guardado não é o mesmo que foi enviado. Envie de novo.", PASSWORD_PROTECTED: "O PDF tem senha. Envie uma cópia sem senha.",
+  HASH_DIVERGENTE: "O arquivo guardado não é o mesmo que foi enviado. Envie de novo.", PDF_PROTEGIDO: "O PDF tem senha. Envie uma cópia sem senha.", ARQUIVO_CORROMPIDO: "O arquivo está danificado. Envie outra cópia.",
+  TEMPO_EXCEDIDO: "A leitura demorou demais neste arquivo. Tente de novo ou envie em partes menores.",
 };
 /** Mesmo separador das mensagens divididas em partes. */
 export const PARTS = "\n\n---\n\n";
@@ -61,6 +64,6 @@ export function readSchedule(text: string): { rows: { name: string; values: numb
   const width = Math.max(0, ...rows.map((r) => r.values.length)); // Mês que falta no fim da linha vale zero.
   return { rows: rows.map((r) => ({ ...r, values: [...r.values, ...Array<number>(width - r.values.length).fill(0)] })), ignored };
 }
-/** A planilha usa os mesmos itens já lidos; o preço unitário da proposta é o preço com BDI. */
-export const budgetLines = (items: Proposal["items"]): EngineeringInput["lines"] =>
-  items.map((i) => ({ code: (i.lot ? `${i.lot} ${i.number}` : i.number).slice(0, 30), description: i.description.slice(0, 600), unit: i.unit, quantity: i.quantity, costCents: null, priceCents: i.unitCents, totalCents: i.totalCents, isGroup: false }));
+/** Limites de índice em texto curto, para mostrar e para editar um a um. */
+export const INDEX: Readonly<Record<"LG" | "SG" | "LC" | "EG", string>> = { LG: "Liquidez geral", SG: "Solvência geral", LC: "Liquidez corrente", EG: "Endividamento geral" };
+export const limitText = (l: { op: "min" | "max"; strict: boolean }): string => (l.op === "min" ? (l.strict ? "maior que" : "no mínimo") : l.strict ? "menor que" : "no máximo");

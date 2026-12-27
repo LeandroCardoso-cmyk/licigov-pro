@@ -9,34 +9,38 @@ import { COGNITIVE_OPERATION_BUDGETS_USD, isCognitiveBudgetRefusal, openCognitiv
 import { listProvenanceByCorrelation } from "../../db/cognitiveProvenance";
 import { runWithIdempotency } from "../idempotencyService";
 import { serviceLogger } from "../observabilityService";
-import { appendRecords, loadPages, type Actor, type NewRecord, type Scope } from "../../db/bidJudgmentRepository";
+import { appendRecords, database, loadPages, type Actor, type NewRecord, type Scope } from "../../db/bidJudgmentRepository";
 import { canonicalDigest } from "../../domain/canonicalJson";
 import { ASSISTED_PROMPT_VERSION, AssistedContractError, assistedResponseSchema, buildAssistedRequest, interpretAssisted, MAX_REQUIREMENTS_PER_CALL } from "../../domain/bidJudgment/assistedAnalysis";
-import { appliesToBidder } from "../../domain/bidJudgment/qualification";
 import { requirementHash } from "../../domain/bidJudgment/requirementMatrix";
-import { findingSchema, isReadable, type Finding, type RequirementKind } from "../../domain/bidJudgment/types";
-import { assessedOf, basisOf, bidderOf, event, findingKey, loadCentral } from "./judgmentService";
+import { findingSchema, isReadable, type Finding } from "../../domain/bidJudgment/types";
+import { assessedOf, assistableOf, basisOf, bidderOf, event, findingKey, loadCentral } from "./judgmentService";
 
 const log = serviceLogger("JudgmentAssistedAnalysis");
-/** Exigências com parte semântica; as demais são inteiramente de regra e nunca vão para a IA. */
-const SEMANTIC: readonly RequirementKind[] = ["outro", "atestado", "ato_constitutivo", "vinculo_profissional", "visita_tecnica"];
 /** Dúvidas que a comparação de texto pode ajudar a esclarecer. Qualquer outra dúvida mantém o resultado inconclusivo. */
 const SEMANTIC_CHECKS = ["Semelhança do objeto", "Conteúdo"];
 
 export interface AssistedOutcome { readonly asked: number; readonly suggested: number; readonly discarded: number; readonly remaining: number; readonly provider: string | null; readonly model: string | null }
 
-export async function assistBidder(scope: Scope, p: { bidderKey: string; idempotencyKey: string; invoke?: (prompt: string) => Promise<string> }, actor: Actor): Promise<AssistedOutcome & { replayed: boolean }> {
-  const c = await loadCentral(scope); bidderOf(c, p.bidderKey);
+type Invoke = (prompt: string) => Promise<string>;
+export async function assistBidder(scope: Scope, p: { bidderKey: string; idempotencyKey: string; invoke?: Invoke }, actor: Actor): Promise<AssistedOutcome & { replayed: boolean }> {
+  bidderOf(await loadCentral(scope), p.bidderKey);
+  // A chave da pessoa é conferida antes de olhar o estado: repetir um pedido concluído devolve o mesmo resultado.
+  const { result, replayed } = await runWithIdempotency<AssistedOutcome>({ key: p.idempotencyKey, userId: actor.userId, organizationId: scope.organizationId, operation: "judgment.assist", payloadHash: canonicalDigest({ v: ASSISTED_PROMPT_VERSION, ws: scope.workspaceId, b: p.bidderKey }) }, () => runAssist(scope, p, actor));
+  return { ...result, replayed };
+}
+
+async function runAssist(scope: Scope, p: { bidderKey: string; idempotencyKey: string; invoke?: Invoke }, actor: Actor): Promise<AssistedOutcome> {
+  const c = await loadCentral(scope);
   if (!c.matrix) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Monte a matriz de requisitos antes da análise assistida." });
-  const { basis, docs } = await basisOf(c, p.bidderKey), assessed = assessedOf(c, p.bidderKey, basis);
-  const eligible = assessed.filter((a) => !a.stale && a.finding.origin === "regra" && a.review?.findingRevision !== a.findingRevision && SEMANTIC.includes(a.requirement.kind)
-    && appliesToBidder(a.requirement, bidderOf(c, p.bidderKey)) && (a.finding.result === "nao_analisado" || a.finding.result === "inconclusivo") && !a.finding.checks.some((x) => x.outcome === "falha"));
+  const { basis, docs } = await basisOf(c, p.bidderKey), eligible = assistableOf(assessedOf(c, p.bidderKey, basis), bidderOf(c, p.bidderKey));
   if (!eligible.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Nenhuma exigência deste licitante precisa de análise assistida." });
   const pages = (await loadPages(scope, docs)).filter((x) => isReadable(x.state)), request = buildAssistedRequest(eligible.map((a) => a.requirement), pages);
   if (!request.requirements.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Nenhuma página lida trata destas exigências: confira no documento original." });
-  const inputDigest = canonicalDigest({ v: ASSISTED_PROMPT_VERSION, prompt: request.prompt, ws: scope.workspaceId, b: p.bidderKey });
+  const inputDigest = canonicalDigest({ v: ASSISTED_PROMPT_VERSION, prompt: request.prompt, ws: scope.workspaceId, b: p.bidderKey, revisions: eligible.map((a) => a.findingRevision) });
 
-  const { result, replayed } = await runWithIdempotency<AssistedOutcome>({ key: p.idempotencyKey, userId: actor.userId, organizationId: scope.organizationId, operation: "judgment.assist", payloadHash: inputDigest }, async () => {
+  // Segunda chave, pelo conteúdo: dois cliques com chaves diferentes não pagam duas chamadas para o mesmo pedido.
+  return (await runWithIdempotency<AssistedOutcome>({ key: `jul-run:${inputDigest.slice(0, 48)}`, userId: actor.userId, organizationId: scope.organizationId, operation: "judgment.assist.run", payloadHash: inputDigest }, async () => {
     let raw: string, provider: string | null = null, model: string | null = null;
     if (p.invoke) raw = await p.invoke(request.prompt);
     else {
@@ -69,10 +73,12 @@ export async function assistBidder(scope: Scope, p: { bidderKey: string; idempot
       };
       return { kind: "finding", entityKey: findingKey(p.bidderKey, requirementKey), expectedRevision: a.findingRevision, payload: findingSchema.parse(merged), origin: "ia" };
     });
-    await appendRecords(scope, records, actor);
-    await event(c, actor, `Análise assistida: ${records.length} sugestão(ões) para conferência, ${interpreted.discarded.length} descartada(s) pelo servidor.`);
+    // Sugestões e registro na linha do tempo entram juntos ou não entram.
+    await (await database()).transaction(async (tx) => {
+      await appendRecords(scope, records, actor, tx);
+      await event(c, actor, `Análise assistida: ${records.length} sugestão(ões) para conferência, ${interpreted.discarded.length} descartada(s) pelo servidor.`, tx);
+    });
     log.info("judgment_assisted", { ...scope, correlationId: actor.correlationId, provider, model, asked: request.requirements.length, suggested: records.length, discarded: interpreted.discarded.map((d) => d.reason) });
     return { asked: request.requirements.length, suggested: records.length, discarded: interpreted.discarded.length, remaining: Math.max(0, eligible.length - Math.min(eligible.length, MAX_REQUIREMENTS_PER_CALL)), provider, model };
-  });
-  return { ...result, replayed };
+  })).result;
 }

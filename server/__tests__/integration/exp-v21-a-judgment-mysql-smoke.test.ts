@@ -68,8 +68,8 @@ async function upload(org: number, processId: string, name: string, bytes: Buffe
   await attachStoredFile(s.id, org, { sourceSize: bytes.length, checksum: sha }); return s.id;
 }
 async function readAll(ws: string, documentId: string) { let p = await as("operator").readDocument({ workspaceId: ws, documentId }); for (let i = 0; i < 60 && !p.done && p.status !== "falhou"; i++) p = await as("operator").readDocument({ workspaceId: ws, documentId }); return p; }
-async function attach(ws: string, processId: string, name: string, bytes: Buffer, role: any, bidderKey = "", supersedesId: string | null = null, mime?: string) {
-  const { documentId } = await as("operator").attachDocument({ workspaceId: ws, sessionId: await upload(ORG, processId, name, bytes, mime), role, bidderKey, lot: "", supersedesId }); return documentId;
+async function attach(ws: string, processId: string, name: string, bytes: Buffer, role: any, bidderKey = "", supersedesId: string | null = null, answers?: string[]) {
+  const { documentId } = await as("operator").attachDocument({ workspaceId: ws, sessionId: await upload(ORG, processId, name, bytes), role, bidderKey, lot: "", supersedesId, answers }); return documentId;
 }
 const A = `L${ALFA}`, B = `L${BETA}`;
 const good = { ac: "500.000,00", rlp: "100.000,00", at: "1.000.000,00", pc: "200.000,00", pnc: "100.000,00", pl: "700.000,00" };
@@ -169,7 +169,7 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     expect(fgts.value.state).toBe("aberta");
     expect(await as("operator").analyze({ workspaceId: ws, bidderKey: A })).toMatchObject({ changed: 0, pendingChanges: 0 });
 
-    const again = await attach(ws, processId, "reapresentacao.pdf", await pdfOf([crf()]), "reapresentacao", A); await readAll(ws, again);
+    const again = await attach(ws, processId, "reapresentacao.pdf", await pdfOf([crf()]), "reapresentacao", A, null, [fgts.value.code]); await readAll(ws, again);
     expect((await finding(A, "crf_fgts")).stale).toBe(true);
     await as("operator").analyze({ workspaceId: ws, bidderKey: A });
     const after = (await as("viewer").bidder({ workspaceId: ws, bidderKey: A })).pendings.find((p) => p.value.code === fgts.value.code)!;
@@ -186,7 +186,7 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     expect(await finding(A, "cnd_federal")).toMatchObject({ stale: false, requirement: { key } }); expect((await finding(A, "atestado")).stale).toBe(true);
     await as("operator").analyze({ workspaceId: ws, bidderKey: A }); expect((await finding(A, "atestado")).effective).toBe("divergencia");
     expect((await rows("SELECT COUNT(*) n FROM judgment_records WHERE workspace_id = ? AND kind = 'matrix'", [ws]))[0].n).toBe(3);
-    expect(await fail(as("operator").attachDocument({ workspaceId: ws, sessionId: await upload(ORG, processId, "outra.pdf", await pdfOf(["terceira versão do edital sintético"])), role: "retificacao", bidderKey: "", lot: "", supersedesId: notice }))).toBe("CONFLICT");
+    expect(await fail(as("operator").attachDocument({ workspaceId: ws, sessionId: await upload(ORG, processId, "outra.pdf", await pdfOf(["terceira versão do edital sintético"])), role: "instrumento", bidderKey: "", lot: "", supersedesId: notice }))).toBe("CONFLICT");
   }, 60_000);
 
   it("J4 — outro órgão não lê, não grava e não usa arquivo alheio; licitantes não se misturam", async () => {
@@ -225,6 +225,8 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     const go = () => assistBidder({ organizationId: ORG, workspaceId: ws }, { bidderKey: A, idempotencyKey: `ia-${RUN}-1`, invoke }, { userId: U[`${ORG}:operator`], correlationId: "ia" });
     expect(await go()).toMatchObject({ suggested: 1, replayed: false }); const ia = await finding(A, "atestado");
     expect(ia).toMatchObject({ effective: "inconclusivo", reviewed: false, finding: { origin: "ia", result: "conforme" } }); expect(calls).toBe(1);
+    expect(await go()).toMatchObject({ suggested: 1, replayed: true }); expect(calls).toBe(1);
+    expect((await as("viewer").bidder({ workspaceId: ws, bidderKey: A })).assistable).not.toContain(f.requirement.key);
     await as("operator").analyze({ workspaceId: ws, bidderKey: A }); expect((await finding(A, "atestado")).findingRevision).toBe(ia.findingRevision);
     await as("operator").review({ workspaceId: ws, bidderKey: A, items: [{ requirementKey: f.requirement.key, findingRevision: ia.findingRevision, result: "conforme", note: "Mecanismo de teste; nenhuma pessoa conferiu." }] });
     expect(await finding(A, "atestado")).toMatchObject({ effective: "conforme", reviewed: true });
@@ -237,7 +239,7 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     const save = (stage: any, bidderKey: string, items: any[]) => as("operator").saveProposal({ workspaceId: ws, stage, bidderKey, expectedRevision: 0, value: { items, terms, declaredTotalCents: null, lotTotals: [], origin: "importado", sourceDocumentId: "", notes: [] } });
     await save("referencia", "", sheet.items); await save("inicial", A, sheet.items.map((i) => ({ ...i, brand: "Marca A" }))); await save("ajustada", A, sheet.items.map((i) => ({ ...i, brand: "Marca B", unitCents: 4500, totalCents: 450_000 })));
     await as("operator").declareFact({ workspaceId: ws, expectedRevision: 0, fact: { type: "lance_final", bidderKey: A, lot: "", authority: "Agente sintético", date: "2027-03-10", reference: "Ata sintética, item 4", valueCents: 440_000 } });
-    const eng = (v: number[]) => ({ lines: [{ code: "1", description: "Bloco", unit: "m2", quantity: "100", costCents: null, priceCents: 5000, totalCents: 500_000, isGroup: false }], declaredTotalCents: 500_000, bdiPercent: null, bdiParts: null, chargesHourPercent: null, chargesMonthPercent: null, schedule: { rows: [{ name: "Obra", values: v }] } });
+    const eng = (v: number[]) => ({ lines: [{ code: "1", description: "Bloco", unit: "m2", quantity: "100", costCents: null, priceCents: 5000, totalCents: 500_000, isGroup: false }], declaredTotalCents: 500_000, bdiPercent: null, bdiParts: null, chargesHourPercent: null, chargesMonthPercent: null, schedule: { rows: [{ name: "Obra", values: v }] }, priceBase: "SINAPI 01/2027", taxRegime: "nao_desonerado" as const });
     await as("operator").saveEngineering({ workspaceId: ws, bidderKey: "", expectedRevision: 0, value: eng([23_850, 476_150]) }); await as("operator").saveEngineering({ workspaceId: ws, bidderKey: A, expectedRevision: 0, value: eng([54_350, 445_650]) });
     const b = await as("viewer").bidder({ workspaceId: ws, bidderKey: A });
     expect(b.comparison!.points.filter((p) => p.severity === "divergencia").map((p) => p.field)).toEqual(["Marca", "Lance final"]); expect(b.engineering!.curve[0].deviationPp).toBe("6.10");
@@ -251,5 +253,39 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     const s = await as("viewer").summary({ processId }), alfa = s.bidders.find((x) => x.key === A)!; expect(s).toMatchObject({ contract: "julgamento-leitura-1", exists: true, link: `/central-julgamento/${encodeURIComponent(processId)}` });
     expect(alfa.proposalPoints).toBe(2); expect(alfa.results.conforme).toBeGreaterThan(0); expect(JSON.stringify(s)).not.toContain("excerpt");
     const ex = await as("viewer").explain({ processId, bidderKey: A, requirementKey: (await finding(A, "cnd_federal")).requirement.key }); expect(ex).toMatchObject({ result: "Conforme", confirmedByPerson: false, where: ["volume.pdf, página 10", "volume.pdf, página 10"] });
+  }, 90_000);
+
+  it("J7 — documento alheio não derruba conferência; matriz, minutas e substituição respeitam o que foi verificado", async () => {
+    const op = as("operator"), look = async (k: string) => as("viewer").bidder({ workspaceId: ws, bidderKey: k }), cnd = await finding(A, "cnd_federal");
+    await op.review({ workspaceId: ws, bidderKey: A, items: [{ requirementKey: cnd.requirement.key, findingRevision: cnd.findingRevision, result: "conforme", note: "Mecanismo de teste; nenhuma pessoa conferiu." }] });
+    const extra = await attach(ws, processId, "catalogo.pdf", await pdfOf(["Folheto sintético com fotografias da sede e telefones de contato."]), "habilitacao", A); await readAll(ws, extra);
+    expect(await finding(A, "cnd_federal")).toMatchObject({ stale: true }); await op.analyze({ workspaceId: ws, bidderKey: A });
+    expect(await finding(A, "cnd_federal")).toMatchObject({ stale: false, reviewed: true, findingRevision: cnd.findingRevision }); expect(await finding(A, "atestado")).toMatchObject({ reviewed: true, effective: "conforme" });
+
+    // Papel diferente não substitui; pendência de outro licitante não é respondida.
+    expect(await fail(attach(ws, processId, "p.pdf", await pdfOf(["proposta sintética do primeiro licitante"]), "proposta", A, extra))).toBe("BAD_REQUEST");
+    expect(await fail(attach(ws, processId, "r.pdf", await pdfOf(["reapresentação sintética sem pendência"]), "reapresentacao", B, null, ["P-99"]))).toBe("BAD_REQUEST");
+
+    // Exigência que deixa de valer encerra a pendência em todos os licitantes, sem nova análise.
+    const before = (await look(B)).pendings.find((p) => p.value.state === "aberta")!, st = await as("viewer").state({ workspaceId: ws }), m = st.matrix!;
+    const manual = { ...m.value.requirements[0], key: `R-${String(m.value.lastKey + 1).padStart(3, "0")}`, kind: "outro" as const, title: "Exigência incluída por pessoa", excerpt: "Texto sintético copiado do edital.", origin: "manual" as const, params: {}, ambiguities: [], applicability: "aplicavel" as const };
+    const requirements = [...m.value.requirements.map((r) => ({ ...r, applicability: r.key === before.value.requirementKey ? "nao_aplicavel" as const : "aplicavel" as const })), manual];
+    await op.reviewMatrix({ workspaceId: ws, expectedRevision: m.revision, requirements });
+    expect((await look(B)).pendings.find((p) => p.value.code === before.value.code)!.value).toMatchObject({ state: "encerrada", problem: before.value.problem });
+    expect((await look(A)).notAnalyzed).toContain(manual.key);
+
+    // Minuta de habilitação expõe o que falta; sem proposta não há minuta de aceitação.
+    const h = await op.generateDraft({ workspaceId: ws, bidderKey: A, kind: "habilitacao", codes: null, expectedRevision: 0, replaceEdited: false }); expect(h.draft.full).toContain("A verificação não está concluída"); expect(h.draft.full).toMatch(/exigências? não analisadas?/);
+    expect(await fail(op.generateDraft({ workspaceId: ws, bidderKey: B, kind: "aceitacao", codes: null, expectedRevision: 0, replaceEdited: false }))).toBe("PRECONDITION_FAILED");
+    const d = await op.generateDraft({ workspaceId: ws, bidderKey: A, kind: "desclassificacao", codes: null, expectedRevision: 0, replaceEdited: false }); expect(d.draft.pendingCodes.every((c) => /^[VE]-/.test(c))).toBe(true); expect(d.draft.pendingCodes.length).toBeGreaterThan(0);
+
+    // Processo sem licitante analisado: matriz vazia admite inclusão manual e a tabela pode vir do próprio edital.
+    const other = await newProcess(ORG, "2027/0904"), w = (await op.open({ processId: other })).workspaceId, doc = await attach(w, other, "aviso.pdf", await pdfOf(["Aviso sintético.\nItem;Descrição;Unidade;Qtd;Valor unitário;Valor total\n1;Bloco;m2;100;50,00;5.000,00"]), "instrumento"); await readAll(w, doc);
+    expect(await op.buildMatrix({ workspaceId: w, expectedRevision: 0 })).toMatchObject({ revision: 1, requirements: 0 });
+    expect(await op.reviewMatrix({ workspaceId: w, expectedRevision: 1, requirements: [{ ...manual, key: "R-001", documentId: doc, page: 1 }] })).toEqual({ revision: 2 });
+    expect((await op.previewItems({ workspaceId: w, stage: "referencia", bidderKey: "", documentId: doc, pasted: null })).items).toHaveLength(1);
+    // Relatório de quem só tem proposta.
+    await op.saveBidder({ workspaceId: w, bidderKey: null, expectedRevision: 0, value: { name: "Alfa Sintética Ltda", cnpj: ALFA, size: "me_epp", lots: [], recentCompany: false } });
+    expect((await op.exportJudgment({ workspaceId: w, bidderKey: A, what: "relatorio", format: "docx" })).url).toContain("memory://");
   }, 90_000);
 });

@@ -23,21 +23,22 @@ import {
 } from "../../db/bidJudgmentRepository";
 import { formatOf } from "./documentReading";
 import { analyzeEngineering, engineeringInputSchema, type EngineeringInput } from "../../domain/bidJudgment/engineering";
-import { checkLength, fullDraft, PART_SEPARATOR, shortDraft } from "../../domain/bidJudgment/drafts";
-import { effectiveResult, findingDelta, reconcilePendencies, type Assessed } from "../../domain/bidJudgment/pendencies";
-import { compareProposal, readItemTable, readPastedTable } from "../../domain/bidJudgment/proposal";
-import { analyzeRequirement } from "../../domain/bidJudgment/qualification";
+import { checkLength, fullDraft, isProposalDraft, PART_SEPARATOR, pointOfPending, pointsOfProposal, shortDraft, type DraftPoint } from "../../domain/bidJudgment/drafts";
+import { selectPages } from "../../domain/bidJudgment/assistedAnalysis";
+import { effectiveResult, findingDelta, isOpen, reconcilePendencies, type Assessed } from "../../domain/bidJudgment/pendencies";
+import { compareProposal, readItemTable, readPastedTable, splitRow, type ItemTable } from "../../domain/bidJudgment/proposal";
+import { analyzeRequirement, appliesToBidder, lotsMatch } from "../../domain/bidJudgment/qualification";
 import { buildReport, type CoverageView } from "../../domain/bidJudgment/report";
-import { extractMatrix, openAmbiguities, reconcileMatrix, requirementHash, type MatrixDiff } from "../../domain/bidJudgment/requirementMatrix";
+import { extractMatrix, hasPendingCorrection, openAmbiguities, reconcileMatrix, requirementHash, type MatrixDiff } from "../../domain/bidJudgment/requirementMatrix";
 import {
-  bidderSchema, declaredFactSchema, DEFAULT_SETTINGS, DRAFT_LABEL, draftSchema, findingSchema, humanReviewSchema, isInstrumentRole, isQualificationRole, isReadable, matrixSchema, pendingSchema, proposalSchema, settingsSchema,
-  type Bidder, type CheckResult, type DeclaredFact, type DocumentRole, type DraftKind, type Finding, type HumanReview, type JudgmentDraft, type JudgmentSettings, type PageText, type Pending, type Proposal, type Requirement, type RequirementMatrix,
+  bidderSchema, declaredFactSchema, DEFAULT_SETTINGS, DRAFT_LABEL, draftSchema, findingSchema, humanReviewSchema, isInstrumentRole, isQualificationRole, isReadable, matrixSchema, pendingSchema, proposalSchema, responseSchema, scanSchema, settingsSchema,
+  type Bidder, type CheckResult, type DeclaredFact, type DocumentRole, type DraftKind, type Finding, type HumanReview, type JudgmentDraft, type JudgmentSettings, type PageText, type Pending, type PendingResponse, type Proposal, type Requirement, type RequirementMatrix, type Scan,
 } from "../../domain/bidJudgment/types";
 
 const log = serviceLogger("JudgmentService");
 const notFound = (m: string) => new TRPCError({ code: "NOT_FOUND", message: m });
 const precondition = (m: string) => new TRPCError({ code: "PRECONDITION_FAILED", message: m });
-const KIND = { settings: "settings", matrix: "matrix", bidder: "bidder", finding: "finding", review: "review", pending: "pending", draft: "draft", fact: "fact", proposal: "proposal", engineering: "engineering", pageAck: "page_ack" } as const;
+const KIND = { settings: "settings", matrix: "matrix", bidder: "bidder", finding: "finding", review: "review", pending: "pending", draft: "draft", fact: "fact", proposal: "proposal", engineering: "engineering", pageAck: "page_ack", scan: "scan", response: "response" } as const;
 const ALL_KINDS = Object.values(KIND);
 const REFERENCE = "referencia";
 export type ProposalStage = "referencia" | "inicial" | "ajustada";
@@ -56,6 +57,7 @@ export interface Central {
   readonly bidders: ReadonlyMap<string, Versioned<Bidder>>; readonly findings: ReadonlyMap<string, Versioned<Finding>>; readonly reviews: ReadonlyMap<string, Versioned<HumanReview>>;
   readonly pendings: ReadonlyMap<string, Versioned<Pending>>; readonly drafts: ReadonlyMap<string, Versioned<JudgmentDraft>>; readonly facts: ReadonlyMap<string, Versioned<DeclaredFact>>;
   readonly proposals: ReadonlyMap<string, Versioned<Proposal>>; readonly engineering: ReadonlyMap<string, Versioned<EngineeringInput>>; readonly acks: ReadonlySet<string>;
+  readonly scans: ReadonlyMap<string, Versioned<Scan>>; readonly responses: readonly PendingResponse[];
   readonly documents: readonly DocumentRow[];
 }
 
@@ -69,14 +71,14 @@ export async function loadCentral(scope: Scope): Promise<Central> {
     scope, row, process: { id: process.id, number: process.processNumber, object: process.object },
     settings: of(KIND.settings, settingsSchema).get("main") ?? null, matrix: of(KIND.matrix, matrixSchema).get("main") ?? null, bidders: of(KIND.bidder, bidderSchema), findings: of(KIND.finding, findingSchema),
     reviews: of(KIND.review, humanReviewSchema), pendings: of(KIND.pending, pendingSchema), drafts: of(KIND.draft, draftSchema), facts: of(KIND.fact, declaredFactSchema), proposals: of(KIND.proposal, proposalSchema),
-    engineering: of(KIND.engineering, engineeringInputSchema), acks: new Set(records.filter((r) => r.kind === KIND.pageAck).map((r) => r.entityKey)), documents,
+    engineering: of(KIND.engineering, engineeringInputSchema), scans: of(KIND.scan, scanSchema), responses: [...of(KIND.response, responseSchema).values()].map((x) => x.value), acks: new Set(records.filter((r) => r.kind === KIND.pageAck).map((r) => r.entityKey)), documents,
   };
 }
 export const settingsOf = (c: Central): JudgmentSettings => c.settings?.value ?? DEFAULT_SETTINGS;
 export function bidderOf(c: Central, key: string): Bidder { const b = c.bidders.get(key); if (!b) throw notFound("Licitante não encontrado nesta central."); return b.value; }
 const rec = (kind: string, entityKey: string, expectedRevision: number, payload: unknown, origin: NewRecord["origin"]): NewRecord => ({ kind, entityKey, expectedRevision, payload, origin });
-export const event = (c: Pick<Central, "scope" | "row">, actor: Actor, summary: string) =>
-  recordProcessEvent({ organizationId: c.scope.organizationId, processId: c.row.processId, eventType: "judgment", actor: String(actor.userId), summary, refId: c.row.id, correlationId: actor.correlationId });
+export const event = (c: Pick<Central, "scope" | "row">, actor: Actor, summary: string, executor?: Parameters<typeof recordProcessEvent>[1]) =>
+  recordProcessEvent({ organizationId: c.scope.organizationId, processId: c.row.processId, eventType: "judgment", actor: String(actor.userId), summary, refId: c.row.id, correlationId: actor.correlationId }, executor);
 
 // ─── Abertura, dados do certame e licitantes ─────────────────────────────────
 
@@ -103,10 +105,14 @@ export async function saveBidder(scope: Scope, p: { bidderKey: string | null; va
 
 // ─── Documentos ──────────────────────────────────────────────────────────────
 
-export interface AttachInput { readonly role: DocumentRole; readonly bidderKey: string; readonly lot: string; readonly supersedesId: string | null }
+export interface AttachInput { readonly role: DocumentRole; readonly bidderKey: string; readonly lot: string; readonly supersedesId: string | null; /** Pendências que este documento responde. */ readonly answers?: readonly string[] }
 function checkPlacement(c: Central, a: AttachInput): void {
   if (isInstrumentRole(a.role) !== (a.bidderKey === "")) throw new TRPCError({ code: "BAD_REQUEST", message: isInstrumentRole(a.role) ? "Este tipo de documento é do certame, não de um licitante." : "Escolha o licitante deste documento." });
   if (a.bidderKey) bidderOf(c, a.bidderKey);
+  const group = (r: DocumentRole) => (r === "instrumento" || r === "retificacao" ? "edital" : isInstrumentRole(r) ? r : isQualificationRole(r) ? "habilitacao" : "proposta"), old = a.supersedesId ? c.documents.find((d) => d.id === a.supersedesId) : null;
+  if (old && group(old.role as DocumentRole) !== group(a.role)) throw new TRPCError({ code: "BAD_REQUEST", message: "O documento novo é de outro tipo. Escolha um documento do mesmo tipo para substituir." });
+  const open = new Set([...c.pendings.values()].filter((p) => p.value.bidderKey === a.bidderKey).map((p) => p.value.code));
+  if (a.answers?.length && (a.role !== "reapresentacao" || a.answers.some((x) => !open.has(x)))) throw new TRPCError({ code: "BAD_REQUEST", message: "Só a reapresentação responde pendência, e a pendência precisa ser deste licitante." });
 }
 /** Recebe um arquivo já enviado pela importação comum: mesma rota, mesmos limites, mesmo hash conferido no servidor. */
 export async function attachUploadedDocument(scope: Scope, sessionId: number, a: AttachInput, actor: Actor): Promise<{ documentId: string; created: boolean }> {
@@ -115,9 +121,11 @@ export async function attachUploadedDocument(scope: Scope, sessionId: number, a:
   if (!session || session.procurementProcessId !== c.row.processId) throw notFound("Envio não encontrado neste processo.");
   if (!session.checksum || (session.status === "uploaded" && session.stage !== "file_stored")) throw precondition("O envio deste arquivo ainda não terminou.");
   if (!formatOf(session.sourceMimeType, session.sourceFileName)) throw new TRPCError({ code: "UNSUPPORTED_MEDIA_TYPE", message: "Envie PDF, Word, Excel ou texto." });
+  const { answers, ...placement } = a;
   const { row, created } = await insertDocument(scope, {
-    ...a, fileName: session.sourceFileName.slice(0, 255), mimeType: session.sourceMimeType, sizeBytes: Number(session.sourceSize), sha256: session.checksum.toLowerCase(), storageKey: session.sourceFileId,
+    ...placement, fileName: session.sourceFileName.slice(0, 255), mimeType: session.sourceMimeType, sizeBytes: Number(session.sourceSize), sha256: session.checksum.toLowerCase(), storageKey: session.sourceFileId,
   }, actor);
+  if (created && answers?.length) await appendRecords(scope, [rec(KIND.response, row.id, 0, responseSchema.parse({ bidderKey: a.bidderKey, documentId: row.id, codes: [...new Set(answers)] }), "pessoa")], actor);
   if (created) await event(c, actor, `Documento recebido na central de julgamento (${a.role}).`);
   return { documentId: row.id, created };
 }
@@ -162,13 +170,11 @@ export async function buildMatrix(scope: Scope, expectedRevision: number, actor:
   if (!docs.length) throw precondition("Inclua o instrumento convocatório antes de montar a matriz.");
   if (docs.some((d) => d.status !== "lido")) throw precondition("A leitura do instrumento ainda não terminou.");
   const next = extractMatrix(await loadPages(scope, docs), docs.map((d) => ({ documentId: d.id, sha256: d.sha256, role: d.role })));
-  if (!next.requirements.length && !c.matrix) throw precondition("Nenhuma exigência de habilitação foi reconhecida no instrumento. Confira se o arquivo é o edital completo ou inclua as exigências manualmente.");
-  const history = c.matrix ? await recordHistory(scope, KIND.matrix, "main") : [];
-  const used = history.flatMap((h) => parsed(matrixSchema, h).value.requirements.map((r) => r.key));
-  const { matrix, diff } = c.matrix ? reconcileMatrix(c.matrix.value, next, used) : { matrix: next, diff: null };
+  const { matrix, diff } = c.matrix ? reconcileMatrix(c.matrix.value, next) : { matrix: next, diff: null };
   if (c.matrix && canonicalDigest(c.matrix.value as unknown as CanonicalValue) === canonicalDigest(matrix as unknown as CanonicalValue)) return { revision: c.matrix.revision, diff, requirements: matrix.requirements.length, toReview: openAmbiguities(matrix).length };
   await appendRecords(scope, [rec(KIND.matrix, "main", expectedRevision, matrixSchema.parse(matrix), "regra")], actor);
   await event(c, actor, `Matriz de requisitos montada (versão ${expectedRevision + 1}, ${matrix.requirements.length} exigência(s)).`);
+  await refreshAll(scope, actor);
   return { revision: expectedRevision + 1, diff, requirements: matrix.requirements.length, toReview: openAmbiguities(matrix).length };
 }
 /** Revisão em conjunto: uma pessoa ajusta tudo de uma vez. O trecho e a origem do que foi extraído não mudam. */
@@ -176,11 +182,10 @@ export async function reviewMatrix(scope: Scope, p: { requirements: Requirement[
   const c = await loadCentral(scope); if (!c.matrix) throw precondition("Monte a matriz antes de revisar.");
   if (c.matrix.revision !== p.expectedRevision) throw conflict();
   const keys = new Set<string>(), old = new Map(c.matrix.value.requirements.map((r) => [r.key, r]));
-  const history = await recordHistory(scope, KIND.matrix, "main"), used = new Set(history.flatMap((h) => parsed(matrixSchema, h).value.requirements.map((r) => r.key)));
   for (const r of p.requirements) {
     if (keys.has(r.key)) throw new TRPCError({ code: "BAD_REQUEST", message: `A exigência ${r.key} aparece duas vezes.` }); keys.add(r.key);
     const o = old.get(r.key);
-    if (o ? o.origin !== r.origin || (o.origin === "extraido" && (o.excerpt !== r.excerpt || o.documentId !== r.documentId || o.page !== r.page || o.clause !== r.clause)) : r.origin !== "manual" || used.has(r.key)) {
+    if (o ? o.origin !== r.origin || (o.origin === "extraido" && (o.excerpt !== r.excerpt || o.documentId !== r.documentId || o.page !== r.page || o.clause !== r.clause)) : r.origin !== "manual" || Number(r.key.slice(2)) <= c.matrix.value.lastKey) {
       throw new TRPCError({ code: "BAD_REQUEST", message: `A exigência ${r.key} teve o trecho ou a origem alterados. Atualize a tela.` });
     }
   }
@@ -188,8 +193,9 @@ export async function reviewMatrix(scope: Scope, p: { requirements: Requirement[
   if (missing.length) throw new TRPCError({ code: "BAD_REQUEST", message: `Exigência extraída não é apagada: marque como não aplicável (${missing.slice(0, 5).join(", ")}).` });
   const requirements = p.requirements.map((r) => ({ ...r, ambiguities: [] }));
   if (requirements.some((r) => r.applicability === "a_definir")) throw new TRPCError({ code: "BAD_REQUEST", message: "Diga se cada exigência condicional se aplica ou não." });
-  await appendRecords(scope, [rec(KIND.matrix, "main", p.expectedRevision, matrixSchema.parse({ ...c.matrix.value, reviewed: true, requirements }), "pessoa")], actor);
+  await appendRecords(scope, [rec(KIND.matrix, "main", p.expectedRevision, matrixSchema.parse({ ...c.matrix.value, lastKey: Math.max(c.matrix.value.lastKey, ...requirements.map((r) => Number(r.key.slice(2)))), reviewed: true, requirements }), "pessoa")], actor);
   await event(c, actor, `Matriz de requisitos revisada por pessoa (versão ${p.expectedRevision + 1}).`);
+  await refreshAll(scope, actor);
   return { revision: p.expectedRevision + 1 };
 }
 
@@ -200,11 +206,16 @@ const packageHash = (c: Central, docs: readonly DocumentRow[], states: readonly 
   sha: d.sha256, role: d.role, lot: d.lot, status: d.status, read: states.filter((s) => s.documentId === d.id && isReadable(s.state)).length, seen: states.filter((s) => s.documentId === d.id).length,
   acks: [...c.acks].filter((k) => k.startsWith(`${d.id}:`)).length,
 })).sort((a, b) => (`${a.sha}${a.role}${a.lot}` < `${b.sha}${b.role}${b.lot}` ? -1 : 1)));
-const contextHash = (c: Central, b: Bidder): string => { const s = settingsOf(c); return canonicalDigest({ ref: s.referenceDate, est: s.estimatedValueCents, cnpj: b.cnpj, size: b.size, lots: [...b.lots].sort(), recent: b.recentCompany }); };
+const contextHash = (c: Central, b: Bidder): string => { const s = settingsOf(c); return canonicalDigest({ ref: s.referenceDate, est: s.estimatedValueCents, cnpj: b.cnpj, size: b.size, lots: [...b.lots].sort(), recent: b.recentCompany, correction: !!c.matrix && hasPendingCorrection(c.matrix.value) }); };
 export const findingKey = (bidderKey: string, requirementKey: string): string => `${bidderKey}:${requirementKey}`;
 
 interface Basis { readonly packageHash: string; readonly settingsHash: string }
-export const isStale = (f: Finding, r: Requirement, b: Basis): boolean => f.basis.requirementHash !== requirementHash(r) || f.basis.packageHash !== b.packageHash || f.basis.settingsHash !== b.settingsHash;
+/** Vale a análise feita sobre este pacote ou a que a última passada confirmou sem mudança: documento alheio não derruba conferência. */
+const isStale = (c: Central, bidderKey: string, f: Versioned<Finding>, r: Requirement, b: Basis): boolean => {
+  if (f.value.basis.requirementHash !== requirementHash(r)) return true;
+  const same = (x: Basis) => x.packageHash === b.packageHash && x.settingsHash === b.settingsHash, scan = c.scans.get(bidderKey)?.value;
+  return !same(f.value.basis) && !(scan && same(scan) && scan.revisions[r.key] === f.revision);
+};
 export async function basisOf(c: Central, bidderKey: string): Promise<{ basis: Basis; docs: DocumentRow[]; states: PageState[] }> {
   const docs = packageOf(c, bidderKey), states = await pageStates(c.scope, docs.map((d) => d.id));
   return { docs, states, basis: { packageHash: packageHash(c, docs, states), settingsHash: contextHash(c, bidderOf(c, bidderKey)) } };
@@ -212,41 +223,63 @@ export async function basisOf(c: Central, bidderKey: string): Promise<{ basis: B
 export function assessedOf(c: Central, bidderKey: string, basis: Basis): Assessed[] {
   return (c.matrix?.value.requirements ?? []).flatMap((requirement) => {
     const k = findingKey(bidderKey, requirement.key), f = c.findings.get(k); if (!f) return [];
-    return [{ requirement, finding: f.value, findingRevision: f.revision, review: c.reviews.get(k)?.value ?? null, stale: isStale(f.value, requirement, basis) }];
+    return [{ requirement, finding: f.value, findingRevision: f.revision, review: c.reviews.get(k)?.value ?? null, stale: isStale(c, bidderKey, f, requirement, basis) }];
   });
 }
 /** Página conferida por pessoa como sem conteúdo deixa de contar como lacuna. */
 export const coveredPages = (c: Central, pages: readonly PageText[]): PageText[] => pages.map((p) => (!isReadable(p.state) && c.acks.has(`${p.documentId}:${p.page}`) ? { ...p, state: "texto_nativo" as const, text: "" } : p));
-export const lotsMatch = (doc: string, req: string): boolean => { const n = (s: string) => s.match(/\d+/g)?.map(Number) ?? []; return !doc || !req || n(doc).some((x) => n(req).includes(x)); };
 
 /** Verificação por regras de todas as exigências. Só grava o que mudou; o resultado anterior fica no histórico. */
 export async function analyzeBidder(scope: Scope, bidderKey: string, actor: Actor): Promise<{ analyzed: number; changed: number; pendingChanges: number }> {
   const c = await loadCentral(scope), bidder = bidderOf(c, bidderKey);
   if (!c.matrix) throw precondition("Monte a matriz de requisitos antes de analisar.");
-  const { docs, basis } = await basisOf(c, bidderKey), pages = coveredPages(c, await loadPages(scope, docs)), settings = settingsOf(c), records: NewRecord[] = [];
+  const { docs, basis } = await basisOf(c, bidderKey), pages = coveredPages(c, await loadPages(scope, docs)), settings = settingsOf(c), records: NewRecord[] = [], revisions: Record<string, number> = {};
+  const scan = c.scans.get(bidderKey), seen = new Set(scan?.value.documentIds ?? []), currentIds = new Set(docs.map((d) => d.id)), added = pages.filter((p) => !seen.has(p.documentId)), removed = [...seen].some((id) => !currentIds.has(id));
+  const pendingCorrection = hasPendingCorrection(c.matrix.value);
   for (const requirement of c.matrix.value.requirements) {
-    const k = findingKey(bidderKey, requirement.key), old = c.findings.get(k), mine = docs.filter((d) => lotsMatch(d.lot, requirement.lot)), ids = new Set(mine.map((d) => d.id));
-    // Análise assistida ainda atual não é apagada por uma nova passada das regras, que nada sabem dessa exigência.
-    if (old && old.value.origin === "ia" && !isStale(old.value, requirement, basis)) continue;
-    const rule = analyzeRequirement({ requirement, bidder, settings, pages: pages.filter((p) => ids.has(p.documentId)), documentCount: mine.length, unreadDocuments: mine.filter((d) => d.status !== "lido").length });
+    const k = findingKey(bidderKey, requirement.key), old = c.findings.get(k), mine = docs.filter((d) => !d.lot || !requirement.lot || lotsMatch(d.lot, requirement.lot)), ids = new Set(mine.map((d) => d.id));
+    const rule = analyzeRequirement({ requirement, bidder, settings, pages: pages.filter((p) => ids.has(p.documentId)), documentCount: mine.length, unreadDocuments: mine.filter((d) => d.status !== "lido").length, pendingCorrection });
     const finding: Finding = { ...rule, origin: "regra", basis: { matrixRevision: c.matrix.revision, requirementHash: requirementHash(requirement), ...basis } };
-    const { matrixRevision: _new, ...fb } = finding.basis, { matrixRevision: _old, ...ob } = old?.value.basis ?? { matrixRevision: 0 };
-    if (old && canonicalDigest({ ...finding, basis: fb } as unknown as CanonicalValue) === canonicalDigest({ ...old.value, basis: ob } as unknown as CanonicalValue)) continue;
+    if (old && keepsPrevious(c, k, old, finding, requirement, { added, removed, currentIds })) { revisions[requirement.key] = old.revision; continue; }
+    revisions[requirement.key] = (old?.revision ?? 0) + 1;
     records.push(rec(KIND.finding, k, old?.revision ?? 0, findingSchema.parse(finding), "regra"));
   }
+  const next: Scan = { ...basis, documentIds: docs.map((d) => d.id), revisions };
+  const changed = records.length;
+  if (!scan || canonicalDigest(scan.value as unknown as CanonicalValue) !== canonicalDigest(next as unknown as CanonicalValue)) records.push(rec(KIND.scan, bidderKey, scan?.revision ?? 0, scanSchema.parse(next), "regra"));
   await appendRecords(scope, records, actor);
   const pendingChanges = await refreshPendencies(scope, bidderKey, actor);
-  if (records.length) await event(c, actor, `Verificação de habilitação de ${bidder.name}: ${records.length} exigência(s) com resultado novo.`);
-  return { analyzed: c.matrix.value.requirements.length, changed: records.length, pendingChanges };
+  if (changed) await event(c, actor, `Verificação de habilitação de ${bidder.name}: ${changed} exigência(s) com resultado novo.`);
+  return { analyzed: c.matrix.value.requirements.length, changed, pendingChanges };
+}
+/** A análise anterior continua valendo? Compara o que ela concluiu e em que se apoiou, não o pacote inteiro. */
+function keepsPrevious(c: Central, key: string, old: Versioned<Finding>, now: Finding, r: Requirement, docs: { added: readonly PageText[]; removed: boolean; currentIds: ReadonlySet<string> }): boolean {
+  const before = old.value; if (before.basis.requirementHash !== now.basis.requirementHash) return false;
+  const related = () => selectPages(r, docs.added).length > 0;
+  if (before.origin === "ia") return (now.result === "nao_analisado" || now.result === "inconclusivo") && before.coverageComplete === now.coverageComplete && before.evidences.every((e) => docs.currentIds.has(e.documentId)) && !related();
+  const content = (f: Finding) => canonicalDigest({ r: f.result, a: f.recommendation, c: f.checks, e: f.evidences, v: f.coverageComplete } as unknown as CanonicalValue);
+  if (content(before) !== content(now)) return false;
+  const review = c.reviews.get(key)?.value, reviewed = review?.findingRevision === old.revision;
+  // Sem trecho de apoio, a conferência foi feita olhando o pacote: documento retirado ou novo sobre o assunto pede outra.
+  if (reviewed && !before.evidences.length && (docs.removed || related())) return false;
+  return reviewed || before.rationale === now.rationale;
 }
 
 export async function refreshPendencies(scope: Scope, bidderKey: string, actor: Actor): Promise<number> {
   const c = await loadCentral(scope); if (!c.matrix) return 0;
-  const { basis, docs } = await basisOf(c, bidderKey), documentsHash = canonicalDigest(docs.map((d) => d.sha256).sort());
+  const { basis, docs } = await basisOf(c, bidderKey), responses = new Map<string, string[]>(), vigente = new Set(docs.map((d) => d.id));
+  for (const r of c.responses) if (r.bidderKey === bidderKey && vigente.has(r.documentId)) for (const code of r.codes) responses.set(code, [...(responses.get(code) ?? []), r.documentId]);
   const existing = [...c.pendings.values()].map((p) => p.value).filter((p) => p.bidderKey === bidderKey).sort((a, b) => a.code.localeCompare(b.code, "pt-BR", { numeric: true }));
-  const updates = reconcilePendencies({ bidderKey, matrixRevision: c.matrix.revision, assessed: assessedOf(c, bidderKey, basis), existing, referenceDate: settingsOf(c).referenceDate, documentsHash });
+  const updates = reconcilePendencies({
+    bidderKey, matrixRevision: c.matrix.revision, assessed: assessedOf(c, bidderKey, basis), existing, referenceDate: settingsOf(c).referenceDate, requirements: c.matrix.value.requirements, responses,
+    resubmitted: new Set(docs.filter((d) => d.role === "reapresentacao").map((d) => d.id)),
+  });
   await appendRecords(scope, updates.map((u) => rec(KIND.pending, `${bidderKey}:${u.code}`, c.pendings.get(`${bidderKey}:${u.code}`)?.revision ?? 0, pendingSchema.parse(u.pending), "regra")), actor);
   return updates.length;
+}
+/** Matriz nova: pendência de exigência retirada ou não aplicável é encerrada em todos os licitantes. */
+async function refreshAll(scope: Scope, actor: Actor): Promise<void> {
+  const c = await loadCentral(scope); for (const key of new Set([...c.pendings.values()].map((p) => p.value.bidderKey))) await refreshPendencies(scope, key, actor);
 }
 
 /** Conferência de pessoa, uma ou várias de uma vez, sempre sobre a análise que ela viu. */
@@ -275,22 +308,45 @@ export async function pendingTimeline(scope: Scope, bidderKey: string, code: str
 
 // ─── Minutas e fatos declarados ──────────────────────────────────────────────
 
-const openPendings = (c: Central, bidderKey: string): Pending[] => [...c.pendings.values()].map((p) => p.value).filter((p) => p.bidderKey === bidderKey && p.state !== "sanada").sort((a, b) => a.code.localeCompare(b.code, "pt-BR", { numeric: true }));
+const openPendings = (c: Central, bidderKey: string): Pending[] => [...c.pendings.values()].map((p) => p.value).filter((p) => p.bidderKey === bidderKey && isOpen(p)).sort((a, b) => a.code.localeCompare(b.code, "pt-BR", { numeric: true }));
+/** O que ainda falta verificar antes de alguém usar uma minuta de decisão. */
+async function gapsOf(c: Central, bidderKey: string, kind: DraftKind): Promise<string[]> {
+  const out: string[] = [], add = (n: number, one: string, many: string) => { if (n) out.push(`${n} ${n === 1 ? one : many}`); };
+  if (isProposalDraft(kind)) {
+    if (!c.proposals.has(REFERENCE)) out.push("a referência do certame não foi informada");
+    if (settingsOf(c).engineeringWork && !c.engineering.has(bidderKey)) out.push("a planilha do licitante não foi conferida");
+    return out;
+  }
+  const { basis, docs, states } = await basisOf(c, bidderKey), assessed = assessedOf(c, bidderKey, basis), bidder = bidderOf(c, bidderKey), live = (c.matrix?.value.requirements ?? []).filter((r) => r.applicability !== "nao_aplicavel" && appliesToBidder(r, bidder));
+  if (!c.matrix) out.push("a matriz de requisitos não foi montada"); else if (!c.matrix.value.reviewed) out.push("a matriz de requisitos não foi conferida por uma pessoa");
+  add(live.filter((r) => !assessed.some((a) => a.requirement.key === r.key) || assessed.some((a) => a.requirement.key === r.key && effectiveResult(a) === "nao_analisado")).length, "exigência não analisada", "exigências não analisadas");
+  add(assessed.filter((a) => effectiveResult(a) === "inconclusivo").length, "exigência inconclusiva", "exigências inconclusivas");
+  add(assessed.filter((a) => a.stale).length, "análise desatualizada", "análises desatualizadas");
+  add(assessed.filter((a) => a.review?.findingRevision !== a.findingRevision && effectiveResult(a) === "conforme").length, "resultado conforme sem conferência de pessoa", "resultados conformes sem conferência de pessoa");
+  const v = coverageOf(c, docs, states); add(v.unread, "página sem leitura", "páginas sem leitura"); add(v.pendingDocuments, "documento por terminar de ler", "documentos por terminar de ler");
+  return out;
+}
 export async function generateDraft(scope: Scope, p: { bidderKey: string; kind: DraftKind; codes: readonly string[] | null; expectedRevision: number; replaceEdited: boolean }, actor: Actor): Promise<{ revision: number; draft: JudgmentDraft }> {
-  const c = await loadCentral(scope), bidder = bidderOf(c, p.bidderKey), settings = settingsOf(c), open = openPendings(c, p.bidderKey);
-  const pendings = p.codes ? open.filter((x) => p.codes!.includes(x.code)) : open;
-  if (p.codes && pendings.length !== new Set(p.codes).size) throw new TRPCError({ code: "BAD_REQUEST", message: "Há pendência escolhida que não está aberta." });
-  if ((p.kind === "diligencia" || p.kind === "esclarecimento") && !pendings.length) throw precondition("Não há pendência aberta para este pedido.");
+  const c = await loadCentral(scope), bidder = bidderOf(c, p.bidderKey), settings = settingsOf(c), comparison = comparisonOf(c, p.bidderKey), engineering = engineeringOf(c, p.bidderKey);
+  const qualification = openPendings(c, p.bidderKey).map(pointOfPending), offer = pointsOfProposal(comparison, engineering);
+  if (isProposalDraft(p.kind) && !comparison && !engineering) throw precondition("Informe a proposta antes de montar esta minuta: sem comparação, não há o que relatar.");
+  // Minuta sobre a proposta usa os pontos da proposta; as demais, as pendências. Pedidos podem juntar os dois quando a pessoa escolhe.
+  const pool: DraftPoint[] = isProposalDraft(p.kind) ? offer : [...qualification, ...offer], points = p.codes ? pool.filter((x) => p.codes!.includes(x.code)) : isProposalDraft(p.kind) ? offer : qualification;
+  if (p.codes && points.length !== new Set(p.codes).size) throw new TRPCError({ code: "BAD_REQUEST", message: "Há ponto escolhido que não está aberto ou não cabe neste tipo de minuta." });
+  if ((p.kind === "diligencia" || p.kind === "esclarecimento") && !points.length) throw precondition("Não há pendência aberta para este pedido.");
   const key = `${p.bidderKey}:${p.kind}`, old = c.drafts.get(key);
   if (old?.value.editedByPerson && !p.replaceEdited) throw conflict("Esta minuta foi editada. Confirme a substituição do texto antes de gerar de novo.");
-  const input = { kind: p.kind, bidder, settings, pendings };
-  const draft: JudgmentDraft = { kind: p.kind, bidderKey: p.bidderKey, pendingCodes: pendings.map((x) => x.code), full: fullDraft(input), short: shortDraft(input).parts.join(PART_SEPARATOR), editedByPerson: false };
-  await appendRecords(scope, [rec(KIND.draft, key, p.expectedRevision, draftSchema.parse(draft), "regra")], actor);
+  const gaps = await gapsOf(c, p.bidderKey, p.kind), left = isProposalDraft(p.kind) || p.kind === "habilitacao" || p.kind === "inabilitacao" ? (isProposalDraft(p.kind) ? offer : qualification).filter((x) => !points.includes(x)).map((x) => x.code) : [];
+  if (left.length) gaps.push(`ponto(s) aberto(s) não incluído(s) neste texto: ${left.slice(0, 20).join(", ")}`);
+  const input = { kind: p.kind, bidder, settings, points, gaps }, short = shortDraft(input);
+  const draft: JudgmentDraft = { kind: p.kind, bidderKey: p.bidderKey, pendingCodes: points.map((x) => x.code), full: fullDraft(input), short: short.parts.join(PART_SEPARATOR), omitted: [...short.omitted], editedByPerson: false };
+  const checked = draftSchema.safeParse(draft); if (!checked.success) throw precondition("O texto ficou grande demais. Escolha menos pontos e monte de novo.");
+  await appendRecords(scope, [rec(KIND.draft, key, p.expectedRevision, checked.data, "regra")], actor);
   return { revision: p.expectedRevision + 1, draft };
 }
 export async function saveDraft(scope: Scope, p: { bidderKey: string; kind: DraftKind; full: string; short: string; expectedRevision: number }, actor: Actor): Promise<{ revision: number }> {
   const c = await loadCentral(scope), old = c.drafts.get(`${p.bidderKey}:${p.kind}`); if (!old) throw notFound("Gere a minuta antes de editar.");
-  await appendRecords(scope, [rec(KIND.draft, `${p.bidderKey}:${p.kind}`, p.expectedRevision, draftSchema.parse({ ...old.value, full: p.full, short: p.short, editedByPerson: true }), "pessoa")], actor);
+  await appendRecords(scope, [rec(KIND.draft, `${p.bidderKey}:${p.kind}`, p.expectedRevision, draftSchema.parse({ ...old.value, full: p.full, short: p.short, omitted: p.short === old.value.short ? old.value.omitted : [], editedByPerson: true }), "pessoa")], actor);
   return { revision: p.expectedRevision + 1 };
 }
 export async function declareFact(scope: Scope, fact: DeclaredFact, expectedRevision: number, actor: Actor): Promise<void> {
@@ -304,15 +360,15 @@ export const factRevision = (c: Central, f: Pick<DeclaredFact, "bidderKey" | "ty
 // ─── Propostas e engenharia ──────────────────────────────────────────────────
 
 const proposalKey = (stage: ProposalStage, bidderKey: string): string => (stage === "referencia" ? REFERENCE : `${bidderKey}:${stage}`);
-const ROLE_OF_STAGE: Readonly<Record<ProposalStage, readonly string[]>> = { referencia: ["orcamento", "termo_referencia"], inicial: ["proposta", "planilha"], ajustada: ["proposta_ajustada", "planilha"] };
+const ROLE_OF_STAGE: Readonly<Record<ProposalStage, readonly string[]>> = { referencia: ["orcamento", "termo_referencia", "instrumento", "retificacao"], inicial: ["proposta", "planilha"], ajustada: ["proposta_ajustada", "planilha"] };
 /** Lê a tabela de um documento já lido ou de texto colado. Devolve para conferência; nada é gravado aqui. */
-export async function previewItems(scope: Scope, p: { stage: ProposalStage; bidderKey: string; documentId: string | null; pasted: string | null }): Promise<ReturnType<typeof readItemTable>> {
+export async function previewItems(scope: Scope, p: { stage: ProposalStage; bidderKey: string; documentId: string | null; pasted: string | null }): Promise<ItemTable> {
   const c = await loadCentral(scope); if (p.pasted) return readPastedTable(p.pasted);
   const d = c.documents.find((x) => x.id === p.documentId);
   if (!d || d.bidderKey !== (p.stage === "referencia" ? "" : p.bidderKey) || !ROLE_OF_STAGE[p.stage].includes(d.role)) throw notFound("Documento não encontrado para esta etapa.");
   if (d.status !== "lido") throw precondition("A leitura deste documento ainda não terminou.");
   const pages = await loadPages(scope, [d]);
-  const rows = pages.flatMap((x) => x.text.split("\n")).map((l) => (l.includes("\t") ? l.split("\t") : l.includes("|") ? l.replace(/^\s*\||\|\s*$/g, "").split("|") : l.split(/\s{2,}/)).map((s) => s.trim()));
+  const rows = pages.flatMap((x) => x.text.split("\n")).map(splitRow);
   const out = readItemTable(rows);
   if (pages.some((x) => !isReadable(x.state))) out.notes.push("O documento tem página sem leitura: confira se faltam itens.");
   if (pages.some((x) => x.state === "ocr")) out.notes.push("Há texto obtido por OCR: confira cada número no original.");
@@ -366,11 +422,18 @@ export async function centralState(scope: Scope) {
 }
 const sameSources = (c: Central): boolean => { const a = c.matrix!.value.sources.map((s) => s.sha256).sort().join(), b = instrumentDocuments(c).filter((d) => d.role !== "termo_referencia").map((d) => d.sha256).sort().join(); return a === b; };
 
+/** Exigências com parte semântica; as demais são inteiramente de regra e nunca vão para a IA. */
+const SEMANTIC: readonly Requirement["kind"][] = ["outro", "atestado", "acervo", "ato_constitutivo", "representacao", "vinculo_profissional", "visita_tecnica"];
+export const assistableOf = (assessed: readonly Assessed[], bidder: Bidder): Assessed[] => assessed.filter((a) => !a.stale && a.finding.origin === "regra" && a.review?.findingRevision !== a.findingRevision && SEMANTIC.includes(a.requirement.kind)
+  && appliesToBidder(a.requirement, bidder) && a.requirement.applicability === "aplicavel" && (a.finding.result === "nao_analisado" || a.finding.result === "inconclusivo") && !a.finding.checks.some((x) => x.outcome === "falha"));
+
 export async function bidderState(scope: Scope, bidderKey: string) {
   const c = await loadCentral(scope), bidder = bidderOf(c, bidderKey), { basis, docs, states } = await basisOf(c, bidderKey), assessed = assessedOf(c, bidderKey, basis), settings = settingsOf(c);
   return {
     bidderKey, bidder, coverage: coverageOf(c, docs, states),
     findings: assessed.map((a) => ({ ...a, effective: effectiveResult(a), reviewed: a.review?.findingRevision === a.findingRevision })),
+    /** Exigências em que a análise assistida pode ajudar, pela mesma regra que o servidor aplica ao pedido. */
+    assistable: assistableOf(assessed, bidder).map((a) => a.requirement.key),
     notAnalyzed: (c.matrix?.value.requirements ?? []).filter((r) => !assessed.some((a) => a.requirement.key === r.key)).map((r) => r.key),
     pendings: [...c.pendings.values()].filter((p) => p.value.bidderKey === bidderKey).sort((a, b) => a.value.code.localeCompare(b.value.code, "pt-BR", { numeric: true })),
     drafts: [...c.drafts.values()].filter((d) => d.value.bidderKey === bidderKey).map((d) => ({ ...d, lengths: checkLength(d.value.short, settings.messageLimit) })),
@@ -382,7 +445,7 @@ export async function bidderState(scope: Scope, bidderKey: string) {
 export async function reportMarkdown(scope: Scope, bidderKey: string): Promise<{ content: string; central: Central; bidder: Bidder }> {
   const c = await loadCentral(scope), bidder = bidderOf(c, bidderKey), { basis, docs, states } = await basisOf(c, bidderKey);
   return { central: c, bidder, content: buildReport({
-    processNumber: c.process.number, object: c.process.object, settings: settingsOf(c), bidder, matrixRevision: c.matrix?.revision ?? 0, matrixReviewed: c.matrix?.value.reviewed ?? false, assessed: assessedOf(c, bidderKey, basis),
+    processNumber: c.process.number, object: c.process.object, settings: settingsOf(c), bidder, matrixRevision: c.matrix?.revision ?? 0, matrixReviewed: c.matrix?.value.reviewed ?? false, requirements: c.matrix?.value.requirements ?? [], assessed: assessedOf(c, bidderKey, basis),
     pendings: [...c.pendings.values()].map((p) => p.value).filter((p) => p.bidderKey === bidderKey), coverage: coverageOf(c, docs, states), proposal: comparisonOf(c, bidderKey), engineering: engineeringOf(c, bidderKey),
     facts: [...c.facts.values()].map((f) => f.value).filter((f) => f.bidderKey === bidderKey),
   }) };

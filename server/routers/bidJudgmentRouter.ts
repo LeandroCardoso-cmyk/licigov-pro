@@ -54,7 +54,7 @@ export const judgmentRouter = router({
 
   saveSettings: write.input(ws.extend({ value: settingsSchema, expectedRevision: revision })).mutation(({ ctx, input }) => service.saveSettings(scopeOf(ctx, input.workspaceId), input.value, input.expectedRevision, actorOf(ctx))),
   saveBidder: write.input(ws.extend({ bidderKey: bidderKey.nullable(), value: bidderSchema, expectedRevision: revision })).mutation(({ ctx, input }) => service.saveBidder(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
-  attachDocument: write.input(ws.extend({ sessionId: z.number().int().positive(), role: z.enum(DOCUMENT_ROLES), bidderKey: z.union([bidderKey, z.literal("")]), lot: z.string().trim().max(40), supersedesId: id.nullable() }))
+  attachDocument: write.input(ws.extend({ sessionId: z.number().int().positive(), role: z.enum(DOCUMENT_ROLES), bidderKey: z.union([bidderKey, z.literal("")]), lot: z.string().trim().max(40), supersedesId: id.nullable(), answers: z.array(z.string().regex(/^P-\d{2,3}$/)).max(200).optional() }))
     .mutation(({ ctx, input }) => service.attachUploadedDocument(scopeOf(ctx, input.workspaceId), input.sessionId, input, actorOf(ctx))),
   attachOfficialNotice: write.input(ws.extend({ supersedesId: id.nullable() })).mutation(({ ctx, input }) => service.attachOfficialNotice(scopeOf(ctx, input.workspaceId), input.supersedesId, actorOf(ctx))),
   /** Lê um lote de páginas. A tela repete até terminar; fechar a tela só pausa. */
@@ -70,8 +70,8 @@ export const judgmentRouter = router({
   review: write.input(withBidder.extend({ items: z.array(z.object({ requirementKey, findingRevision: z.number().int().min(1), result: z.enum(CHECK_RESULTS), note: z.string().trim().max(2000) }).strict()).min(1).max(400) }))
     .mutation(({ ctx, input }) => service.reviewFindings(scopeOf(ctx, input.workspaceId), input.bidderKey, input.items, actorOf(ctx))),
 
-  generateDraft: write.input(withBidder.extend({ kind: z.enum(DRAFT_KINDS), codes: z.array(z.string().regex(/^P-\d{2,3}$/)).max(200).nullable(), expectedRevision: revision, replaceEdited: z.boolean() })).mutation(({ ctx, input }) => service.generateDraft(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
-  saveDraft: write.input(withBidder.extend({ kind: z.enum(DRAFT_KINDS), full: z.string().max(60000), short: z.string().max(20000), expectedRevision: revision })).mutation(({ ctx, input }) => service.saveDraft(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
+  generateDraft: write.input(withBidder.extend({ kind: z.enum(DRAFT_KINDS), codes: z.array(z.string().regex(/^[PVE]-\d{2,4}$/)).max(400).nullable(), expectedRevision: revision, replaceEdited: z.boolean() })).mutation(({ ctx, input }) => service.generateDraft(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
+  saveDraft: write.input(withBidder.extend({ kind: z.enum(DRAFT_KINDS), full: z.string().max(120000), short: z.string().max(60000), expectedRevision: revision })).mutation(({ ctx, input }) => service.saveDraft(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
   declareFact: write.input(ws.extend({ fact: declaredFactSchema, expectedRevision: revision })).mutation(({ ctx, input }) => service.declareFact(scopeOf(ctx, input.workspaceId), input.fact, input.expectedRevision, actorOf(ctx))),
 
   previewItems: write.input(ws.extend({ stage, bidderKey: z.union([bidderKey, z.literal("")]), documentId: id.nullable(), pasted: z.string().max(500_000).nullable() })).mutation(({ ctx, input }) => service.previewItems(scopeOf(ctx, input.workspaceId), input)),

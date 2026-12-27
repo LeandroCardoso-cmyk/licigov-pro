@@ -75,13 +75,13 @@ function Workspace({ workspaceId, processId, hasOfficialNotice, canWrite }: { wo
       <div className="flex flex-wrap items-end gap-4">
         <TabsList className="h-auto flex-wrap justify-start">{TABS.map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
         {s.bidders.length > 0 && tab !== "requisitos" && <div className="ml-auto flex flex-wrap items-end gap-2"><div className="w-72 max-w-full"><Choice id="bidder" label="Licitante" value={key} onChange={(k) => go({ licitante: k, requisito: null })} options={s.bidders.map((x) => [x.key, `${x.value.name} (${formatCnpj(x.value.cnpj)})`] as const)} /></div>
-          {canWrite && needsBidder && (["docx", "pdf"] as const).map((f) => <Button key={f} variant="outline" disabled={!!busy || !b?.findings.length} onClick={() => void report(f)}>Relatório em {f === "docx" ? "Word" : "PDF"}</Button>)}</div>}
+          {canWrite && needsBidder && (["docx", "pdf"] as const).map((f) => <Button key={f} variant="outline" disabled={!!busy || !b || (!b.findings.length && !b.comparison && !b.engineering)} onClick={() => void report(f)}>Relatório em {f === "docx" ? "Word" : "PDF"}</Button>)}</div>}
       </div>
       <TabsContent value="preparacao"><SetupPanel state={s} processId={processId} hasOfficialNotice={hasOfficialNotice} canWrite={canWrite} bidder={s.bidders.find((x) => x.key === key) ?? null} onBidder={(k) => go({ licitante: k })} onOpen={setTarget} /></TabsContent>
       <TabsContent value="requisitos"><MatrixPanel key={s.matrix?.revision ?? 0} state={s} canWrite={canWrite} onOpen={setTarget} /></TabsContent>
       {needsBidder && !key && <EmptyState icon={Scale} title="Nenhum licitante incluído" description="Inclua o licitante e os documentos dele em Preparação." action={{ label: "Ir para Preparação", onClick: () => go({ aba: "preparacao" }) }} />}
       {needsBidder && key && (bidder.isError ? <InlineError message={reasonOf(bidder.error)} /> : !b ? <PageLoader /> : <>
-        <TabsContent value="habilitacao"><FindingsPanel workspaceId={workspaceId} b={b} hasMatrix={!!s.matrix} canWrite={canWrite} requirement={requirement} onRequirement={(k) => go({ aba: "habilitacao", requisito: k })} onOpen={setTarget} /></TabsContent>
+        <TabsContent value="habilitacao"><FindingsPanel key={key} workspaceId={workspaceId} b={b} hasMatrix={!!s.matrix} canWrite={canWrite} requirement={requirement} onRequirement={(k) => go({ aba: "habilitacao", requisito: k })} onOpen={setTarget} /></TabsContent>
         <TabsContent value="proposta"><ProposalPanel key={key} state={s} b={b} canWrite={canWrite} /></TabsContent>
         <TabsContent value="planilha"><EngineeringPanel key={key} state={s} b={b} canWrite={canWrite} /></TabsContent>
         <TabsContent value="sessao"><SessionPanel key={key} state={s} b={b} canWrite={canWrite} onBidder={(k) => go({ licitante: k })} onOpen={setTarget} /></TabsContent></>)}
