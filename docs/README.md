@@ -45,6 +45,7 @@
 | Diretório | Conteúdo |
 |---|---|
 | [architecture/PRODUCT_NORTH_STAR.md](./architecture/PRODUCT_NORTH_STAR.md) | **📜 Constituição do Produto — filosofia permanente (fonte oficial da verdade)** |
+| [architecture/LICIGOV_FAST_MINUTA_PRIMEIRO.md](./architecture/LICIGOV_FAST_MINUTA_PRIMEIRO.md) | **LICIGOV-FAST: minuta primeiro (decisão permanente do Owner, 26/12/2026)** |
 | [architecture/LEGACY_INVENTORY.md](./architecture/LEGACY_INVENTORY.md) | **Inventário de legado — módulos mantidos só por compatibilidade (RC-2)** |
 | [business-domains/](./business-domains/) | **Arquitetura oficial — os 5 Business Domains** |
 | [technical/](./technical/README.md) | Documentação técnica do sistema (APIs, schemas, serviços) |
