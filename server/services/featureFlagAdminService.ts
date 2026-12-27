@@ -33,6 +33,7 @@ import { APP_ENV, IS_PRODUCTION, type AppEnv } from "../config/env";
 import { FF_DIRECT_CONTRACT_SHADOW } from "./directContractShadowService";
 import { CANONICAL_INGESTION_FLAG } from "./ingestionUploadService";
 import { FF_INSTITUTIONAL_TEMPLATES_V1 } from "./institutionalTemplates/portsRegistry";
+import { FF_JUDGMENT_CENTRAL } from "./bidJudgment/availability";
 import { MCP_FLAG } from "./mcp/authorizationService";
 import { serviceLogger } from "./observabilityService";
 
@@ -42,11 +43,12 @@ const log = serviceLogger("FeatureFlagAdminService");
  * Allowlist canônico de flags governáveis por ESTA superfície institucional (decisão explícita).
  * Contém a flag da C.3A (`FF_DIRECT_CONTRACT_SHADOW`), a ingestão canônica (`FF_CANONICAL_INGESTION`) e os Modelos
  * Institucionais (`FF_INSTITUTIONAL_TEMPLATES_V1`; default OFF — liberar a governança NÃO ativa a feature) e o MCP Gateway
- * (`FF_MCP_GATEWAY`; default OFF e, além dela, exige a política do próprio órgão; escrita recusada em produção).
+ * (`FF_MCP_GATEWAY`; default OFF e, além dela, exige a política do próprio órgão; escrita recusada em produção)
+ * e a Central de Julgamento (`FF_JUDGMENT_CENTRAL`; default OFF).
  * Ampliar este conjunto é decisão arquitetural explícita, nunca um atalho: um nome fora daqui é
  * recusado. As flags aqui NÃO são kill-switches globais (que seguem o caminho `isGlobalFlagEnabled`).
  */
-export const GOVERNABLE_TENANT_FLAGS: ReadonlyArray<string> = [FF_DIRECT_CONTRACT_SHADOW, CANONICAL_INGESTION_FLAG, FF_INSTITUTIONAL_TEMPLATES_V1, MCP_FLAG];
+export const GOVERNABLE_TENANT_FLAGS: ReadonlyArray<string> = [FF_DIRECT_CONTRACT_SHADOW, CANONICAL_INGESTION_FLAG, FF_INSTITUTIONAL_TEMPLATES_V1, MCP_FLAG, FF_JUDGMENT_CENTRAL];
 
 /**
  * Subconjunto EXTREMAMENTE restrito de `GOVERNABLE_TENANT_FLAGS` cuja ESCRITA é permitida em PRODUÇÃO

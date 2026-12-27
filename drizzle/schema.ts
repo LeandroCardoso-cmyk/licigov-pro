@@ -7453,3 +7453,6 @@ export const platformFxPremisesTable = mysqlTable("platform_fx_premises", {
   updatedAt:        datetime("updated_at", { mode: "string", fsp: 3 }),
 });
 export type PlatformFxPremiseRow = typeof platformFxPremisesTable.$inferSelect;
+
+// ─── Central de Julgamento Inteligente (tabelas próprias do módulo) ───────────
+export * from "../server/db/bidJudgmentSchema";

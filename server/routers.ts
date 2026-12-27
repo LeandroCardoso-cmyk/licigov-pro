@@ -1,3 +1,4 @@
+import { judgmentRouter } from "./routers/bidJudgmentRouter";
 import { router } from "./_core/trpc";
 import { systemRouter } from "./_core/systemRouter";
 import { authRouter } from "./routers/authRouter";
@@ -87,6 +88,8 @@ import { tenantOnboardingRouter } from "./routers/tenantOnboardingRouter";
 import { featureFlagAdminRouter } from "./routers/featureFlagAdminRouter";
 
 export const appRouter = router({
+  /** Central de Julgamento Inteligente (desligada por órgão: FF_JUDGMENT_CENTRAL). */
+  judgment: judgmentRouter,
   organizations: organizationsRouter,
   system: systemRouter,
   contact: contactRouter,

@@ -9,9 +9,10 @@ const url = process.env.DATABASE_URL;
 const TABLES = [
   schema.mcpOrgPoliciesTable, schema.mcpConnectionsTable, schema.mcpAuthorizationCodesTable, schema.mcpTokensTable, schema.mcpAccessLogTable,
   schema.platformExpensesTable, schema.platformFxPremisesTable, schema.aiUsageLedgerTable,
+  schema.judgmentWorkspaces, schema.judgmentDocuments, schema.judgmentDocumentPages, schema.judgmentRecords,
 ];
 
-describe.skipIf(!url)("Smoke MySQL real — migrations 0330 e 0331", () => {
+describe.skipIf(!url)("Smoke MySQL real — migrations 0330 a 0332", () => {
   let c: mysql.Connection;
   beforeAll(async () => { c = await mysql.createConnection(url!); });
   afterAll(async () => { await c.query("DELETE FROM ai_usage_ledger WHERE source = 'exp-v21-smoke'"); await c.end(); });
@@ -39,7 +40,7 @@ describe.skipIf(!url)("Smoke MySQL real — migrations 0330 e 0331", () => {
     await add(null); await add(null); await add("exp-v21-smoke-1");
     await expect(add("exp-v21-smoke-1")).rejects.toThrow(/Duplicate/);
     const before = await shape();
-    for (const tag of ["0330_mcp_gateway", "0331_platform_expenses_ai_attribution"]) {
+    for (const tag of ["0330_mcp_gateway", "0331_platform_expenses_ai_attribution", "0332_judgment_central"]) {
       for (const sql of readFileSync(`drizzle/${tag}.sql`, "utf8").split("--> statement-breakpoint")) await c.query(sql);
     }
     expect(await shape()).toEqual(before);

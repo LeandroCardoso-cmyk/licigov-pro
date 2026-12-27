@@ -15,7 +15,7 @@ import { MCP_CLIENTS } from "../../domain/mcp/clients";
 import { InvalidCursorError, paginate, safeText, taskVersion } from "../../domain/mcp/output";
 import { MCP_SCOPES, type McpScope } from "../../domain/mcp/scopes";
 import { registerMcpGateway } from "../../mcp/gateway";
-import { describeTool, findTool, MCP_TOOLS, MCP_TOOLS_PENDING_DEPENDENCY, McpToolError, type McpTool } from "../../mcp/tools";
+import { describeTool, MCP_TOOLS, McpToolError, type McpTool } from "../../mcp/tools";
 import { approveAuthorization, exchangeToken, type McpAuthDeps, type McpPrincipal } from "../../services/mcp/authorizationService";
 import { executeTool, type ExecutorDeps } from "../../services/mcp/toolExecutor";
 import { resetRateLimit } from "../../services/rateLimiter";
@@ -274,19 +274,19 @@ describe("lista fechada", () => {
   });
   it("só chama as procedures desta relação", () => {
     const called = [...source.matchAll(/(\w+Router)\.createCaller\((?:ctx|\{ \.\.\.ctx, correlationId: [^}]+\})\)\.(\w+)\(/g)].map((m) => `${m[1]}.${m[2]}`)
-      .concat([...source.matchAll(/\bcaller\.(\w+)\(/g)].map((m) => `procurementProcessRouter.${m[1]}`));
+      .concat([...source.matchAll(/\bcaller\.(\w+)\(/g)].map((m) => `procurementProcessRouter.${m[1]}`))
+      .concat([...source.matchAll(/\bcentral\.(\w+)\(/g)].map((m) => `judgmentRouter.${m[1]}`));
     expect([...new Set(called)].sort()).toEqual([
       "contractWorkspaceRouter.createManual", "contractWorkspaceRouter.listContracts", "contractWorkspaceRouter.loadContract",
       "departmentOperationRouter.calendar", "departmentOperationRouter.inbox", "departmentOperationRouter.indicators", "departmentOperationRouter.monitoringPanel",
       "departmentTasksRouter.addComment", "departmentTasksRouter.create", "departmentTasksRouter.list", "departmentTasksRouter.listComments", "departmentTasksRouter.update",
-      "directProcurementRouter.listProcesses", "directProcurementRouter.loadProcess", "operationRecordRouter.createRecord",
+      "directProcurementRouter.listProcesses", "directProcurementRouter.loadProcess", "judgmentRouter.bidder", "judgmentRouter.find", "judgmentRouter.generateDraft", "judgmentRouter.summary", "operationRecordRouter.createRecord",
       "procurementProcessRouter.createProcess", "procurementProcessRouter.generateDFD", "procurementProcessRouter.generateETP", "procurementProcessRouter.generateTR", "procurementProcessRouter.loadProcess",
       "taskRouter.getById",
     ]);
     expect(source).not.toMatch(/appRouter|controlCenter|from "\.\.\/db|drizzle-orm|storage/);
   });
-  it("não existe ferramenta de ato oficial, e as que dependem da análise não são chamáveis", () => {
+  it("não existe ferramenta de ato oficial", () => {
     expect(MCP_TOOLS.map((t) => t.name).join(" ")).not.toMatch(/emitir|aprovar|assinar|habilitar|julgar|ratificar|publicar|ativar|excluir/);
-    for (const n of MCP_TOOLS_PENDING_DEPENDENCY) expect(findTool(n)).toBeUndefined();
   });
 });

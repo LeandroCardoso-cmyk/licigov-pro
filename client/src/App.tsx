@@ -17,6 +17,7 @@ import AdminOrganizacoes from "./pages/AdminOrganizacoes";
 // ProcessDetails, NewProcess e ModuleSelectionDashboard saíram da navegação e
 // suas rotas antigas redirecionam para a jornada canônica (ver Router()).
 import ProcessoLicitatorio from "./pages/ProcessoLicitatorio";
+import CentralJulgamento from "./pages/CentralJulgamento";
 import Settings from "./pages/Settings";
 import LicitacoesProfilePage from "./pages/LicitacoesProfile";
 import Analytics from "./pages/Analytics";
@@ -166,6 +167,7 @@ const DashboardShellRoute = withAuthenticatedShell(ExecutiveDashboard);
 const OperationsHomeShellRoute = withAuthenticatedShell(CentroOperacoes);
 // PR B — /processos serve o fluxo canônico (Processo → DFD → ETP → TR → Edital).
 const ProcessosShellRoute = withAuthenticatedShell(ProcessoLicitatorio);
+const CentralJulgamentoShellRoute = withAuthenticatedShell(CentralJulgamento);
 const DirectProcurementShellRoute = withAuthenticatedShell(DirectProcurement);
 const ParecerJuridicoShellRoute = withAuthenticatedShell(ParecerJuridico);
 const ContratosWorkspaceShellRoute = withAuthenticatedShell(ContratosWorkspace);
@@ -212,6 +214,8 @@ function Router() {
       {/* PR B — Seletor de módulos legado desativado: redireciona à home canônica. */}
       <Route path={"/modulos"} component={() => <Redirect to="/dashboard" replace />} />
       {/* RC-6 — Business Domains no shell (rotas críticas de homologação) */}
+      <Route path={"/central-julgamento"} component={CentralJulgamentoShellRoute} />
+      <Route path={"/central-julgamento/:id"} component={CentralJulgamentoShellRoute} />
       <Route path={"/contratacao-direta"} component={DirectProcurementShellRoute} />
       <Route path={"/parecer"} component={ParecerJuridicoShellRoute} />
       <Route path={"/contratos"} component={ContratosWorkspaceShellRoute} />

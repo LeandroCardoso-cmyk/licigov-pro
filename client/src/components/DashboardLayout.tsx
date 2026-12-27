@@ -25,7 +25,7 @@ import {
 import { APP_LOGO, APP_TITLE } from "@/const";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
 import { useIsMobile } from "@/hooks/useMobile";
-import { Check, LayoutDashboard, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Gauge, FileText, FileCheck, Scale, ScrollText, LibraryBig, HelpCircle, Sun, Users, Building2, SlidersHorizontal } from "lucide-react";
+import { Check, LayoutDashboard, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Gauge, FileText, FileCheck, Scale, ScrollText, LibraryBig, HelpCircle, Sun, Users, Building2, SlidersHorizontal, Gavel } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { canGovernLicitacoesProfile } from "@/utils/orgPermissions";
@@ -43,6 +43,8 @@ const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
   { icon: Gauge, label: "Centro de Operações", path: "/centro-operacoes" },
   { icon: FileText, label: "Processo Licitatório", path: "/processos" },
+  // Central de Julgamento: só aparece quando liberada para o órgão (o servidor reautoriza cada operação).
+  { icon: Gavel, label: "Central de Julgamento", path: "/central-julgamento", requiresJudgmentCentral: true },
   { icon: FileCheck, label: "Contratação Direta", path: "/contratacao-direta" },
   { icon: Scale, label: "Parecer Jurídico", path: "/parecer" },
   { icon: ScrollText, label: "Contratos", path: "/contratos" },
@@ -208,6 +210,7 @@ function DashboardLayoutContent({
   const mcp = trpc.mcpConnections.overview.useQuery(undefined, { retry: false, staleTime: 5 * 60_000 });
   const mcpReleased = !!mcp.data && mcp.data.availability !== "flag_off";
   const templatesCaps = trpc.institutionalTemplates.getCapabilities.useQuery(undefined, { retry: false, staleTime: 5 * 60_000 });
+  const judgmentAccess = trpc.judgment.availability.useQuery(undefined, { retry: false, staleTime: 300_000 });
   const institutionalTemplatesEnabled = templatesCaps.data?.enabled === true;
   const { theme, setTheme } = useTheme();
   const [location, setLocation] = useLocation();
@@ -308,6 +311,7 @@ function DashboardLayoutContent({
                 // PR A.1 — itens `requiresOrgAdmin` só para papel organizacional admin/owner.
                 .filter(item => !("requiresOrgAdmin" in item && item.requiresOrgAdmin) || canManageUsers)
                 .filter(item => !("requiresLicitacoesProfileGovern" in item && item.requiresLicitacoesProfileGovern) || canGovernLicitacoesProfile(orgRole))
+                .filter(item => !("requiresJudgmentCentral" in item && item.requiresJudgmentCentral) || judgmentAccess.data?.enabled === true)
                 .filter(item => !("requiresInstitutionalTemplates" in item && item.requiresInstitutionalTemplates) || institutionalTemplatesEnabled)
                 .filter(item => !("requiresMcpGateway" in item && item.requiresMcpGateway) || mcpReleased)
                 .map(item => {

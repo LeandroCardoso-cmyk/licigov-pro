@@ -4,6 +4,7 @@ const LABELS: Readonly<Record<string, string>> = {
   buscar_processos: "Buscou processos", consultar_processo: "Consultou processo", listar_prazos: "Consultou prazos", listar_pendencias: "Consultou pendências",
   resumo_departamento: "Consultou o resumo", listar_tarefas: "Listou tarefas", consultar_tarefa: "Consultou tarefa", criar_tarefa: "Criou tarefa",
   atualizar_tarefa: "Atualizou tarefa", comentar_tarefa: "Comentou tarefa", criar_processo: "Abriu processo", preparar_documento: "Preparou rascunho",
+  consultar_analise: "Consultou verificação de habilitação", preparar_diligencia: "Preparou minuta de diligência",
   buscar_contratos: "Buscou contratos", consultar_contrato: "Consultou contrato", buscar_contratacoes_diretas: "Buscou contratações diretas",
   cadastrar_minuta_contrato: "Cadastrou minuta de contrato", registrar_legado: "Registrou legado",
 };

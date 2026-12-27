@@ -8,6 +8,7 @@ import { z } from "zod";
 import { router, tenantProcedure } from "../_core/trpc";
 import { MESSAGE_MAX_CHARS, type ConversationOwner } from "../domain/assistantConversation";
 import { ATTACHMENTS_PER_CONVERSATION } from "../domain/assistantReferences";
+import { isJudgmentCentralEnabled } from "../services/bidJudgment/availability";
 import { rateLimitMiddleware } from "../services/rateLimiter";
 import {
   linkProcess, listConversations, listStandaloneConsultations, openConversation, openStandalone, removeAttachment, sendMessage,
@@ -28,7 +29,11 @@ export const assistantRouter = router({
       attachmentIds: z.array(attachmentId).max(ATTACHMENTS_PER_CONVERSATION).optional(),
       processId: processId.nullish(),
     }))
-    .mutation(({ input, ctx }) => sendMessage({ ...input, owner: ownerOf(ctx), correlationId: ctx.correlationId })),
+    .mutation(async ({ input, ctx }) => sendMessage({
+      ...input, owner: ownerOf(ctx), correlationId: ctx.correlationId,
+      // Só abre o caminho da Central no órgão em que ela está liberada; falha na leitura da liberação não impede a dúvida.
+      handoffAvailability: { judgment_central: await isJudgmentCentralEnabled(ctx.organizationId!).catch(() => false) },
+    })),
 
   list: tenantProcedure
     .input(z.object({ limit: z.number().int().min(1).max(100).default(30), offset: z.number().int().min(0).default(0) }).default({ limit: 30, offset: 0 }))

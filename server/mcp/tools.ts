@@ -11,6 +11,7 @@ import type { BusinessDomainCode } from "../domain/businessDomain";
 import { DATA_NOTICE, paginate, safeText, taskVersion } from "../domain/mcp/output";
 import type { McpScope } from "../domain/mcp/scopes";
 import { calendarDateInSaoPaulo } from "../domain/licenseResolution";
+import { judgmentRouter } from "../routers/bidJudgmentRouter";
 import { contractWorkspaceRouter } from "../routers/contractWorkspaceRouter";
 import { departmentOperationRouter } from "../routers/departmentOperationRouter";
 import { departmentTasksRouter } from "../routers/departmentTasksRouter";
@@ -305,6 +306,50 @@ const prepararDocumento = tool({
   }),
 });
 
+// ─── Central de Julgamento: situação da verificação e minuta de diligência ──
+// A Central precisa estar liberada para o órgão; a própria rota recusa quando não está.
+
+const LICITANTE = z.string().regex(/^L\d{14}$/).describe("Valor de `licitante` devolvido por consultar_analise.");
+const consultarAnalise = tool({
+  name: "consultar_analise", title: "Consultar verificação de habilitação", scope: "processos:ler", write: false,
+  description: "Mostra a situação da verificação dos licitantes na Central de Julgamento: contagem por resultado, pendências e páginas sem leitura. É apoio, não decisão. Não mostra o conteúdo dos documentos.",
+  input: z.object({ processo_id: z.string().trim().min(1).max(20), licitante: LICITANTE.optional() }),
+  async run({ args, ctx }) {
+    const s = await judgmentRouter.createCaller(ctx).summary({ processId: args.processo_id });
+    if (!s.exists) throw notFound("Central de Julgamento deste processo");
+    const bidders = s.bidders.filter((b) => !args.licitante || b.key === args.licitante);
+    if (args.licitante && bidders.length === 0) throw notFound("Licitante");
+    return { objectRef: `julgamento:${args.processo_id}`, data: {
+      aviso: s.notice, requisitos_conferidos_por_pessoa: s.matrixReviewed,
+      licitantes: bidders.slice(0, 50).map((b) => ({
+        licitante: b.key, nome: safeText(b.name, 200), resultados: b.results, sem_conferencia_de_pessoa: b.toConfirm, analises_desatualizadas: b.outdated, paginas_sem_leitura: b.unreadPages,
+        total_de_pendencias: b.pendings.length, pendencias: b.pendings.slice(0, 50).map((x) => ({ codigo: x.code, titulo: safeText(x.title, 200), situacao: x.state })),
+        pontos_na_proposta: b.proposalPoints, pontos_na_planilha: b.engineeringPoints,
+      })), total_de_licitantes: bidders.length,
+    } };
+  },
+});
+
+const prepararDiligencia = tool({
+  name: "preparar_diligencia", title: "Preparar minuta de diligência", scope: "processos:preparar", write: true,
+  description: "Monta a PRIMEIRA minuta de diligência de um licitante com as pendências abertas na Central de Julgamento. Não envia, não decide e não substitui minuta existente. O texto precisa ser revisado por uma pessoa na plataforma.",
+  input: z.object({ ...IDEMPOTENCY, processo_id: z.string().trim().min(1).max(20), licitante: LICITANTE }),
+  async run({ args, ctx }) {
+    const central = judgmentRouter.createCaller(ctx);
+    const { workspaceId } = await central.find({ processId: args.processo_id });
+    if (!workspaceId) throw notFound("Central de Julgamento deste processo");
+    if ((await central.bidder({ workspaceId, bidderKey: args.licitante })).drafts.some((d) => d.value.kind === "diligencia")) {
+      throw new McpToolError("CONFLICT", "Já existe minuta de diligência deste licitante. Abra-a na plataforma; o conteúdo existente não é substituído por aqui.");
+    }
+    // Revisão zero: se outra pessoa criar a minuta neste instante, o servidor recusa em vez de sobrescrever.
+    const { draft } = await central.generateDraft({ workspaceId, bidderKey: args.licitante, kind: "diligencia", codes: null, expectedRevision: 0, replaceEdited: false });
+    return { objectRef: `julgamento:${args.processo_id}`, data: {
+      situacao: "minuta", pendencias_incluidas: draft.pendingCodes, pontos_a_revisar: (draft.full.match(/\[REVISAR/g) ?? []).length,
+      orientacao: "Minuta preparada. Abra a Central de Julgamento para revisar; nada foi enviado ao licitante.",
+    } };
+  },
+});
+
 // ─── B3: contratos, contratações diretas e legados ──────────────────────────
 
 const buscarContratos = tool({
@@ -390,12 +435,9 @@ const registrarLegado = tool({
 
 export const MCP_TOOLS: readonly McpTool[] = [
   buscarProcessos, consultarProcesso, listarPrazos, listarPendencias, resumoDepartamento, listarTarefas, consultarTarefa,
-  criarTarefa, atualizarTarefa, comentarTarefa, criarProcesso, prepararDocumento,
+  criarTarefa, atualizarTarefa, comentarTarefa, criarProcesso, prepararDocumento, consultarAnalise, prepararDiligencia,
   buscarContratos, consultarContrato, buscarDiretas, cadastrarMinuta, registrarLegado,
 ];
-
-/** Dependem da Frente A (análise de habilitação), ainda não integrada: não são anunciadas nem chamáveis. */
-export const MCP_TOOLS_PENDING_DEPENDENCY: readonly string[] = ["consultar_analise", "preparar_diligencia"];
 
 export const findTool = (name: unknown): McpTool | undefined => MCP_TOOLS.find((t) => t.name === name);
 
