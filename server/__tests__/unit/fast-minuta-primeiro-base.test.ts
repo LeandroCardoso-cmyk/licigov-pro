@@ -82,16 +82,44 @@ describe("afirmação sem registro", () => {
   });
 
   it("aviso, proposta mais vantajosa e regularidade mantida dependem do registro", () => {
-    const aviso = { "cd.dataAvisoDispensa": "2026-12-01", "cd.prazoAvisoDispensa": "3 dias úteis", "cd.valorContratacao": 100 };
-    const propostas = (...xs: [number, string][]) => ({ ...aviso, "cd.quadroPropostasRecebidas": xs.map(([valor, situacao]) => ({ valor, situacao })) });
+    const aviso = { "cd.dataAvisoDispensa": "2026-12-01", "cd.prazoAvisoDispensa": "3 dias úteis", "cd.valorContratacao": 100, "cd.contratadoDocumento": "11.111.111/0001-11" };
+    const propostas = (...xs: [number, string][]) => ({ ...aviso, "cd.quadroPropostasRecebidas": xs.map(([valor, situacao]) => ({ valor, situacao, cnpj: valor === 100 ? "11111111000111" : "22222222000122" })) });
     expect(render("A contratação foi precedida", propostas([100, "Aceita"], [120, "Aceita"], [90, "Desclassificada"]))).toContain("tendo sido selecionada a mais vantajosa");
     expect(render("A contratação foi precedida", propostas([100, "Aceita"], [90, "Aceita"]))).toContain("[REVISAR: seleção da proposta");
     for (const other of ["Classificada", "Aceita com ressalvas", "Em análise"]) expect(render("A contratação foi precedida", propostas([100, "Aceita"], [80, other]))).toContain("[REVISAR: seleção da proposta");
+    // o mesmo valor, em proposta de outro fornecedor, não é a proposta contratada
+    expect(render("A contratação foi precedida", { ...propostas([100, "Aceita"]), "cd.contratadoDocumento": "33.333.333/0001-33" })).toContain("[REVISAR: seleção da proposta");
     expect(render("A contratação foi precedida", {})).not.toContain("foi precedida");
     const keep = "Mantém-se a comprovação";
     expect(render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Regular"), row("Certidão da Seguridade Social", "Negativa")))).toContain(keep);
     expect(render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Regular")))).not.toContain(keep);
     expect(render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Não consta"), row("Certidão da Seguridade Social", "Sem registro")))).not.toContain(keep);
+  });
+
+  it("documento ausente, de outra natureza ou com linha contraditória não comprova", () => {
+    for (const s of ["Não consta", "Sem registro", "Nada consta"]) {
+      expect(render("O contratado declarou", quadro(row("Declaração de impedimentos do art. 14", s), row("Declaração de reserva de cargos", s), row("Declaração quanto às demais exigências legais", s)))).not.toMatch(/declarou|demais exigências legais aplicáveis/);
+      expect(render("O contratado comprovou", quadro(row("CRF do FGTS", s)))).toContain("[REVISAR: habilitação");
+    }
+    const social = (...rows: unknown[]) => render("Nos termos do art. 70, III", quadro(row("CRF do FGTS", "Regular"), ...rows));
+    expect(social(row("Comprovante de inscrição no CNPJ — Receita Federal", "Ativa"))).toContain("[REVISAR: regularidade");
+    expect(social(row("Certidão de tributos federais", "Negativa"))).toContain("Mantém-se a comprovação");
+    expect(social(row("Certidão de tributos federais", "Negativa"), row("Certidão de tributos federais — filial", "Positiva"))).toContain("[REVISAR: regularidade");
+    const art91 = (labour: string) => render("Foram consultados o Cadastro", quadro(row("Certidão de inidoneidade", "Nada consta"), row("Certidão de impedimento", "Negativa"), row(labour, "Negativa")));
+    expect(art91("CNDT")).toContain("e emitidas as certidões");
+    expect(art91("Certidão de infrações trabalhistas")).not.toContain("e emitidas as certidões");
+    expect(render("Dispensa em razão", { "cd.somatorioExercicio": -200, "cd.valorContratacao": 300, "cd.totalExercicioComContratacao": 100, "normativo.limiteDispensaAplicavel": 150 })).not.toContain("Não houve fracionamento");
+  });
+
+  it("Pesquisa de Preços: exame dos parâmetros, análise dos preços e pedidos só com o registro de cada um", () => {
+    const parametros = ["I", "II", "III", "IV", "V"].map((inciso, i) => ({ inciso, parametro: `P${i}`, utilizado: i === 0, ...(i === 0 ? { fontesConsultadas: "Painel sintético" } : { motivoNaoUso: "motivo sintético" }) }));
+    const params = (rows: unknown) => render("Foram examinados todos", { "pesquisaPrecos.quadroParametros": rows });
+    expect(params(parametros)).toContain("Foram examinados todos os parâmetros");
+    for (const rows of [parametros.slice(0, 4), [...parametros.slice(0, 4), { inciso: "V", utilizado: false }], [...parametros.slice(0, 4), parametros[0]]]) expect(params(rows)).toContain("[REVISAR: exame dos cinco parâmetros");
+    const analysed = (...rows: unknown[]) => render("Análise crítica", { "pesquisaPrecos.quadroFontes": rows, "politica.criteriosAnaliseCriticaPrecos": "critério sintético" });
+    expect(analysed({ item: "1", situacao: "válido" })).toContain("foram analisados criticamente");
+    expect(analysed({ item: "1", situacao: "válido" }, { item: "2" })).toContain("[REVISAR: análise crítica");
+    expect(render("Resultado. Foram consultados", { "pesquisaPrecos.numeroFornecedoresConsultados": 3, "pesquisaPrecos.numeroRespostas": 2 })).toContain("[REVISAR: juntada dos pedidos");
   });
 
   it("parágrafo que não é exatamente o do modelo fica intacto", () => {

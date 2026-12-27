@@ -89,7 +89,8 @@ describe("registro de um fato não comprova outro", () => {
   it("art. 125: quadro que excede o limite, sem limite ou sem percentual não demonstra a observância", () => {
     const text = (rows: unknown) => render("As alterações quantitativas e qualitativas", { "contrato.quadroLimitesArt125": rows });
     expect(text(limites(25, 25))).toContain("observam os limites");
-    for (const rows of [limites(30, 0), limites(0, 26), limites(10, 0).slice(0, 3), [...limites(20, 0), { rubrica: "Acréscimos — 2º aditivo", percentual: 20 }], [...limites(10, 0), { rubrica: "Total de acréscimos", percentual: 40 }], [{ rubrica: "Acréscimos" }], limites(10, 0).map(({ rubrica }) => ({ rubrica }))]) expect(text(rows)).not.toContain("observam os limites");
+    expect(text([...limites(10, 0).slice(0, 3), { rubrica: "Limite de acréscimos", percentual: 25 }, { rubrica: "Limite de supressões", percentual: 25 }])).toContain("observam os limites");
+    for (const rows of [[...limites(10, 0), { rubrica: "Reduções acumuladas", percentual: 40 }], limites(30, 0), limites(0, 26), limites(10, 0).slice(0, 3), [...limites(20, 0), { rubrica: "Acréscimos — 2º aditivo", percentual: 20 }], [...limites(10, 0), { rubrica: "Total de acréscimos", percentual: 40 }], [{ rubrica: "Acréscimos" }], limites(10, 0).map(({ rubrica }) => ({ rubrica }))]) expect(text(rows)).not.toContain("observam os limites");
   });
   it("exclusividade e notória especialização: o documento não comprova a própria verificação nem a adequação ao objeto", () => {
     const exclusive = render("Inexigibilidade — fornecedor exclusivo", { "cd.documentoExclusividade": "declaração sintética" });

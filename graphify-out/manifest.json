@@ -19295,8 +19295,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-primeiro-base.test.ts": {
-    "mtime": 1798344654.181384,
-    "ast_hash": "97ca1ff7a031b3781c128f151220d974",
+    "mtime": 1798345494.1555,
+    "ast_hash": "bf84be870b9766c11324461b25217b42",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaimTypes.ts": {
@@ -19305,13 +19305,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.direct.ts": {
-    "mtime": 1798344654.180894,
-    "ast_hash": "a852199484608beb1e0ddc8d723c8d58",
+    "mtime": 1798345494.1550124,
+    "ast_hash": "4c6025c388c0d534853243fa80346da2",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.procurement.ts": {
-    "mtime": 1798342546.6837275,
-    "ast_hash": "d4b08025eb658bb67e92a1e472e08bb2",
+    "mtime": 1798345494.1552992,
+    "ast_hash": "7bb8ed14f46e053269e6aa9e0673fc57",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.ts": {
@@ -19325,8 +19325,8 @@
     "semantic_hash": ""
   },
   "docs/audits/FAST_MINUTA_PRIMEIRO_COORDINATION.md": {
-    "mtime": 1798345034.953511,
-    "ast_hash": "413fded2c4058b4c1110e3c4af0e6ccf",
+    "mtime": 1798345494.1558692,
+    "ast_hash": "6927ee95d7d553ae4463831ac8a63374",
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdComplementsDraftFacts.test.ts": {
@@ -19370,8 +19370,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-domains-claims.test.ts": {
-    "mtime": 1798344654.1811244,
-    "ast_hash": "5d1905de2aa6eada26e01082e53e92db",
+    "mtime": 1798345494.1555996,
+    "ast_hash": "3f7dd6a5db352e54c0358be1484b4b40",
     "semantic_hash": ""
   },
   "server/domain/draftDocumentTexts.ts": {
@@ -19380,8 +19380,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.contracts.ts": {
-    "mtime": 1798344654.1799903,
-    "ast_hash": "f1eab860638d2e4c2da2acbcf8490823",
+    "mtime": 1798345494.1551654,
+    "ast_hash": "9a8a9c0771d7d2cd0e1b9d35c0f85723",
     "semantic_hash": ""
   }
 }

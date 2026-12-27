@@ -86,13 +86,14 @@ Texto fixo que afirma um fato vira pendência quando falta o registro **daquele*
 | --- | --- |
 | Aditivo, contrato contínuo | Previsão da prorrogação no contrato e no edital, ateste da autoridade, concordância do contratado |
 | Aditivo e extinção, reequilíbrio | Pedido feito dentro da vigência; alocação do risco e natureza da variação (aditivo) |
+| Pesquisa de Preços, consulta direta | Juntada dos pedidos, das respostas e da ausência de resposta |
 | Direta, licitação deserta ou fracassada | Manutenção das condições do edital anterior |
 | Direta, fornecedor exclusivo | Vínculo com o objeto sem preferência por marca; conferência da autenticidade e da abrangência |
 | Direta, notória especialização | Adequação do trabalho a este objeto |
 
 Consequências:
 
-- na Direta, a pessoa confere o documento e substitui a pendência na edição da minuta, com histórico;
+- na Direta e na Pesquisa de Preços, a pessoa confere o documento e substitui a pendência na edição da minuta, com histórico;
 - nos termos de contrato não há edição livre da minuta. Prorrogação de contrato contínuo e reequilíbrio saem como minuta e podem ser exportados, mas não podem ser
   adotados pelo modelo até o catálogo ganhar esses campos;
 - a data de emissão não chega à composição. Validade de documentos e "há menos de 1 ano" são conferidas contra a data mais recente registrada no processo; a conferência na
@@ -102,5 +103,6 @@ Consequências:
 
 - Campos novos no catálogo do aditivo, da extinção e da Direta para as lacunas acima.
 - Aditivo e apostilamento por modelo para contrato originado da Contratação Direta.
-- "Os pedidos, as respostas e a ausência de resposta estão registrados no processo", na Pesquisa de Preços, ainda é texto fixo sem verificação própria.
+- Na Pesquisa de Preços, a declaração do responsável (sem vínculo com fornecedores, suporte juntado) e as conclusões do relatório são texto do ato de quem o assina e
+  seguem sem verificação automática; Edital, contratos, TR e Projeto Básico também não têm regras próprias.
 - Texto digitado durante o instante em que o modelo do ETP ou do TR termina de carregar pode se perder no painel de importação.

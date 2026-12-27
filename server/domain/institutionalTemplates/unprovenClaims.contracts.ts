@@ -15,12 +15,14 @@ const allRecorded = (...names: readonly string[]) => (v: ClaimValues): boolean =
 const withinArt125 = (v: ClaimValues): boolean => {
   const rows = v["contrato.quadroLimitesArt125"];
   if (!Array.isArray(rows)) return false;
-  const percents = (test: RegExp): unknown[] => (rows as Readonly<Record<string, unknown>>[])
-    .filter((r) => test.test(String(r.rubrica ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim())).map((r) => r.percentual);
+  const name = (r: Readonly<Record<string, unknown>>): string => String(r.rubrica ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  const percents = (test: RegExp): unknown[] => (rows as Readonly<Record<string, unknown>>[]).filter((r) => test.test(name(r))).map((r) => r.percentual);
   const [limits, added, removed] = [percents(/^limite/i), percents(/^acrescimo/i), percents(/^supress/i)];
   // O modelo pede o ACUMULADO: parcelas por aditivo (várias linhas) ou rubrica redigida de outro modo não são somadas nem interpretadas aqui.
-  const mentions = percents(/acrescim|supress/i);
-  if (!limits.length || added.length !== 1 || removed.length !== 1 || mentions.length !== 2) return false;
+  // Havendo linha assim com percentual ("Reduções acumuladas"), o quadro diz algo que não foi conferido e a observância não é afirmada.
+  const unread = (rows as Readonly<Record<string, unknown>>[]).filter((r) =>
+    !/^(limite|acrescimo|supress)/i.test(name(r)) && (/acrescim|supress/i.test(name(r)) || (isRecorded(r.percentual) && !/^valor inicial/i.test(name(r)))));
+  if (!limits.length || added.length !== 1 || removed.length !== 1 || unread.length > 0) return false;
   const all = [...limits, ...added, ...removed];
   if (!all.every((x): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0)) return false;
   return Math.max(...(added as number[]), ...(removed as number[])) <= Math.min(...(limits as number[]));

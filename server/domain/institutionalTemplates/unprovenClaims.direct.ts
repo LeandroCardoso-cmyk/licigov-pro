@@ -18,9 +18,24 @@ const completeRows = (v: ClaimValues): Row[] => {
  */
 const CLEAR = /^((sem|nao constam?|nada consta de) (registros?|sancao|sancoes|ocorrencias?|impedimentos?|restricao|restricoes)( de (sancao|sancoes|ocorrencias?|impedimentos?))?|nada consta|nao consta|(certidao )?negativa|regular)$/;
 const VALID = /^((documento |certidao )?valid[oa]|vigente|(certidao )?(regular|positiva com efeitos? de negativa)|(situacao )?ativ[oa]|apresentad[oa]|conferid[oa]|atendid[oa]|em dia)$/;
+const LOOKUP = /\bceis\b|\bcnep\b|cadastro nacional de empresas/;
+const isDeclaration = (r: Row): boolean => /declara/.test(normalized(r.documento));
 const parts = (r: Row): string[] => normalized(r.situacao).split(/\s*[,;.]\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean);
 const clear = (r: Row): boolean => parts(r).length > 0 && parts(r).every((x) => CLEAR.test(x));
-const valid = (r: Row): boolean => parts(r).length > 0 && parts(r).every((x) => VALID.test(x) || CLEAR.test(x));
+/** Falta do documento ou do registro ("Não consta", "Sem registro") não é situação de documento válido. */
+const ABSENT = /^((sem|nao constam?|nada consta de) registros?|nao consta)$/;
+/** Resultado sem ocorrência ("Nada consta", "Sem sanção") só diz algo em certidão ou consulta; numa declaração, diria que ela não existe. */
+const valid = (r: Row): boolean => {
+  const name = normalized(r.documento);
+  if (LOOKUP.test(name) && !isDeclaration(r)) return clear(r);
+  const certifies = !isDeclaration(r) && /certid|\bcndt?\b/.test(name);
+  return parts(r).length > 0 && parts(r).every((x) => VALID.test(x) || (certifies && CLEAR.test(x) && !ABSENT.test(x)));
+};
+/** Há linha completa que comprova e NENHUMA linha do mesmo documento, ainda que incompleta, com situação em sentido contrário. */
+const consistent = (v: ClaimValues, about: (r: Row) => boolean, ok: (r: Row) => boolean = () => true): boolean => {
+  const all = v["cd.quadroHabilitacao"];
+  return completeRows(v).some((r) => about(r) && valid(r) && ok(r)) && (all as Row[]).every((r) => !about(r) || !isRecorded(r.situacao) || valid(r));
+};
 const hasRow = (v: ClaimValues, test: RegExp, ok: (r: Row) => boolean = () => true): boolean => completeRows(v).some((r) => test.test(normalized(r.documento)) && ok(r));
 
 const recorded = (name: string) => (v: ClaimValues): boolean => isRecorded(v[name]);
@@ -29,7 +44,7 @@ const cents = (v: unknown): number | undefined => (typeof v === "number" && Numb
 /** Somatório, valor da contratação, total e limite registrados; o total é a soma exata e cabe no limite. */
 const withinLimit = (v: ClaimValues): boolean => {
   const [spent, value, total, limit] = ["cd.somatorioExercicio", "cd.valorContratacao", "cd.totalExercicioComContratacao", "normativo.limiteDispensaAplicavel"].map((n) => cents(v[n]));
-  return spent !== undefined && value !== undefined && total !== undefined && limit !== undefined && Math.round(total - spent - value) === 0 && total <= limit;
+  return spent !== undefined && value !== undefined && total !== undefined && limit !== undefined && spent >= 0 && value > 0 && Math.round(total - spent - value) === 0 && total <= limit;
 };
 const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const daysInMonth = (y: number, m: number): number => (m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);
@@ -71,16 +86,17 @@ const priceWithinEstimate = (v: ClaimValues): boolean => {
   return isRecorded(v["cd.justificativaPreco"]) && value !== undefined && estimated !== undefined && value <= estimated;
 };
 /** Certidões do art. 91, § 4º: a consulta ao CEIS/CNEP e a declaração do contratado têm registro próprio e não as substituem. */
-const isDeclaration = (r: Row): boolean => /declara/.test(normalized(r.documento));
-const isCertificate = (r: Row): boolean => !isDeclaration(r) && !/\bceis\b|\bcnep\b|cadastro nacional de empresas/.test(normalized(r.documento).trim());
-const certificate = (v: ClaimValues, test: RegExp): boolean => hasRow(v, test, (r) => isCertificate(r) && !/sem registro|nao consta/.test(normalized(r.situacao)) && valid(r) && unexpired(v)(r));
+const isCertificate = (r: Row): boolean => !isDeclaration(r) && !LOOKUP.test(normalized(r.documento));
+const certificate = (v: ClaimValues, test: RegExp): boolean => consistent(v, (r) => isCertificate(r) && test.test(normalized(r.documento)), unexpired(v));
+const declared = (v: ClaimValues, test: RegExp): boolean => consistent(v, (r) => isDeclaration(r) && test.test(normalized(r.documento)));
 /** Consulta ao cadastro com resultado limpo; QUALQUER linha do quadro sobre o mesmo cadastro com outro resultado, ainda que incompleta, afasta. */
 const cleanLookup = (v: ClaimValues, test: RegExp): boolean => {
   const rows = v["cd.quadroHabilitacao"];
   const about = Array.isArray(rows) ? (rows as Row[]).filter((r) => test.test(normalized(r.documento)) && !isDeclaration(r)) : [];
   return hasRow(v, test, (r) => !isDeclaration(r)) && about.every(clear);
 };
-/** A proposta contratada é a de menor valor entre as aceitas no quadro do aviso. */
+const digits = (v: unknown): string => String(v ?? "").replace(/\D/g, "");
+/** A proposta contratada, do PRÓPRIO contratado (mesmo CNPJ), é a de menor valor entre as aceitas no quadro do aviso. */
 const lowestAccepted = (v: ClaimValues): boolean => {
   const rows = v["cd.quadroPropostasRecebidas"];
   const value = cents(v["cd.valorContratacao"]);
@@ -88,8 +104,9 @@ const lowestAccepted = (v: ClaimValues): boolean => {
   const situation = (r: Row): string => normalized(r.situacao).trim();
   // Proposta nem aceita nem desclassificada ainda está em aberto: não há o que comparar.
   if (!(rows as Row[]).every((r) => situation(r) === "aceita" || situation(r).startsWith("desclassificada"))) return false;
-  const accepted = (rows as Row[]).filter((r) => situation(r) === "aceita").map((r) => cents(r.valor));
-  return accepted.length > 0 && accepted.every((x) => x !== undefined && x >= value) && accepted.includes(value);
+  const accepted = (rows as Row[]).filter((r) => situation(r) === "aceita").map((r) => ({ price: cents(r.valor), document: digits(r.cnpj) }));
+  const contractor = digits(v["cd.contratadoDocumento"]);
+  return contractor.length > 0 && accepted.every((x) => x.price !== undefined && x.price >= value) && accepted.some((x) => x.price === value && x.document === contractor);
 };
 const claim = (c: UnprovenClaim): UnprovenClaim => Object.freeze(c);
 
@@ -132,7 +149,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
       claim({
         claim: ", e emitidas as certidões de que trata o art. 91, § 4º, da Lei nº 14.133/2021", before: "; ",
         missing: "certidões do art. 91, § 4º, da Lei nº 14.133/2021 (inidoneidade, impedimento e débitos trabalhistas) sem registro no processo",
-        proven: (v) => certificate(v, /inidone/) && certificate(v, /impediment/) && certificate(v, /trabalhist|\bcndt\b/),
+        proven: (v) => certificate(v, /inidone/) && certificate(v, /impediment/) && certificate(v, /(debitos|negativa) trabalhist|\bcndt\b/),
       }),
     ],
   },
@@ -141,10 +158,10 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     claims: [claim({
       claim: "O contratado declarou não incorrer nos impedimentos do art. 14 da Lei nº 14.133/2021 e cumprir a reserva de cargos",
       missing: "declarações do contratado (impedimentos do art. 14 da Lei nº 14.133/2021 e reserva de cargos) sem registro no processo",
-      proven: (v) => hasRow(v, /declara.*(impediment|art\.? ?14)/, valid) && hasRow(v, /declara.*reserva de cargos/, valid),
+      proven: (v) => declared(v, /declara.*(impediment|art\.? ?14)/) && declared(v, /declara.*reserva de cargos/),
     }), claim({
       claim: " e as demais exigências legais aplicáveis", before: "; ", missing: "declaração do contratado quanto às demais exigências legais sem registro no processo",
-      proven: (v) => hasRow(v, /declara.*(exigencias legais|demais exigencias)/, valid),
+      proven: (v) => declared(v, /declara.*(exigencias legais|demais exigencias)/),
     })],
   },
   {
@@ -183,7 +200,7 @@ export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freez
     claims: [claim({
       claim: "Mantém-se a comprovação da regularidade perante a Seguridade Social e o FGTS",
       missing: "regularidade perante a Seguridade Social e o FGTS sem documento válido registrado",
-      proven: (v) => certificate(v, /\bfgts\b/) && certificate(v, /seguridade|previdenci|\binss\b|tributos federais|fazenda federal|receita federal/),
+      proven: (v) => certificate(v, /\bfgts\b/) && certificate(v, /(certid|\bcnd\b|regularidade).*(seguridade|previdenci|\binss\b|tributos federais|fazenda federal|receita federal)/),
     })],
   },
   {
