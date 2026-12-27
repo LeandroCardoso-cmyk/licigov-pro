@@ -1,7 +1,7 @@
 # Graph Report - licigov-pro  (2026-12-27)
 
 ## Corpus Check
-- 3852 files · ~7,089,419 words
+- 3852 files · ~7,089,655 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `05443e3d`
+- Built from commit: `f6c1c648`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

@@ -28,6 +28,12 @@ describe("sugestão técnica", () => {
     expect(r.proposals).toEqual([]);
     expect(r.gaps.map((g) => g.name)).toContain("x.tecnico");
   });
+  it("forma de entrega só é citada com fonte; opções a avaliar podem citar as formas possíveis", () => {
+    const text = "A entrega única no almoxarifado tende a concentrar o frete e pode reduzir o custo do fornecimento.";
+    expect(run(text).proposals).toEqual([]);
+    expect(interpretProposals([{ campo: "x.tecnico", valor: text, evidencia: "" }], { pending, registered: [], source: "O material será recebido em entrega única.", facts: "", policy: POLICY }).proposals).toHaveLength(1);
+    expect(run("Alternativas a avaliar: compra com entrega única e compra com entregas parceladas ao longo do ano.").proposals).toHaveLength(1);
+  });
   it("número sem fonte nunca sai como afirmação e decisão humana nunca recebe valor", () => {
     expect(run("O recebimento deve conferir ao menos 30 unidades de cada tipo de material entregue.").proposals[0]?.value ?? "").not.toMatch(/(?<!REVISAR: )30/);
     expect(run("O objeto será contratado em um único fornecimento para todas as unidades.", "x.decisao").proposals).toEqual([]);

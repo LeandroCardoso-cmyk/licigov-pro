@@ -175,7 +175,9 @@ export function sourceRefreshRecompositionAllowed(
   // MINUTA ASSISTIDA — proposta de campo (`campo:`) entra e sai da minuta por ação da pessoa; não é narrativa aceita de trecho do modelo.
   // O mesmo vale para o trecho do modelo preenchido pela proposta assistida (`assistedExecutions`, conferidas no servidor).
   const narratives = (m: GenerationManifest) => JSON.stringify(m.aiNarratives.filter((n) => !isFieldSuggestion(n.slotKey) && !assistedExecutions.has(n.executionId)));
-  return previous.composedOutputHash !== next.composedOutputHash && narratives(previous) === narratives(next);
+  if (narratives(previous) !== narratives(next)) return false;
+  // Proposta refeita com o mesmo texto sobre minuta editada: o pedido segue até a confirmação de substituição, em vez de virar conflito.
+  return previous.composedOutputHash !== next.composedOutputHash || JSON.stringify(previous.aiNarratives) !== JSON.stringify(next.aiNarratives);
 }
 
 /** Cadeia de edições: começa no texto composto, é contígua e termina exatamente no conteúdo emitido. */

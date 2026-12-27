@@ -133,7 +133,7 @@ export const fastMinutaAssistidaDocumentosSuite = (STORED: Map<string, Buffer>) 
     if (EVIDENCE_DIR) { mkdirSync(EVIDENCE_DIR, { recursive: true }); writeFileSync(path.join(EVIDENCE_DIR, `${label}-${kind}.md`), content); }
     return m;
   };
-  const CHAIN = ["dfd", "etp", "tr", "edital"] as const;
+  const CHAIN = ["dfd", "etp", "pesquisa_precos", "tr", "edital"] as const;
 
   it("MD-A — só o objeto: a minuta sem IA continua igual e a assistida traz só sugestões identificadas, sem fato", async () => {
     const op = await w.caller("operator");
@@ -148,11 +148,13 @@ export const fastMinutaAssistidaDocumentosSuite = (STORED: Map<string, Buffer>) 
       await compose(op, p, kind, set.assistedDraftId);
       const m = await measure("A-assistida", op, p, kind, set);
       expect(m.fatosRecuperados, kind).toBe(0);
-      if (kind !== "dfd") expect(m.blocosComConteudo, kind).toBeGreaterThan(0);
+      // Sem documento não há forma de entrega registrada: a sugestão de escala que a presume é descartada.
+      if (kind === "pesquisa_precos") expect(m.blocosComConteudo).toBe(0);
+      else if (kind !== "dfd") expect(m.blocosComConteudo, kind).toBeGreaterThan(0);
     }
   }, 240_000);
 
-  it.each(["docx", "pdf"] as const)("MD-B — ofício %s: ETP, TR e Edital saem com os fatos do ofício e os blocos elegíveis preenchidos, sem digitação nem registro", async (format) => {
+  it.each(["docx", "pdf"] as const)("MD-B — ofício %s: os cinco documentos saem com os fatos do ofício e os blocos elegíveis preenchidos, sem digitação nem registro", async (format) => {
     const op = await w.caller("operator"), mgr = await w.caller("manager");
     const p = await w.scarceProcess();
     await ingest(p, format);

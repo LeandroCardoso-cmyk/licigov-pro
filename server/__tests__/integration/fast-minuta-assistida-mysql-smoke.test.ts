@@ -162,6 +162,11 @@ describe.skipIf(!DB)("LICIGOV-FAST MINUTA ASSISTIDA 01 — ponte comum (MySQL re
     expect((await w.draftOf(p, "dfd"))!.content).toBe(edited);
     expect((await err(compose(op, p, "dfd", set.assistedDraftId, edited)))?.message).toContain("HUMAN_EDIT_WOULD_BE_OVERWRITTEN");
     expect((await w.draftOf(p, "dfd"))!.content).toBe(edited);
+    // Pedido novo com as mesmas sugestões: continua sendo confirmação de substituição, não conflito.
+    const redo = await propose(op, p);
+    expect(redo.assistedDraftId).not.toBe(set.assistedDraftId);
+    expect((await err(compose(op, p, "dfd", redo.assistedDraftId, edited)))?.message).toContain("HUMAN_EDIT_WOULD_BE_OVERWRITTEN");
+    expect((await w.draftOf(p, "dfd"))!.content).toBe(edited);
     await compose(op, p, "dfd", set.assistedDraftId, edited, true);
     expect((await w.draftOf(p, "dfd"))!.content).toBe(content);
 

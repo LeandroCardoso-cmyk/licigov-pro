@@ -12860,8 +12860,8 @@
     "semantic_hash": ""
   },
   "server/domain/draftRegeneration.ts": {
-    "mtime": 1798247842.9499707,
-    "ast_hash": "0fa134f97520de56705444ed376373d3",
+    "mtime": 1798401662.3499703,
+    "ast_hash": "e6ca3087f3ceeecffd077afa2d51320d",
     "semantic_hash": ""
   },
   "server/domain/institutionalDecision.ts": {
@@ -13805,8 +13805,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/revalidation.ts": {
-    "mtime": 1798398431.7005987,
-    "ast_hash": "ed3580fcbac9cf2fdbd621ce4a5c7b6d",
+    "mtime": 1798401079.8292258,
+    "ast_hash": "d94825ee2228a8d1b7058f820c4c5a0b",
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
@@ -19160,8 +19160,8 @@
     "semantic_hash": ""
   },
   "server/domain/dfdFieldProposalContract.ts": {
-    "mtime": 1798400298.8462832,
-    "ast_hash": "25a611da5c25920e5bbc178f0e3fd771",
+    "mtime": 1798400673.7484233,
+    "ast_hash": "0aed953bd3a70ea6cddbe7acd57fa596",
     "semantic_hash": ""
   },
   "server/services/authoring/dfdFieldProposalService.ts": {
@@ -19395,13 +19395,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/fast-minuta-assistida-mysql-smoke.test.ts": {
-    "mtime": 1798396206.3581262,
-    "ast_hash": "0b1eff5b4960b53939cf4cf84600f7fd",
+    "mtime": 1798401079.8296926,
+    "ast_hash": "c8f94878620566b7e86a6ec1ac431d59",
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-assistida-contract.test.ts": {
-    "mtime": 1798396206.3604286,
-    "ast_hash": "db6389aa520e9e0864a43cf731c2a054",
+    "mtime": 1798400685.5354059,
+    "ast_hash": "78e104e1740ec9be257ab80e27097ba9",
     "semantic_hash": ""
   },
   "server/domain/documentProposalPolicies/edital.ts": {
@@ -19465,8 +19465,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/fastMinutaAssistidaDocumentosSuite.ts": {
-    "mtime": 1798400298.8428304,
-    "ast_hash": "e1feaa9275157d37bf1cd5f72826373d",
+    "mtime": 1798400685.5358493,
+    "ast_hash": "7908b0e08735b70e4175efb745db76e9",
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-assistida-documentos.test.ts": {

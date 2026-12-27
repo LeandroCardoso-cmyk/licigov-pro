@@ -199,6 +199,9 @@ const TECHNICAL_FORBIDDEN = new RegExp([
   "j[áa]\\s+(?:est[áa]|existe|disp[õo]e|possui|h[áa])(?!\\p{L})", "(?:probabilidade|impacto)\\s+(?:alt|m[ée]di|baix)", "multa", "garantia\\s+(?:contratual|de\\s+execu)",
   "assinad", "assinatura", "parecer", "autoridade\\s+competente\\s+\\p{L}+(?:ou|iu|eu)(?!\\p{L})",
 ].map((x) => `(?<!\\p{L})(?:${x})`).join("|"), "iu");
+const DELIVERY_FORM = /(?<!\p{L})(?:entregas?|fornecimentos?|execu[çc][ãa]o|execu[çc][õo]es)\s+(?:[úu]nic[ao]s?|parcelad[ao]s?|cont[íi]nu[ao]s?|imediat[ao]s?|mensa(?:l|is)|semana(?:l|is))(?!\p{L})/giu;
+/** Lista de opções ainda a comparar: citar as formas possíveis não escolhe nenhuma. */
+const OPTIONS_TO_ASSESS = /^alternativas?\s+a\s+avaliar:/i;
 const UNSAFE = /https?:|www\.|@|<[a-z/!]|\]\(/i;
 
 export class DfdProposalContractError extends Error { readonly name = "DfdProposalContractError"; }
@@ -327,6 +330,8 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
     if (UNSAFE.test(value) || hasInstructionLikeText(value)) { drop("texto_nao_documental"); continue; }
     if (ACT.test(value) || RESERVED_TOPIC.test(value) || (ACT_PARTICIPLE.test(value) && ACT_OBJECT.test(value))) { drop("ato_ou_decisao"); continue; }
     if (technical && TECHNICAL_FORBIDDEN.test(value)) { drop("ato_ou_decisao"); continue; }
+    // Forma de entrega é decisão da contratação: a sugestão técnica só a cita quando ela está escrita no documento ou no processo.
+    if (technical && !OPTIONS_TO_ASSESS.test(value) && (value.match(DELIVERY_FORM) ?? []).some((form) => !containsLiteral(masked, form) && !containsLiteral(p.facts, form))) { drop("sem_evidencia_na_fonte"); continue; }
     const allowed = numbersOf(p.facts);
     if (divergences.length === 0) for (const x of numbersOf(evidence.excerpt)) allowed.add(x);
     const words = new Set(`${p.facts} ${divergences.length === 0 ? evidence.excerpt : ""}`.toLowerCase().match(NUMBER_WORD) ?? []);
