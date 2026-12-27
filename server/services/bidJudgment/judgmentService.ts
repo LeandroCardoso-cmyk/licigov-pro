@@ -160,7 +160,8 @@ export async function pageForViewing(scope: Scope, documentId: string, page: num
 }
 
 const current = (c: Central) => c.documents.filter((d) => !d.supersededById);
-export const instrumentDocuments = (c: Central) => current(c).filter((d) => d.role === "instrumento" || d.role === "retificacao" || d.role === "termo_referencia");
+/** Documento do certame cuja leitura a pessoa cancelou fica de fora, e a lacuna aparece na minuta e no relatório. */
+export const instrumentDocuments = (c: Central) => current(c).filter((d) => d.status !== "cancelado").filter((d) => d.role === "instrumento" || d.role === "retificacao" || d.role === "termo_referencia");
 export const packageOf = (c: Central, bidderKey: string) => current(c).filter((d) => d.bidderKey === bidderKey && isQualificationRole(d.role));
 
 // ─── Matriz de requisitos ────────────────────────────────────────────────────
@@ -318,8 +319,8 @@ const openPendings = (c: Central, bidderKey: string): Pending[] => [...c.pending
 export const noticeUnread = (c: Central): number => (c.matrix?.value.unreadPages ?? []).filter((p) => !c.acks.has(`${p.documentId}:${p.page}`)).length;
 export const matrixOutdated = (c: Central): boolean => !!c.matrix && !sameSources(c);
 function noticeGapsOf(c: Central): string[] {
-  const n = noticeUnread(c);
-  return [...(matrixOutdated(c) ? ["o edital mudou e a matriz de requisitos ainda não foi remontada"] : []), ...(n ? [`${n} página(s) do edital sem leitura`] : [])];
+  const n = noticeUnread(c), skipped = current(c).filter((d) => d.status === "cancelado" && (d.role === "instrumento" || d.role === "retificacao")).length;
+  return [...(matrixOutdated(c) ? ["o edital mudou e a matriz de requisitos ainda não foi remontada"] : []), ...(n ? [`${n} página(s) do edital sem leitura`] : []), ...(skipped ? [`${skipped} documento(s) do edital deixado(s) de fora, com a leitura cancelada`] : [])];
 }
 /** O que ainda falta verificar antes de alguém usar uma minuta de decisão. */
 async function gapsOf(c: Central, bidderKey: string, kind: DraftKind): Promise<string[]> {

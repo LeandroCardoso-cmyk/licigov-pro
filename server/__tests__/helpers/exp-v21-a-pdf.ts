@@ -29,6 +29,14 @@ export function pdfWithScan(text: string): Promise<Buffer> {
     d.fontSize(9).text(text); d.image(scanImage(), 60, 120, { width: 450 }); d.end();
   });
 }
+/** Papel timbrado: o mesmo logotipo pequeno repetido em todas as páginas, como fazem o Word e o navegador. */
+export function pdfWithLogo(pages: readonly string[]): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const d = new PDFDocument({ autoFirstPage: false, size: "A4", margin: 40 }), chunks: Buffer[] = []; d.on("data", (c: Buffer) => chunks.push(c)); d.on("end", () => resolve(Buffer.concat(chunks))); d.on("error", reject);
+    const logo = (d as unknown as { openImage(b: Buffer): Buffer }).openImage(scanImage(120));
+    for (const p of pages) { d.addPage(); d.image(logo, 40, 40, { width: 60 }); d.fontSize(9).text(p, 40, 120); } d.end();
+  });
+}
 /** Word mínimo; `body` é o XML do corpo. */
 export async function docxOf(body: string, image?: Buffer): Promise<Buffer> {
   const JSZip = createRequire(createRequire(import.meta.url).resolve("mammoth"))("jszip") as new () => { file(n: string, d: string | Buffer): void; generateAsync(o: object): Promise<Buffer> };

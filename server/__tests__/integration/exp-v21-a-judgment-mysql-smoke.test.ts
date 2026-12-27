@@ -35,7 +35,7 @@ import { judgmentRouter } from "../../routers/bidJudgmentRouter";
 import { invalidateFlagCache } from "../../services/featureFlagService";
 import { FF_JUDGMENT_CENTRAL } from "../../services/bidJudgment/availability";
 import { cleanupOrgs } from "../helpers/institutionalTemplatesE2eWorld";
-import { docxOf, fakeOcr, pdfOf, pdfWithScan, scanImage, SCAN, UNREADABLE } from "../helpers/exp-v21-a-pdf";
+import { docxOf, fakeOcr, pdfOf, pdfWithLogo, pdfWithScan, scanImage, SCAN, UNREADABLE } from "../helpers/exp-v21-a-pdf";
 import { fmt, ALFA, attestation, balanceSheet, BETA, cndFederal, crf, NOTICE } from "../helpers/exp-v21-a-fixtures";
 
 const DB = process.env.DATABASE_URL;
@@ -354,6 +354,13 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     // OCR que só relê o cabeçalho não prova que a imagem foi lida.
     const header = "Prefeitura Sintética, processo de habilitação, documento anexado pelo licitante."; setOcrAdapterForTesting(fakeOcr({ 1: { text: header, confidence: 95 } }).port);
     const blurred = await attach(w, p, "borrado.pdf", await pdfWithScan(`${header} Via 2.`), "habilitacao", A); await readAll(w, blurred); expect((await unreadOf(blurred)).unread).toEqual([{ page: 1, state: "ilegivel" }]);
+    // Logotipo repetido não trava a leitura nem manda página ao OCR; imagem corrompida não derruba o arquivo; texto com corpo sobrevive ao OCR ruim.
+    const silent = fakeOcr({}); setOcrAdapterForTesting(silent.port); const began = Date.now();
+    const letterhead = await attach(w, p, "timbrado.pdf", await pdfWithLogo([1, 2].map((n) => `Declaração sintética, página ${n}. ${"Texto neutro de teste para a leitura do papel timbrado. ".repeat(4)}`)), "habilitacao", A); await readAll(w, letterhead);
+    expect(await unreadOf(letterhead)).toMatchObject({ status: "lido", ocrPages: 0, unread: [] }); expect(silent.asked).toEqual([]); expect(Date.now() - began).toBeLessThan(15_000);
+    const broken = await pdfWithScan(`${header} Via 3.`), middle = broken.indexOf("/Subtype /Image") + 4000; broken.fill(7, middle, middle + 4000);
+    const damaged = await attach(w, p, "corrompido.pdf", broken, "habilitacao", A); await readAll(w, damaged); expect(await unreadOf(damaged)).toMatchObject({ status: "lido", unread: [{ page: 1, state: "ilegivel" }] });
+    const long = await attach(w, p, "texto-e-imagem.pdf", await pdfWithScan("Declaração sintética do licitante para fins de teste. ".repeat(8)), "habilitacao", A); await readAll(w, long); expect(await unreadOf(long)).toMatchObject({ status: "lido", ocrPages: 0, unread: [] });
     const word = async (name: string, bytes: Buffer) => (await op.attachDocument({ workspaceId: w, sessionId: await upload(ORG, p, name, bytes, W), role: "habilitacao", bidderKey: A, lot: "", supersedesId: null })).documentId;
     const line = "<w:p><w:r><w:t>Segue a certidão digitalizada abaixo.</w:t></w:r></w:p>", scanned = await word("imagem.docx", await docxOf(line, scanImage())); await readAll(w, scanned);
     expect((await unreadOf(scanned)).unread).toEqual([{ page: 2, state: "ilegivel" }]);

@@ -110,7 +110,9 @@ export function partsOf(page: PageText): DocumentPart[] {
 
 // ─── Titular ─────────────────────────────────────────────────────────────────
 
-const NOT_HOLDER = /solicitante|representante|representad[ao] p|requerente|juntad|procurador|contador|contabil|emitente|sacado|usuario|consulente|responsavel pel[ao] (emissao|consulta)/;
+/** Papel de quem aparece ao lado do titular: só vale na mesma linha do CNPJ. */
+const SIDE_ROLE = /representante|representad[ao] p|\bsoci[ao]s?\b|administrador/;
+const NOT_HOLDER = /solicitante|requerente|juntad|procurador|contador|contabil|emitente|sacado|usuario|consulente|responsavel pel[ao] (emissao|consulta)/;
 const ISSUER_FIELD = /prefeitura|municipio|secretaria|ministerio|conselho|tribunal|caixa economica|governo|orgao/;
 export const COVERS_BRANCHES = rx("matriz e (suas |todas as )*filiais|todos os (seus )?estabelecimentos");
 const NAME_FIELD = /^\W*(?:nome(?: empresarial| ou razao social)?|razao social|nome\/razao social|empresa|contribuinte|empregador)\s*:\s*(?=\S)/;
@@ -118,23 +120,33 @@ const namesIn = (t: string): string[] => t.split("\n").flatMap((l) => { const m 
 const words = (s: string): string[] => (foldKeep(s).match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !["ltda", "eireli", "epp", "cnpj", "empresa", "sociedade", "limitada", "unipessoal", "industria", "comercio", "servicos"].includes(w));
 
 /** Campo de CNPJ com letra no lugar de dígito (leitura ruim, ou o formato alfanumérico, que esta versão não confere). */
-const UNREAD_CNPJ = /cnpj[^a-z0-9\n]{0,12}(?=[\d./ -]{0,17}[a-z])([a-z\d]{2}[. ]?[a-z\d]{3}[. ]?[a-z\d]{3} ?\/ ?[a-z\d]{4} ?-? ?[a-z\d]{2})(?![a-z\d])/;
+const READ_CNPJ = /(?<!\d)(\d{2}\.?\d{3}\.?\d{3}(\s?\/\s?\d{4}\s?-?\s?\d{2})?|\d{14}|\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?![\d?]|[.,/-][\d?]|[a-z])/;
+/** Rótulo "CNPJ" seguido de número que não forma um CNPJ: dígito faltando, separador trocado ou letra no lugar de dígito. */
+function unreadCnpj(folded: string): boolean {
+  return [...folded.matchAll(/\bcnpj\b/g)].some((m) => {
+    const end = m.index + 4, from = folded.lastIndexOf("\n", m.index) + 1; if (NOT_HOLDER.test(folded.slice(from, end)) || SIDE_ROLE.test(folded.slice(from, end))) return false;
+    const field = folded.slice(end, end + 45).replace(/^[^a-z0-9]*\n/, "").split("\n")[0];
+    return !READ_CNPJ.test(field) && (field.slice(0, 34).match(/\d/g) ?? []).length >= 6;
+  });
+}
 /** O CNPJ do licitante precisa estar no campo do titular; citado como solicitante ou ao lado de outra empresa, não identifica. */
 export function holderOf(text: string, bidder: Bidder): Check {
   const label = "Titular do documento", folded = foldKeep(text), holders = new Set<string>(); let onlyCited = false;
-  const re = /(?<!\d)\d{2}\.?\d{3}\.?\d{3}(?:\s?\/\s?\d{4}\s?-?\s?\d{2})?(?!\d|[.,/-]\d)/g;
+  const re = /(?<!\d)\d{2}\.?\d{3}\.?\d{3}(?:\s?\/\s?\d{4}\s?-?\s?\d{2}|\d{6})?(?!\d|[.,/-]\d)/g;
   for (const m of text.matchAll(re)) {
     const digits = m[0].replace(/\D/g, ""), full = digits.length === 14;
     // Só a raiz ("12.345.678") vale como CNPJ quando o campo diz isso.
     const lineStart = text.lastIndexOf("\n", m.index - 1), before = folded.slice(Math.max(0, text.lastIndexOf("\n", Math.max(0, lineStart - 1)), m.index - 120), m.index);
     if (!full && !/cnpj( raiz| base)?[^a-z0-9]{0,12}$/.test(before)) continue;
-    if (NOT_HOLDER.test(before)) { if (cnpjRoot(digits) === cnpjRoot(bidder.cnpj)) onlyCited = true; continue; }
+    // Só dígitos, sem barra: pode ser protocolo; vale apenas no campo CNPJ.
+    if (full && !m[0].includes("/") && !/cnpj[^a-z0-9]{0,12}$/.test(before)) continue;
+    if (NOT_HOLDER.test(before) || SIDE_ROLE.test(folded.slice(lineStart + 1, m.index))) { if (cnpjRoot(digits) === cnpjRoot(bidder.cnpj)) onlyCited = true; continue; }
     if (cnpjRoot(digits) !== cnpjRoot(bidder.cnpj) && ISSUER_FIELD.test(before)) continue;
     holders.add(digits);
   }
   const mine = [...holders].filter((c) => cnpjRoot(c) === cnpjRoot(bidder.cnpj)), others = [...holders].filter((c) => cnpjRoot(c) !== cnpjRoot(bidder.cnpj));
   const show = (xs: string[]) => xs.slice(0, 3).map((c) => (c.length === 14 ? formatCnpj(c) : c)).join(", ");
-  if (UNREAD_CNPJ.test(folded)) return doubt(label, "Há um CNPJ que não foi lido por inteiro neste documento. Confira no original se o titular é o licitante.");
+  if (unreadCnpj(text.split("\n").map(foldKeep).join("\n"))) return doubt(label, "Há um CNPJ que não foi lido por inteiro neste documento. Confira no original se o titular é o licitante.");
   if (others.length && !mine.length) return bad(label, `O CNPJ do documento (${show(others)}) não é o do licitante (${formatCnpj(bidder.cnpj)}).`);
   if (others.length) return doubt(label, `O documento cita mais de uma empresa (${show([...mine, ...others])}). Confira quem é o titular.`);
   if (!mine.length) return doubt(label, onlyCited ? "O CNPJ do licitante aparece só como solicitante ou emitente, não como titular." : "Nenhum CNPJ de titular foi lido neste documento.");
@@ -161,16 +173,21 @@ const FAVOURABLE = rx("nada consta|nao consta(m)?|nao existe(m)?|inexiste(m)?|si
 const EFFECT = /positiv[ao]\b[^.]{0,140}? com efeitos? (de |da )?negativ[ao]/;
 /** Ressalva no corpo ou número de processo: numa certidão de distribuição, quase sempre é ação existente. */
 /** Em certidão de falência, verbo de existência sem negação basta para uma pessoa conferir, mesmo havendo "nada consta" em outro trecho. */
-const INSOLVENCY = rx(`${DENIED}\\bconsta(m|r)?\\b|(falencia|recuperacao judicial|recuperacao extrajudicial|concordata) ?[:-] ?consta|\\b(tramita|deferid|decretad|ajuizad|homologad|distribuida (a |o )?(acao|pedido|recuperacao|falencia)|figura como|em curso|em andamento|convolad|administra(cao|dor) judicial|plano (de recuperacao )?(judicial )?(aprovad|homologad))`);
+const INSOLVENCY = rx(`${DENIED}\\bconsta(m|r)?\\b|(falencia|recuperacao judicial|recuperacao extrajudicial|concordata) ?[:-] ?consta|\\b(tramita|deferid|decretad|ajuizad|homologad|distribuida (a |o )?(acao|pedido|recuperacao|falencia)|figura como|em curso|em andamento|convolad)`);
 const RESERVATION = rx("\\b(porem|exceto|entretanto|todavia|contudo)\\b|(?<!\\d)\\d{7}-\\d{2}\\.\\d{4}\\.\\d");
 
 /** Frases do corpo. Campo novo ("Recuperação judicial: ...") e adversativa abrem frase: a negação de uma não vale para a outra. */
 function sentencesOf(part: DocumentPart): string[] {
   const body = part.text.slice(part.titleAt - part.start + part.title.length);
-  return body.split("\n").map((l) => foldKeep(l).replace(/\s+/g, " ").trim()).join("\n").replace(/\n(?=[^\n:]{2,45}:)/g, ". ").replace(/\n/g, " ").split(/[.;](?=\s|$)|\b(?:mas|porem|exceto|contudo|entretanto|todavia|embora|salvo|a nao ser|(?:a|com) excecao|(?:e )?(?:que )?ha(?= (?:a |o |uma? |\d|recuperac|falencia|pedido|registro|processo|acao|debito))(?<!nao ha)|havendo|tendo sido|constando(?= debito)|ressalvad[ao]s?(?= [ao]s? (?:recuperac|falenc|acao|acoes|autos|processo|pedido)))\b/).map((s) => s.trim()).filter(Boolean);
+  return body.split("\n").map((l) => foldKeep(l).replace(/\s+/g, " ").trim()).join("\n").replace(/\n(?=[^\n:]{2,45}:)/g, ". ").replace(/\n/g, " ").split(/[.;](?=\s|$)|\b(?:mas|porem|exceto|contudo|entretanto|todavia|embora|salvo|a nao ser|(?:a|com) excecao|(?:e )?(?:que )?ha(?= (?:a |o |uma? |\d|recuperac|falencia|pedido|registro|processo|acao|debito))(?<!nao ha)|havendo|tendo sido|(?<!nao )constando|ressalvad[ao]s?(?= [ao]s? (?:recuperac|falenc|acao|acoes|autos|processo|pedido)))\b/).map((s) => s.trim()).filter(Boolean);
 }
-const NEGATION = /\b(nao|nada|sem|nenhuma?|nem|inexist\w*|isent\w*|ressalvad\w*|ausencia|negativa)\b/;
-const RISK = /\bvencid[ao]s?\b(?! (ou|e|nem) (a vencer|vincend))|\bcobranca (administrativa|judicial|extrajudicial|amigavel)|\bnao (foi |foram )?(quitad|recolhid)[ao]|\bauto de infracao|(?<!nao )(?<!nao esta )\b(incluid|inscrit)[ao]s? n[oa] (banco nacional|cadastro de (inadimpl|devedor))|^situacao[^a-z0-9:]*: ?(bloquead|irregular|pendente|suspens|vencid|cancelad)|\bem (debito|atraso|aberto)\b|(?<!pessoas naturais e juridicas )inadimplen|inadimplid|\bdevedora?\b|\bcom debitos?\b|\bnao pag[ao]\b|total (devido|d[eo]s? debitos?)[^a-z0-9]*(r\$ ?)?[1-9]|^debitos? em aberto|\birregular|\bpendentes?\b|\bpendencias?\b|debitos?(\(s\))? ?: ?(sim|existent|consta)|apresenta(m)? (debito|pendencia)|consta(\(m\)|m)? (debito|pendencia)/;
+const NEGATION = /\b(livre|nao|nada|sem|nenhuma?|nem|inexist\w*|isent\w*|ressalvad\w*|ausencia|negativa)\b/;
+/** Texto padrão sobre direitos futuros ou sobre o alcance da certidão: não descreve débito existente. */
+const BOILERPLATE = /\bressalv|\breserv(a|ad[ao])\b|direito de|\bpodera|venham? a|vier(em)? a|nao (exclui|impede|substitui|abrange|dispensa)|^(inclusive|esta certidao (abrange|compreende|refere-se)|abrange|compreende|refere-se)|\b(abrange|alcanca(ndo)?|compreende|refere-se)\b|^(tributos|debitos) (pesquisados|abrangidos) ?:/;
+const EXISTS = /\bconsta(m|ndo)?\b|\bexiste|\bpossui|\bha\b/;
+/** Valor em dinheiro diferente de zero; taxa de emissão e capital social não são débito. */
+const MONEY = /r\$ ?(?=[\d.,]*[1-9])\d/, NOT_DEBT_MONEY = /\btaxa|emolument|custas|capital|preco/;
+const RISK = /(?<!certidao )\bvencid[ao]s?\b|\ba quitar\b|\bsem quitacao\b|\bnao regularizou|\bem cobranca\b|\bexecuc(ao|oes) fisca|\binscrit[ao]s? (em|na) divida ativa|\bparcelamento (rescindid|cancelad|em atraso)|\bcobranca (administrativa|judicial|extrajudicial|amigavel)|\bnao (foi |foram )?(quitad|recolhid|pag)[ao]|\bauto de infracao|(?<!nao )(?<!nao esta )\b(incluid|inscrit)[ao]s? n[oa] (banco nacional|cadastro de (inadimpl|devedor))|^situacao[^a-z0-9:]*: ?(bloquead|irregular|pendente|suspens|vencid|cancelad)|\bem (debito|atraso|aberto)\b|(?<!pessoas naturais e juridicas )inadimplen|inadimplid|\bdevedora?\b|\bcom debitos?\b|\bnao pag[ao]\b|total (devido|d[eo]s? debitos?)[^a-z0-9]*(r\$ ?)?[1-9]|^debitos? em aberto|\birregular|\bpendentes?\b|\bpendencias?\b|debitos?(\(s\))? ?: ?(sim|existent|consta)|apresenta(m)? (debito|pendencia)|consta(\(m\)|m)? (debito|pendencia)/;
 const INSOLVENCY_WORD = /falencia|\brecuperac(ao|oes) (judicia|extrajudicia)|concordata|insolvencia/;
 /** "Pendências: nenhuma": a negação vem depois do rótulo. */
 const DENIED_AFTER = /^[^a-z0-9:]*:[^a-z0-9]*(nenhum|nao|nada|inexist|zero|0(?![\d,.]*[1-9])|r\$ ?0)/;
@@ -178,17 +195,29 @@ const DENIED_AFTER = /^[^a-z0-9:]*:[^a-z0-9]*(nenhum|nao|nada|inexist|zero|0(?![
 const SEARCH_LABEL = /^(natureza|tipo|finalidade|especie|classe|pesquisa|assunto|modelo|abrangencia)[^:]{0,40}:/;
 const RUNNING = /em tramite|\bconcedid|\bautos n/;
 const DENIES_EXISTENCE = /nada const|nao const|nao exist|inexist|\bnao ha\b|nenhum|negativ|nao (foi|foram) (encontrad|localizad|identificad|distribuid)|nao (possui|figura|responde)/;
+const INSOLVENCY_STATE = /administra(cao|dor) judicial|\bsoerguimento|nomead[ao] pelo juizo|assembleia (geral )?de credores|liquidacao (judicial|extrajudicial)|\bquebra\b|(regime de|em) recuperacao|plano (de recuperacao )?(judicial )?(aprovad|homologad)/;
 /** Sinal contrário que não esteja sob negação na própria frase. Na falta de prova, devolve a frase para uma pessoa conferir. */
 export function contraryOf(part: DocumentPart): string | null {
   for (const s of sentencesOf(part)) {
-    const m = RISK.exec(s); if (m && (/^nao/.test(m[0]) || !NEGATION.test(s.slice(0, m.index))) && !DENIED_AFTER.test(s.slice(m.index + m[0].length))) return s;
+    const boiler = BOILERPLATE.test(s) && !EXISTS.test(s), m = boiler ? null : RISK.exec(s); if (!boiler && part.kind !== "falencia" && part.kind !== "registro_profissional" && MONEY.test(s) && !NOT_DEBT_MONEY.test(s) && !NEGATION.test(s)) return s;
+    if (part.kind === "falencia" && INSOLVENCY_STATE.test(s) && !DENIES_EXISTENCE.test(s)) return s;
+    if (m && (/^nao/.test(m[0]) || !NEGATION.test(s.slice(0, m.index))) && !DENIED_AFTER.test(s.slice(m.index + m[0].length))) return s;
     if (part.kind === "falencia" && ((!SEARCH_LABEL.test(s) && INSOLVENCY_WORD.test(s) && !DENIES_EXISTENCE.test(s)) || (RUNNING.test(s) && !DENIES_EXISTENCE.test(s)) || /(?<!\d)\d{1,3} (\([^)]*\) )?(processo|acao|acoes|registro|distribuic|ocorrencia)/.test(s))) return s;
   }
   return null;
 }
 
 /** O texto do órgão que afirma a regularidade. Sem ele, o título "negativa" sozinho não sustenta "conforme". */
-const AFFIRMS = /\bnada (consta|deve|const)|\bnao (se )?(constam?|constar|const[ao]u|ha|haver|existem?|existir|possui|possuir|apresenta|foi|foram|figura|registra|responde|deve|e devedor|esta inscrit)|\binexist|\bnenhum|\bausencia de|\bsem (debito|pendencia|registro)|situacao (de )?regular|\bregular (perante|com|junto|quanto)|(encontra-se|esta|estar|acha-se) (em situacao )?(regular|quite|em dia)|\bquites?\b|\bem dia com|livre de debito|debitos?( em aberto)? ?: ?(0(?![\d,.]*[1-9])|nao\b|r\$ ?0,00)/;
+const AFFIRMS = /(debitos?|pendencias?|restric(ao|oes)|ocorrencias?)[^.;:]{0,20}: ?(nenhum|nada|inexist)|\bnada (consta|deve|const|tem a pagar)|situacao (fiscal )?(de )?regular\b|\bregular (perante|com|junto|quanto)|\bquites?\b|\bem dia\b|debitos?( em aberto)? ?: ?(0(?![\d,.]*[1-9])|nao\b|r\$ ?0,00)/;
+/** Negação que fala de débito, registro ou ação: "não possui valor fiscal" não afirma nada sobre a empresa. */
+const DENIES_DEBT = /\b(nao|nada|nenhuma?|nem|inexist[a-z]*|ausencia|sem|isent[ao]|livre)\b[^.;]{0,90}\b(debitos?(\(s\))?|pendencias?|dividas?|inscric(ao|oes)|registros?|distribuic(ao|oes)|acao|acoes|processos?|feitos?|devedora?|devedores|creditos? tributarios?|inadimplen[a-z]+)/;
+const NOT_ABOUT_DEBT = /nao (substitui|exclui|impede|abrange|inclui|compreende|dispensa|vale|serve)|nao (foi|foram) (verificad|pesquisad|consultad|analisad|possivel)|direito de|venham? a/;
+/** Olha só o trecho entre a negação e o débito: a ressalva de direitos na mesma frase não desfaz a afirmação do órgão. */
+function deniesDebt(s: string): boolean {
+  for (let from = 0; ; ) { const m = DENIES_DEBT.exec(s.slice(from)); if (!m) return false; if (!NOT_ABOUT_DEBT.test(m[0])) return true; from += m.index + 3; }
+}
+/** Consulta que não terminou não é resposta. */
+const NOT_DONE = /nao (foi|foram) (possivel (concluir|emitir|realizar|consultar|verificar|obter)|pesquisad|consultad|analisad)|tente (novamente|mais tarde)|sistema indisponivel/;
 /** Lê a natureza no título; o corpo só confirma ou levanta dúvida. */
 export function natureOf(part: DocumentPart): Check {
   const label = "Situação declarada", { title, folded } = part, adverse = findAll(folded, ADVERSE).length > 0, good = findAll(folded, FAVOURABLE).length > 0;
@@ -200,7 +229,9 @@ export function natureOf(part: DocumentPart): Check {
   const contrary = !adverse ? contraryOf(part) : null;
   if (contrary) return doubt(label, `O texto traz um sinal que precisa de conferência: "${contrary.slice(0, 160)}".`);
   if (part.kind === "falencia" && !adverse && (findAll(folded, RESERVATION).length || findAll(folded, INSOLVENCY).length)) return doubt(label, "O texto traz ressalva ou número de processo. Confira se há ação de falência ou recuperação judicial.");
-  const affirmed = AFFIRMS.test(folded.slice(part.titleAt - part.start + title.length).replace(/\s+/g, " "));
+  const said = sentencesOf(part);
+  if (said.some((s) => NOT_DONE.test(s))) return doubt(label, "O texto diz que a consulta ou a pesquisa não foi concluída. Confira no original.");
+  const affirmed = said.some((s) => AFFIRMS.test(s) || deniesDebt(s));
   if (!adverse && !affirmed && (part.kind === "crf_fgts" || negative)) return doubt(label, "O título indica regularidade, mas o texto do órgão que a afirma não foi lido. Confira no original.");
   if (part.kind === "crf_fgts") return adverse ? bad(label, "O documento indica situação irregular.") : ok(label, "Certificado de regularidade.");
   if (negative) return adverse ? doubt(label, "O título é de certidão negativa, mas o texto cita débito, ação ou pendência. Confira no original.") : ok(label, "Negativa.");
@@ -218,8 +249,9 @@ export function continuationCheck(part: DocumentPart, pages: readonly PageText[]
     if (unread.some((p) => p.documentId === part.page.documentId && p.page === n)) return [doubt("Continuação do documento", `A página ${n}, logo depois desta certidão, não foi lida. Confira no original se ela continua o documento.`)];
     if (!next) return [];
     const first = partsOf(next)[0], lead = foldKeep(next.text.slice(0, first ? first.start : 3000));
-    if (findAll(lead, ADVERSE).length) return [doubt("Continuação do documento", `A página ${n} cita débito, ação ou pendência. Confira se é continuação desta certidão.`)];
-    if (first || /^[^a-z0-9]{0,4}(\d+a? )?(cadastro nacional|comprovante|instrumento|[a-z]+ alteracao|alteracao|estatuto|contrato)/.test(lead)) return [];
+    const other = /^[^a-z0-9]{0,4}(\d+a? )?(cadastro nacional|comprovante|instrumento|[a-z]+ alteracao|alteracao|estatuto|contrato)/.test(lead), body = next.text.slice(0, lead.length);
+    if (findAll(lead, ADVERSE).length || (!other && n === part.page.page + 1 && contraryOf({ ...part, text: body, folded: lead, start: 0, titleAt: 0, title: "" }))) return [doubt("Continuação do documento", `A página ${n} cita débito, ação ou pendência. Confira se é continuação desta certidão.`)];
+    if (first || other) return [];
   }
   return [];
 }
@@ -231,7 +263,7 @@ export function registrationOf(part: DocumentPart): Check {
   if (off.some((m) => !/responsavel|profissional/.test(f.slice(Math.max(0, m.index - 90), m.index + m.length)))) return bad(label, "O registro consta como cancelado, suspenso, baixado ou irregular.");
   if (off.length) return doubt(label, "Há registro de responsável técnico baixado, suspenso ou cancelado. Confira se é o atual.");
   if (findAll(f, rx(`${DENIED}(com |possui |consta(m)? |ha )(debitos?|anuidades? em (atraso|aberto)|pendencias?)`)).length) return bad(label, "O documento aponta débito ou pendência no conselho.");
-  const contrary = contraryOf(part) ?? (findAll(f, rx("nao (foi )?(pag|quitad)[ao]|(quitacao|quite)\\s*:\\s*nao|debitos?\\s*:\\s*(?!nao|nada|nenhum|inexist|r\\$\\s*0|0|\\s)|sem responsavel tecnico|nao (possui|tem|ha|consta|mantem)[^.]{0,30}responsave(l|is)|\\bvencid[ao]")).length ? "débito, vencimento ou falta de responsável técnico" : null) ?? (findAll(f, rx("nao (se encontra |esta |encontra-se )?(quite|em dia|regular)")).length ? "não quite" : null);
+  const contrary = contraryOf(part) ?? (findAll(f, rx("nao (foi )?(pag|quitad)[ao]|(quitacao|quite)\\s*:\\s*nao|debitos?\\s*:\\s*(?!nao|nada|nenhum|inexist|r\\$\\s*0|0|\\s)|sem responsavel tecnico|nao (possui|tem|ha|consta|mantem) (nenhum |um |o |qualquer )?(profissional )?responsave(l|is)|\\bvencid[ao]")).length ? "débito, vencimento ou falta de responsável técnico" : null) ?? (findAll(f, rx("nao (se encontra |esta |encontra-se )?(quite|em dia|regular)")).length ? "não quite" : null);
   if (contrary) return doubt(label, `O texto traz um sinal que precisa de conferência: "${contrary.slice(0, 160)}".`);
   // Registro ativo e anuidade em dia são duas provas: uma não supre a outra.
   const active = findAll(f, rx("registro ativo|situacao[: ]{0,3}(ativ|regular)|encontra-se (regular|registrad|ativ)|regularmente (registrad|inscrit)")).length > 0;
@@ -307,7 +339,7 @@ export function validityOf(part: Pick<DocumentPart, "text" | "folded">, defaultD
   if (days.length > 1) return { until: null, issued, latest, how: "", conflict: days.map((d) => `${d} dias`) };
   if (days.length && issued) return { until: addDays(issued, Number(days[0])), issued, latest, how: `${days[0]} dias a partir da emissão, conforme o documento`, conflict: [] };
   // A certidão fala em prazo próprio que não foi lido ("trinta dias", "até 19/02/27"): o supletivo do edital não entra no lugar.
-  if (/(validade|vigencia)[^a-z0-9]{0,4}(de|por|ate|e de|da certidao)?[^a-z0-9]{0,4}(\d|um |dois |tres |seis |trinta|sessenta|noventa|cento)|\bvalid[ao] (por|ate|pelo)\b|\b(vence|expira)(ra)?\b|\beficacia (de|por|ate|limitada)\b|\bvigente (ate|por)\b|prazo de validade[^.;]{0,30}(\d|trinta|sessenta|noventa|mes)/.test(folded.replace(/\s+/g, " "))) return { until: null, issued, latest, how: "", conflict: [] };
+  if (/(validade|vigencia)[^a-z0-9]{0,4}(de|por|ate|e de|da certidao)?[^a-z0-9]{0,4}(\d|um |dois |tres |seis |trinta|sessenta|noventa|cento)|\bvalid[ao] (somente |apenas )?(por|ate|pelo)\b|\b(vence|expira)(ra)?\b|\beficacia (de|por|ate|limitada)\b|\bvigente (ate|por)\b|\bcaduca|\butilizavel (ate|por)\b|\bprazo ?: ?\d|\bvencimento (em|ate)\b|validade pelo prazo|prazo de validade[^.;]{0,30}(\d|trinta|sessenta|noventa|mes)/.test(folded.replace(/\s+/g, " "))) return { until: null, issued, latest, how: "", conflict: [] };
   if (defaultDays && issued) return { until: addDays(issued, defaultDays), issued, latest, how: `${defaultDays} dias a partir da emissão, conforme o instrumento`, conflict: [] };
   return { until: null, issued, latest, how: "", conflict: [] };
 }

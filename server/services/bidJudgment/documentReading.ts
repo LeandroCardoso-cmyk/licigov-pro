@@ -22,13 +22,13 @@ export const MAX_DOCUMENT_PAGES = 1500;
 const NATIVE_BATCH = 40, OCR_BATCH = 4, LEASE_MS = 180_000, LOAD_TIMEOUT_MS = 60_000;
 /** Abaixo disto a página lida por OCR é tratada como ilegível: guardar ruído como texto geraria conclusão falsa. */
 export const MIN_READABLE_CONFIDENCE = 40;
-export const readerVersion = (): string => `leitor-1;h${NATIVE_TEXT_HEURISTIC_VERSION};${getOcrAdapter() ? "ocr" : "sem-ocr"}`;
+export const readerVersion = (): string => `leitor-2;h${NATIVE_TEXT_HEURISTIC_VERSION};${getOcrAdapter() ? "ocr" : "sem-ocr"}`;
 
 interface PdfReader {
   getText(o?: unknown): Promise<{ pages: { num: number; text: string }[]; total: number }>;
   getInfo(o?: unknown): Promise<{ total: number }>;
   getScreenshot(o?: unknown): Promise<{ pages: { data: Uint8Array; width: number; height: number }[] }>;
-  getImage(o?: unknown): Promise<{ pages: { pageNumber: number; images: { width: number; height: number }[] }[] }>;
+  load(): Promise<{ getPage(n: number): Promise<{ getOperatorList(): Promise<{ fnArray: number[]; argsArray: unknown[] }>; cleanup(): void }> }>;
   destroy?: () => Promise<void> | void;
 }
 class ReadingTimeout extends Error {}
@@ -40,20 +40,41 @@ interface PageOut { page: number; state: PageState; confidence: number | null; t
 /** Página normal tem de 2 a 6 mil caracteres. Acima disto o texto é anômalo: a página fica sem leitura, nunca cortada em silêncio. */
 const MAX_PAGE_CHARS = 40_000;
 /** Página com pouco texto e imagem grande pode ser documento digitalizado com cabeçalho em texto: o conteúdo está na imagem. */
-const SPARSE_TEXT = 1200, SCAN_SIDE = 500;
+const DETECT_TIMEOUT_MS = 10_000, SPARSE_TEXT = 1200, SCAN_SIDE = 500;
+/** Operações de imagem do pdf.js (OPS): máscara 83, imagem 85, embutida 86. A lista já traz as medidas; esperar a imagem decodificada trava em PDF comum. */
+const IMAGE_OPS: ReadonlySet<number> = new Set([83, 85, 86]);
+function imageSize(args: unknown): { w: number; h: number } {
+  const a = Array.isArray(args) ? args : [], o = a[0] as { width?: unknown; height?: unknown } | null, n = (x: unknown): number => (typeof x === "number" ? x : 0);
+  return o && typeof o === "object" ? { w: n(o.width), h: n(o.height) } : { w: n(a[1]), h: n(a[2]) };
+}
 async function pagesWithScan(reader: PdfReader, numbers: readonly number[]): Promise<Set<number>> {
-  if (!numbers.length) return new Set();
-  const r = await withTimeout(reader.getImage({ partial: numbers, imageThreshold: SCAN_SIDE, imageBuffer: false, imageDataUrl: false }), LOAD_TIMEOUT_MS);
-  return new Set(r.pages.filter((p) => p.images.some((i) => i.width >= SCAN_SIDE && i.height >= SCAN_SIDE)).map((p) => p.pageNumber));
+  const found = new Set<number>(); if (!numbers.length) return found;
+  try {
+    const doc = await withTimeout(reader.load(), LOAD_TIMEOUT_MS);
+    for (const n of numbers) {
+      const page = await withTimeout(doc.getPage(n), DETECT_TIMEOUT_MS), ops = await withTimeout(page.getOperatorList(), DETECT_TIMEOUT_MS);
+      // Digitalização pode vir em tiras: soma a área das imagens largas da página.
+      const wide = ops.fnArray.flatMap((fn, k) => (IMAGE_OPS.has(fn) ? [imageSize(ops.argsArray[k])] : [])).filter((x) => x.w >= SCAN_SIDE);
+      if (wide.reduce((a, x) => a + x.w * x.h, 0) >= SCAN_SIDE * SCAN_SIDE) found.add(n);
+      page.cleanup();
+    }
+  } catch (err) {
+    // Imagem defeituosa não impede ler o texto: a página fica com o texto próprio.
+    log.warn("judgment_scan_detection_failed", { pages: numbers.length, message: err instanceof Error ? err.message.slice(0, 200) : "erro" });
+  }
+  return found;
 }
 
 /** Página mista: o OCR relê o cabeçalho e pode não entender a imagem. Só vale quando acrescenta conteúdo ao texto que já existia. */
 const HEADER_ONLY = 300;
 function mergeScan(read: PageOut, native: string | undefined): PageOut {
-  if (native === undefined || read.state !== "ocr") return read;
-  const size = native.trim().length; if (read.text.trim().length - size >= Math.max(80, size / 5)) return read;
-  // Texto próprio com corpo e imagem sem conteúdo novo: era brasão ou marca d'água. Só cabeçalho: o documento está na imagem e não foi lido.
-  return size >= HEADER_ONLY ? { page: read.page, state: "texto_nativo", confidence: null, text: native } : { page: read.page, state: "ilegivel", confidence: read.confidence, text: "" };
+  if (native === undefined) return read;
+  const size = native.trim().length, body = size >= HEADER_ONLY, own: PageOut = { page: read.page, state: "texto_nativo", confidence: null, text: native };
+  // Texto com corpo nunca é trocado por página vazia, nem quando o OCR falta ou falha.
+  if (read.state !== "ocr") return body ? own : read;
+  // Sem conteúdo novo: com corpo, era brasão ou marca d'água; só com cabeçalho, o documento está na imagem e não foi lido.
+  if (read.text.trim().length - size < Math.max(80, size / 5)) return body ? own : { page: read.page, state: "ilegivel", confidence: read.confidence, text: "" };
+  return body ? { ...read, text: `${native}\n${read.text}`.slice(0, MAX_PAGE_CHARS) } : read;
 }
 
 async function ocrPages(reader: PdfReader, numbers: readonly number[]): Promise<PageOut[]> {
@@ -118,10 +139,11 @@ export function paginateText(text: string, size = 3500): PageOut[] {
   flush(); return out;
 }
 /** O conversor lê só o texto. Imagem do corpo com tamanho de digitalização vira uma página sem leitura, para ninguém concluir pela ausência. */
+const DOCX_SCAN_BYTES = 15_000;
 async function docxPages(bytes: Buffer): Promise<PageOut[]> {
   if (docxTooHeavy(bytes)) throw new Error("ARQUIVO_PESADO");
   const mammoth = await import("mammoth"); let images = 0;
-  await mammoth.convertToHtml({ buffer: bytes }, { convertImage: mammoth.images.imgElement(async (image) => { if ((await image.readAsBuffer()).length >= 15_000) images++; return { src: "" }; }) });
+  await mammoth.convertToHtml({ buffer: bytes }, { convertImage: mammoth.images.imgElement(async (image) => { if (((await image.readAsBuffer().catch(() => null))?.length ?? DOCX_SCAN_BYTES) >= DOCX_SCAN_BYTES) images++; return { src: "" }; }) });
   const pages = paginateText((await mammoth.extractRawText({ buffer: bytes })).value);
   return images ? [...pages, { page: pages.length + 1, state: "ilegivel", confidence: null, text: "" }] : pages;
 }

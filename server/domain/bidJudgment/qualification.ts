@@ -19,7 +19,7 @@ import {
 } from "./types";
 
 export { computeIndices, readFigures } from "./statements";
-export const QUALIFICATION_RULES_VERSION = "habilitacao-4";
+export const QUALIFICATION_RULES_VERSION = "habilitacao-5";
 /** Abaixo disto, um texto obtido por OCR não sustenta "conforme" sozinho. */
 export const MIN_OCR_CONFIDENCE = 85;
 
@@ -140,6 +140,12 @@ function declaration(i: AnalysisInput, kind: RequirementKind): Candidate[] {
 
 /** Campo "Situação especial" do comprovante do CNPJ preenchido. */
 const SPECIAL_STATUS = /\bfalid[ao]\b|\bfalencia\b|recuperacao\s+(extra)?judicial|situacao\s+especial[^]{0,160}\b(liquidacao|intervencao|espolio|encerramento)\b/;
+/** Qualquer valor no campo que não seja a linha de asteriscos. */
+function specialStatusFilled(text: string): boolean {
+  const lines = text.split("\n").map(foldKeep), at = lines.findIndex((l) => /situacao\s+especial/.test(l) && !/^\W*data da situacao\s+especial/.test(l)); if (at < 0) return false;
+  const rest = lines[at].replace(/^.*?situacao\s+especial/, "").replace(/(motivo|data) d[ae] situacao\s+especial/g, "").trim(), next = lines.slice(at + 1).map((l) => l.trim()).find((l) => l && !/^\W*data da situacao\s+especial/.test(l)) ?? "", value = rest.replace(/^[\s:.-]+/, "") || next;
+  return /[a-z]{3}/.test(value) && !/^(aprovado|emitido|consulta|pagina|motivo|data)/.test(value);
+}
 function registration(i: AnalysisInput): Candidate[] {
   const cards = i.pages.flatMap((p) => {
     const f = foldKeep(p.text), hit = findAll(f, rx("comprovante de inscricao e de situacao cadastral|cadastro nacional da pessoa juridica"))[0];
@@ -147,7 +153,7 @@ function registration(i: AnalysisInput): Candidate[] {
     const st = /situacao\s+cadastral[^a-z]{0,20}(ativa|baixada|inapta|suspensa|nula)/.exec(f);
     return [{ checks: [ok("Tipo do documento", `Página ${p.page}`), holderOf(p.text, i.bidder),
       st ? (st[1] === "ativa" ? ok("Situação cadastral", "Ativa.") : bad("Situação cadastral", `Situação ${st[1]}.`)) : doubt("Situação cadastral", "Não foi lida no comprovante."),
-      ...(SPECIAL_STATUS.test(f) ? [doubt("Situação especial", "O comprovante traz situação especial (como falência, recuperação judicial, liquidação ou intervenção). Confira no original.")] : []), ...readingChecks(p)],
+      ...(SPECIAL_STATUS.test(f) || specialStatusFilled(p.text) ? [doubt("Situação especial", "O comprovante traz situação especial (como falência, recuperação judicial, liquidação ou intervenção). Confira no original.")] : []), ...readingChecks(p)],
     evidences: [evidenceAt(p, hit.index, hit.length), ...(st ? [evidenceAt(p, st.index, st[0].length, 40)] : [])] }];
   });
   const mine = cards.filter((c) => outcomeOf(c, "Titular do documento") !== "falha"), states = new Set(mine.map((c) => outcomeOf(c, "Situação cadastral")));
