@@ -66,7 +66,7 @@ Uma chamada de IA por documento, nenhum campo digitado. DOCX e PDF do ofício de
 3. **Edital:** o trecho do modelo escrito pela IA exige aceite de pessoa na tela de revisão, além de retirar a marca do texto.
 
 ## Auditoria independente (somente leitura)
-Nenhum achado P0. Quatro P1, corrigidos com teste: redação que afirmava ato, pesquisa ou parecer fora do trecho citado; sugestão técnica com aprovação, critério, exclusividade, exigência restritiva ou marca; trecho do Edital sem aceite na tela; fato extraído de frase negada, com preço sem "R$" ou de compra passada.
+Nenhum achado P0. Duas leituras: a primeira apontou quatro P1; a segunda releu as correções e achou padrões comuns que ainda passavam em três deles, também fechados com teste. Os quatro: redação que afirmava ato, pesquisa ou parecer fora do trecho citado; sugestão técnica com aprovação, critério, exclusividade, exigência restritiva ou marca; trecho do Edital sem aceite na tela; fato extraído de frase negada, com preço sem "R$" ou de compra passada.
 
 Pendências P2, sem correção nesta rodada:
 - o filtro é uma lista de expressões: reduz, mas não elimina, afirmação indevida; a conferência humana continua necessária;

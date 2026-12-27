@@ -34,6 +34,11 @@ describe("sugestão técnica", () => {
     "O estoque da Secretaria está esgotado e as escolas estão sem material de expediente.",
     "O contratado deve entregar o objeto em uma semana e repor em meia hora qualquer falta.",
     "A Administração consulta regularmente os fornecedores locais e recebe respostas favoráveis ao objeto.",
+    "O contratado deve manter registro no CREA ou no CAU durante todo o fornecimento do material.",
+    "O contratado deve possuir patrimônio líquido compatível com o porte do fornecimento pretendido.",
+    "A empresa precisa estar localizada no Município para atender aos chamados da unidade.",
+    "Somente poderão participar empresas que já atendem outros órgãos da administração.",
+    "O contratado precisa comprovar ter fornecido objeto semelhante a outro órgão público.",
     "O licitante deve apresentar atestado de capacidade para fornecer o material pretendido.",
   ])("descarta afirmação que exige fonte ou decisão: %s", (texto) => {
     const r = run(texto);
@@ -68,6 +73,12 @@ describe("redação apoiada em trecho", () => {
     "O parecer jurídico concluiu pela regularidade da contratação por pregão eletrônico.",
     "Não há fracionamento de despesa e os licitantes habilitados comprovaram regularidade.",
   ])("trecho qualquer não sustenta ato, pesquisa ou conclusão: %s", (texto) => { expect(write(texto, "Solicitamos a aquisição de papel A4 para a Secretaria.")).toEqual([]); });
+  it.each([
+    ["Foi realizada pesquisa com fornecedores da região, que confirmaram a disponibilidade do material.", "O estoque de papel foi consumido no semestre."],
+    ["Foram consultados fornecedores da região para atender as escolas municipais.", "As escolas foram atendidas com o estoque existente."],
+    ["A lei exige que a unidade mantenha o estoque de leite sempre abastecido.", "A unidade precisa repor o estoque de leite."],
+    ["O estoque de papel da unidade está esgotado e precisa de reposição imediata.", "O estoque de papel não está esgotado, mas precisa de reposição."],
+  ])("palavra solta do trecho não libera outra afirmação: %s", (texto, trecho) => { expect(write(texto, trecho)).toEqual([]); });
   it("o que está escrito no próprio trecho pode ser reescrito", () => {
     expect(write("A unidade informa que o estoque de papel está esgotado e precisa ser reposto.", "O estoque de papel está esgotado.")).toHaveLength(1);
   });
@@ -81,6 +92,8 @@ describe("fato extraído com sentido trocado", () => {
     expect(fact("contratacao.formaFornecimento", "entrega única", "O fornecimento será em entrega única.")).toHaveLength(1);
     for (const priced of ["500 resmas de papel A4 a 25,90 reais cada", "500 resmas de papel A4, valor unitário 25,90, total 12.950,00"]) expect(fact("processo.quadroItensContratacao", priced, priced)).toEqual([]);
     expect(fact("processo.quadroItensContratacao", "500 resmas de papel A4", "No ano passado foram compradas 500 resmas de papel A4.", "500 resmas de papel A4")).toEqual([]);
+    for (const past of ["Em 2025 a Secretaria adquiriu 300 caixas de papel.", "O Município comprou 500 resmas de papel A4.", "Não solicitamos 500 resmas de papel A4.", "Já recebemos 500 resmas de papel A4."]) expect(fact("processo.quadroItensContratacao", /\d+ \p{L}+ de papel/u.exec(past)![0], past)).toEqual([]);
+    expect(fact("contratacao.prazoExecucao", "15 dias", "O prazo de entrega será de 15 dias, não prorrogável.")).toHaveLength(1);
     expect(fact("processo.quadroItensContratacao", "20 tubos de 2,50 m", "Solicitamos 20 tubos de 2,50 m.")).toHaveLength(1);
   });
 });

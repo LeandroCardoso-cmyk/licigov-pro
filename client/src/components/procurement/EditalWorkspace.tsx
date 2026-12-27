@@ -732,7 +732,7 @@ export default function EditalWorkspace({
         </fieldset>
       )}
 
-      {draft && <div className="mt-6"><EditalTemplateReviewPanel processId={processId} contentKey={draft.contentHash} editorDirty={editorDirty} /></div>}
+      {draft && <div className="mt-6"><EditalTemplateReviewPanel processId={processId} contentKey={draft.contentHash} editorDirty={editorDirty} canAccept={canRecordScope} /></div>}
 
       <RegenerationConfirmDialog
         open={confirmOpen} onOpenChange={setConfirmOpen} documentLabel="Edital"

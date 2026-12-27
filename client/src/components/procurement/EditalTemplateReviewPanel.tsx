@@ -213,7 +213,7 @@ export function EditalTemplateReviewView({
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Container: lê o estado de revisão e registra o reconhecimento pela rota `institutionalTemplates.reviews.acknowledgeDeviation`. */
-export default function EditalTemplateReviewPanel({ processId, contentKey, editorDirty = false }: { processId: string; contentKey?: string; editorDirty?: boolean }) {
+export default function EditalTemplateReviewPanel({ processId, contentKey, editorDirty = false, canAccept = true }: { processId: string; contentKey?: string; editorDirty?: boolean; /** Visualizador vê o que falta, sem o botão. */ canAccept?: boolean }) {
   const utils = trpc.useUtils();
   const q = trpc.procurementProcess.editalTemplateReviewState.useQuery({ processId }, { enabled: !!processId });
   const state = q.data as ReviewStateView | undefined;
@@ -309,7 +309,7 @@ export default function EditalTemplateReviewPanel({ processId, contentKey, edito
   return (
     <EditalTemplateReviewView state={state} selected={selected} busy={busy} outcomes={outcomes} authority={authority}
       slotText={slotText} onSlotText={(k, t) => setSlotText((m) => ({ ...m, [k]: t }))} onResolveSlot={(sl, r) => void resolveSlot(sl, r)}
-      onAcceptNarrative={(n) => void acceptNarrative(n)} narrativeOutcome={narrativeOutcome} slotOutcome={slotOutcome} slotDisabledReason={editorDirty ? "Salve ou descarte as alterações do editor antes de registrar um trecho." : null}
+      onAcceptNarrative={canAccept ? (n) => void acceptNarrative(n) : undefined} narrativeOutcome={narrativeOutcome} slotOutcome={slotOutcome} slotDisabledReason={editorDirty ? "Salve ou descarte as alterações do editor antes de registrar um trecho." : null}
       onToggle={(id) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
       onAcknowledge={(id) => run([id])} onAcknowledgeSelected={() => run([...selected])} />
   );

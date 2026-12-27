@@ -199,6 +199,7 @@ const TECHNICAL_FORBIDDEN = new RegExp([
   "j[áa]\\s+(?:est[áa]|existe|disp[õo]e|possui|h[áa])(?!\\p{L})", "(?:probabilidade|impacto)\\s+(?:alt|m[ée]di|baix)", "multa", "garantia\\s+(?:contratual|de\\s+execu)",
   "consultam?(?!\\p{L})", "planejamento\\s+(?:d[aoe]|anual|municipal|estrat[ée]gico)", "selos?(?!\\p{L})", "aprovam?(?!\\p{L})", "autorizam?(?!\\p{L})", "julgamento", "menor\\s+(?:valor|pre)", "disputa", "exclusiv", "microempresa", "pequeno\\s+porte", "(?:sede|filial)(?!\\p{L})", "capital\\s+social", "conselho\\s+(?:profissional|regional|de\\s+classe)",
   "experi[êe]ncia\\s+(?:anterior|pr[ée]via|comprovad|m[íi]nima)", "habilitad", "id[ôo]ne", "amostras?(?!\\p{L})", "cau[çc][ãa]o", "penalidade", "san[çc](?:[ãa]o|[õo]es)", "custo[\\s-]+benef", "melhor\\s+atend", "atendem?\\s+(?:plena|integral)mente", "praticad[oa]s?(?!\\p{L})",
+  "consultad[oa]s?(?!\\p{L})", "fornecedores(?:\\s+\\p{L}+){0,3}\\s+(?:confirm|consegue|inform|atest)", "op[çc][ãa]o\\s+ideal", "mais\\s+(?:eficiente|vantaj)", "validou", "deferi[ru]", "menor\\s+lance", "crea(?!\\p{L})", "cau(?!\\p{L})", "crm(?!\\p{L})", "crc(?!\\p{L})", "patrim[ôo]nio\\s+l[íi]quido", "liquidez", "(?:localizad|instalad|sediad|estabelecid)[oa]s?\\s+n[oa]\\s+(?:munic[íi]pio|regi[ãa]o|cidade|estado)", "poder(?:á|ão)\\s+participar", "ter\\s+(?:fornecid|executad|prestad)",
   "licitad", "licitantes?(?!\\p{L})", "fracionad", "esgotad", "est(?:á|ão)\\s+(?:sem|em\\s+falta)", "uma\\s+(?:hora|semana)", "meia\\s+hora", "um\\s+(?:dia|m[êe]s|ano)",
   "assinad", "assinatura", "parecer", "autoridade\\s+competente\\s+\\p{L}+(?:ou|iu|eu)(?!\\p{L})",
 ].map((x) => `(?<!\\p{L})(?:${x})`).join("|"), "iu");
@@ -206,15 +207,24 @@ const DELIVERY_FORM = /(?<!\p{L})(?:entregas?|fornecimentos?|execu[çc][ãa]o|ex
 /** Lista de opções ainda a comparar: citar as formas possíveis não escolhe nenhuma. */
 const OPTIONS_TO_ASSESS = /^alternativas?\s+a\s+avaliar:/i;
 /** Marca pela linha comercial: só com inicial maiúscula ("linha Alfa"), para não confundir com "linha de produção". */
-const PRODUCT_LINE = /(?<!\p{L})linhas?\s+\p{Lu}/u;
+const PRODUCT_LINE = /(?<!\p{L})(?:linhas?|tipo|modelo)\s+\p{Lu}\p{Ll}{2,}/u;
+const GENERIC_VERB = /^(?:foi|foram|houve|havia|haver[áa] sido|tem sido)$/u;
 const FORBIDDEN_ALL = new RegExp(TECHNICAL_FORBIDDEN.source, "giu");
 /**
  * Redação apoiada em trecho: ato, consulta, preço, norma, parecer, fornecedor ou conclusão só entram quando estão no PRÓPRIO trecho citado. Um
  * trecho qualquer do documento não sustenta afirmação sobre outra coisa.
  */
 const claimsBeyondEvidence = (value: string, excerpt: string): boolean => {
-  const source = fold(excerpt);
-  return (value.match(FORBIDDEN_ALL) ?? []).some((m) => !source.includes(fold(m)));
+  const source = fold(excerpt), text = fold(value);
+  return [...text.matchAll(FORBIDDEN_ALL)].some((m) => {
+    // A expressão vale com a palavra inteira; "foi" sozinho não diz o que foi feito, então leva também a palavra seguinte.
+    const rest = text.slice(m.index + m[0].length);
+    const claim = m[0] + (/^\p{L}*/u.exec(rest)?.[0] ?? "") + (GENERIC_VERB.test(m[0]) ? /^\s+\p{L}+/u.exec(rest)?.[0] ?? "" : "");
+    if (!containsLiteral(source, claim)) return true;
+    // "não está esgotado" não sustenta "está esgotado".
+    const denied = (t: string): boolean => { const at = t.indexOf(claim); return at > 0 && /(?<!\p{L})(?:n[ãa]o|nem|nunca)\s+(?:\p{L}+\s+){0,2}$/u.test(t.slice(0, at)); };
+    return denied(source) !== denied(text);
+  });
 };
 const UNSAFE = /https?:|www\.|@|<[a-z/!]|\]\(/i;
 
