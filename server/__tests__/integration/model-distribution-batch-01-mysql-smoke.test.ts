@@ -31,6 +31,7 @@ import { computeManifestHashes, LEGAL_REFERENCE_V1_META } from "../../domain/leg
 import { preflightTemplatedDocument } from "../../services/institutionalTemplates/templateCompositionService";
 import { PLATFORM_DISTRIBUTION_PINS } from "../../domain/institutionalTemplates/distributionEligibility";
 import { getModelPackage, distributablePackages } from "../../services/institutionalTemplates/modelPackages";
+import { neutralizePesquisaPending } from "../helpers/neutralizePendingText";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { E2E_SCENARIO, cleanupOrgs, decision, governedFieldsFor, seedCandidateGoverned, seedExtraProcess, setFlag, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
 
@@ -187,7 +188,7 @@ describe.skipIf(!DB)("MODEL-DISTRIBUTION-BATCH-01 — lote 1 com pinos reais (My
     const contentOf = async (kind: string) => (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, kind]))[0]?.content;
     const emit = async (kind: string) => {
       const d = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, w.processId, kind]))[0];
-      const r = (await mgr.procurementProcess.promoteOfficial({ processId: w.processId, kind, idempotencyKey: key(`emit-${kind}`), expectedContentHash: draftContentHash(d.content), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
+      const r = (await mgr.procurementProcess.promoteOfficial({ processId: w.processId, kind, idempotencyKey: key(`emit-${kind}`), expectedContentHash: draftContentHash(await neutralizePesquisaPending(mgr, { processId: w.processId, kind, content: d.content, idempotencyKey: key(`edit-${kind}`) })), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
       return { documentId: r.officialDocument.id as string, version: r.officialDocument.version as number, contentHash: r.officialDocument.contentHash as string };
     };
     return { w, mgr, seed, gen, contentOf, emit, revs: () => revs! };

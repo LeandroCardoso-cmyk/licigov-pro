@@ -35,6 +35,7 @@ import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPacka
 import { getTemplateCompositionPorts } from "../../services/institutionalTemplates/portsRegistry";
 import { createTemplateIssuanceHook } from "../../services/institutionalTemplates/templateCompositionService";
 import { UNISSUED_DRAFT_MARKING } from "@shared/documentMarkers";
+import { neutralizePesquisaPending } from "../helpers/neutralizePendingText";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { cleanupOrgs, publishCandidateModel, seedCandidateGoverned, seedCanonicalItems, setFlag, E2E_SCENARIO, syntheticCnpj, U_MANAGER } from "../helpers/institutionalTemplatesE2eWorld";
 import { createDirectProcurementWorkspace } from "../../domain/directProcurementWorkspace";
@@ -124,7 +125,7 @@ describe.skipIf(!DB)("DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instr
     let revs = { orgRevision: 0, processRevision: 0 };
     const emit = async (kind: string) => {
       const [d] = await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, ws.id, kind]);
-      const r = (await mgr.procurementProcess.promoteOfficial({ processId: ws.id, subjectKind: "direta", kind, idempotencyKey: key(`emit-${kind}`), expectedContentHash: draftContentHash(d.content), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
+      const r = (await mgr.procurementProcess.promoteOfficial({ processId: ws.id, subjectKind: "direta", kind, idempotencyKey: key(`emit-${kind}`), expectedContentHash: draftContentHash(await neutralizePesquisaPending(mgr, { processId: ws.id, subjectKind: "direta", kind, content: d.content, idempotencyKey: key(`emit-edit-${kind}`) })), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
       return { documentId: r.officialDocument.id as string, version: r.officialDocument.version as number, contentHash: r.officialDocument.contentHash as string };
     };
     const prep = async (slug: string, kind: string, pins?: Record<string, unknown>) => {
@@ -350,7 +351,7 @@ describe.skipIf(!DB)("DIRECT-PROCUREMENT-COMPOSITION-FAST-01 — minuta da instr
       revs = await seedCandidateGoverned(w, p.catalog as any, { tag: `dic-inc-${slug}-${RUN}`, ...revs, scenario: { ...E2E_SCENARIO } });
       await mgr.institutionalTemplates.compose.generate({ processId: ws.id, documentKind: kind, documentType: kind, scope: {}, title: `${p.displayName} (sintético)`, ...(pins ? { officialPins: pins } : {}) } as any);
       const [d] = await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = ?", [ORG_A, ws.id, kind]);
-      const r = (await mgr.procurementProcess.promoteOfficial({ processId: ws.id, subjectKind: "direta", kind, idempotencyKey: key(`inc-emit-${kind}`), expectedContentHash: draftContentHash(d.content), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
+      const r = (await mgr.procurementProcess.promoteOfficial({ processId: ws.id, subjectKind: "direta", kind, idempotencyKey: key(`inc-emit-${kind}`), expectedContentHash: draftContentHash(await neutralizePesquisaPending(mgr, { processId: ws.id, subjectKind: "direta", kind, content: d.content, idempotencyKey: key(`inc-emit-edit-${kind}`) })), reason: "Versão preparatória sintética (MECHANISM_ONLY)." } as any)) as any;
       return { documentId: r.officialDocument.id as string, version: r.officialDocument.version as number, contentHash: r.officialDocument.contentHash as string };
     };
     const pesquisaPin = await emitDoc("pesquisa-precos", "pesquisa_precos");

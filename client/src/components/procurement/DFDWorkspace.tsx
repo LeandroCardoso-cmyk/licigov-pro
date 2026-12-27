@@ -203,6 +203,9 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
           {state}
         </span>
       </div>
+      {/* Importar DFD existente ou ofício (P0 piloto: PDF com texto/DOCX, motor comum de ingestão → revisão → aprovação → rascunho; com a flag desligada o
+          caminho legado permanece congelado). Vem primeiro porque o documento é a fonte da minuta assistida logo abaixo. */}
+      {!isLoading && !doc && canAuthor && ingestionEnabled && <DocumentImportPanel kind="dfd" processId={processId} defaultOpen={startWithImport} onPromoted={invalidate} />}
       {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); o editor determinístico abaixo continua. */}
       {processId && <BoundTemplateDraftSection kind="dfd" processId={processId} reference="" onModelBound={setModelBound} onComposed={invalidate} />}
       {processId && <div className="mt-3 empty:hidden"><DfdSourceFiles processId={processId} /></div>}
@@ -220,10 +223,6 @@ export default function DFDWorkspace({ processId = "", startWithImport = false, 
         </div>
       ) : !doc ? (
         <div className="space-y-4">
-          {/* Importar DFD existente — P0 piloto: projeção documental REAL (PDF com texto/DOCX) no mesmo motor
-              de ingestão → revisão → aprovação → rascunho do DFD. Com a flag DESLIGADA, o caminho legado
-              permanece congelado. */}
-          {ingestionEnabled && <DocumentImportPanel kind="dfd" processId={processId} defaultOpen={startWithImport} onPromoted={invalidate} />}
           {(() => {
             const manual = (
               <div className="space-y-4">

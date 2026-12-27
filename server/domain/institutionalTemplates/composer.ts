@@ -15,6 +15,7 @@
  *    mesmo `manifestHash`. `createdAt` é metadado operacional (fora do hash).
  * Puro: sem I/O, relógio, aleatoriedade ou IA. Erro ⇒ falha fechada (nunca fallback para outro caminho).
  */
+import type { SuggestionKind } from "./assistedDraft";
 import type { ProgressiveScope } from "./progressiveDraft";
 import type { PreliminaryDocumentPin } from "./preliminaryReference";
 import { formatBRL } from "../money";
@@ -118,6 +119,8 @@ export interface AiNarrativeOutput {
   readonly slotKey: string;
   readonly executionId: string;
   readonly text: string;
+  /** MINUTA ASSISTIDA — natureza da proposta (marcador próprio na minuta). Ausente ⇒ narrativa de trecho de IA, como antes. */
+  readonly kind?: SuggestionKind;
 }
 
 /**

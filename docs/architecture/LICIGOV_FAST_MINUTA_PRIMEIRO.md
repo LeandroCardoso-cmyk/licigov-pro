@@ -41,3 +41,14 @@ O ensaio HOM-FAST-UI-436 (26/12/2026, cenário sintético no staging) confirmou 
 
 ## 6. Governança e continuidade
 A C1 deve versionar esta decisão, compatibilizá-la com o arquivo canônico e referenciá-la na Constituição de modo mínimo, sem alterar silenciosamente os demais princípios. O nome/caminho pode seguir convenção real de docs do repositório, desde que exista **um único documento definitivo**, com referência fácil de encontrar. Em novos mandatos, handoffs e sessões, ler a Constituição e este documento antes de propor alterações na experiência documental. Registre futuras mudanças estratégicas com data e aprovação expressa do Owner; não retroagir nem reescrever a decisão para justificar implementação. Toda implementação deve cumprir as fronteiras reais do código, os gates e o mandato autorizado.
+
+## 7. Adendo de 27/12/2026: Minuta Assistida
+Mandato do Owner de 27/12/2026. Complementa as seções 2 e 3 sem alterar os princípios acima.
+
+- Quando há IA habilitada, a ação principal da tela é **elaborar minuta assistida**: uma chamada de IA, declarada na própria tela, lê o documento importado e os dados do processo e coloca o texto proposto no lugar da lacuna do modelo. A elaboração sem IA continua ao lado e inteira.
+- Cada texto proposto leva a própria origem na minuta: **extraído do documento importado**, **sugestão de redação** apoiada em trecho da fonte ou **sugestão técnica** sem apoio em documento.
+- A proposta não vira dado do processo, não satisfaz pendência e não libera emissão, mesmo que alguém apague a marca do texto. Decisão, ato, preço, consulta, habilitação, orçamento e conclusão nunca recebem valor proposto.
+- Documento trocado ou dado de base alterado invalida a proposta anterior; edição de pessoa só é substituída com confirmação.
+
+Contrato técnico, matriz de medição, limites e plano da próxima homologação: [`FAST_MINUTA_ASSISTIDA_COORDINATION.md`](../audits/FAST_MINUTA_ASSISTIDA_COORDINATION.md).
+Este adendo descreve o que foi construído e testado com IA simulada. Não registra implantação, homologação nem validação jurídica.

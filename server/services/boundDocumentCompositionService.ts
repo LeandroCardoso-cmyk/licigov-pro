@@ -14,6 +14,8 @@
  * Não grava, não chama IA, não altera etapa, não emite. A composição em si é a rota comum `institutionalTemplates.compose.generate`
  * (M1, idempotência, CAS de recomposição, confirmação ao substituir edição humana). Tenant-scoped: sujeito alheio ⇒ NOT_FOUND.
  */
+import { describeAssistedDraft, type AssistedDraftView } from "./authoring/assistedDraftService";
+import { hasProposableFields } from "./authoring/proposalContext";
 import type { AppliedDraftFact } from "../domain/institutionalTemplates/composer";
 import { TRPCError } from "@trpc/server";
 import { getLatestEmittedByOrigin } from "../db/officialDocuments";
@@ -94,6 +96,8 @@ export interface BoundDocumentCompositionView {
   readonly canCompose: boolean;
   readonly compositionBlockedReason: string | null;
   readonly reviewNotice: string;
+  /** MINUTA ASSISTIDA — se há o que propor e a situação das propostas já presentes na minuta. */
+  readonly assist?: AssistedDraftView | null;
   /** ADOPTION-FAST-01 — parecer pinado no M1 da minuta atual (termos do contrato); a recomposição repete os mesmos pins. */
   readonly legalOpinionId?: string | null;
   /**
@@ -216,7 +220,14 @@ export async function getBoundDocumentComposition(p: {
   const itemsQuantity = p.documentKind === "dfd" && catalog
     ? await getDemandQuantityView({ organizationId: p.organizationId, processId: p.processId, catalog, composed: state?.composedByTemplate && draftRow
       ? { content: draftRow.content, sourceChanged: state.revalidation.issues.some((i) => i.code === "SOURCE_CHANGED") } : null }) : null;
-  return { ...base, model, references, preflight, governed, textDivergences, itemsQuantity, draft: plainDraft(state), review, canCompose: blocked === null, compositionBlockedReason: blocked };
+  const view: BoundDocumentCompositionView = { ...base, model, references, preflight, governed, textDivergences, itemsQuantity, draft: plainDraft(state), review, canCompose: blocked === null, compositionBlockedReason: blocked };
+  // Na Contratação Direta as propostas continuam restritas ao DFD.
+  const offered = blocked === null && draftRow?.status !== "aprovado" && (subject.kind === "licitacao" || p.documentKind === "dfd");
+  const assist = await describeAssistedDraft(ports, {
+    organizationId: p.organizationId, processId: p.processId, documentKind: p.documentKind, aiNarratives: state?.composedByTemplate ? state.aiNarratives : [],
+    available: offered && hasProposableFields(view, p.documentKind),
+  });
+  return { ...view, assist };
 }
 
 /** `<variável>.<coluna>` (célula obrigatória ausente de um quadro) → `<variável>`: a captura reabre o quadro inteiro. */

@@ -5,6 +5,8 @@
  * consequência do fluxo. tenantProcedure, multi-tenant, timeline auditável.
  * Todo acesso ao Kernel ocorre via kernelAccessService (nos serviços).
  */
+import { TemplateWorkflowError } from "../services/institutionalTemplates/errors";
+import { loadAssistedNarratives } from "../services/authoring/assistedDraftService";
 import { proposeDfdFields, proposeDocumentFields } from "../services/authoring/dfdFieldProposalService";
 import type { PromotableKind } from "../services/documentPromotionService";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
@@ -247,6 +249,9 @@ export function profileIncompleteMessage(pending: ReadonlyArray<{ name: string; 
  */
 function templateConflictToTrpc(err: unknown): never {
   if (isTemplatePersistenceError(err, "CONFLICT")) throw new TRPCError({ code: "CONFLICT", message: err.message, cause: err });
+  // MINUTA ASSISTIDA — proposta vencida ou alheia: mesma resposta da rota comum de composição.
+  if (err instanceof TemplateWorkflowError && err.code === "STALE_STATE") throw new TRPCError({ code: "CONFLICT", message: err.message, cause: err });
+  if (err instanceof TemplateWorkflowError && err.code === "VALIDATION_FAILED") throw new TRPCError({ code: "BAD_REQUEST", message: err.message, cause: err });
   throw err;
 }
 
@@ -715,11 +720,21 @@ export const procurementProcessRouter = router({
 
   /** LICIGOV-FAST-PROCUREMENT-01 — a mesma proposta assistida, por documento (DFD, ETP ou TR). Não grava, não altera a minuta e não emite. */
   proposeDocumentFields: orgRoleProcedure("operator")
-    .input(z.object({ processId: z.string().min(1).max(20), documentKind: z.enum(DOCUMENT_PROPOSAL_KINDS), subjectKind: SUBJECT_KIND_INPUT, idempotencyKey: z.string().trim().min(8).max(128) }))
+    .input(z.object({
+      processId: z.string().min(1).max(20), documentKind: z.enum(DOCUMENT_PROPOSAL_KINDS), subjectKind: SUBJECT_KIND_INPUT, idempotencyKey: z.string().trim().min(8).max(128),
+      /** Só Edital: as escolhas da pessoa que definem o modelo (as mesmas de `generateNotice`). */
+      edital: z.object({
+        modality: z.enum(MODALITIES).optional(), form: z.enum(FORMS).optional(), platform: z.enum(PLATFORMS).optional(),
+        officialPins: z.object({ TR: TR_PIN.optional() }).strict().optional(), preliminaryPins: PRELIMINARY_PINS,
+      }).strict().optional(),
+    }))
     .mutation(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const process = await requireContractingSubject(input.processId, orgId, input.subjectKind);
+      if (input.documentKind === "edital" && process.kind !== "licitacao") throw new TRPCError({ code: "BAD_REQUEST", message: "O Edital não se aplica à Contratação Direta." });
+      const { modality, form, platform, officialPins, preliminaryPins } = input.edital ?? {};
       return proposeDocumentFields({
+        ...(input.documentKind === "edital" ? { edital: { params: await editalBoundaryParams(orgId, input.processId, { modality, form, platform }), officialPins, preliminaryPins } } : {}),
         documentKind: input.documentKind, organizationId: orgId, processId: input.processId, object: process.object, subjectKind: process.kind,
         actorUserId: ctx.user!.id, idempotencyKey: input.idempotencyKey, correlationId: ctx.correlationId,
       });
@@ -1054,6 +1069,8 @@ export const procurementProcessRouter = router({
       officialPins: z.object({ TR: TR_PIN.optional() }).strict().optional(),
       /** PROMPT 14.3 — minuta EXATA do TR (preliminar) para compor a MINUTA do Edital antes da emissão do TR; nunca emissível. */
       preliminaryPins: PRELIMINARY_PINS,
+      /** MINUTA ASSISTIDA — execução da proposta assistida deste Edital (só com modelo institucional; conferida no servidor). */
+      aiExecutionIds: z.array(z.string().min(1).max(20)).max(1).optional(),
       idempotencyKey: z.string().trim().min(1),
       ...REGENERATION_GUARD_FIELDS,
     }))
@@ -1067,20 +1084,24 @@ export const procurementProcessRouter = router({
         params: await editalBoundaryParams(orgId, input.processId, { modality: input.modality, form: input.form, platform: input.platform }),
         ...(input.officialPins?.TR ? { officialPins: { TR: input.officialPins.TR } } : {}),
         ...(input.preliminaryPins?.TR ? { preliminaryPins: { TR: input.preliminaryPins.TR } } : {}),
-        institutional: (p) => generateTemplatedDocument(
+        institutional: (p) => loadAssistedNarratives(getTemplateCompositionPorts(), { organizationId: orgId, processId: input.processId, documentKind: "edital", executionIds: input.aiExecutionIds }).then((assisted) => generateTemplatedDocument(
           // RECOMPOSIÇÃO governada (nova versão do rascunho): só com o hash do rascunho que a pessoa viu (+ confirmação se houver edição humana).
           // HOM20-PERSIST-01 — o mesmo hash permite ADOTAR o modelo sobre a minuta legada (nova versão; a anterior fica no histórico).
-          { ...p, ...(input.expectedContentHash ? { recompose: { expectedContentHash: input.expectedContentHash, ...(input.confirmReplace ? { confirmReplace: true } : {}) } } : {}) },
+          { ...p, ...assisted,
+            ...(input.expectedContentHash ? { recompose: { expectedContentHash: input.expectedContentHash, ...(input.confirmReplace ? { confirmReplace: true } : {}) } } : {}) },
           getTemplateCompositionPorts(),
-        ).catch(templateConflictToTrpc),
-        legacy: () => generateNotice({
+        )).catch(templateConflictToTrpc),
+        legacy: async () => {
+          if (input.aiExecutionIds?.length) throw new TRPCError({ code: "BAD_REQUEST", message: "A minuta assistida só se aplica ao Edital com modelo institucional vinculado." });
+          return generateNotice({
           organizationId: orgId, processId: input.processId, object: input.object,
           modality: input.modality, form: input.form, platform: input.platform,
           judgmentCriterion: input.judgmentCriterion, executionRegime: input.executionRegime,
           confirmParameterChange: input.confirmParameterChange, correlationId: ctx.correlationId,
           idempotencyKey: input.idempotencyKey, actorUserId: ctx.user!.id,
           confirmReplace: input.confirmReplace, expectedContentHash: input.expectedContentHash,
-        }),
+          });
+        },
       });
       if (routed.mode === "INSTITUTIONAL_TEMPLATE") {
         const document = await getGeneratedDocumentByKind(input.processId, orgId, "edital");

@@ -609,7 +609,7 @@ export interface ReviewStateView {
   structuralDeviations: readonly DeviationView[];
   /** Campos de SISTEMA do ciclo de vida (ex.: data de emissão): informativo; atribuídos no ato oficial da emissão. */
   lateBound?: readonly { variable: string; label: string; message: string }[];
-  aiNarratives: readonly { slotKey: string; executionId: string; humanAccepted: boolean }[];
+  aiNarratives: readonly { slotKey: string; executionId: string; humanAccepted: boolean; /** Ausentes em respostas anteriores ao aceite na tela. */ outputHash?: string; label?: string }[];
   /** E2 — ausente em respostas anteriores à resolução por trecho (o painel cai no aviso genérico de marcadores). */
   slots?: readonly SlotView[];
   revalidation: { status: "PASSED" | "BLOCKED"; issues: readonly { code: string; path: string; message: string }[] };
@@ -750,6 +750,9 @@ export function reviewReadiness(r: ReviewStateView | undefined): { ready: boolea
   }
   return { ready: blockers.length === 0, blockers, technical, notices };
 }
+
+/** Trechos do modelo escritos pela IA que ainda esperam aceite de pessoa. Proposta de campo (`campo:`) não se aceita: o dado é registrado no processo. */
+export const narrativesAwaitingAcceptance = (r: ReviewStateView) => r.aiNarratives.flatMap((n) => (!n.humanAccepted && !n.slotKey.startsWith("campo:") && n.outputHash ? [{ ...n, outputHash: n.outputHash }] : []));
 
 export interface AckOutcome { blockId: string; ok: boolean; error?: string }
 export const summarizeAcks = (o: readonly AckOutcome[]): { done: number; failed: AckOutcome[] } => ({ done: o.filter((x) => x.ok).length, failed: o.filter((x) => !x.ok) });

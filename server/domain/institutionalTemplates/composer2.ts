@@ -15,6 +15,8 @@
  * Valores de CONTROLE (`renderable=false`) participam de condições e validações (`requiredWhen`) e nunca viram texto.
  * Mesma entrada canônica ⇒ mesmo texto, mesmo `composedOutputHash`, mesmo `manifestHash`.
  */
+import { SUGGESTION_MARK, fieldSuggestionKey, suggestionText } from "./assistedDraft";
+import { slotPolicy } from "./slotResolution";
 import { preliminaryReferenceText, type PreliminaryDocumentPin, type PreliminaryDocumentReference } from "./preliminaryReference";
 import { BUDGET_VARIABLE, assessBudgetItemsCoherence, budgetItemsDivergenceMark, type BudgetItemsCoherence } from "./budgetItemsCoherence";
 import { flagUnverifiedAmounts } from "../aiNumericAuthority";
@@ -202,6 +204,8 @@ interface ECtx {
   /** PROMPT 14.3 (Frente D) — coerência BUDGET × ITEMS dos valores resolvidos (divergência ⇒ marcador junto do valor declarado). */
   readonly coherence: BudgetItemsCoherence;
   readonly narratives: ReadonlyMap<string, AiNarrativeOutput>;
+  /** MINUTA ASSISTIDA — propostas já registradas no M1 e já mostradas junto de uma decisão pendente (uma vez cada). */
+  readonly suggested: { readonly recorded: Set<string>; readonly besidePending: Set<string> };
   /** false ⇒ expansão "de rascunho" (ramo excluído): não registra decisões, referências, fragmentos nem narrativas. */
   readonly record: boolean;
   readonly issues: ComposeIssue[];
@@ -312,6 +316,8 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
           break;
         }
         if (v === undefined && ctx.gaps.has(x.name)) {
+          const suggestion = fieldSuggestion(def, ctx);
+          if (suggestion) { pushStr(out, suggestion); break; }
           // HOM20-COMP-01 — lacuna da minuta progressiva: SEMPRE marcador `[REVISAR: …]` (nunca o texto governado de ausência opcional).
           pushStr(out, def.type === "document_ref" && def.documentKind ? draftReferenceGapMark(DOC_REF_KIND_LABEL[def.documentKind]) : draftGapMark(def, x.name));
           break;
@@ -336,18 +342,81 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
   return out;
 }
 
+/** MINUTA ASSISTIDA — proposta para a variável em LACUNA, com o marcador da sua origem; registrada no M1 sem aceite. Sem proposta válida ⇒ `null`. */
+function fieldSuggestion(def: VariableDef2, ctx: ECtx): string | null {
+  const slotKey = fieldSuggestionKey(def.name);
+  const out = ctx.gaps.has(def.name) ? ctx.narratives.get(slotKey) : undefined;
+  const text = out?.kind ? suggestionText(def, out.text, out.kind) : null;
+  if (!out?.kind || !text) return null;
+  if (ctx.record && !ctx.suggested.recorded.has(slotKey)) {
+    ctx.suggested.recorded.add(slotKey);
+    ctx.ai.push({ slotKey, executionId: out.executionId, outputHash: sha256Hex(out.text), humanAccepted: false });
+  }
+  return `${flagUnverifiedAmounts(text, ctx.allowedCents).prose} ${SUGGESTION_MARK[out.kind]}`;
+}
+
+/** Variáveis e trechos de IA que uma subárvore escreveria, na ordem do modelo. */
+function writtenBy(nodes: readonly TemplateNode2[]): Array<{ readonly variable: string } | { readonly slot: { readonly slotKey: string; readonly maxTokens: number } }> {
+  const out: ReturnType<typeof writtenBy> = [];
+  const inl = (xs: readonly Inline2[]): void => xs.forEach((x) => {
+    if (x.t === "var") out.push({ variable: x.name });
+    else if (x.t === "aiSlot") out.push({ slot: x });
+    else if (x.t === "strong" || x.t === "em") inl(x.v);
+    else if (x.t === "when") inl(x.then);
+  });
+  const walk = (ns: readonly TemplateNode2[]): void => ns.forEach((n) => {
+    switch (n.t) {
+      case "heading": inl(n.text); break;
+      case "paragraph": inl(n.inline); break;
+      case "list": n.items.forEach(walk); break;
+      case "table": n.rows.forEach((r) => r.forEach(inl)); break;
+      case "dataTable": out.push({ variable: n.source }); break;
+      case "section": case "annex": walk(n.children); break;
+      case "conditional": walk(n.then); walk(n.else ?? []); break;
+      case "choice": n.branches.forEach((b) => walk(b.children)); break;
+      case "aiSlot": out.push({ slot: n }); break;
+      default: break;
+    }
+  });
+  walk(nodes);
+  return out;
+}
+
+/**
+ * Trecho suprimido por decisão pendente: a decisão continua com a pessoa e nenhum ramo é escolhido, mas a proposta para os campos do trecho aparece
+ * logo abaixo do marcador, identificada como condicional. Sem propostas ⇒ nada muda.
+ */
+function suggestionsBesidePending(nodes: readonly TemplateNode2[], ctx: ECtx): RNode[] {
+  if (ctx.narratives.size === 0) return [];
+  return writtenBy(nodes).flatMap((w): RNode[] => {
+    const def = "variable" in w ? findVariable2(ctx.catalog, w.variable) : undefined;
+    const key = "variable" in w ? fieldSuggestionKey(w.variable) : w.slot.slotKey;
+    if (ctx.suggested.besidePending.has(key) || !ctx.narratives.get(key)?.kind) return [];
+    const text = "variable" in w ? (def ? fieldSuggestion(def, ctx) : null) : aiNarrativeText(w.slot, `pending.${key}`, ctx);
+    if (!text) return [];
+    if (ctx.record) ctx.suggested.besidePending.add(key);
+    const label = "variable" in w ? labelOfVariable(def, w.variable) : slotPolicy(key).label;
+    return [{ k: "paragraph", text: [`Texto sugerido para “${label}”, se este trecho for aplicável: ${text}`], num: null }];
+  });
+}
+
 /** Texto de uma narrativa de IA para um slot (bloco ou inline): limite de palavras, sem autoridade numérica, registrada no M1. */
 function aiNarrativeText(slot: { readonly slotKey: string; readonly maxTokens: number }, path: string, ctx: ECtx): string | null {
   const out = ctx.narratives.get(slot.slotKey);
   if (!out) return PENDING_AI_SLOT_MARK(slot.slotKey);
   if (narrativeWordCount(out.text) > slot.maxTokens) {
+    // Proposta assistida longa demais não impede a minuta: o trecho continua pendente.
+    if (out.kind) return PENDING_AI_SLOT_MARK(slot.slotKey);
     if (ctx.record) ctx.issues.push({ code: "AI_OUTPUT_INVALID", path, message: `narrativa do slot "${slot.slotKey}" excede ${slot.maxTokens} palavras` });
     return null;
   }
   // A IA não cria autoridade numérica: valor monetário fora do quadro canônico recebe [REVISAR…].
   const { prose } = flagUnverifiedAmounts(neutralizeNarrative(out.text), ctx.allowedCents);
-  if (ctx.record) ctx.ai.push({ slotKey: slot.slotKey, executionId: out.executionId, outputHash: sha256Hex(out.text), humanAccepted: false });
-  return prose || null;
+  if (ctx.record && !(out.kind && ctx.suggested.recorded.has(slot.slotKey))) {
+    if (out.kind) ctx.suggested.recorded.add(slot.slotKey);
+    ctx.ai.push({ slotKey: slot.slotKey, executionId: out.executionId, outputHash: sha256Hex(out.text), humanAccepted: false });
+  }
+  return prose && out.kind ? `${prose} ${SUGGESTION_MARK[out.kind]}` : prose || null;
 }
 
 /** Variável única que todos os ramos de um grupo excludente testam por igualdade (`{ variables }`), ou nada (fail-closed no chamador). */
@@ -449,7 +518,9 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
     case "dataTable": {
       const def = findVariable2(ctx.catalog, n.source);
       const rows = ctx.values[n.source] as readonly Record<string, unknown>[] | undefined;
-      if (def && rows === undefined && ctx.gaps.has(n.source)) return [{ k: "paragraph", text: [draftGapMark(def, n.source)], num: null }];
+      // O texto extraído já apareceu no primeiro quadro; o segundo pede outra coisa (ex.: enquadramento de cada item) e a repetição pareceria respondê-la.
+      const shownAbove = ctx.suggested.recorded.has(fieldSuggestionKey(n.source));
+      if (def && rows === undefined && ctx.gaps.has(n.source)) return [{ k: "paragraph", text: [(shownAbove ? null : fieldSuggestion(def, ctx)) ?? draftGapMark(def, n.source)], num: null }];
       if (!def || rows === undefined) return [{ k: "paragraph", text: [def?.absentText ?? draftGapMark(def, n.tableKey)], num: null }];
       // HOM20-COMP-01 — coluna condicionada a decisão PENDENTE: não é exibida (nunca presume, ex.: orçamento sigiloso) e o marcador fica explícito.
       const pendingColumns: string[] = [];
@@ -489,7 +560,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
         const marker: RNode[] = [{ k: "paragraph", text: [pendingMarkFor(pend, path, ctx)], num: null }];
         collectAnchors(n.then, ctx.suppressedAnchors); collectAnchors(n.else ?? [], ctx.suppressedAnchors);
         if (ctx.record) ctx.blocks.push({ blockId: path, includedAnchor: anchorOf(marker), excludedAnchor: null });
-        return marker;
+        return [...marker, ...suggestionsBesidePending([...n.then, ...(n.else ?? [])], ctx)];
       }
       const ev = evaluateCondition2(n.when, ctx.values, `${path}.when`);
       const chosen = ev.result ? n.then : (n.else ?? []);
@@ -509,7 +580,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
         n.branches.forEach((b) => collectAnchors(b.children, ctx.suppressedAnchors));
         const included = expandNodes(pendingChoiceNodes(n.branches, pendingMarkFor(pend, path, ctx)), `${path}.pending`, ctx);
         if (ctx.record) ctx.blocks.push({ blockId: `${path}.pending`, includedAnchor: anchorOf(included), excludedAnchor: null });
-        return included;
+        return [...included, ...suggestionsBesidePending(n.branches.flatMap((b) => b.children), ctx)];
       }
       const evals = n.branches.map((b, i) => evaluateCondition2(b.when, ctx.values, `${path}.branches[${i}].when`));
       const hits = evals.map((e, i) => (e.result ? i : -1)).filter((i) => i >= 0);
@@ -821,14 +892,14 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
 
   // 4. Referências oficiais e narrativas de IA: mesmo tenant, pins completos, slots existentes no AST.
   const reqs = templateRequirements2(ast.root);
-  const pins = pinsAndNarrativesCheck(req, reqs.aiSlots);
+  const pins = pinsAndNarrativesCheck(req, reqs.aiSlots, new Set(catalog.vars.map((v) => fieldSuggestionKey(v.name))));
   if (pins.issues.length) return { ok: false, issues: pins.issues };
 
   // 5. Expansão → numeração → serialização.
   const ectx: ECtx = {
     catalog, values: resolved.value.values, allowedCents: canonicalCents2(catalog, resolved.value.values),
     docPins: req.officialDocuments, prelimPins: req.preliminaryDocuments ?? {}, prelimRefs: new Map(),
-    coherence: assessBudgetItemsCoherence(resolved.value.values), narratives: pins.narratives, record: true,
+    coherence: assessBudgetItemsCoherence(resolved.value.values), narratives: pins.narratives, suggested: { recorded: new Set(), besidePending: new Set() }, record: true,
     issues: [], decisions: [], refs: new Map(), ai: [], fragments: [], blocks: [], annexes: [],
     lateBound: new Set(resolved.value.lateBound), lateBoundRefs: new Map(),
     gaps: new Set(resolved.value.gaps.missingValues), undecided: new Set(resolved.value.gaps.pendingDecisions), pending: { count: 0 }, suppressedAnchors: new Set(),

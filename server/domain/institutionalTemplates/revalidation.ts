@@ -16,6 +16,7 @@
  * O M2 é DERIVADO do M1 (INSERT-only; o M1 nunca é reescrito) com `documentContentHash`, `humanEditRefs` e o registro
  * da revalidação (`checkedAt` fora de qualquer hash). Id do M2 determinístico ⇒ retry da transação não duplica efeito.
  */
+import { isFieldSuggestion } from "./assistedDraft";
 import { sha256Hex } from "../canonicalJson";
 import type { ComposedDocument, ComposeIssue } from "./composer";
 import {
@@ -162,14 +163,21 @@ export function changedAuthorities(m1: GenerationManifest, current: GenerationMa
  * Sem mudança de fonte o comportamento legado permanece (rascunho diferente ⇒ CONFLICT). As demais garantias são as da recomposição existente
  * (origem modelo, nada emitido/aprovado, CAS do conteúdo visto, confirmação de edição humana, histórico append-only). Pura e determinística.
  */
-export function sourceRefreshRecompositionAllowed(previous: GenerationManifest | null | undefined, next: GenerationManifest): boolean {
+export function sourceRefreshRecompositionAllowed(
+  previous: GenerationManifest | null | undefined, next: GenerationManifest, assistedExecutions: ReadonlySet<string> = new Set(),
+): boolean {
   if (!previous || previous.stage !== "GENERATION") return false;
   if (previous.organizationId !== next.organizationId) return false;
   if (previous.templateRevisionId !== next.templateRevisionId || previous.templateSemanticHash !== next.templateSemanticHash) return false;
   if (changedAuthorities(previous, next).length > 0) return true;
   // MINUTA PRIMEIRO — mesmas fontes e narrativas, mas o sistema passou a redigir o modelo de outra forma (ex.: afirmação sem registro virou
   // pendência). Sem este caminho, a minuta anterior ficaria recusada na emissão e sem como ser recomposta.
-  return previous.composedOutputHash !== next.composedOutputHash && JSON.stringify(previous.aiNarratives) === JSON.stringify(next.aiNarratives);
+  // MINUTA ASSISTIDA — proposta de campo (`campo:`) entra e sai da minuta por ação da pessoa; não é narrativa aceita de trecho do modelo.
+  // O mesmo vale para o trecho do modelo preenchido pela proposta assistida (`assistedExecutions`, conferidas no servidor).
+  const narratives = (m: GenerationManifest) => JSON.stringify(m.aiNarratives.filter((n) => !isFieldSuggestion(n.slotKey) && !assistedExecutions.has(n.executionId)));
+  if (narratives(previous) !== narratives(next)) return false;
+  // Proposta refeita com o mesmo texto sobre minuta editada: o pedido segue até a confirmação de substituição, em vez de virar conflito.
+  return previous.composedOutputHash !== next.composedOutputHash || JSON.stringify(previous.aiNarratives) !== JSON.stringify(next.aiNarratives);
 }
 
 /** Cadeia de edições: começa no texto composto, é contígua e termina exatamente no conteúdo emitido. */
