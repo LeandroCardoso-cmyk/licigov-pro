@@ -9,8 +9,8 @@
  *    escolhido (nunca há "padrão silencioso"); o trecho afetado recebe marcador explícito.
  *  - LACUNA TEXTUAL DIFERÍVEL: renderizável, sem papel de controle, não-referência documental e fora do que nunca é diferido.
  *    Ausente ⇒ marcador `[REVISAR: <rótulo> não informado]` — nunca zero, nunca "sigiloso", nunca valor presumido.
- *  - NUNCA DIFERIDO (continua MISSING_REQUIRED, fail-closed): o QUADRO DE ITENS (tabela da fonte ITEMS — sem itens não há minuta e
- *    nenhum item é omitido; células ausentes de itens existentes viram marcador), o CICLO DE VIDA e o RESULTADO (atos que só existem
+ *  - NUNCA DIFERIDO (continua MISSING_REQUIRED, fail-closed): o QUADRO DE ITENS (tabela da fonte ITEMS — nenhum item é omitido; células
+ *    ausentes de itens existentes viram marcador; só o escopo `absentItems` admite a minuta de processo ainda sem itens), o CICLO DE VIDA e o RESULTADO (atos que só existem
  *    após a emissão/adjudicação). Orçamento não concluído (valor/data-base) e derivados escalares de itens (ex.: regime de
  *    participação ainda não definido) são lacunas explícitas: dados ainda não produzidos na origem, representáveis sem inventar.
  *  - Tenant cruzado, referência corrompida e tipo de valor inválido continuam recusados antes desta política.
@@ -23,6 +23,7 @@ import type { Inline2, TemplateAST2, TemplateNode2 } from "./ast2";
 import type { ModelRules } from "./modelRules";
 import { ruleVariables } from "./modelRules";
 import type { VariableCatalog2, VariableDef2, VariableSource2 } from "./variableCatalog2";
+import { operationalLabel, operationalText } from "./operationalLabels";
 import { humanizeVariableName, parseCatalogDescription } from "./readingView";
 
 /** Fontes cuja ausência NUNCA é diferida na minuta: ciclo de vida e resultado (atos posteriores à emissão). */
@@ -72,24 +73,32 @@ export function controlVariables2(ast: TemplateAST2, catalog: VariableCatalog2, 
  *    id, versão, hash ou título é presumido; referência informada continua validada pelo pin exato (fail-closed).
  *  - `governedLifecycle`: no sujeito SEM máquina de ciclo de vida (ex.: workspace da Contratação Direta), a fonte LIFECYCLE é só um dado
  *    governado pré-existente (ex.: número do DFD), não ato posterior à emissão: sua ausência é lacuna. Campos late-bound não são afetados.
+ *  - `absentItems` (LICIGOV-FAST MINUTA PRIMEIRO): processo ainda SEM nenhum item cadastrado ⇒ o quadro de itens (e o de preços) vira lacuna explícita. Item
+ *    existente nunca é omitido e a quantidade prevista ausente fica pendente na própria linha; a emissão (STRICT, sem escopo) segue exigindo os itens (HD-01).
  */
 export interface ProgressiveScope {
   readonly absentDocumentRefs?: boolean;
   readonly governedLifecycle?: boolean;
+  readonly absentItems?: boolean;
 }
 
 /** Ausência obrigatória representável como lacuna textual na minuta (ver cabeçalho). */
 export function isDeferrableGap(def: VariableDef2, controls: ReadonlySet<string>, scope: ProgressiveScope = {}): boolean {
   if (!def.renderable || controls.has(def.name)) return false;
   if (def.type === "document_ref") return scope.absentDocumentRefs === true;
+  if ((def.source === "ITEMS" || def.source === "PRICE_RESEARCH") && def.type === "table") return scope.absentItems === true;
   if (def.source === "LIFECYCLE" && scope.governedLifecycle === true) return true;
   return !isNeverDeferred(def);
 }
 
 const clean = (s: string): string => s.replace(/[[\]\n\r]/g, " ").replace(/\s+/g, " ").trim();
-/** Rótulo legível (mesma regra da leitura integral DOC-UX-01): descrição do catálogo; senão o nome humanizado. */
-const labelOf = (def: VariableDef2 | undefined, name: string): string =>
-  clean(parseCatalogDescription(def?.description).label ?? humanizeVariableName(name));
+/** Rótulo que o servidor lê na minuta e na tela: descrição do catálogo sem notas de curadoria; senão o nome humanizado. */
+const labelOf = (def: VariableDef2 | undefined, name: string): string => {
+  const described = parseCatalogDescription(def?.description).label ?? "";
+  // Descrição só com nota de curadoria (termos): vale o trecho que descreve o dado, nunca a nota nem o código interno.
+  const fromNote = def && !operationalText(described) ? operationalLabel(def) : "";
+  return clean(operationalText(described) || (fromNote !== name ? fromNote : "") || described || humanizeVariableName(name));
+};
 
 /** Marcador de dado textual ausente na minuta progressiva (rótulo legível; o nome técnico fica no `draftGaps`). */
 export const draftGapMark = (def: VariableDef2 | undefined, name: string): string => `[REVISAR: ${labelOf(def, name)} não informado]`;

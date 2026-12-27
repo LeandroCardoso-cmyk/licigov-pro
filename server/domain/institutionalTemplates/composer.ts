@@ -91,6 +91,15 @@ export interface RevisionPin {
 export interface CanonicalSourceSnapshot {
   readonly organizationId: OrgId;
   readonly data: unknown;
+  /** MINUTA PRIMEIRO — dados desta fonte que vieram de outro registro do processo, só na minuta. Fora do digest: registrar o mesmo valor não a desatualiza. */
+  readonly draftFacts?: readonly AppliedDraftFact[];
+}
+
+/** Dado reaproveitado na minuta que ainda não está no registro usado pela emissão. */
+export interface AppliedDraftFact {
+  readonly variable: string;
+  readonly label: string;
+  readonly origin: string;
 }
 
 /** Pin exato de documento oficial (o que o `docRef` do AST referencia), com o tenant de onde foi lido. */

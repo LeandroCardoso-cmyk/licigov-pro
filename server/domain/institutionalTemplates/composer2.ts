@@ -28,7 +28,7 @@ import type {
   ProtectedFragment, StructuralBlock, TemplateComposeRequest,
 } from "./composer";
 import {
-  cell, deepFreeze, inlineText, isAbsent, manifestSourceRefs, MISSING_VALUE_MARK, narrativeWordCount, neutralizeNarrative,
+  cell, deepFreeze, inlineText, isAbsent, manifestSourceRefs, narrativeWordCount, neutralizeNarrative,
   PENDING_AI_SLOT_MARK, pinIssues, pinsAndNarrativesCheck, readCatalogPath, sealComposedManifest,
 } from "./composerShared";
 import { conditionVariables, evaluateCondition2, type Cond2 } from "./conditionalDsl2";
@@ -36,6 +36,7 @@ import { evaluateModelRules, ruleVariables, validateModelRules } from "./modelRu
 import type { AiNarrativeRef, AnnexRef, ConditionalDecisionRef, DeferredPublicationRef, OfficialDocumentReference } from "./manifest";
 import { LATE_BOUND_PENDING, isLateBoundVariable, lateBoundMarker, type LateBoundRef } from "./lifecycleLateBound";
 import { CONTENT_PENDING_VARIABLES, isContentPendingVariable } from "./contentPending";
+import { guardUnprovenClaims } from "./unprovenClaims";
 import { validateTemplateRevision } from "./revision";
 import { templateHash } from "./semanticHash";
 import { organizationIssues, sameOrganizationIssues } from "./tenant";
@@ -223,6 +224,11 @@ interface ECtx {
    * âncoras viram marcador; qualquer outra remissão a alvo não renderizado continua sendo erro estrutural (`XREF_TARGET_NOT_RENDERED`).
    */
   readonly suppressedAnchors: Set<string>;
+  /**
+   * LICIGOV-FAST MINUTA PRIMEIRO — só na minuta PROGRESSIVA: decisões que o catálogo não marca como obrigatórias, mas das quais um grupo excludente
+   * alcançado depende. Sem elas nenhum ramo é escolhido e o trecho recebe o marcador de decisão pendente. Ausente (STRICT) ⇒ recusa.
+   */
+  readonly pendingChoices?: Set<string>;
   /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — `docRef` sem pin vira lacuna explícita (só PROGRESSIVE com `absentDocumentRefs`). */
   readonly deferRefs?: boolean;
 }
@@ -315,7 +321,7 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
           // R1 (gate do PR #342): a pendência NÃO é campo do manifesto (formato M1/M2 inalterado ⇒ leitores anteriores compatíveis); o
           // registro auditável é o próprio texto com o marcador, selado por `composedOutputHash` (M1) e `documentContentHash` (M2).
           const pending = isContentPendingVariable(def) ? CONTENT_PENDING_VARIABLES[def.name]!.absentText : undefined;
-          pushStr(out, def.absentText ?? pending ?? MISSING_VALUE_MARK(x.name));
+          pushStr(out, def.absentText ?? pending ?? draftGapMark(def, x.name));
           break;
         }
         const text = formatValue2(def, v);
@@ -348,6 +354,16 @@ function aiNarrativeText(slot: { readonly slotKey: string; readonly maxTokens: n
 function choiceControlVariables(branches: readonly { readonly when: Cond2 }[]): { variables?: readonly string[] } {
   const vars = new Set(branches.map((b) => (b.when.op === "eq" ? b.when.var : null)));
   return vars.size === 1 && !vars.has(null) ? { variables: [...vars] as string[] } : {};
+}
+
+/** Minuta progressiva: a decisão única, ainda não registrada, de um grupo `exactly-one` (registrada como pendente). Pendência informativa tem regra própria. */
+function absentChoiceControl(n: { readonly mode: string; readonly branches: readonly { readonly when: Cond2 }[] }, ctx: ECtx): readonly string[] {
+  if (!ctx.pendingChoices || n.mode !== "exactly-one") return [];
+  const [name] = choiceControlVariables(n.branches).variables ?? [];
+  const def = name === undefined ? undefined : findVariable2(ctx.catalog, name);
+  if (!def || ctx.values[def.name] !== undefined || isContentPendingVariable(def)) return [];
+  if (ctx.record) ctx.pendingChoices.add(def.name);
+  return [def.name];
 }
 
 /**
@@ -418,7 +434,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
     case "heading":
       return [{ k: "heading", level: n.level, text: expandInlines(n.text, `${path}.text`, ctx) }];
     case "paragraph": {
-      const text = expandInlines(n.inline, `${path}.inline`, ctx);
+      const text = expandInlines(guardUnprovenClaims(n.inline, ctx.values), `${path}.inline`, ctx);
       const kind = n.numbered === true ? "decimal" : n.numbered === "alpha" ? "alpha" : n.numbered === "seq" ? "seq" : null;
       return [{ k: "paragraph", text, num: kind ? { kind, level: n.level ?? 1 } : null, ...(n.anchor ? { anchor: n.anchor } : {}) }];
     }
@@ -434,7 +450,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
       const def = findVariable2(ctx.catalog, n.source);
       const rows = ctx.values[n.source] as readonly Record<string, unknown>[] | undefined;
       if (def && rows === undefined && ctx.gaps.has(n.source)) return [{ k: "paragraph", text: [draftGapMark(def, n.source)], num: null }];
-      if (!def || rows === undefined) return [{ k: "paragraph", text: [def?.absentText ?? MISSING_VALUE_MARK(n.tableKey)], num: null }];
+      if (!def || rows === undefined) return [{ k: "paragraph", text: [def?.absentText ?? draftGapMark(def, n.tableKey)], num: null }];
       // HOM20-COMP-01 — coluna condicionada a decisão PENDENTE: não é exibida (nunca presume, ex.: orçamento sigiloso) e o marcador fica explícito.
       const pendingColumns: string[] = [];
       // Colunas condicionais (ex.: valores estimados só com orçamento público): a condição é avaliada UMA vez por tabela.
@@ -487,7 +503,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
       return included;
     }
     case "choice": {
-      const pend = [...new Set(n.branches.flatMap((b) => pendingOf(b.when, ctx)))].sort();
+      const pend = [...new Set([...n.branches.flatMap((b) => pendingOf(b.when, ctx)), ...absentChoiceControl(n, ctx)])].sort();
       if (pend.length) {
         // HOM20-COMP-01 — grupo excludente cuja decisão está pendente: alternativas PRESERVADAS no modelo, nenhuma escolhida; marcador na forma comum.
         n.branches.forEach((b) => collectAnchors(b.children, ctx.suppressedAnchors));
@@ -816,6 +832,7 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
     issues: [], decisions: [], refs: new Map(), ai: [], fragments: [], blocks: [], annexes: [],
     lateBound: new Set(resolved.value.lateBound), lateBoundRefs: new Map(),
     gaps: new Set(resolved.value.gaps.missingValues), undecided: new Set(resolved.value.gaps.pendingDecisions), pending: { count: 0 }, suppressedAnchors: new Set(),
+    ...(progressive ? { pendingChoices: new Set<string>() } : {}),
     deferRefs: progressive?.scope?.absentDocumentRefs === true,
   };
   const tree = expandNodes(ast.root, "root", ectx);
@@ -856,6 +873,7 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
       })),
     };
   }
+  const gaps: DraftGaps = { ...resolved.value.gaps, pendingDecisions: [...new Set([...resolved.value.gaps.pendingDecisions, ...(ectx.pendingChoices ?? [])])].sort() };
   const text = `${[...body, ...annexBlocks].join("\n\n")}\n`;
   const composedOutputHash = sha256Hex(text);
 
@@ -882,7 +900,7 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
       protectedFragments: sctx.fragments,
       structuralBlocks: ectx.blocks,
       values: resolved.value.values,
-      ...(progressive && hasGaps(resolved.value.gaps) ? { draftGaps: resolved.value.gaps } : {}),
+      ...(progressive && hasGaps(gaps) ? { draftGaps: gaps } : {}),
     }),
   };
 }

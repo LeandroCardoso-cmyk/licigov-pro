@@ -61,6 +61,7 @@ export default function DraftEditor({ processId, kind, content, contentHash, onD
   const invalidate = () => {
     utils.procurementProcess.reviewableDraft.invalidate({ processId, kind });
     utils.procurementProcess.officialSummary.invalidate({ processId, kind });
+    utils.procurementProcess.boundTemplateComposition.invalidate();   // hash da minuta usado ao recompor pelo modelo
   };
 
   const save = trpc.procurementProcess.saveReviewableDraft.useMutation({

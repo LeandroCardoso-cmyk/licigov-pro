@@ -180,6 +180,7 @@ export function pendingResolutionHint(name: string): string | null {
   if (/^(controle\.orcamentoSigilosoSimNao|controle\.dataDivulgacaoPrevista|julgamento\.momentoDivulgacaoOrcamento)$/.test(name)) return "Divulgação do orçamento (cartão de orçamento desta aba)";
   if (/^julgamento\.(dataOrcamentoEstimado|valorEstimado)$/.test(name)) return "Data-base do orçamento (cartão de orçamento desta aba) e Itens da contratação";
   if (name.startsWith("processo.quadroItensContratacao")) return "Itens da contratação (aba própria)";
+  if (/^contratacao\.(gestor|fiscal)Contrato$/.test(name)) return "Em “Parâmetros estruturados da contratação”, na aba do TR";
   if (name.startsWith("politica.")) return "Perfil de Licitações do órgão";
   return null;
 }

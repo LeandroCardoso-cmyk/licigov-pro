@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  TR_PRELIMINARY_NOTICE, bridgeAllowsGeneration, composedTrDraftSelectionId, isPreliminaryTrPin, trDraftPinOf, trDraftSelectionId, trPinOf, trPinsPayload,
+  TR_PRELIMINARY_NOTICE, bridgeAllowsGeneration, composedTrDraftSelectionId, isPreliminaryTrPin, soleTrSelectionId, TR_SOLE_SELECTION_NOTICE, trDraftPinOf, trDraftSelectionId, trPinOf, trPinsPayload,
   type TemplateResolutionView, type TrCandidateView, type TrDraftCandidateView,
 } from "@/lib/editalTemplateBridge";
 import { canRecomposeDraft, reviewReadiness, revalidationIssueMessage, type ReviewStateView } from "@/lib/editalPreparation";
@@ -42,6 +42,14 @@ describe("lógica pura da referência preliminar", () => {
     expect(bridgeAllowsGeneration(BOUND, trDraftPinOf(draft())).allowed).toBe(true);
     expect(bridgeAllowsGeneration(BOUND, null, true).allowed).toBe(false);
   });
+  it("MINUTA PRIMEIRO — TR já selecionado só quando não há o que escolher; devolvida, sem versão ou em dúvida ficam para a pessoa", () => {
+    expect(soleTrSelectionId([], draft())).toBe(trDraftSelectionId(draft()));
+    expect(soleTrSelectionId([official()], draft())).toBe("od2");                                           // o oficial é a referência que permite emitir
+    expect(soleTrSelectionId([official(), official({ documentId: "od1", current: false })], null)).toBe("od2");
+    expect(soleTrSelectionId([official(), official({ documentId: "od3" })], draft())).toBeNull();
+    expect(soleTrSelectionId([official({ current: false })], draft())).toBeNull();
+    for (const d of [null, draft({ draftStatus: "rejeitado" }), draft({ revision: null })]) expect(soleTrSelectionId([], d)).toBeNull();
+  });
   it("reabertura: só reseleciona a minuta usada se ela ainda for EXATAMENTE a vigente (id + versão + hash)", () => {
     const pin = { documentId: "gd-tr-1", revision: 3, contentHash: "d".repeat(64) };
     expect(composedTrDraftSelectionId(draft(), pin)).toBe(trDraftSelectionId(draft()));
@@ -55,6 +63,11 @@ describe("EditalTemplateBridgeCard com minuta do TR", () => {
     const html = h({ resolution: BOUND, candidates: [official()], selectedTrId: null, onSelectTr: () => undefined, draftCandidate: draft() });
     for (const t of ['data-reference="OFFICIAL"', 'data-reference="PRELIMINARY"', "Minuta preliminar do TR", "versão 3", "em revisão", "ainda não emitida oficialmente"]) expect(html, t).toContain(t);
     expect(html).not.toContain("TR_OFICIAL_EXATO_NECESSARIO");
+  });
+  it("seleção automática é declarada na tela e continua trocável", () => {
+    const props = { resolution: BOUND, candidates: [], selectedTrId: trDraftSelectionId(draft()), onSelectTr: () => undefined, draftCandidate: draft() };
+    expect(h({ ...props, soleSelection: true })).toContain(TR_SOLE_SELECTION_NOTICE);
+    expect(h(props)).not.toContain(TR_SOLE_SELECTION_NOTICE);
   });
   it("sem TR oficial emitido, mas com minuta: não exibe o erro de TR obrigatório; selecionada ⇒ aviso de pendência só de emissão", () => {
     const html = h({ resolution: BOUND, candidates: [], selectedTrId: trDraftSelectionId(draft()), onSelectTr: () => undefined, draftCandidate: draft() });

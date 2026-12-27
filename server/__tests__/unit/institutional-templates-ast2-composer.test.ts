@@ -7,7 +7,7 @@ import {
   validateManifest, validateAnyTemplateAst, type TemplateAST2, type VariableCatalog2, type TemplateNode2,
 } from "../../domain/institutionalTemplates";
 import {
-  composeTemplate, MISSING_VALUE_MARK, PENDING_AI_SLOT_MARK, type ComposedDocument, type TemplateComposeRequest,
+  composeTemplate, PENDING_AI_SLOT_MARK, type ComposedDocument, type TemplateComposeRequest,
 } from "../../domain/institutionalTemplates/composer";
 import { changedAuthorities, revalidateForIssuance } from "../../domain/institutionalTemplates/revalidation";
 import { buildInstitutionalModel, renderInstitutionalDOCX, renderInstitutionalPDF } from "../../services/documentConverter";
@@ -268,7 +268,7 @@ describe("composer v2 — tenant, status, determinismo e replay", () => {
 
   it("variável opcional ausente vira marca explícita de revisão, nunca vazio silencioso", () => {
     const src = canonicalSources2(ORG_A, { IDENTITY: { organizationName: "Órgão Sintético" } });
-    expect(compose({ sources: src }).content.text).toContain(MISSING_VALUE_MARK("orgao.cnpj"));
+    expect(compose({ sources: src }).content.text).toMatch(/\[REVISAR: (?!orgao\.)[^\]]+ não informado\]/)   // rótulo legível, nunca o nome técnico;
   });
 
   it("o texto de saída nunca contém marcações de macro nem placeholders não resolvidos", () => {

@@ -259,7 +259,7 @@ describe("UX — SSR da preparação (progressive disclosure)", () => {
     expect(out).toContain("Ver decisões agora");
     expect(out).toContain("Campo f");                           // não esconder informação: os campos estão no DOM (apenas recolhidos)
     // blockers principais continuam visíveis, fora do recolhimento
-    expect(out).toContain("Selecionar TR oficial");
+    expect(out).toContain("Selecionar TR</a>");
     expect(out).toContain("Complete a configuração única do órgão");
     expect(out).toContain("Dados a resolver na origem");
   });

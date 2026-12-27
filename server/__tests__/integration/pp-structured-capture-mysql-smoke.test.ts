@@ -162,7 +162,9 @@ describe.skipIf(!DB)("PP-STRUCTURED-CAPTURE-01 — quadros da Pesquisa de Preço
     // defeito original: nenhum campo de quadro era oferecido (a PP só mostrava [REVISAR]); agora ambos são
     const names = v.governed.blockingFields.map((f: any) => f.name);
     expect(names).toEqual(expect.arrayContaining(TABLES));
-    expect(v.preflight.missingValues).toEqual(expect.arrayContaining(TABLES));
+    // MINUTA PRIMEIRO: as cotações cadastradas já formam linhas na minuta, com as células da pessoa pendentes; o quadro de parâmetros segue ausente.
+    expect(v.preflight.missingValues).toContain(TABLES[1]); expect(v.preflight.missingValues).not.toContain(TABLES[0]);
+    expect(v.preflight.missingTableCells).toEqual(expect.arrayContaining([`${TABLES[0]}.inciso`, `${TABLES[0]}.situacao`]));
     const fontes = field(v, TABLES[0]); const params = field(v, TABLES[1]);
     expect(fontes.label).not.toMatch(/PENDENTE|não executadas/);
     expect(fontes.type).toBe("table"); expect(fontes.columns!.map((c) => c.key)).toEqual(["numero", "item", "inciso", "fonte", "dataAcesso", "precoUnitario", "documentoSuporte", "situacao"]);
@@ -180,12 +182,13 @@ describe.skipIf(!DB)("PP-STRUCTURED-CAPTURE-01 — quadros da Pesquisa de Preço
     expect(params.suggestedRows!.every((r) => r.utilizado === undefined)).toBe(true);
     // fontes com origem própria seguem fora da captura genérica
     for (const own of ["controle.orcamentoSigilosoSimNao", "julgamento.valorEstimado", "julgamento.dataOrcamentoEstimado"]) expect(names, own).not.toContain(own);
-    // a PP já elabora (minuta) com [REVISAR] nos quadros: nada fabricado
+    // a PP já elabora com as cotações cadastradas e [REVISAR] no que falta: nada fabricado
     const mgr = await caller(m, ORG);
     await mgr.institutionalTemplates.compose.generate({ processId: w.processId, documentKind: "pesquisa_precos", documentType: "pesquisa_precos", scope: {}, title: "PP (sintético)" } as any);
     const before = (await rows<{ content: string }>("SELECT content FROM generated_documents WHERE organization_id = ? AND process_id = ? AND kind = 'pesquisa_precos'", [ORG, w.processId]))[0].content;
     expect(before).toMatch(/\[REVISAR/);
-    expect(before).not.toContain("Fornecedor A");
+    expect(before).toContain("Fornecedor A");
+    expect(before).not.toMatch(/Fornecedor Fictício|Fornecedor de outro órgão/);
   }, 400_000);
 
   it("PC-2 — dados inválidos, incompletos e concorrentes: a tela explica e o servidor recusa; CAS, replay, RBAC e tenant", async () => {

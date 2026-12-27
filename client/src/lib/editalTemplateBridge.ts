@@ -27,9 +27,9 @@ export const MODEL_NOT_ENABLED_HINT =
 export const PARAMETERS_INCOMPLETE_HINT =
   "Defina modalidade, forma e plataforma do Edital para que um modelo institucional compatível possa ser localizado.";
 export const TR_OFICIAL_EXATO_NECESSARIO = "TR_OFICIAL_EXATO_NECESSARIO";
-export const TR_REQUIRED_MESSAGE = "Para gerar com o modelo institucional é necessário confirmar um TR oficial emitido (versão exata) ou a minuta exata do TR. Gere a minuta do TR deste processo antes.";
-/** Há TR oficial vigente listado, mas nenhum selecionado: a orientação é SELECIONAR (não emitir de novo). */
-export const TR_SELECT_MESSAGE = "Selecione acima o TR oficial emitido que servirá de base para o Edital (versão exata).";
+export const TR_REQUIRED_MESSAGE = "Para gerar com o modelo institucional é necessário um TR do processo: a minuta já basta para elaborar. Gere a minuta do TR deste processo antes.";
+/** Há TR listado (oficial ou minuta), mas nenhum selecionado: a orientação é SELECIONAR (não emitir de novo). */
+export const TR_SELECT_MESSAGE = "Selecione acima o TR que servirá de base para o Edital: o oficial emitido ou a minuta atual.";
 
 const SCOPE_LABEL: Record<string, string> = {
   pregao: "Pregão", concorrencia: "Concorrência", leilao: "Leilão", concurso: "Concurso", "chamada-publica": "Chamada Pública",
@@ -94,6 +94,17 @@ export function trDraftPinOf(candidate: TrDraftCandidateView | undefined | null,
     ...(isReturnedTrDraft(candidate) ? { acknowledgeReturnedForAdjustments: true as const } : {}),
   };
 }
+
+/**
+ * LICIGOV-FAST MINUTA PRIMEIRO — TR já selecionado quando a referência é inequívoca: o único TR oficial vigente ou, sem nenhum oficial, a minuta
+ * atual com versão confirmada. Minuta devolvida para ajustes nunca entra sozinha (exige ciência); duas opções equivalentes ficam para a pessoa.
+ */
+export function soleTrSelectionId(candidates: readonly TrCandidateView[], draft: TrDraftCandidateView | null): string | null {
+  const current = candidates.filter((c) => c.current);
+  if (current.length > 0) return current.length === 1 ? current[0].documentId : null;
+  return candidates.length === 0 && draft && draft.revision !== null && !isReturnedTrDraft(draft) ? trDraftSelectionId(draft) : null;
+}
+export const TR_SOLE_SELECTION_NOTICE = "Já selecionado: o TR oficial vigente ou, sem ele, a minuta atual. Confira antes de gerar; você pode trocar quando houver outra opção.";
 
 /** Campo do payload para o servidor: `officialPins` (TR oficial) OU `preliminaryPins` (minuta do TR) — nunca os dois. */
 export function trPinsPayload(pin: TrReferencePin | null | undefined): { officialPins?: { TR: OfficialTrPin }; preliminaryPins?: { TR: PreliminaryTrPin } } {

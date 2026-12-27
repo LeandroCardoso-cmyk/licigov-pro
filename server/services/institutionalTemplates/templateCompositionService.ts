@@ -36,6 +36,7 @@ import { resolveCurrentTemplateBinding, resolveTemplateBinding, type BindingScop
 import {
   composeTemplate,
   type AiNarrativeOutput, type ComposedDocument, type DraftGaps, type ComposeResult, type TemplateComposeRequest,
+  type AppliedDraftFact, type CanonicalSourceSnapshot,
 } from "../../domain/institutionalTemplates/composer";
 import { manifestRevisionIssues, validateManifest, type GenerationManifest, type IssuanceManifest } from "../../domain/institutionalTemplates/manifest";
 import { issuanceDateOf } from "./compositionDate";
@@ -112,16 +113,19 @@ export const DIRECT_PREPARATORY_KINDS: ReadonlySet<TemplateDocumentKind> = new S
  * DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação da MINUTA progressiva por tipo documental, decidida pelo servidor (nunca pelo cliente).
  * Instrução da Contratação Direta: o workspace não tem máquina de ciclo de vida (LIFECYCLE = dado governado pré-existente) e a instrução
  * é elaborada antes de TR/Pesquisa/ETP emitidos — citação ausente vira lacuna explícita. A emissão recompõe em STRICT sem escopo
- * (referências oficiais exatas, sem marcadores). Os demais tipos (Edital BLL, contrato, termos…) seguem exatamente como antes.
+ * (referências oficiais exatas, sem marcadores). O Edital recebe só `absentItems`; contrato, termos e parecer não têm ampliação.
  */
 const PROGRESSIVE_SCOPE: Partial<Record<TemplateDocumentKind, ProgressiveScope>> = {
   contr_direta: { absentDocumentRefs: true, governedLifecycle: true },
   // LICIGOV-FAST-UX-01 — preparação ≠ emissão: a MINUTA de Pesquisa/ETP/TR/Projeto Básico pode ser elaborada, visualizada, editada e exportada
   // antes de os documentos citados (DFD/Pesquisa/ETP) serem emitidos. A citação ausente vira lacuna EXPLÍCITA ([REVISAR: referência ao …]) —
   // o número do DFD (dado governado do ciclo) ausente também é lacuna; nenhum pin oficial é criado nem presumido; a EMISSÃO recompõe em STRICT sem escopo (referência oficial exata + sem marcadores).
-  pesquisa_precos: { absentDocumentRefs: true, governedLifecycle: true },
-  etp: { absentDocumentRefs: true, governedLifecycle: true },
-  tr: { absentDocumentRefs: true, governedLifecycle: true },
+  // `absentItems` (LICIGOV-FAST MINUTA PRIMEIRO): ETP, Pesquisa de Preços, TR e Edital admitem MINUTA antes do cadastro dos itens ou
+  // das quantidades (TR e Edital: HD-01-A, decisão do Owner de 27/12/2026; ETP e Pesquisa não eram alcançados pela HD-01); a emissão continua exigindo os dois.
+  pesquisa_precos: { absentDocumentRefs: true, governedLifecycle: true, absentItems: true },
+  etp: { absentDocumentRefs: true, governedLifecycle: true, absentItems: true },
+  tr: { absentDocumentRefs: true, governedLifecycle: true, absentItems: true },
+  edital: { absentItems: true },
   projeto_basico: { absentDocumentRefs: true, governedLifecycle: true },
 };
 export function progressiveScopeFor(kind: TemplateDocumentKind): ProgressiveScope | undefined {
@@ -137,6 +141,11 @@ export function businessDomainFor(kind: TemplateDocumentKind, subjectKind: Contr
 function sourceUnavailableToPrecondition(err: unknown): never {
   if (err instanceof TemplateSourceUnavailableError) throw preconditionFailed(TEMPLATE_SOURCE_UNAVAILABLE, `${err.source} — ${err.reason}: ${err.detail}`);
   throw err;
+}
+
+/** Dados que a minuta reaproveitou de outros registros, de todas as fontes. */
+function draftFactsOf(sources: Readonly<Record<string, CanonicalSourceSnapshot | undefined>>): readonly AppliedDraftFact[] {
+  return Object.values(sources).flatMap((s) => s?.draftFacts ?? []);
 }
 
 function codesOf(issues: readonly { code: string }[]): string {
@@ -173,8 +182,8 @@ function requiredSources(revision: TemplateRevision, catalog: AnyVariableCatalog
 }
 
 /** Definições do catálogo alcançadas pelo AST (fecho das condições `requiredWhen` no v2) — só o que a composição realmente consulta. */
-function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableCatalog): Array<{ readonly source: string; readonly path?: string }> {
-  const out: Array<{ readonly source: string; readonly path?: string }> = [];
+function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableCatalog): Array<{ readonly name: string; readonly source: string; readonly path?: string }> {
+  const out: Array<{ readonly name: string; readonly source: string; readonly path?: string }> = [];
   const seen = new Set<string>();
   const work = [...referencedVariablesAny(revision.ast)];
   while (work.length) {
@@ -183,7 +192,7 @@ function referencedDefinitions(revision: TemplateRevision, catalog: AnyVariableC
     seen.add(name);
     const def = findAnyVariable(catalog, name);
     if (!def) continue;
-    out.push(def as { readonly source: string; readonly path?: string });
+    out.push(def as { readonly name: string; readonly source: string; readonly path?: string });
     if (isCatalogV2(catalog) && "requiredWhen" in def && def.requiredWhen) work.push(...conditionVariables(def.requiredWhen));
   }
   return out;
@@ -253,6 +262,10 @@ async function loadCanonicalInputs(
   subjects?: DocumentSubjectPins,
   /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — geração de MINUTA com `absentDocumentRefs`: só os pins informados são lidos/validados. */
   deferAbsentReferences = false,
+  /** LICIGOV-FAST MINUTA PRIMEIRO — escopo `absentItems` da MINUTA (geração e inspeção); a revalidação da emissão nunca o informa. */
+  allowAbsentItems = false,
+  /** LICIGOV-FAST MINUTA PRIMEIRO — geração e inspeção da MINUTA: dado ausente recebe o fato já registrado no processo. */
+  includeDraftFacts = false,
 ) {
   const needs = templateRequirementsAny(t.revision.ast);
   // PROMPT 14.3 — cada `docRef` tem UMA autoridade: a minuta EXATA (preliminar) quando a pessoa a escolheu, senão o documento oficial.
@@ -299,7 +312,7 @@ async function loadCanonicalInputs(
     .map(([src]) => src));
   const sources = await ports.canonical.resolveSources(
     organizationId, subjectId, requiredSources(t.revision, t.catalog).filter((s) => !conditionalSubjectSources.has(s)), t.catalog, officialDocuments,
-    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}), documentKind: t.identity.documentKind },
+    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}), documentKind: t.identity.documentKind, ...(allowAbsentItems ? { allowAbsentItems } : {}), ...(includeDraftFacts ? { includeDraftFacts: reached.map((d) => d.name) } : {}) },
   );
   return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
 }
@@ -456,6 +469,7 @@ interface PreparedComposition {
   readonly generatedDocumentId: string;
   readonly subjectKey: string | undefined;
   readonly composed: ComposeResult<ComposedDocument>;
+  readonly draftFacts: readonly AppliedDraftFact[];
 }
 
 /**
@@ -535,7 +549,7 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
   const subjectKey = subjectKeyFor(params.documentType, params.subjects);
   const [canonical, generatedDocumentId] = await Promise.all([
     loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins, params.subjects,
-      progressiveScopeFor(params.documentKind)?.absentDocumentRefs === true),
+      progressiveScopeFor(params.documentKind)?.absentDocumentRefs === true, progressiveScopeFor(params.documentKind)?.absentItems === true, true),
     ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType, subjectKey),
   ]);
   const subjects = definedSubjects(params.subjects);
@@ -554,7 +568,7 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
     ...(progressiveScopeFor(params.documentKind) ? { progressiveScope: progressiveScopeFor(params.documentKind) } : {}),
     ...rulesFor(t),
   };
-  return { template: t, generatedDocumentId, subjectKey, composed: composeTemplate(request) };
+  return { template: t, generatedDocumentId, subjectKey, composed: composeTemplate(request), draftFacts: draftFactsOf(canonical.sources) };
 }
 
 export interface PreflightIssue {
@@ -572,6 +586,8 @@ export type PreflightResult =
     readonly status: "READY_FOR_COMPOSITION"; readonly templateRevisionId: string; readonly templateSemanticHash: string;
     /** HOM20-COMP-01 — a minuta compõe com lacunas explícitas; emissão bloqueada até resolvê-las nas fontes de origem. */
     readonly draftGaps?: DraftGaps;
+    /** MINUTA PRIMEIRO — dados de outros registros do processo que a minuta reaproveita, com a origem; registrá-los é exigido só na emissão. */
+    readonly draftFacts?: readonly AppliedDraftFact[];
   }
   | { readonly status: "BLOCKED"; readonly issues: readonly PreflightIssue[] };
 
@@ -597,6 +613,7 @@ export async function preflightTemplatedDocument(params: GenerateTemplatedDocume
       return {
         status: "READY_FOR_COMPOSITION", templateRevisionId: prep.template.revision.id, templateSemanticHash: prep.template.revision.semanticHash,
         ...(prep.composed.value.draftGaps ? { draftGaps: prep.composed.value.draftGaps } : {}),
+        ...(prep.draftFacts.length ? { draftFacts: prep.draftFacts } : {}),
       };
     }
     return blocked(prep.composed.issues.map((i) => {
@@ -767,12 +784,14 @@ export interface PromotionTemplateIssuanceHook {
  * `mode`: STRICT (padrão) na EMISSÃO — o hook exige as fontes completas (lacuna/decisão pendente ⇒ MISSING_REQUIRED, nunca texto digitado no
  * lugar da lacuna). PROGRESSIVE só na INSPEÇÃO da revisão (HOM20-COMP-01): a mesma regra da geração, para detectar drift/fonte alterada.
  */
-async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId: string, m1: GenerationManifest, t: LoadedTemplate, narratives: readonly AiNarrativeOutput[], mode: "STRICT" | "PROGRESSIVE" = "STRICT"): Promise<ComposeResult<ComposedDocument>> {
+async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId: string, m1: GenerationManifest, t: LoadedTemplate, narratives: readonly AiNarrativeOutput[], mode: "STRICT" | "PROGRESSIVE" = "STRICT", onDraftFacts?: (facts: readonly AppliedDraftFact[]) => void): Promise<ComposeResult<ComposedDocument>> {
   // M1 com referência PRELIMINAR: recompõe com a MESMA minuta exata (minuta alterada ⇒ PRELIMINARY_PIN_MISMATCH = desatualizada); os demais
   // documentos seguem a autoridade atual. A emissão desse M1 é recusada antes (PRELIMINARY_REFERENCE_NOT_ISSUABLE); aqui é só inspeção.
   const prelim = preliminaryPinsOf(m1);
   // Frente B — o sujeito pinado na composição vem do PRÓPRIO M1 (nunca "o contrato atual do processo"): revalidação sem SUBJECT_PIN_REQUIRED espúrio.
-  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t, undefined, prelim, m1.subjects);
+  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t, undefined, prelim, m1.subjects, false,
+    mode === "PROGRESSIVE" && progressiveScopeFor(t.identity.documentKind)?.absentItems === true, mode === "PROGRESSIVE");
+  onDraftFacts?.(draftFactsOf(canonical.sources));
   return composeTemplate({
     organizationId, identity: t.identity, revision: t.revision, catalog: t.catalog,
     pin: { identityId: m1.templateIdentityId, revisionId: m1.templateRevisionId, semanticHash: m1.templateSemanticHash },
@@ -808,6 +827,8 @@ export interface TemplateReviewState {
   readonly preliminaryReferences?: readonly { readonly kind: string; readonly documentId: string; readonly revision: number; readonly draftStatus: string; readonly stale: boolean }[];
   /** Resultado da MESMA revalidação canônica da emissão (nenhum detector paralelo). */
   readonly revalidation: { readonly status: "PASSED" | "BLOCKED"; readonly issues: readonly { readonly code: string; readonly path: string; readonly message: string }[] };
+  /** MINUTA PRIMEIRO — dados reaproveitados de outros registros do processo, com a origem (cada um também é pendência de emissão). */
+  readonly draftFacts?: readonly AppliedDraftFact[];
   /**
    * OPERATIONAL-READINESS-02 (HF-VIS-01) — avisos de coerência NÃO vinculantes (ex.: forma de adjudicação apenas presumida pela estrutura
    * dos Itens). Não alteram o texto nem o status da revalidação; conflitos vinculantes continuam em `revalidation.issues`.
@@ -897,8 +918,9 @@ export async function inspectTemplateReview(
     message: `${r.kind}: referência à minuta preliminar (versão ${r.revision}); recomponha com a versão oficial emitida antes de emitir.`,
   }));
   let recomposition: ComposeResult<ComposedDocument>;
+  let draftFacts: readonly AppliedDraftFact[] = [];
   try {
-    recomposition = await recompose(ports, input.organizationId, input.processId, m1, t, outputs, "PROGRESSIVE");
+    recomposition = await recompose(ports, input.organizationId, input.processId, m1, t, outputs, "PROGRESSIVE", (facts) => { draftFacts = facts; });
   } catch (err) {
     if (err instanceof TemplateSourceUnavailableError) {
       // Minuta alterada (hash) OU parâmetros estruturados do TR divergentes da minuta (linhagem) ⇒ referência preliminar desatualizada.
@@ -924,12 +946,14 @@ export async function inspectTemplateReview(
     lateBound: lateBoundView(m1.lateBound),
     slots: slotViews(input.organizationId, m1.id, recomposition.ok ? recomposition.value.content.text : input.content, input.content, slotResolutions),
     ...prelimView(new Set()),
+    ...(draftFacts.length ? { draftFacts } : {}),
     coherenceNotices: coherenceNotices(recomposition),
     revalidation: ((issues) => (issues.length ? { status: "BLOCKED" as const, issues } : { status: "PASSED" as const, issues: [] }))([
       ...prelimIssues,
       ...(outcome.ok ? [] : outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message }))),
       ...coherenceIssues(recomposition),
       ...draftGapIssues(recomposition),
+      ...draftFacts.map((f) => ({ code: "DRAFT_FACT_NOT_REGISTERED", path: f.variable, message: `${f.label}: reaproveitado de ${f.origin}; registre o dado no documento antes de emitir.` })),
     ]),
   };
 }

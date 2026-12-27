@@ -329,6 +329,8 @@ export interface AddendumComposedTermView {
   /** Minuta composta por modelo do PRÓPRIO aditivo (sujeito `contract:<id>:addendum:<id>`); `null` = ainda não composta. */
   readonly draft: {
     readonly id: string; readonly title: string; readonly contentHash: string; readonly updatedAt: string | null;
+    /** Texto da minuta, para leitura na própria tela do termo. */
+    readonly content: string;
     readonly generationManifestId: string | null; readonly templateRevisionId: string | null;
     /** Processo de ORIGEM do contrato (âncora da minuta): necessário à exportação pela rota comum. */
     readonly processId: string;
@@ -381,7 +383,7 @@ export async function composedDraftState(organizationId: number, processId: stri
     .where(and(eq(generatedDocumentsTable.id, draftRow.id), eq(generatedDocumentsTable.organizationId, organizationId))).limit(1);
   return {
     draft: {
-      id: draftRow.id, title: draftRow.title, contentHash: draftContentHash(draftRow.content), updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null,
+      id: draftRow.id, title: draftRow.title, contentHash: draftContentHash(draftRow.content), content: draftRow.content, updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null,
       generationManifestId: state.generationManifestId ?? null, templateRevisionId: state.templateRevisionId ?? null, processId: draftRow.processId,
       subjectKind: (await getContractingSubjectView(organizationId, draftRow.processId))?.kind === "direta" ? "direta" : "licitacao",
       legalOpinionId: state.generationManifestId ? ((await ports.manifests.findGenerationManifestForDraft(organizationId, draftRow.id).catch(() => null))?.subjects?.legalOpinionId ?? null) : null,

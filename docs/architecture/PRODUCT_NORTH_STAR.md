@@ -247,6 +247,11 @@ Formatos oficiais:
 - DOCX
 - PDF
 
+**Minuta primeiro (decisão do Owner, 26/12/2026):** o documento é o ponto de partida da revisão, não a recompensa por preencher formulários.
+Com o que já existe no processo, o sistema elabora a minuta pelo modelo institucional; o que falta fica marcado e os campos são sob demanda.
+A decisão complementa, sem revogar, as regras desta Constituição: os gates de emissão, a autoria e a revisão humana permanecem. Texto integral:
+[LICIGOV_FAST_MINUTA_PRIMEIRO.md](./LICIGOV_FAST_MINUTA_PRIMEIRO.md).
+
 ---
 
 # Centro de Operações
@@ -516,6 +521,9 @@ Toda implementação deverá preservar:
 
 15. **Back-office do Fornecedor (06/12/2026)** — o LiciGov Control Center (seção própria acima) é ambiente interno da empresa
     fornecedora; as exclusões de ERP, empenho, liquidação, pagamento e cobrança continuam valendo integralmente para os órgãos.
+
+16. **LICIGOV-FAST: minuta primeiro (26/12/2026)** — em todas as jornadas documentais, a primeira minuta sai do modelo e do contexto disponível,
+    sem exigir o preenchimento prévio de campos não essenciais ([LICIGOV_FAST_MINUTA_PRIMEIRO.md](./LICIGOV_FAST_MINUTA_PRIMEIRO.md)).
 
 ---
 

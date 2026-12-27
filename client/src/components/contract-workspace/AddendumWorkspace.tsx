@@ -154,6 +154,9 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
     onSuccess: () => { rotate(); void utils.contractWorkspace.loadContract.invalidate({ contractId }); setJustification(""); setNewValue(""); setNewTerm(""); setNewEndDate(""); },
   });
 
+  // A minuta do termo em elaboração mais recente já vem aberta; os demais abrem sob demanda.
+  const current = addenda.filter((a) => a.status === "minuta" || a.status === "aguardando_parecer").reduce<{ id: string; sequence: number } | null>((last, a) => (!last || a.sequence > last.sequence ? a : last), null)?.id;
+
   return (
     <div className="space-y-4 rounded-lg border border-border bg-card p-4">
       <h3 className="text-sm font-semibold text-foreground">Termos Aditivos</h3>
@@ -216,7 +219,7 @@ export default function AddendumWorkspace({ contractId, addenda = [], currentEnd
                   {a.status === "finalizado" && a.documentReference && <p className="max-w-xs text-right text-[11px] text-muted-foreground">{a.documentReference}</p>}
                 </div>
               </div>
-              {(a.status === "minuta" || a.status === "aguardando_parecer") && <InstrumentFieldsPanel contractId={contractId} kind="aditivo" instrumentId={a.id} />}
+              {(a.status === "minuta" || a.status === "aguardando_parecer") && <InstrumentFieldsPanel contractId={contractId} kind="aditivo" instrumentId={a.id} defaultOpen={a.id === current} />}
             </li>
           ))}
         </ul>

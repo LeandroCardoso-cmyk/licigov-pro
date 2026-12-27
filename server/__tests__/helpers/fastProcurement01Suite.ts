@@ -187,17 +187,19 @@ export const fastProcurementSuite = (STORED: ReadonlyMap<string, Buffer>) => des
     expect(dfd.reused).toEqual([]);
     await compose(op, p, "dfd");
 
-    // ETP: a decisão que controla o texto é a única coisa que impede elaborar; nada é decidido pelo sistema.
+    // ETP: a decisão ainda não tomada não impede a minuta; continua pendente e nada é decidido pelo sistema.
     const etp0 = await view(op, p, "etp");
-    expect(etp0.canCompose).toBe(false);
-    expect(etp0.governed.blockingFields.map((f: any) => f.name)).toEqual(["decisao.dfdContratacoesVinculadas"]);
+    expect(etp0.canCompose).toBe(true);
+    expect(etp0.preflight.pendingDecisions).toContain("decisao.dfdContratacoesVinculadas");
+    expect(etp0.governed.blockingFields.map((f: any) => f.name)).toContain("decisao.dfdContratacoesVinculadas");
     await fill(mgr, p, "etp", (f) => f.name === "decisao.dfdContratacoesVinculadas");
     const etp1 = await view(op, p, "etp");
     const offered = etp1.governed.blockingFields.filter((f: any) => f.suggestedValue);
     expect(offered.map((f: any) => [f.name, f.suggestedValue])).toEqual(expect.arrayContaining([["etp.descricaoNecessidade", JUSTIFICATIVA], ["etp.memoriaCalculoQuantidades", BASE_QTD]]));
-    // Oferecer não preenche: a minuta elaborada antes do registro mantém o campo pendente.
+    // MINUTA PRIMEIRO: o texto do DFD já sai na primeira minuta, com origem; o campo continua pendente de registro.
     await compose(op, p, "etp");
-    expect((await draftOf(p, "etp")).content).not.toContain(BASE_QTD);
+    expect((await draftOf(p, "etp")).content).toContain(BASE_QTD);
+    expect((await view(op, p, "etp")).governed.blockingFields.map((f: any) => f.name)).toContain("etp.memoriaCalculoQuantidades");
     const etp = await fill(mgr, p, "etp");
     expect(etp.reused.sort()).toEqual(["etp.descricaoNecessidade", "etp.memoriaCalculoQuantidades"]);
     expect((await view(op, p, "etp")).review.issues.map((i: any) => i.code)).toContain("SOURCE_CHANGED");

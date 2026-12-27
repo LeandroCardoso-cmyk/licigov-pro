@@ -52,7 +52,9 @@ export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false,
 
   const [opinionType, setOpinionType] = React.useState<"LEGAL_OPINION_INITIAL" | "LEGAL_OPINION_FINAL">("LEGAL_OPINION_INITIAL");
   const server = draft ? { report: draft.report, foundation: draft.foundation, conclusion: draft.conclusion, conclusionType: draft.conclusionType ?? "" } : null;
-  const form = useHydratedForm({ server, empty: EMPTY, key: hydrationKey(workspaceId, draft?.id, draft?.version), loading: loading || (hasDraft && !draft) });
+  // Sem parecer salvo, o Relatório já abre com os fatos do pedido (sem IA e sem gravar). Fundamentação e conclusão continuam em branco.
+  const start = !hasDraft && !draft && reportStarter ? { report: reportStarter.text } : null;
+  const form = useHydratedForm({ server: server ?? start, empty: EMPTY, key: hydrationKey(workspaceId, draft?.id, draft?.version), loading: loading || (hasDraft && !draft) });
   const { report, foundation, conclusion, conclusionType } = form.values;
 
   const onDone = () => {
@@ -73,6 +75,7 @@ export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false,
 
   const busy = createDraft.isPending || updateOpinion.isPending;
   const patch = buildSavePatch(server, form.values);
+  const started = !hasDraft && !!reportStarter && report === reportStarter.text;
   const nothingToSave = hasDraft && Object.keys(patch).length === 0;
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,8 +106,9 @@ export default function LegalOpinionEditor({ workspaceId = "", hasDraft = false,
         )}
       </div>
 
-      {reportStarter && form.ready && (!report?.trim() || reportStarter.pointsToVerify.length > 0) && (
+      {reportStarter && form.ready && (!report?.trim() || started || reportStarter.pointsToVerify.length > 0) && (
         <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs" data-testid="opinion-report-starter">
+          {started && <p className="text-foreground" data-testid="opinion-report-started">O relatório começou com o assunto, a origem e os documentos do pedido. Nada foi salvo: revise e complete.</p>}
           {!report?.trim() && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-foreground">O relatório pode começar com o assunto, a origem e os documentos do pedido.</p>

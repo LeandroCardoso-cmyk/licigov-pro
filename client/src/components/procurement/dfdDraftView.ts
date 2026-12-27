@@ -39,14 +39,16 @@ export interface DfdPending {
 /** Resumo das pendências do servidor: toda pendência devolvida é contada; nenhuma é escondida. */
 export function dfdPendingSummary(
   fields: readonly Pick<BlockingField, "name" | "label">[],
-  gaps: { readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[] } | null,
+  gaps: { readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[]; readonly draftFacts?: readonly { readonly variable: string; readonly label: string }[] } | null,
   /** Rótulo e lugar informados pelo servidor para o que tem origem própria. */
   known: Readonly<Record<string, { readonly label: string; readonly where: string | null }>> = {},
 ): DfdPending {
   const captured = new Set(fields.map((f) => f.name));
   const cells = (gaps?.missingTableCells ?? []).map((c) => c.replace(/\.[^.]+$/, ""));
   // Sem lacunas da minuta (elaboração impedida), o que falta em outro lugar vem só do servidor.
-  const others = [...new Set(gaps === null ? Object.keys(known) : [...(gaps?.pendingDecisions ?? []), ...(gaps?.missingValues ?? []), ...cells])].filter((n) => !captured.has(n));
-  const elsewhere = others.map((n) => ({ label: shortFieldLabel(known[n]?.label ?? variableLabel(n)), where: known[n]?.where ?? pendingResolutionHint(n) }));
+  // Dado reaproveitado só na minuta também é pendência da emissão, mesmo quando esta tela não tem o campo para registrá-lo.
+  const reused = new Map((gaps?.draftFacts ?? []).map((f) => [f.variable, f.label] as const));
+  const others = [...new Set(gaps === null ? Object.keys(known) : [...gaps.pendingDecisions, ...gaps.missingValues, ...cells, ...reused.keys()])].filter((n) => !captured.has(n));
+  const elsewhere = others.map((n) => ({ label: shortFieldLabel(known[n]?.label ?? reused.get(n) ?? variableLabel(n)), where: known[n]?.where ?? pendingResolutionHint(n) }));
   return { fields: fields.map((f) => shortFieldLabel(f.label)), elsewhere, total: fields.length + others.length };
 }

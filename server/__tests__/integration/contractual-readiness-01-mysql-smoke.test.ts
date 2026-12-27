@@ -246,6 +246,22 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
         } as any);
       });
     };
+    // MINUTA PRIMEIRO — prorrogação de contrato CONTÍNUO. (1) O motivo da prorrogação por escopo não se aplica: não é reaproveitado nem trava a
+    // adoção por fonte divergente. (2) A demonstração de vantajosidade não comprova previsão, ateste nem concordância: a adoção é recusada
+    // enquanto houver pendência. Texto neutro de teste no lugar delas (MECHANISM_ONLY) mostra que nada além das pendências impedia o ato.
+    const adCont = (await createAddendum({ ...cmd, addendumType: "prazo", justification: "Justificativa sintética do contínuo", newTerm: "12 meses", correlationId: `cr01-adc-${RUN}`, idempotencyKey: key("adc") })).addendum;
+    const { "aditivo.motivoProrrogacaoEscopo": _escopo, "aditivo.prazoProrrogadoTipo": _tipo, ...contFacts } = facts("aditivo", "CONT");
+    await record({ addendumId: adCont.id }, "aditivo", { ...contFacts, "decisoes.aditivoProrrogacaoVigencia": true, "decisoes.aditivoTipoProrrogacao": "continuo", "aditivo.demonstracaoVantajosidade": "Pesquisa sintética 1" }, 0);
+    await compose("aditivo", { addendumId: adCont.id });
+    const dc = await draftOf(`addendum:${adCont.id}`);
+    const pending = dc.content.match(/\[REVISAR: [^\]\n]+\]/g) ?? [];
+    expect(pending).toEqual(expect.arrayContaining([expect.stringContaining("previsão da prorrogação"), expect.stringContaining("ateste da autoridade"), "[REVISAR: concordância do CONTRATADO a juntar]"]));
+    expect(dc.content).toContain("Pesquisa sintética 1");
+    expect((await err(adopt({ id: dc.id, content: dc.content }, key("adc-no"), adCont.id)))?.message).toMatch(/UNRESOLVED_MARKERS/);
+    const neutral = dc.content.replace(/\[REVISAR: [^\]\n]+\]/g, "texto neutro de teste");
+    await edit(dc.id, dc.content, neutral);
+    expect((await adopt({ id: dc.id, content: neutral }, key("adc-ok"), adCont.id)).resumed).toBe(false);
+
     const X = d1b.content;
     const Y = `${X}\n\nTrecho sintético Y (edição de teste).`;
     const kX = key("adopt-x");
@@ -437,7 +453,7 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     const screenSave = (as: any, pin: Record<string, string>, state: any, edits: Record<string, unknown>) => as.institutionalTemplates.governed.recordInstrumentFields({
       contractId: ws.id, ...pin, source: "PROCESS", catalogVersion: state.catalogVersion, fields: full(state, "instrument", edits), expectedRevision: state.sections.instrument.revision, confirm: true, idempotencyKey: key("screen"),
     } as any);
-    const factsA = instrumentFieldsFor("aditivo", { "aditivo.finalidadeResumida": "Finalidade sintética OA", "decisao.aditivoProrrogacaoVigencia": true }, adt.catalog as any);
+    const factsA = instrumentFieldsFor("aditivo", { "aditivo.finalidadeResumida": "Finalidade sintética OA", "decisao.aditivoProrrogacaoVigencia": true, "decisao.aditivoTipoProrrogacao": "escopo" }, adt.catalog as any);
     // Operador vê, mas não registra (piso manager); outro órgão não alcança.
     expect((await err(screenSave(opr, { addendumId: ad1.id }, sA, factsA)))?.code).toBe("FORBIDDEN");
     expect((await err(screenSave(xmgr, { addendumId: ad1.id }, sA, factsA)))?.code).toBe("NOT_FOUND");
@@ -453,7 +469,7 @@ describe.skipIf(!DB)("CONTRACTUAL-READINESS-01 — instrumentos isolados e adoç
     const sB = await stateOf({ addendumId: ad2.id });
     expect(sB.sections.instrument.revision).toBe(0);
     expect(sB.facts["aditivo.finalidadeResumida"]).toBeUndefined();
-    await screenSave(mgr, { addendumId: ad2.id }, sB, instrumentFieldsFor("aditivo", { "aditivo.finalidadeResumida": "Finalidade sintética OB" }, adt.catalog as any));
+    await screenSave(mgr, { addendumId: ad2.id }, sB, instrumentFieldsFor("aditivo", { "aditivo.finalidadeResumida": "Finalidade sintética OB", "decisao.aditivoTipoProrrogacao": "escopo" }, adt.catalog as any));
     await screenSave(mgr, { apostilleId: ap1.id }, sP, instrumentFieldsFor("apostilamento", { "apostila.listaRegistros": ["Registro sintético da apostila O1"] }, apo.catalog as any));
     // RELEASE-01 (C) — dados do CONTRATO usados por OUTRO modelo (minuta do contrato) registrados antes: a tela do termo não pode apagá-los.
     const ctrOnly = (ctr.catalog.vars as readonly VariableDef2[]).filter((v) => v.source === "CONTRACT" && !CONTRACT_ROW_PATHS.includes(v.path) && !v.name.startsWith("pos.")

@@ -13,6 +13,8 @@ ficam como estão.
 ## LICIGOV-FAST — simplicidade operacional e velocidade de entrega (diretriz permanente do Owner)
 > Complementa — sem substituir — as regras abaixo. Em caso de conflito aparente, preservam-se os controles de segurança e a velocidade vem de **remover trabalho**, nunca de enfraquecer o backend.
 
+**Minuta primeiro (decisão do Owner, 26/12/2026):** ler [`docs/architecture/LICIGOV_FAST_MINUTA_PRIMEIRO.md`](docs/architecture/LICIGOV_FAST_MINUTA_PRIMEIRO.md) antes de propor mudança na experiência documental.
+
 O LiciGov Pro existe para tornar departamentos de licitações mais rápidos, organizados e seguros. A complexidade técnica é absorvida pela arquitetura, **não transferida ao servidor público**. Todo campo obrigatório, aprovação, confirmação ou etapa precisa de justificativa concreta; não criar processo artificial só porque a arquitetura comporta controles sofisticados.
 
 1. Uma informação, um preenchimento. 2. Uma decisão, uma confirmação. 3. Governança automática e, preferencialmente, invisível. 4. Complexidade proporcional ao risco. 5. Elaboração sem burocracia artificial. 6. Reutilizar dados contextuais já disponíveis. 7. Aprovação humana só onde for juridicamente/operacionalmente necessária. 8. Correção incremental em vez de reescrita. 9. Testes proporcionais ao risco (sem repetir a suíte completa sem motivo concreto). 10. Entrega funcional antes de refinamento opcional.

@@ -65,11 +65,21 @@ describe("DFD — ação principal e pendências compactas", () => {
     h.view = view({ draft, review: { status: "VALID", issues: [], unresolvedMarkers: 0 } });
     expect(html()).not.toContain("dfd-source-changed");
   });
-  it("outros documentos mantêm a apresentação anterior", () => {
+  it("LICIGOV-FAST MINUTA PRIMEIRO — a Pesquisa de Preços usa a mesma ordem: elaborar, minuta e só depois citações e pendências, recolhidas", () => {
+    const draft = { id: "d", title: "Relatório", content: "Texto da minuta sintética", contentHash: "a".repeat(64), status: "rascunho", composedByTemplate: true };
+    h.view = view({ draft, references: [{ kind: "DFD", required: true, current: null }] });
     const out = html("pesquisa_precos");
-    expect(out).toContain("bound-template-gaps");
+    const order = ["Recompor minuta pelo modelo", "Texto da minuta sintética", "Documentos citados (1)", "Complementar informações (6 pendentes)"].map((t) => out.indexOf(t));
+    expect(order.every((x) => x > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(out).toMatch(/aria-expanded="false" aria-controls="pesquisa_precos-complementos"/);
+    expect(out).toMatch(/aria-expanded="false" aria-controls="pesquisa_precos-documentos-citados"/);
     expect(out).toContain('data-testid="bound-template-capture-pesquisa_precos"');
-    expect(out).not.toContain("complementos");
+    expect(out).not.toContain("bound-template-gaps");
+  });
+  it("versão oficial disponível e não escolhida: o bloco das citações vem aberto (a escolha é da pessoa)", () => {
+    h.view = view({ references: [{ kind: "DFD", required: true, current: { documentId: "o1", version: 1, contentHash: "b".repeat(64), title: "DFD oficial" } }] });
+    expect(html("etp")).toMatch(/aria-expanded="true" aria-controls="etp-documentos-citados"/);
   });
   it.each(["etp", "tr"] as const)("LICIGOV-FAST-PROCUREMENT-01 — %s usa a mesma apresentação do DFD: contagem única, sem caixa longa de lacunas", (kind) => {
     const out = html(kind);

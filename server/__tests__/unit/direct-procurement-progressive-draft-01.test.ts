@@ -21,14 +21,18 @@ describe("ampliação progressiva por tipo documental", () => {
     expect(isDeferrableGap(def({ type: "document_ref", source: "TR", path: "referencia" }), none, scope)).toBe(true);
     expect(isDeferrableGap(def({ source: "LIFECYCLE", path: "numeroDfd" }), none, scope)).toBe(true);
     expect(isDeferrableGap(def({ name: "decisao.x", type: "document_ref" }), new Set(["decisao.x"]), scope)).toBe(false);
-    expect(isDeferrableGap(def({ source: "ITEMS", type: "table" }), none, scope)).toBe(false);   // quadro de itens segue nunca diferido
+    expect(isDeferrableGap(def({ source: "ITEMS", type: "table" }), none, scope)).toBe(false);   // quadro de itens: só com `absentItems`
+    expect(isDeferrableGap(def({ source: "ITEMS", type: "table" }), none, { absentItems: true })).toBe(true);
   });
   it("a ampliação é concedida só à Instrução da Direta e às minutas preparatórias que citam outros documentos (LICIGOV-FAST-UX-01)", () => {
     expect(progressiveScopeFor("contr_direta")).toEqual({ absentDocumentRefs: true, governedLifecycle: true });
     // preparação ≠ emissão: citação ausente de DFD/Pesquisa/ETP vira lacuna explícita; a emissão recompõe em STRICT sem escopo
-    for (const k of ["pesquisa_precos", "etp", "tr", "projeto_basico"] as const) expect(progressiveScopeFor(k)).toEqual({ absentDocumentRefs: true, governedLifecycle: true });
-    // sem ampliação: Edital BLL (pino preliminar do TR próprio), DFD (não cita outros), contratos e pareceres
-    for (const k of ["edital", "dfd", "contrato", "aditivo", "apostilamento", "parecer"] as const) expect(progressiveScopeFor(k)).toBeUndefined();
+    expect(progressiveScopeFor("projeto_basico")).toEqual({ absentDocumentRefs: true, governedLifecycle: true });
+    // LICIGOV-FAST MINUTA PRIMEIRO (HD-01-A): a minuta pode vir antes dos itens; o Edital não ganha nenhuma outra ampliação (pino preliminar do TR próprio)
+    for (const k of ["etp", "pesquisa_precos", "tr"] as const) expect(progressiveScopeFor(k)).toEqual({ absentDocumentRefs: true, governedLifecycle: true, absentItems: true });
+    expect(progressiveScopeFor("edital")).toEqual({ absentItems: true });
+    // sem ampliação: DFD (não cita outros), contratos e pareceres
+    for (const k of ["dfd", "contrato", "aditivo", "apostilamento", "parecer"] as const) expect(progressiveScopeFor(k)).toBeUndefined();
   });
   it("marcador de referência ausente não presume versão", () => {
     const m = draftReferenceGapMark("Termo de Referência");

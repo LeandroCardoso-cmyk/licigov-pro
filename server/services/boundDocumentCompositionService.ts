@@ -14,6 +14,7 @@
  * Não grava, não chama IA, não altera etapa, não emite. A composição em si é a rota comum `institutionalTemplates.compose.generate`
  * (M1, idempotência, CAS de recomposição, confirmação ao substituir edição humana). Tenant-scoped: sujeito alheio ⇒ NOT_FOUND.
  */
+import type { AppliedDraftFact } from "../domain/institutionalTemplates/composer";
 import { TRPCError } from "@trpc/server";
 import { getLatestEmittedByOrigin } from "../db/officialDocuments";
 import { getGeneratedDocumentByKind } from "../db/procurement";
@@ -60,7 +61,7 @@ export interface BoundReferenceView {
 }
 
 export type BoundPreflightView =
-  | { readonly status: "READY_FOR_COMPOSITION"; readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[] }
+  | { readonly status: "READY_FOR_COMPOSITION"; readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[]; readonly draftFacts?: readonly AppliedDraftFact[] }
   | { readonly status: "BLOCKED"; readonly issues: ReadonlyArray<{ readonly code: string; readonly message: string }> }
   | null;
 
@@ -148,11 +149,11 @@ async function inspectBound(ports: TemplatePorts, p: {
       ...(p.subjects ? { subjects: p.subjects } : {}),
     }, ports);
     preflight = r.status === "READY_FOR_COMPOSITION"
-      ? { status: "READY_FOR_COMPOSITION", missingValues: r.draftGaps?.missingValues ?? [], pendingDecisions: r.draftGaps?.pendingDecisions ?? [], missingTableCells: r.draftGaps?.missingTableCells ?? [] }
+      ? { status: "READY_FOR_COMPOSITION", missingValues: r.draftGaps?.missingValues ?? [], pendingDecisions: r.draftGaps?.pendingDecisions ?? [], missingTableCells: r.draftGaps?.missingTableCells ?? [], ...(r.draftFacts ? { draftFacts: r.draftFacts } : {}) }
       : { status: "BLOCKED", issues: r.issues.map((i) => ({ code: i.code, message: i.message })) };
     // Dados obrigatórios do processo que faltam (bloqueio MISSING_REQUIRED ou lacuna da minuta): a tela oferece a entrada governada.
     pendingPaths = r.status === "READY_FOR_COMPOSITION"
-      ? [...(r.draftGaps?.missingValues ?? []), ...(r.draftGaps?.pendingDecisions ?? []), ...(r.draftGaps?.missingTableCells ?? []).map(tableOfCell)].map((n) => `vars.${n}`)
+      ? [...(r.draftGaps?.missingValues ?? []), ...(r.draftGaps?.pendingDecisions ?? []), ...(r.draftGaps?.missingTableCells ?? []).map(tableOfCell), ...(r.draftFacts ?? []).map((f) => f.variable)].map((n) => `vars.${n}`)
       : [
         ...r.issues.filter((i) => i.code === "MISSING_REQUIRED" && i.path).map((i) => i.path!),
         // Grupo excludente sem decisão registrada (ex.: contratações vinculadas do ETP): a decisão é capturada, nunca presumida.
