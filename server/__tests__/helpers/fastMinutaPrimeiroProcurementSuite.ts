@@ -55,6 +55,12 @@ export const fastMinutaPrimeiroProcurementSuite = (STORED: ReadonlyMap<string, B
   const gaps = (content: string) => (content.match(/\[REVISAR/g) ?? []).length;
   const origins = async (c: any, processId: string, kind: "dfd" | "etp" | "tr") =>
     Object.fromEntries(((await w.view(c, processId, kind)).preflight.draftFacts ?? []).map((f: any) => [f.variable, f.origin]));
+  /** O que a tela anuncia como já presente está mesmo no texto elaborado. */
+  const announcedIsWritten = async (processId: string, kind: "etp" | "tr", values: Record<string, string>) => {
+    const announced = Object.keys(await origins(await w.caller("operator"), processId, kind)).sort();
+    expect(announced).toEqual(Object.keys(values).sort());
+    for (const value of Object.values(values)) expect(await text(processId, kind)).toContain(value);
+  };
   const register = async (processId: string, kind: "dfd" | "etp" | "tr", fields: Record<string, unknown>) => {
     const mgr = await w.caller("manager");
     const g = (await w.view(mgr, processId, kind)).governed;
@@ -115,14 +121,16 @@ export const fastMinutaPrimeiroProcurementSuite = (STORED: ReadonlyMap<string, B
     await w.compose(op, p, "etp");
     const etp = await text(p, "etp");
     for (const reused of [NEED, BASIS, "Papel sulfite A4 75g", "Caneta esferográfica azul"]) expect(etp).toContain(reused);
+    await announcedIsWritten(p, "etp", { "etp.descricaoNecessidade": NEED, "etp.memoriaCalculoQuantidades": BASIS });
     // A minuta mostra o texto; o registro continua sendo da pessoa: o campo segue na lista e a emissão o exige.
     expect((await w.view(op, p, "etp")).governed.blockingFields.map((f: any) => f.name)).toContain("etp.descricaoNecessidade");
-    await register(p, "etp", { "etp.requisitosContratacao": SPEC });
+    await register(p, "etp", { "etp.requisitosContratacao": SPEC, "etp.manutencaoAssistencia": "Troca em 5 dias (sintético)." });
 
     await op.procurementProcess.recordTrStructuredParams({ processId: p, ...WS, values: { "contratacao.formaFornecimento": "parcelada", "contratacao.localEntrega": DELIVERY } });
     expect((await origins(op, p, "tr"))["tr.especificacaoTecnicaDetalhada"]).toBe("requisitos da contratação, no ETP");
     await w.compose(op, p, "tr");
     const tr = await text(p, "tr");
+    await announcedIsWritten(p, "tr", { "tr.especificacaoTecnicaDetalhada": SPEC });
     for (const reused of [SPEC, "por item", "Papel sulfite A4 75g", "parcelada", DELIVERY]) expect(tr).toContain(reused);
     await composeEdital(op, p);
     const edital = await text(p, "edital");
@@ -200,7 +208,7 @@ export const fastMinutaPrimeiroProcurementSuite = (STORED: ReadonlyMap<string, B
     const p = await w.richProcess();
     await register(p, "dfd", { "dfd.justificativaNecessidade": NEED });
     expect(await err(w.compose(await w.caller("viewer"), p, "etp"))).toMatchObject({ code: "FORBIDDEN" });
-    expect(await err(w.compose(await w.caller("operator", OTHER), p, "etp"))).not.toBeNull();
+    expect(await err(w.compose(await w.caller("operator", OTHER), p, "etp"))).toMatchObject({ code: "NOT_FOUND" });
     const foreign = await procurementDraftFacts({ organizationId: OTHER, subjectId: p, documentKind: "etp", catalog: catalogOf("etp") });
     expect(foreign).toEqual([]);
     await w.compose(op, p, "etp");

@@ -28,11 +28,23 @@ describe("draftDocumentTexts", () => {
     for (const text of [native, external]) expect(draftDocumentTexts("dfd", text)).toEqual({ "dfd.justificativaNecessidade": "As escolas estão sem papel." });
   });
 
+  it("lista e subtítulo da pessoa entram inteiros; tabela ou numeração duvidosa deixa a pendência, nunca meio texto", () => {
+    const own = "Faltam itens em duas frentes:\n1. escolas da área urbana\n2. creches\n\n**Zona rural.** Sem reposição.\n\nSem isso as aulas param.";
+    expect(draftDocumentTexts("dfd", BOUND.replace("O estoque não cobre as escolas.\n\nSegundo parágrafo da pessoa.", own))["dfd.justificativaNecessidade"]).toBe(own);
+    for (const unsure of ["Faltam:\n| item | qtd |\n| --- | --- |\n| papel | 1 |", "Faltam:\n1.1. escolas\n1.2. creches"]) {
+      expect(draftDocumentTexts("dfd", BOUND.replace("O estoque não cobre as escolas.", unsure))).not.toHaveProperty("dfd.justificativaNecessidade");
+    }
+    expect(draftDocumentTexts("dfd", "2. JUSTIFICATIVA DA NECESSIDADE\nFaltam:\n1. escolas\n2. creches\n3. QUANTIDADE\n10")).toEqual({});
+    expect(draftDocumentTexts("dfd", "## 2. Justificativa da necessidade\nFaltam:\n1. escolas\n2. creches\n\n## 3. Objeto\nPapel")).toEqual({ "dfd.justificativaNecessidade": "Faltam:\n1. escolas\n2. creches" });
+    expect(draftDocumentTexts("dfd", "## 2. Justificativa da necessidade\nParte um.\n### 2.1 Detalhe\nParte dois.")).toEqual({});
+  });
+
   it("não aproveita modelo em branco, seção repetida, justificativa de prazo nem texto grande demais", () => {
     const section = (title: string, body: string) => `## ${title}\n${body}\n`;
     expect(draftDocumentTexts("dfd", section("2. Justificativa da necessidade", "Descrever a necessidade. [preencher]"))).toEqual({});
     expect(draftDocumentTexts("dfd", section("2. Justificativa da necessidade", "A") + section("5. Justificativa da demanda", "B"))).toEqual({});
     expect(draftDocumentTexts("dfd", section("5. Justificativa do prazo", "Início das aulas"))).toEqual({});
+    expect(draftDocumentTexts("dfd", section("5. Justificativa da contratação direta", "Dispensa por valor."))).toEqual({});
     expect(draftDocumentTexts("dfd", section("2. Justificativa da necessidade", "x".repeat(6001)))).toEqual({});
     expect(draftDocumentTexts("dfd", "")).toEqual({});
   });

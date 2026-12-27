@@ -49,7 +49,8 @@ async function previousTextFacts(q: DraftFactQuery): Promise<DraftFact[]> {
     readGovernedRecord(q.organizationId, "PROCESS", q.subjectId, q.catalog),
     ...kinds.map((kind) => getDraftByProcessKind(q.organizationId, q.subjectId, kind)),
   ]);
-  const registered = (record?.raw.sections as Record<string, Record<string, unknown>> | undefined)?.PROCESS ?? {};
+  const sections = record?.raw.sections as Record<string, Record<string, unknown>> | undefined;
+  const registered = sections?.PROCESS ?? {};
   const facts = reusedFrom(registered, (from) => from);
   // Cada minuta completa só o que o registro não tem; assim, texto do ETP prevalece sobre o do DFD no TR.
   const known: Record<string, unknown> = { ...registered };
@@ -60,7 +61,13 @@ async function previousTextFacts(q: DraftFactQuery): Promise<DraftFact[]> {
     Object.assign(known, written);
     facts.push(...Object.entries(written).map(([path, value]) => processFact(path, value, DOCUMENT_NAME[kind])), ...reusedFrom(written, () => DOCUMENT_NAME[kind]));
   });
-  return facts;
+  if (q.documentKind !== "tr") return facts;
+  // No TR estes trechos dependem de decisão registrada pela pessoa; sem ela não são escritos, e anunciá-los como "já na minuta" seria falso.
+  const written: Readonly<Record<string, boolean>> = {
+    "etp.descricaoNecessidade": registered["decisoes.fundamentacaoEtp"] === "sem_etp",
+    "tr.garantiaProduto": sections?.TR?.["decisoes.garantiaProduto"] === true,
+  };
+  return facts.filter((f) => written[f.path] ?? true);
 }
 
 function reusedFrom(section: Readonly<Record<string, unknown>>, origin: (from: string) => string): DraftFact[] {

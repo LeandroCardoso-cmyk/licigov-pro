@@ -96,7 +96,7 @@ export function trDraftPinOf(candidate: TrDraftCandidateView | undefined | null,
 }
 
 /**
- * LICIGOV-FAST MINUTA PRIMEIRO — TR já selecionado quando não há o que escolher: o único TR oficial vigente ou, sem nenhum oficial, a minuta
+ * LICIGOV-FAST MINUTA PRIMEIRO — TR já selecionado quando a referência é inequívoca: o único TR oficial vigente ou, sem nenhum oficial, a minuta
  * atual com versão confirmada. Minuta devolvida para ajustes nunca entra sozinha (exige ciência); duas opções equivalentes ficam para a pessoa.
  */
 export function soleTrSelectionId(candidates: readonly TrCandidateView[], draft: TrDraftCandidateView | null): string | null {
@@ -104,7 +104,7 @@ export function soleTrSelectionId(candidates: readonly TrCandidateView[], draft:
   if (current.length > 0) return current.length === 1 ? current[0].documentId : null;
   return candidates.length === 0 && draft && draft.revision !== null && !isReturnedTrDraft(draft) ? trDraftSelectionId(draft) : null;
 }
-export const TR_SOLE_SELECTION_NOTICE = "Já selecionado por ser a única versão utilizável do TR. Confira antes de gerar.";
+export const TR_SOLE_SELECTION_NOTICE = "Já selecionado: o TR oficial vigente ou, sem ele, a minuta atual. Confira antes de gerar; você pode trocar quando houver outra opção.";
 
 /** Campo do payload para o servidor: `officialPins` (TR oficial) OU `preliminaryPins` (minuta do TR) — nunca os dois. */
 export function trPinsPayload(pin: TrReferencePin | null | undefined): { officialPins?: { TR: OfficialTrPin }; preliminaryPins?: { TR: PreliminaryTrPin } } {

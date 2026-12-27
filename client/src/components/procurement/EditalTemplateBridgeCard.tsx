@@ -16,7 +16,7 @@ export interface EditalTemplateBridgeCardProps {
   /** PROMPT 14.3.1 — ciência da minuta devolvida para ajustes, presa à versão exibida (a tela zera ao trocar a seleção). */
   returnedDraftAcknowledged?: boolean;
   onAcknowledgeReturnedDraft?: (acknowledged: boolean) => void;
-  /** A seleção exibida veio de não haver outra versão utilizável (não de um clique): a tela diz isso. */
+  /** A seleção exibida foi feita pela tela (não por um clique): a tela diz isso. */
   soleSelection?: boolean;
 }
 

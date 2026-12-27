@@ -8,6 +8,7 @@ import { useContractingSubject, useSubjectScope } from "./contractingSubjectScop
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import AuthoringSourcesSummary from "./AuthoringSourcesSummary";
+import { sourceChangedNoticeText } from "./authoringSourcesView";
 import DemonstrativePriceNotice from "./DemonstrativePriceNotice";
 import OfficialPromotionSection from "./OfficialPromotionSection";
 import Disclosure from "./Disclosure";
@@ -126,6 +127,21 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
     }));
   };
 
+  // Avisos que não podem ficar dentro da seção recolhida.
+  const sourceState = trpc.procurementProcess.authoringSourceState.useQuery(
+    sx({ processId, kind: "etp" as const, object }), { enabled: !!processId && modelBound && object.trim().length > 0, refetchOnWindowFocus: false },
+  );
+  const outsideNotices = modelBound && (
+    <>
+      {readOnly && <ReadOnlyNotice className="mt-3" />}
+      {sourceState.data?.state === "source_changed" && (
+        <p role="status" className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+          {sourceChangedNoticeText("etp", regenerationBlock)}
+        </p>
+      )}
+    </>
+  );
+
   const otherStarts = (
     <>
       <div className="mt-5 rounded-xl border border-border bg-card p-5">
@@ -145,7 +161,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
             className="rounded-lg border border-input px-3 py-2 focus-visible:ring-2 focus-visible:ring-ring focus:outline-none"
           />
         </label>
-        {readOnly && <ReadOnlyNotice className="mt-3" />}
+        {readOnly && !modelBound && <ReadOnlyNotice className="mt-3" />}
         {canAuthor && <button
           type="button"
           onClick={() => handleGenerate()}
@@ -187,6 +203,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
       <p className="text-sm text-muted-foreground">Art. 18 da Lei 14.133/2021</p>
       {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
       {processId && <BoundTemplateDraftSection kind="etp" processId={processId} reference="" onComposed={refreshDraft} onModelBound={setModelBound} />}
+      {outsideNotices}
 
       {draft && (
         <div className="mt-6">

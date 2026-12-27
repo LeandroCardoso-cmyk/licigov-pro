@@ -198,7 +198,7 @@ export default function EditalWorkspace({
   });
   // Modalidade informada na abertura do processo: só preenche a tela enquanto não há escolha do Edital; forma e plataforma seguem com a pessoa.
   const processModality = processQuery.data?.process?.modality;
-  const processScope = processModality && Object.hasOwn(MODALITY_LABELS, processModality) ? { modality: processModality as Modality, form: null, platform: null } : null;
+  const processScope = !draft && processModality && Object.hasOwn(MODALITY_LABELS, processModality) ? { modality: processModality as Modality, form: null, platform: null } : null;
   const effective = resolveEditalFormValues<Modality, Form, Platform>(proposed, persisted ?? composedParams ?? recordedScope ?? processScope);
   const { modality, form, platform } = effective;
   const scopeToRecord = editalScopeToRecord<Modality, Form, Platform>({ effective, proposed, persisted, composed: composedParams, recorded: recordedScope });
@@ -273,9 +273,12 @@ export default function EditalWorkspace({
   const trDraft = (bound ? trDraftQuery.data ?? null : null) as TrDraftCandidateView | null;
   const composedTrId = composedTrCandidateId(trCandidates, composed?.trPin ?? null);
   const composedDraftId = composedTrDraftSelectionId(trDraft, composed?.trPreliminaryPin ?? null);
-  // Sem escolha e sem minuta composta sobre outro TR: a única versão utilizável já vem selecionada (visível e trocável). Minuta composta sobre
+  // Sem escolha e sem minuta composta sobre outro TR: a referência inequívoca já vem selecionada (visível e trocável). Minuta composta sobre
   // versão superada não ganha outra em silêncio: os avisos abaixo pedem a escolha.
-  const soleTrId = composed?.trPin || composed?.trPreliminaryPin ? null : soleTrSelectionId(trCandidates, trDraft);
+  // Leitura que falhou ou contexto não recuperado também não autoriza escolher pela pessoa.
+  const composedUnknown = !!draft && !persisted && !composed;
+  const trKnown = reviewable.isSuccess && trQuery.isSuccess && trDraftQuery.isSuccess && !composedUnknown && !composed?.trPin && !composed?.trPreliminaryPin;
+  const soleTrId = trKnown ? soleTrSelectionId(trCandidates, trDraft) : null;
   const effectiveTrId = selectedTrId ?? composedTrId ?? composedDraftId ?? soleTrId;
   // PROMPT 14.3.1 (Frente C) — ciência de minuta DEVOLVIDA presa à seleção exata (id + versão + hash): outra seleção/versão zera.
   const [returnedAckFor, setReturnedAckFor] = useState<string | null>(null);
@@ -566,6 +569,9 @@ export default function EditalWorkspace({
           <p className="text-xs text-muted-foreground" data-testid="edital-recorded-scope">
             Modalidade, forma e plataforma escolhidas anteriormente para este processo (o Edital ainda não foi gerado).
           </p>
+        )}
+        {processScope && !recordedScope && proposed.modality === null && (
+          <p className="text-xs text-muted-foreground" data-testid="edital-process-modality">Modalidade informada na abertura do processo. Você pode alterá-la.</p>
         )}
         {!persisted && !composedParams && !paramsComplete && (
           <p className="text-xs text-amber-600 dark:text-amber-400">
