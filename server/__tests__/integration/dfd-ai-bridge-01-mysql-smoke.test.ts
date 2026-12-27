@@ -42,6 +42,7 @@ import { enqueueImport } from "../../services/importQueueService";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../../services/institutionalTemplates/integration";
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { fastMinutaAssistidaDocumentosSuite } from "../helpers/fastMinutaAssistidaDocumentosSuite";
 import { fastMinutaPrimeiroProcurementSuite } from "../helpers/fastMinutaPrimeiroProcurementSuite";
 import { fastProcurementSuite } from "../helpers/fastProcurement01Suite";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
@@ -494,3 +495,4 @@ fastProcurementSuite(STORED);
 
 // LICIGOV-FAST MINUTA PRIMEIRO — primeira minuta de cada documento com o que o processo já tem.
 fastMinutaPrimeiroProcurementSuite(STORED);
+fastMinutaAssistidaDocumentosSuite(STORED);

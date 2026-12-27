@@ -82,6 +82,15 @@ export function SlotItem({ slot, text, busy, disabledReason, onText, onResolve, 
   );
 }
 
+/** Sugestões da IA que estão na minuta, em número: a origem de cada uma está marcada no próprio texto. */
+export function aiSuggestionSummary(narratives: ReviewStateView["aiNarratives"]): string {
+  const accepted = narratives.filter((n) => n.humanAccepted).length;
+  const waiting = narratives.length - accepted;
+  return `Sugestões da IA nesta minuta: ${narratives.length} (${[
+    ...(waiting > 0 ? [`${waiting} aguardando conferência de uma pessoa`] : []), ...(accepted > 0 ? [`${accepted} ${accepted === 1 ? "aceita" : "aceitas"} por pessoa`] : []),
+  ].join("; ")}). Cada uma está marcada no texto com a origem.`;
+}
+
 /** Apresentação do estado de revisão do rascunho composto por modelo (marcadores, desvios, narrativas de IA, prontidão). */
 export function EditalTemplateReviewView({
   state, selected, busy = false, outcomes = [], onToggle, onAcknowledge, onAcknowledgeSelected, authority,
@@ -174,7 +183,7 @@ export function EditalTemplateReviewView({
       )}
 
       {state.aiNarratives.length > 0 && (
-        <p className="text-xs text-muted-foreground">Narrativas de IA vinculadas: {state.aiNarratives.map((n) => `${n.slotKey} (${n.humanAccepted ? "aceita por pessoa" : "aguardando aceite humano"})`).join(", ")}.</p>
+        <p className="text-xs text-muted-foreground">{aiSuggestionSummary(state.aiNarratives)}</p>
       )}
     </section>
   );

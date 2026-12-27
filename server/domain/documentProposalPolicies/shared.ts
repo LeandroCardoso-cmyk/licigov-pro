@@ -1,0 +1,29 @@
+/** Regras iguais em mais de um documento: o mesmo campo tem a mesma pergunta e a mesma instrução no ETP, no TR e no Edital. */
+import type { FieldPolicy } from "../dfdFieldProposalContract";
+
+/** Itens escritos no documento: aparecem na minuta como extraídos; o quadro continua sendo preenchido em Itens da contratação. */
+export const ITEMS_AS_WRITTEN: FieldPolicy = {
+  mode: "fact", question: "Quais são os itens, com quantidade e unidade?", instruction: "os itens pedidos, com quantidade e unidade, em um único trecho contínuo", cue: /\d+\s+\p{L}{2,}/u, min: 5, max: 1000,
+};
+
+/** Entrega: o trecho de apoio precisa tratar de entrega ou execução e não de outro prazo do mesmo documento (na dúvida, o campo continua pendente). */
+const DELIVERY = /^(?!.*(?:pagamento|vig[êe]ncia|garantia|validade|resposta|proposta|or[çc]amento)).*(?:entreg|execu|fornec)/iu;
+export const DELIVERY_POLICIES = {
+  "contratacao.formaFornecimento": { mode: "fact", question: "O fornecimento será em entrega única ou parcelada?", instruction: "só a forma de fornecimento (por exemplo, entrega única ou parcelada)", cue: DELIVERY, min: 5, max: 120 },
+  "contratacao.prazoExecucao": { mode: "fact", question: "Qual o prazo de entrega ou de execução?", instruction: "só o prazo de entrega ou de execução: o número e a unidade de tempo", cue: DELIVERY, min: 4, max: 40 },
+  "contratacao.marcoInicialExecucao": { mode: "fact", question: "A partir de que evento o prazo de entrega é contado?", instruction: "o evento a partir do qual o prazo de entrega é contado", cue: /contad|a\s+partir|ap[óo]s/i, min: 5, max: 200 },
+  "contratacao.localEntrega": { mode: "fact", question: "Onde o objeto será entregue ou executado?", instruction: "só o local de entrega ou de execução", cue: DELIVERY, min: 5, max: 250 },
+} as const satisfies Readonly<Record<string, FieldPolicy>>;
+
+export const SOLUTION_LIFE_CYCLE: FieldPolicy = {
+  mode: "technical", question: "O que considerar do ciclo de vida do objeto?", instruction: "o que considerar do ciclo de vida desse tipo de objeto: recebimento, guarda, uso e descarte",
+};
+export const SUSTAINABILITY: FieldPolicy = {
+  mode: "technical", question: "Que critérios de sustentabilidade se aplicam, ou por que nenhum se aplica?", instruction: "critérios de sustentabilidade usuais para esse tipo de objeto, como proposta a confirmar",
+};
+export const CONTRACTOR_DUTIES: FieldPolicy = {
+  mode: "technical", question: "Que obrigações são próprias do contratado neste objeto?", instruction: "as obrigações do contratado próprias desse tipo de objeto, além das cláusulas gerais do modelo",
+};
+export const CONTRACTING_PARTY_DUTIES: FieldPolicy = {
+  mode: "technical", question: "Que obrigações são próprias do contratante neste objeto?", instruction: "as obrigações do contratante próprias desse tipo de objeto, além das cláusulas gerais do modelo",
+};
