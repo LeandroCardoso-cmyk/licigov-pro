@@ -24,7 +24,7 @@ export function ClientEconomicsCard({ clientId }: { clientId: number }) {
           <>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Kpi label="Base mensal" value={now.revenueBaseCents === null ? "Não informada" : formatCents(now.revenueBaseCents)}
-                hint={`${d.revenue.contractsInForce} contrato(s) em vigor${d.revenue.nextEndsOn ? `; próximo término em ${formatCalendarDate(d.revenue.nextEndsOn)}` : ""}`} />
+                hint={`${d.revenue.contractsInForce} contrato(s) em vigor${now.revenueBaseCents !== null && now.withoutMonthlyValue > 0 ? `, ${now.withoutMonthlyValue} sem valor mensal e fora da base` : ""}${d.revenue.nextEndsOn ? `; próximo término em ${formatCalendarDate(d.revenue.nextEndsOn)}` : ""}`} />
               <Kpi label="Valor contratado" value={formatCents(d.revenue.contractedTotalCents)} hint="Total dos contratos em vigor" />
               <Kpi label="Faturado líquido" value={formatCents(d.revenue.billedNetCents)} hint={`Recebido ${formatCents(d.revenue.receivedCents)}; a receber ${formatCents(d.revenue.outstandingCents)}`} />
               <Kpi label={now.balanceLabel} value={known(now.balanceCents)} hint={`${now.balanceCents !== null && !now.complete ? "Parcial. " : ""}IA: ${known(now.aiCents)} (${percentOf(now.aiShareBp)} da base), mês em andamento`} />

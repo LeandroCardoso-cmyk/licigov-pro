@@ -1,7 +1,7 @@
 /** EXP-V21 D1–D6 — regras puras da economia gerencial. Valores sintéticos. */
 import { describe, expect, it, vi } from "vitest";
 import {
-  aiCostOfMonth, basisPoints, clientEconomics, contractInForce, expenseTotals, microUsdToBrlCents, NO_USAGE, parseFxRate, reconcile, recurringRevenue, referenceDay, simulate,
+  aiCostOfMonth, basisPoints, clientEconomics, contractInForce, expenseTotals, monthlyFixedCosts, microUsdToBrlCents, NO_USAGE, parseFxRate, reconcile, recurringRevenue, referenceDay, simulate,
   type AiUsage, type Expense, type ScenarioPremises,
 } from "../../domain/controlCenterEconomics";
 import { computeEconomicAlerts, type EconomicSnapshot } from "../../domain/controlCenterAlerts";
@@ -103,8 +103,10 @@ describe("despesas e custo de IA sem dupla contagem", () => {
       expense(), expense({ competenceEnd: "2026-11" }), expense({ status: "cancelled" }), expense({ recurrence: "one_off", competence: "2026-12", behavior: "variable" }),
       expense({ behavior: "variable", allocation: "direct", clientId: 1 }), expense({ currency: "USD" }), invoice(),
     ];
-    expect(expenseTotals(list, "2026-12", null)).toEqual({ fixedCents: 10_000, variableSharedCents: 10_000, variableDirectCents: 10_000, fixedCount: 2, variableCount: 2, withoutFx: 1 });
+    expect(expenseTotals(list, "2026-12", null)).toEqual({ fixedCents: 10_000, variableSharedCents: 10_000, variableDirectCents: 10_000, fixedCount: 2, variableCount: 2, withoutFx: 1, fixedWithoutFx: 1, variableWithoutFx: 0 });
     expect(expenseTotals(list, "2026-12", FX).fixedCents).toBe(60_000);
+    // Gasto eventual não é base mensal de alerta nem de simulação.
+    expect(monthlyFixedCosts([expense(), expense({ recurrence: "one_off", competence: "2026-12" })], "2026-12", null)).toEqual({ cents: 10_000, count: 1, withoutFx: 0 });
   });
   it("a fatura substitui a estimativa do mesmo provedor e soma só os demais", () => {
     const by = new Map([["gemini", usage(100, 9_000_000)], ["claude", usage(5, 2_000_000)]]);

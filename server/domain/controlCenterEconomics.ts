@@ -140,22 +140,28 @@ export interface ExpenseTotals {
   /** Quantidade de lançamentos de cada tipo, com ou sem câmbio: zero lançamento não é custo zero. */
   readonly fixedCount: number; readonly variableCount: number;
   /** Lançamentos em dólar sem câmbio: fora da soma, à vista. */
-  readonly withoutFx: number;
+  readonly withoutFx: number; readonly fixedWithoutFx: number; readonly variableWithoutFx: number;
 }
 
 /** Totais do mês, SEM as faturas de provedor de IA (tratadas em `aiCostOfMonth`). */
 export function expenseTotals(expenses: readonly Expense[], competence: string, fx: FxPremise | null): ExpenseTotals {
-  const t = { fixedCents: 0, variableSharedCents: 0, variableDirectCents: 0, fixedCount: 0, variableCount: 0, withoutFx: 0 };
+  const t = { fixedCents: 0, variableSharedCents: 0, variableDirectCents: 0, fixedCount: 0, variableCount: 0, withoutFx: 0, fixedWithoutFx: 0, variableWithoutFx: 0 };
   for (const e of expenses) {
     if (e.aiProvider !== null || !expenseAppliesTo(e, competence)) continue;
     if (e.behavior === "fixed") t.fixedCount += 1; else t.variableCount += 1;
     const cents = expenseBrlCents(e, fx);
-    if (cents === null) t.withoutFx += 1;
+    if (cents === null) { t.withoutFx += 1; if (e.behavior === "fixed") t.fixedWithoutFx += 1; else t.variableWithoutFx += 1; }
     else if (e.behavior === "fixed") t.fixedCents += cents;
     else if (e.allocation === "direct") t.variableDirectCents += cents;
     else t.variableSharedCents += cents;
   }
   return t;
+}
+
+/** Custo fixo que se repete todo mês: um gasto eventual não é base de simulação nem de alerta de alta. */
+export function monthlyFixedCosts(expenses: readonly Expense[], competence: string, fx: FxPremise | null): { cents: number; count: number; withoutFx: number } {
+  const t = expenseTotals(expenses.filter((e) => e.recurrence === "recurring" && e.behavior === "fixed"), competence, fx);
+  return { cents: t.fixedCents, count: t.fixedCount, withoutFx: t.fixedWithoutFx };
 }
 
 // ─── Consumo medido e custo de IA do mês ────────────────────────────────────

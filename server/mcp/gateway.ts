@@ -46,8 +46,9 @@ function bearer(req: Request): string | null {
   return m ? m[1] : null;
 }
 
+/** Sempre gerado no servidor: um identificador escolhido pelo aplicativo poderia se repetir e confundir a trilha. */
 function correlation(req: Request): string {
-  return (req as unknown as { correlationId?: string }).correlationId ?? crypto.randomUUID();
+  return (req as unknown as { requestId?: string }).requestId ?? crypto.randomUUID();
 }
 
 /** Falhas repetidas de credencial do mesmo endereço passam a receber 429; credencial válida do mesmo endereço não é afetada. */
@@ -139,7 +140,7 @@ export function registerMcpGateway(app: Express, deps: GatewayDeps = { auth: def
           challenge(d, res, new McpOAuthError(403, "insufficient_scope", ""), reply.insufficientScope);
           const { connection: c } = principal;
           const tool = String((req.body as { params?: { name?: unknown } }).params?.name).slice(0, 64);
-          await d.store.appendLog({ organizationId: c.organizationId, userId: c.userId, connectionId: c.id, clientId: c.clientId, tool, outcome: "denied", errorCode: "INSUFFICIENT_SCOPE", objectRef: null, correlationId, durationMs: 0 })
+          if (checkRateLimit(`mcp-recusa:${c.organizationId}:${c.userId}`, "mcpDenialLog").allowed) await d.store.appendLog({ organizationId: c.organizationId, userId: c.userId, connectionId: c.id, clientId: c.clientId, tool, outcome: "denied", errorCode: "INSUFFICIENT_SCOPE", objectRef: null, correlationId, durationMs: 0 })
             .catch((err: unknown) => { log.error("mcp_log_denied_failed", { correlationId, message: err instanceof Error ? redactForLog(err.message) : "" }); });
         }
         res.status(reply.status);

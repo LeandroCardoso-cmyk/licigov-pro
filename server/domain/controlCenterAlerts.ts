@@ -16,7 +16,7 @@ export const CONTROL_CENTER_ALERT_TYPES = [
   // COMMERCIAL-GOVERNANCE-FAST-01 (D3) — coerência INFORMATIVA contrato comercial × cliente × licença. Nunca altera estado nem licença.
   "license_without_client", "license_without_active_contract", "client_not_active_with_license",
   // EXP-V21 D5 — economia gerencial (IA, receita recorrente e infraestrutura). Informativos: nunca limitam o uso de um órgão.
-  "ai_cost_atypical", "ai_tariff_missing", "ai_tariff_change", "ai_metering_gap", "mrr_drop", "client_balance_drop", "infrastructure_cost_rise", "ai_invoice_divergence",
+  "ai_cost_atypical", "ai_tariff_missing", "ai_tariff_change", "ai_metering_gap", "mrr_drop", "client_balance_drop", "infrastructure_cost_rise", "ai_invoice_divergence", "economics_unavailable",
 ] as const;
 export type ControlCenterAlertType = (typeof CONTROL_CENTER_ALERT_TYPES)[number];
 
@@ -35,6 +35,7 @@ export const CONTROL_CENTER_ALERT_LABELS: Record<ControlCenterAlertType, string>
   mrr_drop: "Receita recorrente em queda",
   client_balance_drop: "Saldo do cliente em queda",
   infrastructure_cost_rise: "Custo fixo em alta",
+  economics_unavailable: "Alertas econômicos indisponíveis",
   ai_invoice_divergence: "Fatura de IA diferente da estimativa",
 };
 

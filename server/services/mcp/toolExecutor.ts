@@ -64,7 +64,9 @@ export async function executeTool(deps: ExecutorDeps, p: McpPrincipal, tool: Mcp
     return { isError: false, content: withNotice(tool.write ? { ...output.data, repetida: replayed } : output.data) };
   } catch (err) {
     const { code, message } = classify(err, meta.correlationId);
-    await append(DENIED.has(code) ? "denied" : "error", code.slice(0, 48), null).catch(() => undefined);
+    // Acima do limite, a própria recusa é registrada com teto: insistir não enche a trilha.
+    const logged = code !== "TOO_MANY_REQUESTS" || checkRateLimit(`mcp-recusa:${connection.organizationId}:${connection.userId}`, "mcpDenialLog").allowed;
+    if (logged) await append(DENIED.has(code) ? "denied" : "error", code.slice(0, 48), null).catch(() => undefined);
     return { isError: true, content: { erro: code, mensagem: message } };
   }
 }
@@ -73,7 +75,7 @@ async function run(deps: ExecutorDeps, p: McpPrincipal, tool: McpTool, args: Rec
   const { connection } = p;
   const org = connection.organizationId;
   const user = connection.userId;
-  const call = (innerKey: string) => tool.run({ args, ctx: toolTrpcContext(p, meta.correlationId, meta.ip), userId: user, clientName: connection.clientName, innerKey });
+  const call = (innerKey: string) => tool.run({ args, ctx: toolTrpcContext(p, meta.correlationId, meta.ip), userId: user, clientName: connection.clientName, scopes: p.scopes, innerKey });
   if (!tool.write) return { output: await call(""), replayed: false };
 
   if (tool.licenseModule) {
@@ -81,10 +83,12 @@ async function run(deps: ExecutorDeps, p: McpPrincipal, tool: McpTool, args: Rec
     if (license.enforced && !license.allowed) throw new McpToolError("MODULE_NOT_LICENSED", MODULE_NOT_LICENSED_MESSAGE);
   }
   // A chave é da pessoa no órgão, não da conexão: reconectar o aplicativo não abre caminho para repetir o efeito.
-  const digest = sha256Hex(`${tool.name}\n${String(args.chave_idempotencia)}`);
-  const outerKey = `mcp:${digest}`;
+  // Órgão e pessoa entram no resumo: a mesma chave usada por outra pessoa nunca alcança o registro da primeira.
+  const owned = stableStringify([tool.name, org, user, args.chave_idempotencia]);
+  const payloadHash = sha256Hex(stableStringify(args));
+  const outerKey = `mcp:${sha256Hex(owned)}`;
   const operation = `mcp.${tool.name}`;
-  const idem = await deps.idempotency.check(outerKey, user, org, operation, sha256Hex(stableStringify(args)));
+  const idem = await deps.idempotency.check(outerKey, user, org, operation, payloadHash);
   if (idem.status === "completed") {
     if (idem.payloadMismatch) throw new McpToolError("CONFLICT", "Esta chave de idempotência já foi usada com outros dados. Gere uma nova.");
     return { output: idem.response as ToolOutput, replayed: true };
@@ -92,7 +96,8 @@ async function run(deps: ExecutorDeps, p: McpPrincipal, tool: McpTool, args: Rec
   if (idem.status === "processing") throw new McpToolError("CONFLICT", "Esta operação já está em andamento. Aguarde e repita com a mesma chave.");
   let output: ToolOutput;
   try {
-    output = await call(`mcp-op:${digest}`);
+    // Com os dados no resumo, a chave reaproveitada depois de vencer (24 h) cria outro registro em vez de alterar o antigo.
+    output = await call(`mcp-op:${sha256Hex(`${owned}\n${payloadHash}`)}`);
   } catch (err) {
     await deps.idempotency.fail(outerKey, user, org).catch(() => undefined);
     throw err;

@@ -67,14 +67,14 @@ export function ScenariosTab() {
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setSubmitted(form); }}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {field("clients", "Quantidades de clientes", "Separe por vírgula, até 10 valores")}
-          {field("ticket", "Valor mensal por cliente (R$)", defaults.data.averageTicketCents === null ? "Nenhum contrato informa valor mensal" : `Média de ${defaults.data.payingClients} cliente(s) em ${month}`)}
-          {field("aiUsd", "IA por cliente ao mês (US$)", defaults.data.averageAiMicroUsd === null ? `Sem consumo medido em ${month}` : `Média de ${defaults.data.measuredClients} cliente(s) com consumo em ${month}`)}
+          {field("ticket", "Valor mensal por cliente (R$)", defaults.data.averageTicketCents === null ? "Nenhum contrato informa valor mensal" : `Média de ${defaults.data.payingClients} cliente(s) em ${month}${defaults.data.ticketPartial ? "; valor mínimo, há contrato sem valor mensal" : ""}`)}
+          {field("aiUsd", "IA por cliente ao mês (US$)", defaults.data.averageAiMicroUsd === null ? `Sem consumo medido em ${month}` : `Média de ${defaults.data.measuredClients} cliente(s) com consumo em ${month}${defaults.data.aiPartial ? "; valor mínimo, há chamadas sem custo conhecido" : ""}`)}
           {field("fx", "Câmbio (R$ por dólar)", defaults.data.fx ? `${defaults.data.fx.source}` : "Nenhum câmbio registrado")}
           {field("usage", "Variação do uso de IA (%)", "20 para mais 20%, -10 para menos 10%")}
           {field("tariff", "Variação da tarifa de IA (%)", "Efeito de mudança de preço do provedor")}
           {field("support", "Suporte por cliente ao mês (R$)", "Não é medido: informe ou digite 0")}
           {field("other", "Outros custos por cliente ao mês (R$)", "E-mail, armazenamento e afins")}
-          {field("fixed", "Custos fixos ao mês (R$)", defaults.data.fixedCents === null ? "Sem custos fixos completos registrados" : `Lançamentos de ${month}`)}
+          {field("fixed", "Custos fixos ao mês (R$)", defaults.data.fixedCents === null ? "Sem custos fixos completos registrados" : `Lançamentos mensais de ${month}, sem gastos eventuais`)}
         </div>
         <Button type="submit">Simular</Button>
       </form>

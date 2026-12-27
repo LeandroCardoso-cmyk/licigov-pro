@@ -10,7 +10,7 @@ import { CommercialRecordError } from "./commercialRecords";
 import { insertControlCenterAudit, isDuplicateKeyError, requireControlCenterDb, type ControlCenterActor, type DbExecutor } from "./controlCenterShared";
 import { commercialRequestHash } from "../domain/commercialRecords";
 import {
-  addMonths, addUsage, aiCostOfMonth, clientEconomics, expenseAppliesTo, expenseBrlCents, expenseTotals, moduleLabel, NO_USAGE, recurringRevenue, reconcile, referenceDay, taskLabel,
+  addMonths, addUsage, aiCostOfMonth, clientEconomics, expenseAppliesTo, expenseBrlCents, expenseTotals, hasUnknownCost, moduleLabel, monthlyFixedCosts, NO_USAGE, recurringRevenue, reconcile, referenceDay, taskLabel,
   contractInForce, type AiUsage, type ContractForRevenue, type Expense, type ExpenseCategory,
 } from "../domain/controlCenterEconomics";
 import { calendarDateInSaoPaulo } from "../domain/licenseResolution";
@@ -138,6 +138,7 @@ export async function getAiBreakdown(month: string, organizationId?: number) {
     byModel: group((r) => `${text(r.provider) ?? "—"} · ${text(r.model) ?? "—"}`).map((g) => ({ ...g, label: g.key })),
     linkedProcesses: processes.length === 0 ? null : {
       count: processes.length, averageMicroUsd: Math.round(linkedCost / processes.length), highestMicroUsd: processes[0].usage.costMicroUsd,
+      partial: processes.some((g) => hasUnknownCost(g.usage)),
     },
     metering: coverage,
   };
@@ -351,7 +352,8 @@ export async function getClientsEconomics(month: string, now: Date = new Date())
     /** Só clientes com base e custo conhecidos entram no total; os demais são contados à parte. */
     totals: {
       included: comparable.length, excluded: listed.length - comparable.length,
-      revenueCents: total((m) => m.revenueBaseCents), aiCents: total((m) => m.aiCents), directCents: total((m) => m.directCents), balanceCents: total((m) => m.balanceCents),
+      revenueCents: total((m) => m.revenueBaseCents), aiCents: total((m) => m.aiCents), directCents: total((m) => m.directCents),
+      directCount: comparable.reduce((s, c) => s + c.current.directCount, 0), directWithoutFx: comparable.reduce((s, c) => s + c.current.directWithoutFx, 0), balanceCents: total((m) => m.balanceCents),
       complete: book.available && comparable.length === listed.length && comparable.every((c) => c.current.complete),
     },
     /** Consumo de órgão sem cliente comercial ou de sistema: não é atribuído a ninguém. */
@@ -445,12 +447,14 @@ export async function getScenarioDefaults(now: Date = new Date()) {
   const [economics, book] = await Promise.all([getClientsEconomics(month, now), loadExpenseBook()]);
   const paying = economics.clients.filter((c) => c.current.revenueBaseCents !== null);
   const measured = economics.clients.filter((c) => (c.current.usage?.costMicroUsd ?? 0) > 0);
-  const fixed = expenseTotals(book.expenses, month, fxFor(book, month));
+  const fixed = monthlyFixedCosts(book.expenses, month, fxFor(book, month));
   return {
     month, fx: fxView(fxFor(book, addMonths(month, 1))), payingClients: paying.length, measuredClients: measured.length,
+    /** Médias que são piso: há contrato sem valor mensal ou chamada sem custo conhecido entre os clientes contados. */
+    ticketPartial: paying.some((c) => c.current.withoutMonthlyValue > 0), aiPartial: measured.some((c) => c.current.usage !== null && hasUnknownCost(c.current.usage)),
     averageTicketCents: paying.length ? Math.round(paying.reduce((s, c) => s + (c.current.revenueBaseCents ?? 0), 0) / paying.length) : null,
     averageAiMicroUsd: measured.length ? Math.round(measured.reduce((s, c) => s + (c.current.usage?.costMicroUsd ?? 0), 0) / measured.length) : null,
-    fixedCents: book.available && fixed.fixedCount > 0 && fixed.withoutFx === 0 ? fixed.fixedCents : null,
+    fixedCents: book.available && fixed.count > 0 && fixed.withoutFx === 0 ? fixed.cents : null,
   };
 }
 
@@ -471,7 +475,7 @@ export async function getEconomicSnapshot(configuredModel: EconomicSnapshot["con
   const names = new Map(orgIds.length ? (await rows(db, sql`SELECT id, nome FROM organizations WHERE id IN (${sql.join(orgIds.map((id) => sql`${id}`), sql`, `)})`)).map((r) => [num(r.id), String(r.nome)]) : []);
   const costOf = (org: number, m: string): number => sumUsage(cells.filter((c) => c.organizationId === org && c.month === m)).costMicroUsd;
   const ledger = { contracts, cells, book };
-  const fixed = (m: string) => expenseTotals(book.expenses, m, fxFor(book, m));
+  const fixed = (m: string) => monthlyFixedCosts(book.expenses, m, fxFor(book, m));
   const [fixedBefore, fixedAfter] = [fixed(closed), fixed(month)];
   const [mrrBefore, mrrNow] = [recurringRevenue(contracts, referenceDay(closed, today)), recurringRevenue(contracts, today)];
   const reconciliations = [month, closed].flatMap((m) => {
@@ -495,7 +499,7 @@ export async function getEconomicSnapshot(configuredModel: EconomicSnapshot["con
       return { clientId: c.id, clientName: c.name, month: closed, beforeCents: before.complete ? before.balanceCents : null, afterCents: after.complete ? after.balanceCents : null, label: after.balanceLabel };
     }),
     // Lançamento sem câmbio em um dos meses deixa a comparação sem sentido.
-    fixedCosts: book.available && fixedBefore.withoutFx + fixedAfter.withoutFx === 0 ? { beforeCents: fixedBefore.fixedCents, afterCents: fixedAfter.fixedCents, month } : null,
+    fixedCosts: book.available && fixedBefore.withoutFx + fixedAfter.withoutFx === 0 ? { beforeCents: fixedBefore.cents, afterCents: fixedAfter.cents, month } : null,
     divergences: reconciliations.filter((r) => r.state === "divergente" || r.state === "sem_estimativa").map((r) => ({ provider: r.provider, month: r.competence, note: r.note, differenceBp: r.differenceBp })),
   };
 }

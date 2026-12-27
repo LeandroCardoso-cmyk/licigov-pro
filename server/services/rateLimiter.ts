@@ -70,6 +70,13 @@ export const RATE_LIMITS = {
     message: 'Limite de anexos do Tira Dúvidas atingido.',
   },
 
+  // EXP-V21 (B) — recusas do MCP Gateway gravadas na trilha: 10 por minuto por pessoa no órgão.
+  mcpDenialLog: {
+    windowMs: 60 * 1000,
+    max: 10,
+    message: 'Muitas recusas em pouco tempo.',
+  },
+
   // API geral: 100 requisições por minuto
   api: {
     windowMs: 60 * 1000,

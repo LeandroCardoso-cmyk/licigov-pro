@@ -46,13 +46,14 @@ export const ALERT_CAPABILITY: Record<ControlCenterAlertType, PlatformCapability
   mrr_drop: "finance.manage",
   client_balance_drop: "finance.manage",
   infrastructure_cost_rise: "finance.manage",
+  economics_unavailable: "finance.manage",
   ai_invoice_divergence: "finance.manage",
 };
 
 /** Alertas de coerência e econômicos são informativos e exclusivos do painel: não geram mensagem externa nova. */
 export const PANEL_ONLY_ALERT_TYPES: ReadonlySet<ControlCenterAlertType> = new Set<ControlCenterAlertType>([
   "license_without_client", "license_without_active_contract", "client_not_active_with_license",
-  "ai_cost_atypical", "ai_tariff_missing", "ai_tariff_change", "ai_metering_gap", "mrr_drop", "client_balance_drop", "infrastructure_cost_rise", "ai_invoice_divergence",
+  "ai_cost_atypical", "ai_tariff_missing", "ai_tariff_change", "ai_metering_gap", "mrr_drop", "client_balance_drop", "infrastructure_cost_rise", "ai_invoice_divergence", "economics_unavailable",
 ]);
 
 export class ControlCenterAlertsDisabledError extends Error {
@@ -65,10 +66,16 @@ export class ControlCenterAlertsDisabledError extends Error {
 /** `withEconomics`: o retrato econômico só é lido quando alguém autorizado vai vê-lo (os e-mails nunca o usam). */
 export async function listActiveAlerts(now: Date = new Date(), withEconomics = false): Promise<ControlCenterAlert[]> {
   const [snapshot, economics] = await Promise.all([getAlertSnapshot(now), withEconomics ? loadEconomics(now) : undefined]);
-  return computeControlCenterAlerts({ ...snapshot, economics }, calendarDateInSaoPaulo(now));
+  const alerts = computeControlCenterAlerts({ ...snapshot, economics }, calendarDateInSaoPaulo(now));
+  if (!withEconomics || economics) return alerts;
+  // Falha na leitura não pode parecer "nenhum alerta econômico".
+  return [...alerts, {
+    key: `economics_unavailable:${calendarDateInSaoPaulo(now)}`, type: "economics_unavailable", severity: "warning", entityId: "economia", href: "/admin/financeiro",
+    title: "Alertas econômicos indisponíveis", detail: "Não foi possível ler os dados de custo e receita agora. A ausência de alertas econômicos não significa que está tudo certo.",
+  }];
 }
 
-/** Falha no retrato econômico não esconde os alertas de contrato, nota e licença: fica no log e só os econômicos deixam de aparecer. */
+/** Falha no retrato econômico não esconde os alertas de contrato, nota e licença: fica no log e o painel avisa que os econômicos não puderam ser lidos. */
 async function loadEconomics(now: Date) {
   const { provider, model } = AI_CONFIG;
   try {

@@ -27,7 +27,7 @@ export function AiBreakdownTab() {
             <Kpi label="Custo estimado no mês" value={costLabel(d.total)} hint={changeText(d.total.costMicroUsd, d.history[d.history.length - 2]?.usage.costMicroUsd ?? 0)} />
             <Kpi label="Chamadas medidas" value={INT.format(d.total.calls)} />
             <Kpi label="Processos com vínculo" value={d.linkedProcesses ? INT.format(d.linkedProcesses.count) : "Nenhum"}
-              hint={d.linkedProcesses ? `Custo médio ${formatMicroUsd(d.linkedProcesses.averageMicroUsd)}; maior ${formatMicroUsd(d.linkedProcesses.highestMicroUsd)}` : "Nenhuma chamada do mês informa o processo."} />
+              hint={d.linkedProcesses ? `Custo médio ${formatMicroUsd(d.linkedProcesses.averageMicroUsd)}; maior ${formatMicroUsd(d.linkedProcesses.highestMicroUsd)}${d.linkedProcesses.partial ? "; valores mínimos, há chamadas sem custo conhecido" : ""}` : "Nenhuma chamada do mês informa o processo."} />
             <Kpi label="Execuções sem medição" value={INT.format(d.metering.missing)} hint={`de ${INT.format(d.metering.executions)} concluídas no mês, em todos os órgãos`} tone={d.metering.missing > 0 ? "warning" : undefined} />
           </div>
           <UsageTable title="Por tarefa" nameHeader="Tarefa" rows={d.byTask} extra={{

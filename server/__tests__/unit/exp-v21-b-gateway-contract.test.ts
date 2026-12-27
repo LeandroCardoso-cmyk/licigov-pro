@@ -182,7 +182,7 @@ describe("execução de ferramenta", () => {
   const run = (d: ExecutorDeps, t: McpTool, args: unknown) => executeTool(d, principal, t, args, { correlationId: "corr-1" });
   let m: ReturnType<typeof createMemoryMcpStore>;
   let d: ExecutorDeps;
-  beforeEach(() => { m = createMemoryMcpStore(); d = { store: m.store, idempotency: memoryIdempotency() }; resetRateLimit("mcp:con-1", "api"); });
+  beforeEach(() => { m = createMemoryMcpStore(); d = { store: m.store, idempotency: memoryIdempotency() }; resetRateLimit(`mcp:${ORG}:7`, "api"); });
 
   it("repetir com a mesma chave não repete o efeito; outros dados são recusados", async () => {
     let effects = 0;
@@ -230,11 +230,14 @@ describe("execução de ferramenta", () => {
     const conflict = await run(d, fake({ write: false, run: async () => { throw new McpToolError("CONFLICT", "Mudou."); } }), { chave_idempotencia: "a" });
     expect(conflict.content).toMatchObject({ erro: "CONFLICT" });
   });
-  it("limite por conexão", async () => {
+  it("limite por pessoa no órgão, e as recusas acima dele não enchem a trilha", async () => {
     const t = fake({ write: false });
     let last = await run(d, t, { chave_idempotencia: "a" });
     for (let i = 0; i < 100; i++) last = await run(d, t, { chave_idempotencia: "a" });
     expect(last.content).toMatchObject({ erro: "TOO_MANY_REQUESTS" });
+    const before = m.logs.length;
+    for (let i = 0; i < 50; i++) await run(d, t, { chave_idempotencia: "a" });
+    expect(m.logs.length - before).toBeLessThan(10);
   });
 });
 

@@ -10230,8 +10230,8 @@
     "semantic_hash": ""
   },
   "server/services/rateLimiter.ts": {
-    "mtime": 1798400686.121516,
-    "ast_hash": "016cf0f945e738f08421fdd62c26cb1d",
+    "mtime": 1798405848.766398,
+    "ast_hash": "f807683abcd75b484aee99abd4e82792",
     "semantic_hash": ""
   },
   "server/services/realCatalogIngestionService.ts": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1798405222.1972983,
-    "ast_hash": "d22337ea8c1566ba9974ab650fe43b97",
+    "mtime": 1798405862.9696436,
+    "ast_hash": "5fdc27031e0a5f456e0cc58367a41f45",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -16820,8 +16820,8 @@
     "semantic_hash": ""
   },
   "server/domain/controlCenterAlerts.ts": {
-    "mtime": 1798404996.18699,
-    "ast_hash": "bc9f122ba653b00823a928b969429efe",
+    "mtime": 1798405848.7706225,
+    "ast_hash": "8aced627211ad7807798e11b964a7274",
     "semantic_hash": ""
   },
   "server/domain/platformMfa.ts": {
@@ -16840,8 +16840,8 @@
     "semantic_hash": ""
   },
   "server/services/controlCenterAlertsService.ts": {
-    "mtime": 1798404996.18699,
-    "ast_hash": "ddc5c56e8665897f9f9dbd0191726e5e",
+    "mtime": 1798405848.7709472,
+    "ast_hash": "45fa6f686adb6ba1ee4b874af8e216fd",
     "semantic_hash": ""
   },
   "server/services/security/platformMfaCrypto.ts": {
@@ -19565,23 +19565,23 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/AiBreakdownTab.tsx": {
-    "mtime": 1798404996.10299,
-    "ast_hash": "7e65b8054f989243c4244fdc5081e2e6",
+    "mtime": 1798405848.7702544,
+    "ast_hash": "abee5d182bed187057d02c92d9aeacfd",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ClientEconomicsCard.tsx": {
-    "mtime": 1798404996.1076462,
-    "ast_hash": "9ac3027ffb148af491e67222cb1af4f3",
+    "mtime": 1798405848.7698805,
+    "ast_hash": "f183bea62f825d6bd3c120659b3a477f",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ClientsEconomicsTab.tsx": {
-    "mtime": 1798404996.1076462,
-    "ast_hash": "d9c16e677841aafbfb5adef1360c3d26",
+    "mtime": 1798405848.7697158,
+    "ast_hash": "5e1938e038f46e8ede2b4bb30209b611",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ConsolidatedTab.tsx": {
-    "mtime": 1798404996.1076462,
-    "ast_hash": "0b9c1da41f1d312b5ee4d8105f529e76",
+    "mtime": 1798405848.769195,
+    "ast_hash": "504133fa44b7794fa99ab51971c41856",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ExpensesTab.tsx": {
@@ -19595,13 +19595,13 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ScenariosTab.tsx": {
-    "mtime": 1798404996.1076462,
-    "ast_hash": "7a62eba0fa1fd46250d5cd61bac81b0c",
+    "mtime": 1798405848.7700648,
+    "ast_hash": "0df4261465e1b7203c6462770e906c7c",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/parts.tsx": {
-    "mtime": 1798404996.1076462,
-    "ast_hash": "9089f5601c3c5f03c159e092909c2ebc",
+    "mtime": 1798405848.769505,
+    "ast_hash": "21b0b3b053e0dc0b60b576f1035e73c9",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/mcpMemoryStore.ts": {
@@ -19609,14 +19609,9 @@
     "ast_hash": "fe59d2f4a40bf61d58b1436523be950d",
     "semantic_hash": ""
   },
-  "server/__tests__/integration/exp-v21-b-mcp-mysql-smoke.test.ts": {
-    "mtime": 1798405190.7790015,
-    "ast_hash": "c1813e812da4a80989f5d16803993cc3",
-    "semantic_hash": ""
-  },
   "server/__tests__/integration/exp-v21-d-economics-mysql-smoke.test.ts": {
-    "mtime": 1798405185.2324898,
-    "ast_hash": "74e84cf09a9adac1badd252617386d41",
+    "mtime": 1798405919.1062994,
+    "ast_hash": "ccc91546abb1e8c2649b70bce8716e44",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-b-authorization.test.ts": {
@@ -19625,18 +19620,18 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-b-gateway-contract.test.ts": {
-    "mtime": 1798404993.7749898,
-    "ast_hash": "53a7e95579c5939fc5214a055a9660a8",
+    "mtime": 1798405919.1076255,
+    "ast_hash": "dad0a457d3e011d68dccd5b4bac9e1b3",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-d-economics.test.ts": {
-    "mtime": 1798404996.18699,
-    "ast_hash": "96a76fdb703c2f9aa0363392bec949ba",
+    "mtime": 1798405948.3326302,
+    "ast_hash": "444edc5543986acb7ea9e411ce64371a",
     "semantic_hash": ""
   },
   "server/db/controlCenterEconomics.ts": {
-    "mtime": 1798405047.2684171,
-    "ast_hash": "ead37d5e8096c462f4f9ec51547603ca",
+    "mtime": 1798405862.9581296,
+    "ast_hash": "8cd76923857b7a2c8ef209ff44f90f22",
     "semantic_hash": ""
   },
   "server/db/mcpStore.ts": {
@@ -19645,8 +19640,8 @@
     "semantic_hash": ""
   },
   "server/domain/controlCenterEconomics.ts": {
-    "mtime": 1798404996.18699,
-    "ast_hash": "845cdc03f03f6eb542df1b6c3c53295a",
+    "mtime": 1798405848.7680058,
+    "ast_hash": "4a9e2fb13bfbd2cb674a5181cb535275",
     "semantic_hash": ""
   },
   "server/domain/mcp/clients.ts": {
@@ -19675,8 +19670,8 @@
     "semantic_hash": ""
   },
   "server/mcp/gateway.ts": {
-    "mtime": 1798404993.778916,
-    "ast_hash": "c51668c8126b1456d2b1f0e7198f3f5b",
+    "mtime": 1798405848.7673573,
+    "ast_hash": "511e3a106bb17527b65599dfeb569cef",
     "semantic_hash": ""
   },
   "server/mcp/protocol.ts": {
@@ -19685,8 +19680,8 @@
     "semantic_hash": ""
   },
   "server/mcp/tools.ts": {
-    "mtime": 1798404993.7791483,
-    "ast_hash": "9c3f1a4901572f94d601e615569f573f",
+    "mtime": 1798405862.957515,
+    "ast_hash": "34c74877e94c43d94b360b7d0c305bf3",
     "semantic_hash": ""
   },
   "server/routers/mcpConnectionsRouter.ts": {
@@ -19705,8 +19700,13 @@
     "semantic_hash": ""
   },
   "server/services/mcp/toolExecutor.ts": {
-    "mtime": 1798404993.7801616,
-    "ast_hash": "1f1ab8d4f2bf3672c01042c3dbcaaa5e",
+    "mtime": 1798405848.765826,
+    "ast_hash": "04a07e356417f826ce9426b3fd74632d",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/exp-v21-b-gateway-mysql-smoke.test.ts": {
+    "mtime": 1798405919.1066658,
+    "ast_hash": "55fe1864cb321a06f66ea39d02263e70",
     "semantic_hash": ""
   }
 }

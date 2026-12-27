@@ -22,6 +22,12 @@ export function Registered({ available, count, cents, withoutFx = 0 }: { availab
   if (count === 0) return <>Sem lançamento</>;
   return <>{withoutFx === count ? "Falta câmbio" : formatCents(cents)}{withoutFx > 0 && withoutFx < count && <span className="block text-xs text-muted-foreground">{withoutFx} sem câmbio</span>}</>;
 }
+/** O mesmo critério de `Registered`, em texto, para os cartões. */
+export function registeredText({ available, count, cents, withoutFx }: { available: boolean; count: number; cents: number | null; withoutFx: number }): string {
+  if (!available || cents === null) return "Desconhecido";
+  if (count === 0) return "Sem lançamento";
+  return withoutFx === count ? "Falta câmbio" : formatCents(cents);
+}
 export const percentOf = (bp: number | null): string => (bp === null ? "—" : `${(bp / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
 export const rateText = (micro: number): string => (micro / 1_000_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 export const brDay = (iso: string): string => iso.split("-").reverse().join("/");

@@ -18,6 +18,7 @@ import { directProcurementRouter } from "../routers/directProcurementRouter";
 import { operationRecordRouter } from "../routers/operationRecordRouter";
 import { procurementProcessRouter } from "../routers/procurementProcessRouter";
 import { taskRouter } from "../routers/taskRouter";
+import { RATE_LIMITS, checkRateLimit } from "../services/rateLimiter";
 
 /** Recusa explicável ao assistente (vira resultado com `isError`, não erro de protocolo). */
 export class McpToolError extends Error {
@@ -29,6 +30,8 @@ export interface ToolCall<A> {
   readonly ctx: TrpcContext;
   readonly userId: number;
   readonly clientName: string;
+  /** Escopos em vigor: ferramenta que mostra dado de outra área confere aqui antes. */
+  readonly scopes: readonly McpScope[];
   /** Chave derivada, para procedures que têm idempotência própria. Só em ferramentas de escrita. */
   readonly innerKey: string;
 }
@@ -107,14 +110,15 @@ const consultarProcesso = tool({
   name: "consultar_processo", title: "Consultar processo", scope: "processos:ler", write: false,
   description: "Mostra etapa, situação, documentos (só tipo e situação, sem o texto) e últimos eventos de um processo licitatório ou contratação direta.",
   input: z.object({ id: ID, origem: z.enum(["processo_licitatorio", "contratacao_direta"]) }),
-  async run({ args, ctx }) {
+  async run({ args, ctx, scopes }) {
     if (args.origem === "contratacao_direta") {
       const r = await directProcurementRouter.createCaller(ctx).loadProcess({ workspaceId: args.id });
       if (!r.workspace) throw notFound("Processo");
       const w = r.workspace;
       return { objectRef: `direta:${w.id}`, data: {
         id: w.id, numero: safeText(w.processNumber, 60), objeto: safeText(w.object, 1000), tipo: w.procurementType, etapa: w.currentStage, situacao: w.status,
-        base_legal: safeText(w.legalBasis, 200), propostas: r.proposals.length, contratos_vinculados: r.linkedContracts.map((c) => ({ id: c.id, numero: c.contractNumber, situacao: c.status })),
+        base_legal: safeText(w.legalBasis, 200), propostas: r.proposals.length,
+        ...(scopes.includes("contratos:ler") ? { contratos_vinculados: r.linkedContracts.map((c) => ({ id: c.id, numero: c.contractNumber, situacao: c.status })) } : {}),
         ultimos_eventos: lastEvents(r.timeline),
       } };
     }
@@ -226,13 +230,13 @@ const criarTarefa = tool({
   },
 });
 
-/** Serializa, NESTE processo, a conferência da versão e a gravação da mesma tarefa. */
-const taskLocks = new Map<number, Promise<unknown>>();
-async function withTaskLock<T>(id: number, fn: () => Promise<T>): Promise<T> {
-  const previous = taskLocks.get(id) ?? Promise.resolve();
+/** Serializa, NESTE processo, a conferência e a gravação do mesmo alvo (tarefa ou documento). */
+const locks = new Map<string, Promise<unknown>>();
+async function withLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  const previous = locks.get(id) ?? Promise.resolve();
   const current = previous.catch(() => undefined).then(fn);
-  taskLocks.set(id, current);
-  try { return await current; } finally { if (taskLocks.get(id) === current) taskLocks.delete(id); }
+  locks.set(id, current);
+  try { return await current; } finally { if (locks.get(id) === current) locks.delete(id); }
 }
 
 const atualizarTarefa = tool({
@@ -244,7 +248,7 @@ const atualizarTarefa = tool({
   }),
   async run({ args, ctx }) {
     if ([args.titulo, args.situacao, args.prioridade, args.prazo].every((v) => v === undefined)) throw new McpToolError("BAD_REQUEST", "Informe o que deve mudar.");
-    return withTaskLock(args.id, async () => {
+    return withLock(`tarefa:${args.id}`, async () => {
       const before = await loadTask(ctx, args.id);
       if (taskVersion(before) !== args.versao_esperada) throw new McpToolError("CONFLICT", "A tarefa mudou desde a última leitura. Consulte de novo antes de atualizar.");
       await departmentTasksRouter.createCaller(ctx).update({ id: args.id, title: args.titulo, status: args.situacao, priority: args.prioridade, deadline: args.prazo });
@@ -281,13 +285,15 @@ const prepararDocumento = tool({
   name: "preparar_documento", title: "Preparar rascunho de documento", scope: "processos:preparar", write: true,
   description: "Prepara o PRIMEIRO rascunho de DFD, ETP ou TR de um processo licitatório. Não substitui rascunho existente e não emite documento. ETP e TR usam a IA da plataforma. O texto precisa ser revisado por uma pessoa na plataforma.",
   input: z.object({ ...IDEMPOTENCY, processo_id: ID, tipo: z.enum(["dfd", "etp", "tr"]) }),
-  async run({ args, ctx, innerKey }) {
+  // Um de cada vez por documento: dois pedidos juntos não geram (nem cobram) duas vezes.
+  run: ({ args, ctx, userId, innerKey }) => withLock(`documento:${args.processo_id}:${args.tipo}`, async () => {
     const caller = procurementProcessRouter.createCaller(ctx);
     const loaded = await caller.loadProcess({ processId: args.processo_id });
     if (!loaded.process) throw notFound("Processo");
     if (loaded.documents.some((d) => d.kind === args.tipo)) {
       throw new McpToolError("CONFLICT", "Já existe rascunho deste documento. Abra-o na plataforma para revisar ou gerar de novo; o conteúdo existente não é substituído por aqui.");
     }
+    if (args.tipo !== "dfd" && !checkRateLimit(`user:${userId}`, "documentGeneration").allowed) throw new McpToolError("TOO_MANY_REQUESTS", RATE_LIMITS.documentGeneration.message);
     const base = { processId: args.processo_id, subjectKind: "licitacao" as const, idempotencyKey: innerKey };
     const { document } = args.tipo === "dfd" ? await caller.generateDFD(base)
       : args.tipo === "etp" ? await caller.generateETP({ ...base, object: loaded.process.object })
@@ -296,7 +302,7 @@ const prepararDocumento = tool({
       tipo: args.tipo, situacao: "rascunho", caracteres: document.content.length, pontos_a_revisar: (document.content.match(/\[REVISAR/g) ?? []).length,
       orientacao: "Rascunho preparado. Abra o processo na plataforma para revisar; nenhum documento oficial foi emitido.",
     } };
-  },
+  }),
 });
 
 // ─── B3: contratos, contratações diretas e legados ──────────────────────────
