@@ -1,0 +1,63 @@
+/**
+ * EXP-V21 B1 — catálogo FECHADO de aplicativos que podem se conectar ao MCP Gateway.
+ *
+ * Todos são clientes públicos (sem segredo): a proteção é PKCE S256 + endereço de retorno conferido. Não há registro dinâmico nem busca
+ * de documento de metadados em endereço informado pelo solicitante (evita gravação anônima e requisição de servidor a endereço
+ * arbitrário). Os identificadores em forma de URL são comparados com esta lista e NUNCA são acessados pela rede.
+ *
+ * Fonte: os dois documentos de metadados publicados pelo Claude (as próprias URLs abaixo), lidos em 27/12/2026, e
+ * https://claude.com/docs/connectors/building/authentication. Mudança lá exige revisão deste catálogo.
+ */
+export interface McpClient {
+  readonly clientId: string;
+  readonly name: string;
+  readonly redirectUris: readonly string[];
+  /** Endereço de retorno na própria máquina: a porta é ignorada (RFC 8252 §7.3). */
+  readonly allowLoopback: boolean;
+  readonly loopbackPaths: readonly string[];
+  readonly available: boolean;
+  readonly note: string;
+}
+
+export const MCP_CLIENTS: readonly McpClient[] = [
+  {
+    clientId: "https://claude.ai/oauth/mcp-oauth-client-metadata",
+    name: "Claude",
+    redirectUris: ["https://claude.ai/api/mcp/auth_callback"],
+    allowLoopback: false, loopbackPaths: [], available: true,
+    note: "Web, computador e celular: adicione o endereço do servidor como conector personalizado.",
+  },
+  {
+    clientId: "https://claude.ai/oauth/claude-code-client-metadata",
+    name: "Claude Code",
+    redirectUris: [], allowLoopback: true, loopbackPaths: ["/callback"], available: true,
+    note: "Uso no terminal: o retorno acontece no próprio computador.",
+  },
+  {
+    clientId: "licigov-chatgpt",
+    name: "ChatGPT",
+    redirectUris: [], allowLoopback: false, loopbackPaths: [], available: false,
+    note: "Ainda não disponível: o endereço de retorno do ChatGPT precisa ser confirmado antes da liberação.",
+  },
+];
+
+export function findMcpClient(clientId: string | null | undefined): McpClient | null {
+  const found = MCP_CLIENTS.find((c) => c.clientId === clientId);
+  return found && found.available ? found : null;
+}
+
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["127.0.0.1", "localhost"]);
+
+export function isLoopbackRedirect(uri: string): boolean {
+  try { return LOOPBACK_HOSTS.has(new URL(uri).hostname); } catch { return false; }
+}
+
+/** Conferência exata; para retorno local, só a porta varia. Sem fragmento, usuário, senha ou parâmetros. */
+export function isRedirectAllowed(client: McpClient, uri: string): boolean {
+  if (client.redirectUris.includes(uri)) return true;
+  if (!client.allowLoopback) return false;
+  let url: URL;
+  try { url = new URL(uri); } catch { return false; }
+  return url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname) && !url.username && !url.password
+    && url.search === "" && url.hash === "" && !uri.includes("#") && !uri.includes("?") && client.loopbackPaths.includes(url.pathname);
+}

@@ -19,6 +19,7 @@ import { requireControlCenterDb } from "./controlCenterShared";
 import { costMilliMicroUsd } from "../domain/aiCostMethodology";
 import { listPlatformLicensePairs } from "./licenseGovernance";
 import { calendarDateInSaoPaulo, licenseStateAllowsNewOperations, type LicenseState } from "../domain/licenseResolution";
+import { contractInForce } from "../domain/controlCenterEconomics";
 import { calendarDaysBetween, type AlertSnapshot } from "../domain/controlCenterAlerts";
 import { getBusinessDomainDefinition, ALL_BUSINESS_DOMAIN_CODES, type BusinessDomainCode } from "../domain/businessDomain";
 
@@ -136,9 +137,10 @@ export async function getFinanceDashboard(now: Date = new Date()) {
 
   const commitments = await commitmentsWithBalance();
   const activeCommitments = commitments.filter((c) => c.contractStatus === "active");
-  const contracts = await db.select({ status: commercialContractsTable.status, endsOn: commercialContractsTable.endsOn, monthlyCents: commercialContractsTable.monthlyCents })
+  const contracts = await db.select({ clientId: commercialContractsTable.clientId, status: commercialContractsTable.status, startsOn: commercialContractsTable.startsOn, endsOn: commercialContractsTable.endsOn, terminatedOn: commercialContractsTable.terminatedOn, monthlyCents: commercialContractsTable.monthlyCents })
     .from(commercialContractsTable).where(ne(commercialContractsTable.status, "draft"));
-  const active = contracts.filter((c) => c.status === "active" && (!c.endsOn || c.endsOn >= today));
+  // EXP-V21 D: mesma regra da receita recorrente. Contrato ativo com início futuro ainda não é receita do mês.
+  const active = contracts.filter((c) => contractInForce(c, today));
 
   return {
     today,

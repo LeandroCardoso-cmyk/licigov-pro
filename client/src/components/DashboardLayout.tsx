@@ -25,7 +25,7 @@ import {
 import { APP_LOGO, APP_TITLE } from "@/const";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
 import { useIsMobile } from "@/hooks/useMobile";
-import { Check, LayoutDashboard, LogOut, Monitor, Moon, PanelLeft, Settings, Gauge, FileText, FileCheck, Scale, ScrollText, LibraryBig, HelpCircle, Sun, Users, Building2, SlidersHorizontal } from "lucide-react";
+import { Check, LayoutDashboard, LogOut, Monitor, Moon, PanelLeft, Plug, Settings, Gauge, FileText, FileCheck, Scale, ScrollText, LibraryBig, HelpCircle, Sun, Users, Building2, SlidersHorizontal } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { canGovernLicitacoesProfile } from "@/utils/orgPermissions";
@@ -61,6 +61,8 @@ const menuItems = [
   // F1 (homologação H5) — Perfil de Licitações do órgão: `requiresLicitacoesProfileGovern` = manager/admin/owner (espelho do piso `govern`
   // do backend, que reautoriza cada escrita com membership real); exige também o módulo de Modelos Institucionais ligado (gravação depende dele).
   { icon: SlidersHorizontal, label: "Perfil de Licitações", path: "/perfil-licitacoes", requiresLicitacoesProfileGovern: true, requiresInstitutionalTemplates: true },
+  // EXP-V21 (B) — assistentes conectados: só aparece quando a integração foi liberada para o órgão (flag do servidor).
+  { icon: Plug, label: "Assistentes conectados", path: "/integracoes", requiresMcpGateway: true },
   { icon: Settings, label: "Plataformas", path: "/admin/platforms", adminOnly: true },
   // ADMIN-1 — atalho para o back-office do fornecedor (shell próprio; organizações, clientes, licenças e equipe).
   { icon: Building2, label: "Control Center", path: "/admin", adminOnly: true },
@@ -203,6 +205,8 @@ function DashboardLayoutContent({
   const workspaceLabel = activeWorkspaceLabel(active, isPlatformAccount);
   const { user, logout } = useAuth();
   const { canManageUsers, role: orgRole, organizationName } = useOrgRole();
+  const mcp = trpc.mcpConnections.overview.useQuery(undefined, { retry: false, staleTime: 5 * 60_000 });
+  const mcpReleased = !!mcp.data && mcp.data.availability !== "flag_off";
   const templatesCaps = trpc.institutionalTemplates.getCapabilities.useQuery(undefined, { retry: false, staleTime: 5 * 60_000 });
   const institutionalTemplatesEnabled = templatesCaps.data?.enabled === true;
   const { theme, setTheme } = useTheme();
@@ -305,6 +309,7 @@ function DashboardLayoutContent({
                 .filter(item => !("requiresOrgAdmin" in item && item.requiresOrgAdmin) || canManageUsers)
                 .filter(item => !("requiresLicitacoesProfileGovern" in item && item.requiresLicitacoesProfileGovern) || canGovernLicitacoesProfile(orgRole))
                 .filter(item => !("requiresInstitutionalTemplates" in item && item.requiresInstitutionalTemplates) || institutionalTemplatesEnabled)
+                .filter(item => !("requiresMcpGateway" in item && item.requiresMcpGateway) || mcpReleased)
                 .map(item => {
                 const isActive = location === item.path;
                 return (

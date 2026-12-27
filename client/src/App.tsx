@@ -64,6 +64,8 @@ import DirectProcurement from "./pages/DirectProcurement";
 import ParecerJuridico from "./pages/ParecerJuridico";
 import ContratosWorkspace from "./pages/ContratosWorkspace";
 import TirarDuvidas from "./pages/TirarDuvidas";
+import AuthorizeConnection from "./components/integrations/AuthorizeConnection";
+import ConnectionsPage from "./components/integrations/ConnectionsPage";
 import CentroOperacoes from "./pages/CentroOperacoes";
 import ExecutiveDashboard from "./pages/ExecutiveDashboard";
 import Register from "./pages/Register";
@@ -168,6 +170,7 @@ const DirectProcurementShellRoute = withAuthenticatedShell(DirectProcurement);
 const ParecerJuridicoShellRoute = withAuthenticatedShell(ParecerJuridico);
 const ContratosWorkspaceShellRoute = withAuthenticatedShell(ContratosWorkspace);
 const TirarDuvidasShellRoute = withAuthenticatedShell(TirarDuvidas);
+const ConnectionsShellRoute = withAuthenticatedShell(ConnectionsPage);
 const UsuariosShellRoute = withAuthenticatedShell(Usuarios);
 // ADMIN-1 — rotas do Control Center: exigem admin de plataforma e renderizam no AdminLayout (sem consultas de tenant).
 // O servidor revalida cada procedure (platformAdminProcedure + capacidades). ADMIN-2: `/admin/documentos` usa o upload
@@ -213,6 +216,9 @@ function Router() {
       <Route path={"/parecer"} component={ParecerJuridicoShellRoute} />
       <Route path={"/contratos"} component={ContratosWorkspaceShellRoute} />
       <Route path={"/tirar-duvidas"} component={TirarDuvidasShellRoute} />
+      {/* EXP-V21 (B) — consentimento sem o shell: sem sessão, o 401 leva ao login e volta para o mesmo pedido. */}
+      <Route path={"/integracoes/autorizar"} component={AuthorizeConnection} />
+      <Route path={"/integracoes"} component={ConnectionsShellRoute} />
       <Route path={"/usuarios"} component={UsuariosShellRoute} />
       <Route path={"/admin/organizacoes"} component={ControlCenterOrganizationsRoute} />
       <Route path={"/processos"} component={ProcessosShellRoute} />

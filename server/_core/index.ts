@@ -15,6 +15,8 @@ import { correlationMiddleware } from "../middleware/correlationMiddleware";
 import { registerHealthRoutes } from "./health";
 import { expressErrorHandler, logTrpcInternalError } from "./errorLogging";
 import { registerIngestionUploadRoute } from "../routes/ingestionUploadRoute";
+import { registerAssistantAttachmentRoute } from "../routes/assistantAttachmentRoute";
+import { registerMcpGateway } from "../mcp/gateway";
 import { recoverStuckImportSessions } from "../services/importQueueService";
 import { recoverStaleEnrichment } from "../services/itemMaterializationService";
 import { EMAIL_CONFIG } from "../config/email";
@@ -60,6 +62,8 @@ async function startServer() {
 
   // Correlação ANTES do body-parser: um corpo inválido também é respondido/logado com o correlationId (Frente B).
   app.use(correlationMiddleware);
+  // EXP-V21 (B) — MCP Gateway: antes dos leitores globais de corpo, para valerem os limites próprios. Desligado por flag e política do órgão.
+  registerMcpGateway(app);
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ limit: "10mb", extended: true }));
 
@@ -70,6 +74,8 @@ async function startServer() {
   // PR B.2.1 — byte-upload da ingestão canônica (Express, binário cru, fora do tRPC).
   // Montado ANTES do tRPC; gated por feature flag tenant-aware (fail-closed).
   registerIngestionUploadRoute(app);
+  // EXP-V21 (E) — anexo pontual do Tira Dúvidas (texto extraído; o arquivo não é armazenado).
+  registerAssistantAttachmentRoute(app);
 
   // Modelos Institucionais — liga os ports reais (persistência/composição). NÃO habilita nenhum tenant: a flag
   // FF_INSTITUTIONAL_TEMPLATES_V1 é tenant-scoped e default OFF; sem flag, nada muta e nada é gerado/emitido por modelo.

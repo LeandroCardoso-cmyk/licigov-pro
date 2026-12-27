@@ -8,7 +8,7 @@
  */
 
 import { mysqlConsultationRepository } from "../db/institutionalConsultations";
-import type { ConsultationRepository, ConsultationRecord, ConsultationSource, ListOpts } from "../domain/institutionalConsultation";
+import { canReadConsultation, type ConsultationRepository, type ConsultationRecord, type ConsultationSource, type ListOpts } from "../domain/institutionalConsultation";
 
 /**
  * Adaptador in-memory (test/dev). Mantém seu próprio "banco" (Maps) INTERNO ao objeto — cada
@@ -52,7 +52,7 @@ export class InMemoryConsultationRepository implements ConsultationRepository {
     return sorted.slice(off, off + (opts.limit ?? 50));
   }
   async listByTenant(tenantId: number, opts: ListOpts = {}): Promise<ConsultationRecord[]> {
-    return this.page([...this.consultations.values()].filter(r => r.tenantId === tenantId), opts);
+    return this.page([...this.consultations.values()].filter(r => r.tenantId === tenantId && (opts.viewerUserId === undefined || canReadConsultation(r, opts.viewerUserId))), opts);
   }
   async listByUserForTenant(tenantId: number, userId: number, opts: ListOpts = {}): Promise<ConsultationRecord[]> {
     return this.page([...this.consultations.values()].filter(r => r.tenantId === tenantId && r.userId === userId), opts);
