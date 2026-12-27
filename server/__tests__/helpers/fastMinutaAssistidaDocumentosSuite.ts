@@ -253,7 +253,7 @@ export const fastMinutaAssistidaDocumentosSuite = (STORED: Map<string, Buffer>) 
     expect(await w.issuedCount()).toBe(0);
   }, 300_000);
 
-  it("MD-F — Edital na revisão sem recomposição governada: a minuta já composta só muda se o servidor aceitar; na recusa fica intacta", async () => {
+  it("MD-F — Edital na revisão sem recomposição governada: a minuta sem IA recebe as sugestões e depois as perde, sem texto alheio no meio", async () => {
     const op = await w.caller("operator");
     const p = await w.scarceProcess();
     await ingest(p);
@@ -262,9 +262,14 @@ export const fastMinutaAssistidaDocumentosSuite = (STORED: Map<string, Buffer>) 
     const plain = await text(p, "edital");
     useAnswers("edital");
     const set = await propose(op, p, "edital");
-    const refused = await err(compose(op, p, "edital", set.assistedDraftId, plain));
-    const now = await text(p, "edital");
-    if (refused) { expect(refused.code).toBe("CONFLICT"); expect(now).toBe(plain); } else expect(now).toContain(SUGGESTION_MARK.sugestao_tecnica);
+    await compose(op, p, "edital", set.assistedDraftId, plain);
+    const withSuggestions = await text(p, "edital");
+    expect(withSuggestions).toContain(SUGGESTION_MARK.sugestao_tecnica);
+    // Hash que a pessoa não viu continua recusado.
+    expect((await err(compose(op, p, "edital", undefined, plain)))?.code).toBe("CONFLICT");
+    expect(await text(p, "edital")).toBe(withSuggestions);
+    await compose(op, p, "edital", undefined, withSuggestions);
+    expect(await text(p, "edital")).toBe(plain);
   }, 120_000);
 
   it("MD-E — resposta indevida em cada documento é descartada e o campo segue pendente", async () => {

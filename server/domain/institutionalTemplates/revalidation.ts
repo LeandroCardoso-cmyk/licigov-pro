@@ -163,7 +163,9 @@ export function changedAuthorities(m1: GenerationManifest, current: GenerationMa
  * Sem mudança de fonte o comportamento legado permanece (rascunho diferente ⇒ CONFLICT). As demais garantias são as da recomposição existente
  * (origem modelo, nada emitido/aprovado, CAS do conteúdo visto, confirmação de edição humana, histórico append-only). Pura e determinística.
  */
-export function sourceRefreshRecompositionAllowed(previous: GenerationManifest | null | undefined, next: GenerationManifest): boolean {
+export function sourceRefreshRecompositionAllowed(
+  previous: GenerationManifest | null | undefined, next: GenerationManifest, assistedExecutions: ReadonlySet<string> = new Set(),
+): boolean {
   if (!previous || previous.stage !== "GENERATION") return false;
   if (previous.organizationId !== next.organizationId) return false;
   if (previous.templateRevisionId !== next.templateRevisionId || previous.templateSemanticHash !== next.templateSemanticHash) return false;
@@ -171,7 +173,8 @@ export function sourceRefreshRecompositionAllowed(previous: GenerationManifest |
   // MINUTA PRIMEIRO — mesmas fontes e narrativas, mas o sistema passou a redigir o modelo de outra forma (ex.: afirmação sem registro virou
   // pendência). Sem este caminho, a minuta anterior ficaria recusada na emissão e sem como ser recomposta.
   // MINUTA ASSISTIDA — proposta de campo (`campo:`) entra e sai da minuta por ação da pessoa; não é narrativa aceita de trecho do modelo.
-  const narratives = (m: GenerationManifest) => JSON.stringify(m.aiNarratives.filter((n) => !isFieldSuggestion(n.slotKey)));
+  // O mesmo vale para o trecho do modelo preenchido pela proposta assistida (`assistedExecutions`, conferidas no servidor).
+  const narratives = (m: GenerationManifest) => JSON.stringify(m.aiNarratives.filter((n) => !isFieldSuggestion(n.slotKey) && !assistedExecutions.has(n.executionId)));
   return previous.composedOutputHash !== next.composedOutputHash && narratives(previous) === narratives(next);
 }
 

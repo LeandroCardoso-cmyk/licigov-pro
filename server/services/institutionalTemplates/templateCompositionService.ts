@@ -658,7 +658,10 @@ export async function generateTemplatedDocument(params: GenerateTemplatedDocumen
     params.recompose && supportsGovernedDraftRecomposition(prep.template.catalog) ? params.recompose : undefined;
   if (params.recompose && !recompose) {
     const previous = await ports.manifests.findGenerationManifestForDraft(params.organizationId, generatedDocumentId);
-    if (sourceRefreshRecompositionAllowed(previous, m1)) {
+    // MINUTA ASSISTIDA — execuções cuja saída tem natureza declarada (`kind`) são propostas assistidas: entram e saem por ação da pessoa.
+    const executionIds = [...new Set([...(previous?.aiNarratives ?? []), ...m1.aiNarratives].map((n) => n.executionId))];
+    const outputs = executionIds.length > 0 ? await ports.review.loadAiOutputs(params.organizationId, executionIds) : [];
+    if (sourceRefreshRecompositionAllowed(previous, m1, new Set(outputs.filter((o) => o.kind).map((o) => o.executionId)))) {
       recompose = params.recompose;
       log.info("template_recomposition_source_refresh", {
         organizationId: params.organizationId, templateRevisionId: m1.templateRevisionId, previousManifestId: previous!.id,
