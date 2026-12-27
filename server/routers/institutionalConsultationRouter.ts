@@ -13,7 +13,7 @@ import { router, tenantProcedure } from "../_core/trpc";
 import {
   answerConsultation, listTenantHistory, listUserHistory, getConsultationForTenant, getConsultationSources,
 } from "../services/institutionalConsultationService";
-import { INITIAL_CONSULTATION_SUGGESTIONS, CONSULTATION_DOMAIN_NAME } from "../domain/institutionalConsultation";
+import { INITIAL_CONSULTATION_SUGGESTIONS, CONSULTATION_DOMAIN_NAME, canReadConsultation } from "../domain/institutionalConsultation";
 
 const pageInput = z.object({ limit: z.number().min(1).max(100).optional(), offset: z.number().min(0).optional() }).optional();
 
@@ -39,12 +39,12 @@ export const institutionalConsultationRouter = router({
       }
     }),
 
-  /** Histórico do tenant (auditoria durável) — paginado, ordenado por data, isolado por organização. */
+  /** Histórico do tenant (consultas avulsas; turnos de conversa só do próprio usuário) — paginado, ordenado por data, isolado por organização. */
   history: tenantProcedure
     .input(pageInput)
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      const entries = await listTenantHistory(orgId, { limit: input?.limit ?? 50, offset: input?.offset ?? 0 });
+      const entries = await listTenantHistory(orgId, { limit: input?.limit ?? 50, offset: input?.offset ?? 0, viewerUserId: ctx.user.id });
       return { entries, total: entries.length };
     }),
 
@@ -63,7 +63,8 @@ export const institutionalConsultationRouter = router({
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
       const consultation = await getConsultationForTenant(orgId, input.id);
-      if (!consultation) throw new TRPCError({ code: "NOT_FOUND", message: "Consulta não encontrada." });
+      // Turno de conversa é pessoal: para outra pessoa do órgão, a existência também não é revelada.
+      if (!consultation || !canReadConsultation(consultation, ctx.user.id)) throw new TRPCError({ code: "NOT_FOUND", message: "Consulta não encontrada." });
       const sources = await getConsultationSources(orgId, input.id);
       return { consultation, sources };
     }),
@@ -73,7 +74,8 @@ export const institutionalConsultationRouter = router({
     .input(z.object({ id: z.string().min(1) }))
     .query(async ({ input, ctx }) => {
       const orgId = ctx.organizationId!;
-      const sources = await getConsultationSources(orgId, input.id);
-      return { sources };
+      const consultation = await getConsultationForTenant(orgId, input.id);
+      if (!consultation || !canReadConsultation(consultation, ctx.user.id)) return { sources: [] };
+      return { sources: await getConsultationSources(orgId, input.id) };
     }),
 });

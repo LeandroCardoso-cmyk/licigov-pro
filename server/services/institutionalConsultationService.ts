@@ -15,9 +15,10 @@ import type { ContextPackage } from "../domain/institutionalIntegration/contextP
 import {
   buildConsultationAnswer, sanitizeQuestion, normalizeQuestion, sanitizeErrorMessage,
   computeExecutionId, computeReplayId, CONSULTATION_DOMAIN_CODE,
-  type InstitutionalConsultationAnswer, type ConsultationRecord, type ConsultationSource,
+  type InstitutionalConsultationAnswer, type ConsultationRecord, type ConsultationSource, type ListOpts,
 } from "../domain/institutionalConsultation";
 import { getConsultationRepository } from "./institutionalConsultationRepository";
+import { findUnsupportedCitations, type AnswerDepth, type TurnPresentation, type TurnReferenceUse } from "../domain/assistantConversation";
 import { getOrganizationInstitutionalProfile } from "../db/organizations";
 
 /** Corpus oficial memoizado (build determinístico único por processo — não é RAG/cache paralelo). */
@@ -83,8 +84,9 @@ function buildSources(tenantId: number, consultationId: string, pkg: ContextPack
   });
 }
 
-function buildSnapshot(pkg: ContextPackage): string {
+function buildSnapshot(pkg: ContextPackage, presentation?: TurnPresentation): string {
   return JSON.stringify({
+    ...(presentation ? { presentation } : {}),
     schemaVersion: pkg.contract, contextReplayHash: pkg.replayHash, createdAt: pkg.contextId,
     documents: pkg.documents.map(d => ({ documentId: d.documentId, version: d.version, authority: d.authority, jurisdiction: d.jurisdiction, bindingLevel: d.bindingLevel })),
     citations: pkg.citations.map(c => ({ reference: c.reference, lineageId: c.lineageId })),
@@ -94,7 +96,28 @@ function buildSnapshot(pkg: ContextPackage): string {
   });
 }
 
+/**
+ * EXP-V21 (E) — turno de conversa contínua. O turno já foi RESERVADO (registro `pending` gravado com a pergunta) por
+ * assistantConversationService; aqui só muda o que entra na execução. O motor, o grounding e a persistência são os mesmos.
+ */
+export interface ConsultationTurnContext {
+  /** Registro reservado, com id próprio (idempotência de envio) e vínculo com a conversa. */
+  readonly record: ConsultationRecord;
+  /** Consulta usada na recuperação de fontes (follow-up herda o assunto das perguntas anteriores). */
+  readonly retrievalQuery: string;
+  readonly priorTurns: string | null;
+  readonly priorTurnsUsed: number;
+  readonly depth: AnswerDepth;
+  readonly referenceMaterial: string | null;
+  readonly references: readonly TurnReferenceUse[];
+  /** Limitações já conhecidas antes da execução (ex.: anexo ilegível, processo indisponível). */
+  readonly limitations: readonly string[];
+  /** Perguntas da própria pessoa: citar um artigo que ELA mencionou não é invenção do modelo. */
+  readonly userQuestions: readonly string[];
+}
+
 export interface AnswerConsultationParams {
+  turn?: ConsultationTurnContext;
   organizationId: number;
   userId: number;
   question: string;
@@ -107,25 +130,63 @@ export interface AnswerConsultationParams {
 }
 
 /**
+ * Vigência — os valores em reais escritos na Lei nº 14.133 são atualizados todo ano por decreto (art. 182), e o decreto do ano não
+ * está no acervo. Citar o valor do texto da lei sem este aviso induziria a erro.
+ */
+const STATUTORY_VALUES_NOTE = "Os valores em reais do texto da Lei nº 14.133/2021 são atualizados todo ano por decreto (art. 182). O decreto do ano não está no acervo consultado: confirme o valor vigente antes de usar.";
+const quotesStatutoryValue = (a: InstitutionalConsultationAnswer): boolean =>
+  /R\$\s?\d/.test(a.answer) && a.passages.some((p) => /R\$\s?\d/.test(p.text) && a.documents.some((d) => d.documentId === p.documentId && /14\.?133/.test(d.title)));
+
+/**
+ * Conferência determinística da resposta de um turno: citação que não está em nenhum material fornecido rebaixa o selo e vira
+ * limitação visível. O texto do modelo não é reescrito em silêncio.
+ */
+function reviewTurnAnswer(a: InstitutionalConsultationAnswer, turn: ConsultationTurnContext, ctx: { isAmbiguous: boolean; engineContent: string }): InstitutionalConsultationAnswer {
+  const limitations = [...turn.limitations, ...a.limitations];
+  if (ctx.isAmbiguous) return { ...a, limitations: [...turn.limitations] };
+  let evidenceSufficiency = a.evidenceSufficiency;
+  const showsModelText = ctx.engineContent.trim().length > 0 && a.answer === ctx.engineContent.trim();
+  if (showsModelText) {
+    if (evidenceSufficiency === "insuficiente") evidenceSufficiency = "parcial"; // apoiada só no material da pessoa
+    // Com material da pessoa e nenhuma norma citada no texto, a base é o material: o selo de base oficial afirmaria demais.
+    if (turn.referenceMaterial && !/\b(art(igo|s)?\b\.?|lei|decreto|lc|instru[cç][aã]o normativa|prejulgado|s[uú]mula|ac[oó]rd[aã]o)/i.test(a.answer)) evidenceSufficiency = "parcial";
+    // Ressalvas que mudam o uso da resposta saem juntas em primeiro lugar: a tela mostra a primeira limitação aberta.
+    const notices: string[] = [];
+    const unsupported = findUnsupportedCitations(a.answer, [
+      ...a.passages.map((p) => `${p.identifier}\n${p.text}`), ...a.citations.map((c) => c.reference), ...a.documents.map((d) => d.title),
+      turn.referenceMaterial ?? "", ...turn.userQuestions,
+    ]);
+    if (unsupported.length > 0) {
+      evidenceSufficiency = "parcial";
+      notices.push(`A resposta cita ${unsupported.join(", ")}, que não está entre os trechos consultados. Confira no texto oficial antes de usar.`);
+    }
+    if (quotesStatutoryValue(a)) notices.push(STATUTORY_VALUES_NOTE);
+    if (notices.length > 0) limitations.unshift(notices.join(" "));
+  }
+  return { ...a, limitations, evidenceSufficiency };
+}
+
+/**
  * Responde uma consulta institucional e PERSISTE (pending → processing → completed/limited | failed).
  * Cada chamada é uma execução independente (executionId distinto por correlationId). Nunca marca
  * concluída sem persistir as fontes; em falha, registra `failed` com mensagem sanitizada.
  */
 export async function answerConsultation(params: AnswerConsultationParams): Promise<InstitutionalConsultationAnswer> {
   const repo = getConsultationRepository();
-  const question = sanitizeQuestion(params.question);
+  const turn = params.turn;
+  const question = turn ? turn.record.question : sanitizeQuestion(params.question);
   if (question.length === 0) throw new Error("Pergunta vazia.");
   const normalizedQuestion = normalizeQuestion(params.question);
   const clock = params.now ?? (() => 0);
   const nowIso = params.createdAt ?? (() => new Date().toISOString());
 
-  const executionId = computeExecutionId(params.organizationId, params.correlationId);
+  const executionId = turn ? turn.record.id : computeExecutionId(params.organizationId, params.correlationId);
   const replayOfExecutionId = params.replayOfExecutionId ?? null;
   const replayId = replayOfExecutionId ? computeReplayId(params.correlationId, replayOfExecutionId) : null;
   const createdAt = nowIso();
 
   // Estado inicial: pending → processing.
-  const pending: ConsultationRecord = {
+  const pending: ConsultationRecord = turn?.record ?? {
     id: executionId, tenantId: params.organizationId, userId: params.userId, question, normalizedQuestion,
     answer: "", status: "pending", limitationReason: "", contextPackageVersion: "", contextReplayHash: "",
     executionId, answerId: "", replayId, replayOfExecutionId, correlationId: params.correlationId,
@@ -133,7 +194,7 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     retrievalDurationMs: 0, executionDurationMs: 0, totalDurationMs: 0, contextSnapshot: null,
     errorCode: "", errorMessage: "", createdAt, startedAt: null, completedAt: null, failedAt: null, updatedAt: createdAt,
   };
-  await repo.createConsultation(pending);
+  if (!turn) await repo.createConsultation(pending);
   const startedAtIso = nowIso();
   await repo.markProcessing(params.organizationId, executionId, startedAtIso);
 
@@ -154,7 +215,7 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     // reexecutá-la duplicaria os eventos de observabilidade de recuperação sem necessidade.
     const contextPackage = resolveInstitutionalContextPackage(getOfficialCorpus(), {
       tenantId: params.organizationId, businessDomain: CONSULTATION_DOMAIN_CODE, taskType: TASK_TYPE,
-      query: question, correlationId: params.correlationId, userContext,
+      query: turn?.retrievalQuery ?? question, correlationId: params.correlationId, userContext,
       maxPassagesPerDocument: CONSULTATION_MAX_PASSAGES_PER_DOC, maxPassageChars: CONSULTATION_MAX_PASSAGE_CHARS,
       // SOURCE-SCOPE-ROUTER-001 — roteamento determinístico de escopo ativo apenas no "Tirar Dúvidas".
       enableSourceScopeRouting: true,
@@ -165,23 +226,29 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     // buildConsultationAnswer a partir do escopo. Evita custo e qualquer alucinação sobre evidência vazia.
     const isAmbiguous = (contextPackage.metadata as { sourceScope?: { ambiguous?: boolean } }).sourceScope?.ambiguous === true;
 
+    // Conversa: sem norma localizada E sem material da pessoa, a resposta seria descartada — não se paga por ela.
+    const nothingToGround = !!turn && contextPackage.retrievedPassages.length === 0 && !turn.referenceMaterial;
+    const conversation = turn ? { priorTurns: turn.priorTurns, referenceMaterial: turn.referenceMaterial, depth: turn.depth } : undefined;
+    const baseOutputTokens = turn?.depth === "detailed" ? Math.min(Math.round(CONSULTATION_MAX_OUTPUT_TOKENS * MAX_TOKENS_RETRY_BUDGET_MULTIPLIER), MAX_TOKENS_RETRY_BUDGET_CEILING) : CONSULTATION_MAX_OUTPUT_TOKENS;
+    const aiCalled = !isAmbiguous && !nothingToGround;
+
     let generationTruncated = false;
     let engineContent = "";
     let providerIsMock = false;
-    if (!isAmbiguous) {
+    if (aiCalled) {
       // RAG-QUALITY-003 — no máximo 1 retry quando a 1ª tentativa cortar por MAX_TOKENS. O
       // correlationId é o MESMO nas duas tentativas (rastreável no log [cognitive-observability]); não
       // é um replay (replayId/replayOfExecutionId são reservados a replay EXPLÍCITO pelo usuário) e não
       // cria/duplica nenhum registro de histórico — só a chamada ao provider é repetida.
       let execution: CognitiveExecution = await executeCognitiveTask({
         task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: question,
-        correlationId: params.correlationId, contextPackage, maxOutputTokens: CONSULTATION_MAX_OUTPUT_TOKENS,
+        correlationId: params.correlationId, contextPackage, maxOutputTokens: baseOutputTokens, conversation,
       });
       if (execution.context.outcome.finishReason === "max_tokens") {
-        const retryBudget = Math.min(Math.round(CONSULTATION_MAX_OUTPUT_TOKENS * MAX_TOKENS_RETRY_BUDGET_MULTIPLIER), MAX_TOKENS_RETRY_BUDGET_CEILING);
+        const retryBudget = Math.min(Math.round(baseOutputTokens * MAX_TOKENS_RETRY_BUDGET_MULTIPLIER), MAX_TOKENS_RETRY_BUDGET_CEILING);
         execution = await executeCognitiveTask({
           task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: question,
-          correlationId: params.correlationId, contextPackage, maxOutputTokens: retryBudget,
+          correlationId: params.correlationId, contextPackage, maxOutputTokens: retryBudget, conversation,
         });
       }
       // RAG-QUALITY-002 — se o provider cortar a geração por limite de tokens, a resposta pode estar
@@ -193,20 +260,27 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     }
     const t1 = clock();
 
-    const answer = buildConsultationAnswer({
+    const built = buildConsultationAnswer({
       tenantId: params.organizationId, userId: params.userId, question, engineContent,
       contextPackage, executionId, replayId, replayOfExecutionId, createdAt, generationTruncated, providerIsMock,
+      hasReferenceMaterial: !!turn?.referenceMaterial,
     });
+    const answer = turn ? reviewTurnAnswer(built, turn, { isAmbiguous, engineContent }) : built;
+    const presentation: TurnPresentation | undefined = turn && {
+      v: 1, kind: isAmbiguous ? "clarification" : "answer", evidenceSufficiency: isAmbiguous ? null : answer.evidenceSufficiency,
+      limitations: answer.limitations, observations: answer.observations, depth: turn.depth, retrievalQuery: turn.retrievalQuery,
+      priorTurnsUsed: turn.priorTurnsUsed, handoff: null, references: turn.references, aiCalled,
+    };
     const sources = buildSources(params.organizationId, executionId, contextPackage, createdAt);
     const t2 = clock();
     const completedAt = nowIso();
 
     const completed: ConsultationRecord = {
-      ...pending, answer: answer.answer, status: answer.status, limitationReason: answer.limitations[0] ?? "",
+      ...pending, answer: answer.answer, status: answer.status, limitationReason: (answer.limitations[0] ?? "").slice(0, 500),
       contextPackageVersion: contextPackage.contract, contextReplayHash: contextPackage.replayHash, answerId: answer.answerId,
       documentsCount: answer.documents.length, passagesCount: answer.passages.length,
       retrievalDurationMs: Math.max(0, t1 - t0), executionDurationMs: Math.max(0, t2 - t1), totalDurationMs: Math.max(0, t2 - t0),
-      contextSnapshot: buildSnapshot(contextPackage), startedAt: startedAtIso, completedAt, updatedAt: completedAt,
+      contextSnapshot: buildSnapshot(contextPackage, presentation), startedAt: startedAtIso, completedAt, updatedAt: completedAt,
     };
     await repo.completeConsultation(completed, sources);
     return answer;
@@ -225,7 +299,7 @@ export function getConsultationForTenant(tenantId: number, id: string) {
 export function getConsultationSources(tenantId: number, consultationId: string) {
   return getConsultationRepository().getSourcesForTenant(tenantId, consultationId);
 }
-export function listTenantHistory(tenantId: number, opts?: { limit?: number; offset?: number }) {
+export function listTenantHistory(tenantId: number, opts?: ListOpts) {
   return getConsultationRepository().listByTenant(tenantId, opts);
 }
 export function listUserHistory(tenantId: number, userId: number, opts?: { limit?: number; offset?: number }) {

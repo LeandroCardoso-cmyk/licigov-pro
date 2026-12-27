@@ -36,7 +36,7 @@ import {
   createCognitiveResponse, validateCognitiveResponse, InvalidCognitiveResponse,
   type CognitiveResponse, type CognitiveExplainability, type CognitiveResponseValidation, type CognitiveResponseType,
 } from "../domain/cognitiveResponse";
-import { getPromptBuilder } from "./cognitive/promptBuilders";
+import { getPromptBuilder, type ConversationPromptInput } from "./cognitive/promptBuilders";
 import { recordCognitiveObservability, recordCognitiveFailure, type CognitiveObservability } from "./cognitive/cognitiveObservabilityService";
 import { TRPCError } from "@trpc/server";
 // V1 PRE-PILOT CLOSURE — Fase A1: proveniência cognitiva (captura obrigatória + replay no boundary real).
@@ -248,6 +248,8 @@ export interface CognitiveTaskInput {
    * (evidenceFingerprint NULL, ungrounded quando a task exige grounding). NÃO fabricar.
    */
   readonly evidences?: readonly EvidenceRef[];
+  /** EXP-V21 (E) — contexto da conversa contínua, repassado ao builder tipado (não altera seleção nem política). */
+  readonly conversation?: ConversationPromptInput;
   /** A2 — cobertura de evidência suficiente (regra determinística do authoring contract). */
   readonly evidenceComplete?: boolean;
   /**
@@ -471,6 +473,7 @@ async function executeCognitiveCore(input: CognitiveTaskInput): Promise<Cognitiv
   const prompt = getPromptBuilder(input.task).build({
     query: input.query, groundingBlock: input.groundingBlock, documentRefs: input.documentRefs, lawRefs: input.lawRefs,
     contextPackage: input.contextPackage, hasResponseSchema: Boolean(input.responseSchema),
+    conversation: input.conversation,
   });
   push("prompt", "applied", `Prompt montado via builder tipado (${prompt.sections.length} seção(ões)).`);
 

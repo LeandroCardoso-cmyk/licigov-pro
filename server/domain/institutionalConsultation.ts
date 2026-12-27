@@ -218,6 +218,9 @@ export interface ConsultationRecord {
   readonly completedAt: string | null;
   readonly failedAt: string | null;
   readonly updatedAt: string;
+  /** EXP-V21 (E) — turno de uma conversa PESSOAL; ausente/null = consulta avulsa. */
+  readonly conversationId?: string | null;
+  readonly conversationTurn?: number | null;
 }
 
 /** Sanitiza mensagem de erro para persistência (sem stack trace/segredos expostos). */
@@ -225,7 +228,17 @@ export function sanitizeErrorMessage(raw: string): string {
   return raw.split("\n")[0].replace(new RegExp("[\\u0000-\\u001F\\u007F]", "g"), " ").trim().slice(0, 500);
 }
 
-export interface ListOpts { readonly limit?: number; readonly offset?: number; }
+export interface ListOpts {
+  readonly limit?: number;
+  readonly offset?: number;
+  /** Lista do órgão vista por esta pessoa: exclui turnos de conversas pessoais de OUTRAS pessoas. */
+  readonly viewerUserId?: number;
+}
+
+/** Turno de conversa é pessoal: só o autor o lê. Consulta avulsa segue visível ao órgão, como antes. */
+export function canReadConsultation(rec: Pick<ConsultationRecord, "conversationId" | "userId">, userId: number): boolean {
+  return !rec.conversationId || rec.userId === userId;
+}
 
 /**
  * Contrato do repositório de consultas — a FONTE DE VERDADE é o banco (PostgreSQL/MySQL). Toda
@@ -311,7 +324,6 @@ export interface InstitutionalConsultationAnswer {
  * validação de saída, limites de tamanho e auditoria). Ver BUSINESS_DOMAIN_TIRAR_DUVIDAS.md.
  */
 export function sanitizeQuestion(raw: string): string {
-  // eslint-disable-next-line no-control-regex
   return raw.replace(new RegExp("[\\u0000-\\u001F\\u007F]", "g"), " ").replace(/\s+/g, " ").trim().slice(0, 2000);
 }
 
@@ -343,6 +355,8 @@ export function buildConsultationAnswer(params: {
   /** AI-015 — a resposta foi produzida pelo provider MOCK (fallback autorizado só em dev/test). Nunca
    *  pode ser apresentada como oficial/"Fundamentada". */
   providerIsMock?: boolean;
+  /** EXP-V21 (E) — trechos do anexo/processo fornecidos ao modelo: a resposta pode se apoiar neles mesmo sem norma localizada. */
+  hasReferenceMaterial?: boolean;
 }): InstitutionalConsultationAnswer {
   const { contextPackage: pkg } = params;
   const evidenceBase = classifyEvidenceSufficiency(pkg, { generationTruncated: params.generationTruncated });
@@ -388,6 +402,9 @@ export function buildConsultationAnswer(params: {
     answer = scopeMeta.clarificationPrompt
       ?? "Sua pergunta não indicou o assunto específico. Poderia especificar a matéria (ex.: dispensa, inexigibilidade, pregão, registro de preços) e, se for o caso, o diploma? Assim a consulta é respondida com a fonte correta.";
     limitations.push("Pergunta ambígua: falta o assunto/antecedente específico para uma resposta conclusiva.");
+  } else if (!hasSufficientBasis && params.hasReferenceMaterial && params.engineContent.trim().length > 0) {
+    answer = params.engineContent.trim();
+    limitations.push("Nenhuma norma oficial aplicável foi localizada no acervo: a resposta se apoia só no material que você indicou.");
   } else if (hasSufficientBasis) {
     const esferas = [...new Set(pkg.documents.map(d => d.jurisdiction))];
     answer = params.engineContent && params.engineContent.trim().length > 0

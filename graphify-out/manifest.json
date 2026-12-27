@@ -2220,8 +2220,8 @@
     "semantic_hash": ""
   },
   "client/src/components/tirar-duvidas/TirarDuvidasHome.tsx": {
-    "mtime": 1798247842.4679763,
-    "ast_hash": "ec836c9fb3535436f3893a01a5c76c43",
+    "mtime": 1798401533.2631874,
+    "ast_hash": "466b65c72afc2846c7ab27f2bceb4f1a",
     "semantic_hash": ""
   },
   "client/src/components/tr-items/ExistingItemsList.tsx": {
@@ -3225,8 +3225,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/TirarDuvidas.tsx": {
-    "mtime": 1798247842.475783,
-    "ast_hash": "2f4de1c3b599126575afd937bb5310e5",
+    "mtime": 1798401060.7490873,
+    "ast_hash": "2dd40068b840529f67133ac98ffc9513",
     "semantic_hash": ""
   },
   "client/src/pages/Usuarios.tsx": {
@@ -5100,8 +5100,8 @@
     "semantic_hash": ""
   },
   "drizzle/meta/_journal.json": {
-    "mtime": 1798247842.7514849,
-    "ast_hash": "2b4d3ca67ce11bf4b7d59214d2693557",
+    "mtime": 1798400559.2627263,
+    "ast_hash": "5456e9e41233bf240b1981dc3cb1fab6",
     "semantic_hash": ""
   },
   "drizzle/relations.ts": {
@@ -5110,8 +5110,8 @@
     "semantic_hash": ""
   },
   "drizzle/schema.ts": {
-    "mtime": 1798247842.755739,
-    "ast_hash": "503f2e2f97ce1f4d47cdba0badf74c13",
+    "mtime": 1798400557.452246,
+    "ast_hash": "609394eb05c0e5434a7c7ae8ee244490",
     "semantic_hash": ""
   },
   "eslint.config.mjs": {
@@ -6755,8 +6755,8 @@
     "semantic_hash": ""
   },
   "server/_core/index.ts": {
-    "mtime": 1798247842.93907,
-    "ast_hash": "189705648dd5effd128d5d27579883d2",
+    "mtime": 1798400948.3283753,
+    "ast_hash": "7a31ad8779f2132df46f7171eebb676d",
     "semantic_hash": ""
   },
   "server/_core/llm.ts": {
@@ -6970,8 +6970,8 @@
     "semantic_hash": ""
   },
   "server/db/institutionalConsultations.ts": {
-    "mtime": 1798247842.9407578,
-    "ast_hash": "30a1b7fddb82747e4d12c4501a8a9237",
+    "mtime": 1798400686.122897,
+    "ast_hash": "e622dc4c22bdecc6aef5cb77a10fcb9c",
     "semantic_hash": ""
   },
   "server/db/institutionalRequests.ts": {
@@ -7725,8 +7725,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalConsultation.ts": {
-    "mtime": 1798247842.9533167,
-    "ast_hash": "c384faadf80d7330ba7840815199bbc8",
+    "mtime": 1798401668.7943013,
+    "ast_hash": "e9a041603a2c979842290177383a67d5",
     "semantic_hash": ""
   },
   "server/domain/institutionalCopilot.ts": {
@@ -8600,8 +8600,8 @@
     "semantic_hash": ""
   },
   "server/routers.ts": {
-    "mtime": 1798247842.9780436,
-    "ast_hash": "a4054f77c0d5254b41337b7ea06ccf07",
+    "mtime": 1798400948.3274913,
+    "ast_hash": "910b1e09eb57ac05c91c3ed454840a29",
     "semantic_hash": ""
   },
   "server/routers/activitiesRouter.ts": {
@@ -8800,8 +8800,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalConsultationRouter.ts": {
-    "mtime": 1798247842.9782557,
-    "ast_hash": "9b3fb292a5dfcd00f55f30d93f57193e",
+    "mtime": 1798400735.7398407,
+    "ast_hash": "8120962818fea8902838f95e3b223b72",
     "semantic_hash": ""
   },
   "server/routers/institutionalRagRouter.ts": {
@@ -9200,8 +9200,8 @@
     "semantic_hash": ""
   },
   "server/services/aiExecutionEngine.ts": {
-    "mtime": 1798247842.9852748,
-    "ast_hash": "969ded02cde74592b8ca958457a8e918",
+    "mtime": 1798400686.1236408,
+    "ast_hash": "5b1868970fcd73c4aa0a4d822edf5150",
     "semantic_hash": ""
   },
   "server/services/aiOutputValidation.ts": {
@@ -9325,8 +9325,8 @@
     "semantic_hash": ""
   },
   "server/services/cognitive/promptBuilders.ts": {
-    "mtime": 1798247842.9875445,
-    "ast_hash": "02ffa5f7f8832b5eb0ef5793767b289b",
+    "mtime": 1798400686.1232011,
+    "ast_hash": "f05a3117ce1165bc7eaf18c45bfe3ca2",
     "semantic_hash": ""
   },
   "server/services/communicationLayer.ts": {
@@ -9820,13 +9820,13 @@
     "semantic_hash": ""
   },
   "server/services/institutionalConsultationRepository.ts": {
-    "mtime": 1798247843.039485,
-    "ast_hash": "df544e7fc0ddf927512be2eac8246ea8",
+    "mtime": 1798400686.122707,
+    "ast_hash": "bb6486a91f1bb6c7e3efba92ff027076",
     "semantic_hash": ""
   },
   "server/services/institutionalConsultationService.ts": {
-    "mtime": 1798247843.039485,
-    "ast_hash": "d2d89bd487a1acaab0ee95fd5e526a0c",
+    "mtime": 1798401636.661187,
+    "ast_hash": "edba675ba68d2531ebbf7fd5df2aa6a3",
     "semantic_hash": ""
   },
   "server/services/institutionalIdentityService.ts": {
@@ -10230,8 +10230,8 @@
     "semantic_hash": ""
   },
   "server/services/rateLimiter.ts": {
-    "mtime": 1798247843.051287,
-    "ast_hash": "7c1929866c259a46ff88c8c6271909b2",
+    "mtime": 1798400686.121516,
+    "ast_hash": "016cf0f945e738f08421fdd62c26cb1d",
     "semantic_hash": ""
   },
   "server/services/realCatalogIngestionService.ts": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1798400126.7267005,
-    "ast_hash": "99086bc059d5e82395f760c10f39c52e",
+    "mtime": 1798401298.5075028,
+    "ast_hash": "9a52490ab3123c13fc4ebd4bcd497f0b",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -11120,8 +11120,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/BUSINESS_DOMAIN_TIRAR_DUVIDAS.md": {
-    "mtime": 1798247842.7108788,
-    "ast_hash": "ce7c2f43899d143f415504f7890d6119",
+    "mtime": 1798401636.6619828,
+    "ast_hash": "eb342ae089cca78a7bcd747fd432b7a9",
     "semantic_hash": ""
   },
   "docs/architecture/CANONICAL_PROCUREMENT_CONTEXT.md": {
@@ -13735,8 +13735,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-t2-schema-guard.test.ts": {
-    "mtime": 1798247842.927485,
-    "ast_hash": "ad54594833a3dff19d44c20082085672",
+    "mtime": 1798401668.7947922,
+    "ast_hash": "63d57100189f083bad0746db56f36e59",
     "semantic_hash": ""
   },
   "server/db/institutionalTemplates/bindings.ts": {
@@ -14870,8 +14870,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/institutional-templates-governance-v2-transition.test.ts": {
-    "mtime": 1798247842.927485,
-    "ast_hash": "cdfc425d6fb1c426e3cc139c9ef30cfa",
+    "mtime": 1798401699.4187765,
+    "ast_hash": "69de1a6853f2e4e77b0394a4d2326e93",
     "semantic_hash": ""
   },
   "server/db/templateGovernanceTransition.ts": {
@@ -19200,8 +19200,8 @@
     "semantic_hash": ""
   },
   "server/domain/opinionSupportText.ts": {
-    "mtime": 1798247842.973141,
-    "ast_hash": "23794cf0699c9a9d3876b6cb01d22aea",
+    "mtime": 1798400686.1208377,
+    "ast_hash": "0883621301ba5c8c972262f811381eb6",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/fastProcurement01Suite.ts": {
@@ -19387,6 +19387,111 @@
   "docs/audits/EXPANSAO_V21_COORDINATION.md": {
     "mtime": 1798400213.350829,
     "ast_hash": "1281a29021bbf40bb23fde0451106854",
+    "semantic_hash": ""
+  },
+  "client/src/components/tirar-duvidas/AssistantTurn.tsx": {
+    "mtime": 1798401533.259773,
+    "ast_hash": "294c8b65a9c27812682d950798c3165a",
+    "semantic_hash": ""
+  },
+  "client/src/components/tirar-duvidas/ConversationHistory.tsx": {
+    "mtime": 1798401533.2605927,
+    "ast_hash": "bb59a20b64e2870ef202a86c59b6db61",
+    "semantic_hash": ""
+  },
+  "client/src/components/tirar-duvidas/ProcessPicker.tsx": {
+    "mtime": 1798401533.26156,
+    "ast_hash": "af2d6a61f37457cc8924f60d8efdc8ee",
+    "semantic_hash": ""
+  },
+  "client/src/components/tirar-duvidas/assistantUpload.ts": {
+    "mtime": 1798401060.7406306,
+    "ast_hash": "354da8f84f37c5427d1c3f70518b2373",
+    "semantic_hash": ""
+  },
+  "drizzle/0329_consultation_conversations.sql": {
+    "mtime": 1798400575.1993506,
+    "ast_hash": "2a3b3d84f0bb9ab56f78650adc176829",
+    "semantic_hash": ""
+  },
+  "drizzle/meta/0329_snapshot.json": {
+    "mtime": 1798400559.2627263,
+    "ast_hash": "6e7bfc406ee016bb31f20997f6839df2",
+    "semantic_hash": ""
+  },
+  "server/__tests__/helpers/assistantFixtures.ts": {
+    "mtime": 1798401191.914764,
+    "ast_hash": "250e761a25e6dd4207b05d08e4e08290",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/exp-v21-e-assistant-mysql-smoke.test.ts": {
+    "mtime": 1798401668.8010888,
+    "ast_hash": "9b87634326998392321c6a5faa2e1e18",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/exp-v21-e-assistant-conversation.test.ts": {
+    "mtime": 1798401191.9226441,
+    "ast_hash": "605bf8e3bc51289da544c2076a8b38d6",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/exp-v21-e-assistant-domain.test.ts": {
+    "mtime": 1798401191.9211016,
+    "ast_hash": "46edbd8ecd29a7a92f8102dec8282081",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/exp-v21-e-knowledge-cases.test.ts": {
+    "mtime": 1798401319.5627713,
+    "ast_hash": "5f01ba92c147dca624a7f9e54b5194e9",
+    "semantic_hash": ""
+  },
+  "server/db/assistantConversations.ts": {
+    "mtime": 1798400846.3808851,
+    "ast_hash": "91ae24ed87bd1581eb5cbed518e4bce3",
+    "semantic_hash": ""
+  },
+  "server/domain/assistantConversation.ts": {
+    "mtime": 1798400686.1203697,
+    "ast_hash": "8929046dfea32985d0ae2bc78d6987ef",
+    "semantic_hash": ""
+  },
+  "server/domain/assistantHandoff.ts": {
+    "mtime": 1798400645.1242158,
+    "ast_hash": "aecf8430915899ed232032fb9eb2bd1c",
+    "semantic_hash": ""
+  },
+  "server/domain/assistantReferences.ts": {
+    "mtime": 1798400846.376072,
+    "ast_hash": "31b8f0d1c3009a0a91f0277662296b0b",
+    "semantic_hash": ""
+  },
+  "server/routers/assistantRouter.ts": {
+    "mtime": 1798400935.0747485,
+    "ast_hash": "65c07b84f83ed1ab5aa03ccb6b8cb4df",
+    "semantic_hash": ""
+  },
+  "server/routes/assistantAttachmentRoute.ts": {
+    "mtime": 1798400935.0798576,
+    "ast_hash": "97735361fa2e5e24418faabdf5b08008",
+    "semantic_hash": ""
+  },
+  "server/services/assistantAttachmentService.ts": {
+    "mtime": 1798400846.3855426,
+    "ast_hash": "25701e2361bfcae2dd14693bb5637e6e",
+    "semantic_hash": ""
+  },
+  "server/services/assistantConversationRepository.ts": {
+    "mtime": 1798401252.5563962,
+    "ast_hash": "96db66abb3d3b801d531be3e0c011763",
+    "semantic_hash": ""
+  },
+  "server/services/assistantConversationService.ts": {
+    "mtime": 1798400935.0564516,
+    "ast_hash": "fa31d5baeeeb29fae7de5f1aba7fa8a3",
+    "semantic_hash": ""
+  },
+  "docs/architecture/TIRA_DUVIDAS_KNOWLEDGE_CURATION.md": {
+    "mtime": 1798401636.66221,
+    "ast_hash": "34a39b6b541433ecc11a82eadcaff60a",
     "semantic_hash": ""
   }
 }

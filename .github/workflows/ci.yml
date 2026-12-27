@@ -151,6 +151,9 @@ jobs:
         run: pnpm exec vitest run server/__tests__/integration/institutional-identity-replay-mysql-smoke.test.ts
       - name: Smoke — persistência da consulta (regressão de DATETIME)
         run: pnpm exec vitest run server/__tests__/integration/consultation-mysql-smoke.test.ts
+      # EXP-V21 (E) — conversa contínua: reabertura sem IA, isolamento pessoal, concorrência e prova de que nada fora da consulta é escrito.
+      - name: Smoke — Tira Dúvidas em conversa contínua
+        run: pnpm exec vitest run server/__tests__/integration/exp-v21-e-assistant-mysql-smoke.test.ts
       - name: Smoke — criação canônica de Processo Licitatório (regressão de DATETIME)
         run: pnpm exec vitest run server/__tests__/integration/procurement-create-mysql-smoke.test.ts
 

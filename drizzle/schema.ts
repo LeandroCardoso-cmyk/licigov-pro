@@ -6875,7 +6875,49 @@ export const institutionalConsultationsTable = mysqlTable("institutional_consult
   completedAt:           datetime("completed_at", { mode: "string", fsp: 3 }),
   failedAt:              datetime("failed_at", { mode: "string", fsp: 3 }),
   updatedAt:             datetime("updated_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
-});
+  // 0329 — conversa pessoal do Tira Dúvidas. NULL = consulta avulsa (comportamento anterior preservado).
+  conversationId:        varchar("conversation_id", { length: 20 }),
+  conversationTurn:      int("conversation_turn"),
+}, (table) => [
+  unique("uq_institutional_consultations_turn").on(table.conversationId, table.conversationTurn),
+]);
+
+/** 0329 — Conversa do Tira Dúvidas: PESSOAL (órgão + usuário). O conteúdo vive nas consultas (turnos). */
+export const consultationConversationsTable = mysqlTable("consultation_conversations", {
+  id:              varchar("id", { length: 20 }).notNull().primaryKey(),
+  organizationId:  int("organization_id").notNull(),
+  userId:          int("user_id").notNull(),
+  title:           varchar("title", { length: 200 }).notNull().default(""),
+  turnCount:       int("turn_count").notNull().default(0),
+  /** Processo vinculado pela pessoa, só para leitura de contexto (sem efeito sobre o processo). */
+  processId:       varchar("process_id", { length: 20 }),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  lastMessageAt:   datetime("last_message_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_consultation_conversations_owner").on(table.organizationId, table.userId, table.lastMessageAt),
+]);
+
+/** 0329 — Anexo pontual da conversa: só o TEXTO extraído e o hash; o arquivo original não é guardado. */
+export const consultationAttachmentsTable = mysqlTable("consultation_attachments", {
+  id:              varchar("id", { length: 32 }).notNull().primaryKey(),
+  organizationId:  int("organization_id").notNull(),
+  userId:          int("user_id").notNull(),
+  conversationId:  varchar("conversation_id", { length: 20 }),
+  fileName:        varchar("file_name", { length: 255 }).notNull(),
+  mimeType:        varchar("mime_type", { length: 120 }).notNull(),
+  sizeBytes:       int("size_bytes").notNull(),
+  contentHash:     varchar("content_hash", { length: 64 }).notNull(),
+  /** ready | partial | unreadable | removed */
+  status:          varchar("status", { length: 20 }).notNull(),
+  statusDetail:    varchar("status_detail", { length: 500 }).notNull().default(""),
+  pagesTotal:      int("pages_total"),
+  pagesWithText:   int("pages_with_text"),
+  /** Blocos `{ page, text }` em ordem; NULL quando ilegível ou removido pela pessoa. */
+  blocks:          json("blocks"),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_consultation_attachments_conversation").on(table.organizationId, table.userId, table.conversationId),
+]);
 
 export const institutionalConsultationSourcesTable = mysqlTable("institutional_consultation_sources", {
   id:              varchar("id", { length: 32 }).notNull().primaryKey(),
