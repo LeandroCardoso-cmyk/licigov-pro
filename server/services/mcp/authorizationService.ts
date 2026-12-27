@@ -171,6 +171,9 @@ export interface McpPrincipal {
 
 async function revoke(deps: McpAuthDeps, c: McpConnection, reason: string): Promise<void> {
   await deps.store.revokeConnection({ id: c.id, organizationId: c.organizationId, revokedByUserId: null, reason, now: deps.now() });
+  await deps.store.appendLog({
+    organizationId: c.organizationId, userId: c.userId, connectionId: c.id, clientId: c.clientId, tool: "conexao.revogar", outcome: "ok", errorCode: null, objectRef: reason, correlationId: randomUUID(), durationMs: 0,
+  }).catch(() => undefined);
   log.warn("mcp_connection_auto_revoked", { connectionId: c.id, organizationId: c.organizationId, userId: c.userId, reason });
 }
 
@@ -297,5 +300,5 @@ export async function revokeByToken(deps: McpAuthDeps, token: string | undefined
   if (!row) return;
   const connection = await deps.store.getConnection(row.connectionId);
   if (!connection || connection.clientId !== clientId) return;
-  await deps.store.revokeConnection({ id: connection.id, organizationId: connection.organizationId, revokedByUserId: connection.userId, reason: "aplicativo", now: deps.now() });
+  if (connection.status !== "revoked") await revoke(deps, connection, "aplicativo"); // quem encerrou foi o aplicativo, não a pessoa
 }

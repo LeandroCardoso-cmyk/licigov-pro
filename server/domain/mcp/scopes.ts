@@ -28,15 +28,15 @@ export interface McpScopeInfo {
 export const MCP_SCOPE_INFO: Readonly<Record<McpScope, McpScopeInfo>> = {
   "processos:ler": {
     label: "Consultar processos, prazos e pendências",
-    description: "Ver número, objeto, etapa e situação dos processos do órgão, o calendário e as pendências.",
+    description: "Ver número, objeto, etapa e situação de licitações, contratações diretas e registros acompanhados, o calendário (com vencimentos de contratos), os totais do departamento e as pendências.",
     write: false, minimumRole: "viewer",
   },
   "tarefas:ler": {
     label: "Consultar tarefas", description: "Ver as tarefas do departamento e seus prazos.", write: false, minimumRole: "viewer",
   },
   "contratos:ler": {
-    label: "Consultar contratos e contratações diretas",
-    description: "Ver número, objeto, contratado, valor, vigência e situação.", write: false, minimumRole: "viewer",
+    label: "Consultar detalhes de contratos",
+    description: "Ver contratado, valor, vigência, aditivos e situação dos contratos, e a lista de contratações diretas.", write: false, minimumRole: "viewer",
   },
   "tarefas:escrever": {
     label: "Criar, atualizar e comentar tarefas", description: "As alterações ficam registradas em seu nome.", write: true, minimumRole: "operator",

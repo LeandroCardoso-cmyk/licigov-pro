@@ -19390,8 +19390,8 @@
     "semantic_hash": ""
   },
   "client/src/components/integrations/AuthorizeConnection.tsx": {
-    "mtime": 1798401400.7207565,
-    "ast_hash": "c1300c6a35f0acef071b4c559b9c120e",
+    "mtime": 1798403534.8165822,
+    "ast_hash": "71b854838b72b7c45dd94dd8eae7c699",
     "semantic_hash": ""
   },
   "client/src/components/integrations/ConnectionsPage.tsx": {
@@ -19430,8 +19430,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-b-gateway-contract.test.ts": {
-    "mtime": 1798401327.408063,
-    "ast_hash": "f843dbcd566ef5d4d3486afe0e2b0606",
+    "mtime": 1798403612.7915628,
+    "ast_hash": "53a7e95579c5939fc5214a055a9660a8",
     "semantic_hash": ""
   },
   "server/db/mcpStore.ts": {
@@ -19455,8 +19455,8 @@
     "semantic_hash": ""
   },
   "server/domain/mcp/scopes.ts": {
-    "mtime": 1798400883.8330293,
-    "ast_hash": "f14c806d5973e62d38364d47a9d16f87",
+    "mtime": 1798403534.8160875,
+    "ast_hash": "1f56b3d46a475560351828e169b5af9f",
     "semantic_hash": ""
   },
   "server/domain/mcp/store.ts": {
@@ -19465,28 +19465,28 @@
     "semantic_hash": ""
   },
   "server/mcp/gateway.ts": {
-    "mtime": 1798401135.6837032,
-    "ast_hash": "db2f971834fc12198d4bd4b6d032c309",
+    "mtime": 1798403534.8146245,
+    "ast_hash": "c51668c8126b1456d2b1f0e7198f3f5b",
     "semantic_hash": ""
   },
   "server/mcp/protocol.ts": {
-    "mtime": 1798401135.6780288,
-    "ast_hash": "9c73d32eaac244a536d0446bd539e41b",
+    "mtime": 1798403534.814225,
+    "ast_hash": "7d60f38f9f5e092f8b718c42b0dfa0bb",
     "semantic_hash": ""
   },
   "server/mcp/tools.ts": {
-    "mtime": 1798401135.6763651,
-    "ast_hash": "ca056f4e82743ee38af4a946285a13c6",
+    "mtime": 1798403534.8155196,
+    "ast_hash": "9c3f1a4901572f94d601e615569f573f",
     "semantic_hash": ""
   },
   "server/routers/mcpConnectionsRouter.ts": {
-    "mtime": 1798401220.6003673,
-    "ast_hash": "710dd67ad66022a024a21405a1c4ab2e",
+    "mtime": 1798403534.8131266,
+    "ast_hash": "f265eb5ecac34bf26b1d2455b2d1514a",
     "semantic_hash": ""
   },
   "server/services/mcp/authorizationService.ts": {
-    "mtime": 1798400957.2678633,
-    "ast_hash": "cf130037da592f1fc62c237c5e56b7dc",
+    "mtime": 1798403612.790979,
+    "ast_hash": "86307fff66e45fa97f0660157500d5cc",
     "semantic_hash": ""
   },
   "server/services/mcp/toolContext.ts": {
@@ -19495,8 +19495,8 @@
     "semantic_hash": ""
   },
   "server/services/mcp/toolExecutor.ts": {
-    "mtime": 1798401066.538187,
-    "ast_hash": "a7a91ac8607793eef48d87b7cfad28a1",
+    "mtime": 1798403534.8137398,
+    "ast_hash": "1f1ab8d4f2bf3672c01042c3dbcaaa5e",
     "semantic_hash": ""
   }
 }

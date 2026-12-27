@@ -1,10 +1,12 @@
 /**
- * EXP-V21 B1 — rotas HTTP do MCP Gateway. Montar com `registerMcpGateway(app)` ANTES do catch-all do SPA.
+ * EXP-V21 B1 — rotas HTTP do MCP Gateway. Montar com `registerMcpGateway(app)` DEPOIS da correlação e ANTES dos
+ * leitores globais de corpo (10 MB), para valerem os limites daqui, e do catch-all do SPA.
  *
  * Só aceita credencial no cabeçalho `Authorization` (nunca cookie da plataforma nem query string): a sessão do navegador não abre o
  * gateway e o token do gateway não abre a plataforma.
  */
 import express, { type Express, type Request, type Response } from "express";
+import { redactForLog } from "../_core/errorShape";
 import { MCP_SCOPES } from "../domain/mcp/scopes";
 import { serviceLogger } from "../services/observabilityService";
 import { checkRateLimit } from "../services/rateLimiter";
@@ -48,7 +50,7 @@ function correlation(req: Request): string {
   return (req as unknown as { correlationId?: string }).correlationId ?? crypto.randomUUID();
 }
 
-/** Falhas repetidas de credencial do mesmo endereço param de consultar o banco por um minuto; credencial válida não é afetada. */
+/** Falhas repetidas de credencial do mesmo endereço passam a receber 429; credencial válida do mesmo endereço não é afetada. */
 function failureBudgetExceeded(req: Request): boolean {
   return !checkRateLimit(`mcp-falha:${req.ip ?? "desconhecido"}`, "api").allowed;
 }
@@ -122,7 +124,8 @@ export function registerMcpGateway(app: Express, deps: GatewayDeps = { auth: def
         } catch (err) {
           if (!(err instanceof McpOAuthError)) throw err;
           if (bearer(req) !== null && failureBudgetExceeded(req)) { res.status(429).setHeader("Retry-After", "60").end(); return; }
-          if (err.status === 401) challenge(d, res, err, "processos:ler tarefas:ler contratos:ler");
+          // Anuncia todos: o aplicativo só pede o que vê aqui, e a pessoa desmarca o que não quiser na tela de consentimento.
+          if (err.status === 401) challenge(d, res, err, MCP_SCOPES.join(" "));
           res.status(err.status).json({ error: err.code, error_description: err.message });
           return;
         }
@@ -132,7 +135,13 @@ export function registerMcpGateway(app: Express, deps: GatewayDeps = { auth: def
           return executeTool({ store: d.store, idempotency: deps.idempotency }, principal, tool, args, { correlationId, ip: req.ip });
         };
         const reply = await handleMessage(req.body, (name) => { const v = req.headers[name]; return typeof v === "string" ? v.trim() : undefined; }, principal, execute);
-        if (reply.insufficientScope) challenge(d, res, new McpOAuthError(403, "insufficient_scope", ""), reply.insufficientScope);
+        if (reply.insufficientScope) {
+          challenge(d, res, new McpOAuthError(403, "insufficient_scope", ""), reply.insufficientScope);
+          const { connection: c } = principal;
+          const tool = String((req.body as { params?: { name?: unknown } }).params?.name).slice(0, 64);
+          await d.store.appendLog({ organizationId: c.organizationId, userId: c.userId, connectionId: c.id, clientId: c.clientId, tool, outcome: "denied", errorCode: "INSUFFICIENT_SCOPE", objectRef: null, correlationId, durationMs: 0 })
+            .catch((err: unknown) => { log.error("mcp_log_denied_failed", { correlationId, message: err instanceof Error ? redactForLog(err.message) : "" }); });
+        }
         res.status(reply.status);
         if (reply.body) res.json(reply.body); else res.end();
       } catch (err) {
@@ -146,6 +155,6 @@ export function registerMcpGateway(app: Express, deps: GatewayDeps = { auth: def
 
 function internal(req: Request, res: Response, err: unknown): void {
   const correlationId = correlation(req);
-  log.error("mcp_gateway_failed", { correlationId, path: req.path, message: err instanceof Error ? err.message : "erro desconhecido" });
+  log.error("mcp_gateway_failed", { correlationId, path: req.path, message: err instanceof Error ? redactForLog(err.message) : "erro desconhecido" });
   if (!res.headersSent) res.status(500).json({ error: "server_error", error_description: `Falha interna. Código ${correlationId}.` });
 }

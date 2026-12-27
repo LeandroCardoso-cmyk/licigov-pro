@@ -13,6 +13,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { readAuthorizationParams, type AuthorizationParams } from "./authorizationParams";
 import { mcpTrpc, type McpInputs } from "./mcpTrpc";
+import { browserStorage } from "@/_core/sessionState";
+import { useMyWorkspaces } from "@/components/environment/WorkspaceSwitcher";
+import { applyWorkspace, needsWorkspaceChoice, readActiveWorkspace, type MyWorkspaces } from "@/lib/workspaceContext";
 
 type Scope = McpInputs["approveAuthorization"]["selectedScopes"][number];
 
@@ -21,7 +24,7 @@ export default function AuthorizeConnection() {
   const params = useMemo(() => readAuthorizationParams(search), [search]);
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-      {params ? <Consent params={params} /> : <Refused message="O pedido chegou incompleto. Volte ao aplicativo e tente conectar de novo." />}
+      {params ? <OrganizationStep params={params} /> : <Refused message="O pedido chegou incompleto. Volte ao aplicativo e tente conectar de novo." />}
     </main>
   );
 }
@@ -37,14 +40,46 @@ function Refused({ message }: { message: string }) {
   );
 }
 
-function Consent({ params }: { params: AuthorizationParams }) {
-  const query = mcpTrpc.describeAuthorization.useQuery(params, { retry: false, refetchOnWindowFocus: false });
+/** Quem tem mais de um órgão, ou conta de plataforma, escolhe aqui: o login com retorno não passa pela escolha de ambiente. */
+function OrganizationStep({ params }: { params: AuthorizationParams }) {
+  const workspaces = useMyWorkspaces();
+  const [choosing, setChoosing] = useState(false);
+  const [generation, setGeneration] = useState(0);
+  if (workspaces.isLoading) return <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Carregando" />;
+  if (workspaces.error || !workspaces.data) return <Refused message={workspaces.error?.message ?? "Tente novamente."} />;
+  const ws = workspaces.data;
+  const choose = (organizationId: number) => {
+    applyWorkspace(browserStorage(), { target: "institutional", organizationId });
+    setChoosing(false);
+    setGeneration((g) => g + 1);
+  };
+  if (choosing || needsWorkspaceChoice(readActiveWorkspace(browserStorage()), ws, ws.controlCenter)) return <ChooseOrganization organizations={ws.organizations} onChoose={choose} />;
+  return <Consent key={generation} params={params} generation={generation} onChange={ws.organizations.length > 1 ? () => setChoosing(true) : undefined} />;
+}
+
+function ChooseOrganization({ organizations, onChoose }: { organizations: MyWorkspaces["organizations"]; onChoose: (id: number) => void }) {
+  if (organizations.length === 0) return <Refused message="Sua conta não tem vínculo ativo com nenhum órgão." />;
+  return (
+    <Card className="w-full max-w-lg">
+      <CardHeader>
+        <CardTitle>Em qual órgão o assistente vai atuar?</CardTitle>
+        <CardDescription>A conexão vale só para o órgão escolhido.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {organizations.map((o) => <Button key={o.id} variant="outline" className="h-auto w-full justify-start whitespace-normal py-3 text-left" onClick={() => onChoose(o.id)}>{o.nome}</Button>)}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Consent({ params, generation, onChange }: { params: AuthorizationParams; generation: number; onChange?: () => void }) {
+  const query = mcpTrpc.describeAuthorization.useQuery(params, { retry: false, refetchOnWindowFocus: false, refetchOnMount: generation > 0 ? "always" : true });
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const go = (r: { redirectTo: string }) => { window.location.assign(r.redirectTo); };
   const approve = mcpTrpc.approveAuthorization.useMutation({ onSuccess: go });
   const deny = mcpTrpc.denyAuthorization.useMutation({ onSuccess: go });
 
-  if (query.isLoading) return <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Carregando" />;
+  if (query.isLoading || (generation > 0 && !query.isFetchedAfterMount)) return <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Carregando" />;
   if (query.error || !query.data) return <Refused message={query.error?.message ?? "Tente novamente."} />;
   const d = query.data;
   const selected = d.scopes.filter((s) => !s.blocked && !unchecked.has(s.scope)).map((s) => s.scope as Scope);
@@ -57,6 +92,7 @@ function Consent({ params }: { params: AuthorizationParams }) {
         <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" aria-hidden />Conectar {d.clientName}</CardTitle>
         <CardDescription>
           O aplicativo vai agir em seu nome no órgão <strong className="text-foreground">{d.organizationName}</strong>, com o seu papel atual, por até {d.expiresInDays} dias.
+          {onChange && <> <button type="button" className="underline underline-offset-2" onClick={onChange}>Trocar órgão</button></>}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -87,7 +123,7 @@ function Consent({ params }: { params: AuthorizationParams }) {
       </CardContent>
       <CardFooter className="flex justify-end gap-2">
         <Button variant="outline" disabled={leaving} onClick={() => deny.mutate(params)}>Recusar</Button>
-        <Button disabled={leaving || !!d.unavailable || selected.length === 0} onClick={() => approve.mutate({ ...params, selectedScopes: selected })}>
+        <Button disabled={leaving || !!d.unavailable || selected.length === 0} onClick={() => approve.mutate({ ...params, organizationId: d.organizationId, selectedScopes: selected })}>
           {approve.isPending || approve.isSuccess ? "Conectando…" : "Autorizar"}
         </Button>
       </CardFooter>

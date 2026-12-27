@@ -34,15 +34,19 @@ async function connectionViews(rows: readonly McpConnection[], organizationId: n
 export const mcpConnectionsRouter = router({
   describeAuthorization: institutionalProcedure("viewer").input(AUTHORIZATION).query(async ({ ctx, input }) => {
     const organization = await getOrganizationById(ctx.organizationId);
-    return { ...(await describeAuthorization(deps, { organizationId: ctx.organizationId, role: ctx.orgMembership.role }, input)), organizationName: organization?.nome ?? "" };
+    return { ...(await describeAuthorization(deps, { organizationId: ctx.organizationId, role: ctx.institutionalAuthority.role }, input)), organizationId: ctx.organizationId, organizationName: organization?.nome ?? "" };
   }),
 
   approveAuthorization: institutionalProcedure("viewer")
-    .input(AUTHORIZATION.extend({ selectedScopes: z.array(z.enum(MCP_SCOPES)).min(1).max(MCP_SCOPES.length) }))
-    .mutation(({ ctx, input: { selectedScopes, ...request } }) => approveAuthorization(deps, {
-      userId: ctx.user.id, organizationId: ctx.organizationId, role: ctx.orgMembership.role, tokenVersion: ctx.user.tokenVersion ?? 0,
-      sessionAmr: ctx.sessionAmr ?? null, correlationId: ctx.correlationId,
-    }, request, selectedScopes)),
+    .input(AUTHORIZATION.extend({ selectedScopes: z.array(z.enum(MCP_SCOPES)).min(1).max(MCP_SCOPES.length), organizationId: z.number().int().positive() }))
+    .mutation(({ ctx, input: { selectedScopes, organizationId, ...request } }) => {
+      // O órgão vem do ambiente ativo do navegador, que outra aba pode ter trocado: só vale o que a pessoa leu na tela.
+      if (organizationId !== ctx.organizationId) throw new TRPCError({ code: "CONFLICT", message: "O órgão ativo mudou em outra aba. Recarregue esta página e confira o órgão antes de autorizar." });
+      return approveAuthorization(deps, {
+        userId: ctx.user.id, organizationId, role: ctx.institutionalAuthority.role, tokenVersion: ctx.user.tokenVersion ?? 0,
+        sessionAmr: ctx.sessionAmr ?? null, correlationId: ctx.correlationId,
+      }, request, selectedScopes);
+    }),
 
   denyAuthorization: tenantProcedure.input(AUTHORIZATION).mutation(({ input }) => denyAuthorization(deps, input)),
 
@@ -82,12 +86,15 @@ export const mcpConnectionsRouter = router({
   setPolicy: institutionalProcedure("admin")
     .input(z.object({ enabled: z.boolean(), writeEnabled: z.boolean(), expectedRowVersion: z.number().int().nonnegative() }))
     .mutation(async ({ ctx, input }) => {
+      const action = `politica.${input.enabled ? "ligada" : "desligada"}`;
+      const mode = input.enabled && input.writeEnabled ? "escrita" : "consulta";
+      await audit(ctx.organizationId, ctx.user.id, action, mode, ctx.correlationId, "started"); // sem trilha, a política não muda
       const saved = await deps.store.savePolicy({
         organizationId: ctx.organizationId, enabled: input.enabled, writeEnabled: input.enabled && input.writeEnabled,
         expectedRowVersion: input.expectedRowVersion, userId: ctx.user.id, correlationId: ctx.correlationId,
       });
       if (!saved) throw new TRPCError({ code: "CONFLICT", message: "A política foi alterada por outra pessoa. Recarregue a página." });
-      await audit(ctx.organizationId, ctx.user.id, `politica.${input.enabled ? "ligada" : "desligada"}`, input.enabled && input.writeEnabled ? "escrita" : "consulta", ctx.correlationId);
+      await audit(ctx.organizationId, ctx.user.id, action, mode, ctx.correlationId).catch(() => undefined);
       return { success: true };
     }),
 
@@ -101,12 +108,13 @@ export const mcpConnectionsRouter = router({
   }),
 });
 
-async function audit(organizationId: number, userId: number, tool: string, objectRef: string, correlationId: string): Promise<void> {
-  await deps.store.appendLog({ organizationId, userId, connectionId: "", clientId: "licigov", tool, outcome: "ok", errorCode: null, objectRef, correlationId, durationMs: 0 });
+async function audit(organizationId: number, userId: number, tool: string, objectRef: string, correlationId: string, outcome: "started" | "ok" = "ok"): Promise<void> {
+  await deps.store.appendLog({ organizationId, userId, connectionId: "", clientId: "licigov", tool, outcome, errorCode: null, objectRef, correlationId, durationMs: 0 });
 }
 
 async function revoke(p: { id: string; organizationId: number; userId?: number; actor: number; reason: string; correlationId: string }): Promise<void> {
   const found = await deps.store.revokeConnection({ id: p.id, organizationId: p.organizationId, userId: p.userId, revokedByUserId: p.actor, reason: p.reason, now: new Date() });
   if (!found) throw new TRPCError({ code: "NOT_FOUND", message: "Conexão não encontrada." });
-  await audit(p.organizationId, p.actor, "conexao.revogar", p.id, p.correlationId);
+  // Desconectar vale mais que registrar: a conexão já guarda quem encerrou, quando e por quê.
+  await audit(p.organizationId, p.actor, "conexao.revogar", p.id, p.correlationId).catch(() => undefined);
 }

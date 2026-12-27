@@ -10,6 +10,7 @@ import type { TrpcContext } from "../_core/context";
 import type { BusinessDomainCode } from "../domain/businessDomain";
 import { DATA_NOTICE, paginate, safeText, taskVersion } from "../domain/mcp/output";
 import type { McpScope } from "../domain/mcp/scopes";
+import { calendarDateInSaoPaulo } from "../domain/licenseResolution";
 import { contractWorkspaceRouter } from "../routers/contractWorkspaceRouter";
 import { departmentOperationRouter } from "../routers/departmentOperationRouter";
 import { departmentTasksRouter } from "../routers/departmentTasksRouter";
@@ -60,7 +61,8 @@ const ID = z.string().trim().min(1).max(64);
 /** As consolidações da plataforma leem até este número de registros por origem. */
 const SOURCE_CAP = 200;
 
-const day = (d: Date | string | null | undefined): string | null => (d ? new Date(d).toISOString().slice(0, 10) : null);
+/** Dia no fuso da plataforma: o prazo é gravado como fim do dia em São Paulo, que em UTC já é o dia seguinte. */
+const day = (d: Date | null | undefined): string | null => (d ? calendarDateInSaoPaulo(d) : null);
 const matches = (needle: string | undefined, ...fields: Array<string | null | undefined>): boolean =>
   !needle || fields.some((f) => normalize(f ?? "").includes(normalize(needle)));
 const normalize = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -164,13 +166,13 @@ const listarPendencias = tool({
 
 const resumoDepartamento = tool({
   name: "resumo_departamento", title: "Resumo do departamento", scope: "processos:ler", write: false,
-  description: "Indicadores do departamento: processos ativos, contratos a vencer, pareceres e tarefas pendentes.",
+  description: "Indicadores do departamento: processos ativos, contratos (inclui minutas) e vencimentos, pareceres e solicitações. Para tarefas, use `listar_tarefas`.",
   input: z.object({}),
   async run({ ctx }) {
     const { indicators: i } = await departmentOperationRouter.createCaller(ctx).indicators();
     return { data: {
-      processos_ativos: i.activeProcesses, processos_concluidos: i.concludedProcesses, contratos_ativos: i.activeContracts, contratos_a_vencer: i.contractsExpiring,
-      pareceres_aguardando: i.legalOpinionsAwaiting, tarefas_pendentes: i.pendingTasks, solicitacoes_pendentes: i.pendingRequests, registros_acompanhados: i.trackedRecords,
+      processos_ativos: i.activeProcesses, processos_concluidos: i.concludedProcesses, contratos_incluindo_minutas: i.activeContracts, contratos_a_vencer: i.contractsExpiring,
+      pareceres_aguardando: i.legalOpinionsAwaiting, solicitacoes_pendentes: i.pendingRequests, registros_acompanhados: i.trackedRecords,
     } };
   },
 });
@@ -235,7 +237,7 @@ async function withTaskLock<T>(id: number, fn: () => Promise<T>): Promise<T> {
 
 const atualizarTarefa = tool({
   name: "atualizar_tarefa", title: "Atualizar tarefa", scope: "tarefas:escrever", write: true,
-  description: "Altera situação, prioridade, prazo ou título de uma tarefa. Exige a `versao` lida antes; se a tarefa mudou, nada é gravado.",
+  description: "Altera situação, prioridade, prazo ou título de uma tarefa. Exige a `versao` lida antes; se a tarefa mudou desde então, a alteração é recusada.",
   input: z.object({
     ...IDEMPOTENCY, id: z.number().int().positive(), versao_esperada: z.string().regex(/^[0-9a-f]{16}$/),
     titulo: z.string().trim().min(1).max(200).optional(), situacao: TASK_STATUS.optional(), prioridade: PRIORITY.optional(), prazo: DATE.nullable().optional(),
@@ -246,7 +248,9 @@ const atualizarTarefa = tool({
       const before = await loadTask(ctx, args.id);
       if (taskVersion(before) !== args.versao_esperada) throw new McpToolError("CONFLICT", "A tarefa mudou desde a última leitura. Consulte de novo antes de atualizar.");
       await departmentTasksRouter.createCaller(ctx).update({ id: args.id, title: args.titulo, status: args.situacao, priority: args.prioridade, deadline: args.prazo });
-      return { objectRef: `tarefa:${args.id}`, data: { tarefa: taskView(await loadTask(ctx, args.id)) } };
+      // Já gravou: falha na releitura não pode parecer falha da alteração.
+      const after = await loadTask(ctx, args.id).catch(() => null);
+      return { objectRef: `tarefa:${args.id}`, data: { tarefa: after ? taskView(after) : { id: args.id } } };
     });
   },
 });
@@ -368,8 +372,9 @@ const registrarLegado = tool({
     numero: z.string().trim().min(1).max(60), objeto: z.string().trim().min(1).max(2000), modalidade: z.string().trim().max(60).optional(),
     fim_da_vigencia: DATE.optional().describe("Só para contrato, aditivo ou ata."),
   }),
-  async run({ args, ctx, clientName }) {
-    const { record } = await operationRecordRouter.createCaller(ctx).createRecord({
+  async run({ args, ctx, clientName, innerKey }) {
+    // O id do registro deriva da correlação: usar a chave desta operação impede um segundo registro se a gravação parar no meio e for repetida.
+    const { record } = await operationRecordRouter.createCaller({ ...ctx, correlationId: innerKey.slice(0, 60) }).createRecord({
       recordType: args.tipo, origin: "externa", number: args.numero, object: args.objeto, modality: args.modalidade, expirationDate: args.fim_da_vigencia,
       notes: `Informação declarada, não verificada. ${provenance(clientName)}`,
     });

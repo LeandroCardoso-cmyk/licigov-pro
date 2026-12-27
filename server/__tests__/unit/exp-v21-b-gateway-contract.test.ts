@@ -61,9 +61,8 @@ const modern = (access: string, method: string, params: Record<string, unknown> 
 
 beforeAll(async () => {
   const app = express();
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
-  registerMcpGateway(app, { auth: deps, idempotency: memoryIdempotency() });
+  registerMcpGateway(app, { auth: deps, idempotency: memoryIdempotency() }); // antes dos leitores globais, como em produção
+  app.use(express.json({ limit: "10mb" }));
   await new Promise<void>((r) => { server = app.listen(0, "127.0.0.1", () => r()); });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   await mem.store.savePolicy({ organizationId: ORG, enabled: true, writeEnabled: true, expectedRowVersion: 0, userId: 1, correlationId: "" });
@@ -72,6 +71,17 @@ afterAll(() => new Promise<void>((r) => { server.close(() => r()); }));
 beforeEach(() => { for (const ip of ["127.0.0.1", "::ffff:127.0.0.1"]) resetRateLimit(`mcp-falha:${ip}`, "api"); });
 
 describe("descoberta e desafio", () => {
+  it("o desafio anuncia todos os escopos, para o aplicativo poder pedir escrita", async () => {
+    const r = await post({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    expect(r.status).toBe(401);
+    for (const s of MCP_SCOPES) expect(r.headers.get("www-authenticate")).toContain(s);
+  });
+  it("corpo acima do limite é recusado antes de processar", async () => {
+    const big = "x".repeat(2 * 1024 * 1024);
+    expect((await post({ jsonrpc: "2.0", id: 1, method: "ping", params: { big } }, { authorization: `Bearer ${await token(["processos:ler"])}` })).status).toBe(413);
+    const form = await fetch(`${base}/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `code=${big}` });
+    expect(form.status).toBe(413);
+  });
   it("publica os metadados coerentes com o endereço", async () => {
     const pr = await (await fetch(`${base}/.well-known/oauth-protected-resource/mcp`)).json();
     expect(pr).toMatchObject({ resource: `${base}/mcp`, authorization_servers: [base] });
@@ -147,6 +157,7 @@ describe("protocolo 2026-07-28", () => {
     const r = await modern(access, "tools/call", { name: "criar_tarefa", arguments: {} });
     expect(r.status).toBe(403);
     expect(r.headers.get("www-authenticate")).toMatch(/insufficient_scope.*processos:ler tarefas:escrever/);
+    expect(mem.logs.at(-1)).toMatchObject({ tool: "criar_tarefa", outcome: "denied", errorCode: "INSUFFICIENT_SCOPE" });
   });
 });
 
@@ -259,7 +270,7 @@ describe("lista fechada", () => {
     }
   });
   it("só chama as procedures desta relação", () => {
-    const called = [...source.matchAll(/(\w+Router)\.createCaller\(ctx\)\.(\w+)\(/g)].map((m) => `${m[1]}.${m[2]}`)
+    const called = [...source.matchAll(/(\w+Router)\.createCaller\((?:ctx|\{ \.\.\.ctx, correlationId: [^}]+\})\)\.(\w+)\(/g)].map((m) => `${m[1]}.${m[2]}`)
       .concat([...source.matchAll(/\bcaller\.(\w+)\(/g)].map((m) => `procurementProcessRouter.${m[1]}`));
     expect([...new Set(called)].sort()).toEqual([
       "contractWorkspaceRouter.createManual", "contractWorkspaceRouter.listContracts", "contractWorkspaceRouter.loadContract",

@@ -11,6 +11,7 @@ import type { McpOutcome, McpStore } from "../../domain/mcp/store";
 import { McpToolError, withNotice, type McpTool, type ToolOutput } from "../../mcp/tools";
 import { checkIdempotency, failIdempotencyKey, saveIdempotencyResult } from "../idempotencyService";
 import { evaluateModuleLicenseForOperation, MODULE_NOT_LICENSED_MESSAGE } from "../moduleLicenseEnforcement";
+import { carriesInternalDetail, redactForLog } from "../../_core/errorShape";
 import { serviceLogger } from "../observabilityService";
 import { checkRateLimit } from "../rateLimiter";
 import type { McpPrincipal } from "./authorizationService";
@@ -32,10 +33,10 @@ const DENIED: ReadonlySet<string> = new Set(["FORBIDDEN", "UNAUTHORIZED", "NOT_F
 function classify(err: unknown, correlationId: string): { code: string; message: string } {
   if (err instanceof McpToolError) return { code: err.code, message: err.message };
   if (err instanceof InvalidCursorError) return { code: "BAD_REQUEST", message: err.message };
-  if (err instanceof TRPCError && err.code !== "INTERNAL_SERVER_ERROR") {
+  if (err instanceof TRPCError && err.code !== "INTERNAL_SERVER_ERROR" && !carriesInternalDetail(err)) {
     return { code: err.code, message: err.code === "BAD_REQUEST" && err.cause ? "Dados inválidos para esta operação." : err.message };
   }
-  log.error("mcp_tool_failed", { correlationId, message: err instanceof Error ? err.message : "erro desconhecido" });
+  log.error("mcp_tool_failed", { correlationId, message: err instanceof Error ? redactForLog(err.message) : "erro desconhecido" });
   return { code: "INTERNAL", message: `Não foi possível concluir. Informe ao suporte o código ${correlationId}.` };
 }
 
@@ -47,7 +48,9 @@ export async function executeTool(deps: ExecutorDeps, p: McpPrincipal, tool: Mcp
     outcome, errorCode, objectRef, correlationId: meta.correlationId, durationMs: Date.now() - startedAt,
   });
   try {
-    if (!checkRateLimit(`mcp:${connection.id}`, "api").allowed) throw new McpToolError("TOO_MANY_REQUESTS", "Muitas chamadas em pouco tempo. Aguarde um minuto.");
+    // Por pessoa no órgão, não por conexão: abrir outras conexões não multiplica o limite.
+    if (!checkRateLimit(`mcp:${connection.organizationId}:${connection.userId}`, "api").allowed) throw new McpToolError("TOO_MANY_REQUESTS", "Muitas chamadas em pouco tempo. Aguarde um minuto.");
+    if (!p.scopes.includes(tool.scope)) throw new McpToolError("FORBIDDEN", "Seu papel ou a política do órgão não permite esta operação por assistente.");
     const parsed = tool.input.strict().safeParse(rawArgs ?? {});
     if (!parsed.success) {
       throw new McpToolError("BAD_REQUEST", `Dados inválidos: ${parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "entrada"}: ${i.message}`).join("; ")}`);
@@ -55,7 +58,7 @@ export async function executeTool(deps: ExecutorDeps, p: McpPrincipal, tool: Mcp
     if (tool.write) await append("started", null, null);
     const { output, replayed } = await run(deps, p, tool, parsed.data, meta);
     await append("ok", null, output.objectRef?.slice(0, 128) ?? null).catch((err: unknown) => {
-      log.error("mcp_log_after_success_failed", { correlationId: meta.correlationId, tool: tool.name, message: err instanceof Error ? err.message : "" });
+      log.error("mcp_log_after_success_failed", { correlationId: meta.correlationId, tool: tool.name, message: err instanceof Error ? redactForLog(err.message) : "" });
     });
     await deps.store.touchConnection(connection.id, new Date()).catch(() => undefined);
     return { isError: false, content: withNotice(tool.write ? { ...output.data, repetida: replayed } : output.data) };
@@ -96,7 +99,7 @@ async function run(deps: ExecutorDeps, p: McpPrincipal, tool: McpTool, args: Rec
   }
   // O efeito já aconteceu: falha ao guardar o resultado não pode liberar a chave para repetir.
   await deps.idempotency.save(outerKey, user, org, output).catch((err: unknown) => {
-    log.error("mcp_idempotency_save_failed", { correlationId: meta.correlationId, tool: tool.name, message: err instanceof Error ? err.message : "" });
+    log.error("mcp_idempotency_save_failed", { correlationId: meta.correlationId, tool: tool.name, message: err instanceof Error ? redactForLog(err.message) : "" });
   });
   return { output, replayed: false };
 }

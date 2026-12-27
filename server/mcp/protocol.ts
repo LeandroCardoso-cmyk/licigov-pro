@@ -93,11 +93,10 @@ export async function handleMessage(message: unknown, headers: (name: string) =>
       const tool = findTool(params.name);
       if (!tool) return failure(modern ? 400 : 200, id, -32602, "Ferramenta desconhecida.");
       if (!principal.scopes.includes(tool.scope)) {
-        // Escopo que a pessoa não concedeu ⇒ pode pedir de novo. Escopo concedido, mas barrado por papel ou política ⇒ não adianta reautorizar.
+        // Escopo que a pessoa não concedeu ⇒ pode pedir de novo. Escopo concedido, mas barrado por papel ou política ⇒ o executor recusa e registra.
         if (!principal.connection.scopes.includes(tool.scope)) {
           return { ...failure(403, id, -32003, `Esta conexão não tem a permissão “${MCP_SCOPE_INFO[tool.scope].label}”.`), insufficientScope: [...principal.connection.scopes, tool.scope].join(" ") };
         }
-        return ok(toolResult({ isError: true, content: { erro: "FORBIDDEN", mensagem: "Seu papel ou a política do órgão não permite esta operação por assistente." } }));
       }
       return ok(toolResult(await execute(tool.name, params.arguments)));
     }
