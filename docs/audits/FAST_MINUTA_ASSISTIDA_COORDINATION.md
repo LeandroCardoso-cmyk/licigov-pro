@@ -53,3 +53,13 @@ Gate de produto em B: pelo menos metade dos blocos elegíveis com conteúdo e ne
 ## Como repetir
 `pnpm exec vitest run server/__tests__/unit/fast-minuta-assistida-contract.test.ts` e, com `DATABASE_URL` de banco descartável,
 `pnpm exec vitest run server/__tests__/integration/fast-minuta-assistida-mysql-smoke.test.ts`.
+
+## Plano da próxima homologação (não executado)
+1. **Ambiente:** staging, órgão sintético explicitamente identificado, processo novo. Nunca o órgão com referências reais. Dados só da fixture desta missão.
+2. **Papéis:** Operador elabora; Gestor confere e registra; Visualizador deve ser recusado.
+3. **Flag:** a leitura do documento importado depende de `FF_CANONICAL_INGESTION` do órgão. Conferir com `featureFlagAdmin.getTenantFlag`; ligar ou desligar com `setTenantFlag` só com autorização do Owner (procedimento em `docs/ops/INGESTION_RUNBOOK.md`). Desligada, a minuta sai sem o documento e as propostas anteriores deixam de valer.
+4. **IA real, só com autorização própria:** uma chamada por documento, no máximo 10 no total, com o teto já existente de US$ 0,50 por operação. Parar no primeiro erro de orçamento ou de proveniência.
+5. **Roteiro:** importar o ofício, elaborar os cinco documentos, conferir cada sugestão com a fonte, editar um trecho, recompor, exportar DOCX e PDF.
+6. **Recusa:** tentar emitir com sugestão pendente e com a marca apagada do texto; as duas tentativas precisam ser recusadas.
+7. **Comparação:** a mesma rubrica da referência textual (origem dos fatos, blocos preenchidos, faltas legítimas, fidelidade ao modelo), feita por uma pessoa.
+8. **Reversão:** desligar a flag do órgão sintético, se foi ligada para o teste, e retirar as sugestões da minuta. Não há migration a desfazer.

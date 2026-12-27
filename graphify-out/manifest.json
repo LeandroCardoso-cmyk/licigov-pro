@@ -19320,8 +19320,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/LICIGOV_FAST_MINUTA_PRIMEIRO.md": {
-    "mtime": 1798394771.6283774,
-    "ast_hash": "d57053240860ad35ff28bc9aa7cc72f9",
+    "mtime": 1798398875.8485992,
+    "ast_hash": "1f570485ce752dcfa130439807f030c7",
     "semantic_hash": ""
   },
   "docs/audits/FAST_MINUTA_PRIMEIRO_COORDINATION.md": {
@@ -19450,8 +19450,8 @@
     "semantic_hash": ""
   },
   "docs/audits/FAST_MINUTA_ASSISTIDA_COORDINATION.md": {
-    "mtime": 1798396373.1536503,
-    "ast_hash": "6ccbd0f1ccff52fccb2ed71cc3b84e92",
+    "mtime": 1798398875.8525991,
+    "ast_hash": "2aa326b7f2a60697de4cbd757b255eaf",
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalAssistedDraft.tsx": {
