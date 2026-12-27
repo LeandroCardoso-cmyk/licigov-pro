@@ -42,6 +42,7 @@ import { enqueueImport } from "../../services/importQueueService";
 import { saveInstitutionalIdentity } from "../../services/institutionalIdentityService";
 import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../../services/institutionalTemplates/integration";
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
+import { fastMinutaPrimeiroProcurementSuite } from "../helpers/fastMinutaPrimeiroProcurementSuite";
 import { fastProcurementSuite } from "../helpers/fastProcurement01Suite";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { cleanupOrgs, decision, setFlag, syntheticCnpj } from "../helpers/institutionalTemplatesE2eWorld";
@@ -490,3 +491,6 @@ describe.skipIf(!DB)("LICIGOV-FAST-DFD-AI-BRIDGE-01 — ofício, propostas e min
 
 // LICIGOV-FAST-PROCUREMENT-01 — mesma infraestrutura (IA simulada, storage em memória): ETP, TR e Edital depois do DFD.
 fastProcurementSuite(STORED);
+
+// LICIGOV-FAST MINUTA PRIMEIRO — primeira minuta de cada documento com o que o processo já tem.
+fastMinutaPrimeiroProcurementSuite(STORED);

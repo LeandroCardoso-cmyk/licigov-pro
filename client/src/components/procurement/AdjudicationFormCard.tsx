@@ -39,6 +39,7 @@ export default function AdjudicationFormCard({ processId }: { processId: string 
         utils.procurementProcess.adjudicationForm.invalidate({ processId }),
         utils.procurementProcess.editalTemplatePreparation.invalidate(),
         utils.procurementProcess.editalTemplatePreflight.invalidate(),
+        utils.procurementProcess.boundTemplateComposition.invalidate(),
         utils.procurementProcess.editalTemplateReviewState.invalidate({ processId }),
       ]);
     }

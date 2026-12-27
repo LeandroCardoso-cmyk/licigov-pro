@@ -86,6 +86,7 @@ export default function BudgetDisclosureCard({ processId, mode = "full" }: { pro
       await utils.procurementProcess.editalTemplatePreparation.invalidate();
       await utils.procurementProcess.editalTemplatePreflight.invalidate();
       await utils.procurementProcess.trStructuredParams.invalidate();
+      await utils.procurementProcess.boundTemplateComposition.invalidate();
       await utils.procurementProcess.authoringSourceState.invalidate();
       await utils.procurementProcess.reviewableDraft.invalidate();
       setBusy(false);

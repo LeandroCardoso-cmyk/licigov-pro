@@ -196,9 +196,10 @@ export const fastProcurementSuite = (STORED: ReadonlyMap<string, Buffer>) => des
     const etp1 = await view(op, p, "etp");
     const offered = etp1.governed.blockingFields.filter((f: any) => f.suggestedValue);
     expect(offered.map((f: any) => [f.name, f.suggestedValue])).toEqual(expect.arrayContaining([["etp.descricaoNecessidade", JUSTIFICATIVA], ["etp.memoriaCalculoQuantidades", BASE_QTD]]));
-    // Oferecer não preenche: a minuta elaborada antes do registro mantém o campo pendente.
+    // MINUTA PRIMEIRO: o texto do DFD já sai na primeira minuta, com origem; o campo continua pendente de registro.
     await compose(op, p, "etp");
-    expect((await draftOf(p, "etp")).content).not.toContain(BASE_QTD);
+    expect((await draftOf(p, "etp")).content).toContain(BASE_QTD);
+    expect((await view(op, p, "etp")).governed.blockingFields.map((f: any) => f.name)).toContain("etp.memoriaCalculoQuantidades");
     const etp = await fill(mgr, p, "etp");
     expect(etp.reused.sort()).toEqual(["etp.descricaoNecessidade", "etp.memoriaCalculoQuantidades"]);
     expect((await view(op, p, "etp")).review.issues.map((i: any) => i.code)).toContain("SOURCE_CHANGED");

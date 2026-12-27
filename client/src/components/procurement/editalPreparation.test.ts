@@ -369,11 +369,11 @@ describe("guardas estruturais", () => {
   const review = read("client/src/components/procurement/EditalTemplateReviewPanel.tsx");
   it("workspace: painel só quando BOUND; botão depende do preflight; mantém o guard de regeneração e o NOT_BOUND", () => {
     expect(ws).toContain("<EditalPreparationPanel");
-    expect(ws).toMatch(/\{bound && \(\s*<div className="pt-2">\s*<EditalPreparationPanel/);
-    // ordem de leitura: modelo/TR → prontidão e preparação → preflight → CTA de geração
-    expect(ws.indexOf("<EditalTemplateBridgeCard")).toBeLessThan(ws.indexOf("<EditalPreparationPanel"));
-    expect(ws.indexOf("<EditalPreparationPanel")).toBeLessThan(ws.indexOf("<EditalPreflightCard"));
-    expect(ws.indexOf("<EditalPreflightCard")).toBeLessThan(ws.indexOf("<EditalGenerateCta"));
+    expect(ws).toMatch(/\{bound && \(\s*<fieldset disabled=\{!canRecordScope\}[^>]*>\s*<EditalPreparationPanel/);
+    // MINUTA PRIMEIRO — ordem de leitura: modelo/TR → gerar a minuta → texto → preparação e preflight (complementos)
+    const order = ["<EditalTemplateBridgeCard", "<EditalGenerateCta", "<DraftEditor", "<EditalPreparationPanel", "<EditalPreflightCard"].map((t) => ws.indexOf(t));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(0);
     expect(ws).toContain("!genReady.ready");
     expect(ws).toContain("|| !!regenerationBlock}");
     expect(ws).toContain("<EditalTemplateReviewPanel");

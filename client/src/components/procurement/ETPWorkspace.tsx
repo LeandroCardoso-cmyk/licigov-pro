@@ -8,8 +8,10 @@ import { useContractingSubject, useSubjectScope } from "./contractingSubjectScop
 import { DocumentImportPanel } from "@/components/ingestion/DocumentImportPanel";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import AuthoringSourcesSummary from "./AuthoringSourcesSummary";
+import { sourceChangedNoticeText } from "./authoringSourcesView";
 import DemonstrativePriceNotice from "./DemonstrativePriceNotice";
 import OfficialPromotionSection from "./OfficialPromotionSection";
+import Disclosure from "./Disclosure";
 import DraftEditor from "./DraftEditor";
 import GroundingNotice from "./GroundingNotice";
 import RegenerationConfirmDialog from "./RegenerationConfirmDialog";
@@ -62,6 +64,9 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
   );
   // PR-09 (SEM-014) — regenerar sobre conteúdo humano exige confirmação explícita (diálogo).
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [modelBound, setModelBound] = useState(false);
+  // Com modelo vinculado, a minuta pelo modelo é a ação principal; gerar com IA e importar ficam recolhidos (abertos quando a pessoa entrou por "Importar").
+  const [otherWays, setOtherWays] = useState(startWithImport);
   // R9 / SEM-057 — edição não salva no DraftEditor bloqueia a emissão oficial.
   const [editorDirty, setEditorDirty] = useState(false);
   useEffect(() => { onDirtyChange?.(editorDirty); }, [editorDirty, onDirtyChange]);
@@ -99,6 +104,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
     utils.procurementProcess.reviewableDraft.invalidate({ processId, kind: "etp" }),
     utils.procurementProcess.officialSummary.invalidate({ processId, kind: "etp" }),
     utils.procurementProcess.authoringSourceState.invalidate({ processId, kind: "etp" }),
+    utils.procurementProcess.boundTemplateComposition.invalidate(), // hash da minuta usado ao recompor e pendências
   ]);
   const draft = reviewable.data?.draft ?? null;
 
@@ -121,15 +127,23 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
     }));
   };
 
-  return (
-    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
-      <h1 className="text-xl font-semibold text-foreground">
-        ETP — Estudo Técnico Preliminar
-      </h1>
-      <p className="text-sm text-muted-foreground">Art. 18 da Lei 14.133/2021</p>
-      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
-      {processId && <BoundTemplateDraftSection kind="etp" processId={processId} reference="" onComposed={refreshDraft} />}
+  // Avisos que não podem ficar dentro da seção recolhida.
+  const sourceState = trpc.procurementProcess.authoringSourceState.useQuery(
+    sx({ processId, kind: "etp" as const, object }), { enabled: !!processId && modelBound && object.trim().length > 0, refetchOnWindowFocus: false },
+  );
+  const outsideNotices = modelBound && (
+    <>
+      {readOnly && <ReadOnlyNotice className="mt-3" />}
+      {sourceState.data?.state === "source_changed" && (
+        <p role="status" className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+          {sourceChangedNoticeText("etp", regenerationBlock)}
+        </p>
+      )}
+    </>
+  );
 
+  const otherStarts = (
+    <>
       <div className="mt-5 rounded-xl border border-border bg-card p-5">
         <h2 className="mb-1 font-medium text-foreground">Gerar ETP com base no processo</h2>
         <p className="mb-3 text-sm text-muted-foreground">
@@ -147,7 +161,7 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
             className="rounded-lg border border-input px-3 py-2 focus-visible:ring-2 focus-visible:ring-ring focus:outline-none"
           />
         </label>
-        {readOnly && <ReadOnlyNotice className="mt-3" />}
+        {readOnly && !modelBound && <ReadOnlyNotice className="mt-3" />}
         {canAuthor && <button
           type="button"
           onClick={() => handleGenerate()}
@@ -178,6 +192,18 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
           />
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className="mx-auto max-w-3xl xl:max-w-5xl p-6">
+      <h1 className="text-xl font-semibold text-foreground">
+        ETP — Estudo Técnico Preliminar
+      </h1>
+      <p className="text-sm text-muted-foreground">Art. 18 da Lei 14.133/2021</p>
+      {/* HOM-MODEL-JOURNEY-01 — modelo institucional vinculado (quando houver); a geração contextual abaixo continua, com IA só quando pedida. */}
+      {processId && <BoundTemplateDraftSection kind="etp" processId={processId} reference="" onComposed={refreshDraft} onModelBound={setModelBound} />}
+      {outsideNotices}
 
       {draft && (
         <div className="mt-6">
@@ -190,6 +216,17 @@ export default function ETPWorkspace({ processId = "", startWithImport = false, 
             {/* C.4B.3B — edição humana governada do rascunho persistido. */}
             <DraftEditor processId={processId} kind="etp" content={draft.content} contentHash={draft.contentHash} onDirtyChange={setEditorDirty} />
           </div>
+        </div>
+      )}
+
+      {!modelBound && otherStarts}
+
+      {modelBound && (
+        <div className="mt-5">
+          <Disclosure id="etp-outras-formas" open={otherWays} onToggle={setOtherWays} title="Outras formas de começar"
+            hint="Gerar ETP com IA a partir do processo ou importar um ETP pronto.">
+            {otherStarts}
+          </Disclosure>
         </div>
       )}
 

@@ -44,7 +44,7 @@ describe("lógica pura", () => {
 describe("EditalTemplateBridgeCard", () => {
   it("BOUND: mostra modelo, revisão·hash curto, escopo e a seleção do TR oficial exato", () => {
     const html = h({ resolution: BOUND, candidates: [tr(), tr({ documentId: "od1", version: 1, current: false })], selectedTrId: "od2", onSelectTr: () => undefined });
-    for (const t of ["Modelo institucional aplicado", "Edital — Pregão Eletrônico — BLL", "Revisão 1 · e62297e1", "Pregão · Eletrônica · BLL", "TR oficial exato", "v2", "cccccccc", "obsoleta"]) expect(html, t).toContain(t);
+    for (const t of ["Modelo institucional aplicado", "Edital — Pregão Eletrônico — BLL", "Revisão 1 · e62297e1", "Pregão · Eletrônica · BLL", "TR que serve de base", "v2", "cccccccc", "obsoleta"]) expect(html, t).toContain(t);
     expect(html).toMatch(/name="edital-tr-pin"[^>]*checked/);
     expect(html).toMatch(/disabled=""[^>]*name="edital-tr-pin"|name="edital-tr-pin"[^>]*disabled=""/);   // a versão obsoleta não é selecionável
   });

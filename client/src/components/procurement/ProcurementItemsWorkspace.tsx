@@ -54,6 +54,7 @@ export default function ProcurementItemsWorkspace({ processId = "" }: Procuremen
     utils.procurementProcess.itemsParticipation.invalidate();
     utils.procurementProcess.editalTemplatePreparation.invalidate();
     utils.procurementProcess.editalTemplatePreflight.invalidate();
+    utils.procurementProcess.boundTemplateComposition.invalidate();   // quadro de itens e pendências das minutas
   };
   const onError = (e: { message: string; data?: { code?: string } | null }) => {
     setError(e.message);
