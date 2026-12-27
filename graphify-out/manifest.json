@@ -19165,8 +19165,8 @@
     "semantic_hash": ""
   },
   "server/services/authoring/dfdFieldProposalService.ts": {
-    "mtime": 1798395996.0635989,
-    "ast_hash": "0e6ebcf262b81c0fba2373604138744e",
+    "mtime": 1798396941.1006472,
+    "ast_hash": "cd47a75af77aca617a08b9a8287bb8c6",
     "semantic_hash": ""
   },
   "server/services/authoring/dfdProposalAcceptance.ts": {
@@ -19452,11 +19452,6 @@
   "docs/audits/FAST_MINUTA_ASSISTIDA_COORDINATION.md": {
     "mtime": 1798396373.1536503,
     "ast_hash": "6ccbd0f1ccff52fccb2ed71cc3b84e92",
-    "semantic_hash": ""
-  },
-  "server/__tests__/integration/zz-browser-tmp.test.ts": {
-    "mtime": 1798396712.524496,
-    "ast_hash": "cea2d260414a605a4e74368487f6ed6c",
     "semantic_hash": ""
   }
 }

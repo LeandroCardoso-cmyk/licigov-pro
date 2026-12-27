@@ -199,7 +199,7 @@ export async function proposeDocumentFields(params: {
             const execution = await executeCognitiveTask({
               task: "GENERATE_DOCUMENT", tenantId: params.organizationId, userId: String(params.actorUserId), actorUserId: params.actorUserId,
               correlationId: params.correlationId, businessDomain: await businessDomainOfSubject(params.organizationId, params.processId, params.subjectKind),
-              processId: params.processId, stage: kind.toUpperCase(), query: prompt, responseType: "text", maxOutputTokens: 4096,
+              processId: params.processId, stage: kind.toUpperCase(), query: prompt, responseType: "text", maxOutputTokens: asked.length > 8 ? 8192 : 4096,
               responseSchema: proposalResponseSchema(asked.map((f) => f.name), `${kind}_campos`), idempotencyKey: executionKey(params.idempotencyKey),
               costBudget: openCognitiveBudget({
                 tenantId: params.organizationId, operation: `document_authoring:${kind}_campos`, correlationId: params.correlationId,
