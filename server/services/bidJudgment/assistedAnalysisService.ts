@@ -22,6 +22,9 @@ const SEMANTIC_CHECKS = ["Semelhança do objeto", "Conteúdo"];
 
 export interface AssistedOutcome { readonly asked: number; readonly suggested: number; readonly discarded: number; readonly remaining: number; readonly provider: string | null; readonly model: string | null }
 
+/** Usuário reservado (nenhuma conta tem id 0): a chave do conteúdo vale para o órgão inteiro. */
+const SHARED_BY_ORGANIZATION = 0;
+
 type Invoke = (prompt: string) => Promise<string>;
 export async function assistBidder(scope: Scope, p: { bidderKey: string; idempotencyKey: string; invoke?: Invoke }, actor: Actor): Promise<AssistedOutcome & { replayed: boolean }> {
   bidderOf(await loadCentral(scope), p.bidderKey);
@@ -39,8 +42,8 @@ async function runAssist(scope: Scope, p: { bidderKey: string; idempotencyKey: s
   if (!request.requirements.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Nenhuma página lida trata destas exigências: confira no documento original." });
   const inputDigest = canonicalDigest({ v: ASSISTED_PROMPT_VERSION, prompt: request.prompt, ws: scope.workspaceId, b: p.bidderKey, revisions: eligible.map((a) => a.findingRevision) });
 
-  // Segunda chave, pelo conteúdo: dois cliques com chaves diferentes não pagam duas chamadas para o mesmo pedido.
-  return (await runWithIdempotency<AssistedOutcome>({ key: `jul-run:${inputDigest.slice(0, 48)}`, userId: actor.userId, organizationId: scope.organizationId, operation: "judgment.assist.run", payloadHash: inputDigest }, async () => {
+  // Segunda chave, pelo conteúdo e comum ao órgão: dois cliques, ou duas pessoas ao mesmo tempo, não pagam duas chamadas para o mesmo pedido.
+  return (await runWithIdempotency<AssistedOutcome>({ key: `jul-run:${inputDigest.slice(0, 48)}`, userId: SHARED_BY_ORGANIZATION, organizationId: scope.organizationId, operation: "judgment.assist.run", payloadHash: inputDigest }, async () => {
     let raw: string, provider: string | null = null, model: string | null = null;
     if (p.invoke) raw = await p.invoke(request.prompt);
     else {

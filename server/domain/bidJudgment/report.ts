@@ -11,6 +11,8 @@ const cell = (s: string): string => plain(s).replace(/\|/g, "/") || "não inform
 export interface CoverageView { readonly documents: number; readonly pagesTotal: number; readonly native: number; readonly ocr: number; readonly unread: number; readonly acknowledged: number; readonly pendingDocuments: number }
 export interface ReportInput {
   readonly processNumber: string; readonly object: string; readonly settings: JudgmentSettings; readonly bidder: Bidder; readonly matrixRevision: number; readonly matrixReviewed: boolean;
+  /** O que falta no próprio edital: retificação fora da matriz, página sem leitura. */
+  readonly noticeGaps: readonly string[];
   /** Todas as exigências vigentes: a que não foi analisada aparece como tal. */
   readonly requirements: readonly Requirement[]; readonly assessed: readonly Assessed[]; readonly pendings: readonly Pending[]; readonly coverage: CoverageView; readonly proposal: ProposalComparison | null; readonly engineering: EngineeringAnalysis | null; readonly facts: readonly DeclaredFact[];
 }
@@ -21,7 +23,8 @@ export function buildReport(r: ReportInput): string {
   out.push("# Relatório de apoio ao julgamento", "", REVIEW_NOTICE, "", "## 1. Identificação", "",
     `Processo: ${cell(r.processNumber)}`, "", `Objeto: ${cell(r.object)}`, "", `Certame: ${cell(r.settings.noticeNumber)}`, "", `Licitante: ${plain(r.bidder.name)}, CNPJ ${formatCnpj(r.bidder.cnpj)}`, "",
     `Data de referência da habilitação: ${r.settings.referenceDate ? formatDate(r.settings.referenceDate) : "não informada"}`, "",
-    `Matriz de requisitos: versão ${r.matrixRevision}, ${r.matrixReviewed ? "com dúvidas resolvidas por pessoa" : "com dúvidas ainda não resolvidas"}`, "");
+    `Matriz de requisitos: versão ${r.matrixRevision}, ${r.matrixReviewed ? "com dúvidas resolvidas por pessoa" : "com dúvidas ainda não resolvidas"}`, "",
+    ...(r.noticeGaps.length ? [`Atenção: ${r.noticeGaps.join("; ")}. A lista de requisitos pode estar incompleta.`, ""] : []));
   out.push("## 2. O que foi lido", "", `${c.documents} documento(s), ${c.pagesTotal} página(s): ${c.native} com texto próprio, ${c.ocr} por OCR, ${c.unread} sem leitura${c.acknowledged ? ` e ${c.acknowledged} conferida(s) por pessoa sem texto` : ""}.${c.pendingDocuments ? ` ${c.pendingDocuments} documento(s) ainda em leitura.` : ""}`, "",
     c.unread || c.pendingDocuments ? "A leitura está incompleta. Nada pode ser dado como ausente com base neste relatório." : "\"Não localizado\" quer dizer que a busca não encontrou, não que o documento não exista.", "");
   out.push("## 3. Verificação por requisito", "");

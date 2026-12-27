@@ -20,7 +20,8 @@ export type FigureKey = keyof typeof FIGURES;
 
 /** Sinal só é aceito quando é inequívoco. Traço solto pode ser separador ou menos: nesse caso o valor não é usado. */
 type Reading = { readonly cents: number } | "ambiguo" | null;
-const AMOUNT = /\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}/g;
+/** O início fixo evita reler a mesma sequência de dígitos a cada posição. */
+const AMOUNT = /(?<!\d)(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}/g;
 export function readAmount(rest: string, side: "ativo" | "passivo"): { readonly value: Reading; readonly count: number } {
   const all = [...rest.matchAll(AMOUNT)]; if (!all.length) return { value: null, count: 0 };
   const m = all[0], cents = parseBRL(m[0]), before = rest.slice(0, m.index).replace(/r\$/gi, "R"), after = rest.slice(m.index + m[0].length, all[1]?.index);

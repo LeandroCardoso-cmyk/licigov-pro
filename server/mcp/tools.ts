@@ -320,9 +320,9 @@ const consultarAnalise = tool({
     const bidders = s.bidders.filter((b) => !args.licitante || b.key === args.licitante);
     if (args.licitante && bidders.length === 0) throw notFound("Licitante");
     return { objectRef: `julgamento:${args.processo_id}`, data: {
-      aviso: s.notice, requisitos_conferidos_por_pessoa: s.matrixReviewed,
+      aviso: s.notice, requisitos_conferidos_por_pessoa: s.matrixReviewed, edital_mudou_depois_da_matriz: s.matrixOutdated, paginas_do_edital_sem_leitura: s.noticeUnreadPages,
       licitantes: bidders.slice(0, 50).map((b) => ({
-        licitante: b.key, nome: safeText(b.name, 200), resultados: b.results, sem_conferencia_de_pessoa: b.toConfirm, analises_desatualizadas: b.outdated, paginas_sem_leitura: b.unreadPages,
+        licitante: b.key, nome: safeText(b.name, 200), resultados: b.results, sem_conferencia_de_pessoa: b.toConfirm, analises_desatualizadas: b.outdated, paginas_sem_leitura: b.unreadPages, documentos_sem_leitura_completa: b.pendingDocuments,
         total_de_pendencias: b.pendings.length, pendencias: b.pendings.slice(0, 50).map((x) => ({ codigo: x.code, titulo: safeText(x.title, 200), situacao: x.state })),
         pontos_na_proposta: b.proposalPoints, pontos_na_planilha: b.engineeringPoints,
       })), total_de_licitantes: bidders.length,

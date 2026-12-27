@@ -39,13 +39,14 @@ QUALIFICAÇÃO ECONÔMICO-FINANCEIRA
 export const cndFederal = (c = ALFA, until = "20/06/2027", nature = "NEGATIVA") => `MINISTÉRIO DA FAZENDA
 CERTIDÃO ${nature} DE DÉBITOS RELATIVOS AOS TRIBUTOS FEDERAIS E À DÍVIDA ATIVA DA UNIÃO
 Nome: ALFA SINTETICA LTDA
-CNPJ: ${fmt(c)}
+CNPJ: ${fmt(c)}${nature === "NEGATIVA" ? "\nÉ certificado que não constam pendências em seu nome, relativas a créditos tributários administrados pela Receita Federal." : ""}
 Esta certidão é válida para o estabelecimento matriz e suas filiais.
 Emitida às 10:00 do dia 02/01/2027.
 Válida até ${until}.`;
 export const crf = (from = "01/03/2027", to = "30/03/2027", c = ALFA) => `CERTIFICADO DE REGULARIDADE DO FGTS - CRF
 Inscrição: ${fmt(c)}
 Razão Social: ALFA SINTETICA LTDA
+A empresa acima identificada encontra-se em situação regular perante o Fundo de Garantia do Tempo de Serviço, segundo a Caixa Econômica Federal.
 Validade: ${from} a ${to}
 Certificação Número: 2027030100000000000000`;
 export const attestation = (qty: string, c = ALFA) => `ATESTADO DE CAPACIDADE TÉCNICA

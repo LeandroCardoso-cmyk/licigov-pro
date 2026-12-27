@@ -12,7 +12,7 @@ const base = (kind: RequirementKind, x: Partial<Requirement> = {}): Requirement 
 const run = (kind: RequirementKind, pages: PageText[], r: Partial<Requirement> = {}, x: Partial<AnalysisInput> = {}) =>
   analyzeRequirement({ requirement: base(kind, r), bidder: bidder(), settings: settings(), pages, documentCount: 1, unreadDocuments: 0, ...x });
 const WHO = `Nome: ALFA SINTETICA LTDA\nCNPJ: ${fmt(ALFA)}`, VALID = "Emitida em 02/03/2027.\nVálida até 20/08/2027.";
-const city = (title: string, body = VALID, n = 1) => page(`PREFEITURA MUNICIPAL DE CIDADE SINTÉTICA\n${title}\n${WHO}\n${body}`, n);
+const city = (title: string, body = VALID, n = 1) => page(`PREFEITURA MUNICIPAL DE CIDADE SINTÉTICA\n${title}\n${WHO}${/NEGATIVA/.test(title) ? "\nCertificamos que não constam débitos em nome do contribuinte." : ""}\n${body}`, n);
 const clause = (t: string) => extractMatrix([page(`16. DA HABILITAÇÃO\n16.1. ${t}`, 1, { documentId: "edital" })], []).requirements;
 
 describe("título e emissor da certidão (N-01, N-12)", () => {
@@ -23,8 +23,8 @@ describe("título e emissor da certidão (N-01, N-12)", () => {
   it.each(["CERTIDÃO NEGATIVA DE DÉBITOS Nº 123/2027", "CERTIDÃO NEGATIVA Nº 123/2027 DE DÉBITOS MUNICIPAIS"])("negativa numerada é reconhecida: %s", (t) => { expect(run("cnd_municipal", [city(t)]).result).toBe("conforme"); });
   it("frase com o número da certidão continua sendo frase", () => { expect(run("cnd_municipal", [city("CERTIDÃO NEGATIVA DE DÉBITOS", `${VALID}\nCertidão de débitos nº 77/2027 emitida via internet.`)]).result).toBe("conforme"); });
   it("endereço entre a prefeitura e o título, ou emissor só no rodapé", () => {
-    expect(run("cnd_municipal", [page(`PREFEITURA MUNICIPAL DE CIDADE SINTÉTICA\nRua Um, 10\nTelefone (00) 0000-0000\nCERTIDÃO NEGATIVA DE DÉBITOS\n${WHO}\n${VALID}`)]).result).toBe("conforme");
-    expect(run("cnd_municipal", [page(`CERTIDÃO NEGATIVA DE DÉBITOS\n${WHO}\n${VALID}\nPrefeitura Municipal de Cidade Sintética`)]).result).toBe("conforme");
+    expect(run("cnd_municipal", [page(`PREFEITURA MUNICIPAL DE CIDADE SINTÉTICA\nRua Um, 10\nTelefone (00) 0000-0000\nCERTIDÃO NEGATIVA DE DÉBITOS\n${WHO}\nCertificamos que não constam débitos em nome do contribuinte.\n${VALID}`)]).result).toBe("conforme");
+    expect(run("cnd_municipal", [page(`CERTIDÃO NEGATIVA DE DÉBITOS\n${WHO}\nCertificamos que não constam débitos em nome do contribuinte.\n${VALID}\nPrefeitura Municipal de Cidade Sintética`)]).result).toBe("conforme");
   });
   it("certidão do licitante sem tipo reconhecido nunca vira não localizado", () => {
     expect(run("falencia", [page(`PODER JUDICIÁRIO\nCERTIDÃO ESTADUAL DE DISTRIBUIÇÕES CÍVEIS\n${WHO}\nNada consta.\n${VALID}`)]).result).toBe("inconclusivo");
@@ -42,7 +42,7 @@ describe("prazo (N-02, N-03, N-10)", () => {
     expect(run("cnd_municipal", [city("CERTIDÃO NEGATIVA DE DÉBITOS", "Cidade Sintética, 1º de março de 2027\nVálida até 20/08/2027.")]).result).toBe("conforme");
   });
   it("sem data de emissão lida, a certidão fica para conferência", () => { expect(run("cnd_municipal", [city("CERTIDÃO NEGATIVA DE DÉBITOS", "Válida até 20/08/2027.")]).result).toBe("inconclusivo"); });
-  const falencia = (body: string) => page(`PODER JUDICIÁRIO\nCERTIDÃO NEGATIVA DE FALÊNCIA E RECUPERAÇÃO JUDICIAL\n${WHO}\n${body}`);
+  const falencia = (body: string) => page(`PODER JUDICIÁRIO\nCERTIDÃO NEGATIVA DE FALÊNCIA E RECUPERAÇÃO JUDICIAL\n${WHO}\nCertifico que nada consta.\n${body}`);
   it("limite de emissão do edital vale mesmo com prazo maior na certidão", () => {
     expect(run("falencia", [falencia("Emitida em 01/10/2026, válida por 180 dias.")]).result).toBe("divergencia");
     expect(run("falencia", [falencia("Emitida em 01/02/2027, válida por 180 dias.")]).result).toBe("conforme");

@@ -11,7 +11,7 @@ const base = (kind: RequirementKind, x: Partial<Requirement> = {}): Requirement 
 const run = (kind: RequirementKind, pages: PageText[], r: Partial<Requirement> = {}, x: Partial<AnalysisInput> = {}) =>
   analyzeRequirement({ requirement: base(kind, r), bidder: bidder(), settings: settings(), pages, documentCount: 1, unreadDocuments: 0, ...x }).result;
 const WHO = `Nome: ALFA SINTETICA LTDA\nCNPJ: ${fmt(ALFA)}`, VALID = "Emitida em 02/03/2027.\nVálida até 20/08/2027.";
-const city = (title: string, body = VALID, n = 1) => page(`PREFEITURA MUNICIPAL DE CIDADE SINTÉTICA\n${title}\n${WHO}\n${body}`, n);
+const city = (title: string, body = VALID, n = 1) => page(`PREFEITURA MUNICIPAL DE CIDADE SINTÉTICA\n${title}\n${WHO}${/NEGATIVA/.test(title) ? "\nCertificamos que não constam débitos em nome do contribuinte." : ""}\n${body}`, n);
 const NEG = "CERTIDÃO NEGATIVA DE DÉBITOS";
 const clause = (t: string) => extractMatrix([page(`16. DA HABILITAÇÃO\n16.1. ${t}`, 1, { documentId: "edital" })], []).requirements;
 

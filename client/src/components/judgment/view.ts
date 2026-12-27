@@ -32,9 +32,10 @@ export const ROLE: Readonly<Record<DocumentRole, string>> = {
 };
 export const NOTICE_ROLES: readonly DocumentRole[] = ["instrumento", "retificacao", "termo_referencia", "orcamento", "cronograma_referencia"];
 export const BIDDER_ROLES: readonly DocumentRole[] = ["habilitacao", "reapresentacao", "proposta", "proposta_ajustada", "planilha", "cronograma"];
-export const PAGE_STATE: Readonly<Record<string, string>> = { texto_nativo: "Texto do próprio arquivo", ocr: "Texto lido da imagem (OCR)", ilegivel: "Ilegível", ocr_indisponivel: "Leitura de imagem indisponível", falha: "Falha de leitura" };
+export const PAGE_STATE: Readonly<Record<string, string>> = { texto_nativo: "Texto do próprio arquivo", ocr: "Texto lido da imagem (OCR)", ilegivel: "Ilegível ou só imagem", ocr_indisponivel: "Leitura de imagem indisponível", falha: "Falha de leitura" };
 export const FAILURE: Readonly<Record<string, string>> = {
   HASH_DIVERGENTE: "O arquivo guardado não é o mesmo que foi enviado. Envie de novo.", PDF_PROTEGIDO: "O PDF tem senha. Envie uma cópia sem senha.", ARQUIVO_CORROMPIDO: "O arquivo está danificado. Envie outra cópia.",
+  ARQUIVO_PESADO: "O arquivo Word é grande ou complexo demais para leitura segura. Envie em PDF ou em partes menores.", PAGINAS_DEMAIS: "O arquivo passa de 1.500 páginas. Envie em partes menores.",
   TEMPO_EXCEDIDO: "A leitura demorou demais neste arquivo. Tente de novo ou envie em partes menores.",
 };
 /** Mesmo separador das mensagens divididas em partes. */

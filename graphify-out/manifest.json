@@ -10230,8 +10230,8 @@
     "semantic_hash": ""
   },
   "server/services/rateLimiter.ts": {
-    "mtime": 1798410816.702335,
-    "ast_hash": "f807683abcd75b484aee99abd4e82792",
+    "mtime": 1798410893.4543395,
+    "ast_hash": "561ffbc532628b763fe9837386cce786",
     "semantic_hash": ""
   },
   "server/services/realCatalogIngestionService.ts": {
@@ -19680,8 +19680,8 @@
     "semantic_hash": ""
   },
   "server/mcp/tools.ts": {
-    "mtime": 1798410817.378335,
-    "ast_hash": "9b888a05bbba26c137101ff4ec07224e",
+    "mtime": 1798410893.4543395,
+    "ast_hash": "5a0cc7343d263ee002199dd99ce92ecd",
     "semantic_hash": ""
   },
   "server/routers/mcpConnectionsRouter.ts": {
@@ -19720,8 +19720,8 @@
     "semantic_hash": ""
   },
   "client/src/components/judgment/FindingsPanel.tsx": {
-    "mtime": 1798410817.070335,
-    "ast_hash": "923dfbe9efc2ac0da85bf5cc7d561b7a",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "29467987338033897bdd95263d88dbbb",
     "semantic_hash": ""
   },
   "client/src/components/judgment/MatrixPanel.tsx": {
@@ -19755,8 +19755,8 @@
     "semantic_hash": ""
   },
   "client/src/components/judgment/view.ts": {
-    "mtime": 1798410817.070335,
-    "ast_hash": "e1797baaf19970d7056604d82285bd6a",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "04f5d5b7a97e7afbb27e34679c17700d",
     "semantic_hash": ""
   },
   "client/src/pages/CentralJulgamento.tsx": {
@@ -19775,28 +19775,28 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/exp-v21-a-fixtures.ts": {
-    "mtime": 1798410817.070335,
-    "ast_hash": "7689eb21ca2956a7971d62a213def580",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "b8cd3b60abea247dbfeced7836498b3d",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/exp-v21-a-pdf.ts": {
-    "mtime": 1798410817.070335,
-    "ast_hash": "d004bf531325dfff1a2599285410d1e2",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "bd310c6775ed60f78f3d4eceefe67d10",
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-a-judgment-mysql-smoke.test.ts": {
-    "mtime": 1798410817.378335,
-    "ast_hash": "0c2e2bdff6be36a12570a498f2429ca8",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "fd9da9152bc2b82ad4cce5f6c194aa48",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-a-audit-regressions-2.test.ts": {
-    "mtime": 1798410817.070335,
-    "ast_hash": "77c016ce1dd129d50b82a88d76d71d30",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "4cb47563adc9cd1a9894a340c093138e",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-a-audit-regressions-3.test.ts": {
-    "mtime": 1798410817.070335,
-    "ast_hash": "09e9f10c62f8d7de8826740de95b8954",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "7450af881b97cad87310ec4764b7147d",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-a-audit-regressions-4.test.ts": {
@@ -19805,8 +19805,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-a-audit-regressions.test.ts": {
-    "mtime": 1798410817.070335,
-    "ast_hash": "359cd0b23a576deba4837082db914e00",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "103d490d166cc3e87e36a1f8beee2c84",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-a-pendencies-and-drafts.test.ts": {
@@ -19835,13 +19835,13 @@
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/assistedAnalysis.ts": {
-    "mtime": 1798410817.070335,
-    "ast_hash": "dfd78085198c03e10dc59026084e89aa",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "c8ee233e726cf41e4b284f634c318ef8",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/documentParts.ts": {
-    "mtime": 1798410817.073572,
-    "ast_hash": "c4bccd8e464f20809b1e4e169d89d704",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "3524c8f12dbe68296f7d1d95c39f578a",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/drafts.ts": {
@@ -19865,13 +19865,13 @@
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/qualification.ts": {
-    "mtime": 1798410817.073572,
-    "ast_hash": "3f5d31f988d9da008a9c514ec7d5b792",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "ab8d33a2d496bd34d917003458ec8614",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/report.ts": {
-    "mtime": 1798410817.073572,
-    "ast_hash": "c170aef14eac67fda31bb92cd877f4dd",
+    "mtime": 1798410893.4503393,
+    "ast_hash": "c5c44de44b9e24a0b936541d45b49fde",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/requirementMatrix.ts": {
@@ -19880,8 +19880,8 @@
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/statements.ts": {
-    "mtime": 1798410817.073572,
-    "ast_hash": "b9200d9256368ad5c51f76be88e748a8",
+    "mtime": 1798410893.4543395,
+    "ast_hash": "0d564efb8f4b5668aa388bb9b53dc384",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/textTools.ts": {
@@ -19895,13 +19895,13 @@
     "semantic_hash": ""
   },
   "server/routers/bidJudgmentRouter.ts": {
-    "mtime": 1798410817.0743349,
-    "ast_hash": "232f04ebfc4b015d5b3588e3de7be7da",
+    "mtime": 1798410893.4543395,
+    "ast_hash": "1e45489e07ca31c52aad6f2bd148cf82",
     "semantic_hash": ""
   },
   "server/services/bidJudgment/assistedAnalysisService.ts": {
-    "mtime": 1798410817.0743349,
-    "ast_hash": "5bd668b942dfdac34c59c62f4a452d1f",
+    "mtime": 1798410893.4543395,
+    "ast_hash": "f3f99f8c878da2a1bb0e58b458bc8eb6",
     "semantic_hash": ""
   },
   "server/services/bidJudgment/availability.ts": {
@@ -19910,23 +19910,28 @@
     "semantic_hash": ""
   },
   "server/services/bidJudgment/documentReading.ts": {
-    "mtime": 1798410817.0754464,
-    "ast_hash": "d7ccb00a86fec01c07715ec7198a8910",
+    "mtime": 1798410893.4543395,
+    "ast_hash": "5fd77a099c2aac99577c08341cad5346",
     "semantic_hash": ""
   },
   "server/services/bidJudgment/judgmentReadModel.ts": {
-    "mtime": 1798410817.0754464,
-    "ast_hash": "61b978e8865f80021ec156e08487cc21",
+    "mtime": 1798410893.4543395,
+    "ast_hash": "d099b27838904d75457f0bd4f4213ff6",
     "semantic_hash": ""
   },
   "server/services/bidJudgment/judgmentService.ts": {
-    "mtime": 1798410817.0754464,
-    "ast_hash": "985bf7f7b6cebe875af31d4de846be1e",
+    "mtime": 1798410893.4543395,
+    "ast_hash": "16b35d690a59eabe25af9b1b409d1dec",
     "semantic_hash": ""
   },
   "server/services/bidJudgment/routerContract.ts": {
     "mtime": 1798410817.0754464,
     "ast_hash": "44d0651d0cc0416c7c3056390731596b",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/exp-v21-a-integration-audit.test.ts": {
+    "mtime": 1798410893.4503393,
+    "ast_hash": "36cca498f86464ef9009c5fb5707abdb",
     "semantic_hash": ""
   }
 }

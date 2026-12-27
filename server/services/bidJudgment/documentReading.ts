@@ -9,6 +9,7 @@ import { createHash, randomUUID } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { OCR_CONFIG } from "../../config/ocr";
 import { assessPageText, NATIVE_TEXT_HEURISTIC_VERSION } from "../../parsers/nativeTextAssessment";
+import { docxTooHeavy } from "../assistantDocxGuard";
 import { DEFAULT_SPREADSHEET_LIMITS, readWorkbookIsolated, type MatrixCell } from "../../parsers/spreadsheetSandbox";
 import { getOcrAdapter } from "../../providers/ocr";
 import { storageGetBytes } from "../../storage";
@@ -27,6 +28,7 @@ interface PdfReader {
   getText(o?: unknown): Promise<{ pages: { num: number; text: string }[]; total: number }>;
   getInfo(o?: unknown): Promise<{ total: number }>;
   getScreenshot(o?: unknown): Promise<{ pages: { data: Uint8Array; width: number; height: number }[] }>;
+  getImage(o?: unknown): Promise<{ pages: { pageNumber: number; images: { width: number; height: number }[] }[] }>;
   destroy?: () => Promise<void> | void;
 }
 class ReadingTimeout extends Error {}
@@ -35,7 +37,24 @@ const withTimeout = async <T>(p: Promise<T>, ms: number): Promise<T> => {
   try { return await Promise.race([p, new Promise<never>((_, reject) => { t = setTimeout(() => reject(new ReadingTimeout("tempo excedido")), ms); })]); } finally { clearTimeout(t); }
 };
 interface PageOut { page: number; state: PageState; confidence: number | null; text: string }
-const MAX_PAGE_CHARS = 200_000;
+/** Página normal tem de 2 a 6 mil caracteres. Acima disto o texto é anômalo: a página fica sem leitura, nunca cortada em silêncio. */
+const MAX_PAGE_CHARS = 40_000;
+/** Página com pouco texto e imagem grande pode ser documento digitalizado com cabeçalho em texto: o conteúdo está na imagem. */
+const SPARSE_TEXT = 1200, SCAN_SIDE = 500;
+async function pagesWithScan(reader: PdfReader, numbers: readonly number[]): Promise<Set<number>> {
+  if (!numbers.length) return new Set();
+  const r = await withTimeout(reader.getImage({ partial: numbers, imageThreshold: SCAN_SIDE, imageBuffer: false, imageDataUrl: false }), LOAD_TIMEOUT_MS);
+  return new Set(r.pages.filter((p) => p.images.some((i) => i.width >= SCAN_SIDE && i.height >= SCAN_SIDE)).map((p) => p.pageNumber));
+}
+
+/** Página mista: o OCR relê o cabeçalho e pode não entender a imagem. Só vale quando acrescenta conteúdo ao texto que já existia. */
+const HEADER_ONLY = 300;
+function mergeScan(read: PageOut, native: string | undefined): PageOut {
+  if (native === undefined || read.state !== "ocr") return read;
+  const size = native.trim().length; if (read.text.trim().length - size >= Math.max(80, size / 5)) return read;
+  // Texto próprio com corpo e imagem sem conteúdo novo: era brasão ou marca d'água. Só cabeçalho: o documento está na imagem e não foi lido.
+  return size >= HEADER_ONLY ? { page: read.page, state: "texto_nativo", confidence: null, text: native } : { page: read.page, state: "ilegivel", confidence: read.confidence, text: "" };
+}
 
 async function ocrPages(reader: PdfReader, numbers: readonly number[]): Promise<PageOut[]> {
   const port = getOcrAdapter();
@@ -50,8 +69,8 @@ async function ocrPages(reader: PdfReader, numbers: readonly number[]): Promise<
     const result = images.length ? await port.recognize(images, { timeoutMs: Math.min(OCR_CONFIG.timeoutMs, LEASE_MS - 30_000) }) : { pages: [] };
     return numbers.map((page) => {
       const r = result.pages.find((x) => x.pageNumber === page), confidence = r ? Math.max(0, Math.min(100, Math.round(r.confidence))) : null;
-      const useful = !!r && confidence! >= MIN_READABLE_CONFIDENCE && assessPageText(page, r.text, false).useful;
-      return useful ? { page, state: "ocr", confidence, text: r.text.slice(0, MAX_PAGE_CHARS) } : { page, state: "ilegivel", confidence, text: "" };
+      const useful = !!r && confidence! >= MIN_READABLE_CONFIDENCE && r.text.length <= MAX_PAGE_CHARS && assessPageText(page, r.text, false).useful;
+      return useful ? { page, state: "ocr", confidence, text: r.text } : { page, state: "ilegivel", confidence, text: "" };
     });
   } catch (err) {
     log.warn("judgment_ocr_failed", { pages: numbers.length, message: err instanceof Error ? err.message.slice(0, 200) : "erro" });
@@ -68,11 +87,15 @@ async function spreadsheetPages(bytes: Buffer): Promise<PageOut[]> {
   const out: PageOut[] = [];
   for (const name of r.sheetNames) {
     const rows = r.matrices.get(name) ?? [];
-    for (let i = 0; i < Math.max(1, rows.length); i += 200) {
-      const text = [`Aba: ${name}`, ...rows.slice(i, i + 200).map((row) => row.map(cellToText).join("\t").trimEnd()).filter(Boolean)].join("\n");
-      out.push({ page: out.length + 1, state: "texto_nativo", confidence: null, text: text.slice(0, MAX_PAGE_CHARS) });
-      if (out.length >= MAX_DOCUMENT_PAGES) return out;
-    }
+    let lines: string[] = [], size = 0;
+    const flush = () => { out.push(size <= MAX_PAGE_CHARS ? { page: out.length + 1, state: "texto_nativo", confidence: null, text: [`Aba: ${name}`, ...lines].join("\n") } : { page: out.length + 1, state: "ilegivel", confidence: null, text: "" }); lines = []; size = 0; };
+    rows.forEach((row, i) => {
+      const line = row.map(cellToText).join("\t").trimEnd();
+      if ((i > 0 && i % 200 === 0) || (lines.length && size + line.length > MAX_PAGE_CHARS)) flush();
+      if (line) { lines.push(line); size += line.length + 1; }
+    });
+    flush();
+    if (out.length > MAX_DOCUMENT_PAGES) throw new Error("PAGINAS_DEMAIS");
   }
   return out;
 }
@@ -90,8 +113,17 @@ export function formatOf(mime: string, fileName: string): ReadableFormat | null 
 export function paginateText(text: string, size = 3500): PageOut[] {
   const out: PageOut[] = []; let buffer = "";
   const flush = () => { if (buffer.trim()) out.push({ page: out.length + 1, state: "texto_nativo", confidence: null, text: buffer.trim() }); buffer = ""; };
-  for (const line of text.split(/\r?\n/)) { if (buffer.length + line.length > size) flush(); buffer += `${line}\n`; }
-  flush(); return out.slice(0, MAX_DOCUMENT_PAGES);
+  // Linha sem quebra não vira página gigante.
+  for (const line of text.split(/\r?\n/).flatMap((l) => (l.length <= size ? [l] : l.match(new RegExp(`[^]{1,${size}}(?:\\s|$)|[^]{1,${size}}`, "g")) ?? []))) { if (buffer.length + line.length > size) flush(); buffer += `${line}\n`; }
+  flush(); return out;
+}
+/** O conversor lê só o texto. Imagem do corpo com tamanho de digitalização vira uma página sem leitura, para ninguém concluir pela ausência. */
+async function docxPages(bytes: Buffer): Promise<PageOut[]> {
+  if (docxTooHeavy(bytes)) throw new Error("ARQUIVO_PESADO");
+  const mammoth = await import("mammoth"); let images = 0;
+  await mammoth.convertToHtml({ buffer: bytes }, { convertImage: mammoth.images.imgElement(async (image) => { if ((await image.readAsBuffer()).length >= 15_000) images++; return { src: "" }; }) });
+  const pages = paginateText((await mammoth.extractRawText({ buffer: bytes })).value);
+  return images ? [...pages, { page: pages.length + 1, state: "ilegivel", confidence: null, text: "" }] : pages;
 }
 
 export interface ReadingProgress { readonly status: string; readonly pagesTotal: number | null; readonly pagesRead: number; readonly done: boolean; readonly busy: boolean; readonly failureCode: string | null }
@@ -115,7 +147,7 @@ export async function readNextBatch(s: Scope, id: string, budgetMs = 8_000): Pro
   } catch (err) {
     const name = err instanceof Error ? err.name : "", message = err instanceof Error ? err.message : "";
     const code = err instanceof ReadingTimeout ? "TEMPO_EXCEDIDO" : name === "PasswordException" || /password/i.test(message) ? "PDF_PROTEGIDO" : /invalid pdf/i.test(message) ? "ARQUIVO_CORROMPIDO"
-      : message === "HASH_DIVERGENTE" || message === "PAGINAS_DEMAIS" || message === "FORMATO_NAO_SUPORTADO" ? message : "FALHA_DE_LEITURA";
+      : message === "HASH_DIVERGENTE" || message === "PAGINAS_DEMAIS" || message === "ARQUIVO_PESADO" || message === "FORMATO_NAO_SUPORTADO" ? message : "FALHA_DE_LEITURA";
     log.warn("judgment_reading_failed", { organizationId: s.organizationId, documentId: id, code });
     await releaseLease(s, id, token, { status: "falhou", failureCode: code });
   }
@@ -129,7 +161,8 @@ async function readBatch(s: Scope, doc: DocumentRow, token: string, hasTime: () 
   const format = formatOf(doc.mimeType, doc.fileName);
   if (!format) throw new Error("FORMATO_NAO_SUPORTADO");
   if (format !== "pdf") {
-    const pages = format === "xlsx" ? await spreadsheetPages(bytes) : paginateText(format === "docx" ? (await (await import("mammoth")).extractRawText({ buffer: bytes })).value : bytes.toString("utf8"));
+    const pages = format === "xlsx" ? await spreadsheetPages(bytes) : format === "docx" ? await docxPages(bytes) : paginateText(bytes.toString("utf8"));
+    if (pages.length > MAX_DOCUMENT_PAGES) throw new Error("PAGINAS_DEMAIS");
     if (!(await renewLease(s, doc.id, token, LEASE_MS, { pagesTotal: pages.length, readerVersion: readerVersion() }))) return false;
     for (let i = 0; i < pages.length; i += NATIVE_BATCH) if (!(await savePages(s, doc.id, token, pages.slice(i, i + NATIVE_BATCH)))) return false;
     return pages.length > 0 || Promise.reject(new Error("ARQUIVO_VAZIO"));
@@ -146,14 +179,15 @@ async function readBatch(s: Scope, doc: DocumentRow, token: string, hasTime: () 
       const numbers = missing.slice(i, i + NATIVE_BATCH);
       const text = await withTimeout(reader.getText({ partial: numbers }), LOAD_TIMEOUT_MS);
       const byPage = new Map(text.pages.map((p) => [p.num, p.text]));
-      const useful = numbers.filter((n) => assessPageText(n, byPage.get(n) ?? "", false).useful);
-      const native = useful.map((n): PageOut => ({ page: n, state: "texto_nativo", confidence: null, text: byPage.get(n)!.slice(0, MAX_PAGE_CHARS) }));
+      const textual = numbers.filter((n) => assessPageText(n, byPage.get(n) ?? "", false).useful);
+      const scanned = await pagesWithScan(reader, textual.filter((n) => byPage.get(n)!.length < SPARSE_TEXT)), useful = textual.filter((n) => !scanned.has(n));
+      const native = useful.map((n): PageOut => { const t = byPage.get(n)!; return t.length <= MAX_PAGE_CHARS ? { page: n, state: "texto_nativo", confidence: null, text: t } : { page: n, state: "ilegivel", confidence: null, text: "" }; });
       if (!(await savePages(s, doc.id, token, native))) return false;
       const scans = numbers.filter((n) => !useful.includes(n));
       for (let k = 0; k < scans.length; k += OCR_BATCH) {
         if (k > 0 && !hasTime()) return false;
         if (!(await renewLease(s, doc.id, token, LEASE_MS))) return false; // cancelado ou posse perdida
-        if (!(await savePages(s, doc.id, token, await ocrPages(reader, scans.slice(k, k + OCR_BATCH))))) return false;
+        if (!(await savePages(s, doc.id, token, (await ocrPages(reader, scans.slice(k, k + OCR_BATCH))).map((x) => mergeScan(x, scanned.has(x.page) ? byPage.get(x.page) : undefined))))) return false;
       }
       if (i + NATIVE_BATCH < missing.length && !hasTime()) return false;
     }

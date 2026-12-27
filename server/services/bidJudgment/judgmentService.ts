@@ -206,7 +206,9 @@ const packageHash = (c: Central, docs: readonly DocumentRow[], states: readonly 
   sha: d.sha256, role: d.role, lot: d.lot, status: d.status, read: states.filter((s) => s.documentId === d.id && isReadable(s.state)).length, seen: states.filter((s) => s.documentId === d.id).length,
   acks: [...c.acks].filter((k) => k.startsWith(`${d.id}:`)).length,
 })).sort((a, b) => (`${a.sha}${a.role}${a.lot}` < `${b.sha}${b.role}${b.lot}` ? -1 : 1)));
-const contextHash = (c: Central, b: Bidder): string => { const s = settingsOf(c); return canonicalDigest({ ref: s.referenceDate, est: s.estimatedValueCents, cnpj: b.cnpj, size: b.size, lots: [...b.lots].sort(), recent: b.recentCompany, correction: !!c.matrix && hasPendingCorrection(c.matrix.value) }); };
+/** Edital mudou depois da matriz, ou há retificação ainda sem conferência: nada pode ser dado como conforme. */
+const correctionPending = (c: Central): boolean => !!c.matrix && (hasPendingCorrection(c.matrix.value) || !sameSources(c));
+const contextHash = (c: Central, b: Bidder): string => { const s = settingsOf(c); return canonicalDigest({ ref: s.referenceDate, est: s.estimatedValueCents, cnpj: b.cnpj, size: b.size, lots: [...b.lots].sort(), recent: b.recentCompany, correction: correctionPending(c) }); };
 export const findingKey = (bidderKey: string, requirementKey: string): string => `${bidderKey}:${requirementKey}`;
 
 interface Basis { readonly packageHash: string; readonly settingsHash: string }
@@ -235,7 +237,7 @@ export async function analyzeBidder(scope: Scope, bidderKey: string, actor: Acto
   if (!c.matrix) throw precondition("Monte a matriz de requisitos antes de analisar.");
   const { docs, basis } = await basisOf(c, bidderKey), pages = coveredPages(c, await loadPages(scope, docs)), settings = settingsOf(c), records: NewRecord[] = [], revisions: Record<string, number> = {};
   const scan = c.scans.get(bidderKey), seen = new Set(scan?.value.documentIds ?? []), currentIds = new Set(docs.map((d) => d.id)), added = pages.filter((p) => !seen.has(p.documentId)), removed = [...seen].some((id) => !currentIds.has(id));
-  const pendingCorrection = hasPendingCorrection(c.matrix.value);
+  const pendingCorrection = correctionPending(c);
   for (const requirement of c.matrix.value.requirements) {
     const k = findingKey(bidderKey, requirement.key), old = c.findings.get(k), mine = docs.filter((d) => !d.lot || !requirement.lot || lotsMatch(d.lot, requirement.lot)), ids = new Set(mine.map((d) => d.id));
     const rule = analyzeRequirement({ requirement, bidder, settings, pages: pages.filter((p) => ids.has(p.documentId)), documentCount: mine.length, unreadDocuments: mine.filter((d) => d.status !== "lido").length, pendingCorrection });
@@ -292,6 +294,7 @@ export async function reviewFindings(scope: Scope, bidderKey: string, items: rea
     const a = assessed.get(i.requirementKey); if (!a) throw notFound(`A exigência ${i.requirementKey} ainda não foi analisada.`);
     if (a.findingRevision !== i.findingRevision) throw conflict(`A análise da exigência ${i.requirementKey} mudou. Confira o resultado novo.`);
     if (a.stale) throw precondition(`A análise da exigência ${i.requirementKey} está desatualizada. Analise de novo antes de conferir.`);
+    if (i.result === "nao_analisado") throw new TRPCError({ code: "BAD_REQUEST", message: `Escolha o que foi verificado na exigência ${i.requirementKey}.` });
     if (i.result !== a.finding.result && i.note.trim().length < 5) throw new TRPCError({ code: "BAD_REQUEST", message: `Explique por que o resultado da exigência ${i.requirementKey} é outro.` });
     const k = findingKey(bidderKey, i.requirementKey);
     return rec(KIND.review, k, c.reviews.get(k)?.revision ?? 0, humanReviewSchema.parse({ findingRevision: i.findingRevision, result: i.result, note: i.note }), "pessoa");
@@ -311,6 +314,13 @@ export async function pendingTimeline(scope: Scope, bidderKey: string, code: str
 // ─── Minutas e fatos declarados ──────────────────────────────────────────────
 
 const openPendings = (c: Central, bidderKey: string): Pending[] => [...c.pendings.values()].map((p) => p.value).filter((p) => p.bidderKey === bidderKey && isOpen(p)).sort((a, b) => a.code.localeCompare(b.code, "pt-BR", { numeric: true }));
+/** Lacunas do edital em si. Valem para a minuta, o relatório e o resumo que outros módulos leem. */
+export const noticeUnread = (c: Central): number => (c.matrix?.value.unreadPages ?? []).filter((p) => !c.acks.has(`${p.documentId}:${p.page}`)).length;
+export const matrixOutdated = (c: Central): boolean => !!c.matrix && !sameSources(c);
+function noticeGapsOf(c: Central): string[] {
+  const n = noticeUnread(c);
+  return [...(matrixOutdated(c) ? ["o edital mudou e a matriz de requisitos ainda não foi remontada"] : []), ...(n ? [`${n} página(s) do edital sem leitura`] : [])];
+}
 /** O que ainda falta verificar antes de alguém usar uma minuta de decisão. */
 async function gapsOf(c: Central, bidderKey: string, kind: DraftKind): Promise<string[]> {
   const out: string[] = [], add = (n: number, one: string, many: string) => { if (n) out.push(`${n} ${n === 1 ? one : many}`); };
@@ -321,6 +331,7 @@ async function gapsOf(c: Central, bidderKey: string, kind: DraftKind): Promise<s
   }
   const { basis, docs, states } = await basisOf(c, bidderKey), assessed = assessedOf(c, bidderKey, basis), bidder = bidderOf(c, bidderKey), live = (c.matrix?.value.requirements ?? []).filter((r) => r.applicability !== "nao_aplicavel" && appliesToBidder(r, bidder));
   if (!c.matrix) out.push("a matriz de requisitos não foi montada"); else if (!c.matrix.value.reviewed) out.push("a matriz de requisitos não foi conferida por uma pessoa");
+  out.push(...noticeGapsOf(c));
   add(live.filter((r) => !assessed.some((a) => a.requirement.key === r.key) || assessed.some((a) => a.requirement.key === r.key && effectiveResult(a) === "nao_analisado")).length, "exigência não analisada", "exigências não analisadas");
   add(assessed.filter((a) => effectiveResult(a) === "inconclusivo").length, "exigência inconclusiva", "exigências inconclusivas");
   add(assessed.filter((a) => a.stale).length, "análise desatualizada", "análises desatualizadas");
@@ -384,8 +395,9 @@ export async function saveProposal(scope: Scope, p: { stage: ProposalStage; bidd
 export function comparisonOf(c: Central, bidderKey: string) {
   const get = (s: ProposalStage) => c.proposals.get(proposalKey(s, bidderKey))?.value ?? null, initial = get("inicial"), adjusted = get("ajustada"); if (!initial && !adjusted) return null;
   const bids = [...c.facts.values()].map((f) => f.value).filter((f) => f.bidderKey === bidderKey && f.type === "lance_final" && f.valueCents !== null);
-  // Lance por lote só soma quando não há um lance global registrado.
-  const global = bids.find((b) => !b.lot), finalBidCents = global ? global.valueCents : bids.length ? bids.reduce((a, b) => a + b.valueCents!, 0) : null;
+  // Lance por lote só soma quando não há um lance global e todos os lotes da proposta têm lance: soma parcial acusaria diferença falsa.
+  const global = bids.find((b) => !b.lot), lots = [...new Set((adjusted ?? initial)!.items.map((i) => i.lot).filter(Boolean))], complete = lots.every((l) => bids.some((b) => lotsMatch(b.lot, l)));
+  const finalBidCents = global ? global.valueCents : bids.length && complete ? bids.reduce((a, b) => a + b.valueCents!, 0) : null;
   return compareProposal({ reference: get("referencia"), initial, adjusted, finalBidCents, settings: settingsOf(c) });
 }
 export async function saveEngineering(scope: Scope, p: { bidderKey: string; value: EngineeringInput; expectedRevision: number }, actor: Actor): Promise<void> {
@@ -447,7 +459,7 @@ export async function bidderState(scope: Scope, bidderKey: string) {
 export async function reportMarkdown(scope: Scope, bidderKey: string): Promise<{ content: string; central: Central; bidder: Bidder }> {
   const c = await loadCentral(scope), bidder = bidderOf(c, bidderKey), { basis, docs, states } = await basisOf(c, bidderKey);
   return { central: c, bidder, content: buildReport({
-    processNumber: c.process.number, object: c.process.object, settings: settingsOf(c), bidder, matrixRevision: c.matrix?.revision ?? 0, matrixReviewed: c.matrix?.value.reviewed ?? false, requirements: c.matrix?.value.requirements ?? [], assessed: assessedOf(c, bidderKey, basis),
+    processNumber: c.process.number, object: c.process.object, settings: settingsOf(c), bidder, matrixRevision: c.matrix?.revision ?? 0, matrixReviewed: c.matrix?.value.reviewed ?? false, noticeGaps: noticeGapsOf(c), requirements: c.matrix?.value.requirements ?? [], assessed: assessedOf(c, bidderKey, basis),
     pendings: [...c.pendings.values()].map((p) => p.value).filter((p) => p.bidderKey === bidderKey), coverage: coverageOf(c, docs, states), proposal: comparisonOf(c, bidderKey), engineering: engineeringOf(c, bidderKey),
     facts: [...c.facts.values()].map((f) => f.value).filter((f) => f.bidderKey === bidderKey),
   }) };

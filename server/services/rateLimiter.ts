@@ -70,6 +70,18 @@ export const RATE_LIMITS = {
     message: 'Limite de anexos do Tira Dúvidas atingido.',
   },
 
+  // EXP-V21 (A) — Central de Julgamento: pedidos à IA e lotes de leitura (cada lote pode usar OCR), por pessoa.
+  judgmentAssist: {
+    windowMs: 60 * 60 * 1000,
+    max: 40,
+    message: 'Limite de pedidos à IA na Central de Julgamento atingido.',
+  },
+  judgmentReading: {
+    windowMs: 60 * 60 * 1000,
+    max: 1500,
+    message: 'Limite de leitura de documentos atingido.',
+  },
+
   // EXP-V21 (B) — recusas do MCP Gateway gravadas na trilha: 10 por minuto por pessoa no órgão.
   mcpDenialLog: {
     windowMs: 60 * 1000,

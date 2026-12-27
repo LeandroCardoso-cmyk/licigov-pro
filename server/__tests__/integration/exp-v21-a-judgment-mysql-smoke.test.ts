@@ -35,8 +35,8 @@ import { judgmentRouter } from "../../routers/bidJudgmentRouter";
 import { invalidateFlagCache } from "../../services/featureFlagService";
 import { FF_JUDGMENT_CENTRAL } from "../../services/bidJudgment/availability";
 import { cleanupOrgs } from "../helpers/institutionalTemplatesE2eWorld";
-import { fakeOcr, pdfOf, SCAN, UNREADABLE } from "../helpers/exp-v21-a-pdf";
-import { ALFA, attestation, balanceSheet, BETA, cndFederal, crf, NOTICE } from "../helpers/exp-v21-a-fixtures";
+import { docxOf, fakeOcr, pdfOf, pdfWithScan, scanImage, SCAN, UNREADABLE } from "../helpers/exp-v21-a-pdf";
+import { fmt, ALFA, attestation, balanceSheet, BETA, cndFederal, crf, NOTICE } from "../helpers/exp-v21-a-fixtures";
 
 const DB = process.env.DATABASE_URL;
 const RUN = Date.now().toString(36);
@@ -325,4 +325,39 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     await setCentral(ORG, false);
     try { expect(await ask()).toMatchObject({ href: null, available: false }); expect(await fail(use("consultar_analise", { processo_id: p }))).toBe("FORBIDDEN"); } finally { await setCentral(ORG, true); }
   }, 60_000);
+
+  it("J10 — edital retificado ou ilegível chega à minuta, ao relatório e ao resumo; imagem com texto não conta como lida; arquivo hostil é recusado", async () => {
+    const op = as("operator"), p = await newProcess(ORG, "2027/0910"), w = (await op.open({ processId: p })).workspaceId, W = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    await op.saveSettings({ workspaceId: w, expectedRevision: 0, value: { instrumentTitle: "Edital", noticeNumber: "Pregão 92/2027", referenceDate: "2027-03-10", engineeringWork: false, estimatedValueCents: null, messageLimit: 900, messageLimitSource: "", toleranceCents: 1 } });
+    const text = "16. DA HABILITAÇÃO\n16.1. Certidão Negativa de Débitos Trabalhistas (CNDT).", first = await attach(w, p, "edital.pdf", await pdfOf([text, UNREADABLE]), "instrumento");
+    await readAll(w, first); await op.buildMatrix({ workspaceId: w, expectedRevision: 0 }); await op.reviewMatrix({ workspaceId: w, expectedRevision: 1, requirements: (await op.state({ workspaceId: w })).matrix!.value.requirements.map((r) => ({ ...r, applicability: "aplicavel" as const })) });
+    await op.saveBidder({ workspaceId: w, bidderKey: null, expectedRevision: 0, value: { name: "Alfa Sintética Ltda", cnpj: ALFA, size: "demais", lots: [], recentCompany: false } });
+    const cndt = `PODER JUDICIÁRIO\nJUSTIÇA DO TRABALHO\nCERTIDÃO NEGATIVA DE DÉBITOS TRABALHISTAS\nNome: ALFA SINTETICA LTDA\nCNPJ: ${fmt(ALFA)}\nCertifica-se que a empresa não consta do Banco Nacional de Devedores Trabalhistas.\nEmitida em 02/03/2027.\nVálida até 20/08/2027.`;
+    await readAll(w, await attach(w, p, "cndt.pdf", await pdfOf([cndt]), "habilitacao", A)); await op.analyze({ workspaceId: w, bidderKey: A });
+    const look = async () => (await op.bidder({ workspaceId: w, bidderKey: A })).findings.find((f) => f.requirement.kind === "cndt")!;
+    const f = await look(); expect(f.finding.checks.filter((c) => c.outcome !== "ok")).toEqual([]); expect(f.effective).toBe("conforme");
+    expect(await fail(op.review({ workspaceId: w, bidderKey: A, items: [{ requirementKey: f.requirement.key, findingRevision: f.findingRevision, result: "nao_analisado", note: "texto neutro de teste" }] }))).toBe("BAD_REQUEST");
+    let draft = (await op.generateDraft({ workspaceId: w, bidderKey: A, kind: "habilitacao", codes: null, expectedRevision: 0, replaceEdited: false })).draft.full;
+    expect(draft).toContain("1 página(s) do edital sem leitura"); expect(await op.summary({ processId: p })).toMatchObject({ noticeUnreadPages: 1, matrixOutdated: false });
+
+    await readAll(w, await attach(w, p, "retificacao.pdf", await pdfOf(["16. DA HABILITAÇÃO\n16.2. Certidão Negativa de Falência."]), "retificacao"));
+    expect(await look()).toMatchObject({ stale: true }); await op.analyze({ workspaceId: w, bidderKey: A }); expect(await look()).toMatchObject({ stale: false, effective: "inconclusivo" });
+    draft = (await op.generateDraft({ workspaceId: w, bidderKey: A, kind: "habilitacao", codes: null, expectedRevision: 1, replaceEdited: false })).draft.full;
+    expect(draft).toContain("o edital mudou e a matriz de requisitos ainda não foi remontada"); expect(await op.summary({ processId: p })).toMatchObject({ matrixOutdated: true });
+    expect((await (await import("../../services/bidJudgment/judgmentService")).reportMarkdown({ organizationId: ORG, workspaceId: w }, A)).content).toContain("o edital mudou");
+
+    const extra = await attach(w, p, "nova.pdf", await pdfOf(["documento sintético ainda não lido"]), "habilitacao", A); expect((await op.summary({ processId: p })).bidders[0].pendingDocuments).toBe(1); await readAll(w, extra);
+    const unreadOf = async (id: string) => (await op.state({ workspaceId: w })).documents.find((d) => d.id === id)!;
+    const { port, asked } = fakeOcr({ 1: { text: cndt, confidence: 93 } }); setOcrAdapterForTesting(port);
+    const mixed = await attach(w, p, "misto.pdf", await pdfWithScan("Prefeitura Sintética, processo de habilitação, documento anexado pelo licitante."), "habilitacao", A); await readAll(w, mixed);
+    expect(asked).toEqual([1]); expect(await unreadOf(mixed)).toMatchObject({ ocrPages: 1, unread: [] });
+    // OCR que só relê o cabeçalho não prova que a imagem foi lida.
+    const header = "Prefeitura Sintética, processo de habilitação, documento anexado pelo licitante."; setOcrAdapterForTesting(fakeOcr({ 1: { text: header, confidence: 95 } }).port);
+    const blurred = await attach(w, p, "borrado.pdf", await pdfWithScan(`${header} Via 2.`), "habilitacao", A); await readAll(w, blurred); expect((await unreadOf(blurred)).unread).toEqual([{ page: 1, state: "ilegivel" }]);
+    const word = async (name: string, bytes: Buffer) => (await op.attachDocument({ workspaceId: w, sessionId: await upload(ORG, p, name, bytes, W), role: "habilitacao", bidderKey: A, lot: "", supersedesId: null })).documentId;
+    const line = "<w:p><w:r><w:t>Segue a certidão digitalizada abaixo.</w:t></w:r></w:p>", scanned = await word("imagem.docx", await docxOf(line, scanImage())); await readAll(w, scanned);
+    expect((await unreadOf(scanned)).unread).toEqual([{ page: 2, state: "ilegivel" }]);
+    const heavy = await word("pesado.docx", await docxOf("<w:p><w:r><w:t>a</w:t></w:r></w:p>".repeat(1_000_000))), t = Date.now();
+    expect(await readAll(w, heavy)).toMatchObject({ status: "falhou", failureCode: "ARQUIVO_PESADO" }); expect(Date.now() - t).toBeLessThan(5000);
+  }, 120_000);
 });

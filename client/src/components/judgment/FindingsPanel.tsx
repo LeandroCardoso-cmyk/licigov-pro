@@ -8,18 +8,19 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { judgmentApi, type BidderState, type FindingRow } from "@/components/judgment/api";
 import { ADVICE, BLOCK, formatDate, RESULT, resultLabel } from "@/components/judgment/view";
 import type { CheckResult } from "../../../../server/domain/bidJudgment/types";
-import { Choice, TextField, useAct, type Target } from "./shared";
+import { Choice, reasonOf, TextField, useAct, type Target } from "./shared";
 
 const MARK = { ok: "Atende", falha: "Não atende", duvida: "Em dúvida" } as const;
 
 function History({ workspaceId, bidderKey, requirementKey }: { workspaceId: string; bidderKey: string; requirementKey: string }) {
   const q = judgmentApi.findingHistory.useQuery({ workspaceId, bidderKey, requirementKey });
+  if (q.isError) return <p className="text-xs text-destructive">{reasonOf(q.error, "Não foi possível carregar o histórico.")}</p>;
   if (!q.data) return <p className="text-xs text-muted-foreground">Carregando o histórico…</p>;
   return <ol className="space-y-1 border-l border-border pl-3 text-xs text-muted-foreground">{q.data.findings.map((f) => <li key={f.revision}>Análise {f.revision}, {RESULT[f.value.result].label}{f.delta.length ? `. ${f.delta.join(" ")}` : ""}</li>)}{q.data.reviews.map((r) => <li key={`r${r.revision}`}>Conferência registrada sobre a análise {r.value.findingRevision}: {RESULT[r.value.result].label}{r.value.note ? `. ${r.value.note}` : ""}</li>)}</ol>;
 }
 
 function Finding({ workspaceId, bidderKey, row, canWrite, open, onToggle, onOpen }: { workspaceId: string; bidderKey: string; row: FindingRow; canWrite: boolean; open: boolean; onToggle: () => void; onOpen: (t: Target) => void }) {
-  const f = row.finding, r = row.requirement, [result, setResult] = useState<CheckResult>(row.effective), [note, setNote] = useState(""), [history, setHistory] = useState(false);
+  const f = row.finding, r = row.requirement, [result, setResult] = useState<CheckResult | "">(row.effective === "nao_analisado" ? "" : row.effective), [note, setNote] = useState(""), [history, setHistory] = useState(false);
   const review = judgmentApi.review.useMutation(), { act, busy } = useAct(), needsNote = result !== f.result || f.origin === "ia";
   return (
     <li id={`req-${r.key}`}>
@@ -36,10 +37,10 @@ function Finding({ workspaceId, bidderKey, row, canWrite, open, onToggle, onOpen
         {f.checks.length > 0 && <table className="w-full text-sm"><tbody className="divide-y divide-border">{f.checks.map((c, i) => <tr key={i}><td className="py-1.5 pr-3 align-top">{c.label}</td><td className="py-1.5 pr-3 align-top text-muted-foreground">{c.detail}</td><td className={`w-24 whitespace-nowrap py-1.5 text-right align-top text-xs font-medium ${c.outcome === "falha" ? "text-destructive" : c.outcome === "duvida" ? "text-amber-800 dark:text-amber-200" : "text-muted-foreground"}`}>{MARK[c.outcome]}</td></tr>)}</tbody></table>}
         {f.evidences.length > 0 ? <ul className="space-y-2">{f.evidences.map((e, i) => <li key={i} className="text-sm"><button type="button" className="font-medium text-primary underline-offset-4 hover:underline" onClick={() => onOpen(e)}>{e.fileName}, página {e.page}</button>{e.viaOcr && <span className="text-xs text-muted-foreground"> (texto lido da imagem)</span>}<p className="text-muted-foreground">“{e.excerpt}”</p></li>)}</ul> : <p className="text-sm text-muted-foreground">{f.coverageComplete ? "Nenhum trecho foi localizado nas páginas lidas." : "Ainda há páginas sem leitura; por isso não se conclui pela ausência."}</p>}
         <p className="text-xs text-muted-foreground">Exigência: “{r.excerpt.slice(0, 400)}”{r.clause ? ` (item ${r.clause}, página ${r.page})` : ""}</p>
-        {canWrite && !row.stale && <form className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-[13rem_minmax(0,1fr)_auto] md:items-end" onSubmit={(e) => { e.preventDefault(); void act("conferir", () => review.mutateAsync({ workspaceId, bidderKey, items: [{ requirementKey: r.key, findingRevision: row.findingRevision, result, note }] }), "Conferência registrada.").then((x) => { if (x !== undefined) setNote(""); }); }}>
-          <Choice id={`rr-${r.key}`} label="O que você verificou" value={result} onChange={setResult} options={(Object.keys(RESULT) as CheckResult[]).filter((k) => k !== "nao_analisado").map((k) => [k, RESULT[k].label] as const)} />
+        {canWrite && !row.stale && <form className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-[13rem_minmax(0,1fr)_auto] md:items-end" onSubmit={(e) => { e.preventDefault(); if (!result) return; void act("conferir", () => review.mutateAsync({ workspaceId, bidderKey, items: [{ requirementKey: r.key, findingRevision: row.findingRevision, result, note }] }), "Conferência registrada.").then((x) => { if (x !== undefined) setNote(""); }); }}>
+          <Choice id={`rr-${r.key}`} label="O que você verificou" value={result} onChange={setResult} options={[...(result ? [] : [["", "Escolha"] as const]), ...(Object.keys(RESULT) as CheckResult[]).filter((k) => k !== "nao_analisado").map((k) => [k, RESULT[k].label] as const)]} />
           <div className="space-y-1"><label htmlFor={`rn-${r.key}`} className="text-xs text-muted-foreground">{needsNote ? "Por quê (obrigatório)" : "Observação"}</label><Textarea id={`rn-${r.key}`} rows={1} value={note} onChange={(e) => setNote(e.target.value)} /></div>
-          <Button type="submit" variant="outline" disabled={!!busy || (needsNote && note.trim().length < 5)}>Registrar conferência</Button>
+          <Button type="submit" variant="outline" disabled={!!busy || !result || (needsNote && note.trim().length < 5)}>Registrar conferência</Button>
         </form>}
         <Button size="sm" variant="ghost" onClick={() => setHistory((h) => !h)}>{history ? "Ocultar histórico" : "Ver histórico"}</Button>
         {history && <History workspaceId={workspaceId} bidderKey={bidderKey} requirementKey={r.key} />}
@@ -47,6 +48,9 @@ function Finding({ workspaceId, bidderKey, row, canWrite, open, onToggle, onOpen
     </li>
   );
 }
+
+/** O servidor respondeu e recusou: tentar de novo é um pedido novo. Sem resposta (rede), a chave é a mesma e nada é pago duas vezes. */
+const answered = (e: unknown): boolean => !!(e as { data?: { code?: string } } | null)?.data?.code;
 
 export function FindingsPanel({ workspaceId, b, hasMatrix, canWrite, requirement, onRequirement, onOpen }: { workspaceId: string; b: BidderState; hasMatrix: boolean; canWrite: boolean; requirement: string | null; onRequirement: (k: string | null) => void; onOpen: (t: Target) => void }) {
   const analyze = judgmentApi.analyze.useMutation(), assist = judgmentApi.assist.useMutation(), { act, busy } = useAct(), key = useIdempotencyKey(), [filter, setFilter] = useState<CheckResult | "todos">("todos");
@@ -62,7 +66,7 @@ export function FindingsPanel({ workspaceId, b, hasMatrix, canWrite, requirement
         {filter !== "todos" && <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => setFilter("todos")}>Mostrar todos</button>}
         <span className="text-muted-foreground">{c.native + c.ocr} de {c.pagesTotal} páginas lidas, {c.ocr} da imagem{c.unread ? `, ${c.unread} sem leitura` : ""}{c.acknowledged ? `, ${c.acknowledged} conferida(s) no original` : ""}</span>
         {canWrite && <span className="ml-auto flex flex-wrap gap-2">
-          {toAssist > 0 && <Button size="sm" variant="outline" disabled={!!busy} title="A IA lê só os requisitos que a regra não conseguiu concluir e aponta trechos. Nada muda sem a sua conferência." onClick={() => void act("ia", () => assist.mutateAsync({ workspaceId, bidderKey: b.bidderKey, idempotencyKey: key.key }), (r) => `${r.suggested} sugestão(ões) para conferir.`).then((r) => { if (r) key.rotate(); })}>{busy === "ia" ? "Consultando a IA…" : `Pedir ajuda da IA em ${toAssist} requisito(s)`}</Button>}
+          {toAssist > 0 && <Button size="sm" variant="outline" disabled={!!busy} title="A IA lê só os requisitos que a regra não conseguiu concluir e aponta trechos. Nada muda sem a sua conferência." onClick={() => void act("ia", () => assist.mutateAsync({ workspaceId, bidderKey: b.bidderKey, idempotencyKey: key.key }).catch((e: unknown) => { if (answered(e)) key.rotate(); throw e; }), (r) => `${r.suggested} sugestão(ões) para conferir.`).then((r) => { if (r) key.rotate(); })}>{busy === "ia" ? "Consultando a IA…" : `Pedir ajuda da IA em ${toAssist} requisito(s)`}</Button>}
           <Button size="sm" variant={stale ? "default" : "outline"} disabled={!!busy} onClick={() => void run()}>{busy === "analisar" ? "Analisando…" : stale ? `Atualizar ${stale} análise(s)` : "Analisar de novo"}</Button></span>}
       </div>
       {(["A", "B", "C", "D", "P"] as const).map((block) => { const rows = b.findings.filter((f) => f.requirement.block === block && (filter === "todos" || f.effective === filter || requirement === f.requirement.key)); return rows.length > 0 && <section key={block}><h3 className="mb-2 text-sm font-semibold">{BLOCK[block]}</h3>

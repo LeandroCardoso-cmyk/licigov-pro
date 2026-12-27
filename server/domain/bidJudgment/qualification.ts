@@ -8,7 +8,7 @@
  *  - nada aqui consulta o órgão emissor: autenticidade fica sempre para conferência.
  */
 import {
-  ageCheck, AGE_LABEL, bad, citedIn, continuationCheck, councilOf, doubt, holderOf, isCertificateKind, natureOf, ok, OTHER_SUBJECT, partsOf, registrationOf, scopeOf, validityCheck, validityOf, voidOf, VALID_DAYS, VALID_UNTIL, VALIDITY_LABEL,
+  ageCheck, AGE_LABEL, bad, citedIn, continuationCheck, councilOf, doubt, holderOf, isCertificateKind, issuerOf, natureOf, ok, OTHER_SUBJECT, partsOf, registrationOf, scopeOf, validityCheck, validityOf, voidOf, VALID_DAYS, VALID_UNTIL, VALIDITY_LABEL,
   type CertificateKind, type Check, type DocumentPart, type Validity,
 } from "./documentParts";
 import { balanceChecks, financialChecks, mentionsBalance } from "./statements";
@@ -19,7 +19,7 @@ import {
 } from "./types";
 
 export { computeIndices, readFigures } from "./statements";
-export const QUALIFICATION_RULES_VERSION = "habilitacao-3";
+export const QUALIFICATION_RULES_VERSION = "habilitacao-4";
 /** Abaixo disto, um texto obtido por OCR não sustenta "conforme" sozinho. */
 export const MIN_OCR_CONFIDENCE = 85;
 
@@ -31,6 +31,8 @@ export interface AnalysisInput {
   /** Documentos ainda não lidos por inteiro. */
   readonly unreadDocuments: number;
   readonly documentCount: number;
+  /** Páginas sem leitura; `analyzeRequirement` as separa de `pages`. */
+  readonly unreadPages?: readonly PageText[];
   /** Há retificação que a matriz ainda não consolidou: nada pode ser dado como conforme. */
   readonly pendingCorrection?: boolean;
 }
@@ -60,7 +62,7 @@ function certificateCandidate(i: AnalysisInput, part: DocumentPart, kind: Certif
   const validity = validityOf(part, i.requirement.params.defaultValidityDays ?? i.requirement.params.maxAgeDays), maxAge = i.requirement.params.maxAgeDays, valid = findAll(part.folded, VALID_UNTIL)[0] ?? findAll(part.folded, VALID_DAYS)[0], titleLength = part.title.length;
   return {
     validity,
-    checks: [ok(GENERIC_CERTIFICATE, `Página ${part.page.page}`), holderOf(part.text, i.bidder), validityCheck(validity, i.settings.referenceDate), ...(maxAge ? [unsettled(i.requirement, ageCheck(validity, maxAge, i.settings.referenceDate))] : []), ...(kind === "registro_profissional" ? [registrationOf(part), ...councilOf(part, `${i.requirement.title} ${i.requirement.excerpt}`)] : [natureOf(part)]), ...scopeOf(part), ...voidOf(part), ...continuationCheck(part, i.pages), ...readingChecks(part.page)],
+    checks: [ok(GENERIC_CERTIFICATE, `Página ${part.page.page}`), holderOf(part.text, i.bidder), validityCheck(validity, i.settings.referenceDate), ...(maxAge ? [unsettled(i.requirement, ageCheck(validity, maxAge, i.settings.referenceDate))] : []), ...(kind === "registro_profissional" ? [registrationOf(part), ...councilOf(part, `${i.requirement.title} ${i.requirement.excerpt}`)] : [natureOf(part)]), ...scopeOf(part), ...voidOf(part), ...issuerOf(part), ...continuationCheck(part, i.pages, i.unreadPages), ...readingChecks(part.page)],
     evidences: [evidenceAt(part.page, part.titleAt, titleLength), ...(valid ? [evidenceAt(part.page, part.start + valid.index, valid.length, 60)] : [])],
   };
 }
@@ -136,13 +138,16 @@ function declaration(i: AnalysisInput, kind: RequirementKind): Candidate[] {
   });
 }
 
+/** Campo "Situação especial" do comprovante do CNPJ preenchido. */
+const SPECIAL_STATUS = /\bfalid[ao]\b|\bfalencia\b|recuperacao\s+(extra)?judicial|situacao\s+especial[^]{0,160}\b(liquidacao|intervencao|espolio|encerramento)\b/;
 function registration(i: AnalysisInput): Candidate[] {
   const cards = i.pages.flatMap((p) => {
     const f = foldKeep(p.text), hit = findAll(f, rx("comprovante de inscricao e de situacao cadastral|cadastro nacional da pessoa juridica"))[0];
     if (!hit || !/situacao\s+cadastral|numero\s+de\s+inscricao/.test(f)) return [];
     const st = /situacao\s+cadastral[^a-z]{0,20}(ativa|baixada|inapta|suspensa|nula)/.exec(f);
     return [{ checks: [ok("Tipo do documento", `Página ${p.page}`), holderOf(p.text, i.bidder),
-      st ? (st[1] === "ativa" ? ok("Situação cadastral", "Ativa.") : bad("Situação cadastral", `Situação ${st[1]}.`)) : doubt("Situação cadastral", "Não foi lida no comprovante."), ...readingChecks(p)],
+      st ? (st[1] === "ativa" ? ok("Situação cadastral", "Ativa.") : bad("Situação cadastral", `Situação ${st[1]}.`)) : doubt("Situação cadastral", "Não foi lida no comprovante."),
+      ...(SPECIAL_STATUS.test(f) ? [doubt("Situação especial", "O comprovante traz situação especial (como falência, recuperação judicial, liquidação ou intervenção). Confira no original.")] : []), ...readingChecks(p)],
     evidences: [evidenceAt(p, hit.index, hit.length), ...(st ? [evidenceAt(p, st.index, st[0].length, 40)] : [])] }];
   });
   const mine = cards.filter((c) => outcomeOf(c, "Titular do documento") !== "falha"), states = new Set(mine.map((c) => outcomeOf(c, "Situação cadastral")));
@@ -230,7 +235,7 @@ export function analyzeRequirement(i: AnalysisInput): RuleFinding {
   if (i.documentCount === 0) return { ...base, result: "nao_analisado", recommendation: "nenhuma", rationale: "Nenhum documento de habilitação foi recebido para este licitante.", checks: [] };
   if (r.kind === "outro") return { ...base, result: "nao_analisado", recommendation: "conferir", rationale: "Exigência fora das regras automáticas: precisa de conferência de uma pessoa ou de análise assistida.", checks: [] };
 
-  const input = { ...i, pages: readable };
+  const input = { ...i, pages: readable, unreadPages: i.pages.filter((p) => !isReadable(p.state)) };
   const k = r.kind;
   const single = isCertificateKind(k) ? certificate(input, k) : null;
   const candidates = isCertificateKind(k) ? (single ? [single] : []) : DOCUMENT_PATTERNS[k] ? declaration(input, k)

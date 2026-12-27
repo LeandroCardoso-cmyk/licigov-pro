@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
+import { rateLimitMiddleware } from "../services/rateLimiter";
 import { requireModuleLicense } from "../services/moduleLicenseEnforcement";
 import { readNextBatch } from "../services/bidJudgment/documentReading";
 import { isJudgmentCentralEnabled, requireJudgmentCentral } from "../services/bidJudgment/availability";
@@ -58,15 +59,15 @@ export const judgmentRouter = router({
     .mutation(({ ctx, input }) => service.attachUploadedDocument(scopeOf(ctx, input.workspaceId), input.sessionId, input, actorOf(ctx))),
   attachOfficialNotice: write.input(ws.extend({ supersedesId: id.nullable() })).mutation(({ ctx, input }) => service.attachOfficialNotice(scopeOf(ctx, input.workspaceId), input.supersedesId, actorOf(ctx))),
   /** Lê um lote de páginas. A tela repete até terminar; fechar a tela só pausa. */
-  readDocument: write.input(ws.extend({ documentId: id })).mutation(async ({ ctx, input }) => { const scope = scopeOf(ctx, input.workspaceId); await service.loadCentral(scope); return readNextBatch(scope, input.documentId); }),
+  readDocument: write.use(rateLimitMiddleware("judgmentReading")).input(ws.extend({ documentId: id })).mutation(async ({ ctx, input }) => { const scope = scopeOf(ctx, input.workspaceId); await service.loadCentral(scope); return readNextBatch(scope, input.documentId); }),
   cancelReading: write.input(ws.extend({ documentId: id, cancel: z.boolean() })).mutation(({ ctx, input }) => service.cancelReading(scopeOf(ctx, input.workspaceId), input.documentId, input.cancel)),
-  retryPages: write.input(ws.extend({ documentId: id })).mutation(({ ctx, input }) => service.retryUnreadPages(scopeOf(ctx, input.workspaceId), input.documentId)),
+  retryPages: write.use(rateLimitMiddleware("judgmentReading")).input(ws.extend({ documentId: id })).mutation(({ ctx, input }) => service.retryUnreadPages(scopeOf(ctx, input.workspaceId), input.documentId)),
   acknowledgePage: write.input(ws.extend({ documentId: id, page: z.number().int().min(1).max(2000), note: z.string().trim().min(3).max(300) })).mutation(({ ctx, input }) => service.acknowledgePage(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
 
   buildMatrix: write.input(ws.extend({ expectedRevision: revision })).mutation(({ ctx, input }) => service.buildMatrix(scopeOf(ctx, input.workspaceId), input.expectedRevision, actorOf(ctx))),
   reviewMatrix: write.input(ws.extend({ requirements: z.array(requirementSchema).max(400), expectedRevision: revision })).mutation(({ ctx, input }) => service.reviewMatrix(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
   analyze: write.input(withBidder).mutation(({ ctx, input }) => service.analyzeBidder(scopeOf(ctx, input.workspaceId), input.bidderKey, actorOf(ctx))),
-  assist: write.input(withBidder.extend({ idempotencyKey: z.string().min(8).max(64) })).mutation(({ ctx, input }) => assistBidder(scopeOf(ctx, input.workspaceId), { bidderKey: input.bidderKey, idempotencyKey: input.idempotencyKey }, actorOf(ctx))),
+  assist: write.use(rateLimitMiddleware("judgmentAssist")).input(withBidder.extend({ idempotencyKey: z.string().min(8).max(64) })).mutation(({ ctx, input }) => assistBidder(scopeOf(ctx, input.workspaceId), { bidderKey: input.bidderKey, idempotencyKey: input.idempotencyKey }, actorOf(ctx))),
   review: write.input(withBidder.extend({ items: z.array(z.object({ requirementKey, findingRevision: z.number().int().min(1), result: z.enum(CHECK_RESULTS), note: z.string().trim().max(2000) }).strict()).min(1).max(400) }))
     .mutation(({ ctx, input }) => service.reviewFindings(scopeOf(ctx, input.workspaceId), input.bidderKey, input.items, actorOf(ctx))),
 
