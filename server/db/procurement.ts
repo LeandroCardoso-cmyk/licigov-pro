@@ -438,7 +438,7 @@ export async function listIntelligentItems(processId: string, orgId: number): Pr
   /** M8 — cotações com preço por proveniência efetiva (fictícias nunca compõem referência institucional). */
   quoteProvenance: QuoteProvenanceCounts;
   enrichmentStatus: string; sourceResearchId: string;
-  sourceState: string; sourceStateReason: string | null; pendingQuoteCount: number | null; pendingSuppliers: IntelligentItemSupplier[]; approvedBy: number | null;
+  sourceState: string; sourceStateReason: string | null; pendingQuoteCount: number | null; approvedBy: number | null;
 }>> {
   const db = await getDb();
   if (!db) return [];
@@ -458,7 +458,7 @@ export async function listIntelligentItems(processId: string, orgId: number): Pr
       quoteCount: suppliers.filter((x) => Number(x.value) > 0).length,
       enrichmentStatus: r.enrichmentStatus ?? "done", sourceResearchId: r.sourceResearchId,
       sourceState: r.sourceState ?? "current", sourceStateReason: r.sourceStateReason ?? null,
-      pendingSuppliers: pending ?? [], pendingQuoteCount: pending ? pending.filter((x) => Number(x.value) > 0).length : null,
+      pendingQuoteCount: pending ? pending.filter((x) => Number(x.value) > 0).length : null,
       approvedBy: r.approvedBy ?? null,
     };
   });

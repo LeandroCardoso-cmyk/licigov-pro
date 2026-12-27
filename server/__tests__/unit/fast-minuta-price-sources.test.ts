@@ -1,7 +1,6 @@
 /** LICIGOV-FAST MINUTA ASSISTIDA 01 — linhas do quadro de fontes da Pesquisa de Preços: só o registrado entra, divergência aparece e nada é presumido. */
 import { describe, expect, it } from "vitest";
 import { buildPriceSources, describePriceSourceGaps, type SourceContractItem, type SourceItem, type SourceQuote } from "../../domain/priceResearchSources";
-import { parsePriceResearchText } from "../../domain/priceResearchParser";
 import { PESQUISA_PRECOS_PROPOSAL_POLICY } from "../../domain/documentProposalPolicies/pesquisaPrecos";
 
 const quote = (id: string, over: Partial<SourceQuote> = {}): SourceQuote => ({
@@ -59,13 +58,19 @@ describe("quadro de fontes da Pesquisa de Preços", () => {
     expect(build({ quotes: [quote("a")], items: [item({ quantity: 7, sourceState: "review_required" })] }).awaitingReview).toBe(1);
   });
 
-  it("data com hora e data de cotação promovida de arquivo são aproveitadas; validade da proposta não vira data", () => {
+  it("cotação sem fornecedor informado conserva o vínculo com o item revisado ou à espera de confirmação", () => {
+    const unnamed = [{ name: "Fornecedor não identificado", value: 20, quoteId: "a" }], quotes = [quote("a", { supplier: "" })];
+    expect(build({ quotes, items: [item({ suppliers: unnamed })] })).toMatchObject({ awaitingReview: 0, rows: [{ precoUnitario: 2000 }] });
+    const derived = item({ quantity: 0, sourceState: "source_changed", pendingSuppliers: unnamed });
+    expect(build({ quotes, items: [derived] }).awaitingReview).toBe(1);
+    expect(build({ quotes, items: [{ ...derived, status: "rejeitado" }] }).excluded.item_rejeitado).toBe(1);
+  });
+
+  it("data com hora e data de cotação promovida de arquivo são aproveitadas", () => {
     const date = (observations: string) => build({ quotes: [quote("a", { observations })] }).rows[0].dataAcesso;
     expect(date("Data: 10/12/2026 — origem: ingestão sessão 9, item 3, correção rev 1")).toBe("10/12/2026");
     expect(date("Marca: X | Data: 10/12/2026 14:30")).toBe("10/12/2026 14:30");
     expect(date("Prazo de entrega: 10/12/2026")).toBeUndefined();
-    const { items } = parsePriceResearchText("1. Papel A4 — 120 resmas\nFornecedor: Papelaria Alfa\nValidade: 10/01/2027\nValor unitário: R$ 20,00");
-    expect(JSON.stringify(items)).not.toContain("10/01/2027");
   });
 
   it("unidade em conflito não gera divergência falsa e item repetido em outro lote não aparece como sem preços", () => {

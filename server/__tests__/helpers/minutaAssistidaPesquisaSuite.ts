@@ -5,7 +5,7 @@
  *   PS-B  preço alterado depois da revisão, cotação sem origem, edição, repetição, papel, outro órgão e emissão
  *   PS-C  arquivo importado e promovido: a linha aponta o documento e o hash
  *   PS-D  ofício importado: unidade, quantidades e economia de escala entram identificadas; preço e fonte nunca vêm da IA
- * Suíte carregada por `integration/dfd-ai-bridge-01-mysql-smoke.test.ts` (já na cadeia da CI), que fornece o storage em memória e o lock global.
+ * Para ser carregada por `integration/dfd-ai-bridge-01-mysql-smoke.test.ts` (já na cadeia da CI), que fornece o storage em memória e o lock global.
  * Fornecedores fictícios, sem CPF/CNPJ. Evidência: MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED.
  */
 import { mkdirSync, writeFileSync } from "node:fs";

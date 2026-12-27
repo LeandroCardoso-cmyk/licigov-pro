@@ -7035,8 +7035,8 @@
     "semantic_hash": ""
   },
   "server/db/procurement.ts": {
-    "mtime": 1798398629.0613322,
-    "ast_hash": "262ee21d8ce046d6bf457a6cb2f6233a",
+    "mtime": 1798399276.5827868,
+    "ast_hash": "9262491c9ea59a199c059bf3f040ef25",
     "semantic_hash": ""
   },
   "server/db/procurementContext.ts": {
@@ -14985,8 +14985,8 @@
     "semantic_hash": ""
   },
   "server/domain/priceResearchParser.ts": {
-    "mtime": 1798398703.723385,
-    "ast_hash": "7b29d0d4aa110d69648d177a310f11ad",
+    "mtime": 1798399276.5302498,
+    "ast_hash": "a8e03a839a5f3164252db4128cbbd2ce",
     "semantic_hash": ""
   },
   "server/__tests__/unit/m8-dfd-justification-contract.test.ts": {
@@ -19155,8 +19155,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/dfd-ai-bridge-01-mysql-smoke.test.ts": {
-    "mtime": 1798398128.7140656,
-    "ast_hash": "4112a8102b69f005866a999bd1118b85",
+    "mtime": 1798399276.5302498,
+    "ast_hash": "88133a7d54673fd2ffe005dfc6a6c491",
     "semantic_hash": ""
   },
   "server/domain/dfdFieldProposalContract.ts": {
@@ -19420,8 +19420,8 @@
     "semantic_hash": ""
   },
   "server/domain/documentProposalPolicies/pesquisaPrecos.ts": {
-    "mtime": 1798398629.0624993,
-    "ast_hash": "8a775fbd460baf0626e2b802daac61bd",
+    "mtime": 1798399276.5843,
+    "ast_hash": "48051f96cd18372bd77eb24784ddaa45",
     "semantic_hash": ""
   },
   "server/domain/documentProposalPolicies/tr.ts": {
@@ -19455,28 +19455,28 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/minutaAssistidaPesquisaSuite.ts": {
-    "mtime": 1798398703.7258837,
-    "ast_hash": "4df458df66471146d323e7700b07d545",
+    "mtime": 1798399276.5850728,
+    "ast_hash": "217649694d6f4e03a11cbea4f863908d",
     "semantic_hash": ""
   },
   "server/__tests__/unit/fast-minuta-price-sources.test.ts": {
-    "mtime": 1798398703.72497,
-    "ast_hash": "d2ffbe1e5aa0bd575d4b859f11b66616",
+    "mtime": 1798399276.5849211,
+    "ast_hash": "68a502b72953fc27780fdcb74e36bcf1",
     "semantic_hash": ""
   },
   "server/db/priceResearchSources.ts": {
-    "mtime": 1798397372.623068,
-    "ast_hash": "63a9b31ca4095ff47e8edc50becf7a58",
+    "mtime": 1798399276.5835805,
+    "ast_hash": "aac6a144e231c054483425d001e9227e",
     "semantic_hash": ""
   },
   "server/domain/priceResearchSources.ts": {
-    "mtime": 1798398629.059308,
-    "ast_hash": "96eb091ec9e3840c302114c3734b5491",
+    "mtime": 1798399276.5839612,
+    "ast_hash": "188995901107c5df456cdfac477ddf19",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/priceResearchSourcesService.ts": {
-    "mtime": 1798398629.0599844,
-    "ast_hash": "02c14d6f2d3f7a57ca36f21a8c5be0b8",
+    "mtime": 1798399276.5837653,
+    "ast_hash": "285748c959975238f80ef516a81e3e0d",
     "semantic_hash": ""
   }
 }

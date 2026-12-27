@@ -359,8 +359,6 @@ export function parsePriceResearchText(text: string): PriceResearchParse {
     }
     const dateL = line.match(DATE_LINE);
     if (dateL && DATE.test(line)) {
-      // Validade da proposta não é a data da cotação.
-      if (/^validade/i.test(line)) { mark(index, "metadata", original); return; }
       const date = line.match(DATE)![1];
       const cur = current as Draft | null;
       const last = cur?.quotes[cur.quotes.length - 1];

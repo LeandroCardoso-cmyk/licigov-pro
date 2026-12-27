@@ -47,6 +47,8 @@ export interface PriceSources {
 const MIN_PRICES = 3;
 /** Valores técnicos gravados pela importação: não são a fonte pesquisada. */
 const TECHNICAL_SOURCE = /^(?:import:.*|colar|manual|pdf|docx|xlsx|xls|csv|ocr|native)?$/i;
+/** Nome que a materialização do item grava quando a cotação não traz fornecedor. */
+const UNNAMED_SUPPLIER = "Fornecedor não identificado";
 const RECORDED_DATE = /^Data: (\d{1,2}\/\d{1,2}\/\d{2,4}(?:,? (?:às )?\d{1,2}[:h]\d{2})?|\d{4}-\d{2}-\d{2})$/;
 
 const flat = (s: string): string => s.replace(/\s+/g, " ").trim();
@@ -71,7 +73,7 @@ export function buildPriceSources(p: {
   const byKey = new Map(items.map((i) => [intelligentItemLogicalKey(i), i]));
   /** Mesma linha importada, com o fornecedor, o preço e a unidade que o item conhece. Só o id não basta: a correção da pesquisa o reaproveita. */
   const holds = (i: SourceItem, list: readonly IntelligentItemSupplier[] | undefined, q: SourceQuote): boolean => canonicalUnit(i.unit) === canonicalUnit(q.unit)
-    && !!list?.some((s) => s.quoteId === q.id && flat(s.name) === flat(q.supplier) && reaisToCents(s.value) === q.valueCents);
+    && !!list?.some((s) => s.quoteId === q.id && flat(s.name) === (flat(q.supplier) || UNNAMED_SUPPLIER) && reaisToCents(s.value) === q.valueCents);
   const linkOf = (q: SourceQuote): { readonly item?: SourceItem; readonly changed: boolean } => {
     const own = byKey.get(intelligentItemLogicalKey(q));
     const reviewed = own && holds(own, own.suppliers, q) ? own : items.find((i) => holds(i, i.suppliers, q));

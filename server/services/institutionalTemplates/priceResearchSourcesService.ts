@@ -1,6 +1,5 @@
 /** Fontes da Pesquisa de Preços a partir do cadastro: a MESMA leitura para a minuta e para a sugestão da tela. Nada é gravado. */
-import { listPriceSourceQuotes, listPriceSourceResearches } from "../../db/priceResearchSources";
-import { listIntelligentItems } from "../../db/procurement";
+import { listPriceSourceItems, listPriceSourceQuotes, listPriceSourceResearches } from "../../db/priceResearchSources";
 import { buildPriceSources, type PriceSources } from "../../domain/priceResearchSources";
 import { resolveProcurementContext } from "../canonicalContextService";
 
@@ -8,7 +7,7 @@ export async function loadPriceSources(organizationId: number, processId: string
   const quotes = await listPriceSourceQuotes(organizationId, processId);
   if (quotes.length === 0) return null;
   const [items, researches, ctx] = await Promise.all([
-    listIntelligentItems(processId, organizationId), listPriceSourceResearches(organizationId, processId), resolveProcurementContext({ organizationId, processId }),
+    listPriceSourceItems(organizationId, processId), listPriceSourceResearches(organizationId, processId), resolveProcurementContext({ organizationId, processId }),
   ]);
   return buildPriceSources({
     quotes, items, researches,
