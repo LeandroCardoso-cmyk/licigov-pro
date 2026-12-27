@@ -1,0 +1,24 @@
+/** Contrato das regras de afirmação não comprovada (`unprovenClaims.ts`). */
+export type ClaimValues = Readonly<Record<string, unknown>>;
+
+export interface UnprovenClaim {
+  /** Trecho EXATO do modelo, contido em um único texto do parágrafo. */
+  readonly claim: string;
+  /** O que falta registrar (sem colchetes e sem repetir a afirmação como fato). */
+  readonly missing: string;
+  /** Texto do modelo que precisa continuar antes ou depois do marcador para a frase seguir legível. */
+  readonly before?: string;
+  readonly after?: string;
+  /** Há registro que sustenta o trecho? Só valores canônicos; na dúvida, `false`. */
+  readonly proven: (values: ClaimValues) => boolean;
+}
+
+export interface UnprovenClaimRule {
+  /** Texto achatado EXATO do parágrafo no modelo (`flattenInline`). */
+  readonly paragraph: string;
+  readonly claims: readonly UnprovenClaim[];
+}
+
+/** Valor efetivamente registrado (texto em branco e quadro vazio não contam). */
+export const isRecorded = (v: unknown): boolean =>
+  v !== undefined && v !== null && (typeof v !== "string" || v.trim() !== "") && (!Array.isArray(v) || v.length > 0);

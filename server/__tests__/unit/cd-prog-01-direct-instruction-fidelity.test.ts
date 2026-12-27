@@ -142,12 +142,12 @@ describe("CD-PROG-01 — candidata derivada, governada e isolada", () => {
 });
 
 describe("CD-PROG-01 — aceite de fidelidade (cenário CD01 incompleto × fatos registrados)", () => {
-  it("reprodução: a DR01 afirma, sem registro, consultas/certidões/declarações e habilitação", () => {
+  it("a DR01 publicada (texto fixo intacto) deixa de afirmar, sem registro, consultas/certidões/declarações e habilitação", () => {
     const r = compose(dr01, { mode: "PROGRESSIVE", absent: ABSENT, pins: false });
     if (!r.ok) throw new Error(JSON.stringify(r.issues).slice(0, 800));
     const t = r.value.content.text;
-    expect(t).toMatch(/Foram consultados o Cadastro Nacional/);
-    expect(t).toMatch(/O contratado declarou não incorrer/);
+    for (const re of UNPROVEN_CLAIMS) expect(t).not.toMatch(re);
+    expect(t).toMatch(/\[REVISAR: consultas ao CEIS e ao CNEP sem resultado registrado/);
   });
 
   it("candidata: nenhum fato positivo não comprovado; lacunas explícitas; sem referência fictícia; 8.2 como minuta do ato", () => {

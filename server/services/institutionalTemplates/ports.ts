@@ -251,6 +251,8 @@ export interface CanonicalReferencePort {
       readonly subjects?: { readonly contractId?: string; readonly legalOpinionId?: string };
       /** RELEASE-READINESS-01 (B) — tipo do documento composto (ex.: `dfd`): resolução canônica do número do PRÓPRIO DFD. */
       readonly documentKind?: string;
+      /** LICIGOV-FAST MINUTA PRIMEIRO — minuta progressiva com escopo `absentItems`; nunca informado na revalidação da emissão. */
+      readonly allowAbsentItems?: boolean;
     },
   ): Promise<Partial<Record<VariableSource2, CanonicalSourceSnapshot>>>;
   /**

@@ -112,16 +112,19 @@ export const DIRECT_PREPARATORY_KINDS: ReadonlySet<TemplateDocumentKind> = new S
  * DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — ampliação da MINUTA progressiva por tipo documental, decidida pelo servidor (nunca pelo cliente).
  * Instrução da Contratação Direta: o workspace não tem máquina de ciclo de vida (LIFECYCLE = dado governado pré-existente) e a instrução
  * é elaborada antes de TR/Pesquisa/ETP emitidos — citação ausente vira lacuna explícita. A emissão recompõe em STRICT sem escopo
- * (referências oficiais exatas, sem marcadores). Os demais tipos (Edital BLL, contrato, termos…) seguem exatamente como antes.
+ * (referências oficiais exatas, sem marcadores). O Edital recebe só `absentItems`; contrato, termos e parecer não têm ampliação.
  */
 const PROGRESSIVE_SCOPE: Partial<Record<TemplateDocumentKind, ProgressiveScope>> = {
   contr_direta: { absentDocumentRefs: true, governedLifecycle: true },
   // LICIGOV-FAST-UX-01 — preparação ≠ emissão: a MINUTA de Pesquisa/ETP/TR/Projeto Básico pode ser elaborada, visualizada, editada e exportada
   // antes de os documentos citados (DFD/Pesquisa/ETP) serem emitidos. A citação ausente vira lacuna EXPLÍCITA ([REVISAR: referência ao …]) —
   // o número do DFD (dado governado do ciclo) ausente também é lacuna; nenhum pin oficial é criado nem presumido; a EMISSÃO recompõe em STRICT sem escopo (referência oficial exata + sem marcadores).
+  // `absentItems` (LICIGOV-FAST MINUTA PRIMEIRO): ETP, TR e Edital admitem MINUTA antes do cadastro dos itens
+  // (HD-01-A, decisão do Owner de 27/12/2026); a emissão continua exigindo os itens. A Pesquisa de Preços fica fora: sem itens não há o que pesquisar.
   pesquisa_precos: { absentDocumentRefs: true, governedLifecycle: true },
-  etp: { absentDocumentRefs: true, governedLifecycle: true },
-  tr: { absentDocumentRefs: true, governedLifecycle: true },
+  etp: { absentDocumentRefs: true, governedLifecycle: true, absentItems: true },
+  tr: { absentDocumentRefs: true, governedLifecycle: true, absentItems: true },
+  edital: { absentItems: true },
   projeto_basico: { absentDocumentRefs: true, governedLifecycle: true },
 };
 export function progressiveScopeFor(kind: TemplateDocumentKind): ProgressiveScope | undefined {
@@ -253,6 +256,8 @@ async function loadCanonicalInputs(
   subjects?: DocumentSubjectPins,
   /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — geração de MINUTA com `absentDocumentRefs`: só os pins informados são lidos/validados. */
   deferAbsentReferences = false,
+  /** LICIGOV-FAST MINUTA PRIMEIRO — escopo `absentItems` da MINUTA (geração e inspeção); a revalidação da emissão nunca o informa. */
+  allowAbsentItems = false,
 ) {
   const needs = templateRequirementsAny(t.revision.ast);
   // PROMPT 14.3 — cada `docRef` tem UMA autoridade: a minuta EXATA (preliminar) quando a pessoa a escolheu, senão o documento oficial.
@@ -299,7 +304,7 @@ async function loadCanonicalInputs(
     .map(([src]) => src));
   const sources = await ports.canonical.resolveSources(
     organizationId, subjectId, requiredSources(t.revision, t.catalog).filter((s) => !conditionalSubjectSources.has(s)), t.catalog, officialDocuments,
-    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}), documentKind: t.identity.documentKind },
+    { pinned: officialPins !== undefined, ...(prelimKinds.length ? { preliminary: preliminaryDocuments } : {}), ...(subjects ? { subjects } : {}), documentKind: t.identity.documentKind, ...(allowAbsentItems ? { allowAbsentItems } : {}) },
   );
   return { sources, officialDocuments, preliminaryDocuments, identityFingerprint };
 }
@@ -535,7 +540,7 @@ async function prepareComposition(params: GenerateTemplatedDocumentParams, ports
   const subjectKey = subjectKeyFor(params.documentType, params.subjects);
   const [canonical, generatedDocumentId] = await Promise.all([
     loadCanonicalInputs(ports, params.organizationId, params.subjectId, t, params.officialPins ?? {}, params.preliminaryPins, params.subjects,
-      progressiveScopeFor(params.documentKind)?.absentDocumentRefs === true),
+      progressiveScopeFor(params.documentKind)?.absentDocumentRefs === true, progressiveScopeFor(params.documentKind)?.absentItems === true),
     ports.drafts.reserveDraftId(params.organizationId, params.subjectId, params.documentType, subjectKey),
   ]);
   const subjects = definedSubjects(params.subjects);
@@ -772,7 +777,8 @@ async function recompose(ports: TemplatePorts, organizationId: OrgId, subjectId:
   // documentos seguem a autoridade atual. A emissão desse M1 é recusada antes (PRELIMINARY_REFERENCE_NOT_ISSUABLE); aqui é só inspeção.
   const prelim = preliminaryPinsOf(m1);
   // Frente B — o sujeito pinado na composição vem do PRÓPRIO M1 (nunca "o contrato atual do processo"): revalidação sem SUBJECT_PIN_REQUIRED espúrio.
-  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t, undefined, prelim, m1.subjects);
+  const canonical = await loadCanonicalInputs(ports, organizationId, subjectId, t, undefined, prelim, m1.subjects, false,
+    mode === "PROGRESSIVE" && progressiveScopeFor(t.identity.documentKind)?.absentItems === true);
   return composeTemplate({
     organizationId, identity: t.identity, revision: t.revision, catalog: t.catalog,
     pin: { identityId: m1.templateIdentityId, revisionId: m1.templateRevisionId, semanticHash: m1.templateSemanticHash },

@@ -44,7 +44,7 @@ export function createCanonicalReferenceAdapter(): CanonicalReferencePort {
   return {
     structuredParamsDigest: async (organizationId, subjectId) => trParamsLedgerDigest(await listContextFacts(organizationId, subjectId)),
     async resolveSources(organizationId, subjectId, sources, catalog, official, opts) {
-      if (isCatalogV2(catalog)) return resolveSourcesV2({ organizationId, processId: subjectId, catalog, asOfDate: today(), ...(official ? { official } : {}), ...(opts?.pinned ? { pinned: true } : {}), ...(opts?.preliminary ? { preliminary: opts.preliminary } : {}), ...(opts?.subjects ? { subjects: opts.subjects } : {}), ...(opts?.documentKind ? { documentKind: opts.documentKind } : {}) }, sources);
+      if (isCatalogV2(catalog)) return resolveSourcesV2({ organizationId, processId: subjectId, catalog, asOfDate: today(), ...(official ? { official } : {}), ...(opts?.pinned ? { pinned: true } : {}), ...(opts?.preliminary ? { preliminary: opts.preliminary } : {}), ...(opts?.subjects ? { subjects: opts.subjects } : {}), ...(opts?.documentKind ? { documentKind: opts.documentKind } : {}), ...(opts?.allowAbsentItems ? { allowAbsentItems: true } : {}) }, sources);
       const out: Partial<Record<VariableSource2, CanonicalSourceSnapshot>> = {};
       for (const source of sources) {
         switch (source) {

@@ -4,17 +4,20 @@ import GovernedFieldsCapture, { type GovernedCapture } from "./GovernedFieldsCap
 import { dfdPendingSummary } from "./dfdDraftView";
 
 /**
- * LICIGOV-FAST-DFD-FRONTEND-01 — pendências do documento (DFD; desde a LICIGOV-FAST-PROCUREMENT-01, também ETP e TR) em um bloco compacto: resumo sempre visível; campos sob demanda, pela MESMA captura
+ * LICIGOV-FAST-DFD-FRONTEND-01 — pendências de qualquer documento elaborado pelo modelo (LICIGOV-FAST MINUTA PRIMEIRO) em um bloco compacto: resumo sempre visível; campos sob demanda, pela MESMA captura
  * governada das demais telas. Quando a falta impede a elaboração (BLOCKED no servidor), o bloco já vem aberto. Nada é dispensado aqui:
  * a emissão continua validada no servidor.
  */
 const NOTE = "Informe só o que falta: o valor fica no processo e é reutilizado pelos demais documentos. O que já está registrado entra na minuta sem nova digitação. Depois de registrar, recomponha a minuta para incluir os dados.";
 const SHOWN = 4;
 
-export default function DfdComplements({ kind = "dfd", processId, governed, gaps, blocked, onRecorded }: {
-  kind?: "dfd" | "etp" | "tr"; processId: string; governed: GovernedCapture | null;
+export default function DfdComplements({ kind = "dfd", processId, governed, gaps, blocked, onRecorded, target = {}, disabled = false }: {
+  kind?: string; processId: string; governed: GovernedCapture | null;
   gaps: { readonly missingValues: readonly string[]; readonly pendingDecisions: readonly string[]; readonly missingTableCells: readonly string[] } | null;
   blocked: boolean; onRecorded: () => void | Promise<unknown>;
+  /** Registro próprio do contrato, quando os dados não são do processo. */
+  target?: { readonly extinctionContractId?: string; readonly minuteContractId?: string };
+  disabled?: boolean;
 }) {
   const [open, setOpen] = React.useState(blocked);
   // Aberto por bloqueio, permanece aberto até a pessoa recolher (não some no meio do preenchimento).
@@ -35,7 +38,7 @@ export default function DfdComplements({ kind = "dfd", processId, governed, gaps
         {[...new Set(p.elsewhere.map((e) => e.where))].map((where) => (
           <p key={where ?? ""} className="text-xs text-muted-foreground">{where ?? "Sem campo nesta tela"}: {p.elsewhere.filter((e) => e.where === where).map((e) => e.label).join("; ")}.</p>
         ))}
-        {governed && governed.blockingFields.length > 0 && <GovernedFieldsCapture processId={processId} governed={governed} onRecorded={onRecorded} testId={`bound-template-capture-${kind}`} note={NOTE} />}
+        {governed && governed.blockingFields.length > 0 && <GovernedFieldsCapture processId={processId} governed={governed} onRecorded={onRecorded} testId={`bound-template-capture-${kind}`} note={Object.keys(target).length > 0 ? undefined : NOTE} disabled={disabled} {...target} />}
       </Disclosure>
     </div>
   );

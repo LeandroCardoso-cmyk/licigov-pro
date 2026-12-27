@@ -1,0 +1,66 @@
+/** LICIGOV-FAST MINUTA PRIMEIRO — base comum: decisão pendente, processo sem itens e afirmação sem registro na minuta. */
+import { describe, expect, it } from "vitest";
+import type { Inline2 } from "../../domain/institutionalTemplates/ast2";
+import { flattenInline } from "../../domain/institutionalTemplates/candidateDerivation";
+import { guardUnprovenClaims, UNPROVEN_CLAIM_RULES, type ClaimValues } from "../../domain/institutionalTemplates/unprovenClaims";
+import { MODEL_PACKAGES } from "../../services/institutionalTemplates/modelPackages";
+
+const paragraphs = (ast: unknown): Inline2[][] => {
+  const out: Inline2[][] = [];
+  JSON.stringify(ast, (_k, v) => { if (v && v.t === "paragraph") out.push(v.inline); return v; });
+  return out;
+};
+const texts = (inline: readonly Inline2[]): string[] => inline.flatMap((x) => (x.t === "text" ? [x.v] : x.t === "strong" || x.t === "em" ? texts(x.v) : []));
+const all = MODEL_PACKAGES.flatMap((p) => paragraphs(p.ast));
+const ruleOf = (start: string) => UNPROVEN_CLAIM_RULES.find((r) => r.paragraph.startsWith(start))!;
+const render = (start: string, values: ClaimValues): string => {
+  const rule = ruleOf(start);
+  return flattenInline(guardUnprovenClaims(all.find((i) => flattenInline(i) === rule.paragraph)!, values));
+};
+const row = (documento: string, situacao = "Sem registro") => ({ documento, emissor: "Portal sintético", numeroVerificacao: "V-1", emissao: "2026-12-10", validade: "2027-01-10", situacao });
+const quadro = (...rows: unknown[]) => ({ "cd.quadroHabilitacao": rows });
+
+describe("afirmação sem registro", () => {
+  it("toda regra aponta para parágrafo real de modelo e cada trecho existe uma única vez, inteiro, em um texto do parágrafo", () => {
+    for (const rule of UNPROVEN_CLAIM_RULES) {
+      const inline = all.find((i) => flattenInline(i) === rule.paragraph);
+      expect(inline, rule.paragraph.slice(0, 80)).toBeDefined();
+      for (const c of rule.claims) expect(texts(inline!).join("\u0000").split(c.claim)).toHaveLength(2);
+    }
+    expect(new Set(UNPROVEN_CLAIM_RULES.map((r) => r.paragraph)).size).toBe(UNPROVEN_CLAIM_RULES.length);
+  });
+
+  it("sem nenhum valor, cada trecho vira marcador que bloqueia a emissão; variáveis do parágrafo são preservadas", () => {
+    for (const rule of UNPROVEN_CLAIM_RULES) {
+      const out = render(rule.paragraph, {});
+      for (const c of rule.claims) expect(out).not.toContain(c.claim);
+      expect(out.match(/\[REVISAR: [^\]\n]+\]/g)).toHaveLength(rule.claims.length);
+      expect(out.match(/\{\{[^}]+\}\}/g)).toEqual(rule.paragraph.match(/\{\{[^}]+\}\}/g));
+    }
+  });
+
+  it("CEIS/CNEP: só o resultado registrado e sem impedimento mantém o texto; ocorrência, linha incompleta ou uma só consulta não bastam", () => {
+    const claim = "Foram consultados o Cadastro";
+    expect(render(claim, quadro(row("Consulta CEIS"), row("Consulta CNEP", "Nada consta")))).toContain("sem registro de sanção que impeça a contratação");
+    for (const v of [quadro(row("Consulta CEIS")), quadro(row("Consulta CEIS"), row("Consulta CNEP", "Consta sanção vigente")), quadro(row("Consulta CEIS/CNEP", "Consta registro")), quadro({ ...row("Consulta CEIS/CNEP"), numeroVerificacao: undefined }), quadro({ ...row("Consulta CEIS/CNEP"), situacao: "" })])
+      expect(render(claim, v)).not.toContain("Foram consultados");
+    // a consulta comprovada não comprova as certidões
+    expect(render(claim, quadro(row("Consulta CEIS/CNEP")))).toMatch(/Foram consultados.*; \[REVISAR: certidões/);
+  });
+
+  it("declaração, habilitação e fracionamento dependem do próprio registro", () => {
+    expect(render("O contratado declarou", quadro(row("Certidão federal", "Regular")))).toContain("[REVISAR: declarações");
+    expect(render("O contratado declarou", quadro(row("Declaração de inexistência de impedimentos do art. 14", "Apresentada"), row("Declaração de reserva de cargos", "Apresentada")))).toContain("O contratado declarou não incorrer");
+    expect(render("O contratado comprovou", quadro(row("Certidão federal", "Vencida")))).toContain("[REVISAR: habilitação");
+    expect(render("O contratado comprovou", quadro(row("Certidão federal", "Regular")))).toContain("O contratado comprovou");
+    const v = (total: number) => ({ "cd.somatorioExercicio": 100, "cd.totalExercicioComContratacao": total, "normativo.limiteDispensaAplicavel": 500 });
+    expect(render("Dispensa em razão", v(400))).toContain("Não houve fracionamento de despesa.");
+    expect(render("Dispensa em razão", v(501))).not.toContain("Não houve fracionamento");
+    expect(render("Dispensa em razão", v(50))).not.toContain("Não houve fracionamento");
+  });
+
+  it("parágrafo que não é exatamente o do modelo fica intacto", () => {
+    const edited: Inline2[] = [{ t: "text", v: "Foram consultados o CEIS e o CNEP em data informada pela pessoa." }];
+    expect(guardUnprovenClaims(edited, {})).toBe(edited);
+  });
+});

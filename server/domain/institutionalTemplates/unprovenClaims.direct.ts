@@ -1,0 +1,107 @@
+/**
+ * Afirmações de fato do modelo da Instrução da Contratação Direta e o registro que as sustenta (P1 do HOM-FAST-UI-436).
+ * A fonte é sempre a governada que já existe: quadro de habilitação, manifestação da contabilidade, justificativa do preço e somatório do exercício.
+ */
+import { isRecorded, type ClaimValues, type UnprovenClaim, type UnprovenClaimRule } from "./unprovenClaimTypes";
+
+type Row = Readonly<Record<string, unknown>>;
+const normalized = (v: unknown): string => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Linhas completas do quadro: sem número de verificação, data ou situação, a linha ainda não comprova nada. */
+const COLUMNS = ["documento", "emissor", "numeroVerificacao", "emissao", "validade", "situacao"] as const;
+const completeRows = (v: ClaimValues): Row[] => {
+  const rows = v["cd.quadroHabilitacao"];
+  return Array.isArray(rows) ? (rows as Row[]).filter((r) => COLUMNS.every((k) => isRecorded(r[k]))) : [];
+};
+/** Situações que, por si, afastam impedimento. Redação diferente destas fica para a pessoa. */
+const CLEAR = /^(sem registro|sem sancao|sem sancoes|sem ocorrencia|nada consta|nao consta|negativa|regular)\b/;
+const clear = (r: Row): boolean => CLEAR.test(normalized(r.situacao).trim());
+const NOT_VALID = /\b(vencid|irregular|invalid|pendente|nao apresentad|nao conferid|positiva(?! com efeito))/;
+const hasRow = (v: ClaimValues, test: RegExp, ok: (r: Row) => boolean = () => true): boolean => completeRows(v).some((r) => test.test(normalized(r.documento)) && ok(r));
+
+const recorded = (name: string) => (v: ClaimValues): boolean => isRecorded(v[name]);
+const cents = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+/** Somatório, total e limite registrados, com total coerente e dentro do limite. */
+const withinLimit = (v: ClaimValues): boolean => {
+  const [spent, total, limit] = ["cd.somatorioExercicio", "cd.totalExercicioComContratacao", "normativo.limiteDispensaAplicavel"].map((n) => cents(v[n]));
+  return spent !== undefined && total !== undefined && limit !== undefined && total >= spent && total <= limit;
+};
+const claim = (c: UnprovenClaim): UnprovenClaim => Object.freeze(c);
+
+export const DIRECT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.freeze([
+  {
+    paragraph: "A despesa é compatível com a previsão de recursos orçamentários e correrá à conta da dotação {{julgamento.dotacaoOrcamentaria}} — Fonte de recursos: {{julgamento.fonteRecursos}}, conforme manifestação do setor de contabilidade {{cd.referenciaDisponibilidadeOrcamentaria}}.",
+    claims: [claim({
+      claim: "A despesa é compatível com a previsão de recursos orçamentários e correrá", after: " A despesa correrá",
+      missing: "compatibilidade orçamentária da despesa ainda sem manifestação da contabilidade registrada", proven: recorded("cd.referenciaDisponibilidadeOrcamentaria"),
+    })],
+  },
+  {
+    paragraph: "O contratado comprovou os requisitos de habilitação e a qualificação mínima necessária, com os seguintes documentos, válidos na data deste Termo:",
+    claims: [claim({
+      claim: "O contratado comprovou os requisitos de habilitação e a qualificação mínima necessária, com os seguintes documentos, válidos na data deste Termo:",
+      before: "Documentos de habilitação do contratado: ", missing: "habilitação ainda sem documentos completos e válidos registrados no processo",
+      proven: (v) => {
+        const all = v["cd.quadroHabilitacao"];
+        const rows = completeRows(v);
+        return Array.isArray(all) && all.length > 0 && rows.length === all.length && rows.every((r) => !NOT_VALID.test(normalized(r.situacao)));
+      },
+    })],
+  },
+  {
+    paragraph: "Foram consultados o Cadastro Nacional de Empresas Inidôneas e Suspensas (CEIS) e o Cadastro Nacional de Empresas Punidas (CNEP), sem registro de sanção que impeça a contratação, e emitidas as certidões de que trata o art. 91, § 4º, da Lei nº 14.133/2021.",
+    claims: [
+      claim({
+        claim: "Foram consultados o Cadastro Nacional de Empresas Inidôneas e Suspensas (CEIS) e o Cadastro Nacional de Empresas Punidas (CNEP), sem registro de sanção que impeça a contratação",
+        missing: "consultas ao CEIS e ao CNEP sem resultado registrado no processo; realizar e registrar no quadro de habilitação",
+        proven: (v) => hasRow(v, /\bceis\b/, clear) && hasRow(v, /\bcnep\b/, clear),
+      }),
+      claim({
+        claim: ", e emitidas as certidões de que trata o art. 91, § 4º, da Lei nº 14.133/2021", before: "; ",
+        missing: "certidões do art. 91, § 4º, da Lei nº 14.133/2021 (inidoneidade, impedimento e débitos trabalhistas) sem registro no processo",
+        proven: (v) => hasRow(v, /inidone/, clear) && hasRow(v, /impediment/, clear) && hasRow(v, /trabalhist|\bcndt\b/, clear),
+      }),
+    ],
+  },
+  {
+    paragraph: "O contratado declarou não incorrer nos impedimentos do art. 14 da Lei nº 14.133/2021 e cumprir a reserva de cargos e as demais exigências legais aplicáveis.",
+    claims: [claim({
+      claim: "O contratado declarou não incorrer nos impedimentos do art. 14 da Lei nº 14.133/2021 e cumprir a reserva de cargos e as demais exigências legais aplicáveis",
+      missing: "declarações do contratado (impedimentos do art. 14 da Lei nº 14.133/2021, reserva de cargos e demais exigências legais) sem registro no processo",
+      proven: (v) => hasRow(v, /declara.*(impediment|art\.? ?14)/) && hasRow(v, /declara.*reserva de cargos/),
+    })],
+  },
+  {
+    paragraph: "O preço contratado, de {{cd.valorContratacao}}, é compatível com o valor estimado na pesquisa de preços e com os praticados pelo mercado, pelas seguintes razões: {{cd.justificativaPreco}}.",
+    claims: [claim({
+      claim: ", é compatível com o valor estimado na pesquisa de preços e com os praticados pelo mercado, pelas seguintes razões: ", before: ": ", after: " Razões: ",
+      missing: "compatibilidade do preço com a pesquisa e com o mercado ainda sem justificativa registrada", proven: (v) => isRecorded(v["cd.justificativaPreco"]) && isRecorded(v["cd.valorContratacao"]),
+    })],
+  },
+  {
+    paragraph: "Dispensa em razão do valor (art. 75, {{cd.incisoDispensaValor}}). O valor da contratação está dentro do limite de {{normativo.limiteDispensaAplicavel}}, atualizado pelo {{normativo.atoAtualizacaoLimites}}. Para a aferição do limite, foi considerado o somatório do que já foi despendido no exercício pela unidade gestora com objetos de mesma natureza, entendidos como os do mesmo ramo de atividade, no valor de {{cd.somatorioExercicio}}, que, acrescido desta contratação, totaliza {{cd.totalExercicioComContratacao}}. Não houve fracionamento de despesa.",
+    claims: [
+      claim({ claim: "O valor da contratação está dentro do limite de ", after: " Limite: ", missing: "enquadramento do valor no limite legal ainda não demonstrado com os valores do exercício", proven: withinLimit }),
+      claim({ claim: "Não houve fracionamento de despesa", missing: "ausência de fracionamento de despesa ainda não demonstrada com o somatório do exercício", proven: withinLimit }),
+    ],
+  },
+  {
+    paragraph: "Dispensa de licitação ({{processo.fundamentoContratacaoDireta}}). Os requisitos da hipótese legal estão atendidos, conforme a demonstração a seguir, com os documentos indicados: {{cd.demonstracaoRequisitos}}.",
+    claims: [claim({
+      claim: "Os requisitos da hipótese legal estão atendidos, conforme a demonstração a seguir, com os documentos indicados: ", after: " Demonstração: ",
+      missing: "atendimento dos requisitos da hipótese legal ainda sem demonstração registrada", proven: recorded("cd.demonstracaoRequisitos"),
+    })],
+  },
+  {
+    paragraph: "Inexigibilidade — fornecedor exclusivo (art. 74, I). O objeto só pode ser fornecido por produtor, empresa ou representante comercial exclusivo, conforme {{cd.documentoExclusividade}}. A exclusividade refere-se ao objeto definido pela necessidade da Administração, sem preferência por marca específica, e foi verificada quanto à autenticidade e à abrangência territorial.",
+    claims: [
+      claim({
+        claim: "O objeto só pode ser fornecido por produtor, empresa ou representante comercial exclusivo, conforme ", after: " Documento: ",
+        missing: "exclusividade do fornecedor ainda sem documento registrado", proven: recorded("cd.documentoExclusividade"),
+      }),
+      claim({
+        claim: ", e foi verificada quanto à autenticidade e à abrangência territorial", before: "; ",
+        missing: "autenticidade e abrangência territorial da exclusividade a verificar", proven: recorded("cd.documentoExclusividade"),
+      }),
+    ],
+  },
+]);

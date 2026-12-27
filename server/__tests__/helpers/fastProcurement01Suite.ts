@@ -187,10 +187,11 @@ export const fastProcurementSuite = (STORED: ReadonlyMap<string, Buffer>) => des
     expect(dfd.reused).toEqual([]);
     await compose(op, p, "dfd");
 
-    // ETP: a decisão que controla o texto é a única coisa que impede elaborar; nada é decidido pelo sistema.
+    // ETP: a decisão ainda não tomada não impede a minuta; continua pendente e nada é decidido pelo sistema.
     const etp0 = await view(op, p, "etp");
-    expect(etp0.canCompose).toBe(false);
-    expect(etp0.governed.blockingFields.map((f: any) => f.name)).toEqual(["decisao.dfdContratacoesVinculadas"]);
+    expect(etp0.canCompose).toBe(true);
+    expect(etp0.preflight.pendingDecisions).toContain("decisao.dfdContratacoesVinculadas");
+    expect(etp0.governed.blockingFields.map((f: any) => f.name)).toContain("decisao.dfdContratacoesVinculadas");
     await fill(mgr, p, "etp", (f) => f.name === "decisao.dfdContratacoesVinculadas");
     const etp1 = await view(op, p, "etp");
     const offered = etp1.governed.blockingFields.filter((f: any) => f.suggestedValue);

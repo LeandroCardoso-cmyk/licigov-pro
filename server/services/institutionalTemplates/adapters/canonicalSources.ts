@@ -77,6 +77,8 @@ export interface SourceReadContext {
   readonly subjects?: DocumentSubjectPins;
   /** RELEASE-READINESS-01 (B) — tipo do documento composto; `dfd` ⇒ o número do PRÓPRIO DFD é o número canônico do DFD do processo. */
   readonly documentKind?: string;
+  /** LICIGOV-FAST MINUTA PRIMEIRO — só na composição da MINUTA (escopo `absentItems`): processo sem nenhum item não interrompe a leitura das fontes. */
+  readonly allowAbsentItems?: boolean;
 }
 
 /** DOC-MODELS (Frente C) — ids EXATOS dos sujeitos documentais próprios (Contract Workspace / workspace do parecer) do órgão. */
@@ -219,6 +221,8 @@ async function itemRows(rc: SourceReadContext, disclosure: BudgetDisclosure | nu
   const ctx = await resolveProcurementContext({ organizationId: rc.organizationId, processId: rc.processId }).catch(() => {
     throw unavailable("ITEMS", "PROCESS_NOT_FOUND", "processo inexistente nesta organização");
   });
+  // Minuta de processo ainda sem itens: quadro vazio ⇒ fonte ausente ⇒ lacuna explícita no composer. Nada é inventado; a emissão recusa.
+  if (ctx.items.length === 0 && rc.allowAbsentItems) return [];
   if (ctx.items.length === 0) throw unavailable("ITEMS", "CANONICAL_ITEMS_REQUIRED", "o processo não possui Itens da contratação canônicos (HD-01)");
   const { approvedItems } = await loadApprovedContextItems({ organizationId: rc.organizationId, processId: rc.processId });
   const { items, state } = canonicalDocumentItems(ctx, approvedItems);
