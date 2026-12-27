@@ -13,9 +13,10 @@ import { authorityEntryOf, type EntryPoint } from "../../domain/institutionalTem
 import type { VariableCatalog2, VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { listContextFacts } from "../../db/procurementContext";
 import { ADJUDICATION_DECISION_TEXT, adjudicationFormSelection } from "../../domain/adjudicationFormSelection";
-import { listProcessQuotesForSources } from "../../db/procurement";
+import { describePriceSourceGaps } from "../../domain/priceResearchSources";
 import { DOCUMENT_PROPOSAL_PROFILES, divergentRegisteredTexts, registeredTextFor } from "../../domain/documentFieldProposals";
 import { TR_ADJUDICATION_VARIABLE } from "./editalContextReuse";
+import { loadPriceSources } from "./priceResearchSourcesService";
 import { ART23_PARAMETROS, PP_QUADRO_FONTES, PP_QUADRO_PARAMETROS } from "../../../shared/ppTableRules";
 
 const EVIDENCE_PATHS: readonly string[] = [...new Set(Object.values(DOCUMENT_PROPOSAL_PROFILES).flatMap((p) => p.evidence.map((e) => e.path)))];
@@ -169,15 +170,12 @@ async function suggestionsFor(name: string, organizationId: number, processId: s
     return { suggestedRows: ART23_PARAMETROS.map((p) => ({ inciso: p.inciso, parametro: p.parametro })), suggestionNote: "Estrutura do art. 23, § 1º. Informe, em cada inciso, se o parâmetro foi utilizado." };
   }
   if (name === PP_QUADRO_FONTES) {
-    const q = await listProcessQuotesForSources(organizationId, processId).catch(() => ({ rows: [], excludedFictitious: 0 }));
-    if (q.rows.length === 0) return {};
-    const note = `Cotações já cadastradas no processo (declaradas, não verificadas): ${q.rows.length}.${q.excludedFictitious ? ` ${q.excludedFictitious} declarada(s) fictícia(s) não foram sugeridas.` : ""} Complete inciso, data de acesso e documento de suporte.`;
+    const sources = await loadPriceSources(organizationId, processId).catch(() => null);
+    if (!sources || sources.rows.length === 0) return {};
+    const gaps = describePriceSourceGaps(sources, "foram sugeridas");
     return {
-      suggestedRows: q.rows.map((r, i) => ({
-        numero: String(i + 1), item: r.description, fonte: r.supplier,
-        ...(r.valueCents > 0 ? { precoUnitario: r.valueCents } : {}),
-      })),
-      suggestionNote: note,
+      suggestedRows: sources.rows.map((r) => ({ ...r })),
+      suggestionNote: `Cotações já cadastradas no processo (declaradas, não verificadas): ${sources.rows.length}.${gaps ? ` ${gaps}.` : ""} Complete o que faltar: inciso, data de acesso, documento de suporte e situação.`,
     };
   }
   return {};

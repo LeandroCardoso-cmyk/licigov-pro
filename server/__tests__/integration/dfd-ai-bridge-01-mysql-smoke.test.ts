@@ -44,6 +44,7 @@ import { createTemplateCompositionPorts, createTemplateWorkflowPorts } from "../
 import { configureTemplateCompositionPorts, configureTemplateWorkflowPorts } from "../../services/institutionalTemplates/portsRegistry";
 import { fastMinutaPrimeiroProcurementSuite } from "../helpers/fastMinutaPrimeiroProcurementSuite";
 import { fastProcurementSuite } from "../helpers/fastProcurement01Suite";
+import { minutaAssistidaPesquisaSuite } from "../helpers/minutaAssistidaPesquisaSuite";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
 import { cleanupOrgs, decision, setFlag, syntheticCnpj } from "../helpers/institutionalTemplatesE2eWorld";
 
@@ -494,3 +495,6 @@ fastProcurementSuite(STORED);
 
 // LICIGOV-FAST MINUTA PRIMEIRO — primeira minuta de cada documento com o que o processo já tem.
 fastMinutaPrimeiroProcurementSuite(STORED);
+
+// LICIGOV-FAST MINUTA ASSISTIDA 01 — Pesquisa de Preços: cotações, evidência documental e ofício na primeira minuta.
+minutaAssistidaPesquisaSuite(STORED);
