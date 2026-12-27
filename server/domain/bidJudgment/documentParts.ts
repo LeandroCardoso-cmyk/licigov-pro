@@ -4,7 +4,7 @@
  * Uma página pode trazer dois documentos, a guia de um terceiro ou o protocolo do pedido. Por isso cada dado é lido só dentro
  * do próprio documento, e cada documento tem um único tipo. Sinal contraditório vira dúvida: nunca se escolhe o lado favorável.
  */
-import { addDays, cnpjRoot, cnpjsIn, datesIn, findAll, foldKeep, formatCnpj, formatDate, rx } from "./textTools";
+import { addDays, cnpjRoot, cnpjsIn, datesIn, daysBetween, findAll, foldKeep, formatCnpj, formatDate, rx } from "./textTools";
 import type { Bidder, Finding, PageText, RequirementKind } from "./types";
 
 export type Check = Finding["checks"][number];
@@ -26,13 +26,15 @@ interface Line { readonly at: number; readonly raw: string; readonly f: string }
 const linesOf = (t: string): Line[] => { let at = 0; return t.split("\n").map((raw) => { const l = { at, raw, f: foldKeep(raw).trim() }; at += raw.length + 1; return l; }); };
 const lead = "^[^a-z0-9]{0,4}";
 const CERTIFICATE_TITLE = new RegExp(`${lead}(certidao|certificado|cndt?\\b|crf\\b)`);
-const CERTIFICATE_WORDS = /negativa|positiva|regularidade|debito|falencia|recuperacao judicial|concordata|registro|quitacao|distribui|tributos|judicial|civel/;
+const CERTIFICATE_WORDS = /negativa|positiva|regularidade|debito|nada consta|falencia|recuperacao judicial|concordata|registro|quitacao|distribui|tributos|judicial|civel/;
 /** Frase do corpo que começa com "Certidão ...": não abre documento novo. */
-const SENTENCE = /^[^a-z0-9]{0,4}(certidao|certificado)( negativa| positiva)?( de debitos)? (emitid|expedid|e? ?valid|so |sera|tem |nao |obtid|pode|deve|requerid|solicitad|anterior|acima|numero|n[o.º]|via )/;
+const SENTENCE = /^[^a-z0-9]{0,4}(certidao|certificado)( negativa| positiva)?( de debitos)? (emitid|expedid|e? ?valid|so |sera|tem |nao |obtid|pode|deve|requerid|solicitad|anterior|acima|via |(numero|n[o.º]*) ?[\d./-]+,? (foi|e|esta|sera|emitid|expedid|valid))/;
 const PROTOCOL_TITLE = new RegExp(`${lead}(protocolo|comprovante de (solicitacao|protocolo|requerimento|agendamento)|recibo (de|do) (solicitacao|protocolo|requerimento|pedido)|requerimento (de|para) (certidao|emissao)|requerimento$|solicitacao (de|para)|pedido de (certidao|emissao))`);
 const DECLARATION_TITLE = new RegExp(`${lead}(declaracao|declaracoes|termo de (declaracao|compromisso))`);
 const OTHER_TITLE = new RegExp(`${lead}(guia de|boleto|gps\\b|darf\\b|documento de arrecadacao|atestado|contrato social|balanco patrimonial|demonstra(cao|coes) d|comprovante de inscricao|procuracao|proposta|nota fiscal|recibo de entrega|indice\\b|sumario\\b)`);
 const ISSUER = /prefeitura|municipio de|governo|secretaria|ministerio|receita (federal|estadual)|poder judiciario|tribunal|justica|caixa economica|republica federativa|conselho (regional|federal)|\bestado d[aoe]\b|procuradoria|comarca|distribuidor/;
+
+const ISSUER_LINE = /^[^a-z0-9]{0,4}(estado d[aoe] |prefeitura|municipio de|governo|secretaria|ministerio|receita|poder judiciario|tribunal|justica|procuradoria|conselho)/;
 
 const titleForm = (l: Line): DocumentPart["form"] | null => {
   const upper = /^[^\p{L}\d]*\p{Lu}/u.test(l.raw); if (!upper || l.f.length > 220) return null;
@@ -42,20 +44,28 @@ const titleForm = (l: Line): DocumentPart["form"] | null => {
   return OTHER_TITLE.test(l.f) ? "outro" : null;
 };
 
+const COUNCILS: readonly [string, RegExp][] = [
+  ["CREA", /\bcrea\b|engenharia/], ["CAU", /\bcau\b|arquitetura/], ["CFT", /\bcft\b|\bcrt\b|tecnicos industriais/], ["CRA", /\bcra\b|conselho (regional|federal) de administracao/], ["CRC", /\bcrc\b|contabilidade/],
+  ["CRQ", /\bcrq\b|quimica/], ["CRMV", /\bcrmv\b|medicina veterinaria/], ["CRM", /\bcrm\b|conselho (regional|federal) de medicina(?! veterinaria)/], ["CRF", /conselho (regional|federal) de farmacia/], ["COREN", /\bcoren\b|enfermagem/],
+  ["CRO", /\bcro\b|odontologia/], ["CRN", /\bcrn\b|nutri(cao|cionistas)/], ["CRBIO", /\bcrbio\b|biologia/], ["OAB", /\boab\b|ordem dos advogados/],
+];
+export const councilsOf = (folded: string): string[] => COUNCILS.filter(([, re]) => re.test(folded)).map(([n]) => n);
+
 /** Tipo pela ordem do mais específico ao mais geral. O emissor só decide quando o título não diz. */
 function classify(title: string, issuer: string): CertificateKind | null {
+  // "Certidão de Distribuições Cíveis" pode ou não abranger falência: quem decide é a pessoa.
   if (/falencia|recuperacao judicial|concordata/.test(title)) return "falencia";
   if (/debitos trabalhistas|\bcndt\b/.test(title)) return "cndt";
   if (/fgts|\bcrf\b|fundo de garantia/.test(title)) return "crf_fgts";
   const both = `${issuer} ${title}`;
-  if (/\bcrea\b|\bcau\b|\bcft\b|conselho (regional|federal)/.test(both) && /registro|quitacao/.test(title)) return "registro_profissional";
+  if ((councilsOf(both).length > 0 || /conselho (regional|federal)/.test(both)) && /registro|quitacao/.test(title)) return "registro_profissional";
   if (/justica|judiciario|tribunal|distribuidor|judicial|civel/.test(both) && !/fazenda|tribut/.test(both)) return null;
   if (/tributos federais|divida ativa da uniao|creditos tributarios federais|fazenda nacional/.test(title)) return "cnd_federal";
-  const state = /estadua(l|is)|\bicms\b/.test(title), city = /municipa(l|is)|\biptu\b|mobiliari|\biss(qn)?\b/.test(title);
+  const state = /estadua(l|is)|\bicms\b|divida ativa do estado/.test(title), city = /municipa(l|is)|\biptu\b|mobiliari|\biss(qn)?\b/.test(title);
   if (state !== city) return state ? "cnd_estadual" : "cnd_municipal";
   if (state && city) return null;
   if (/prefeitura|municipio de|secretaria municipal/.test(issuer)) return "cnd_municipal";
-  if (/secretaria de estado|receita estadual|governo do estado|fazenda publica estadual/.test(issuer)) return "cnd_estadual";
+  if (/secretaria de estado|receita estadual|governo do estado|fazenda publica estadual|procuradoria.geral do estado|secretaria da fazenda[^.]{0,40} do estado/.test(issuer)) return "cnd_estadual";
   return /receita federal|procuradoria-geral da fazenda nacional/.test(issuer) ? "cnd_federal" : null;
 }
 
@@ -74,11 +84,13 @@ export function partsOf(page: PageText): DocumentPart[] {
   return marks.map((m, k) => {
     const start = lines[m.first].at, end = k + 1 < marks.length ? lines[marks[k + 1].first].at : page.text.length;
     const text = page.text.slice(start, end), last = k + 1 < marks.length ? marks[k + 1].first : lines.length;
-    let title = lines[m.i].f; const stop = /[.;:]|\bcnpj\b|\bnome\b|razao social|inscricao|certificamos|contribuinte|este documento|esta certidao|\bnao /;
+    let title = lines[m.i].f; const stop = /[.;:]|\bcnpj\b|\bnome\b|razao social|inscricao|certificamos|contribuinte|este documento|esta certidao|\bnao (?!inscrit)/;
     for (let j = m.i + 1; j < Math.min(last, m.i + 4); j++) { if (!lines[j].f || stop.test(lines[j].f) || stop.test(title)) break; title += ` ${lines[j].f}`; }
-    const cut = title.search(/[.;:]|\bnao |este documento|esta certidao/); if (cut > 0) title = title.slice(0, cut);
+    const cut = title.search(/[.;:]|\bnao (?!inscrit)|este documento|esta certidao/); if (cut > 0) title = title.slice(0, cut);
     const issuer = lines.slice(m.first, m.i).map((l) => l.f).join(" ");
-    return { page, titleAt: lines[m.i].at, start, end, text, folded: foldKeep(text), title, form: m.form, kind: m.form === "certidao" ? classify(title, issuer) : null };
+    // Emissor longe do título (endereço no meio, ou só no rodapé): só consultado quando o título e o topo não bastam.
+    const floor = k ? marks[k - 1].i + 1 : 0, around = [...lines.slice(floor, m.i), ...lines.slice(m.i + 1, last)].filter((l) => l.f.length <= 90 && ISSUER_LINE.test(l.f)).map((l) => l.f).join(" ");
+    return { page, titleAt: lines[m.i].at, start, end, text, folded: foldKeep(text), title, form: m.form, kind: m.form === "certidao" ? classify(title, issuer) ?? (around ? classify(title, `${issuer} ${around}`) : null) : null };
   });
 }
 
@@ -127,14 +139,18 @@ export function citedIn(p: PageText, bidder: Bidder): Check {
 // ─── Natureza e situação ─────────────────────────────────────────────────────
 
 const DENIED = "(?<!(nao|nada|nem|sem|inexist[a-z]*|deixa(m)? de) )";
-const ADVERSE = rx(`${DENIED}\\bconsta(m)? (a |o |as |os |em seu nome |contra |a existencia de |registro de |[a-z]+ ){0,4}?(debito|pendencia|distribui|aca?o|acoes|processo|inscri|divida|registro|pedido|falencia)|${DENIED}\\bexiste(m)? (a |o |as |os |[a-z]+ ){0,3}?(debito|pendencia|distribui|acao|acoes|processo|divida|pedido)|situacao[: ]{0,3}irregular|nao (esta|se encontra|encontra-se) (em situacao )?regular`);
+const ADVERSE = rx(`${DENIED}\\bconsta(m|r)? (a |o |as |os |em seu nome |contra |a existencia de |registro de |[a-z]+ ){0,4}?(debito|pendencia|distribui|aca?o|acoes|processo|inscri|divida|registro|pedido|falencia)|${DENIED}\\bconsta(m)? (do|no|como inadimplente no|como inadimplente do) (banco nacional|cadastro de inadimplentes)|${DENIED}\\b(ha|possui|foram (encontrad|localizad|identificad)[ao]s?|foi (encontrad|localizad|identificad)[ao]) (a |o |as |os |em seu nome |[a-z]+ ){0,3}?(debito|processo|acao|acoes|pendencia|distribui|pedido|divida)|${DENIED}\\bexiste(m)? (a |o |as |os |[a-z]+ ){0,3}?(debito|pendencia|distribui|acao|acoes|processo|divida|pedido)|situacao[: ]{0,3}irregular|nao (esta|se encontra|encontra-se) (em situacao )?regular`);
 const FAVOURABLE = rx("nada consta|nao consta(m)?|nao existe(m)?|inexiste(m)?|situacao regular|encontra-se regular");
-const EFFECT = /positiv[ao] com efeitos? (de |da )?negativ[ao]/;
+const EFFECT = /positiv[ao]\b[^.]{0,140}? com efeitos? (de |da )?negativ[ao]/;
+/** Ressalva no corpo ou número de processo: numa certidão de distribuição, quase sempre é ação existente. */
+const RESERVATION = rx("\\b(porem|exceto|entretanto|todavia|contudo)\\b|(?<!\\d)\\d{7}-\\d{2}\\.\\d{4}\\.\\d");
 
 /** Lê a natureza no título; o corpo só confirma ou levanta dúvida. */
 export function natureOf(part: DocumentPart): Check {
   const label = "Situação declarada", { title, folded } = part, adverse = findAll(folded, ADVERSE).length > 0, good = findAll(folded, FAVOURABLE).length > 0;
   if (EFFECT.test(title)) return ok(label, "Positiva com efeitos de negativa.");
+  if (part.kind === "crf_fgts" && findAll(folded, rx("nao sao suficientes|impediment")).length) return doubt(label, "O documento cita impedimento ou informações insuficientes. Confira na Caixa.");
+  if (part.kind === "falencia" && findAll(folded, RESERVATION).length) return doubt(label, "O texto traz ressalva ou número de processo. Confira se há ação de falência ou recuperação judicial.");
   const positive = /positiv[ao]/.test(title), negative = /negativ[ao]/.test(title);
   if (positive && negative) return doubt(label, "O título cita as duas naturezas, positiva e negativa. Confira no original.");
   if (positive) return bad(label, "Certidão positiva: há débito ou registro apontado.");
@@ -144,6 +160,13 @@ export function natureOf(part: DocumentPart): Check {
   if (adverse) return bad(label, "O texto indica débito, ação ou registro em nome do titular.");
   return good ? ok(label, "Nada consta, segundo o texto.") : doubt(label, "A natureza da certidão (negativa ou positiva) não foi lida com segurança.");
 }
+/** Texto da página seguinte antes de qualquer título: continuação do último documento da página. */
+export function continuationCheck(part: DocumentPart, pages: readonly PageText[]): Check[] {
+  if (part.end !== part.page.text.length) return [];
+  const next = pages.find((p) => p.documentId === part.page.documentId && p.page === part.page.page + 1); if (!next) return [];
+  const first = partsOf(next)[0], lead = foldKeep(next.text.slice(0, first ? first.start : 3000));
+  return findAll(lead, ADVERSE).length ? [doubt("Continuação do documento", `A página ${next.page}, logo depois, cita débito, ação ou pendência. Confira se é continuação desta certidão.`)] : [];
+}
 /** Certidão de conselho profissional: registro ativo e anuidade em dia. */
 export function registrationOf(part: DocumentPart): Check {
   const label = "Situação do registro", f = part.folded;
@@ -152,38 +175,70 @@ export function registrationOf(part: DocumentPart): Check {
   return findAll(f, rx("quite|nao (possui|consta(m)?|ha) debitos?|em dia|registro ativo|situacao[: ]{0,3}(ativ|regular)|encontra-se regular|regularmente registrad")).length
     ? ok(label, "Ativo e sem débito apontado.") : doubt(label, "A situação do registro e das anuidades não foi lida com segurança.");
 }
+/** O registro precisa ser do conselho que a exigência nomeia, e da empresa quando a certidão é de pessoa jurídica. */
+export function councilOf(part: DocumentPart, demanded: string): Check[] {
+  const label = "Conselho profissional", top = part.folded.slice(0, part.titleAt - part.start) + part.title, mine = councilsOf(top).length ? councilsOf(top) : councilsOf(part.folded), asked = councilsOf(foldKeep(demanded)), checks: Check[] = [];
+  if (!asked.length) checks.push(doubt(label, "A exigência não diz de qual conselho é o registro. Confira se é a entidade competente para o serviço."));
+  else if (!mine.length) checks.push(doubt(label, "O conselho emissor não foi lido no documento."));
+  else checks.push(mine.some((c) => asked.includes(c)) ? ok(label, mine.join(", ")) : bad(label, `O documento é do ${mine.join(", ")}; a exigência cita ${asked.join(" ou ")}.`));
+  if (/pessoa fisica/.test(part.title) || (!/pessoa juridica/.test(part.title) && findAll(part.folded.slice(0, 900), rx("pessoa fisica|titulo profissional|\\brnp\\b|\\bcpf\\b|carteira profissional")).length > 0)) checks.push(doubt("Titular do registro", "O documento parece ser o registro do profissional, não o da empresa."));
+  return checks;
+}
+/** Certidão que cobre só parte do que se exige: imóvel (IPTU) ou apenas os débitos inscritos, ou não inscritos. */
+export function scopeOf(part: DocumentPart): Check[] {
+  const label = "Abrangência da certidão";
+  if (part.kind === "cnd_municipal" && /\biptu\b|\bimove(l|is)\b|\bimobiliari/.test(part.title)) return [doubt(label, "A certidão trata de imóvel. Confira se cobre os tributos da empresa.")];
+  if (part.kind === "cnd_estadual" && /inscrit/.test(part.title)) return [doubt(label, "A certidão cobre só parte dos débitos (inscritos ou não inscritos em dívida ativa). Confira se a outra parte foi apresentada.")];
+  return [];
+}
 /** "Cancelada", "sem efeito" e afins; "exigibilidade suspensa" e o aviso de rasura são texto padrão e não contam. */
 export function voidOf(part: DocumentPart): Check[] {
   const line = part.folded.length ? part.text.split("\n").map((l) => foldKeep(l).trim()).some((l) => l.length <= 70 && /cancelad[ao]|sem efeito|\banulad[ao]|\brevogad[ao]|sem validade|\binvalid[ao]\b|\bamostra\b|\bmodelo\b/.test(l) && !/tornara|exigibilidade|rasura|emenda|registro/.test(l)) : false;
-  return line || findAll(part.folded, rx("(certidao|certificado|documento)[^.]{0,40}(foi |esta |encontra-se )?(cancelad[ao]|anulad[ao]|revogad[ao]|suspens[ao]|tornad[ao] sem efeito)")).length
-    ? [doubt("Vigência do documento", "O documento traz indicação de cancelado, suspenso ou sem efeito. Confira no órgão emissor.")] : [];
+  return line || findAll(part.folded, rx("(certidao|certificado|documento)[^.]{0,40}(foi |esta |encontra-se )?(cancelad[ao]|anulad[ao]|revogad[ao]|suspens[ao]|tornad[ao] sem efeito)|nao (vale|serve|tem valor|substitui) (como |a )?(certidao|comprovante|documento oficial)|(certidao|documento) sem valor")).length
+    ? [doubt("Vigência do documento", "O documento traz indicação de cancelado, suspenso, sem efeito ou sem valor de certidão. Confira no órgão emissor.")] : [];
 }
 
 // ─── Prazo ───────────────────────────────────────────────────────────────────
 
 const DAY = "(\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}|\\d{1,2}o? de [a-z]+ de \\d{4})";
-export const VALID_UNTIL = rx(`(valid[ao]|validade|vencimento|valida ate)[^\\d]{0,40}${DAY}( (a|ate) (\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}))?`);
-export const VALID_DAYS = rx("(valid[ao]|validade)[^\\d]{0,30}(\\d{2,3}) (\\([^)]{1,30}\\) )?dias");
+export const VALID_UNTIL = rx(`(\\bvalid[ao]\\b|\\bvalidade\\b|\\bvencimento\\b)[^\\d.;]{0,40}${DAY}( (a|ate) (\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}))?`);
+export const VALID_DAYS = rx("(\\bvalid[ao]\\b|\\bvalidade\\b|\\bprazo de\\b)[^\\d.;]{0,30}(\\d{2,3}) (\\([^)]{1,30}\\) )?dias");
 const ISSUED = rx(`(emitid[ao]|emissao|expedid[ao]|expedicao)[^.;]{0,60}?(?<!\\d)${DAY}`);
+/** "Moreira, 15 de março de 2027" sozinha na linha, ou "Data: 15/03/2027": data do documento, ainda que sem a palavra "emitida". */
+const DATED_LINE = /^[^a-z0-9]*(?:data(?: d[ae] (?:emissao|expedicao|certidao))?\s*:|[a-z][a-z' ]{2,40}(?:\s*[-/(]\s*[a-z]{2}\)?)?\s*,(?:\s*(?:em|aos))?)\s*(?=\d)/;
+const NOT_A_TERM = /autentic|verificad|consult|impress|emiti|emissao|expedi/;
 const NOT_THE_DOCUMENT = /guia|boleto|parcela|proximo|pagamento|anuidade|\bart\b/;
-const lastDate = (s: string): string | null => { const d = datesIn(s); return d.length ? d[d.length - 1] : null; };
 
-export interface Validity { readonly until: string | null; readonly issued: string | null; readonly how: string; readonly conflict: readonly string[] }
+export interface Validity { readonly until: string | null; readonly issued: string | null; /** A mais tardia das datas de emissão lidas. */ readonly latest: string | null; readonly how: string; readonly conflict: readonly string[] }
 export function validityOf(part: Pick<DocumentPart, "text" | "folded">, defaultDays: number | undefined): Validity {
-  const { text, folded } = part, near = (i: number) => folded.slice(Math.max(0, i - 30), i);
+  const { text, folded } = part, near = (i: number) => folded.slice(Math.max(0, i - 30), i).split(/[.;]\s/).pop() ?? "";
   // "Emitida com base na Portaria nº ..., de 2/10/2014" traz a data da norma, não a da certidão.
   const issuedAll = [...new Set(findAll(folded, ISSUED).filter((h) => !/portaria|\blei\b|decreto|com base/.test(folded.slice(h.index, h.index + h.length)) && !NOT_THE_DOCUMENT.test(near(h.index)))
     .map((h) => datesIn(text.slice(h.index, h.index + h.length))[0]).filter((d) => !!d))];
-  const issued = issuedAll.length === 1 ? issuedAll[0] : null;
-  const until = [...new Set(findAll(folded, VALID_UNTIL).filter((h) => !NOT_THE_DOCUMENT.test(near(h.index)) && !NOT_THE_DOCUMENT.test(folded.slice(h.index, h.index + h.length)))
-    .map((h) => lastDate(text.slice(h.index, h.index + h.length))).filter((d): d is string => d !== null))];
-  if (until.length > 1) return { until: null, issued, how: "", conflict: until.sort() };
-  if (until.length) return { until: until[0], issued, how: "data escrita no documento", conflict: [] };
+  const terms = findAll(folded, VALID_UNTIL).filter((h) => { const s = folded.slice(h.index, h.index + h.length); return !NOT_THE_DOCUMENT.test(near(h.index)) && !NOT_THE_DOCUMENT.test(s) && !NOT_A_TERM.test(s); }).map((h) => datesIn(text.slice(h.index, h.index + h.length)));
+  // "Validade: 15/03/2027 a 13/04/2027": o primeiro dia é a emissão.
+  if (!issuedAll.length) issuedAll.push(...new Set(terms.filter((d) => d.length > 1).map((d) => d[0])));
+  if (!issuedAll.length) issuedAll.push(...new Set(text.split("\n").filter((l) => l.length <= 120 && DATED_LINE.test(foldKeep(l))).flatMap((l) => datesIn(l).slice(0, 1))));
+  const issued = issuedAll.length === 1 ? issuedAll[0] : null, latest = issuedAll.length ? issuedAll.reduce((a, b) => (b > a ? b : a)) : null;
+  const until = [...new Set(terms.filter((d) => d.length).map((d) => d[d.length - 1]))];
+  if (until.length > 1) return { until: null, issued, latest, how: "", conflict: until.sort() };
   const days = [...new Set([...folded.matchAll(VALID_DAYS)].map((m) => m[2]))];
-  if (days.length > 1) return { until: null, issued, how: "", conflict: days.map((d) => `${d} dias`) };
-  if (days.length && issued) return { until: addDays(issued, Number(days[0])), issued, how: `${days[0]} dias a partir da emissão, conforme o documento`, conflict: [] };
-  if (defaultDays && issued) return { until: addDays(issued, defaultDays), issued, how: `${defaultDays} dias a partir da emissão, conforme o instrumento`, conflict: [] };
-  return { until: null, issued, how: "", conflict: [] };
+  if (until.length) {
+    const byDays = days.length === 1 && issued ? addDays(issued, Number(days[0])) : null;
+    if (days.length > 1 || (byDays && Math.abs(daysBetween(byDays, until[0])) > 2)) return { until: null, issued, latest, how: "", conflict: [until[0], ...days.map((d) => `${d} dias`)] };
+    return { until: until[0], issued, latest, how: "data escrita no documento", conflict: [] };
+  }
+  if (days.length > 1) return { until: null, issued, latest, how: "", conflict: days.map((d) => `${d} dias`) };
+  if (days.length && issued) return { until: addDays(issued, Number(days[0])), issued, latest, how: `${days[0]} dias a partir da emissão, conforme o documento`, conflict: [] };
+  if (defaultDays && issued) return { until: addDays(issued, defaultDays), issued, latest, how: `${defaultDays} dias a partir da emissão, conforme o instrumento`, conflict: [] };
+  return { until: null, issued, latest, how: "", conflict: [] };
+}
+export const AGE_LABEL = "Limite de emissão do instrumento";
+/** "Expedida nos últimos 90 dias" vale sempre, ainda que a certidão traga prazo maior. */
+export function ageCheck(v: Validity, maxDays: number, reference: string | null): Check {
+  if (!v.issued || !reference) return doubt(AGE_LABEL, `O instrumento só aceita emissão nos últimos ${maxDays} dias, e a data de emissão${reference ? "" : " ou o marco"} não foi lida.`);
+  const age = daysBetween(v.issued, reference);
+  return age <= maxDays ? ok(AGE_LABEL, `Emitido em ${formatDate(v.issued)}, ${Math.max(0, age)} dia(s) antes do marco; limite de ${maxDays}.`) : bad(AGE_LABEL, `Emitido em ${formatDate(v.issued)}, ${age} dias antes do marco; o instrumento aceita até ${maxDays}.`);
 }
 export const VALIDITY_LABEL = "Validade no marco da habilitação";
 export function validityCheck(v: Validity, reference: string | null): Check {
@@ -191,7 +246,8 @@ export function validityCheck(v: Validity, reference: string | null): Check {
   if (v.conflict.length) return doubt(label, `O documento traz prazos diferentes (${v.conflict.map((d) => (/^\d{4}-/.test(d) ? formatDate(d) : d)).join(", ")}). Confira qual é o da certidão.`);
   if (!v.until) return doubt(label, "O prazo de validade não foi lido no documento nem fixado no instrumento.");
   if (!reference) return doubt(label, `Válido até ${formatDate(v.until)}, mas a data de referência da habilitação não foi informada.`);
-  if (v.issued && v.issued > reference) return doubt(label, `Emitido em ${formatDate(v.issued)}, depois do marco (${formatDate(reference)}). Avalie se comprova condição existente no marco ou se atualiza documento vencido (Lei 14.133/2021, art. 64).`);
+  if (v.latest && v.latest > reference) return doubt(label, `Emitido em ${formatDate(v.latest)}, depois do marco (${formatDate(reference)}). Avalie se comprova condição existente no marco ou se atualiza documento vencido (Lei 14.133/2021, art. 64).`);
+  if (!v.issued && v.until >= reference) return doubt(label, `Válido até ${formatDate(v.until)}, mas a data de emissão não foi lida com segurança. Confira se é anterior ao marco (${formatDate(reference)}).`);
   return v.until >= reference
     ? ok(label, `Válido até ${formatDate(v.until)} (${v.how}); marco em ${formatDate(reference)}.`)
     : bad(label, `Venceu em ${formatDate(v.until)} (${v.how}), antes do marco (${formatDate(reference)}).`);

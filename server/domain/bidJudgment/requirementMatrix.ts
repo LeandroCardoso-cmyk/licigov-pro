@@ -9,7 +9,7 @@ import { canonicalDigest } from "../canonicalJson";
 import { fold, looksLikeInstruction, parseDecimal } from "./textTools";
 import { isReadable, type Block, type PageText, type Requirement, type RequirementKind, type RequirementMatrix } from "./types";
 
-export const MATRIX_EXTRACTOR_VERSION = "matriz-2";
+export const MATRIX_EXTRACTOR_VERSION = "matriz-3";
 
 interface KindRule { readonly kind: RequirementKind; readonly block: Block; readonly title: string; readonly re: RegExp; readonly not?: RegExp }
 /** Expressões aplicadas ao texto sem acento e em minúsculas. */
@@ -44,7 +44,7 @@ const CLAUSE = /^\s*((?:\d{1,3}\.){1,6}\d{0,3}|\d{1,3}\)|[a-z]\)|[IVXL]{1,6}\s?[
 const OBLIGATION = /dever[aã]|apresenta|comprova|exig|prova de|certid|declara|atestad|regist/i;
 /** Prazo de validade supletivo ("quando não constar validade, 90 dias") não condiciona a exigência. */
 const VALIDITY_CONDITION = /\b(quando|caso|se)\b[^.;,]{0,80}(validade|prazo)[^.;]*/g;
-const CONDITIONAL = /\bse (for o caso|houver|couber|o|a|os|as|qualquer|algum|for)\b|\bquando\b|\bcaso\b(?! de)|\bconforme o caso\b|\bna hipotese\b|\bdesde que\b|\bpodera ser exigid|\bsalvo\b|\bexceto\b|\b(apenas|somente) (para|no caso|as|os)\b/;
+const CONDITIONAL = /\bse (for o caso|houver|couber|o|a|os|as|qualquer|algum|for)\b|\bquando\b|\bcaso\b(?! de)|\bconforme o caso\b|\bna hipotese\b|\bdesde que\b|\bpodera ser exigid|\bsalvo\b|\bexceto\b|\b(apenas|somente) (para|no caso|as|os)\b|\b(empresas?|licitantes?|proponentes?|interessad[oa]s?|aquel[ea]s?) que\b[^.;]{0,80}(apresent|obtiver|possu|tiver|nao (atend|alcanc|ating))|\bresultados? (inferior|menor|igual)/;
 const WAIVED = /\bnao (sera|serao|e|sao|ha|havera|se)\b[^.;]{0,25}(exig|necessari|obrigat)|\b(fica|ficam|esta|estao)\b[^.;]{0,20}dispensad|\bdispensa(-se|da|do|m)?\b (a |o |de |da |do )?(apresenta|exig|comprova)|\bfacultativ/;
 const isConditional = (folded: string): boolean => CONDITIONAL.test(folded.replace(VALIDITY_CONDITION, " "));
 const CORRECTION = /onde se le|leia-se|passa(m)? a (vigorar|ter|constar)|fica(m)? (alterad|retificad|incluid|excluid|suprimid|revogad)/;
@@ -125,13 +125,20 @@ function paramsOf(kind: RequirementKind, textValue: string): { params: Requireme
   if (kind === "indices") { const r = readIndexLimits(f); if (r.limits.length) params.indexLimits = r.limits; ambiguities.push(...r.ambiguities); }
   if (kind === "patrimonio_liquido") {
     const found = [...new Set([...f.matchAll(/(\d+(?:,\d+)?)\s*(?:%|por cento)/g)].map((m) => parseDecimal(m[1])).filter((v): v is string => v !== null))];
-    if (found.length > 1) ambiguities.push(`Há mais de um percentual nesta cláusula (${found.slice(0, 4).join(", ")}): informe qual é o mínimo.`);
+    if (/(valor|total|preco)[^.;]{0,20} (da|de sua|da sua) proposta|valor do lance/.test(f)) ambiguities.push("O percentual é sobre a proposta, não sobre o valor estimado: a conta precisa ser feita por uma pessoa.");
+    else if (found.length > 1) ambiguities.push(`Há mais de um percentual nesta cláusula (${found.slice(0, 4).join(", ")}): informe qual é o mínimo.`);
     else if (found.length) params.minPercentOfEstimate = found[0]; else ambiguities.push("O percentual mínimo não foi identificado no texto.");
   }
   const days = [...new Set([...f.matchAll(/(?:validade|expedid|emitid)[^.;]{0,120}?(\d{2,3})\s*(?:\([^)]*\)\s*)?dias|(\d{2,3})\s*(?:\([^)]*\)\s*)?dias[^.;]{0,60}(?:validade|expedi|emiss)/g)].map((m) => Number(m[1] ?? m[2])))];
+  if (/(expedid|emitid)[^.;]{0,40}\bdias\b|\bdias\b[^.;]{0,40}(anterior|antes)/.test(f) && !days.length) ambiguities.push("A cláusula fala em prazo de emissão que não foi lido: confira o número de dias.");
   if (days.length && ["cnd_federal", "cnd_estadual", "cnd_municipal", "crf_fgts", "cndt", "falencia"].includes(kind)) {
     if (days.length > 1) ambiguities.push(`Há mais de um prazo de validade na cláusula (${days.slice(0, 4).join(", ")} dias): informe qual vale.`);
-    else if (days[0] >= 1 && days[0] <= 730) params.defaultValidityDays = days[0];
+    else if (days[0] >= 1 && days[0] <= 730) {
+      // Supletivo ("quando não constar validade, 90 dias") × limite que vale sempre ("expedida nos últimos 90 dias").
+      const supplementary = /\b(quando|caso|se|na ausencia|na falta)\b[^.;]{0,80}(validade|prazo|vigencia)|(nao (conste|constar|constem|houver|tiver|trouxer|mencion|expresse|indique)|omiss|sem) [^.;]{0,30}(validade|prazo)|(validade|prazo)[^.;]{0,30}\b(nao|omiss)/.test(f);
+      const age = /(expedid|emitid|emissao|expedicao)/.test(f) && /ultimos|no maximo|\bate\b|nao superior|inferior|anterior|antecedencia|antes d|ha menos|mais de/.test(f);
+      if (supplementary) params.defaultValidityDays = days[0]; else if (age) params.maxAgeDays = days[0]; else params.defaultValidityDays = days[0];
+    }
   }
   return { params, ambiguities };
 }
@@ -146,16 +153,21 @@ export function readIndexLimits(f: string): { limits: IndexLimit[]; ambiguities:
   const values = [...f.matchAll(/(nao\s+)?(iguais ou |igual ou )?(maior(?:es)?|superior(?:es)?|minim[oa]s?|acima|menor(?:es)?|inferior(?:es)?|maxim[oa]s?|ate|abaixo|>=|<=|≥|≤|>|<|=)(\s*(?:ou|e\/ou)\s+igua(?:l|is))?[^\d;.]{0,30}(\d{1,2}(?:[.,]\d{1,4})?)(?!\s*%|[\d/])/g)];
   let from = 0;
   for (const [k, m] of values.entries()) {
-    const word = m[3], down = /menor|inferior|maxim|ate|abaixo|<|≤/.test(word), op: IndexLimit["op"] = down !== !!m[1] ? "max" : "min", value = parseDecimal(m[5].replace(/^(\d+)\.(\d{1,4})$/, "$1,$2")); if (!value) continue;
+    const word = m[3], down = /menor|inferior|maxim|ate|abaixo|<|≤/.test(word), read: IndexLimit["op"] = down !== !!m[1] ? "max" : "min", value = parseDecimal(m[5].replace(/^(\d+)\.(\d{1,4})$/, "$1,$2")); if (!value) continue;
     const inclusive = !!m[1] || !!m[2] || !!m[4] || /minim|maxim|ate|>=|<=|≥|≤|=/.test(word);
     let mine = names.filter((n) => n.at >= from && n.at < m.index).map((n) => n.index);
     if (!mine.length && values.length === 1) mine = names.map((n) => n.index);
     from = m.index + m[0].length;
     if (!mine.length) { ambiguities.push(`O limite ${m[5]} não diz a que índice se refere (${k + 1}º valor da cláusula).`); continue; }
     for (const index of new Set(mine)) {
-      if (index === "EG" ? op === "min" : op === "max") ambiguities.push(`Confira o sentido do limite de ${index}: ${op === "min" ? "mínimo" : "máximo"} ${m[5]}.`);
-      if (limits.some((l) => l.index === index && (l.op !== op || l.value !== value))) ambiguities.push(`Há mais de um limite para ${index}: informe qual vale.`);
-      else if (!limits.some((l) => l.index === index)) limits.push({ index, op, value, strict: !inclusive });
+      let op = read, strict = !inclusive;
+      // "Resultado inferior ou igual a 1 deverá comprovar patrimônio" descreve quem NÃO atende: o limite é o contrário.
+      if (index === "EG" ? read === "min" : read === "max") {
+        op = read === "min" ? "max" : "min"; strict = inclusive;
+        ambiguities.push(`O texto descreve quem não atende (${index} ${read === "min" ? "acima" : "abaixo"} de ${m[5]}). O limite foi gravado ao contrário: confira o sentido.`);
+      }
+      if (limits.some((l) => l.index === index && (l.op !== op || l.value !== value || l.strict !== strict))) ambiguities.push(`Há mais de um limite para ${index}: informe qual vale.`);
+      else if (!limits.some((l) => l.index === index)) limits.push({ index, op, value, strict });
     }
   }
   if (!values.length) ambiguities.push("O limite dos índices não foi identificado no texto.");
@@ -167,7 +179,16 @@ export function readIndexLimits(f: string): { limits: IndexLimit[]; ambiguities:
 export function extractMatrix(pages: readonly PageText[], sources: RequirementMatrix["sources"]): RequirementMatrix {
   const found: Omit<Requirement, "key">[] = [], skipped: RequirementMatrix["skipped"] = [], corrections: RequirementMatrix["corrections"] = [];
   const rectifiers = new Set(sources.filter((x) => x.role === "retificacao").map((x) => x.documentId));
-  for (const p of pages.filter((x) => rectifiers.has(x.documentId) && isReadable(x.state))) for (const line of p.text.split(/\r?\n/)) if (CORRECTION.test(fold(line)) && corrections.length < 50) corrections.push({ documentId: p.documentId, page: p.page, excerpt: line.trim().slice(0, 600) });
+  // Retificação avulsa (o edital original continua valendo): todo trecho é mostrado, porque nenhum é aplicado sozinho.
+  const standalone = sources.some((x) => x.role === "instrumento");
+  for (const p of pages.filter((x) => rectifiers.has(x.documentId) && isReadable(x.state))) {
+    const chunks: string[] = [];
+    for (const raw of p.text.split(/\r?\n/)) { const line = raw.trim(); if (!line) continue; const last = chunks.length - 1; if (last < 0 || CLAUSE.test(line) || HEADING.test(line) || CORRECTION.test(fold(line)) || chunks[last].length + line.length > 590) chunks.push(line); else chunks[last] += ` ${line}`; }
+    for (const excerpt of chunks) if (standalone ? excerpt.length >= 6 : CORRECTION.test(fold(excerpt))) {
+      if (corrections.length < 199) corrections.push({ documentId: p.documentId, page: p.page, excerpt: excerpt.slice(0, 600) });
+      else if (corrections.length === 199) corrections.push({ documentId: p.documentId, page: p.page, excerpt: "A retificação tem mais trechos do que cabem aqui: leia o documento inteiro." });
+    }
+  }
   const clauses = readClauses(pages);
   const anyScope = clauses.some((c) => c.inScope);
   const skip = (c: Clause, reason: RequirementMatrix["skipped"][number]["reason"]) => { if (skipped.length < 200) skipped.push({ documentId: c.documentId, clause: c.id.slice(0, 40), page: c.page, excerpt: c.text.slice(0, 600), reason }); };
@@ -182,8 +203,10 @@ export function extractMatrix(pages: readonly PageText[], sources: RequirementMa
     if (/:\s*$/.test(c.text) && c.text.length < 220) continue;
     const picked: readonly KindRule[] = rules.length ? rules : [{ kind: "outro", block: blockOfSection(c.section), title: c.text.slice(0, 120), re: /./ }];
     const lot = LOT.exec(c.text), waived = WAIVED.test(f), conditional = waived || isConditional(f);
+    const vague = /regularidade[^.;]{0,20} fiscal|fazendas?\b/.test(f) && picked.some((r) => r.kind === "crf_fgts" || r.kind === "cndt") && !picked.some((r) => r.kind.startsWith("cnd_"));
     for (const r of picked) {
       const { params, ambiguities } = paramsOf(r.kind, c.text);
+      if (vague) ambiguities.push("A cláusula também cita regularidade fiscal sem dizer com qual fazenda: inclua o que faltar.");
       if (rules.length === 0) ambiguities.push("Exigência não reconhecida pelas regras: confira o assunto e o bloco.");
       if (waived) ambiguities.push("O texto parece dispensar a exigência: confirme se ela não se aplica.");
       else if (conditional) ambiguities.push("O texto traz condição ou exceção: confirme se a exigência se aplica.");

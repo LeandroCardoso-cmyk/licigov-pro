@@ -48,6 +48,8 @@ export const requirementParamsSchema = z.object({
   minPercentOfEstimate: decimalText.optional(),
   /** Validade a considerar quando a certidão não traz prazo próprio, se o instrumento fixar. */
   defaultValidityDays: z.number().int().min(1).max(730).optional(),
+  /** "Expedida nos últimos N dias": limite de idade no marco, que vale mesmo quando a certidão traz prazo maior. */
+  maxAgeDays: z.number().int().min(1).max(730).optional(),
 }).strict();
 
 export const requirementSchema = z.object({
@@ -80,7 +82,7 @@ export const matrixSchema = z.object({
   /** Cláusulas que podem ser exigência e ficaram fora: nada some sem aviso. */
   skipped: z.array(z.object({ documentId: text(20), clause: text(40), page: z.number().int(), excerpt: text(600), reason: z.enum(["sem_obrigacao", "fora_da_secao", "limite"]) }).strict()).max(200),
   /** Trechos de retificação ("onde se lê, leia-se") que a leitura não aplica sozinha. */
-  corrections: z.array(z.object({ documentId: text(20), page: z.number().int(), excerpt: text(600) }).strict()).max(50),
+  corrections: z.array(z.object({ documentId: text(20), page: z.number().int(), excerpt: text(600) }).strict()).max(200),
 }).strict();
 export type RequirementMatrix = z.infer<typeof matrixSchema>;
 
@@ -120,6 +122,8 @@ export const findingSchema = z.object({
   checks: z.array(z.object({ label: text(200), outcome: z.enum(["ok", "falha", "duvida"]), detail: text(500) }).strict()).max(40),
   evidences: z.array(evidenceSchema).max(20),
   origin: z.enum(["regra", "ia"]),
+  /** Marco, valor estimado e afins de que a conclusão depende; vazio quando não depende. */
+  context: text(200).default(""),
   /** Base da análise: mudou qualquer uma, a análise fica desatualizada (e continua no histórico). */
   basis: z.object({ matrixRevision: z.number().int(), requirementHash: z.string().length(64), packageHash: z.string().length(64), settingsHash: z.string().length(64) }).strict(),
   coverageComplete: z.boolean(),

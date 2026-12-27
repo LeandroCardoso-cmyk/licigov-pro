@@ -43,9 +43,16 @@ function arithmetic(p: Proposal, stage: string, tolerance: number, push: (x: Omi
   for (const i of p.items) { const k = itemKey(i); if (seen.has(k)) push({ item: nameOf(i), field: "Item repetido", severity: "divergencia", message: `${stage}: o item aparece mais de uma vez.` }); seen.add(k); }
 }
 
+/** Proposta que não escreve o lote casa pelo número do item, desde que ele não se repita entre os lotes da referência. */
+function withLots(x: Proposal | null, reference: Proposal | null): Proposal | null {
+  if (!x || !reference || x.items.some((i) => i.lot) || !reference.items.some((i) => i.lot)) return x;
+  const byNumber = new Map(reference.items.map((i) => [itemKey({ lot: "", number: i.number }), i.lot])); if (byNumber.size !== reference.items.length) return x;
+  return { ...x, items: x.items.map((i) => ({ ...i, lot: byNumber.get(itemKey(i)) ?? "" })) };
+}
+
 export function compareProposal(p: { reference: Proposal | null; initial: Proposal | null; adjusted: Proposal | null; finalBidCents: number | null; settings: JudgmentSettings }): ProposalComparison {
   const raw: Omit<ProposalPoint, "code">[] = []; const push = (x: Omit<ProposalPoint, "code">) => { raw.push(x); };
-  const tol = p.settings.toleranceCents, { reference, initial, adjusted } = p, current = adjusted ?? initial;
+  const tol = p.settings.toleranceCents, { reference } = p, initial = withLots(p.initial, reference), adjusted = withLots(p.adjusted, reference), current = adjusted ?? initial;
   if (initial) arithmetic(initial, "Proposta inicial", tol, push);
   if (adjusted) arithmetic(adjusted, "Proposta ajustada", tol, push);
   const index = (x: Proposal | null) => new Map((x?.items ?? []).map((i) => [itemKey(i), i]));
@@ -79,6 +86,7 @@ export function compareProposal(p: { reference: Proposal | null; initial: Propos
   if (reference && current) for (const { reference: r, initial: i, adjusted: a } of rows) if (r && !i && !a) push({ item: nameOf(r), field: "Item", severity: "conferir", message: "Item da referência sem proposta deste licitante. Confira se ele disputa este lote ou item." });
   const cs = current ? current.declaredTotalCents ?? sumItems(current) : null;
   if (p.finalBidCents !== null && adjusted && cs !== null && cs > p.finalBidCents + tol) push({ item: "Proposta", field: "Lance final", severity: "divergencia", message: `A proposta ajustada totaliza ${formatBRL(cs)}, acima do lance final declarado de ${formatBRL(p.finalBidCents)}.` });
+  if (p.finalBidCents !== null && !adjusted && cs !== null && cs > p.finalBidCents + tol) push({ item: "Proposta", field: "Lance final", severity: "conferir", message: `A proposta inicial é de ${formatBRL(cs)} e o lance final declarado, de ${formatBRL(p.finalBidCents)}. Falta a proposta ajustada ao lance.` });
   if (current) terms(current, reference, p.settings, push);
   if (initial && adjusted) changedTerms(initial, adjusted, push);
   return {
@@ -167,8 +175,13 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
   if (columns.number === undefined) notes.push("A tabela não tem coluna de item: foi usada a ordem das linhas.");
   if (skipped) notes.push(`${skipped} linha(s) sem descrição ou sem preço foram ignoradas.`);
   if (inexact) notes.push(`${inexact} linha(s) têm preço com mais de duas casas decimais: o valor foi arredondado ou não foi lido. Confira no original.`);
-  // Etapa é a linha sem quantidade cujo código encabeça outras ("1" com "1.1"): soma dos itens, não item.
-  const codes = items.map((i) => `${i.lot}|${i.number.replace(/\.$/, "")}`), isGroup = items.map((i, k) => i.quantity === null && codes.some((c, j) => j !== k && c.startsWith(`${codes[k]}.`)));
+  // Etapa encabeça outras linhas ("1" ou "1.0" com "1.1"). É subtotal quando não tem quantidade ou quando seu valor é a soma das filhas.
+  const code = (i: PriceItem) => `${i.lot}|${i.number.trim().replace(/\.$/, "").replace(/(\.0+)+$/, "").split(".").map((s) => s.replace(/^0+(?=\d)/, "")).join(".")}`;
+  const codes = items.map(code), below = codes.map((c) => codes.flatMap((d, j) => (d.startsWith(`${c}.`) ? [j] : []))), leaves = below.map((xs) => xs.filter((j) => !below[j].length));
+  const sums = leaves.map((xs) => { let t = 0; for (const j of xs) { const v = items[j].totalCents; if (v === null) return null; t += v; } return t; });
+  const isGroup = items.map((i, k) => below[k].length > 0 && (i.quantity === null || (i.totalCents !== null && sums[k] !== null && Math.abs(i.totalCents - sums[k]!) <= leaves[k].length)));
+  const unsure = items.filter((_, k) => below[k].length > 0 && !isGroup[k]).map((i) => i.number);
+  if (unsure.length) notes.push(`A(s) linha(s) ${unsure.slice(0, 10).join(", ")} parece(m) etapa, mas o valor não é a soma das linhas abaixo: entraram como item. Confira.`);
   const lines = items.map((i, k) => ({ code: (i.lot ? `${i.lot} ${i.number}` : i.number).slice(0, 30), description: i.description.slice(0, 600), unit: i.unit, quantity: i.quantity, costCents: costs[k], priceCents: i.unitCents, totalCents: i.totalCents, isGroup: isGroup[k] }));
   if (isGroup.some(Boolean)) notes.push(`${isGroup.filter(Boolean).length} linha(s) de etapa foram tratadas como subtotal, não como item.`);
   return { items: items.filter((_, k) => !isGroup[k]), lines, lotTotals, declaredTotalCents, notes };

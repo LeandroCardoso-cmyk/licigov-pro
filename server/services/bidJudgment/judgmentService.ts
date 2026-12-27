@@ -27,7 +27,7 @@ import { checkLength, fullDraft, isProposalDraft, PART_SEPARATOR, pointOfPending
 import { selectPages } from "../../domain/bidJudgment/assistedAnalysis";
 import { effectiveResult, findingDelta, isOpen, reconcilePendencies, type Assessed } from "../../domain/bidJudgment/pendencies";
 import { compareProposal, readItemTable, readPastedTable, splitRow, type ItemTable } from "../../domain/bidJudgment/proposal";
-import { analyzeRequirement, appliesToBidder, lotsMatch } from "../../domain/bidJudgment/qualification";
+import { analyzeRequirement, contextOf, appliesToBidder, lotsMatch } from "../../domain/bidJudgment/qualification";
 import { buildReport, type CoverageView } from "../../domain/bidJudgment/report";
 import { extractMatrix, hasPendingCorrection, openAmbiguities, reconcileMatrix, requirementHash, type MatrixDiff } from "../../domain/bidJudgment/requirementMatrix";
 import {
@@ -239,7 +239,7 @@ export async function analyzeBidder(scope: Scope, bidderKey: string, actor: Acto
   for (const requirement of c.matrix.value.requirements) {
     const k = findingKey(bidderKey, requirement.key), old = c.findings.get(k), mine = docs.filter((d) => !d.lot || !requirement.lot || lotsMatch(d.lot, requirement.lot)), ids = new Set(mine.map((d) => d.id));
     const rule = analyzeRequirement({ requirement, bidder, settings, pages: pages.filter((p) => ids.has(p.documentId)), documentCount: mine.length, unreadDocuments: mine.filter((d) => d.status !== "lido").length, pendingCorrection });
-    const finding: Finding = { ...rule, origin: "regra", basis: { matrixRevision: c.matrix.revision, requirementHash: requirementHash(requirement), ...basis } };
+    const finding: Finding = { ...rule, origin: "regra", context: contextOf(requirement.kind, settings, bidder), basis: { matrixRevision: c.matrix.revision, requirementHash: requirementHash(requirement), ...basis } };
     if (old && keepsPrevious(c, k, old, finding, requirement, { added, removed, currentIds })) { revisions[requirement.key] = old.revision; continue; }
     revisions[requirement.key] = (old?.revision ?? 0) + 1;
     records.push(rec(KIND.finding, k, old?.revision ?? 0, findingSchema.parse(finding), "regra"));
@@ -254,7 +254,7 @@ export async function analyzeBidder(scope: Scope, bidderKey: string, actor: Acto
 }
 /** A análise anterior continua valendo? Compara o que ela concluiu e em que se apoiou, não o pacote inteiro. */
 function keepsPrevious(c: Central, key: string, old: Versioned<Finding>, now: Finding, r: Requirement, docs: { added: readonly PageText[]; removed: boolean; currentIds: ReadonlySet<string> }): boolean {
-  const before = old.value; if (before.basis.requirementHash !== now.basis.requirementHash) return false;
+  const before = old.value; if (before.basis.requirementHash !== now.basis.requirementHash || before.context !== now.context) return false;
   const related = () => selectPages(r, docs.added).length > 0;
   if (before.origin === "ia") return (now.result === "nao_analisado" || now.result === "inconclusivo") && before.coverageComplete === now.coverageComplete && before.evidences.every((e) => docs.currentIds.has(e.documentId)) && !related();
   const content = (f: Finding) => canonicalDigest({ r: f.result, a: f.recommendation, c: f.checks, e: f.evidences, v: f.coverageComplete } as unknown as CanonicalValue);

@@ -72,7 +72,7 @@ describe("cada dado vem do próprio documento (A-02 a A-06)", () => {
     expect(run("cnd_federal", [page(`${cndFederal()}\nCERTIDÃO SEM EFEITO`)]).result).toBe("inconclusivo");
     const crea = (s: string) => cert("CONSELHO REGIONAL DE ENGENHARIA E AGRONOMIA - CREA\nCERTIDÃO DE REGISTRO E QUITAÇÃO DE PESSOA JURÍDICA", `${s}\n${VALID}`);
     expect(run("registro_profissional", [crea("Registro CANCELADO, com débitos de anuidade.")]).result).toBe("divergencia");
-    expect(run("registro_profissional", [crea("Registro ativo, quite com as anuidades.")]).result).toBe("conforme");
+    expect(run("registro_profissional", [crea("Registro ativo, quite com as anuidades.")], {}, { excerpt: "Registro da empresa no CREA." }).result).toBe("conforme");
   });
 });
 

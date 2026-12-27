@@ -8,7 +8,7 @@
  *  - nada aqui consulta o órgão emissor: autenticidade fica sempre para conferência.
  */
 import {
-  bad, citedIn, doubt, holderOf, isCertificateKind, natureOf, ok, partsOf, registrationOf, validityCheck, validityOf, voidOf, VALID_DAYS, VALID_UNTIL, VALIDITY_LABEL,
+  ageCheck, AGE_LABEL, bad, citedIn, continuationCheck, councilOf, doubt, holderOf, isCertificateKind, natureOf, ok, partsOf, registrationOf, scopeOf, validityCheck, validityOf, voidOf, VALID_DAYS, VALID_UNTIL, VALIDITY_LABEL,
   type CertificateKind, type Check, type DocumentPart, type Validity,
 } from "./documentParts";
 import { balanceChecks, financialChecks, mentionsBalance } from "./statements";
@@ -19,7 +19,7 @@ import {
 } from "./types";
 
 export { computeIndices, readFigures } from "./statements";
-export const QUALIFICATION_RULES_VERSION = "habilitacao-2";
+export const QUALIFICATION_RULES_VERSION = "habilitacao-3";
 /** Abaixo disto, um texto obtido por OCR não sustenta "conforme" sozinho. */
 export const MIN_OCR_CONFIDENCE = 85;
 
@@ -55,10 +55,10 @@ const score = (c: Candidate): number => c.checks.reduce((a, x) => a - (x.outcome
 const outcomeOf = (c: Candidate, label: string) => c.checks.find((x) => x.label === label)?.outcome;
 
 function certificateCandidate(i: AnalysisInput, part: DocumentPart, kind: CertificateKind): Candidate {
-  const validity = validityOf(part, i.requirement.params.defaultValidityDays), valid = findAll(part.folded, VALID_UNTIL)[0] ?? findAll(part.folded, VALID_DAYS)[0], titleLength = part.title.length;
+  const validity = validityOf(part, i.requirement.params.defaultValidityDays ?? i.requirement.params.maxAgeDays), maxAge = i.requirement.params.maxAgeDays, valid = findAll(part.folded, VALID_UNTIL)[0] ?? findAll(part.folded, VALID_DAYS)[0], titleLength = part.title.length;
   return {
     validity,
-    checks: [ok(GENERIC_CERTIFICATE, `Página ${part.page.page}`), holderOf(part.text, i.bidder), validityCheck(validity, i.settings.referenceDate), kind === "registro_profissional" ? registrationOf(part) : natureOf(part), ...voidOf(part), ...readingChecks(part.page)],
+    checks: [ok(GENERIC_CERTIFICATE, `Página ${part.page.page}`), holderOf(part.text, i.bidder), validityCheck(validity, i.settings.referenceDate), ...(maxAge ? [ageCheck(validity, maxAge, i.settings.referenceDate)] : []), ...(kind === "registro_profissional" ? [registrationOf(part), ...councilOf(part, `${i.requirement.title} ${i.requirement.excerpt}`)] : [natureOf(part)]), ...scopeOf(part), ...voidOf(part), ...continuationCheck(part, i.pages), ...readingChecks(part.page)],
     evidences: [evidenceAt(part.page, part.titleAt, titleLength), ...(valid ? [evidenceAt(part.page, part.start + valid.index, valid.length, 60)] : [])],
   };
 }
@@ -78,6 +78,9 @@ function certificate(i: AnalysisInput, kind: CertificateKind): Candidate | null 
     const hit = findAll(foldKeep(p.text), re)[0];
     if (hit) return { checks: [doubt(GENERIC_CERTIFICATE, `Página ${p.page}: há menção a esta certidão, mas o documento em si não foi reconhecido.`)], evidences: [evidenceAt(p, hit.index, hit.length)] };
   }
+  // Há certidão deste licitante cujo tipo não foi reconhecido: pode ser esta, então nunca se diz que falta.
+  const court = /judicia|distribui|civel|civeis|tribunal/, unknown = parts.find((x) => x.form === "certidao" && x.kind === null && !/acervo/.test(x.title) && holderOf(x.text, i.bidder).outcome !== "falha" && (kind === "falencia" ? court.test(x.folded) : !court.test(x.title)));
+  if (unknown) return { checks: [doubt(GENERIC_CERTIFICATE, `Página ${unknown.page.page}: há uma certidão cujo tipo não foi reconhecido ("${unknown.page.text.slice(unknown.titleAt, unknown.titleAt + 90).split("\n")[0].trim()}"). Confira se é esta.`)], evidences: [evidenceAt(unknown.page, unknown.titleAt, unknown.title.length)] };
   return null;
 }
 /** Mais de uma certidão do mesmo tipo: vale a emissão mais recente até o marco. Sem como ordenar, resultado contrário é dúvida. */
@@ -113,7 +116,7 @@ function declaration(i: AnalysisInput, kind: RequirementKind): Candidate[] {
 }
 
 function registration(i: AnalysisInput): Candidate[] {
-  return i.pages.flatMap((p) => {
+  const cards = i.pages.flatMap((p) => {
     const f = foldKeep(p.text), hit = findAll(f, rx("comprovante de inscricao e de situacao cadastral|cadastro nacional da pessoa juridica"))[0];
     if (!hit || !/situacao\s+cadastral|numero\s+de\s+inscricao/.test(f)) return [];
     const st = /situacao\s+cadastral[^a-z]{0,20}(ativa|baixada|inapta|suspensa|nula)/.exec(f);
@@ -121,6 +124,9 @@ function registration(i: AnalysisInput): Candidate[] {
       st ? (st[1] === "ativa" ? ok("Situação cadastral", "Ativa.") : bad("Situação cadastral", `Situação ${st[1]}.`)) : doubt("Situação cadastral", "Não foi lida no comprovante."), ...readingChecks(p)],
     evidences: [evidenceAt(p, hit.index, hit.length), ...(st ? [evidenceAt(p, st.index, st[0].length, 40)] : [])] }];
   });
+  const mine = cards.filter((c) => outcomeOf(c, "Titular do documento") !== "falha"), states = new Set(mine.map((c) => outcomeOf(c, "Situação cadastral")));
+  // Dois cartões com situações diferentes: qual é o atual, uma pessoa confere.
+  return states.size > 1 ? mine.map((c) => ({ ...c, checks: [...c.checks.filter((x) => x.label !== "Situação cadastral"), doubt("Situação cadastral", "Há mais de um comprovante, com situações diferentes. Confira qual é o mais recente.")] })) : cards;
 }
 
 /** Atestados: a conta é feita em código; se o objeto é semelhante é julgamento, nunca conclusão automática. */
@@ -150,6 +156,7 @@ function attestations(i: AnalysisInput): Candidate[] {
   if (unclearHolder) checks.push(doubt("Titular do atestado", "Há atestado em nome de outro estabelecimento ou sem CNPJ legível."));
   if (unknownIssuer) checks.push(doubt("Emitente do atestado", "O texto parece emitido pelo próprio licitante. Atestado é de terceiro."));
   const u = unit ?? "", label = "Quantidade comprovada";
+  if (minQuantity && !unit) checks.push(doubt("Unidade exigida", "A matriz não diz a unidade da quantidade mínima: a comparação não prova o atendimento."));
   if (!minQuantity) checks.push(doubt("Quantidade mínima", "A matriz não tem quantidade mínima para comparar."));
   else {
     const top = amounts.length ? amounts.reduce((a, b) => (compareDecimal(b, a) > 0 ? b : a)) : null, total = sumDecimal(amounts);
@@ -182,6 +189,12 @@ const lotWord = (l: string): string | null => /\b(lote|item|iten|grupo)/.exec(fo
 export function lotsMatch(a: string, b: string): boolean {
   const x = lotNumbers(a), y = lotNumbers(b), wa = lotWord(a), wb = lotWord(b);
   return !x.length || !y.length || (wa !== null && wb !== null && wa !== wb) || x.some((n) => y.includes(n));
+}
+/** Dados do certame de que a conclusão depende. Mudou um deles, a conferência feita antes não vale mais. */
+export function contextOf(k: RequirementKind, s: JudgmentSettings, b: Bidder): string {
+  if (k === "patrimonio_liquido") return `marco ${s.referenceDate ?? "-"}; estimado ${s.estimatedValueCents ?? "-"}`;
+  if (k === "balanco") return `marco ${s.referenceDate ?? "-"}; constituição recente ${b.recentCompany ?? "-"}`;
+  return isCertificateKind(k) || k === "indices" ? `marco ${s.referenceDate ?? "-"}` : "";
 }
 export const appliesToBidder = (r: Requirement, b: Bidder): boolean => !r.lot || b.lots.length === 0 || b.lots.some((l) => lotsMatch(l, r.lot));
 
@@ -217,7 +230,7 @@ export function analyzeRequirement(i: AnalysisInput): RuleFinding {
   if (r.applicability === "a_definir") checks.push(doubt("Aplicabilidade", "A matriz ainda não diz se a exigência se aplica."));
   const failed = checks.filter((c) => c.outcome === "falha"), unsure = checks.filter((c) => c.outcome === "duvida");
   const result: CheckResult = failed.length ? "divergencia" : unsure.length ? "inconclusivo" : "conforme";
-  const curable = failed.length > 0 && failed.every((c) => c.label === "Situação declarada" || c.label === VALIDITY_LABEL);
+  const curable = failed.length > 0 && failed.every((c) => c.label === "Situação declarada" || c.label === VALIDITY_LABEL || c.label === AGE_LABEL);
   const recommendation: Recommendation = result === "conforme" ? "nenhuma" : result === "inconclusivo" ? "conferir"
     : FISCAL.includes(k) && i.bidder.size === "me_epp" && curable ? "regularizacao_me_epp" : "diligencia";
   const why = (failed.length ? failed : unsure).map((c) => c.detail).join(" ");

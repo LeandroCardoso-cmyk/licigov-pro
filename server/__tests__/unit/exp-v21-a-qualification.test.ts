@@ -24,7 +24,7 @@ describe("matriz de requisitos", () => {
     expect(req("atestado").params).toEqual({ minQuantity: "1500", unit: "m2", sumAllowed: true });
     expect(req("indices").params.indexLimits).toEqual(["LG", "SG", "LC"].map((index) => ({ index, op: "min", value: "1", strict: false })));
     expect(req("patrimonio_liquido").params.minPercentOfEstimate).toBe("10");
-    expect(req("falencia").params.defaultValidityDays).toBe(90);
+    expect(req("falencia").params).toEqual({ maxAgeDays: 90 });
   });
   it("aponta a exigência condicional para uma pessoa decidir", () => {
     const visita = MATRIX.requirements.find((r) => r.kind === "visita_tecnica")!;

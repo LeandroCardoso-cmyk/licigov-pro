@@ -68,11 +68,16 @@ async function runAssist(scope: Scope, p: { bidderKey: string; idempotencyKey: s
       const a = eligible.find((x) => x.requirement.key === requirementKey)!, keep = a.finding.checks.filter((x) => !SEMANTIC_CHECKS.includes(x.label));
       const blocked = keep.some((x) => x.outcome === "duvida");
       const merged: Finding = {
-        ...finding, result: blocked && finding.result === "conforme" ? "inconclusivo" : finding.result, checks: [...keep, ...finding.checks].slice(0, 40), evidences: [...finding.evidences, ...a.finding.evidences].slice(0, 20), origin: "ia",
+        ...finding, result: blocked && finding.result === "conforme" ? "inconclusivo" : finding.result, checks: [...keep, ...finding.checks].slice(0, 40), evidences: [...finding.evidences, ...a.finding.evidences].slice(0, 20), origin: "ia", context: a.finding.context,
         basis: { matrixRevision: c.matrix!.revision, requirementHash: requirementHash(a.requirement), ...basis }, coverageComplete: a.finding.coverageComplete,
       };
       return { kind: "finding", entityKey: findingKey(p.bidderKey, requirementKey), expectedRevision: a.findingRevision, payload: findingSchema.parse(merged), origin: "ia" };
     });
+    // Resposta sem nada aproveitável não fica guardada como resultado: a pessoa pode pedir de novo.
+    if (!records.length) {
+      await event(c, actor, `Análise assistida: nenhuma sugestão aproveitável, ${interpreted.discarded.length} descartada(s) pelo servidor.`);
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A IA não trouxe nenhuma sugestão aproveitável. Nada foi alterado; você pode tentar de novo ou conferir no documento." });
+    }
     // Sugestões e registro na linha do tempo entram juntos ou não entram.
     await (await database()).transaction(async (tx) => {
       await appendRecords(scope, records, actor, tx);
