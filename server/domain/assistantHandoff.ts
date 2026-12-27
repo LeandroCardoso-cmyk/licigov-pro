@@ -104,7 +104,13 @@ const BARE_CAN = new RegExp(`^${LEAD}(?:pode|poderia) (?!me |ajudar )`);
 const CAN_REQUEST = new RegExp(`^${LEAD}(?:pode|poderia) \\w+ (?:o|a|os|as|um|uma|esse|essa|este|esta|meu|minha|tod[oa]s) `);
 const CONDITION = /\b(?:com|sem|antes|depois|apos|durante|se|quando|mesmo|so|somente|apenas|ja|ate|acima|abaixo|fora)\b/;
 const asksPermission = (sentence: string): boolean => BARE_CAN.test(sentence) && !sentence.includes("por favor")
-  && (!CAN_REQUEST.test(sentence) || CONDITION.test(sentence) || DECIDE.test(sentence) || /\d/.test(sentence));
+  && (!CAN_REQUEST.test(sentence) || CONDITION.test(sentence) || DECIDE.test(sentence) || !plainRequest(sentence));
+/** O pedido termina no próprio trabalho ("um aditivo", "o ETP para 3 veículos"). Qualificado ("um contrato verbal"), pergunta se é permitido. */
+const PLAIN_OBJECT = new RegExp(`^(?:(?:dfd|etp|tr|edital|termo de referencia|estudo tecnico preliminar)(?: (?:para|de) .+)?|parecer(?: juridico)?|contrato|aditivo|termo aditivo|apostilamento|dispensa|inexigibilidade)$`);
+function plainRequest(sentence: string): boolean {
+  const made = requestedObject(sentence, MAKE);
+  return made === null ? !/\d/.test(sentence) : PLAIN_OBJECT.test(made) || MATRIX.test(made) || JUDGE_NOUN.test(made);
+}
 
 function targetOf(sentence: string): HandoffTargetId | null {
   if (asksPermission(sentence)) return null;

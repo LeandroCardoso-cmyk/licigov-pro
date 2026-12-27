@@ -97,15 +97,18 @@ export function isCourtesy(message: string): boolean {
 // ── Conferência de citações ──────────────────────────────────────────────────
 /** Negrito, itálico e código não mudam a citação: "art. **300**" é o art. 300. */
 const plainText = (t: string): string => t.replace(/[*_`]+/g, "");
-/** No singular, "art. 75 e 2 anexos" cita um artigo só: o número seguido de substantivo é quantidade. */
-const QUANTITY = /^\s+(?!(?:d[aeo]s?|caput|incisos?|al[ií]neas?|par[áa]grafos?|combinado|ambos|todos)(?![\p{L}]))\p{Ll}{3,}/u;
+/** "art. 75 e 2 anexos" cita um artigo só: número seguido de palavra no plural é quantidade. "Art. 75 e 300 tratam…" cita dois. */
+const QUANTITY = /^(?:\s*\([^()\n]{1,30}\))?\s+(?:(?!(?:incisos|al[ií]neas|par[áa]grafos|ambos|todos|depois|mais|menos|nestes|nestas|desses|dessas|destes|destas|suas|seus|pelos|pelas|ap[óo]s)(?!\p{L}))\p{Ll}{3,}s|mil|por cento)(?!\p{L})/u;
 function citedArticles(text: string): Set<string> {
   const out = new Set<string>();
   const clean = plainText(text).replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2");
-  for (const m of clean.matchAll(/\b(arts?\.?|artigos?)\s*((?:\d{1,4}(?:\s*-\s*[A-Z](?![a-z]))?[ºo°]?(?:\s*(?:,|;|e|a|ao)\s*(?=\d))?)+)/gi)) {
+  for (const m of clean.matchAll(/\b(arts?\.?|artigos?)\s*((?:\d{1,4}(?:\s*-\s*[A-Z](?![a-z]))?[ºo°]?(?:\s*(?:,|;|e|ou|a|ao|\/(?!(?:19|20)\d\d))\s*(?=\d))?)+)/gi)) {
     const numbers = [...m[2]!.matchAll(/\d{1,4}/g)].map((n) => String(Number(n[0])));
     const singular = !/s\.?$/i.test(m[1]!);
-    if (singular && numbers.length > 1 && (m[2]!.includes(";") || QUANTITY.test(clean.slice(m.index! + m[0].length, m.index! + m[0].length + 30)))) numbers.pop();
+    // No plural, só depois de a lista já ter fechado: "arts. 72 e 75, 3 orçamentos".
+    const closed = singular || /\de?\s*(?:e|ou)\s*\d[^,;]*[,;]\s*\d+\S?$/i.test(m[2]!.trim());
+    const quantity = QUANTITY.test(clean.slice(m.index! + m[0].trimEnd().length, m.index! + m[0].length + 50));
+    if (numbers.length > 1 && ((singular && m[2]!.includes(";")) || (closed && quantity))) numbers.pop();
     for (const n of numbers) out.add(n);
   }
   return out;
@@ -179,7 +182,7 @@ function articlesByNorm(text: string): Map<string, string> {
   const t = expandAcronyms(text);
   const norms = normMentions(t);
   let next = 0; // artigos e normas vêm na ordem do texto: um só percurso
-  for (const m of t.matchAll(/\bart(?:igo)?s?\.?\s{0,3}(\d{1,4}(?:[^\S\n]?(?:,|e)[^\S\n]?\d{1,4}){0,8})(?!\d)[ºo°]?/gi)) {
+  for (const m of t.matchAll(/\bart(?:igo)?s?\.?\s{0,3}(\d{1,4}(?:[^\S\n]?(?:,|e|ou|\/)[^\S\n]?\d{1,4}){0,8})(?!\d)[ºo°]?/gi)) {
     const from = m.index! + m[0].length;
     while (next < norms.length && norms[next]!.start <= from) next++;
     const norm = norms[next];
@@ -223,11 +226,12 @@ export function findUnsupportedCitations(answer: string, material: readonly stri
  */
 export function declaresInsufficiency(answer: string): boolean {
   const q = fold(answer).slice(0, 400);
-  const basis = "(?:evidencias?|trechos?|fontes?|acervo|informac\\w+|fundamento suficiente|base (?:oficial|suficiente|documental|normativa))\\b";
+  const basis = "(?:evidencias?|trechos?|fontes?|acervo|informac\\w+|(?:fundamento suficiente|base (?:oficial|suficiente|documental|normativa))(?! para (?!responder|afirmar|concluir|confirmar|informar|orientar)))\\b";
+  // "Não há base normativa para exigir marca" e "não foi encontrada irregularidade" são conclusões.
   // "Não há" só vale quando o que falta é a própria base; "não há limite de fontes de pesquisa" é resposta.
   return new RegExp(`\\bnao (?:ha|existem?|tenho|disponho)[, ]+(?:(?:n[ao]s?|em|de|as?|os?|nenhum\\w*|qualquer|quaisquer|mais|elementos|dados|suficientes?) )*${basis}`).test(q)
     || new RegExp(`\\bnao (?:encontrei|localizei|identifiquei|foi possivel)\\b[^.]{0,60}\\b${basis}`).test(q)
-    || /\bnao (?:foi|foram) (?:localizad|encontrad|identificad)[ao]s?\b/.test(q)
+    || /\bnao (?:foi|foram) (?:localizad|encontrad|identificad)[ao]s?\b(?! (?:nenhum\w* |qualquer |quaisquer )?(?:irregularidad|impediment|vicio|falha|erro|problema|ilegalidad|inconsistenc|divergenc))/.test(q)
     || /\bnao consta[mr]?\b[^.]{0,30}\b(?:evidencias|trechos|fontes|acervo|material)\b/.test(q)
     || /\bnao (?:encontrei|localizei|identifiquei)\b[^.]{0,40}\bnormas?\b/.test(q)
     || /\b(?:evidencias|trechos|fontes|acervo|material)\b[^.]{0,50}\bnao (?:trat|sao suficient|permitem (?:responder|concluir|afirmar)|abord|mencion|traz|cont[ei]|inform|respond|esclarec)/.test(q)

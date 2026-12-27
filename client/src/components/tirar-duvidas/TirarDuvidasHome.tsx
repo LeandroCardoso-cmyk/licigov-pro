@@ -20,7 +20,7 @@ interface Outgoing {
   /** Tentativas anteriores desta mensagem: a rede pode ter caído depois de o servidor responder. */
   replaces: string[];
 }
-interface Composing { draft: string; newAttachments: Attachment[]; newProcess: LinkedProcess | null; outgoing: Outgoing | null }
+interface Composing { draft: string; newAttachments: Attachment[]; newProcess: LinkedProcess | null; outgoing: Outgoing | null; edited: string[] }
 
 const MAX_CHARS = 2000;
 const POLL_MS = 3000;
@@ -85,12 +85,14 @@ export default function TirarDuvidasHome() {
 
   // O que está sendo escrito pertence à conversa aberta: ao trocar (histórico ou voltar do navegador) fica guardado e volta com ela.
   const placeRef = useRef(place);
-  const composing = useRef<Composing>({ draft, newAttachments, newProcess, outgoing });
-  // Envio em andamento já levou o anexo e o processo: eles não voltam como soltos.
-  composing.current = outgoing && !outgoing.failed ? { draft, newAttachments: [], newProcess: null, outgoing: null } : { draft, newAttachments, newProcess, outgoing };
-  const parked = useRef(new Map<string, Composing>());
   /** "Editar mensagem" depois de uma falha: se o texto voltar igual, o servidor reconhece o envio anterior. */
   const editedKeys = useRef<string[]>([]);
+  const composing = useRef<Composing>({ draft, newAttachments, newProcess, outgoing, edited: [] });
+  // Envio em andamento já levou o anexo e o processo: eles não voltam como soltos.
+  composing.current = outgoing && !outgoing.failed ? { draft, newAttachments: [], newProcess: null, outgoing: null, edited: [] } : { draft, newAttachments, newProcess, outgoing, edited: editedKeys.current };
+  const sending = useRef(false);
+  sending.current = !!outgoing;
+  const parked = useRef(new Map<string, Composing>());
   useEffect(() => {
     if (place === placeRef.current) return;
     parked.current.set(placeRef.current, composing.current);
@@ -98,7 +100,7 @@ export default function TirarDuvidasHome() {
     const back = parked.current.get(place);
     parked.current.delete(place); // devolvido à tela: guardado de novo só se a pessoa sair sem enviar
     viewRef.current += 1;
-    editedKeys.current = [];
+    editedKeys.current = back?.edited ?? [];
     setOutgoing(back?.outgoing ?? null); setUploading(null);
     setDraft(back?.draft ?? ""); setNewAttachments(back?.newAttachments ?? []); setNewProcess(back?.newProcess ?? null);
   }, [place]);
@@ -113,19 +115,32 @@ export default function TirarDuvidasHome() {
       void utils.assistant.list.invalidate();
       if (viewRef.current !== view) return; // a pessoa já foi para outra conversa: a resposta está no histórico
       // Anexo que não entrou neste envio (a resposta era a da tentativa anterior) continua à espera da próxima mensagem.
-      const bound = utils.assistant.open.getData({ id: conversation.id })?.attachments ?? o.attachments;
+      const saved = utils.assistant.open.getData({ id: conversation.id });
+      const bound = saved?.attachments ?? o.attachments;
       setOutgoing(null); setNewAttachments((list) => list.filter((a) => !bound.some((b) => b.id === a.id))); setNewProcess(null);
       setAnnouncement(turn.answer);
       if (o.conversationId !== conversation.id) {
         placeRef.current = conversation.id; // mesma conversa, agora com endereço próprio
         navigate(`/tirar-duvidas?conversa=${conversation.id}`, { replace: true });
       }
+      // A resposta era a da tentativa anterior, sem o processo escolhido depois: ele passa a valer a partir da próxima mensagem.
+      if (o.process && saved && saved.process?.id !== o.process.id) {
+        await link.mutateAsync({ conversationId: conversation.id, processId: o.process.id }).then(
+          () => toast.info("Esta resposta é da tentativa anterior e não considerou o processo. Ele já vale para a próxima mensagem."),
+          () => toast.error("Não consegui vincular o processo. Escolha de novo."));
+        await utils.assistant.open.invalidate({ id: conversation.id });
+      }
     } catch (e) {
       const failed = { ...o, failed: e instanceof Error ? e.message : "Não consegui enviar." };
       const from = o.conversationId ?? "";
       if (viewRef.current === view) setOutgoing(failed);
-      else if (placeRef.current === from) toast.error("Sua mensagem anterior não foi enviada.");
-      else parked.current.set(from, { draft: parked.current.get(from)?.draft ?? "", newAttachments: o.attachments, newProcess: o.process, outgoing: failed });
+      else if (placeRef.current !== from) parked.current.set(from, { draft: parked.current.get(from)?.draft ?? "", newAttachments: o.attachments, newProcess: o.process, outgoing: failed, edited: [] });
+      else if (sending.current) toast.error("Sua mensagem anterior não foi enviada.");
+      else { // a pessoa saiu e voltou: a falha aparece no lugar, com o texto e os anexos, sem tocar no que está sendo escrito
+        setOutgoing(failed);
+        setNewAttachments((list) => [...o.attachments.filter((a) => !list.some((b) => b.id === a.id)), ...list]);
+        setNewProcess((p) => p ?? o.process);
+      }
     }
   };
 
