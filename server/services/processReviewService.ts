@@ -91,7 +91,7 @@ function informationInput(kind: ReviewDocument, info: DocumentInformation, revis
     // Linhas próprias da Pesquisa/Itens têm tela própria; o que não tem é registrado em “Complementar informações”, na etapa do documento.
     const action: ReviewAction = entry && ENTRY_LABEL[entry] && entry !== "REQUESTING_UNIT"
       ? { kind: proposal ? "conferir" : "registrar", where: ENTRY_LABEL[entry]!, ...(entry === "TR_SECTION" ? { document: "tr" as const } : entry === "CERTAME_CONFIG" ? { document: "edital" as const } : entry === "PRICE_RESEARCH" ? { document: "pesquisa_precos" as const } : {}) }
-      : { kind: proposal ? "conferir" : "registrar", where: entry === "REQUESTING_UNIT" ? "Em “Unidade requisitante”" : `Em “Complementar informações”: ${REVIEW_DOCUMENT_LABEL[kind]}`, document: kind };
+      : { kind: proposal ? "conferir" : "registrar", where: entry === "REQUESTING_UNIT" ? "Em “Unidade requisitante”" : `Em “Complementar informações”: ${REVIEW_DOCUMENT_LABEL[kind]}`, document: entry === "REQUESTING_UNIT" ? "dfd" : kind };
     return { label, value: proposal ? short(proposal.text) : formatted(def), origin: proposal ? (proposal.kind === "fato_extraido" ? "Documento importado" : "Sugestão da IA") : null, action };
   };
   const recovered = Object.keys(info.composed.values).flatMap((name) => {

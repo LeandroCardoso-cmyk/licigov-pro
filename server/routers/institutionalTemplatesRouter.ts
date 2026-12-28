@@ -631,7 +631,8 @@ export const institutionalTemplatesRouter = router({
         if (aiProposal) {
           const origin = await resolveDfdProposalAcceptance({ ...rest, ...aiProposal, organizationId: ctx.wctx.organizationId, userId: ctx.user.id, catalogs: catalog });
           return new GovernedSourceService(catalog).recordProcessFields(ctx.wctx, {
-            ...rest, beforeInsert: origin.beforeInsert, conference: origin.conference, decision: electronicOrDeclared(ctx, "Registro de dados do processo", undefined, origin.note),
+            // A conferência refeita quando o documento muda existe só na Licitação, que tem a revisão do processo onde resolvê-la.
+            ...rest, beforeInsert: origin.beforeInsert, ...(subject.kind === "licitacao" ? { conference: origin.conference } : {}), decision: electronicOrDeclared(ctx, "Registro de dados do processo", undefined, origin.note),
           });
         }
         return new GovernedSourceService(catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });

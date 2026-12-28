@@ -64,7 +64,6 @@ import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, PROCUREMENT_PROCESS_ALREADY_EXISTS_MESSAGE, procurementCreateMismatches,
 } from "../domain/processCreateContract";
 import { listContextFacts } from "../db/procurementContext";
-import { editalScopeSelection } from "../domain/editalScopeSelection";
 import { timelineSummaryForAccess } from "../domain/institutionalAuthority";
 import { editalBoundaryParams, getEditalScopeSelection, recordEditalScope } from "../services/editalScopeService";
 import { getAdjudicationFormState, recordAdjudicationForm } from "../services/adjudicationFormService";

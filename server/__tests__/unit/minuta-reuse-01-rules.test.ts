@@ -3,12 +3,18 @@ import { describe, expect, it } from "vitest";
 import { parseDurationText } from "@shared/durationText";
 import { checkIdentityChange, identityFieldIssues, isValidCnpj, isValidWebsite } from "@shared/institutionalIdentityRules";
 import { profileDefaultState, readProfileConfirmations, valueFingerprint } from "../../domain/institutionalTemplates/profileDefaults";
+import { normalizeValue2 } from "../../domain/institutionalTemplates/valueTypes2";
+import type { VariableDef2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { excerptStillPresent, linkHolds, proposalOfSourceVersion, readConferenceLinks } from "../../domain/proposalConference";
 
 describe("cadastro do órgão", () => {
   it("CNPJ: 14 dígitos com verificadores corretos; pontuação usual aceita, texto estranho não", () => {
     for (const v of ["11.222.333/0001-81", "11222333000181"]) expect(isValidCnpj(v)).toBe(true);
-    for (const v of ["11.222.333/0001-82", "00.000.000/0000-00", "1122233300018", "CNPJ 11222333000181", ""]) expect(isValidCnpj(v)).toBe(false);
+    for (const v of ["11.222.333/0001-82", "00.000.000/0000-00", "1122233300018", "CNPJ 11222333000181", "11 222 333/0001-81", ""]) expect(isValidCnpj(v)).toBe(false);
+  });
+  it("CNPJ aceito no cadastro é sempre aceito na composição, e o recusado nunca passa", () => {
+    const def = { name: "instituicao.municipioCnpj", type: "cnpj", source: "IDENTITY", path: "cnpj", description: "CNPJ" } as unknown as VariableDef2;
+    for (const v of ["11.222.333/0001-81", "11222333000181", "11222333/0001-81", "11 222 333/0001-81", "11.222.333/0001-82", "11_222_333/0001-81"]) expect(normalizeValue2(def, v).ok).toBe(isValidCnpj(v));
   });
   it("sítio: endereço completo com http(s) e domínio", () => {
     for (const v of ["https://www.municipio.uf.gov.br", "http://sintetico.exemplo.gov.br/licitacoes"]) expect(isValidWebsite(v)).toBe(true);
@@ -71,8 +77,9 @@ describe("vínculo entre registro e proposta", () => {
     expect(proposalOfSourceVersion("rev:3;prop:abcdef12")).toBe("abcdef12");
     expect(proposalOfSourceVersion("rev:3")).toBeNull();
   });
-  it("só espaçamento e caixa são tolerados no trecho de apoio", () => {
+  it("tipografia, espaçamento e caixa não derrubam o trecho de apoio; conteúdo diferente, sim", () => {
     expect(excerptStillPresent("prazo de  15 dias", "O PRAZO de 15\n dias corridos")).toBe(true);
+    expect(excerptStillPresent("lote - \"A\"", "lote – “A” completo")).toBe(true);
     expect(excerptStillPresent("prazo de 15 dias", "prazo de 20 dias")).toBe(false);
     expect(excerptStillPresent(" ", "qualquer")).toBe(false);
   });

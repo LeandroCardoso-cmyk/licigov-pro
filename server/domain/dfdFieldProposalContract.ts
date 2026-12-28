@@ -120,10 +120,11 @@ const INSTRUCTION_LIKE = new RegExp([
 ].map((x) => `(?<!\\p{L})(?:${x})`).join("|"), "iu");
 export const hasInstructionLikeText = (text: string): boolean => INSTRUCTION_LIKE.test(text.replace(/\s+/g, " "));
 
-const fold = (s: string): string => s.normalize("NFC").replace(/[*_`#|>]+/g, " ").replace(/[“”«»]/g, "\"").replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
+/** Comparação de trechos: tipografia, marcação e espaçamento não distinguem textos. */
+export const foldExcerpt = (s: string): string => s.normalize("NFC").replace(/[*_`#|>]+/g, " ").replace(/[“”«»]/g, "\"").replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim().toLowerCase();
 /** `needle` aparece em `hay` como trecho inteiro (sem cortar palavra ou número no meio). */
 function containsLiteral(hay: string, needle: string): boolean {
-  const h = fold(hay), n = fold(needle);
+  const h = foldExcerpt(hay), n = foldExcerpt(needle);
   if (!n) return false;
   for (let i = h.indexOf(n); i >= 0; i = h.indexOf(n, i + 1)) {
     const end = i + n.length;
@@ -215,7 +216,7 @@ const FORBIDDEN_ALL = new RegExp(TECHNICAL_FORBIDDEN.source, "giu");
  * trecho qualquer do documento não sustenta afirmação sobre outra coisa.
  */
 const claimsBeyondEvidence = (value: string, excerpt: string): boolean => {
-  const source = fold(excerpt), text = fold(value);
+  const source = foldExcerpt(excerpt), text = foldExcerpt(value);
   return [...text.matchAll(FORBIDDEN_ALL)].some((m) => {
     // A expressão vale com a palavra inteira; "foi" sozinho não diz o que foi feito, então leva também a palavra seguinte.
     const rest = text.slice(m.index + m[0].length);
@@ -341,7 +342,7 @@ export function interpretProposals(raw: ReturnType<typeof parseProposalOutput>, 
       const reg = registered.get(r.campo);
       if (reg) {
         const known = numbersOf(reg.value);
-        const differs = r.campo === QUANTITY ? [...numbersOf(final)].some((x) => !known.has(x)) : fold(final) !== fold(reg.value);
+        const differs = r.campo === QUANTITY ? [...numbersOf(final)].some((x) => !known.has(x)) : foldExcerpt(final) !== foldExcerpt(reg.value);
         if (differs) divergences.push({ name: r.campo, label: reg.label, documentValue: final, registeredValue: reg.value, excerpt: evidence.excerpt });
         continue;
       }

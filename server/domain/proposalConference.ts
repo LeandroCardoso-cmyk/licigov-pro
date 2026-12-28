@@ -4,6 +4,7 @@
  * O vínculo acompanha o próprio registro (campo governado ou fato do processo), sem estrutura nova. Quando o documento de origem muda, só cai a
  * conferência cujo trecho de apoio deixou de existir nele; as demais continuam válidas e nenhum valor é apagado ou trocado.
  */
+import { foldExcerpt } from "./dfdFieldProposalContract";
 import { valueFingerprint } from "./institutionalTemplates/profileDefaults";
 
 /** Caminho do registro governado do processo que nenhum catálogo declara: preservado pelos escritores e fora dos dados do documento. */
@@ -24,6 +25,5 @@ export const linkHolds = (link: ProposalConferenceLink, currentValue: unknown): 
 
 export const proposalOfSourceVersion = (sourceVersion: string | undefined): string | null => /(?:^|;)prop:([0-9a-f]{8,40})(?:;|$)/.exec(sourceVersion ?? "")?.[1] ?? null;
 
-const plain = (s: string): string => s.replace(/\s+/g, " ").trim().toLowerCase();
-/** O trecho que sustentou o registro continua no documento atual? Só espaçamento e caixa são tolerados. */
-export const excerptStillPresent = (excerpt: string, documentText: string): boolean => plain(excerpt) !== "" && plain(documentText).includes(plain(excerpt));
+/** O trecho que sustentou o registro continua no documento atual? Mesma comparação do aceite da proposta. */
+export const excerptStillPresent = (excerpt: string, documentText: string): boolean => foldExcerpt(excerpt) !== "" && foldExcerpt(documentText).includes(foldExcerpt(excerpt));

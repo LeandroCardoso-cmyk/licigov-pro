@@ -23,13 +23,13 @@ export function isValidCnpjDigits(digits: string): boolean {
   return calc(12) === Number(digits[12]) && calc(13) === Number(digits[13]);
 }
 
-/** Aceita só dígitos e a pontuação usual do CNPJ: texto estranho no meio do número não é ignorado. */
+/** Aceita só dígitos e a pontuação usual do CNPJ: espaço ou texto no meio do número não é ignorado (a composição também o recusaria). */
 export function isValidCnpj(value: string): boolean {
   const v = value.trim();
-  return /^[\d.\-/\s]+$/.test(v) && isValidCnpjDigits(v.replace(/\D/g, ""));
+  return /^[\d.\-/]+$/.test(v) && isValidCnpjDigits(v.replace(/\D/g, ""));
 }
 
-/** Endereço completo com http(s) e domínio com ponto. */
+/** Endereço completo com http(s) e domínio com ponto. O ponto só é exigido na ENTRADA: a composição aceita qualquer endereço http(s) já cadastrado. */
 export function isValidWebsite(value: string): boolean {
   const v = value.trim();
   if (!HTTP_URL_RE.test(v)) return false;

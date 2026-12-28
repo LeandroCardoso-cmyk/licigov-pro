@@ -8915,8 +8915,8 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1798495188.3046207,
-    "ast_hash": "257b0b70bd0a4a0173ef57689b4581a4",
+    "mtime": 1798495285.0531733,
+    "ast_hash": "c6247669d924c537401e8c8f65c78a6c",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1798494247.5213692,
-    "ast_hash": "b46787021dc70d7112ce3249c5f91a50",
+    "mtime": 1798495717.717407,
+    "ast_hash": "4268f0af17ca05580f77a3cb6a54d330",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -19160,8 +19160,8 @@
     "semantic_hash": ""
   },
   "server/domain/dfdFieldProposalContract.ts": {
-    "mtime": 1798492410.3546228,
-    "ast_hash": "2ffbe598cc583e010e2f530016d39dd0",
+    "mtime": 1798495665.872235,
+    "ast_hash": "96a15aeb765853d1bf7f01011c7a6a3c",
     "semantic_hash": ""
   },
   "server/services/authoring/dfdFieldProposalService.ts": {
@@ -20125,8 +20125,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/minuta-reuse-01-mysql-smoke.test.ts": {
-    "mtime": 1798494724.8983474,
-    "ast_hash": "80165c3a53456b949cc5f001b75b0dc1",
+    "mtime": 1798495674.5746164,
+    "ast_hash": "8008e8753b98d52912e6a807a8bb1f65",
     "semantic_hash": ""
   },
   "server/__tests__/unit/minuta-reuse-01-counts.test.ts": {
@@ -20135,8 +20135,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/minuta-reuse-01-rules.test.ts": {
-    "mtime": 1798494360.024363,
-    "ast_hash": "83cae9a0b058f52595a30a0a1af5b0e8",
+    "mtime": 1798495610.6759102,
+    "ast_hash": "64a80ca269ba905f9cf9d87d712f76be",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/draftMarkers.ts": {
@@ -20155,8 +20155,8 @@
     "semantic_hash": ""
   },
   "server/domain/proposalConference.ts": {
-    "mtime": 1798493341.3047652,
-    "ast_hash": "6bdcb7ce9f6f9f41d1f4b16126d791e3",
+    "mtime": 1798495610.6745222,
+    "ast_hash": "3d7aaf0a2e46d66a2801a4506dba400b",
     "semantic_hash": ""
   },
   "server/services/authoring/contextProposalService.ts": {
@@ -20170,8 +20170,8 @@
     "semantic_hash": ""
   },
   "server/services/processReviewService.ts": {
-    "mtime": 1798494660.0314162,
-    "ast_hash": "53736242d8b75d6f3d4c9965f4d9e115",
+    "mtime": 1798495610.6756568,
+    "ast_hash": "da3defa8e72094bd48a447c2aa98582b",
     "semantic_hash": ""
   },
   "server/services/requestingUnitService.ts": {
@@ -20185,13 +20185,13 @@
     "semantic_hash": ""
   },
   "shared/institutionalIdentityRules.ts": {
-    "mtime": 1798492842.9799857,
-    "ast_hash": "bef00ad2fa0e8f7c19eace0eedc3a51d",
+    "mtime": 1798495610.672872,
+    "ast_hash": "658b86b1c41e5542e831f320d3f3e6bc",
     "semantic_hash": ""
   },
   "docs/architecture/MINUTA_REUSE_01.md": {
-    "mtime": 1798495161.6281235,
-    "ast_hash": "e46c673cd981bf914617894e7262ab40",
+    "mtime": 1798495724.4359055,
+    "ast_hash": "afabd05a9f80408d1a77af62558596a3",
     "semantic_hash": ""
   }
 }

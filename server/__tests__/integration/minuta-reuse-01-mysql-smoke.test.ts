@@ -337,8 +337,39 @@ describe.skipIf(!DB)("MINUTA-REUSE-01 — critérios pelas rotas reais (MySQL de
     const section = s4.sections.find((x: any) => x.fields.some((f: any) => f.name === "processo.horarioAbertura"));
     const field = section.fields.find((f: any) => f.name === "processo.horarioAbertura");
     await mgr.institutionalTemplates.governed.recordCertameConfig({ confirm: true, idempotencyKey: w.key("own"), decision: decision(), expectedRevision: s4.revisions.process, catalogVersion: s4.catalogVersion, processId: q, source: section.source, fields: { [field.path]: "15:45" } });
-    expect(suggested(await sq())).not.toContain("processo.horarioAbertura");
+    const s5 = await sq();
+    expect(suggested(s5)).toEqual(DEFAULTS.filter((n) => n !== "processo.horarioAbertura"));
+    // Recusa de um padrão junto com a confirmação dos demais: o recusado fica pendente, sem sugestão, até o Perfil mudar.
+    const off = "julgamento.parametroExequibilidade";
+    const prof5 = await op.procurementProcess.licitacoesProfile({ processId: q, ...WS });
+    const kept = Object.fromEntries(suggested(s5).filter((n) => n !== off).map((n) => [n, defaults[n]]));
+    const act = { processId: q, catalogVersion: s5.catalogVersion, profileRevision: prof5.revision, expectedRevision: s5.revisions.process, values: kept, rejected: [off], ...WS, ...Q, confirm: true, idempotencyKey: w.key("rej") };
+    expect(await mgr.institutionalTemplates.governed.confirmProfileDefaults(act)).toMatchObject({ recorded: true, rejected: [off] });
+    const s6 = await sq();
+    expect(suggested(s6)).toEqual([]);
+    expect(s6.sections.flatMap((x: any) => x.fields).find((f: any) => f.name === off).status).toBe("PENDING");
+    await composeEdital(op, q, Q);
+    expect(await text(q, "edital")).not.toContain(String(defaults[off]));
+    await mgr.institutionalTemplates.governed.recordLicitacoesProfile({ confirm: true, idempotencyKey: w.key("prof3"), decision: decision(), expectedRevision: prof5.revision, catalogVersion: prof5.catalogVersion, defaults: { ...defaults, "processo.horarioAbertura": "10:30", [off]: "Critério sintético alterado no Perfil" } });
+    expect(suggested(await sq())).toEqual([off]);
   }, 240_000);
+
+  it("MR-F — Contratação Direta: registrar proposta não cria conferência que a Direta não teria onde resolver", async () => {
+    const op = await w.caller("operator");
+    const mgr = await w.caller("manager");
+    const d = await w.scarceDirect();
+    await ingest(d);
+    const own = await mgr.procurementProcess.proposeDocumentFields({ processId: d, documentKind: "dfd", subjectKind: "direta", idempotencyKey: w.key("dir") });
+    const { governed } = await w.view(mgr, d, "dfd", { subjectKind: "direta" });
+    await mgr.institutionalTemplates.governed.recordProcessFields({
+      processId: d, source: "PROCESS", catalogVersion: governed.catalogVersion, fields: { ...governed.currentBySource.PROCESS, "dfd.baseEstimativaQuantidade": MEMORY }, expectedRevision: governed.processRecordRevision,
+      confirm: true, aiProposal: { proposalKey: own.proposalKey, accepted: ["dfd.baseEstimativaQuantidade"] }, idempotencyKey: w.key("dir-rec"),
+    });
+    await w.compose(op, d, "dfd");
+    expect((await w.draftOf(d, "dfd"))!.content).toContain(MEMORY);
+    await ingest(d, OFICIO_LINES.filter((l) => !l.includes(MEMORY)));
+    expect(await issuanceIssues(d, "dfd")).not.toContain("PROPOSAL_SOURCE_SUPERSEDED");
+  }, 120_000);
 
   it("MR-E — documento emitido sai da revisão e não muda quando a unidade é corrigida", async () => {
     const op = await w.caller("operator");
