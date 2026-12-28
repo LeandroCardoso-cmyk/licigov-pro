@@ -42,7 +42,7 @@ export const MCP_CLIENTS: readonly McpClient[] = [
     name: "ChatGPT",
     redirectUris: ["https://chatgpt.com/connector_platform_oauth_redirect"],
     allowLoopback: false, loopbackPaths: [], available: true,
-    note: "Compatível em testes locais; a conexão com uma conta real ainda não foi homologada.",
+    note: "Ainda não homologado. Aguarde a liberação antes de conectar.",
   },
 ];
 

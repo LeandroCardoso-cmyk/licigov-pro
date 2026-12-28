@@ -308948,7 +308948,7 @@
       "label": "Roteiro da homologa\u00e7\u00e3o real (n\u00e3o executado)",
       "file_type": "document",
       "source_file": "docs/architecture/MCP_CHATGPT_COMPATIBILITY.md",
-      "source_location": "L58",
+      "source_location": "L60",
       "_origin": "ast",
       "id": "docs_architecture_mcp_chatgpt_compatibility_roteiro_da_homologa\u00e7\u00e3o_real_n\u00e3o_executado",
       "community": 1088,
@@ -1277350,7 +1277350,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/architecture/MCP_CHATGPT_COMPATIBILITY.md",
-      "source_location": "L58",
+      "source_location": "L60",
       "weight": 1.0,
       "_origin": "ast",
       "source": "docs_architecture_mcp_chatgpt_compatibility_compatibilidade_do_mcp_gateway_com_o_chatgpt",
@@ -1321920,5 +1321920,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "f375b56cde43572d9a9994d5f55c79b24861751a"
+  "built_at_commit": "75074af96595aebfa85c377919bdeb9494796f80"
 }

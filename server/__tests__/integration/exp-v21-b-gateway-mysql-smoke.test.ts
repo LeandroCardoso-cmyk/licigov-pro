@@ -296,9 +296,11 @@ describe.skipIf(!process.env.DATABASE_URL)("MCP Gateway — banco e procedures r
 
     const renew = (refresh_token: string, client_id: string) => token({ grant_type: "refresh_token", client_id, refresh_token, resource: `${BASE}/mcp` });
     expect((await renew(op.refresh, CLIENT)).body.error).toBe("invalid_grant");
-    const race = await Promise.all([1, 2].map(() => renew(op.refresh, CHATGPT.client)));
-    expect(race.filter((x) => x.status === 200).length).toBeLessThanOrEqual(1);
-    expect((await rpc(op.access, "tools/list")).status).toBe(401); // renovação reapresentada derruba a conexão
+    const renewed = await renew(op.refresh, CHATGPT.client);
+    expect(renewed.status, JSON.stringify(renewed.body)).toBe(200);
+    expect((await rpc(renewed.body.access_token, "tools/list")).status).toBe(200);
+    expect((await renew(op.refresh, CHATGPT.client)).body.error).toBe("invalid_grant");
+    expect((await rpc(renewed.body.access_token, "tools/list")).status).toBe(401); // renovação reapresentada derruba a conexão
     const log = await rows("SELECT * FROM mcp_access_log WHERE connection_id = ?", [c.id]);
     expect(log.length).toBeGreaterThan(2);
     expect(log.every((l) => l.client_id === CHATGPT.client && l.organization_id === A && l.correlation_id)).toBe(true);

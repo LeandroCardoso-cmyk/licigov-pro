@@ -19645,8 +19645,8 @@
     "semantic_hash": ""
   },
   "server/domain/mcp/clients.ts": {
-    "mtime": 1798494530.5794625,
-    "ast_hash": "d79395e2e0fd3b8a2680f60288a7d768",
+    "mtime": 1798495150.6271849,
+    "ast_hash": "d35858a19801f649aede74245b1ddc3a",
     "semantic_hash": ""
   },
   "server/domain/mcp/crypto.ts": {
@@ -19705,8 +19705,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-b-gateway-mysql-smoke.test.ts": {
-    "mtime": 1798494604.0161207,
-    "ast_hash": "354947e3f1d8cb9243423e391e748b50",
+    "mtime": 1798495150.630605,
+    "ast_hash": "2f98ffe1e45fa0dfcad8b6fa44143140",
     "semantic_hash": ""
   },
   "client/src/components/judgment/DocumentsPanel.tsx": {
@@ -20100,8 +20100,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/MCP_CHATGPT_COMPATIBILITY.md": {
-    "mtime": 1798494640.7837262,
-    "ast_hash": "76356e2729a9ea2e04958512e1a2012f",
+    "mtime": 1798495150.6318238,
+    "ast_hash": "0e1de32e95f103fa8582fce465fbacbc",
     "semantic_hash": ""
   }
 }

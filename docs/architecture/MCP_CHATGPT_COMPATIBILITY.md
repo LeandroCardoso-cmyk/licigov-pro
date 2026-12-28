@@ -53,7 +53,9 @@ pnpm exec vitest run exp-v21-b
 DATABASE_URL=... pnpm exec vitest run server/__tests__/integration/exp-v21-b-gateway-mysql-smoke.test.ts
 ```
 
-`server/__tests__/fixtures/chatgpt-client-metadata.json` foi montado a partir da documentação. Não é cópia do documento publicado.
+`server/__tests__/fixtures/chatgpt-client-metadata.json` não é cópia do documento publicado.
+Identificador, retorno e método `none` vêm da fonte acima. `client_name`, `grant_types`, `response_types` e a preferência singular
+`private_key_jwt` são hipóteses do teste.
 
 ## Roteiro da homologação real (não executado)
 
@@ -62,11 +64,12 @@ Exige autorização própria, versão publicada em staging e um único órgão s
 1. Registrar a versão publicada e conferir que `/.well-known/oauth-authorization-server` e `/.well-known/oauth-protected-resource/mcp` mostram o mesmo emissor.
 2. Uma pessoa autorizada liga a flag no órgão sintético. A administração do órgão liga a política **somente para consulta**.
 3. Criar o conector no ChatGPT com o endereço `/mcp`. **Antes de autorizar**, comparar na tela de gerenciamento o identificador e o retorno com a tabela acima. Se diferirem, parar.
+   Se a criação já falhar com 403 e a mensagem "Origem não permitida.", o ChatGPT enviou o cabeçalho `Origin`: parar e registrar. Essa recusa vem antes da autenticação e não aparece na trilha do LiciGov.
 4. Uma pessoa lê a tela de consentimento, confere o nome "ChatGPT", o retorno `chatgpt.com` e o órgão sintético, e autoriza. Nenhuma automação faz isso.
 5. Pedir uma consulta simples e conferir o resultado com a tela do LiciGov. Conferir a trilha de uso.
-6. Pedir uma alteração e confirmar a recusa.
+6. Pedir uma alteração. As ferramentas de escrita não devem aparecer para o ChatGPT, e nada pode ter mudado no LiciGov.
 7. Aguardar mais de 30 minutos e repetir a consulta, para provar a renovação.
 8. Desconectar no LiciGov e confirmar que a consulta seguinte falha.
 9. Remover o conector no ChatGPT, desligar a política e a flag, e conferir as duas.
 
-Se a etapa 5 falhar com 403, verificar se a requisição trouxe `Origin`. Liberar uma origem exige decisão própria.
+Um 403 com `access_denied` tem outra causa: flag, política ou vínculo da pessoa. Liberar uma origem exige decisão própria.
