@@ -17,8 +17,11 @@ export function readNoticeVersion(earlier: readonly PageText[], later: readonly 
   const shared = [...a.keys()].filter((id) => b.has(id)), equal = shared.filter((id) => a.get(id)!.text === b.get(id)!.text).length;
   const scoped = [...a].filter(([, c]) => c.inScope).map(([id]) => id), covered = shared.length / a.size, habilitation = scoped.length ? scoped.filter((id) => b.has(id)).length / scoped.length : 0;
   // Todos os itens do anterior precisam estar no novo; item a menos ou outro número de certame é pergunta, não substituição.
-  const numbers = (pages: readonly PageText[]) => new Set(noticeNumbers(pages.filter((p) => p.page <= 3)).map((o) => sameNumber(o.value))), x = numbers(earlier), y = numbers(later), other = x.size > 0 && y.size > 0 && ![...x].some((v) => y.has(v));
-  if (covered === 1 && !other && equal / Math.max(1, shared.length) >= 0.6 && a.size >= MIN_CLAUSES) return "integral";
+  const numbers = (pages: readonly PageText[]) => new Set(noticeNumbers(pages.filter((p) => p.page <= 3)).map((o) => `${fold(o.value).split(" ")[0]} ${sameNumber(o.value)}`)), x = numbers(earlier), y = numbers(later), other = x.size > 0 && y.size > 0 && ![...x].some((v) => y.has(v));
+  // "16.7. (sem alteração)" ou "[...]" no lugar do texto: o arquivo aponta para o anterior, não o substitui.
+  const hollow = [...a].some(([id, c]) => { const now = b.get(id)?.text; return now !== undefined && now !== c.text && (/sem alterac|inalterad|\[\s*(\.{2,}|…)\s*\]|\(\s*(\.{2,}|…)\s*\)|^\W*$|mantid[oa]|ja publicad/.test(now) || now.length < c.text.length * 0.4); });
+  const objectOf = (m: typeof a) => new Set(([...m.values()].find((c) => /\bobjeto\b/.test(c.text) && c.text.length > 30)?.text.match(/[a-z]{5,}/g)) ?? []), p = objectOf(a), q = objectOf(b), sameObject = !p.size || !q.size || [...p].filter((w) => q.has(w)).length / Math.max(p.size, q.size) >= 0.6;
+  if (covered === 1 && !other && !hollow && sameObject && equal / Math.max(1, shared.length) >= 0.6 && a.size >= MIN_CLAUSES) return "integral";
   // Poucos itens reescritos: complemento. Capítulo inteiro ou boa parte do edital: pode ser uma coisa ou outra.
   return covered <= 0.3 && habilitation <= 0.4 ? "parcial" : "ambigua";
 }

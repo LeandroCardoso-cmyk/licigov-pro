@@ -150,7 +150,7 @@ describe("Planilha, cronograma e condições da proposta", () => {
     const items = [["Aba: Planilha"], ["Item", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Valor total"], ["1.1", "Blocos", "m²", 100, 10, 1000], ["", "TOTAL GERAL", "", "", "", 1000]], plan = [["Aba: Cronograma"], ["Descrição", "Mês 1", "Mês 2", "Total"], ["Pavimentação", 600, 400, 1000], ["Aba: Cronograma"], ["Drenagem", 0, 0, 5]], lot = [["Aba: Lote 2"], ["Item", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Valor total"], ["2.1", "Meio-fio", "m", 10, 5, 50]];
     for (const rows of [[...items, ...plan], [...plan, ...items], [...items.slice(1), ...plan.slice(1, 3)]]) expect(readItemTable(rows)).toMatchObject({ items: [{ number: "1.1" }], declaredTotalCents: 100_000 });
     expect(readItemTable([...items, ...plan, ...lot]).items.map((i) => i.number)).toEqual(["1.1", "2.1"]); expect(readItemTable([...items, ...lot]).items.map((i) => i.number)).toEqual(["1.1", "2.1"]);
-    expect(readItemTable([...items, ...plan]).notes).toContainEqual(expect.stringMatching(/^O cronograma que está no mesmo arquivo não entrou na lista de itens \(\d+ linha\(s\)\)\.$/));
+    expect(readItemTable([...items, ...plan]).notes).toContainEqual(expect.stringMatching(/^O cronograma que está no mesmo arquivo não entrou na lista de itens \(\d+ linha\(s\)\)\./));
   });
   it("com vários arquivos, sugere o mais próprio: tipo, planilha antes de PDF, mais recente", () => {
     const d = (fileName: string, role: DocumentRole, createdAt: string) => ({ fileName, role, createdAt }), docs = [d("edital.pdf", "instrumento", "4"), d("orc-antigo.xlsx", "orcamento", "1"), d("orc.pdf", "orcamento", "3"), d("orc-novo.xlsx", "orcamento", "2"), d("cnd.pdf", "habilitacao", "9")];
@@ -216,5 +216,44 @@ describe("Achados da auditoria independente", () => {
     const head = ["Item", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Valor total"], plan = [["Etapa", "Mês 1", "Mês 2"], ["Base", 5, 5]], total = (v: number) => ["", "TOTAL GERAL", "", "", "", v];
     const r = readItemTable([head, ["1", "Base", "m", 1, 10, 10], ...plan, ["2", "Capa", "m", 1, 20, 20], total(30)]); expect(r.items.map((i) => i.number)).toEqual(["1", "2"]); expect(r.declaredTotalCents).toBe(3000);
     const other = readItemTable([head, ["1", "Base", "m", 1, 10, 10], ...plan, total(60)]); expect(other.declaredTotalCents).toBeNull(); expect(other.notes.join()).toContain("não fecha com os itens");
+  });
+
+  it.each([
+    "No item 16.5 e seguintes, fica alterado o prazo de emissão para 30 dias.", "No item 16.5 em diante, o prazo de emissão passa a ser de 30 dias.", "Nos itens 16.4 e ss., o prazo passa a 30 dias.", "No item 16.12 e os dois anteriores, onde se lê 90 dias, leia-se 30 dias.",
+    "O Município torna pública a errata do edital, reduzindo de noventa para trinta dias a emissão da falência.", "Secretaria de Obras dispensa a visita", "a) No item 18.3, onde se lê 5 dias, leia-se 10 dias;\nb) o prazo de 90 dias vira 30 dias;",
+    "No item 18.3, onde se lê 5 dias, leia-se 10 dias; o prazo de emissão das certidões passa a 30 dias;", "No item 18.3, onde se lê 5 dias, leia-se 10 dias\n- prazo de emissão das certidões: 30 dias",
+  ])("errata com alcance aberto segura a matriz inteira: %s", (text) => { expect(correctionBlocksAll(rectified(text))).toBe(true); });
+  it("nome do órgão, aviso de errata e item alheio reescrito que cita a habilitação", () => {
+    expect(correctionBlocksAll(rectified(`PREFEITURA MUNICIPAL DE EXEMPLO\nSecretaria Municipal de Obras\nO Município torna pública a errata do edital:\n${FIX}.`))).toBe(false);
+    const m = rectified("18.1. O prazo de recurso é de 3 dias, sendo dispensados os itens 16.7 e 16.12."); expect(correctionBlocksAll(m) || marked(m).length === 2).toBe(true);
+  });
+  it("edital-base trocado depois de errata geral já conferida: o item mudado volta a pedir conferência", () => {
+    const e1 = after("Ficam alterados todos os prazos de validade das certidões.", "e1"), first = extractMatrix([base, e1], [src("edital"), src("e1", "retificacao")]), done: RequirementMatrix = { ...first, reviewed: true, requirements: first.requirements.map((r) => ({ ...r, ambiguities: [] })) };
+    const other = page(NOTICE.replace("90 dias", "120 dias"), 1, { documentId: "novo" }), next = reconcileMatrix(done, extractMatrix([other, e1], [src("novo"), src("e1", "retificacao")])).matrix;
+    expect(next.requirements.find((r) => r.clause === "16.12")!.ambiguities.join()).toContain("alcance geral");
+  });
+  it("arquivo que só aponta para o edital anterior não o substitui", () => { for (const x of ["(sem alteração)", "[...]"]) expect(readNoticeVersion([base], [page(NOTICE.replace(/^16\.7\..*$/m, `16.7. ${x}`))])).toBe("ambigua"); });
+  it.each(["8.1. Todos os documentos deverão estar em nome da licitante, certidão federal, estadual e municipal, FGTS e CNDT.", "8.1. As certidões deverão estar válidas na data da sessão e ter sido emitidas nos últimos 30 dias.", "8.1. A habilitação será verificada mediante laudo técnico de segurança do estabelecimento.", "8.1. O licitante que não atender às exigências de laudo e amostra será inabilitado."])("lista ou prazo no fim da regra geral continua exigência: %s", (text) => { expect(habil(text).requirements.length).toBeGreaterThan(0); });
+  it("prova de regularidade entre as alíneas por natureza é exigência à parte", () => {
+    expect(habil("8.1. Habilitação jurídica, conforme a natureza do licitante:\na) empresário individual: registro público;\nb) sociedade: contrato social;\nc) empresa com sede em outro Estado: prova de regularidade com a Fazenda Municipal.").requirements.map((r) => r.clause)).toEqual(["8.1", "8.1 c"]);
+  });
+  it.each([
+    "A sessão pública do dia 10/02/2027 foi cancelada.", "Audiência: sessão pública 05/01/2027", "Valor estimado mensal: R$ 20.000,00", "Valor estimado do contrato anterior: R$ 20.000,00", "Valor estimado da mão de obra: R$ 20.000,00", "O valor estimado do convênio que custeia a obra é de R$ 900.000,00", "Objeto: seguro de obras de arte. Planilha orçamentária.", "Objeto: licença de software de engenharia, em regime de empreitada por preço global.", "Republicação do\nPREGÃO Nº 12/2026",
+  ])("sugestão de outro contexto não preenche: %s", (text) => { expect(suggestSettings([page(text)]).filter((s) => s.sure)).toEqual([]); });
+  it("formas comuns de edital e de planilha preenchem", () => {
+    const sure = (text: string) => suggestSettings([page(text)]).filter((s) => s.sure).map((s) => s.options[0].value);
+    expect(sure("PREFEITURA MUNICIPAL DE EXEMPLO - PREGÃO ELETRÔNICO Nº 90/2027")).toEqual(["Pregão 90/2027"]); expect(sure("Início da sessão de disputa de preços: 10/03/2027")).toEqual(["2027-03-10"]); expect(sure("Valor máximo: R$ 260.000,00")).toEqual([26_000_000]);
+    const facts = (...l: string[]) => readSheetFacts([[page(l.join("\n"))]]);
+    expect(facts("Bonificação e Despesas Indiretas (BDI): 24,23%").bdiPercent!.sure).toBe(true); expect(facts("TAXA DE BDI ADOTADA: 24,23%").bdiPercent!.sure).toBe(true);
+    expect(facts("Encargos sociais", "Horista 113,50% | Mensalista 70,20%")).toMatchObject({ chargesHourPercent: { sure: true, options: [{ value: "113.5" }] }, chargesMonthPercent: { sure: true } }); expect(facts("Encargos sociais", "GRUPO A", "Horista | 36,80%").chargesHourPercent!.sure).toBe(false);
+    expect(readProposalTerms([page("Garantia mínima de 12 meses contra defeitos.")], true).warrantyMonths).toMatchObject({ sure: true });
+  });
+  it("prazo de amostra, de documentos ou de produto não é condição da proposta", () => {
+    for (const t of ["Prazo para entrega da amostra: 5 dias.", "Prazo para entrega dos documentos de habilitação: 2 dias."]) expect(readProposalTerms([page(t)], true).deliveryDays).toBeUndefined();
+    expect(readProposalTerms([page("Proposta comercial\nValidade do leite: 30 dias")]).validityDays).toBeUndefined(); expect(readProposalTerms([page("Validade da proposta: 60 (sessenta) dias.")]).validityDays).toMatchObject({ sure: true, options: [{ value: 60 }] });
+  });
+  it("etapa igual à soma das outras ou com nome de total nunca some como se fosse certo", () => {
+    const of = (...l: string[]) => readSheetFacts([[page(l.join("\n"))]]).schedule!;
+    expect(of("Etapa | Mês 1 | Mês 2", "Base | 10,00 | 10,00", "Capa | 20,00 | 20,00", "Drenagem | 30,00 | 30,00").sure).toBe(false); expect(of("Etapa | Mês 1 | Mês 2", "Base | 10,00 | 10,00", "Total de drenagem profunda | 25,00 | 20,00")).toMatchObject({ sure: false, rows: [{}, {}] });
   });
 });

@@ -19860,8 +19860,8 @@
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/proposal.ts": {
-    "mtime": 1798422957.8005705,
-    "ast_hash": "ca7aebf64a4f9516a06c3c2a25865008",
+    "mtime": 1798423581.9643967,
+    "ast_hash": "43c852663905a62e7914d97a7f30f65d",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/qualification.ts": {
@@ -19875,8 +19875,8 @@
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/requirementMatrix.ts": {
-    "mtime": 1798423027.9686694,
-    "ast_hash": "9b448b5ba67ad387684c20ee79748cf1",
+    "mtime": 1798423748.6231241,
+    "ast_hash": "e1ff934a644586763ff0cc6771cc83b7",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/statements.ts": {
@@ -19920,8 +19920,8 @@
     "semantic_hash": ""
   },
   "server/services/bidJudgment/judgmentService.ts": {
-    "mtime": 1798423091.5888834,
-    "ast_hash": "5246a997f18c809392911787a534fd5f",
+    "mtime": 1798423581.9649951,
+    "ast_hash": "3463989d9d51c7f34bd11b8765f1e0a9",
     "semantic_hash": ""
   },
   "server/services/bidJudgment/routerContract.ts": {
@@ -20060,28 +20060,28 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/central-fast-01.test.ts": {
-    "mtime": 1798423027.969668,
-    "ast_hash": "cf6c1b3e6463ca707d0390955e505df7",
+    "mtime": 1798423724.3056176,
+    "ast_hash": "0349cc12bcf56e26fa06c34701c53dc3",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/clauseNature.ts": {
-    "mtime": 1798423027.9670646,
-    "ast_hash": "597b7c5cb57bdd557d6e98052b9c6772",
+    "mtime": 1798423748.6222386,
+    "ast_hash": "ec4d65989a4722a1aa3c023bd5038843",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/noticeSuggestions.ts": {
-    "mtime": 1798422913.7895262,
-    "ast_hash": "25ac6f4597505a21d358c283df169433",
+    "mtime": 1798423724.3051398,
+    "ast_hash": "4b9d45724b36cca6c7aeaccf0a0e078e",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/noticeVersion.ts": {
-    "mtime": 1798422779.1159143,
-    "ast_hash": "ad21e4e92cd104972b8e7ef466db172e",
+    "mtime": 1798423581.9629982,
+    "ast_hash": "1050e11ef91177e109134a5b3d9fc0f1",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/sheetFacts.ts": {
-    "mtime": 1798422913.7905538,
-    "ast_hash": "077d9a843eccac58cf60747dcd5a8488",
+    "mtime": 1798423748.6236935,
+    "ast_hash": "d80bbbcfb6466038bce3d7da12fad72e",
     "semantic_hash": ""
   },
   "server/domain/bidJudgment/sourcedFact.ts": {

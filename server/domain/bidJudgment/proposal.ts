@@ -193,7 +193,7 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
     if (items.length >= 3000) { notes.push("A tabela passa de 3.000 itens: só os primeiros foram lidos."); break; }
   }
   if (columns.number === undefined) notes.push("A tabela não tem coluna de item: foi usada a ordem das linhas.");
-  if (scheduled) notes.push(`O cronograma que está no mesmo arquivo não entrou na lista de itens (${scheduled} linha(s)).`);
+  if (scheduled) notes.push(`O cronograma que está no mesmo arquivo não entrou na lista de itens (${scheduled} linha(s)). Confira se nenhum item ou total ficou entre elas.`);
   if (lostTotal) notes.push("Há um total depois do cronograma que não fecha com os itens lidos: confira o total declarado no original.");
   if (skipped) notes.push(`${skipped} linha(s) sem descrição ou sem preço foram ignoradas.`);
   if (inexact) notes.push(`${inexact} linha(s) têm preço com mais de duas casas decimais: o valor foi arredondado ou não foi lido. Confira no original.`);

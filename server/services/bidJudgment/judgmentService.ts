@@ -285,8 +285,8 @@ export async function analyzeBidder(scope: Scope, bidderKey: string, actor: Acto
     revisions[requirement.key] = (old?.revision ?? 0) + 1;
     records.push(rec(KIND.finding, k, old?.revision ?? 0, findingSchema.parse(finding), "regra"));
   }
-  // Conferência segura não viu os arquivos novos: eles contam como novos na próxima análise.
-  const next: Scan = { ...basis, documentIds: docs.map((d) => d.id).filter((id) => !held || seen.has(id)), revisions };
+  // Enquanto há conferência à espera da lista nova, arquivo que entrou ou saiu continua contando como mudança na próxima análise.
+  const next: Scan = { ...basis, documentIds: held ? [...seen] : docs.map((d) => d.id), revisions };
   const changed = records.length;
   if (!scan || canonicalDigest(scan.value as unknown as CanonicalValue) !== canonicalDigest(next as unknown as CanonicalValue)) records.push(rec(KIND.scan, bidderKey, scan?.revision ?? 0, scanSchema.parse(next), "regra"));
   await appendRecords(scope, records, actor);
