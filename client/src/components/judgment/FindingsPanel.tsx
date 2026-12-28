@@ -8,6 +8,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { judgmentApi, type BidderState, type FindingRow } from "@/components/judgment/api";
 import { ADVICE, BLOCK, formatDate, RESULT, resultLabel } from "@/components/judgment/view";
 import type { CheckResult } from "../../../../server/domain/bidJudgment/types";
+import { FiscalLater } from "./SequenceNote";
 import { Choice, reasonOf, TextField, useAct, type Target } from "./shared";
 
 const MARK = { ok: "Atende", falha: "Não atende", duvida: "Em dúvida" } as const;
@@ -52,7 +53,7 @@ function Finding({ workspaceId, bidderKey, row, canWrite, open, onToggle, onOpen
 /** O servidor respondeu e recusou: tentar de novo é um pedido novo. Sem resposta (rede), a chave é a mesma e nada é pago duas vezes. */
 const answered = (e: unknown): boolean => !!(e as { data?: { code?: string } } | null)?.data?.code;
 
-export function FindingsPanel({ workspaceId, b, hasMatrix, canWrite, requirement, onRequirement, onOpen }: { workspaceId: string; b: BidderState; hasMatrix: boolean; canWrite: boolean; requirement: string | null; onRequirement: (k: string | null) => void; onOpen: (t: Target) => void }) {
+export function FindingsPanel({ fiscalWait, workspaceId, b, hasMatrix, canWrite, requirement, onRequirement, onOpen }: { fiscalWait: boolean; workspaceId: string; b: BidderState; hasMatrix: boolean; canWrite: boolean; requirement: string | null; onRequirement: (k: string | null) => void; onOpen: (t: Target) => void }) {
   const analyze = judgmentApi.analyze.useMutation(), assist = judgmentApi.assist.useMutation(), { act, busy } = useAct(), key = useIdempotencyKey(), [filter, setFilter] = useState<CheckResult | "todos">("todos");
   const run = () => act("analisar", () => analyze.mutateAsync({ workspaceId, bidderKey: b.bidderKey }), "Análise atualizada.");
   if (!hasMatrix) return <EmptyState icon={SearchCheck} title="Falta a lista de requisitos" description="Monte os requisitos do edital para comparar com os documentos deste licitante." />;
@@ -69,7 +70,7 @@ export function FindingsPanel({ workspaceId, b, hasMatrix, canWrite, requirement
           {toAssist > 0 && <Button size="sm" variant="outline" disabled={!!busy} title="A IA lê só os requisitos que a regra não conseguiu concluir e aponta trechos. Nada muda sem a sua conferência." onClick={() => void act("ia", () => assist.mutateAsync({ workspaceId, bidderKey: b.bidderKey, idempotencyKey: key.key }).catch((e: unknown) => { if (answered(e)) key.rotate(); throw e; }), (r) => `${r.suggested} sugestão(ões) para conferir.`).then((r) => { if (r) key.rotate(); })}>{busy === "ia" ? "Consultando a IA…" : `Pedir ajuda da IA em ${toAssist} requisito(s)`}</Button>}
           <Button size="sm" variant={stale ? "default" : "outline"} disabled={!!busy} onClick={() => void run()}>{busy === "analisar" ? "Analisando…" : stale ? `Atualizar ${stale} análise(s)` : "Analisar de novo"}</Button></span>}
       </div>
-      {(["A", "B", "C", "D", "P"] as const).map((block) => { const rows = b.findings.filter((f) => f.requirement.block === block && (filter === "todos" || f.effective === filter || requirement === f.requirement.key)); return rows.length > 0 && <section key={block}><h3 className="mb-2 text-sm font-semibold">{BLOCK[block]}</h3>
+      {(["A", "B", "C", "D", "P"] as const).map((block) => { const rows = b.findings.filter((f) => f.requirement.block === block && (filter === "todos" || f.effective === filter || requirement === f.requirement.key)); return rows.length > 0 && <section key={block}><h3 className="mb-2 text-sm font-semibold">{BLOCK[block]}</h3>{block === "B" && fiscalWait && <FiscalLater />}
         <ul className="divide-y divide-border rounded-md border border-border">{rows.map((f) => <Finding key={`${b.bidderKey}:${f.requirement.key}:${f.findingRevision}:${f.review?.findingRevision ?? 0}`} workspaceId={workspaceId} bidderKey={b.bidderKey} row={f} canWrite={canWrite} open={requirement === f.requirement.key} onToggle={() => onRequirement(requirement === f.requirement.key ? null : f.requirement.key)} onOpen={onOpen} />)}</ul></section>; })}
       {canWrite && <DeclareFact key={b.facts.length} workspaceId={workspaceId} b={b} />}
       {b.facts.length > 0 && <section><h3 className="mb-2 text-sm font-semibold">Fatos registrados</h3><ul className="space-y-1 text-sm">{b.facts.map((f) => <li key={`${f.value.type}:${f.value.lot}`}>{FACT[f.value.type]}{f.value.lot ? ` (${f.value.lot})` : ""}, por {f.value.authority}, em {formatDate(f.value.date)}. {f.value.reference}</li>)}</ul></section>}

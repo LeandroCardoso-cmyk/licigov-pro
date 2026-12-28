@@ -32,6 +32,8 @@ import { buildReport, type CoverageView } from "../../domain/bidJudgment/report"
 import { correctionBlocksAll, extractMatrix, openAmbiguities, reconcileMatrix, requirementHash, type MatrixDiff } from "../../domain/bidJudgment/requirementMatrix";
 import { readNoticeVersion, withRelations } from "../../domain/bidJudgment/noticeVersion";
 import { suggestSettings, type Suggestion } from "../../domain/bidJudgment/noticeSuggestions";
+import { isFiscal, judgedBidders, type PhaseSequence } from "../../domain/bidJudgment/phaseSequence";
+import { sequenceFor } from "./sequenceSource";
 import { readProposalTerms, readSheetFacts, type ProposalTermsReading, type SheetFacts } from "../../domain/bidJudgment/sheetFacts";
 import {
   bidderSchema, declaredFactSchema, DEFAULT_SETTINGS, DRAFT_LABEL, draftSchema, findingSchema, humanReviewSchema, isInstrumentRole, isQualificationRole, isReadable, matrixSchema, noticeRelationSchema, pendingSchema, proposalSchema, responseSchema, scanSchema, settingsSchema,
@@ -168,6 +170,18 @@ const current = (c: Central) => c.documents.filter((d) => !d.supersededById);
 /** Documento do certame cuja leitura a pessoa cancelou fica de fora, e a lacuna aparece na minuta e no relatório. */
 export const instrumentDocuments = (c: Central) => current(c).filter((d) => d.status !== "cancelado").filter((d) => d.role === "instrumento" || d.role === "retificacao" || d.role === "termo_referencia");
 export const packageOf = (c: Central, bidderKey: string) => current(c).filter((d) => d.bidderKey === bidderKey && isQualificationRole(d.role));
+
+// ─── Ordem das fases ─────────────────────────────────────────────────────────
+
+/** Edital ou retificação com a leitura cancelada também conta: o que ficou de fora pode mudar a ordem. */
+const sequenceOf = (c: Central): Promise<PhaseSequence> => sequenceFor(c.scope, c.row.processId, current(c).filter(isNoticeDocument), c.acks);
+/** Regularidade fiscal ainda não exigível deste licitante: inversão prevista e nenhuma aceitação de proposta registrada. */
+const fiscalLater = (c: Central, sequence: PhaseSequence, bidderKey: string): boolean => sequence.order === "invertida" && !judgedBidders([...c.facts.values()].map((f) => f.value)).includes(bidderKey);
+export interface SequenceView extends PhaseSequence { /** Exigências de regularidade fiscal da lista atual. */ readonly fiscal: readonly string[]; /** Licitantes com aceitação de proposta registrada por uma pessoa. */ readonly judged: readonly string[] }
+export async function phaseSequence(scope: Scope): Promise<SequenceView> {
+  const c = await loadCentral(scope);
+  return { ...(await sequenceOf(c)), fiscal: (c.matrix?.value.requirements ?? []).filter(isFiscal).map((r) => r.key), judged: judgedBidders([...c.facts.values()].map((f) => f.value)) };
+}
 
 // ─── Matriz de requisitos ────────────────────────────────────────────────────
 
@@ -386,13 +400,17 @@ export async function generateDraft(scope: Scope, p: { bidderKey: string; kind: 
   const qualification = openPendings(c, p.bidderKey).map(pointOfPending), offer = pointsOfProposal(comparison, engineering);
   if (isProposalDraft(p.kind) && !comparison && !engineering) throw precondition("Informe a proposta antes de montar esta minuta: sem comparação, não há o que relatar.");
   // Minuta sobre a proposta usa os pontos da proposta; as demais, as pendências. Pedidos podem juntar os dois quando a pessoa escolhe.
-  const pool: DraftPoint[] = isProposalDraft(p.kind) ? offer : [...qualification, ...offer], points = p.codes ? pool.filter((x) => p.codes!.includes(x.code)) : isProposalDraft(p.kind) ? offer : qualification;
+  const pool: DraftPoint[] = isProposalDraft(p.kind) ? offer : [...qualification, ...offer], asks = p.kind === "diligencia" || p.kind === "esclarecimento";
+  // Com a habilitação antecipada, a regularidade fiscal só é exigida depois do julgamento (art. 63, III): fica fora do pedido montado sem escolha de pessoa.
+  const fiscalKeys = new Set((c.matrix?.value.requirements ?? []).filter(isFiscal).map((r) => r.key)), early = new Set(isProposalDraft(p.kind) ? [] : openPendings(c, p.bidderKey).filter((x) => fiscalKeys.has(x.requirementKey)).map((x) => x.code)), wait = early.size > 0 && fiscalLater(c, await sequenceOf(c), p.bidderKey);
+  const points = p.codes ? pool.filter((x) => p.codes!.includes(x.code)) : isProposalDraft(p.kind) ? offer : qualification.filter((x) => !(asks && wait && early.has(x.code)));
   if (p.codes && points.length !== new Set(p.codes).size) throw new TRPCError({ code: "BAD_REQUEST", message: "Há ponto escolhido que não está aberto ou não cabe neste tipo de minuta." });
-  if ((p.kind === "diligencia" || p.kind === "esclarecimento") && !points.length) throw precondition("Não há pendência aberta para este pedido.");
+  if (asks && !points.length) throw precondition(!p.codes && wait ? "As pendências abertas são de regularidade fiscal, que com a habilitação antecipada só é exigida depois do julgamento (art. 63, III, da Lei 14.133/2021)." : "Não há pendência aberta para este pedido.");
   const key = `${p.bidderKey}:${p.kind}`, old = c.drafts.get(key);
   if (old?.value.editedByPerson && !p.replaceEdited) throw conflict("Esta minuta foi editada. Confirme a substituição do texto antes de gerar de novo.");
   const gaps = await gapsOf(c, p.bidderKey, p.kind), left = isProposalDraft(p.kind) || p.kind === "habilitacao" || p.kind === "inabilitacao" ? (isProposalDraft(p.kind) ? offer : qualification).filter((x) => !points.includes(x)).map((x) => x.code) : [];
   if (left.length) gaps.push(`ponto(s) aberto(s) não incluído(s) neste texto: ${left.slice(0, 20).join(", ")}`);
+  if (wait && points.some((x) => early.has(x.code))) gaps.push("há ponto de regularidade fiscal, que com a habilitação antecipada só é exigida depois do julgamento (art. 63, III)");
   const input = { kind: p.kind, bidder, settings, points, gaps }, short = shortDraft(input);
   const draft: JudgmentDraft = { kind: p.kind, bidderKey: p.bidderKey, pendingCodes: points.map((x) => x.code), full: fullDraft(input), short: short.parts.join(PART_SEPARATOR), omitted: [...short.omitted], editedByPerson: false };
   const checked = draftSchema.safeParse(draft); if (!checked.success) throw precondition("O texto ficou grande demais. Escolha menos pontos e monte de novo.");
@@ -442,7 +460,7 @@ export async function sheetFacts(scope: Scope, bidderKey: string): Promise<Sheet
   const c = await loadCentral(scope); if (bidderKey) bidderOf(c, bidderKey);
   const roles = SHEET_ROLES[bidderKey ? "licitante" : "referencia"], docs = current(c).filter((d) => d.bidderKey === bidderKey && d.status === "lido" && roles.includes(d.role as DocumentRole));
   const pages = await loadPages(scope, docs);
-  return readSheetFacts(roles.map((role) => { const ids = new Set(docs.filter((d) => d.role === role).map((d) => d.id)); return pages.filter((p) => ids.has(p.documentId)); }));
+  return readSheetFacts(roles.map((role) => { const ids = new Set(docs.filter((d) => d.role === role).map((d) => d.id)); return pages.filter((p) => ids.has(p.documentId)); }), !!bidderKey);
 }
 export async function saveProposal(scope: Scope, p: { stage: ProposalStage; bidderKey: string; value: Proposal; expectedRevision: number }, actor: Actor): Promise<void> {
   const c = await loadCentral(scope); if (p.stage !== "referencia") bidderOf(c, p.bidderKey);

@@ -74,7 +74,7 @@ function FinalBid({ state, b }: { state: CentralState; b: BidderState }) {
     <Button type="submit" variant="outline" disabled={!!busy || cents === null || authority.trim().length < 3 || reference.trim().length < 3 || !date}>Registrar lance</Button></form>;
 }
 
-export function ProposalPanel({ state, b, canWrite, onOpen }: { state: CentralState; b: BidderState; canWrite: boolean; onOpen: (t: Target) => void }) {
+export function ProposalPanel({ onSheet, state, b, canWrite, onOpen }: { onSheet: () => void; state: CentralState; b: BidderState; canWrite: boolean; onOpen: (t: Target) => void }) {
   const [editing, setEditing] = useState<Stage | null>(null), c = b.comparison, saved = { referencia: state.reference, inicial: b.proposals.inicial, ajustada: b.proposals.ajustada };
   return (
     <div className="space-y-8">
@@ -82,6 +82,7 @@ export function ProposalPanel({ state, b, canWrite, onOpen }: { state: CentralSt
         <div className="grid gap-3 md:grid-cols-3">{(Object.keys(STAGE) as Stage[]).map((s) => <div key={s} className="flex items-center justify-between gap-3 rounded-md border border-border p-3"><div><p className="text-sm font-medium">{STAGE[s]}</p><p className="text-xs text-muted-foreground">{saved[s] ? `${saved[s]!.value.items.length} item(ns), versão ${saved[s]!.revision}` : "Não informada"}</p></div>{canWrite && <Button size="sm" variant="outline" onClick={() => setEditing(editing === s ? null : s)}>{saved[s] ? "Alterar" : "Informar"}</Button>}</div>)}</div>
         {editing && <div className="mt-4"><StageForm key={`${b.bidderKey}:${editing}:${saved[editing]?.revision ?? 0}`} state={state} b={b} stage={editing} onOpen={onOpen} onDone={() => setEditing(null)} /></div>}
       </Section>
+      {state.settings.value.engineeringWork && <p className="text-sm text-muted-foreground">Obra ou serviço de engenharia: o julgamento da proposta inclui a planilha, o BDI e o cronograma. <button type="button" className="font-medium text-primary underline underline-offset-4" onClick={onSheet}>Abrir planilha e cronograma</button></p>}
       {canWrite && <Section title="Lance final" description="Informado a partir da ata ou da plataforma. O sistema não dá lances nem aceita proposta."><FinalBid key={`${b.bidderKey}:${b.facts.length}`} state={state} b={b} /></Section>}
       {c && <Section title="Diferenças encontradas" description="Diferença não é desclassificação: cada ponto traz os dois valores para você avaliar.">
         <dl className="mb-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">{([["Referência", c.totals.referenceCents], ["Inicial", c.totals.initialCents], ["Ajustada", c.totals.adjustedCents], ["Lance final", c.totals.finalBidCents]] as const).map(([l, v]) => <div key={l}><dt className="text-xs text-muted-foreground">{l}</dt><dd className="font-medium tabular-nums">{money(v)}</dd></div>)}</dl>

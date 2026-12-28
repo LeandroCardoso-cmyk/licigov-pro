@@ -74,6 +74,17 @@ export function byFitness<T extends { readonly role: DocumentRole; readonly file
 }
 /** Valor que pode preencher o campo sozinho: um só achado, sem dúvida na leitura. */
 export const sureValue = <T>(fact: { readonly sure: boolean; readonly options: readonly { readonly value: T }[] } | undefined): T | undefined => (fact?.sure ? fact.options[0]?.value : undefined);
+export type PhaseOrderView = "convencional" | "invertida";
+export const ORDER_LABEL: Readonly<Record<PhaseOrderView, string>> = { convencional: "Proposta e julgamento antes da habilitação", invertida: "Habilitação antes da proposta e do julgamento" };
+/** Preparação e requisitos podem vir antes de qualquer fase; planilha e cronograma acompanham a proposta; o Modo Sessão serve a todas. */
+export function tabsFor(order: PhaseOrderView): readonly (readonly [string, string])[] {
+  const offer = [["proposta", "Proposta"], ["planilha", "Planilha e cronograma"]] as const, papers = [["habilitacao", "Habilitação"]] as const;
+  return [["preparacao", "Preparação"], ["requisitos", "Requisitos"], ...(order === "invertida" ? [...papers, ...offer] : [...offer, ...papers]), ["sessao", "Modo Sessão"]];
+}
+/** Ordem pedida no endereço vale só para navegar; sem ela, vale a que o servidor indicou. */
+export const orderOf = (asked: string | null, indicated: PhaseOrderView | undefined): PhaseOrderView => (asked === "convencional" || asked === "invertida" ? asked : indicated ?? "convencional");
+/** Pontos que entram na mensagem: a regularidade fiscal ainda não exigível só entra quando a pessoa marca. */
+export const pickCodes = (codes: readonly string[], early: ReadonlySet<string>, skipped: ReadonlySet<string>, added: ReadonlySet<string>): string[] => codes.filter((c) => (early.has(c) ? added.has(c) : !skipped.has(c)));
 /** Limites de índice em texto curto, para mostrar e para editar um a um. */
 export const INDEX: Readonly<Record<"LG" | "SG" | "LC" | "EG", string>> = { LG: "Liquidez geral", SG: "Solvência geral", LC: "Liquidez corrente", EG: "Endividamento geral" };
 export const limitText = (l: { op: "min" | "max"; strict: boolean }): string => (l.op === "min" ? (l.strict ? "maior que" : "no mínimo") : l.strict ? "menor que" : "no máximo");

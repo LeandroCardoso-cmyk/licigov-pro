@@ -451,4 +451,52 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
       expect(new Set(await fails([x.settingsSuggestions({ workspaceId: w }), x.sheetFacts({ workspaceId: w, bidderKey: "" }), x.sheetFacts({ workspaceId: w, bidderKey: A }), x.relateNotice({ workspaceId: w, documentId: edital, relation: "substitui", expectedRevision: 0 }), op.relateNotice({ workspaceId: w, documentId: edital, relation: "substitui", expectedRevision: 0 }), op.sheetFacts({ workspaceId: w, bidderKey: "L99999999999999" })]))).toEqual(new Set(["NOT_FOUND"]));
     }, 90_000);
   });
+
+  describe("J12 — ordem das fases, regularidade fiscal posterior e valores de terceiro", () => {
+    const INVERTS = "9.1. Nesta licitação, a fase de habilitação antecederá as fases de apresentação de propostas e lances e de julgamento, conforme justificativa constante do processo.";
+    /** Legado: processo só com o edital anexado, um licitante e uma certidão federal ausente e FGTS vencido. */
+    async function legacy(n: string, text: string) {
+      const op = as("operator"), p = await newProcess(ORG, n), w = (await op.open({ processId: p })).workspaceId;
+      await op.saveSettings({ workspaceId: w, expectedRevision: 0, value: { instrumentTitle: "Edital", noticeNumber: "Pregão 94/2027", referenceDate: "2027-03-10", engineeringWork: false, estimatedValueCents: null, messageLimit: 900, messageLimitSource: "", toleranceCents: 1 } });
+      const edital = await attach(w, p, "edital.pdf", await pdfOf([text]), "instrumento"); await readAll(w, edital); await op.buildMatrix({ workspaceId: w, expectedRevision: 0 });
+      await op.reviewMatrix({ workspaceId: w, expectedRevision: 1, requirements: (await op.state({ workspaceId: w })).matrix!.value.requirements.map((r) => ({ ...r, applicability: "aplicavel" as const, ambiguities: [] })) });
+      await op.saveBidder({ workspaceId: w, bidderKey: null, expectedRevision: 0, value: { name: "Alfa Sintética Ltda", cnpj: ALFA, size: "demais", lots: [], recentCompany: false } });
+      await readAll(w, await attach(w, p, "habilitacao.pdf", await pdfOf([crf("01/01/2027", "30/01/2027"), attestation("2.000 m²")]), "habilitacao", A)); await op.analyze({ workspaceId: w, bidderKey: A });
+      const pend = (await op.bidder({ workspaceId: w, bidderKey: A })).pendings.filter((x) => x.value.state === "aberta").map((x) => x.value), fiscal = (await op.sequence({ workspaceId: w })).fiscal;
+      return { op, p, w, edital, early: pend.filter((x) => fiscal.includes(x.requirementKey)).map((x) => x.code), other: pend.filter((x) => !fiscal.includes(x.requirementKey)).map((x) => x.code) };
+    }
+    const count = async (w: string) => (await rows("SELECT COUNT(*) n FROM judgment_records WHERE workspace_id = ?", [w]))[0].n;
+    const draft = (op: ReturnType<typeof as>, w: string, codes: string[] | null, expectedRevision: number) => op.generateDraft({ workspaceId: w, bidderKey: A, kind: "diligencia", codes, expectedRevision, replaceEdited: false });
+
+    it("sem previsão de inversão vale a regra geral, nada é gravado, a repetição é igual e outro órgão não enxerga", async () => {
+      const { op, w, early, other } = await legacy("2027/0921", NOTICE), before = await count(w), s = await as("viewer").sequence({ workspaceId: w });
+      expect(s).toMatchObject({ order: "convencional", status: "regra_geral", judged: [] }); expect(s.fiscal.length).toBeGreaterThan(0); expect(await op.sequence({ workspaceId: w })).toEqual(s); expect(await count(w)).toBe(before);
+      expect(await fail(as("operator", ORG_X).sequence({ workspaceId: w }))).toBe("NOT_FOUND");
+      expect(early.length).toBeGreaterThan(0); expect(other.length).toBeGreaterThan(0); expect((await draft(op, w, null, 0)).draft.pendingCodes.sort()).toEqual([...early, ...other].sort());
+    }, 90_000);
+
+    it("inversão prevista no edital: habilitação primeiro, regularidade fiscal só depois da aceitação registrada", async () => {
+      const { op, p, w, edital, early, other } = await legacy("2027/0922", `${NOTICE}\n${INVERTS}`), s = await op.sequence({ workspaceId: w });
+      expect(s).toMatchObject({ order: "invertida", status: "definida", judged: [], sources: [{ documentId: edital, page: 1 }] });
+      expect((await draft(op, w, null, 0)).draft.pendingCodes.sort()).toEqual([...other].sort());
+      const chosen = await draft(op, w, early, 1); expect(chosen.draft.pendingCodes).toEqual(early);
+      expect((await op.generateDraft({ workspaceId: w, bidderKey: A, kind: "inabilitacao", codes: null, expectedRevision: 0, replaceEdited: false })).draft.full).toContain("art. 63, III");
+      // A pendência fiscal continua aberta e visível: só sai do pedido montado sem escolha.
+      expect((await op.bidder({ workspaceId: w, bidderKey: A })).pendings.filter((x) => early.includes(x.value.code)).every((x) => x.value.state === "aberta")).toBe(true);
+      await op.declareFact({ workspaceId: w, expectedRevision: 0, fact: { type: "aceitacao", bidderKey: A, lot: "", authority: "Agente sintético", date: "2027-03-11", reference: "Ata sintética, item 5", valueCents: null } });
+      expect((await op.sequence({ workspaceId: w })).judged).toEqual([A]); expect((await draft(op, w, null, 2)).draft.pendingCodes.sort()).toEqual([...early, ...other].sort());
+      // Retificação que mexe no item: volta à ordem geral, a confirmar, sem apagar o histórico.
+      const kept = await count(w); await readAll(w, await attach(w, p, "errata.pdf", await pdfOf(["ERRATA Nº 01\nFica suprimido o item 9.1 do edital."]), "retificacao"));
+      expect(await op.sequence({ workspaceId: w })).toMatchObject({ order: "convencional", status: "a_confirmar", judged: [A] }); expect(await count(w)).toBe(kept);
+    }, 120_000);
+
+    it("percentual de referência e prazo de outra entrega não preenchem a proposta do licitante (E1 a E3)", async () => {
+      const { op, p, w } = await legacy("2027/0923", NOTICE), of = async () => op.sheetFacts({ workspaceId: w, bidderKey: A });
+      const sheet = await attach(w, p, "planilha.pdf", await pdfOf(["PLANILHA SINTÉTICA\nReferência do TCU:\nBDI 26,00%"]), "planilha", A); await readAll(w, sheet); expect((await of()).bdiPercent).toBeUndefined();
+      await readAll(w, await attach(w, p, "planilha-2.pdf", await pdfOf(["PLANILHA SINTÉTICA\nReferência do TCU:\nBDI 26,00%\nComposição do BDI da proposta:\nBDI 22,50%"]), "planilha", A, sheet)); expect((await of()).bdiPercent).toMatchObject({ sure: true, options: [{ value: "22.5" }] });
+      const terms = async (name: string, text: string) => { const id = await attach(w, p, name, await pdfOf([`PROPOSTA COMERCIAL SINTÉTICA\nObjeto: fornecimento sintético para teste de leitura.\n${text}`]), "proposta", A); await readAll(w, id); return (await op.previewItems({ workspaceId: w, stage: "inicial", bidderKey: A, documentId: id, pasted: "" })).terms?.deliveryDays; };
+      expect(await terms("e2.pdf", "Prazo de entrega de material de divulgação: 5 dias.")).toBeUndefined(); expect(await terms("e3.pdf", "Prazo de entrega da garantia contratual: 10 dias.")).toBeUndefined();
+      expect(await terms("objeto.pdf", "Prazo de entrega: 30 dias.")).toMatchObject({ sure: true, options: [{ value: 30 }] });
+    }, 90_000);
+  });
 });

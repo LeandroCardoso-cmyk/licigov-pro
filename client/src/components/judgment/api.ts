@@ -19,6 +19,7 @@ export type ItemPreview = Out["previewItems"];
 export type SettingsSuggestion = Out["settingsSuggestions"][number];
 export type SheetFactsView = Out["sheetFacts"];
 export type ReadProgress = Out["readDocument"];
+export type PhaseSequenceView = Out["sequence"];
 
 export interface UploadDeps { createSession: ReturnType<typeof trpc.ingestion.createSession.useMutation>["mutateAsync"] }
 /** Mesmo caminho de qualquer importação: sessão com hash declarado e envio dos bytes, conferidos pelo servidor. */
