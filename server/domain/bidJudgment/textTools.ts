@@ -80,3 +80,7 @@ export interface Hit { readonly index: number; readonly length: number }
 export function findAll(foldedText: string, re: RegExp): Hit[] { return [...foldedText.matchAll(re)].map((m) => ({ index: m.index, length: m[0].length })); }
 /** "20,34%" já em decimal canônico ("20.34") ⇒ fração 0,2034 com 12 casas. */
 export const decimalPercentToScaled = (p: string): bigint => toScaled(p) * 100n;
+
+export const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** Cabeçalho de coluna de cronograma: "Mês 1", "1ª medição", "30 dias", "jan/2027". Texto já em minúsculas e sem acento. */
+export const PERIOD = new RegExp(`^(mes|parcela|medicao|periodo)\\s*\\d{1,3}$|^\\d{1,3}\\s*[ao.]{0,2}\\s*(mes|parcela|medicao)$|^\\d{2,3}\\s*dias$|^(${MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join("|")})[./ -]*(20)?\\d{2}$|^20\\d{2}-\\d{2}-\\d{2}$`);

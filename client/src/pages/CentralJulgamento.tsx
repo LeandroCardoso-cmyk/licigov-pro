@@ -82,8 +82,8 @@ function Workspace({ workspaceId, processId, hasOfficialNotice, canWrite }: { wo
       {needsBidder && !key && <EmptyState icon={Scale} title="Nenhum licitante incluído" description="Inclua o licitante e os documentos dele em Preparação." action={{ label: "Ir para Preparação", onClick: () => go({ aba: "preparacao" }) }} />}
       {needsBidder && key && (bidder.isError ? <InlineError message={reasonOf(bidder.error)} /> : !b ? <PageLoader /> : <>
         <TabsContent value="habilitacao"><FindingsPanel key={key} workspaceId={workspaceId} b={b} hasMatrix={!!s.matrix} canWrite={canWrite} requirement={requirement} onRequirement={(k) => go({ aba: "habilitacao", requisito: k })} onOpen={setTarget} /></TabsContent>
-        <TabsContent value="proposta"><ProposalPanel key={key} state={s} b={b} canWrite={canWrite} /></TabsContent>
-        <TabsContent value="planilha"><EngineeringPanel key={key} state={s} b={b} canWrite={canWrite} /></TabsContent>
+        <TabsContent value="proposta"><ProposalPanel key={key} state={s} b={b} canWrite={canWrite} onOpen={setTarget} /></TabsContent>
+        <TabsContent value="planilha"><EngineeringPanel key={key} state={s} b={b} canWrite={canWrite} onOpen={setTarget} /></TabsContent>
         <TabsContent value="sessao"><SessionPanel key={key} state={s} b={b} canWrite={canWrite} onBidder={(k) => go({ licitante: k })} onOpen={setTarget} /></TabsContent></>)}
       <PageViewer workspaceId={workspaceId} target={target} onClose={() => setTarget(null)} onMove={setTarget} />
     </Tabs>

@@ -40,6 +40,9 @@ export function conditionOf(a: Assessed, referenceDate: string | null): Pick<Pen
   return { condition: "a_conferir", conditionNote: "Confirme se o que será apresentado comprova fato já existente no marco." };
 }
 
+export const RECTIFICATION_LABEL = "Retificação não consolidada";
+const awaitsRectification = (f: Finding): boolean => { const open = f.checks.filter((c) => c.outcome !== "ok"); return open.length > 0 && open.every((c) => c.label === RECTIFICATION_LABEL); };
+
 const nextCode = (used: readonly string[]): string => {
   const n = Math.max(0, ...used.map((c) => Number(c.slice(2)) || 0)) + 1; return `P-${String(n).padStart(2, "0")}`;
 };
@@ -80,6 +83,8 @@ export function reconcilePendencies(p: ReconcileInput): PendingUpdate[] {
     // Só conta como resposta o que foi ligado a ESTA pendência ou o documento reapresentado em que a análise já se apoia.
     const answers = [...(p.responses.get(old.code) ?? []), ...a.finding.evidences.map((e) => e.documentId).filter((d) => p.resubmitted.has(d))];
     const fresh = [...new Set(answers)].filter((d) => !old.answeredBy.includes(d)), answered = fresh.length > 0;
+    // Só falta alguém ler a retificação: nada mudou no documento do licitante, e o que estava sanado não reabre por isso.
+    if (old.state === "sanada" && !answered && awaitsRectification(a.finding) && a.review?.findingRevision !== a.findingRevision) continue;
     const reopened = old.state === "sanada" || old.state === "encerrada";
     if (reopened && result !== "conforme" && !needsPending(a) && !answered) { if (old.state === "encerrada") continue; }
     const state: PendingState = result === "conforme" ? "sanada" : answered ? resubmissionState(old, a, result) : reopened ? "aberta" : old.state;

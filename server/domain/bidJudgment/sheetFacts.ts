@@ -1,0 +1,122 @@
+/**
+ * BDI, encargos, data-base, regime, cronograma e condições da proposta escritos nos arquivos já lidos. Só lê valor com rótulo;
+ * não calcula, não completa e não converte percentual em dinheiro. O que não está escrito continua em branco.
+ */
+import { parseBRL } from "../money";
+import { BDI_PARTS, computeBdi, type BdiParts, type EngineeringInput } from "./engineering";
+import { noticeNumbers, sameNumber } from "./noticeSuggestions";
+import { splitRow } from "./proposal";
+import { factOf, optionAt, type FactOption, type SourcedFact } from "./sourcedFact";
+import { compareDecimal, evidenceAt, fold, foldKeep, MONTHS, parseDecimal, PERIOD, toScaled } from "./textTools";
+import { hasText, type Evidence, type PageText } from "./types";
+
+export interface ScheduleReading { readonly rows: NonNullable<EngineeringInput["schedule"]>["rows"]; readonly source: Evidence; readonly notes: readonly string[]; readonly sure: boolean }
+export interface SheetFacts {
+  readonly bdiPercent?: SourcedFact<string>; readonly chargesHourPercent?: SourcedFact<string>; readonly chargesMonthPercent?: SourcedFact<string>;
+  readonly priceBase?: SourcedFact<string>; readonly taxRegime?: SourcedFact<"desonerado" | "nao_desonerado">;
+  readonly bdiParts?: { readonly value: BdiParts; readonly source: Evidence }; readonly schedule?: ScheduleReading; readonly notes: readonly string[];
+}
+
+interface Line { readonly page: PageText; readonly at: number; readonly raw: string; /** Mesmo comprimento de `raw`. */ readonly f: string; readonly cells: string[] }
+function linesOf(pages: readonly PageText[]): Line[] {
+  const out: Line[] = [];
+  for (const page of pages.filter(hasText)) { let at = 0; for (const raw of page.text.split("\n")) { if (raw.trim()) out.push({ page, at, raw, f: foldKeep(raw), cells: splitRow(raw) }); at += raw.length + 1; } }
+  return out;
+}
+
+const NUM = "(\\d{1,3}(?:[.,]\\d{1,4})?)(?![\\d/])";
+/** Percentual com rótulo na mesma linha. Célula sem "%" e com valor até 1 é provável fração do Excel: pede conferência. */
+function percentAfter(l: Line, label: RegExp, reject: RegExp | null = null): FactOption<string>[] {
+  const re = new RegExp(`(?:${label.source})([^\\d\\n]{0,45})${NUM}\\s*(%)?`, "g");
+  return [...l.f.matchAll(re)].flatMap((m) => {
+    const [gap, digits, sign] = m.slice(-3), value = parseDecimal(digits.replace(/^(\d+)\.(\d{1,4})$/, "$1,$2")), context = l.f.slice(Math.max(0, m.index - 12), m.index + m[0].length); if (!value || compareDecimal(value, "0") <= 0 || compareDecimal(value, "400") > 0 || reject?.test(context) || /r\$|custo|preco|valor/.test(gap)) return [];
+    const own = l.cells.some((c) => c.replace(/\s*%$/, "") === digits); if (!sign && !gap.includes("%") && !own) return [];
+    if (!sign && compareDecimal(value, "1") <= 0) return [optionAt(percentOf(value), l.page, l.at + m.index, m[0].length, `A célula traz ${digits}: foi lida como ${percentOf(value).replace(".", ",")}%. Confira.`)];
+    return [optionAt(value, l.page, l.at + m.index, m[0].length)];
+  });
+}
+/** 0.2534 ⇒ 25.34, sem ponto flutuante. */
+const percentOf = (fraction: string): string => { const n = toScaled(fraction) * 100n, i = n / 10n ** 8n, d = String(n % 10n ** 8n).padStart(8, "0").replace(/0+$/, ""); return d ? `${i}.${d}` : String(i); };
+
+const TABLES = /\b(sinapi|sicro|orse|cdhu|seinfra|seil|der)\b/, MONTH = new RegExp(`(?<![\\d/])(0?[1-9]|1[0-2])/(20\\d{2})(?!\\d)|\\b(${MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join("|")})(?:/| de | )(20\\d{2})\\b`);
+function priceBases(l: Line): FactOption<string>[] {
+  const table = TABLES.exec(l.f), label = /data[- ]?base|(mes|data) de referencia|referencia de precos?/.exec(l.f); if (!table && !label) return [];
+  const from = table?.index ?? label!.index, window = l.f.slice(from, from + 80), m = MONTH.exec(window); if (!m) return [];
+  const month = m[1] ? m[1].padStart(2, "0") : String(MONTHS.findIndex((x) => x.startsWith(m[3].slice(0, 3))) + 1).padStart(2, "0"), year = m[2] ?? m[4];
+  return [optionAt(`${table ? `${table[1].toUpperCase()} ` : ""}${month}/${year}`, l.page, l.at + from, m.index + m[0].length)];
+}
+function regimes(l: Line): FactOption<"desonerado" | "nao_desonerado">[] {
+  // Linha de item com a palavra na descrição não diz o regime da planilha.
+  if (l.cells.filter(Boolean).length > 3 || !/regime|encargos|contribuicao|sinapi|orcament|planilha|folha|preco/.test(l.f)) return [];
+  const no = /nao[- ]desonerad[oa]|sem desoneracao|\bonerad[oa]/.exec(l.f), yes = /(?<!nao[- ])\bdesonerad[oa]|com desoneracao/.exec(l.f);
+  return [...(no ? [optionAt("nao_desonerado" as const, l.page, l.at + no.index, no[0].length)] : []), ...(yes ? [optionAt("desonerado" as const, l.page, l.at + yes.index, yes[0].length)] : [])];
+}
+
+const PART_LABEL: Readonly<Record<keyof BdiParts, RegExp>> = { ac: /^administracao central/, s: /^seguros?$/, r: /^riscos?/, g: /^garantias?$/, df: /^(despesas?|encargos?|custos?) financeir/, l: /^lucro/, t: /^(tributos|impostos)/ };
+/** As sete parcelas, só quando todas estão escritas uma vez e a fórmula reproduz o BDI declarado no mesmo arquivo. */
+function readParts(lines: readonly Line[], declared: string | undefined): SheetFacts["bdiParts"] {
+  if (!declared) return undefined; const cells: Partial<Record<keyof BdiParts, { text: string; line: Line }>> = {};
+  for (const l of lines) for (const k of BDI_PARTS) {
+    const at = l.cells.findIndex((c) => PART_LABEL[k].test(fold(c).replace(/\s*\([^)]*\)$/, ""))); if (at < 0) continue;
+    const value = l.cells.slice(at + 1).find((c) => /^\d{1,3}([.,]\d+)?\s*%?$/.test(c)); if (value === undefined) continue; if (cells[k]) return undefined; cells[k] = { text: value, line: l };
+  }
+  if (BDI_PARTS.some((k) => !cells[k])) return undefined;
+  const plain = Object.fromEntries(BDI_PARTS.map((k) => [k, parseDecimal(cells[k]!.text.replace(/\s*%$/, "").replace(/^(\d+)\.(\d+)$/, "$1,$2")) ?? ""])) as BdiParts; if (Object.values(plain).some((v) => !v)) return undefined;
+  const signed = BDI_PARTS.some((k) => cells[k]!.text.includes("%")), first = cells.ac!.line, close = (p: BdiParts) => { const c = computeBdi(p); if (c === null || c.startsWith("-")) return false; const d = toScaled(c) - toScaled(declared); return (d < 0n ? -d : d) <= toScaled("0.05"); };
+  const fraction = Object.fromEntries(BDI_PARTS.map((k) => [k, percentOf(plain[k])])) as BdiParts, value = close(plain) ? plain : !signed && close(fraction) ? fraction : null;
+  return value ? { value, source: evidenceAt(first.page, first.at, first.raw.length, 0) } : undefined;
+}
+
+const amount = (c: string): number | null => (c === "" || /^[-–—]$/.test(c) ? 0 : /%/.test(c) ? null : parseBRL(c));
+/** Cronograma: uma etapa por linha e um período por coluna, em dinheiro. Tabela em percentual é avisada, nunca convertida. */
+export function readScheduleTable(pages: readonly PageText[]): ScheduleReading | null {
+  const lines = linesOf(pages); for (let i = 0; i < lines.length; i++) {
+    const heads = lines[i].cells.map((c) => fold(c)), cols = heads.flatMap((h, k) => (PERIOD.test(h) ? [k] : [])); if (cols.length < 2 && !(cols.length === 1 && /mes/.test(heads[cols[0]]))) continue;
+    const totalAt = heads.findIndex((h) => /^(valor )?total/.test(h)), rows: { name: string; values: number[] }[] = [], notes: string[] = []; let percent = 0, unread = 0, unmatched = 0, declared: number[] | null = null;
+    for (const l of lines.slice(i + 1)) {
+      if (l.page.documentId !== lines[i].page.documentId || /^aba: /.test(l.f)) break; const heading = l.cells.map((c) => fold(c)); if (heading.filter((h) => PERIOD.test(h)).length === cols.length && cols.length > 1) continue;
+      const name = [...l.cells.slice(0, cols[0])].reverse().find((c) => /\p{L}{2,}/u.test(c)) ?? "", raw = cols.map((k) => l.cells[k] ?? ""), values = raw.map(amount);
+      if (/acumulad|percentual|^\s*%/.test(l.f)) continue;
+      if (raw.some((c) => /%/.test(c))) { percent++; continue; } if (raw.every((c) => c === "")) continue;
+      if (/^(sub ?)?tota(l|is)/.test(fold(name))) { if (!/^sub/.test(fold(name)) && values.every((v) => v !== null)) declared = values as number[]; continue; }
+      if (!name || values.some((v) => v === null)) { unread++; continue; }
+      const total = totalAt >= 0 && l.cells[totalAt] ? amount(l.cells[totalAt]) : null; if (total !== null && Math.abs(total - (values as number[]).reduce((a, v) => a + v, 0)) > cols.length) unmatched++;
+      rows.push({ name: name.slice(0, 200), values: values as number[] }); if (rows.length === 300) break;
+    }
+    // Fração de planilha (0,25 + 0,75) ou soma 100 em toda etapa é percentual sem o sinal.
+    const fractional = rows.length > 0 && rows.every((r) => { const s = r.values.reduce((a, v) => a + v, 0); return s === 100 || s === 10_000; });
+    if (!rows.length || fractional) { if (percent || fractional) return { rows: [], source: evidenceAt(lines[i].page, lines[i].at, lines[i].raw.length, 0), notes: ["O cronograma está em percentual e não foi convertido em valores. Informe os valores de cada mês."], sure: false }; continue; }
+    if (percent) notes.push(`${percent} linha(s) em percentual ficaram de fora: valem as linhas em reais.`);
+    if (unread) notes.push(`${unread} linha(s) do cronograma não foram entendidas. Confira se falta etapa.`);
+    if (unmatched) notes.push(`${unmatched} etapa(s) têm total diferente da soma dos meses. Confira no original.`);
+    if (declared && declared.some((d, k) => Math.abs(d - rows.reduce((a, r) => a + r.values[k], 0)) > rows.length)) notes.push("O total declarado de algum mês não é a soma das etapas lidas. Confira se há subtotal entre elas.");
+    if (lines[i].page.state === "ocr") notes.push("Texto lido da imagem: confira cada valor no original.");
+    return { rows, source: evidenceAt(lines[i].page, lines[i].at, lines[i].raw.length, 0), notes, sure: !unread && !unmatched && notes.every((n) => n.includes("em percentual")) };
+  }
+  return null;
+}
+
+/** `groups`: páginas por tipo de arquivo, do mais próprio para o menos próprio. Valores diferentes entre eles viram opção. */
+export function readSheetFacts(groups: readonly (readonly PageText[])[]): SheetFacts {
+  const lines = groups.flatMap(linesOf), notes: string[] = [], near = (i: number) => lines.slice(Math.max(0, i - 3), i + 1).filter((l) => l.page.documentId === lines[i].page.documentId).some((l) => /encargos|leis sociais/.test(l.f));
+  const bdiPercent = factOf(lines.flatMap((l) => percentAfter(l, /(?<!com |sem |c\/ ?|s\/ ?)\bb\.?d\.?i\b\.?/, /parcela/).map((o) => (/diferenciad|equipament|fornecimento|material/.test(l.f) ? { ...o, doubt: o.doubt || "Parece BDI diferenciado, só para parte dos itens." } : o))));
+  const chargesHourPercent = factOf(lines.flatMap((l, i) => (near(i) ? percentAfter(l, /\bhoristas?\b/) : []))), chargesMonthPercent = factOf(lines.flatMap((l, i) => (near(i) ? percentAfter(l, /\bmensalistas?\b/) : [])));
+  if (!chargesHourPercent && !chargesMonthPercent && lines.some((l) => percentAfter(l, /encargos sociais/).length)) notes.push("O arquivo traz encargos sociais sem dizer se são de horista ou de mensalista: informe no campo certo.");
+  const priceBase = factOf(lines.flatMap(priceBases)), taxRegime = factOf(lines.flatMap(regimes)), bdiParts = readParts(lines, bdiPercent?.sure ? bdiPercent.options[0].value : undefined);
+  // O arquivo de cronograma vale antes do que estiver em outra aba ou documento.
+  const own = groups.map(readScheduleTable).filter((x): x is ScheduleReading => !!x), best = own.find((x) => x.rows.length) ?? own[0], other = best && own.some((x) => x !== best && x.rows.length > 0 && JSON.stringify(x.rows.map((r) => r.values)) !== JSON.stringify(best.rows.map((r) => r.values)));
+  const schedule = best && other ? { ...best, sure: false, notes: [...best.notes, "Há outro cronograma, com valores diferentes, em outro arquivo. Confira qual vale."] } : best;
+  return { ...(bdiPercent ? { bdiPercent } : {}), ...(chargesHourPercent ? { chargesHourPercent } : {}), ...(chargesMonthPercent ? { chargesMonthPercent } : {}), ...(priceBase ? { priceBase } : {}), ...(taxRegime ? { taxRegime } : {}), ...(bdiParts ? { bdiParts } : {}), ...(schedule ? { schedule } : {}), notes };
+}
+
+export interface ProposalTermsReading { readonly processNumber?: SourcedFact<string>; readonly deliveryDays?: SourcedFact<number>; readonly warrantyMonths?: SourcedFact<number>; readonly validityDays?: SourcedFact<number> }
+/** Condições escritas na proposta ou, para a referência, no edital. */
+export function readProposalTerms(pages: readonly PageText[], reference: boolean): ProposalTermsReading {
+  const readable = pages.filter(hasText), AMOUNT = "(\\d{1,4})\\s*(?:\\([^)]{1,60}\\)\\s*)?";
+  const find = (re: RegExp, need?: RegExp) => factOf(readable.flatMap((p) => { const f = foldKeep(p.text); return [...f.matchAll(re)].flatMap((m) => (need && !need.test(f.slice(Math.max(0, m.index - 80), m.index + m[0].length)) ? [] : [optionAt(Number(m[1]), p, m.index, m[0].length)])); }));
+  const processNumber = factOf(noticeNumbers(reference ? readable.filter((p) => p.page <= 3) : readable), sameNumber);
+  const validityDays = find(new RegExp(`validade[^.;]{0,80}?${AMOUNT}dias`, "g"), reference ? /proposta/ : undefined);
+  const deliveryDays = find(new RegExp(`prazo\\s+(?:maximo\\s+)?(?:de|para)\\s+(?:a\\s+)?(?:entrega|fornecimento)[^.;]{0,60}?${AMOUNT}dias(?!\\s+uteis)`, "g"));
+  const warrantyMonths = find(new RegExp(`garantia[^.;]{0,60}?${AMOUNT}meses`, "g"), /produto|item|bem|bens|equipament|fabric|objeto|garantia\s*:/);
+  return { ...(processNumber ? { processNumber } : {}), ...(deliveryDays ? { deliveryDays } : {}), ...(warrantyMonths ? { warrantyMonths } : {}), ...(validityDays ? { validityDays } : {}) };
+}

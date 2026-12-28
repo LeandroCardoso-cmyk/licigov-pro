@@ -80,11 +80,19 @@ export const matrixSchema = z.object({
   unreadPages: z.array(z.object({ documentId: text(20), page: z.number().int() }).strict()).max(500),
   requirements: z.array(requirementSchema).max(400),
   /** Cláusulas que podem ser exigência e ficaram fora: nada some sem aviso. */
-  skipped: z.array(z.object({ documentId: text(20), clause: text(40), page: z.number().int(), excerpt: text(600), reason: z.enum(["sem_obrigacao", "fora_da_secao", "limite"]) }).strict()).max(200),
+  skipped: z.array(z.object({ documentId: text(20), clause: text(40), page: z.number().int(), excerpt: text(600), reason: z.enum(["sem_obrigacao", "fora_da_secao", "limite", "regra_geral"]) }).strict()).max(200),
   /** Trechos de retificação ("onde se lê, leia-se") que a leitura não aplica sozinha. */
-  corrections: z.array(z.object({ documentId: text(20), page: z.number().int(), excerpt: text(600) }).strict()).max(200),
+  corrections: z.array(z.object({
+    documentId: text(20), page: z.number().int(), excerpt: text(600),
+    /** O que o trecho alcança; ausente (registro antigo) ou `geral` ⇒ alcance desconhecido, vale para a matriz inteira. */
+    reach: z.enum(["nenhum", "item", "fora", "geral"]).optional(), clauses: z.array(text(40)).max(20).optional(),
+  }).strict()).max(200),
 }).strict();
 export type RequirementMatrix = z.infer<typeof matrixSchema>;
+
+/** Um edital ou retificação que chegou depois: toma o lugar dos anteriores ou só os complementa. */
+export const noticeRelationSchema = z.object({ relation: z.enum(["substitui", "complementa"]), replaces: z.array(text(20)).max(50) }).strict();
+export type NoticeRelation = z.infer<typeof noticeRelationSchema>;
 
 export const settingsSchema = z.object({
   instrumentTitle: text(200), noticeNumber: text(60),

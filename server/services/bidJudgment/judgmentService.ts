@@ -29,16 +29,19 @@ import { effectiveResult, findingDelta, isOpen, reconcilePendencies, type Assess
 import { compareProposal, readItemTable, readPastedTable, splitRow, type ItemTable } from "../../domain/bidJudgment/proposal";
 import { analyzeRequirement, contextOf, appliesToBidder, lotsMatch } from "../../domain/bidJudgment/qualification";
 import { buildReport, type CoverageView } from "../../domain/bidJudgment/report";
-import { extractMatrix, hasPendingCorrection, openAmbiguities, reconcileMatrix, requirementHash, type MatrixDiff } from "../../domain/bidJudgment/requirementMatrix";
+import { correctionBlocksAll, extractMatrix, openAmbiguities, reconcileMatrix, requirementHash, type MatrixDiff } from "../../domain/bidJudgment/requirementMatrix";
+import { readNoticeVersion, withRelations } from "../../domain/bidJudgment/noticeVersion";
+import { suggestSettings, type Suggestion } from "../../domain/bidJudgment/noticeSuggestions";
+import { readProposalTerms, readSheetFacts, type ProposalTermsReading, type SheetFacts } from "../../domain/bidJudgment/sheetFacts";
 import {
-  bidderSchema, declaredFactSchema, DEFAULT_SETTINGS, DRAFT_LABEL, draftSchema, findingSchema, humanReviewSchema, isInstrumentRole, isQualificationRole, isReadable, matrixSchema, pendingSchema, proposalSchema, responseSchema, scanSchema, settingsSchema,
-  type Bidder, type CheckResult, type DeclaredFact, type DocumentRole, type DraftKind, type Finding, type HumanReview, type JudgmentDraft, type JudgmentSettings, type PageText, type Pending, type PendingResponse, type Proposal, type Requirement, type RequirementMatrix, type Scan,
+  bidderSchema, declaredFactSchema, DEFAULT_SETTINGS, DRAFT_LABEL, draftSchema, findingSchema, humanReviewSchema, isInstrumentRole, isQualificationRole, isReadable, matrixSchema, noticeRelationSchema, pendingSchema, proposalSchema, responseSchema, scanSchema, settingsSchema,
+  type Bidder, type CheckResult, type DeclaredFact, type DocumentRole, type DraftKind, type Finding, type HumanReview, type JudgmentDraft, type JudgmentSettings, type NoticeRelation, type PageText, type Pending, type PendingResponse, type Proposal, type Requirement, type RequirementMatrix, type Scan,
 } from "../../domain/bidJudgment/types";
 
 const log = serviceLogger("JudgmentService");
 const notFound = (m: string) => new TRPCError({ code: "NOT_FOUND", message: m });
 const precondition = (m: string) => new TRPCError({ code: "PRECONDITION_FAILED", message: m });
-const KIND = { settings: "settings", matrix: "matrix", bidder: "bidder", finding: "finding", review: "review", pending: "pending", draft: "draft", fact: "fact", proposal: "proposal", engineering: "engineering", pageAck: "page_ack", scan: "scan", response: "response" } as const;
+const KIND = { settings: "settings", matrix: "matrix", bidder: "bidder", finding: "finding", review: "review", pending: "pending", draft: "draft", fact: "fact", proposal: "proposal", engineering: "engineering", pageAck: "page_ack", scan: "scan", response: "response", notice: "notice" } as const;
 const ALL_KINDS = Object.values(KIND);
 const REFERENCE = "referencia";
 export type ProposalStage = "referencia" | "inicial" | "ajustada";
@@ -58,6 +61,7 @@ export interface Central {
   readonly pendings: ReadonlyMap<string, Versioned<Pending>>; readonly drafts: ReadonlyMap<string, Versioned<JudgmentDraft>>; readonly facts: ReadonlyMap<string, Versioned<DeclaredFact>>;
   readonly proposals: ReadonlyMap<string, Versioned<Proposal>>; readonly engineering: ReadonlyMap<string, Versioned<EngineeringInput>>; readonly acks: ReadonlySet<string>;
   readonly scans: ReadonlyMap<string, Versioned<Scan>>; readonly responses: readonly PendingResponse[];
+  /** Como cada edital ou retificação posterior se relaciona com os anteriores, por documento. */ readonly notices: ReadonlyMap<string, Versioned<NoticeRelation>>;
   readonly documents: readonly DocumentRow[];
 }
 
@@ -67,11 +71,12 @@ export async function loadCentral(scope: Scope): Promise<Central> {
   const process = await getProcess(row.processId, scope.organizationId); if (!process) throw notFound("O processo desta central não está ativo neste órgão.");
   const [records, documents] = await Promise.all([currentRecords(scope, ALL_KINDS), listDocuments(scope)]);
   const of = <T>(kind: string, schema: z.ZodType<T>) => new Map(records.filter((r) => r.kind === kind).map((r) => [r.entityKey, parsed(schema, r)] as const));
+  const notices = of(KIND.notice, noticeRelationSchema);
   return {
-    scope, row, process: { id: process.id, number: process.processNumber, object: process.object },
+    scope, row, notices, process: { id: process.id, number: process.processNumber, object: process.object },
     settings: of(KIND.settings, settingsSchema).get("main") ?? null, matrix: of(KIND.matrix, matrixSchema).get("main") ?? null, bidders: of(KIND.bidder, bidderSchema), findings: of(KIND.finding, findingSchema),
     reviews: of(KIND.review, humanReviewSchema), pendings: of(KIND.pending, pendingSchema), drafts: of(KIND.draft, draftSchema), facts: of(KIND.fact, declaredFactSchema), proposals: of(KIND.proposal, proposalSchema),
-    engineering: of(KIND.engineering, engineeringInputSchema), scans: of(KIND.scan, scanSchema), responses: [...of(KIND.response, responseSchema).values()].map((x) => x.value), acks: new Set(records.filter((r) => r.kind === KIND.pageAck).map((r) => r.entityKey)), documents,
+    engineering: of(KIND.engineering, engineeringInputSchema), scans: of(KIND.scan, scanSchema), responses: [...of(KIND.response, responseSchema).values()].map((x) => x.value), acks: new Set(records.filter((r) => r.kind === KIND.pageAck).map((r) => r.entityKey)), documents: withRelations(documents, new Map([...notices].map(([k, v]) => [k, v.value]))),
   };
 }
 export const settingsOf = (c: Central): JudgmentSettings => c.settings?.value ?? DEFAULT_SETTINGS;
@@ -166,17 +171,47 @@ export const packageOf = (c: Central, bidderKey: string) => current(c).filter((d
 
 // ─── Matriz de requisitos ────────────────────────────────────────────────────
 
-export async function buildMatrix(scope: Scope, expectedRevision: number, actor: Actor): Promise<{ revision: number; diff: MatrixDiff | null; requirements: number; toReview: number }> {
-  const c = await loadCentral(scope), docs = instrumentDocuments(c).filter((d) => d.role !== "termo_referencia");
-  if (!docs.length) throw precondition("Inclua o instrumento convocatório antes de montar a matriz.");
-  if (docs.some((d) => d.status !== "lido")) throw precondition("A leitura do instrumento ainda não terminou.");
-  const next = extractMatrix(await loadPages(scope, docs), docs.map((d) => ({ documentId: d.id, sha256: d.sha256, role: d.role })));
-  const { matrix, diff } = c.matrix ? reconcileMatrix(c.matrix.value, next) : { matrix: next, diff: null };
-  if (c.matrix && canonicalDigest(c.matrix.value as unknown as CanonicalValue) === canonicalDigest(matrix as unknown as CanonicalValue)) return { revision: c.matrix.revision, diff, requirements: matrix.requirements.length, toReview: openAmbiguities(matrix).length };
-  await appendRecords(scope, [rec(KIND.matrix, "main", expectedRevision, matrixSchema.parse(matrix), "regra")], actor);
-  await event(c, actor, `Matriz de requisitos montada (versão ${expectedRevision + 1}, ${matrix.requirements.length} exigência(s)).`);
+const isNoticeDocument = (d: Pick<DocumentRow, "role">): boolean => d.role === "instrumento" || d.role === "retificacao";
+/** Pergunta pontual: o arquivo novo traz boa parte do edital, mas não dá para saber se o substitui. */
+export interface NoticeQuestion { readonly documentId: string; readonly fileName: string; readonly replaces: readonly { readonly id: string; readonly fileName: string }[]; readonly revision: number }
+/** Reconhece o edital republicado por inteiro. O que uma pessoa já respondeu vale; na dúvida, devolve a pergunta. */
+async function relateNotices(c: Central, pages: readonly PageText[]): Promise<{ central: Central; records: NewRecord[]; question: NoticeQuestion | null }> {
+  let central = c; const records: NewRecord[] = [], of = (d: DocumentRow) => pages.filter((p) => p.documentId === d.id);
+  for (const d of c.documents.filter(isNoticeDocument)) {
+    const live = instrumentDocuments(central).filter(isNoticeDocument), at = live.findIndex((x) => x.id === d.id); if (at <= 0 || c.notices.has(d.id)) continue;
+    const earlier = live.slice(0, at), reading = readNoticeVersion(of(earlier[0]), of(d)); if (reading === "parcial") continue;
+    if (reading === "ambigua") return { central, records, question: { documentId: d.id, fileName: d.fileName, replaces: earlier.map((x) => ({ id: x.id, fileName: x.fileName })), revision: 0 } };
+    const value: NoticeRelation = { relation: "substitui", replaces: earlier.map((x) => x.id) }; records.push(rec(KIND.notice, d.id, 0, value, "regra"));
+    central = { ...central, documents: withRelations(central.documents, new Map([[d.id, value]])) };
+  }
+  return { central, records, question: null };
+}
+/** Resposta de uma pessoa: o arquivo substitui os editais anteriores ou só os complementa. Pode ser refeita; o histórico fica. */
+export async function relateNotice(scope: Scope, p: { documentId: string; relation: NoticeRelation["relation"]; expectedRevision: number }, actor: Actor): Promise<void> {
+  const c = await loadCentral(scope), old = c.notices.get(p.documentId)?.value, d = c.documents.find((x) => x.id === p.documentId && isNoticeDocument(x) && !x.supersededById);
+  if (!d) throw notFound("Edital ou retificação não encontrado nesta central.");
+  if (d.status !== "lido") throw precondition("A leitura deste documento ainda não terminou.");
+  const order = c.documents.findIndex((x) => x.id === d.id), earlier = c.documents.slice(0, order).filter((x) => isNoticeDocument(x) && x.status !== "cancelado" && (!x.supersededById || !!old?.replaces.includes(x.id)));
+  if (!earlier.length) throw precondition("Não há edital anterior a este documento.");
+  await appendRecords(scope, [rec(KIND.notice, d.id, p.expectedRevision, noticeRelationSchema.parse({ relation: p.relation, replaces: p.relation === "substitui" ? earlier.map((x) => x.id) : [] }), "pessoa")], actor);
+  await event(c, actor, p.relation === "substitui" ? `${d.fileName} registrado como edital que substitui o anterior.` : `${d.fileName} registrado como complemento do edital.`);
+}
+
+export interface MatrixBuild { readonly revision: number; readonly diff: MatrixDiff | null; readonly requirements: number; readonly toReview: number; readonly question: NoticeQuestion | null; /** Editais reconhecidos nesta montagem como republicação inteira. */ readonly replaced: readonly string[] }
+export async function buildMatrix(scope: Scope, expectedRevision: number, actor: Actor): Promise<MatrixBuild> {
+  const loaded = await loadCentral(scope), all = instrumentDocuments(loaded).filter(isNoticeDocument);
+  if (!all.length) throw precondition("Inclua o instrumento convocatório antes de montar a matriz.");
+  if (all.some((d) => d.status !== "lido")) throw precondition("A leitura do instrumento ainda não terminou.");
+  const pages = await loadPages(scope, all), { central: c, records, question } = await relateNotices(loaded, pages), before = loaded.matrix;
+  if (question) return { revision: before?.revision ?? 0, diff: null, requirements: before?.value.requirements.length ?? 0, toReview: before ? openAmbiguities(before.value).length : 0, question, replaced: [] };
+  const docs = instrumentDocuments(c).filter(isNoticeDocument), ids = new Set(docs.map((d) => d.id)), replaced = records.map((r) => c.documents.find((d) => d.id === r.entityKey)!.fileName);
+  const next = extractMatrix(pages.filter((p) => ids.has(p.documentId)), docs.map((d) => ({ documentId: d.id, sha256: d.sha256, role: d.role })));
+  const { matrix, diff } = before ? reconcileMatrix(before.value, next) : { matrix: next, diff: null }, toReview = openAmbiguities(matrix).length;
+  if (before && !records.length && canonicalDigest(before.value as unknown as CanonicalValue) === canonicalDigest(matrix as unknown as CanonicalValue)) return { revision: before.revision, diff, requirements: matrix.requirements.length, toReview, question: null, replaced };
+  await appendRecords(scope, [...records, rec(KIND.matrix, "main", expectedRevision, matrixSchema.parse(matrix), "regra")], actor);
+  await event(c, actor, `Matriz de requisitos montada (versão ${expectedRevision + 1}, ${matrix.requirements.length} exigência(s)).${replaced.length ? ` ${replaced.join(", ")} reconhecido como edital republicado por inteiro.` : ""}`);
   await refreshAll(scope, actor);
-  return { revision: expectedRevision + 1, diff, requirements: matrix.requirements.length, toReview: openAmbiguities(matrix).length };
+  return { revision: expectedRevision + 1, diff, requirements: matrix.requirements.length, toReview, question: null, replaced };
 }
 /** Revisão em conjunto: uma pessoa ajusta tudo de uma vez. O trecho e a origem do que foi extraído não mudam. */
 export async function reviewMatrix(scope: Scope, p: { requirements: Requirement[]; expectedRevision: number }, actor: Actor): Promise<{ revision: number }> {
@@ -207,8 +242,8 @@ const packageHash = (c: Central, docs: readonly DocumentRow[], states: readonly 
   sha: d.sha256, role: d.role, lot: d.lot, status: d.status, read: states.filter((s) => s.documentId === d.id && isReadable(s.state)).length, seen: states.filter((s) => s.documentId === d.id).length,
   acks: [...c.acks].filter((k) => k.startsWith(`${d.id}:`)).length,
 })).sort((a, b) => (`${a.sha}${a.role}${a.lot}` < `${b.sha}${b.role}${b.lot}` ? -1 : 1)));
-/** Edital mudou depois da matriz, ou há retificação ainda sem conferência: nada pode ser dado como conforme. */
-const correctionPending = (c: Central): boolean => !!c.matrix && (hasPendingCorrection(c.matrix.value) || !sameSources(c));
+/** Edital mudou depois da matriz, ou há retificação de alcance desconhecido sem conferência: nada pode ser dado como conforme. */
+const correctionPending = (c: Central): boolean => !!c.matrix && (correctionBlocksAll(c.matrix.value) || !sameSources(c));
 const contextHash = (c: Central, b: Bidder): string => { const s = settingsOf(c); return canonicalDigest({ ref: s.referenceDate, est: s.estimatedValueCents, cnpj: b.cnpj, size: b.size, lots: [...b.lots].sort(), recent: b.recentCompany, correction: correctionPending(c) }); };
 export const findingKey = (bidderKey: string, requirementKey: string): string => `${bidderKey}:${requirementKey}`;
 
@@ -378,8 +413,8 @@ export const factRevision = (c: Central, f: Pick<DeclaredFact, "bidderKey" | "ty
 const proposalKey = (stage: ProposalStage, bidderKey: string): string => (stage === "referencia" ? REFERENCE : `${bidderKey}:${stage}`);
 const ROLE_OF_STAGE: Readonly<Record<ProposalStage, readonly string[]>> = { referencia: ["orcamento", "termo_referencia", "instrumento", "retificacao"], inicial: ["proposta", "planilha"], ajustada: ["proposta_ajustada", "planilha"] };
 /** Lê a tabela de um documento já lido ou de texto colado. Devolve para conferência; nada é gravado aqui. */
-export async function previewItems(scope: Scope, p: { stage: ProposalStage; bidderKey: string; documentId: string | null; pasted: string | null }): Promise<ItemTable> {
-  const c = await loadCentral(scope); if (p.pasted) return readPastedTable(p.pasted);
+export async function previewItems(scope: Scope, p: { stage: ProposalStage; bidderKey: string; documentId: string | null; pasted: string | null }): Promise<ItemTable & { terms: ProposalTermsReading }> {
+  const c = await loadCentral(scope); if (p.pasted) return { ...readPastedTable(p.pasted), terms: {} };
   const d = c.documents.find((x) => x.id === p.documentId);
   if (!d || d.bidderKey !== (p.stage === "referencia" ? "" : p.bidderKey) || !ROLE_OF_STAGE[p.stage].includes(d.role)) throw notFound("Documento não encontrado para esta etapa.");
   if (d.status !== "lido") throw precondition("A leitura deste documento ainda não terminou.");
@@ -388,7 +423,22 @@ export async function previewItems(scope: Scope, p: { stage: ProposalStage; bidd
   const out = readItemTable(rows);
   if (pages.some((x) => !isReadable(x.state))) out.notes.push("O documento tem página sem leitura: confira se faltam itens.");
   if (pages.some((x) => x.state === "ocr")) out.notes.push("Há texto obtido por OCR: confira cada número no original.");
-  return out;
+  // A referência do certame tira as condições do edital; a proposta, do próprio documento.
+  const source = p.stage === "referencia" ? await loadPages(scope, instrumentDocuments(c).filter((x) => x.status === "lido")) : pages;
+  return { ...out, terms: readProposalTerms(source, p.stage === "referencia") };
+}
+/** Dados do certame encontrados no edital lido, com a origem de cada um. Nada é gravado: a pessoa vê e salva. */
+export async function settingsSuggestions(scope: Scope): Promise<Suggestion[]> {
+  const c = await loadCentral(scope), docs = instrumentDocuments(c).filter((d) => isNoticeDocument(d) && d.status === "lido");
+  return suggestSettings(await loadPages(scope, docs), c.process.object);
+}
+const SHEET_ROLES: Readonly<Record<"referencia" | "licitante", readonly DocumentRole[]>> = { referencia: ["orcamento", "cronograma_referencia", "termo_referencia", "instrumento", "retificacao"], licitante: ["planilha", "cronograma", "proposta_ajustada", "proposta"] };
+/** BDI, encargos, data-base, regime e cronograma dos arquivos já lidos, só do certame ou só deste licitante. */
+export async function sheetFacts(scope: Scope, bidderKey: string): Promise<SheetFacts> {
+  const c = await loadCentral(scope); if (bidderKey) bidderOf(c, bidderKey);
+  const roles = SHEET_ROLES[bidderKey ? "licitante" : "referencia"], docs = current(c).filter((d) => d.bidderKey === bidderKey && d.status === "lido" && roles.includes(d.role as DocumentRole));
+  const pages = await loadPages(scope, docs);
+  return readSheetFacts(roles.map((role) => { const ids = new Set(docs.filter((d) => d.role === role).map((d) => d.id)); return pages.filter((p) => ids.has(p.documentId)); }));
 }
 export async function saveProposal(scope: Scope, p: { stage: ProposalStage; bidderKey: string; value: Proposal; expectedRevision: number }, actor: Actor): Promise<void> {
   const c = await loadCentral(scope); if (p.stage !== "referencia") bidderOf(c, p.bidderKey);
@@ -433,6 +483,7 @@ export async function centralState(scope: Scope) {
       return { id: d.id, bidderKey: d.bidderKey, role: d.role as DocumentRole, lot: d.lot, fileName: d.fileName, status: d.status, failureCode: d.failureCode, pagesTotal: d.pagesTotal, pagesRead: mine.length, hash: d.sha256.slice(0, 12), superseded: !!d.supersededById, createdAt: d.createdAt.toISOString(),
         ocrPages: mine.filter((s) => s.state === "ocr").length, unread: mine.filter((s) => !isReadable(s.state) && !c.acks.has(`${d.id}:${s.page}`)).map((s) => ({ page: s.page, state: s.state })).sort((a, b) => a.page - b.page) };
     }),
+    notices: [...c.notices].filter(([k]) => c.documents.some((d) => d.id === k && !d.supersededById)).map(([documentId, n]) => ({ documentId, relation: n.value.relation, replaces: n.value.replaces, revision: n.revision, byPerson: n.origin === "pessoa" })),
     bidders: [...c.bidders].map(([key, b]) => ({ key, ...b })),
     reference: c.proposals.get(REFERENCE) ?? null, engineeringReference: c.engineering.get(REFERENCE) ?? null,
   };

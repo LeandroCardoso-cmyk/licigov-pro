@@ -1,0 +1,159 @@
+/**
+ * CENTRAL-FAST-01 — natureza das cláusulas, versões do edital e dados reaproveitados dos arquivos. Textos sintéticos.
+ */
+import { readFileSync } from "fs";
+import path from "path";
+import { describe, expect, it } from "vitest";
+import { noticeNumbers, sameNumber, suggestSettings } from "../../domain/bidJudgment/noticeSuggestions";
+import { readNoticeVersion, withRelations } from "../../domain/bidJudgment/noticeVersion";
+import { correctionBlocksAll, extractMatrix, reconcileMatrix } from "../../domain/bidJudgment/requirementMatrix";
+import { readItemTable } from "../../domain/bidJudgment/proposal";
+import { readProposalTerms, readSheetFacts } from "../../domain/bidJudgment/sheetFacts";
+import type { DocumentRole, PageText, RequirementMatrix } from "../../domain/bidJudgment/types";
+import { byFitness, sureValue } from "../../../client/src/components/judgment/view";
+import { NOTICE, page } from "../helpers/exp-v21-a-fixtures";
+
+const src = (documentId: string, role: DocumentRole = "instrumento") => ({ documentId, sha256: documentId.padEnd(64, "0"), role });
+const base = page(NOTICE, 1, { documentId: "edital" }), after = (text: string, documentId = "ret"): PageText => page(text, 1, { documentId, fileName: `${documentId}.pdf` });
+const matrixOf = (pages: PageText[], ...sources: ReturnType<typeof src>[]): RequirementMatrix => extractMatrix(pages, sources);
+const rectified = (text: string) => matrixOf([base, after(text)], src("edital"), src("ret", "retificacao"));
+const habil = (body: string) => matrixOf([page(`8. DA HABILITAÇÃO\n${body}`, 1, { documentId: "e" })], src("e"));
+const kinds = (m: RequirementMatrix) => m.requirements.map((r) => r.kind);
+const BLOCK = "A retificação altera este item";
+
+describe("Requisitos: exigência, regra geral e condição", () => {
+  it("regra geral sai da lista, mas continua à vista entre os trechos de fora", () => {
+    const m = habil("8.1. Os documentos de habilitação serão exigidos apenas do licitante mais bem classificado.\n8.2. As certidões deverão estar válidas na data da sessão.\n8.3. Certidão Negativa de Débitos Trabalhistas (CNDT).");
+    expect(kinds(m)).toEqual(["cndt"]); expect(m.skipped.filter((s) => s.reason === "regra_geral").map((s) => s.clause)).toEqual(["8.1", "8.2"]);
+  });
+  it("frase de regra com pedido ao lado continua como exigência", () => {
+    const m = habil("8.1. Os documentos poderão ser apresentados em cópia. O licitante deverá apresentar alvará sanitário vigente.");
+    expect(m.requirements).toHaveLength(1); expect(m.requirements[0].excerpt).toContain("alvará sanitário");
+  });
+  it("exigência que o sistema não conhece nunca some", () => {
+    const m = habil("8.1. Apresentar licença ambiental de operação expedida pelo órgão competente.");
+    expect(m.requirements).toHaveLength(1); expect(m.skipped.some((s) => s.clause === "8.1")).toBe(false);
+  });
+  it("contrato social citado só como prova de vínculo não vira ato constitutivo", () => {
+    const m = habil("8.1. Comprovação de vínculo do responsável técnico, profissional indicado, mediante carteira de trabalho ou contrato social.");
+    expect(kinds(m)).not.toContain("ato_constitutivo"); expect(m.requirements.length).toBeGreaterThan(0);
+  });
+  it("condição escrita no edital fica a definir, não some e não vira obrigação", () => {
+    const m = habil("8.1. Certidão Negativa de Débitos Trabalhistas (CNDT).\n8.2. Quando se tratar de consórcio, apresentar o termo de compromisso de constituição subscrito pelos consorciados.");
+    expect(m.requirements).toHaveLength(2); expect(m.requirements[1].applicability).toBe("a_definir");
+  });
+  const DIR = path.resolve(__dirname, "../../../docs/audits/doc-readiness-01/synthetic-md");
+  it.each([["edital-pregao-eletronico-bll--prioridade-regional.md", 15, 1], ["edital-concorrencia-eletronica-bll--prioridade-regional.md", 19, 1], ["edital-concorrencia-eletronica-comprasgov--prioridade-regional.md", 19, 1], ["edital-pregao-eletronico-comprasgov--prioridade-regional.md", 16, 2], ["edital-concorrencia-presencial--prioridade-regional.md", 20, 2], ["edital-pregao-presencial--prioridade-regional.md", 16, 2]] as const)("modelo próprio %s: tudo o que o edital pede é reconhecido", (file, min, unknown) => {
+    const m = matrixOf([page(readFileSync(path.join(DIR, file), "utf8"), 1, { documentId: "e" })], src("e"));
+    expect(m.requirements.length).toBeGreaterThanOrEqual(min); expect(m.requirements.filter((r) => r.ambiguities.some((a) => a.includes("não reconhecida"))).length).toBeLessThanOrEqual(unknown);
+    for (const k of ["cnpj", "cnd_federal", "crf_fgts", "cndt", "falencia"]) expect(kinds(m)).toContain(k);
+  });
+});
+
+describe("Retificação parcial", () => {
+  it("item reescrito toma o lugar do anterior; os demais ficam iguais e sem bloqueio", () => {
+    const before = matrixOf([base], src("edital")), next = rectified("ERRATA Nº 01\n16.7. Atestado de capacidade técnica que comprove a execução de no mínimo 2.500 m² de pavimentação, admitido o somatório de atestados.");
+    const { matrix, diff } = reconcileMatrix(before, next);
+    expect(matrix.requirements).toHaveLength(before.requirements.length); expect(diff).toMatchObject({ added: [], removed: [] }); expect(diff.changed).toHaveLength(1);
+    const certificate = matrix.requirements.filter((r) => r.kind === "atestado"); expect(certificate).toHaveLength(1); expect(certificate[0].excerpt).toContain("2.500"); expect(certificate[0].ambiguities[0]).toContain("1.500");
+    expect(correctionBlocksAll(matrix)).toBe(false);
+  });
+  it("item só citado recebe a dúvida e mais nenhum", () => {
+    const m = rectified("No item 16.12, onde se lê 90 dias, leia-se 60 dias."), hit = m.requirements.filter((r) => r.ambiguities.some((a) => a.includes(BLOCK)));
+    expect(hit.map((r) => r.clause)).toEqual(["16.12"]); expect(correctionBlocksAll(m)).toBe(false);
+  });
+  it("errata no formato \"no item X: onde se lê / leia-se\" alcança só o item; par seguinte sem item segura tudo", () => {
+    const pair = "No item 16.7:\nOnde se lê: 1.500 m².\nLeia-se: 2.500 m².", m = rectified(pair);
+    expect(m.corrections.map((c) => c.reach)).toEqual(["item", "item", "item"]); expect(m.requirements.filter((r) => r.ambiguities.some((x) => x.includes(BLOCK))).map((r) => r.clause)).toEqual(["16.7"]);
+    expect(correctionBlocksAll(rectified(`${pair}\nOnde se lê: LG.\nLeia-se: LC.`))).toBe(true);
+  });
+  it.each(["Ficam alterados todos os prazos de validade das certidões.", "Nos itens 16.4 a 16.6, onde couber, altera-se a validade.", "A exigência de regularidade fiscal passa a ser dispensada.", "No item 99.9, onde se lê CNDT, leia-se certidão estadual."])("alcance que não dá para dizer segura a matriz inteira: %s", (t) => {
+    expect(correctionBlocksAll(rectified(t))).toBe(true);
+  });
+  it("item alheio à habilitação não atrapalha; se falar de documento de habilitação, segura", () => {
+    expect(correctionBlocksAll(rectified("O item 17.1 passa a ter a seguinte redação: o recurso será apresentado pelo sistema em 3 dias."))).toBe(false);
+    expect(correctionBlocksAll(rectified("O item 17.1 passa a ter a seguinte redação: apresentar Certidão Negativa de Falência em 3 dias."))).toBe(true);
+  });
+  it("exigência nova entra com aviso, sem apagar as antigas", () => {
+    const m = rectified("16. DA HABILITAÇÃO\n16.13. Prova de regularidade com a Fazenda Municipal do domicílio do licitante."), before = matrixOf([base], src("edital"));
+    expect(m.requirements).toHaveLength(before.requirements.length + 1); expect(m.requirements.find((r) => r.clause === "16.13")!.ambiguities[0]).toContain("Trazida pela retificação");
+  });
+});
+
+describe("Versão do edital", () => {
+  const revised = after(NOTICE.replace("1.500 m²", "2.500 m²"));
+  it("republicação inteira, retificação curta e caso duvidoso", () => {
+    expect(readNoticeVersion([base], [revised])).toBe("integral");
+    expect(readNoticeVersion([base], [after("ERRATA\n16.7. Atestado de no mínimo 2.500 m² de pavimentação.")])).toBe("parcial");
+    expect(readNoticeVersion([base], [after(NOTICE.split("\n").slice(0, 10).join("\n"))])).toBe("ambigua");
+  });
+  it("mesma numeração com outro texto não é tratada como republicação automática", () => {
+    expect(readNoticeVersion([base], [after(NOTICE.replace(/^(16\.\d+\.) .*$/gm, "$1 Texto sintético diferente, de outro certame."))])).toBe("ambigua");
+  });
+  it("a relação tira o anterior de vigor sem apagar nem alcançar documento de licitante", () => {
+    const docs = [{ id: "a", role: "instrumento", supersededById: null }, { id: "h", role: "habilitacao", supersededById: null }, { id: "b", role: "retificacao", supersededById: null }];
+    const out = withRelations(docs, new Map([["b", { relation: "substitui" as const, replaces: ["a", "h"] }]])); expect(out.map((d) => d.supersededById)).toEqual(["b", null, null]); expect(docs[0].supersededById).toBeNull();
+    expect(withRelations(docs, new Map([["b", { relation: "complementa" as const, replaces: [] }]]))).toEqual(docs);
+  });
+  it("edital de base que chegou como retificação consolidada não vira bloqueio", () => {
+    const m = matrixOf([revised], src("ret", "retificacao")); expect(m.corrections).toEqual([]); expect(correctionBlocksAll(m)).toBe(false); expect(m.requirements).toHaveLength(matrixOf([base], src("edital")).requirements.length);
+  });
+});
+
+describe("Dados do certame", () => {
+  const cover = "EDITAL DE CONCORRÊNCIA ELETRÔNICA Nº 07/2027\nObjeto: execução de obra de pavimentação em blocos, por empreitada por preço unitário.\nAbertura da sessão pública: 10/03/2027 às 9h.\nValor total estimado: R$ 260.000,00.";
+  const get = (pages: PageText[], field: string) => suggestSettings(pages).find((s) => s.field === field);
+  it("um só valor no texto preenche, com página e trecho", () => {
+    const p = [page(cover)]; expect(get(p, "noticeNumber")).toMatchObject({ sure: true, options: [{ value: "Concorrência 07/2027", source: { page: 1 } }] });
+    expect(get(p, "referenceDate")).toMatchObject({ sure: true, options: [{ value: "2027-03-10" }] }); expect(get(p, "estimatedValueCents")).toMatchObject({ sure: true, options: [{ value: 26_000_000 }] }); expect(get(p, "engineeringWork")).toMatchObject({ sure: true });
+  });
+  it("valores diferentes viram opção, com o documento mais novo primeiro", () => {
+    const f = get([page(cover), after("RETIFICAÇÃO\nAbertura da sessão pública: 24/03/2027.")], "referenceDate")!; expect(f.sure).toBe(false); expect(f.options.map((o) => o.value)).toEqual(["2027-03-24", "2027-03-10"]);
+  });
+  it("texto de imagem, valor marcado para revisão e ausência não preenchem sozinhos", () => {
+    expect(get([page(cover, 1, { state: "ocr", confidence: 90 })], "noticeNumber")!.sure).toBe(false);
+    expect(get([page("Valor total estimado: R$ 10.000,00 [REVISAR]")], "estimatedValueCents")!.sure).toBe(false);
+    expect(suggestSettings([page("Prazo contado da abertura da sessão pública. Impugnações até 03/03/2027.")])).toEqual([]);
+  });
+  it("07/2027 e 7/2027 são o mesmo número", () => { expect(new Set(noticeNumbers([page("Pregão Eletrônico nº 07/2027 e Pregão 7/2027")]).map((o) => sameNumber(o.value))).size).toBe(1); });
+});
+
+describe("Planilha, cronograma e condições da proposta", () => {
+  const sheet = (...l: string[]) => page(l.join("\n"), 1, { fileName: "orcamento.xlsx" });
+  const full = sheet("BDI | 25,00%", "Encargos sociais, horista | 113,50%", "Encargos sociais, mensalista | 70,20%", "Data-base | SINAPI 10/2026", "Regime da contribuição previdenciária | Não desonerado");
+  const table = page("Etapa | Mês 1 | Mês 2 | Total\nPreliminares | 14.000,00 | 0,00 | 14.000,00\nPavimentação | 48.000,00 | 48.000,00 | 96.000,00\nTotal | 62.000,00 | 48.000,00 | 110.000,00", 2, { fileName: "cronograma.xlsx" });
+  it("lê só o que tem rótulo e diz de onde veio", () => {
+    const f = readSheetFacts([[full, table]]);
+    expect([sureValue(f.bdiPercent), sureValue(f.chargesHourPercent), sureValue(f.chargesMonthPercent), sureValue(f.priceBase), sureValue(f.taxRegime)]).toEqual(["25", "113.5", "70.2", "SINAPI 10/2026", "nao_desonerado"]);
+    expect(f.schedule).toMatchObject({ sure: true, notes: [], source: { page: 2 }, rows: [{ name: "Preliminares", values: [1_400_000, 0] }, { name: "Pavimentação", values: [4_800_000, 4_800_000] }] });
+  });
+  it("arquivo sem esses dados deixa tudo em branco", () => { expect(readSheetFacts([[sheet("Item | Descrição | Quantidade | Preço unitário | Total", "1 | Blocos | 100 | 10,00 | 1.000,00", "Preço com BDI | 1.000,00")]])).toEqual({ notes: [] }); });
+  it("conflito, fração do Excel e BDI diferenciado pedem escolha", () => {
+    const two = readSheetFacts([[sheet("BDI | 25,00%")], [sheet("BDI | 28,00%")]]).bdiPercent!; expect(two.sure).toBe(false); expect(two.options.map((o) => o.value)).toEqual(["25", "28"]);
+    const fraction = readSheetFacts([[sheet("BDI | 0,25")]]).bdiPercent!; expect(fraction).toMatchObject({ sure: false, options: [{ value: "25" }] });
+    expect(readSheetFacts([[sheet("BDI diferenciado para materiais | 14,00%")]]).bdiPercent!.sure).toBe(false);
+  });
+  it("encargos sem dizer o tipo não são atribuídos; parcelas só entram se a conta fechar", () => {
+    const f = readSheetFacts([[sheet("BDI | 25,00%", "Encargos sociais | 113,50%", "Administração central | 4,00%", "Seguros | 0,40%", "Riscos | 1,00%", "Garantias | 0,40%", "Despesas financeiras | 1,00%", "Lucro | 7,00%", "Tributos | 3,00%")]]);
+    expect(f.chargesHourPercent).toBeUndefined(); expect(f.notes[0]).toContain("horista ou de mensalista"); expect(f.bdiParts).toBeUndefined();
+  });
+  it("cronograma em percentual ou com linha não entendida nunca preenche", () => {
+    const pct = readSheetFacts([[sheet("Etapa | Mês 1 | Mês 2", "Preliminares | 40% | 60%", "Pavimentação | 30% | 70%")]]).schedule!; expect(pct).toMatchObject({ rows: [], sure: false }); expect(pct.notes[0]).toContain("percentual");
+    const odd = readSheetFacts([[sheet("Etapa | Mês 1 | Mês 2", "Preliminares | 100,00 | 200,00", "Pavimentação | conforme | 300,00")]]).schedule!; expect(odd.sure).toBe(false);
+  });
+  it("condições da proposta", () => {
+    const t = readProposalTerms([page("PROPOSTA — Concorrência nº 07/2026\nValidade da proposta: 60 (sessenta) dias.\nPrazo de entrega: 30 dias.\nGarantia: 12 meses.")], false);
+    expect([sureValue(t.processNumber), sureValue(t.validityDays), sureValue(t.deliveryDays), sureValue(t.warrantyMonths)]).toEqual(["Concorrência 07/2026", 60, 30, 12]);
+    expect(readProposalTerms([page("Item | Descrição\n1 | Blocos")], false)).toEqual({});
+  });
+  it("cronograma no mesmo arquivo não vira item, em qualquer ordem e mesmo em aba dividida", () => {
+    const items = [["Aba: Planilha"], ["Item", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Valor total"], ["1.1", "Blocos", "m²", 100, 10, 1000], ["", "TOTAL GERAL", "", "", "", 1000]], plan = [["Aba: Cronograma"], ["Descrição", "Mês 1", "Mês 2", "Total"], ["Pavimentação", 600, 400, 1000], ["Aba: Cronograma"], ["Drenagem", 0, 0, 5]], lot = [["Aba: Lote 2"], ["Item", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Valor total"], ["2.1", "Meio-fio", "m", 10, 5, 50]];
+    for (const rows of [[...items, ...plan], [...plan, ...items], [...items.slice(1), ...plan.slice(1, 3)]]) expect(readItemTable(rows)).toMatchObject({ items: [{ number: "1.1" }], declaredTotalCents: 100_000 });
+    expect(readItemTable([...items, ...plan, ...lot]).items.map((i) => i.number)).toEqual(["1.1", "2.1"]); expect(readItemTable([...items, ...lot]).items.map((i) => i.number)).toEqual(["1.1", "2.1"]);
+    expect(readItemTable([...items, ...plan]).notes).toContain("O cronograma que está no mesmo arquivo não entrou na lista de itens.");
+  });
+  it("com vários arquivos, sugere o mais próprio: tipo, planilha antes de PDF, mais recente", () => {
+    const d = (fileName: string, role: DocumentRole, createdAt: string) => ({ fileName, role, createdAt }), docs = [d("edital.pdf", "instrumento", "4"), d("orc-antigo.xlsx", "orcamento", "1"), d("orc.pdf", "orcamento", "3"), d("orc-novo.xlsx", "orcamento", "2"), d("cnd.pdf", "habilitacao", "9")];
+    expect(byFitness(docs, ["orcamento", "termo_referencia", "instrumento"]).map((x) => x.fileName)).toEqual(["orc-novo.xlsx", "orc-antigo.xlsx", "orc.pdf", "edital.pdf"]);
+  });
+});

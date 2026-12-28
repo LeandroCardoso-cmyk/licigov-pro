@@ -4,7 +4,7 @@
  */
 import { formatBRL, multiplyQuantityCents, parseBRL } from "../money";
 import { normalizeUnit } from "./requirementMatrix";
-import { br, compareDecimal, fold, normalizeDecimal, parseDecimal, percent } from "./textTools";
+import { br, compareDecimal, fold, normalizeDecimal, parseDecimal, percent, PERIOD } from "./textTools";
 import type { JudgmentSettings, PriceItem, Proposal } from "./types";
 
 export type Severity = "divergencia" | "conferir" | "informacao";
@@ -141,19 +141,27 @@ export interface SheetLine { readonly code: string; readonly description: string
 export interface ItemTable { items: PriceItem[]; lines: SheetLine[]; lotTotals: Proposal["lotTotals"]; declaredTotalCents: number | null; notes: string[] }
 /** Linhas de itens de uma matriz de células. Sem cabeçalho reconhecido ⇒ nenhuma linha (nunca adivinha coluna). */
 export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
-  const notes: string[] = []; let columns: Partial<Record<(typeof HEADERS)[number]["field"], number>> = {}, start = -1;
-  for (let r = 0; r < Math.min(rows.length, 60) && start < 0; r++) {
-    const found: typeof columns = {};
-    rows[r].forEach((c, k) => { const f = fold(cellText(c)); const h = f && HEADERS.find((x) => x.re.test(f) && found[x.field] === undefined); if (h) found[h.field] = k; });
+  const notes: string[] = []; type Columns = Partial<Record<(typeof HEADERS)[number]["field"], number>>; let columns: Columns = {}, start = -1;
+  const headerOf = (row: readonly Cell[]): Columns | null => {
+    const found: Columns = {};
+    row.forEach((c, k) => { const f = fold(cellText(c)); const h = f && HEADERS.find((x) => x.re.test(f) && found[x.field] === undefined); if (h) found[h.field] = k; });
     // Só há coluna de custo: ela é o preço da tabela.
     if (found.costCents !== undefined && found.unitCents === undefined) { found.unitCents = found.costCents; delete found.costCents; }
-    if (found.description !== undefined && (found.unitCents !== undefined || found.totalCents !== undefined)) { columns = found; start = r + 1; }
-  }
+    return found.description !== undefined && (found.unitCents !== undefined || found.totalCents !== undefined) ? found : null;
+  };
+  /** Etapa por linha e período por coluna, sem quantidade nem preço unitário. */
+  const isSchedule = (row: readonly Cell[], found = headerOf(row)): boolean => found?.quantity === undefined && found?.unitCents === undefined && row.filter((c) => PERIOD.test(fold(cellText(c)))).length >= 2;
+  const tabOf = (row: readonly Cell[]): string | null => /^aba: (.*)$/.exec(fold(row.map(cellText).join(" ")))?.[1] ?? null;
+  for (let r = 0; r < Math.min(rows.length, 60) && start < 0; r++) { const found = headerOf(rows[r]); if (found && !isSchedule(rows[r], found)) { columns = found; start = r + 1; } }
   if (start < 0) return { items: [], lines: [], lotTotals: [], declaredTotalCents: null, notes: ["Não foi encontrada a linha de cabeçalho com descrição e preço."] };
   const at = (row: readonly Cell[], f: keyof typeof columns): Cell => (columns[f] === undefined ? null : row[columns[f]!]);
-  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = [], /** Quantos itens já haviam sido lidos em cada subtotal. */ marks: number[] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0, discount = false;
+  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = [], /** Quantos itens já haviam sido lidos em cada subtotal. */ marks: number[] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0, discount = false, schedule = false, scheduled = false, tab = rows.slice(0, start).map(tabOf).filter((x) => x !== null).at(-1) ?? "";
   for (const row of rows.slice(start)) {
     const joined = fold(row.map(cellText).join(" ")); if (!joined) continue;
+    // Cronograma no mesmo arquivo não é lista de itens: fica de fora até outra aba ou outro cabeçalho de itens.
+    const nextTab = tabOf(row), head = headerOf(row);
+    if (isSchedule(row, head)) schedule = scheduled = true; else if ((nextTab !== null && nextTab !== tab) || head?.quantity !== undefined || head?.unitCents !== undefined) schedule = false;
+    if (nextTab !== null) tab = nextTab; if (schedule) continue;
     const total = cellCents(at(row, "totalCents"));
     const header = /^(lote|grupo)\s*(?:n[o.]*\s*)?(\d+)/.exec(joined);
     if (/^(sub ?total|total)|\b(sub ?total|total geral|valor global|(soma|valor) d[ao] (etapa|fase|meta|grupo))\b/.test(joined) && cellText(at(row, "quantity")) === "") {
@@ -177,6 +185,7 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
     if (items.length >= 3000) { notes.push("A tabela passa de 3.000 itens: só os primeiros foram lidos."); break; }
   }
   if (columns.number === undefined) notes.push("A tabela não tem coluna de item: foi usada a ordem das linhas.");
+  if (scheduled) notes.push("O cronograma que está no mesmo arquivo não entrou na lista de itens.");
   if (skipped) notes.push(`${skipped} linha(s) sem descrição ou sem preço foram ignoradas.`);
   if (inexact) notes.push(`${inexact} linha(s) têm preço com mais de duas casas decimais: o valor foi arredondado ou não foi lido. Confira no original.`);
   // Etapa encabeça outras linhas ("1" ou "1.0" com "1.1"). É subtotal quando não tem quantidade ou quando seu valor é a soma das filhas.
