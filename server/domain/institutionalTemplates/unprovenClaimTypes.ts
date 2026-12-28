@@ -13,6 +13,8 @@ export interface UnprovenClaim {
   readonly proven: (values: ClaimValues) => boolean;
   /** Registro completo que mostra OUTRO desfecho do mesmo fato: texto fixo que o descreve, sem pendência. `undefined` ⇒ marcador. */
   readonly otherwise?: (values: ClaimValues) => string | undefined;
+  /** Informação de que o trecho depende (variável do catálogo, `doc:<tipo>`). Ausente ⇒ o próprio trecho é a informação (sem campo no modelo). */
+  readonly dependsOn?: string;
 }
 
 export interface UnprovenClaimRule {

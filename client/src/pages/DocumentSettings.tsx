@@ -11,7 +11,8 @@ import { ArrowLeft, Loader2, Save, ShieldAlert } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { APP_LOGO, APP_TITLE } from "@/const";
-import { validateCNPJ } from "@/lib/validateCNPJ";
+import { checkIdentityChange } from "@shared/institutionalIdentityRules";
+import IdentityFieldHint from "@/components/IdentityFieldHint";
 
 export default function DocumentSettings() {
   const { user, logout } = useAuth();
@@ -64,10 +65,11 @@ export default function DocumentSettings() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validar CNPJ se preenchido
-    if (formData.cnpj && !validateCNPJ(formData.cnpj)) {
-      toast.error("CNPJ inválido", {
-        description: "Por favor, verifique o CNPJ informado.",
+    // Só o que foi alterado agora impede salvar: um cadastro antigo inválido não trava os demais campos (o servidor aplica a mesma regra).
+    const { refused } = checkIdentityChange(formData, settings ?? {});
+    if (refused.length > 0) {
+      toast.error("Confira os dados do órgão", {
+        description: refused.map((i) => i.message).join(" "),
       });
       return;
     }
@@ -220,7 +222,9 @@ export default function DocumentSettings() {
                       value={formData.cnpj}
                       onChange={handleCNPJChange}
                       maxLength={18}
+                      aria-describedby="cnpj-hint"
                     />
+                    <IdentityFieldHint id="cnpj-hint" field="cnpj" value={formData.cnpj} saved={settings?.cnpj} />
                   </div>
                 </div>
 
@@ -262,11 +266,13 @@ export default function DocumentSettings() {
                   <Label htmlFor="website">Website</Label>
                   <Input
                     id="website"
-                    type="url"
+                    inputMode="url"
+                    aria-describedby="website-hint"
                     placeholder="https://www.organizacao.gov.br"
                     value={formData.website}
                     onChange={(e) => setFormData({ ...formData, website: e.target.value })}
                   />
+                  <IdentityFieldHint id="website-hint" field="website" value={formData.website} saved={settings?.website} />
                 </div>
               </CardContent>
             </Card>

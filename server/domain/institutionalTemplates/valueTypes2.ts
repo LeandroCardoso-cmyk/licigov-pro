@@ -4,6 +4,7 @@
  * Puro e independente de locale: o mesmo valor canônico produz o mesmo texto em qualquer servidor. A normalização nunca
  * "conserta" um valor errado — valor fora do contrato do tipo é recusado (`VALUE_TYPE_INVALID` na composição).
  */
+import { HTTP_URL_RE, isValidCnpjDigits } from "@shared/institutionalIdentityRules";
 import { formatBRL } from "../money";
 import { isSha256 } from "./types";
 import {
@@ -30,22 +31,12 @@ export function isRealCalendarDate(y: number, m: number, d: number): boolean {
   return d <= dim;
 }
 
-/** Dígitos verificadores do CNPJ (14 dígitos; rejeita sequências repetidas). */
-export function isValidCnpjDigits(digits: string): boolean {
-  if (!/^\d{14}$/.test(digits) || /^(\d)\1{13}$/.test(digits)) return false;
-  const calc = (len: number): number => {
-    const weights = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const sum = weights.reduce((acc, w, i) => acc + w * Number(digits[i]), 0);
-    const r = sum % 11;
-    return r < 2 ? 0 : 11 - r;
-  };
-  return calc(12) === Number(digits[12]) && calc(13) === Number(digits[13]);
-}
+/** Dígitos verificadores do CNPJ e endereço http(s): a MESMA regra das telas e do cadastro do órgão. */
+export { isValidCnpjDigits };
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
-const URL_RE = /^https?:\/\/[^\s<>"]+$/i;
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -78,7 +69,7 @@ export function normalizeScalar(type: ScalarType2, raw: unknown): NormalizeResul
       return m && isRealCalendarDate(Number(m[1]), Number(m[2]), Number(m[3])) ? good(raw) : bad("esperado AAAA-MM-DDTHH:MM (horário local, sem fuso)");
     }
     case "url":
-      return typeof raw === "string" && URL_RE.test(raw) ? good(raw) : bad("esperada URL http(s)");
+      return typeof raw === "string" && HTTP_URL_RE.test(raw) ? good(raw) : bad("esperada URL http(s)");
     case "cnpj": {
       if (typeof raw !== "string") return bad("esperado CNPJ");
       const digits = raw.replace(/[.\-/]/g, "");

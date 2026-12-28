@@ -7,6 +7,7 @@ import {
 } from "../../lib/processDocumentStatus";
 import { formatCentsBRL } from "@/lib/money";
 import { DOC_SITUATION_LABELS, DOCUMENT_SEQUENCE, SEQUENCE_LABELS, operationalSummary } from "./processOverviewView";
+import ProcessReviewPanel, { type ReviewStage } from "./ProcessReviewPanel";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 
 /**
@@ -34,12 +35,14 @@ const ITEM_STATUS_META: { key: string; label: string; className: string }[] = [
 
 export type ProcessOverviewProps = {
   processId?: string;
+  onOpenStage?: (stage: ReviewStage) => void;
 };
 
 const EXPORTABLE_KINDS = new Set(["dfd", "etp", "tr", "edital"]);
 
 export default function ProcessOverview({
   processId = "",
+  onOpenStage,
 }: ProcessOverviewProps) {
   const { data, isLoading } = trpc.procurementProcess.loadProcess.useQuery(
     { processId },
@@ -194,6 +197,8 @@ export default function ProcessOverview({
           </p>
         )}
       </div>
+
+      <ProcessReviewPanel key={processId} processId={processId} onOpenStage={onOpenStage} />
 
       {/* Contagem de itens por status */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

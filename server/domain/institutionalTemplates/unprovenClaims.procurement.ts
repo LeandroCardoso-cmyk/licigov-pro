@@ -30,7 +30,7 @@ export const PROCUREMENT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.
     paragraph: "A contratação é compatível com as leis orçamentárias e com o planejamento do Município: {{dfd.alinhamentoPlanejamento}}.",
     claims: [{
       claim: "A contratação é compatível com as leis orçamentárias e com o planejamento do Município: ", after: " Planejamento: ",
-      missing: "compatibilidade com as leis orçamentárias e com o planejamento ainda sem informação registrada no processo", proven: (v) => isRecorded(v["dfd.alinhamentoPlanejamento"]),
+      dependsOn: "dfd.alinhamentoPlanejamento", missing: "compatibilidade com as leis orçamentárias e com o planejamento ainda sem informação registrada no processo", proven: (v) => isRecorded(v["dfd.alinhamentoPlanejamento"]),
     }],
   },
   {
@@ -38,24 +38,24 @@ export const PROCUREMENT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.
     claims: [{
       claim: "A estimativa do valor foi elaborada na forma do art. 23 da Lei nº 14.133/2021, com os parâmetros e as fontes descritos no documento ",
       after: " A estimativa segue o art. 23 da Lei nº 14.133/2021, com os parâmetros e as fontes a descrever no documento ",
-      missing: "estimativa do valor ainda sem relatório oficial de pesquisa de preços", proven: (v) => isRecorded(v["pesquisaPrecos.referencia"]),
+      dependsOn: "doc:PESQUISA", missing: "estimativa do valor ainda sem relatório oficial de pesquisa de preços", proven: (v) => isRecorded(v["pesquisaPrecos.referencia"]),
     }, {
       claim: ", que contém os preços unitários referenciais, as memórias de cálculo e os documentos que lhe dão suporte", before: "; ",
-      missing: "preços unitários, memórias de cálculo e documentos de suporte a reunir no relatório", proven: (v) => isRecorded(v["pesquisaPrecos.referencia"]),
+      dependsOn: "doc:PESQUISA", missing: "preços unitários, memórias de cálculo e documentos de suporte a reunir no relatório", proven: (v) => isRecorded(v["pesquisaPrecos.referencia"]),
     }],
   },
   {
     paragraph: "Foram examinados todos os parâmetros do art. 23, § 1º, da Lei nº 14.133/2021, adotados de forma combinada ou não, com o seguinte resultado:",
     claims: [{
       claim: "Foram examinados todos os parâmetros do art. 23, § 1º, da Lei nº 14.133/2021, adotados de forma combinada ou não, com o seguinte resultado:",
-      before: "Parâmetros do art. 23, § 1º, da Lei nº 14.133/2021: ", missing: "exame dos cinco parâmetros ainda sem uso, fonte ou motivo registrados", proven: everyParameterExamined,
+      before: "Parâmetros do art. 23, § 1º, da Lei nº 14.133/2021: ", dependsOn: "pesquisaPrecos.quadroParametros", missing: "exame dos cinco parâmetros ainda sem uso, fonte ou motivo registrados", proven: everyParameterExamined,
     }],
   },
   {
     paragraph: "Solicitação formal. A cotação foi solicitada formalmente a cada fornecedor, com a mesma descrição dos itens, as quantidades, o local de entrega ou de execução, as condições de fornecimento e o prazo para resposta, por meio de {{pesquisaPrecos.meioSolicitacaoCotacao}}.",
     claims: [{
       claim: "A cotação foi solicitada formalmente a cada fornecedor, com a mesma descrição dos itens, as quantidades, o local de entrega ou de execução, as condições de fornecimento e o prazo para resposta, por meio de ",
-      after: " Meio: ", missing: "solicitação formal da cotação ainda sem meio registrado", proven: (v) => isRecorded(v["pesquisaPrecos.meioSolicitacaoCotacao"]),
+      after: " Meio: ", dependsOn: "pesquisaPrecos.meioSolicitacaoCotacao", missing: "solicitação formal da cotação ainda sem meio registrado", proven: (v) => isRecorded(v["pesquisaPrecos.meioSolicitacaoCotacao"]),
     }],
   },
   {
@@ -69,12 +69,12 @@ export const PROCUREMENT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.
     paragraph: "Análise crítica. Os preços obtidos foram analisados criticamente, item a item, e excluídos os que se mostraram inexequíveis, excessivamente elevados, desatualizados ou referentes a objeto, quantidade ou condição de fornecimento não comparáveis, segundo os seguintes critérios: {{politica.criteriosAnaliseCriticaPrecos}}.",
     claims: [{
       claim: "Os preços obtidos foram analisados criticamente, item a item, e excluídos os que se mostraram inexequíveis, excessivamente elevados, desatualizados ou referentes a objeto, quantidade ou condição de fornecimento não comparáveis, segundo os seguintes critérios: ",
-      after: " Critérios: ", missing: "análise crítica dos preços ainda sem a situação de cada fonte registrada", proven: everyPriceAnalysed,
+      after: " Critérios: ", dependsOn: "pesquisaPrecos.quadroFontes", missing: "análise crítica dos preços ainda sem a situação de cada fonte registrada", proven: everyPriceAnalysed,
     }],
   },
   {
     paragraph: "As fontes consultadas, com o preço obtido por item, a data e, quando eletrônica, a hora de acesso, constam do quadro abaixo. Cada linha corresponde a um documento de suporte juntado ao processo.",
-    claims: [{ claim: "Cada linha corresponde a um documento de suporte juntado ao processo", missing: "documento de suporte de cada fonte ainda sem registro", proven: everySourceDocumented }],
+    claims: [{ claim: "Cada linha corresponde a um documento de suporte juntado ao processo", dependsOn: "pesquisaPrecos.quadroFontes", missing: "documento de suporte de cada fonte ainda sem registro", proven: everySourceDocumented }],
   },
   {
     // LACUNA DO MODELO: não há campo que registre o porte dos consultados.
@@ -85,7 +85,7 @@ export const PROCUREMENT_UNPROVEN_CLAIMS: readonly UnprovenClaimRule[] = Object.
     paragraph: "A estimativa apurada reflete os preços praticados pelo mercado para o objeto, nas quantidades e nas condições da contratação, e está apta a subsidiar o Estudo Técnico Preliminar, o {{processo.documentoDefinicaoObjeto}} e a definição do critério de aceitabilidade de preços.",
     claims: [{
       claim: "A estimativa apurada reflete os preços praticados pelo mercado para o objeto, nas quantidades e nas condições da contratação, e está apta a subsidiar o Estudo Técnico Preliminar, o ",
-      after: " A estimativa subsidiará o Estudo Técnico Preliminar, o ", missing: "conclusão sobre os preços de mercado ainda sem apuração completa e análise crítica registradas", proven: (v) => everyItemPriced(v) && everyPriceAnalysed(v),
+      after: " A estimativa subsidiará o Estudo Técnico Preliminar, o ", dependsOn: "pesquisaPrecos.quadroPesquisaPrecos", missing: "conclusão sobre os preços de mercado ainda sem apuração completa e análise crítica registradas", proven: (v) => everyItemPriced(v) && everyPriceAnalysed(v),
     }],
   },
   {

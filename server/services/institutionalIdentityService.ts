@@ -19,6 +19,7 @@
  * sha256 determinístico) no momento em que o artefato é produzido/emitido, para que a reexportação
  * reproduza EXATAMENTE o cabeçalho/rodapé vigente à época — mesmo que a identidade mude depois.
  */
+import { checkIdentityChange, type IdentityFieldIssue } from "@shared/institutionalIdentityRules";
 import { createHash } from "node:crypto";
 import { getOrganizationById, updateOrganization } from "../db/organizations";
 import { getDocumentSettingsByOrg, upsertDocumentSettings } from "../db/collaboration";
@@ -151,6 +152,14 @@ export interface SaveInstitutionalIdentityInput {
   footerText?: string;
 }
 
+/** MINUTA-REUSE-01 — valor novo malformado: nada é gravado; a mensagem diz o formato esperado. */
+export class InstitutionalIdentityValidationError extends Error {
+  constructor(readonly issues: readonly IdentityFieldIssue[]) {
+    super(issues.map((i) => i.message).join(" "));
+    this.name = "InstitutionalIdentityValidationError";
+  }
+}
+
 /**
  * Grava a identidade institucional de forma GOVERNADA e SEM DUPLICIDADE:
  *  - `organizationName` (→ `organizations.nome`) e `cnpj` (→ `organizations.cnpj`) vão para a fonte
@@ -162,11 +171,17 @@ export interface SaveInstitutionalIdentityInput {
  * separada por dono de campo — o que torna a divergência estruturalmente impossível (cada campo tem
  * uma única tabela). `organizations.nome` é NOT NULL: só é atualizado quando um nome não-vazio é
  * fornecido (nunca apagado por um formulário parcial).
+ *
+ * MINUTA-REUSE-01 (B): CNPJ e sítio NOVOS malformados são recusados antes de qualquer escrita. Valor antigo inválido que não foi alterado
+ * permanece como está, não impede salvar os demais campos e volta em `legacyIssues` para a tela orientar a correção.
  */
 export async function saveInstitutionalIdentity(
   organizationId: number,
   input: SaveInstitutionalIdentityInput,
-): Promise<void> {
+): Promise<{ readonly legacyIssues: readonly IdentityFieldIssue[] }> {
+  const { refused, legacy } = checkIdentityChange(input, await resolveInstitutionalIdentity(organizationId));
+  if (refused.length > 0) throw new InstitutionalIdentityValidationError(refused);
+
   // 1) Canônica — organizations (só os campos fornecidos e não-vazios)
   const canonical: { nome?: string; cnpj?: string } = {};
   const nome = clean(input.organizationName);
@@ -184,7 +199,8 @@ export async function saveInstitutionalIdentity(
     address: input.address,
     phone: input.phone,
     email: input.email,
-    website: input.website,
+    website: input.website?.trim(),
     footerText: input.footerText,
   });
+  return { legacyIssues: legacy };
 }

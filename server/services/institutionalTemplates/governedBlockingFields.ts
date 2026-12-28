@@ -54,12 +54,14 @@ export interface GovernedCaptureView {
   readonly registeredTexts?: Readonly<Record<string, string>>;
   /** Licitação — pendências com origem própria (fora da captura): rótulo do catálogo e onde se resolvem. Só orientação. */
   readonly elsewhere?: Readonly<Record<string, { readonly label: string; readonly where: string | null }>>;
+  /** MINUTA-REUSE-01 — pendências que são FATO do processo (unidade requisitante e parâmetros do TR): propostas conferidas são registradas por rota própria. */
+  readonly contextFields?: readonly { readonly name: string; readonly label: string; readonly type: string; readonly destination: "requesting_unit" | "tr_param" }[];
 }
 
-const ENTRY_LABEL: Partial<Record<EntryPoint, string>> = {
+export const ENTRY_LABEL: Partial<Record<EntryPoint, string>> = {
   TR_SECTION: "Em “Parâmetros estruturados da contratação”, na aba do TR", ORG_PROFILE: "No Perfil de Licitações do órgão", PLATFORM_PROFILE: "No Perfil de Licitações do órgão",
   ITEMS: "Nos Itens da contratação", PRICE_RESEARCH: "Na Pesquisa de Preços e no orçamento", PROCESS_BUDGET: "Na dotação orçamentária do processo",
-  ORG_REGISTRY: "No cadastro do órgão", REQUESTING_UNIT: "Na unidade requisitante", CERTAME_CONFIG: "Na preparação do Edital",
+  ORG_REGISTRY: "No cadastro do órgão", REQUESTING_UNIT: "Em “Unidade requisitante”, nesta tela", CERTAME_CONFIG: "Na preparação do Edital",
 };
 
 /** `pendingPaths` = caminhos `vars.<nome>` ausentes (MISSING_REQUIRED do preflight BLOQUEADO ou lacunas da minuta progressiva). */
@@ -132,13 +134,19 @@ export async function computeGovernedCapture(p: {
     enriched.push(cur === undefined ? { ...withCurrent, ...(await suggestionsFor(f.name, p.organizationId, p.processId)) } : withCurrent);
   }
   const captured = new Set(enriched.map((f) => f.name));
+  const contextFields = (p.guideElsewhere ? [...new Set(p.pendingPaths)] : []).flatMap((path) => {
+    const def = byName.get(path.replace(/^vars\./, ""));
+    const entry = def ? authorityEntryOf(def.name)?.entry : undefined;
+    return def && (entry === "REQUESTING_UNIT" || entry === "TR_SECTION") && def.type !== "document_ref" && def.type !== "table"
+      ? [{ name: def.name, label: labelOfVariable(def, def.name), type: def.type, destination: entry === "REQUESTING_UNIT" ? "requesting_unit" as const : "tr_param" as const }] : [];
+  });
   const elsewhere = Object.fromEntries((p.guideElsewhere ? p.pendingPaths : []).flatMap((path) => {
     const def = byName.get(path.replace(/^vars\./, ""));
     if (!def || captured.has(def.name)) return [];
     const entry = authorityEntryOf(def.name)?.entry;
     return [[def.name, { label: labelOfVariable(def, def.name), where: def.type === "document_ref" ? "Em “Documentos citados”, quando houver versão oficial" : (entry && ENTRY_LABEL[entry]) ?? null }]];
   }));
-  return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields: enriched, currentBySource, ...(processSection ? { registeredTexts: evidenceTexts(processSection) } : {}), ...(p.guideElsewhere ? { elsewhere } : {}) };
+  return { catalogVersion: catalog.version, processRecordRevision: record === undefined ? null : record?.revision ?? 0, blockingFields: enriched, currentBySource, ...(processSection ? { registeredTexts: evidenceTexts(processSection) } : {}), ...(p.guideElsewhere ? { elsewhere, contextFields } : {}) };
 }
 
 /**

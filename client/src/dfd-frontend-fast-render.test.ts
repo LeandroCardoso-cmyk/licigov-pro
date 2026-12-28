@@ -12,7 +12,7 @@ vi.mock("./lib/trpc", () => {
   const query = () => ({ data: h.view, isLoading: false, error: null, refetch: async () => undefined });
   return { trpc: {
     useUtils: () => ({}),
-    procurementProcess: { proposeDocumentFields: { useMutation: mutation }, boundTemplateComposition: { useQuery: query }, saveReviewableDraft: { useMutation: mutation } },
+    procurementProcess: { proposeDocumentFields: { useMutation: mutation }, recordContextProposals: { useMutation: mutation }, assistedProposals: { useQuery: () => ({ data: undefined }) }, requestingUnit: { useQuery: () => ({ data: undefined }) }, recordRequestingUnit: { useMutation: mutation }, boundTemplateComposition: { useQuery: query }, saveReviewableDraft: { useMutation: mutation } },
     contractWorkspace: { templateComposition: { useQuery: () => ({ data: null, isLoading: false }) } },
     ingestion: { listSessionHistory: { useQuery: () => ({ data: { sessions: h.sessions } }) } },
     institutionalTemplates: { compose: { generate: { useMutation: mutation } }, governed: { recordProcessFields: { useMutation: mutation }, recordContractExtinctionFields: { useMutation: mutation }, recordContractMinuteFields: { useMutation: mutation } } },

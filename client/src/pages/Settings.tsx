@@ -11,6 +11,8 @@ import { Loader2, Moon, Save, ShieldAlert, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
+import { checkIdentityChange } from "@shared/institutionalIdentityRules";
+import IdentityFieldHint from "@/components/IdentityFieldHint";
 import LicitacoesProfilePanel from "@/components/procurement/LicitacoesProfilePanel";
 
 export default function Settings() {
@@ -65,6 +67,12 @@ export default function Settings() {
   }, [settings]);
 
   const handleSave = () => {
+    // Só o que foi alterado agora impede salvar: um cadastro antigo inválido não trava os demais campos (o servidor aplica a mesma regra).
+    const { refused } = checkIdentityChange({ cnpj, website }, settings ?? {});
+    if (refused.length > 0) {
+      toast.error("Confira os dados do órgão", { description: refused.map((i) => i.message).join(" ") });
+      return;
+    }
     saveMutation.mutate({
       organizationName,
       logoUrl,
@@ -181,7 +189,9 @@ export default function Settings() {
                     value={cnpj}
                     onChange={(e) => setCnpj(e.target.value)}
                     placeholder="00.000.000/0000-00"
+                    aria-describedby="cnpj-hint"
                   />
+                  <IdentityFieldHint id="cnpj-hint" field="cnpj" value={cnpj} saved={settings?.cnpj} />
                 </div>
               </div>
 
@@ -224,7 +234,9 @@ export default function Settings() {
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
                   placeholder="https://www.organizacao.gov.br"
+                  aria-describedby="website-hint"
                 />
+                <IdentityFieldHint id="website-hint" field="website" value={website} saved={settings?.website} />
               </div>
             </CardContent>
           </Card>

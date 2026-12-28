@@ -13,7 +13,9 @@ import {
 } from "../../domain/institutionalTemplates/governedSources";
 import { ALWAYS_DERIVED, DERIVED_VARIABLES } from "../../domain/institutionalTemplates/certameAuthority";
 import { normalizeValue2 } from "../../domain/institutionalTemplates/valueTypes2";
-import { authorityEntryOf, validateRoleAssignments } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
+import { authorityEntryOf, isDefaultEligible, validateRoleAssignments } from "../../domain/institutionalTemplates/editalAuthorityMatrix";
+import { PROPOSAL_CONFERENCE_PATH, readConferenceLinks, type ProposalConferenceLink } from "../../domain/proposalConference";
+import { PROFILE_CONFIRMATION_PATH, profileDefaultState, readProfileConfirmations, valueFingerprint, type ProfileConfirmationLink } from "../../domain/institutionalTemplates/profileDefaults";
 import type { VariableSource2 } from "../../domain/institutionalTemplates/variableCatalog2";
 import { canonicalProjectedPaths } from "../../domain/institutionalTemplates/canonicalProjectionPolicy";
 import { isCatalogV2 } from "../../domain/institutionalTemplates/astVersions";
@@ -45,6 +47,8 @@ export interface RecordFieldsInput extends DecisionActInput {
   readonly participation?: unknown;
   /** Conferência adicional na transação da decisão (origem de proposta de IA). */
   readonly beforeInsert?: RecordDecisionSpec["beforeInsert"];
+  /** MINUTA-REUSE-01 (C) — vínculo dos valores aceitos com a proposta de origem (só pelo servidor). */
+  readonly conference?: Readonly<Record<string, ProposalConferenceLink>>;
 }
 
 /** Assunto do registro do instrumento: exatamente UM pin (aditivo OU apostilamento) — nunca escolhido pelo servidor. */
@@ -89,6 +93,9 @@ export function assertCanonicalDirectForm(
   if (contradictoryDirectFormPaths(subject, input.fields as Record<string, unknown>).length === 0) return;
   throw new TemplateWorkflowError("VALIDATION_FAILED", `a forma da contratação direta informada não corresponde ao tipo deste processo (${subject.modality || "não identificado"}): corrija o campo da forma de contratação; nada foi gravado`);
 }
+const conferenceSection = (input: RecordFieldsInput, processSection: Readonly<Record<string, unknown>> | undefined): Record<string, unknown> =>
+  (input.source === "PROCESS" && input.conference && Object.keys(input.conference).length
+    ? { [PROPOSAL_CONFERENCE_PATH]: { ...readConferenceLinks(processSection), ...input.conference } } : {});
 type RecordOwner = InstrumentKind | "extincao" | "minuta";
 
 export class GovernedSourceService {
@@ -148,7 +155,7 @@ export class GovernedSourceService {
     const declared = new Set([...declaredPaths(catalog, input.source)].filter((p) => !canonicalPaths.has(p) && ownerOf(p) === instrument));
     const foreign = Object.fromEntries(Object.entries(current?.raw.sections?.[input.source] ?? {}).filter(([p]) => !declared.has(p)));
     const merged: GovernedPayload = {
-      sections: { ...((current?.raw.sections ?? {}) as GovernedPayload["sections"]), [input.source]: { ...foreign, ...(section.ok ? section.value : {}) } },
+      sections: { ...((current?.raw.sections ?? {}) as GovernedPayload["sections"]), [input.source]: { ...foreign, ...(section.ok ? section.value : {}), ...conferenceSection(input, current?.raw.sections?.PROCESS) } },
       ...(input.participation !== undefined ? { participation: input.participation as GovernedPayload["participation"] } : current?.payload.participation ? { participation: current.payload.participation } : {}),
       // Papéis e padrões do Perfil de Licitações são preservados INTEGRALMENTE (inclusive nomes de outros modelos) ao gravar campos.
       ...(current?.raw.roles ? { roles: current.raw.roles as GovernedPayload["roles"] } : {}),
@@ -242,6 +249,115 @@ export class GovernedSourceService {
     }
     const out = await this.record(ctx, "PROCESS", input.processId, input, "registrar a Configuração do certame");
     log.info("certame_config_recorded", { organizationId: ctx.organizationId, processId: input.processId, source: input.source, decisionId: out.decision.id, revision: out.decision.revision, replayed: out.replayed, actorUserId: ctx.actor.userId, correlationId: ctx.correlationId });
+    return out;
+  }
+
+  /**
+   * MINUTA-REUSE-01 (D) — UMA confirmação por processo dos padrões do Perfil que se aplicam a ele. `values` traz o que a pessoa manteve ou ajustou
+   * e `rejected` o que ela recusou; juntos cobrem exatamente os aplicáveis (`applicable`, calculados pelo servidor), senão nada é gravado. Vínculo
+   * com o valor, a revisão e a impressão do Perfil: se um padrão mudar depois, só ele volta a ser sugestão. Repetir a mesma confirmação não grava.
+   */
+  async confirmProfileDefaults(ctx: WorkflowContext, input: DecisionActInput & {
+    processId: string; catalogVersion: string; expectedRevision: number; profileRevision: number;
+    values: Readonly<Record<string, unknown>>; rejected: readonly string[]; applicable: readonly string[];
+  }): Promise<{ readonly recorded: RecordedDecision | null; readonly confirmed: readonly string[]; readonly adjusted: readonly string[]; readonly rejected: readonly string[] }> {
+    assertHumanActor(ctx.actor);
+    requireConfirmed(input, "confirmar os padrões do Perfil neste processo");
+    const catalog = this.catalog(input.catalogVersion);
+    const readable = async <T>(p: Promise<T>): Promise<T> => p.catch((e: unknown) => { throw new TemplateWorkflowError("VALIDATION_FAILED", e instanceof Error ? e.message : "registro corrente ilegível"); });
+    const [org, current] = await Promise.all([
+      readable(readGovernedRecord(ctx.organizationId, "ORG", GOVERNED_ORG_SUBJECT, catalog)), readable(readGovernedRecord(ctx.organizationId, "PROCESS", input.processId, catalog)),
+    ]);
+    const sections = (current?.raw.sections ?? {}) as Record<string, Record<string, unknown>>;
+    const links = readProfileConfirmations(sections.PROCESS);
+    const names = [...new Set([...Object.keys(input.values), ...input.rejected])];
+    if (names.length === 0) throw new TemplateWorkflowError("VALIDATION_FAILED", "nenhum padrão do Perfil foi informado para confirmar");
+    const next: Record<string, Record<string, unknown>> = Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, { ...v }]));
+    const nextLinks: Record<string, ProfileConfirmationLink> = { ...links };
+    const confirmed: string[] = [], adjusted: string[] = [];
+    let changed = false;
+    for (const name of names) {
+      const def = catalog.vars.find((v) => v.name === name);
+      const defaults = org?.payload.defaults ?? {};
+      const cls = authorityEntryOf(name)?.cls;
+      if (!def || !isDefaultEligible(name) || (cls !== "CERTAME_CONFIG" && cls !== "CERTAME_SCHEDULE") || !Object.hasOwn(defaults, name)) {
+        throw new TemplateWorkflowError("VALIDATION_FAILED", `${name} não é um padrão do Perfil aplicável a este processo`);
+      }
+      const isRejected = input.rejected.includes(name);
+      if (isRejected && Object.hasOwn(input.values, name)) throw new TemplateWorkflowError("VALIDATION_FAILED", `${name} não pode ser confirmado e recusado ao mesmo tempo`);
+      const defaultValue = defaults[name];
+      const stored = (current?.payload.sections[def.source] as Record<string, unknown> | undefined)?.[def.path];
+      const state = profileDefaultState({ stored, defaultValue, link: links[name] });
+      const link = { profileRevision: org!.revision, profileHash: org!.hash.slice(0, 16) };
+      if (isRejected) {
+        if (state === "REJECTED") continue;
+        if (state === "DECIDED") throw new TemplateWorkflowError("STALE_STATE", `${name} já foi decidido neste processo; recarregue`);
+        if (next[def.source]) delete next[def.source][def.path];
+        nextLinks[name] = { value: valueFingerprint(defaultValue), ...link, rejected: true };
+        changed = true;
+        continue;
+      }
+      const value = normalizeValue2(def, input.values[name]);
+      if (!value.ok) throw new TemplateWorkflowError("VALIDATION_FAILED", "valor inválido para o padrão ajustado", [{ code: "SOURCE_PAYLOAD_INVALID", path: name, message: value.reason }]);
+      const same = valueFingerprint(value.value) === valueFingerprint(defaultValue);
+      (same ? confirmed : adjusted).push(name);
+      if (state === "DECIDED" && valueFingerprint(stored) === valueFingerprint(value.value)) continue;
+      if (state === "DECIDED") throw new TemplateWorkflowError("STALE_STATE", `${name} já foi decidido neste processo; recarregue`);
+      (next[def.source] ??= {})[def.path] = value.value;
+      if (same) nextLinks[name] = { value: valueFingerprint(value.value), ...link }; else delete nextLinks[name];
+      changed = true;
+    }
+    const result = { confirmed, adjusted, rejected: [...input.rejected] };
+    if (!changed) return { recorded: null, ...result };
+    // Conferido só quando há o que gravar: repetir a mesma confirmação continua sem efeito mesmo depois de a lista esvaziar.
+    if ((org?.revision ?? 0) !== input.profileRevision) throw new TemplateWorkflowError("STALE_STATE", "o Perfil de Licitações mudou depois que a tela foi aberta; confira os padrões atuais");
+    const expected = new Set(input.applicable);
+    if (names.length !== expected.size || names.some((n) => !expected.has(n))) {
+      throw new TemplateWorkflowError("STALE_STATE", "os padrões aplicáveis a este processo mudaram; recarregue e confira a lista completa");
+    }
+    next.PROCESS = { ...(next.PROCESS ?? {}), [PROFILE_CONFIRMATION_PATH]: nextLinks };
+    const merged: GovernedPayload = { sections: next as GovernedPayload["sections"], ...(current?.payload.participation ? { participation: current.payload.participation } : {}) };
+    const whole = validateGovernedPayload(catalog, "PROCESS", merged);
+    if (!whole.ok) throw new TemplateWorkflowError("VALIDATION_FAILED", "o registro resultante é inválido", toIssues(whole.issues));
+    const { evidence } = encodeGovernedPayload(GOVERNED_FIELDS_SCHEMA, merged);
+    const out = await recordHumanDecision(ctx, {
+      subjectType: GOVERNED_SUBJECT_TYPE.PROCESS, decisionType: GOVERNED_DECISION_TYPE.PROCESS, outcome: GOVERNED_OUTCOME.PROCESS, mode: "revision",
+      subjectId: input.processId, evidence, act: input, expectedRevision: input.expectedRevision,
+    });
+    log.info("profile_defaults_confirmed", {
+      organizationId: ctx.organizationId, processId: input.processId, profileRevision: org!.revision, confirmed, adjusted, rejected: input.rejected,
+      decisionId: out.decision.id, revision: out.decision.revision, replayed: out.replayed, actorUserId: ctx.actor.userId, correlationId: ctx.correlationId,
+    });
+    return { recorded: out, ...result };
+  }
+
+  /**
+   * MINUTA-REUSE-01 (C) — a pessoa conferiu, com o documento atual, valores cujo trecho de apoio mudou, e os manteve. O valor não muda; o vínculo com
+   * a proposta antiga sai (o registro passa a ser da pessoa) e o ato fica no histórico.
+   */
+  async keepAfterSourceChange(ctx: WorkflowContext, input: DecisionActInput & { processId: string; catalogVersion: string; expectedRevision: number; names: readonly string[] }): Promise<RecordedDecision> {
+    assertHumanActor(ctx.actor);
+    requireConfirmed(input, "manter os dados conferidos com o documento atual");
+    const catalog = this.catalog(input.catalogVersion);
+    const current = await readGovernedRecord(ctx.organizationId, "PROCESS", input.processId, catalog).catch((e: unknown) => {
+      throw new TemplateWorkflowError("VALIDATION_FAILED", e instanceof Error ? e.message : "registro corrente ilegível");
+    });
+    const sections = (current?.raw.sections ?? {}) as Record<string, Record<string, unknown>>;
+    const links = { ...readConferenceLinks(sections.PROCESS) };
+    for (const n of input.names) {
+      if (!links[n]) throw new TemplateWorkflowError("STALE_STATE", `${n} não tem conferência a refazer; recarregue`);
+      delete links[n];
+    }
+    const merged: GovernedPayload = {
+      sections: { ...sections, PROCESS: { ...(sections.PROCESS ?? {}), [PROPOSAL_CONFERENCE_PATH]: links } } as GovernedPayload["sections"],
+      ...(current?.payload.participation ? { participation: current.payload.participation } : {}),
+    };
+    const { evidence } = encodeGovernedPayload(GOVERNED_FIELDS_SCHEMA, merged);
+    const out = await recordHumanDecision(ctx, {
+      subjectType: GOVERNED_SUBJECT_TYPE.PROCESS, decisionType: GOVERNED_DECISION_TYPE.PROCESS, outcome: GOVERNED_OUTCOME.PROCESS, mode: "revision",
+      subjectId: input.processId, evidence, act: input, expectedRevision: input.expectedRevision,
+    });
+    log.info("proposal_conference_kept", { organizationId: ctx.organizationId, processId: input.processId, names: input.names, decisionId: out.decision.id, revision: out.decision.revision, replayed: out.replayed, actorUserId: ctx.actor.userId, correlationId: ctx.correlationId });
     return out;
   }
 
