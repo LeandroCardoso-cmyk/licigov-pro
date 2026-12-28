@@ -204,7 +204,7 @@ describe("autorização das rotas", () => {
   const input: Record<string, unknown> = { aiBreakdown: { month: "2026-12" }, clients: { month: "2026-12" }, client: { clientId: 1 }, reconciliation: { month: "2026-12" } };
   it("todas as rotas econômicas recusam quem não é da plataforma, antes de qualquer leitura", async () => {
     const paths = Object.keys((controlCenterInsightsRouters.economics as unknown as { _def: { procedures: Record<string, unknown> } })._def.procedures);
-    expect(paths).toHaveLength(12);
+    expect(paths).toHaveLength(13);
     const ctx = (role: string) => ({ user: { id: 7, role, name: "Sintético", email: "s@teste.local" }, req: { headers: {}, ip: "127.0.0.1" }, res: {}, correlationId: "t" });
     for (const path of paths) {
       const caller = controlCenterInsightsRouters.economics.createCaller(ctx("user") as never) as never;

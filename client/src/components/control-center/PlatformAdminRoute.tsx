@@ -11,13 +11,27 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdminLayout } from "./AdminLayout";
 
-export function PlatformAdminRoute({ component: Component }: { component: React.ComponentType }) {
+interface PlatformAdminRouteOptions {
+  /**
+   * Tela de um único órgão: o menu não carrega a lista de órgãos da conta, e quem chega sem sessão volta para este mesmo endereço
+   * depois do login (sem isso o login abriria a Visão geral, que soma todos os órgãos).
+   */
+  singleOrganization?: boolean;
+}
+
+/** Destino de quem chega sem sessão. */
+export function loginAddress(singleOrganization: boolean, current: string): string {
+  return singleOrganization ? `/login?returnTo=${encodeURIComponent(current)}` : "/login";
+}
+
+export function PlatformAdminRoute({ component: Component, singleOrganization = false }: { component: React.ComponentType } & PlatformAdminRouteOptions) {
   const { user, loading, isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
 
   useEffect(() => {
-    if (!loading && !isAuthenticated) navigate("/login");
-  }, [loading, isAuthenticated, navigate]);
+    if (loading || isAuthenticated) return;
+    navigate(loginAddress(singleOrganization, window.location.pathname + window.location.search));
+  }, [loading, isAuthenticated, navigate, singleOrganization]);
 
   if (loading || !isAuthenticated) {
     return (
@@ -46,13 +60,13 @@ export function PlatformAdminRoute({ component: Component }: { component: React.
   }
 
   return (
-    <AdminLayout>
+    <AdminLayout workspaceSwitch={!singleOrganization}>
       <Component />
     </AdminLayout>
   );
 }
 
 /** Componente de rota estável (const de módulo) para não remontar a árvore a cada render. */
-export function withPlatformAdmin(Component: React.ComponentType) {
-  return () => <PlatformAdminRoute component={Component} />;
+export function withPlatformAdmin(Component: React.ComponentType, options: PlatformAdminRouteOptions = {}) {
+  return () => <PlatformAdminRoute component={Component} {...options} />;
 }

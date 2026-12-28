@@ -58,7 +58,8 @@ function isActive(current: string, path: string): boolean {
   return current === path || current.startsWith(`${path}/`);
 }
 
-export function AdminLayout({ children }: { children: React.ReactNode }) {
+/** `workspaceSwitch={false}`: telas de um único órgão não montam o seletor, que consulta os nomes dos outros órgãos da conta. */
+export function AdminLayout({ children, workspaceSwitch = true }: { children: React.ReactNode; workspaceSwitch?: boolean }) {
   const [location] = useLocation();
   const { user, logout } = useAuth();
   const { me, authority, can } = useControlCenterAuthority();
@@ -112,7 +113,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <p className="truncate text-sm font-medium">{user?.name || "Administrador"}</p>
           <p className="truncate text-xs text-slate-400">{user?.email}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">{authorityBadge}</div>
-          <ControlCenterWorkspaceSwitch className="mt-3" />
+          {workspaceSwitch && <ControlCenterWorkspaceSwitch className="mt-3" />}
           <ControlCenterThemeToggle variant="sidebar" className="mt-3" />
           <Button
             variant="ghost"
@@ -129,7 +130,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <div className="min-w-0 text-xs text-muted-foreground">{user?.name}</div>
           <div className="flex items-center gap-2">
             {authorityBadge}
-            <ControlCenterWorkspaceSwitch className="w-44" />
+            {workspaceSwitch && <ControlCenterWorkspaceSwitch className="w-44" />}
             <ControlCenterThemeToggle variant="compact" />
             <Button variant="ghost" size="sm" onClick={() => { void logout(); }} aria-label="Sair">
               <LogOut className="h-4 w-4" />
