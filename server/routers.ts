@@ -1,3 +1,4 @@
+import { judgmentRouter } from "./routers/bidJudgmentRouter";
 import { router } from "./_core/trpc";
 import { systemRouter } from "./_core/systemRouter";
 import { authRouter } from "./routers/authRouter";
@@ -79,12 +80,16 @@ import { operationRecordRouter } from "./routers/operationRecordRouter";
 import { documentEngineRouter } from "./routers/documentEngineRouter";
 import { adaptiveRecommendationRouter } from "./routers/adaptiveRecommendationRouter";
 import { institutionalConsultationRouter } from "./routers/institutionalConsultationRouter";
+import { assistantRouter } from "./routers/assistantRouter";
+import { mcpConnectionsRouter } from "./routers/mcpConnectionsRouter";
 import { passwordResetRouter } from "./routers/passwordResetRouter";
 import { invitationsRouter } from "./routers/invitationsRouter";
 import { tenantOnboardingRouter } from "./routers/tenantOnboardingRouter";
 import { featureFlagAdminRouter } from "./routers/featureFlagAdminRouter";
 
 export const appRouter = router({
+  /** Central de Julgamento Inteligente (desligada por órgão: FF_JUDGMENT_CENTRAL). */
+  judgment: judgmentRouter,
   organizations: organizationsRouter,
   system: systemRouter,
   contact: contactRouter,
@@ -168,6 +173,8 @@ export const appRouter = router({
   operationRecord: operationRecordRouter,
   documentEngine: documentEngineRouter,
   institutionalConsultation: institutionalConsultationRouter,
+  assistant: assistantRouter,
+  mcpConnections: mcpConnectionsRouter,
   ingestion: ingestionRouter,
   featureFlagAdmin: featureFlagAdminRouter,
 });

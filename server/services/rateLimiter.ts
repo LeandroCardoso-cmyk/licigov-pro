@@ -58,6 +58,37 @@ export const RATE_LIMITS = {
     message: 'Limite de gerações de documentos atingido. Tente novamente em 1 hora.',
   },
 
+  // EXP-V21 (E) — mensagens do Tira Dúvidas: 60 por hora por pessoa (cada uma pode chamar a IA).
+  assistantMessage: {
+    windowMs: 60 * 60 * 1000,
+    max: 60,
+    message: 'Limite de mensagens do Tira Dúvidas atingido.',
+  },
+  assistantAttachment: {
+    windowMs: 60 * 60 * 1000,
+    max: 30,
+    message: 'Limite de anexos do Tira Dúvidas atingido.',
+  },
+
+  // EXP-V21 (A) — Central de Julgamento: pedidos à IA e lotes de leitura (cada lote pode usar OCR), por pessoa.
+  judgmentAssist: {
+    windowMs: 60 * 60 * 1000,
+    max: 40,
+    message: 'Limite de pedidos à IA na Central de Julgamento atingido.',
+  },
+  judgmentReading: {
+    windowMs: 60 * 60 * 1000,
+    max: 1500,
+    message: 'Limite de leitura de documentos atingido.',
+  },
+
+  // EXP-V21 (B) — recusas do MCP Gateway gravadas na trilha: 10 por minuto por pessoa no órgão.
+  mcpDenialLog: {
+    windowMs: 60 * 1000,
+    max: 10,
+    message: 'Muitas recusas em pouco tempo.',
+  },
+
   // API geral: 100 requisições por minuto
   api: {
     windowMs: 60 * 1000,

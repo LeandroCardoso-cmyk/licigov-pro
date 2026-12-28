@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, longtext, timestamp, varchar, boolean, json, decimal, primaryKey, foreignKey, unique, index, tinyint, smallint, double, datetime, bigint } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, longtext, timestamp, varchar, boolean, json, decimal, primaryKey, foreignKey, unique, index, tinyint, smallint, double, datetime, bigint, char } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 
 /**
@@ -6875,7 +6875,49 @@ export const institutionalConsultationsTable = mysqlTable("institutional_consult
   completedAt:           datetime("completed_at", { mode: "string", fsp: 3 }),
   failedAt:              datetime("failed_at", { mode: "string", fsp: 3 }),
   updatedAt:             datetime("updated_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
-});
+  // 0329 — conversa pessoal do Tira Dúvidas. NULL = consulta avulsa (comportamento anterior preservado).
+  conversationId:        varchar("conversation_id", { length: 20 }),
+  conversationTurn:      int("conversation_turn"),
+}, (table) => [
+  unique("uq_institutional_consultations_turn").on(table.conversationId, table.conversationTurn),
+]);
+
+/** 0329 — Conversa do Tira Dúvidas: PESSOAL (órgão + usuário). O conteúdo vive nas consultas (turnos). */
+export const consultationConversationsTable = mysqlTable("consultation_conversations", {
+  id:              varchar("id", { length: 20 }).notNull().primaryKey(),
+  organizationId:  int("organization_id").notNull(),
+  userId:          int("user_id").notNull(),
+  title:           varchar("title", { length: 200 }).notNull().default(""),
+  turnCount:       int("turn_count").notNull().default(0),
+  /** Processo vinculado pela pessoa, só para leitura de contexto (sem efeito sobre o processo). */
+  processId:       varchar("process_id", { length: 20 }),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  lastMessageAt:   datetime("last_message_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_consultation_conversations_owner").on(table.organizationId, table.userId, table.lastMessageAt),
+]);
+
+/** 0329 — Anexo pontual da conversa: só o TEXTO extraído e o hash; o arquivo original não é guardado. */
+export const consultationAttachmentsTable = mysqlTable("consultation_attachments", {
+  id:              varchar("id", { length: 32 }).notNull().primaryKey(),
+  organizationId:  int("organization_id").notNull(),
+  userId:          int("user_id").notNull(),
+  conversationId:  varchar("conversation_id", { length: 20 }),
+  fileName:        varchar("file_name", { length: 255 }).notNull(),
+  mimeType:        varchar("mime_type", { length: 120 }).notNull(),
+  sizeBytes:       int("size_bytes").notNull(),
+  contentHash:     varchar("content_hash", { length: 64 }).notNull(),
+  /** ready | partial | unreadable | removed */
+  status:          varchar("status", { length: 20 }).notNull(),
+  statusDetail:    varchar("status_detail", { length: 500 }).notNull().default(""),
+  pagesTotal:      int("pages_total"),
+  pagesWithText:   int("pages_with_text"),
+  /** Blocos `{ page, text }` em ordem; NULL quando ilegível ou removido pela pessoa. */
+  blocks:          json("blocks"),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_consultation_attachments_conversation").on(table.organizationId, table.userId, table.conversationId),
+]);
 
 export const institutionalConsultationSourcesTable = mysqlTable("institutional_consultation_sources", {
   id:              varchar("id", { length: 32 }).notNull().primaryKey(),
@@ -7260,9 +7302,157 @@ export const aiUsageLedgerTable = mysqlTable("ai_usage_ledger", {
   costMicroUsd:   bigint("cost_micro_usd", { mode: "number" }),
   priceVersion:   varchar("price_version", { length: 32 }),
   correlationId:  varchar("correlation_id", { length: 64 }),
+  // EXP-V21 (0331) — uma linha por chamada, com módulo, tempo e desfecho. NULL = anterior à medição (sem preenchimento retroativo).
+  executionKey:   varchar("execution_key", { length: 64 }),
+  moduleCode:     varchar("module_code", { length: 32 }),
+  processRef:     varchar("process_ref", { length: 64 }),
+  latencyMs:      int("latency_ms"),
+  outcome:        varchar("outcome", { length: 16 }),
+  attempts:       int("attempts"),
   createdAt:      datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
 }, (table) => [
+  unique("uq_aul_execution_key").on(table.executionKey),
   index("idx_aul_created").on(table.createdAt),
   index("idx_aul_org_created").on(table.organizationId, table.createdAt),
 ]);
 export type AiUsageLedgerRow = typeof aiUsageLedgerTable.$inferSelect;
+
+// ─── EXP-V21 (B) — MCP Gateway: política do órgão, conexões por pessoa e trilha de acesso (0330) ──────────────────
+/** Sem linha = conexão negada para o órgão. */
+export const mcpOrgPoliciesTable = mysqlTable("mcp_org_policies", {
+  organizationId:  int("organization_id").primaryKey(),
+  enabled:         boolean("enabled").notNull().default(false),
+  writeEnabled:    boolean("write_enabled").notNull().default(false),
+  rowVersion:      int("row_version").notNull().default(0),
+  updatedByUserId: int("updated_by_user_id").notNull(),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:       datetime("updated_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+});
+export type McpOrgPolicyRow = typeof mcpOrgPoliciesTable.$inferSelect;
+
+export const mcpConnectionsTable = mysqlTable("mcp_connections", {
+  id:              varchar("id", { length: 36 }).primaryKey(),
+  organizationId:  int("organization_id").notNull(),
+  userId:          int("user_id").notNull(),
+  clientId:        varchar("client_id", { length: 255 }).notNull(),
+  clientName:      varchar("client_name", { length: 120 }).notNull(),
+  scopes:          json("scopes").notNull(),
+  resource:        varchar("resource", { length: 255 }).notNull(),
+  sessionAmr:      json("session_amr"),
+  tokenVersion:    int("token_version").notNull(),
+  /** pending | active | revoked */
+  status:          varchar("status", { length: 16 }).notNull(),
+  createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  expiresAt:       datetime("expires_at", { mode: "string", fsp: 3 }).notNull(),
+  lastUsedAt:      datetime("last_used_at", { mode: "string", fsp: 3 }),
+  revokedAt:       datetime("revoked_at", { mode: "string", fsp: 3 }),
+  revokedByUserId: int("revoked_by_user_id"),
+  revokedReason:   varchar("revoked_reason", { length: 64 }),
+  correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
+}, (table) => [
+  index("idx_mcp_connections_org").on(table.organizationId, table.status),
+  index("idx_mcp_connections_user").on(table.userId, table.status),
+]);
+export type McpConnectionRow = typeof mcpConnectionsTable.$inferSelect;
+
+/** Só o hash do código; uso único por conexão. */
+export const mcpAuthorizationCodesTable = mysqlTable("mcp_authorization_codes", {
+  codeHash:       char("code_hash", { length: 64 }).primaryKey(),
+  connectionId:   varchar("connection_id", { length: 36 }).notNull(),
+  organizationId: int("organization_id").notNull(),
+  clientId:       varchar("client_id", { length: 255 }).notNull(),
+  redirectUri:    varchar("redirect_uri", { length: 512 }).notNull(),
+  codeChallenge:  varchar("code_challenge", { length: 128 }).notNull(),
+  expiresAt:      datetime("expires_at", { mode: "string", fsp: 3 }).notNull(),
+  consumedAt:     datetime("consumed_at", { mode: "string", fsp: 3 }),
+  createdAt:      datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [unique("uq_mcp_codes_connection").on(table.connectionId)]);
+
+/** Só o hash do token. `kind`: access | refresh. */
+export const mcpTokensTable = mysqlTable("mcp_tokens", {
+  tokenHash:      char("token_hash", { length: 64 }).primaryKey(),
+  connectionId:   varchar("connection_id", { length: 36 }).notNull(),
+  organizationId: int("organization_id").notNull(),
+  kind:           varchar("kind", { length: 8 }).notNull(),
+  expiresAt:      datetime("expires_at", { mode: "string", fsp: 3 }).notNull(),
+  consumedAt:     datetime("consumed_at", { mode: "string", fsp: 3 }),
+  createdAt:      datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_mcp_tokens_connection").on(table.connectionId, table.kind),
+  index("idx_mcp_tokens_expires").on(table.expiresAt),
+]);
+
+/** Só inserção. Sem conteúdo: ferramenta, desfecho e referência do objeto. */
+export const mcpAccessLogTable = mysqlTable("mcp_access_log", {
+  id:             bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+  organizationId: int("organization_id").notNull(),
+  userId:         int("user_id").notNull(),
+  connectionId:   varchar("connection_id", { length: 36 }).notNull(),
+  clientId:       varchar("client_id", { length: 255 }).notNull(),
+  tool:           varchar("tool", { length: 64 }).notNull(),
+  outcome:        varchar("outcome", { length: 16 }).notNull(),
+  errorCode:      varchar("error_code", { length: 48 }),
+  objectRef:      varchar("object_ref", { length: 128 }),
+  correlationId:  varchar("correlation_id", { length: 64 }).notNull(),
+  durationMs:     int("duration_ms").notNull(),
+  createdAt:      datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+}, (table) => [
+  index("idx_mcp_access_org").on(table.organizationId, table.createdAt),
+  index("idx_mcp_access_connection").on(table.connectionId, table.createdAt),
+]);
+
+// ─── EXP-V21 (D) — Control Center: despesas do fornecedor e câmbio declarado (0331) ───────────────────────────────
+/** Despesa do FORNECEDOR (não do órgão cliente). A fatura do provedor de IA é uma linha com `ai_provider`. */
+export const platformExpensesTable = mysqlTable("platform_expenses", {
+  id:               int("id").autoincrement().primaryKey(),
+  vendor:           varchar("vendor", { length: 160 }).notNull(),
+  description:      varchar("description", { length: 255 }).notNull(),
+  category:         varchar("category", { length: 24 }).notNull(),
+  behavior:         varchar("behavior", { length: 8 }).notNull(),
+  recurrence:       varchar("recurrence", { length: 10 }).notNull(),
+  allocation:       varchar("allocation", { length: 8 }).notNull(),
+  clientId:         int("client_id"),
+  aiProvider:       varchar("ai_provider", { length: 32 }),
+  currency:         char("currency", { length: 3 }).notNull(),
+  amountCents:      bigint("amount_cents", { mode: "number" }).notNull(),
+  fxBrlPerUsdMicro: bigint("fx_brl_per_usd_micro", { mode: "number" }),
+  fxSource:         varchar("fx_source", { length: 120 }),
+  fxReferenceOn:    varchar("fx_reference_on", { length: 10 }),
+  competence:       varchar("competence", { length: 7 }).notNull(),
+  competenceEnd:    varchar("competence_end", { length: 7 }),
+  source:           varchar("source", { length: 16 }).notNull().default("manual"),
+  documentRef:      varchar("document_ref", { length: 100 }),
+  status:           varchar("status", { length: 16 }).notNull().default("active"),
+  statusReason:     varchar("status_reason", { length: 500 }),
+  rowVersion:       int("row_version").notNull().default(0),
+  createdByUserId:  int("created_by_user_id").notNull(),
+  updatedByUserId:  int("updated_by_user_id"),
+  idempotencyKey:   varchar("idempotency_key", { length: 64 }).notNull(),
+  requestHash:      varchar("request_hash", { length: 64 }).notNull(),
+  correlationId:    varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:        datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:        datetime("updated_at", { mode: "string", fsp: 3 }),
+}, (table) => [
+  unique("uq_platform_expenses_idempotency").on(table.idempotencyKey),
+  index("idx_platform_expenses_competence").on(table.competence, table.status),
+  index("idx_platform_expenses_client").on(table.clientId),
+]);
+export type PlatformExpenseRow = typeof platformExpensesTable.$inferSelect;
+
+/** Câmbio declarado por competência, com fonte e data. */
+export const platformFxPremisesTable = mysqlTable("platform_fx_premises", {
+  competence:       varchar("competence", { length: 7 }).primaryKey(),
+  brlPerUsdMicro:   bigint("brl_per_usd_micro", { mode: "number" }).notNull(),
+  source:           varchar("source", { length: 120 }).notNull(),
+  referenceOn:      varchar("reference_on", { length: 10 }).notNull(),
+  rowVersion:       int("row_version").notNull().default(0),
+  updatedByUserId:  int("updated_by_user_id").notNull(),
+  correlationId:    varchar("correlation_id", { length: 64 }).notNull().default(""),
+  createdAt:        datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt:        datetime("updated_at", { mode: "string", fsp: 3 }),
+});
+export type PlatformFxPremiseRow = typeof platformFxPremisesTable.$inferSelect;
+
+// ─── Central de Julgamento Inteligente (tabelas próprias do módulo) ───────────
+export * from "../server/db/bidJudgmentSchema";

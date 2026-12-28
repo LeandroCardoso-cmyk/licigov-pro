@@ -38,6 +38,11 @@ export interface AiUsageRecordInput {
   model?: string | null;
   usage?: { inputTokens?: unknown; outputTokens?: unknown; reasoningTokens?: unknown; cachedInputTokens?: unknown } | null;
   correlationId?: string | null;
+  /** EXP-V21 (D) — atribuição gravada na própria chamada, quando o funil a conhece. Ausente ⇒ NULL (desconhecido, nunca zero). */
+  moduleCode?: string | null;
+  processRef?: string | null;
+  latencyMs?: number | null;
+  attempts?: number | null;
 }
 
 const tokenOrNull = (n: unknown): number | null =>
@@ -83,6 +88,10 @@ export function aiUsageRow(input: AiUsageRecordInput, at: Date = new Date()) {
     costMicroUsd: cost,
     priceVersion: cost === null ? null : AI_PRICE_TABLE_VERSION,
     correlationId: textOrNull(input.correlationId, 64),
+    moduleCode: textOrNull(input.moduleCode, 32),
+    processRef: textOrNull(input.processRef, 64),
+    latencyMs: tokenOrNull(input.latencyMs),
+    attempts: positiveIntOrNull(input.attempts),
     createdAt: utcDateTime(at),
   };
 }

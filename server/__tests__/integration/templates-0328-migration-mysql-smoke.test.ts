@@ -21,6 +21,7 @@ import { migrate } from "drizzle-orm/mysql2/migrator";
 import { migrateWithAdvisoryLock } from "../../db/releaseMigrate";
 import { collectSchemaProblems } from "../../bootstrap";
 import { checkForeignKeyContract } from "../../db/schemaForeignKeyGuard";
+import { EXCEPT_LATER_COLUMNS, EXCEPT_LATER_INDEXES } from "../helpers/laterMigrations";
 
 const DB = process.env.DATABASE_URL;
 const DRZ = path.join(process.cwd(), "drizzle");
@@ -40,9 +41,9 @@ const sqlCode = async (p: Promise<unknown>) => { try { await p; return "NO_ERROR
 /** Estrutura (colunas + índices + FKs) de TODAS as tabelas, exceto a de bindings (a única que a 0328 toca). */
 async function othersSignature(c: mysql.Connection): Promise<string> {
   const cols = await rows(c, `SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d, COLLATION_NAME k, EXTRA e, GENERATION_EXPRESSION g
-    FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> ? ORDER BY TABLE_NAME, ORDINAL_POSITION`, [T]);
+    FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> ?${EXCEPT_LATER_COLUMNS} ORDER BY TABLE_NAME, ORDINAL_POSITION`, [T]);
   const idx = await rows(c, `SELECT TABLE_NAME t, INDEX_NAME i, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) c, MIN(NON_UNIQUE) nu FROM INFORMATION_SCHEMA.STATISTICS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> ? GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`, [T]);
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> ?${EXCEPT_LATER_INDEXES} GROUP BY TABLE_NAME, INDEX_NAME ORDER BY TABLE_NAME, INDEX_NAME`, [T]);
   const fks = await rows(c, `SELECT TABLE_NAME t, CONSTRAINT_NAME n, REFERENCED_TABLE_NAME r, DELETE_RULE d, UPDATE_RULE u FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS
     WHERE CONSTRAINT_SCHEMA = DATABASE() ORDER BY TABLE_NAME, CONSTRAINT_NAME`);
   return JSON.stringify([cols, idx, fks]);

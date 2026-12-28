@@ -142,6 +142,8 @@ describe("Política de escrita por ambiente (pura, centralizada)", () => {
     expect(tenantFlagWritePolicy(CANONICAL_INGESTION_FLAG, false)).toBe("allowed");
     expect(tenantFlagWritePolicy(FF_DIRECT_CONTRACT_SHADOW, false)).toBe("allowed"); // L
     expect(tenantFlagWritePolicy("FF_QUALQUER_COISA", false)).toBe("not_governable");
+    // EXP-V21 (B) — MCP Gateway: liberável em ambiente de ensaio, nunca em produção sem decisão própria.
+    expect([tenantFlagWritePolicy("FF_MCP_GATEWAY", false), tenantFlagWritePolicy("FF_MCP_GATEWAY", true)]).toEqual(["allowed", "forbidden_in_production"]);
   });
 
   it("FF_INSTITUTIONAL_TEMPLATES_V1: governável e production-governable; shadow segue proibida; arbitrária recusada", () => {
