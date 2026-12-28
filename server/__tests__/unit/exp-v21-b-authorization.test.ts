@@ -48,7 +48,7 @@ beforeEach(async () => {
 describe("pedido de autorização", () => {
   it.each([
     ["aplicativo fora do catálogo", { clientId: "https://exemplo.invalid/cliente" }],
-    ["aplicativo ainda não liberado", { clientId: "licigov-chatgpt" }],
+    ["identificador provisório do ChatGPT", { clientId: "licigov-chatgpt" }],
     ["retorno de outro site", { redirectUri: "https://claude.ai.exemplo.invalid/api/mcp/auth_callback" }],
     ["retorno com parâmetro", { redirectUri: `${CLAUDE.redirectUris[0]}?x=1` }],
     ["retorno local em cliente hospedado", { redirectUri: "http://localhost:3118/callback" }],

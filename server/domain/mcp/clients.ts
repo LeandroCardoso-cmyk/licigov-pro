@@ -7,6 +7,10 @@
  *
  * Fonte: os dois documentos de metadados publicados pelo Claude (as próprias URLs abaixo), lidos em 27/12/2026, e
  * https://claude.com/docs/connectors/building/authentication. Mudança lá exige revisão deste catálogo.
+ *
+ * ChatGPT: identidade e retorno ESTÁVEIS de https://developers.openai.com/plugins/build/auth (consulta de 28/12/2026). Só valem porque
+ * toda resposta de autorização leva `iss` igual ao emissor publicado (RFC 9207). Os endereços por conexão (`/connector/oauth/{id}` e
+ * `/oauth/{id}/client.json`) NÃO são aceitos. Ver docs/architecture/MCP_CHATGPT_COMPATIBILITY.md.
  */
 export interface McpClient {
   readonly clientId: string;
@@ -34,10 +38,11 @@ export const MCP_CLIENTS: readonly McpClient[] = [
     note: "Uso no terminal: o retorno acontece no próprio computador.",
   },
   {
-    clientId: "licigov-chatgpt",
+    clientId: "https://chatgpt.com/oauth/client.json",
     name: "ChatGPT",
-    redirectUris: [], allowLoopback: false, loopbackPaths: [], available: false,
-    note: "Ainda não disponível: o endereço de retorno do ChatGPT precisa ser confirmado antes da liberação.",
+    redirectUris: ["https://chatgpt.com/connector_platform_oauth_redirect"],
+    allowLoopback: false, loopbackPaths: [], available: true,
+    note: "Compatível em testes locais; a conexão com uma conta real ainda não foi homologada.",
   },
 ];
 

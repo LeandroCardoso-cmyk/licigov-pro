@@ -11,7 +11,7 @@ import { MCP_SCOPES } from "../domain/mcp/scopes";
 import { serviceLogger } from "../services/observabilityService";
 import { checkRateLimit } from "../services/rateLimiter";
 import {
-  authenticateAccessToken, defaultMcpAuthDeps, exchangeToken, McpOAuthError, resourceUrl, revokeByToken, type McpAuthDeps, type McpPrincipal,
+  authenticateAccessToken, defaultMcpAuthDeps, exchangeToken, issuer, McpOAuthError, resourceUrl, revokeByToken, type McpAuthDeps, type McpPrincipal,
 } from "../services/mcp/authorizationService";
 import { defaultIdempotency, executeTool, type ExecutorDeps } from "../services/mcp/toolExecutor";
 import { handleMessage } from "./protocol";
@@ -26,17 +26,17 @@ export interface GatewayDeps { readonly auth: McpAuthDeps; readonly idempotency:
 const metadataUrl = (d: McpAuthDeps): string => `${d.baseUrl()}/.well-known/oauth-protected-resource/mcp`;
 
 export function protectedResourceMetadata(d: McpAuthDeps): Record<string, unknown> {
-  return { resource: resourceUrl(d), authorization_servers: [d.baseUrl()], scopes_supported: [...MCP_SCOPES], bearer_methods_supported: ["header"], resource_name: "LiciGov Pro" };
+  return { resource: resourceUrl(d), authorization_servers: [issuer(d)], scopes_supported: [...MCP_SCOPES], bearer_methods_supported: ["header"], resource_name: "LiciGov Pro" };
 }
 
 export function authorizationServerMetadata(d: McpAuthDeps): Record<string, unknown> {
   const base = d.baseUrl();
   return {
-    issuer: base, authorization_endpoint: `${base}${CONSENT_PATH}`, token_endpoint: `${base}/oauth/token`, revocation_endpoint: `${base}/oauth/revoke`,
+    issuer: issuer(d), authorization_endpoint: `${base}${CONSENT_PATH}`, token_endpoint: `${base}/oauth/token`, revocation_endpoint: `${base}/oauth/revoke`,
     scopes_supported: [...MCP_SCOPES], response_types_supported: ["code"], response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"], token_endpoint_auth_methods_supported: ["none"],
     revocation_endpoint_auth_methods_supported: ["none"], code_challenge_methods_supported: ["S256"], authorization_response_iss_parameter_supported: true,
-    // O identificador do Claude Code é uma URL aceita por COMPARAÇÃO com o catálogo; o servidor não busca o documento.
+    // Os identificadores do catálogo são URLs aceitas por COMPARAÇÃO com o catálogo; o servidor não busca o documento.
     client_id_metadata_document_supported: true,
   };
 }
