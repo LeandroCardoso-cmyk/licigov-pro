@@ -429,6 +429,15 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
       expect(await op.buildMatrix({ workspaceId: w, expectedRevision: 2 })).toMatchObject({ question: null, requirements: count });
     }, 90_000);
 
+    it("edital inteiro depois de uma errata é pergunta; reanalisar antes de remontar a lista não apaga a conferência", async () => {
+      const { op, p, w, state, of } = await world("2027/0915"), conferido = await of("cnd_federal"); await op.review({ workspaceId: w, bidderKey: A, items: [{ requirementKey: conferido.requirement.key, findingRevision: conferido.findingRevision, result: "conforme", note: ACK }] });
+      await readAll(w, await attach(w, p, "errata.pdf", await pdfOf(["ERRATA Nº 01\nNo item 16.7, onde se lê 1.500 m², leia-se 1.800 m²."]), "retificacao"));
+      await op.analyze({ workspaceId: w, bidderKey: A }); expect(await of("cnd_federal")).toMatchObject({ stale: true, findingRevision: conferido.findingRevision, review: { note: ACK } }); expect((await state()).matrix!.outdated).toBe(true);
+      await op.buildMatrix({ workspaceId: w, expectedRevision: 2 }); await op.analyze({ workspaceId: w, bidderKey: A }); expect(await of("cnd_federal")).toMatchObject({ stale: false, effective: "conforme", review: { note: ACK } });
+      const again = await attach(w, p, "edital-de-novo.pdf", await pdfOf([NOTICE]), "retificacao"); await readAll(w, again);
+      expect(await op.buildMatrix({ workspaceId: w, expectedRevision: 3 })).toMatchObject({ revision: 3, question: { documentId: again } }); expect((await state()).notices).toEqual([]);
+    }, 90_000);
+
     it("sugestões com origem não gravam nada; rotas novas respeitam papel, órgão e licitante", async () => {
       const { op, p, w, edital } = await world("2027/0914"), v = as("viewer"), x = as("operator", ORG_X), cover = "EDITAL DE CONCORRÊNCIA ELETRÔNICA Nº 07/2027\nObjeto: execução de obra de pavimentação por empreitada por preço unitário.\nAbertura da sessão pública: 10/03/2027 às 9h.\nValor total estimado: R$ 260.000,00.";
       await op.saveBidder({ workspaceId: w, bidderKey: null, expectedRevision: 0, value: { name: "Beta Sintética Ltda", cnpj: BETA, size: "demais", lots: [], recentCompany: false } });

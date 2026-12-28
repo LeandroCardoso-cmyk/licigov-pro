@@ -19,6 +19,11 @@ const GENERAL: readonly RegExp[] = [
   /condicoes de habilitacao (deverao|devem) ser mantidas/,
 ];
 const DEMAND = /\bdever(a|ao)\b|\bdevem?\b|apresent|prova de|comprov|exig|declar|certid|atestad|regist/;
+/** Oração que acrescenta, restringe ou excetua: a frase deixa de ser só regra geral. */
+const ADDS = /\b(inclusive|incluindo|incluid[oa]s?|bem como|alem d|ainda|tambem|exceto|salvo|ressalvad|devendo|acompanhad[oa]s? d[eoa](?! traducao)|juntamente|com apresentacao|e tod[oa]s|sicaf|alvara|licencas?|autorizacao|registro n[oa]|registrad[oa]s? n[oa] (crea|cau|cr[a-z]|conselho|entidade))\b/;
+/** Ressalvas sobre autenticidade não pedem documento novo. */
+const HARMLESS = /salvo em caso de duvida[^.;]{0,60}autenticidade|inclusive mediante a apresentacao do original/g;
+const RESTRICTS = /\b(somente|apenas|so|desde que|se|quando|exceto|salvo|registrad|emitid|expedid|exclusivamente|no mes)/;
 /** Regras em que o documento citado é só exemplo: valem mesmo quando um assunto conhecido foi reconhecido no texto. */
 const EVEN_WITH_SUBJECT = /^(todos )?os documentos (deverao|devem) estar em nome d[oa] (licitante|proponente|empresa)/;
 const ACCEPTANCE = /^(e|sao|sera|serao) aceit[ao]s?\b/;
@@ -26,7 +31,8 @@ const ACCEPTANCE = /^(e|sao|sera|serao) aceit[ao]s?\b/;
 /** `regra`: não pede documento. `aceite`: explica como cumprir outra cláusula. Nulo: exigência, ou forma não reconhecida. */
 export function generalRule(folded: string, recognized: boolean): "regra" | "aceite" | null {
   const sentences = folded.split(/[.;](?=\s|$)/).map((x) => x.trim()).filter(Boolean);
-  if (recognized) return sentences.length && sentences.every((x) => EVEN_WITH_SUBJECT.test(x)) ? "regra" : ACCEPTANCE.test(folded) && !/\d/.test(folded) ? "aceite" : null;
+  if (sentences.some((x) => ADDS.test(x.replace(HARMLESS, " ")))) return null;
+  if (recognized) return sentences.length && sentences.every((x) => EVEN_WITH_SUBJECT.test(x)) ? "regra" : ACCEPTANCE.test(folded) && !/\d/.test(folded) && !RESTRICTS.test(folded) ? "aceite" : null;
   // Uma frase que pede algo e não é regra conhecida basta para a cláusula continuar como exigência.
   return sentences.some((x) => GENERAL.some((g) => g.test(x))) && sentences.every((x) => GENERAL.some((g) => g.test(x)) || !DEMAND.test(x)) ? "regra" : null;
 }
@@ -43,15 +49,17 @@ export function withoutIncidentalMention(folded: string): string {
 interface NatureClause { readonly id: string; readonly documentId: string; readonly text: string; readonly inScope: boolean }
 const BY_NATURE = /conforme (a |o )?(su[a] |seu |respectiv[ao] )?(natureza|tipo|forma de constituicao)[^.;]{0,60}:\s*$/;
 const ENTITY = /^(empresari[oa]|sociedade|microempreendedor|empresa|cooperativa|associac|fundac|produtor)/;
+/** Alínea que pede outro documento é exigência à parte; o decreto que autoriza a sociedade estrangeira faz as vezes do ato constitutivo. */
+const ANOTHER = /alvara|licenc|autorizac|certid|atestad|declarac/, FOREIGN = /decreto[^.;]{0,40}autorizac|autorizac[^.;]{0,30}funcionamento no (pais|brasil)/g;
 /** "Conforme a sua natureza: a) empresário…; b) sociedade…" é uma exigência com alternativas, não várias exigências somadas. */
 export function natureAlternatives<T extends NatureClause>(clauses: readonly T[]): Map<T, string> {
   const out = new Map<T, string>();
   clauses.forEach((c, i) => {
     if (!c.inScope || !BY_NATURE.test(fold(c.text))) return;
-    const kids: T[] = [];
-    for (const k of clauses.slice(i + 1)) { if (k.documentId !== c.documentId || !k.id.startsWith(`${c.id} `)) break; if (ENTITY.test(fold(k.text))) kids.push(k); }
+    const kids: T[] = [], apart: T[] = [];
+    for (const k of clauses.slice(i + 1)) { if (k.documentId !== c.documentId || !k.id.startsWith(`${c.id} `)) break; const f = fold(k.text); if (ENTITY.test(f)) (ANOTHER.test(f.replace(FOREIGN, " ")) ? apart : kids).push(k); }
     if (kids.length < 2 || !kids.some((k) => /ato constitutivo|contrato social|estatuto|registro publico/.test(fold(k.text)))) return;
-    out.set(c, [c.text, ...kids.map((k) => `${k.id.slice(c.id.length + 1)}) ${k.text}`)].join(" ")); for (const k of kids) out.set(k, "parte");
+    out.set(c, [c.text, ...kids.map((k) => `${k.id.slice(c.id.length + 1)}) ${k.text}`)].join(" ")); for (const k of kids) out.set(k, "parte"); for (const k of apart) out.set(k, "exigencia");
   });
   return out;
 }

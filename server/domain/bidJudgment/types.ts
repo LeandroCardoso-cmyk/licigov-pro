@@ -86,6 +86,7 @@ export const matrixSchema = z.object({
     documentId: text(20), page: z.number().int(), excerpt: text(600),
     /** O que o trecho alcança; ausente (registro antigo) ou `geral` ⇒ alcance desconhecido, vale para a matriz inteira. */
     reach: z.enum(["nenhum", "item", "fora", "geral"]).optional(), clauses: z.array(text(40)).max(20).optional(),
+    /** Já estava na lista quando uma pessoa a registrou. */ seen: z.boolean().optional(),
   }).strict()).max(200),
 }).strict();
 export type RequirementMatrix = z.infer<typeof matrixSchema>;

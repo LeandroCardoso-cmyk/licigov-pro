@@ -180,7 +180,8 @@ async function relateNotices(c: Central, pages: readonly PageText[]): Promise<{ 
   for (const d of c.documents.filter(isNoticeDocument)) {
     const live = instrumentDocuments(central).filter(isNoticeDocument), at = live.findIndex((x) => x.id === d.id); if (at <= 0 || c.notices.has(d.id)) continue;
     const earlier = live.slice(0, at), reading = readNoticeVersion(of(earlier[0]), of(d)); if (reading === "parcial") continue;
-    if (reading === "ambigua") return { central, records, question: { documentId: d.id, fileName: d.fileName, replaces: earlier.map((x) => ({ id: x.id, fileName: x.fileName })), revision: 0 } };
+    // Com retificação no meio, o edital inteiro que chega pode ou não trazer a mudança: quem sabe é uma pessoa.
+    if (reading === "ambigua" || earlier.length > 1) return { central, records, question: { documentId: d.id, fileName: d.fileName, replaces: earlier.map((x) => ({ id: x.id, fileName: x.fileName })), revision: 0 } };
     const value: NoticeRelation = { relation: "substitui", replaces: earlier.map((x) => x.id) }; records.push(rec(KIND.notice, d.id, 0, value, "regra"));
     central = { ...central, documents: withRelations(central.documents, new Map([[d.id, value]])) };
   }
@@ -273,16 +274,19 @@ export async function analyzeBidder(scope: Scope, bidderKey: string, actor: Acto
   if (!c.matrix) throw precondition("Monte a matriz de requisitos antes de analisar.");
   const { docs, basis } = await basisOf(c, bidderKey), pages = coveredPages(c, await loadPages(scope, docs)), settings = settingsOf(c), records: NewRecord[] = [], revisions: Record<string, number> = {};
   const scan = c.scans.get(bidderKey), seen = new Set(scan?.value.documentIds ?? []), currentIds = new Set(docs.map((d) => d.id)), added = pages.filter((p) => !seen.has(p.documentId)), removed = [...seen].some((id) => !currentIds.has(id));
-  const pendingCorrection = correctionPending(c);
+  const pendingCorrection = correctionPending(c); let held = 0;
   for (const requirement of c.matrix.value.requirements) {
     const k = findingKey(bidderKey, requirement.key), old = c.findings.get(k), mine = docs.filter((d) => !d.lot || !requirement.lot || lotsMatch(d.lot, requirement.lot)), ids = new Set(mine.map((d) => d.id));
     const rule = analyzeRequirement({ requirement, bidder, settings, pages: pages.filter((p) => ids.has(p.documentId)), documentCount: mine.length, unreadDocuments: mine.filter((d) => d.status !== "lido").length, pendingCorrection });
+    // Edital novo ainda fora da lista: o que uma pessoa conferiu continua marcado como desatualizado, sem perder a conferência.
+    if (old && matrixOutdated(c) && c.reviews.get(k)?.value.findingRevision === old.revision) { held++; continue; }
     const finding: Finding = { ...rule, origin: "regra", context: contextOf(requirement.kind, settings, bidder), basis: { matrixRevision: c.matrix.revision, requirementHash: requirementHash(requirement), ...basis } };
     if (old && keepsPrevious(c, k, old, finding, requirement, { added, removed, currentIds })) { revisions[requirement.key] = old.revision; continue; }
     revisions[requirement.key] = (old?.revision ?? 0) + 1;
     records.push(rec(KIND.finding, k, old?.revision ?? 0, findingSchema.parse(finding), "regra"));
   }
-  const next: Scan = { ...basis, documentIds: docs.map((d) => d.id), revisions };
+  // Conferência segura não viu os arquivos novos: eles contam como novos na próxima análise.
+  const next: Scan = { ...basis, documentIds: docs.map((d) => d.id).filter((id) => !held || seen.has(id)), revisions };
   const changed = records.length;
   if (!scan || canonicalDigest(scan.value as unknown as CanonicalValue) !== canonicalDigest(next as unknown as CanonicalValue)) records.push(rec(KIND.scan, bidderKey, scan?.revision ?? 0, scanSchema.parse(next), "regra"));
   await appendRecords(scope, records, actor);

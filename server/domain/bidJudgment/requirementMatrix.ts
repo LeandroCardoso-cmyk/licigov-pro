@@ -205,14 +205,15 @@ type Correction = RequirementMatrix["corrections"][number];
 const INSTRUCTION = "O trecho contém texto que parece uma instrução para sistemas: confira o original.";
 
 /** Trechos de uma retificação, na ordem do documento. */
-function rectificationChunks(pages: readonly PageText[], documentId: string): { page: number; excerpt: string }[] {
-  const out: { page: number; excerpt: string }[] = [];
+interface Chunk { readonly page: number; excerpt: string; readonly ocr: boolean; /** Linhas originais: maiúscula no começo pode ser outra determinação. */ readonly lines: string[] }
+function rectificationChunks(pages: readonly PageText[], documentId: string): Chunk[] {
+  const out: Chunk[] = [];
   for (const p of pages.filter((x) => x.documentId === documentId && hasText(x))) {
     let open = false;
     for (const raw of p.text.split(/\r?\n/)) {
       const line = raw.replace(/^[#>\s]+/, "").replace(/\*\*|__/g, "").replace(/^["“”«]+(?=\d)/, "").trim(); if (!line) continue;
       const last = out[out.length - 1];
-      if (!open || CLAUSE.test(line) || HEADING.test(line) || CORRECTION.test(fold(line)) || last.excerpt.length + line.length > 590) out.push({ page: p.page, excerpt: line }); else last.excerpt += ` ${line}`;
+      if (!open || CLAUSE.test(line) || HEADING.test(line) || CORRECTION.test(fold(line)) || last.excerpt.length + line.length > 590) out.push({ page: p.page, excerpt: line, ocr: p.state === "ocr", lines: [line] }); else { last.excerpt += ` ${line}`; last.lines.push(line); }
       open = true;
     }
   }
@@ -237,15 +238,27 @@ function scopeRectified(clauses: Clause[], rectifiers: ReadonlySet<string>): Cla
 type Reach = { readonly reach: "nenhum" | "fora" | "geral" } | { readonly reach: "item"; readonly clauses: readonly string[] };
 const CHANGE = /onde se le|leia-se|altera|retifica|substitu|inclui|exclui|incluid|excluid|suprim|revog|acresc|nova redacao|passa(m)? a|fica(m)? /;
 const WIDE = /\b(demais|tod[oa]s?|onde couber|qualquer|anexos?|termo de referencia|minuta|projeto|planilhas?|cronograma|lotes?)\b/;
-const CITED = /\b(?:sub)?(?:ite(?:m|ns)|clausulas?|alineas?)\s+((?:n[o.]*\s*)?\d{1,3}(?:\.\d{1,3})*(?:\s*(?:,|e)\s*(?:(?:sub)?(?:item|itens)\s+)?\d{1,3}(?:\.\d{1,3})+)*)(\s*(?:a|ate|ao)\s*(?:o\s+)?(?:(?:sub)?item\s+)?\d)?/g;
+const CITED = /\b(?:sub)?(?:ite(?:m|ns)|clausulas?|alineas?)\s+(?:n[o.]*\s*)?(\d{1,3}(?:\.\d{1,3})*)/g;
+/** "16.4 a 16.6", "16.4-16.6": o que está no meio não é citado. "Itens 16 e 17": número solto que não dá para ligar com segurança. */
+const RANGE = /\d\s*(?:-|–|—|\ba\b|\bao\b|\bate\b)\s*(?:o\s+)?(?:(?:sub)?item\s+)?\d{1,3}\.\d{1,2}(?!\d)|\bitens\s+\d{1,3}\s*(?:,|e|a|ate|\/|;)\s*\d{1,3}(?![.\d])/;
+/** Palavras que podem mudar a habilitação, mesmo sem assunto reconhecido pelas regras. */
+const TOUCHES = /habilit|document|certid|certific|atestad|alvar|licenc|autorizac|registro|declarac|comprov|quantitativ|m²|\bm2\b|balanc|indices?\b|patrimon|exig|qualifica|consorci|cooperativ|microempres|\bepp\b|sessao|abertura|estimad|vigilancia|anvisa/;
+const ORDERS = /dever|exig|apresent|altera|exclu|inclu|acresc|suprim|revog|substitu|retific|passa|fica|sera\b|serao\b|deixa|prazo|validade|emiti|expedi|certid|atestad|alvar|licenc|document|\bdias?\b|\bmes(es)?\b|minim|maxim|onde se le|leia-se/;
+const TITLE_WORD = /^(primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|termo|aviso|errata|retificacao|adendo|esclarecimento|de|do|da|dos|das|ao|a|o|e|n|no|edital|pregao|concorrencia|dispensa|credenciamento|chamamento|chamada|publico|publica|eletronic[oa]|presencial|processo|administrativo|licitatorio|licitacao|srp|registro|precos|para|[ivx]+|[\d/.-]+[oa]?)$/;
+const REMAIN = /^(permanecem|ficam|continuam|mantem-se)?\s*(inalterad[oa]s|ratificad[oa]s|mantid[oa]s)?\s*(tod[oa]s )?([ao]s )?(demais )?(clausulas|itens|disposicoes|condicoes|termos|informacoes)?( e (clausulas|itens|disposicoes|condicoes|termos))?( (do|deste|constantes do|previstas no|contidas no) (referido )?edital)?\s*(permanecem|ficam|continuam)?\s*(inalterad[oa]s|ratificad[oa]s|mantid[oa]s)?\.?$/;
+/** Trecho que não muda nada: título, cabeçalho do órgão, data e ratificação. Só formas fechadas; fora delas, o alcance é avaliado. */
 function neutralChunk(text: string, f: string): boolean {
   if (/^["“]?(onde se le|leia-se)\s*:?$/.test(f)) return true;
+  if (f.split(/[\s,:]+/).filter(Boolean).every((w) => TITLE_WORD.test(w.replace(/[.º°]+$/, "") || "n"))) return true;
+  if (/\b(inalterad|ratificad|mantid)[oa]s\b/.test(f) && REMAIN.test(f)) return true;
+  if (HEADING.test(text) && /^\d+(\.\d+)*\.?\s+d[aeo]s? [a-z ]{3,60}$/.test(f) && !ORDERS.test(f)) return true;
+  if (TOUCHES.test(f.replace(/\b(abertura|sessao)\b/g, "")) || /\b(altera|passa|fica|inclu|exclu|suprim|revog|adia|prorrog|sera|serao)/.test(f)) return false;
   if (/^[^.;:]{3,60}, \d{1,2}o? de [a-z]+ de \d{4}\.?$/.test(f)) return true;
-  if (/^[^.;:\d]*\b(inalterad|ratificad)[^.;:\d]*\.?$/.test(f)) return true;
-  if (/\b(dias?|horas?|r\$|sessao|adia|prorrog|item|itens|onde|passa|fica|inclu|exclu|altera|suprim|revog)|%/.test(f)) return false;
-  if (/^(torna|a |o )?[^.;]{0,160}\b(torna(m)? publico|comunica|informa)\b[^.;]{0,200}\b(retifica|errata)[^.;]{0,200}[:.]?$/.test(f)) return true;
-  return f.length <= 160 && (/^([a-z]+ |\d+[ao.]* )?(termo de |aviso de )?(errata|retificacao|adendo)\b[^.;:]*$/.test(f) || /^(prefeitura|municipio|camara|estado|secretaria)\b[^.;:]*$/.test(f) || (HEADING.test(text) && /^\d+(\.\d+)*\.?\s+d[aeo]s? /.test(f)));
+  if (/^(torna|a |o )?[^.;]{0,160}\b(torna(m)? public[oa]|comunica|informa)\b[^.;\d]{0,80}\b(retifica|errata)[^.;]{0,200}[:.]?$/.test(f) && !/onde se le|\bite(m|ns)\b|\d\s*(dias|%)|r\$/.test(f)) return true;
+  return f.length <= 80 && /^(prefeitura|municipio|camara|estado|secretaria)\b[^.;:\d]*$/.test(f);
 }
+/** Determinações além da primeira dentro do trecho: por ponto final ou por linha nova que começa com maiúscula. */
+const laterOrders = (chunk: Chunk): string[] => chunk.lines.flatMap((l, i) => (i ? l : l.replace(/^(\d{1,3}\.?)+\s+/, "")).split(/(?<=[.;])\s+(?=["“]?\p{Lu})/u).filter((x, k) => (i > 0 || k > 0) && (k > 0 || /^["“]?\p{Lu}/u.test(x)))).map(fold).filter((x) => ORDERS.test(x) || TOUCHES.test(x));
 
 /**
  * Retificação parcial: o item reescrito toma o lugar do anterior, o item citado fica com a dúvida apontada e o resto da matriz
@@ -269,24 +282,38 @@ function applyRectification(pages: readonly PageText[], clauses: readonly Clause
     }
     // O item foi reescrito, mas este assunto não aparece mais no texto novo: uma pessoa confirma se saiu.
     for (const o of earlier) if (found.includes(o) && made.has(o.clause) && !found.some((n) => n.documentId === id && n.clause === o.clause && n.kind === o.kind) && !clauses.some((c) => c.documentId === id && c.id === o.clause && fold(c.text) === fold(o.excerpt))) o.ambiguities.unshift("A retificação reescreveu este item e o texto novo não traz este assunto: confirme se ainda vale.");
-    let last: Reach = { reach: "geral" }, unfinished = false, /** Forma que continua o trecho anterior: "No item 16.7:" e, depois, "Onde se lê" e "Leia-se". */ expects: RegExp | null = null;
+    let last: Reach = { reach: "geral" }, /** Forma que continua o trecho anterior: "No item 16.7:" e, depois, "Onde se lê" e "Leia-se". */ expects: RegExp | null = null;
+    const under = (x: string, clause: string) => clause === x || clause.startsWith(`${x}.`) || clause.startsWith(`${x} `), original = (x: string) => fold(base.filter((c) => under(x, c.id)).map((c) => c.text).join(" "));
     const locate = (ids: readonly string[]): Reach => {
-      const hit = ids.filter((x) => made.has(x) || [...scoped].some((s) => s === x || s.startsWith(`${x}.`) || s.startsWith(`${x} `)));
-      return ids.some((x) => !hit.includes(x) && !known.has(x)) ? { reach: "geral" } : hit.length ? { reach: "item", clauses: hit } : { reach: "fora" };
+      const hit = ids.filter((x) => made.has(x) || [...scoped].some((c) => under(x, c)));
+      if (ids.some((x) => !hit.includes(x) && !known.has(x))) return { reach: "geral" };
+      // Item da habilitação sem exigência própria (texto de abertura, regra geral) alcança outras: não dá para dizer quais.
+      return hit.some((x) => !found.some((q) => under(x, q.clause))) ? { reach: "geral" } : hit.length ? { reach: "item", clauses: hit } : { reach: "fora" };
     };
+    /** O alcance só vale se nada mais no trecho puder mudar outra exigência. */
+    const guard = (reach: Reach, chunk: Chunk, f: string, own: string | null): Reach => {
+      if (reach.reach === "nenhum" || reach.reach === "geral") return reach;
+      const kept = own ? original(own) : "", later = laterOrders(chunk).filter((x) => !kept.includes(x.replace(/[.;]$/, "")));
+      if (chunk.ocr || later.length) return { reach: "geral" };
+      const subjects = RULES.filter((q) => q.re.test(f) && !(q.not && q.not.test(f))).map((q) => q.kind);
+      if (reach.reach === "fora") return subjects.length || TOUCHES.test(f) ? { reach: "geral" } : reach;
+      const hits = "clauses" in reach ? reach.clauses : [], mine = new Set(found.filter((q) => hits.some((x) => under(x, q.clause))).map((q) => q.kind)); return subjects.every((k) => mine.has(k)) ? reach : { reach: "geral" };
+    };
+    // Página sem leitura pode trazer qualquer mudança.
+    for (const p of pages.filter((x) => x.documentId === id && !isReadable(x.state)).slice(0, 20)) out.push({ documentId: id, page: p.page, excerpt: "Página da retificação sem leitura: abra o original e veja o que ela muda.", reach: "geral" });
     for (const chunk of rectificationChunks(pages, id)) {
-      const f = fold(chunk.excerpt), m = CLAUSE.exec(chunk.excerpt), own = m && /^\d+(\.\d+)+\.?$/.test(m[1].trim()) ? m[1].trim().replace(/\.$/, "") : null, cited = [...f.matchAll(CITED)];
-      let reach: Reach;
+      const f = fold(chunk.excerpt), m = CLAUSE.exec(chunk.excerpt), own = m && /^\d+(\.\d+)+\.?$/.test(m[1].trim()) ? m[1].trim().replace(/\.$/, "") : null, cited = [...f.matchAll(CITED)].map((x) => x[1]);
+      // Todo número de item que aparece no trecho conta como citado, qualquer que seja a pontuação da lista.
+      const loose = [...f.matchAll(/(?<![\d.,])\d{1,3}(?:\.\d{1,3})+(?!\d|[.,]\d)/g)].map((x) => x[0]).filter((x) => !/^\d{1,3}(\.\d{3})+$/.test(x) || known.has(x)), ids = [...new Set([...cited, ...loose])];
+      const pair = expects?.test(f) ?? false; let reach: Reach;
       if (neutralChunk(chunk.excerpt, f)) reach = { reach: "nenhum" };
-      else if (cited.length && CHANGE.test(f)) reach = WIDE.test(f) || cited.some((x) => x[2]) ? { reach: "geral" } : locate(cited.flatMap((x) => x[1].match(/\d+(\.\d+)*/g) ?? []));
-      else if (cited.length && f.length <= 80 && f.endsWith(":")) reach = WIDE.test(f) || cited.some((x) => x[2]) ? { reach: "geral" } : locate(cited.flatMap((x) => x[1].match(/\d+(\.\d+)*/g) ?? []));
-      else if (CORRECTION.test(f)) reach = (unfinished || expects?.test(f)) && !WIDE.test(f) ? last : { reach: "geral" };
-      else if (own) reach = locate([own]);
-      else if (m && /^[a-z]\)/.test(m[1])) reach = last;
-      else reach = unfinished ? last : { reach: "geral" };
-      // Assunto alheio que menciona documento de habilitação não é alheio.
-      if (reach.reach === "fora" && RULES.some((r) => r.re.test(f))) reach = { reach: "geral" };
-      if (reach.reach !== "nenhum") { last = reach; unfinished = !/[.;:]["”»]?$/.test(chunk.excerpt.trim()); expects = /^["“]?onde se le\b(?!.*leia-se)/.test(f) ? /^["“]?leia-se\b/ : cited.length && f.endsWith(":") ? /^["“]?onde se le\b/ : null; }
+      else if (own && !CORRECTION.test(f)) reach = guard(locate([own]), chunk, f, own);
+      else if (cited.length && (CHANGE.test(f) || (f.length <= 80 && f.endsWith(":")))) reach = WIDE.test(f) || RANGE.test(f) ? { reach: "geral" } : guard(locate(ids), chunk, f, null);
+      else if (pair && !WIDE.test(f)) reach = guard(last, chunk, f, null);
+      else if (m && /^[a-z]\)/.test(m[1])) reach = guard(last, chunk, f, null);
+      else reach = { reach: "geral" };
+      if (reach.reach !== "nenhum") last = reach;
+      expects = /^["“]?onde se le\b(?!.*leia-se)/.test(f) ? /^["“]?leia-se\b/ : cited.length && f.endsWith(":") ? /^["“]?onde se le\b/ : /^["“]?(onde se le|leia-se)\s*:?$/.test(f) ? expects : null;
       if (chunk.excerpt.length < 6) continue;
       if (out.length < 199) out.push(clip(id, chunk, reach.reach === "item" ? { reach: "item", clauses: [...new Set(reach.clauses)].slice(0, 20) } : { reach: reach.reach }));
       else if (out.length === 199) out.push({ ...clip(id, chunk), excerpt: TOO_MANY, reach: "geral" });
@@ -302,7 +329,8 @@ const correctionNote = (c: Correction): string => `A retificação altera este i
 export function extractMatrix(pages: readonly PageText[], sources: RequirementMatrix["sources"]): RequirementMatrix {
   const found: Found[] = [], skipped: RequirementMatrix["skipped"] = [];
   // O primeiro documento vigente é o edital de base, ainda que tenha chegado como retificação consolidada.
-  const rectifiers = new Set(sources.filter((x, i) => x.role === "retificacao" && (i > 0 || sources.some((o) => o.role === "instrumento"))).map((x) => x.documentId));
+  // Os demais só complementam, qualquer que seja o tipo escolhido no envio: valem como retificação.
+  const main = sources.find((x) => x.role === "instrumento") ?? sources[0], rectifiers = new Set(sources.filter((x) => x !== main).map((x) => x.documentId));
   // Retificação avulsa (o edital original continua valendo): todo trecho é mostrado, porque nenhum é aplicado sozinho.
   const standalone = rectifiers.size > 0;
   const clauses = standalone ? scopeRectified(readClauses(pages), rectifiers) : readClauses(pages);
@@ -313,7 +341,7 @@ export function extractMatrix(pages: readonly PageText[], sources: RequirementMa
     const f = fold(c.text), correction = rectifiers.has(c.documentId) && CORRECTION.test(f);
     if (correction) continue;
     const merged = byNature.get(c); if (merged === "parte") continue;
-    if (merged) {
+    if (merged && merged !== "exigencia") {
       const rule = RULES.find((r) => r.kind === "ato_constitutivo")!;
       found.push({ kind: rule.kind, block: rule.block, title: "Ato constitutivo, conforme a natureza do licitante", excerpt: merged.slice(0, 2000), documentId: c.documentId, clause: c.id.slice(0, 40), page: c.page, phase: "habilitacao", lot: "", applicability: "aplicavel", ambiguities: looksLikeInstruction(merged) ? [INSTRUCTION] : [], params: {}, origin: "extraido" });
       continue;
@@ -322,7 +350,7 @@ export function extractMatrix(pages: readonly PageText[], sources: RequirementMa
     if (anyScope && !c.inScope) { if ((rules.length || c.envelope) && OBLIGATION.test(c.text)) skip(c, "fora_da_secao"); continue; }
     const general = generalRule(f, rules.length > 0);
     if (general === "regra") { if (c.inScope) skip(c, "regra_geral"); continue; }
-    if (rules.length === 0 && !(c.inScope && OBLIGATION.test(c.text))) { if (c.inScope) skip(c, "sem_obrigacao"); continue; }
+    if (rules.length === 0 && !(c.inScope && (merged || OBLIGATION.test(c.text)))) { if (c.inScope) skip(c, "sem_obrigacao"); continue; }
     // Cláusula-título ("documentação relativa à regularidade fiscal:") só introduz as alíneas.
     if (/:\s*$/.test(c.text) && c.text.length < 220) continue;
     const picked: readonly KindRule[] = rules.length ? rules : [{ kind: "outro", block: blockOfSection(c.section), title: c.text.slice(0, 120), re: /./ }];
@@ -389,6 +417,8 @@ export function reconcileMatrix(previous: RequirementMatrix, next: RequirementMa
   const known = new Set(previous.corrections.map((c) => `${c.documentId}:${c.page}:${c.excerpt}`)), fresh = next.corrections.filter((c) => !known.has(`${c.documentId}:${c.page}:${c.excerpt}`));
   // Primeiro os idênticos no texto, para que uma cláusula renumerada não seja confundida com a vizinha.
   const matched = next.requirements.map((n) => take((o) => o.kind === n.kind && o.origin === "extraido" && fold(o.excerpt) === fold(n.excerpt)));
+  // Trecho que uma pessoa já conferiu ao registrar a lista não volta a segurar a matriz.
+  const corrections = previous.reviewed ? next.corrections.map((c) => (fresh.includes(c) ? c : { ...c, seen: true })) : next.corrections.map((c) => (previous.corrections.some((o) => o.seen && `${o.documentId}:${o.page}:${o.excerpt}` === `${c.documentId}:${c.page}:${c.excerpt}`) ? { ...c, seen: true } : c));
   const requirements = next.requirements.map((n, i) => {
     const same = matched[i];
     if (same) {
@@ -403,12 +433,15 @@ export function reconcileMatrix(previous: RequirementMatrix, next: RequirementMa
   });
   // Exigência incluída por pessoa não some por causa de uma retificação: fica, para a pessoa conferir.
   for (const m of left.filter((r) => r.origin === "manual")) { requirements.push(m); diff.unchanged.push(m.key); }
-  diff.removed.push(...left.filter((r) => r.origin === "extraido").map((r) => r.key));
+  // Item que uma pessoa já registrou como exigência não sai só porque a leitura agora o entende como regra geral.
+  const still = previous.reviewed ? left.filter((r) => r.origin === "extraido" && next.skipped.some((s) => s.reason === "regra_geral" && s.clause === r.clause)) : [];
+  for (const m of still) { requirements.push({ ...m, documentId: next.skipped.find((s) => s.clause === m.clause)!.documentId }); diff.unchanged.push(m.key); }
+  diff.removed.push(...left.filter((r) => r.origin === "extraido" && !still.includes(r)).map((r) => r.key));
   // Retificação que a leitura não aplica sozinha faz a matriz voltar para conferência, mesmo sem cláusula alterada.
   const rectified = fresh.length > 0
     || next.sources.some((x) => x.role === "retificacao" && !previous.sources.some((o) => o.sha256 === x.sha256));
   const untouched = !rectified && diff.added.length + diff.changed.length + diff.removed.length === 0;
-  return { matrix: { ...next, lastKey: max, requirements, reviewed: previous.reviewed && untouched }, diff };
+  return { matrix: { ...next, corrections, lastKey: max, requirements, reviewed: previous.reviewed && untouched }, diff };
 }
 
 export const openAmbiguities = (m: RequirementMatrix): Requirement[] => m.requirements.filter((r) => r.ambiguities.length > 0 || r.applicability === "a_definir");
@@ -417,6 +450,6 @@ export const openAmbiguities = (m: RequirementMatrix): Requirement[] => m.requir
  * que ela alcança. Edital consolidado que substitui o anterior não entra aqui: nele, só a cláusula alterada fica desatualizada.
  */
 export const hasPendingCorrection = (m: RequirementMatrix): boolean =>
-  !m.reviewed && (m.corrections.length > 0 || (m.sources.length > 1 && m.sources.some((s) => s.role === "retificacao")));
+  !m.reviewed && (m.corrections.length > 0 || m.sources.length > 1);
 /** A pendência alcança a matriz inteira? Não, quando todo trecho aponta itens determinados ou assunto alheio à habilitação. */
-export const correctionBlocksAll = (m: RequirementMatrix): boolean => hasPendingCorrection(m) && (!m.corrections.length || m.corrections.some((c) => !c.reach || c.reach === "geral"));
+export const correctionBlocksAll = (m: RequirementMatrix): boolean => hasPendingCorrection(m) && (!m.corrections.length || m.corrections.some((c) => !c.seen && (!c.reach || c.reach === "geral")));

@@ -2,6 +2,7 @@
  * Versões do edital: um arquivo que chega depois é o edital inteiro republicado, uma retificação de alguns itens ou não dá
  * para dizer. Só compara a numeração e o texto das cláusulas. Na dúvida, quem responde é uma pessoa, uma vez.
  */
+import { noticeNumbers, sameNumber } from "./noticeSuggestions";
 import { readClauses } from "./requirementMatrix";
 import { fold } from "./textTools";
 import type { NoticeRelation, PageText } from "./types";
@@ -15,7 +16,9 @@ export function readNoticeVersion(earlier: readonly PageText[], later: readonly 
   const a = index(earlier), b = index(later); if (!a.size) return b.size >= MIN_CLAUSES ? "ambigua" : "parcial";
   const shared = [...a.keys()].filter((id) => b.has(id)), equal = shared.filter((id) => a.get(id)!.text === b.get(id)!.text).length;
   const scoped = [...a].filter(([, c]) => c.inScope).map(([id]) => id), covered = shared.length / a.size, habilitation = scoped.length ? scoped.filter((id) => b.has(id)).length / scoped.length : 0;
-  if (covered >= 0.9 && equal / Math.max(1, shared.length) >= 0.6 && a.size >= MIN_CLAUSES) return "integral";
+  // Todos os itens do anterior precisam estar no novo; item a menos ou outro número de certame é pergunta, não substituição.
+  const numbers = (pages: readonly PageText[]) => new Set(noticeNumbers(pages.filter((p) => p.page <= 3)).map((o) => sameNumber(o.value))), x = numbers(earlier), y = numbers(later), other = x.size > 0 && y.size > 0 && ![...x].some((v) => y.has(v));
+  if (covered === 1 && !other && equal / Math.max(1, shared.length) >= 0.6 && a.size >= MIN_CLAUSES) return "integral";
   // Poucos itens reescritos: complemento. Capítulo inteiro ou boa parte do edital: pode ser uma coisa ou outra.
   return covered <= 0.3 && habilitation <= 0.4 ? "parcial" : "ambigua";
 }

@@ -15,10 +15,10 @@ const pick = <F extends SettingsSuggestion["field"]>(all: readonly SettingsSugge
 function SettingsForm({ state, canWrite, onOpen }: { state: CentralState; canWrite: boolean; onOpen: (t: Target) => void }) {
   const saved = state.settings.value, readNotice = state.documents.some((d) => (d.role === "instrumento" || d.role === "retificacao") && !d.superseded && d.status === "lido");
   const found = judgmentApi.settingsSuggestions.useQuery({ workspaceId: state.workspaceId }, { enabled: readNotice }).data ?? [], number = pick(found, "noticeNumber"), date = pick(found, "referenceDate"), value = pick(found, "estimatedValueCents"), works = pick(found, "engineeringWork");
-  // Ordem de cada campo: o que a pessoa mexeu agora, o que já está gravado, o que o edital diz sem dúvida.
+  // Ordem de cada campo: o que a pessoa mexeu agora, o que já está gravado e, só na primeira vez, o que o edital diz sem dúvida.
   const [typed, setTyped] = useState<Partial<typeof saved>>({}), first = state.settings.revision === 0, [typedEstimate, setEstimate] = useState<string | null>(null);
-  const v = { ...saved, noticeNumber: saved.noticeNumber || (sureValue(number) ?? ""), referenceDate: saved.referenceDate ?? sureValue(date) ?? null, engineeringWork: first ? sureValue(works) ?? saved.engineeringWork : saved.engineeringWork, ...typed };
-  const setV = (x: Partial<typeof saved>) => setTyped((t) => ({ ...t, ...x })), estimate = typedEstimate ?? formatCentsAsReaisInput(saved.estimatedValueCents ?? sureValue(value) ?? null), filled = canWrite && first && [number, date, value].some((s) => s?.sure);
+  const v = { ...saved, noticeNumber: saved.noticeNumber || (first ? sureValue(number) ?? "" : ""), referenceDate: saved.referenceDate ?? (first ? sureValue(date) ?? null : null), engineeringWork: first ? sureValue(works) ?? saved.engineeringWork : saved.engineeringWork, ...typed };
+  const setV = (x: Partial<typeof saved>) => setTyped((t) => ({ ...t, ...x })), estimate = typedEstimate ?? formatCentsAsReaisInput(saved.estimatedValueCents ?? (first ? sureValue(value) ?? null : null)), filled = canWrite && first && [number, date, value].some((s) => s?.sure);
   const [limit, setLimit] = useState(saved.messageLimit?.toString() ?? ""), [tolerance, setTolerance] = useState(String(saved.toleranceCents));
   const save = judgmentApi.saveSettings.useMutation(), { act, busy } = useAct();
   const estimateCents = estimate.trim() ? centsOf(estimate) : null, limitNumber = limit.trim() ? Number(limit) : null;

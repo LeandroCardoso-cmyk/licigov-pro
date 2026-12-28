@@ -35,18 +35,20 @@ export function useFirstRead(ready: boolean, read: () => void) { const done = us
 function StageForm({ state, b, stage, onDone, onOpen }: { state: CentralState; b: BidderState; stage: Stage; onDone: () => void; onOpen: (t: Target) => void }) {
   const key = stage === "referencia" ? "" : b.bidderKey, saved = stage === "referencia" ? state.reference : b.proposals[stage], docs = byFitness(state.documents.filter((d) => d.bidderKey === key && !d.superseded && d.status === "lido"), ROLES[stage]);
   const [documentId, setDocumentId] = useState(docs[0]?.id ?? ""), [pasted, setPasted] = useState(""), t = saved?.value.terms;
-  const [typed, setTyped] = useState<Partial<Record<"processNumber" | "delivery" | "warranty" | "validity" | "packaging", string>>>({}), [total, setTotal] = useState(formatCentsAsReaisInput(saved?.value.declaredTotalCents));
+  const [typed, setTyped] = useState<Partial<Record<"processNumber" | "delivery" | "warranty" | "validity" | "packaging", string>>>({}), [typedTotal, setTotal] = useState<string | null>(null);
   const { preview, load, clear } = useItemPreview(state.workspaceId, stage, key), save = judgmentApi.saveProposal.useMutation(), { act, busy } = useAct();
-  const read = () => void act("ler", () => load(documentId, pasted), (r) => `${r.items.length} item(ns) lido(s).`).then((r) => { if (r && r.declaredTotalCents !== null) setTotal(formatCentsAsReaisInput(r.declaredTotalCents)); });
+  const read = () => void act("ler", () => load(documentId, pasted), (r) => `${r.items.length} item(ns) lido(s).`);
   useFirstRead(!!documentId && !saved, read);
-  const found = preview?.data.terms, terms = { processNumber: t?.processNumber || (sureValue(found?.processNumber) ?? ""), delivery: (t?.deliveryDays ?? sureValue(found?.deliveryDays))?.toString() ?? "", warranty: (t?.warrantyMonths ?? sureValue(found?.warrantyMonths))?.toString() ?? "", validity: (t?.validityDays ?? sureValue(found?.validityDays))?.toString() ?? "", packaging: t?.packaging ?? "", ...typed };
+  // O que a pessoa digitou vale primeiro; depois, o que está gravado; por fim, o que o arquivo diz sem dúvida.
+  const total = typedTotal ?? formatCentsAsReaisInput(preview ? preview.data.declaredTotalCents ?? (preview.documentId ? null : saved?.value.declaredTotalCents) : saved?.value.declaredTotalCents);
+  const sure = <T,>(x: Parameters<typeof sureValue<T>>[0]) => (saved ? undefined : sureValue(x)), found = preview?.data.terms, terms = { processNumber: t?.processNumber || (sure(found?.processNumber) ?? ""), delivery: (t?.deliveryDays ?? sure(found?.deliveryDays))?.toString() ?? "", warranty: (t?.warrantyMonths ?? sure(found?.warrantyMonths))?.toString() ?? "", validity: (t?.validityDays ?? sure(found?.validityDays))?.toString() ?? "", packaging: t?.packaging ?? "", ...typed };
   const setTerms = (x: typeof typed) => setTyped((y) => ({ ...y, ...x })), days = (x: number) => `${x} dias`;
   const items = preview?.data.items ?? saved?.value.items ?? [], badTotal = !!total.trim() && centsOf(total) === null;
   return (
     <div className="space-y-4 rounded-md border border-border p-4">
       <p className="text-sm font-semibold">{STAGE[stage]}</p>
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <Choice id={`doc-${stage}`} label="De onde vêm os itens" value={documentId} onChange={(v) => { setDocumentId(v); clear(); }} options={[...docs.map((d) => [d.id, d.fileName] as const), ["", "Vou colar a tabela"]]} />
+        <Choice id={`doc-${stage}`} label="De onde vêm os itens" value={documentId} onChange={(v) => { setDocumentId(v); clear(); setTotal(null); }} options={[...docs.map((d) => [d.id, d.fileName] as const), ["", "Vou colar a tabela"]]} />
         <Button variant="outline" disabled={!!busy || (!documentId && !pasted.trim())} onClick={read}>Ler itens</Button></div>
       {!documentId && <Textarea aria-label="Tabela colada" rows={5} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Cole aqui a tabela da planilha, com a linha de cabeçalho (Item, Descrição, Unidade, Quantidade, Valor unitário, Valor total)" />}
       {preview?.data.notes.map((n) => <p key={n} className="text-sm text-amber-800 dark:text-amber-200">{n}</p>)}

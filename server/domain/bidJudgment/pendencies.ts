@@ -64,7 +64,7 @@ export function reconcilePendencies(p: ReconcileInput): PendingUpdate[] {
   const close = (old: Pending, note: string) => { if (old.state !== "encerrada") out.push({ code: old.code, isNew: false, pending: { ...old, state: "encerrada", matrixRevision: p.matrixRevision, conditionNote: note } }); };
   for (const old of p.existing) {
     const r = current.get(old.requirementKey);
-    if (!r) close(old, "A exigência foi retirada do instrumento."); else if (r.applicability === "nao_aplicavel") close(old, "A exigência foi marcada como não aplicável na matriz.");
+    if (!r) close(old, "A exigência não está mais na lista de requisitos do edital."); else if (r.applicability === "nao_aplicavel") close(old, "A exigência foi marcada como não aplicável na matriz.");
   }
   for (const a of p.assessed) {
     if (a.stale || !current.has(a.requirement.key) || a.requirement.applicability === "nao_aplicavel") continue;

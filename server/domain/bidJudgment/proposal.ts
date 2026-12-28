@@ -155,13 +155,21 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
   for (let r = 0; r < Math.min(rows.length, 60) && start < 0; r++) { const found = headerOf(rows[r]); if (found && !isSchedule(rows[r], found)) { columns = found; start = r + 1; } }
   if (start < 0) return { items: [], lines: [], lotTotals: [], declaredTotalCents: null, notes: ["Não foi encontrada a linha de cabeçalho com descrição e preço."] };
   const at = (row: readonly Cell[], f: keyof typeof columns): Cell => (columns[f] === undefined ? null : row[columns[f]!]);
-  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = [], /** Quantos itens já haviam sido lidos em cada subtotal. */ marks: number[] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0, discount = false, schedule = false, scheduled = false, tab = rows.slice(0, start).map(tabOf).filter((x) => x !== null).at(-1) ?? "";
+  const items: PriceItem[] = [], costs: (number | null)[] = [], lotTotals: Proposal["lotTotals"] = [], /** Quantos itens já haviam sido lidos em cada subtotal. */ marks: number[] = []; let lot = "", declaredTotalCents: number | null = null, skipped = 0, inexact = 0, discount = false, schedule = false, scheduled = 0, lostTotal = false, tab = rows.slice(0, start).map(tabOf).filter((x) => x !== null).at(-1) ?? "";
+  /** Linha com descrição, quantidade e preço cuja conta fecha: é item, mesmo depois de um cronograma. */
+  const itemLike = (row: readonly Cell[]): boolean => { const q = cellDecimal(at(row, "quantity")), u = cellCents(at(row, "unitCents")), t = cellCents(at(row, "totalCents")); if (!/\p{L}/u.test(cellText(at(row, "description"))) || !q || u === null || t === null || t === 0) return false; return Math.abs((multiplyQuantityCents(Number(q), u) ?? -1e15) - t) <= Math.max(1, t / 100); };
   for (const row of rows.slice(start)) {
     const joined = fold(row.map(cellText).join(" ")); if (!joined) continue;
     // Cronograma no mesmo arquivo não é lista de itens: fica de fora até outra aba ou outro cabeçalho de itens.
     const nextTab = tabOf(row), head = headerOf(row);
-    if (isSchedule(row, head)) schedule = scheduled = true; else if ((nextTab !== null && nextTab !== tab) || head?.quantity !== undefined || head?.unitCents !== undefined) schedule = false;
-    if (nextTab !== null) tab = nextTab; if (schedule) continue;
+    if (isSchedule(row, head)) schedule = true; else if ((nextTab !== null && nextTab !== tab) || (head && Object.keys(head).length >= 3 && !row.some((c) => PERIOD.test(fold(cellText(c))))) || itemLike(row)) schedule = false;
+    if (nextTab !== null) tab = nextTab;
+    if (schedule) {
+      scheduled++;
+      // Depois do cronograma, o total só é o da proposta quando fecha com os itens; senão, uma pessoa confere.
+      if (/^(total geral|valor (total|global))\b/.test(joined)) { const last = [...row].reverse().map(cellCents).find((v) => v !== null) ?? null, sum = items.reduce((a, i) => a + (i.totalCents ?? 0), 0); if (last !== null && declaredTotalCents === null) { if (Math.abs(last - sum) <= items.length) declaredTotalCents = last; else lostTotal = true; } }
+      continue;
+    }
     const total = cellCents(at(row, "totalCents"));
     const header = /^(lote|grupo)\s*(?:n[o.]*\s*)?(\d+)/.exec(joined);
     if (/^(sub ?total|total)|\b(sub ?total|total geral|valor global|(soma|valor) d[ao] (etapa|fase|meta|grupo))\b/.test(joined) && cellText(at(row, "quantity")) === "") {
@@ -185,7 +193,8 @@ export function readItemTable(rows: readonly (readonly Cell[])[]): ItemTable {
     if (items.length >= 3000) { notes.push("A tabela passa de 3.000 itens: só os primeiros foram lidos."); break; }
   }
   if (columns.number === undefined) notes.push("A tabela não tem coluna de item: foi usada a ordem das linhas.");
-  if (scheduled) notes.push("O cronograma que está no mesmo arquivo não entrou na lista de itens.");
+  if (scheduled) notes.push(`O cronograma que está no mesmo arquivo não entrou na lista de itens (${scheduled} linha(s)).`);
+  if (lostTotal) notes.push("Há um total depois do cronograma que não fecha com os itens lidos: confira o total declarado no original.");
   if (skipped) notes.push(`${skipped} linha(s) sem descrição ou sem preço foram ignoradas.`);
   if (inexact) notes.push(`${inexact} linha(s) têm preço com mais de duas casas decimais: o valor foi arredondado ou não foi lido. Confira no original.`);
   // Etapa encabeça outras linhas ("1" ou "1.0" com "1.1"). É subtotal quando não tem quantidade ou quando seu valor é a soma das filhas.

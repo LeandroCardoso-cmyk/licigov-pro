@@ -150,10 +150,71 @@ describe("Planilha, cronograma e condições da proposta", () => {
     const items = [["Aba: Planilha"], ["Item", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Valor total"], ["1.1", "Blocos", "m²", 100, 10, 1000], ["", "TOTAL GERAL", "", "", "", 1000]], plan = [["Aba: Cronograma"], ["Descrição", "Mês 1", "Mês 2", "Total"], ["Pavimentação", 600, 400, 1000], ["Aba: Cronograma"], ["Drenagem", 0, 0, 5]], lot = [["Aba: Lote 2"], ["Item", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Valor total"], ["2.1", "Meio-fio", "m", 10, 5, 50]];
     for (const rows of [[...items, ...plan], [...plan, ...items], [...items.slice(1), ...plan.slice(1, 3)]]) expect(readItemTable(rows)).toMatchObject({ items: [{ number: "1.1" }], declaredTotalCents: 100_000 });
     expect(readItemTable([...items, ...plan, ...lot]).items.map((i) => i.number)).toEqual(["1.1", "2.1"]); expect(readItemTable([...items, ...lot]).items.map((i) => i.number)).toEqual(["1.1", "2.1"]);
-    expect(readItemTable([...items, ...plan]).notes).toContain("O cronograma que está no mesmo arquivo não entrou na lista de itens.");
+    expect(readItemTable([...items, ...plan]).notes).toContainEqual(expect.stringMatching(/^O cronograma que está no mesmo arquivo não entrou na lista de itens \(\d+ linha\(s\)\)\.$/));
   });
   it("com vários arquivos, sugere o mais próprio: tipo, planilha antes de PDF, mais recente", () => {
     const d = (fileName: string, role: DocumentRole, createdAt: string) => ({ fileName, role, createdAt }), docs = [d("edital.pdf", "instrumento", "4"), d("orc-antigo.xlsx", "orcamento", "1"), d("orc.pdf", "orcamento", "3"), d("orc-novo.xlsx", "orcamento", "2"), d("cnd.pdf", "habilitacao", "9")];
     expect(byFitness(docs, ["orcamento", "termo_referencia", "instrumento"]).map((x) => x.fileName)).toEqual(["orc-novo.xlsx", "orc-antigo.xlsx", "orc.pdf", "edital.pdf"]);
+  });
+});
+
+describe("Achados da auditoria independente", () => {
+  const FIX = "No item 16.7, onde se lê 1.500 m², leia-se 2.500 m²", marked = (m: RequirementMatrix) => m.requirements.filter((r) => r.ambiguities.some((a) => a.includes(BLOCK))).map((r) => r.clause);
+  it.each([
+    `${FIX}.\nA certidão de falência deverá ter sido emitida nos últimos 30 dias.`, `${FIX}.\nAltera-se também a validade da CNDT para 30 dias.`, `${FIX}\nFica excluída a exigência de índices contábeis.`, `${FIX}\nOnde se lê 90 dias, leia-se 30 dias`,
+    "ERRATA Nº 01 DO PREGÃO 90/2027\nSerá exigido também alvará sanitário vigente", `RETIFICAÇÃO DO EDITAL - CERTIDÃO MUNICIPAL TAMBÉM EXIGIDA\n${FIX}.`, "ERRATA - EXIGÊNCIA DE CERTIDÃO DE FALÊNCIA EMITIDA HÁ NO MÁXIMO UM MÊS",
+    "Deixa de ser exigida a CNDT, permanecendo inalteradas as demais disposições.", "Permanecem inalteradas as demais cláusulas, exceto a exigência de atestado, que deverá comprovar execução em concreto.",
+    "O item 16.1 passa a ter a seguinte redação: Para habilitação, o licitante deverá apresentar os documentos a seguir, todos emitidos nos últimos 30 dias, e alvará sanitário.", "16.1. Para habilitação, o licitante deverá apresentar os documentos a seguir, todos expedidos há no máximo 30 dias:",
+    "Inclui-se no item 17.1: o licitante deverá apresentar também, para habilitar-se, alvará sanitário e licença ambiental.", "RETIFICAÇÃO\n17.1. A parcela de maior relevância passa a 2.500 m².", "No item 16.12, onde se lê 90 dias, leia-se 60 dias, aplicando-se o mesmo prazo ao CRF e à CNDT.",
+    "QUADRO DE ALTERAÇÕES\nItem | Redação anterior | Nova redação\n16.7 | 1.500 m² | 2.500 m²\nFalência | 90 dias | 30 dias",
+  ])("mudança que não dá para ligar a um só item segura a matriz inteira: %s", (text) => { expect(correctionBlocksAll(rectified(text))).toBe(true); });
+  it.each([["Nos itens 16.7/16.12, ficam alterados o quantitativo para 2.500 m² e o prazo para 30 dias."], ["Ficam excluídos o item 16.7, bem como o 16.12."], ["No item 16.7 e no 16.12, as exigências passam a ser as do edital anterior."]])("todo item da lista é alcançado: %s", (text) => {
+    const m = rectified(text); expect(marked(m)).toEqual(["16.7", "16.12"]); expect(correctionBlocksAll(m)).toBe(false);
+  });
+  it("página da retificação lida por imagem ou sem leitura segura tudo", () => {
+    const of = (...extra: PageText[]) => matrixOf([base, ...extra], src("edital"), src("ret", "retificacao"));
+    expect(correctionBlocksAll(of(page(`${FIX}.`, 1, { documentId: "ret" })))).toBe(false);
+    expect(correctionBlocksAll(of(page(`${FIX}.`, 1, { documentId: "ret", state: "ocr", confidence: 80 })))).toBe(true); expect(correctionBlocksAll(of(page(`${FIX}.`, 1, { documentId: "ret" }), page("", 2, { documentId: "ret", state: "ilegivel" })))).toBe(true);
+  });
+  it("errata enviada com o tipo Edital é tratada como retificação", () => { expect(marked(matrixOf([base, after(`${FIX}.`)], src("edital"), src("ret")))).toEqual(["16.7"]); });
+  it("trecho já conferido por uma pessoa não volta a segurar a matriz quando chega outra errata", () => {
+    const pages = [base, after("Ficam alterados todos os prazos de validade das certidões.", "e1"), after(`${FIX}.`, "e2")], sources = [src("edital"), src("e1", "retificacao"), src("e2", "retificacao")];
+    const first = extractMatrix(pages.slice(0, 2), sources.slice(0, 2)); expect(correctionBlocksAll(first)).toBe(true);
+    const seen: RequirementMatrix = { ...first, reviewed: true, requirements: first.requirements.map((r) => ({ ...r, ambiguities: [] })) }, next = reconcileMatrix(seen, extractMatrix(pages, sources)).matrix;
+    expect(correctionBlocksAll(next)).toBe(false); expect(marked(next)).toEqual(["16.7"]);
+    expect(correctionBlocksAll(reconcileMatrix(next, extractMatrix([...pages, after("Fica alterada a validade das certidões.", "e3")], [...sources, src("e3", "retificacao")])).matrix)).toBe(true);
+  });
+  it.each([
+    "8.1. Os documentos de habilitação serão exigidos do vencedor, incluindo alvará sanitário vigente expedido pela vigilância.", "8.1. A habilitação será verificada por meio do SICAF, devendo o licitante apresentar Autorização de Funcionamento da ANVISA.",
+    "8.1. As certidões deverão estar válidas na data da sessão, devendo ser apresentada ainda licença ambiental de operação.", "8.1. As condições de habilitação deverão ser mantidas durante o contrato, com apresentação mensal de licença da Polícia Federal.",
+    "8.1. A Administração poderá suprir documentos em sítios eletrônicos, exceto a licença da vigilância, que deverá ser apresentada.", "8.1. Empresas estrangeiras apresentarão documentos equivalentes, e todas deverão apresentar autorização de funcionamento.",
+    "8.1. Todos os documentos deverão estar em nome da licitante, inclusive a certidão negativa de falência expedida nos últimos 60 dias.",
+  ])("exigência dentro de frase de regra geral continua na lista: %s", (text) => { expect(habil(text).requirements).toHaveLength(1); });
+  it("aceite que restringe e autorização entre as alíneas por natureza também ficam", () => {
+    expect(habil("8.1. Atestado de capacidade técnica de pavimentação.\n8.2. Serão aceitos somente atestados de capacidade técnica registrados no CREA.").requirements.map((r) => r.clause)).toEqual(["8.1", "8.2"]);
+    expect(habil("8.1. Habilitação jurídica, conforme a natureza do licitante:\na) empresário individual: registro público;\nb) sociedade: contrato social;\nc) empresa de vigilância: autorização de funcionamento da Polícia Federal.").requirements.map((r) => r.clause)).toEqual(["8.1", "8.1 c"]);
+  });
+  it("outro certame ou item a menos nunca é republicação automática", () => {
+    const full = `PREGÃO ELETRÔNICO Nº 90/2027\n${NOTICE}`; expect(readNoticeVersion([page(full)], [page(full)])).toBe("integral");
+    expect(readNoticeVersion([page(full)], [page(full.replace("90/2027", "15/2027"))])).toBe("ambigua"); expect(readNoticeVersion([page(full)], [page(full.split("\n").filter((l) => !l.startsWith("16.12")).join("\n"))])).toBe("ambigua");
+  });
+  it.each([
+    "O Município realizará licitação em sessão pública, nos termos da Lei nº 14.133, de 1º de abril de 2021.", "Limite para impugnação (3 dias úteis antes da abertura da sessão pública): 05/03/2027.", "Sessão pública conduzida pelo Pregoeiro designado pela Portaria nº 5, de 02/01/2027.",
+    "Patrimônio líquido mínimo de 10% do valor estimado da contratação, equivalente a R$ 26.000,00.", "A garantia de proposta terá valor máximo de R$ 2.600,00.", "Lote I: valor total estimado de R$ 50.000,00.", "Republicação do objeto fracassado no Pregão Eletrônico nº 45/2026.", "Objeto: prestação de serviços de limpeza com dedicação exclusiva de mão de obra, em regime de empreitada por preço global.",
+  ])("dado de outro contexto nunca preenche sozinho: %s", (text) => { expect(suggestSettings([page(text)]).filter((s) => s.sure)).toEqual([]); });
+  it.each(["Composição do BDI | Administração central | 4,00%", "BDI - Lucro | 7,40%", "O BDI será limitado a 30,00%.", "BDI sem desoneração | 24,23% | com desoneração | 29,77%", "Desconto sobre o BDI de 5,00%", "ISS incluído no BDI | 3,00%"])("percentual que não é o BDI total pede conferência: %s", (text) => { expect(readSheetFacts([[page(text)]]).bdiPercent?.sure ?? false).toBe(false); });
+  it("cronograma em blocos não é montado; subtotais e etapa-mãe não somam em dobro", () => {
+    const of = (...l: string[]) => readSheetFacts([[page(l.join("\n"))]]).schedule;
+    expect(of("Etapa | Mês 1 | Mês 2", "Terra | 100,00 | 100,00", "Piso | 50,00 | 50,00", "Etapa | Mês 3 | Mês 4", "Terra | 10,00 | 20,00", "Piso | 5,00 | 5,00")).toMatchObject({ rows: [], sure: false });
+    expect(of("Item | Etapa | Mês 1 | Mês 2", "1 | Pavimentação | 300,00 | 300,00", "1.1 | Base | 100,00 | 100,00", "1.2 | Capa | 200,00 | 200,00")!.rows.map((r) => r.name)).toEqual(["Base", "Capa"]);
+  });
+  it("condição de outro documento não vira condição da proposta", () => {
+    expect(readProposalTerms([page("Prazo de entrega: 10 dias úteis, prorrogável por mais 5 dias.")], true).deliveryDays).toBeUndefined(); expect(readProposalTerms([page("Garantia de execução do objeto do contrato, com vigência de 3 meses após o término.")], true).warrantyMonths).toBeUndefined();
+    expect(readProposalTerms([page("Validade dos produtos: 180 dias.")]).validityDays).toBeUndefined(); expect(readProposalTerms([page("Validade da certidão: 180 dias.")], true).validityDays).toBeUndefined();
+  });
+  it("item e total que vêm depois do cronograma não se perdem em silêncio", () => {
+    const head = ["Item", "Descrição", "Unidade", "Quantidade", "Preço unitário", "Valor total"], plan = [["Etapa", "Mês 1", "Mês 2"], ["Base", 5, 5]], total = (v: number) => ["", "TOTAL GERAL", "", "", "", v];
+    const r = readItemTable([head, ["1", "Base", "m", 1, 10, 10], ...plan, ["2", "Capa", "m", 1, 20, 20], total(30)]); expect(r.items.map((i) => i.number)).toEqual(["1", "2"]); expect(r.declaredTotalCents).toBe(3000);
+    const other = readItemTable([head, ["1", "Base", "m", 1, 10, 10], ...plan, total(60)]); expect(other.declaredTotalCents).toBeNull(); expect(other.notes.join()).toContain("não fecha com os itens");
   });
 });
