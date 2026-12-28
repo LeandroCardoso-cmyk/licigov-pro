@@ -46,6 +46,9 @@ export const judgmentRouter = router({
   findingHistory: read.input(withBidder.extend({ requirementKey })).query(({ ctx, input }) => service.findingTimeline(scopeOf(ctx, input.workspaceId), input.bidderKey, input.requirementKey)),
   pendingHistory: read.input(withBidder.extend({ code: z.string().regex(/^P-\d{2,3}$/) })).query(({ ctx, input }) => service.pendingTimeline(scopeOf(ctx, input.workspaceId), input.bidderKey, input.code)),
   page: read.input(ws.extend({ documentId: id, page: z.number().int().min(1).max(2000) })).query(({ ctx, input }) => service.pageForViewing(scopeOf(ctx, input.workspaceId), input.documentId, input.page)),
+  /** Dados que já estão nos arquivos lidos, com a origem. Só leitura: quem grava é a pessoa, no formulário. */
+  settingsSuggestions: read.input(ws).query(({ ctx, input }) => service.settingsSuggestions(scopeOf(ctx, input.workspaceId))),
+  sheetFacts: read.input(ws.extend({ bidderKey: z.union([bidderKey, z.literal("")]) })).query(({ ctx, input }) => service.sheetFacts(scopeOf(ctx, input.workspaceId), input.bidderKey)),
   /** Link temporário para o arquivo original; PDF abre na página da evidência. */
   originalUrl: read.input(ws.extend({ documentId: id })).query(async ({ ctx, input }) => {
     const scope = scopeOf(ctx, input.workspaceId); await service.loadCentral(scope);
@@ -65,6 +68,8 @@ export const judgmentRouter = router({
   acknowledgePage: write.input(ws.extend({ documentId: id, page: z.number().int().min(1).max(2000), note: z.string().trim().min(3).max(300) })).mutation(({ ctx, input }) => service.acknowledgePage(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
 
   buildMatrix: write.input(ws.extend({ expectedRevision: revision })).mutation(({ ctx, input }) => service.buildMatrix(scopeOf(ctx, input.workspaceId), input.expectedRevision, actorOf(ctx))),
+  /** Resposta pontual: o arquivo novo substitui o edital ou só complementa. */
+  relateNotice: write.input(ws.extend({ documentId: id, relation: z.enum(["substitui", "complementa"]), expectedRevision: revision })).mutation(({ ctx, input }) => service.relateNotice(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
   reviewMatrix: write.input(ws.extend({ requirements: z.array(requirementSchema).max(400), expectedRevision: revision })).mutation(({ ctx, input }) => service.reviewMatrix(scopeOf(ctx, input.workspaceId), input, actorOf(ctx))),
   analyze: write.input(withBidder).mutation(({ ctx, input }) => service.analyzeBidder(scopeOf(ctx, input.workspaceId), input.bidderKey, actorOf(ctx))),
   assist: write.use(rateLimitMiddleware("judgmentAssist")).input(withBidder.extend({ idempotencyKey: z.string().min(8).max(64) })).mutation(({ ctx, input }) => assistBidder(scopeOf(ctx, input.workspaceId), { bidderKey: input.bidderKey, idempotencyKey: input.idempotencyKey }, actorOf(ctx))),

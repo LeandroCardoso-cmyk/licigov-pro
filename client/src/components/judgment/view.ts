@@ -67,6 +67,13 @@ export function readSchedule(text: string): { rows: { name: string; values: numb
   const width = Math.max(0, ...rows.map((r) => r.values.length)); // Mês que falta no fim da linha vale zero.
   return { rows: rows.map((r) => ({ ...r, values: [...r.values, ...Array<number>(width - r.values.length).fill(0)] })), ignored };
 }
+/** Arquivo mais próprio primeiro: pela ordem dos tipos, depois planilha antes de PDF, depois o mais recente. */
+export function byFitness<T extends { readonly role: DocumentRole; readonly fileName: string; readonly createdAt: string }>(docs: readonly T[], roles: readonly DocumentRole[]): T[] {
+  const sheet = (d: T) => (/\.(xlsx?|csv)$/i.test(d.fileName) ? 0 : 1);
+  return docs.filter((d) => roles.includes(d.role)).sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role) || sheet(a) - sheet(b) || b.createdAt.localeCompare(a.createdAt));
+}
+/** Valor que pode preencher o campo sozinho: um só achado, sem dúvida na leitura. */
+export const sureValue = <T>(fact: { readonly sure: boolean; readonly options: readonly { readonly value: T }[] } | undefined): T | undefined => (fact?.sure ? fact.options[0]?.value : undefined);
 /** Limites de índice em texto curto, para mostrar e para editar um a um. */
 export const INDEX: Readonly<Record<"LG" | "SG" | "LC" | "EG", string>> = { LG: "Liquidez geral", SG: "Solvência geral", LC: "Liquidez corrente", EG: "Endividamento geral" };
 export const limitText = (l: { op: "min" | "max"; strict: boolean }): string => (l.op === "min" ? (l.strict ? "maior que" : "no mínimo") : l.strict ? "menor que" : "no máximo");

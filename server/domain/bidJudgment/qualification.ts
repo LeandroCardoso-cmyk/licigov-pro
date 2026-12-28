@@ -253,6 +253,8 @@ export function analyzeRequirement(i: AnalysisInput): RuleFinding {
       return { ...base, result: "inconclusivo", recommendation: "conferir", checks: [],
         rationale: `Nada foi localizado em ${where}, mas a leitura está incompleta: ${unread} página(s) sem leitura e ${i.unreadDocuments} documento(s) por terminar. Não é possível dizer que o documento falta.` };
     }
+    // Exigência que talvez nem se aplique não vira pedido ao licitante.
+    if (r.applicability === "a_definir") return { ...base, result: "inconclusivo", recommendation: "conferir", checks: [doubt("Aplicabilidade", "A matriz ainda não diz se a exigência se aplica.")], rationale: `Não localizado em ${where}, e a exigência só vale em situação específica. Diga na lista de requisitos se ela se aplica.` };
     return { ...base, result: "nao_localizado", recommendation: "diligencia", checks: [],
       rationale: `Não localizado em ${where}. Isso não prova que o documento não exista: ele pode ter outro nome ou estar em outro arquivo.` };
   }

@@ -16,6 +16,8 @@ export type FindingRow = BidderState["findings"][number];
 export type DocumentView = CentralState["documents"][number];
 export type RequirementView = NonNullable<CentralState["matrix"]>["value"]["requirements"][number];
 export type ItemPreview = Out["previewItems"];
+export type SettingsSuggestion = Out["settingsSuggestions"][number];
+export type SheetFactsView = Out["sheetFacts"];
 export type ReadProgress = Out["readDocument"];
 
 export interface UploadDeps { createSession: ReturnType<typeof trpc.ingestion.createSession.useMutation>["mutateAsync"] }

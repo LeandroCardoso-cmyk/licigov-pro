@@ -30,15 +30,17 @@ function useReader(workspaceId: string) {
         if (p.done || p.status !== "pendente") break;
       }
     } catch (e) { toast.error(reasonOf(e, "A leitura parou. O que já foi lido está guardado; você pode continuar.")); }
-    finally { if (alive.current) setReading(null); await Promise.all([utils.state.invalidate(), utils.bidder.invalidate()]); }
+    finally { if (alive.current) setReading(null); await Promise.all([utils.state.invalidate(), utils.bidder.invalidate(), utils.settingsSuggestions.invalidate(), utils.sheetFacts.invalidate()]); }
   };
   return { start, reading };
 }
 
-export function DocumentsPanel({ workspaceId, processId, bidderKey, documents, roles, canWrite, onOpen, lots = [] }: { lots?: readonly string[]; workspaceId: string; processId: string; bidderKey: string; documents: readonly DocumentView[]; roles: readonly DocumentRole[]; canWrite: boolean; onOpen: (t: Target) => void }) {
+export function DocumentsPanel({ workspaceId, processId, bidderKey, documents, roles, canWrite, onOpen, lots = [], autoRead = null }: { lots?: readonly string[]; /** Documento recém-incluído por outro caminho: a leitura começa sozinha. */ autoRead?: string | null; workspaceId: string; processId: string; bidderKey: string; documents: readonly DocumentView[]; roles: readonly DocumentRole[]; canWrite: boolean; onOpen: (t: Target) => void }) {
   const mine = documents.filter((d) => d.bidderKey === bidderKey), current = mine.filter((d) => !d.superseded);
   const [role, setRole] = useState<DocumentRole>(roles[0]), [replaces, setReplaces] = useState(""), input = useRef<HTMLInputElement>(null);
   const { act, busy } = useAct(), { start, reading } = useReader(workspaceId), [lot, setLot] = useState(""), [answers, setAnswers] = useState<ReadonlySet<string>>(new Set());
+  const started = useRef<string | null>(null);
+  useEffect(() => { if (autoRead && canWrite && started.current !== autoRead && documents.some((d) => d.id === autoRead && d.status === "pendente")) { started.current = autoRead; void start(autoRead); } });
   const answering = role === "reapresentacao", bidder = judgmentApi.bidder.useQuery({ workspaceId, bidderKey }, { enabled: answering && !!bidderKey }), pendings = (bidder.data?.pendings ?? []).map((p) => p.value).filter((p) => isOpenPending(p.state));
   const createSession = trpc.ingestion.createSession.useMutation().mutateAsync, attach = judgmentApi.attachDocument.useMutation(), cancel = judgmentApi.cancelReading.useMutation(), retry = judgmentApi.retryPages.useMutation();
   const send = async (files: FileList | null) => {

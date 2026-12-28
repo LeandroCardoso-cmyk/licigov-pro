@@ -368,4 +368,87 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
     const heavy = await word("pesado.docx", await docxOf("<w:p><w:r><w:t>a</w:t></w:r></w:p>".repeat(1_000_000))), t = Date.now();
     expect(await readAll(w, heavy)).toMatchObject({ status: "falhou", failureCode: "ARQUIVO_PESADO" }); expect(Date.now() - t).toBeLessThan(5000);
   }, 120_000);
+
+  describe("J11 — republicação, retificação parcial e dados reaproveitados", () => {
+    const ACK = "texto neutro de teste";
+    /** Edital lido e matriz conferida, um licitante com certidão boa e FGTS vencido e depois reapresentado. */
+    async function world(n: string) {
+      const op = as("operator"), p = await newProcess(ORG, n), w = (await op.open({ processId: p })).workspaceId;
+      await op.saveSettings({ workspaceId: w, expectedRevision: 0, value: { instrumentTitle: "Edital", noticeNumber: "Pregão 93/2027", referenceDate: "2027-03-10", engineeringWork: false, estimatedValueCents: null, messageLimit: 900, messageLimitSource: "", toleranceCents: 1 } });
+      const edital = await attach(w, p, "edital.pdf", await pdfOf([NOTICE]), "instrumento"); await readAll(w, edital); await op.buildMatrix({ workspaceId: w, expectedRevision: 0 });
+      await op.reviewMatrix({ workspaceId: w, expectedRevision: 1, requirements: (await op.state({ workspaceId: w })).matrix!.value.requirements.map((r) => ({ ...r, applicability: "aplicavel" as const, ambiguities: [] })) });
+      await op.saveBidder({ workspaceId: w, bidderKey: null, expectedRevision: 0, value: { name: "Alfa Sintética Ltda", cnpj: ALFA, size: "demais", lots: [], recentCompany: false } });
+      await readAll(w, await attach(w, p, "habilitacao.pdf", await pdfOf([cndFederal(), crf("01/01/2027", "30/01/2027"), attestation("2.000 m²")]), "habilitacao", A)); await op.analyze({ workspaceId: w, bidderKey: A });
+      const look = () => op.bidder({ workspaceId: w, bidderKey: A }), fgts = (await look()).pendings.find((x) => x.value.requirementTitle.includes("FGTS"))!;
+      await readAll(w, await attach(w, p, "crf-novo.pdf", await pdfOf([crf()]), "reapresentacao", A, null, [fgts.value.code])); await op.analyze({ workspaceId: w, bidderKey: A });
+      const of = async (kind: string) => (await look()).findings.find((f) => f.requirement.kind === kind)!, state = () => op.state({ workspaceId: w });
+      expect((await look()).pendings.find((x) => x.value.code === fgts.value.code)!.value.state).toBe("sanada"); expect((await of("cnd_federal")).effective).toBe("conforme");
+      return { op, p, w, edital, look, of, state, code: fgts.value.code, count: (await state()).matrix!.value.requirements.length };
+    }
+
+    it("edital republicado por inteiro, enviado só como retificação: não duplica, só o item mudado volta à conferência e a pendência sanada não reabre", async () => {
+      const { op, p, w, edital, look, of, state, code, count } = await world("2027/0911");
+      const conferido = await of("cnd_federal"); await op.review({ workspaceId: w, bidderKey: A, items: [{ requirementKey: conferido.requirement.key, findingRevision: conferido.findingRevision, result: "conforme", note: ACK }] });
+      const again = await attach(w, p, "edital-republicado.pdf", await pdfOf([NOTICE.replace("1.500 m²", "2.500 m²")]), "retificacao"); await readAll(w, again);
+      const m = await op.buildMatrix({ workspaceId: w, expectedRevision: 2 });
+      expect(m).toMatchObject({ revision: 3, requirements: count, question: null, replaced: ["edital-republicado.pdf"] }); expect(m.diff).toMatchObject({ added: [], removed: [] }); expect(m.diff!.changed).toHaveLength(1);
+      expect(await state()).toMatchObject({ notices: [{ documentId: again, relation: "substitui", replaces: [edital], byPerson: false }], matrix: { outdated: false } }); expect((await state()).documents.find((d) => d.id === edital)).toMatchObject({ superseded: true, status: "lido" });
+      expect((await look()).findings.filter((f) => f.stale).map((f) => f.requirement.kind)).toEqual(["atestado"]);
+      await op.analyze({ workspaceId: w, bidderKey: A });
+      expect(await of("atestado")).toMatchObject({ effective: "divergencia" }); expect(await of("cnd_federal")).toMatchObject({ effective: "conforme", review: { note: ACK } }); expect((await look()).pendings.find((x) => x.value.code === code)!.value.state).toBe("sanada");
+      // Histórico: as três versões da matriz e a página do edital anterior continuam acessíveis.
+      expect((await rows("SELECT COUNT(*) n FROM judgment_records WHERE workspace_id = ? AND kind = 'matrix'", [w]))[0].n).toBe(3); expect((await op.page({ workspaceId: w, documentId: edital, page: 1 })).text).toContain("1.500 m²");
+      expect(await op.buildMatrix({ workspaceId: w, expectedRevision: 3 })).toMatchObject({ revision: 3, replaced: [] });
+      // Uma pessoa pode desfazer; quem partiu de versão antiga recebe conflito.
+      expect(await fail(op.relateNotice({ workspaceId: w, documentId: again, relation: "complementa", expectedRevision: 0 }))).toBe("CONFLICT");
+      await op.relateNotice({ workspaceId: w, documentId: again, relation: "complementa", expectedRevision: 1 }); expect(await state()).toMatchObject({ notices: [{ relation: "complementa", byPerson: true, revision: 2 }], matrix: { outdated: true } });
+      expect((await of("cnd_federal")).stale).toBe(true);
+      await op.relateNotice({ workspaceId: w, documentId: again, relation: "substitui", expectedRevision: 2 }); expect((await state()).notices[0]).toMatchObject({ relation: "substitui", replaces: [edital], byPerson: true });
+      await op.buildMatrix({ workspaceId: w, expectedRevision: 3 }); expect((await state()).matrix!.value.requirements).toHaveLength(count);
+    }, 90_000);
+
+    it("retificação de um item: só ele fica por conferir; alcance desconhecido segura tudo; sanada não reabre em nenhum caso", async () => {
+      const { op, p, w, look, of, state, code, count } = await world("2027/0912"), effect = async () => Object.fromEntries((await look()).findings.map((f) => [f.requirement.kind, f.effective]));
+      await readAll(w, await attach(w, p, "errata-1.pdf", await pdfOf(["ERRATA Nº 01\n16.7. Atestado de capacidade técnica que comprove a execução de no mínimo 1.800 m² de pavimentação, admitido o somatório de atestados."]), "retificacao"));
+      expect(await op.buildMatrix({ workspaceId: w, expectedRevision: 2 })).toMatchObject({ requirements: count, question: null, replaced: [], diff: { added: [], removed: [] } });
+      expect((await look()).findings.filter((f) => f.stale).map((f) => f.requirement.kind)).toEqual(["atestado"]); await op.analyze({ workspaceId: w, bidderKey: A });
+      expect(await effect()).toMatchObject({ cnd_federal: "conforme", crf_fgts: "conforme", atestado: "inconclusivo" }); expect((await of("atestado")).finding.checks.some((c) => c.outcome === "duvida" && c.detail.includes("A retificação trocou o texto deste item"))).toBe(true); expect((await look()).pendings.find((x) => x.value.code === code)!.value.state).toBe("sanada");
+      await readAll(w, await attach(w, p, "errata-2.pdf", await pdfOf(["ERRATA Nº 02\nFicam alterados todos os prazos de validade das certidões, onde couber."]), "retificacao")); await op.buildMatrix({ workspaceId: w, expectedRevision: 3 }); await op.analyze({ workspaceId: w, bidderKey: A });
+      expect(Object.values(await effect())).not.toContain("conforme"); expect((await look()).pendings.find((x) => x.value.code === code)!.value.state).toBe("sanada");
+      await op.reviewMatrix({ workspaceId: w, expectedRevision: 4, requirements: (await state()).matrix!.value.requirements.map((r) => ({ ...r, ambiguities: [] })) }); await op.analyze({ workspaceId: w, bidderKey: A });
+      // Resta só a semelhança do objeto, que sempre depende de pessoa.
+      expect(await effect()).toMatchObject({ cnd_federal: "conforme", crf_fgts: "conforme" }); expect((await of("atestado")).finding.checks.filter((c) => c.outcome !== "ok").map((c) => c.label)).toEqual(["Semelhança do objeto"]); expect((await look()).pendings.find((x) => x.value.code === code)!.value.state).toBe("sanada");
+    }, 90_000);
+
+    it("caso duvidoso: pergunta uma vez, não grava nada antes da resposta e a resposta vale para as próximas montagens", async () => {
+      const { op, p, w, state, count } = await world("2027/0913"), half = await attach(w, p, "edital-parte.pdf", await pdfOf([NOTICE.split("\n").slice(0, 10).join("\n")]), "retificacao"); await readAll(w, half);
+      const before = (await rows("SELECT COUNT(*) n FROM judgment_records WHERE workspace_id = ?", [w]))[0].n, asked = await op.buildMatrix({ workspaceId: w, expectedRevision: 2 });
+      expect(asked).toMatchObject({ revision: 2, question: { documentId: half, fileName: "edital-parte.pdf", replaces: [{ fileName: "edital.pdf" }], revision: 0 } }); expect((await rows("SELECT COUNT(*) n FROM judgment_records WHERE workspace_id = ?", [w]))[0].n).toBe(before);
+      const both = await Promise.all((["complementa", "substitui"] as const).map((relation) => fail(op.relateNotice({ workspaceId: w, documentId: half, relation, expectedRevision: 0 })))); expect(both.sort()).toEqual(["CONFLICT", "SEM_ERRO"]);
+      if ((await state()).notices[0].relation === "substitui") await op.relateNotice({ workspaceId: w, documentId: half, relation: "complementa", expectedRevision: 1 });
+      expect(await op.buildMatrix({ workspaceId: w, expectedRevision: 2 })).toMatchObject({ question: null, requirements: count });
+    }, 90_000);
+
+    it("edital inteiro depois de uma errata é pergunta; reanalisar antes de remontar a lista não apaga a conferência", async () => {
+      const { op, p, w, state, of } = await world("2027/0915"), conferido = await of("cnd_federal"); await op.review({ workspaceId: w, bidderKey: A, items: [{ requirementKey: conferido.requirement.key, findingRevision: conferido.findingRevision, result: "conforme", note: ACK }] });
+      await readAll(w, await attach(w, p, "errata.pdf", await pdfOf(["ERRATA Nº 01\nNo item 16.7, onde se lê 1.500 m², leia-se 1.800 m²."]), "retificacao"));
+      await op.analyze({ workspaceId: w, bidderKey: A }); expect(await of("cnd_federal")).toMatchObject({ stale: true, findingRevision: conferido.findingRevision, review: { note: ACK } }); expect((await state()).matrix!.outdated).toBe(true);
+      await op.buildMatrix({ workspaceId: w, expectedRevision: 2 }); await op.analyze({ workspaceId: w, bidderKey: A }); expect(await of("cnd_federal")).toMatchObject({ stale: false, effective: "conforme", review: { note: ACK } });
+      const again = await attach(w, p, "edital-de-novo.pdf", await pdfOf([NOTICE]), "retificacao"); await readAll(w, again);
+      expect(await op.buildMatrix({ workspaceId: w, expectedRevision: 3 })).toMatchObject({ revision: 3, question: { documentId: again } }); expect((await state()).notices).toEqual([]);
+    }, 90_000);
+
+    it("sugestões com origem não gravam nada; rotas novas respeitam papel, órgão e licitante", async () => {
+      const { op, p, w, edital } = await world("2027/0914"), v = as("viewer"), x = as("operator", ORG_X), cover = "EDITAL DE CONCORRÊNCIA ELETRÔNICA Nº 07/2027\nObjeto: execução de obra de pavimentação por empreitada por preço unitário.\nAbertura da sessão pública: 10/03/2027 às 9h.\nValor total estimado: R$ 260.000,00.";
+      await op.saveBidder({ workspaceId: w, bidderKey: null, expectedRevision: 0, value: { name: "Beta Sintética Ltda", cnpj: BETA, size: "demais", lots: [], recentCompany: false } });
+      await readAll(w, await attach(w, p, "edital-capa.pdf", await pdfOf([cover, NOTICE]), "instrumento", "", edital)); await readAll(w, await attach(w, p, "orcamento.pdf", await pdfOf(["Orçamento sintético de referência do certame.\nBDI: 25,00%\nData-base: SINAPI 10/2026"]), "orcamento")); await readAll(w, await attach(w, p, "planilha-alfa.pdf", await pdfOf(["Planilha orçamentária sintética do licitante, sem valor real.\nBDI: 28,00%"]), "planilha", A));
+      const before = (await rows("SELECT COUNT(*) n FROM judgment_records WHERE workspace_id = ?", [w]))[0].n;
+      const s = await v.settingsSuggestions({ workspaceId: w }); expect(Object.fromEntries(s.map((f) => [f.field, f.sure && f.options[0].value]))).toEqual({ noticeNumber: "Concorrência 07/2027", referenceDate: "2027-03-10", estimatedValueCents: 26_000_000, engineeringWork: true });
+      expect(await v.sheetFacts({ workspaceId: w, bidderKey: "" })).toMatchObject({ bdiPercent: { sure: true, options: [{ value: "25", source: { fileName: "orcamento.pdf", page: 1 } }] }, priceBase: { options: [{ value: "SINAPI 10/2026" }] } });
+      expect((await v.sheetFacts({ workspaceId: w, bidderKey: A })).bdiPercent!.options.map((o) => o.value)).toEqual(["28"]); expect((await v.sheetFacts({ workspaceId: w, bidderKey: B })).bdiPercent).toBeUndefined();
+      expect((await rows("SELECT COUNT(*) n FROM judgment_records WHERE workspace_id = ?", [w]))[0].n).toBe(before);
+      expect(await fail(v.relateNotice({ workspaceId: w, documentId: edital, relation: "substitui", expectedRevision: 0 }))).toBe("FORBIDDEN");
+      expect(new Set(await fails([x.settingsSuggestions({ workspaceId: w }), x.sheetFacts({ workspaceId: w, bidderKey: "" }), x.sheetFacts({ workspaceId: w, bidderKey: A }), x.relateNotice({ workspaceId: w, documentId: edital, relation: "substitui", expectedRevision: 0 }), op.relateNotice({ workspaceId: w, documentId: edital, relation: "substitui", expectedRevision: 0 }), op.sheetFacts({ workspaceId: w, bidderKey: "L99999999999999" })]))).toEqual(new Set(["NOT_FOUND"]));
+    }, 90_000);
+  });
 });
