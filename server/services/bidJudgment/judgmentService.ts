@@ -395,7 +395,7 @@ async function gapsOf(c: Central, bidderKey: string, kind: DraftKind): Promise<s
   const v = coverageOf(c, docs, states); add(v.unread, "página sem leitura", "páginas sem leitura"); add(v.pendingDocuments, "documento por terminar de ler", "documentos por terminar de ler");
   return out;
 }
-export async function generateDraft(scope: Scope, p: { bidderKey: string; kind: DraftKind; codes: readonly string[] | null; expectedRevision: number; replaceEdited: boolean }, actor: Actor): Promise<{ revision: number; draft: JudgmentDraft }> {
+export async function generateDraft(scope: Scope, p: { bidderKey: string; kind: DraftKind; codes: readonly string[] | null; expectedRevision: number; replaceEdited: boolean }, actor: Actor): Promise<{ revision: number; draft: JudgmentDraft; /** Pontos fiscais que a regra deixou para a pessoa escolher; vazio quando ela mesma escolheu os pontos. */ fiscalHeld: { codes: string[]; note: string } | null }> {
   const c = await loadCentral(scope), bidder = bidderOf(c, p.bidderKey), settings = settingsOf(c), comparison = comparisonOf(c, p.bidderKey), engineering = engineeringOf(c, p.bidderKey);
   const qualification = openPendings(c, p.bidderKey).map(pointOfPending), offer = pointsOfProposal(comparison, engineering);
   if (isProposalDraft(p.kind) && !comparison && !engineering) throw precondition("Informe a proposta antes de montar esta minuta: sem comparação, não há o que relatar.");
@@ -415,7 +415,8 @@ export async function generateDraft(scope: Scope, p: { bidderKey: string; kind: 
   const draft: JudgmentDraft = { kind: p.kind, bidderKey: p.bidderKey, pendingCodes: points.map((x) => x.code), full: fullDraft(input), short: short.parts.join(PART_SEPARATOR), omitted: [...short.omitted], editedByPerson: false };
   const checked = draftSchema.safeParse(draft); if (!checked.success) throw precondition("O texto ficou grande demais. Escolha menos pontos e monte de novo.");
   await appendRecords(scope, [rec(KIND.draft, key, p.expectedRevision, checked.data, "regra")], actor);
-  return { revision: p.expectedRevision + 1, draft };
+  const held = p.codes ? [] : [...fiscal].filter((x) => !draft.pendingCodes.includes(x)).sort();
+  return { revision: p.expectedRevision + 1, draft, fiscalHeld: held.length ? { codes: held, note: fiscalNoteOf(c, p.bidderKey) } : null };
 }
 export async function saveDraft(scope: Scope, p: { bidderKey: string; kind: DraftKind; full: string; short: string; expectedRevision: number }, actor: Actor): Promise<{ revision: number }> {
   const c = await loadCentral(scope), old = c.drafts.get(`${p.bidderKey}:${p.kind}`); if (!old) throw notFound("Gere a minuta antes de editar.");

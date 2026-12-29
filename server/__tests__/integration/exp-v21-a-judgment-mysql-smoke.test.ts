@@ -491,6 +491,24 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
       const auto = (await draft(op, w, null, 0)).draft.pendingCodes; expect(auto.some((x) => early.includes(x))).toBe(false); expect(auto.length).toBe(other.length);
     }, 90_000);
 
+    it("assistente conectado: avisa o ponto fiscal que ficou de fora, por licitante e lote, e a repetição devolve o mesmo aviso", async () => {
+      const { op, p, w, early, other } = await legacy("2027/0925", NOTICE), { findTool } = await import("../../mcp/tools"), { executeTool, defaultIdempotency } = await import("../../services/mcp/toolExecutor"), tool = findTool("preparar_diligencia")!;
+      const saved = (await op.state({ workspaceId: w })).bidders.find((x) => x.key === A)!; await op.saveBidder({ workspaceId: w, bidderKey: A, expectedRevision: saved.revision, value: { ...saved.value, lots: ["Lote 1", "Lote 2"] } });
+      const fact = (bidderKey: string, lot: string) => op.declareFact({ workspaceId: w, expectedRevision: 0, fact: { type: "aceitacao", bidderKey, lot, authority: "Agente sintético", date: "2027-03-11", reference: "Ata sintética, item 5", valueCents: null } });
+      await op.saveBidder({ workspaceId: w, bidderKey: null, expectedRevision: 0, value: { name: "Beta Sintética Ltda", cnpj: BETA, size: "demais", lots: ["Lote 2"], recentCompany: false } }); await fact(A, "Lote 1"); await fact(B, "Lote 2");
+      const run = (role: "operator" | "viewer", org: number, chave: string) => { const id = U[`${org}:${role}`]; return executeTool({ store: { appendLog: async () => undefined, touchConnection: async () => undefined }, idempotency: defaultIdempotency }, { user: { id, role: "user", name: "Ator sintético", email: "a@teste.local" }, connection: { id: `c-${id}`, organizationId: org, userId: id, clientId: "teste", clientName: "Teste" }, scopes: ["processos:preparar"] } as any, tool, { processo_id: p, licitante: A, chave_idempotencia: chave }, { correlationId: `corr-j12-${++seq}` }); };
+      const key = `j12-${RUN}-aviso-fiscal`;
+      expect([(await run("operator", ORG_X, `${key}-x`)).content.erro, (await run("viewer", ORG, `${key}-v`)).content.erro]).toEqual(["NOT_FOUND", "FORBIDDEN"]);
+      const first = await run("operator", ORG, key), again = await run("operator", ORG, key), c = first.content as any;
+      expect(first.isError, JSON.stringify(c)).toBe(false); expect(c).toMatchObject({ licitante: A, pendencias_fiscais_fora: early, repetida: false }); expect([...c.pendencias_incluidas].sort()).toEqual([...other].sort());
+      // O aviso é o texto da própria Central, inteiro: nada de regra jurídica escrita de novo aqui.
+      expect(c.aviso_regularidade_fiscal).toBe((await op.sequence({ workspaceId: w })).fiscalNotes[A]); expect(c.aviso_regularidade_fiscal).toContain("registrada para: Lote 1. Sem aceitação registrada especificamente para: Lote 2."); expect(c.orientacao).toContain("pendência fiscal fora");
+      expect(again.content).toEqual({ ...c, repetida: true }); expect((await run("operator", ORG, `${key}-2`)).content.erro).toBe("CONFLICT");
+      const after = await op.bidder({ workspaceId: w, bidderKey: A }); expect(after.pendings.filter((x) => early.includes(x.value.code)).every((x) => x.value.state === "aberta")).toBe(true);
+      const mine = after.drafts.find((d) => d.value.kind === "diligencia")!; expect(mine.revision).toBe(1);
+      expect((await op.generateDraft({ workspaceId: w, bidderKey: A, kind: "diligencia", codes: [...early, ...other], expectedRevision: 1, replaceEdited: false })).fiscalHeld).toBeNull();
+    }, 90_000);
+
     it("inversão prevista no edital: habilitação primeiro, regularidade fiscal só por escolha da pessoa", async () => {
       const { op, p, w, edital, early, other } = await legacy("2027/0922", `${NOTICE}\n${INVERTS}`), s = await op.sequence({ workspaceId: w });
       expect(s).toMatchObject({ order: "invertida", status: "definida", sources: [{ documentId: edital, page: 1 }] });

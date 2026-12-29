@@ -2,7 +2,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isFiscal, judgmentNote, readNoticePhases, resolveSequence, type CertameDecision, type SequenceInput } from "../../domain/bidJudgment/phaseSequence";
+import { safeText } from "../../domain/mcp/output";
+import { FISCAL_RULE, isFiscal, judgmentNote, readNoticePhases, resolveSequence, type CertameDecision, type SequenceInput } from "../../domain/bidJudgment/phaseSequence";
 import type { PageText } from "../../domain/bidJudgment/types";
 import { orderOf, pickCodes, tabsFor } from "../../../client/src/components/judgment/view";
 
@@ -122,6 +123,10 @@ describe("regularidade fiscal e navegação", () => {
   it("rótulo de lote não formata o texto e lista longa é resumida", () => {
     expect(judgmentNote({ lots: [] }, [fact("aceitacao", "Lote 1\n# DECISÃO")])).not.toContain("\n");
     expect(judgmentNote({ lots: Array.from({ length: 40 }, (_, k) => `Lote ${k + 1}`) }, [fact("aceitacao", "Lote 1")])).toContain("e mais 29");
+  });
+  it("o maior aviso possível cabe inteiro na resposta do assistente", () => {
+    const lots = Array.from({ length: 30 }, (_, k) => `${"Lote de pavimentação sintética X".repeat(2).slice(0, 36)} ${k + 10}`), facts = lots.slice(0, 15).flatMap((l) => [fact("aceitacao", l), fact("desclassificacao", l)]);
+    const note = `${FISCAL_RULE} ${judgmentNote({ lots }, [...facts, fact("aceitacao")])}`; expect(note.length).toBeGreaterThan(1500); expect(safeText(note, 2500)).toBe(note);
   });
   it("aceitação sem lote fica a conferir, e nenhuma aceitação vira classificação final", () => {
     const n = judgmentNote({ lots: ["Lote 1", "Lote 2"] }, [fact("aceitacao")]); expect(n).toContain("sem indicar lote ou item"); expect(n).toContain("Aceitação não comprova a classificação final."); expect(n).toContain(RANK);
