@@ -46,11 +46,14 @@ const usageOf = (r: Row): AiUsage => ({ calls: num(r.calls), costMicroUsd: num(r
 
 interface UsageCell { readonly month: string; readonly organizationId: number | null; readonly provider: string; readonly usage: AiUsage }
 
+/** Restrição de órgão aplicada DENTRO da consulta, antes de agregar. Sem órgão, a leitura é a da plataforma inteira (visão do Owner). */
+const onlyOrganization = (column: string, organizationId?: number): SQL => (organizationId === undefined ? sql`` : sql` AND ${sql.raw(column)} = ${organizationId}`);
+
 /** Uma leitura do medidor serve a todos os painéis: mês × órgão × provedor. */
-async function loadUsage(from: string, until: string): Promise<UsageCell[]> {
+async function loadUsage(from: string, until: string, organizationId?: number): Promise<UsageCell[]> {
   const month = sql`DATE_FORMAT(l.created_at, '%Y-%m')`;
   return (await rows(await requireControlCenterDb(), sql`SELECT ${month} month, l.organization_id, l.provider, ${USAGE}
-    FROM ai_usage_ledger l WHERE l.created_at >= ${start(from)} AND l.created_at < ${start(addMonths(until, 1))}
+    FROM ai_usage_ledger l WHERE l.created_at >= ${start(from)} AND l.created_at < ${start(addMonths(until, 1))}${onlyOrganization("l.organization_id", organizationId)}
     GROUP BY ${month}, l.organization_id, l.provider`)).map((r) => ({
     month: String(r.month), organizationId: r.organization_id == null ? null : num(r.organization_id), provider: text(r.provider) ?? "desconhecido", usage: usageOf(r),
   }));
@@ -73,16 +76,16 @@ const single = (column: string): SQL => {
 const linkedProvenance = (month: string, organizationId?: number): SQL => sql`(SELECT p.organization_id, p.correlation_id, p.task,
     ${single("business_domain")} module, ${single("stage")} stage, ${single("process_id")} process_id
   FROM cognitive_provenance p
-  WHERE p.correlation_id <> '' AND p.is_replay = 0 AND p.created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND p.created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY)${organizationId === undefined ? sql`` : sql` AND p.organization_id = ${organizationId}`}
+  WHERE p.correlation_id <> '' AND p.is_replay = 0 AND p.created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND p.created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY)${onlyOrganization("p.organization_id", organizationId)}
   GROUP BY p.organization_id, p.correlation_id, p.task)`;
 
 /** Execuções que produziram saída no mês (degradada também consome IA) e quantas delas não têm linha no medidor. */
-async function loadMeteringCoverage(month: string) {
+async function loadMeteringCoverage(month: string, organizationId?: number) {
   const [r] = await rows(await requireControlCenterDb(), sql`SELECT COUNT(*) executions, COALESCE(SUM(l.n IS NULL), 0) missing FROM
     (SELECT organization_id, correlation_id, task FROM cognitive_provenance WHERE created_at >= ${start(month)} AND created_at < ${start(addMonths(month, 1))}
-       AND is_replay = 0 AND execution_mode = 'cognitive' AND execution_status IN ('completed', 'completed_degraded') AND correlation_id <> '' GROUP BY organization_id, correlation_id, task) p
+       AND is_replay = 0 AND execution_mode = 'cognitive' AND execution_status IN ('completed', 'completed_degraded') AND correlation_id <> ''${onlyOrganization("organization_id", organizationId)} GROUP BY organization_id, correlation_id, task) p
     LEFT JOIN (SELECT organization_id, correlation_id, task, COUNT(*) n FROM ai_usage_ledger
-       WHERE created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY) GROUP BY organization_id, correlation_id, task) l
+       WHERE created_at >= DATE_SUB(${start(month)}, INTERVAL 1 DAY) AND created_at < DATE_ADD(${start(addMonths(month, 1))}, INTERVAL 1 DAY)${onlyOrganization("organization_id", organizationId)} GROUP BY organization_id, correlation_id, task) l
       ON l.organization_id = p.organization_id AND l.correlation_id = p.correlation_id AND l.task = p.task`);
   return { executions: num(r?.executions), missing: num(r?.missing) };
 }
@@ -91,20 +94,19 @@ async function loadMeteringCoverage(month: string) {
 export async function getAiBreakdown(month: string, organizationId?: number) {
   const db = await requireControlCenterDb();
   const until = start(addMonths(month, 1));
-  const org = (alias: string, column = "organization_id") => (organizationId === undefined ? sql`` : sql` AND ${sql.raw(`${alias}.\`${column}\``)} = ${organizationId}`);
   const [detail, latency, outcomes, coverage, cells] = await Promise.all([
     rows(db, sql`SELECT l.task, v.module, v.stage, v.process_id, l.organization_id, o.nome organization_name, l.provider, l.model, ${USAGE},
         COALESCE(SUM(l.input_tokens), 0) input_tokens, COALESCE(SUM(l.output_tokens), 0) output_tokens
       FROM ai_usage_ledger l LEFT JOIN ${linkedProvenance(month, organizationId)} v ON v.organization_id = l.organization_id AND v.correlation_id = l.correlation_id AND v.task = l.task
       LEFT JOIN organizations o ON o.id = l.organization_id
-      WHERE l.created_at >= ${start(month)} AND l.created_at < ${until}${org("l")}
+      WHERE l.created_at >= ${start(month)} AND l.created_at < ${until}${onlyOrganization("l.organization_id", organizationId)}
       GROUP BY l.task, v.module, v.stage, v.process_id, l.organization_id, o.nome, l.provider, l.model`),
     rows(db, sql`SELECT x.task, COUNT(*) n, AVG(x.latency_ms) average, MAX(x.latency_ms) slowest FROM cognitive_observability x
-      WHERE x.created_at >= ${start(month)} AND x.created_at < ${until} AND x.latency_ms > 0 AND x.execution_status IN ('completed', 'completed_degraded')${org("x", "tenant_id")} GROUP BY x.task`),
+      WHERE x.created_at >= ${start(month)} AND x.created_at < ${until} AND x.latency_ms > 0 AND x.execution_status IN ('completed', 'completed_degraded')${onlyOrganization("x.tenant_id", organizationId)} GROUP BY x.task`),
     rows(db, sql`SELECT p.task, COALESCE(SUM(p.execution_status = 'failed'), 0) failed, COALESCE(SUM(p.is_replay = 1), 0) reused FROM cognitive_provenance p
-      WHERE p.created_at >= ${start(month)} AND p.created_at < ${until}${org("p")} GROUP BY p.task`),
-    loadMeteringCoverage(month),
-    loadUsage(addMonths(month, -5), month),
+      WHERE p.created_at >= ${start(month)} AND p.created_at < ${until}${onlyOrganization("p.organization_id", organizationId)} GROUP BY p.task`),
+    loadMeteringCoverage(month, organizationId),
+    loadUsage(addMonths(month, -5), month, organizationId),
   ]);
 
   interface Group { usage: AiUsage; inputTokens: number; outputTokens: number }
@@ -120,15 +122,14 @@ export async function getAiBreakdown(month: string, organizationId?: number) {
   const names = new Map(detail.map((r) => [text(r.organization_id), text(r.organization_name)]));
   const processes = group((r) => (r.process_id == null ? null : `${String(r.organization_id)}:${String(r.process_id)}`)).filter((g) => g.key !== null);
   const linkedCost = processes.reduce((s, g) => s + g.usage.costMicroUsd, 0);
-  const scoped = organizationId === undefined ? cells : cells.filter((c) => c.organizationId === organizationId);
   const latencyOf = new Map(latency.map((r) => [String(r.task), { samples: num(r.n), averageMs: Math.round(num(r.average)), slowestMs: num(r.slowest) }]));
   const outcomeOf = new Map(outcomes.map((r) => [String(r.task), { failed: num(r.failed), reused: num(r.reused) }]));
   const tasks = group((r) => text(r.task));
   const withoutCalls = [...outcomeOf].filter(([t, o]) => o.failed + o.reused > 0 && !tasks.some((x) => x.key === t)).map(([t]) => ({ key: t as string | null, usage: NO_USAGE, inputTokens: 0, outputTokens: 0 }));
 
   return {
-    month, total: sumUsage(scoped.filter((c) => c.month === month)),
-    history: Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5)).map((m) => ({ month: m, usage: sumUsage(scoped.filter((c) => c.month === m)) })),
+    month, total: sumUsage(cells.filter((c) => c.month === month)),
+    history: Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5)).map((m) => ({ month: m, usage: sumUsage(cells.filter((c) => c.month === m)) })),
     byTask: [...tasks, ...withoutCalls].map((g) => ({
       ...g, label: taskLabel(g.key), latency: latencyOf.get(g.key ?? "") ?? null, failed: outcomeOf.get(g.key ?? "")?.failed ?? 0, reused: outcomeOf.get(g.key ?? "")?.reused ?? 0,
     })),
@@ -142,6 +143,18 @@ export async function getAiBreakdown(month: string, organizationId?: number) {
     },
     metering: coverage,
   };
+}
+
+/**
+ * Consumo de IA de UM órgão, sem caminho para a visão global: o identificador é obrigatório, conferido no banco antes de qualquer
+ * agregação e aplicado na origem de todas as leituras. Órgão inexistente devolve `null`. A resposta não traz lista de órgãos.
+ */
+export async function getOrganizationAiUsage(month: string, organizationId: number) {
+  if (!Number.isSafeInteger(organizationId) || organizationId <= 0) throw new Error("Consumo por órgão exige um identificador válido.");
+  const [org] = await rows(await requireControlCenterDb(), sql`SELECT id, nome FROM organizations WHERE id = ${organizationId}`);
+  if (!org) return null;
+  const { byOrganization: _omitted, ...usage } = await getAiBreakdown(month, organizationId);
+  return { organization: { id: num(org.id), name: String(org.nome) }, ...usage };
 }
 
 // ─── Livro comercial ────────────────────────────────────────────────────────

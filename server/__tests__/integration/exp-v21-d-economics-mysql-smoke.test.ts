@@ -5,10 +5,11 @@
  * rebaixados e devolvidos no fim, como nos demais testes do Control Center. MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED.
  */
 import mysql from "mysql2/promise";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { runMigrations } from "../../bootstrap";
+import { requireControlCenterDb } from "../../db/controlCenterShared";
 import { recordAiUsage } from "../../services/aiUsageMeter";
-import { getAiBreakdown, getClientProfile, getClientsEconomics, getConsolidated, getEconomicSnapshot, getReconciliation, loadExpenseBook } from "../../db/controlCenterEconomics";
+import { getAiBreakdown, getClientProfile, getClientsEconomics, getConsolidated, getEconomicSnapshot, getOrganizationAiUsage, getReconciliation, loadExpenseBook } from "../../db/controlCenterEconomics";
 
 const ORGS = [998441, 998442, 998443, 998444, 998445];
 const NOW = new Date("2031-06-15T15:00:00Z");
@@ -35,10 +36,10 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — economia gerencia
     return conn.execute(`INSERT INTO ai_usage_ledger (organization_id, source, task, provider, model, usage_reported, input_tokens, output_tokens, cost_micro_usd, correlation_id, created_at) VALUES (?, 'cognitive_task', ?, ?, ?, ?, 100, 50, ?, ?, ?)`,
       [org, o.task, o.provider, o.model, o.reported, o.cost, o.corr, `${o.month}-${o.day} 12:00:00.000`]).then(() => o.corr);
   };
-  const provenance = (org: number, corr: string, over: Partial<{ domain: string | null; process: string | null; stage: string | null; status: string; replay: number; task: string }> = {}) => {
-    const o = { domain: "processo_licitatorio" as string | null, process: "501" as string | null, stage: "etp" as string | null, status: "completed", replay: 0, task: "GENERATE_DOCUMENT", ...over };
+  const provenance = (org: number, corr: string, over: Partial<{ domain: string | null; process: string | null; stage: string | null; status: string; replay: number; task: string; month: string }> = {}) => {
+    const o = { domain: "processo_licitatorio" as string | null, process: "501" as string | null, stage: "etp" as string | null, status: "completed", replay: 0, task: "GENERATE_DOCUMENT", month: MONTH, ...over };
     return conn.execute(`INSERT INTO cognitive_provenance (id, organization_id, correlation_id, task, execution_status, is_replay, business_domain, process_id, stage, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [key().slice(-24), org, corr, o.task, o.status, o.replay, o.domain, o.process, o.stage, `${MONTH}-10 12:00:00.000`]);
+      [key().slice(-24), org, corr, o.task, o.status, o.replay, o.domain, o.process, o.stage, `${o.month}-10 12:00:00.000`]);
   };
   const expense = (over: Record<string, unknown> = {}) => ({
     vendor: "Fornecedor Sintético", description: "Hospedagem", category: "infraestrutura", behavior: "fixed", recurrence: "recurring", clientId: null, aiProvider: null, currency: "BRL",
@@ -222,7 +223,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — economia gerencia
 
   it("todas as leituras respondem pela rota para quem tem a capacidade e recusam administrador de órgão e equipe sem ela", async () => {
     const reads = (cc: any): Array<() => Promise<unknown>> => [
-      () => cc.economics.consolidated(), () => cc.economics.aiBreakdown({ month: MONTH }), () => cc.economics.clients({ month: MONTH }), () => cc.economics.client({ clientId: clients[0] }),
+      () => cc.economics.consolidated(), () => cc.economics.aiBreakdown({ month: MONTH }), () => cc.economics.organizationAiUsage({ month: MONTH, organizationId: ORGS[0] }), () => cc.economics.clients({ month: MONTH }), () => cc.economics.client({ clientId: clients[0] }),
       () => cc.economics.expenses.list(), () => cc.economics.scenarioDefaults(), () => cc.economics.reconciliation({ month: MONTH }),
       () => cc.economics.simulate({ clients: [5], ticket: "1.500,00", aiMicroUsdPerClient: 1, fxRate: "5", usageChangePercent: 0, tariffChangePercent: 0, supportPerClient: "0", otherVariablePerClient: "0", fixed: "0" }),
     ];
@@ -265,6 +266,73 @@ describe.skipIf(!process.env.DATABASE_URL)("Control Center — economia gerencia
     expect(seen).toContain('"calls":2');
     expect(seen).toContain('"unmeteredCalls":1');
     await conn.query("DELETE FROM ai_usage_ledger WHERE organization_id = ? AND created_at < '2031-01-01'", [ORGS[0]]);
+  });
+
+  it("entrada de um órgão: totais, cobertura, série e detalhes só dele, restritos já na consulta", async () => {
+    const month = "2031-09";
+    const [a, b] = ORGS;
+    const both = async (org: number, o: { cost: number; model: string; task: string; stage: string; process: string }) => {
+      await provenance(org, await call(org, { month, cost: o.cost, model: o.model, task: o.task }), { month, task: o.task, stage: o.stage, process: o.process });
+    };
+    // A: 2 medidas, 1 sem tokens, 1 sem tarifa, 1 execução sem medição. B: 1 medida e 4 sem medição. E uma chamada sem órgão.
+    await both(a, { cost: 1_110_001, model: "modelo-exclusivo-a", task: "GENERATE_DOCUMENT", stage: "etapa-a", process: "proc-a" });
+    await both(a, { cost: 2_220_002, model: "modelo-exclusivo-a", task: "GENERATE_DOCUMENT", stage: "etapa-a", process: "proc-a" });
+    await call(a, { month, cost: null, reported: 0, model: "modelo-exclusivo-a" });
+    await call(a, { month, cost: null, model: "modelo-a-sem-tarifa" });
+    await call(a, { month: "2031-08", cost: 330_003, model: "modelo-exclusivo-a" });
+    await provenance(a, key(), { month, stage: "etapa-a", process: "proc-a" });
+    await both(b, { cost: 7_770_007, model: "modelo-exclusivo-b", task: "RISK_ANALYSIS", stage: "etapa-b", process: "proc-b" });
+    await call(b, { month: "2031-08", cost: 8_880_008, model: "modelo-exclusivo-b" });
+    for (let i = 0; i < 4; i++) await provenance(b, key(), { month, task: "RISK_ANALYSIS", stage: "etapa-b", process: "proc-b" });
+    await call(null, { month, cost: 9_990_009, model: "modelo-sem-orgao" });
+    for (const [org, task, ms] of [[a, "GENERATE_DOCUMENT", 1100], [b, "RISK_ANALYSIS", 7700]] as const) {
+      await conn.execute("INSERT INTO cognitive_observability (id, tenant_id, correlation_id, task, latency_ms, execution_status, created_at) VALUES (?, ?, ?, ?, ?, 'completed', ?)", [key().slice(-20), org, key(), task, ms, `${month}-10 12:00:00.000`]);
+    }
+
+    const spy = vi.spyOn(await requireControlCenterDb(), "execute");
+    const cc = await caller("owner");
+    const read = async (organizationId: number) => {
+      spy.mockClear();
+      const answer = await cc.economics.organizationAiUsage({ month, organizationId });
+      // O que o MySQL devolveu ao servidor, antes de qualquer cálculo: se outro órgão aparecesse aqui, o corte seria tardio.
+      const fetched = JSON.stringify(await Promise.all(spy.mock.results.map(async (r) => (await r.value)[0])));
+      return { answer, fetched, queries: spy.mock.calls.length, wire: JSON.stringify(answer) };
+    };
+    try {
+      const A = await read(a);
+      expect(A.queries).toBe(6);
+      expect(A.answer.organization).toEqual({ id: a, name: "Órgão SINTÉTICO D1" });
+      expect(A.answer.total).toEqual({ calls: 4, costMicroUsd: 3_330_003, unpricedCalls: 1, unmeteredCalls: 1 });
+      expect(A.answer.metering).toEqual({ executions: 3, missing: 1 });
+      expect(A.answer.history.map((h: any) => h.usage.costMicroUsd).slice(-2)).toEqual([330_003, 3_330_003]);
+      expect(A.answer.linkedProcesses).toMatchObject({ count: 1, averageMicroUsd: 3_330_003 });
+      expect(A.answer.byTask).toMatchObject([{ key: "GENERATE_DOCUMENT", usage: { calls: 4 }, latency: { samples: 1, slowestMs: 1_100 } }]);
+      expect(A.answer).not.toHaveProperty("byOrganization");
+      const B = await read(b);
+      expect(B.answer.total).toEqual({ calls: 1, costMicroUsd: 7_770_007, unpricedCalls: 0, unmeteredCalls: 0 });
+      expect(B.answer.metering).toEqual({ executions: 5, missing: 4 });
+      const all = await cc.economics.aiBreakdown({ month }); // a visão do Owner continua somando tudo
+      expect(all.total).toMatchObject({ calls: 6, costMicroUsd: 21_090_019 });
+      expect(all.metering).toEqual({ executions: 8, missing: 5 });
+      expect((await cc.economics.aiBreakdown({ month, organizationId: a })).metering).toEqual({ executions: 3, missing: 1 });
+
+      for (const text of [A.wire, A.fetched]) expect(text).not.toMatch(new RegExp(`${b}|SINTÉTICO D2|exclusivo-b|etapa-b|proc-b|RISK_ANALYSIS|777000|888000|999000|2109001|modelo-sem-orgao|7700`));
+      for (const text of [B.wire, B.fetched]) expect(text).not.toMatch(new RegExp(`${a}|SINTÉTICO D1|exclusivo-a|etapa-a|proc-a|GENERATE_DOCUMENT"|111000|222000|333000|999000|2109001|modelo-sem-orgao|1100`));
+
+      // Sem escopo válido: recusa antes de qualquer agregação, nunca a resposta global.
+      for (const organizationId of [undefined, null, 0, -1, 1.5, String(a), Number.NaN]) {
+        spy.mockClear();
+        await expect(cc.economics.organizationAiUsage({ month, organizationId })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        expect(spy).not.toHaveBeenCalled();
+      }
+      spy.mockClear();
+      await expect(cc.economics.organizationAiUsage({ month, organizationId: 2_000_000_000 })).rejects.toMatchObject({ code: "NOT_FOUND", message: "Órgão não encontrado." });
+      expect(spy).toHaveBeenCalledTimes(1);
+      await expect(getOrganizationAiUsage(month, undefined as unknown as number)).rejects.toThrow(/identificador válido/);
+    } finally { spy.mockRestore(); }
+    const { appRouter } = await import("../../routers");
+    const anonymous = appRouter.createCaller({ user: null, req: { headers: {} }, res: {}, correlationId: key() } as unknown as Parameters<typeof appRouter.createCaller>[0]);
+    await expect(anonymous.controlCenter.economics.organizationAiUsage({ month, organizationId: a })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
   it("sem as tabelas da migration, o painel responde e diz que não sabe", async () => {

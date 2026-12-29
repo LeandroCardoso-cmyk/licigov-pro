@@ -65,6 +65,7 @@ describe("shell do Control Center", () => {
       ["/admin/organizacoes", "ControlCenterOrganizationsRoute"],
       ["/admin/equipe", "ControlCenterStaffRoute"],
       ["/admin/documentos", "ControlCenterCompanyDocumentsRoute"], ["/admin/financeiro", "ControlCenterFinanceRoute"], ["/admin/financeiro/contratos/:id", "ControlCenterFinanceContractRoute"],
+      ["/admin/financeiro/consumo-ia/:organizationId", "ControlCenterOrganizationAiUsageRoute"],
       ["/admin/seguranca", "ControlCenterSecurityRoute"],
       ["/admin/recuperacao-acesso", "ControlCenterAccessRecoveryRoute"],
     ] as const) {
@@ -79,7 +80,7 @@ describe("shell do Control Center", () => {
   it("PlatformAdminRoute recusa contas não-admin (inclusive owner institucional) sem consultar dados", () => {
     const src = read(`${SHELL_DIR}/PlatformAdminRoute.tsx`);
     expect(src).toMatch(/user\?\.role !== "admin"/);
-    expect(src.indexOf('user?.role !== "admin"')).toBeLessThan(src.indexOf("<AdminLayout>"));
+    expect(src.indexOf('user?.role !== "admin"')).toBeLessThan(src.indexOf("<AdminLayout "));
     expect(src).not.toMatch(/trpc\./);
   });
 
