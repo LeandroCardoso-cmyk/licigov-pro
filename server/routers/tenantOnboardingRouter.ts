@@ -4,6 +4,7 @@
  * órgão) entra no sistema — via tela `/admin/organizacoes` (C10), sem hardcode.
  */
 
+import { CNPJ_GUIDANCE, isValidCnpj } from "@shared/institutionalIdentityRules";
 import { z } from "zod";
 import { router } from "../_core/trpc";
 import { platformCapabilityProcedure } from "../_core/platformProcedures";
@@ -15,7 +16,7 @@ export const tenantOnboardingRouter = router({
       z.object({
         nome: z.string().min(3).max(255),
         slug: z.string().min(2).max(100).regex(/^[a-z0-9-]+$/, "Use apenas letras minúsculas, números e hífen."),
-        cnpj: z.string().optional(),
+        cnpj: z.string().refine((v) => !v.trim() || isValidCnpj(v), CNPJ_GUIDANCE).optional(),
         esfera: z.enum(["federal", "estadual", "municipal", "outro"]).default("municipal"),
         uf: z.string().length(2).optional(),
         municipio: z.string().max(100).optional(),

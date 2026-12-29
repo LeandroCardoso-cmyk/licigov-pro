@@ -4,12 +4,13 @@
  * CAS por `expectedValueHash` (a pessoa altera o escopo que VIU); mesmo valor ⇒ idempotente, nada gravado.
  */
 import { TRPCError } from "@trpc/server";
-import { getProcess, lockActiveProcessTx, recordProcessEvent } from "../db/procurement";
+import { getGeneratedDocumentByKind, getProcess, lockActiveProcessTx, recordProcessEvent } from "../db/procurement";
 import { getDb } from "../db/connection";
 import { listContextFacts } from "../db/procurementContext";
 import {
   EDITAL_SCOPE_PATH, describeEditalScope, editalScopeSelection, encodeEditalScope, normalizeEditalScope, type EditalScopeSelection,
 } from "../domain/editalScopeSelection";
+import { persistedEditalParameters } from "../domain/draftRegeneration";
 import { recordContextAssertions } from "./canonicalContextService";
 import { serviceLogger } from "./observabilityService";
 
@@ -79,4 +80,19 @@ export async function recordEditalScope(input: RecordEditalScopeInput): Promise<
     modality: s.modality, form: s.form, platform: s.platform,
   });
   return { recorded: true, selection };
+}
+
+/**
+ * Parâmetros efetivos da fronteira: proposta explícita, campo a campo, sobre a BASE = parâmetros persistidos do Edital gerado
+ * (fluxo legado) ou, antes da 1ª geração, o escopo escolhido pela pessoa (`edital.scope`). A base é um conjunto inteiro
+ * (nunca mistura campos de fontes diferentes).
+ */
+export async function editalBoundaryParams(orgId: number, processId: string, proposal: { modality?: string; form?: string; platform?: string }) {
+  const persisted = persistedEditalParameters(await getGeneratedDocumentByKind(processId, orgId, "edital"));
+  const base = persisted ?? editalScopeSelection(await listContextFacts(orgId, processId)).scope;
+  return {
+    modality: proposal.modality ?? base?.modality ?? null,
+    form: proposal.form ?? base?.form ?? null,
+    platform: proposal.platform ?? base?.platform ?? null,
+  };
 }

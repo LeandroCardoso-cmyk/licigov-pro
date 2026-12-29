@@ -17,13 +17,16 @@ export interface GovernedCapture {
   readonly currentBySource: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** Pendências com origem própria: rótulo e onde se resolvem (só orientação). */
   readonly elsewhere?: Readonly<Record<string, { readonly label: string; readonly where: string | null }>>;
+  /** Pendências que são fato do processo (unidade requisitante e parâmetros do TR): registradas uma vez, por rota própria. */
+  readonly contextFields?: readonly ContextField[];
 }
+export interface ContextField { readonly name: string; readonly label: string; readonly type: string; readonly destination: "requesting_unit" | "tr_param" }
 
 const DURATION_UNIT_OPTIONS: ReadonlyArray<readonly [string, string]> = [["day", "dias"], ["businessDay", "dias úteis"], ["month", "meses"], ["year", "anos"], ["hour", "horas"], ["minute", "minutos"]];
 const cellClass = "w-full rounded-md border border-input bg-background px-1.5 py-1 text-xs";
 
 /** Quadro do processo (ex.: fontes e parâmetros da Pesquisa de Preços): linhas editáveis; dado registrado é reaberto; sugestões só por clique. */
-function TableEditor({ field, value, onChange, disabled }: { field: BlockingField; value: string | undefined; onChange: (v: string) => void; disabled: boolean }) {
+export function TableEditor({ field, value, onChange, disabled }: { field: BlockingField; value: string | undefined; onChange: (v: string) => void; disabled: boolean }) {
   const cols = field.columns ?? [];
   const initial = (): EditableRow[] => {
     const src = Array.isArray(field.currentValue) ? field.currentValue as Array<Record<string, unknown>> : field.suggestedRows && field.name.endsWith("quadroParametros") ? [...field.suggestedRows] : [];

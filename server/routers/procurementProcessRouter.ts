@@ -64,10 +64,13 @@ import {
   PROCESS_ALREADY_EXISTS, ProcessAlreadyExistsError, PROCUREMENT_PROCESS_ALREADY_EXISTS_MESSAGE, procurementCreateMismatches,
 } from "../domain/processCreateContract";
 import { listContextFacts } from "../db/procurementContext";
-import { editalScopeSelection } from "../domain/editalScopeSelection";
 import { timelineSummaryForAccess } from "../domain/institutionalAuthority";
-import { getEditalScopeSelection, recordEditalScope } from "../services/editalScopeService";
+import { editalBoundaryParams, getEditalScopeSelection, recordEditalScope } from "../services/editalScopeService";
 import { getAdjudicationFormState, recordAdjudicationForm } from "../services/adjudicationFormService";
+import { getRequestingUnitState, recordRequestingUnit, REQUESTING_UNIT_MAX } from "../services/requestingUnitService";
+import { storedProposalSet } from "../services/authoring/dfdProposalAcceptance";
+import { recordContextProposals } from "../services/authoring/contextProposalService";
+import { getProcessReview } from "../services/processReviewService";
 import { ADJUDICATION_FORMS } from "../domain/adjudicationFormSelection";
 import { getOrganizationById, getOrganizationMemberNames } from "../db/organizations";
 import { getLatestOfficialPromotion, listLatestOfficialEmissions, officialEmissionsOf, officialVersionsOf } from "../db/officialDocumentPromotions";
@@ -194,21 +197,6 @@ const STATUS_SLUGS: Record<string, string> = {
 
 /** Bridge Edital → Modelos Institucionais: ports de composição quando integrados (senão, feature OFF) e relógio do servidor. */
 const bridgeDeps = (): BridgeDeps => ({ ports: templateCompositionPortsConfigured() ? getTemplateCompositionPorts() : null, now: () => new Date().toISOString() });
-
-/**
- * Parâmetros efetivos da fronteira: proposta explícita, campo a campo, sobre a BASE = parâmetros persistidos do Edital gerado
- * (fluxo legado) ou, antes da 1ª geração, o escopo escolhido pela pessoa (`edital.scope`). A base é um conjunto inteiro
- * (nunca mistura campos de fontes diferentes).
- */
-async function editalBoundaryParams(orgId: number, processId: string, proposal: { modality?: string; form?: string; platform?: string }) {
-  const persisted = persistedEditalParameters(await getGeneratedDocumentByKind(processId, orgId, "edital"));
-  const base = persisted ?? editalScopeSelection(await listContextFacts(orgId, processId)).scope;
-  return {
-    modality: proposal.modality ?? base?.modality ?? null,
-    form: proposal.form ?? base?.form ?? null,
-    platform: proposal.platform ?? base?.platform ?? null,
-  };
-}
 
 const TR_PIN = z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().length(64) }).strict();
 /** PROMPT 14.3 — minuta EXATA do TR (rascunho canônico: id + versão do ledger + hash), validada no servidor. Disjunta do TR oficial. */
@@ -1233,6 +1221,50 @@ export const procurementProcessRouter = router({
       organizationId: ctx.organizationId!, processId: input.processId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId,
       form: input.form, expectedValueHash: input.expectedValueHash,
     })),
+
+  /** MINUTA-REUSE-01 (A) — unidade requisitante registrada (um dado para DFD, ETP, Pesquisa de Preços, TR e Edital). Somente leitura. */
+  requestingUnit: tenantProcedure
+    .input(z.object({ processId: z.string().min(1) }))
+    .query(async ({ input, ctx }) => getRequestingUnitState(ctx.organizationId!, input.processId)),
+
+  /** Registra ou corrige a unidade requisitante depois da criação. Mesmo piso da criação do processo, onde ela já é informada. CAS por `expectedRevision`; mesmo valor ⇒ nada muda. */
+  recordRequestingUnit: orgRoleProcedure("operator")
+    .input(z.object({ processId: z.string().min(1).max(20), unit: z.string().trim().min(2).max(REQUESTING_UNIT_MAX), expectedRevision: z.number().int().min(0) }).strict())
+    .mutation(async ({ input, ctx }) => recordRequestingUnit({ ...input, organizationId: ctx.organizationId!, actorUserId: ctx.user!.id, correlationId: ctx.correlationId })),
+
+  /**
+   * MINUTA-REUSE-01 (C) — registra propostas conferidas cujo destino é um fato do processo (unidade requisitante; forma, local e prazo de entrega).
+   * Mesmo piso de `recordTrStructuredParams`. Só a chave da proposta e o texto conferido vêm do cliente.
+   */
+  recordContextProposals: orgRoleProcedure("operator")
+    .input(z.object({
+      processId: z.string().min(1).max(20), proposalKey: z.string().min(8).max(128), catalogVersion: z.string().min(3).max(120),
+      values: z.record(z.string().min(1).max(120), z.string().max(4000)).refine((v) => Object.keys(v).length >= 1 && Object.keys(v).length <= 20, { message: "selecione de 1 a 20 propostas" }),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const ports = bridgeDeps().ports;
+      if (!ports) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Modelos institucionais indisponíveis neste ambiente." });
+      return recordContextProposals(ports.catalog, { ...input, organizationId: ctx.organizationId!, actorUserId: ctx.user!.id, correlationId: ctx.correlationId });
+    }),
+
+  /** MINUTA-REUSE-01 (C) — propostas já usadas na minuta, com o trecho de apoio, para conferir e registrar depois. Somente leitura, sem IA. */
+  assistedProposals: orgRoleProcedure("operator")
+    .input(z.object({ processId: z.string().min(1).max(20), executionId: z.string().min(1).max(20) }).strict())
+    .query(async ({ input, ctx }) => {
+      const orgId = ctx.organizationId!;
+      await requireProcess(input.processId, orgId);
+      const ports = bridgeDeps().ports;
+      return ports ? storedProposalSet({ ...input, organizationId: orgId, catalogs: ports.catalog }) : null;
+    }),
+
+  /** MINUTA-REUSE-01 (E) — revisão consolidada do processo: uma linha por informação. Somente leitura, sem IA. */
+  processReview: tenantProcedure
+    .input(z.object({ processId: z.string().min(1).max(20) }))
+    .query(async ({ input, ctx }) => {
+      const ports = bridgeDeps().ports;
+      if (!ports) return null;
+      return getProcessReview(ports, { organizationId: ctx.organizationId!, processId: input.processId, actorUserId: ctx.user!.id, correlationId: ctx.correlationId });
+    }),
 
   /** Escopo do Edital (modalidade/forma/plataforma) escolhido antes da 1ª geração — somente leitura. */
   editalScopeSelection: tenantProcedure

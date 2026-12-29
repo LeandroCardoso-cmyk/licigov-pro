@@ -12,6 +12,7 @@
  * convite reemitidos, auditados (`tenant.onboarding_recovered`).
  */
 
+import { CNPJ_GUIDANCE, isValidCnpj } from "@shared/institutionalIdentityRules";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../db/connection";
 import { and, desc, eq, ne } from "drizzle-orm";
@@ -192,6 +193,9 @@ export async function onboardTenant(input: OnboardTenantInput): Promise<OnboardT
     if (sameEntry) return resumeExistingTenant(input, existing);
     throw new TRPCError({ code: "CONFLICT", message: TENANT_ALREADY_EXISTS });
   }
+
+  // Vale para todo chamador (tela da plataforma e Control Center): cadastro novo não nasce com CNPJ que os documentos recusariam.
+  if (input.cnpj?.trim() && !isValidCnpj(input.cnpj)) throw new TRPCError({ code: "BAD_REQUEST", message: CNPJ_GUIDANCE });
 
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Serviço de onboarding indisponível." });

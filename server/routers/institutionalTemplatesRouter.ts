@@ -18,6 +18,11 @@ import { TemplateSlotResolutionService } from "../services/institutionalTemplate
 import { GovernedSourceService, assertCanonicalDirectForm, assertCanonicalOrigin } from "../services/institutionalTemplates/governedSourceService";
 import { assertNoVerifiedProposalClaim, resolveDfdProposalAcceptance } from "../services/authoring/dfdProposalAcceptance";
 import { DIRECT_PREPARATORY_KINDS, generateTemplatedDocument } from "../services/institutionalTemplates/templateCompositionService";
+import { supersededConferences } from "../services/authoring/proposalConferenceService";
+import { keepContextFactsAfterSourceChange } from "../services/processReviewService";
+import { editalBoundaryParams } from "../services/editalScopeService";
+import { getEditalPreparationState } from "../services/institutionalTemplates/editalPreparationService";
+import { isCatalogV2 } from "../domain/institutionalTemplates/astVersions";
 import { TRPCError } from "@trpc/server";
 import { orgRoleProcedure, router, tenantProcedure } from "../_core/trpc";
 import { TEMPLATE_DOCUMENT_KINDS, type TemplateDocumentKind } from "../domain/institutionalTemplates";
@@ -241,6 +246,16 @@ const legalOpinionFieldsInput = z.object({ legalOpinionId: z.string().min(1).max
 const orgFieldsInput = z.object({ source: z.enum(["POLICY", "IDENTITY"]), ...governedFieldsBase }).strict();
 const profileInput = z.object({ catalogVersion: z.string().min(3).max(120), roles: z.unknown().optional(), defaults: z.unknown().optional(), platforms: z.unknown().optional(), ...actBase }).strict();
 const baseDateInput = z.object({ processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), baseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), ...actBase }).strict();
+const keepAfterSourceChangeInput = z.object({ processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), names: z.array(z.string().min(1).max(120)).min(1).max(40), ...actBase }).strict();
+/** MINUTA-REUSE-01 (D) — o que a pessoa viu e deixou: valores confirmados ou ajustados, recusas e a revisão do Perfil exibida. Os pins são os da própria preparação. */
+const profileDefaultsInput = z.object({
+  processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), profileRevision: expectedRevision,
+  values: z.record(z.string().min(1).max(120), z.unknown()), rejected: z.array(z.string().min(1).max(120)).max(20).default([]),
+  modality: z.string().max(40).optional(), form: z.string().max(40).optional(), platform: z.string().max(40).optional(),
+  officialPins: z.object({ TR: z.object({ documentId: z.string().min(1).max(40), version: z.number().int().min(1), contentHash: z.string().length(64) }).strict().optional() }).strict().optional(),
+  preliminaryPins: z.object({ TR: z.object({ documentId: z.string().min(1).max(40), revision: z.number().int().min(1), contentHash: z.string().length(64), acknowledgeReturnedForAdjustments: z.boolean().optional() }).strict().optional() }).strict().optional(),
+  ...actBase,
+}).strict();
 const participationInput = z.object({ processId: z.string().min(1).max(20), catalogVersion: z.string().min(3).max(120), participation: z.unknown(), ...actBase }).strict();
 const budgetInput = z.object({ processId: z.string().min(1).max(20), disclosure: z.enum(["publico", "sigiloso"]), ...actBase }).strict();
 /** LICIGOV-FAST PR-2 — dados orçamentários do processo (texto livre declarado; `null` remove; ausente = não altera). */
@@ -616,10 +631,44 @@ export const institutionalTemplatesRouter = router({
         if (aiProposal) {
           const origin = await resolveDfdProposalAcceptance({ ...rest, ...aiProposal, organizationId: ctx.wctx.organizationId, userId: ctx.user.id, catalogs: catalog });
           return new GovernedSourceService(catalog).recordProcessFields(ctx.wctx, {
-            ...rest, beforeInsert: origin.beforeInsert, decision: electronicOrDeclared(ctx, "Registro de dados do processo", undefined, origin.note),
+            // A conferência refeita quando o documento muda existe só na Licitação, que tem a revisão do processo onde resolvê-la.
+            ...rest, beforeInsert: origin.beforeInsert, ...(subject.kind === "licitacao" ? { conference: origin.conference } : {}), decision: electronicOrDeclared(ctx, "Registro de dados do processo", undefined, origin.note),
           });
         }
         return new GovernedSourceService(catalog).recordProcessFields(ctx.wctx, { ...rest, decision: authorityOf(ctx, "Registro de dados do processo", decision, note) });
+      })),
+    /**
+     * MINUTA-REUSE-01 (D) — UMA confirmação por processo dos padrões do Perfil aplicáveis ao Edital, com ajuste ou recusa. A lista aplicável é calculada
+     * no servidor; a tela informa o que a pessoa viu e deixou. Sem esta confirmação a minuta segue elaborável e a emissão é recusada.
+     */
+    confirmProfileDefaults: templatesProcedure("govern").input(profileDefaultsInput)
+      .mutation(({ ctx, input: { note, decision, modality, form, platform, officialPins, preliminaryPins, ...rest } }) => guarded(async () => {
+        const orgId = ctx.wctx.organizationId;
+        await assertProcessInTenant(rest.processId, orgId, { licitacaoOnly: true });
+        const { catalog } = getTemplateWorkflowPorts();
+        const state = await getEditalPreparationState({ ports: getTemplateCompositionPorts(), now: () => ctx.ports.clock.now() }, orgId, rest.processId,
+          await editalBoundaryParams(orgId, rest.processId, { modality, form, platform }), officialPins?.TR, preliminaryPins?.TR);
+        if (state.status !== "READY_FOR_PREPARATION") throw new TemplateWorkflowError("VALIDATION_FAILED", "a preparação do Edital não está disponível para este processo");
+        if (state.catalogVersion !== rest.catalogVersion) throw new TemplateWorkflowError("STALE_STATE", "o modelo do Edital mudou depois que a tela foi aberta; recarregue");
+        const applicable = state.sections.flatMap((s) => s.fields.filter((f) => f.status === "ORG_DEFAULT").map((f) => f.name));
+        const out = await new GovernedSourceService(catalog).confirmProfileDefaults(ctx.wctx, { ...rest, applicable, decision: authorityOf(ctx, "Confirmação dos padrões do Perfil neste processo", decision, note) });
+        return { revision: out.recorded?.decision.revision ?? rest.expectedRevision, recorded: out.recorded !== null, confirmed: out.confirmed, adjusted: out.adjusted, rejected: out.rejected };
+      })),
+    /** MINUTA-REUSE-01 (C) — a pessoa conferiu com o documento atual e manteve dados cujo trecho de origem mudou. O valor não muda; a origem antiga fica no histórico. */
+    keepAfterSourceChange: templatesProcedure("govern").input(keepAfterSourceChangeInput)
+      .mutation(({ ctx, input: { note, decision, names, ...rest } }) => guarded(async () => {
+        const orgId = ctx.wctx.organizationId;
+        await assertProcessInTenant(rest.processId, orgId, { licitacaoOnly: true });
+        const { catalog: catalogs } = getTemplateWorkflowPorts();
+        const catalog = catalogs.byVersion(rest.catalogVersion);
+        if (!catalog || !isCatalogV2(catalog)) throw new TemplateWorkflowError("VALIDATION_FAILED", `catálogo ${rest.catalogVersion} indisponível`);
+        const open = (await supersededConferences({ organizationId: orgId, processId: rest.processId, catalog })).filter((c) => names.includes(c.variable));
+        // Repetir um ato já registrado não encontra mais nada a refazer.
+        const governedNames = open.filter((c) => c.store === "governed").map((c) => c.variable);
+        const act = { ...rest, decision: authorityOf(ctx, "Dados mantidos após conferência com o documento atual", decision, note) };
+        const recorded = governedNames.length ? await new GovernedSourceService(catalogs).keepAfterSourceChange(ctx.wctx, { ...act, names: governedNames }) : null;
+        const facts = await keepContextFactsAfterSourceChange({ organizationId: orgId, processId: rest.processId, actorUserId: ctx.user.id, correlationId: ctx.wctx.correlationId, names: open.filter((c) => c.store === "context").map((c) => c.variable) });
+        return { revision: recorded?.decision.revision ?? rest.expectedRevision, kept: governedNames.length + facts };
       })),
     /** DOC-MODELS (Frente C) — dados do contrato (sujeito próprio). Contrato de outro órgão é indistinguível de inexistente. */
     recordContractFields: templatesProcedure("govern").input(contractFieldsInput)

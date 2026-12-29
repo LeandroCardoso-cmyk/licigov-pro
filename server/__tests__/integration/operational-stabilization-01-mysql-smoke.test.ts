@@ -28,6 +28,7 @@ import { requestInstitutionalReview } from "../../services/institutionalRequestS
 import { documentReferenceSnapshot } from "../../domain/documentReference";
 import { contractTermSnapshotSource } from "../../domain/contractLifecycle";
 import { todaySaoPaulo } from "../helpers/addendumLegalControl";
+import { syntheticCnpj } from "../helpers/institutionalTemplatesE2eWorld";
 
 const DB = process.env.DATABASE_URL;
 const RUN = Date.now().toString(36);
@@ -77,7 +78,7 @@ describe.skipIf(!DB)("OPERATIONAL-STABILIZATION-01 — parecer interno vinculado
     for (const org of [ORG, ORG_X]) {
       await conn.execute("INSERT INTO organizations (id, nome, slug, ativo, municipio, uf, esfera) VALUES (?, ?, ?, 1, 'Município Sintético', 'PR', 'municipal') ON DUPLICATE KEY UPDATE ativo = 1",
         [org, `Órgão Sintético OS1 ${org}`, `os1-sintetico-${org}`]);
-      await saveInstitutionalIdentity(org, { organizationName: `Órgão Sintético OS1 ${org}`, cnpj: `${String(org).padStart(8, "0")}000191`, address: "Rua Sintética, 1", phone: "(44) 0000-0000", website: "https://sintetico.exemplo.gov.br" });
+      await saveInstitutionalIdentity(org, { organizationName: `Órgão Sintético OS1 ${org}`, cnpj: syntheticCnpj(org), address: "Rua Sintética, 1", phone: "(44) 0000-0000", website: "https://sintetico.exemplo.gov.br" });
     }
     for (const k of Object.keys(U) as Array<keyof typeof U>) {
       const [r] = await conn.execute<mysql.ResultSetHeader>("INSERT INTO users (openId, name, email) VALUES (?, ?, ?)", [`os1-${k}-${RUN}`, `Sintético ${k}`, `os1-${k}-${RUN}@teste.local`]);

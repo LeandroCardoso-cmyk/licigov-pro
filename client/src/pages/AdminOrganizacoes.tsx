@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
+import { identityFieldIssues } from "@shared/institutionalIdentityRules";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -96,6 +97,8 @@ export default function AdminOrganizacoes() {
     e.preventDefault();
     setError("");
     setSuccess(null);
+    const [issue] = identityFieldIssues({ cnpj: form.cnpj });
+    if (issue) { setError(issue.message); return; }
     onboardMutation.mutate({
       nome: form.nome,
       slug: form.slug,
