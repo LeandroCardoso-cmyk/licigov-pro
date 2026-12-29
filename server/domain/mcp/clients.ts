@@ -19,6 +19,7 @@ export interface McpClient {
   /** Endereço de retorno na própria máquina: a porta é ignorada (RFC 8252 §7.3). */
   readonly allowLoopback: boolean;
   readonly loopbackPaths: readonly string[];
+  /** `false` ⇒ recusado em qualquer órgão: consentimento, troca, renovação e uso, inclusive de conexão já existente. */
   readonly available: boolean;
   readonly note: string;
 }
@@ -41,8 +42,9 @@ export const MCP_CLIENTS: readonly McpClient[] = [
     clientId: "https://chatgpt.com/oauth/client.json",
     name: "ChatGPT",
     redirectUris: ["https://chatgpt.com/connector_platform_oauth_redirect"],
-    allowLoopback: false, loopbackPaths: [], available: true,
-    note: "Ainda não homologado. Aguarde a liberação antes de conectar.",
+    // Desligado em TODOS os órgãos até homologação própria: a flag e a política são por órgão e não separam aplicativos.
+    allowLoopback: false, loopbackPaths: [], available: false,
+    note: "Ainda não disponível. Aguarde a liberação.",
   },
 ];
 

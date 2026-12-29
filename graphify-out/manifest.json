@@ -19615,8 +19615,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-b-authorization.test.ts": {
-    "mtime": 1798494604.0005248,
-    "ast_hash": "9ac82915a6344aaa3766b1ddfc079d9f",
+    "mtime": 1798556883.8640783,
+    "ast_hash": "ea1a140d08c90c6a463bfe37b178e7a3",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-b-gateway-contract.test.ts": {
@@ -19645,8 +19645,8 @@
     "semantic_hash": ""
   },
   "server/domain/mcp/clients.ts": {
-    "mtime": 1798495150.6271849,
-    "ast_hash": "d35858a19801f649aede74245b1ddc3a",
+    "mtime": 1798556883.8626647,
+    "ast_hash": "f4497faa8a9d85b4dc9492aad6d23e9d",
     "semantic_hash": ""
   },
   "server/domain/mcp/crypto.ts": {
@@ -19705,8 +19705,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-b-gateway-mysql-smoke.test.ts": {
-    "mtime": 1798495150.630605,
-    "ast_hash": "2f98ffe1e45fa0dfcad8b6fa44143140",
+    "mtime": 1798556942.8645754,
+    "ast_hash": "d0c38985c4cc7d2d9f06781133d08c7e",
     "semantic_hash": ""
   },
   "client/src/components/judgment/DocumentsPanel.tsx": {
@@ -20095,13 +20095,18 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-b-chatgpt-compat.test.ts": {
-    "mtime": 1798494640.7797906,
-    "ast_hash": "55f06df728a0b0389cc7fd8a92ab166c",
+    "mtime": 1798556883.8638268,
+    "ast_hash": "7abb499965d07c1f2a78b1f326ebb303",
     "semantic_hash": ""
   },
   "docs/architecture/MCP_CHATGPT_COMPATIBILITY.md": {
-    "mtime": 1798495150.6318238,
-    "ast_hash": "0e1de32e95f103fa8582fce465fbacbc",
+    "mtime": 1798556883.9725518,
+    "ast_hash": "59722be9e6999a6f193298db8f564ace",
+    "semantic_hash": ""
+  },
+  "server/__tests__/helpers/mcpChatgptCatalog.ts": {
+    "mtime": 1798556883.8632846,
+    "ast_hash": "ff647ae6e9f1816d179d6f6b4ca0dd61",
     "semantic_hash": ""
   }
 }

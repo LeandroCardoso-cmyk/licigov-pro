@@ -18,13 +18,14 @@ vi.mock("../../_core/llm", async (orig) => ({ ...(await orig<any>()), invokeLLM:
 import { runMigrations } from "../../bootstrap";
 import { registerMcpGateway } from "../../mcp/gateway";
 import { invalidateFlagCache } from "../../services/featureFlagService";
+import { CHATGPT_CLIENT_ID, setChatgptAvailableForTest } from "../helpers/mcpChatgptCatalog";
 
 const A = 998431;
 const B = 998432;
 const BASE = "https://sintetico.exemplo.gov.br";
 const CLIENT = "https://claude.ai/oauth/mcp-oauth-client-metadata";
 const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
-const CHATGPT = { client: "https://chatgpt.com/oauth/client.json", callback: "https://chatgpt.com/connector_platform_oauth_redirect" };
+const CHATGPT = { client: CHATGPT_CLIENT_ID, callback: "https://chatgpt.com/connector_platform_oauth_redirect" };
 const CLAUDE = { client: CLIENT, callback: CALLBACK };
 const ALL = ["processos:ler", "tarefas:ler", "contratos:ler", "tarefas:escrever", "processos:preparar", "contratos:preparar"];
 const TABLES: Array<[string, string]> = [
@@ -270,41 +271,63 @@ describe.skipIf(!process.env.DATABASE_URL)("MCP Gateway — banco e procedures r
     expect((await rpc(m.access, "tools/list")).status).toBe(403);
   });
 
-  it("ChatGPT: mesmas alçadas do Claude, credenciais não se cruzam e a conexão do órgão B não alcança o A", async () => {
+  it("ChatGPT desligado, como vai para o produto: nenhum órgão autoriza, e a conexão que já existia para", async () => {
     const request = { responseType: "code", clientId: CHATGPT.client, redirectUri: CHATGPT.callback, codeChallenge: "a".repeat(43), codeChallengeMethod: "S256", state: "s", scope: ALL.join(" "), resource: `${BASE}/mcp` };
-    const consent = await (await screen("viewer")).mcpConnections.describeAuthorization(request);
-    expect(consent).toMatchObject({ clientName: "ChatGPT", redirectHost: "chatgpt.com", organizationId: A, unavailable: null });
-    expect(consent.scopes.filter((s: any) => s.write).every((s: any) => s.blocked)).toBe(true);
-    const refused = new URL((await (await screen("viewer")).mcpConnections.denyAuthorization(request)).redirectTo);
-    expect([refused.searchParams.get("error"), refused.searchParams.get("iss"), refused.searchParams.get("state")]).toEqual(["access_denied", BASE, "s"]);
-    for (const bad of [{ clientId: "licigov-chatgpt" }, { redirectUri: "https://chatgpt.com/connector/oauth/abc123" }]) await expect((await screen("viewer")).mcpConnections.describeAuthorization({ ...request, ...bad })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    const total = async () => (await rows("SELECT COUNT(*) n FROM mcp_connections WHERE client_id = ? AND organization_id IN (?, ?)", [CHATGPT.client, A, B]))[0].n;
+    for (const org of [A, B]) {
+      const api = (await screen("admin", org)).mcpConnections;
+      expect((await api.overview()).availability).toBe("available"); // flag e política ligadas
+      expect((await api.overview()).clients.find((c: any) => c.name === "ChatGPT").available).toBe(false);
+      for (const attempt of [() => api.describeAuthorization(request), () => api.denyAuthorization(request), () => api.approveAuthorization({ ...request, selectedScopes: ["processos:ler"], organizationId: org })]) await expect(attempt()).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    expect(await total()).toBe(0);
+    setChatgptAvailableForTest(true);
+    let old: { access: string; refresh: string };
+    try { old = await connect("operator", A, ALL, CHATGPT); } finally { setChatgptAvailableForTest(false); }
+    expect((await rpc(old.access, "tools/list")).status).toBe(401);
+    expect(await token({ grant_type: "refresh_token", client_id: CHATGPT.client, refresh_token: old.refresh })).toMatchObject({ status: 401, body: { error: "invalid_client" } });
+    expect((await token({ grant_type: "refresh_token", client_id: CLIENT, refresh_token: old.refresh })).body.error).toBe("invalid_grant");
+    expect((await rpc((await connect("operator")).access, "tools/list")).status).toBe(200); // Claude, no mesmo órgão
+  });
 
-    const viewer = await connect("viewer", A, ALL, CHATGPT);
-    const names = (await rpc(viewer.access, "tools/list")).body.result.tools.map((t: any) => t.name);
-    expect(names).toContain("buscar_processos"); expect(names).not.toContain("criar_tarefa");
-    expect((await rpc(viewer.access, "tools/call", { name: "criar_tarefa", arguments: { chave_idempotencia: key(), titulo: "x" } })).status).toBe(403);
+  it("ChatGPT, ligado só neste teste: mesmas alçadas do Claude, credenciais não se cruzam e a conexão do órgão B não alcança o A", async () => {
+    setChatgptAvailableForTest(true);
+    try {
+      const request = { responseType: "code", clientId: CHATGPT.client, redirectUri: CHATGPT.callback, codeChallenge: "a".repeat(43), codeChallengeMethod: "S256", state: "s", scope: ALL.join(" "), resource: `${BASE}/mcp` };
+      const consent = await (await screen("viewer")).mcpConnections.describeAuthorization(request);
+      expect(consent).toMatchObject({ clientName: "ChatGPT", redirectHost: "chatgpt.com", organizationId: A, unavailable: null });
+      expect(consent.scopes.filter((s: any) => s.write).every((s: any) => s.blocked)).toBe(true);
+      const refused = new URL((await (await screen("viewer")).mcpConnections.denyAuthorization(request)).redirectTo);
+      expect([refused.searchParams.get("error"), refused.searchParams.get("iss"), refused.searchParams.get("state")]).toEqual(["access_denied", BASE, "s"]);
+      for (const bad of [{ clientId: "licigov-chatgpt" }, { redirectUri: "https://chatgpt.com/connector/oauth/abc123" }]) await expect((await screen("viewer")).mcpConnections.describeAuthorization({ ...request, ...bad })).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
-    const op = await connect("operator", A, ALL, CHATGPT);
-    const c = await connectionOf(op.access);
-    expect([c.client_id, c.client_name, c.organization_id, c.resource]).toEqual([CHATGPT.client, "ChatGPT", A, `${BASE}/mcp`]);
-    const args = { chave_idempotencia: key(), titulo: `Tarefa ChatGPT ${run}` };
-    const made = await call(op.access, "criar_tarefa", args);
-    expect((await call(op.access, "criar_tarefa", args)).repetida).toBe(true);
-    const other = await connect("viewer", B, ALL, CHATGPT);
-    expect((await call(other.access, "consultar_tarefa", { id: made.tarefa.id })).isError).toBe(true);
-    expect(JSON.stringify(await call(other.access, "listar_tarefas"))).not.toContain(args.titulo);
+      const viewer = await connect("viewer", A, ALL, CHATGPT);
+      const names = (await rpc(viewer.access, "tools/list")).body.result.tools.map((t: any) => t.name);
+      expect(names).toContain("buscar_processos"); expect(names).not.toContain("criar_tarefa");
+      expect((await rpc(viewer.access, "tools/call", { name: "criar_tarefa", arguments: { chave_idempotencia: key(), titulo: "x" } })).status).toBe(403);
 
-    const renew = (refresh_token: string, client_id: string) => token({ grant_type: "refresh_token", client_id, refresh_token, resource: `${BASE}/mcp` });
-    expect((await renew(op.refresh, CLIENT)).body.error).toBe("invalid_grant");
-    const renewed = await renew(op.refresh, CHATGPT.client);
-    expect(renewed.status, JSON.stringify(renewed.body)).toBe(200);
-    expect((await rpc(renewed.body.access_token, "tools/list")).status).toBe(200);
-    expect((await renew(op.refresh, CHATGPT.client)).body.error).toBe("invalid_grant");
-    expect((await rpc(renewed.body.access_token, "tools/list")).status).toBe(401); // renovação reapresentada derruba a conexão
-    const log = await rows("SELECT * FROM mcp_access_log WHERE connection_id = ?", [c.id]);
-    expect(log.length).toBeGreaterThan(2);
-    expect(log.every((l) => l.client_id === CHATGPT.client && l.organization_id === A && l.correlation_id)).toBe(true);
-    for (const secret of [op.access, op.refresh]) expect(JSON.stringify(log)).not.toContain(secret);
+      const op = await connect("operator", A, ALL, CHATGPT);
+      const c = await connectionOf(op.access);
+      expect([c.client_id, c.client_name, c.organization_id, c.resource]).toEqual([CHATGPT.client, "ChatGPT", A, `${BASE}/mcp`]);
+      const args = { chave_idempotencia: key(), titulo: `Tarefa ChatGPT ${run}` };
+      const made = await call(op.access, "criar_tarefa", args);
+      expect((await call(op.access, "criar_tarefa", args)).repetida).toBe(true);
+      const other = await connect("viewer", B, ALL, CHATGPT);
+      expect((await call(other.access, "consultar_tarefa", { id: made.tarefa.id })).isError).toBe(true);
+      expect(JSON.stringify(await call(other.access, "listar_tarefas"))).not.toContain(args.titulo);
+
+      const renew = (refresh_token: string, client_id: string) => token({ grant_type: "refresh_token", client_id, refresh_token, resource: `${BASE}/mcp` });
+      expect((await renew(op.refresh, CLIENT)).body.error).toBe("invalid_grant");
+      const renewed = await renew(op.refresh, CHATGPT.client);
+      expect(renewed.status, JSON.stringify(renewed.body)).toBe(200);
+      expect((await rpc(renewed.body.access_token, "tools/list")).status).toBe(200);
+      expect((await renew(op.refresh, CHATGPT.client)).body.error).toBe("invalid_grant");
+      expect((await rpc(renewed.body.access_token, "tools/list")).status).toBe(401); // renovação reapresentada derruba a conexão
+      const log = await rows("SELECT * FROM mcp_access_log WHERE connection_id = ?", [c.id]);
+      expect(log.length).toBeGreaterThan(2);
+      expect(log.every((l) => l.client_id === CHATGPT.client && l.organization_id === A && l.correlation_id)).toBe(true);
+      for (const secret of [op.access, op.refresh]) expect(JSON.stringify(log)).not.toContain(secret);
+    } finally { setChatgptAvailableForTest(false); }
   });
 
   it("texto malicioso gravado por alguém sai como dado e não aciona outra ferramenta", async () => {

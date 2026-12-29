@@ -1,13 +1,16 @@
 # Compatibilidade do MCP Gateway com o ChatGPT
 
-**Situação:** `COMPATIBILITY_LOCAL_PASS` · `CONNECTION_REAL_NOT_VERIFIED`
+**Situação:** `COMPATIBILITY_LOCAL_PASS` · `CONNECTION_REAL_NOT_VERIFIED` · **desligado em todos os órgãos**
 
-O ChatGPT entra no catálogo fechado de aplicativos (`server/domain/mcp/clients.ts`) com a identidade e o endereço de retorno estáveis
-publicados pela OpenAI. A compatibilidade foi provada por testes locais. Nenhuma conta real foi conectada.
+O ChatGPT consta do catálogo fechado de aplicativos (`server/domain/mcp/clients.ts`) com a identidade e o endereço de retorno estáveis
+publicados pela OpenAI, mas com `available: false`. A compatibilidade foi provada por testes locais, que o ligam só na memória do teste.
+Nenhuma conta real foi conectada.
 
-O gateway segue desligado por órgão: exige a flag `FF_MCP_GATEWAY`, a política do órgão e o consentimento de uma pessoa com vínculo ativo.
-**A flag vale para o órgão, não para um aplicativo:** onde ela e a política estiverem ligadas, Claude, Claude Code e ChatGPT podem pedir
-consentimento.
+Desligado, o ChatGPT é recusado em qualquer órgão, sejam quais forem a flag e a política: tela de consentimento, autorização, recusa, troca
+do código, renovação e uso, inclusive de conexão que já existisse. Só a revogação continua possível.
+
+**Por que no catálogo:** a flag `FF_MCP_GATEWAY` e a política valem para o órgão, não para um aplicativo. Sem este bloqueio, todo órgão
+habilitado para o Claude aceitaria também o ChatGPT. Ligar o ChatGPT muda o código, passa por revisão e exige homologação própria.
 
 ## Fonte e valores
 
@@ -15,7 +18,7 @@ Fonte: [OpenAI — Authentication](https://developers.openai.com/plugins/build/a
 missão. O ambiente de desenvolvimento não acessa `developers.openai.com` nem `chatgpt.com`: a página e o documento do cliente não foram relidos
 durante a implementação.
 
-| Campo | Valor aceito, por comparação exata |
+| Campo | Valor do catálogo, por comparação exata |
 |---|---|
 | Identificador (CIMD) | `https://chatgpt.com/oauth/client.json` |
 | Endereço de retorno | `https://chatgpt.com/connector_platform_oauth_redirect` |
@@ -60,6 +63,9 @@ Identificador, retorno e método `none` vêm da fonte acima. `client_name`, `gra
 ## Roteiro da homologação real (não executado)
 
 Exige autorização própria, versão publicada em staging e um único órgão sintético. Só consulta.
+
+Antes de tudo, uma mudança revisada liga o ChatGPT no catálogo (`available: true`). Ela alcança **todo** órgão com flag e política ligadas:
+conferir quais são, ou definir antes uma autorização por aplicativo e órgão.
 
 1. Registrar a versão publicada e conferir que `/.well-known/oauth-authorization-server` e `/.well-known/oauth-protected-resource/mcp` mostram o mesmo emissor.
 2. Uma pessoa autorizada liga a flag no órgão sintético. A administração do órgão liga a política **somente para consulta**.
