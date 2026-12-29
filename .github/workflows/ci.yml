@@ -664,7 +664,9 @@ jobs:
           server/__tests__/integration/dfd-ai-bridge-01-mysql-smoke.test.ts \
           server/__tests__/integration/fast-minuta-domains-mysql-smoke.test.ts \
           server/__tests__/integration/fast-minuta-primeiro-mysql-smoke.test.ts \
-          server/__tests__/integration/fast-minuta-assistida-mysql-smoke.test.ts
+          server/__tests__/integration/fast-minuta-assistida-mysql-smoke.test.ts \
+          server/__tests__/integration/minuta-reuse-01-mysql-smoke.test.ts \
+          server/__tests__/integration/minuta-reuse-01-issuance-mysql-smoke.test.ts
 
   # ── GATE OBRIGATÓRIO 4: build de produção real (vite build + esbuild) ──
   build:

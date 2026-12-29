@@ -10,9 +10,9 @@ import { aiOrchestrationsTable } from "../../../drizzle/schema";
 import { getDb } from "../../db/connection";
 import type { ProcurementExecutor } from "../../db/procurement";
 import { TemplatePersistenceError, type TemplatesReader } from "../../db/institutionalTemplates";
-import type { DfdFieldProposal } from "../../domain/dfdFieldProposalContract";
+import type { DfdFieldProposal, ProposalEvidence } from "../../domain/dfdFieldProposalContract";
 import type { DocumentProposalKind } from "../../domain/documentFieldProposals";
-import { fieldSuggestionKey } from "../../domain/institutionalTemplates/assistedDraft";
+import { FIELD_SUGGESTION_PREFIX, fieldSuggestionKey, SUGGESTION_KINDS, type SuggestionKind } from "../../domain/institutionalTemplates/assistedDraft";
 import { isCatalogV2 } from "../../domain/institutionalTemplates/astVersions";
 import type { AiNarrativeOutput } from "../../domain/institutionalTemplates/composer";
 import { isFeatureEnabled } from "../featureFlagService";
@@ -28,6 +28,9 @@ export const ASSISTED_SOURCE_CHANGED = "ASSISTED_DRAFT_SOURCE_CHANGED";
 interface AssistedInputs {
   readonly op: typeof ASSISTED_DRAFT_OP; readonly processId: string; readonly documentKind: DocumentProposalKind; readonly catalogVersion: string;
   readonly source: ProposalSourceRef | null; readonly basis: ProposalBasis;
+  /** MINUTA-REUSE-01 (C) — apoio de cada proposta: permite conferi-la depois, sem nova chamada de IA, e diz se a conferência continua valendo quando o documento muda. */
+  readonly evidence?: Readonly<Record<string, ProposalEvidence>>;
+  readonly fileName?: string | null;
 }
 
 /** Grava a execução na MESMA transação do snapshot idempotente. O pedido repetido é resolvido antes, pelo snapshot. */
@@ -36,7 +39,8 @@ export async function recordAssistedExecution(tx: ProcurementExecutor, p: Omit<A
   readonly lineage: Readonly<Record<string, string>>; readonly proposals: readonly DfdFieldProposal[]; readonly aiSlots: ReadonlySet<string>;
 }): Promise<void> {
   const now = new Date();
-  const inputs: AssistedInputs = { op: ASSISTED_DRAFT_OP, processId: p.processId, documentKind: p.documentKind, catalogVersion: p.catalogVersion, source: p.source, basis: p.basis };
+  const inputs: AssistedInputs = { op: ASSISTED_DRAFT_OP, processId: p.processId, documentKind: p.documentKind, catalogVersion: p.catalogVersion, source: p.source, basis: p.basis,
+    fileName: p.fileName ?? null, evidence: Object.fromEntries(p.proposals.map((x) => [x.name, x.evidence])) };
   await tx.insert(aiOrchestrationsTable).values({
     id: p.id, organizationId: p.organizationId, sessionId: p.processId, provider: p.provider ?? "none", model: p.model ?? "none", status: "completed",
     lineage: p.lineage, inputs,
@@ -68,6 +72,48 @@ async function readExecutions(p: Scope, ids: readonly string[]): Promise<{ reado
     else assisted.set(r.id, inputs as unknown as AssistedInputs);
   }
   return { assisted, foreign };
+}
+
+/** Fonte e trechos de apoio das execuções informadas, restritos ao órgão e ao processo. */
+export async function readProposalSources(p: { readonly organizationId: number; readonly processId: string }, ids: readonly string[]): Promise<ReadonlyMap<string, Pick<AssistedInputs, "source" | "evidence">>> {
+  const db = ids.length ? await getDb() : null;
+  if (!db) return new Map();
+  const rows = await db.select({ id: aiOrchestrationsTable.id, inputs: aiOrchestrationsTable.inputs }).from(aiOrchestrationsTable)
+    .where(and(eq(aiOrchestrationsTable.organizationId, p.organizationId), inArray(aiOrchestrationsTable.id, [...ids])));
+  return new Map(rows.flatMap((r) => {
+    const inputs = parse(r.inputs) as unknown as AssistedInputs | null;
+    return inputs?.op === ASSISTED_DRAFT_OP && inputs.processId === p.processId ? [[r.id, inputs] as const] : [];
+  }));
+}
+
+export interface StoredProposals {
+  readonly executionId: string; readonly documentKind: DocumentProposalKind; readonly catalogVersion: string;
+  readonly source: (ProposalSourceRef & { readonly fileName: string | null }) | null; readonly basis: ProposalBasis;
+  readonly lineage: Readonly<Record<string, string>>;
+  readonly proposals: readonly { readonly name: string; readonly value: string; readonly kind: SuggestionKind; readonly evidence: ProposalEvidence }[];
+}
+
+/**
+ * MINUTA-REUSE-01 (C) — as propostas de uma execução, como o servidor as gravou: servem para a pessoa com alçada conferir e registrar depois, mesmo que
+ * outra tenha elaborado a minuta. Sem nova chamada de IA. Outro órgão ou processo, ou execução anterior sem os trechos de apoio ⇒ `null`.
+ */
+export async function readStoredProposals(p: { readonly organizationId: number; readonly processId: string; readonly executionId: string }): Promise<StoredProposals | null> {
+  const db = await getDb();
+  if (!db) throw new TemplatePersistenceError("DB_UNAVAILABLE", "banco indisponível");
+  const [row] = await db.select({ inputs: aiOrchestrationsTable.inputs, outputs: aiOrchestrationsTable.outputs, lineage: aiOrchestrationsTable.lineage }).from(aiOrchestrationsTable)
+    .where(and(eq(aiOrchestrationsTable.organizationId, p.organizationId), eq(aiOrchestrationsTable.id, p.executionId))).limit(1);
+  const inputs = parse(row?.inputs) as unknown as AssistedInputs | null;
+  if (inputs?.op !== ASSISTED_DRAFT_OP || inputs.processId !== p.processId || !inputs.evidence) return null;
+  const { evidence } = inputs;
+  const fields = (parse(row.outputs)?.templateFields ?? []) as readonly { readonly slotKey: string; readonly text: string; readonly kind?: SuggestionKind }[];
+  return {
+    executionId: p.executionId, documentKind: inputs.documentKind, catalogVersion: inputs.catalogVersion, basis: inputs.basis,
+    source: inputs.source ? { ...inputs.source, fileName: inputs.fileName ?? null } : null, lineage: (parse(row.lineage) ?? {}) as Record<string, string>,
+    proposals: fields.flatMap((f) => {
+      const name = f.slotKey.startsWith(FIELD_SUGGESTION_PREFIX) ? f.slotKey.slice(FIELD_SUGGESTION_PREFIX.length) : f.slotKey;
+      return evidence[name] && f.kind && SUGGESTION_KINDS.includes(f.kind) ? [{ name, value: f.text, kind: f.kind, evidence: evidence[name] }] : [];
+    }),
+  };
 }
 
 async function changeOf(tx: TemplatesReader, p: Scope, inputs: AssistedInputs, catalogs: TemplatePorts["catalog"], lock = true): Promise<string | null> {

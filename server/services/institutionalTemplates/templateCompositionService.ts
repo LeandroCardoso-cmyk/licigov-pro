@@ -16,6 +16,8 @@
  *  - Fail-closed: organização não habilitada, ports sem backing ou qualquer inconsistência ⇒ erro, sem fallback.
  * Sem publicação externa (PNCP/BLL/Diário), sem router e sem feature flag.
  */
+import { supersededConferences } from "../authoring/proposalConferenceService";
+import { CNPJ_GUIDANCE, IDENTITY_SETTINGS_PLACE, WEBSITE_GUIDANCE } from "@shared/institutionalIdentityRules";
 import { assertDirectInstructionWritableTx } from "../directInstructionGuard";
 import type { ProcurementExecutor } from "../../db/procurement";
 import type { ContractingSubjectKind } from "../../domain/contractingSubject";
@@ -947,6 +949,7 @@ export async function inspectTemplateReview(
     organizationId: input.organizationId, generation: m1, recomposition, issuedContent: input.content,
     humanEdits, aiAcceptances, acknowledgments, slotResolutions, checkedAt: ports.clock.now(),
   });
+  const conference = await conferenceIssues(input.organizationId, input.processId, t, m1.subjects);
   const structuralDeviations = recomposition.ok
     ? structuralDeviationStatus(recomposition.value.structuralBlocks, recomposition.value.content.text, input.content, acknowledgments)
       .map((d) => ({ blockId: d.blockId, kind: d.kind, acknowledged: d.acknowledgmentRef !== null }))
@@ -963,9 +966,21 @@ export async function inspectTemplateReview(
       ...(outcome.ok ? [] : outcome.issues.map((i) => ({ code: i.code, path: i.path, message: i.message }))),
       ...coherenceIssues(recomposition),
       ...draftGapIssues(recomposition),
-      ...draftFacts.map((f) => ({ code: "DRAFT_FACT_NOT_REGISTERED", path: f.variable, message: `${f.label}: reaproveitado de ${f.origin}; registre o dado no documento antes de emitir.` })),
+      ...conference,
+      ...draftFacts.map((f) => (f.suggestion
+        ? { code: "PROFILE_DEFAULT_NOT_CONFIRMED", path: f.variable, message: `${f.label}: sugestão do Perfil de Licitações ainda não confirmada neste processo; confirme na preparação do Edital e recomponha antes de emitir.` }
+        : { code: "DRAFT_FACT_NOT_REGISTERED", path: f.variable, message: `${f.label}: reaproveitado de ${f.origin}; registre o dado no documento antes de emitir.` })),
     ]),
   };
+}
+
+/** MINUTA-REUSE-01 (C) — a mesma regra na revisão e na emissão. Só documentos do processo (contrato, termo e parecer têm registro próprio). */
+async function conferenceIssues(organizationId: OrgId, processId: string, t: LoadedTemplate, subjects: DocumentSubjectPins | undefined): Promise<{ code: string; path: string; message: string }[]> {
+  if (subjects || !isCatalogV2(t.catalog)) return [];
+  const used = new Set(referencedVariablesAny(t.revision.ast));
+  return (await supersededConferences({ organizationId, processId, catalog: t.catalog })).filter((c) => used.has(c.variable)).map((c) => ({
+    code: "PROPOSAL_SOURCE_SUPERSEDED", path: c.variable, message: `${c.label}: o documento importado mudou e o trecho que sustentou o registro não consta mais dele; confira na revisão do processo antes de emitir.`,
+  }));
 }
 
 /**
@@ -976,7 +991,8 @@ function draftGapIssues(recomposition: ComposeResult<ComposedDocument>): { code:
   if (!recomposition.ok || !recomposition.value.draftGaps) return [];
   const g = recomposition.value.draftGaps;
   return [
-    ...g.missingValues.map((v) => ({ code: "DRAFT_GAP_MISSING_VALUE", path: v, message: `${v}: dado ainda não informado na origem; informe-o e recomponha antes de emitir.` })),
+    ...(g.invalidRegistry ?? []).map((v) => ({ code: "REGISTRY_VALUE_INVALID", path: v, message: `${v === "instituicao.municipioSite" ? WEBSITE_GUIDANCE : CNPJ_GUIDANCE} Corrija em ${IDENTITY_SETTINGS_PLACE} e recomponha antes de emitir.` })),
+    ...g.missingValues.filter((v) => !g.invalidRegistry?.includes(v)).map((v) => ({ code: "DRAFT_GAP_MISSING_VALUE", path: v, message: `${v}: dado ainda não informado na origem; informe-o e recomponha antes de emitir.` })),
     ...g.pendingDecisions.map((v) => ({ code: "DRAFT_GAP_PENDING_DECISION", path: v, message: `${v}: decisão ainda não registrada; registre-a e recomponha antes de emitir.` })),
     ...g.missingTableCells.map((v) => ({ code: "DRAFT_GAP_TABLE_CELL", path: v, message: `${v}: coluna obrigatória incompleta na origem; complete-a e recomponha antes de emitir.` })),
   ];
@@ -1008,6 +1024,34 @@ function coherenceNotices(recomposition: ComposeResult<ComposedDocument>): { cod
 
 const lateBoundView = (refs: readonly { readonly variable: string }[] | undefined) =>
   (refs ?? []).map((r) => ({ variable: r.variable, label: LATE_BOUND_VARIABLES[r.variable]?.label ?? r.variable, message: `${LATE_BOUND_VARIABLES[r.variable]?.label ?? r.variable}: ${LATE_BOUND_VARIABLES[r.variable]?.pendingMessage ?? "atribuída pelo sistema no ato da emissão oficial"}.` }));
+
+/** MINUTA-REUSE-01 (E) — o que a minuta de um documento usa HOJE: marcadores com a informação de que dependem, valores e textos propostos. */
+export interface DocumentInformation {
+  readonly catalog: AnyVariableCatalog;
+  readonly composed: ComposedDocument;
+  readonly draftFacts: readonly AppliedDraftFact[];
+  readonly proposals: ReadonlyMap<string, AiNarrativeOutput>;
+  /** `false` ⇒ ainda não há minuta por modelo: prévia com os dados atuais. */
+  readonly fromDraft: boolean;
+}
+
+/** Só leitura. Com minuta por modelo, recompõe com as fontes atuais (a mesma peça da revisão); sem ela, usa a prévia da elaboração. */
+export async function inspectDocumentInformation(ports: TemplatePorts, p: {
+  readonly organizationId: OrgId; readonly processId: string; readonly draftId: string | null; readonly preview: GenerateTemplatedDocumentParams | null;
+}): Promise<DocumentInformation | null> {
+  const m1 = p.draftId ? await ports.manifests.findGenerationManifestForDraft(p.organizationId, p.draftId) : null;
+  await assertEnabled(ports, p.organizationId);
+  if (m1 && m1.organizationId === p.organizationId) {
+    const t = await loadExactTemplate(ports, p.organizationId, m1.templateIdentityId, m1.templateRevisionId);
+    const outputs = m1.aiNarratives.length ? narrativesOf(m1, await ports.review.loadAiOutputs(p.organizationId, m1.aiNarratives.map((n) => n.executionId))) : [];
+    let draftFacts: readonly AppliedDraftFact[] = [];
+    const r = await recompose(ports, p.organizationId, p.processId, m1, t, outputs, "PROGRESSIVE", (facts) => { draftFacts = facts; });
+    return r.ok ? { catalog: t.catalog, composed: r.value, draftFacts, proposals: new Map(outputs.map((o) => [o.slotKey, o])), fromDraft: true } : null;
+  }
+  if (!p.preview) return null;
+  const prep = await prepareComposition(p.preview, ports);
+  return prep.composed.ok ? { catalog: prep.template.catalog, composed: prep.composed.value, draftFacts: prep.draftFacts, proposals: new Map(), fromDraft: false } : null;
+}
 
 export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTemplateIssuanceHook {
   return {
@@ -1041,6 +1085,9 @@ export function createTemplateIssuanceHook(ports: TemplatePorts): PromotionTempl
       const t = await loadExactTemplate(ports, input.organizationId, m1.templateIdentityId, m1.templateRevisionId);
       const consistency = manifestRevisionIssues(m1, t.revision);
       if (consistency.length) throw blocked(codesOf(consistency), "M1 não corresponde à revisão exata");
+      // MINUTA-REUSE-01 (C) — dado registrado a partir de trecho que não existe mais no documento importado: a conferência precisa ser refeita.
+      const superseded = await conferenceIssues(input.organizationId, input.processId, t, m1.subjects);
+      if (superseded.length) throw blocked("PROPOSAL_SOURCE_SUPERSEDED", superseded.map((i) => i.message).join(" "));
 
       // Narrativas de IA auditáveis: o texto recarregado precisa ser EXATAMENTE o registrado no M1.
       const outputs = m1.aiNarratives.length

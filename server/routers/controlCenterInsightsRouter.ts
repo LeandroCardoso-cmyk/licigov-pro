@@ -28,7 +28,7 @@ import {
 } from "../db/platformSecurity";
 import { listPlatformStaff } from "../db/platformAuthority";
 import {
-  cancelExpense, createExpense, type ExpenseFields, getAiBreakdown, getClientProfile, getClientsEconomics, getConsolidated, getReconciliation, getScenarioDefaults,
+  cancelExpense, createExpense, type ExpenseFields, getAiBreakdown, getClientProfile, getClientsEconomics, getConsolidated, getOrganizationAiUsage, getReconciliation, getScenarioDefaults,
   listExpenses, setFxPremise, updateExpense,
 } from "../db/controlCenterEconomics";
 import {
@@ -141,6 +141,12 @@ export const controlCenterInsightsRouters = {
     consolidated: finance.query(async () => ({ ...(await getConsolidated()), gapLabels: AI_COST_GAP_LABELS })),
     aiBreakdown: finance.input(z.object({ month: competence, organizationId: id.optional() }))
       .query(async ({ input }) => ({ ...(await getAiBreakdown(input.month, input.organizationId)), meteringGaps: AI_METERING_GAPS })),
+    /** Entrada direta de um órgão: sem identificador válido a chamada é recusada, nunca respondida com a visão global. */
+    organizationAiUsage: finance.input(z.object({ month: competence, organizationId: id })).query(async ({ input }) => {
+      const usage = await getOrganizationAiUsage(input.month, input.organizationId);
+      if (!usage) throw new TRPCError({ code: "NOT_FOUND", message: "Órgão não encontrado." });
+      return { ...usage, meteringGaps: AI_METERING_GAPS };
+    }),
     clients: finance.input(z.object({ month: competence })).query(async ({ input }) => ({ ...(await getClientsEconomics(input.month)), gapLabels: AI_COST_GAP_LABELS })),
     client: finance.input(z.object({ clientId: id })).query(async ({ input }) => {
       const profile = await getClientProfile(input.clientId);

@@ -10,6 +10,7 @@
  * exatamente o que o composer consome. Nada é inferido: sem dado ⇒ sem valor (a variável segue pendente, com a entrada correta).
  * Multi-tenant: tudo é lido por (organizationId[, processId]); nunca "último processo".
  */
+import { profileDefaultState, readProfileConfirmations } from "../../domain/institutionalTemplates/profileDefaults";
 import { listContextFacts } from "../../db/procurementContext";
 import { ADJUDICATION_DECISION_TEXT, adjudicationFormSelection, resolveAdjudicationForEdital } from "../../domain/adjudicationFormSelection";
 import { resolveProcurementContext } from "../canonicalContextService";
@@ -33,6 +34,8 @@ import type { ProcurementCanonicalContext } from "../../domain/canonicalProcurem
 export type ReuseKind = "TR_PARAM" | "ORG_ROLE" | "ORG_DEFAULT" | "PLATFORM" | "ITEMS" | "BUDGET" | "LIFECYCLE" | "SCHEDULE";
 
 export interface ReusedValue {
+  /** MINUTA-REUSE-01 (D) — derivado de um padrão do Perfil ainda não confirmado: também é sugestão. */
+  readonly fromSuggestion?: true;
   readonly kind: ReuseKind;
   readonly value: unknown;
   readonly origin: { readonly label: string; readonly ref: Readonly<Record<string, string | number>> };
@@ -49,6 +52,8 @@ export type ReuseProblemCode =
 export interface ReuseProblem { readonly name: string; readonly kind: ReuseKind; readonly code: ReuseProblemCode; readonly reason: string; readonly role?: RoleKey; readonly fix?: EntryPoint }
 
 export interface ContextReuse {
+  /** MINUTA-REUSE-01 (D) — padrões confirmados que mudaram no Perfil: o valor registrado deixa de valer até nova confirmação. */
+  readonly reopenedDefaults?: ReadonlySet<string>;
   readonly values: ReadonlyMap<string, ReusedValue>;
   readonly problems: ReadonlyMap<string, ReuseProblem>;
   /** Todos os parâmetros do TR do catálogo (inclusive UNSET) — base da seção do TR e da avaliação de condições. */
@@ -222,20 +227,32 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
     values.set(TR_OBJECT_VARIABLE, { kind: "TR_PARAM", value: trObject, origin: { label: "Objeto do processo", ref: {} } });
   }
 
+  // MINUTA-REUSE-01 (D) — padrão recusado para este processo não é sugestão; padrão confirmado que mudou no Perfil volta a ser (só ele).
+  const reopenedDefaults = new Set<string>();
+  const confirmations = readProfileConfirmations(input.processRecord?.raw?.sections?.PROCESS);
+  for (const [name, v] of [...values]) {
+    if (v.kind !== "ORG_DEFAULT") continue;
+    const state = profileDefaultState({ stored: storedAt(catalog, input.processRecord, name), defaultValue: v.value, link: confirmations[name] });
+    if (state === "REJECTED") values.delete(name);
+    if (state === "REOPENED") reopenedDefaults.add(name);
+  }
+
   // Cronograma: equivalência técnica SOMENTE por regra declarada no Perfil da plataforma (valor-base conhecido = decisão registrada ou padrão).
   const rule = platforms?.[BLL_PLATFORM]?.cronograma;
   if (rule) {
     const known: Record<string, unknown> = {};
+    const suggested = new Set<string>();
     for (const n of [SCHEDULE.divulgacao, SCHEDULE.abertura, SCHEDULE.horarioAbertura]) {
-      const st = storedAt(catalog, input.processRecord, n);
+      const st = reopenedDefaults.has(n) ? undefined : storedAt(catalog, input.processRecord, n);
       const dv = values.get(n);
       const val = st !== undefined && st !== null && st !== "" ? st : dv?.kind === "ORG_DEFAULT" ? dv.value : undefined;
       if (val !== undefined) known[n] = val;
+      if (val !== undefined && (st === undefined || st === null || st === "")) suggested.add(n);
     }
     const derived = deriveSchedule(rule, known);
     for (const [n, d] of derived) {
       if (!catalog.vars.some((x) => x.name === n)) continue;
-      values.set(n, { kind: "SCHEDULE", value: d.value, origin: { label: `Cronograma (${d.rule})`, ref: { basis: d.basis.join(","), platform: BLL_PLATFORM, revision: orgRecord?.revision ?? 0 } } });
+      values.set(n, { kind: "SCHEDULE", value: d.value, ...(d.basis.some((b) => suggested.has(b)) ? { fromSuggestion: true as const } : {}), origin: { label: `Cronograma (${d.rule})`, ref: { basis: d.basis.join(","), platform: BLL_PLATFORM, revision: orgRecord?.revision ?? 0 } } });
     }
     // Regra DECLARADA ⇒ a variável é derivada, NUNCA digitada: enquanto a base (data/horário independente) falta, aguarda a base (não é decisão nova).
     const governedByRule: Array<[string, string]> = [];
@@ -247,7 +264,7 @@ export function buildContextReuse(input: ReuseInputs): ContextReuse {
     }
   }
 
-  return { values, problems, trParams, trDigest: trParamsDigest(trParams), orgProfile: orgRecord ? { revision: orgRecord.revision, hash: orgRecord.hash } : null };
+  return { values, problems, reopenedDefaults, trParams, trDigest: trParamsDigest(trParams), orgProfile: orgRecord ? { revision: orgRecord.revision, hash: orgRecord.hash } : null };
 }
 
 /** Padrões institucionais ELEGÍVEIS para PROPOR no preenchimento dos parâmetros do TR (nunca aplicados sem confirmação humana). */
