@@ -6,9 +6,10 @@
  * TODA query exige tenantId como boundary; nenhum método busca por id sem validar o tenant.
  */
 
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb } from "./connection";
-import { institutionalConsultationsTable, institutionalConsultationSourcesTable } from "../../drizzle/schema";
+import { institutionalConsultationsTable, institutionalConsultationSourcesTable, organizations } from "../../drizzle/schema";
+import { CONSULTATION_COST_WINDOW_MS, decideCostReservation, parseCostGuard, readCostGuard } from "../domain/consultationCostGuard";
 import type { ConsultationRecord, ConsultationSource, ConsultationRepository, ConsultationStatus, ListOpts } from "../domain/institutionalConsultation";
 
 type Row = typeof institutionalConsultationsTable.$inferSelect;
@@ -175,5 +176,39 @@ export const mysqlConsultationRepository: ConsultationRepository = {
     const rows = await db.select({ id: institutionalConsultationsTable.id }).from(institutionalConsultationsTable)
       .where(and(eq(institutionalConsultationsTable.id, id), eq(institutionalConsultationsTable.organizationId, tenantId))).limit(1);
     return rows.length > 0;
+  },
+
+  /** Trava a linha do ÓRGÃO: reservas simultâneas (outra conversa, outra rota, outro processo) entram em fila e nenhuma lê saldo velho. */
+  async reserveCost(tenantId, id, limits, at) {
+    const db = await getDb();
+    if (!db) throw new Error("Banco de dados indisponível para reservar o custo da consulta.");
+    const t = institutionalConsultationsTable;
+    return db.transaction(async (tx) => {
+      const [org] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, tenantId)).for("update");
+      if (!org) throw new Error("Órgão não encontrado para reservar o custo da consulta.");
+      const [own] = await tx.select({ snapshot: t.contextSnapshot }).from(t).where(and(eq(t.id, id), eq(t.organizationId, tenantId))).for("update");
+      if (!own) throw new Error("Consulta não encontrada para reservar o custo.");
+      // Só o trecho do débito sai do banco. Margem na data: a reserva é posterior à criação do registro; a janela exata é decidida no domínio.
+      const since = toDbDatetime(new Date(at.getTime() - CONSULTATION_COST_WINDOW_MS - 60 * 60_000).toISOString())!;
+      const rows = await tx.select({
+        guard: sql<unknown>`CASE WHEN JSON_VALID(${t.contextSnapshot}) THEN JSON_EXTRACT(${t.contextSnapshot}, '$.costGuard') ELSE CAST('"invalid"' AS JSON) END`,
+      }).from(t).where(and(eq(t.organizationId, tenantId), gte(t.createdAt, since), ne(t.id, id), isNotNull(t.contextSnapshot)));
+      const outcome = decideCostReservation(
+        readCostGuard(own.snapshot),
+        rows.map((r) => parseCostGuard(typeof r.guard === "string" && r.guard.startsWith("{") ? JSON.parse(r.guard) : r.guard)),
+        limits, at,
+      );
+      if (outcome.status === "granted") {
+        await tx.update(t).set({ contextSnapshot: JSON.stringify({ costGuard: outcome.guard }) }).where(and(eq(t.id, id), eq(t.organizationId, tenantId)));
+      }
+      return outcome;
+    });
+  },
+
+  async settleCost(tenantId, id, guard) {
+    const db = await getDb();
+    if (!db) throw new Error("Banco de dados indisponível para liquidar o custo da consulta.");
+    await db.update(institutionalConsultationsTable).set({ contextSnapshot: JSON.stringify({ costGuard: guard }) })
+      .where(and(eq(institutionalConsultationsTable.id, id), eq(institutionalConsultationsTable.organizationId, tenantId)));
   },
 };

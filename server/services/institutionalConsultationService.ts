@@ -10,7 +10,17 @@ import { createHash } from "crypto";
 import { buildOfficialKnowledgeCorpus, type OfficialCorpusBuildResult } from "./officialCorpus/officialCorpusBuilder";
 import { resolveInstitutionalContextPackage } from "./institutionalIntegration/institutionalKnowledgeIntegration";
 import { executeCognitiveTask, type CognitiveExecution } from "./aiExecutionEngine";
-import { LEGAL_ANALYSIS_MAX_OUTPUT_TOKENS } from "../config/ai";
+import { CONSULTATION_COST_LIMITS_USD, LEGAL_ANALYSIS_MAX_OUTPUT_TOKENS } from "../config/ai";
+import { usdToMicroUsd } from "../domain/aiCostCeiling";
+import {
+  CONSULTATION_COST_REFUSED, ConsultationAlreadyExecutedError, ConsultationCostRefusedError, hasRecordedCost, readCostGuard,
+  type ConsultationCostGuard, type ConsultationCostLimits, type ConsultationCostRefusalReason, type CostConstraint, type CostReservationOutcome,
+} from "../domain/consultationCostGuard";
+import {
+  COGNITIVE_BUDGET_EXCEEDED, COGNITIVE_COST_UNPROVABLE, budgetSummary, isCognitiveBudgetRefusal, openCognitiveBudget,
+  type CognitiveBudgetRefusedError, type CognitiveCostBudget,
+} from "./cognitiveCostBudget";
+import { structuredLog } from "./observabilityService";
 import type { ContextPackage } from "../domain/institutionalIntegration/contextPackage";
 import {
   buildConsultationAnswer, sanitizeQuestion, normalizeQuestion, sanitizeErrorMessage,
@@ -69,6 +79,45 @@ const CONSULTATION_MAX_OUTPUT_TOKENS = LEGAL_ANALYSIS_MAX_OUTPUT_TOKENS;
 const MAX_TOKENS_RETRY_BUDGET_MULTIPLIER = 1.6;
 const MAX_TOKENS_RETRY_BUDGET_CEILING = 6000;
 
+// ── TIRA-DUVIDAS-COST-GUARD-01 — limite de custo ─────────────────────────────
+const configuredCostLimits: ConsultationCostLimits = {
+  messageMicroUsd: usdToMicroUsd(CONSULTATION_COST_LIMITS_USD.message), orgWindowMicroUsd: usdToMicroUsd(CONSULTATION_COST_LIMITS_USD.orgWindow),
+};
+let _costLimits: ConsultationCostLimits = configuredCostLimits;
+export function setConsultationCostLimitsForTests(l: ConsultationCostLimits | null): void { _costLimits = l ?? configuredCostLimits; }
+
+interface MessageBudget { readonly guard: ConsultationCostGuard; readonly constraint: CostConstraint | null; readonly budget: CognitiveCostBudget }
+
+/** Reserva durável no órgão + envelope da mensagem. Sem reserva gravada não há chamada: controle indisponível também recusa. */
+async function openMessageBudget(params: { organizationId: number; executionId: string; correlationId: string }): Promise<MessageBudget> {
+  const { organizationId, executionId, correlationId } = params;
+  let outcome: CostReservationOutcome;
+  try {
+    outcome = await getConsultationRepository().reserveCost(organizationId, executionId, _costLimits, new Date());
+  } catch (e) {
+    structuredLog({ level: "error", service: "institutionalConsultation", operation: "consultation_cost_reserve_failed", outcome: "refused", tenantId: organizationId, correlationId, errorName: e instanceof Error ? e.name : "unknown" });
+    throw new ConsultationCostRefusedError("unavailable");
+  }
+  if (outcome.status === "duplicate") throw new ConsultationAlreadyExecutedError();
+  if (outcome.status === "refused") {
+    structuredLog({ level: "warn", service: "institutionalConsultation", operation: "consultation_cost_refused", outcome: "refused", tenantId: organizationId, correlationId, reason: outcome.reason, orgLimitMicroUsd: _costLimits.orgWindowMicroUsd });
+    throw new ConsultationCostRefusedError(outcome.reason);
+  }
+  const budget = openCognitiveBudget({ tenantId: organizationId, operation: "consultation_message", correlationId, limitUsd: outcome.guard.committedMicroUsd / 1_000_000 });
+  return { guard: outcome.guard, constraint: outcome.constraint, budget };
+}
+
+/** Débito final: teto das tentativas iniciadas (nunca o valor estimado, que é só informativo). */
+function settledGuard(m: MessageBudget): ConsultationCostGuard {
+  const s = budgetSummary(m.budget);
+  return { ...m.guard, state: "settled", committedMicroUsd: s.committedMicroUsd, estimatedMicroUsd: s.estimatedMicroUsd, executions: s.executions, refusals: s.refusals.map((r) => r.code) };
+}
+
+function refusalReason(err: CognitiveBudgetRefusedError, constraint: CostConstraint | null): ConsultationCostRefusalReason {
+  if (err.code === COGNITIVE_COST_UNPROVABLE) return "unprovable";
+  return err.code === COGNITIVE_BUDGET_EXCEEDED ? constraint ?? "message_limit" : "inconsistent";
+}
+
 function buildSources(tenantId: number, consultationId: string, pkg: ContextPackage, createdAt: string): ConsultationSource[] {
   const docById = new Map(pkg.documents.map(d => [d.documentId, d]));
   return pkg.retrievedPassages.map((p, i) => {
@@ -84,8 +133,9 @@ function buildSources(tenantId: number, consultationId: string, pkg: ContextPack
   });
 }
 
-function buildSnapshot(pkg: ContextPackage, presentation?: TurnPresentation): string {
+function buildSnapshot(pkg: ContextPackage, presentation?: TurnPresentation, costGuard?: ConsultationCostGuard): string {
   return JSON.stringify({
+    ...(costGuard ? { costGuard } : {}),
     ...(presentation ? { presentation } : {}),
     schemaVersion: pkg.contract, contextReplayHash: pkg.replayHash, createdAt: pkg.contextId,
     documents: pkg.documents.map(d => ({ documentId: d.documentId, version: d.version, authority: d.authority, jurisdiction: d.jurisdiction, bindingLevel: d.bindingLevel })),
@@ -174,6 +224,8 @@ function reviewTurnAnswer(a: InstitutionalConsultationAnswer, turn: Consultation
   return { ...a, limitations, evidenceSufficiency };
 }
 
+const RETRY_REFUSED_NOTE = "A resposta foi interrompida pelo limite de tamanho e não foi completada, porque isso passaria do limite de uso de IA.";
+
 /**
  * Responde uma consulta institucional e PERSISTE (pending → processing → completed/limited | failed).
  * Cada chamada é uma execução independente (executionId distinto por correlationId). Nunca marca
@@ -202,11 +254,17 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     retrievalDurationMs: 0, executionDurationMs: 0, totalDurationMs: 0, contextSnapshot: null,
     errorCode: "", errorMessage: "", createdAt, startedAt: null, completedAt: null, failedAt: null, updatedAt: createdAt,
   };
-  if (!turn) await repo.createConsultation(pending);
+  if (!turn) {
+    // O id da consulta avulsa vem do correlationId, que o cliente pode repetir: repetir não pode gastar de novo nem apagar o débito.
+    const earlier = await repo.findByIdForTenant(params.organizationId, executionId);
+    if (earlier && hasRecordedCost(readCostGuard(earlier.contextSnapshot))) throw new ConsultationAlreadyExecutedError();
+    await repo.createConsultation(pending);
+  }
   const startedAtIso = nowIso();
   await repo.markProcessing(params.organizationId, executionId, startedAtIso);
 
   const t0 = clock();
+  let cost: MessageBudget | null = null;
   try {
     // Resolução por CONTEXTO INSTITUCIONAL REAL: quando o chamador não informa userContext, o
     // perfil (UF/município) é carregado da organização. Isso substitui a dependência do fixture de
@@ -243,7 +301,9 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
     let generationTruncated = false;
     let engineContent = "";
     let providerIsMock = false;
+    let retryRefused = false;
     if (aiCalled) {
+      cost = await openMessageBudget({ organizationId: params.organizationId, executionId, correlationId: params.correlationId });
       // RAG-QUALITY-003 — no máximo 1 retry quando a 1ª tentativa cortar por MAX_TOKENS. O
       // correlationId é o MESMO nas duas tentativas (rastreável no log [cognitive-observability]); não
       // é um replay (replayId/replayOfExecutionId são reservados a replay EXPLÍCITO pelo usuário) e não
@@ -251,13 +311,20 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
       let execution: CognitiveExecution = await executeCognitiveTask({
         task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: turn?.promptQuestion ?? question,
         correlationId: params.correlationId, contextPackage, maxOutputTokens: baseOutputTokens, conversation,
+        costBudget: cost.budget,
       });
       if (execution.context.outcome.finishReason === "max_tokens") {
         const retryBudget = Math.min(Math.round(baseOutputTokens * MAX_TOKENS_RETRY_BUDGET_MULTIPLIER), MAX_TOKENS_RETRY_BUDGET_CEILING);
-        execution = await executeCognitiveTask({
-          task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: turn?.promptQuestion ?? question,
-          correlationId: params.correlationId, contextPackage, maxOutputTokens: retryBudget, conversation,
-        });
+        try {
+          execution = await executeCognitiveTask({
+            task: "LEGAL_ANALYSIS", tenantId: params.organizationId, userId: String(params.userId), query: turn?.promptQuestion ?? question,
+            correlationId: params.correlationId, contextPackage, maxOutputTokens: retryBudget, conversation,
+            costBudget: cost.budget, // MESMO envelope: a 2ª chamada só usa o que sobrou da 1ª
+          });
+        } catch (e) {
+          if (!isCognitiveBudgetRefusal(e)) throw e;
+          retryRefused = true; // a 1ª resposta já foi paga: entrega o que existe, com o aviso
+        }
       }
       // RAG-QUALITY-002 — se o provider cortar a geração por limite de tokens, a resposta pode estar
       // incompleta — não pode ser classificada como "fundamentada" às cegas. (Tentativa FINAL.)
@@ -273,7 +340,8 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
       contextPackage, executionId, replayId, replayOfExecutionId, createdAt, generationTruncated, providerIsMock,
       hasReferenceMaterial: !!turn?.materialGrounds,
     });
-    const answer = turn ? reviewTurnAnswer(built, turn, { isAmbiguous, engineContent }) : built;
+    const reviewed = turn ? reviewTurnAnswer(built, turn, { isAmbiguous, engineContent }) : built;
+    const answer = retryRefused ? { ...reviewed, limitations: [RETRY_REFUSED_NOTE, ...reviewed.limitations] } : reviewed;
     const presentation: TurnPresentation | undefined = turn && {
       v: 1, kind: isAmbiguous ? "clarification" : "answer", evidenceSufficiency: isAmbiguous ? null : answer.evidenceSufficiency,
       limitations: answer.limitations, observations: answer.observations, depth: turn.depth, retrievalQuery: turn.retrievalQuery,
@@ -288,13 +356,21 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
       contextPackageVersion: contextPackage.contract, contextReplayHash: contextPackage.replayHash, answerId: answer.answerId,
       documentsCount: answer.documents.length, passagesCount: answer.passages.length,
       retrievalDurationMs: Math.max(0, t1 - t0), executionDurationMs: Math.max(0, t2 - t1), totalDurationMs: Math.max(0, t2 - t0),
-      contextSnapshot: buildSnapshot(contextPackage, presentation), startedAt: startedAtIso, completedAt, updatedAt: completedAt,
+      contextSnapshot: buildSnapshot(contextPackage, presentation, cost ? settledGuard(cost) : undefined), startedAt: startedAtIso, completedAt, updatedAt: completedAt,
     };
     await repo.completeConsultation(completed, sources);
     return answer;
-  } catch (e) {
+  } catch (caught) {
+    if (caught instanceof ConsultationAlreadyExecutedError) throw caught; // o registro pertence à outra execução
+    const e = isCognitiveBudgetRefusal(caught) ? new ConsultationCostRefusedError(refusalReason(caught, cost?.constraint ?? null)) : caught;
+    if (cost) {
+      // Falha ao liquidar mantém a reserva cheia debitada: o erro nunca libera saldo.
+      await repo.settleCost(params.organizationId, executionId, settledGuard(cost)).catch(() => structuredLog({
+        level: "warn", service: "institutionalConsultation", operation: "consultation_cost_settle_failed", outcome: "reserved_kept", tenantId: params.organizationId, correlationId: params.correlationId,
+      }));
+    }
     const failedAt = nowIso();
-    await repo.failConsultation(params.organizationId, executionId, "EXECUTION_ERROR", sanitizeErrorMessage(e instanceof Error ? e.message : String(e)), failedAt);
+    await repo.failConsultation(params.organizationId, executionId, e instanceof ConsultationCostRefusedError ? CONSULTATION_COST_REFUSED : "EXECUTION_ERROR", sanitizeErrorMessage(e instanceof Error ? e.message : String(e)), failedAt);
     throw e;
   }
 }

@@ -14,6 +14,8 @@ import { sdk } from "../../_core/sdk";
 import { setActiveProvider } from "../../_core/ai/providerAdapter";
 import { createProcurementWorkspace } from "../../domain/procurementProcess";
 import { insertProcess } from "../../db/procurement";
+import { COST_REFUSAL_MESSAGES } from "../../domain/consultationCostGuard";
+import { setConsultationCostLimitsForTests } from "../../services/institutionalConsultationService";
 import { registerAssistantAttachmentRoute } from "../../routes/assistantAttachmentRoute";
 import { spyProvider, textPdf, type SpyProvider } from "../helpers/assistantFixtures";
 
@@ -34,11 +36,11 @@ async function cleanup() {
   await conn.query("DELETE FROM users WHERE id IN (?, ?, ?)", [ANA, BETO, CARLA]);
   await conn.query("DELETE FROM organizations WHERE id IN (?, ?)", [ORG, ORG_B]);
 }
-async function caller(userId: number, org = ORG) {
+async function caller(userId: number, org = ORG, correlationId = `smoke-e-${RUN}-${++n}`) {
   const { appRouter } = await import("../../routers");
   return appRouter.createCaller({
     user: { id: userId, role: "user", name: "Pessoa Sintética", email: `u${userId}@teste.local` }, req: { headers: { "x-organization-id": String(org) }, ip: "127.0.0.1" }, res: {},
-    sessionAmr: "pwd", correlationId: `smoke-e-${RUN}-${++n}`,
+    sessionAmr: "pwd", correlationId,
   } as unknown as Parameters<typeof appRouter.createCaller>[0]);
 }
 async function upload(userId: number, file: Buffer, name: string, org = ORG) {
@@ -68,7 +70,7 @@ describe.skipIf(!DB)("Smoke MySQL real — Tira Dúvidas em conversa contínua",
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   }, 60_000);
   beforeEach(() => { ai = spyProvider(); setActiveProvider(ai); });
-  afterAll(async () => { setActiveProvider(null); server?.close(); await cleanup(); await conn.end(); });
+  afterAll(async () => { setActiveProvider(null); setConsultationCostLimitsForTests(null); server?.close(); await cleanup(); await conn.end(); });
 
   it("conversa completa com anexo e processo: persiste, reabre sem IA e não altera nenhuma outra tabela", async () => {
     const process = createProcurementWorkspace({ organizationId: ORG, processNumber: "331/2026", object: "Aquisição sintética de cadeiras", startOption: "criar_dfd", responsibleUser: ANA, correlationId: key() });
@@ -158,4 +160,64 @@ describe.skipIf(!DB)("Smoke MySQL real — Tira Dúvidas em conversa contínua",
     expect((await api.assistant.previous()).consultations).toMatchObject([{ id: answer.executionId }]);
     expect((await (await caller(ANA)).institutionalConsultation.get({ id: answer.executionId })).consultation.conversationId).toBeNull();
   }, 60_000);
+
+  // TIRA-DUVIDAS-COST-GUARD-01 — a reserva é durável e serializada pela linha do órgão (conexões reais e distintas do pool).
+  describe("limite de custo do órgão", () => {
+    const Q = "Quando devo utilizar pregão?";
+    const guards = async (org: number) => (await conn.query<RowDataPacket[]>("SELECT JSON_EXTRACT(context_snapshot, '$.costGuard') AS g FROM institutional_consultations WHERE organization_id = ? AND JSON_EXTRACT(context_snapshot, '$.costGuard') IS NOT NULL", [org]))[0].map((r) => (typeof r.g === "string" ? JSON.parse(r.g) : r.g) as { state: string; committedMicroUsd: number; billedMicroUsd: null });
+    beforeEach(async () => {
+      await conn.query("DELETE FROM institutional_consultations WHERE organization_id IN (?, ?)", [ORG, ORG_B]);
+      setConsultationCostLimitsForTests({ messageMicroUsd: 500_000, orgWindowMicroUsd: 500_000 });
+    });
+
+    it("simultâneas por conversas, pessoas e rotas diferentes: só uma reserva o saldo; o outro órgão não é afetado", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => { release = r; });
+      ai.reply = async () => { await gate; return "Use pregão conforme o art. 29 da Lei nº 14.133/2021."; };
+      const [ana, beto, carla] = await Promise.all([caller(ANA), caller(BETO), caller(CARLA, ORG_B)]);
+      const refused: string[] = [];
+      const note = (text: string) => { refused.push(text); if (refused.length === 5) release(); };
+      const send = async (api: typeof ana) => { const r = await api.assistant.send({ message: Q, clientKey: key() }); if (r.turn.state === "failed") note(r.turn.answer); return r.turn.state; };
+      const askOld = async () => (await caller(BETO)).institutionalConsultation.ask({ question: Q }).then(() => "answered", (e: { code: string; message: string }) => { expect(e.code).toBe("PRECONDITION_FAILED"); note(e.message); return "failed"; });
+      const other = carla.assistant.send({ message: Q, clientKey: key() });
+      const states = await Promise.all([send(ana), send(ana), send(beto), send(beto), askOld(), askOld()]);
+      expect(states.filter((x) => x === "answered")).toHaveLength(1);
+      expect(new Set(refused)).toEqual(new Set([COST_REFUSAL_MESSAGES.in_flight]));
+      expect((await other).turn.state).toBe("answered");
+      expect(ai.calls).toHaveLength(2); // uma por órgão
+      const [g, ...rest] = await guards(ORG);
+      expect(rest).toEqual([]);
+      expect(g).toMatchObject({ state: "settled", billedMicroUsd: null });
+      expect(g!.committedMicroUsd).toBeGreaterThan(0);
+      expect(g!.committedMicroUsd).toBeLessThan(500_000);
+    }, 60_000);
+
+    it("reserva interrompida por queda do servidor continua debitada; registro ilegível bloqueia; o histórico permanece", async () => {
+      const api = await caller(ANA);
+      const a = await api.assistant.send({ message: Q, clientKey: key() });
+      expect(a.turn.state).toBe("answered");
+      const put = (guard: unknown) => conn.execute("UPDATE institutional_consultations SET context_snapshot = JSON_SET(context_snapshot, '$.costGuard', CAST(? AS JSON)) WHERE id = ?", [JSON.stringify(guard), a.turn.id]);
+      await put({ v: 1, state: "reserved", at: new Date(Date.now() - 3_600_000).toISOString(), committedMicroUsd: 500_000 });
+      expect((await api.assistant.send({ message: Q, clientKey: key() })).turn.answer).toBe(COST_REFUSAL_MESSAGES.org_limit);
+      await put({ v: 1, state: "settled", at: "ontem", committedMicroUsd: 1 });
+      expect((await api.assistant.send({ message: Q, clientKey: key() })).turn.answer).toBe(COST_REFUSAL_MESSAGES.inconsistent);
+      await put({ v: 1, state: "settled", at: new Date(Date.now() - 24 * 3_600_000).toISOString(), committedMicroUsd: 500_000 });
+      expect((await api.assistant.send({ message: Q, clientKey: key() })).turn.state).toBe("answered"); // saiu da janela
+      expect(ai.calls).toHaveLength(2);
+      expect((await api.assistant.open({ id: a.conversation.id })).turns[0]).toEqual(a.turn);
+    }, 60_000);
+
+    it("rota avulsa com o mesmo correlationId: uma execução, resposta e débito preservados, custo fora do retorno", async () => {
+      const fixed = `fixo-${RUN}`;
+      const { answer } = await (await caller(ANA, ORG, fixed)).institutionalConsultation.ask({ question: Q });
+      const before = await guards(ORG);
+      await expect((await caller(BETO, ORG, fixed)).institutionalConsultation.ask({ question: Q })).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(ai.calls).toHaveLength(1);
+      expect(await guards(ORG)).toEqual(before);
+      const api = await caller(ANA);
+      const { consultation } = await api.institutionalConsultation.get({ id: answer.executionId });
+      expect(consultation).toMatchObject({ status: "completed", answer: answer.answer });
+      expect(JSON.stringify([consultation, await api.institutionalConsultation.history(), await api.institutionalConsultation.myHistory()])).not.toContain("costGuard");
+    }, 60_000);
+  });
 });
