@@ -39,6 +39,8 @@ export interface DraftFact {
   readonly value: unknown;
   /** Onde o dado foi registrado, em linguagem do servidor (ex.: "Proposta escolhida — Fornecedora X"). */
   readonly origin: string;
+  /** MINUTA-REUSE-01 (D) — padrão do Perfil: preenche também decisão, porque aparece identificado e só vale depois de confirmado no processo. */
+  readonly suggestion?: true;
 }
 
 /** Provedor de um domínio: só leitura, restrito ao órgão, e `[]` quando o documento não é dele. */
@@ -94,11 +96,11 @@ export function withDraftFacts(
     const applied: AppliedDraftFact[] = [];
     for (const fact of facts) {
       const def = fact.source === source ? defs.get(`${source}|${fact.path}`) : undefined;
-      if (!def || def.type === "document_ref" || fact.path.startsWith("decisoes.") || canonical.has(fact.path) || ALWAYS_DERIVED(def.name)) continue;
+      if (!def || def.type === "document_ref" || canonical.has(fact.path) || (!fact.suggestion && (fact.path.startsWith("decisoes.") || ALWAYS_DERIVED(def.name)))) continue;
       if ((reached && !reached.has(def.name)) || !applies(def, byName, sources)) continue;
       const value = draftValue(def, fact.value);
       if (value === undefined || !setNestedIfAbsent(data, fact.path, value)) continue;
-      applied.push({ variable: def.name, label: operationalLabel(def), origin: fact.origin });
+      applied.push({ variable: def.name, label: operationalLabel(def), origin: fact.origin, ...(fact.suggestion ? { suggestion: true as const } : {}) });
     }
     if (applied.length) out[source] = { organizationId, data, draftFacts: applied };
   }

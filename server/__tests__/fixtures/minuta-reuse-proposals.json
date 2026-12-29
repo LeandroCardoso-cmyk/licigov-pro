@@ -1,0 +1,257 @@
+{
+ "dfd": [
+  {
+   "name": "dfd.baseEstimativaQuantidade",
+   "kind": "fato_extraido",
+   "value": "consumo médio sintético de 10 resmas e 25 canetas por mês, multiplicado por 12 meses"
+  },
+  {
+   "name": "dfd.consequenciasNaoAtendimento",
+   "kind": "sugestao_redacao",
+   "value": "O eventual não atendimento da solicitação acarretaria o desabastecimento da unidade, o que comprometeria a continuidade das atividades administrativas normais."
+  },
+  {
+   "name": "dfd.interessePublico",
+   "kind": "sugestao_redacao",
+   "value": "A contratação atende ao interesse público ao viabilizar o suporte material indispensável ao funcionamento regular dos serviços administrativos prestados pelo órgão."
+  },
+  {
+   "name": "dfd.justificativaNecessidade",
+   "kind": "sugestao_redacao",
+   "value": "A demanda fundamenta-se na necessidade de reposição de estoque dos insumos essenciais para assegurar a realização do expediente administrativo."
+  },
+  {
+   "name": "dfd.quantidadePreliminar",
+   "kind": "fato_extraido",
+   "value": "120 resmas de papel A4 75 g/m² e 300 canetas esferográficas azuis"
+  },
+  {
+   "name": "dfd.responsavelCargo",
+   "kind": "fato_extraido",
+   "value": "Chefe do Setor Fictício de Materiais"
+  },
+  {
+   "name": "dfd.responsavelContato",
+   "kind": "fato_extraido",
+   "value": "materiais@sintetico.exemplo.gov.br"
+  },
+  {
+   "name": "dfd.responsavelNome",
+   "kind": "fato_extraido",
+   "value": "Pessoa Fictícia de Teste"
+  },
+  {
+   "name": "processo.secretariaRequisitante",
+   "kind": "fato_extraido",
+   "value": "Secretaria Fictícia de Administração"
+  }
+ ],
+ "etp": [
+  {
+   "name": "dfd.consequenciasNaoAtendimento",
+   "kind": "sugestao_redacao",
+   "value": "O desatendimento da demanda poderá acarretar a falta de insumos de expediente e prejudicar o andamento regular dos trabalhos administrativos."
+  },
+  {
+   "name": "etp.cicloVidaObjeto",
+   "kind": "sugestao_tecnica",
+   "value": "O ciclo de vida engloba o recebimento dos materiais, a guarda em local seco e arejado, a distribuição interna para uso e o encaminhamento das embalagens para reciclagem."
+  },
+  {
+   "name": "etp.criteriosSustentabilidade",
+   "kind": "sugestao_tecnica",
+   "value": "Pode-se propor a preferência por produtos acondicionados em embalagens de material reciclável e com processos de fabricação de baixo impacto ambiental."
+  },
+  {
+   "name": "etp.descricaoNecessidade",
+   "kind": "sugestao_redacao",
+   "value": "A demanda decorre da carência de materiais para assegurar o suporte e a continuidade do expediente administrativo."
+  },
+  {
+   "name": "etp.descricaoSolucao",
+   "kind": "sugestao_tecnica",
+   "value": "A proposta abrange a entrega centralizada dos materiais de expediente no almoxarifado para posterior controle e distribuição interna conforme a demanda."
+  },
+  {
+   "name": "etp.impactosAmbientais",
+   "kind": "sugestao_tecnica",
+   "value": "O uso e o descarte desses materiais podem produzir resíduos sólidos decorrentes de papéis inutilizados, canetas plásticas e embalagens de transporte."
+  },
+  {
+   "name": "etp.mapaRiscos",
+   "kind": "sugestao_tecnica",
+   "value": "O risco de atraso na entrega pode ser mitigado por meio do acompanhamento do pedido, enquanto o risco de avaria deve ser tratado com inspeção minuciosa no recebimento."
+  },
+  {
+   "name": "etp.medidasMitigadoras",
+   "kind": "sugestao_tecnica",
+   "value": "Recomenda-se incentivar a separação seletiva para reciclagem de papel e o acondicionamento adequado de resíduos plásticos."
+  },
+  {
+   "name": "etp.memoriaCalculoQuantidades",
+   "kind": "fato_extraido",
+   "value": "consumo médio sintético de 10 resmas e 25 canetas por mês, multiplicado por 12 meses"
+  },
+  {
+   "name": "etp.providenciasPrevias",
+   "kind": "sugestao_tecnica",
+   "value": "Cumpre organizar o espaço físico no almoxarifado para recepção e conferir a disponibilidade da equipe responsável pela vistoria no ato da entrega."
+  },
+  {
+   "name": "etp.quadroAlternativas",
+   "kind": "sugestao_tecnica",
+   "value": "Alternativas a avaliar: compra direta de suprimentos para reposição imediata de almoxarifado ou fornecimento parcelado mediante demanda contínua."
+  },
+  {
+   "name": "etp.requisitosContratacao",
+   "kind": "sugestao_redacao",
+   "value": "Os materiais devem ser novos, sem utilização prévia e entregues na embalagem original do fabricante."
+  },
+  {
+   "name": "etp.resultadosPretendidos",
+   "kind": "sugestao_redacao",
+   "value": "Pretende-se reabastecer o estoque da unidade e assegurar a execução contínua das rotinas administrativas."
+  },
+  {
+   "name": "etp.situacaoAtual",
+   "kind": "sugestao_redacao",
+   "value": "Identifica-se a necessidade de reposição de itens de expediente para a continuidade das rotinas do órgão."
+  },
+  {
+   "name": "processo.quadroItensContratacao",
+   "kind": "fato_extraido",
+   "value": "120 resmas de papel A4 75 g/m² e 300 canetas esferográficas azuis"
+  },
+  {
+   "name": "processo.secretariaRequisitante",
+   "kind": "fato_extraido",
+   "value": "Secretaria Fictícia de Administração"
+  }
+ ],
+ "pesquisa_precos": [
+  {
+   "name": "pesquisaPrecos.analiseEscalaLocal",
+   "kind": "sugestao_tecnica",
+   "value": "A concentração da entrega em ponto centralizado pode reduzir despesas operacionais e custos de transporte do material. A reunião de quantitativos expressivos tenderia a favorecer a escala no atendimento da demanda."
+  },
+  {
+   "name": "processo.quadroItensContratacao",
+   "kind": "fato_extraido",
+   "value": "120 resmas de papel A4 75 g/m² e 300 canetas esferográficas azuis"
+  },
+  {
+   "name": "processo.secretariaRequisitante",
+   "kind": "fato_extraido",
+   "value": "Secretaria Fictícia de Administração"
+  }
+ ],
+ "tr": [
+  {
+   "name": "contratacao.criterioMedicao",
+   "kind": "sugestao_tecnica",
+   "value": "A medição poderá ser realizada pela verificação da conformidade das quantidades e especificações dos materiais entregues em relação ao solicitado."
+  },
+  {
+   "name": "contratacao.documentosLiquidacao",
+   "kind": "sugestao_tecnica",
+   "value": "A liquidação poderá ser instruída com a nota fiscal correspondente e o termo de recebimento definitivo ou comprovante de entrega emitido pelo setor competente."
+  },
+  {
+   "name": "contratacao.obrigacoesEspecificasContratado",
+   "kind": "sugestao_tecnica",
+   "value": "O contratado deverá entregar os materiais devidamente acondicionados e substituir os itens que apresentarem vícios ou defeitos de fabricação."
+  },
+  {
+   "name": "contratacao.obrigacoesEspecificasContratante",
+   "kind": "sugestao_tecnica",
+   "value": "O contratante deverá disponibilizar local adequado para o descarregamento dos materiais e proceder à conferência dos itens no momento da entrega."
+  },
+  {
+   "name": "contratacao.rotinaFiscalizacao",
+   "kind": "sugestao_tecnica",
+   "value": "A fiscalização verificará a integridade das embalagens e a conformidade dos produtos entregues, registrando eventuais divergências para regularização."
+  },
+  {
+   "name": "etp.cicloVidaObjeto",
+   "kind": "sugestao_tecnica",
+   "value": "O ciclo de vida compreende o recebimento com conferência técnica, a estocagem em local protegido, o uso nas rotinas administrativas e o descarte adequado de embalagens e sobras."
+  },
+  {
+   "name": "etp.criteriosSustentabilidade",
+   "kind": "sugestao_tecnica",
+   "value": "Poderá ser observada a adoção de papel originário de fontes responsáveis de manejo e produtos fornecidos com embalagens recicláveis."
+  },
+  {
+   "name": "etp.descricaoSolucao",
+   "kind": "sugestao_tecnica",
+   "value": "A solução compreende o fornecimento e a entrega de materiais de expediente para suprir as demandas operacionais das unidades administrativas."
+  },
+  {
+   "name": "tr.requisitosQualidadeDesempenho",
+   "kind": "sugestao_redacao",
+   "value": "Os materiais devem ser novos e sem uso anterior, devendo ser entregues na embalagem original do fabricante."
+  },
+  {
+   "name": "contratacao.formaFornecimento",
+   "kind": "fato_extraido",
+   "value": "entrega única"
+  },
+  {
+   "name": "contratacao.localEntrega",
+   "kind": "fato_extraido",
+   "value": "Almoxarifado Central Fictício"
+  },
+  {
+   "name": "contratacao.prazoExecucao",
+   "kind": "fato_extraido",
+   "value": "15 dias"
+  },
+  {
+   "name": "processo.quadroItensContratacao",
+   "kind": "fato_extraido",
+   "value": "120 resmas de papel A4 75 g/m² e 300 canetas esferográficas azuis"
+  },
+  {
+   "name": "processo.secretariaRequisitante",
+   "kind": "fato_extraido",
+   "value": "Secretaria Fictícia de Administração"
+  }
+ ],
+ "edital": [
+  {
+   "name": "contratacao.formaFornecimento",
+   "kind": "fato_extraido",
+   "value": "entrega única"
+  },
+  {
+   "name": "contratacao.localEntrega",
+   "kind": "fato_extraido",
+   "value": "Almoxarifado Central Fictício"
+  },
+  {
+   "name": "contratacao.prazoExecucao",
+   "kind": "fato_extraido",
+   "value": "15 dias"
+  },
+  {
+   "name": "processo.quadroItensContratacao",
+   "kind": "fato_extraido",
+   "value": "120 resmas de papel A4 75 g/m² e 300 canetas esferográficas azuis"
+  },
+  {
+   "name": "processo.secretariaRequisitante",
+   "kind": "fato_extraido",
+   "value": "Secretaria Fictícia de Administração"
+  },
+  {
+   "name": "obrigacoes-especificas-contratado",
+   "kind": "sugestao_tecnica",
+   "value": "O contratado deve fornecer os materiais de expediente devidamente acondicionados em embalagens originais e protegidos contra danos durante o transporte. Cabe ao contratado substituir os itens que apresentarem vícios, avarias ou desconformidades verificadas no momento da entrega."
+  },
+  {
+   "name": "obrigacoes-especificas-contratante",
+   "kind": "sugestao_tecnica",
+   "value": "O contratante deve assegurar local apropriado para a recepção e a conferência dos materiais entregues. Cabe ao contratante realizar a verificação da integridade dos produtos e atestar o regular recebimento."
+  }
+ ]
+}

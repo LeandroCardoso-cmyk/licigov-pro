@@ -28,6 +28,9 @@ export const factLines = (f: DFDJustificationFacts): string[] => [
 ];
 /** Mesmo cálculo na proposta e na conferência: qualquer mudança no objeto, na unidade ou nos itens muda o digest. */
 export const processFactsDigest = (ctx: Awaited<ReturnType<typeof resolveProcurementContext>>): string => canonicalDigest(factLines(justificationFacts(ctx)));
+/** MINUTA-REUSE-01 — a unidade que FALTAVA quando a proposta foi feita e foi registrada depois não desfaz as demais propostas; trocar uma que já existia, sim. */
+const unchangedFacts = (ctx: Awaited<ReturnType<typeof resolveProcurementContext>>, digest: string): boolean =>
+  processFactsDigest(ctx) === digest || canonicalDigest(factLines({ ...justificationFacts(ctx), unidadeDemandante: null })) === digest;
 export const registeredTextHash = (value: unknown): string => canonicalDigest(typeof value === "string" ? value : null);
 
 export const basisTextsChanged = (basis: ProposalBasis, processSection: Readonly<Record<string, unknown>>): boolean =>
@@ -39,7 +42,7 @@ export async function proposalBasisChange(tx: TemplatesReader, p: {
   /** `false` só em consulta de tela (sem gravação a proteger). */
   readonly lock?: boolean;
 }): Promise<string | null> {
-  if (p.basis && processFactsDigest(await resolveProcurementContext({ organizationId: p.organizationId, processId: p.processId })) !== p.basis.contextDigest) {
+  if (p.basis && !unchangedFacts(await resolveProcurementContext({ organizationId: p.organizationId, processId: p.processId }), p.basis.contextDigest)) {
     return "o objeto, a unidade ou os itens do processo mudaram depois da proposta";
   }
   const latest = async (kind: ProposalImportKind) => {

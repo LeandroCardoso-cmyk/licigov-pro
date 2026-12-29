@@ -137,7 +137,7 @@ export interface EditalPreparationReadinessView {
   pendingByLevel: ReadonlyArray<{ level: BlockingLevel; label: string; count: number }>;
 }
 
-const AUTO_STATUSES: readonly FieldStatus[] = ["AUTO", "ORG_REUSED", "UPSTREAM", "ORG_DEFAULT"];
+const AUTO_STATUSES: readonly FieldStatus[] = ["AUTO", "ORG_REUSED", "UPSTREAM"];
 const CERTAME_DECISION_AUTHORITIES = new Set(["CERTAME_CONFIG", "CERTAME_SCHEDULE", "CONDITIONAL"]);
 /**
  * Decisão DO certame atual: editável, escopo do processo e autoridade CertameConfig/Cronograma/condicional ativo.
@@ -281,7 +281,8 @@ export function buildEditalReadiness(state: PreparationStateView, edits: Readonl
   const countAt = (level: BlockingLevel): number => steps.filter((st) => !st.done && st.blocks === level).reduce((n, st) => n + st.count, 0);
   const pendingByLevel = ([
     { level: "ELABORACAO", count: countAt("ELABORACAO") },
-    { level: "EMISSAO", count: countAt("EMISSAO") },
+    // MINUTA-REUSE-01 — padrão do Perfil ainda não confirmado neste processo: já está na minuta como sugestão e falta para emitir.
+    { level: "EMISSAO", count: countAt("EMISSAO") + fields.filter((f) => statusOf(f) === "ORG_DEFAULT").length },
     { level: "PUBLICACAO", count: DEFERRED_PUBLICATION_TOTAL },
   ] as const).filter((l) => l.count > 0).map((l) => ({ ...l, label: BLOCKING_LEVEL_LABEL[l.level] }));
   const blockingPrerequisites = steps.some((s) => s.key !== "PROCESS_DECISIONS" && !s.done);

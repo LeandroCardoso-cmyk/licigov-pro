@@ -354,7 +354,7 @@ function StagePanel({
 }) {
   switch (tab) {
     case "overview":
-      return <ProcessOverview processId={processId} />;
+      return <ProcessOverview processId={processId} onOpenStage={(stage) => onNavigate?.(stage)} />;
     case "dfd":
       return <DFDWorkspace processId={processId} startWithImport={startWithImport} onDirtyChange={onDirtyChange} />;
     case "price":

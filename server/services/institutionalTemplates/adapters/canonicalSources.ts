@@ -43,7 +43,7 @@ import { resolveEditalProjections, type ProjectedValue } from "../editalProjecti
 import {
   TR_PRELIMINARY_LINEAGE_MESSAGE, TR_STRUCTURED_LINEAGE_MESSAGE, checkPreliminaryTrLineage, checkTrStructuredLineage, currentTrDigest, hasStructuredTrParams, loadContextReuse, profileFingerprint, setNestedIfAbsent, type ContextReuse,
 } from "../editalContextReuse";
-import { loadDraftFacts, withDraftFacts } from "../draftFacts";
+import { loadDraftFacts, withDraftFacts, type DraftFact } from "../draftFacts";
 import type { DocRefKind2 } from "../../../domain/institutionalTemplates/ast2";
 import type { OfficialDocumentPin } from "../../../domain/institutionalTemplates/composer";
 import type { PreliminaryDocumentPin } from "../../../domain/institutionalTemplates/preliminaryReference";
@@ -100,6 +100,8 @@ interface Memo {
   orgRecord?: GovernedRecord | null;
   projections?: Map<string, ProjectedValue>;
   reuse?: ContextReuse;
+  /** MINUTA-REUSE-01 (D) — padrões do Perfil ainda não confirmados neste processo: só a minuta os recebe. */
+  suggestions?: DraftFact[];
   /** CONTRACTUAL-READINESS-01 — instrumento pinado já validado (contrato do órgão + do processo; termo do contrato). `null` = sem pin. */
   instrument?: { kind: InstrumentKind; id: string; subjectId: string } | null;
   /** DIRECT-CONTRACT-EXTINCTION-DELTA-01 — registro da extinção do contrato (origem Direta) pinado. `null` = não se aplica. */
@@ -174,14 +176,14 @@ async function reuseOf(rc: SourceReadContext, m: Memo): Promise<ContextReuse> {
 /**
  * Aplica o reuso da fonte sobre os dados e devolve os dados governados. Precedência por variável:
  *  - papel institucional e parâmetro estruturado do TR (autoridade): VENCEM o valor governado (legado/humano) do mesmo caminho;
- *  - padrão institucional explícito: só PREENCHE o que nenhuma decisão do processo nem projeção já definiu.
+ *  - padrão institucional explícito: nunca é decisão do processo. Só a MINUTA o recebe, como sugestão identificada, onde nada foi definido;
+ *    na emissão ele não existe até uma pessoa confirmá-lo no processo (MINUTA-REUSE-01).
  */
 async function govern(
   rc: SourceReadContext, m: Memo, source: VariableSource2, data: Record<string, unknown>, record: GovernedRecord | null, skip: ReadonlySet<string> = new Set(),
 ): Promise<Record<string, unknown>> {
   const reuse = await reuseOf(rc, m);
   const shadow = new Set(skip);
-  const defaults: Array<[string, unknown]> = [];
   for (const v of rc.catalog.vars) {
     if (v.source !== source) continue;
     // PR #288: autoridade DERIVADA (plataforma, itens, orçamento, ciclo de vida): o valor governado/legado do mesmo caminho NUNCA vale,
@@ -189,12 +191,15 @@ async function govern(
     if (ALWAYS_DERIVED(v.name) || reuse.problems.get(v.name)?.kind === "SCHEDULE") shadow.add(v.path);
     const r = reuse.values.get(v.name);
     if (!r) continue;
-    if (r.kind === "ORG_DEFAULT") { defaults.push([v.path, r.value]); continue; }
+    if (r.kind === "ORG_DEFAULT" || r.fromSuggestion) {
+      if (r.fromSuggestion || reuse.reopenedDefaults?.has(v.name)) shadow.add(v.path);
+      if (rc.includeDraftFacts) (m.suggestions ??= []).push({ source, path: v.path, value: r.value, origin: r.origin.label, suggestion: true });
+      continue;
+    }
     setNestedIfAbsent(data, v.path, r.value); // projeção canônica já presente (ex.: objeto do TR exato) prevalece
     shadow.add(v.path);
   }
   withGoverned(source, data, record, shadow);
-  for (const [path, value] of defaults) setNestedIfAbsent(data, path, value);
   // Snapshot lógico dos parâmetros do TR no próprio snapshot da fonte TR (entra no digest do M1). Só quando há parâmetros confirmados.
   if (source === "TR" && hasStructuredTrParams(reuse)) data["parametrosEstruturadosDigest"] = currentTrDigest(reuse);
   return data;
@@ -671,7 +676,7 @@ export async function resolveSourcesV2(
   }
   if (!rc.includeDraftFacts || !rc.documentKind) return out;
   const facts = await loadDraftFacts({ organizationId: rc.organizationId, subjectId: rc.processId, documentKind: rc.documentKind, catalog: rc.catalog, ...(rc.subjects ? { subjects: rc.subjects } : {}) });
-  return withDraftFacts(rc.organizationId, rc.catalog, out, sources, facts, new Set(rc.includeDraftFacts));
+  return withDraftFacts(rc.organizationId, rc.catalog, out, sources, [...facts, ...(memo.suggestions ?? [])], new Set(rc.includeDraftFacts));
 }
 
 export type { GovernedPayload };

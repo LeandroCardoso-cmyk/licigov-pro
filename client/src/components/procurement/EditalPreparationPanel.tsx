@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from "react";
 import { trpc } from "../../lib/trpc";
 import EditalPreparationView from "./EditalPreparationView";
 import { useEditalPreparationState } from "./useEditalPreparationState";
-import type { TrReferencePin } from "@/lib/editalTemplateBridge";
+import { trPinsPayload, type TrReferencePin } from "@/lib/editalTemplateBridge";
+import { useOrgRole } from "@/_core/hooks/useOrgRole";
+import type { ProfileDefaultsDecision } from "./ProfileDefaultsConfirmation";
 import { domainErrorMessage } from "@/lib/domainErrorMessage";
 import { decisionPayload, emptyDecisionForm, validateDecisionForm, type DecisionFormState } from "@/lib/institutionalTemplatesView";
 import {
@@ -48,6 +50,10 @@ export default function EditalPreparationPanel({ processId, params, trPin = null
 
   // CertameConfig: a escrita SEMÂNTICA das decisões do certame (não "campo do Edital").
   const recordProcess = trpc.institutionalTemplates.governed.recordCertameConfig.useMutation();
+  const confirmDefaults = trpc.institutionalTemplates.governed.confirmProfileDefaults.useMutation();
+  const canConfirmDefaults = useOrgRole().hasInstitutionalRole("manager");
+  const defaultsKey = useRef<string | null>(null);
+  const [defaultsNotice, setDefaultsNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const recordOrg = trpc.institutionalTemplates.governed.recordOrganizationFields.useMutation();
 
   const plan = useMemo(() => (state ? buildSavePlan(state, { edits }) : { writes: [], errors: {}, decisionCount: 0 }), [state, edits]);
@@ -94,8 +100,30 @@ export default function EditalPreparationPanel({ processId, params, trPin = null
     setBusy(false);
   };
 
+  const onConfirmDefaults = async (d: ProfileDefaultsDecision) => {
+    setDefaultsNotice(null);
+    try {
+      const r = await confirmDefaults.mutateAsync({
+        processId, ...params, ...trPinsPayload(trPin), catalogVersion: state.catalogVersion, profileRevision: state.orgProfile?.revision ?? 0,
+        values: d.values, rejected: d.rejected, confirm: true, expectedRevision: state.revisions.process, idempotencyKey: (defaultsKey.current ??= crypto.randomUUID()),
+      });
+      defaultsKey.current = null;
+      setDefaultsNotice({ kind: "ok", text: r.rejected.length > 0 ? "Registrado. O padrão recusado volta a ser decisão pendente deste processo." : "Padrões confirmados neste processo. Recomponha a minuta para retirar as marcas de sugestão." });
+    } catch (e) {
+      const err = e as { message?: string; data?: { code?: string } };
+      // Resposta do servidor encerra a tentativa; queda de rede repete a mesma chave.
+      if (err.data?.code) defaultsKey.current = null;
+      setDefaultsNotice({ kind: "error", text: isStaleSave(err.data?.code, err.message ?? "") ? "Os padrões ou o processo mudaram em outra tela. Nada foi registrado: confira os valores atuais." : domainErrorMessage(err.message ?? "", "Não foi possível registrar.") });
+    }
+    void utils.procurementProcess.processReview.invalidate({ processId });
+    void utils.procurementProcess.editalTemplateReviewState.invalidate({ processId });
+    await utils.procurementProcess.editalTemplatePreparation.invalidate();
+    onChanged?.();
+  };
+
   return (
     <EditalPreparationView
+      profileDefaults={{ canConfirm: canConfirmDefaults, busy: confirmDefaults.isPending, notice: defaultsNotice, onConfirm: (d) => void onConfirmDefaults(d) }}
       state={state} edits={edits} fieldErrors={plan.errors} pending={groups?.decisions ?? []} registered={groups?.registered ?? []} optional={groups?.optional ?? []} attached={groups?.attached} onEdit={onEdit}
       plan={plan} reviewing={reviewing} onStartReview={() => { setOutcome(null); setNotice(null); setReviewing(true); }} onCancelReview={() => setReviewing(false)}
       decision={decision} onDecision={setDecision} showErrors={showErrors} busy={busy} outcome={outcome} notice={notice} onConfirm={confirm}

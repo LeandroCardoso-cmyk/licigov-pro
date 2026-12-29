@@ -5,6 +5,7 @@ import DemandQuantityNotice from "./DemandQuantityNotice";
 import DfdAssistedProposals from "./DfdAssistedProposals";
 import type { DfdProposalSet } from "./dfdProposalView";
 import DfdComplements from "./DfdComplements";
+import RequestingUnitField from "./RequestingUnitField";
 import DraftSnapshotExportDialog from "./DraftSnapshotExportDialog";
 import Disclosure from "./Disclosure";
 import GovernedFieldsCapture, { type GovernedCapture } from "./GovernedFieldsCapture";
@@ -84,7 +85,14 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
   // LICIGOV-FAST MINUTA PRIMEIRO — a mesma ordem em todos os documentos: elaborar, minuta, citações e pendências recolhidas (contadas uma vez).
   // DFD, ETP e TR têm ainda as propostas assistidas e o editor da própria etapa.
   const fastKind = props.kind === "dfd" || props.kind === "etp" || props.kind === "tr" ? props.kind : null;
+  // MINUTA-REUSE-01 — a Pesquisa de Preços também confere e registra propostas; editor e avisos próprios continuam como estavam.
+  const proposalKind = fastKind ?? (props.kind === "pesquisa_precos" ? props.kind : null);
   const modelBound = view?.model.status === "BOUND";
+  // Propostas que já estão na minuta (elaborada antes ou por outra pessoa): conferidas e registradas sem repetir a leitura por IA.
+  const storedAssist = (view as { assist?: { executionId: string | null; current: boolean } | null } | undefined)?.assist ?? null;
+  const storedId = proposalKind && scopedKind === "licitacao" && canAuthor && storedAssist?.current && proposalSet?.assistedDraftId !== storedAssist.executionId ? storedAssist.executionId : null;
+  const stored = trpc.procurementProcess.assistedProposals.useQuery({ processId: procId, executionId: storedId ?? "" }, { enabled: !!storedId, retry: false, staleTime: Infinity });
+  const providedSet = storedId ? (stored.data as DfdProposalSet | null | undefined) ?? null : proposalSet;
   React.useEffect(() => { props.onModelBound?.(modelBound); }, [modelBound]);
 
   // As releituras da tela que hospeda a minuta começam JUNTO com as desta seção: em sequência, o painel de emissão ficava com o resumo
@@ -232,9 +240,12 @@ export default function BoundTemplateDraftSection(props: Props & { onModelBound?
         </div>
       )}
 
-      {/* Propostas no ETP e no TR: só na Licitação (na Contratação Direta, o painel continua restrito ao DFD). */}
-      {fastKind && (fastKind === "dfd" || scopedKind === "licitacao") && canAuthor && model.status === "BOUND" && draft?.status !== "aprovado" && view.governed && view.governed.blockingFields.length > 0 && (
-        <DfdAssistedProposals key={processId} kind={fastKind} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} provided={proposalSet} viaAssistedDraft={!!assist?.available && !assist.executionId} />
+      {!isContract && scopedKind === "licitacao" && model.status === "BOUND" && (props.kind === "dfd" || view.governed?.contextFields?.some((f) => f.destination === "requesting_unit")) && (
+        <RequestingUnitField processId={processId!} onRecorded={refresh} />
+      )}
+      {/* Propostas no ETP, no TR e na Pesquisa de Preços: só na Licitação (na Contratação Direta, o painel continua restrito ao DFD). */}
+      {proposalKind && (proposalKind === "dfd" || scopedKind === "licitacao") && canAuthor && model.status === "BOUND" && draft?.status !== "aprovado" && view.governed && view.governed.blockingFields.length + (view.governed.contextFields?.length ?? 0) > 0 && (
+        <DfdAssistedProposals key={processId} kind={proposalKind} processId={processId!} governed={view.governed} onRecorded={refresh} onCompose={() => doCompose(false)} provided={providedSet} viaAssistedDraft={!!assist?.available && !assist.executionId} />
       )}
       {fastKind && model.status === "BOUND" && draft?.composedByTemplate && !view.itemsQuantity?.draftOutdated && review?.issues.some((i) => i.code === "SOURCE_CHANGED") && (
         <p role="status" data-testid={`${fastKind}-source-changed`} className="text-xs text-amber-700 dark:text-amber-300">Há dados do processo mais recentes do que esta minuta. Recomponha para incluí-los; nada é alterado automaticamente.</p>

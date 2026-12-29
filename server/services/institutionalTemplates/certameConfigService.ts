@@ -78,7 +78,7 @@ export async function getCertameConfigState(deps: BridgeDeps, organizationId: nu
     const d = describeVariable(v);
     const base = { name: v.name, description: d.description, type: v.type, ...(v.enumValues ? { enumValues: v.enumValues } : {}), authority: entry.cls };
     if (ru?.kind === "SCHEDULE") fields.push({ ...base, status: "DERIVED", value: ru.value, origin: ru.origin.label });
-    else if (stored !== undefined && stored !== null && stored !== "") fields.push({ ...base, status: "DECIDED", value: stored, origin: `Configuração do certame · revisão ${processRec?.revision ?? 0}` });
+    else if (stored !== undefined && stored !== null && stored !== "" && !reuse.reopenedDefaults?.has(v.name)) fields.push({ ...base, status: "DECIDED", value: stored, origin: `Configuração do certame · revisão ${processRec?.revision ?? 0}` });
     else if (ru?.kind === "ORG_DEFAULT") fields.push({ ...base, status: "ORG_DEFAULT", value: ru.value, origin: "Padrão institucional do órgão" });
     else fields.push({ ...base, status: v.required ? "PENDING" : isDeferredPublication(v) ? "DEFERRED" : "OPTIONAL" });
     const last = fields[fields.length - 1];
