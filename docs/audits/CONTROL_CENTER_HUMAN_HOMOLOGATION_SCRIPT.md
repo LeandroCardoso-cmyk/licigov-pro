@@ -149,6 +149,35 @@ pnpm platform:mfa:grant
 | 4.5 | Com a política de e-mail **desligada** | Aviso "Envio por e-mail desligado neste ambiente"; nenhum botão de envio |
 | 4.6 | (Só após decisão do Owner — P6/P7) ligar `CONTROL_CENTER_ALERT_EMAILS_ENABLED`, enviar os alertas duas vezes | 1ª vez: e-mails novos na fila; 2ª vez: "0 novo(s)" (idempotente) — **envia e-mail real à equipe** |
 
+## 4-A. Consumo de IA de um único órgão (CONTROL-CENTER-SCOPE-01)
+
+> **Não executar sem autorização própria do Owner.** A decisão de 28/12/2026 mantém o Control Center fechado para leitura autenticada na
+> staging. Este bloco só vale depois de a mudança estar integrada e publicada na staging e de um mandato específico de homologação. O
+> órgão 3 (sintético) é exemplo do endereço; confirmar antes que ele continua sintético.
+
+**Endereço direto.** Entrar sempre por ele, nunca por `/login` sozinho nem por `/admin`, que abrem a Visão geral de todos os órgãos:
+
+`https://licigov-pro-staging.up.railway.app/admin/financeiro/consumo-ia/3`
+
+Sem sessão, a tela de login recebe esse endereço como retorno e volta a ele, inclusive com MFA. Mês opcional: `?mes=2026-12`. Exige conta
+da equipe da plataforma com `finance.manage`.
+
+**O que a página inclui, só do órgão do endereço:** custo estimado e comparação com o mês anterior, chamadas medidas, processos com vínculo,
+execuções sem medição, tarefas (com tempo, falhas e reaproveitamentos), módulos, etapas, modelos e seis meses. O corte é feito na consulta
+ao banco. A resposta não traz lista de órgãos nem total da plataforma, e o menu desta página não carrega o seletor "Ambiente institucional".
+
+**O que continua global:** Visão geral, Clientes, Organizações, as demais telas do menu e todas as abas do Financeiro, inclusive a aba
+"Consumo de IA". O botão "Sair para o Financeiro de todos os órgãos" e os itens do menu levam a elas. A tecla ESC e Ctrl+Home também saem
+desta página. "Esqueci minha senha" e o cadastro obrigatório de MFA perdem o retorno: nesses casos, abrir de novo o endereço direto.
+
+| Passo | Ação [HUMANO] | Resultado esperado |
+|---|---|---|
+| 4-A.1 | Em janela anônima, abrir o endereço direto e entrar com a conta autorizada | Volta para o mesmo endereço; a Visão geral não aparece |
+| 4-A.2 | Fechar o aviso "Atalhos de Teclado" pelo botão, sem ESC, e conferir o cabeçalho | Nome do órgão sintético, "Órgão nº 3" e o mês; nenhum outro órgão na tela |
+| 4-A.3 | Ler os quatro cartões | "Execuções sem medição" diz "neste órgão"; o valor principal desconhecido aparece como "não estimado" ou "parcial". Limite conhecido: a legenda pequena do custo pode dizer "sem custo" ou "-100%", e a dos processos "US$ 0,00", quando só há chamadas sem tarifa; anotar, não é zero comprovado |
+| 4-A.4 | Recarregar a página e trocar o mês | Continua no órgão 3 |
+| 4-A.5 | Encerrar em "Sair", sem abrir outros itens do menu | Volta ao login |
+
 ## 5. Segurança da equipe da plataforma (ADMIN-4)
 
 | Passo | Ação [HUMANO] | Resultado esperado |
@@ -182,7 +211,7 @@ pnpm platform:mfa:grant
 
 | Passo | Resultado (PASS/FAIL/BLOCKED) | Pessoa | Data/hora | Evidência |
 |---|---|---|---|---|
-| 0-A, 0-D, 1.1 … 5.11, 9.1 … 9.4 | `NOT_VERIFIED` | — | — | — |
+| 0-A, 0-D, 1.1 … 5.11, 4-A.1 … 4-A.5, 9.1 … 9.4 | `NOT_VERIFIED` | — | — | — |
 
 ## 7. Evidência programática relacionada (não substitui este roteiro)
 
@@ -195,6 +224,7 @@ simulado). Nenhum destes testes é revisão humana, aceite do cliente ou homolog
 | 2 | `server/__tests__/integration/admin-2-control-center-mysql-smoke.test.ts` (CRM, propostas, contratos, documentos, upload governado) |
 | 3 | `server/__tests__/integration/admin-3-control-center-finance-mysql-smoke.test.ts` (empenhos, faturamento, recebimentos, concorrência) |
 | 4 e 5 | `server/__tests__/integration/admin-4-control-center-security-insights-mysql-smoke.test.ts` (painel, custo de IA, alertas, MFA, sessões, política de MFA em toda a superfície autenticada) |
+| 4-A | `server/__tests__/integration/exp-v21-d-economics-mysql-smoke.test.ts` (entrada de um órgão restrita na consulta) e `client/src/control-center-organization-ai-usage.test.ts` |
 | 1 → 5 encadeados | `server/__tests__/integration/admin-5-control-center-journey-mysql-smoke.test.ts` (jornada J-CC num único cenário; prova que a organização 1 não muda) |
 | ADMIN-6 (0-A, 0-B, 1.6, 2.6–2.7, 3.8–3.9, 5.x, 9) | `server/__tests__/integration/admin-6-control-center-mysql-smoke.test.ts` (desafio de login de uso único e concorrente, bloqueio por conta, autorização de cadastro, recuperação por linha de comando, bootstrap com ACK, rebaixamento concorrente, 9 combinações de licença, nota, contrato encerrado, documentos arquivados, organização 1 intocada); `server/__tests__/unit/admin-6-mfa-crypto.test.ts` (chave dedicada, AAD, rotação, legado) |
 | Migrations 0322 → 0326 | `server/__tests__/integration/control-center-032{2,3,4,5,6}-migration-mysql-smoke.test.ts` (fresh e upgrade com dados) |

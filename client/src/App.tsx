@@ -35,6 +35,7 @@ import ControlCenterClientDetail from "./pages/control-center/ControlCenterClien
 import ControlCenterLicenses from "./pages/control-center/ControlCenterLicenses";
 import ControlCenterStaff from "./pages/control-center/ControlCenterStaff";
 import ControlCenterFinance from "./pages/control-center/ControlCenterFinance";
+import ControlCenterOrganizationAiUsage from "./pages/control-center/ControlCenterOrganizationAiUsage";
 import ControlCenterSecurity from "./pages/control-center/ControlCenterSecurity";
 import ControlCenterAccessRecovery from "./pages/control-center/ControlCenterAccessRecovery";
 import ControlCenterFinanceContract from "./pages/control-center/ControlCenterFinanceContract";
@@ -189,6 +190,7 @@ const ControlCenterCompanyProfileRoute = withPlatformAdmin(ControlCenterCompanyP
 // ADMIN-3 — financeiro do fornecedor (finance.manage): carteira e painel por contrato.
 const ControlCenterFinanceRoute = withPlatformAdmin(ControlCenterFinance);
 const ControlCenterFinanceContractRoute = withPlatformAdmin(ControlCenterFinanceContract);
+const ControlCenterOrganizationAiUsageRoute = withPlatformAdmin(ControlCenterOrganizationAiUsage, { singleOrganization: true });
 // ADMIN-4 — segurança da equipe da plataforma (MFA e sessões); acessível sem MFA para permitir o cadastro.
 const ControlCenterSecurityRoute = withPlatformAdmin(ControlCenterSecurity);
 const ControlCenterAccessRecoveryRoute = withPlatformAdmin(ControlCenterAccessRecovery);
@@ -296,6 +298,7 @@ function Router() {
       <Route path={"/admin/documentos"} component={ControlCenterCompanyDocumentsRoute} />
       <Route path={"/admin/financeiro"} component={ControlCenterFinanceRoute} />
       <Route path={"/admin/financeiro/contratos/:id"} component={ControlCenterFinanceContractRoute} />
+      <Route path={"/admin/financeiro/consumo-ia/:organizationId"} component={ControlCenterOrganizationAiUsageRoute} />
       <Route path={"/admin/seguranca"} component={ControlCenterSecurityRoute} />
       <Route path={"/admin/recuperacao-acesso"} component={ControlCenterAccessRecoveryRoute} />
       {/* <Route path={"/admin/inadimplencia"} component={AdminDefaultDashboardRoute} /> */}
