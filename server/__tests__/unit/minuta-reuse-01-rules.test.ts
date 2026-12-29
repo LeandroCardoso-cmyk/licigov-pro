@@ -16,10 +16,10 @@ describe("cadastro do órgão", () => {
     const def = { name: "instituicao.municipioCnpj", type: "cnpj", source: "IDENTITY", path: "cnpj", description: "CNPJ" } as unknown as VariableDef2;
     for (const v of ["11.222.333/0001-81", "11222333000181", "11222333/0001-81", "11 222 333/0001-81", "11.222.333/0001-82", "11_222_333/0001-81"]) expect(normalizeValue2(def, v).ok).toBe(isValidCnpj(v));
   });
-  it("sítio do órgão: cadastro e composição aplicam a mesma regra; endereço http(s) de outra origem segue como antes", () => {
-    const def = (source: string) => ({ name: "x.y", type: "url", source, path: "y", description: "Endereço" }) as unknown as VariableDef2;
-    for (const v of ["https://www.sintetico.exemplo.gov.br", "http://sintetico.gov.br/licitacoes", "https://municipio", "http://localhost", "www.sintetico.gov.br"]) expect(normalizeValue2(def("IDENTITY"), v).ok).toBe(isValidWebsite(v));
-    expect(normalizeValue2(def("POLICY"), "https://intranet").ok).toBe(true);
+  it("sítio do órgão: cadastro e composição aplicam a mesma regra; o portal da transparência, do registro governado, segue como antes", () => {
+    const def = (path: string) => ({ name: `instituicao.${path}`, type: "url", source: "IDENTITY", path, description: "Endereço" }) as unknown as VariableDef2;
+    for (const v of ["https://www.sintetico.exemplo.gov.br", "http://sintetico.gov.br/licitacoes", "https://municipio", "http://localhost", "www.sintetico.gov.br"]) expect(normalizeValue2(def("municipioSite"), v).ok).toBe(isValidWebsite(v));
+    expect(normalizeValue2(def("portalTransparenciaUrl"), "https://transparencia/portal").ok).toBe(true);
   });
   it("sítio: endereço completo com http(s) e domínio", () => {
     for (const v of ["https://www.municipio.uf.gov.br", "http://sintetico.exemplo.gov.br/licitacoes"]) expect(isValidWebsite(v)).toBe(true);

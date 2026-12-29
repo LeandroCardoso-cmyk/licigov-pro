@@ -160,7 +160,8 @@ export function normalizeValue2(def: VariableDef2, raw: unknown): NormalizeResul
       return typeof raw === "string" && (def.enumValues ?? []).includes(raw) ? good(raw) : bad(`valor fora do conjunto fechado do enum ${def.name}`);
     case "url":
       // Sítio do órgão: a MESMA regra do cadastro (domínio com ponto), para o valor antigo inválido virar pendência e barrar a emissão.
-      if (def.source === "IDENTITY" && typeof raw === "string" && !isValidWebsite(raw)) return bad("sítio eletrônico inválido (endereço http(s) com domínio completo)");
+      // Só ele: os demais endereços (ex.: portal da transparência) ficam no registro governado, que é relido por inteiro com a regra geral.
+      if (def.source === "IDENTITY" && def.path === "municipioSite" && typeof raw === "string" && !isValidWebsite(raw)) return bad("sítio eletrônico inválido (endereço http(s) com domínio completo)");
       return normalizeScalar("url", raw);
     case "duration":
       return normalizeDuration(raw);

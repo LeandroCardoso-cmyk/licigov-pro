@@ -8,6 +8,7 @@
  *   MI-C ofício trocado durante a emissão: antes da revalidação barra; depois dela a versão sai com o estado revalidado
  *   MI-D CNPJ e sítio antigos inválidos (inclusive http(s) com domínio sem ponto): minuta e exportação sim, emissão não, correção libera
  */
+import mammoth from "mammoth";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const STORED = vi.hoisted(() => new Map<string, Buffer>());
@@ -27,7 +28,7 @@ import { __setEmissionHookForTests } from "../../services/documentPromotionServi
 import { invalidateFlagCache } from "../../services/featureFlagService";
 import { completeProfile, fillEditalPreparation, fillTrParams, scenarioValueByName, setBudgetDisclosure, setItemsParticipation, type ReuseHarness } from "../helpers/contextReuseHelpers";
 import { useGlobalFixtureLock } from "../helpers/globalFixtureLock";
-import { decision, publishBllModel } from "../helpers/institutionalTemplatesE2eWorld";
+import { publishBllModel } from "../helpers/institutionalTemplatesE2eWorld";
 import { factAnswers, fakeAssistedAi } from "../helpers/minutaAssistidaAi";
 import { DELIVERY_FORM, DELIVERY_PLACE, DELIVERY_TERM, ingestOficio, OFICIO_LINES, oficioDocx } from "../helpers/minutaAssistidaFixture";
 import { openMinutaWorld, SYNTHETIC_OBJECT, type MinutaWorld } from "../helpers/minutaPrimeiroWorld";
@@ -69,6 +70,13 @@ const evidence = async (p: string) => ({
 const officialHash = (d: any): string => { const m = typeof d.metadata === "string" ? JSON.parse(d.metadata) : d.metadata; return m.officialContentHash ?? m.contentHash; };
 const issued = async (p: string, kind: string) => (await evidence(p)).documents.filter((d: any) => d.document_type === kind);
 
+/** Texto do Edital completo EMITIDO, exportado agora pela rota oficial. */
+async function exportIssued(p: string): Promise<string> {
+  const seen = new Set(STORED.keys());
+  await op.procurementProcess.exportConsolidatedEdital({ processId: p, format: "docx" });
+  const key = [...STORED.keys()].find((k) => !seen.has(k) && k.endsWith(".docx"))!;
+  return (await mammoth.extractRawText({ buffer: STORED.get(key)! })).value;
+}
 /** Marcadores de REDAÇÃO substituídos pelo texto da automação (que declara a ausência de revisão), pela rota real de edição. */
 async function settleText(p: string, kind: string): Promise<string> {
   if (kind === "edital") await resolvePendingSlotsForTest(ORG, p, await userOf("operator"), w.key("slots"));
@@ -90,7 +98,7 @@ async function confirmDefaults(p: string, P: object) {
 async function changeProfile(name: string, value: unknown) {
   const cur = await op.procurementProcess.licitacoesProfile({ processId: anyProcess, ...WS });
   orgDefaults = { ...orgDefaults, [name]: value };
-  await mgr.institutionalTemplates.governed.recordLicitacoesProfile({ confirm: true, idempotencyKey: w.key("prof"), decision: decision(), expectedRevision: cur.revision, catalogVersion: cur.catalogVersion, defaults: orgDefaults });
+  await mgr.institutionalTemplates.governed.recordLicitacoesProfile({ confirm: true, idempotencyKey: w.key("prof"), expectedRevision: cur.revision, catalogVersion: cur.catalogVersion, defaults: orgDefaults });
 }
 /** Horário decidido no próprio processo, pelo mesmo plano de salvar da tela (a seção é regravada inteira). */
 async function decideTime(p: string, P: object, value: string) {
@@ -100,7 +108,7 @@ async function decideTime(p: string, P: object, value: string) {
   const plan = buildSavePlan(s, { edits: { [section.source]: { [field.path]: value } } as any });
   expect([plan.errors, plan.writes.length]).toEqual([{}, 1]);
   const [write] = plan.writes;
-  await mgr.institutionalTemplates.governed.recordCertameConfig({ confirm: true, idempotencyKey: w.key("time"), decision: decision(), expectedRevision: s.revisions.process, catalogVersion: s.catalogVersion, processId: p, source: write.source, fields: write.fields ?? {} });
+  await mgr.institutionalTemplates.governed.recordCertameConfig({ confirm: true, idempotencyKey: w.key("time"), expectedRevision: s.revisions.process, catalogVersion: s.catalogVersion, processId: p, source: write.source, fields: write.fields ?? {} });
 }
 /** Edital com padrões confirmados e texto pronto para emitir. */
 async function readyEdital(): Promise<{ p: string; P: object; hash: string }> {
@@ -167,7 +175,7 @@ describe.skipIf(!DB)("MINUTA-REUSE-01 — emissão canônica (MySQL descartável
     for (const n of DEFAULTS) expect(refused?.message).toContain(`.${n.split(".")[1]})`);
     expect(await issued(p, "edital")).toHaveLength(0);
     expect(await confirmDefaults(p, P)).toMatchObject({ recorded: true });
-    // Confirmado uma vez: não volta a ser pedido, nem repetir cria novo registro.
+    // Confirmado uma vez: não volta a ser pedido.
     expect(suggested(await state(p, P))).toEqual([]);
     await composeEdital(p, P);
     expect(await issue(mgr, p, "edital", await settleText(p, "edital"))).toMatchObject({ promoted: true, replayed: false });
@@ -188,6 +196,8 @@ describe.skipIf(!DB)("MINUTA-REUSE-01 — emissão canônica (MySQL descartável
     expect(draftContentHash(official.content)).toBe(officialHash(official));
     const view = await review(p);
     for (const kind of ["tr", "edital"]) expect(view.documents.find((d: any) => d.kind === kind).status).toBe("EMITIDO");
+    const file = await exportIssued(p);
+    expect(file).toContain(DELIVERY_PLACE);
     const intact = async (step: string) => expect({ step, ...(await evidence(p)) }).toEqual({ step, ...before });
 
     // 1) Ofício substituído: só o que veio do trecho alterado reabre, e só na minuta.
@@ -212,10 +222,12 @@ describe.skipIf(!DB)("MINUTA-REUSE-01 — emissão canônica (MySQL descartável
 
     // 3) Parâmetro próprio e unidade corrigidos no processo já emitido.
     const unit = await op.procurementProcess.requestingUnit({ processId: p });
-    await op.procurementProcess.recordRequestingUnit({ processId: p, unit: "Unidade Sintética Posterior", expectedRevision: unit.revision });
+    expect(await op.procurementProcess.recordRequestingUnit({ processId: p, unit: "Unidade Sintética Posterior", expectedRevision: unit.revision })).toMatchObject({ recorded: true });
     await intact("unidade");
     await decideTime(p, P, "16:15");
     await intact("parâmetro");
+    // Reexportar a versão emitida depois das quatro mudanças entrega o mesmo texto.
+    expect(await exportIssued(p)).toBe(file);
 
     // 4) Resolvido o que reabriu, a minuta do segundo processo é emitida pelo mesmo caminho, sem tocar na versão do primeiro.
     await confirmDefaults(q.p, q.P);
