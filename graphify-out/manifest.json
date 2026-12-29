@@ -1830,8 +1830,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/ProcessOverview.tsx": {
-    "mtime": 1798494417.5111413,
-    "ast_hash": "71b539b454373e563f1476a7dd4f5f47",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "f610e346bda9d243b92795e3d9c348f7",
     "semantic_hash": ""
   },
   "client/src/components/procurement/ProcessoLicitatorioHome.tsx": {
@@ -2995,8 +2995,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/AdminOrganizacoes.tsx": {
-    "mtime": 1798494417.5412977,
-    "ast_hash": "c1083f5799b6c016c2afb506a3028ed9",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "1c22b163be139dc95156c3932541795b",
     "semantic_hash": ""
   },
   "client/src/pages/AdminPlatforms.tsx": {
@@ -3085,8 +3085,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/DocumentSettings.tsx": {
-    "mtime": 1798494417.5412977,
-    "ast_hash": "fd437b6a985a3cf7bdb4ee32982fe93a",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "cddd9ca0565b03e16fff9a689884cddb",
     "semantic_hash": ""
   },
   "client/src/pages/EsqueciSenha.tsx": {
@@ -3185,8 +3185,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/ProcessoLicitatorio.tsx": {
-    "mtime": 1798494417.5431414,
-    "ast_hash": "b93af879d7ef50723dba6a3bc16fd2ef",
+    "mtime": 1798557382.7466908,
+    "ast_hash": "e8267cdc19a2e8a34c0cf05d9511b6df",
     "semantic_hash": ""
   },
   "client/src/pages/PublicationLogs.tsx": {
@@ -3205,8 +3205,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/Settings.tsx": {
-    "mtime": 1798494417.5431414,
-    "ast_hash": "72550d4766dc57557db0d64922e15f51",
+    "mtime": 1798557382.7466908,
+    "ast_hash": "c993b695f0cec0dd39beb0b1b241d476",
     "semantic_hash": ""
   },
   "client/src/pages/SolicitarProposta.tsx": {
@@ -8760,8 +8760,8 @@
     "semantic_hash": ""
   },
   "server/routers/documentSettingsRouter.ts": {
-    "mtime": 1798494419.6031413,
-    "ast_hash": "6faf56ca12c4c01befb6e64376fc1b8d",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "0f1735d7f3d425d86faead41e010bf8b",
     "semantic_hash": ""
   },
   "server/routers/documentsRouter.ts": {
@@ -8885,8 +8885,8 @@
     "semantic_hash": ""
   },
   "server/routers/organizationsRouter.ts": {
-    "mtime": 1798494419.6031413,
-    "ast_hash": "d8fa5797fe0b038fd03c6c5593a78547",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "eb5ce4e68b52765228dd272a36ac9fed",
     "semantic_hash": ""
   },
   "server/routers/passwordResetRouter.ts": {
@@ -8915,8 +8915,8 @@
     "semantic_hash": ""
   },
   "server/routers/procurementProcessRouter.ts": {
-    "mtime": 1798494419.6031413,
-    "ast_hash": "41bbea158dfacb92a39139afad705ab5",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "c6247669d924c537401e8c8f65c78a6c",
     "semantic_hash": ""
   },
   "server/routers/productionReadinessRouter.ts": {
@@ -8980,8 +8980,8 @@
     "semantic_hash": ""
   },
   "server/routers/tenantOnboardingRouter.ts": {
-    "mtime": 1798494419.6031413,
-    "ast_hash": "3ccbec9ba28363ee96200f9642268da0",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "104386b688f4a686ae26a637abd92230",
     "semantic_hash": ""
   },
   "server/routers/trCompositionRouter.ts": {
@@ -9830,8 +9830,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalIdentityService.ts": {
-    "mtime": 1798494419.7231414,
-    "ast_hash": "0156d91ce73f88a4359fbec780f2b034",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "3241380cf0886508dc7ac40cf9b06702",
     "semantic_hash": ""
   },
   "server/services/institutionalIntegration/institutionalIntegrationObservabilityService.ts": {
@@ -10385,8 +10385,8 @@
     "semantic_hash": ""
   },
   "server/services/tenantOnboardingService.ts": {
-    "mtime": 1798494419.7395427,
-    "ast_hash": "8a714222ace67e4dc08e1c11d47054cd",
+    "mtime": 1798557382.8626907,
+    "ast_hash": "b8ed9d724596d5cb34eced3922a1de34",
     "semantic_hash": ""
   },
   "server/services/tenantService.ts": {
@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1798494416.523786,
-    "ast_hash": "08c01fceed76dddf4ddd7da7efde85d1",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "b494b8f6b3256bf8dbc1cb07f59cafbf",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -13800,8 +13800,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer.ts": {
-    "mtime": 1798494419.5751956,
-    "ast_hash": "e2f8a739fc095553a694e01a04ff516a",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "0587742d9c91dd8d17eb2dc3e502fd56",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/revalidation.ts": {
@@ -13810,8 +13810,8 @@
     "semantic_hash": ""
   },
   "server/routers/institutionalTemplatesRouter.ts": {
-    "mtime": 1798494419.6031413,
-    "ast_hash": "532406a9f2dab56adea288374acf4888",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "4268f0af17ca05580f77a3cb6a54d330",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalAdapter.ts": {
@@ -13900,8 +13900,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/templateCompositionService.ts": {
-    "mtime": 1798494419.7321827,
-    "ast_hash": "67233201050fde6f2fbd0db35d27d7db",
+    "mtime": 1798557382.8626907,
+    "ast_hash": "b0046f8157754a00375b5f767351700f",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/workflowService.ts": {
@@ -14115,8 +14115,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composer2.ts": {
-    "mtime": 1798494419.5751956,
-    "ast_hash": "9ae8aaea9b745c8b3edae748c1c52386",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "ec07f9364cf85c15f10a56bc4ea6e5f9",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/composerRequirements.ts": {
@@ -14235,8 +14235,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/valueTypes2.ts": {
-    "mtime": 1798494419.5912423,
-    "ast_hash": "faf84ae10291319768e6b721e6d0a135",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "ca65649e36258592b1be75a1750fe872",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/variableCatalog2.ts": {
@@ -14245,8 +14245,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/canonicalSources.ts": {
-    "mtime": 1798494419.7288275,
-    "ast_hash": "a5c4dc7b50ad23e8f175aae6a945475a",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "299d7767ca4e8002da7dcdf91f5145a6",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/adapters/governanceAdapter.ts": {
@@ -14275,8 +14275,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedSourceService.ts": {
-    "mtime": 1798494419.7288275,
-    "ast_hash": "0474b4d44a377c7b63da3e4169203386",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "74476a13f393d3e3d8d41a617b6cde06",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/modelPackages.ts": {
@@ -14385,8 +14385,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalPreparationPanel.tsx": {
-    "mtime": 1798494417.5102937,
-    "ast_hash": "17fb6356ee974284485dfb475cd6fa07",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "2f2ca90f36a92ff00a695d4c8b335137",
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalTemplateReviewPanel.tsx": {
@@ -14420,13 +14420,13 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/editalPreparationService.ts": {
-    "mtime": 1798494419.7288275,
-    "ast_hash": "39bc7730656db1fcb7478e818c10c3ad",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "8566e768eea4da9f5d9bb7df0563f1b0",
     "semantic_hash": ""
   },
   "client/src/components/procurement/EditalPreparationView.tsx": {
-    "mtime": 1798494417.5102937,
-    "ast_hash": "fd38466df432cab5767595ad754f64f1",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "f0cf323381d69a60f337d37f4ff7d129",
     "semantic_hash": ""
   },
   "server/__tests__/integration/templates-edital-zero-reentry-mysql-smoke.test.ts": {
@@ -14520,8 +14520,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/editalContextReuse.ts": {
-    "mtime": 1798494419.7288275,
-    "ast_hash": "cc36915a890fce007cca65d4ed57139a",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "c945ce7f8c8b8c03e2d00fdfd889d586",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/licitacoesProfileService.ts": {
@@ -14570,8 +14570,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/certameConfigService.ts": {
-    "mtime": 1798494419.7288275,
-    "ast_hash": "e8732dedf82fdcacdbd512040edc907f",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "50f77cdd20cb1ad2c9e3a1e18bfba3ef",
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/compositionDate.ts": {
@@ -14625,8 +14625,8 @@
     "semantic_hash": ""
   },
   "client/src/lib/editalReadiness.ts": {
-    "mtime": 1798494417.5329857,
-    "ast_hash": "7ca49d5311f1de7a2a2a70e9fda2ca21",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "c9d52017cb94afdadab5df7c6724a29f",
     "semantic_hash": ""
   },
   "docs/architecture/EDITAL_PREPARATION_READINESS_UX.md": {
@@ -15355,8 +15355,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/m8VisualHomologation.test.ts": {
-    "mtime": 1798494417.5151412,
-    "ast_hash": "9a9675a0956c26d4ca7f98731541604a",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "d5de7a900e547736d747ae18e61fcf82",
     "semantic_hash": ""
   },
   "client/src/lib/ingestionHistoryView.ts": {
@@ -15475,8 +15475,8 @@
     "semantic_hash": ""
   },
   "server/services/editalScopeService.ts": {
-    "mtime": 1798494419.6151414,
-    "ast_hash": "2e24c37445ae6603846adc4a3ebbfee2",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "f89fcfa32967d45be13d290f2b140156",
     "semantic_hash": ""
   },
   "server/__tests__/unit/m8-tr-structured-params-authoring.test.ts": {
@@ -17175,8 +17175,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/progressiveDraft.ts": {
-    "mtime": 1798494419.5912423,
-    "ast_hash": "f9e0ed4b94499f46a51b75ff47634862",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "61cbc6d7dfe092809d60ca985e88a586",
     "semantic_hash": ""
   },
   "docs/audits/DOC_MODELS_RECONCILIATION_2026-12.md": {
@@ -18480,8 +18480,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/operational-stabilization-01-mysql-smoke.test.ts": {
-    "mtime": 1798494419.5191414,
-    "ast_hash": "5bbf3bf3e34669089e9f1666cdaaeb7e",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "46bd15156646b845915c91fb51e20658",
     "semantic_hash": ""
   },
   "server/__tests__/unit/operational-stabilization-01.test.ts": {
@@ -18640,8 +18640,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/BoundTemplateDraftSection.tsx": {
-    "mtime": 1798494417.5102937,
-    "ast_hash": "0076fab26e010ada157bc6d61c0ede3c",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "b07d555ecc60944a3cca58cdf0904cc2",
     "semantic_hash": ""
   },
   "client/src/lib/boundTemplateComposition.test.ts": {
@@ -18790,8 +18790,8 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/GovernedFieldsCapture.tsx": {
-    "mtime": 1798494417.5102937,
-    "ast_hash": "71ec6f5461a499b27d0bab905ee0f752",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "10aba27c69af4c078d1e7f3dfbd13a5b",
     "semantic_hash": ""
   },
   "client/src/pp-structured-capture-render.test.ts": {
@@ -18815,8 +18815,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/governedBlockingFields.ts": {
-    "mtime": 1798494419.7288275,
-    "ast_hash": "23f93030522b6d2021cf9767a213e3e8",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "6a0550b5d8057c829ed7878f209b71fc",
     "semantic_hash": ""
   },
   "shared/ppTableRules.ts": {
@@ -18925,8 +18925,8 @@
     "semantic_hash": ""
   },
   "client/src/dfd-frontend-fast-render.test.ts": {
-    "mtime": 1798494417.5311413,
-    "ast_hash": "6d86f79d6ed02f0128c8874efcfeb188",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "51ae322353108e00b44835c418755c98",
     "semantic_hash": ""
   },
   "server/__tests__/integration/dfd-items-context-reuse-01-mysql-smoke.test.ts": {
@@ -19135,18 +19135,18 @@
     "semantic_hash": ""
   },
   "client/src/components/procurement/DfdAssistedProposals.tsx": {
-    "mtime": 1798494417.5102937,
-    "ast_hash": "003a92851626d96d73b2a8c988896554",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "6cc50168f340afc280d27e079b871271",
     "semantic_hash": ""
   },
   "client/src/components/procurement/dfdProposalView.ts": {
-    "mtime": 1798494417.5151412,
-    "ast_hash": "c9a12cf6014b001ed2b57d0fd67fa980",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "4c7cd508f92409bbc1108f5339f9aa6f",
     "semantic_hash": ""
   },
   "client/src/dfd-assisted-proposals.test.ts": {
-    "mtime": 1798494417.5284817,
-    "ast_hash": "c0307f35021b44cfdc2b8b399572a970",
+    "mtime": 1798557382.7426906,
+    "ast_hash": "0a54cf89b9c9a169c8ab1669c4071c19",
     "semantic_hash": ""
   },
   "server/__tests__/dfdFieldProposalContract.test.ts": {
@@ -19160,18 +19160,18 @@
     "semantic_hash": ""
   },
   "server/domain/dfdFieldProposalContract.ts": {
-    "mtime": 1798494419.570084,
-    "ast_hash": "2ffbe598cc583e010e2f530016d39dd0",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "96a15aeb765853d1bf7f01011c7a6a3c",
     "semantic_hash": ""
   },
   "server/services/authoring/dfdFieldProposalService.ts": {
-    "mtime": 1798494419.6105506,
-    "ast_hash": "cd47a75af77aca617a08b9a8287bb8c6",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "70c06b3a5d6f632e36099d4ff600bc0f",
     "semantic_hash": ""
   },
   "server/services/authoring/dfdProposalAcceptance.ts": {
-    "mtime": 1798494419.6105506,
-    "ast_hash": "bd7a9e78db3ac75d668808015344a876",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "70db1c9d5f0c69a35c573c5e0d4b348d",
     "semantic_hash": ""
   },
   "client/src/components/documents/DocumentMarkdownView.rerender.test.ts": {
@@ -19300,8 +19300,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaimTypes.ts": {
-    "mtime": 1798494419.5912423,
-    "ast_hash": "493bc92a265f34c39e14a20f210ed3d2",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "9d6c8847f2d763ee1eceb8589ee21d95",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.direct.ts": {
@@ -19310,13 +19310,13 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.procurement.ts": {
-    "mtime": 1798494419.5912423,
-    "ast_hash": "4e918b7c3ceb6bb90d61d07f0f9c808d",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "42a7089c0554de6ecdb18b5d7e3439f8",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/unprovenClaims.ts": {
-    "mtime": 1798494419.5912423,
-    "ast_hash": "a2f43cb96564fa602d18f1ab30bbf7c2",
+    "mtime": 1798557382.8546906,
+    "ast_hash": "0dbe7f80119ce95d69ebcb86835b19b2",
     "semantic_hash": ""
   },
   "docs/architecture/LICIGOV_FAST_MINUTA_PRIMEIRO.md": {
@@ -19345,8 +19345,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalTemplates/draftFacts.ts": {
-    "mtime": 1798494419.7288275,
-    "ast_hash": "22ce6bb0d69193454f57a41f84972cf6",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "f8eee876691281d10206c836f5842030",
     "semantic_hash": ""
   },
   "client/src/lib/fastMinutaDomainsScreens.test.ts": {
@@ -20035,13 +20035,13 @@
     "semantic_hash": ""
   },
   "server/services/authoring/assistedDraftService.ts": {
-    "mtime": 1798494419.6097243,
-    "ast_hash": "884a29ea804648f174f74d7d1ced9ff3",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "402b7d6ebc080fe5d3f26e815c4286c9",
     "semantic_hash": ""
   },
   "server/services/authoring/proposalBasis.ts": {
-    "mtime": 1798494419.6105506,
-    "ast_hash": "5e98053cf2ae64dcaa7b307807147aa7",
+    "mtime": 1798557382.8586907,
+    "ast_hash": "d05afef3d9dec96669254e4b82f50e01",
     "semantic_hash": ""
   },
   "server/services/authoring/proposalContext.ts": {
@@ -20107,6 +20107,116 @@
   "server/__tests__/helpers/mcpChatgptCatalog.ts": {
     "mtime": 1798556883.8632846,
     "ast_hash": "ff647ae6e9f1816d179d6f6b4ca0dd61",
+    "semantic_hash": ""
+  },
+  "client/src/components/IdentityFieldHint.tsx": {
+    "mtime": 1798557382.7426906,
+    "ast_hash": "5f15bb0a1aabe647fbce3ff4deac20ef",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/ProcessReviewPanel.tsx": {
+    "mtime": 1798557382.7426906,
+    "ast_hash": "981a2459ed81ab5fc3936ea3d4dc405b",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/ProfileDefaultsConfirmation.tsx": {
+    "mtime": 1798557382.7426906,
+    "ast_hash": "77ca48bd0c6edbcbb28917b40806eb8b",
+    "semantic_hash": ""
+  },
+  "client/src/components/procurement/RequestingUnitField.tsx": {
+    "mtime": 1798557382.7426906,
+    "ast_hash": "5a6084ce4910f5f8937c4b4c72c13034",
+    "semantic_hash": ""
+  },
+  "client/src/minuta-reuse-01.test.ts": {
+    "mtime": 1798557382.7426906,
+    "ast_hash": "60e43338d09c30b1e1b7389d2ae8ce5f",
+    "semantic_hash": ""
+  },
+  "server/__tests__/fixtures/minuta-reuse-proposals.json": {
+    "mtime": 1798557382.8506906,
+    "ast_hash": "9bd44bd0d53ab21f1f1de666bb55814c",
+    "semantic_hash": ""
+  },
+  "server/__tests__/helpers/minutaReuseHarness.ts": {
+    "mtime": 1798557382.8506906,
+    "ast_hash": "451d950b770a068b2d93358350487528",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/minuta-reuse-01-issuance-mysql-smoke.test.ts": {
+    "mtime": 1798557382.8506906,
+    "ast_hash": "5105df31d07df0446a4a8c4480103249",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/minuta-reuse-01-mysql-smoke.test.ts": {
+    "mtime": 1798557382.8546906,
+    "ast_hash": "8008e8753b98d52912e6a807a8bb1f65",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/minuta-reuse-01-counts.test.ts": {
+    "mtime": 1798557382.8546906,
+    "ast_hash": "f05ff2d0b4c84008e2326becba96f2ae",
+    "semantic_hash": ""
+  },
+  "server/__tests__/unit/minuta-reuse-01-rules.test.ts": {
+    "mtime": 1798557382.8546906,
+    "ast_hash": "925dd4a7ba77770889d97ef5c3f28f24",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/draftMarkers.ts": {
+    "mtime": 1798557382.8546906,
+    "ast_hash": "b6be04ab8700d5fdc2a50cb9b5b71471",
+    "semantic_hash": ""
+  },
+  "server/domain/institutionalTemplates/profileDefaults.ts": {
+    "mtime": 1798557382.8546906,
+    "ast_hash": "6b2487b94de5f33c898c5d5d89c9f4f9",
+    "semantic_hash": ""
+  },
+  "server/domain/processReview.ts": {
+    "mtime": 1798557382.8546906,
+    "ast_hash": "8524cd4fb88bae9ce30b6bfbb75b7aef",
+    "semantic_hash": ""
+  },
+  "server/domain/proposalConference.ts": {
+    "mtime": 1798557382.8546906,
+    "ast_hash": "3d7aaf0a2e46d66a2801a4506dba400b",
+    "semantic_hash": ""
+  },
+  "server/services/authoring/contextProposalService.ts": {
+    "mtime": 1798557382.8586907,
+    "ast_hash": "2dbcf73503f1a3cf4404a78ccd6bc711",
+    "semantic_hash": ""
+  },
+  "server/services/authoring/proposalConferenceService.ts": {
+    "mtime": 1798557382.8586907,
+    "ast_hash": "017b9318be202975ffd3333b6f23bafc",
+    "semantic_hash": ""
+  },
+  "server/services/processReviewService.ts": {
+    "mtime": 1798557382.8626907,
+    "ast_hash": "da3defa8e72094bd48a447c2aa98582b",
+    "semantic_hash": ""
+  },
+  "server/services/requestingUnitService.ts": {
+    "mtime": 1798557382.8626907,
+    "ast_hash": "258f4b13f5893a75a0cdd18bd66ac7bc",
+    "semantic_hash": ""
+  },
+  "shared/durationText.ts": {
+    "mtime": 1798557382.8626907,
+    "ast_hash": "23cafc7d1a8ff5751f10363b99ff5313",
+    "semantic_hash": ""
+  },
+  "shared/institutionalIdentityRules.ts": {
+    "mtime": 1798557382.8626907,
+    "ast_hash": "1305a34b4db4e5a5827752efba2bb68e",
+    "semantic_hash": ""
+  },
+  "docs/architecture/MINUTA_REUSE_01.md": {
+    "mtime": 1798557382.7466908,
+    "ast_hash": "21736a05f196fbd48a0485ba75220993",
     "semantic_hash": ""
   }
 }
