@@ -10570,8 +10570,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1798494794.5382843,
-    "ast_hash": "d3a1a77bfe59e4fe411bcd0674dca6cb",
+    "mtime": 1798553814.5640793,
+    "ast_hash": "b494b8f6b3256bf8dbc1cb07f59cafbf",
     "semantic_hash": ""
   },
   ".github/workflows/db-backup.yml": {
@@ -14235,8 +14235,8 @@
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/valueTypes2.ts": {
-    "mtime": 1798492909.4048202,
-    "ast_hash": "f2ecb089515c577334bd9684eb49d070",
+    "mtime": 1798553584.2330937,
+    "ast_hash": "9c88f00d1fb8bd9529e4db9f8f721fa6",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/variableCatalog2.ts": {
@@ -20135,8 +20135,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/minuta-reuse-01-rules.test.ts": {
-    "mtime": 1798495610.6759102,
-    "ast_hash": "64a80ca269ba905f9cf9d87d712f76be",
+    "mtime": 1798553751.7268202,
+    "ast_hash": "7900a4de2e348a7da0685e755018d55d",
     "semantic_hash": ""
   },
   "server/domain/institutionalTemplates/draftMarkers.ts": {
@@ -20185,13 +20185,18 @@
     "semantic_hash": ""
   },
   "shared/institutionalIdentityRules.ts": {
-    "mtime": 1798495610.672872,
-    "ast_hash": "658b86b1c41e5542e831f320d3f3e6bc",
+    "mtime": 1798553540.7883477,
+    "ast_hash": "1305a34b4db4e5a5827752efba2bb68e",
     "semantic_hash": ""
   },
   "docs/architecture/MINUTA_REUSE_01.md": {
-    "mtime": 1798495724.4359055,
-    "ast_hash": "afabd05a9f80408d1a77af62558596a3",
+    "mtime": 1798553540.789223,
+    "ast_hash": "21736a05f196fbd48a0485ba75220993",
+    "semantic_hash": ""
+  },
+  "server/__tests__/integration/minuta-reuse-01-issuance-mysql-smoke.test.ts": {
+    "mtime": 1798553857.903316,
+    "ast_hash": "e4c48b92ade8e49611657e9bd6483c4c",
     "semantic_hash": ""
   }
 }

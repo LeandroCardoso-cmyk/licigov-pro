@@ -4,7 +4,7 @@
  * Puro e independente de locale: o mesmo valor canônico produz o mesmo texto em qualquer servidor. A normalização nunca
  * "conserta" um valor errado — valor fora do contrato do tipo é recusado (`VALUE_TYPE_INVALID` na composição).
  */
-import { HTTP_URL_RE, isValidCnpjDigits } from "@shared/institutionalIdentityRules";
+import { HTTP_URL_RE, isValidCnpjDigits, isValidWebsite } from "@shared/institutionalIdentityRules";
 import { formatBRL } from "../money";
 import { isSha256 } from "./types";
 import {
@@ -158,6 +158,10 @@ export function normalizeValue2(def: VariableDef2, raw: unknown): NormalizeResul
   switch (def.type) {
     case "enum":
       return typeof raw === "string" && (def.enumValues ?? []).includes(raw) ? good(raw) : bad(`valor fora do conjunto fechado do enum ${def.name}`);
+    case "url":
+      // Sítio do órgão: a MESMA regra do cadastro (domínio com ponto), para o valor antigo inválido virar pendência e barrar a emissão.
+      if (def.source === "IDENTITY" && typeof raw === "string" && !isValidWebsite(raw)) return bad("sítio eletrônico inválido (endereço http(s) com domínio completo)");
+      return normalizeScalar("url", raw);
     case "duration":
       return normalizeDuration(raw);
     case "document_ref":

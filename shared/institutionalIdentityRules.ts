@@ -9,7 +9,7 @@ export const IDENTITY_SETTINGS_PLACE = "Configurações do órgão";
 export const CNPJ_GUIDANCE = "CNPJ inválido. Confira os 14 dígitos, por exemplo 11.222.333/0001-81.";
 export const WEBSITE_GUIDANCE = "Sítio eletrônico inválido. Informe o endereço completo, começando por https://, por exemplo https://www.municipio.uf.gov.br.";
 
-/** Mesma expressão usada na composição dos documentos. */
+/** Forma geral de endereço http(s), usada na composição dos documentos. */
 export const HTTP_URL_RE = /^https?:\/\/[^\s<>"]+$/i;
 
 export function isValidCnpjDigits(digits: string): boolean {
@@ -29,7 +29,7 @@ export function isValidCnpj(value: string): boolean {
   return /^[\d.\-/]+$/.test(v) && isValidCnpjDigits(v.replace(/\D/g, ""));
 }
 
-/** Endereço completo com http(s) e domínio com ponto. O ponto só é exigido na ENTRADA: a composição aceita qualquer endereço http(s) já cadastrado. */
+/** Endereço completo com http(s) e domínio com ponto. A composição aplica esta mesma regra ao sítio do órgão. */
 export function isValidWebsite(value: string): boolean {
   const v = value.trim();
   if (!HTTP_URL_RE.test(v)) return false;
