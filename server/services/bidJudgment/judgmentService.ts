@@ -32,7 +32,7 @@ import { buildReport, type CoverageView } from "../../domain/bidJudgment/report"
 import { correctionBlocksAll, extractMatrix, openAmbiguities, reconcileMatrix, requirementHash, type MatrixDiff } from "../../domain/bidJudgment/requirementMatrix";
 import { readNoticeVersion, withRelations } from "../../domain/bidJudgment/noticeVersion";
 import { suggestSettings, type Suggestion } from "../../domain/bidJudgment/noticeSuggestions";
-import { isFiscal, judgedBidders, type PhaseSequence } from "../../domain/bidJudgment/phaseSequence";
+import { FISCAL_RULE, isFiscal, judgmentNote, type PhaseSequence } from "../../domain/bidJudgment/phaseSequence";
 import { sequenceFor } from "./sequenceSource";
 import { readProposalTerms, readSheetFacts, type ProposalTermsReading, type SheetFacts } from "../../domain/bidJudgment/sheetFacts";
 import {
@@ -175,12 +175,12 @@ export const packageOf = (c: Central, bidderKey: string) => current(c).filter((d
 
 /** Edital ou retificação com a leitura cancelada também conta: o que ficou de fora pode mudar a ordem. */
 const sequenceOf = (c: Central): Promise<PhaseSequence> => sequenceFor(c.scope, c.row.processId, current(c).filter(isNoticeDocument), c.acks);
-/** Regularidade fiscal ainda não exigível deste licitante: inversão prevista e nenhuma aceitação de proposta registrada. */
-const fiscalLater = (c: Central, sequence: PhaseSequence, bidderKey: string): boolean => sequence.order === "invertida" && !judgedBidders([...c.facts.values()].map((f) => f.value)).includes(bidderKey);
-export interface SequenceView extends PhaseSequence { /** Exigências de regularidade fiscal da lista atual. */ readonly fiscal: readonly string[]; /** Licitantes com aceitação de proposta registrada por uma pessoa. */ readonly judged: readonly string[] }
+/** Regra do art. 63, III e o que está registrado para o licitante. Nunca libera nem conclui: a classificação final não está na Central. */
+export const fiscalNoteOf = (c: Central, bidderKey: string): string => `${FISCAL_RULE} ${judgmentNote(bidderOf(c, bidderKey), [...c.facts.values()].map((f) => f.value).filter((f) => f.bidderKey === bidderKey))}`;
+export interface SequenceView extends PhaseSequence { /** Exigências de regularidade fiscal da lista atual. */ readonly fiscal: readonly string[]; /** Orientação por licitante sobre o momento da regularidade fiscal. */ readonly fiscalNotes: Readonly<Record<string, string>> }
 export async function phaseSequence(scope: Scope): Promise<SequenceView> {
   const c = await loadCentral(scope);
-  return { ...(await sequenceOf(c)), fiscal: (c.matrix?.value.requirements ?? []).filter(isFiscal).map((r) => r.key), judged: judgedBidders([...c.facts.values()].map((f) => f.value)) };
+  return { ...(await sequenceOf(c)), fiscal: (c.matrix?.value.requirements ?? []).filter(isFiscal).map((r) => r.key), fiscalNotes: Object.fromEntries([...c.bidders.keys()].sort().map((k) => [k, fiscalNoteOf(c, k)])) };
 }
 
 // ─── Matriz de requisitos ────────────────────────────────────────────────────
@@ -401,17 +401,17 @@ export async function generateDraft(scope: Scope, p: { bidderKey: string; kind: 
   if (isProposalDraft(p.kind) && !comparison && !engineering) throw precondition("Informe a proposta antes de montar esta minuta: sem comparação, não há o que relatar.");
   // Minuta sobre a proposta usa os pontos da proposta; as demais, as pendências. Pedidos podem juntar os dois quando a pessoa escolhe.
   const pool: DraftPoint[] = isProposalDraft(p.kind) ? offer : [...qualification, ...offer], asks = p.kind === "diligencia" || p.kind === "esclarecimento";
-  // Com a habilitação antecipada, a regularidade fiscal só é exigida depois do julgamento (art. 63, III): fica fora do pedido montado sem escolha de pessoa.
-  const fiscalKeys = new Set((c.matrix?.value.requirements ?? []).filter(isFiscal).map((r) => r.key)), early = new Set(isProposalDraft(p.kind) ? [] : openPendings(c, p.bidderKey).filter((x) => fiscalKeys.has(x.requirementKey)).map((x) => x.code)), wait = early.size > 0 && fiscalLater(c, await sequenceOf(c), p.bidderKey);
-  const points = p.codes ? pool.filter((x) => p.codes!.includes(x.code)) : isProposalDraft(p.kind) ? offer : qualification.filter((x) => !(asks && wait && early.has(x.code)));
+  // Regularidade fiscal só é exigida depois do julgamento e do mais bem classificado, em qualquer ordem (art. 63, III). Como a classificação não está registrada, ela só entra sozinha na minuta de habilitação, como pendência aberta; nas demais, quando a pessoa escolhe.
+  const fiscalKeys = new Set((c.matrix?.value.requirements ?? []).filter(isFiscal).map((r) => r.key)), fiscal = new Set(isProposalDraft(p.kind) ? [] : openPendings(c, p.bidderKey).filter((x) => fiscalKeys.has(x.requirementKey)).map((x) => x.code)), holds = p.kind !== "habilitacao";
+  const points = p.codes ? pool.filter((x) => p.codes!.includes(x.code)) : isProposalDraft(p.kind) ? offer : qualification.filter((x) => !(holds && fiscal.has(x.code)));
   if (p.codes && points.length !== new Set(p.codes).size) throw new TRPCError({ code: "BAD_REQUEST", message: "Há ponto escolhido que não está aberto ou não cabe neste tipo de minuta." });
-  if (asks && !points.length) throw precondition(!p.codes && wait ? "As pendências abertas são de regularidade fiscal, que com a habilitação antecipada só é exigida depois do julgamento (art. 63, III, da Lei 14.133/2021)." : "Não há pendência aberta para este pedido.");
+  if (asks && !points.length) throw precondition(!p.codes && fiscal.size ? "As pendências abertas são de regularidade fiscal, exigida só depois do julgamento e do licitante mais bem classificado (art. 63, III, da Lei 14.133/2021). Se for o caso deste licitante, escolha os pontos na tela." : "Não há pendência aberta para este pedido.");
   const key = `${p.bidderKey}:${p.kind}`, old = c.drafts.get(key);
   if (old?.value.editedByPerson && !p.replaceEdited) throw conflict("Esta minuta foi editada. Confirme a substituição do texto antes de gerar de novo.");
-  const gaps = await gapsOf(c, p.bidderKey, p.kind), left = isProposalDraft(p.kind) || p.kind === "habilitacao" || p.kind === "inabilitacao" ? (isProposalDraft(p.kind) ? offer : qualification).filter((x) => !points.includes(x)).map((x) => x.code) : [];
+  const gaps = await gapsOf(c, p.bidderKey, p.kind), left = isProposalDraft(p.kind) || p.kind === "habilitacao" || p.kind === "inabilitacao" ? (isProposalDraft(p.kind) ? offer : qualification).filter((x) => !points.includes(x) && !fiscal.has(x.code)).map((x) => x.code) : [];
   if (left.length) gaps.push(`ponto(s) aberto(s) não incluído(s) neste texto: ${left.slice(0, 20).join(", ")}`);
-  if (wait && points.some((x) => early.has(x.code))) gaps.push("há ponto de regularidade fiscal, que com a habilitação antecipada só é exigida depois do julgamento (art. 63, III)");
-  const input = { kind: p.kind, bidder, settings, points, gaps }, short = shortDraft(input);
+  const fiscalGap = fiscal.size > 0 && !asks; if (fiscalGap) gaps.push(`ponto(s) aberto(s) de regularidade fiscal (${[...fiscal].sort().slice(0, 5).join(", ")}${fiscal.size > 5 ? ` e mais ${fiscal.size - 5}` : ""}) a conferir conforme o art. 63, III`);
+  const input = { kind: p.kind, bidder, settings, points, gaps, ...(fiscalGap ? { note: fiscalNoteOf(c, p.bidderKey) } : {}) }, short = shortDraft(input);
   const draft: JudgmentDraft = { kind: p.kind, bidderKey: p.bidderKey, pendingCodes: points.map((x) => x.code), full: fullDraft(input), short: short.parts.join(PART_SEPARATOR), omitted: [...short.omitted], editedByPerson: false };
   const checked = draftSchema.safeParse(draft); if (!checked.success) throw precondition("O texto ficou grande demais. Escolha menos pontos e monte de novo.");
   await appendRecords(scope, [rec(KIND.draft, key, p.expectedRevision, checked.data, "regra")], actor);
@@ -535,7 +535,7 @@ export async function bidderState(scope: Scope, bidderKey: string) {
 export async function reportMarkdown(scope: Scope, bidderKey: string): Promise<{ content: string; central: Central; bidder: Bidder }> {
   const c = await loadCentral(scope), bidder = bidderOf(c, bidderKey), { basis, docs, states } = await basisOf(c, bidderKey);
   return { central: c, bidder, content: buildReport({
-    processNumber: c.process.number, object: c.process.object, settings: settingsOf(c), bidder, matrixRevision: c.matrix?.revision ?? 0, matrixReviewed: c.matrix?.value.reviewed ?? false, noticeGaps: noticeGapsOf(c), requirements: c.matrix?.value.requirements ?? [], assessed: assessedOf(c, bidderKey, basis),
+    processNumber: c.process.number, object: c.process.object, settings: settingsOf(c), bidder, matrixRevision: c.matrix?.revision ?? 0, matrixReviewed: c.matrix?.value.reviewed ?? false, noticeGaps: noticeGapsOf(c), fiscalNote: (c.matrix?.value.requirements ?? []).some((r) => isFiscal(r) && r.applicability !== "nao_aplicavel") ? fiscalNoteOf(c, bidderKey) : "", requirements: c.matrix?.value.requirements ?? [], assessed: assessedOf(c, bidderKey, basis),
     pendings: [...c.pendings.values()].map((p) => p.value).filter((p) => p.bidderKey === bidderKey), coverage: coverageOf(c, docs, states), proposal: comparisonOf(c, bidderKey), engineering: engineeringOf(c, bidderKey),
     facts: [...c.facts.values()].map((f) => f.value).filter((f) => f.bidderKey === bidderKey),
   }) };

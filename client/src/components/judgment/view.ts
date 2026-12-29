@@ -83,7 +83,7 @@ export function tabsFor(order: PhaseOrderView): readonly (readonly [string, stri
 }
 /** Ordem pedida no endereço vale só para navegar; sem ela, vale a que o servidor indicou. */
 export const orderOf = (asked: string | null, indicated: PhaseOrderView | undefined): PhaseOrderView => (asked === "convencional" || asked === "invertida" ? asked : indicated ?? "convencional");
-/** Pontos que entram na mensagem: a regularidade fiscal ainda não exigível só entra quando a pessoa marca. */
+/** Pontos que entram na mensagem: a regularidade fiscal só entra quando a pessoa marca. */
 export const pickCodes = (codes: readonly string[], early: ReadonlySet<string>, skipped: ReadonlySet<string>, added: ReadonlySet<string>): string[] => codes.filter((c) => (early.has(c) ? added.has(c) : !skipped.has(c)));
 /** Limites de índice em texto curto, para mostrar e para editar um a um. */
 export const INDEX: Readonly<Record<"LG" | "SG" | "LC" | "EG", string>> = { LG: "Liquidez geral", SG: "Solvência geral", LC: "Liquidez corrente", EG: "Endividamento geral" };

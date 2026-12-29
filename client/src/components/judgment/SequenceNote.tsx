@@ -17,7 +17,7 @@ export function SequenceNote({ sequence, failed, order, onOrder, onOpen }: { seq
   );
 }
 
-/** Lembrete do art. 63, III: aparece só com a habilitação antecipada e sem aceitação de proposta registrada. */
-export function FiscalLater() {
-  return <p className="mb-2 text-sm text-amber-800 dark:text-amber-200">Com a habilitação antecipada, a regularidade fiscal só é exigida depois do julgamento e do licitante mais bem classificado (Lei 14.133/2021, art. 63, III). A falta dela agora não é, por si só, descumprimento. Para FGTS e regularidade trabalhista, confira o momento previsto no edital.</p>;
+/** Regra do art. 63, III, em qualquer ordem de fases, com o que está registrado para o licitante. Sem resposta do servidor, fica só a regra. */
+export function FiscalLater({ note }: { note: string | undefined }) {
+  return <p className="mb-2 text-sm text-amber-800 dark:text-amber-200">{note ?? "Em qualquer ordem de fases, a regularidade fiscal só é exigida depois do julgamento das propostas e apenas do licitante mais bem classificado (Lei 14.133/2021, art. 63, III). Confira a classificação na ata do certame."} Para FGTS e regularidade trabalhista, confira o momento previsto no edital.</p>;
 }

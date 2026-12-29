@@ -31,6 +31,8 @@ export interface DraftInput {
   readonly kind: DraftKind; readonly bidder: Bidder; readonly settings: JudgmentSettings; readonly points: readonly DraftPoint[];
   /** O que falta verificar. Com qualquer lacuna, o texto nunca diz que não há pontos abertos. */
   readonly gaps: readonly string[];
+  /** Orientação de apoio que só cabe na minuta completa, fora da mensagem para a plataforma. */
+  readonly note?: string;
 }
 
 const who = (b: Bidder): string => `${plain(b.name)}, CNPJ ${formatCnpj(b.cnpj)}`;
@@ -39,7 +41,7 @@ const asks = (k: DraftKind): boolean => k === "diligencia" || k === "esclarecime
 
 export function fullDraft(i: DraftInput): string {
   const head = [`# ${DRAFT_LABEL[i.kind]}`, "", `Certame: ${notice(i.settings)}`, "", `Licitante: ${who(i.bidder)}`, ""];
-  const gaps = i.gaps.length && !asks(i.kind) ? ["**A verificação não está concluída.** Resolva antes de usar esta minuta:", "", ...i.gaps.map((g) => `- ${g}`), ""] : [];
+  const gaps = i.gaps.length && !asks(i.kind) ? ["**A verificação não está concluída.** Resolva antes de usar esta minuta:", "", ...i.gaps.map((g) => `- ${g}`), "", ...(i.note ? [i.note, ""] : [])] : [];
   const list = i.points.flatMap((p) => [`## ${p.code}. ${p.title} (${p.ref})`, "", p.problem, ...(p.where ? ["", `Onde foi visto: ${p.where}.`] : []), ...(asks(i.kind) ? ["", `Pedido: ${p.request}`] : []), ""]);
   const none = (open: string, closed: string) => (i.points.length ? open : i.gaps.length ? "" : closed);
   const body: Record<DraftKind, string[]> = {

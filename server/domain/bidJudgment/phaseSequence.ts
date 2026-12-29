@@ -4,7 +4,9 @@
  * registra ato e não bloqueia etapa: na falta ou no conflito de dados vale a ordem geral, com aviso para uma pessoa conferir.
  */
 import { evidenceAt, foldKeep } from "./textTools";
-import { hasText, type DeclaredFact, type Evidence, type PageText, type Requirement } from "./types";
+import { plain } from "./drafts";
+import { coversLot } from "./qualification";
+import { hasText, type Bidder, type DeclaredFact, type Evidence, type PageText, type Requirement } from "./types";
 
 export type PhaseOrder = "convencional" | "invertida";
 /** `definida`: há fonte e nada a contradiz; `regra_geral`: nada foi informado; `a_confirmar`: fonte incompleta ou em conflito. */
@@ -89,8 +91,23 @@ export function resolveSequence(p: SequenceInput): PhaseSequence {
   return make("convencional", "regra_geral", [`${REGULAR} ${gap}${d.status === "indisponivel" ? " Não foi possível consultar a Configuração do certame." : ""}`], n.mentioned.slice(0, 1));
 }
 
-/** Regularidade com as Fazendas: mesmo com inversão, só é exigida depois do julgamento e do mais bem classificado (art. 63, III). */
+/** Regularidade com as Fazendas: em qualquer ordem de fases, só é exigida depois do julgamento e do mais bem classificado (art. 63, III). */
 const FISCAL: readonly Requirement["kind"][] = ["cnd_federal", "cnd_estadual", "cnd_municipal"];
 export const isFiscal = (r: Pick<Requirement, "kind">): boolean => FISCAL.includes(r.kind);
-/** Julgamento já ocorrido para este licitante só quando alguém registrou a aceitação da proposta, com autoridade e referência. */
-export const judgedBidders = (facts: readonly Pick<DeclaredFact, "type" | "bidderKey">[]): string[] => [...new Set(facts.filter((f) => f.type === "aceitacao").map((f) => f.bidderKey))].sort();
+/**
+ * O que os atos registrados dizem do julgamento deste licitante, lote a lote. É só informação: a Central não guarda a classificação
+ * final, e aceitação de proposta não a comprova. Por isso o ponto fiscal nunca entra sozinho num pedido: quem escolhe é a pessoa.
+ */
+export function judgmentNote(bidder: Pick<Bidder, "lots">, facts: readonly Pick<DeclaredFact, "type" | "lot">[]): string {
+  const of = (type: DeclaredFact["type"]) => [...new Set(facts.filter((f) => f.type === type).map((f) => f.lot.trim()))].sort();
+  const accepted = of("aceitacao"), out = of("desclassificacao"), named = accepted.filter(Boolean), missing = bidder.lots.filter((l) => !coversLot(named, l)), notes: string[] = [];
+  const list = (lots: readonly string[]) => `${lots.slice(0, 10).map((l) => plain(l) || "sem indicar lote").join(", ")}${lots.length > 10 ? ` e mais ${lots.length - 10}` : ""}`;
+  if (!accepted.length) notes.push("Nenhuma aceitação de proposta está registrada para este licitante.");
+  if (named.length) notes.push(`Aceitação de proposta registrada para: ${list(named)}. ${missing.length ? `Sem aceitação registrada especificamente para: ${list(missing)}.` : bidder.lots.length ? "" : "Ela não vale para outro lote ou item."}`.trim());
+  if (accepted.includes("")) notes.push("Há aceitação de proposta registrada sem indicar lote ou item: confira a que ela se refere.");
+  if (out.length) notes.push(`Há desclassificação registrada${out.some(Boolean) ? ` (${list(out)})` : ""}: confira a situação antes de pedir.`);
+  notes.push(`${accepted.length ? "Aceitação não comprova a classificação final. " : ""}A Central não registra a classificação final: confira na ata do certame, por lote ou item.`);
+  return notes.join(" ");
+}
+/** Regra e situação numa frase só, para tela, minuta, relatório e consulta. */
+export const FISCAL_RULE = "Em qualquer ordem de fases, a regularidade fiscal só é exigida depois do julgamento das propostas e apenas do licitante mais bem classificado (Lei 14.133/2021, art. 63, III). A falta dela antes disso não é, por si só, descumprimento.";

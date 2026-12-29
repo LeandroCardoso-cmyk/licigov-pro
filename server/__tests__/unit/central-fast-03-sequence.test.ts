@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isFiscal, judgedBidders, readNoticePhases, resolveSequence, type CertameDecision, type SequenceInput } from "../../domain/bidJudgment/phaseSequence";
+import { isFiscal, judgmentNote, readNoticePhases, resolveSequence, type CertameDecision, type SequenceInput } from "../../domain/bidJudgment/phaseSequence";
 import type { PageText } from "../../domain/bidJudgment/types";
 import { orderOf, pickCodes, tabsFor } from "../../../client/src/components/judgment/view";
 
@@ -97,9 +97,38 @@ describe("ordem das fases: fonte legítima, falta e conflito", () => {
 });
 
 describe("regularidade fiscal e navegação", () => {
-  it("só as Fazendas contam como fiscais, e só aceitação registrada conta como julgamento", () => {
+  it("só as Fazendas contam como fiscais", () => {
     expect((["cnd_federal", "cnd_estadual", "cnd_municipal", "fgts", "cndt"] as const).map((kind) => isFiscal({ kind } as never))).toEqual([true, true, true, false, false]);
-    expect(judgedBidders([{ type: "aceitacao", bidderKey: "b" }, { type: "lance_final", bidderKey: "a" }, { type: "aceitacao", bidderKey: "b" }] as never)).toEqual(["b"]);
+  });
+  const fact = (type: "aceitacao" | "desclassificacao" | "lance_final" | "habilitacao", lot = "") => ({ type, lot }), NONE = "Nenhuma aceitação de proposta está registrada", RANK = "A Central não registra a classificação final";
+  it("julgamento não concluído: lance final e habilitação não contam como aceitação", () => {
+    for (const facts of [[], [fact("lance_final")], [fact("habilitacao", "Lote 1")]]) { const n = judgmentNote({ lots: [] }, facts); expect(n).toContain(NONE); expect(n).toContain(RANK); }
+  });
+  it("aceitação de um lote não vale para o outro, nem quando a grafia é duvidosa", () => {
+    const n = judgmentNote({ lots: ["Lote 1", "Lote 2"] }, [fact("aceitacao", "Lote 01")]);
+    expect(n).toContain("registrada para: Lote 01."); expect(n).toContain("Sem aceitação registrada especificamente para: Lote 2.");
+    expect(judgmentNote({ lots: ["Lote 1"] }, [fact("aceitacao", "Item 1")])).toContain("Sem aceitação registrada especificamente para: Lote 1.");
+    expect(judgmentNote({ lots: ["Lote Norte"] }, [fact("aceitacao", "Lote 2")])).toContain("Sem aceitação registrada especificamente para: Lote Norte.");
+    expect(judgmentNote({ lots: ["Lote 1", "Lote 2"] }, [fact("aceitacao", "Lote 1 e Lote 2")])).not.toContain("Sem aceitação");
+    expect(judgmentNote({ lots: [] }, [fact("aceitacao", "Lote 1")])).toContain("não vale para outro lote");
+  });
+  it("rótulo que não é só número exige igualdade: na dúvida, a aceitação não vale para o outro lote", () => {
+    const missing = (lots: string[], accepted: string[]) => /especificamente para: (.*?)\. (?:Há|Aceit)/.exec(judgmentNote({ lots }, accepted.map((l) => fact("aceitacao", l))))?.[1] ?? "";
+    for (const [mine, other] of [["Lote 1A", "Lote 1B"], ["Lote 1-A", "Lote 1-B"], ["Lote 1 A", "Lote 1 B"], ["Lote 1 (cota principal)", "Lote 1 (cota reservada)"], ["Lote 1 Item 2", "Lote 2 Item 1"], ["Ampla 1", "Reservada 1"]]) expect(missing([mine, other], [mine])).toBe(other);
+    expect(missing(["Lote 1", "Lote 2"], ["Lote 1 (exceto lote 2)"])).toBe("Lote 1, Lote 2"); expect(missing(["Lote 1", "Lote 3"], ["Lote 1, item 3"])).toBe("Lote 1, Lote 3");
+    expect(missing(["Lotes 1 a 3"], ["Lote 1", "Lote 2", "Lote 3"])).toBe(""); expect(missing(["Lotes 1 a 3"], ["Lote 1", "Lote 3"])).toBe("Lotes 1 a 3"); expect(missing(["Lote 1", "Lote 2"], ["Lotes nº 1 e 2"])).toBe("");
+    for (const range of ["Lote 1 a Lote 3", "Lotes 3 a 1"]) expect(missing([range], ["Lote 1", "Lote 3"])).toBe(range); expect(missing(["Lotes 1 a 600"], ["Lotes 1 a 500"])).toBe("Lotes 1 a 600");
+  });
+  it("rótulo de lote não formata o texto e lista longa é resumida", () => {
+    expect(judgmentNote({ lots: [] }, [fact("aceitacao", "Lote 1\n# DECISÃO")])).not.toContain("\n");
+    expect(judgmentNote({ lots: Array.from({ length: 40 }, (_, k) => `Lote ${k + 1}`) }, [fact("aceitacao", "Lote 1")])).toContain("e mais 29");
+  });
+  it("aceitação sem lote fica a conferir, e nenhuma aceitação vira classificação final", () => {
+    const n = judgmentNote({ lots: ["Lote 1", "Lote 2"] }, [fact("aceitacao")]); expect(n).toContain("sem indicar lote ou item"); expect(n).toContain("Aceitação não comprova a classificação final."); expect(n).toContain(RANK);
+  });
+  it("resultados distintos por lote e desclassificação aparecem para a pessoa conferir", () => {
+    const n = judgmentNote({ lots: ["Lote 1", "Lote 2"] }, [fact("aceitacao", "Lote 1"), fact("desclassificacao", "Lote 2")]);
+    expect(n).toContain("registrada para: Lote 1."); expect(n).toContain("Há desclassificação registrada (Lote 2)");
   });
   it("as abas mudam de ordem e nunca somem", () => {
     const keys = (o: "convencional" | "invertida") => tabsFor(o).map(([k]) => k);
@@ -110,7 +139,7 @@ describe("regularidade fiscal e navegação", () => {
   it("a ordem escolhida para navegar vale sobre a indicada; valor estranho no endereço é ignorado", () => {
     expect([orderOf(null, undefined), orderOf(null, "invertida"), orderOf("convencional", "invertida"), orderOf("x", "invertida")]).toEqual(["convencional", "invertida", "convencional", "invertida"]);
   });
-  it("ponto fiscal antecipado só entra quando a pessoa marca", () => {
+  it("ponto fiscal só entra quando a pessoa marca", () => {
     expect(pickCodes(["P1", "P2"], new Set(["P2"]), new Set(), new Set())).toEqual(["P1"]);
     expect(pickCodes(["P1", "P2"], new Set(["P2"]), new Set(["P1"]), new Set(["P2"]))).toEqual(["P2"]);
   });

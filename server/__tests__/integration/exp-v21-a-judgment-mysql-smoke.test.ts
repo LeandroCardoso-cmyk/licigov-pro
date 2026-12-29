@@ -470,24 +470,40 @@ describe.skipIf(!DB)("Central de Julgamento — jornada integrada (MySQL real, �
 
     it("sem previsão de inversão vale a regra geral, nada é gravado, a repetição é igual e outro órgão não enxerga", async () => {
       const { op, w, early, other } = await legacy("2027/0921", NOTICE), before = await count(w), s = await as("viewer").sequence({ workspaceId: w });
-      expect(s).toMatchObject({ order: "convencional", status: "regra_geral", judged: [] }); expect(s.fiscal.length).toBeGreaterThan(0); expect(await op.sequence({ workspaceId: w })).toEqual(s); expect(await count(w)).toBe(before);
+      expect(s).toMatchObject({ order: "convencional", status: "regra_geral" }); expect(s.fiscal.length).toBeGreaterThan(0); expect(await op.sequence({ workspaceId: w })).toEqual(s); expect(await count(w)).toBe(before);
       expect(await fail(as("operator", ORG_X).sequence({ workspaceId: w }))).toBe("NOT_FOUND");
-      expect(early.length).toBeGreaterThan(0); expect(other.length).toBeGreaterThan(0); expect((await draft(op, w, null, 0)).draft.pendingCodes.sort()).toEqual([...early, ...other].sort());
+      expect(early.length).toBeGreaterThan(0); expect(other.length).toBeGreaterThan(0); 
+      // Art. 63, III vale também na ordem geral: a regularidade fiscal não entra sozinha no pedido, mas a pessoa pode escolher.
+      expect(s.fiscalNotes[A]).toContain("Em qualquer ordem de fases"); expect(s.fiscalNotes[A]).toContain("Nenhuma aceitação"); expect((await draft(op, w, null, 0)).draft.pendingCodes.sort()).toEqual([...other].sort());
+      expect((await draft(op, w, [...early, ...other], 1)).draft.pendingCodes.sort()).toEqual([...early, ...other].sort());
+      for (const kind of ["inabilitacao", "convocacao", "suspensao", "habilitacao"] as const) { const { draft: d } = await op.generateDraft({ workspaceId: w, bidderKey: A, kind, codes: null, expectedRevision: 0, replaceEdited: false }); expect(d.full).toContain("Em qualquer ordem de fases"); expect(d.short).toContain("art. 63, III"); expect(d.short).not.toContain("Em qualquer ordem"); expect(d.short.split("\n---\n").every((x) => x.length <= 900)).toBe(true); expect(d.pendingCodes.some((x) => early.includes(x))).toBe(kind === "habilitacao"); }
+      expect((await op.bidder({ workspaceId: w, bidderKey: A })).pendings.filter((x) => early.includes(x.value.code)).every((x) => x.value.state === "aberta")).toBe(true);
     }, 90_000);
 
-    it("inversão prevista no edital: habilitação primeiro, regularidade fiscal só depois da aceitação registrada", async () => {
+    it("dois licitantes e dois lotes: aceitação de um lote não vale para o outro lote nem para o outro licitante, e não vira classificação", async () => {
+      const { op, w, early, other } = await legacy("2027/0924", NOTICE), lots = ["Lote 1", "Lote 2"], saved = (await op.state({ workspaceId: w })).bidders.find((x) => x.key === A)!;
+      await op.saveBidder({ workspaceId: w, bidderKey: A, expectedRevision: saved.revision, value: { ...saved.value, lots } }); await op.saveBidder({ workspaceId: w, bidderKey: null, expectedRevision: 0, value: { name: "Beta Sintética Ltda", cnpj: BETA, size: "demais", lots, recentCompany: false } });
+      const declare = (type: "aceitacao" | "desclassificacao", bidderKey: string, lot: string) => op.declareFact({ workspaceId: w, expectedRevision: 0, fact: { type, bidderKey, lot, authority: "Agente sintético", date: "2027-03-11", reference: "Ata sintética, item 5", valueCents: null } });
+      await declare("aceitacao", A, "Lote 1"); await declare("desclassificacao", A, "Lote 2"); await declare("aceitacao", B, "Lote 2");
+      const { fiscalNotes: n } = await op.sequence({ workspaceId: w });
+      expect(n[A]).toContain("registrada para: Lote 1. Sem aceitação registrada especificamente para: Lote 2."); expect(n[A]).toContain("desclassificação registrada (Lote 2)"); expect(n[B]).toContain("registrada para: Lote 2. Sem aceitação registrada especificamente para: Lote 1.");
+      for (const k of [A, B]) expect(n[k]).toContain("Aceitação não comprova a classificação final.");
+      const auto = (await draft(op, w, null, 0)).draft.pendingCodes; expect(auto.some((x) => early.includes(x))).toBe(false); expect(auto.length).toBe(other.length);
+    }, 90_000);
+
+    it("inversão prevista no edital: habilitação primeiro, regularidade fiscal só por escolha da pessoa", async () => {
       const { op, p, w, edital, early, other } = await legacy("2027/0922", `${NOTICE}\n${INVERTS}`), s = await op.sequence({ workspaceId: w });
-      expect(s).toMatchObject({ order: "invertida", status: "definida", judged: [], sources: [{ documentId: edital, page: 1 }] });
+      expect(s).toMatchObject({ order: "invertida", status: "definida", sources: [{ documentId: edital, page: 1 }] });
       expect((await draft(op, w, null, 0)).draft.pendingCodes.sort()).toEqual([...other].sort());
       const chosen = await draft(op, w, early, 1); expect(chosen.draft.pendingCodes).toEqual(early);
       expect((await op.generateDraft({ workspaceId: w, bidderKey: A, kind: "inabilitacao", codes: null, expectedRevision: 0, replaceEdited: false })).draft.full).toContain("art. 63, III");
       // A pendência fiscal continua aberta e visível: só sai do pedido montado sem escolha.
       expect((await op.bidder({ workspaceId: w, bidderKey: A })).pendings.filter((x) => early.includes(x.value.code)).every((x) => x.value.state === "aberta")).toBe(true);
       await op.declareFact({ workspaceId: w, expectedRevision: 0, fact: { type: "aceitacao", bidderKey: A, lot: "", authority: "Agente sintético", date: "2027-03-11", reference: "Ata sintética, item 5", valueCents: null } });
-      expect((await op.sequence({ workspaceId: w })).judged).toEqual([A]); expect((await draft(op, w, null, 2)).draft.pendingCodes.sort()).toEqual([...early, ...other].sort());
+      expect((await op.sequence({ workspaceId: w })).fiscalNotes[A]).toContain("sem indicar lote ou item"); expect((await draft(op, w, null, 2)).draft.pendingCodes.sort()).toEqual([...other].sort());
       // Retificação que mexe no item: volta à ordem geral, a confirmar, sem apagar o histórico.
       const kept = await count(w); await readAll(w, await attach(w, p, "errata.pdf", await pdfOf(["ERRATA Nº 01\nFica suprimido o item 9.1 do edital."]), "retificacao"));
-      expect(await op.sequence({ workspaceId: w })).toMatchObject({ order: "convencional", status: "a_confirmar", judged: [A] }); expect(await count(w)).toBe(kept);
+      expect(await op.sequence({ workspaceId: w })).toMatchObject({ order: "convencional", status: "a_confirmar" }); expect(await count(w)).toBe(kept);
     }, 120_000);
 
     it("percentual de referência e prazo de outra entrega não preenchem a proposta do licitante (E1 a E3)", async () => {

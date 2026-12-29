@@ -45,11 +45,11 @@ function DraftEditor({ workspaceId, b, draft, limit, canWrite, onDirty }: { onDi
   );
 }
 
-export function SessionPanel({ fiscal, state, b, canWrite, onBidder, onOpen }: { fiscal: readonly string[]; state: CentralState; b: BidderState; canWrite: boolean; onBidder: (k: string) => void; onOpen: (t: Target) => void }) {
+export function SessionPanel({ fiscal, fiscalNote, state, b, canWrite, onBidder, onOpen }: { fiscal: readonly string[]; fiscalNote: string | undefined; state: CentralState; b: BidderState; canWrite: boolean; onBidder: (k: string) => void; onOpen: (t: Target) => void }) {
   const [kind, setKind] = useState<DraftKind>("diligencia"), [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set()), [dirty, setDirty] = useState(false), [added, setAdded] = useState<ReadonlySet<string>>(new Set()), generate = judgmentApi.generateDraft.useMutation(), { act, busy } = useAct();
   const i = state.bidders.findIndex((x) => x.key === b.bidderKey), [showClosed, setShowClosed] = useState(false), onOffer = kind === "aceitacao" || kind === "desclassificacao";
   const open = b.pendings.filter((p) => isOpenPending(p.value.state)), offer = [...(b.comparison?.points ?? []).map((p) => ({ code: p.code, title: `${p.item}, ${p.field.toLowerCase()}`, message: p.message, severity: p.severity })), ...(b.engineering?.points ?? []).map((p) => ({ code: p.code, title: p.area, message: p.message, severity: p.severity }))].filter((p) => p.severity !== "informacao");
-  // Regularidade fiscal antes do julgamento: aparece, mas só entra no texto se a pessoa marcar.
+  // Regularidade fiscal: aparece sempre, mas só entra no texto se a pessoa marcar.
   const early = new Set(open.filter((p) => fiscal.includes(p.value.requirementKey)).map((p) => p.value.code));
   const request = kind === "diligencia" || kind === "esclarecimento", codes = [...(onOffer ? [] : pickCodes(open.map((p) => p.value.code), early, skipped, added)), ...(onOffer ? offer.map((p) => p.code).filter((c) => !skipped.has(c)) : request ? offer.map((p) => p.code).filter((c) => added.has(c)) : [])];
   const leave = () => !dirty || window.confirm("Há texto digitado que ainda não foi salvo. Sair mesmo assim?");
@@ -64,7 +64,7 @@ export function SessionPanel({ fiscal, state, b, canWrite, onBidder, onOpen }: {
         <Button size="sm" variant="outline" disabled={i >= state.bidders.length - 1} onClick={() => { if (leave()) onBidder(state.bidders[i + 1].key); }} aria-label="Próximo licitante"><ChevronRight className="h-4 w-4" /></Button>
       </div>
       <div className="grid gap-8 lg:grid-cols-2">
-        <section><h3 className="mb-3 text-sm font-semibold">Pendências</h3>{early.size > 0 && <FiscalLater />}
+        <section><h3 className="mb-3 text-sm font-semibold">Pendências</h3>{early.size > 0 && <FiscalLater note={fiscalNote} />}
           {!b.pendings.length && <p className="text-sm text-muted-foreground">Nenhuma pendência apontada. Isso não equivale a habilitação: confira os requisitos inconclusivos e não analisados.</p>}
           <ul className="divide-y divide-border rounded-md border border-border empty:hidden">{rows.map(({ value: p }) => <li key={p.code} className="flex gap-3 p-3">
             {isOpenPending(p.state) && !onOffer ? <Checkbox className="mt-0.5" aria-label={`Incluir ${p.code} na mensagem`} checked={early.has(p.code) ? added.has(p.code) : !skipped.has(p.code)} onCheckedChange={(x) => mark(p.code, x === true)} /> : <span className="w-4" />}

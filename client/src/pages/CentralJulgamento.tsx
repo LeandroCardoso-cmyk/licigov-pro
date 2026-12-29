@@ -62,8 +62,9 @@ function Workspace({ workspaceId, processId, hasOfficialNotice, canWrite }: { wo
   const search = new URLSearchParams(useSearch()), [path, navigate] = useLocation(), [target, setTarget] = useState<Target | null>(null);
   const state = judgmentApi.state.useQuery({ workspaceId }), out = judgmentApi.exportJudgment.useMutation(), { act, busy } = useAct();
   const wanted = search.get("licitante"), key = state.data?.bidders.some((b) => b.key === wanted) ? wanted! : (state.data?.bidders[0]?.key ?? ""), requirement = search.get("requisito");
-  // A ordem escolhida só muda as abas: o que é exigível depende da ordem indicada. Nenhuma etapa é travada.
-  const sequence = judgmentApi.sequence.useQuery({ workspaceId }, { retry: false }), order = orderOf(search.get("ordem"), sequence.data?.order), tabs = tabsFor(order), fiscalWait = sequence.data?.order === "invertida" && !sequence.data.judged.includes(key);
+  // A ordem só muda as abas. A regularidade fiscal segue a mesma regra em qualquer ordem, mesmo sem resposta do servidor. Nenhuma etapa é travada.
+  const sequence = judgmentApi.sequence.useQuery({ workspaceId }, { retry: false }), order = orderOf(search.get("ordem"), sequence.data?.order), tabs = tabsFor(order);
+  const fiscal = sequence.data?.fiscal ?? (state.data?.matrix?.value.requirements ?? []).filter((r) => r.kind.startsWith("cnd_")).map((r) => r.key), fiscalNote = sequence.data?.fiscalNotes[key];
   const tab = tabs.some(([k]) => k === search.get("aba")) ? search.get("aba")! : requirement ? "habilitacao" : "preparacao";
   const bidder = judgmentApi.bidder.useQuery({ workspaceId, bidderKey: key }, { enabled: !!key });
   const go = (p: Record<string, string | null>) => { const q = new URLSearchParams(search); for (const [k, v] of Object.entries(p)) if (v) q.set(k, v); else q.delete(k); navigate(`${path}?${q}`, { replace: true }); };
@@ -83,10 +84,10 @@ function Workspace({ workspaceId, processId, hasOfficialNotice, canWrite }: { wo
       <TabsContent value="requisitos"><MatrixPanel key={s.matrix?.revision ?? 0} state={s} canWrite={canWrite} onOpen={setTarget} /></TabsContent>
       {needsBidder && !key && <EmptyState icon={Scale} title="Nenhum licitante incluído" description="Inclua o licitante e os documentos dele em Preparação." action={{ label: "Ir para Preparação", onClick: () => go({ aba: "preparacao" }) }} />}
       {needsBidder && key && (bidder.isError ? <InlineError message={reasonOf(bidder.error)} /> : !b ? <PageLoader /> : <>
-        <TabsContent value="habilitacao"><FindingsPanel key={key} fiscalWait={fiscalWait} workspaceId={workspaceId} b={b} hasMatrix={!!s.matrix} canWrite={canWrite} requirement={requirement} onRequirement={(k) => go({ aba: "habilitacao", requisito: k })} onOpen={setTarget} /></TabsContent>
+        <TabsContent value="habilitacao"><FindingsPanel key={key} fiscal={fiscal} fiscalNote={fiscalNote} workspaceId={workspaceId} b={b} hasMatrix={!!s.matrix} canWrite={canWrite} requirement={requirement} onRequirement={(k) => go({ aba: "habilitacao", requisito: k })} onOpen={setTarget} /></TabsContent>
         <TabsContent value="proposta"><ProposalPanel key={key} onSheet={() => go({ aba: "planilha", requisito: null })} state={s} b={b} canWrite={canWrite} onOpen={setTarget} /></TabsContent>
         <TabsContent value="planilha"><EngineeringPanel key={key} onProposal={() => go({ aba: "proposta", requisito: null })} state={s} b={b} canWrite={canWrite} onOpen={setTarget} /></TabsContent>
-        <TabsContent value="sessao"><SessionPanel key={key} fiscal={fiscalWait ? sequence.data?.fiscal ?? [] : []} state={s} b={b} canWrite={canWrite} onBidder={(k) => go({ licitante: k })} onOpen={setTarget} /></TabsContent></>)}
+        <TabsContent value="sessao"><SessionPanel key={key} fiscal={fiscal} fiscalNote={fiscalNote} state={s} b={b} canWrite={canWrite} onBidder={(k) => go({ licitante: k })} onOpen={setTarget} /></TabsContent></>)}
       <PageViewer workspaceId={workspaceId} target={target} onClose={() => setTarget(null)} onMove={setTarget} />
     </Tabs>
   );

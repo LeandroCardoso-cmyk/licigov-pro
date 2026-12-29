@@ -223,6 +223,16 @@ export function lotsMatch(a: string, b: string): boolean {
   const x = lotNumbers(a), y = lotNumbers(b), wa = lotWord(a), wb = lotWord(b);
   return !x.length || !y.length || (wa !== null && wb !== null && wa !== wb) || x.some((n) => y.includes(n));
 }
+const LOT_LIST = /^(?:(lote|item|iten|grupo)s? )?(?:n[o.]* )?\d{1,4}(?: (?:a|ate) \d{1,4})?(?:(?: ?[,;] ?(?:e )?| e )(?:\1s? )?\d{1,4}(?: (?:a|ate) \d{1,4})?)*$/;
+/** Intervalo invertido ou enorme não é lido como prova. */
+const simpleLots = (l: string): boolean => LOT_LIST.test(l) && [...l.matchAll(/(\d+) (?:a|ate) (\d+)/g)].every((m) => Number(m[2]) >= Number(m[1]) && Number(m[2]) - Number(m[1]) < 500);
+/** Prova sobre um lote só serve para o mesmo lote. Só compara números em rótulo simples ("Lote 1", "Lotes 1 a 3"); com qualquer outra palavra ("1A", "cota reservada", "lote 1, item 3"), só vale o rótulo igual. */
+export function coversLot(declared: readonly string[], lot: string): boolean {
+  const clean = (l: string) => fold(l).replace(/[º°]/g, "o").replace(/\s+/g, " ").trim(), target = clean(lot), all = declared.map(clean); if (all.includes(target)) return true;
+  if (!simpleLots(target)) return false;
+  const same = all.filter((l) => simpleLots(l) && lotWord(l) === lotWord(target)).flatMap(lotNumbers), wanted = lotNumbers(target);
+  return wanted.length > 0 && wanted.every((n) => same.includes(n));
+}
 /** Dados do certame de que a conclusão depende. Mudou um deles, a conferência feita antes não vale mais. */
 export function contextOf(k: RequirementKind, s: JudgmentSettings, b: Bidder): string {
   if (k === "patrimonio_liquido") return `marco ${s.referenceDate ?? "-"}; estimado ${s.estimatedValueCents ?? "-"}`;
