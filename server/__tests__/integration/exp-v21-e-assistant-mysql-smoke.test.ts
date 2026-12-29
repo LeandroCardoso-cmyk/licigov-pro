@@ -214,6 +214,12 @@ describe.skipIf(!DB)("Smoke MySQL real — Tira Dúvidas em conversa contínua",
       await expect((await caller(BETO, ORG, fixed)).institutionalConsultation.ask({ question: Q })).rejects.toMatchObject({ code: "CONFLICT" });
       expect(ai.calls).toHaveLength(1);
       expect(await guards(ORG)).toEqual(before);
+      // Simultâneas com o mesmo id, uma clara e uma ambígua (que não chama a IA): só uma existe, e o débito não se perde.
+      const race = `corrida-${RUN}`;
+      const both = await Promise.allSettled([Q, "o que diz a legislação municipal sobre o tema?"].map(async (question) => (await caller(ANA, ORG, race)).institutionalConsultation.ask({ question })));
+      expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect((both.find((r) => r.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ code: "CONFLICT" });
+      expect(await guards(ORG)).toHaveLength(ai.calls.length);
       const api = await caller(ANA);
       const { consultation } = await api.institutionalConsultation.get({ id: answer.executionId });
       expect(consultation).toMatchObject({ status: "completed", answer: answer.answer });

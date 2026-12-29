@@ -13,7 +13,7 @@ import { executeCognitiveTask, type CognitiveExecution } from "./aiExecutionEngi
 import { CONSULTATION_COST_LIMITS_USD, LEGAL_ANALYSIS_MAX_OUTPUT_TOKENS } from "../config/ai";
 import { usdToMicroUsd } from "../domain/aiCostCeiling";
 import {
-  CONSULTATION_COST_REFUSED, ConsultationAlreadyExecutedError, ConsultationCostRefusedError, hasRecordedCost, readCostGuard,
+  CONSULTATION_COST_REFUSED, ConsultationAlreadyExecutedError, ConsultationCostRefusedError,
   type ConsultationCostGuard, type ConsultationCostLimits, type ConsultationCostRefusalReason, type CostConstraint, type CostReservationOutcome,
 } from "../domain/consultationCostGuard";
 import {
@@ -224,7 +224,7 @@ function reviewTurnAnswer(a: InstitutionalConsultationAnswer, turn: Consultation
   return { ...a, limitations, evidenceSufficiency };
 }
 
-const RETRY_REFUSED_NOTE = "A resposta foi interrompida pelo limite de tamanho e não foi completada, porque isso passaria do limite de uso de IA.";
+const RETRY_REFUSED_NOTE = "A resposta foi interrompida pelo limite de tamanho e não foi completada, para respeitar o limite de uso de IA.";
 
 /**
  * Responde uma consulta institucional e PERSISTE (pending → processing → completed/limited | failed).
@@ -256,8 +256,8 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
   };
   if (!turn) {
     // O id da consulta avulsa vem do correlationId, que o cliente pode repetir: repetir não pode gastar de novo nem apagar o débito.
-    const earlier = await repo.findByIdForTenant(params.organizationId, executionId);
-    if (earlier && hasRecordedCost(readCostGuard(earlier.contextSnapshot))) throw new ConsultationAlreadyExecutedError();
+    // A criação no banco é exclusiva e decide a corrida; esta leitura só evita chegar até ela.
+    if (await repo.findByIdForTenant(params.organizationId, executionId)) throw new ConsultationAlreadyExecutedError();
     await repo.createConsultation(pending);
   }
   const startedAtIso = nowIso();

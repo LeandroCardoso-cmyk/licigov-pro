@@ -9,7 +9,7 @@
 import { and, desc, eq, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb } from "./connection";
 import { institutionalConsultationsTable, institutionalConsultationSourcesTable, organizations } from "../../drizzle/schema";
-import { CONSULTATION_COST_WINDOW_MS, decideCostReservation, parseCostGuard, readCostGuard } from "../domain/consultationCostGuard";
+import { CONSULTATION_COST_WINDOW_MS, ConsultationAlreadyExecutedError, decideCostReservation, parseCostGuard, readCostGuard } from "../domain/consultationCostGuard";
 import type { ConsultationRecord, ConsultationSource, ConsultationRepository, ConsultationStatus, ListOpts } from "../domain/institutionalConsultation";
 
 type Row = typeof institutionalConsultationsTable.$inferSelect;
@@ -74,8 +74,14 @@ export const mysqlConsultationRepository: ConsultationRepository = {
   async createConsultation(rec) {
     const db = await getDb();
     if (!db) return rec;
-    await db.insert(institutionalConsultationsTable).values(recordValues(rec))
-      .onDuplicateKeyUpdate({ set: { status: rec.status, updatedAt: rec.updatedAt } });
+    // EXCLUSIVA: uma consulta por id. Reaproveitar o registro deixaria uma 2ª execução apagar a resposta e o débito da 1ª.
+    try {
+      await db.insert(institutionalConsultationsTable).values(recordValues(rec));
+    } catch (e) {
+      const code = (x: unknown): unknown => (x as { code?: unknown } | null | undefined)?.code;
+      if (code(e) === "ER_DUP_ENTRY" || code((e as { cause?: unknown }).cause) === "ER_DUP_ENTRY") throw new ConsultationAlreadyExecutedError();
+      throw e;
+    }
     return rec;
   },
 

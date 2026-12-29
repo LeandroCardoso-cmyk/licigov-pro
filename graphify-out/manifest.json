@@ -6970,8 +6970,8 @@
     "semantic_hash": ""
   },
   "server/db/institutionalConsultations.ts": {
-    "mtime": 1798571708.0191138,
-    "ast_hash": "1f08957d9e216c9a1eed1f20ae197fd3",
+    "mtime": 1798572256.8116422,
+    "ast_hash": "6b2d1c8c920ca422a17b030fa0dbbe74",
     "semantic_hash": ""
   },
   "server/db/institutionalRequests.ts": {
@@ -9825,8 +9825,8 @@
     "semantic_hash": ""
   },
   "server/services/institutionalConsultationService.ts": {
-    "mtime": 1798571708.0212567,
-    "ast_hash": "0ab0363037ac84be661966d4b6bc6935",
+    "mtime": 1798572256.8111126,
+    "ast_hash": "b700dc8b9603bda43ad2ff118451624b",
     "semantic_hash": ""
   },
   "server/services/institutionalIdentityService.ts": {
@@ -18505,8 +18505,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/AI_COST_ENFORCEMENT.md": {
-    "mtime": 1798571960.1980078,
-    "ast_hash": "ac992911719484f9ab65c0b198e74b02",
+    "mtime": 1798572256.8121443,
+    "ast_hash": "5dffe579f23cee9560862d1fab7431c3",
     "semantic_hash": ""
   },
   "server/__tests__/integration/cdf01-contract-draft-fidelity-mysql-smoke.test.ts": {
@@ -19425,8 +19425,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-e-assistant-mysql-smoke.test.ts": {
-    "mtime": 1798571919.8885832,
-    "ast_hash": "35f9fb17d451d7e823eaeaf0df19b028",
+    "mtime": 1798572256.8130627,
+    "ast_hash": "90f8cc28f11e7227d21b72937c8add9e",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-e-assistant-conversation.test.ts": {
@@ -20235,8 +20235,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/tira-duvidas-cost-guard-01.test.ts": {
-    "mtime": 1798571896.9631963,
-    "ast_hash": "a85d933dec533b8347562a3ef51fc23d",
+    "mtime": 1798572256.8127756,
+    "ast_hash": "6872dcb9f98e72d155cdacb6b5b37213",
     "semantic_hash": ""
   },
   "server/domain/consultationCostGuard.ts": {

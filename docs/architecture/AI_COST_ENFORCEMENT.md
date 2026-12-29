@@ -116,6 +116,7 @@ Sem uma dessas condições, os tetos apresentados são **limites condicionados**
 - **Débito:** ao terminar, a reserva vira o débito conservador do envelope (teto × tentativas iniciadas). Queda do servidor ou falha ao liquidar mantém a reserva cheia até sair da janela.
 - **Três valores distintos:** `committedMicroUsd` (débito, usado no limite), `estimatedMicroUsd` (tokens reportados × tarifa, informativo) e `billedMicroUsd` (fatura do provedor, não integrada, sempre `null`). O custo não é devolvido ao órgão.
 - **Recusa:** a pergunta fica no histórico com o motivo em linguagem comum (`AI_BUDGET_REFUSED`). Se só a segunda chamada não couber, a primeira resposta é entregue com aviso.
-- **Repetição:** a rota avulsa deriva o id da consulta do `correlationId`, que o cliente pode repetir. Um registro que já gastou não é executado de novo.
+- **Repetição:** a rota avulsa deriva o id da consulta do `correlationId`, que o cliente pode repetir. A criação do registro é exclusiva: o mesmo id nunca é executado duas vezes.
+- **Teto de uma homologação:** os defaults não limitam o órgão a US$ 0,50. Para isso, uma decisão do Owner define `AI_BUDGET_CONSULTATION_ORG_24H_USD=0.5` no ambiente. O valor vale para cada órgão desse ambiente e a janela é móvel, então a sessão deve caber em 24 horas.
 
 **Limites conhecidos:** consultas anteriores a esta versão não têm débito gravado e não entram na soma. Enquanto uma pergunta está em andamento, ela reserva até o teto por mensagem; com o limite do órgão igual ao da mensagem, as perguntas do órgão são atendidas uma por vez. As premissas de tokenização e raciocínio descritas acima continuam valendo.

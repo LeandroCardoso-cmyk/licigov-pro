@@ -244,6 +244,8 @@ describe("8 — falhas de medição", () => {
   it("medidor que falha não libera saldo", async () => {
     meter.fail = true;
     const { turn } = await say(Q);
+    expect(turn.state).toBe("failed");
+    expect(await guardOf(turn.id)).toMatchObject({ state: "settled", executions: 1 });
     expect((await guardOf(turn.id)).committedMicroUsd).toBeGreaterThan(0);
   });
   it("uso não reportado: estimativa desconhecida e débito pelo teto", async () => {
