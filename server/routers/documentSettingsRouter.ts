@@ -1,7 +1,9 @@
 import { router, orgRoleProcedure } from "../_core/trpc";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { logFromCtx, type TrpcAuditCtx } from "../services/activityLogService";
 import {
+  InstitutionalIdentityValidationError,
   resolveInstitutionalIdentity,
   saveInstitutionalIdentity,
 } from "../services/institutionalIdentityService";
@@ -48,7 +50,10 @@ export const documentSettingsRouter = router({
       footerText: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      await saveInstitutionalIdentity(ctx.organizationId!, input);
+      const { legacyIssues } = await saveInstitutionalIdentity(ctx.organizationId!, input).catch((e: unknown) => {
+        if (e instanceof InstitutionalIdentityValidationError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+        throw e;
+      });
 
       await logFromCtx(ctx as TrpcAuditCtx, null, "org.document_settings_updated", {
         entityType: "Organization",
@@ -56,6 +61,6 @@ export const documentSettingsRouter = router({
         details: input,
       });
 
-      return { success: true };
+      return { success: true, legacyIssues };
     }),
 });

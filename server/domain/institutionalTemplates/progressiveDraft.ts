@@ -18,6 +18,7 @@
  * Todo marcador começa por `[REVISAR:` — o gate de emissão (`UNRESOLVED_MARKERS`) recusa a emissão oficial enquanto existir; e a
  * revalidação da emissão recompõe em modo STRICT (a emissão exige as fontes completas, não texto digitado no lugar da lacuna).
  */
+import { IDENTITY_SETTINGS_PLACE } from "@shared/institutionalIdentityRules";
 import { conditionVariables, type Cond2 } from "./conditionalDsl2";
 import type { Inline2, TemplateAST2, TemplateNode2 } from "./ast2";
 import type { ModelRules } from "./modelRules";
@@ -103,6 +104,14 @@ const labelOf = (def: VariableDef2 | undefined, name: string): string => {
 /** Marcador de dado textual ausente na minuta progressiva (rótulo legível; o nome técnico fica no `draftGaps`). */
 export const draftGapMark = (def: VariableDef2 | undefined, name: string): string => `[REVISAR: ${labelOf(def, name)} não informado]`;
 
+/**
+ * MINUTA-REUSE-01 (B) — CNPJ ou sítio malformado que já estava no cadastro do órgão: na minuta vira pendência que diz onde corrigir, sem
+ * interromper a elaboração nem mostrar o valor errado. A emissão (STRICT) continua recusando o valor.
+ */
+export const isRegistryFormatGap = (def: VariableDef2): boolean => def.source === "IDENTITY" && def.renderable && (def.type === "cnpj" || def.type === "url");
+export const registryFormatMark = (def: VariableDef2): string =>
+  `[REVISAR: ${labelOf(def, def.name)} com formato inválido no cadastro do órgão; corrija em ${IDENTITY_SETTINGS_PLACE}]`;
+
 /** Marcador de citação de documento oficial ausente (nenhuma versão presumida; a emissão exige a referência oficial exata). */
 export const draftReferenceGapMark = (documentLabel: string): string =>
   `[REVISAR: referência ao ${clean(documentLabel)} — versão oficial ainda não emitida ou não selecionada; nenhuma versão foi presumida]`;
@@ -116,5 +125,11 @@ export const draftCellMark = (columnLabel: string): string => `[REVISAR: ${clean
 
 /** Remissão a item que depende de decisão pendente (o alvo não pôde ser numerado). */
 export const pendingXrefMark = (): string => "[REVISAR: remissão a item condicionado a decisão pendente]";
+
+/**
+ * MINUTA-REUSE-01 (D) — valor que veio do Perfil de Licitações e ainda não foi confirmado neste processo: aparece na minuta, identificado, e
+ * mantém a emissão recusada. O mesmo marcador acompanha o trecho escolhido por uma decisão sugerida.
+ */
+export const profileSuggestionMark = (label: string): string => `[REVISAR: sugestão do Perfil de Licitações para ${clean(label)}; confirme neste processo]`;
 
 export const labelOfVariable = labelOf;

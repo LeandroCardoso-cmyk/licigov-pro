@@ -15,6 +15,7 @@
  *    mesmo `manifestHash`. `createdAt` é metadado operacional (fora do hash).
  * Puro: sem I/O, relógio, aleatoriedade ou IA. Erro ⇒ falha fechada (nunca fallback para outro caminho).
  */
+import type { DraftMarkerRef } from "./draftMarkers";
 import type { SuggestionKind } from "./assistedDraft";
 import type { ProgressiveScope } from "./progressiveDraft";
 import type { PreliminaryDocumentPin } from "./preliminaryReference";
@@ -101,6 +102,8 @@ export interface AppliedDraftFact {
   readonly variable: string;
   readonly label: string;
   readonly origin: string;
+  /** MINUTA-REUSE-01 (D) — padrão do Perfil ainda não confirmado no processo: o texto da minuta leva marcador próprio. */
+  readonly suggestion?: true;
 }
 
 /** Pin exato de documento oficial (o que o `docRef` do AST referencia), com o tenant de onde foi lido. */
@@ -202,6 +205,8 @@ export interface ComposedDocument {
    * (formato inalterado); o texto com os marcadores é selado pelo `composedOutputHash` e a emissão os recusa (`UNRESOLVED_MARKERS`).
    */
   readonly draftGaps?: DraftGaps;
+  /** MINUTA-REUSE-01 (E) — de que informação depende cada marcador `[REVISAR: …]` do texto (um por marcador). Informativo: não entra no M1. */
+  readonly draftMarkers?: readonly DraftMarkerRef[];
 }
 
 /** HOM20-COMP-01 — lacunas de uma minuta composta em modo PROGRESSIVE (nomes de variáveis do catálogo, ordenados). */
@@ -212,6 +217,8 @@ export interface DraftGaps {
   readonly pendingDecisions: readonly string[];
   /** Células obrigatórias ausentes em tabelas (`variável.coluna`), preservadas com marcador — nenhuma linha omitida. */
   readonly missingTableCells: readonly string[];
+  /** MINUTA-REUSE-01 — cadastro do órgão com valor malformado (também em `missingValues`): a minuta segue com marcador e a emissão recusa. */
+  readonly invalidRegistry?: readonly string[];
 }
 
 // ─── Fontes canônicas → variáveis ───────────────────────────────────────────────────────────────────────────────────

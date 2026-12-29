@@ -8,6 +8,7 @@ import {
   type OriginGroup, type ReadinessStep,
 } from "@/lib/editalReadiness";
 import DecisionFieldset from "./DecisionFieldset";
+import ProfileDefaultsConfirmation, { type ProfileDefaultsDecision } from "./ProfileDefaultsConfirmation";
 import UseAsDefaultButton from "./UseAsDefaultButton";
 import type { DecisionFormState } from "@/lib/institutionalTemplatesView";
 import {
@@ -54,6 +55,8 @@ export interface PreparationViewProps {
   initialOpenOriginGroups?: readonly string[];
   /** Disclosure dos campos ADICIONAIS do perfil já aberto (padrão: recolhido). */
   initialAdditionalProfileOpen?: boolean;
+  /** MINUTA-REUSE-01 — confirmação única dos padrões do Perfil neste processo (ausente ⇒ só leitura). */
+  profileDefaults?: { readonly canConfirm: boolean; readonly busy: boolean; readonly notice: { readonly kind: "ok" | "error"; readonly text: string } | null; readonly onConfirm: (d: ProfileDefaultsDecision) => void };
   /** Bloco "Dados para publicação" já aberto (padrão: recolhido enquanto vazio). */
   initialPublicationOpen?: boolean;
 }
@@ -186,7 +189,7 @@ export default function EditalPreparationView(p: PreparationViewProps) {
   const publicationFields = allFields.filter(({ field }) => field.completionPolicy === "DEFERRED_PUBLICATION");
   const publicationEditable = publicationFields.filter(({ field }) => field.status === "DEFERRED" || (field.status === "DECIDED" && field.editable));
   const publicationReadOnly = publicationFields.filter(({ field }) => field.status === "AUTO" || field.status === "AWAITING" || field.status === "ORG_DEFAULT");
-  const autoFields = allFields.filter(({ field }) => (["AUTO", "ORG_REUSED", "UPSTREAM", "ORG_DEFAULT"] as string[]).includes(field.status));
+  const autoFields = allFields.filter(({ field }) => (["AUTO", "ORG_REUSED", "UPSTREAM"] as string[]).includes(field.status));
   const decidedFields = allFields.filter(({ field }) => field.status === "DECIDED");
   const autoCanonical = state.canonicalFields.filter((c) => c.status === "AUTO" && c.authority !== "LIFECYCLE_SYSTEM");
   const systemCanonical = state.canonicalFields.filter((c) => c.status === "AUTO" && c.authority === "LIFECYCLE_SYSTEM");
@@ -410,15 +413,8 @@ export default function EditalPreparationView(p: PreparationViewProps) {
         </div>
       )}
 
-      {defaultsApplied.length > 0 && (
-        <details className="rounded-lg border border-border" aria-label="Padrões institucionais aplicados">
-          <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Padrões institucionais aplicados — {defaultsApplied.length}</summary>
-          <div className="space-y-2 px-3 pb-3">
-            <p className="text-xs text-muted-foreground">Definidos por você no Perfil de Licitações. Para mudar apenas neste processo, edite o campo e salve a preparação (vira decisão deste processo).</p>
-            <FieldBlock items={defaultsApplied} edits={p.edits} errors={p.fieldErrors} busy={p.busy} onEdit={p.onEdit} />
-          </div>
-        </details>
-      )}
+      <ProfileDefaultsConfirmation items={defaultsApplied} canConfirm={p.profileDefaults?.canConfirm ?? false} busy={p.profileDefaults?.busy ?? false}
+        notice={p.profileDefaults?.notice ?? null} onConfirm={(d) => p.profileDefaults?.onConfirm(d)} />
 
       {eligibleDecided.length > 0 && (
         <details className="rounded-lg border border-border" aria-label="Decisões que podem virar padrão institucional">
@@ -449,7 +445,7 @@ export default function EditalPreparationView(p: PreparationViewProps) {
           {autoFields.map(({ field }) => (
             <li key={field.name}>
               <details>
-                <summary className="cursor-pointer">{field.description || field.name}: <span className="text-muted-foreground">{formatDisplay(field.type, field.displayValue)}</span>{field.status === "ORG_REUSED" && <em className="ml-2 text-xs text-emerald-700 dark:text-emerald-300">Reutilizado do perfil institucional</em>}{field.status === "UPSTREAM" && <em className="ml-2 text-xs text-emerald-700 dark:text-emerald-300">Reutilizado do TR</em>}{field.status === "ORG_DEFAULT" && <em className="ml-2 text-xs text-emerald-700 dark:text-emerald-300">Padrão institucional</em>}</summary>
+                <summary className="cursor-pointer">{field.description || field.name}: <span className="text-muted-foreground">{formatDisplay(field.type, field.displayValue)}</span>{field.status === "ORG_REUSED" && <em className="ml-2 text-xs text-emerald-700 dark:text-emerald-300">Reutilizado do perfil institucional</em>}{field.status === "UPSTREAM" && <em className="ml-2 text-xs text-emerald-700 dark:text-emerald-300">Reutilizado do TR</em>}</summary>
                 <dl className="ml-4 text-xs text-muted-foreground"><dt>Valor</dt><dd>{formatDisplay(field.type, field.displayValue)}</dd><dt>Origem</dt><dd>{field.origin?.label}</dd><dt>Autoridade</dt><dd>{field.authority}</dd>{field.shadowedLegacy && <><dt>Aviso técnico</dt><dd>Havia um valor legado registrado neste campo; ele foi preservado no histórico e é ignorado porque a autoridade canônica prevalece.</dd></>}{field.origin?.ref && <><dt>Referência</dt><dd>{Object.entries(field.origin.ref).map(([k, v]) => `${k}: ${v}`).join(" · ")}</dd></>}</dl>
               </details>
             </li>

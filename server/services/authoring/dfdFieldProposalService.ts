@@ -263,7 +263,7 @@ export async function proposeDocumentFields(params: {
           // A minuta assistida usa esta execução pelo id; aqui só fica o texto proposto e o que o sustenta (nenhum dado do processo muda).
           await recordAssistedExecution(tx, {
             organizationId: params.organizationId, processId: params.processId, documentKind: kind, catalogVersion: governed.catalogVersion, source: source ? { stagingId: source.stagingId, revision: source.revision, contentHash: source.contentHash, ...(source.documentKind ? { documentKind: source.documentKind } : {}) } : null,
-            basis, id: assistedDraftId, provider, model, replayKey: inputDigest, proposals: view.proposals, aiSlots: composition.aiSlots,
+            basis, fileName: source?.fileName ?? null, id: assistedDraftId, provider, model, replayKey: inputDigest, proposals: view.proposals, aiSlots: composition.aiSlots,
             lineage: { executionId, correlationId: params.correlationId, promptVersion: profile.promptVersion, contractVersion: profile.contractVersion },
           });
           log.info(`${kind}_field_proposal_generated`, {

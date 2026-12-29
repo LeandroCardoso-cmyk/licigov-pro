@@ -38,14 +38,15 @@ import { evaluateModelRules, ruleVariables, validateModelRules } from "./modelRu
 import type { AiNarrativeRef, AnnexRef, ConditionalDecisionRef, DeferredPublicationRef, OfficialDocumentReference } from "./manifest";
 import { LATE_BOUND_PENDING, isLateBoundVariable, lateBoundMarker, type LateBoundRef } from "./lifecycleLateBound";
 import { CONTENT_PENDING_VARIABLES, isContentPendingVariable } from "./contentPending";
-import { guardUnprovenClaims } from "./unprovenClaims";
+import { countReviewMarks, officialDocumentKey, slotInformationKey, textOnlyKey, type DraftMarkerKind, type DraftMarkerRef } from "./draftMarkers";
+import { guardUnprovenClaims, unprovenClaimKeys } from "./unprovenClaims";
 import { validateTemplateRevision } from "./revision";
 import { templateHash } from "./semanticHash";
 import { organizationIssues, sameOrganizationIssues } from "./tenant";
 import { isOrgId, type OrgId } from "./types";
 import { formatScalar, formatValue2, normalizeTableRowsForDraft, normalizeValue2 } from "./valueTypes2";
 import {
-  controlVariables2, draftCellMark, draftGapMark, draftReferenceGapMark, isDeferrableGap, type ProgressiveScope, labelOfVariable, pendingDecisionMark, pendingXrefMark,
+  controlVariables2, draftCellMark, draftGapMark, draftReferenceGapMark, isDeferrableGap, isRegistryFormatGap, profileSuggestionMark, registryFormatMark, type ProgressiveScope, labelOfVariable, pendingDecisionMark, pendingXrefMark,
 } from "./progressiveDraft";
 import type { DraftGaps } from "./composer";
 import { findVariable2, isDeferredPublication, type VariableCatalog2, type VariableDef2, type VariableSource2 } from "./variableCatalog2";
@@ -118,6 +119,7 @@ export function resolveTemplateVariables2(
   const lateBound: string[] = [];
   const deferredPublication: DeferredPublicationRef[] = [];
   const missingCells: string[] = [];
+  const invalidRegistry: string[] = [];
   for (const def of ordered) {
     // Campo de sistema late-bound (ex.: data de emissão): NUNCA lido de fonte — nem exigido, nem fabricado — na composição.
     if (isLateBoundVariable(def, catalog.version)) { lateBound.push(def.name); continue; }
@@ -136,6 +138,10 @@ export function resolveTemplateVariables2(
       const d = normalizeTableRowsForDraft(def.columns ?? [], raw);
       if (d.ok) { n = { ok: true, value: d.value }; missingCells.push(...d.missing.map((c) => `${def.name}.${c}`)); }
     }
+    if (!n.ok && progressive && isRegistryFormatGap(def) && !progressive.controls.has(def.name)) {
+      invalidRegistry.push(def.name);
+      continue;
+    }
     if (!n.ok) {
       issues.push({ code: def.type === "table" ? "TABLE_ROWS_INVALID" : "VALUE_TYPE_INVALID", path: `vars.${def.name}`, message: `${n.reason} (catálogo: ${def.type})` });
       continue;
@@ -148,7 +154,7 @@ export function resolveTemplateVariables2(
   // Validação: obrigatória sempre, ou obrigatória quando a condição (sobre valores canônicos) é verdadeira.
   // PROGRESSIVE (HOM20-COMP-01): ausência TEXTUAL diferível ⇒ lacuna; ausência de CONTROLE ⇒ decisão pendente (nenhum ramo escolhido);
   // `requiredWhen` que depende de decisão pendente é tratada como potencialmente exigida (nunca presume a resposta). Ponto fixo determinístico.
-  const gapsSet = new Set<string>();
+  const gapsSet = new Set<string>(invalidRegistry);
   const undecided = new Set<string>();
   let changed = true;
   while (changed) {
@@ -172,7 +178,7 @@ export function resolveTemplateVariables2(
     }
   }
   if (issues.length) return { ok: false, issues };
-  const gaps: DraftGaps = { missingValues: [...gapsSet].sort(), pendingDecisions: [...undecided].sort(), missingTableCells: [...new Set(missingCells)].sort() };
+  const gaps: DraftGaps = { missingValues: [...gapsSet].sort(), pendingDecisions: [...undecided].sort(), missingTableCells: [...new Set(missingCells)].sort(), ...(invalidRegistry.length ? { invalidRegistry } : {}) };
   return { ok: true, value: { values, usedSources: [...used].sort(), lateBound, deferredPublication, gaps } };
 }
 
@@ -227,7 +233,7 @@ interface ECtx {
    * DOC-MODELS §4 — âncoras (seção/parágrafo/anexo) que ficaram DENTRO de trecho suprimido por decisão pendente. Só remissões a ESTAS
    * âncoras viram marcador; qualquer outra remissão a alvo não renderizado continua sendo erro estrutural (`XREF_TARGET_NOT_RENDERED`).
    */
-  readonly suppressedAnchors: Set<string>;
+  readonly suppressedAnchors: Map<string, string>;
   /**
    * LICIGOV-FAST MINUTA PRIMEIRO — só na minuta PROGRESSIVA: decisões que o catálogo não marca como obrigatórias, mas das quais um grupo excludente
    * alcançado depende. Sem elas nenhum ramo é escolhido e o trecho recebe o marcador de decisão pendente. Ausente (STRICT) ⇒ recusa.
@@ -235,18 +241,41 @@ interface ECtx {
   readonly pendingChoices?: Set<string>;
   /** DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — `docRef` sem pin vira lacuna explícita (só PROGRESSIVE com `absentDocumentRefs`). */
   readonly deferRefs?: boolean;
+  /** MINUTA-REUSE-01 — cadastro do órgão com formato inválido (também em `gaps`). */
+  readonly invalidRegistry: ReadonlySet<string>;
+  /** MINUTA-REUSE-01 (D) — padrões do Perfil ainda não confirmados que preenchem esta minuta (vazio no STRICT). */
+  readonly profileSuggestions: ReadonlySet<string>;
+  /** Sugestões que só controlam trecho (não aparecem como texto no modelo): o marcador entra uma vez, junto do primeiro trecho que elas definem. */
+  readonly controlOnlySuggestions: Set<string>;
+  /** MINUTA-REUSE-01 (E) — dependência de cada marcador escrito na expansão registrada. */
+  readonly markers: DraftMarkerRef[];
 }
 
-/** Âncoras declaradas numa subárvore da AST (alvos possíveis de `xref`). */
-function collectAnchors(nodes: readonly TemplateNode2[], out: Set<string>): void {
+/** Registra a dependência de um marcador escrito agora (só na expansão registrada). */
+function noteMarker(ctx: ECtx, kind: DraftMarkerKind, key: string, alsoDependsOn: readonly string[] = []): void {
+  if (ctx.record) ctx.markers.push({ key, kind, ...(alsoDependsOn.length ? { alsoDependsOn } : {}) });
+}
+
+/** Marcadores das sugestões do Perfil que definiram um trecho sem aparecer no texto. */
+function controlSuggestionMarks(conds: readonly Cond2[], ctx: ECtx): string[] {
+  if (!ctx.record || ctx.controlOnlySuggestions.size === 0) return [];
+  return [...new Set(conds.flatMap(conditionVariables))].filter((v) => ctx.controlOnlySuggestions.delete(v)).map((v) => {
+    noteMarker(ctx, "PADRAO_DO_PERFIL", v);
+    return profileSuggestionMark(labelOfVariable(findVariable2(ctx.catalog, v), v));
+  });
+}
+const markParagraphs = (marks: readonly string[]): RNode[] => marks.map((t) => ({ k: "paragraph", text: [t], num: null }));
+
+/** Âncoras declaradas numa subárvore da AST (alvos possíveis de `xref`), com a decisão pendente que as suprimiu. */
+function collectAnchors(nodes: readonly TemplateNode2[], decision: string, out: Map<string, string>): void {
   for (const n of nodes) {
     switch (n.t) {
-      case "section": out.add(n.key); collectAnchors(n.children, out); break;
-      case "paragraph": if (n.anchor) out.add(n.anchor); break;
-      case "annex": out.add(n.id); collectAnchors(n.children, out); break;
-      case "conditional": collectAnchors(n.then, out); collectAnchors(n.else ?? [], out); break;
-      case "choice": n.branches.forEach((b) => collectAnchors(b.children, out)); break;
-      case "list": n.items.forEach((it) => collectAnchors(it, out)); break;
+      case "section": out.set(n.key, decision); collectAnchors(n.children, decision, out); break;
+      case "paragraph": if (n.anchor) out.set(n.anchor, decision); break;
+      case "annex": out.set(n.id, decision); collectAnchors(n.children, decision, out); break;
+      case "conditional": collectAnchors(n.then, decision, out); collectAnchors(n.else ?? [], decision, out); break;
+      case "choice": n.branches.forEach((b) => collectAnchors(b.children, decision, out)); break;
+      case "list": n.items.forEach((it) => collectAnchors(it, decision, out)); break;
       default: break;
     }
   }
@@ -263,12 +292,13 @@ function pendingMarkFor(vars: readonly string[], nodePath: string, ctx: ECtx): s
   if (ctx.record) {
     ctx.pending.count += 1;
     ctx.decisions.push({ nodePath, result: false, traceHash: templateHash({ pendingDecision: vars }) });
+    noteMarker(ctx, "DECISAO_PENDENTE", vars[0]!, vars.slice(1));
   }
   return pendingDecisionMark(vars.map((v) => labelOfVariable(findVariable2(ctx.catalog, v), v)));
 }
 
 function scratch(ctx: ECtx): ECtx {
-  return { ...ctx, record: false, issues: [], decisions: [], refs: new Map(ctx.refs), prelimRefs: new Map(ctx.prelimRefs), ai: [], fragments: [], blocks: [], annexes: [], lateBoundRefs: new Map(), suppressedAnchors: new Set() };
+  return { ...ctx, record: false, issues: [], decisions: [], refs: new Map(ctx.refs), prelimRefs: new Map(ctx.prelimRefs), ai: [], fragments: [], blocks: [], annexes: [], lateBoundRefs: new Map(), suppressedAnchors: new Map(), markers: [] };
 }
 
 function pushStr(out: RInline[], s: string): void {
@@ -291,6 +321,7 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
         const ev = evaluateCondition2(x.when, ctx.values, `${p}.when`);
         if (ctx.record) ctx.decisions.push({ nodePath: p, result: ev.result, traceHash: templateHash(ev.trace) });
         if (ev.result) expandInlines(x.then, `${p}.then`, ctx, out);
+        for (const m of controlSuggestionMarks([x.when], ctx)) pushStr(out, ` ${m}`);
         break;
       }
       case "aiSlot": {
@@ -316,9 +347,12 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
           break;
         }
         if (v === undefined && ctx.gaps.has(x.name)) {
+          if (ctx.invalidRegistry.has(x.name)) { noteMarker(ctx, "CADASTRO_INVALIDO", x.name); pushStr(out, registryFormatMark(def)); break; }
           const suggestion = fieldSuggestion(def, ctx);
           if (suggestion) { pushStr(out, suggestion); break; }
           // HOM20-COMP-01 — lacuna da minuta progressiva: SEMPRE marcador `[REVISAR: …]` (nunca o texto governado de ausência opcional).
+          if (def.type === "document_ref" && def.documentKind) noteMarker(ctx, "REFERENCIA", officialDocumentKey(def.documentKind));
+          else noteMarker(ctx, "LACUNA", x.name);
           pushStr(out, def.type === "document_ref" && def.documentKind ? draftReferenceGapMark(DOC_REF_KIND_LABEL[def.documentKind]) : draftGapMark(def, x.name));
           break;
         }
@@ -327,12 +361,18 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
           // R1 (gate do PR #342): a pendência NÃO é campo do manifesto (formato M1/M2 inalterado ⇒ leitores anteriores compatíveis); o
           // registro auditável é o próprio texto com o marcador, selado por `composedOutputHash` (M1) e `documentContentHash` (M2).
           const pending = isContentPendingVariable(def) ? CONTENT_PENDING_VARIABLES[def.name]!.absentText : undefined;
-          pushStr(out, def.absentText ?? pending ?? draftGapMark(def, x.name));
+          const absentText = def.absentText ?? pending ?? draftGapMark(def, x.name);
+          for (let k = countReviewMarks(absentText); k > 0; k--) noteMarker(ctx, "LACUNA", x.name);
+          pushStr(out, absentText);
           break;
         }
         const text = formatValue2(def, v);
         if (ctx.record && text.trim()) ctx.fragments.push({ nodeId: p, text, fragmentHash: sha256Hex(text) });
         pushStr(out, text);
+        if (ctx.profileSuggestions.has(x.name)) {
+          noteMarker(ctx, "PADRAO_DO_PERFIL", x.name);
+          pushStr(out, ` ${profileSuggestionMark(labelOfVariable(def, x.name))}`);
+        }
         // Frente D — divergência BUDGET × ITEMS: o valor DECLARADO permanece (nada substituído em silêncio) e a pendência fica explícita.
         if (x.name === BUDGET_VARIABLE && ctx.coherence.status === "DIVERGENT") pushStr(out, ` ${budgetItemsDivergenceMark(ctx.coherence)}`);
         break;
@@ -341,6 +381,8 @@ function expandInlines(xs: readonly Inline2[], path: string, ctx: ECtx, out: RIn
   });
   return out;
 }
+
+const SUGGESTION_MARKER_KIND = { fato_extraido: "FATO_EXTRAIDO", sugestao_redacao: "SUGESTAO_REDACAO", sugestao_tecnica: "SUGESTAO_TECNICA" } as const;
 
 /** MINUTA ASSISTIDA — proposta para a variável em LACUNA, com o marcador da sua origem; registrada no M1 sem aceite. Sem proposta válida ⇒ `null`. */
 function fieldSuggestion(def: VariableDef2, ctx: ECtx): string | null {
@@ -352,6 +394,7 @@ function fieldSuggestion(def: VariableDef2, ctx: ECtx): string | null {
     ctx.suggested.recorded.add(slotKey);
     ctx.ai.push({ slotKey, executionId: out.executionId, outputHash: sha256Hex(out.text), humanAccepted: false });
   }
+  noteMarker(ctx, SUGGESTION_MARKER_KIND[out.kind], def.name);
   return `${flagUnverifiedAmounts(text, ctx.allowedCents).prose} ${SUGGESTION_MARK[out.kind]}`;
 }
 
@@ -403,10 +446,11 @@ function suggestionsBesidePending(nodes: readonly TemplateNode2[], ctx: ECtx): R
 /** Texto de uma narrativa de IA para um slot (bloco ou inline): limite de palavras, sem autoridade numérica, registrada no M1. */
 function aiNarrativeText(slot: { readonly slotKey: string; readonly maxTokens: number }, path: string, ctx: ECtx): string | null {
   const out = ctx.narratives.get(slot.slotKey);
-  if (!out) return PENDING_AI_SLOT_MARK(slot.slotKey);
+  const pendingSlot = (): string => { noteMarker(ctx, "TRECHO_IA", slotInformationKey(slot.slotKey)); return PENDING_AI_SLOT_MARK(slot.slotKey); };
+  if (!out) return pendingSlot();
   if (narrativeWordCount(out.text) > slot.maxTokens) {
     // Proposta assistida longa demais não impede a minuta: o trecho continua pendente.
-    if (out.kind) return PENDING_AI_SLOT_MARK(slot.slotKey);
+    if (out.kind) return pendingSlot();
     if (ctx.record) ctx.issues.push({ code: "AI_OUTPUT_INVALID", path, message: `narrativa do slot "${slot.slotKey}" excede ${slot.maxTokens} palavras` });
     return null;
   }
@@ -416,6 +460,7 @@ function aiNarrativeText(slot: { readonly slotKey: string; readonly maxTokens: n
     if (out.kind) ctx.suggested.recorded.add(slot.slotKey);
     ctx.ai.push({ slotKey: slot.slotKey, executionId: out.executionId, outputHash: sha256Hex(out.text), humanAccepted: false });
   }
+  if (prose && out.kind) noteMarker(ctx, SUGGESTION_MARKER_KIND[out.kind], slotInformationKey(slot.slotKey));
   return prose && out.kind ? `${prose} ${SUGGESTION_MARK[out.kind]}` : prose || null;
 }
 
@@ -503,6 +548,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
     case "heading":
       return [{ k: "heading", level: n.level, text: expandInlines(n.text, `${path}.text`, ctx) }];
     case "paragraph": {
+      for (const key of unprovenClaimKeys(n.inline, ctx.values)) noteMarker(ctx, "AFIRMACAO_SEM_REGISTRO", key);
       const text = expandInlines(guardUnprovenClaims(n.inline, ctx.values), `${path}.inline`, ctx);
       const kind = n.numbered === true ? "decimal" : n.numbered === "alpha" ? "alpha" : n.numbered === "seq" ? "seq" : null;
       return [{ k: "paragraph", text, num: kind ? { kind, level: n.level ?? 1 } : null, ...(n.anchor ? { anchor: n.anchor } : {}) }];
@@ -520,8 +566,16 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
       const rows = ctx.values[n.source] as readonly Record<string, unknown>[] | undefined;
       // O texto extraído já apareceu no primeiro quadro; o segundo pede outra coisa (ex.: enquadramento de cada item) e a repetição pareceria respondê-la.
       const shownAbove = ctx.suggested.recorded.has(fieldSuggestionKey(n.source));
-      if (def && rows === undefined && ctx.gaps.has(n.source)) return [{ k: "paragraph", text: [(shownAbove ? null : fieldSuggestion(def, ctx)) ?? draftGapMark(def, n.source)], num: null }];
-      if (!def || rows === undefined) return [{ k: "paragraph", text: [def?.absentText ?? draftGapMark(def, n.tableKey)], num: null }];
+      if (def && rows === undefined && ctx.gaps.has(n.source)) {
+        const suggested = shownAbove ? null : fieldSuggestion(def, ctx);
+        if (!suggested) noteMarker(ctx, "LACUNA", n.source);
+        return [{ k: "paragraph", text: [suggested ?? draftGapMark(def, n.source)], num: null }];
+      }
+      if (!def || rows === undefined) {
+        const absentText = def?.absentText ?? draftGapMark(def, n.tableKey);
+        for (let k = countReviewMarks(absentText); k > 0; k--) noteMarker(ctx, "LACUNA", n.source);
+        return [{ k: "paragraph", text: [absentText], num: null }];
+      }
       // HOM20-COMP-01 — coluna condicionada a decisão PENDENTE: não é exibida (nunca presume, ex.: orçamento sigiloso) e o marcador fica explícito.
       const pendingColumns: string[] = [];
       // Colunas condicionais (ex.: valores estimados só com orçamento público): a condição é avaliada UMA vez por tabela.
@@ -540,7 +594,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
         header: visible.map(({ c, i }) => expandInlines(c.header, `${path}.columns[${i}].header`, ctx)),
         rows: rows.map((row) => visible.map(({ c, def: cd }) => (row[c.key] !== undefined ? [formatScalar(cd.type, row[c.key])] as RInline[]
           // Célula obrigatória ausente só chega aqui na minuta progressiva (a linha é preservada com marcador; STRICT recusa antes).
-          : cd.required !== false ? [draftCellMark(cd.label)] : []))),
+          : cd.required !== false ? (noteMarker(ctx, "LACUNA", n.source), [draftCellMark(cd.label)]) : []))),
         protectId: path,
       };
       return pendingColumns.length ? [table, ...pendingColumns.map((t): RNode => ({ k: "paragraph", text: [t], num: null }))] : [table];
@@ -558,7 +612,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
       if (pend.length) {
         // HOM20-COMP-01 — decisão pendente: NENHUM ramo é incluído nem presumido; o trecho afetado vira marcador verificável.
         const marker: RNode[] = [{ k: "paragraph", text: [pendingMarkFor(pend, path, ctx)], num: null }];
-        collectAnchors(n.then, ctx.suppressedAnchors); collectAnchors(n.else ?? [], ctx.suppressedAnchors);
+        collectAnchors(n.then, pend[0]!, ctx.suppressedAnchors); collectAnchors(n.else ?? [], pend[0]!, ctx.suppressedAnchors);
         if (ctx.record) ctx.blocks.push({ blockId: path, includedAnchor: anchorOf(marker), excludedAnchor: null });
         return [...marker, ...suggestionsBesidePending([...n.then, ...(n.else ?? [])], ctx)];
       }
@@ -571,13 +625,13 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
         const excluded = expandNodes(other, `${path}.${ev.result ? "else" : "then"}`, scratch(ctx));
         ctx.blocks.push({ blockId: path, includedAnchor: anchorOf(included), excludedAnchor: anchorOf(excluded) });
       }
-      return included;
+      return [...included, ...markParagraphs(controlSuggestionMarks([n.when], ctx))];
     }
     case "choice": {
       const pend = [...new Set([...n.branches.flatMap((b) => pendingOf(b.when, ctx)), ...absentChoiceControl(n, ctx)])].sort();
       if (pend.length) {
         // HOM20-COMP-01 — grupo excludente cuja decisão está pendente: alternativas PRESERVADAS no modelo, nenhuma escolhida; marcador na forma comum.
-        n.branches.forEach((b) => collectAnchors(b.children, ctx.suppressedAnchors));
+        n.branches.forEach((b) => collectAnchors(b.children, pend[0]!, ctx.suppressedAnchors));
         const included = expandNodes(pendingChoiceNodes(n.branches, pendingMarkFor(pend, path, ctx)), `${path}.pending`, ctx);
         if (ctx.record) ctx.blocks.push({ blockId: `${path}.pending`, includedAnchor: anchorOf(included), excludedAnchor: null });
         return [...included, ...suggestionsBesidePending(n.branches.flatMap((b) => b.children), ctx)];
@@ -611,7 +665,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
           else ctx.blocks.push({ blockId: `${path}.branches[${i}]`, includedAnchor: null, excludedAnchor: anchorOf(expandNodes(b.children, `${path}.branches[${i}].children`, scratch(ctx))) });
         });
       }
-      return included;
+      return [...included, ...markParagraphs(controlSuggestionMarks(n.branches.map((b) => b.when), ctx))];
     }
     case "docRef": {
       const pin = ctx.docPins[n.kind];
@@ -632,6 +686,7 @@ function expandNode(n: TemplateNode2, path: string, ctx: ECtx): RNode[] {
       if (!pin && ctx.deferRefs) {
         // DIRECT-PROCUREMENT-PROGRESSIVE-DRAFT-01 — minuta progressiva com escopo concedido: referência ausente vira lacuna explícita (sem id,
         // versão ou hash presumidos; nada entra em `officialDocRefs`). A emissão (STRICT, sem escopo) continua exigindo o pin oficial.
+        noteMarker(ctx, "REFERENCIA", officialDocumentKey(n.kind));
         return [{ k: "paragraph", text: ["Documento de referência: ", draftReferenceGapMark(DOC_REF_KIND_LABEL[n.kind])], num: null }];
       }
       if (!pin) {
@@ -755,14 +810,16 @@ interface SCtx {
    * HOM20-COMP-01 / DOC-MODELS §4 — minuta progressiva: SÓ a remissão a âncora que ficou dentro de trecho suprimido por decisão pendente
    * vira marcador; remissão a qualquer outro alvo não renderizado continua sendo erro (nunca tolerância genérica).
    */
-  readonly pendingXrefTargets?: ReadonlySet<string>;
+  readonly pendingXrefTargets?: ReadonlyMap<string, string>;
+  readonly markers?: DraftMarkerRef[];
 }
 
 function resolveInlines(xs: readonly RInline[], ctx: SCtx): string {
   return xs.map((x) => {
     if (typeof x === "string") return x;
     const label = ctx.labels.get(x.xref);
-    if (label === undefined && ctx.pendingXrefTargets?.has(x.xref)) return pendingXrefMark();
+    const suppressedBy = ctx.pendingXrefTargets?.get(x.xref);
+    if (label === undefined && suppressedBy !== undefined) { if (ctx.record) ctx.markers?.push({ key: suppressedBy, kind: "REMISSAO" }); return pendingXrefMark(); }
     if (label === undefined) { ctx.missingXrefs.add(x.xref); return `[REF?:${x.xref}]`; }
     return label;
   }).join("");
@@ -896,18 +953,27 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
   if (pins.issues.length) return { ok: false, issues: pins.issues };
 
   // 5. Expansão → numeração → serialização.
+  const profileSuggestions = new Set(progressive ? Object.values(req.sources).flatMap((x) => (x?.draftFacts ?? []).filter((f) => f.suggestion).map((f) => f.variable)) : []);
+  const writtenVariables = new Set(writtenBy(ast.root).flatMap((w) => ("variable" in w ? [w.variable] : [])));
   const ectx: ECtx = {
     catalog, values: resolved.value.values, allowedCents: canonicalCents2(catalog, resolved.value.values),
     docPins: req.officialDocuments, prelimPins: req.preliminaryDocuments ?? {}, prelimRefs: new Map(),
     coherence: assessBudgetItemsCoherence(resolved.value.values), narratives: pins.narratives, suggested: { recorded: new Set(), besidePending: new Set() }, record: true,
     issues: [], decisions: [], refs: new Map(), ai: [], fragments: [], blocks: [], annexes: [],
     lateBound: new Set(resolved.value.lateBound), lateBoundRefs: new Map(),
-    gaps: new Set(resolved.value.gaps.missingValues), undecided: new Set(resolved.value.gaps.pendingDecisions), pending: { count: 0 }, suppressedAnchors: new Set(),
+    gaps: new Set(resolved.value.gaps.missingValues), undecided: new Set(resolved.value.gaps.pendingDecisions), pending: { count: 0 }, suppressedAnchors: new Map(),
+    invalidRegistry: new Set(resolved.value.gaps.invalidRegistry ?? []), profileSuggestions, controlOnlySuggestions: new Set([...profileSuggestions].filter((v) => !writtenVariables.has(v))), markers: [],
     ...(progressive ? { pendingChoices: new Set<string>() } : {}),
     deferRefs: progressive?.scope?.absentDocumentRefs === true,
   };
   const tree = expandNodes(ast.root, "root", ectx);
   if (ectx.issues.length) return { ok: false, issues: ectx.issues };
+  // Sugestão usada nesta configuração que não chegou a aparecer (o texto que a mostraria está em trecho não incluído): identificada ao final.
+  for (const v of profileSuggestions) {
+    if (resolved.value.values[v] === undefined || ectx.markers.some((m) => m.key === v)) continue;
+    noteMarker(ectx, "PADRAO_DO_PERFIL", v);
+    tree.push(...markParagraphs([profileSuggestionMark(labelOfVariable(findVariable2(catalog, v), v))]));
+  }
   // PROMPT 14.3 (auditoria P2) — a minuta EXATA informada participa da composição (projeções/linhagem do TR) mesmo que o `docRef` esteja
   // num ramo condicional não renderizado: registra-a no M1 assim mesmo, para que a recusa de emissão nunca dependa da renderização.
   for (const d of reqs.docRefs) {
@@ -926,7 +992,7 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
   annexes.forEach((a, i) => labels.set(a.id, toRoman(i + 1)));
   annexes.forEach((a) => assignNumbers(a.children, newScope(null), labels)); // cada anexo reinicia a numeração
 
-  const sctx: SCtx = { labels, record: true, fragments: ectx.fragments, missingXrefs: new Set(), pendingXrefTargets: ectx.suppressedAnchors };
+  const sctx: SCtx = { labels, record: true, fragments: ectx.fragments, missingXrefs: new Set(), pendingXrefTargets: ectx.suppressedAnchors, markers: ectx.markers };
   const body = serializeNodes(tree, sctx);
   const annexRefs: AnnexRef[] = [];
   const annexBlocks = annexes.flatMap((a, i) => {
@@ -972,8 +1038,15 @@ function compose2(req: TemplateComposeRequest, ast: TemplateAST2, catalog: Varia
       structuralBlocks: ectx.blocks,
       values: resolved.value.values,
       ...(progressive && hasGaps(gaps) ? { draftGaps: gaps } : {}),
+      ...(progressive ? { draftMarkers: withUnattributed(ectx.markers, text) } : {}),
     }),
   };
 }
 
 const hasGaps = (g: DraftGaps): boolean => g.missingValues.length + g.pendingDecisions.length + g.missingTableCells.length > 0;
+
+/** Marcador de texto fixo do modelo (sem dependência conhecida): entra como informação própria, para a conta sempre fechar com o documento. */
+function withUnattributed(markers: readonly DraftMarkerRef[], text: string): readonly DraftMarkerRef[] {
+  const rest = Math.max(0, countReviewMarks(text) - markers.length);
+  return [...markers, ...Array.from({ length: rest }, (): DraftMarkerRef => ({ key: textOnlyKey("trecho-do-modelo"), kind: "AFIRMACAO_SEM_REGISTRO" }))];
+}

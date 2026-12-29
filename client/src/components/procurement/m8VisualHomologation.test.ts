@@ -25,6 +25,7 @@ vi.mock("../../lib/trpc", () => ({ trpc: { procurementProcess: {
   listItems: { useQuery: () => ({ data: undefined, isLoading: false }) },
   exportDocument: { useMutation: () => ({ mutate: () => {}, isPending: false, variables: undefined }) },
 } } }));
+vi.mock("./ProcessReviewPanel", () => ({ default: () => null }));
 vi.mock("sonner", () => ({ toast: { success: () => {}, error: () => {} } }));
 (globalThis as { React?: typeof React }).React = React;
 

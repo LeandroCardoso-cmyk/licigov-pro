@@ -411,7 +411,7 @@ export async function getEditalPreparationState(
       // Perfil e parâmetro estruturado do TR vencem o valor governado legado; padrão institucional só preenche o que falta.
       if (proj) known.set(v.name, proj.value);
       else if (ru && ru.kind !== "ORG_DEFAULT") known.set(v.name, ru.value);
-      else if (!isCanonicalProjection(v.name) && !ALWAYS_DERIVED(v.name) && !isEmpty(stored)) known.set(v.name, stored);
+      else if (!isCanonicalProjection(v.name) && !ALWAYS_DERIVED(v.name) && !isEmpty(stored) && !reuse.reopenedDefaults?.has(v.name)) known.set(v.name, stored);
       else if (ru?.kind === "ORG_DEFAULT") known.set(v.name, ru.value);
     }
   }
@@ -633,7 +633,7 @@ export async function getEditalPreparationState(
         const when = v.required ? null : requiredWhenHint(v, catalog);
         profilePending.push({ name: v.name, description: descriptor.description, reason: when ? `política do órgão ainda não registrada — exigida neste processo (${when})` : "política do órgão ainda não registrada" }); m.PROF_PEND++;
       } else { status = "OPTIONAL"; m.OH++; }
-    } else if (!hasValue && reuse.values.get(v.name)?.kind === "ORG_DEFAULT") {
+    } else if ((!hasValue || reuse.reopenedDefaults?.has(v.name)) && reuse.values.get(v.name)?.kind === "ORG_DEFAULT") {
       // Padrão institucional EXPLÍCITO (criado por ação humana): aplicado, com origem e revisão; alterável neste processo.
       const ru = reuse.values.get(v.name)!;
       status = "ORG_DEFAULT"; displayValue = ru.value; origin = { label: "Padrão institucional do órgão", ref: ru.origin.ref }; canOverrideDefault = true; m.DEFS++;

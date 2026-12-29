@@ -1,3 +1,4 @@
+import { checkIdentityChange, CNPJ_GUIDANCE, isValidCnpj } from "@shared/institutionalIdentityRules";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure, tenantProcedure, orgRoleProcedure, institutionalProcedure } from "../_core/trpc";
@@ -154,12 +155,17 @@ export const organizationsRouter = router({
   update: orgRoleProcedure("admin").input(
     z.object({
       nome: z.string().min(3).max(255).optional(),
-      cnpj: z.string().regex(/^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/).optional(),
+      cnpj: z.string().trim().min(1, CNPJ_GUIDANCE).max(20).optional(),
       esfera: z.enum(["federal", "estadual", "municipal", "outro"]).optional(),
       uf: z.string().length(2).optional(),
       municipio: z.string().max(100).optional(),
     }),
   ).mutation(async ({ ctx, input }) => {
+    // Só o CNPJ que MUDOU é conferido: um cadastro antigo inválido não impede corrigir os demais dados.
+    if (input.cnpj) {
+      const current = await getOrganizationById(ctx.organizationId!);
+      if (checkIdentityChange({ cnpj: input.cnpj }, { cnpj: current?.cnpj }).refused.length > 0) throw new TRPCError({ code: "BAD_REQUEST", message: CNPJ_GUIDANCE });
+    }
     await updateOrganization(ctx.organizationId!, input);
 
     await logFromCtx(ctx as TrpcAuditCtx, null, "org.updated", {
@@ -398,7 +404,7 @@ export const organizationsRouter = router({
     z.object({
       nome: z.string().min(3).max(255),
       slug: z.string().min(2).max(100).regex(/^[a-z0-9-]+$/),
-      cnpj: z.string().optional(),
+      cnpj: z.string().refine((v) => !v.trim() || isValidCnpj(v), CNPJ_GUIDANCE).optional(),
       esfera: z.enum(["federal", "estadual", "municipal", "outro"]).default("municipal"),
       uf: z.string().length(2).optional(),
       municipio: z.string().max(100).optional(),
