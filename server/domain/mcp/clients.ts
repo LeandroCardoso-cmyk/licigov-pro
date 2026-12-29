@@ -7,6 +7,10 @@
  *
  * Fonte: os dois documentos de metadados publicados pelo Claude (as próprias URLs abaixo), lidos em 27/12/2026, e
  * https://claude.com/docs/connectors/building/authentication. Mudança lá exige revisão deste catálogo.
+ *
+ * ChatGPT: identidade e retorno ESTÁVEIS de https://developers.openai.com/plugins/build/auth (consulta de 28/12/2026). Só valem porque
+ * toda resposta de autorização leva `iss` igual ao emissor publicado (RFC 9207). Os endereços por conexão (`/connector/oauth/{id}` e
+ * `/oauth/{id}/client.json`) NÃO são aceitos. Ver docs/architecture/MCP_CHATGPT_COMPATIBILITY.md.
  */
 export interface McpClient {
   readonly clientId: string;
@@ -15,6 +19,7 @@ export interface McpClient {
   /** Endereço de retorno na própria máquina: a porta é ignorada (RFC 8252 §7.3). */
   readonly allowLoopback: boolean;
   readonly loopbackPaths: readonly string[];
+  /** `false` ⇒ recusado em qualquer órgão: consentimento, troca, renovação e uso, inclusive de conexão já existente. */
   readonly available: boolean;
   readonly note: string;
 }
@@ -34,10 +39,12 @@ export const MCP_CLIENTS: readonly McpClient[] = [
     note: "Uso no terminal: o retorno acontece no próprio computador.",
   },
   {
-    clientId: "licigov-chatgpt",
+    clientId: "https://chatgpt.com/oauth/client.json",
     name: "ChatGPT",
-    redirectUris: [], allowLoopback: false, loopbackPaths: [], available: false,
-    note: "Ainda não disponível: o endereço de retorno do ChatGPT precisa ser confirmado antes da liberação.",
+    redirectUris: ["https://chatgpt.com/connector_platform_oauth_redirect"],
+    // Desligado em TODOS os órgãos até homologação própria: a flag e a política são por órgão e não separam aplicativos.
+    allowLoopback: false, loopbackPaths: [], available: false,
+    note: "Ainda não disponível. Aguarde a liberação.",
   },
 ];
 

@@ -44,6 +44,8 @@ export const defaultMcpAuthDeps: McpAuthDeps = {
   now: () => new Date(),
 };
 
+/** Emissor publicado nos metadados e devolvido em `iss`: a MESMA cadeia, sem normalização, porque o aplicativo compara byte a byte. */
+export const issuer = (deps: Pick<McpAuthDeps, "baseUrl">): string => deps.baseUrl();
 export const resourceUrl = (deps: Pick<McpAuthDeps, "baseUrl">): string => `${deps.baseUrl()}/mcp`;
 
 /** Erro do protocolo OAuth: vira JSON `{ error, error_description }` ou desafio `WWW-Authenticate`. */
@@ -126,15 +128,18 @@ export async function describeAuthorization(deps: McpAuthDeps, actor: Pick<Conse
   };
 }
 
-function returnUrl(redirectUri: string, params: Record<string, string | undefined>): string {
-  const url = new URL(redirectUri);
-  for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, v);
-  return url.toString();
+type AuthorizationOutcome = { readonly code: string } | { readonly error: string; readonly error_description: string };
+
+/** Única saída para o aplicativo: `state` e `iss` acompanham sucesso e recusa (RFC 9207). Só chamar com pedido já conferido. */
+function authorizationResponse(deps: Pick<McpAuthDeps, "baseUrl">, r: AuthorizationRequest, outcome: AuthorizationOutcome): { redirectTo: string } {
+  const url = new URL(r.redirectUri);
+  for (const [k, v] of Object.entries({ ...outcome, state: r.state, iss: issuer(deps) })) if (v !== undefined) url.searchParams.set(k, v);
+  return { redirectTo: url.toString() };
 }
 
 export function denyAuthorization(deps: McpAuthDeps, r: AuthorizationRequest): { redirectTo: string } {
   validateAuthorizationRequest(deps, r);
-  return { redirectTo: returnUrl(r.redirectUri, { error: "access_denied", error_description: "A pessoa não autorizou a conexão.", state: r.state, iss: deps.baseUrl() }) };
+  return authorizationResponse(deps, r, { error: "access_denied", error_description: "A pessoa não autorizou a conexão." });
 }
 
 export async function approveAuthorization(deps: McpAuthDeps, actor: ConsentActor, r: AuthorizationRequest, selected: readonly McpScope[]): Promise<{ redirectTo: string }> {
@@ -157,7 +162,7 @@ export async function approveAuthorization(deps: McpAuthDeps, actor: ConsentActo
     resource: resourceUrl(deps), sessionAmr: actor.sessionAmr, tokenVersion: actor.tokenVersion, createdAt: now,
     expiresAt: new Date(now.getTime() + CONNECTION_TTL_MS), correlationId: actor.correlationId,
   }, { codeHash: sha256Hex(code), redirectUri: r.redirectUri, codeChallenge: r.codeChallenge, expiresAt: new Date(now.getTime() + CODE_TTL_MS) });
-  return { redirectTo: returnUrl(r.redirectUri, { code, state: r.state, iss: deps.baseUrl() }) };
+  return authorizationResponse(deps, r, { code });
 }
 
 // ─── Identidade revalidada ──────────────────────────────────────────────────
