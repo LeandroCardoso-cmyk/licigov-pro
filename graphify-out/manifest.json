@@ -15,8 +15,8 @@
     "semantic_hash": ""
   },
   "client/src/App.tsx": {
-    "mtime": 1798494417.4831412,
-    "ast_hash": "e99caee3c2b1bee21f6ace7c07eee387",
+    "mtime": 1798559709.5010881,
+    "ast_hash": "1bc48152558d406aa390431dc0eefbee",
     "semantic_hash": ""
   },
   "client/src/_core/hooks/useAuth.ts": {
@@ -16490,8 +16490,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/AdminLayout.tsx": {
-    "mtime": 1798494417.493393,
-    "ast_hash": "0c6da332d8ce90c06f477ce6dc9e3e9d",
+    "mtime": 1798559709.5010881,
+    "ast_hash": "666e69b437097199814e7fc94dcc56bb",
     "semantic_hash": ""
   },
   "client/src/components/control-center/ControlCenterPage.tsx": {
@@ -16500,8 +16500,8 @@
     "semantic_hash": ""
   },
   "client/src/components/control-center/PlatformAdminRoute.tsx": {
-    "mtime": 1798494417.493498,
-    "ast_hash": "0fccc208d9dd9e2ce7874afb14827428",
+    "mtime": 1798559709.5010881,
+    "ast_hash": "04e227af839bb15d372ddda0d825ff1d",
     "semantic_hash": ""
   },
   "client/src/components/control-center/useControlCenterAuthority.ts": {
@@ -16510,8 +16510,8 @@
     "semantic_hash": ""
   },
   "client/src/control-center.test.ts": {
-    "mtime": 1798494417.5284817,
-    "ast_hash": "5743bc16a20d4ef7b36bcfe1b4633fa0",
+    "mtime": 1798559709.5010881,
+    "ast_hash": "48f3a0de53f4067ae2bcf0bcaf9e4d31",
     "semantic_hash": ""
   },
   "client/src/lib/controlCenterRequests.ts": {
@@ -16830,8 +16830,8 @@
     "semantic_hash": ""
   },
   "server/routers/controlCenterInsightsRouter.ts": {
-    "mtime": 1798494419.6023376,
-    "ast_hash": "6c089b746299bf31d8d99bdc44231b17",
+    "mtime": 1798559709.5970883,
+    "ast_hash": "b098c9510b6b2e8492b55eaac25e3014",
     "semantic_hash": ""
   },
   "server/services/aiUsageMeter.ts": {
@@ -16855,8 +16855,8 @@
     "semantic_hash": ""
   },
   "docs/audits/CONTROL_CENTER_HUMAN_HOMOLOGATION_SCRIPT.md": {
-    "mtime": 1798494419.2918618,
-    "ast_hash": "a1cd74eb3821d7af1d4b9dd54f84f137",
+    "mtime": 1798559709.5050883,
+    "ast_hash": "ca21b04938eff3ff4e3c6c768327426d",
     "semantic_hash": ""
   },
   "drizzle/0326_control_center_security_tickets.sql": {
@@ -19565,8 +19565,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/AiBreakdownTab.tsx": {
-    "mtime": 1798494417.5504692,
-    "ast_hash": "abee5d182bed187057d02c92d9aeacfd",
+    "mtime": 1798559709.5050883,
+    "ast_hash": "ffc6c588d408a07dd0c093ac0184fe13",
     "semantic_hash": ""
   },
   "client/src/pages/control-center/economics/ClientEconomicsCard.tsx": {
@@ -19610,8 +19610,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-d-economics-mysql-smoke.test.ts": {
-    "mtime": 1798494419.5111413,
-    "ast_hash": "ccc91546abb1e8c2649b70bce8716e44",
+    "mtime": 1798559709.5970883,
+    "ast_hash": "545a7976049039e08d8e50e79cc4a193",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-b-authorization.test.ts": {
@@ -19625,13 +19625,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-d-economics.test.ts": {
-    "mtime": 1798494419.5431414,
-    "ast_hash": "444edc5543986acb7ea9e411ce64371a",
+    "mtime": 1798559709.5970883,
+    "ast_hash": "212322a9cf94f7411115c3aa6560a3b8",
     "semantic_hash": ""
   },
   "server/db/controlCenterEconomics.ts": {
-    "mtime": 1798494419.558421,
-    "ast_hash": "8cd76923857b7a2c8ef209ff44f90f22",
+    "mtime": 1798559709.5970883,
+    "ast_hash": "44feee45c3b649a27611d28ccdc2a423",
     "semantic_hash": ""
   },
   "server/db/mcpStore.ts": {
@@ -20217,6 +20217,21 @@
   "docs/architecture/MINUTA_REUSE_01.md": {
     "mtime": 1798557382.7466908,
     "ast_hash": "21736a05f196fbd48a0485ba75220993",
+    "semantic_hash": ""
+  },
+  "client/src/control-center-organization-ai-usage.test.ts": {
+    "mtime": 1798559709.5010881,
+    "ast_hash": "5841aad58cecfa905605a8122906ab9f",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/ControlCenterOrganizationAiUsage.tsx": {
+    "mtime": 1798559709.5010881,
+    "ast_hash": "0b4e820ce4ce8cf70946a5a07f34244e",
+    "semantic_hash": ""
+  },
+  "client/src/pages/control-center/economics/AiBreakdownView.tsx": {
+    "mtime": 1798559709.5050883,
+    "ast_hash": "ab8e05ba97dfaf81eeba4a14e25e1d5a",
     "semantic_hash": ""
   }
 }
