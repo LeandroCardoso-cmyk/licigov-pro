@@ -27,7 +27,7 @@ let base = "";
 let server: Server;
 const deps: McpAuthDeps = {
   store: mem.store, loadUser: async () => ({ id: 7, role: "user", tokenVersion: 0 }) as User, loadMembership: async () => ({ role: "operator", ativo: true, organizationId: ORG }),
-  flagEnabled: async () => true, baseUrl: () => base, now: () => new Date(),
+  flagEnabled: async () => true, appReleased: async () => false, baseUrl: () => base, now: () => new Date(),
 };
 
 function memoryIdempotency(): ExecutorDeps["idempotency"] {

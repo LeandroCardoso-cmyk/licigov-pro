@@ -5,7 +5,8 @@
  * pelo desafio 401, só usa a identidade estável se os metadados a sustentam e confere `iss` ANTES de trocar o código. O documento em
  * `fixtures/chatgpt-client-metadata.json` foi montado a partir da documentação, não baixado de chatgpt.com;
  * a preferência singular `private_key_jwt` é hipótese do teste, para provar que ela não impede o método comum `none`.
- * No produto o ChatGPT está DESLIGADO: os cenários de compatibilidade o ligam só na memória do teste.
+ * No produto o ChatGPT nasce DESLIGADO em todo órgão: os cenários de compatibilidade o liberam e habilitam só na memória do teste. A
+ * matriz por órgão e aplicativo está em `mcp-app-tenant-control.test.ts`.
  * MECHANISM_ONLY — HUMAN_REVIEW_NOT_VERIFIED: o consentimento é acionado pelo teste, não por uma pessoa.
  */
 import { createHash, randomBytes } from "node:crypto";
@@ -13,19 +14,18 @@ import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrgRole, User } from "../../../drizzle/schema";
 import { findMcpClient, isRedirectAllowed, MCP_CLIENTS } from "../../domain/mcp/clients";
-import { MCP_SCOPE_INFO, MCP_SCOPES, type McpScope } from "../../domain/mcp/scopes";
+import { MCP_READ_SCOPES, MCP_SCOPE_INFO, MCP_SCOPES, type McpScope } from "../../domain/mcp/scopes";
 import { authorizationServerMetadata, protectedResourceMetadata, registerMcpGateway } from "../../mcp/gateway";
 import { MCP_TOOLS } from "../../mcp/tools";
 import { approveAuthorization, denyAuthorization, describeAuthorization, type AuthorizationRequest, type McpAuthDeps } from "../../services/mcp/authorizationService";
 import { defaultIdempotency } from "../../services/mcp/toolExecutor";
 import { resetRateLimit } from "../../services/rateLimiter";
-import { CHATGPT_CLIENT_ID as CLIENT_ID, setChatgptAvailableForTest } from "../helpers/mcpChatgptCatalog";
+import { CHATGPT_CLIENT_ID as CLIENT_ID } from "../helpers/mcpChatgptCatalog";
 import { createMemoryMcpStore } from "../helpers/mcpMemoryStore";
 
-const SHIPPED = structuredClone(MCP_CLIENTS); // catálogo como vai para o produto, antes de qualquer ajuste do teste
 const CALLBACK = "https://chatgpt.com/connector_platform_oauth_redirect";
 const ORG_A = 990021;
 const ORG_B = 990022;
@@ -37,11 +37,13 @@ let mem = createMemoryMcpStore();
 let base = "";
 let server: Server;
 let flags: Set<number>;
+let released: Set<number>;
 let roles: Map<number, OrgRole>;
 const deps: McpAuthDeps = {
   get store() { return mem.store; },
   loadUser: async () => ({ id: 7, role: "user", tokenVersion: 0 }) as User,
-  loadMembership: async (_u, org) => (roles.has(org) ? { role: roles.get(org)!, ativo: true, organizationId: org } : null),
+  loadMembership: async (_u, org) => (roles.has(org) ? { id: org, updatedAt: new Date(0), role: roles.get(org)!, ativo: true, organizationId: org } : null),
+  appReleased: async (org) => released.has(org),
   flagEnabled: async (org) => flags.has(org), baseUrl: () => base, now: () => new Date(),
 };
 
@@ -51,14 +53,16 @@ beforeAll(async () => {
   await new Promise<void>((r) => { server = app.listen(0, "127.0.0.1", () => r()); });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-afterEach(() => setChatgptAvailableForTest(false));
 afterAll(() => new Promise<void>((r) => { server.close(() => r()); }));
 beforeEach(async () => {
-  setChatgptAvailableForTest(true);
   mem = createMemoryMcpStore();
+  released = new Set([ORG_A, ORG_B]);
   flags = new Set([ORG_A, ORG_B]);
   roles = new Map([[ORG_A, "operator"], [ORG_B, "viewer"]]);
-  for (const organizationId of [ORG_A, ORG_B]) await mem.store.savePolicy({ organizationId, enabled: true, writeEnabled: true, expectedRowVersion: 0, userId: 1, correlationId: "" });
+  for (const organizationId of [ORG_A, ORG_B]) {
+    await mem.store.savePolicy({ organizationId, enabled: true, writeEnabled: true, expectedRowVersion: 0, userId: 1, correlationId: "" });
+    await mem.store.saveAppPolicy({ organizationId, clientId: CLIENT_ID, enabled: true, scopes: MCP_READ_SCOPES, expectedRowVersion: 0, actor: { userId: 1, name: null, email: null, role: "admin" }, correlationId: "", now: new Date() });
+  }
   for (const ip of ["127.0.0.1", "::ffff:127.0.0.1"]) resetRateLimit(`mcp-falha:${ip}`, "api");
 });
 
@@ -91,48 +95,6 @@ function stableIdentityEligible(resource: Json, as: Json): boolean {
 }
 /** Conferência que antecede a troca do código (RFC 9207 §2.4). */
 const issAccepted = (response: URL, as: Json): boolean => response.searchParams.getAll("iss").length === 1 && response.searchParams.get("iss") === as.issuer;
-
-describe("ChatGPT desligado, como vai para o produto", () => {
-  beforeEach(() => setChatgptAvailableForTest(SHIPPED.find((c) => c.clientId === CLIENT_ID)!.available));
-
-  it("o catálogo sai com o ChatGPT desligado e só Claude e Claude Code ligados", () => {
-    expect(SHIPPED.map((c) => [c.name, c.available])).toEqual([["Claude", true], ["Claude Code", true], ["ChatGPT", false]]);
-    expect(findMcpClient(CLIENT_ID)).toBeNull();
-  });
-  it("com flag, política e escrita ligadas nos dois órgãos, tela, autorização e recusa são barradas e nada é gravado", async () => {
-    for (const org of [ORG_A, ORG_B]) {
-      await expect(describeAuthorization(deps, actor(org), request())).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      await expect(approve({}, org)).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    }
-    expect(() => denyAuthorization(deps, request())).toThrow();
-    expect([mem.connections.size, mem.codes.size, mem.tokens.size, mem.logs.length]).toEqual([0, 0, 0, 0]);
-  });
-  it("conexão e código que já existiam param na hora: uso, troca e renovação; revogar continua possível", async () => {
-    setChatgptAvailableForTest(true);
-    const t = await connect();
-    const pending = (await approve()).searchParams.get("code")!;
-    setChatgptAvailableForTest(false);
-    for (const method of ["initialize", "tools/list", "tools/call"]) expect((await rpc(t.access_token, method, { name: "buscar_processos" })).status, method).toBe(401);
-    expect(await redeem(pending)).toMatchObject({ status: 401, body: { error: "invalid_client" } });
-    expect(await refresh(t.refresh_token)).toMatchObject({ status: 401, body: { error: "invalid_client" } });
-    // Trocar de identidade não contorna: o código e a renovação são de quem os pediu.
-    for (const c of MCP_CLIENTS.filter((x) => x.available)) {
-      expect((await redeem(pending, { client_id: c.clientId })).body.error).toBe("invalid_grant");
-      expect((await refresh(t.refresh_token, { client_id: c.clientId })).body.error).toBe("invalid_grant");
-      await expect(approve({ clientId: c.clientId })).rejects.toMatchObject({ code: "BAD_REQUEST" }); // retorno do ChatGPT
-    }
-    await post("/oauth/revoke", { token: t.refresh_token, client_id: CLIENT_ID });
-    expect([...mem.connections.values()].find((c) => c.status === "revoked")).toBeTruthy();
-  });
-  it("o Claude segue funcionando no mesmo órgão", async () => {
-    const claude = MCP_CLIENTS[0];
-    const code = (await approve({ clientId: claude.clientId, redirectUri: claude.redirectUris[0] })).searchParams.get("code")!;
-    const t = await redeem(code, { client_id: claude.clientId, redirect_uri: claude.redirectUris[0] });
-    expect(t.status).toBe(200);
-    expect((await rpc(t.body.access_token, "tools/list")).status).toBe(200);
-    expect((await refresh(t.body.refresh_token, { client_id: claude.clientId })).status).toBe(200);
-  });
-});
 
 describe("identidade estável", () => {
   it("o catálogo tem exatamente a identidade e o retorno do documento do ChatGPT", () => {
@@ -238,7 +200,7 @@ describe("pedido e credenciais", () => {
       expect(first).toMatchObject({ status: 200, body: { token_type: "Bearer" } });
       expect((await rpc(first.body.access_token, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "simulador", version: "0" } })).status).toBe(200);
       const listed = await (await rpc(first.body.access_token, "tools/list")).json() as { result: { tools: { name: string }[] } };
-      expect(listed.result.tools.map((t) => t.name).sort()).toEqual(MCP_TOOLS.map((t) => t.name).sort());
+      expect(listed.result.tools.map((t) => t.name).sort()).toEqual(MCP_TOOLS.filter((t) => !t.write).map((t) => t.name).sort()); // só consulta, mesmo com escrita liberada no órgão
       const second = await refresh(first.body.refresh_token);
       expect(second.status).toBe(200);
       await post("/oauth/revoke", { token: second.body.refresh_token, client_id: MCP_CLIENTS[0].clientId });
@@ -280,7 +242,7 @@ describe("alçadas do órgão continuam valendo para o ChatGPT", () => {
     flags.add(ORG_A);
     await mem.store.savePolicy({ organizationId: ORG_A, enabled: false, writeEnabled: false, expectedRowVersion: 1, userId: 1, correlationId: "" });
     await expect(approve()).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect((await rpc(t.access_token, "tools/list")).status).toBe(403);
+    expect((await rpc(t.access_token, "tools/list")).status).toBe(401); // encerrada junto com a política
   });
   it("dois órgãos: a conexão fica presa ao seu, e Visualizador só recebe consulta", async () => {
     const a = await connect(ORG_A);
@@ -288,18 +250,21 @@ describe("alçadas do órgão continuam valendo para o ChatGPT", () => {
     expect([...mem.connections.values()].map((c) => [c.organizationId, c.clientName])).toEqual([[ORG_A, "ChatGPT"], [ORG_B, "ChatGPT"]]);
     const names = async (access: string) => ((await (await rpc(access, "tools/list")).json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
     expect((await names(b.access_token)).sort()).toEqual(MCP_TOOLS.filter((t) => !t.write).map((t) => t.name).sort());
-    expect((await rpc(b.access_token, "tools/call", { name: "criar_tarefa", arguments: {} })).status).toBe(403);
+    for (const t of [a, b]) {
+      const denied = await (await rpc(t.access_token, "tools/call", { name: "criar_tarefa", arguments: { chave_idempotencia: "chave-sintetica-1", titulo: "x" } })).json() as { result: { isError: boolean; structuredContent: { erro: string } } };
+      expect([denied.result.isError, denied.result.structuredContent.erro]).toEqual([true, "FORBIDDEN"]);
+    }
     flags.delete(ORG_B);
     expect((await rpc(b.access_token, "tools/list")).status).toBe(403);
-    expect((await names(a.access_token)).length).toBe(MCP_TOOLS.length);
+    expect((await names(a.access_token)).length).toBe(11);
   });
 });
 
 describe("contratos preservados", () => {
   it("Claude e Claude Code seguem com a mesma identidade", () => {
     expect(MCP_CLIENTS.slice(0, 2)).toMatchObject([
-      { clientId: "https://claude.ai/oauth/mcp-oauth-client-metadata", name: "Claude", redirectUris: ["https://claude.ai/api/mcp/auth_callback"], allowLoopback: false, available: true },
-      { clientId: "https://claude.ai/oauth/claude-code-client-metadata", name: "Claude Code", redirectUris: [], allowLoopback: true, loopbackPaths: ["/callback"], available: true },
+      { clientId: "https://claude.ai/oauth/mcp-oauth-client-metadata", name: "Claude", redirectUris: ["https://claude.ai/api/mcp/auth_callback"], allowLoopback: false, available: true, control: null },
+      { clientId: "https://claude.ai/oauth/claude-code-client-metadata", name: "Claude Code", redirectUris: [], allowLoopback: true, loopbackPaths: ["/callback"], available: true, control: null },
     ]);
     expect(MCP_CLIENTS).toHaveLength(3);
   });

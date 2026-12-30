@@ -28,7 +28,9 @@ import { getDb } from "../db/connection";
 import { activityLogs, featureFlags, tenantFeatureFlags } from "../../drizzle/schema";
 import { getOrganizationById } from "../db/organizations";
 import { runWithIdempotency } from "./idempotencyService";
-import { invalidateFlagCache } from "./featureFlagService";
+import { invalidateFlagCache, isExplicitTenantGrant } from "./featureFlagService";
+import { invalidateAppGrants } from "../db/mcpStore";
+import { CONTROLLED_MCP_CLIENTS } from "../domain/mcp/clients";
 import { APP_ENV, IS_PRODUCTION, type AppEnv } from "../config/env";
 import { FF_DIRECT_CONTRACT_SHADOW } from "./directContractShadowService";
 import { CANONICAL_INGESTION_FLAG } from "./ingestionUploadService";
@@ -44,11 +46,22 @@ const log = serviceLogger("FeatureFlagAdminService");
  * Contém a flag da C.3A (`FF_DIRECT_CONTRACT_SHADOW`), a ingestão canônica (`FF_CANONICAL_INGESTION`) e os Modelos
  * Institucionais (`FF_INSTITUTIONAL_TEMPLATES_V1`; default OFF — liberar a governança NÃO ativa a feature) e o MCP Gateway
  * (`FF_MCP_GATEWAY`; default OFF e, além dela, exige a política do próprio órgão; escrita recusada em produção)
- * e a Central de Julgamento (`FF_JUDGMENT_CENTRAL`; default OFF).
+ * e a Central de Julgamento (`FF_JUDGMENT_CENTRAL`; default OFF), além da liberação por aplicativo do MCP Gateway
+ * (`STRICT_TENANT_FLAGS`; só vale por órgão, exige também a habilitação pelo próprio órgão; escrita recusada em produção).
  * Ampliar este conjunto é decisão arquitetural explícita, nunca um atalho: um nome fora daqui é
  * recusado. As flags aqui NÃO são kill-switches globais (que seguem o caminho `isGlobalFlagEnabled`).
  */
-export const GOVERNABLE_TENANT_FLAGS: ReadonlyArray<string> = [FF_DIRECT_CONTRACT_SHADOW, CANONICAL_INGESTION_FLAG, FF_INSTITUTIONAL_TEMPLATES_V1, MCP_FLAG, FF_JUDGMENT_CENTRAL];
+export const GOVERNABLE_TENANT_FLAGS: ReadonlyArray<string> = [
+  FF_DIRECT_CONTRACT_SHADOW, CANONICAL_INGESTION_FLAG, FF_INSTITUTIONAL_TEMPLATES_V1, MCP_FLAG, FF_JUDGMENT_CENTRAL,
+  ...CONTROLLED_MCP_CLIENTS.map((c) => c.control.tenantFlag),
+];
+
+/** Flags lidas SEM valor global: a consulta mostra o mesmo que a execução (`isExplicitlyEnabledForTenant`). */
+export const STRICT_TENANT_FLAGS: ReadonlyArray<string> = CONTROLLED_MCP_CLIENTS.map((c) => c.control.tenantFlag);
+
+/** Aplicativos do MCP cujas conexões dependem desta flag: a própria liberação ou a flag geral do gateway. */
+const mcpClientsGovernedBy = (flagName: string): string[] =>
+  CONTROLLED_MCP_CLIENTS.filter((c) => flagName === MCP_FLAG || c.control.tenantFlag === flagName).map((c) => c.clientId);
 
 /**
  * Subconjunto EXTREMAMENTE restrito de `GOVERNABLE_TENANT_FLAGS` cuja ESCRITA é permitida em PRODUÇÃO
@@ -171,6 +184,13 @@ async function resolveTenantFlagCore(
       ),
     )
     .limit(1);
+
+  if (STRICT_TENANT_FLAGS.includes(flagName)) {
+    const override = tenantFlag
+      ? { enabled: tenantFlag.enabled, percentage: tenantFlag.percentage ?? 100, expiresAt: tenantFlag.expiresAt ?? null, createdBy: tenantFlag.createdBy ?? null, createdAt: tenantFlag.createdAt }
+      : null;
+    return { flagName, organizationId, override, global: globalView, effectiveValue: isExplicitTenantGrant(tenantFlag ?? null, new Date()), origin: tenantFlag ? "tenant" : "default" };
+  }
 
   if (tenantFlag) {
     const notExpired = !tenantFlag.expiresAt || tenantFlag.expiresAt >= new Date();
@@ -363,6 +383,13 @@ export async function setTenantFlag(p: SetTenantFlagParams): Promise<SetTenantFl
           });
 
         const after = { enabled: p.enabled, percentage: 100, expiresAt };
+
+        // Desligar, ou ligar o que estava desligado ou vencido, encerra as conexões anteriores dos aplicativos controlados.
+        // Só prorrogar uma liberação vigente as preserva. Claude e Claude Code não são controlados e não são tocados.
+        const mcpClients = mcpClientsGovernedBy(p.flagName);
+        if (mcpClients.length > 0 && !(p.enabled && isExplicitTenantGrant(prior, new Date()))) {
+          await invalidateAppGrants(tx, { organizationId: p.organizationId, clientIds: mcpClients, userId: p.actorUserId, correlationId: p.correlationId, now: new Date() });
+        }
 
         // Auditoria append-only ATÔMICA. Todos os campos exigidos: ator, org, flag, antes/depois,
         // expiry antes/novo, reason, correlationId, idempotencyKey, timestamp (createdAt defaultNow).

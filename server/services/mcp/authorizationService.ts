@@ -11,10 +11,10 @@ import { EMAIL_CONFIG } from "../../config/email";
 import { getUserById } from "../../db";
 import { mysqlMcpStore } from "../../db/mcpStore";
 import { findMcpClient, isLoopbackRedirect, isRedirectAllowed, type McpClient } from "../../domain/mcp/clients";
-import { CODE_CHALLENGE, newSecret, sha256Hex, verifyPkceS256 } from "../../domain/mcp/crypto";
-import { effectiveScopes, MCP_SCOPE_INFO, parseScopeParameter, roleAllowsScope, type McpScope } from "../../domain/mcp/scopes";
+import { CODE_CHALLENGE, newSecret, sha256Hex, stableStringify, verifyPkceS256 } from "../../domain/mcp/crypto";
+import { effectiveScopes, MCP_SCOPE_INFO, MCP_SCOPES, parseScopeParameter, roleAllowsScope, type McpScope } from "../../domain/mcp/scopes";
 import type { McpConnection, McpStore, McpTokenRow } from "../../domain/mcp/store";
-import { isFeatureEnabled } from "../featureFlagService";
+import { isExplicitlyEnabledForTenant, isFeatureEnabled } from "../featureFlagService";
 import { serviceLogger } from "../observabilityService";
 import { getMembership } from "../tenantService";
 
@@ -26,11 +26,16 @@ export const ACCESS_TTL_MS = 30 * 60_000;
 export const REFRESH_TTL_MS = 30 * 24 * 60 * 60_000;
 export const CONNECTION_TTL_MS = 90 * 24 * 60 * 60_000;
 
+/** `id` e `updatedAt` identificam a versão do vínculo; sem eles, aplicativo controlado é recusado. */
+export type McpMembership = Pick<OrganizationMember, "role" | "ativo" | "organizationId"> & Partial<Pick<OrganizationMember, "id" | "updatedAt">>;
+
 export interface McpAuthDeps {
   readonly store: McpStore;
   readonly loadUser: (id: number) => Promise<User | null | undefined>;
-  readonly loadMembership: (userId: number, organizationId: number) => Promise<Pick<OrganizationMember, "role" | "ativo" | "organizationId"> | null>;
+  readonly loadMembership: (userId: number, organizationId: number) => Promise<McpMembership | null>;
   readonly flagEnabled: (organizationId: number) => Promise<boolean>;
+  /** Liberação da plataforma para UM aplicativo controlado NESTE órgão. Sem valor global. */
+  readonly appReleased: (organizationId: number, tenantFlag: string) => Promise<boolean>;
   readonly baseUrl: () => string;
   readonly now: () => Date;
 }
@@ -40,6 +45,7 @@ export const defaultMcpAuthDeps: McpAuthDeps = {
   loadUser: getUserById,
   loadMembership: getMembership,
   flagEnabled: (organizationId) => isFeatureEnabled(MCP_FLAG, organizationId),
+  appReleased: (organizationId, tenantFlag) => isExplicitlyEnabledForTenant(tenantFlag, organizationId),
   baseUrl: () => EMAIL_CONFIG.appBaseUrl,
   now: () => new Date(),
 };
@@ -67,6 +73,41 @@ export async function organizationAvailability(deps: McpAuthDeps, organizationId
   if (!(await deps.flagEnabled(organizationId))) return { state: "flag_off", writeEnabled: false };
   const policy = await deps.store.getPolicy(organizationId);
   return policy?.enabled ? { state: "available", writeEnabled: policy.writeEnabled } : { state: "policy_off", writeEnabled: false };
+}
+
+export type McpAppState = McpAvailability | "app_not_released" | "app_off";
+
+export interface McpClientAccess {
+  readonly state: McpAppState;
+  readonly writeEnabled: boolean;
+  /** O que ESTE aplicativo pode usar no órgão. Aplicativo sem controle: tudo o que a política geral permitir. */
+  readonly clientScopes: readonly McpScope[];
+  /** Versão da habilitação; `null` para aplicativo sem controle. */
+  readonly policyVersion: number | null;
+}
+
+/** Regra ÚNICA por aplicativo e órgão, usada na tela, na autorização, na troca, na renovação e em cada chamada. */
+export async function clientAccess(deps: McpAuthDeps, organizationId: number, client: McpClient): Promise<McpClientAccess> {
+  const { state, writeEnabled } = await organizationAvailability(deps, organizationId);
+  if (!client.control) return { state, writeEnabled, clientScopes: MCP_SCOPES, policyVersion: null };
+  const { tenantFlag, maxScopes } = client.control;
+  const off = (s: McpAppState): McpClientAccess => ({ state: s, writeEnabled: false, clientScopes: [], policyVersion: null });
+  if (state !== "available") return off(state);
+  // A versão é lida ANTES da liberação: quem desliga a liberação sobe a versão, então uma leitura antiga nunca combina com o estado novo.
+  const policy = await deps.store.getAppPolicy(organizationId, client.clientId);
+  if (!(await deps.appReleased(organizationId, tenantFlag))) return off("app_not_released");
+  if (!policy?.enabled) return off("app_off");
+  return { state, writeEnabled, clientScopes: maxScopes.filter((s) => policy.scopes.includes(s)), policyVersion: policy.rowVersion };
+}
+
+/** Resumo da habilitação e do vínculo. `null` ⇒ não há como conferir, e aplicativo controlado é recusado. */
+export function grantKeyOf(policyVersion: number | null, membership: McpMembership | null): string | null {
+  if (policyVersion === null || !membership?.ativo || membership.id === undefined || !membership.updatedAt) return null;
+  return sha256Hex(stableStringify([policyVersion, membership.id, membership.updatedAt.toISOString()]));
+}
+
+function unavailableMessage(state: Exclude<McpAppState, "available">, client: McpClient): string {
+  return state === "flag_off" || state === "policy_off" ? AVAILABILITY_MESSAGE[state] : `O ${client.name} não está habilitado neste órgão. Procure a administração do órgão.`;
 }
 
 export const AVAILABILITY_MESSAGE: Record<Exclude<McpAvailability, "available">, string> = {
@@ -112,17 +153,18 @@ export interface ConsentActor {
 
 export async function describeAuthorization(deps: McpAuthDeps, actor: Pick<ConsentActor, "organizationId" | "role">, r: AuthorizationRequest) {
   const { client, scopes } = validateAuthorizationRequest(deps, r);
-  const { state, writeEnabled } = await organizationAvailability(deps, actor.organizationId);
+  const { state, writeEnabled, clientScopes } = await clientAccess(deps, actor.organizationId, client);
   return {
     clientName: client.name,
     redirectHost: new URL(r.redirectUri).host,
     loopback: isLoopbackRedirect(r.redirectUri),
-    unavailable: state === "available" ? null : AVAILABILITY_MESSAGE[state],
+    unavailable: state === "available" ? null : unavailableMessage(state, client),
     expiresInDays: CONNECTION_TTL_MS / 86_400_000,
     scopes: scopes.map((scope) => {
       const info = MCP_SCOPE_INFO[scope];
       const blocked = !roleAllowsScope(actor.role, scope) ? "Seu papel no órgão não permite."
-        : info.write && !writeEnabled ? "O órgão autorizou apenas consultas." : null;
+        : !clientScopes.includes(scope) ? "Não liberada para este aplicativo."
+          : info.write && !writeEnabled ? "O órgão autorizou apenas consultas." : null;
       return { scope, label: info.label, description: info.description, write: info.write, blocked };
     }),
   };
@@ -144,10 +186,12 @@ export function denyAuthorization(deps: McpAuthDeps, r: AuthorizationRequest): {
 
 export async function approveAuthorization(deps: McpAuthDeps, actor: ConsentActor, r: AuthorizationRequest, selected: readonly McpScope[]): Promise<{ redirectTo: string }> {
   const { client, scopes } = validateAuthorizationRequest(deps, r);
-  const { state, writeEnabled } = await organizationAvailability(deps, actor.organizationId);
-  if (state !== "available") throw new TRPCError({ code: "FORBIDDEN", message: AVAILABILITY_MESSAGE[state] });
+  const { state, writeEnabled, clientScopes, policyVersion } = await clientAccess(deps, actor.organizationId, client);
+  if (state !== "available") throw new TRPCError({ code: "FORBIDDEN", message: unavailableMessage(state, client) });
+  const grantKey = client.control ? grantKeyOf(policyVersion, await deps.loadMembership(actor.userId, actor.organizationId)) : null;
+  if (client.control && !grantKey) throw new TRPCError({ code: "FORBIDDEN", message: "Não foi possível conferir o seu vínculo com o órgão." });
   // Só o que foi pedido E escolhido E cabe no papel e na política: a tela não consegue ampliar o pedido.
-  const granted = effectiveScopes(scopes.filter((s) => selected.includes(s)), actor.role, writeEnabled);
+  const granted = effectiveScopes(scopes.filter((s) => selected.includes(s)), actor.role, writeEnabled).filter((s) => clientScopes.includes(s));
   if (granted.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Escolha ao menos uma permissão disponível para o seu papel." });
   const now = deps.now();
   const id = randomUUID();
@@ -159,7 +203,7 @@ export async function approveAuthorization(deps: McpAuthDeps, actor: ConsentActo
   });
   await deps.store.createConnectionWithCode({
     id, organizationId: actor.organizationId, userId: actor.userId, clientId: client.clientId, clientName: client.name, scopes: granted,
-    resource: resourceUrl(deps), sessionAmr: actor.sessionAmr, tokenVersion: actor.tokenVersion, createdAt: now,
+    resource: resourceUrl(deps), sessionAmr: actor.sessionAmr, tokenVersion: actor.tokenVersion, grantKey, createdAt: now,
     expiresAt: new Date(now.getTime() + CONNECTION_TTL_MS), correlationId: actor.correlationId,
   }, { codeHash: sha256Hex(code), redirectUri: r.redirectUri, codeChallenge: r.codeChallenge, expiresAt: new Date(now.getTime() + CODE_TTL_MS) });
   return authorizationResponse(deps, r, { code });
@@ -172,6 +216,8 @@ export interface McpPrincipal {
   readonly user: User;
   readonly role: OrgRole;
   readonly scopes: readonly McpScope[];
+  /** Teto do aplicativo no órgão: fora dele, pedir nova autorização não adianta. */
+  readonly clientScopes: readonly McpScope[];
 }
 
 async function revoke(deps: McpAuthDeps, c: McpConnection, reason: string): Promise<void> {
@@ -186,7 +232,8 @@ async function revoke(deps: McpAuthDeps, c: McpConnection, reason: string): Prom
 async function resolvePrincipal(deps: McpAuthDeps, connection: McpConnection): Promise<McpPrincipal> {
   const now = deps.now();
   if (connection.status !== "active" || connection.expiresAt <= now) throw invalidToken();
-  if (connection.resource !== resourceUrl(deps) || !findMcpClient(connection.clientId)) throw invalidToken();
+  const client = findMcpClient(connection.clientId);
+  if (connection.resource !== resourceUrl(deps) || !client) throw invalidToken();
   const user = await deps.loadUser(connection.userId);
   if (!user) throw invalidToken();
   if ((user.tokenVersion ?? 0) !== connection.tokenVersion) {
@@ -197,9 +244,13 @@ async function resolvePrincipal(deps: McpAuthDeps, connection: McpConnection): P
   if (!membership || !membership.ativo || membership.organizationId !== connection.organizationId) {
     throw new McpOAuthError(403, "access_denied", "A pessoa não tem vínculo ativo com o órgão desta conexão.");
   }
-  const { state, writeEnabled } = await organizationAvailability(deps, connection.organizationId);
-  if (state !== "available") throw new McpOAuthError(403, "access_denied", AVAILABILITY_MESSAGE[state]);
-  return { connection, user, role: membership.role, scopes: effectiveScopes(connection.scopes, membership.role, writeEnabled) };
+  const { state, writeEnabled, clientScopes, policyVersion } = await clientAccess(deps, connection.organizationId, client);
+  if (state !== "available") throw new McpOAuthError(403, "access_denied", unavailableMessage(state, client));
+  if (client.control && (connection.grantKey === null || connection.grantKey !== grantKeyOf(policyVersion, membership))) {
+    await revoke(deps, connection, "habilitacao_alterada"); // a habilitação ou o vínculo mudou depois do consentimento
+    throw invalidToken();
+  }
+  return { connection, user, role: membership.role, clientScopes, scopes: effectiveScopes(connection.scopes, membership.role, writeEnabled).filter((s) => clientScopes.includes(s)) };
 }
 
 export async function authenticateAccessToken(deps: McpAuthDeps, token: string | null): Promise<McpPrincipal> {

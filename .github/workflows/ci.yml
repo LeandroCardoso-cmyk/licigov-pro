@@ -154,10 +154,12 @@ jobs:
       # EXP-V21 (E) — conversa contínua: reabertura sem IA, isolamento pessoal, concorrência e prova de que nada fora da consulta é escrito.
       - name: Smoke — Tira Dúvidas em conversa contínua
         run: pnpm exec vitest run server/__tests__/integration/exp-v21-e-assistant-mysql-smoke.test.ts
-      # EXP-V21 — 0330 (MCP) e 0331 (Control Center): estrutura igual ao schema e reaplicação sem efeito.
-      - name: Smoke — Migrations 0330 e 0331
+      # EXP-V21 — 0330 (MCP), 0331 (Control Center), 0332 (Central) e 0333 (MCP por aplicativo): estrutura igual ao schema, reaplicação sem
+      # efeito e atualização de dados anteriores sem habilitar aplicativo.
+      - name: Smoke — Migrations 0330 a 0333
         run: pnpm exec vitest run server/__tests__/integration/exp-v21-migrations-mysql-smoke.test.ts
-      # EXP-V21 (B) — gateway montado como no servidor: flag e política, consentimento, isolamento por órgão, idempotência e reuso de credencial.
+      # EXP-V21 (B) — gateway montado como no servidor: flag e política, consentimento, isolamento por órgão, idempotência, reuso de credencial e
+      # habilitação do ChatGPT por órgão (nasce desligado, não ressurge ao religar, não toca o Claude).
       - name: Smoke — MCP Gateway integrado
         run: pnpm exec vitest run server/__tests__/integration/exp-v21-b-gateway-mysql-smoke.test.ts
       # EXP-V21 (D) — despesas, câmbio e consumo de IA atribuído; ausência nunca vira zero.

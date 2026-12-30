@@ -2243,6 +2243,13 @@
       "when": 1798408629902,
       "tag": "0332_judgment_central",
       "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "5",
+      "when": 1798662533450,
+      "tag": "0333_mcp_app_policies",
+      "breakpoints": true
     }
   ]
 }

@@ -1,20 +1,43 @@
 /** EXP-V21 B1 — implementação em memória do contrato `McpStore`, só para testes. Mesma semântica de uso único da versão MySQL. */
-import type { McpAuthorizationCode, McpConnection, McpOrgPolicy, McpStore, McpStoredLogEntry, McpTokenRow } from "../../domain/mcp/store";
+import type { McpAppPolicy, McpAuthorizationCode, McpConnection, McpOrgPolicy, McpStore, McpStoredLogEntry, McpTokenRow } from "../../domain/mcp/store";
 
 export function createMemoryMcpStore() {
   const policies = new Map<number, McpOrgPolicy>();
+  const appPolicies = new Map<string, McpAppPolicy>();
   const connections = new Map<string, McpConnection>();
   const codes = new Map<string, McpAuthorizationCode>();
   const tokens = new Map<string, McpTokenRow>();
   const logs: McpStoredLogEntry[] = [];
   let failLog = false;
+  const appKey = (org: number, clientId: string) => `${org}|${clientId}`;
+  const endApp = (org: number, clientId: string, reason: string) => {
+    for (const c of connections.values()) if (c.organizationId === org && c.clientId === clientId && c.status !== "revoked") connections.set(c.id, { ...c, status: "revoked", revokedAt: new Date(), revokedReason: reason });
+  };
 
   const store: McpStore = {
     async getPolicy(id) { return policies.get(id) ?? null; },
     async savePolicy(p) {
       if ((policies.get(p.organizationId)?.rowVersion ?? 0) !== p.expectedRowVersion) return false;
       policies.set(p.organizationId, { organizationId: p.organizationId, enabled: p.enabled, writeEnabled: p.writeEnabled, rowVersion: p.expectedRowVersion + 1 });
+      if (!p.enabled) for (const [k, v] of appPolicies) {
+        const [org, clientId] = k.split("|");
+        if (Number(org) !== p.organizationId || !v.enabled) continue;
+        appPolicies.set(k, { ...v, enabled: false, rowVersion: v.rowVersion + 1 });
+        endApp(p.organizationId, clientId, "aplicativo_desligado");
+      }
       return true;
+    },
+    async getAppPolicy(org, clientId) { return appPolicies.get(appKey(org, clientId)) ?? null; },
+    async saveAppPolicy(p) {
+      const before = appPolicies.get(appKey(p.organizationId, p.clientId));
+      if ((before?.rowVersion ?? 0) !== p.expectedRowVersion) return "conflict";
+      if (p.enabled && !policies.get(p.organizationId)?.enabled) return "general_off";
+      const scopes = p.enabled ? p.scopes : before?.scopes ?? [];
+      if ((before?.enabled ?? false) === p.enabled && (!p.enabled || before?.scopes.join() === scopes.join())) return "unchanged";
+      if (failLog) throw new Error("log indisponível");
+      appPolicies.set(appKey(p.organizationId, p.clientId), { enabled: p.enabled, scopes, rowVersion: p.expectedRowVersion + 1 });
+      endApp(p.organizationId, p.clientId, p.enabled ? "habilitacao_alterada" : "aplicativo_desligado");
+      return "saved";
     },
     async createConnectionWithCode(c, code) {
       const { correlationId: _correlationId, ...connection } = c;
@@ -54,5 +77,11 @@ export function createMemoryMcpStore() {
     async appendLog(e) { if (failLog) throw new Error("log indisponível"); logs.push({ ...e, createdAt: new Date() }); },
     async listLog(org, limit, user) { return logs.filter((l) => l.organizationId === org && (user === undefined || l.userId === user)).reverse().slice(0, limit); },
   };
-  return { store, policies, connections, codes, tokens, logs, setLogFailure: (v: boolean) => { failLog = v; } };
+  /** O que a mudança da liberação da plataforma faz (ver `invalidateAppGrants`). */
+  const invalidateApp = (org: number, clientId: string) => {
+    const v = appPolicies.get(appKey(org, clientId));
+    if (v) appPolicies.set(appKey(org, clientId), { ...v, rowVersion: v.rowVersion + 1 });
+    endApp(org, clientId, "liberacao_alterada");
+  };
+  return { store, appPolicies, invalidateApp, policies, connections, codes, tokens, logs, setLogFailure: (v: boolean) => { failLog = v; } };
 }
