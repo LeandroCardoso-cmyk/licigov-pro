@@ -19690,8 +19690,8 @@
     "semantic_hash": ""
   },
   "server/services/mcp/authorizationService.ts": {
-    "mtime": 1798663683.25441,
-    "ast_hash": "bb38536c823ee3c8f6eaef0e7ad13976",
+    "mtime": 1798664417.0422385,
+    "ast_hash": "3aa727bfaf7a0f7c9429d7aacb5d1b6d",
     "semantic_hash": ""
   },
   "server/services/mcp/toolContext.ts": {
@@ -20245,8 +20245,8 @@
     "semantic_hash": ""
   },
   "drizzle/0333_mcp_app_policies.sql": {
-    "mtime": 1798663683.2598865,
-    "ast_hash": "2784ade678603b3ac809f4fdac1cc8c5",
+    "mtime": 1798664417.0803783,
+    "ast_hash": "d04b4d46cfa4875528ec53a32f4e4dee",
     "semantic_hash": ""
   },
   "drizzle/meta/0333_snapshot.json": {
@@ -20255,8 +20255,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/unit/mcp-app-tenant-control.test.ts": {
-    "mtime": 1798663798.9928167,
-    "ast_hash": "3bf35c9cf1a6bf2779235bc8aac3e487",
+    "mtime": 1798664417.0432518,
+    "ast_hash": "94a2a5a877429ede1c86a50efbee3e03",
     "semantic_hash": ""
   },
   "server/services/mcp/appPolicyService.ts": {
@@ -20265,8 +20265,18 @@
     "semantic_hash": ""
   },
   "docs/architecture/MCP_APP_TENANT_CONTROL.md": {
-    "mtime": 1798663531.145505,
-    "ast_hash": "ba0b5aed14e1d4ff2520bfbb0451a400",
+    "mtime": 1798664417.0704262,
+    "ast_hash": "f6c4f6c02fb43cd4e961a6c5fbe464bf",
+    "semantic_hash": ""
+  },
+  "docs/ops/HOM_MCP_CHATGPT_01.md": {
+    "mtime": 1798664499.2295403,
+    "ast_hash": "62866ca3d23d105827737e804c44bbcb",
+    "semantic_hash": ""
+  },
+  "docs/ops/HOM_MCP_CLAUDE_01.md": {
+    "mtime": 1798664499.2255402,
+    "ast_hash": "6057c0069b944a11d6844b7f86fd2880",
     "semantic_hash": ""
   }
 }

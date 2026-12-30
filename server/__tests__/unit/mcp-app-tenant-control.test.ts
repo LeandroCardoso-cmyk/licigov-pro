@@ -35,7 +35,7 @@ const deps: McpAuthDeps = {
   get store() { return mem.store; },
   loadUser: async () => ({ id: 7, role: "user", tokenVersion: 0 }) as User,
   loadMembership: async (_u, org) => members.get(org) ?? null,
-  flagEnabled: async (org) => flags.has(org), appReleased: async (org, flag) => released.has(`${org}:${flag}`), baseUrl: () => base, now: () => new Date(),
+  flagEnabled: async (org) => flags.has(org), appReleased: async (org, flag) => flags.has(org) && released.has(`${org}:${flag}`), baseUrl: () => base, now: () => new Date(),
 };
 
 beforeAll(async () => {
@@ -169,6 +169,12 @@ describe("habilitado só no órgão A", () => {
       await expect(authenticateAccessToken(deps, t.access_token)).rejects.toMatchObject({ status: 401 });
       await expect(authenticateAccessToken(deps, claude.access_token)).resolves.toBeTruthy();
     });
+  it("cache atrasado da flag geral recusa por ora, mas não encerra conexão válida", async () => {
+    const t = await connect();
+    const lagging: McpAuthDeps = { ...deps, store: mem.store, flagEnabled: async () => false };
+    await expect(authenticateAccessToken(lagging, t.access_token)).rejects.toMatchObject({ status: 403 });
+    await expect(authenticateAccessToken(deps, t.access_token)).resolves.toBeTruthy();
+  });
   it("política geral alterada por quem não conhece a habilitação: o aplicativo fica desligado até nova decisão", async () => {
     const t = await connect();
     const g = mem.policies.get(A)!;
@@ -237,6 +243,6 @@ describe("decisão do órgão", () => {
     released.clear();
     expect(await view()).toEqual(["app_not_released", true, "Não liberado"]);
     flags.delete(A); released.add(`${A}:${CHATGPT_FLAG}`);
-    expect(await view()).toEqual(["flag_off", true, "Desligado"]);
+    expect(await view()).toEqual(["flag_off", true, "Não liberado"]);
   });
 });

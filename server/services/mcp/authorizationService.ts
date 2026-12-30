@@ -34,7 +34,7 @@ export interface McpAuthDeps {
   readonly loadUser: (id: number) => Promise<User | null | undefined>;
   readonly loadMembership: (userId: number, organizationId: number) => Promise<McpMembership | null>;
   readonly flagEnabled: (organizationId: number) => Promise<boolean>;
-  /** Liberação da plataforma para UM aplicativo controlado NESTE órgão. Sem valor global nem cache. */
+  /** Liberação da plataforma para UM aplicativo controlado NESTE órgão. Sem valor global nem cache; inclui a flag geral, relida do mesmo modo. */
   readonly appReleased: (organizationId: number, tenantFlag: string) => Promise<boolean>;
   readonly baseUrl: () => string;
   readonly now: () => Date;
@@ -247,7 +247,8 @@ async function resolvePrincipal(deps: McpAuthDeps, connection: McpConnection): P
   }
   const { state, writeEnabled, clientScopes, policyVersion } = await clientAccess(deps, connection.organizationId, client);
   if (state !== "available") {
-    if (client.control) await revoke(deps, connection, "aplicativo_desligado"); // usada enquanto desligado: não volta quando religarem
+    // Usada enquanto desligado: não volta quando religarem. `flag_off` pode vir do cache desta instância; só encerra se a leitura direta confirmar.
+    if (client.control && (state !== "flag_off" || !(await deps.appReleased(connection.organizationId, client.control.tenantFlag)))) await revoke(deps, connection, "aplicativo_desligado");
     throw new McpOAuthError(403, "access_denied", unavailableMessage(state, client));
   }
   if (client.control && (connection.grantKey === null || connection.grantKey !== grantKeyOf(policyVersion, membership))) {

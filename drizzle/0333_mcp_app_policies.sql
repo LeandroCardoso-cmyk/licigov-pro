@@ -5,7 +5,7 @@
 -- aplicativo controlado.
 -- Sem FK. REPLAY-SAFE: CREATE TABLE IF NOT EXISTS e ALTER guardado por INFORMATION_SCHEMA (reaplicar = no-op).
 -- ROLLBACK lógico: o build anterior ignora a tabela e a coluna, e recusa o ChatGPT. Antes de voltar a um build anterior, desligue a
--- liberação do aplicativo no órgão: ver docs/architecture/MCP_APP_TENANT_CONTROL.md.
+-- liberação do aplicativo no órgão: ver "Voltar atrás" em docs/architecture/MCP_APP_TENANT_CONTROL.md.
 CREATE TABLE IF NOT EXISTS `mcp_org_app_policies` (
 	`organization_id` int NOT NULL,
 	`client_id` varchar(255) NOT NULL,
