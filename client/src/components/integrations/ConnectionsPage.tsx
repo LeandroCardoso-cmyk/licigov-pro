@@ -132,7 +132,7 @@ function Policy({ policy, appsOn }: { policy: McpOutputs["overview"]["policy"]; 
           <Switch id="mcp-enabled" checked={policy.enabled} disabled={save.isPending} onCheckedChange={(v) => set(v, false)} />
           <Label htmlFor="mcp-enabled">Permitir que as pessoas do órgão conectem assistentes</Label>
         </div>
-        {policy.enabled && appsOn.length > 0 && <p className="text-xs text-muted-foreground">Desligar também desliga {appsOn.join(", ")} e encerra as conexões correspondentes. Para voltar, será preciso habilitar e autorizar de novo.</p>}
+        {policy.enabled && appsOn.length > 0 && <p className="text-xs text-muted-foreground">Desligar também desliga {appsOn.map((n) => `o ${n}`).join(" e ")} e encerra as conexões correspondentes. Para voltar, será preciso habilitar e autorizar de novo.</p>}
         <div className="flex items-center gap-3">
           <Switch id="mcp-write" checked={policy.writeEnabled} disabled={save.isPending || !policy.enabled} onCheckedChange={(v) => set(true, v)} />
           <Label htmlFor="mcp-write">Permitir também criar tarefas e preparar rascunhos</Label>

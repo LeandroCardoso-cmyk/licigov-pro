@@ -19540,8 +19540,8 @@
     "semantic_hash": ""
   },
   "client/src/components/integrations/ConnectionsPage.tsx": {
-    "mtime": 1798663683.2824173,
-    "ast_hash": "3233e4f48148a859ca920a1f9e332e29",
+    "mtime": 1798664829.2081227,
+    "ast_hash": "b881d6a99cd80137f00e2e5b295a3887",
     "semantic_hash": ""
   },
   "client/src/components/integrations/activity.ts": {
