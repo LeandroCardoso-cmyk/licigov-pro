@@ -254,6 +254,7 @@ describe.skipIf(!DB)("Smoke MySQL real — Tira Dúvidas em conversa contínua",
         // Expiração ou percentual gravados direto no banco não devolvem saldo.
         await conn.execute("UPDATE tenant_feature_flags SET expiresAt = DATE_SUB(NOW(), INTERVAL 1 DAY), percentage = 0 WHERE organizationId = ? AND flagName = ?", [ORG, TEMP_FLAG]);
         expect((await ask(BETO, ORG)).answer).toBe(COST_REFUSAL_MESSAGES.temporary_limit);
+        expect(await resolveTenantFlag(TEMP_FLAG, ORG)).toMatchObject({ effectiveValue: true, origin: "tenant" }); // a consulta mostra o que vale
         expect(ai.calls).toHaveLength(1);
         await set(false);
         expect((await ask(ANA, ORG)).state).toBe("answered");
@@ -265,6 +266,7 @@ describe.skipIf(!DB)("Smoke MySQL real — Tira Dúvidas em conversa contínua",
         expect((await ask(ANA, ORG)).state).toBe("answered");
         await spend(ORG, 1, 500_000);
         await conn.execute("INSERT INTO feature_flags (name, enabled) VALUES (?, 1)", [TEMP_FLAG]);
+        expect(await resolveTenantFlag(TEMP_FLAG, ORG)).toMatchObject({ effectiveValue: false, origin: "default", global: { enabled: true } });
         expect((await ask(ANA, ORG)).state).toBe("answered");
       }, 60_000);
 

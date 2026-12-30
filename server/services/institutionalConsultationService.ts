@@ -88,10 +88,11 @@ export function setConsultationCostLimitsForTests(l: ConsultationCostLimits | nu
 
 /** Permite conferir pelo log, sem consultar o banco, o limite em vigor e o débito de cada mensagem. Só números e identificadores. */
 function logCost(operation: string, tenantId: number, correlationId: string, g: ConsultationCostGuard): void {
-  structuredLog({
+  // Falha do log não pode transformar em erro uma resposta já gravada.
+  try { structuredLog({
     level: "info", service: "institutionalConsultation", operation, outcome: g.state, tenantId, correlationId, messageLimitMicroUsd: g.messageLimitMicroUsd,
     orgLimitMicroUsd: g.orgLimitMicroUsd, temporaryLimitMicroUsd: g.temporaryLimitMicroUsd ?? null, committedMicroUsd: g.committedMicroUsd, estimatedMicroUsd: g.estimatedMicroUsd,
-  });
+  }); } catch { /* informativo */ }
 }
 
 interface MessageBudget { readonly guard: ConsultationCostGuard; readonly constraint: CostConstraint | null; readonly budget: CognitiveCostBudget }

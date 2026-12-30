@@ -175,6 +175,15 @@ async function resolveTenantFlagCore(
     )
     .limit(1);
 
+  // O limite temporário do Tira-Dúvidas só obedece à linha do órgão, sem global nem expiração (ver `reserveCost`): a consulta precisa
+  // mostrar o que de fato vale, porque é por ela que se confirma a proteção.
+  if (flagName === CONSULTATION_TEMPORARY_LIMIT_FLAG) {
+    const override = tenantFlag
+      ? { enabled: tenantFlag.enabled, percentage: tenantFlag.percentage ?? 100, expiresAt: tenantFlag.expiresAt ?? null, createdBy: tenantFlag.createdBy ?? null, createdAt: tenantFlag.createdAt }
+      : null;
+    return { flagName, organizationId, override, global: globalView, effectiveValue: override !== null && override.enabled !== false, origin: override ? "tenant" : "default" };
+  }
+
   if (tenantFlag) {
     const notExpired = !tenantFlag.expiresAt || tenantFlag.expiresAt >= new Date();
     const override = {
