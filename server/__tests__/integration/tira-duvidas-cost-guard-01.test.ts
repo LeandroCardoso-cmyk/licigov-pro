@@ -2,7 +2,7 @@
  * TIRA-DUVIDAS-COST-GUARD-01 — limite de custo do Tira-Dúvidas sobre o fluxo REAL (corpus, prompt, engine, envelope), com provider
  * espião e repositório em memória: nenhuma IA real, nenhuma rede. A concorrência em banco está no smoke MySQL da conversa.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const meter = vi.hoisted(() => ({ rows: [] as unknown[], fail: false }));
 vi.mock("../../services/aiUsageMeter", async (orig) => {
@@ -14,7 +14,7 @@ import { setActiveProvider } from "../../_core/ai/providerAdapter";
 import { resolveConsultationCostLimitsUsd, DEFAULT_CONSULTATION_COST_LIMITS_USD } from "../../config/ai";
 import { computeExecutionCostCeiling } from "../../domain/aiCostCeiling";
 import {
-  CONSULTATION_COST_WINDOW_MS, COST_REFUSAL_MESSAGES, ConsultationAlreadyExecutedError, ConsultationCostRefusedError, decideCostReservation,
+  CONSULTATION_COST_WINDOW_MS, CONSULTATION_TEMPORARY_LIMIT_MICRO_USD, CONSULTATION_TEMPORARY_WINDOW_MS, COST_REFUSAL_MESSAGES, ConsultationAlreadyExecutedError, ConsultationCostRefusedError, decideCostReservation,
   readCostGuard, withoutCostGuard, type ConsultationCostGuard,
 } from "../../domain/consultationCostGuard";
 import { REFERENCE_TOTAL_CHARS } from "../../domain/assistantReferences";
@@ -264,6 +264,39 @@ describe("8 — falhas de medição", () => {
   });
 });
 
+describe("limite temporário do órgão no fluxo real", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  // A tarifa cadastrada dobra em 01/01/2027: a homologação futura precisa caber na tarifa nova.
+  it.each(["2026-12-30T21:00:00Z", "2027-01-15T12:00:00Z"])("uma conversa com três envios cabe em US$ 0,50 na tarifa de %s, e o débito nunca passa do teto", async (day) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(day) });
+    repo.temporaryLimitOrgs.add(ANA.organizationId);
+    const a = await say(Q);
+    const b = await say("E se for uma obra?", { conversationId: a.conversation.id });
+    const c = await say("E para serviços de engenharia?", { conversationId: a.conversation.id });
+    expect([a, b, c].map((x) => x.turn.state)).toEqual(["answered", "answered", "answered"]);
+    const debits = await Promise.all([a, b, c].map(async (x) => (await guardOf(x.turn.id)).committedMicroUsd));
+    expect(debits.reduce((s, d) => s + d, 0)).toBeLessThan(CONSULTATION_TEMPORARY_LIMIT_MICRO_USD);
+  });
+  it("esgotado: conversa, outra pessoa, rota avulsa e replay param antes da IA; o outro órgão segue normal", async () => {
+    const first = await ask();
+    const rec = (await repo.findByIdForTenant(ANA.organizationId, first.executionId))!;
+    const spent = { ...(await guardOf(first.executionId)), committedMicroUsd: CONSULTATION_TEMPORARY_LIMIT_MICRO_USD };
+    await repo.createConsultation({ ...rec, contextSnapshot: JSON.stringify({ costGuard: spent }) });
+    repo.temporaryLimitOrgs.add(ANA.organizationId);
+    const calls = ai.calls.length;
+    expect((await say(Q)).turn).toMatchObject({ state: "failed", question: Q, answer: COST_REFUSAL_MESSAGES.temporary_limit });
+    expect((await say(Q, { owner: BETO })).turn.state).toBe("failed");
+    await expect(ask()).rejects.toThrow(COST_REFUSAL_MESSAGES.temporary_limit);
+    await expect(replayConsultation({ ...ANA, originalExecutionId: first.executionId, correlationId: `replay-${++n}` })).rejects.toThrow(COST_REFUSAL_MESSAGES.temporary_limit);
+    expect(ai.calls).toHaveLength(calls);
+    const other = await say(Q, { owner: OUTRO });
+    expect(other.turn.state).toBe("answered");
+    expect((await guardOf(other.turn.id, OUTRO.organizationId)).temporaryLimitMicroUsd).toBeUndefined();
+    repo.temporaryLimitOrgs.delete(ANA.organizationId); // desligado: voltam os limites gerais
+    expect((await say(Q)).turn.state).toBe("answered");
+  });
+});
+
 describe("regra da janela", () => {
   const at = new Date("2026-12-29T12:00:00Z");
   const g = (committed: number, ageMs: number, state: "reserved" | "settled" = "settled"): ConsultationCostGuard => ({
@@ -278,5 +311,31 @@ describe("regra da janela", () => {
   it("reserva abandonada segue debitada, mas não pede para aguardar", () => {
     expect(decideCostReservation(null, [g(1000, 1000, "reserved")], L, at)).toEqual({ status: "refused", reason: "in_flight" });
     expect(decideCostReservation(null, [g(1000, 6 * 60_000, "reserved")], L, at)).toEqual({ status: "refused", reason: "org_limit" });
+  });
+
+  describe("limite temporário do órgão", () => {
+    const CAP = CONSULTATION_TEMPORARY_LIMIT_MICRO_USD;
+    const G = { messageMicroUsd: usd(0.5), orgWindowMicroUsd: usd(10) };
+    const DAY = CONSULTATION_COST_WINDOW_MS;
+    it("soma por 7 dias e concede só o que falta; desligado, valem os limites gerais", () => {
+      const spent = [g(CAP - 100, 3 * DAY)];
+      expect(decideCostReservation(null, spent, G, at, true)).toMatchObject({ status: "granted", constraint: "temporary_limit", guard: { committedMicroUsd: 100, orgLimitMicroUsd: usd(10), temporaryLimitMicroUsd: CAP } });
+      expect(decideCostReservation(null, [g(CAP, 3 * DAY)], G, at, true)).toEqual({ status: "refused", reason: "temporary_limit" });
+      expect(decideCostReservation(null, [g(CAP, CONSULTATION_TEMPORARY_WINDOW_MS)], G, at, true)).toMatchObject({ status: "granted", constraint: null });
+      const off = decideCostReservation(null, spent, G, at);
+      expect(off).toMatchObject({ status: "granted", constraint: null, guard: { committedMicroUsd: usd(0.5) } });
+      expect(off.status === "granted" && "temporaryLimitMicroUsd" in off.guard).toBe(false);
+    });
+    it("nunca amplia: limite geral menor, zerado ou inválido continua mandando", () => {
+      expect(decideCostReservation(null, [], { ...G, messageMicroUsd: 200 }, at, true)).toMatchObject({ guard: { committedMicroUsd: 200 } });
+      expect(decideCostReservation(null, [], { ...G, orgWindowMicroUsd: 300 }, at, true)).toMatchObject({ constraint: "org_limit", guard: { committedMicroUsd: 300 } });
+      expect(decideCostReservation(null, [], { ...G, orgWindowMicroUsd: 0 }, at, true)).toEqual({ status: "refused", reason: "org_limit" });
+      expect(decideCostReservation(null, [], { ...G, orgWindowMicroUsd: Number.NaN }, at, true)).toEqual({ status: "refused", reason: "inconsistent" });
+    });
+    it("registro ilegível bloqueia e pergunta em andamento pede para aguardar", () => {
+      expect(decideCostReservation(null, ["invalid"], G, at, true)).toEqual({ status: "refused", reason: "inconsistent" });
+      expect(decideCostReservation(null, [g(CAP, 1000, "reserved")], G, at, true)).toEqual({ status: "refused", reason: "in_flight" });
+      expect(decideCostReservation(null, [g(CAP, 6 * 60_000, "reserved")], G, at, true)).toEqual({ status: "refused", reason: "temporary_limit" });
+    });
   });
 });

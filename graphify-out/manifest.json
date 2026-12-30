@@ -5255,8 +5255,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/feature-flag-admin.test.ts": {
-    "mtime": 1798571408.1059968,
-    "ast_hash": "406e626038458b6cdbd98aa56e2594f5",
+    "mtime": 1798664431.5264554,
+    "ast_hash": "f5e65af3458a48ee96166009e548fb80",
     "semantic_hash": ""
   },
   "server/__tests__/fixtures/layoutPdfFixtures.ts": {
@@ -6970,8 +6970,8 @@
     "semantic_hash": ""
   },
   "server/db/institutionalConsultations.ts": {
-    "mtime": 1798572256.8116422,
-    "ast_hash": "6b2d1c8c920ca422a17b030fa0dbbe74",
+    "mtime": 1798664381.834819,
+    "ast_hash": "8f6c21c83326677891d2ff26887c6149",
     "semantic_hash": ""
   },
   "server/db/institutionalRequests.ts": {
@@ -9720,8 +9720,8 @@
     "semantic_hash": ""
   },
   "server/services/featureFlagAdminService.ts": {
-    "mtime": 1798571408.157997,
-    "ast_hash": "1475d65d902dc5c62fdfed42f21c4e4b",
+    "mtime": 1798664381.8356304,
+    "ast_hash": "64e3ac54afa5633704c1bd2b86bdeebb",
     "semantic_hash": ""
   },
   "server/services/featureFlagService.ts": {
@@ -9820,13 +9820,13 @@
     "semantic_hash": ""
   },
   "server/services/institutionalConsultationRepository.ts": {
-    "mtime": 1798571708.019642,
-    "ast_hash": "254f7722452f13566342ecd1c320ab4f",
+    "mtime": 1798664431.5254056,
+    "ast_hash": "21d6d2c70b69a0765696b1ec50580d88",
     "semantic_hash": ""
   },
   "server/services/institutionalConsultationService.ts": {
-    "mtime": 1798572256.8111126,
-    "ast_hash": "b700dc8b9603bda43ad2ff118451624b",
+    "mtime": 1798664381.8351886,
+    "ast_hash": "c4663ba62ddd9fc3ade290c670ffc0f5",
     "semantic_hash": ""
   },
   "server/services/institutionalIdentityService.ts": {
@@ -18505,8 +18505,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/AI_COST_ENFORCEMENT.md": {
-    "mtime": 1798572256.8121443,
-    "ast_hash": "5dffe579f23cee9560862d1fab7431c3",
+    "mtime": 1798664431.526664,
+    "ast_hash": "da1aa8dcb72ddfb80daa3bcdea44b6c0",
     "semantic_hash": ""
   },
   "server/__tests__/integration/cdf01-contract-draft-fidelity-mysql-smoke.test.ts": {
@@ -19425,8 +19425,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-e-assistant-mysql-smoke.test.ts": {
-    "mtime": 1798572256.8130627,
-    "ast_hash": "90f8cc28f11e7227d21b72937c8add9e",
+    "mtime": 1798664431.5260706,
+    "ast_hash": "a99b3ee3e1aa7e8ee5279c98d40ca986",
     "semantic_hash": ""
   },
   "server/__tests__/unit/exp-v21-e-assistant-conversation.test.ts": {
@@ -20235,13 +20235,13 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/tira-duvidas-cost-guard-01.test.ts": {
-    "mtime": 1798572256.8127756,
-    "ast_hash": "6872dcb9f98e72d155cdacb6b5b37213",
+    "mtime": 1798664487.4876356,
+    "ast_hash": "62a0f26ba50d22c704fe8000baa2d1fe",
     "semantic_hash": ""
   },
   "server/domain/consultationCostGuard.ts": {
-    "mtime": 1798571707.9340146,
-    "ast_hash": "86311bf9ed1f98b8499a0041b9a61acb",
+    "mtime": 1798664431.5046244,
+    "ast_hash": "b3d0b815cff6c235125426d403935511",
     "semantic_hash": ""
   }
 }

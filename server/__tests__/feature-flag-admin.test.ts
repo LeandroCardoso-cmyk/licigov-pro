@@ -24,6 +24,7 @@ import {
 import { FF_DIRECT_CONTRACT_SHADOW } from "../services/directContractShadowService";
 import { CANONICAL_INGESTION_FLAG } from "../services/ingestionUploadService";
 import { FF_INSTITUTIONAL_TEMPLATES_V1 } from "../services/institutionalTemplates/portsRegistry";
+import { CONSULTATION_TEMPORARY_LIMIT_FLAG } from "../domain/consultationCostGuard";
 import { featureFlagAdminRouter } from "../routers/featureFlagAdminRouter";
 
 // ADMIN-6 — o router passou a exigir a capacidade `tenant.support` (antes: só `role = admin`). Sem banco neste teste:
@@ -77,6 +78,18 @@ describe("C.3A-OPS — validações de escrita (sem DB)", () => {
     await expect(setTenantFlag({ ...baseWrite, expiresAt: new Date(Date.now() - 60_000) })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
+  });
+});
+
+describe("limite temporário de custo do Tira-Dúvidas", () => {
+  const temp = { ...baseWrite, flagName: CONSULTATION_TEMPORARY_LIMIT_FLAG };
+  it("é governável fora de produção e recusado em produção", () => {
+    expect(tenantFlagWritePolicy(CONSULTATION_TEMPORARY_LIMIT_FLAG, false)).toBe("allowed");
+    expect(tenantFlagWritePolicy(CONSULTATION_TEMPORARY_LIMIT_FLAG, true)).toBe("forbidden_in_production");
+  });
+  it("não aceita expiração e não liga no órgão com dados reais", async () => {
+    await expect(setTenantFlag({ ...temp, expiresAt: new Date(Date.now() + 3_600_000) })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(setTenantFlag({ ...temp, organizationId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
 

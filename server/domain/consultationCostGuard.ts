@@ -9,6 +9,14 @@
  * reportados; `billed` é a fatura do provedor, que não é integrada e por isso é sempre null.
  */
 export const CONSULTATION_COST_WINDOW_MS = 24 * 60 * 60_000;
+/**
+ * Limite TEMPORÁRIO de um órgão (ex.: homologação com custo autorizado). Quem o liga é a flag por órgão já governada e auditada
+ * (`featureFlagAdminService`); o valor e o período são fixos no código. Ele só REDUZ o saldo: soma-se aos limites gerais, nunca os troca.
+ * O período é maior que 24 horas para que esperar um dia não devolva saldo durante a homologação.
+ */
+export const CONSULTATION_TEMPORARY_LIMIT_FLAG = "FF_CONSULTATION_TEMPORARY_COST_LIMIT";
+export const CONSULTATION_TEMPORARY_LIMIT_MICRO_USD = 500_000;
+export const CONSULTATION_TEMPORARY_WINDOW_MS = 7 * CONSULTATION_COST_WINDOW_MS;
 /** Reserva aberta há mais que isto é de uma execução interrompida: continua debitada, mas não vale pedir para "aguardar". */
 const IN_FLIGHT_MS = 5 * 60_000;
 
@@ -19,6 +27,8 @@ export interface ConsultationCostGuard {
   readonly at: string;
   readonly messageLimitMicroUsd: number;
   readonly orgLimitMicroUsd: number;
+  /** Limite temporário do órgão em vigor na reserva. Ausente ⇒ só os limites gerais. */
+  readonly temporaryLimitMicroUsd?: number;
   readonly committedMicroUsd: number;
   readonly estimatedMicroUsd: number | null;
   readonly billedMicroUsd: null;
@@ -30,7 +40,7 @@ export interface ConsultationCostGuard {
 export interface ConsultationCostLimits { readonly messageMicroUsd: number; readonly orgWindowMicroUsd: number }
 
 /** O que reduziu o valor concedido: consumo já feito pelo órgão ou outra pergunta ainda em andamento. */
-export type CostConstraint = "org_limit" | "in_flight";
+export type CostConstraint = "org_limit" | "temporary_limit" | "in_flight";
 export type CostReservationOutcome =
   | { readonly status: "granted"; readonly guard: ConsultationCostGuard; readonly constraint: CostConstraint | null }
   | { readonly status: "refused"; readonly reason: CostConstraint | "inconsistent" }
@@ -64,27 +74,34 @@ export function decideCostReservation(
   others: readonly (ConsultationCostGuard | "invalid" | null)[],
   limits: ConsultationCostLimits,
   at: Date,
+  temporaryLimit = false,
 ): CostReservationOutcome {
   if (hasRecordedCost(own)) return { status: "duplicate" };
   if (!amount(limits.messageMicroUsd) || !amount(limits.orgWindowMicroUsd)) return { status: "refused", reason: "inconsistent" };
   let used = 0;
+  let usedTemporary = 0;
   let inFlight = 0;
   for (const g of others) {
     if (g === null) continue;
     if (g === "invalid") return { status: "refused", reason: "inconsistent" };
     const age = at.getTime() - Date.parse(g.at);
+    if (temporaryLimit && age < CONSULTATION_TEMPORARY_WINDOW_MS) usedTemporary += g.committedMicroUsd;
     if (age >= CONSULTATION_COST_WINDOW_MS) continue;
     used += g.committedMicroUsd;
     if (g.state === "reserved" && age < IN_FLIGHT_MS) inFlight += g.committedMicroUsd;
   }
-  const grantFor = (consumed: number): number => Math.min(limits.messageMicroUsd, Math.max(0, limits.orgWindowMicroUsd - consumed));
-  const granted = grantFor(used);
-  const constraint: CostConstraint | null = granted >= limits.messageMicroUsd ? null : grantFor(used - inFlight) > granted ? "in_flight" : "org_limit";
+  const generalLeft = limits.orgWindowMicroUsd - used;
+  const temporaryLeft = temporaryLimit ? CONSULTATION_TEMPORARY_LIMIT_MICRO_USD - usedTemporary : Infinity;
+  const grantFor = (released: number): number => Math.min(limits.messageMicroUsd, Math.max(0, Math.min(generalLeft, temporaryLeft) + released));
+  const granted = grantFor(0);
+  const constraint: CostConstraint | null = granted >= limits.messageMicroUsd ? null
+    : grantFor(inFlight) > granted ? "in_flight" : temporaryLeft < generalLeft ? "temporary_limit" : "org_limit";
   if (granted <= 0) return { status: "refused", reason: constraint ?? "org_limit" };
   return {
     status: "granted", constraint,
     guard: {
       v: 1, state: "reserved", at: at.toISOString(), messageLimitMicroUsd: limits.messageMicroUsd, orgLimitMicroUsd: limits.orgWindowMicroUsd,
+      ...(temporaryLimit ? { temporaryLimitMicroUsd: CONSULTATION_TEMPORARY_LIMIT_MICRO_USD } : {}),
       committedMicroUsd: granted, estimatedMicroUsd: null, billedMicroUsd: null, executions: 0, refusals: [],
     },
   };
@@ -96,6 +113,7 @@ export type ConsultationCostRefusalReason = CostConstraint | "message_limit" | "
 const KEPT = "Sua pergunta não foi enviada à IA e a conversa continua guardada.";
 export const COST_REFUSAL_MESSAGES: Record<ConsultationCostRefusalReason, string> = {
   org_limit: `O limite de uso de IA do Tira-Dúvidas para o seu órgão nas últimas 24 horas foi atingido. ${KEPT} Tente mais tarde ou fale com quem administra o sistema.`,
+  temporary_limit: `O limite temporário de uso de IA do Tira-Dúvidas definido para o seu órgão foi atingido. ${KEPT} Fale com quem administra o sistema.`,
   in_flight: `Outra pergunta do seu órgão está sendo respondida e reservou o limite de uso de IA disponível. ${KEPT} Tente de novo em instantes.`,
   message_limit: `Esta pergunta, com os anexos e o histórico, passa do limite de uso de IA por mensagem. ${KEPT} Remova anexos ou comece uma nova conversa.`,
   unprovable: `Não foi possível calcular com segurança o custo desta resposta. ${KEPT} Avise quem administra o sistema.`,

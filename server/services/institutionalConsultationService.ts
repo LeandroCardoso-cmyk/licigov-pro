@@ -86,6 +86,14 @@ const configuredCostLimits: ConsultationCostLimits = {
 let _costLimits: ConsultationCostLimits = configuredCostLimits;
 export function setConsultationCostLimitsForTests(l: ConsultationCostLimits | null): void { _costLimits = l ?? configuredCostLimits; }
 
+/** Permite conferir pelo log, sem consultar o banco, o limite em vigor e o débito de cada mensagem. Só números e identificadores. */
+function logCost(operation: string, tenantId: number, correlationId: string, g: ConsultationCostGuard): void {
+  structuredLog({
+    level: "info", service: "institutionalConsultation", operation, outcome: g.state, tenantId, correlationId, messageLimitMicroUsd: g.messageLimitMicroUsd,
+    orgLimitMicroUsd: g.orgLimitMicroUsd, temporaryLimitMicroUsd: g.temporaryLimitMicroUsd ?? null, committedMicroUsd: g.committedMicroUsd, estimatedMicroUsd: g.estimatedMicroUsd,
+  });
+}
+
 interface MessageBudget { readonly guard: ConsultationCostGuard; readonly constraint: CostConstraint | null; readonly budget: CognitiveCostBudget }
 
 /** Reserva durável no órgão + envelope da mensagem. Sem reserva gravada não há chamada: controle indisponível também recusa. */
@@ -103,6 +111,7 @@ async function openMessageBudget(params: { organizationId: number; executionId: 
     structuredLog({ level: "warn", service: "institutionalConsultation", operation: "consultation_cost_refused", outcome: "refused", tenantId: organizationId, correlationId, reason: outcome.reason, orgLimitMicroUsd: _costLimits.orgWindowMicroUsd });
     throw new ConsultationCostRefusedError(outcome.reason);
   }
+  logCost("consultation_cost_reserved", organizationId, correlationId, outcome.guard);
   const budget = openCognitiveBudget({ tenantId: organizationId, operation: "consultation_message", correlationId, limitUsd: outcome.guard.committedMicroUsd / 1_000_000 });
   return { guard: outcome.guard, constraint: outcome.constraint, budget };
 }
@@ -359,13 +368,14 @@ export async function answerConsultation(params: AnswerConsultationParams): Prom
       contextSnapshot: buildSnapshot(contextPackage, presentation, cost ? settledGuard(cost) : undefined), startedAt: startedAtIso, completedAt, updatedAt: completedAt,
     };
     await repo.completeConsultation(completed, sources);
+    if (cost) logCost("consultation_cost_settled", params.organizationId, params.correlationId, settledGuard(cost));
     return answer;
   } catch (caught) {
     if (caught instanceof ConsultationAlreadyExecutedError) throw caught; // o registro pertence à outra execução
     const e = isCognitiveBudgetRefusal(caught) ? new ConsultationCostRefusedError(refusalReason(caught, cost?.constraint ?? null)) : caught;
     if (cost) {
       // Falha ao liquidar mantém a reserva cheia debitada: o erro nunca libera saldo.
-      await repo.settleCost(params.organizationId, executionId, settledGuard(cost)).catch(() => structuredLog({
+      await repo.settleCost(params.organizationId, executionId, settledGuard(cost)).then(() => logCost("consultation_cost_settled", params.organizationId, params.correlationId, settledGuard(cost!)), () => structuredLog({
         level: "warn", service: "institutionalConsultation", operation: "consultation_cost_settle_failed", outcome: "reserved_kept", tenantId: params.organizationId, correlationId: params.correlationId,
       }));
     }

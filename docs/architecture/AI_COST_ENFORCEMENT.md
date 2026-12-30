@@ -117,6 +117,10 @@ Sem uma dessas condições, os tetos apresentados são **limites condicionados**
 - **Três valores distintos:** `committedMicroUsd` (débito, usado no limite), `estimatedMicroUsd` (tokens reportados × tarifa, informativo) e `billedMicroUsd` (fatura do provedor, não integrada, sempre `null`). O custo não é devolvido ao órgão.
 - **Recusa:** a pergunta fica no histórico com o motivo em linguagem comum (`AI_BUDGET_REFUSED`). Se só a segunda chamada não couber, a primeira resposta é entregue com aviso.
 - **Repetição:** a rota avulsa deriva o id da consulta do `correlationId`, que o cliente pode repetir. A criação do registro é exclusiva: o mesmo id nunca é executado duas vezes.
-- **Teto de uma homologação:** os defaults não limitam o órgão a US$ 0,50. Para isso, uma decisão do Owner define `AI_BUDGET_CONSULTATION_ORG_24H_USD=0.5` no ambiente. O valor vale para cada órgão desse ambiente e a janela é móvel, então a sessão deve caber em 24 horas.
+- **Limite temporário de um só órgão:** a flag por órgão `FF_CONSULTATION_TEMPORARY_COST_LIMIT`, ligada e desligada por `featureFlagAdmin.setTenantFlag` (auditada, recusada em produção), acrescenta um teto de US$ 0,50 somado em 7 dias corridos. Vale o menor saldo entre ele e os limites gerais, então ele nunca amplia nada.
+  - É lida dentro da transação da reserva, sem cache. Só a linha do próprio órgão conta: a flag global não a liga.
+  - Só o desligamento explícito a encerra. A superfície recusa expiração, porque expirar devolveria saldo sem decisão de ninguém.
+  - Leitura impossível recusa a pergunta. O órgão 1, com dados reais, não pode recebê-la.
+  - Os logs `consultation_cost_reserved` e `consultation_cost_settled` mostram `temporaryLimitMicroUsd` e o débito de cada mensagem.
 
 **Limites conhecidos:** consultas anteriores a esta versão não têm débito gravado e não entram na soma. Enquanto uma pergunta está em andamento, ela reserva até o teto por mensagem; com o limite do órgão igual ao da mensagem, as perguntas do órgão são atendidas uma por vez. As premissas de tokenização e raciocínio descritas acima continuam valendo.

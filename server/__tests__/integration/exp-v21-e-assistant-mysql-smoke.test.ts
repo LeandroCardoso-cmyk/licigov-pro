@@ -14,8 +14,9 @@ import { sdk } from "../../_core/sdk";
 import { setActiveProvider } from "../../_core/ai/providerAdapter";
 import { createProcurementWorkspace } from "../../domain/procurementProcess";
 import { insertProcess } from "../../db/procurement";
-import { COST_REFUSAL_MESSAGES } from "../../domain/consultationCostGuard";
+import { CONSULTATION_TEMPORARY_LIMIT_FLAG as TEMP_FLAG, COST_REFUSAL_MESSAGES } from "../../domain/consultationCostGuard";
 import { setConsultationCostLimitsForTests } from "../../services/institutionalConsultationService";
+import { resolveTenantFlag, setTenantFlag } from "../../services/featureFlagAdminService";
 import { registerAssistantAttachmentRoute } from "../../routes/assistantAttachmentRoute";
 import { spyProvider, textPdf, type SpyProvider } from "../helpers/assistantFixtures";
 
@@ -32,6 +33,8 @@ const key = () => `smoke-${RUN}-${String(++n).padStart(8, "0")}`;
 
 async function cleanup() {
   for (const t of ["consultation_conversations", "consultation_attachments", "institutional_consultations", "institutional_consultation_sources", "procurement_processes"]) await conn.query(`DELETE FROM \`${t}\` WHERE organization_id IN (?, ?)`, [ORG, ORG_B]);
+  await conn.query("DELETE FROM tenant_feature_flags WHERE organizationId IN (?, ?)", [ORG, ORG_B]);
+  await conn.query("DELETE FROM feature_flags WHERE name = ?", [TEMP_FLAG]);
   await conn.query("DELETE FROM organization_members WHERE organizationId IN (?, ?)", [ORG, ORG_B]);
   await conn.query("DELETE FROM users WHERE id IN (?, ?, ?)", [ANA, BETO, CARLA]);
   await conn.query("DELETE FROM organizations WHERE id IN (?, ?)", [ORG, ORG_B]);
@@ -225,5 +228,64 @@ describe.skipIf(!DB)("Smoke MySQL real — Tira Dúvidas em conversa contínua",
       expect(consultation).toMatchObject({ status: "completed", answer: answer.answer });
       expect(JSON.stringify([consultation, await api.institutionalConsultation.history(), await api.institutionalConsultation.myHistory()])).not.toContain("costGuard");
     }, 60_000);
+
+    describe("limite temporário de um só órgão (flag governada)", () => {
+      const set = (enabled: boolean, organizationId = ORG) => setTenantFlag({ organizationId, flagName: TEMP_FLAG, enabled, reason: "ensaio em banco descartável", idempotencyKey: key(), actorUserId: ANA, correlationId: key() });
+      const spend = (org: number, hoursAgo: number, committedMicroUsd: number) => conn.execute(
+        "UPDATE institutional_consultations SET created_at = DATE_SUB(UTC_TIMESTAMP(3), INTERVAL ? HOUR), context_snapshot = JSON_SET(context_snapshot, '$.costGuard', CAST(? AS JSON)) WHERE organization_id = ?",
+        [hoursAgo, JSON.stringify({ v: 1, state: "settled", at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), committedMicroUsd }), org]);
+      const ask = async (user: number, org: number) => (await (await caller(user, org)).assistant.send({ message: Q, clientKey: key() })).turn;
+      beforeEach(async () => {
+        await conn.query("DELETE FROM tenant_feature_flags WHERE organizationId IN (?, ?)", [ORG, ORG_B]);
+        await conn.query("DELETE FROM feature_flags WHERE name = ?", [TEMP_FLAG]);
+        setConsultationCostLimitsForTests(null); // limites gerais padrão: 0,50 por mensagem e 10,00 por órgão
+      });
+
+      it("liga só no órgão escolhido, soma dias anteriores e só termina quando desligado", async () => {
+        expect((await ask(ANA, ORG)).state).toBe("answered");
+        expect((await ask(CARLA, ORG_B)).state).toBe("answered");
+        for (const org of [ORG, ORG_B]) await spend(org, 72, 500_000);
+        await set(true);
+        expect(await resolveTenantFlag(TEMP_FLAG, ORG)).toMatchObject({ effectiveValue: true, origin: "tenant" });
+        expect(await resolveTenantFlag(TEMP_FLAG, ORG_B)).toMatchObject({ effectiveValue: false, override: null });
+        ai.calls.length = 0;
+        expect((await ask(ANA, ORG)).answer).toBe(COST_REFUSAL_MESSAGES.temporary_limit);
+        expect((await ask(CARLA, ORG_B)).state).toBe("answered");
+        // Expiração ou percentual gravados direto no banco não devolvem saldo.
+        await conn.execute("UPDATE tenant_feature_flags SET expiresAt = DATE_SUB(NOW(), INTERVAL 1 DAY), percentage = 0 WHERE organizationId = ? AND flagName = ?", [ORG, TEMP_FLAG]);
+        expect((await ask(BETO, ORG)).answer).toBe(COST_REFUSAL_MESSAGES.temporary_limit);
+        expect(ai.calls).toHaveLength(1);
+        await set(false);
+        expect((await ask(ANA, ORG)).state).toBe("answered");
+        const [audit] = await conn.query<RowDataPacket[]>("SELECT action FROM activity_logs WHERE organizationId = ? AND details LIKE ? ORDER BY id", [ORG, `%${TEMP_FLAG}%`]);
+        expect(audit.slice(-2).map((r) => r.action)).toEqual(["feature_flag_enabled", "feature_flag_disabled"]);
+      }, 60_000);
+
+      it("a flag global não liga o limite em nenhum órgão", async () => {
+        expect((await ask(ANA, ORG)).state).toBe("answered");
+        await spend(ORG, 1, 500_000);
+        await conn.execute("INSERT INTO feature_flags (name, enabled) VALUES (?, 1)", [TEMP_FLAG]);
+        expect((await ask(ANA, ORG)).state).toBe("answered");
+      }, 60_000);
+
+      it("simultâneas com o limite geral folgado: só uma reserva o saldo temporário", async () => {
+        await set(true);
+        let release!: () => void;
+        const gate = new Promise<void>((r) => { release = r; });
+        ai.reply = async () => { await gate; return "Use pregão conforme o art. 29 da Lei nº 14.133/2021."; };
+        let failed = 0;
+        const turns = await Promise.all([ANA, ANA, BETO, BETO].map(async (u) => { const t = await ask(u, ORG); if (t.state === "failed" && ++failed === 3) release(); return t; }));
+        expect(turns.filter((t) => t.state === "answered")).toHaveLength(1);
+        expect(new Set(turns.filter((t) => t.state === "failed").map((t) => t.answer))).toEqual(new Set([COST_REFUSAL_MESSAGES.in_flight]));
+        expect(ai.calls).toHaveLength(1);
+      }, 60_000);
+
+      it("flag ilegível recusa antes da IA", async () => {
+        await conn.query("RENAME TABLE tenant_feature_flags TO tenant_feature_flags_fora");
+        try { expect((await ask(ANA, ORG)).answer).toBe(COST_REFUSAL_MESSAGES.unavailable); }
+        finally { await conn.query("RENAME TABLE tenant_feature_flags_fora TO tenant_feature_flags"); }
+        expect(ai.calls).toHaveLength(0);
+      }, 60_000);
+    });
   });
 });
