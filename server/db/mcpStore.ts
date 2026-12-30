@@ -8,6 +8,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { getDb } from "./connection";
 import { isDuplicateKeyError } from "./controlCenterShared";
 import { activityLogs } from "../../drizzle/schema";
+import { runTransactionWithDeadlockRetry } from "../services/transactionDeadlockRetry";
 import { isMcpScope, type McpScope } from "../domain/mcp/scopes";
 import type {
   McpAppPolicy, McpAuthorizationCode, McpConnection, McpConnectionStatus, McpOrgPolicy, McpAccessLogEntry, McpOutcome, McpStore, McpStoredLogEntry, McpTokenRow,
@@ -75,23 +76,47 @@ async function lockUsableConnection(tx: Executor, connectionId: string, allowed:
   return !!c && allowed.includes(String(c.status) as McpConnectionStatus) && fromDb(c.expires_at) > now;
 }
 
-const toAppPolicy = (r: Row): McpAppPolicy => ({ enabled: Number(r.enabled) === 1, scopes: parseJsonArray(r.scopes).filter(isMcpScope), rowVersion: Number(r.row_version) });
-
-async function endAppConnections(tx: Executor, p: { organizationId: number; clientId: string; userId: number; reason: string; now: Date }): Promise<number> {
-  return affected(tx, sql`UPDATE mcp_connections SET status = 'revoked', revoked_at = ${toDb(p.now)}, revoked_by_user_id = ${p.userId}, revoked_reason = ${p.reason}
-    WHERE organization_id = ${p.organizationId} AND client_id = ${p.clientId} AND status <> 'revoked'`);
+/** Transação inteira, repetida se o banco a desfizer por deadlock. */
+async function transaction<T>(label: string, organizationId: number | undefined, run: (tx: Tx) => Promise<T>): Promise<T> {
+  const d = await db();
+  return runTransactionWithDeadlockRetry({ label, organizationId }, () => d.transaction(run));
 }
 
 /**
- * Invalida o que já foi consentido para os aplicativos, sem mexer na decisão do órgão: a versão sobe e as conexões terminam. Roda na
- * transação de quem mudou a liberação da plataforma, para que religar nunca reative conexão antiga.
+ * A habilitação só vale sob a MESMA versão da política geral em que foi decidida. Quem muda a política por aqui atualiza as duas juntas;
+ * um build anterior, que não conhece esta tabela, muda só a geral, e o aplicativo amanhece desligado em vez de voltar com o que era antigo.
  */
-export async function invalidateAppGrants(tx: Executor, p: { organizationId: number; clientIds: readonly string[]; userId: number; correlationId: string; now: Date }): Promise<void> {
+const APP_POLICY = sql.raw(`SELECT a.client_id, a.scopes, a.row_version, (a.enabled = 1 AND g.row_version <=> a.general_row_version) AS enabled
+  FROM mcp_org_app_policies a LEFT JOIN mcp_org_policies g ON g.organization_id = a.organization_id`);
+const toAppPolicy = (r: Row): McpAppPolicy => ({ enabled: Number(r.enabled) === 1, scopes: parseJsonArray(r.scopes).filter(isMcpScope), rowVersion: Number(r.row_version) });
+
+async function endAppConnections(tx: Executor, p: { organizationId: number; clientId: string; userId: number; reason: string; now: Date }): Promise<number> {
+  // Uma a uma, pela chave primária: não trava conexão de outro aplicativo. A que nascer no meio-tempo não vale, porque a versão já subiu.
+  const ids = await rows(tx, sql`SELECT id FROM mcp_connections WHERE organization_id = ${p.organizationId} AND client_id = ${p.clientId} AND status <> 'revoked' ORDER BY id`);
+  let ended = 0;
+  for (const { id } of ids) {
+    ended += await affected(tx, sql`UPDATE mcp_connections SET status = 'revoked', revoked_at = ${toDb(p.now)}, revoked_by_user_id = ${p.userId}, revoked_reason = ${p.reason}
+      WHERE id = ${String(id)} AND status <> 'revoked'`);
+  }
+  return ended;
+}
+
+export interface McpInvalidatedApp { readonly clientId: string; readonly rowVersion: number | null; readonly endedConnections: number }
+
+/**
+ * Invalida o que já foi consentido para os aplicativos, sem mexer na decisão do órgão: a versão sobe e as conexões terminam. Roda na
+ * transação de quem mudou a liberação da plataforma, para que religar nunca reative conexão antiga. Devolve o que mudou, para a trilha.
+ */
+export async function invalidateAppGrants(tx: Executor, p: { organizationId: number; clientIds: readonly string[]; userId: number; correlationId: string; now: Date }): Promise<McpInvalidatedApp[]> {
+  await rows(tx, sql`SELECT row_version FROM mcp_org_policies WHERE organization_id = ${p.organizationId} FOR UPDATE`); // mesma trava de `saveAppPolicy`
+  const out: McpInvalidatedApp[] = [];
   for (const clientId of p.clientIds) {
     await tx.execute(sql`UPDATE mcp_org_app_policies SET row_version = row_version + 1, updated_by_user_id = ${p.userId}, correlation_id = ${p.correlationId}, updated_at = ${toDb(p.now)}
       WHERE organization_id = ${p.organizationId} AND client_id = ${clientId}`);
-    await endAppConnections(tx, { ...p, clientId, reason: "liberacao_alterada" });
+    const [r] = await rows(tx, sql`SELECT row_version FROM mcp_org_app_policies WHERE organization_id = ${p.organizationId} AND client_id = ${clientId}`);
+    out.push({ clientId, rowVersion: r ? Number(r.row_version) : null, endedConnections: await endAppConnections(tx, { ...p, clientId, reason: "liberacao_alterada" }) });
   }
+  return out;
 }
 
 interface AppChange {
@@ -140,11 +165,15 @@ export const mysqlMcpStore: McpStore = {
         throw err;
       }
     }
-    return d.transaction(async (tx) => {
+    return transaction("mcp.savePolicy", p.organizationId, async (tx) => {
       const saved = await affected(tx, sql`UPDATE mcp_org_policies SET enabled = ${p.enabled}, write_enabled = ${p.writeEnabled}, row_version = row_version + 1,
         updated_by_user_id = ${p.userId}, correlation_id = ${p.correlationId}, updated_at = UTC_TIMESTAMP(3)
         WHERE organization_id = ${p.organizationId} AND row_version = ${p.expectedRowVersion}`) === 1;
-      if (!saved || p.enabled) return saved;
+      if (!saved) return false;
+      if (p.enabled) { // só mudou a escrita: a habilitação que valia continua valendo
+        await tx.execute(sql`UPDATE mcp_org_app_policies SET general_row_version = ${p.expectedRowVersion + 1} WHERE organization_id = ${p.organizationId} AND general_row_version = ${p.expectedRowVersion}`);
+        return true;
+      }
       const now = new Date();
       for (const r of await rows(tx, sql`SELECT client_id, enabled, scopes, row_version FROM mcp_org_app_policies WHERE organization_id = ${p.organizationId} AND enabled = 1 FOR UPDATE`)) {
         const clientId = String(r.client_id);
@@ -153,7 +182,7 @@ export const mysqlMcpStore: McpStore = {
           WHERE organization_id = ${p.organizationId} AND client_id = ${clientId}`);
         await recordAppChange(tx, {
           organizationId: p.organizationId, clientId, before, after: { ...before, enabled: false, rowVersion: before.rowVersion + 1 },
-          actor: { userId: p.userId, name: null, email: null, role: null }, correlationId: p.correlationId, now,
+          actor: { userId: p.userId, name: p.actor?.name ?? null, email: p.actor?.email ?? null, role: p.actor?.role ?? null }, correlationId: p.correlationId, now,
         });
       }
       return true;
@@ -161,23 +190,23 @@ export const mysqlMcpStore: McpStore = {
   },
 
   async getAppPolicy(organizationId, clientId) {
-    const [r] = await rows(await db(), sql`SELECT enabled, scopes, row_version FROM mcp_org_app_policies WHERE organization_id = ${organizationId} AND client_id = ${clientId}`);
+    const [r] = await rows(await db(), sql`${APP_POLICY} WHERE a.organization_id = ${organizationId} AND a.client_id = ${clientId}`);
     return r ? toAppPolicy(r) : null;
   },
 
   async saveAppPolicy(p) {
-    return (await db()).transaction(async (tx) => {
+    return transaction("mcp.saveAppPolicy", p.organizationId, async (tx) => {
       // A linha da política geral é a trava do órgão: serializa com outra mudança de aplicativo e com o desligamento geral.
-      const [general] = await rows(tx, sql`SELECT enabled FROM mcp_org_policies WHERE organization_id = ${p.organizationId} FOR UPDATE`);
-      const [r] = general ? await rows(tx, sql`SELECT enabled, scopes, row_version FROM mcp_org_app_policies WHERE organization_id = ${p.organizationId} AND client_id = ${p.clientId} FOR UPDATE`) : [];
+      const [general] = await rows(tx, sql`SELECT enabled, row_version FROM mcp_org_policies WHERE organization_id = ${p.organizationId} FOR UPDATE`);
+      const [r] = general ? await rows(tx, sql`${APP_POLICY} WHERE a.organization_id = ${p.organizationId} AND a.client_id = ${p.clientId}`) : [];
       const before = r ? toAppPolicy(r) : null;
       if ((before?.rowVersion ?? 0) !== p.expectedRowVersion) return "conflict";
       if (p.enabled && Number(general?.enabled ?? 0) !== 1) return "general_off";
       const scopes = p.enabled ? p.scopes : before?.scopes ?? [];
       if ((before?.enabled ?? false) === p.enabled && (!p.enabled || sameScopes(before?.scopes ?? [], scopes))) return "unchanged";
-      await tx.execute(sql`INSERT INTO mcp_org_app_policies (organization_id, client_id, enabled, scopes, row_version, updated_by_user_id, correlation_id, created_at, updated_at)
-        VALUES (${p.organizationId}, ${p.clientId}, ${p.enabled}, ${JSON.stringify(scopes)}, 1, ${p.actor.userId}, ${p.correlationId}, ${toDb(p.now)}, ${toDb(p.now)})
-        ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), scopes = VALUES(scopes), row_version = row_version + 1, updated_by_user_id = VALUES(updated_by_user_id),
+      await tx.execute(sql`INSERT INTO mcp_org_app_policies (organization_id, client_id, enabled, scopes, row_version, general_row_version, updated_by_user_id, correlation_id, created_at, updated_at)
+        VALUES (${p.organizationId}, ${p.clientId}, ${p.enabled}, ${JSON.stringify(scopes)}, 1, ${Number(general?.row_version ?? 0)}, ${p.actor.userId}, ${p.correlationId}, ${toDb(p.now)}, ${toDb(p.now)})
+        ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), scopes = VALUES(scopes), row_version = row_version + 1, general_row_version = VALUES(general_row_version), updated_by_user_id = VALUES(updated_by_user_id),
           correlation_id = VALUES(correlation_id), updated_at = VALUES(updated_at)`);
       await recordAppChange(tx, { ...p, before, after: { enabled: p.enabled, scopes, rowVersion: p.expectedRowVersion + 1 } });
       return "saved";
@@ -208,7 +237,7 @@ export const mysqlMcpStore: McpStore = {
   async redeemCode(codeHash, now, tokens) {
     const connectionId = tokens[0]?.connectionId;
     if (!connectionId) return false;
-    return (await db()).transaction(async (tx) => {
+    return transaction("mcp.redeemCode", tokens[0]?.organizationId, async (tx) => {
       if (!(await lockUsableConnection(tx, connectionId, ["pending"], now))) return false;
       const consumed = await affected(tx, sql`UPDATE mcp_authorization_codes SET consumed_at = ${toDb(now)}
         WHERE code_hash = ${codeHash} AND connection_id = ${connectionId} AND consumed_at IS NULL AND expires_at > ${toDb(now)}`);
@@ -231,7 +260,7 @@ export const mysqlMcpStore: McpStore = {
   async rotateRefresh(tokenHash, now, tokens) {
     const connectionId = tokens[0]?.connectionId;
     if (!connectionId) return false;
-    return (await db()).transaction(async (tx) => {
+    return transaction("mcp.rotateRefresh", tokens[0]?.organizationId, async (tx) => {
       if (!(await lockUsableConnection(tx, connectionId, ["active"], now))) return false;
       const consumed = await affected(tx, sql`UPDATE mcp_tokens SET consumed_at = ${toDb(now)}
         WHERE token_hash = ${tokenHash} AND connection_id = ${connectionId} AND kind = 'refresh' AND consumed_at IS NULL AND expires_at > ${toDb(now)}`);

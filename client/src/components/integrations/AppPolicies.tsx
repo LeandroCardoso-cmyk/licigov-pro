@@ -12,9 +12,9 @@ import { mcpTrpc, useMcpUtils, type McpOutputs } from "./mcpTrpc";
 
 type App = McpOutputs["overview"]["apps"][number];
 type Scope = App["policy"]["scopes"][number];
-interface Props { apps: readonly App[]; organizationId: number; organizationName: string; generalEnabled: boolean }
+interface Props { apps: readonly App[]; organizationId: number; organizationName: string; canEnable: boolean }
 
-export function AppPolicies({ apps, organizationId, organizationName, generalEnabled }: Props) {
+export function AppPolicies({ apps, organizationId, organizationName, canEnable }: Props) {
   const utils = useMcpUtils();
   const [target, setTarget] = useState<{ app: App; enable: boolean } | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<Scope>>(new Set());
@@ -50,7 +50,7 @@ export function AppPolicies({ apps, organizationId, organizationName, generalEna
                 </div>
                 {app.policy.enabled
                   ? <Button size="sm" variant="outline" onClick={() => open(app, false)}>Desligar</Button>
-                  : app.released && generalEnabled && <Button size="sm" variant="outline" onClick={() => open(app, true)}>Habilitar</Button>}
+                  : app.released && canEnable && <Button size="sm" variant="outline" onClick={() => open(app, true)}>Habilitar</Button>}
               </li>
             );
           })}

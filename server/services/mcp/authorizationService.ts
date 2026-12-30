@@ -34,7 +34,7 @@ export interface McpAuthDeps {
   readonly loadUser: (id: number) => Promise<User | null | undefined>;
   readonly loadMembership: (userId: number, organizationId: number) => Promise<McpMembership | null>;
   readonly flagEnabled: (organizationId: number) => Promise<boolean>;
-  /** Liberação da plataforma para UM aplicativo controlado NESTE órgão. Sem valor global. */
+  /** Liberação da plataforma para UM aplicativo controlado NESTE órgão. Sem valor global nem cache. */
   readonly appReleased: (organizationId: number, tenantFlag: string) => Promise<boolean>;
   readonly baseUrl: () => string;
   readonly now: () => Date;
@@ -45,7 +45,8 @@ export const defaultMcpAuthDeps: McpAuthDeps = {
   loadUser: getUserById,
   loadMembership: getMembership,
   flagEnabled: (organizationId) => isFeatureEnabled(MCP_FLAG, organizationId),
-  appReleased: (organizationId, tenantFlag) => isExplicitlyEnabledForTenant(tenantFlag, organizationId),
+  // A flag geral também é relida aqui sem herança nem cache: para aplicativo controlado, só vale o que foi ligado no próprio órgão.
+  appReleased: async (organizationId, tenantFlag) => (await isExplicitlyEnabledForTenant(MCP_FLAG, organizationId)) && isExplicitlyEnabledForTenant(tenantFlag, organizationId),
   baseUrl: () => EMAIL_CONFIG.appBaseUrl,
   now: () => new Date(),
 };
@@ -245,7 +246,10 @@ async function resolvePrincipal(deps: McpAuthDeps, connection: McpConnection): P
     throw new McpOAuthError(403, "access_denied", "A pessoa não tem vínculo ativo com o órgão desta conexão.");
   }
   const { state, writeEnabled, clientScopes, policyVersion } = await clientAccess(deps, connection.organizationId, client);
-  if (state !== "available") throw new McpOAuthError(403, "access_denied", unavailableMessage(state, client));
+  if (state !== "available") {
+    if (client.control) await revoke(deps, connection, "aplicativo_desligado"); // usada enquanto desligado: não volta quando religarem
+    throw new McpOAuthError(403, "access_denied", unavailableMessage(state, client));
+  }
   if (client.control && (connection.grantKey === null || connection.grantKey !== grantKeyOf(policyVersion, membership))) {
     await revoke(deps, connection, "habilitacao_alterada"); // a habilitação ou o vínculo mudou depois do consentimento
     throw invalidToken();

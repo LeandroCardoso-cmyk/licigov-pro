@@ -29,7 +29,7 @@ import { activityLogs, featureFlags, tenantFeatureFlags } from "../../drizzle/sc
 import { getOrganizationById } from "../db/organizations";
 import { runWithIdempotency } from "./idempotencyService";
 import { invalidateFlagCache, isExplicitTenantGrant } from "./featureFlagService";
-import { invalidateAppGrants } from "../db/mcpStore";
+import { invalidateAppGrants, type McpInvalidatedApp } from "../db/mcpStore";
 import { CONTROLLED_MCP_CLIENTS } from "../domain/mcp/clients";
 import { APP_ENV, IS_PRODUCTION, type AppEnv } from "../config/env";
 import { FF_DIRECT_CONTRACT_SHADOW } from "./directContractShadowService";
@@ -387,8 +387,9 @@ export async function setTenantFlag(p: SetTenantFlagParams): Promise<SetTenantFl
         // Desligar, ou ligar o que estava desligado ou vencido, encerra as conexões anteriores dos aplicativos controlados.
         // Só prorrogar uma liberação vigente as preserva. Claude e Claude Code não são controlados e não são tocados.
         const mcpClients = mcpClientsGovernedBy(p.flagName);
+        let mcpApps: McpInvalidatedApp[] = [];
         if (mcpClients.length > 0 && !(p.enabled && isExplicitTenantGrant(prior, new Date()))) {
-          await invalidateAppGrants(tx, { organizationId: p.organizationId, clientIds: mcpClients, userId: p.actorUserId, correlationId: p.correlationId, now: new Date() });
+          mcpApps = await invalidateAppGrants(tx, { organizationId: p.organizationId, clientIds: mcpClients, userId: p.actorUserId, correlationId: p.correlationId, now: new Date() });
         }
 
         // Auditoria append-only ATÔMICA. Todos os campos exigidos: ator, org, flag, antes/depois,
@@ -416,6 +417,7 @@ export async function setTenantFlag(p: SetTenantFlagParams): Promise<SetTenantFl
             after: { enabled: after.enabled, percentage: after.percentage, expiresAt: expiresAt ? expiresAt.toISOString() : null },
             reason,
             idempotencyKey: p.idempotencyKey,
+            ...(mcpApps.length > 0 ? { mcpApps } : {}),
           }),
         });
 

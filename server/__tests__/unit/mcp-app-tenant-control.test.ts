@@ -160,6 +160,23 @@ describe("habilitado só no órgão A", () => {
     expect([...mem.connections.values()].find((c) => c.clientId === CHATGPT_CLIENT_ID)!.status).toBe("revoked");
     await expect(authenticateAccessToken(deps, claude.access_token)).resolves.toBeTruthy();
   });
+  it.each([["liberação", () => released.clear(), () => released.add(`${A}:${CHATGPT_FLAG}`)], ["flag geral", () => flags.delete(A), () => flags.add(A)]] as const)(
+    "%s desligada sem passar pelo serviço: usada no intervalo, a conexão termina e não volta", async (_n, off, on) => {
+      const [t, claude] = [await connect(), await connect(A, CLAUDE)];
+      off();
+      await expect(authenticateAccessToken(deps, t.access_token)).rejects.toMatchObject({ status: 403 });
+      on();
+      await expect(authenticateAccessToken(deps, t.access_token)).rejects.toMatchObject({ status: 401 });
+      await expect(authenticateAccessToken(deps, claude.access_token)).resolves.toBeTruthy();
+    });
+  it("política geral alterada por quem não conhece a habilitação: o aplicativo fica desligado até nova decisão", async () => {
+    const t = await connect();
+    const g = mem.policies.get(A)!;
+    mem.policies.set(A, { ...g, rowVersion: g.rowVersion + 2 }); // desligada e religada
+    expect((await describeApps(deps, A))[0]).toMatchObject({ state: "app_off", policy: { enabled: false } });
+    expect(await decide(A, true)).toMatchObject({ changed: true });
+    await expect(authenticateAccessToken(deps, t.access_token)).rejects.toMatchObject({ status: 401 });
+  });
   it("vínculo sem versão conferível não autoriza", async () => {
     members.set(A, { role: "operator", ativo: true, organizationId: A });
     await expect(approve()).rejects.toMatchObject({ code: "FORBIDDEN" });

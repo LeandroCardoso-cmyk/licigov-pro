@@ -38,8 +38,8 @@ export default function ConnectionsPage() {
           </CardHeader></Card>
         )}
         <ConnectionList title="Minhas conexões" connections={d.connections} mode="own" />
-        {d.canManage && d.availability !== "flag_off" && <Policy policy={d.policy} />}
-        {d.canManage && d.availability !== "flag_off" && <AppPolicies apps={d.apps} organizationId={d.organizationId} organizationName={d.organizationName} generalEnabled={d.policy.enabled} />}
+        {d.canManage && d.availability !== "flag_off" && <Policy policy={d.policy} appsOn={d.apps.filter((a) => a.policy.enabled).map((a) => a.name)} />}
+        {d.canManage && (d.availability !== "flag_off" || d.apps.some((a) => a.policy.enabled)) && <AppPolicies apps={d.apps} organizationId={d.organizationId} organizationName={d.organizationName} canEnable={d.availability === "available"} />}
         {d.canManage && <OrganizationConnections />}
         <Activity canManage={d.canManage} />
       </div>
@@ -117,7 +117,7 @@ function OrganizationConnections() {
   return q.data ? <ConnectionList title="Conexões do órgão" connections={q.data.connections} mode="organization" /> : null;
 }
 
-function Policy({ policy }: { policy: McpOutputs["overview"]["policy"] }) {
+function Policy({ policy, appsOn }: { policy: McpOutputs["overview"]["policy"]; appsOn: readonly string[] }) {
   const utils = useMcpUtils();
   const save = mcpTrpc.setPolicy.useMutation({ onSuccess: () => { toast.success("Política registrada."); void utils.invalidate(); }, onError: (e) => { toast.error(e.message); void utils.invalidate(); } });
   const set = (enabled: boolean, writeEnabled: boolean) => save.mutate({ enabled, writeEnabled, expectedRowVersion: policy.rowVersion });
@@ -132,6 +132,7 @@ function Policy({ policy }: { policy: McpOutputs["overview"]["policy"] }) {
           <Switch id="mcp-enabled" checked={policy.enabled} disabled={save.isPending} onCheckedChange={(v) => set(v, false)} />
           <Label htmlFor="mcp-enabled">Permitir que as pessoas do órgão conectem assistentes</Label>
         </div>
+        {policy.enabled && appsOn.length > 0 && <p className="text-xs text-muted-foreground">Desligar também desliga {appsOn.join(", ")} e encerra as conexões correspondentes. Para voltar, será preciso habilitar e autorizar de novo.</p>}
         <div className="flex items-center gap-3">
           <Switch id="mcp-write" checked={policy.writeEnabled} disabled={save.isPending || !policy.enabled} onCheckedChange={(v) => set(true, v)} />
           <Label htmlFor="mcp-write">Permitir também criar tarefas e preparar rascunhos</Label>

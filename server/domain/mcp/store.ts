@@ -101,7 +101,8 @@ export interface McpStore {
    * CAS por `expectedRowVersion` (0 = ainda sem linha). `false` ⇒ outra pessoa alterou antes. Desligar também desliga os aplicativos
    * controlados e encerra as conexões deles, na mesma transação; religar não os traz de volta.
    */
-  savePolicy(p: { organizationId: number; enabled: boolean; writeEnabled: boolean; expectedRowVersion: number; userId: number; correlationId: string }): Promise<boolean>;
+  savePolicy(p: { organizationId: number; enabled: boolean; writeEnabled: boolean; expectedRowVersion: number; userId: number; actor?: { name: string | null; email: string | null; role: string }; correlationId: string }): Promise<boolean>;
+  /** `enabled` só vem ligado se a política geral ainda for a da decisão: alteração feita por build anterior desliga o aplicativo. */
   getAppPolicy(organizationId: number, clientId: string): Promise<McpAppPolicy | null>;
   /** CAS. Mudança, fim das conexões anteriores do aplicativo no órgão e trilha: tudo ou nada. */
   saveAppPolicy(p: McpAppPolicyChange): Promise<McpAppPolicyOutcome>;

@@ -7339,6 +7339,8 @@ export const mcpOrgAppPoliciesTable = mysqlTable("mcp_org_app_policies", {
   scopes:          json("scopes").notNull(),
   /** Sobe a cada mudança e a cada invalidação: as conexões guardam a versão em que nasceram. */
   rowVersion:      int("row_version").notNull().default(0),
+  /** Versão de `mcp_org_policies` em que a decisão foi tomada. Diferente da atual, a habilitação não vale. */
+  generalRowVersion: int("general_row_version").notNull().default(0),
   updatedByUserId: int("updated_by_user_id").notNull(),
   correlationId:   varchar("correlation_id", { length: 64 }).notNull().default(""),
   createdAt:       datetime("created_at", { mode: "string", fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),

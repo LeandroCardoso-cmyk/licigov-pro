@@ -5110,8 +5110,8 @@
     "semantic_hash": ""
   },
   "drizzle/schema.ts": {
-    "mtime": 1798662530.6065445,
-    "ast_hash": "dcd9e207ba010681bda32ff74b5d07f6",
+    "mtime": 1798663683.2576377,
+    "ast_hash": "73b110b80ff7f5e10ad0115efcd890c8",
     "semantic_hash": ""
   },
   "eslint.config.mjs": {
@@ -9720,8 +9720,8 @@
     "semantic_hash": ""
   },
   "server/services/featureFlagAdminService.ts": {
-    "mtime": 1798662652.3539453,
-    "ast_hash": "23a2a19716c9c274c0d24cb557084681",
+    "mtime": 1798663683.2548223,
+    "ast_hash": "21edbabe3dca95f31ca4fd2bdb2a1d04",
     "semantic_hash": ""
   },
   "server/services/featureFlagService.ts": {
@@ -19540,8 +19540,8 @@
     "semantic_hash": ""
   },
   "client/src/components/integrations/ConnectionsPage.tsx": {
-    "mtime": 1798662710.96029,
-    "ast_hash": "f133e0b624482c1705eedf9c1baf30cd",
+    "mtime": 1798663683.2824173,
+    "ast_hash": "3233e4f48148a859ca920a1f9e332e29",
     "semantic_hash": ""
   },
   "client/src/components/integrations/activity.ts": {
@@ -19605,8 +19605,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/helpers/mcpMemoryStore.ts": {
-    "mtime": 1798662710.9560096,
-    "ast_hash": "572dd49586c3107caf2345cd24b700c9",
+    "mtime": 1798663683.2814229,
+    "ast_hash": "0545c3ded5de4aa12811b72bef9502ab",
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-d-economics-mysql-smoke.test.ts": {
@@ -19635,8 +19635,8 @@
     "semantic_hash": ""
   },
   "server/db/mcpStore.ts": {
-    "mtime": 1798662652.35264,
-    "ast_hash": "8b8f0c988252c083ea5d223bcf8a5010",
+    "mtime": 1798663683.2520273,
+    "ast_hash": "0f14c94f5fb8a3ffae73ff0a44fb7adb",
     "semantic_hash": ""
   },
   "server/domain/controlCenterEconomics.ts": {
@@ -19665,8 +19665,8 @@
     "semantic_hash": ""
   },
   "server/domain/mcp/store.ts": {
-    "mtime": 1798662652.3518672,
-    "ast_hash": "8f506ecd964d4cbd41b518788af72158",
+    "mtime": 1798663683.2531168,
+    "ast_hash": "e28e13c2bb19155796a7812c3f489657",
     "semantic_hash": ""
   },
   "server/mcp/gateway.ts": {
@@ -19685,13 +19685,13 @@
     "semantic_hash": ""
   },
   "server/routers/mcpConnectionsRouter.ts": {
-    "mtime": 1798662710.9547465,
-    "ast_hash": "29b04343d1b8285b2db3db9db915e0c4",
+    "mtime": 1798663683.2535145,
+    "ast_hash": "cfb184c50f50888398d3f7b1cf7c1550",
     "semantic_hash": ""
   },
   "server/services/mcp/authorizationService.ts": {
-    "mtime": 1798662652.354822,
-    "ast_hash": "4c52907028f0c4805359b858d94197d9",
+    "mtime": 1798663683.25441,
+    "ast_hash": "bb38536c823ee3c8f6eaef0e7ad13976",
     "semantic_hash": ""
   },
   "server/services/mcp/toolContext.ts": {
@@ -19705,8 +19705,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-b-gateway-mysql-smoke.test.ts": {
-    "mtime": 1798663023.584371,
-    "ast_hash": "c013f537376c8024edebbee42a1b7a8c",
+    "mtime": 1798663798.9913142,
+    "ast_hash": "4afa788f405fcacb8796d7cc172059b1",
     "semantic_hash": ""
   },
   "client/src/components/judgment/DocumentsPanel.tsx": {
@@ -20100,8 +20100,8 @@
     "semantic_hash": ""
   },
   "docs/architecture/MCP_CHATGPT_COMPATIBILITY.md": {
-    "mtime": 1798662334.4835575,
-    "ast_hash": "59722be9e6999a6f193298db8f564ace",
+    "mtime": 1798663531.2109816,
+    "ast_hash": "718b000b198c8e518f1d03ff82b148c8",
     "semantic_hash": ""
   },
   "server/__tests__/helpers/mcpChatgptCatalog.ts": {
@@ -20235,8 +20235,8 @@
     "semantic_hash": ""
   },
   "client/src/components/integrations/AppPolicies.tsx": {
-    "mtime": 1798662710.9663546,
-    "ast_hash": "9c38de1e54b35c6504d9ce75618d40a6",
+    "mtime": 1798663683.2830884,
+    "ast_hash": "baa3185a4161b058638a6fda4886847b",
     "semantic_hash": ""
   },
   "client/src/components/integrations/appStatus.ts": {
@@ -20245,23 +20245,28 @@
     "semantic_hash": ""
   },
   "drizzle/0333_mcp_app_policies.sql": {
-    "mtime": 1798662652.266372,
-    "ast_hash": "359b059b8a06f80fe6a63f99d86fa8b4",
+    "mtime": 1798663683.2598865,
+    "ast_hash": "2784ade678603b3ac809f4fdac1cc8c5",
     "semantic_hash": ""
   },
   "drizzle/meta/0333_snapshot.json": {
-    "mtime": 1798662533.4454684,
-    "ast_hash": "91fd46b1a16877fccf7f547fb1ee4584",
+    "mtime": 1798663683.2735105,
+    "ast_hash": "aad99961a04792e5a4c58bfb867b0408",
     "semantic_hash": ""
   },
   "server/__tests__/unit/mcp-app-tenant-control.test.ts": {
-    "mtime": 1798663023.7334864,
-    "ast_hash": "1f1098e9b84c02e5eb4f2a62dd28f9d2",
+    "mtime": 1798663798.9928167,
+    "ast_hash": "3bf35c9cf1a6bf2779235bc8aac3e487",
     "semantic_hash": ""
   },
   "server/services/mcp/appPolicyService.ts": {
     "mtime": 1798662710.8734748,
     "ast_hash": "8291b5025ce203af0e8c7634f7e5f484",
+    "semantic_hash": ""
+  },
+  "docs/architecture/MCP_APP_TENANT_CONTROL.md": {
+    "mtime": 1798663531.145505,
+    "ast_hash": "ba0b5aed14e1d4ff2520bfbb0451a400",
     "semantic_hash": ""
   }
 }

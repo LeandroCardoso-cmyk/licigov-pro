@@ -409,6 +409,80 @@ describe.skipIf(!process.env.DATABASE_URL)("MCP Gateway — banco e procedures r
       expect((await rpc(claude.access, "tools/list")).status).toBe(200);
     });
 
+    it("desligado e religado por fora dos serviços novos (build anterior): o aplicativo não volta sozinho; decidir de novo não traz a conexão antiga", async () => {
+      const claude = await connect("operator");
+      const t = await connect("operator", A, READ, CHATGPT);
+      // Mesmas gravações do build 7fc137f em `savePolicy`: só a política geral, com a versão somada a cada vez.
+      for (const on of [0, 1]) await conn.execute("UPDATE mcp_org_policies SET enabled = ?, write_enabled = ?, row_version = row_version + 1 WHERE organization_id = ?", [on, on, A]);
+      expect(await app()).toMatchObject({ state: "app_off", policy: { enabled: false } });
+      await decide(true);
+      await dead(t);
+      expect((await rpc(claude.access, "tools/list")).status).toBe(200);
+      // Flag geral desligada por fora: a conexão usada nesse intervalo termina ali.
+      const used = await connect("operator", A, READ, CHATGPT);
+      await flag(A, false);
+      expect((await rpc(used.access, "tools/list")).status).toBe(403);
+      await flag(A, true);
+      await dead(used);
+    });
+
+    it("mudar só a escrita da política geral não derruba nem amplia o ChatGPT", async () => {
+      const t = await connect("operator", A, READ, CHATGPT);
+      for (const writeEnabled of [false, true]) {
+        const api = (await screen("admin")).mcpConnections;
+        await api.setPolicy({ enabled: true, writeEnabled, expectedRowVersion: (await api.overview()).policy.rowVersion });
+        expect((await rpc(t.access, "tools/list")).body.result.tools).toHaveLength(11);
+      }
+    });
+
+    it("flag geral só no valor GLOBAL, ou ainda no cache de outra instância, não serve ao ChatGPT", async () => {
+      expect((await rpc((await connect("operator")).access, "tools/list")).status).toBe(200); // cache aquecido
+      await conn.execute("INSERT INTO feature_flags (name, enabled) VALUES ('FF_MCP_GATEWAY', 1) ON DUPLICATE KEY UPDATE enabled = 1");
+      try {
+        await conn.execute("DELETE FROM tenant_feature_flags WHERE organizationId = ? AND flagName = 'FF_MCP_GATEWAY'", [A]); // sem invalidar o cache
+        expect(await app()).toMatchObject({ state: "app_not_released", released: false });
+        await expect(authorize("operator", A, READ, CHATGPT)).rejects.toMatchObject({ code: "FORBIDDEN" });
+        expect((await rpc((await connect("operator")).access, "tools/list")).status).toBe(200); // Claude: regra anterior
+      } finally { await conn.execute("DELETE FROM feature_flags WHERE name = 'FF_MCP_GATEWAY'"); await flag(A, true); }
+    });
+
+    it("trilha dos desligamentos indiretos: quem, qual aplicativo, versões e quantas conexões terminaram", async () => {
+      await connect("operator", A, READ, CHATGPT);
+      await release(A, false);
+      const [byPlatform] = await rows("SELECT details FROM activity_logs WHERE organizationId = ? AND action = 'feature_flag_disabled' ORDER BY id DESC LIMIT 1", [A]);
+      expect(JSON.parse(byPlatform.details).mcpApps).toEqual([{ clientId: CHATGPT.client, rowVersion: (await app()).policy.rowVersion, endedConnections: expect.any(Number) }]);
+      expect(JSON.parse(byPlatform.details).mcpApps[0].endedConnections).toBeGreaterThan(0);
+      await release(A, true);
+      const api = (await screen("admin")).mcpConnections;
+      const before = await rows("SELECT * FROM mcp_org_policies WHERE organization_id = ?", [A]);
+      // Trilha recusada pelo banco: nem a política nem o aplicativo mudam.
+      const store = (await import("../../db/mcpStore")).mysqlMcpStore;
+      const save = { organizationId: A, enabled: false, writeEnabled: false, expectedRowVersion: before[0].row_version, userId: users[`${A}:admin`], correlationId: key() };
+      await expect(store.savePolicy({ ...save, actor: { name: "x".repeat(400), email: null, role: "admin" } })).rejects.toThrow();
+      expect(await rows("SELECT * FROM mcp_org_policies WHERE organization_id = ?", [A])).toEqual(before);
+      expect((await app()).state).toBe("available");
+      await api.setPolicy({ enabled: false, writeEnabled: false, expectedRowVersion: before[0].row_version });
+      const [byOrg] = await rows("SELECT userId, actorRole, details FROM activity_logs WHERE organizationId = ? AND action = 'mcp_app_disabled' ORDER BY id DESC LIMIT 1", [A]);
+      expect([byOrg.userId, byOrg.actorRole, JSON.parse(byOrg.details).after.enabled]).toEqual([users[`${A}:admin`], "admin", false]);
+      await api.setPolicy({ enabled: true, writeEnabled: true, expectedRowVersion: before[0].row_version + 1 });
+      await decide(true);
+    });
+
+    it("primeira habilitação simultânea em vários órgãos não falha", async () => {
+      const store = (await import("../../db/mcpStore")).mysqlMcpStore;
+      const orgs = Array.from({ length: 12 }, (_, i) => 998460 + i);
+      const wipe = async () => { for (const t of ["mcp_org_app_policies", "mcp_org_policies", "mcp_access_log"]) await conn.query(`DELETE FROM ${t} WHERE organization_id IN (?)`, [orgs]); await conn.query("DELETE FROM activity_logs WHERE organizationId IN (?)", [orgs]); };
+      await wipe();
+      try {
+        for (const o of orgs) await conn.execute("INSERT INTO mcp_org_policies (organization_id, enabled, write_enabled, row_version, updated_by_user_id) VALUES (?, 1, 0, 1, 1)", [o]);
+        for (let round = 0; round < 5; round++) {
+          await conn.query("DELETE FROM mcp_org_app_policies WHERE organization_id IN (?)", [orgs]);
+          const r = await Promise.all(orgs.map((organizationId) => store.saveAppPolicy({ organizationId, clientId: CHATGPT.client, enabled: true, scopes: ["processos:ler"], expectedRowVersion: 0, actor: { userId: 1, name: null, email: null, role: "admin" }, correlationId: key(), now: new Date() })));
+          expect(new Set(r)).toEqual(new Set(["saved"]));
+        }
+      } finally { await wipe(); }
+    });
+
     it("revogar funciona com o aplicativo desligado e não alcança outro órgão nem outro aplicativo", async () => {
       await release(B, true); await decide(true, B);
       const b = await connect("operator", B, READ, CHATGPT);
@@ -430,6 +504,7 @@ describe.skipIf(!process.env.DATABASE_URL)("MCP Gateway — banco e procedures r
       const grants = await Promise.all([1, 2, 3].map(() => authorize("operator", A, READ, CHATGPT)));
       const [, renewed, ...swapped] = await Promise.all([decide(false), refresh(live.refresh), ...grants.map((g) => token(g))]);
       await decide(true);
+      for (const r of [renewed, ...swapped]) expect([200, 400]).toContain(r.status); // nunca erro interno
       for (const r of [renewed, ...swapped]) if (r.status === 200) await dead({ access: r.body.access_token, refresh: r.body.refresh_token });
       await dead(live);
     });

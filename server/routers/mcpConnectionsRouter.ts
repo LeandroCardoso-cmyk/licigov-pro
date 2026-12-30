@@ -103,6 +103,7 @@ export const mcpConnectionsRouter = router({
       const saved = await deps.store.savePolicy({
         organizationId: ctx.organizationId, enabled: input.enabled, writeEnabled: input.enabled && input.writeEnabled,
         expectedRowVersion: input.expectedRowVersion, userId: ctx.user.id, correlationId: ctx.correlationId,
+        actor: { name: ctx.user.name ?? null, email: ctx.user.email ?? null, role: ctx.institutionalAuthority.role },
       });
       await finish(saved ? "ok" : "denied");
       if (!saved) throw new TRPCError({ code: "CONFLICT", message: "A política foi alterada por outra pessoa. Recarregue a página." });

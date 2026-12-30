@@ -4,6 +4,8 @@ import type { McpAppPolicy, McpAuthorizationCode, McpConnection, McpOrgPolicy, M
 export function createMemoryMcpStore() {
   const policies = new Map<number, McpOrgPolicy>();
   const appPolicies = new Map<string, McpAppPolicy>();
+  /** Versão da política geral em que cada habilitação foi decidida (coluna `general_row_version`). */
+  const decidedUnder = new Map<string, number>();
   const connections = new Map<string, McpConnection>();
   const codes = new Map<string, McpAuthorizationCode>();
   const tokens = new Map<string, McpTokenRow>();
@@ -19,7 +21,8 @@ export function createMemoryMcpStore() {
     async savePolicy(p) {
       if ((policies.get(p.organizationId)?.rowVersion ?? 0) !== p.expectedRowVersion) return false;
       policies.set(p.organizationId, { organizationId: p.organizationId, enabled: p.enabled, writeEnabled: p.writeEnabled, rowVersion: p.expectedRowVersion + 1 });
-      if (!p.enabled) for (const [k, v] of appPolicies) {
+      if (p.enabled) { for (const [k, v] of decidedUnder) if (Number(k.split("|")[0]) === p.organizationId && v === p.expectedRowVersion) decidedUnder.set(k, v + 1); }
+      else for (const [k, v] of appPolicies) {
         const [org, clientId] = k.split("|");
         if (Number(org) !== p.organizationId || !v.enabled) continue;
         appPolicies.set(k, { ...v, enabled: false, rowVersion: v.rowVersion + 1 });
@@ -27,15 +30,19 @@ export function createMemoryMcpStore() {
       }
       return true;
     },
-    async getAppPolicy(org, clientId) { return appPolicies.get(appKey(org, clientId)) ?? null; },
+    async getAppPolicy(org, clientId) {
+      const v = appPolicies.get(appKey(org, clientId));
+      return v ? { ...v, enabled: v.enabled && decidedUnder.get(appKey(org, clientId)) === policies.get(org)?.rowVersion } : null;
+    },
     async saveAppPolicy(p) {
-      const before = appPolicies.get(appKey(p.organizationId, p.clientId));
+      const before = await store.getAppPolicy(p.organizationId, p.clientId);
       if ((before?.rowVersion ?? 0) !== p.expectedRowVersion) return "conflict";
       if (p.enabled && !policies.get(p.organizationId)?.enabled) return "general_off";
       const scopes = p.enabled ? p.scopes : before?.scopes ?? [];
       if ((before?.enabled ?? false) === p.enabled && (!p.enabled || before?.scopes.join() === scopes.join())) return "unchanged";
       if (failLog) throw new Error("log indisponível");
       appPolicies.set(appKey(p.organizationId, p.clientId), { enabled: p.enabled, scopes, rowVersion: p.expectedRowVersion + 1 });
+      decidedUnder.set(appKey(p.organizationId, p.clientId), policies.get(p.organizationId)?.rowVersion ?? 0);
       endApp(p.organizationId, p.clientId, p.enabled ? "habilitacao_alterada" : "aplicativo_desligado");
       return "saved";
     },
