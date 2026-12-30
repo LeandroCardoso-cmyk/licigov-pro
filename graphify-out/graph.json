@@ -228892,7 +228892,7 @@
       "label": "audit()",
       "file_type": "code",
       "source_file": "server/routers/mcpConnectionsRouter.ts",
-      "source_location": "L134",
+      "source_location": "L135",
       "_origin": "ast",
       "id": "server_routers_mcpconnectionsrouter_audit",
       "community": 4,
@@ -228903,7 +228903,7 @@
       "label": "revoke()",
       "file_type": "code",
       "source_file": "server/routers/mcpConnectionsRouter.ts",
-      "source_location": "L138",
+      "source_location": "L139",
       "_origin": "ast",
       "id": "server_routers_mcpconnectionsrouter_revoke",
       "community": 4,
@@ -1137713,7 +1137713,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/routers/mcpConnectionsRouter.ts",
-      "source_location": "L134",
+      "source_location": "L135",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_routers_mcpconnectionsrouter",
@@ -1137768,7 +1137768,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "server/routers/mcpConnectionsRouter.ts",
-      "source_location": "L138",
+      "source_location": "L139",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_routers_mcpconnectionsrouter",
@@ -1137924,7 +1137924,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/routers/mcpConnectionsRouter.ts",
-      "source_location": "L142",
+      "source_location": "L143",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_routers_mcpconnectionsrouter_revoke",
@@ -1340287,5 +1340287,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "f104c7fcf7d8439e2f7d077b8715fe20bfc3e234"
+  "built_at_commit": "e8e21729b9add4a4adb045090f8197a1ad6c6e2e"
 }

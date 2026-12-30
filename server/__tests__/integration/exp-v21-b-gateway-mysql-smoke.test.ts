@@ -280,7 +280,7 @@ describe.skipIf(!process.env.DATABASE_URL)("MCP Gateway — banco e procedures r
     const release = (org: number, enabled: boolean, flagName = CHATGPT_FLAG, expiresAt: Date | null = null) => setTenantFlag({ organizationId: org, flagName, enabled, expiresAt, reason: "teste sintético", idempotencyKey: key(), actorUserId: users[`${A}:admin`], correlationId: key() });
     const app = async (org = A) => (await (await screen("admin", org)).mcpConnections.overview()).apps[0];
     const decide = async (enabled: boolean, org = A, scopes = READ, role: Role = "admin", over: Record<string, unknown> = {}) =>
-      (await screen(role, org)).mcpConnections.setAppPolicy({ organizationId: org, clientId: CHATGPT.client, enabled, scopes: enabled ? scopes : [], expectedRowVersion: (await app(org)).policy.rowVersion, ...over });
+      (await screen(role, org)).mcpConnections.setAppPolicy({ screenOrganizationId: org, clientId: CHATGPT.client, enabled, scopes: enabled ? scopes : [], expectedRowVersion: (await app(org)).policy.rowVersion, ...over });
     const refresh = (refresh_token: string, client_id = CHATGPT.client) => token({ grant_type: "refresh_token", client_id, refresh_token, resource: `${BASE}/mcp` });
     const connections = async (org: number) => (await rows("SELECT COUNT(*) n FROM mcp_connections WHERE client_id = ? AND organization_id = ?", [CHATGPT.client, org]))[0].n;
     /** A credencial antiga não vale no uso nem na renovação. */
@@ -320,7 +320,7 @@ describe.skipIf(!process.env.DATABASE_URL)("MCP Gateway — banco e procedures r
       expect(await app()).toMatchObject({ released: true, state: "app_off", policy: { enabled: false, rowVersion: 0 } });
       await expect(authorize("operator", A, READ, CHATGPT)).rejects.toMatchObject({ code: "FORBIDDEN" });
       for (const role of ["viewer", "operator"] as const) await expect(decide(true, A, READ, role)).rejects.toMatchObject({ code: "FORBIDDEN" });
-      await expect(decide(true, A, READ, "admin", { organizationId: B })).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(decide(true, A, READ, "admin", { screenOrganizationId: B })).rejects.toMatchObject({ code: "CONFLICT" });
       await expect(decide(true, A, ["processos:ler", "tarefas:escrever"])).rejects.toMatchObject({ code: "BAD_REQUEST" });
       await expect(decide(true, A, READ, "admin", { clientId: CLIENT })).rejects.toMatchObject({ code: "BAD_REQUEST" });
       const race = await Promise.allSettled([1, 2, 3].map(() => decide(true, A, READ, "admin", { expectedRowVersion: 0 })));

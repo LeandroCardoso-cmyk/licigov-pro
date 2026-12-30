@@ -112,11 +112,12 @@ export const mcpConnectionsRouter = router({
 
   /** Habilita ou desliga UM aplicativo controlado no órgão. Desligar vale na hora e encerra as conexões dele neste órgão. */
   setAppPolicy: institutionalProcedure("admin")
-    .input(z.object({ organizationId: z.number().int().positive(), clientId: param(255), enabled: z.boolean(), scopes: z.array(z.enum(MCP_SCOPES)).max(MCP_SCOPES.length), expectedRowVersion: z.number().int().nonnegative() }))
-    .mutation(({ ctx, input }) => {
-      if (input.organizationId !== ctx.organizationId) throw new TRPCError({ code: "CONFLICT", message: "O órgão ativo mudou em outra aba. Recarregue esta página e confira o órgão." });
+    // `screenOrganizationId` só confirma o que a pessoa viu; o órgão da operação é sempre o da sessão.
+    .input(z.object({ screenOrganizationId: z.number().int().positive(), clientId: param(255), enabled: z.boolean(), scopes: z.array(z.enum(MCP_SCOPES)).max(MCP_SCOPES.length), expectedRowVersion: z.number().int().nonnegative() }))
+    .mutation(({ ctx, input: { screenOrganizationId, ...change } }) => {
+      if (screenOrganizationId !== ctx.organizationId) throw new TRPCError({ code: "CONFLICT", message: "O órgão ativo mudou em outra aba. Recarregue esta página e confira o órgão." });
       return setAppPolicy(deps, {
-        ...input, correlationId: ctx.correlationId,
+        ...change, organizationId: ctx.organizationId, correlationId: ctx.correlationId,
         actor: { userId: ctx.user.id, name: ctx.user.name ?? null, email: ctx.user.email ?? null, role: ctx.institutionalAuthority.role },
       });
     }),

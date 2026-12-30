@@ -19685,8 +19685,8 @@
     "semantic_hash": ""
   },
   "server/routers/mcpConnectionsRouter.ts": {
-    "mtime": 1798663683.2535145,
-    "ast_hash": "cfb184c50f50888398d3f7b1cf7c1550",
+    "mtime": 1798665623.3848765,
+    "ast_hash": "ebc3e410ba165273a95bd96db94ea8f1",
     "semantic_hash": ""
   },
   "server/services/mcp/authorizationService.ts": {
@@ -19705,8 +19705,8 @@
     "semantic_hash": ""
   },
   "server/__tests__/integration/exp-v21-b-gateway-mysql-smoke.test.ts": {
-    "mtime": 1798663798.9913142,
-    "ast_hash": "4afa788f405fcacb8796d7cc172059b1",
+    "mtime": 1798665623.387461,
+    "ast_hash": "c6cfb164232a555fa8cd0d2e5b13b90e",
     "semantic_hash": ""
   },
   "client/src/components/judgment/DocumentsPanel.tsx": {
@@ -20235,8 +20235,8 @@
     "semantic_hash": ""
   },
   "client/src/components/integrations/AppPolicies.tsx": {
-    "mtime": 1798663683.2830884,
-    "ast_hash": "baa3185a4161b058638a6fda4886847b",
+    "mtime": 1798665623.385524,
+    "ast_hash": "fd1f390b25397b517881577bf793fd64",
     "semantic_hash": ""
   },
   "client/src/components/integrations/appStatus.ts": {

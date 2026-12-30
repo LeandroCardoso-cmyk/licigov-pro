@@ -28,7 +28,7 @@ export function AppPolicies({ apps, organizationId, organizationName, canEnable 
   };
   const confirm = () => {
     if (!target) return;
-    save.mutate({ organizationId, clientId: target.app.clientId, enabled: target.enable, scopes: target.enable ? [...selected] : [], expectedRowVersion: target.app.policy.rowVersion });
+    save.mutate({ screenOrganizationId: organizationId, clientId: target.app.clientId, enabled: target.enable, scopes: target.enable ? [...selected] : [], expectedRowVersion: target.app.policy.rowVersion });
   };
   if (apps.length === 0) return null;
   return (
