@@ -28,7 +28,7 @@ export function TaskKPIGrid({ total, completed, inProgress, delayed }: Props) {
           <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-green-700">{completed}</div>
+          <div className="text-2xl font-bold text-green-700 dark:text-green-400">{completed}</div>
           <p className="text-xs text-muted-foreground mt-1">
             {total > 0 ? Math.round((completed / total) * 100) : 0}% do total
           </p>
@@ -41,7 +41,7 @@ export function TaskKPIGrid({ total, completed, inProgress, delayed }: Props) {
           <Clock className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-orange-700">{inProgress}</div>
+          <div className="text-2xl font-bold text-orange-700 dark:text-orange-400">{inProgress}</div>
           <p className="text-xs text-muted-foreground mt-1">Tarefas em execução</p>
         </CardContent>
       </Card>

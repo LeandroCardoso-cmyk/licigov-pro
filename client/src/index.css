@@ -158,7 +158,7 @@
   
   /* Destructive - Vermelho desaturado #f85149 */
   --destructive: oklch(0.69 0.18 25);
-  --destructive-foreground: oklch(0.98 0 0);
+  --destructive-foreground: oklch(0.17 0.03 25);
   
   /* Borders - divisórios sutis, porém perceptíveis */
   --border: oklch(0.34 0.02 243);

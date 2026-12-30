@@ -35,7 +35,7 @@ export function LegalOpinionMetricsGrid({ overview }: Props) {
           <CheckCircle2 className="h-4 w-4 text-green-600" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-green-700">{overview?.favorable ?? 0}</div>
+          <div className="text-2xl font-bold text-green-700 dark:text-green-400">{overview?.favorable ?? 0}</div>
           <p className="text-xs text-muted-foreground">
             {total ? (((overview?.favorable ?? 0) / total) * 100).toFixed(1) : 0}% do total
           </p>

@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import {
   format,
@@ -11,7 +10,6 @@ import {
   endOfMonth,
   eachDayOfInterval,
   isSameMonth,
-  isSameDay,
   addMonths,
   subMonths,
   startOfWeek,
@@ -212,7 +210,7 @@ export default function TaskCalendar() {
               <div className="text-sm text-muted-foreground">Tarefas no mês</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-green-700">
+              <div className="text-2xl font-bold text-green-700 dark:text-green-400">
                 {tasks.filter((t) => {
                   if (!t.deadline) return false;
                   return isSameMonth(new Date(t.deadline), currentMonth) && t.status === "concluida";
@@ -221,7 +219,7 @@ export default function TaskCalendar() {
               <div className="text-sm text-muted-foreground">Concluídas</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-orange-700">
+              <div className="text-2xl font-bold text-orange-700 dark:text-orange-400">
                 {tasks.filter((t) => {
                   if (!t.deadline) return false;
                   return isSameMonth(new Date(t.deadline), currentMonth) && 

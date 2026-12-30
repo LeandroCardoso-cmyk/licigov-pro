@@ -33,7 +33,7 @@ export function ContractAlertStats({ expired, within30, within60, within90 }: Pr
           <CardDescription>Vencem em 60 dias</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="text-3xl font-bold text-orange-700">{within60}</div>
+          <div className="text-3xl font-bold text-orange-700 dark:text-orange-400">{within60}</div>
         </CardContent>
       </Card>
 
@@ -42,7 +42,7 @@ export function ContractAlertStats({ expired, within30, within60, within90 }: Pr
           <CardDescription>Vencem em 90 dias</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="text-3xl font-bold text-yellow-700">{within90}</div>
+          <div className="text-3xl font-bold text-yellow-700 dark:text-yellow-400">{within90}</div>
         </CardContent>
       </Card>
     </div>

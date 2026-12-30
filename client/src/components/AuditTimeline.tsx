@@ -213,7 +213,7 @@ export function AuditTimeline({ contractId }: AuditTimelineProps) {
         {/* Linha vertical */}
         <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-gray-200 dark:bg-gray-700" />
 
-        {filteredLogs.map((log, index) => (
+        {filteredLogs.map((log) => (
           <Card key={log.id} className="relative ml-14">
             {/* Ícone */}
             <div className="absolute -left-14 top-6 w-12 h-12 rounded-full bg-white dark:bg-gray-900 border-2 border-gray-200 dark:border-gray-700 flex items-center justify-center">
@@ -226,7 +226,7 @@ export function AuditTimeline({ contractId }: AuditTimelineProps) {
                   <div className="flex items-center gap-2">
                     <Badge className={getActionColor(log.action)}>{getActionLabel(log.action)}</Badge>
                     {!!(log.details) && typeof log.details === "object" && "documentType" in (log.details as object) && (
-                      <Badge variant="outline">{(log.details as any).documentType}</Badge>
+                      <Badge variant="outline">{String((log.details as { documentType: unknown }).documentType)}</Badge>
                     )}
                   </div>
                   <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">

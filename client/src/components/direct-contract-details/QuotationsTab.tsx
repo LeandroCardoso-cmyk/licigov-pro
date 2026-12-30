@@ -89,7 +89,7 @@ export function QuotationsTab({ contractId }: { contractId: number }) {
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-xl font-bold text-green-700">
+                    <span className="text-xl font-bold text-green-600">
                       R$ {(quotation.value / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                     </span>
                     <Button variant="ghost" size="sm" onClick={() => handleDelete(quotation.id)}>

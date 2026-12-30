@@ -109,7 +109,7 @@ export default function ContractAlerts() {
         />
 
         <div className="mb-6">
-          <Select value={filter} onValueChange={(value: any) => setFilter(value)}>
+          <Select value={filter} onValueChange={(value) => setFilter(value as typeof filter)}>
             <SelectTrigger className="w-64">
               <SelectValue />
             </SelectTrigger>

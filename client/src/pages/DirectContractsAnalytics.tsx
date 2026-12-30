@@ -22,14 +22,14 @@ export default function DirectContractsAnalytics() {
   const { data: topArticles, isLoading: loadingArticles } = trpc.directContracts.analytics.getTopArticles.useQuery();
 
   const monthlyData = charts?.monthly || [];
-  const monthlyGrouped: Record<string, any> = {};
+  const monthlyGrouped: Record<string, { month: string; dispensa: number; inexigibilidade: number }> = {};
   monthlyData.forEach((item) => {
     if (!monthlyGrouped[item.month]) monthlyGrouped[item.month] = { month: item.month, dispensa: 0, inexigibilidade: 0 };
     if (item.type === "dispensa") monthlyGrouped[item.month].dispensa = item.count;
     else monthlyGrouped[item.month].inexigibilidade = item.count;
   });
 
-  const monthlyChartData = Object.values(monthlyGrouped).map((item: any) => ({
+  const monthlyChartData = Object.values(monthlyGrouped).map((item) => ({
     ...item,
     monthLabel: format(new Date(item.month + "-01"), "MMM/yy", { locale: ptBR }),
   }));

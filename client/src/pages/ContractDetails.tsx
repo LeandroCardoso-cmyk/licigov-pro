@@ -214,8 +214,8 @@ export default function ContractDetails() {
                     daysUntilExpiry <= 30
                       ? "text-red-500"
                       : daysUntilExpiry <= 60
-                      ? "text-orange-700"
-                      : "text-yellow-700"
+                      ? "text-orange-700 dark:text-orange-400"
+                      : "text-yellow-700 dark:text-yellow-400"
                   }`}
                 />
                 <p
@@ -223,7 +223,7 @@ export default function ContractDetails() {
                     daysUntilExpiry <= 30
                       ? "text-red-700"
                       : daysUntilExpiry <= 60
-                      ? "text-orange-700"
+                      ? "text-orange-700 dark:text-orange-400"
                       : "text-yellow-800"
                   }`}
                 >

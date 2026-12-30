@@ -67,7 +67,7 @@ export function ChecklistTab({ contractId, platformId }: ChecklistTabProps) {
         stepNumber,
         isCompleted: newIsCompleted,
       });
-    } catch (error) {
+    } catch {
       // Reverter em caso de erro
       setCompletedSteps((prev) => {
         const newSet = new Set(prev);
@@ -204,7 +204,7 @@ export function ChecklistTab({ contractId, platformId }: ChecklistTabProps) {
                         Campos a preencher:
                       </h4>
                       <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 dark:text-gray-400">
-                        {fields.map((field: any, idx: number) => (
+                        {fields.map((field: { label: string; copyFrom?: string }, idx: number) => (
                           <li key={idx}>
                             <strong>{field.label}</strong>
                             {field.copyFrom && (
@@ -223,7 +223,7 @@ export function ChecklistTab({ contractId, platformId }: ChecklistTabProps) {
                         Documentos necessários:
                       </h4>
                       <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 dark:text-gray-400">
-                        {requiredDocs.map((doc: any, idx: number) => (
+                        {requiredDocs.map((doc: { filename: string; type?: string }, idx: number) => (
                           <li key={idx}>
                             <strong>{doc.filename}</strong>
                             {doc.type && <span className="text-xs text-muted-foreground"> ({doc.type})</span>}

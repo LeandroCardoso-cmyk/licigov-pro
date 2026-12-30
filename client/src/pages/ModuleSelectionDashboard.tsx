@@ -169,7 +169,7 @@ export default function ModuleSelectionDashboard() {
       <main className="container mx-auto px-4 py-12">
         <div className="max-w-7xl mx-auto">
           <div className="mb-12 text-center">
-            <h2 className="text-4xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent mb-4">
+            <h2 className="text-4xl font-bold bg-gradient-to-r from-primary to-brand bg-clip-text text-transparent mb-4">
               Bem-vindo, {user?.name?.split(" ")[0]}! 👋
             </h2>
             <p className="text-lg text-muted-foreground">Selecione um módulo abaixo para começar a trabalhar</p>

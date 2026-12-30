@@ -126,13 +126,13 @@ export default function RequestDetails({ requestId = "" }: RequestDetailsProps) 
             <p className="whitespace-pre-wrap text-sm text-gray-800">
               {response.comments || "Sem comentários."}
             </p>
-            <p className="mt-2 text-2xs text-green-700">
+            <p className="mt-2 text-2xs text-green-700 dark:text-green-400">
               Esta resposta retornou automaticamente ao domínio de origem.
             </p>
             {governedLegalOpinion ? (
-              <p className="mt-1 text-2xs text-green-700">Parecer jurídico emitido pelo Procurador designado (módulo Parecer Jurídico).</p>
+              <p className="mt-1 text-2xs text-green-700 dark:text-green-400">Parecer jurídico emitido pelo Procurador designado (módulo Parecer Jurídico).</p>
             ) : response.responseType === "parecer" ? (
-              <p className="mt-1 text-2xs text-amber-700">
+              <p className="mt-1 text-2xs text-amber-700 dark:text-amber-400">
                 Resposta institucional — não é parecer jurídico emitido pelo fluxo do Procurador.
               </p>
             ) : null}

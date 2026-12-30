@@ -22,14 +22,14 @@ const statusLabels: Record<string, string> = {
 
 const statusColors: Record<string, string> = {
   NEW_PROCESS: "bg-gray-500/10 text-muted-foreground",
-  DFD: "bg-orange-500/10 text-orange-700",
+  DFD: "bg-orange-500/10 text-orange-700 dark:text-orange-400",
   ETP: "bg-blue-500/10 text-blue-500",
   PRICE_RESEARCH: "bg-cyan-500/10 text-cyan-500",
   ITEM_WORKSPACE: "bg-teal-500/10 text-teal-500",
   TR: "bg-purple-500/10 text-purple-500",
-  NOTICE: "bg-green-500/10 text-green-700",
-  REVIEW: "bg-amber-500/10 text-amber-700",
-  ISSUED: "bg-emerald-500/10 text-emerald-700",
+  NOTICE: "bg-green-500/10 text-green-700 dark:text-green-400",
+  REVIEW: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  ISSUED: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   ARCHIVED: "bg-gray-500/10 text-muted-foreground",
 };
 

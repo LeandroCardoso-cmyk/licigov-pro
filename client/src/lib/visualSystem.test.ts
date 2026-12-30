@@ -62,7 +62,7 @@ describe.each([["claro", ":root"], ["escuro", ".dark"]])("contraste WCAG AA no t
   it.each([
     ["foreground", "canvas"], ["foreground", "card"], ["muted-foreground", "canvas"], ["muted-foreground", "card"],
     ["muted-foreground", "muted"], ["primary-foreground", "primary"], ["accent-foreground", "accent"],
-    ["primary", "card"], ["primary", "canvas"], ["destructive", "card"], ["sidebar-foreground", "sidebar"],
+    ["destructive-foreground", "destructive"], ["primary", "card"], ["primary", "canvas"], ["destructive", "card"], ["sidebar-foreground", "sidebar"],
   ])("texto %s sobre %s ≥ 4,5:1", (fg, bg) => {
     expect(contrast(theme, fg, bg)).toBeGreaterThanOrEqual(4.5);
   });

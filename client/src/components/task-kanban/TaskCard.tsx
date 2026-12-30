@@ -40,9 +40,9 @@ function getDeadlineColor(deadline: Date | null): string {
   const days = Math.ceil((deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
   if (days < 0) return "text-red-600 font-bold";
   if (days <= 2) return "text-red-500";
-  if (days <= 7) return "text-orange-700";
-  if (days <= 15) return "text-yellow-700";
-  return "text-green-700";
+  if (days <= 7) return "text-orange-700 dark:text-orange-400";
+  if (days <= 15) return "text-yellow-700 dark:text-yellow-400";
+  return "text-green-700 dark:text-green-400";
 }
 
 interface Props {

@@ -147,7 +147,7 @@ export default function WorkspaceCopilotPanel({
               <p className="mb-1 text-sm font-semibold text-amber-800">
                 Conflitos entre copilotos
               </p>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-amber-700">
+              <ul className="list-disc space-y-1 pl-5 text-sm text-amber-700 dark:text-amber-400">
                 {result.conflicts.map((c, i) => (
                   <li key={i}>{c}</li>
                 ))}
